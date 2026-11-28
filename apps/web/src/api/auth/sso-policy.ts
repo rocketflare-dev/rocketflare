@@ -30,6 +30,12 @@
  *   through that connection too, so the plugin boundary is not the only boundary between tenants.
  *   When the sign-in involves several addresses (asserted, account), each must be claimed by the
  *   signing-in connection: one claimed address does not cover another's requirement.
+ * - **A claim made for an organisation where the plugin is OFF is dropped.** A requirement that
+ *   names its `tenantId` is ignored (logged at `warn`) while the claiming plugin is turned off
+ *   for that organisation in Settings → Domains: the plugin's own sign-in refuses there
+ *   (`identityFor().signIn`, `domain_unavailable`), so keeping the claim would leave its people —
+ *   the admin who would turn it back on included — with no way in. A claim without `tenantId`
+ *   cannot be gated and stands. The switch read failing keeps the claim (fail closed).
  * - **`methodId` is checked** against the claiming plugin's own `loginMethods(cfg)`; one it does
  *   not declare keeps the requirement and drops the hint (logged), so the login page never routes
  *   a person to a button that does not exist.
@@ -37,6 +43,7 @@
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import { isBootstrapAdmin } from '../services/auth'
+import { isUnitOff } from '../services/domain-switch'
 import type { Logger } from '../utils/core/logger'
 import { type PluginLoginMethodDeclaration, pluginLoginMethods } from './plugin-login-methods'
 
@@ -52,6 +59,12 @@ export interface SsoRequirement {
    * `identityFor(c, id).signIn` passing the same `connectionId` satisfies the requirement.
    */
   connectionId?: string
+  /**
+   * The organisation whose connection claims the address. Set it: while this plugin is turned off
+   * for that organisation (Settings → Domains), the kit drops the claim, so the kit's own methods
+   * sign its people in again.
+   */
+  tenantId?: string
 }
 
 export type SsoPolicy = (
@@ -88,13 +101,16 @@ export const NOT_REQUIRED: SsoDecision = { required: false }
 
 type SsoLogger = Pick<Logger, 'warn' | 'error'>
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 function isRequirement(value: unknown): value is SsoRequirement {
   return (
     typeof value === 'object' &&
     value !== null &&
     (value as { required?: unknown }).required === true &&
     typeof (value as { methodId?: unknown }).methodId === 'string' &&
-    ['string', 'undefined'].includes(typeof (value as { connectionId?: unknown }).connectionId)
+    ['string', 'undefined'].includes(typeof (value as { connectionId?: unknown }).connectionId) &&
+    ['string', 'undefined'].includes(typeof (value as { tenantId?: unknown }).tenantId)
   )
 }
 
@@ -118,6 +134,13 @@ async function claimOf(
     logger?.error({ plugin: pluginId }, 'ssoPolicy answered neither null nor a requirement')
     return { pluginId, method: null, failed: true }
   }
+  if (answer.tenantId !== undefined && (await claimantOff(db, answer.tenantId, pluginId, logger))) {
+    logger?.warn(
+      { plugin: pluginId, tenantId: answer.tenantId },
+      'ssoPolicy claim dropped: the plugin is turned off for that organisation'
+    )
+    return null
+  }
   const method = `${pluginId}:${answer.methodId}`
   const offered = pluginLoginMethods([plugin], cfg, logger).some(m => m.id === method)
   if (!offered) {
@@ -131,6 +154,22 @@ async function claimOf(
     method: offered ? method : null,
     ...(answer.label ? { label: answer.label } : {}),
     ...(answer.connectionId ? { connectionId: answer.connectionId } : {}),
+  }
+}
+
+/** Is the claiming plugin off for the claim's organisation? A failed read keeps the claim. */
+async function claimantOff(
+  db: Database,
+  tenantId: string,
+  pluginId: string,
+  logger?: SsoLogger
+): Promise<boolean> {
+  if (!UUID.test(tenantId)) return false
+  try {
+    return await isUnitOff(db, tenantId, pluginId)
+  } catch (err) {
+    logger?.error({ err, plugin: pluginId }, 'ssoPolicy: the switch read failed; claim kept')
+    return false
   }
 }
 

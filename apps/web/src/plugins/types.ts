@@ -400,6 +400,24 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
       env: AppBindings
     ) => Promise<void>
     /**
+     * THIS unit was switched off (`enabled: false`) or back on (`true`) for one organisation in
+     * Settings → Domains (`PATCH /api/domain-grants/:domain`). Run after the change has committed,
+     * in `waitUntil`, only when the switch actually moved — best-effort like the others, a failure
+     * logged as a warning and swallowed, so the admin's change stands. Idempotent: it may hear the
+     * same state twice.
+     *
+     * For a unit that serves the organisation's content where the doors do not look — its own
+     * edge or KV copy of a page, a CDN, a search index another service reads — and must drop it
+     * (or warm it again). The kit's own public-site cache needs nothing here: the switch is part
+     * of its key (`api/services/public-site-switch.ts`).
+     */
+    onUnitToggled?: (
+      db: Database,
+      tenantId: string,
+      enabled: boolean,
+      env: AppBindings
+    ) => Promise<void>
+    /**
      * Every `pnpm seed` (with or without `--demo`), after the core accounts and before any demo
      * data: reference data the plugin needs to be usable at all (rooms, rates, a default
      * catalogue) and the per-organisation flag that shows it (`ctx.setFeature`). Idempotent —

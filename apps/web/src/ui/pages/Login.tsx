@@ -65,6 +65,8 @@ export const LOGIN_ERROR_COPY: Record<string, string> = {
     'An account with this email already exists. Sign in the way you usually do, or ask an administrator to connect single sign-on to it.',
   sso_required:
     'Your organisation requires single sign-on for this email address. Sign in with it to continue.',
+  domain_unavailable:
+    'This way of signing in is turned off for your organisation. Sign in another way, or ask an administrator to turn it back on.',
 }
 const GENERIC_LOGIN_ERROR = 'Sign in failed. Please try again.'
 

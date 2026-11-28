@@ -11,12 +11,14 @@
  *   stop too — while a call through the public function of a unit that is ON answers on the
  *   callee's grant, whatever the caller may open;
  * - an ask's notifications reach the admins of the run's unit;
+ * - the unit's `hooks.onUnitToggled` hears each move of its switch (`runUnitToggledHooks`, which
+ *   also invalidates the kit's public-site cache for a unit that declares one);
  * - the admin API is admin+ and tenant-bound.
  *
  * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
  */
 import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '@/api/middleware/auth'
 import { configMiddleware } from '@/api/middleware/config'
@@ -28,7 +30,9 @@ import { unitMayRun } from '@/api/queues/jobs'
 import { dispatchScheduled, type ScheduledTask } from '@/api/scheduled'
 import { recipientsFor } from '@/api/services/agents/hitl'
 import { buildAgentTools } from '@/api/services/agents/tools'
+import { runUnitToggledHooks } from '@/api/services/domain-settings'
 import { authRequester, runRequester } from '@/api/services/member-ability'
+import { readPublicSiteSwitch } from '@/api/services/public-site-switch'
 import type { AppEnv } from '@/api/types'
 import { loggerFor } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
@@ -46,6 +50,7 @@ import {
   requestCtx,
 } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
+import type { ServerUnit } from '@/units/server'
 import {
   bearerHeader,
   createTestApiKey,
@@ -81,6 +86,9 @@ const A_PER_TENANT = perTenantTask('access-fixture-a-each', async ({ tenantId })
   perTenantRan.push(tenantId)
 })
 
+/** What A's `hooks.onUnitToggled` heard, in order. */
+const toggled: { tenantId: string; enabled: boolean }[] = []
+
 /** A's public mount: a consent-style callback that proves the tenant from its query. */
 const hooks = createRouter()
 hooks.get('/proved', async c => {
@@ -114,6 +122,11 @@ function fixtureUnit(id: string, subject: string, dependsOn: string[] = []) {
       }),
     ],
     ...(id === A && {
+      hooks: {
+        onUnitToggled: async (_db: unknown, tenantId: string, enabled: boolean) => {
+          toggled.push({ tenantId, enabled })
+        },
+      },
       jobHandlers: { [A_JOB]: async () => {} },
       scheduledTasks: { '* * * * *': [A_TASK, A_PER_TENANT] },
     }),
@@ -484,6 +497,13 @@ describe('/api/domain-grants settings', () => {
       enabled: true,
     })
     expect((await get('/a/ping', member.cookie)).status).toBe(200)
+    // The unit heard each time its switch moved here, and only then (not the mode-only change).
+    expect(toggled.filter(t => t.tenantId === o.tenantId)).toEqual([
+      { tenantId: o.tenantId, enabled: false },
+      { tenantId: o.tenantId, enabled: true },
+    ])
+    await patch({ enabled: true })
+    expect(toggled.filter(t => t.tenantId === o.tenantId)).toHaveLength(2)
   })
 
   it('refuses a member, an unknown unit, an empty change, and never reaches another organisation', async () => {
@@ -505,5 +525,71 @@ describe('/api/domain-grants settings', () => {
 
     expect((await patch(A, { enabled: false })).status).toBe(200)
     expect((await get('/a/ping', otherMember.cookie)).status).toBe(200)
+  })
+})
+
+describe('runUnitToggledHooks', () => {
+  it('invalidates the kit’s public-site cache for a unit that declares one, then runs its hook, swallowing a failure', async () => {
+    const o = await org()
+    const kvEnv = createTestEnv()
+    const heard: boolean[] = []
+    const site = {
+      shared: { id: 'toggle-site' },
+      publicSites: { cache: { generation: async () => 'g', ttlSeconds: 60 } },
+      hooks: {
+        onUnitToggled: async (_db: unknown, _tenantId: string, enabled: boolean) => {
+          heard.push(enabled)
+          throw new Error('purge failed')
+        },
+      },
+    } as unknown as ServerUnit
+    const plain = { shared: { id: 'toggle-plain' } } as unknown as ServerUnit
+    const units = [site, plain]
+    const warn = vi.fn()
+
+    expect(await readPublicSiteSwitch(kvEnv, 'toggle-site')).toBeNull()
+    await runUnitToggledHooks(
+      db,
+      { tenantId: o.tenantId, unitId: 'toggle-site', enabled: false },
+      kvEnv,
+      { warn },
+      units
+    )
+    const first = await readPublicSiteSwitch(kvEnv, 'toggle-site')
+    expect(first).not.toBeNull()
+    expect(heard).toEqual([false])
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ unit: 'toggle-site', enabled: false }),
+      'domain switch: onUnitToggled hook failed'
+    )
+
+    await runUnitToggledHooks(
+      db,
+      { tenantId: o.tenantId, unitId: 'toggle-site', enabled: true },
+      kvEnv,
+      { warn },
+      units
+    )
+    expect(await readPublicSiteSwitch(kvEnv, 'toggle-site')).not.toBe(first)
+    expect(heard).toEqual([false, true])
+
+    // A unit with no public-site cache writes nothing; an unknown unit is a no-op.
+    await runUnitToggledHooks(
+      db,
+      { tenantId: o.tenantId, unitId: 'toggle-plain', enabled: false },
+      kvEnv,
+      { warn },
+      units
+    )
+    expect(await readPublicSiteSwitch(kvEnv, 'toggle-plain')).toBeNull()
+    await expect(
+      runUnitToggledHooks(
+        db,
+        { tenantId: o.tenantId, unitId: 'nobody', enabled: false },
+        kvEnv,
+        { warn },
+        units
+      )
+    ).resolves.toBeUndefined()
   })
 })

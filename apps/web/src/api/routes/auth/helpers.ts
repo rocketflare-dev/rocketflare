@@ -32,6 +32,11 @@ export type LoginErrorCode =
    * (`ServerPlugin.ssoPolicy`); `ssoRequiredRedirect` adds `&method=<plugin id>:<method id>`.
    */
   | 'sso_required'
+  /**
+   * The plugin whose IdP proved this sign-in is turned off for the organisation it names
+   * (Settings → Domains); the kit's own methods still sign the person in.
+   */
+  | 'domain_unavailable'
 
 /** A relative same-origin path, else `fallback`. Never `/login` (redirect loop). */
 export function safeRedirectPath(value: string | null | undefined, fallback = '/'): string {

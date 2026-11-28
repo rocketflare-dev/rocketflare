@@ -67,7 +67,7 @@ import {
   ssoRequiredRedirect,
 } from '../../api/routes/auth/helpers'
 import { admitUser, findUserByEmail, isBootstrapAdmin } from '../../api/services/auth'
-import { requireUnitOn } from '../../api/services/domain-switch'
+import { isUnitOff, requireUnitOn } from '../../api/services/domain-switch'
 import {
   blockDeprovisioned,
   deprovisionIdpMember,
@@ -237,6 +237,7 @@ export interface PluginIdentity {
    * `not_invited`, `provider_linked_elsewhere`, `account_exists` (no `linkByEmail` for an address
    * with no link from this plugin, or a `BOOTSTRAP_ADMIN_EMAILS` address), `no_access` (the tenant
    * does not exist or is suspended — in single-tenant mode, is not THE tenant),
+   * `domain_unavailable` (this plugin is turned off for `tenantId` in Settings → Domains),
    * `oauth_failed` (input that would not parse) — so the handler just returns what this returns.
    */
   signIn(input: PluginSignInInput): Promise<Response>
@@ -521,6 +522,16 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
           'identity.signIn: tenant missing or suspended'
         )
         return refuse('no_access')
+      }
+      // The plugin turned off for that organisation (Settings → Domains) signs nobody in there.
+      // Before any link, admission or membership is written; the kit's own methods stay open, so
+      // an admin can always sign in another way and turn it back on.
+      if (input.tenantId && (await isUnitOff(db, input.tenantId, pluginId))) {
+        logger.warn(
+          { plugin: pluginId, tenantId: input.tenantId },
+          'identity.signIn: the plugin is turned off for this organisation'
+        )
+        return refuse('domain_unavailable')
       }
       const grants =
         input.tenantId && input.role ? { tenantId: input.tenantId, role: input.role } : null
