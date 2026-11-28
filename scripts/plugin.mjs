@@ -180,7 +180,7 @@ const BARE_VERSION = /^\d+\.\d+\.\d+$/
 /**
  * The kit's ledger, or a deliberate stop.
  *
- * `readLedger` answers null for three legitimate absences, and **a caller that treats null as "
+ * `readLedger` answers null when `docs/plugin-surface.json` is absent or not a surface, and **a caller that treats null as "
  * nothing is missing" has disabled its own check** — so every caller here turns it into a refusal
  * that names the fix instead.
  */
@@ -189,7 +189,7 @@ function requireLedger() {
   if (!ledger) {
     stop(
       1,
-      'error: docs/plugin-api.md carries no surface ledger, so there is nothing to check a plugin',
+      'error: docs/plugin-surface.json is missing or unreadable, so there is nothing to check a plugin',
       'against. Run `node scripts/plugin-api-doc.mjs` and commit what it writes.'
     )
   }
