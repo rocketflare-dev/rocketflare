@@ -2,6 +2,7 @@ import { HomeIcon } from '@heroicons/react/24/outline'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SideNav, {
+  activeNavTarget,
   badgeValueFor,
   composeNav,
   DEFAULT_NAV_ANCHOR,
@@ -127,6 +128,48 @@ describe('isPathActive', () => {
   })
 })
 
+describe('activeNavTarget', () => {
+  const at = (pathname: string, targets: string[], search = '') =>
+    activeNavTarget({ pathname, search }, targets)
+
+  it('picks the child over its parent, and the parent alone on its own page', () => {
+    const targets = ['/', '/acme', '/acme/stock']
+    expect(at('/acme/stock', targets)).toBe('/acme/stock')
+    expect(at('/acme/stock/42', targets)).toBe('/acme/stock')
+    expect(at('/acme', targets)).toBe('/acme')
+    expect(at('/acme/orders', targets)).toBe('/acme')
+  })
+
+  it('picks the deepest of three levels, whatever order they are listed in', () => {
+    const targets = ['/acme/stock/products', '/acme', '/acme/stock']
+    expect(at('/acme/stock/products/7', targets)).toBe('/acme/stock/products')
+    expect(at('/acme/stock/moves', targets)).toBe('/acme/stock')
+    expect(at('/acme/billing', targets)).toBe('/acme')
+  })
+
+  it('keeps sibling prefixes apart on the segment boundary', () => {
+    const targets = ['/acme', '/acme-labs', '/acme/stock', '/acme/stockroom']
+    expect(at('/acme-labs/x', targets)).toBe('/acme-labs')
+    expect(at('/acmeX', targets)).toBeUndefined()
+    expect(at('/acme/stockroom', targets)).toBe('/acme/stockroom')
+    expect(at('/acme/stocks', targets)).toBe('/acme')
+  })
+
+  it('keeps a lone parent active on its unlisted children, and "/" exact', () => {
+    expect(at('/agents/123', ['/', '/agents'])).toBe('/agents')
+    expect(at('/', ['/', '/agents'])).toBe('/')
+    expect(at('/nowhere', ['/', '/agents'])).toBeUndefined()
+  })
+
+  it('matches a query target only when its parameters are present, and prefers it', () => {
+    const targets = ['/settings', '/settings?tab=ai']
+    expect(at('/settings', targets, '?tab=ai&x=1')).toBe('/settings?tab=ai')
+    expect(at('/settings', targets, '?tab=people')).toBe('/settings')
+    expect(at('/settings', targets)).toBe('/settings')
+    expect(at('/settings', ['/settings?tab=ai'], '?tab=people')).toBeUndefined()
+  })
+})
+
 describe('SideNav', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -178,6 +221,64 @@ describe('SideNav', () => {
     })
     expect(screen.getByRole('link', { name: /Settings/ })).toHaveAttribute('data-active', 'true')
     expect(screen.getByRole('link', { name: /^Home/ })).toHaveAttribute('data-active', 'false')
+  })
+
+  // A unit's nested entries, split across a plugin-style group and a domain-style one: only the
+  // closest match lights, wherever it sits.
+  const nested: NavConfig = [
+    { items: [{ to: '/', label: 'Home', icon: HomeIcon }] },
+    {
+      label: 'Acme',
+      items: [
+        { to: '/acme', label: 'Acme', icon: HomeIcon },
+        { to: '/acme/stock', label: 'Stock', icon: HomeIcon },
+      ],
+    },
+    {
+      label: 'Catalogue',
+      items: [{ to: '/acme/stock/products', label: 'Products', icon: HomeIcon }],
+    },
+    { to: '/acme-labs', label: 'Labs', icon: HomeIcon },
+  ]
+
+  function activeLinks() {
+    return screen
+      .getAllByRole('link')
+      .filter(link => link.getAttribute('data-active') === 'true')
+      .map(link => link.textContent)
+  }
+
+  it.each([
+    ['/acme', ['Acme']],
+    ['/acme/orders', ['Acme']],
+    ['/acme/stock', ['Stock']],
+    ['/acme/stock/moves/3', ['Stock']],
+    ['/acme/stock/products/7', ['Products']],
+    ['/acme-labs', ['Labs']],
+    ['/acmeX', []],
+  ])('on %s marks only %j active', (route, expected) => {
+    vi.stubGlobal('fetch', stubHealthFetch())
+    renderWithProviders(<SideNav items={nested} />, { route, session: makeSession() })
+    expect(activeLinks()).toEqual(expected)
+    const current = screen
+      .getAllByRole('link')
+      .filter(link => link.getAttribute('aria-current') === 'page')
+    expect(current.map(link => link.textContent)).toEqual(expected)
+  })
+
+  it('marks the same single item active in the collapsed rail', () => {
+    localStorage.setItem('sideNavCollapsed', 'true')
+    try {
+      vi.stubGlobal('fetch', stubHealthFetch())
+      renderWithProviders(<SideNav items={nested} />, {
+        route: '/acme/stock/products',
+        session: makeSession(),
+      })
+      expect(screen.getByRole('link', { name: 'Products' })).toHaveAttribute('data-active', 'true')
+      expect(activeLinks()).toHaveLength(1)
+    } finally {
+      localStorage.removeItem('sideNavCollapsed')
+    }
   })
 
   it('renders the live badge, and a DOT on the icon when collapsed', async () => {

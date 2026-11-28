@@ -11,7 +11,7 @@ import {
   ShieldCheckIcon,
 } from '@heroicons/react/24/outline'
 import { type ComponentType, type ReactNode, useSyncExternalStore } from 'react'
-import { Link, NavLink, useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import type { PluginNavGroup } from '@/plugins/types'
 import { useAppInfo } from '@/ui/hooks/useAppInfo'
 import { useBooleanPreference } from '@/ui/hooks/useLocalStoragePreference'
@@ -153,10 +153,53 @@ export function filterNavConfig(
     .filter(item => (isNavGroup(item) ? item.items.length > 0 : canAccess(item.guard)))
 }
 
-/** `/` matches only itself; every other path matches itself and its descendants. */
+/**
+ * Whether `to` covers `pathname`: `/` matches only itself; every other path matches itself and its
+ * descendants, on a segment boundary (`/acme` covers `/acme/stock`, never `/acmeX`). A query in
+ * `to` is ignored here; `activeNavTarget` weighs it.
+ */
 export function isPathActive(pathname: string, to: string): boolean {
-  if (to === '/') return pathname === '/'
-  return pathname === to || pathname.startsWith(`${to}/`)
+  const path = navPath(to)
+  if (path === '/') return pathname === '/'
+  return pathname === path || pathname.startsWith(`${path}/`)
+}
+
+/** The path part of a nav target, without its query and any trailing slash. */
+function navPath(to: string): string {
+  const path = to.split('?')[0] || '/'
+  return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
+}
+
+/**
+ * The ONE target the side nav marks active for a location: of the targets that cover it, the one
+ * with the most path segments, then the most query parameters, first in the list on a tie. So with
+ * `/acme` and `/acme/stock` both listed only Stock lights on `/acme/stock/42`, while a lone
+ * `/agents` still lights on `/agents/123`. A target with a query (`/settings?tab=ai`) covers a
+ * location only when every one of its parameters is present with the same value.
+ */
+export function activeNavTarget(
+  location: { pathname: string; search?: string },
+  targets: readonly string[]
+): string | undefined {
+  const current = new URLSearchParams(location.search ?? '')
+  let best: { to: string; segments: number; params: number } | undefined
+  for (const to of targets) {
+    if (!isPathActive(location.pathname, to)) continue
+    const query = new URLSearchParams(to.split('?')[1] ?? '')
+    const wanted = [...query]
+    if (!wanted.every(([key, value]) => current.getAll(key).includes(value))) continue
+    const segments = navPath(to).split('/').filter(Boolean).length
+    const params = wanted.length
+    if (!best || segments > best.segments || (segments === best.segments && params > best.params)) {
+      best = { to, segments, params }
+    }
+  }
+  return best?.to
+}
+
+/** Every item the config renders, groups flattened, in order. */
+function navItems(config: NavConfig): NavItem[] {
+  return config.flatMap(item => (isNavGroup(item) ? item.items : [item]))
 }
 
 /** Close the mobile drawer after navigating (the desktop drawer is always open). */
@@ -208,7 +251,7 @@ export default function SideNav({
   footer,
   forceCollapsed,
 }: SideNavProps) {
-  const { pathname } = useLocation()
+  const location = useLocation()
   const canAccess = useNavGuard()
   const { name, version } = useAppInfo()
   const release = version && /^\d/.test(version) ? version : null
@@ -218,16 +261,26 @@ export default function SideNav({
   const isCollapsed = savedCollapsed || (forceCollapsed === true && isLg)
 
   const visible = filterNavConfig(items, canAccess)
+  // One item is active at a time, across every group: the closest match, so a unit's nested
+  // entries do not all light up together. Computed over the VISIBLE items only: a hidden child
+  // must not take the highlight from the parent the reader can see.
+  const activeTo = activeNavTarget(
+    location,
+    navItems(visible).map(i => i.to)
+  )
 
   const renderItem = (item: NavItem) => {
     const badge = badgeValueFor(item, badges)
     const warn = item.badgeTone === 'warning'
+    const active = item.to === activeTo
     return (
       <div key={item.to} className="relative group">
-        <NavLink
+        {/* A plain Link: NavLink would set aria-current on every prefix match by itself. */}
+        <Link
           to={item.to}
           onClick={closeMobileDrawer}
-          data-active={isPathActive(pathname, item.to)}
+          data-active={active}
+          aria-current={active ? 'page' : undefined}
           title={isCollapsed ? item.label : undefined}
           className={`nav-item flex items-center gap-2.5 ${
             isCollapsed ? 'justify-center px-3 py-2.5' : 'px-2.5 py-2'
@@ -260,7 +313,7 @@ export default function SideNav({
           {badge !== undefined && (
             <span className="sr-only">{warn ? `${badge} waiting for you` : `${badge} items`}</span>
           )}
-        </NavLink>
+        </Link>
         {isCollapsed && (
           <div className="hidden md:block absolute left-full ml-2 top-1/2 -translate-y-1/2 z-50 opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity">
             <div className="popover-surface px-3 py-2 text-sm whitespace-nowrap">

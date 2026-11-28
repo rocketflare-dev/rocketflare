@@ -296,7 +296,9 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   lazy PAGE.
 - **`nav` is a list of GROUPS** spliced by `composeNav(CORE_NAVIGATION, …)`: `before: '<label>'`
   inserts before that core group, no `before` lands above "Organisation", an unknown label appends;
-  `filterNavConfig` applies the same guards. `settingsTabs(ctx)` append after the kit's; a tab
+  `filterNavConfig` applies the same guards. Entries may nest (`/<id>`, `/<id>/stock`): one item
+  is active at a time, the visible one with the longest matching path (`activeNavTarget`), so a
+  parent lights only on pages no deeper entry covers. `settingsTabs(ctx)` append after the kit's; a tab
   (`PluginSettingsTab`) may carry a `guard` — the same `NavGuard`, checked by the host — so
   `{ feature: '<id>' }` hides it in an organisation without the feature, which `can` cannot
   (a plugin's grants hold in every organisation).

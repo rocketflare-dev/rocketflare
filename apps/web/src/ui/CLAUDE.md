@@ -37,7 +37,7 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   the `center` plugin header items, `headerEnd` = the `end` plugin header items +
   `NotificationsBell` + `UserMenu`, `sidebarFooter`; `PluginHeaderSlot` renders a placement's
   `UiPlugin.header` items, each guarded and isolated; `PluginHomeCards` renders `UiPlugin.homeCards` on Home the same way), `SideNav` (`CORE_NAVIGATION` composed with
-  plugin groups by `composeNav`, filtered by `filterNavConfig`), guards (`ProtectedRoute`,
+  plugin groups by `composeNav`, filtered by `filterNavConfig`; one item active, the closest match, `activeNavTarget`), guards (`ProtectedRoute`,
   `RequireGuard`, `AdminRoute`, `GlobalAdminRoute`), `permissions/` (`AbilityProvider` unpacks
   `session.permissions`; `IfCan`/`IfCannot`), realtime (`WebSocketProvider`, `WebSocketStatus`,
   `ConnectionBanner`), `shared/` (generic primitives + the visibility trio + `Provenance` /
