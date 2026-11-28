@@ -311,6 +311,8 @@ export interface ToolApproval {
   onReject: 'cancel_run' | 'tell_model'
   /** The call the person was shown (`spec.tool`). A go-ahead runs only a call that matches it. */
   approvedCall: { name: string; input: unknown } | null
+  /** Who answered — what the audit record names as the approver. Null for an expired ask. */
+  approvedByUserId?: string | null
 }
 
 /**
@@ -581,6 +583,12 @@ export interface ToolLoopJournal {
    * refuse a set above the agent's `maxAutonomy`. Absent (a replay, a test journal) = no check.
    */
   admit?: (tools: readonly Tool[], key: string) => void | Promise<void>
+  /**
+   * The runtime's audit seam: the loop's tools, each handler recording its calls in the audit
+   * record — so an agent's OWN tools are recorded, not only `ctx.tools`. A tool already wrapped
+   * comes back as it is. Absent (a replay's journal): nothing is recorded.
+   */
+  auditTools?: (tools: readonly Tool[]) => Tool[]
 }
 
 export interface ToolLoopRecord {
@@ -916,7 +924,10 @@ export async function runToolLoop(
   const policy = opts.policy
   const ceiling = opts.maxTurns ?? 8
   const maxTurns = policy?.maxTurns ? Math.min(ceiling, policy.maxTurns) : ceiling
-  const byName = new Map(opts.tools.map(t => [t.name, t]))
+  // The handlers that RUN go through the journal's audit seam; what the model is shown is unchanged.
+  const byName = new Map(
+    (opts.journal?.auditTools?.(opts.tools) ?? opts.tools).map(t => [t.name, t])
+  )
   // The loop's own `onEvent` owns its timeline; without one, the journal's default sink records
   // it — minus the terminal tool, whose "call" IS the answer the run's output already shows.
   const journalSink = opts.journal?.onEvent

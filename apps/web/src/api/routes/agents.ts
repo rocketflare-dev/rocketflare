@@ -116,8 +116,12 @@ import { pageWindow, paginated } from '../utils/routes/pagination'
 import { uuidParam, withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
 import { validate } from '../utils/routes/validate'
+import { agentsAuditRouter } from './agents-audit'
 
 export const agentsRouter = createRouter()
+
+// The audit record's export, in its own file (`agents-audit.ts`) under this mount's auth.
+agentsRouter.route('/audit', agentsAuditRouter)
 
 /**
  * A member may only see runs they requested; an admin of the run's unit (a tenant admin+, or a

@@ -21,6 +21,9 @@ export interface ApiClientOptions {
 
 export type QueryValue = string | number | boolean | undefined | null
 
+/** How long a streamed (NDJSON) response may take in all — a six-month export is large. */
+export const STREAM_TIMEOUT_MS = 30 * 60_000
+
 /** The verbs a route can answer, so a plugin command can call a PUT or PATCH route too. */
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -87,6 +90,12 @@ export interface ApiClient {
   del<T = unknown>(path: string, options?: RequestOptions<T>): Promise<T>
   /** A file's bytes, for a download route that does not answer JSON. Errors are the usual `CliApiError`. */
   getBytes(path: string): Promise<Uint8Array>
+  /**
+   * An NDJSON route's body, one line at a time as it arrives (`agents audit export`). The whole
+   * stream may take up to {@link STREAM_TIMEOUT_MS}; errors before the body are the usual
+   * `CliApiError`. Blank lines are skipped; each line is handed over unparsed.
+   */
+  getLines(path: string, options?: Pick<RequestOptions<never>, 'query'>): AsyncIterable<string>
   /**
    * Upload a file STRAIGHT to storage through an upload target (`avatars`, `uploads`,
    * `documents`, or a plugin's `<id>.<name>`): `POST /api/uploads`, `PUT` the bytes to the URL it
@@ -185,11 +194,20 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return { status: response.status, raw, data: parsed.data }
   }
 
-  async function sendRaw(method: 'GET' | 'POST', path: string, init: RequestInit) {
-    const url = buildUrl(serverUrl, path)
+  async function sendRaw(
+    method: 'GET' | 'POST',
+    path: string,
+    init: RequestInit,
+    raw: { query?: Record<string, QueryValue>; timeoutMs?: number } = {}
+  ) {
+    const url = buildUrl(serverUrl, path, raw.query)
     let response: Response
     try {
-      response = await fetchImpl(url, { ...init, method, signal: AbortSignal.timeout(timeoutMs) })
+      response = await fetchImpl(url, {
+        ...init,
+        method,
+        signal: AbortSignal.timeout(raw.timeoutMs ?? timeoutMs),
+      })
     } catch (cause) {
       throw new CliApiError({
         status: 0,
@@ -208,6 +226,29 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   return {
     serverUrl,
     request,
+    getLines: async function* (path, lineOptions) {
+      const response = await sendRaw(
+        'GET',
+        path,
+        { headers: authHeaders(options, 'application/x-ndjson') },
+        { query: lineOptions?.query, timeoutMs: STREAM_TIMEOUT_MS }
+      )
+      if (!response.body) return
+      const decoder = new TextDecoder()
+      let buffered = ''
+      for await (const chunk of response.body as AsyncIterable<Uint8Array>) {
+        buffered += decoder.decode(chunk, { stream: true })
+        let newline = buffered.indexOf('\n')
+        while (newline !== -1) {
+          const text = buffered.slice(0, newline).trim()
+          buffered = buffered.slice(newline + 1)
+          if (text) yield text
+          newline = buffered.indexOf('\n')
+        }
+      }
+      const rest = (buffered + decoder.decode()).trim()
+      if (rest) yield rest
+    },
     getBytes: async path => {
       const response = await sendRaw('GET', path, { headers: authHeaders(options, '*/*') })
       return new Uint8Array(await response.arrayBuffer())

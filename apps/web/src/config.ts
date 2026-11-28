@@ -159,6 +159,17 @@ const coreConfigSchema = z.object({
    * tool result), which is what a strict replay answers from. Runs, events and decisions are kept.
    */
   AGENT_TRANSCRIPT_RETENTION_DAYS: optionalPositiveInt(30),
+  /**
+   * Days the agent audit record (`audit_events`: each run, decision, tool call, approval and admin
+   * governance change) is kept — 190 by default, past the six months EU AI Act Art. 26(6) asks a
+   * deployer to keep logs. Separate from the transcript above, which goes much sooner.
+   */
+  AGENT_AUDIT_RETENTION_DAYS: optionalPositiveInt(190),
+  /**
+   * `true` keeps a tool call's ARGUMENTS in the audit record (secrets redacted). Off by default:
+   * the record holds a SHA-256 digest of them, which keeps personal data out of a six-month store.
+   */
+  AGENT_AUDIT_FULL_ARGS: optionalBoolean(false),
   /** Per-call `max_tokens` when a tenant config sets none; and the tool-loop turn cap. */
   AGENT_MAX_OUTPUT_TOKENS: optionalPositiveInt(16384),
   AGENT_MAX_TURNS: optionalPositiveInt(30),

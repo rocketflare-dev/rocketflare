@@ -20,6 +20,7 @@ import {
 } from '@rocketflare/shared/budgets'
 import { guardPermission } from '../middleware/permissions'
 import { recordActivity } from '../services/activity'
+import { recordAudit } from '../services/agents/audit'
 import { budgetOverview, removeBudgetOverride, setBudgetOverride } from '../services/budgets'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
@@ -43,7 +44,28 @@ budgetOverridesRouter.put(
     guardPermission(c, 'manage', 'AiConfig')
     const { scope, key } = c.req.valid('param')
     const values = c.req.valid('json')
-    const row = await setBudgetOverride(db, cfg, tenantId, { scope, key, values, userId: user.id })
+    // The change and its audit row commit together; the activity feed row may lag behind.
+    const row = await db.transaction(async tx => {
+      const saved = await setBudgetOverride(tx, cfg, tenantId, {
+        scope,
+        key,
+        values,
+        userId: user.id,
+      })
+      await recordAudit(tx, {
+        tenantId,
+        type: 'budget_override.set',
+        actorUserId: user.id,
+        ...(scope === 'domain' ? { domain: key } : { agentKey: key }),
+        data: {
+          scope,
+          key,
+          dailyCostUsd: saved.dailyCostUsd,
+          maxActiveRuns: saved.maxActiveRuns,
+        },
+      })
+      return saved
+    })
     defer(() =>
       recordActivity(db, {
         tenantId,
@@ -65,7 +87,16 @@ budgetOverridesRouter.delete(
     const { db, tenantId, user, defer } = withAuthAndDb(c)
     guardPermission(c, 'manage', 'AiConfig')
     const { scope, key } = c.req.valid('param')
-    await removeBudgetOverride(db, tenantId, scope, key)
+    await db.transaction(async tx => {
+      await removeBudgetOverride(tx, tenantId, scope, key)
+      await recordAudit(tx, {
+        tenantId,
+        type: 'budget_override.removed',
+        actorUserId: user.id,
+        ...(scope === 'domain' ? { domain: key } : { agentKey: key }),
+        data: { scope, key },
+      })
+    })
     defer(() =>
       recordActivity(db, {
         tenantId,

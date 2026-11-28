@@ -11,6 +11,8 @@ export interface Output {
   data(raw: unknown, human: () => string): void
   /** Print a human-only line (skipped under `--json`). */
   text(line: string): void
+  /** Write one line as it is, under `--json` too — a streamed NDJSON export. */
+  line(text: string): void
 }
 
 export interface OutputOptions {
@@ -27,6 +29,7 @@ export function createOutput(options: OutputOptions = {}): Output {
     text: line => {
       if (!json) write(`${line}\n`)
     },
+    line: text => write(`${text}\n`),
   }
 }
 

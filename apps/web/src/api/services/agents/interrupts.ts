@@ -33,6 +33,7 @@ import { type AgentRunInterruptRow, agentRunInterrupts } from '../../../db/schem
 import { type ToolApproval, toolInputSchema } from '../ai/agent-loop'
 import { markNotificationsReadByData } from '../notifications'
 import type { Realtime } from '../realtime'
+import { recordApprovals } from './audit'
 
 /** The notification type `notifyApprovers` writes for an ask. */
 export const ASK_NOTIFICATION_TYPE = 'agent_run_awaiting_input'
@@ -217,23 +218,28 @@ export async function resolveInterrupt(
   db: Database,
   input: ResolveInterruptInput
 ): Promise<AgentRunInterruptRow | null> {
-  const [row] = await db
-    .update(agentRunInterrupts)
-    .set({
-      status: input.status,
-      payload: input.payload ?? null,
-      resolvedAt: new Date(),
-      resolvedByUserId: input.resolvedByUserId,
-    })
-    .where(
-      and(
-        eq(agentRunInterrupts.id, input.interruptId),
-        eq(agentRunInterrupts.tenantId, input.tenantId),
-        eq(agentRunInterrupts.runId, input.runId),
-        eq(agentRunInterrupts.status, 'pending')
+  // The answer and its audit row commit together.
+  const row = await db.transaction(async tx => {
+    const [settled] = await tx
+      .update(agentRunInterrupts)
+      .set({
+        status: input.status,
+        payload: input.payload ?? null,
+        resolvedAt: new Date(),
+        resolvedByUserId: input.resolvedByUserId,
+      })
+      .where(
+        and(
+          eq(agentRunInterrupts.id, input.interruptId),
+          eq(agentRunInterrupts.tenantId, input.tenantId),
+          eq(agentRunInterrupts.runId, input.runId),
+          eq(agentRunInterrupts.status, 'pending')
+        )
       )
-    )
-    .returning()
+      .returning()
+    if (settled) await recordApprovals(tx, [settled])
+    return settled
+  })
   if (row) await clearAskNotifications(db, input.tenantId, [row.id], input.realtime)
   return row ?? null
 }
@@ -248,17 +254,21 @@ export async function expireInterrupts(
   runId: string,
   realtime?: Realtime
 ): Promise<AgentRunInterruptRow[]> {
-  const rows = await db
-    .update(agentRunInterrupts)
-    .set({ status: 'expired' })
-    .where(
-      and(
-        eq(agentRunInterrupts.tenantId, tenantId),
-        eq(agentRunInterrupts.runId, runId),
-        eq(agentRunInterrupts.status, 'pending')
+  const rows = await db.transaction(async tx => {
+    const expired = await tx
+      .update(agentRunInterrupts)
+      .set({ status: 'expired' })
+      .where(
+        and(
+          eq(agentRunInterrupts.tenantId, tenantId),
+          eq(agentRunInterrupts.runId, runId),
+          eq(agentRunInterrupts.status, 'pending')
+        )
       )
-    )
-    .returning()
+      .returning()
+    await recordApprovals(tx, expired)
+    return expired
+  })
   await clearAskNotifications(
     db,
     tenantId,
@@ -304,6 +314,7 @@ export async function approvalsForRun(
       ...(payload.editedInput !== undefined ? { input: payload.editedInput } : {}),
       ...(payload.note ? { note: payload.note } : {}),
       onReject: rejectionFor(row.spec),
+      approvedByUserId: row.resolvedByUserId,
     })
   }
   return approvals

@@ -697,6 +697,7 @@ describe('the plumbing underneath', () => {
       note: 'fixed the address',
       onReject: 'cancel_run',
       approvedCall: null,
+      approvedByUserId: user.id,
     })
     // A pending ask is not an answer.
     expect(approvals.has('call_c')).toBe(false)

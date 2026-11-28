@@ -36,6 +36,7 @@ import { decisionAttributes } from '../../observability/genai-attributes'
 import { hashToken } from '../../utils/core/hash'
 import { stableStringify } from '../../utils/core/stable-stringify'
 import type { ResolvedDecisions } from '../ai/resolve'
+import { recordDecision } from './audit'
 import type { RunMeter } from './budget'
 
 /** Most items one `sift` asks about — TypeSafe's per-request question budget, with headroom. */
@@ -137,6 +138,7 @@ export function createDecide(deps: DecideDeps): AgentDecide {
     return resolved
   }
 
+  const auditRun = { agentKey: deps.agentKey, actorUserId: deps.userId }
   return decideWithShapes(async (key: string, request: DecisionRequest): Promise<Decision> => {
     const parsed = decisionRequestSchema.parse(request)
     const hash = await questionsHash(parsed.questions)
@@ -145,6 +147,8 @@ export function createDecide(deps: DecideDeps): AgentDecide {
     const recorded = await findDecision(deps.db, deps.tenantId, deps.runId, key)
     if (recorded) {
       if (recorded.questionsHash !== hash) throw new DecisionKeyConflictError(key)
+      // A no-op once recorded; it writes the audit row an attempt that failed after the insert left.
+      await recordDecision(deps.db, recorded, auditRun)
       return traceStep(
         {
           name: `decide ${key}`,
@@ -194,6 +198,7 @@ export function createDecide(deps: DecideDeps): AgentDecide {
           questionsHash: hash,
           latencyMs,
         })
+        await recordDecision(deps.db, row, auditRun)
         // The chat fallback's calls are metered one by one inside the client (`resolve` wraps
         // it), failed answers included; only TypeSafe is recorded here, once per ask.
         if (method !== 'llm_self_report') {
