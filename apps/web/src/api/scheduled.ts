@@ -18,6 +18,7 @@ import {
   agentRuns,
   agentRunTurns,
   aiSpans,
+  auditEvents,
   pluginEvents,
   userSessions,
 } from '../db/schema'
@@ -149,6 +150,18 @@ export async function runPruneAgentTurns(db: Database, retentionDays: number, no
 }
 
 /**
+ * Drop audit events older than `AGENT_AUDIT_RETENTION_DAYS` (190). ONE statement across every
+ * tenant, like the span prune: the cutoff is answered from the `(tenant_id, at)` index, and one
+ * DELETE per tenant would cost a round trip each under `neon`. Nightly — the window is months, so
+ * an hourly prune would only wake an idle compute for nothing.
+ */
+export async function runPruneAuditEvents(db: Database, retentionDays: number, now = new Date()) {
+  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000)
+  const events = affected(await db.delete(auditEvents).where(lt(auditEvents.at, cutoff)))
+  return { events, cutoff: cutoff.toISOString() }
+}
+
+/**
  * An active run whose row has not changed for this long is checked against the runtime.
  * An idleness test, not the cadence: the hourly sweep checks every run idle this long by then.
  */
@@ -269,6 +282,15 @@ export const pruneAgentTurns: ScheduledTask = {
   },
 }
 
+/** Nightly retention for the agent audit record. */
+export const pruneAuditEvents: ScheduledTask = {
+  name: 'pruneAuditEvents',
+  async run({ db, config, logger }) {
+    const result = await runPruneAuditEvents(db, config.AGENT_AUDIT_RETENTION_DAYS)
+    logger.info(result, 'pruneAuditEvents: removed expired audit events')
+  },
+}
+
 /** Nightly retention for the local trace store. */
 export const pruneAiSpans: ScheduledTask = {
   name: 'pruneAiSpans',
@@ -328,6 +350,7 @@ const CORE_SCHEDULED_TASKS: Record<string, ScheduledTask[]> = {
     pruneAiSpans,
     pruneEvents,
     pruneAgentTurns,
+    pruneAuditEvents,
     pruneMcp,
     prunePendingUploadsTask,
   ],

@@ -4,10 +4,12 @@
  * errors to exit codes (0 ok · 1 error · 2 not logged in · 3 forbidden) and prints them. Global
  * `--server <url>` and `--json` apply to every command. The bin name comes from `package.json`.
  */
+import { AUDIT_EVENT_TYPES, type AuditEventType } from '@rocketflare/shared/ai/audit'
 import { Command, InvalidArgumentError } from 'commander'
 import { APP_COMMANDS } from './app'
 import { runActivityList } from './commands/activity'
 import { runAgentRunsList, runAgentsInspect, runAgentsList, runAgentsRun } from './commands/agents'
+import { runAuditExport, runAuditList } from './commands/agents-audit'
 import { runConfigGet, runConfigPath, runConfigSet } from './commands/config'
 import { runDocsIngest, runDocsList, runDocsRetry, runDocsSearch } from './commands/docs'
 import { runEvalsPromote } from './commands/evals'
@@ -207,6 +209,36 @@ agents
   .command('inspect <runId>')
   .description("a run's timeline: events, turns, effects, decisions, asks, children, spend")
   .action(action((ctx, cmd) => runAgentsInspect(ctx, cmd.args[0] ?? '')))
+
+const auditType = (value: string): AuditEventType => {
+  if (!(AUDIT_EVENT_TYPES as readonly string[]).includes(value)) {
+    throw new InvalidArgumentError(`--type must be one of ${AUDIT_EVENT_TYPES.join(', ')}`)
+  }
+  return value as AuditEventType
+}
+const agentsAudit = agents
+  .command('audit')
+  .description(
+    'the agent audit record: runs, decisions, tool calls, approvals, admin changes (admin+)'
+  )
+agentsAudit
+  .command('export')
+  .description('every matching event, oldest first, as NDJSON (stdout, or --out)')
+  .option('--from <date>', 'only events at or after this ISO date or time')
+  .option('--to <date>', 'only events at or before this ISO date or time')
+  .option('--type <type>', 'only one event type, e.g. tool.called', auditType)
+  .option('--run <runId>', "only one run's events")
+  .option('--out <file>', 'write the NDJSON to this file (mode 0600) instead of stdout')
+  .action(action((ctx, cmd) => runAuditExport(ctx, cmd.opts())))
+agentsAudit
+  .command('list')
+  .description('the newest events, newest first')
+  .option('--from <date>', 'only events at or after this ISO date or time')
+  .option('--to <date>', 'only events at or before this ISO date or time')
+  .option('--type <type>', 'only one event type, e.g. tool.called', auditType)
+  .option('--run <runId>', "only one run's events")
+  .option('--limit <n>', 'how many (default 50, max 10000)', positiveInt('--limit'))
+  .action(action((ctx, cmd) => runAuditList(ctx, cmd.opts())))
 
 const traces = program
   .command('traces')
