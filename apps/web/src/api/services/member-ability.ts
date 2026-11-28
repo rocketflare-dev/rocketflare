@@ -12,11 +12,17 @@ import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import { tenants, tenantUsers, users } from '../../db/schema'
-import { buildAbility, resolveFeatures } from '../../permissions'
+import {
+  buildAbility,
+  type DomainRoles,
+  resolveDomainRoles,
+  resolveFeatures,
+} from '../../permissions'
 import { isAdminLevel } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 import type { AccessScope } from './access-sql'
 import type { ToolRequester } from './agents/tools/search-knowledge'
+import { listUserDomainGrants } from './domain-grants'
 import { listFeatureFlagRows } from './features'
 import { listUserGroups } from './groups'
 
@@ -36,7 +42,12 @@ async function memberGrant(
   cfg: AppConfig,
   tenantId: string,
   userId: string
-): Promise<{ ability: AppAbility; role: MembershipRole; isGlobalAdmin: boolean } | null> {
+): Promise<{
+  ability: AppAbility
+  role: MembershipRole
+  isGlobalAdmin: boolean
+  domainRoles: DomainRoles
+} | null> {
   const [row] = await db
     .select({
       role: tenantUsers.role,
@@ -50,14 +61,22 @@ async function memberGrant(
     .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)))
     .limit(1)
   if (!row || row.blockedAt || row.status === 'suspended') return null
-  const features = await resolveFeatures(cfg, await listFeatureFlagRows(db, tenantId), {
-    tenantId,
-    userId,
-  })
+  const [flagRows, grants] = await Promise.all([
+    listFeatureFlagRows(db, tenantId),
+    listUserDomainGrants(db, tenantId, userId),
+  ])
+  const features = await resolveFeatures(cfg, flagRows, { tenantId, userId })
+  const domainRoles = resolveDomainRoles(row.role, grants)
   return {
-    ability: buildAbility({ role: row.role, isGlobalAdmin: row.isGlobalAdmin, features }),
+    ability: buildAbility({
+      role: row.role,
+      isGlobalAdmin: row.isGlobalAdmin,
+      features,
+      domainRoles,
+    }),
     role: row.role,
     isGlobalAdmin: row.isGlobalAdmin,
+    domainRoles,
   }
 }
 
@@ -102,6 +121,7 @@ export async function runRequester(
       role,
       isAdmin: isAdminLevel({ isGlobalAdmin: grant.isGlobalAdmin, tenantUser: { role } }),
       groups,
+      ...withDomainRoles(grant.domainRoles),
     },
   }
 }
@@ -113,5 +133,11 @@ export function authRequester(auth: AuthContext): ToolRequester {
     role: auth.tenantUser?.role ?? null,
     isAdmin: isAdminLevel(auth),
     groups: auth.groups,
+    ...withDomainRoles(auth.domainRoles),
   }
+}
+
+/** Only when a grant raised something: with none, the requester is exactly what it was before. */
+function withDomainRoles(domainRoles: DomainRoles): { domainRoles?: DomainRoles } {
+  return Object.keys(domainRoles).length > 0 ? { domainRoles } : {}
 }

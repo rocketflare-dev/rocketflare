@@ -196,6 +196,7 @@ export const GUARD_RULES = [
       'apps/web/src/api/routes/features.ts',
       'apps/web/src/api/routes/feedback.ts',
       'apps/web/src/api/routes/files.ts',
+      'apps/web/src/api/routes/domain-grants.ts',
       'apps/web/src/api/routes/groups.ts',
       'apps/web/src/api/routes/health.ts',
       'apps/web/src/api/routes/home.ts',

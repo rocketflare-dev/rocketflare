@@ -14,7 +14,7 @@ import { runEvalsPromote } from './commands/evals'
 import { runFactsReview, runFactsSettle } from './commands/facts'
 import { runFeaturesList } from './commands/features'
 import { runFeedbackList } from './commands/feedback'
-import { runGroupMembers, runGroupsList } from './commands/groups'
+import { runGroupGrants, runGroupMembers, runGroupsList } from './commands/groups'
 import { runKeysList } from './commands/keys'
 import { runLogin } from './commands/login'
 import { runLogout } from './commands/logout'
@@ -145,6 +145,10 @@ groups
   .command('members <groupId>')
   .description('list the people in one group')
   .action(action((ctx, cmd) => runGroupMembers(ctx, String(cmd.args[0] ?? ''))))
+groups
+  .command('grants')
+  .description('list which groups hold which role in which domain')
+  .action(action(runGroupGrants))
 
 const features = program
   .command('features')

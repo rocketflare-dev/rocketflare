@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { runActivityList } from '../src/commands/activity'
 import { runConfigGet, runConfigPath, runConfigSet } from '../src/commands/config'
-import { runGroupMembers, runGroupsList } from '../src/commands/groups'
+import { runGroupGrants, runGroupMembers, runGroupsList } from '../src/commands/groups'
 import { runKeysList } from '../src/commands/keys'
 import { runMembersList } from '../src/commands/members'
 import { runStatus } from '../src/commands/status'
@@ -95,6 +95,31 @@ describe('groups', () => {
     expect(text).toMatch(/Type\s+Group\s+People\s+Id/)
     expect(text).toContain('Finance')
     expect(text).toContain('Department')
+  })
+
+  it('grants lists which group holds which role in which domain', async () => {
+    const store = await loggedInStore()
+    const body = {
+      units: [{ id: 'example-hr', kind: 'domain', dependsOn: [] }],
+      items: [
+        {
+          domain: 'example-hr',
+          groupId: GROUP_ID,
+          groupName: 'Finance',
+          groupTypeName: 'Department',
+          role: 'admin',
+          createdAt: '2026-02-01T10:00:00.000Z',
+          updatedAt: '2026-02-01T10:00:00.000Z',
+        },
+      ],
+    }
+    const api = mockFetch({ '/api/domain-grants': () => jsonResponse(body) })
+    const { ctx, out } = await testContext({ store, fetch: api.fetch })
+    await runGroupGrants(ctx)
+    const text = out.content()
+    expect(text).toMatch(/Domain\s+Type\s+Group\s+Role/)
+    expect(text).toContain('example-hr')
+    expect(text).toContain('admin')
   })
 
   it('members lists the people in one group, and --json prints the raw body', async () => {

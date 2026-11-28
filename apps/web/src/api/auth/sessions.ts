@@ -1,8 +1,8 @@
 /**
  * DB-backed cookie sessions: the cookie holds a random token, the row holds its SHA-256.
  * `resolveSession` is the ONE query behind every cookie-authenticated request — session + user +
- * best membership + tenant + the membership's groups + pending access request through LATERAL
- * joins, so the auth middleware costs one round trip however far the Worker is from Postgres.
+ * best membership + tenant + the membership's groups and their domain grants + pending access
+ * request through LATERAL joins, so the auth middleware costs one round trip however far the Worker is from Postgres.
  * Sliding 30-day expiry, never past the session's own `max_expires_at` when it has one (an OIDC
  * sign-in under `OIDC_MANAGED_TENANCY`): `touchSession` extends at most hourly (SQL-throttled) and
  * is called through `waitUntil`, never awaited on the response path.
@@ -13,6 +13,7 @@ import type { MembershipRole, TenantStatus } from '@rocketflare/shared/tenants'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { type Database, rows } from '../../db/client'
 import { tenants, tenantUsers, type User, userSessions, users } from '../../db/schema'
+import type { HeldDomainGrant } from '../../permissions/domains'
 import { hashToken } from '../utils/core/hash'
 import { randomToken } from '../utils/core/ids'
 import { SESSION_TTL_MS } from './cookies'
@@ -64,6 +65,11 @@ export interface ResolvedMembership {
   tenant: { id: string; name: string; slug: string; status: TenantStatus }
   /** The groups this membership belongs to, in the ACTIVE tenant only. */
   groups: GroupRef[]
+  /**
+   * The domain grants those groups hold (`domain_grants`), read in the same round trip — the raw
+   * rows; `resolveDomainRoles` folds them into per-unit roles. Empty when the tenant has none.
+   */
+  domainGrants: HeldDomainGrant[]
 }
 
 export interface ResolvedSession {
@@ -104,29 +110,18 @@ interface SessionRow {
   tenant_slug: string | null
   tenant_status: TenantStatus | null
   groups: GroupRef[] | string | null
+  domain_grants: HeldDomainGrant[] | string | null
   flag_rows: FeatureFlagEvaluation[] | string | null
   access_request_status: 'pending' | 'approved' | 'rejected' | null
 }
 
 /** Both drivers hand jsonb back parsed; a driver that hands back text must not crash auth. */
-function parseGroups(value: GroupRef[] | string | null): GroupRef[] {
+function parseJsonArray<T>(value: T[] | string | null): T[] {
   if (Array.isArray(value)) return value
   if (typeof value !== 'string') return []
   try {
     const parsed: unknown = JSON.parse(value)
-    return Array.isArray(parsed) ? (parsed as GroupRef[]) : []
-  } catch {
-    return []
-  }
-}
-
-/** Same tolerance as `parseGroups`: a driver handing jsonb back as text must not break auth. */
-function parseFlagRows(value: FeatureFlagEvaluation[] | string | null): FeatureFlagEvaluation[] {
-  if (Array.isArray(value)) return value
-  if (typeof value !== 'string') return []
-  try {
-    const parsed: unknown = JSON.parse(value)
-    return Array.isArray(parsed) ? (parsed as FeatureFlagEvaluation[]) : []
+    return Array.isArray(parsed) ? (parsed as T[]) : []
   } catch {
     return []
   }
@@ -155,6 +150,7 @@ export async function resolveSession(db: Database, token: string): Promise<Resol
       t.slug                   AS tenant_slug,
       t.status                 AS tenant_status,
       g.groups                 AS groups,
+      dg.domain_grants         AS domain_grants,
       ff.flag_rows             AS flag_rows,
       ar.status                AS access_request_status
     FROM user_sessions us
@@ -178,6 +174,19 @@ export async function resolveSession(db: Database, token: string): Promise<Resol
       INNER JOIN group_types gt ON gt.id = gr.group_type_id
       WHERE gm.tenant_id = m.tenant_id AND gm.user_id = u.id
     ) g ON true
+    LEFT JOIN LATERAL (
+      -- Domain grants held through those groups: raw rows, folded into per-unit roles in
+      -- TypeScript (resolveDomainRoles). An organisation with none pays an empty index probe.
+      SELECT coalesce(
+               jsonb_agg(jsonb_build_object('domain', d.domain, 'role', d.role)
+                         ORDER BY d.domain, d.role),
+               '[]'::jsonb
+             ) AS domain_grants
+      FROM domain_grants d
+      INNER JOIN group_members dgm
+        ON dgm.group_id = d.group_id AND dgm.tenant_id = d.tenant_id
+      WHERE d.tenant_id = m.tenant_id AND dgm.user_id = u.id
+    ) dg ON true
     LEFT JOIN LATERAL (
       -- Feature flags. Joined here rather than fetched separately so the auth path stays ONE
       -- round trip, exactly as the groups lateral above does. It returns the stored STATE, not the
@@ -235,7 +244,8 @@ export async function resolveSession(db: Database, token: string): Promise<Resol
             slug: row.tenant_slug,
             status: row.tenant_status ?? 'active',
           },
-          groups: parseGroups(row.groups),
+          groups: parseJsonArray(row.groups),
+          domainGrants: parseJsonArray(row.domain_grants),
         }
       : null
   return {
@@ -247,7 +257,7 @@ export async function resolveSession(db: Database, token: string): Promise<Resol
     },
     user,
     membership,
-    flagRows: parseFlagRows(row.flag_rows),
+    flagRows: parseJsonArray(row.flag_rows),
     accessRequestStatus: row.access_request_status,
   }
 }

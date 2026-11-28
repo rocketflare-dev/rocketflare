@@ -17,6 +17,7 @@ import {
   type Subjects,
 } from '@rocketflare/shared/permissions'
 import { serverUnits } from '../units/server'
+import { type DomainRoles, unitRoleOf } from './domains'
 
 type Can = AbilityBuilder<AppAbility>['can']
 type Cannot = AbilityBuilder<AppAbility>['cannot']
@@ -26,6 +27,11 @@ export interface AbilityContext {
   role: Role | null
   isGlobalAdmin: boolean
   features: readonly string[]
+  /**
+   * Per-unit roles raised by domain grants (`./domains.ts`). Read ONLY for a unit's own `grants`;
+   * the core matrix always runs on `role`. Absent or `{}`: every unit runs on `role`, as before.
+   */
+  domainRoles?: DomainRoles
 }
 
 export type RoleGrant = (can: Can, cannot: Cannot, ctx: AbilityContext) => void
@@ -149,10 +155,19 @@ export function buildAbility(ctx: AbilityContext): AppAbility {
   const effective = getEffectiveRole(ctx)
   if (effective) {
     rolePermissions[effective](can, cannot, ctx)
-    // A plugin's rules run AFTER core's, over its OWN subjects. Additive only: CASL has
-    // no way to take a rule back except `cannot`, and a plugin that revoked a core grant would
-    // change what every role may do by being installed.
-    for (const plugin of serverUnits) plugin.grants?.[effective]?.(can, cannot, ctx)
+    // A unit's rules run AFTER core's, over its OWN subjects. Additive only: CASL has
+    // no way to take a rule back except `cannot`, and a unit that revoked a core grant would
+    // change what every role may do by being installed. Each unit runs on the person's role IN
+    // THAT UNIT — a domain grant may raise it there — so a grant reaches that unit's subjects and
+    // nothing else; the core matrix above never sees it.
+    for (const unit of serverUnits) {
+      const unitRole = ctx.isGlobalAdmin ? ctx.role : unitRoleOf(ctx.role, ctx.domainRoles, unit.id)
+      if (unitRole === ctx.role) {
+        unit.grants?.[effective]?.(can, cannot, ctx)
+      } else if (unitRole) {
+        unit.grants?.[unitRole]?.(can, cannot, { ...ctx, role: unitRole })
+      }
+    }
   }
   applyFeatureFlags(can, ctx.features)
   return build()

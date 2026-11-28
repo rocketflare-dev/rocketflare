@@ -11,6 +11,7 @@ import type { PinoLogger } from 'hono-pino'
 import type { AppConfig } from '../config'
 import type { Database } from '../db/client'
 import type { User } from '../db/schema'
+import type { DomainRoles } from '../permissions/domains'
 import type { Tracer } from './observability/tracer'
 
 declare global {
@@ -60,6 +61,13 @@ export interface AuthContext {
    * is a SQL predicate, never a CASL condition.
    */
   groups: GroupRef[]
+  /**
+   * The person's role per unit where a domain grant raised it above `tenantUser.role` (absent =
+   * the tenant role; `{}` with no grants). Read through `unitRoleOf` / `isAdminLevel(auth, unit)`.
+   * Only a unit's own subjects follow it (`buildAbility`); every core check stays on the tenant
+   * role. Never CASL-derived and never consulted for core subjects.
+   */
+  domainRoles: DomainRoles
 }
 
 /**
@@ -82,6 +90,12 @@ export interface AppVariables {
   tracer: Tracer
   /** Set by `authMiddleware`; absent on public routes. */
   auth?: AuthContext
+  /**
+   * The unit (plugin or app domain) whose mount is answering this request, stamped beside its
+   * `authMiddleware` in `api/index.ts`; absent on a core route. `requestCtx` reads it for
+   * `unitRole` / `isUnitAdmin`.
+   */
+  unitId?: string
   /**
    * Opt-in from ONE route: this response may be framed by a same-origin page
    * (`middleware/security-headers.ts` then relaxes `X-Frame-Options`/`frame-ancestors` for it

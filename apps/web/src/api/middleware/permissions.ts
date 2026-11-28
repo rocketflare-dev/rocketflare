@@ -6,6 +6,7 @@
  */
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
+import { type DomainRoles, unitRoleOf } from '../../permissions/domains'
 import type { AppContext, AuthContext } from '../types'
 import { ForbiddenError, UnauthorizedError } from '../utils/core/errors'
 
@@ -37,6 +38,8 @@ export function guardPermission(c: AppContext, action: Actions, subject: Subject
 export interface RoleView {
   isGlobalAdmin: boolean
   tenantUser: { role: MembershipRole } | null
+  /** Per-unit roles raised by domain grants (`AuthContext.domainRoles`); read only with a unit. */
+  domainRoles?: DomainRoles
 }
 
 /** `users.isGlobalAdmin` — the platform flag, independent of any tenant role. */
@@ -49,10 +52,16 @@ export function isOwnerLevel(session: RoleView): boolean {
   return isGlobalAdmin(session) || session.tenantUser?.role === 'owner'
 }
 
-/** May administer members / invitations / keys: owner, admin, support, or global admin. */
-export function isAdminLevel(session: RoleView): boolean {
+/**
+ * May administer members / invitations / keys: owner, admin, support, or global admin.
+ *
+ * With no `unit` this is the TENANT answer, and every existing caller keeps that meaning. With a
+ * unit id (an app domain or a plugin) it is the answer inside that unit: a domain grant may raise
+ * a member to admin there. `'core'` and an id no grant names answer as the tenant does.
+ */
+export function isAdminLevel(session: RoleView, unit?: string): boolean {
   if (isGlobalAdmin(session)) return true
-  const role = session.tenantUser?.role
+  const role = unitRoleOf(session.tenantUser?.role ?? null, session.domainRoles, unit)
   return role === 'owner' || role === 'admin' || role === 'support'
 }
 

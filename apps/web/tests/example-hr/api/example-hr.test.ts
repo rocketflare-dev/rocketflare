@@ -97,6 +97,44 @@ describe('leave requests', () => {
   })
 })
 
+describe('domain grants', () => {
+  it('lets a member of a group granted admin of example-hr decide, and only there', async () => {
+    const o = await org(true)
+    const { groupTypes, groups, groupMembers } = allTables()
+    const [type] = await db
+      .insert(groupTypes)
+      .values({ tenantId: o.tenantId, name: 'Department' })
+      .returning()
+    const [hrGroup] = await db
+      .insert(groups)
+      .values({ tenantId: o.tenantId, groupTypeId: type?.id ?? '', name: 'HR' })
+      .returning()
+    const groupId = hrGroup?.id ?? ''
+    await db.insert(groupMembers).values({ tenantId: o.tenantId, groupId, userId: o.memberId })
+    const asked = await post('/api/example-hr/leave-requests', o.owner, {
+      startsOn: today,
+      endsOn: today,
+    })
+    const { id } = await json<{ id: string }>(asked)
+    const path = `/api/example-hr/leave-requests/${id}/decision`
+    expect((await post(path, o.member, { decision: 'approve' })).status).toBe(403)
+
+    // A grant on the OTHER domain changes nothing here.
+    const grant = (domain: string) =>
+      request(
+        `/api/domain-grants/${domain}/${groupId}`,
+        { method: 'PUT', headers: o.owner },
+        { json: { role: 'admin' } }
+      )
+    expect((await grant('example-sales')).status).toBe(200)
+    expect((await post(path, o.member, { decision: 'approve' })).status).toBe(403)
+    expect((await grant('example-hr')).status).toBe(200)
+    expect((await post(path, o.member, { decision: 'approve' })).status).toBe(200)
+    // Still a member of the organisation: a core admin surface stays closed.
+    expect((await request('/api/groups', { headers: o.member })).status).toBe(403)
+  })
+})
+
 describe('whoIsOnLeave, the public door', () => {
   it('answers the caller’s tenant only, and refuses a caller who may not read leave', async () => {
     const reader = { db, tenantId: a.tenantId, can: () => true }

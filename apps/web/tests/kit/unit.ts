@@ -44,7 +44,7 @@ import { paginated } from '@/api/utils/routes/pagination'
 import { type AppConfig, loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import type { User } from '@/db/schema'
-import { buildAbility } from '@/permissions'
+import { buildAbility, type DomainRoles, unitRoleOf } from '@/permissions'
 import type { AccessScope } from '@/plugins/api'
 import { durableObject, nudgeEntity } from '@/plugins/api'
 import type { ToolCtx } from '@/plugins/api/ai'
@@ -103,6 +103,13 @@ export interface RequestCtxOptions extends BaseOptions {
   user?: User
   role?: MembershipRole | null
   isGlobalAdmin?: boolean
+  /**
+   * The unit whose route this is, and the person's roles raised by domain grants — what
+   * `ctx.unitRole` / `ctx.isUnitAdmin` and the unit's own `ctx.can` answer. Omitted: every unit
+   * runs on `role`, as an organisation with no grants does.
+   */
+  unitId?: string
+  domainRoles?: DomainRoles
   /** Flags ON for this organisation — what `ctx.hasFeature` reads, never the ability. */
   features?: readonly string[]
   /** Group memberships, for a visibility predicate. */
@@ -180,9 +187,14 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   const user = options.user ?? fakeUser(userId, isGlobalAdmin)
   const role = options.role === undefined ? 'owner' : options.role
   const features = options.features ?? []
-  const ability = buildAbility({ role, isGlobalAdmin, features })
-  const isAdmin = isGlobalAdmin || role === 'owner' || role === 'admin' || role === 'support'
+  const domainRoles = options.domainRoles ?? {}
+  const ability = buildAbility({ role, isGlobalAdmin, features, domainRoles })
+  const isAdminRole = (r: MembershipRole | null) =>
+    isGlobalAdmin || r === 'owner' || r === 'admin' || r === 'support'
+  const isAdmin = isAdminRole(role)
   const isOwner = isGlobalAdmin || role === 'owner'
+  const unitRole = unitRoleOf(role, domainRoles, options.unitId)
+  const isUnitAdmin = isAdminRole(unitRole)
 
   let framed = false
   const deferred: Array<() => Promise<unknown>> = []
@@ -211,6 +223,8 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     tenantId: options.tenantId,
     role,
     isAdmin,
+    unitRole,
+    isUnitAdmin,
     isOwner,
     isGlobalAdmin,
     features,
@@ -323,6 +337,8 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
       userId,
       role,
       isAdmin,
+      unitRole,
+      isUnitAdmin,
       features,
       scope,
       groups,

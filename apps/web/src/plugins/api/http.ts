@@ -53,6 +53,7 @@ import { pageWindow, paginated } from '../../api/utils/routes/pagination'
 import { uuidParam, withAuthAndDb } from '../../api/utils/routes/route-helpers'
 import { createRouter } from '../../api/utils/routes/router'
 import { validate } from '../../api/utils/routes/validate'
+import { unitRoleOf } from '../../permissions/domains'
 import { isAdminLevel, isGlobalAdmin, isOwnerLevel, type PluginAuth } from './auth'
 import { tenantEmitter } from './emit'
 import { durableObject, nudgeEntity } from './events'
@@ -257,6 +258,9 @@ export interface DetachedCtx extends PluginContext {
   userId: string
   role: PluginAuth['role']
   isAdmin: boolean
+  /** As on `RequestCtx`: the role inside the unit that built this snapshot. */
+  unitRole: PluginAuth['unitRole']
+  isUnitAdmin: boolean
   features: readonly string[]
   scope: AccessScope
   /** As on `RequestCtx` — a value, so it survives the request that resolved it. */
@@ -274,6 +278,11 @@ export function requestCtx(c: AppContext): RequestCtx {
   const route = withAuthAndDb(c)
   const { auth } = route
   let scope: AccessScope | undefined
+  // The unit whose mount is answering (stamped in `api/index.ts`); absent on a core route.
+  const unitId = c.get('unitId')
+  const role = auth.tenantUser?.role ?? null
+  const unitRole = unitRoleOf(role, auth.domainRoles, unitId)
+  const isUnitAdmin = isAdminLevel(auth, unitId)
 
   const ctx: RequestCtx = {
     db: route.db,
@@ -285,8 +294,10 @@ export function requestCtx(c: AppContext): RequestCtx {
     userId: route.user.id,
     apiKeyId: apiKeyIdOf(auth),
     tenantId: route.tenantId,
-    role: auth.tenantUser?.role ?? null,
+    role,
     isAdmin: isAdminLevel(auth),
+    unitRole,
+    isUnitAdmin,
     isOwner: isOwnerLevel(auth),
     isGlobalAdmin: isGlobalAdmin(auth),
     features: auth.features,
@@ -390,8 +401,10 @@ export function requestCtx(c: AppContext): RequestCtx {
       env: c.env,
       tenantId: route.tenantId,
       userId: route.user.id,
-      role: auth.tenantUser?.role ?? null,
+      role,
       isAdmin: isAdminLevel(auth),
+      unitRole,
+      isUnitAdmin,
       features: auth.features,
       scope: ctx.scope,
       groups: auth.groups,

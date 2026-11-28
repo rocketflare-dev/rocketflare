@@ -64,6 +64,8 @@ suites on vitest 4, §9 — never part of the gate).
   `manage`, member `read` with route-scoped writes. "Own row" is always a route predicate — **CASL
   conditions are used nowhere**. Deleting a tenant and changing `owner` need an explicit
   `role === 'owner'` check. The matrix lives in `apps/web/src/permissions/` (+ its `CLAUDE.md`).
+  Inside one unit a domain grant may raise a member to admin ("Domain grants" below); the tenant
+  role, and every core check, is unchanged by it.
 - **Admin area.** `/admin` + `/api/admin/*` behind `globalAdminMiddleware` is the only cross-tenant
   surface. A global admin with no membership can still reach it, so there is always someone to
   approve the first request. Entering a tenant creates a real `support` membership; it lasts only
@@ -126,6 +128,31 @@ suites on vitest 4, §9 — never part of the gate).
   grants over its own resources (`edit`, `publish`) and enforces them itself.
   Deleting a group that still grants something is 409 `group_in_use` (`?force=1` narrows).
   `access.changed` nudges the affected users.
+- **Domain grants: per-group roles inside one unit.** `domain_grants(tenant_id, domain, group_id,
+  role)` says "group X holds role R in unit D" (an app domain or a plugin, §20; `role` is
+  `member | admin`). The session query reads the grants the person's groups hold, beside the
+  groups, and `resolveDomainRoles` folds them into `AuthContext.domainRoles`: the units where the
+  best grant beats the tenant role (only `member` → `admin`; an owner, admin, support visitor or
+  global admin is never changed). An API key (its creator's groups), an MCP token and an agent
+  run's requester (`runRequester`) read the same rows per request. **Only the unit's own subjects
+  follow it**: `buildAbility` runs each unit's `grants` on the person's role in that unit and the
+  core matrix on the tenant role, so the one ability answers `can('manage', 'ExampleLeave')` as HR
+  admin and `can('manage', 'Group')` as a member. `isAdminLevel(auth)` and `ctx.isAdmin` keep the
+  TENANT meaning; `isAdminLevel(auth, unitId)`, `ctx.unitRole` and `ctx.isUnitAdmin` carry the
+  effective role (`RequestCtx` and `DetachedCtx` for the unit whose mount answers — `api/index.ts`
+  stamps it — and `ToolCtx` for the unit whose `tools(ctx)` builder runs). A unit that decides
+  unit-level power on `ctx.isAdmin` and wants grants to count switches to `ctx.isUnitAdmin`.
+  **A call into another unit's public function** (`public.ts`, a plugin's entry) is not gated by
+  the callee's grants — `dependsOn` is a declared data flow, checked at the caller's own door —
+  and the callee's subjects answer on the CALLEE's grant, because `ctx.can` holds every unit's
+  rules for this person; a public function decides its own powers with `ctx.can`, never
+  `ctx.isUnitAdmin` (which names the caller's unit). With no rows, every unit runs on the tenant
+  role and nothing changes. `/api/domain-grants` (`manage Group`): `GET` lists every grantable
+  unit with its `dependsOn` and every grant; `PUT /:domain/:groupId { role }` and `DELETE` set and
+  remove one (404 `unknown_domain` / `domain_grant_not_found`, 400 `unknown_group` for a group of
+  another tenant), recorded as `domain_grant.set|removed` and nudging the group's members with
+  `access.changed`. A grant goes with its group (FK cascade, fail-closed); one naming an
+  uninstalled unit is inert. `rocketflare groups grants` lists them.
 - **Tenants managed by the OIDC issuer (IdP-managed tenancy, `OIDC_MANAGED_TENANCY`, §2).**
   `tenants.external_org_id` (unique, NULL for every tenant the app made) ties a tenant to an org at
   the issuer, and `tenant_users.source` (`manual | idp`) says who manages a membership. The
@@ -153,7 +180,11 @@ suites on vitest 4, §9 — never part of the gate).
   rows in the same tenant work as ever.
 - **Isolation = predicates + inert RLS (D1)** — §4, `docs/RLS.md`.
 
-**Known gaps:** no IdP group sync (SCIM/SAML claims); no group hierarchy or per-group roles;
+**Known gaps:** no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
+inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility
+(`scope.bypass`) stay on the tenant role, and per-row or per-person app roles are the app's own;
+domain grants raise roles but do not yet restrict a domain to groups (no per-domain access, door
+gating or kill switch), and there is no grant screen (the API and CLI only);
 conversations, runs, prompts and non-Knowledge files have no visibility; agent-written documents
 are always `tenant`; no audit log beyond `activity_events`; no personal API keys (tenant keys only);
 no supported pattern for organisations that must share some facts (partners, franchises, shared
@@ -2982,7 +3013,11 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   domain, no import); a synchronous read or command → the other domain's `public.ts`, which takes
   the CALLER's context so the owner's rules apply, and only along a `dependsOn` edge; an agent
   needing both → one run, `ctx.tools` already holds every unit's tools for the requester. Calls
-  through `public.ts` are not gated by grants yet.
+  through `public.ts` are not gated by the callee's grants (the caller's door decided); inside
+  one, the callee's subjects answer on the callee's grant (§1, "Domain grants").
+- **Domain grants** (§1): a group granted `admin` of a unit runs that unit's own `grants` as an
+  admin; `ctx.isAdmin` stays the tenant role, `ctx.unitRole` / `ctx.isUnitAdmin` carry the
+  unit's.
 - **The boundary check** (`scripts/lib/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
   importing the kit outside the declared entries, another domain's internals, or a domain not in
@@ -3083,8 +3118,9 @@ plugins installed — nothing to check" when nothing fails, so use the config te
 The way back, a domain into a plugin, is the same steps reversed plus a `plugin.json` (§16,
 "authoring" in `/rf-plugin`); there is no command for either direction yet.
 
-**Known gaps:** no per-domain grants, roles or budgets — a domain's CASL grants are tenant roles,
-and "HR only" is `scope.bypass` (admin-level) until domain grants land; `public.ts` exports are not
+**Known gaps:** no per-domain budgets, access restriction or kill switch — a domain grant raises a
+role inside the unit but every unit is still open to the whole tenant, and row visibility ("HR
+only" knowledge) is still `scope.bypass` (tenant admin-level); `public.ts` exports are not
 read for shape (a module-state export is caught only in review); the table-use warning sees table
 OBJECTS imported across units, not raw SQL naming another unit's table; a domain's own migration
 is generated with the kit's (`pnpm db:generate`), so removing a domain leaves a drop migration to

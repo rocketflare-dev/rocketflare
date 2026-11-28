@@ -59,8 +59,25 @@ export interface PluginAuth {
   apiKeyId: string | null
   /** The active organisation — the ONLY tenant id a query may filter by. */
   tenantId: string
+  /** The TENANT role. Unchanged by any domain grant. */
   role: MembershipRole | null
+  /**
+   * Admin-level in the TENANT: owner, admin, support or a global admin. A domain grant never
+   * changes it, so code that decides unit-level power on it keeps its meaning when grants appear.
+   */
   isAdmin: boolean
+  /**
+   * The role inside the unit whose mount is answering — `role`, raised by a domain grant when
+   * one of the person's groups holds a higher one in this unit. `role` on a core route.
+   */
+  unitRole: MembershipRole | null
+  /**
+   * Admin-level inside this unit (`isAdminLevel(auth, unitId)`): `isAdmin`, or a group granted
+   * `admin` here. Switch a unit-level power check from `isAdmin` to this when grants should count.
+   * Inside ANOTHER unit's public function it still names the CALLER's unit: the callee decides
+   * its own powers with `ctx.can` on its own subjects, which already follow the callee's grant.
+   */
+  isUnitAdmin: boolean
   isOwner: boolean
   isGlobalAdmin: boolean
   /** Flags on for this organisation. Read with `hasFeature`, never through the ability. */

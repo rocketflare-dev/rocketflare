@@ -38,6 +38,16 @@ vocabulary in `packages/shared/src/permissions.ts`). Built once per request by t
   read `auth.features` / `session.features`. `applyFeatureFlags` stays for an app that wants
   permission-style entitlements, and nothing hiding a dark surface may use it
 
+## Domain grants (per-unit roles)
+
+`buildAbility({ …, domainRoles })` runs the core matrix on the TENANT role and each unit's
+`grants` on the person's role in that unit (`domains.ts`: `resolveDomainRoles(role, heldGrants)`
+— the best `domain_grants` row through any of their groups, only ever `member` → `admin`;
+`unitRoleOf` reads it, falling back to the tenant role). So a grant reaches only that unit's own
+subjects; no core cell of the matrix above moves, and with no grants `domainRoles` is `{}` and the
+ability is byte-identical. `isAdminLevel(auth)` stays the tenant answer; `isAdminLevel(auth, unitId)`
+is the unit's. Never a CASL condition: the roles are resolved before the ability is built.
+
 ## Usage
 
 Server: `guardPermission(c, 'manage', 'TenantMember')` throws 401/403; `can(c, …)` for branching.
