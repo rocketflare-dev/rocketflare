@@ -587,10 +587,12 @@ export interface DomainDefinition<S extends SharedPlugin = SharedPlugin>
   id: S['id']
   shared: S
   /**
-   * The domains this one reads from or writes through — a declared data flow, not a version. An
-   * import from another domain's `public.ts` needs its id here; a cycle fails the gate. Written as
-   * a literal array, like `tablePrefix` and `tables`: the boundary check reads all three from
-   * source.
+   * The domains and installed plugins this one reads from or writes through — a declared data
+   * flow, not a version. An import from another domain's `public.ts` needs its id here (the gate
+   * fails without it); an import of a plugin's published entries should name the plugin (a
+   * warning without it), so Settings → Domains shows the flow and turning the plugin off names
+   * this domain. A cycle, itself or an unknown id fails the gate. Written as a literal array, like
+   * `tablePrefix` and `tables`: the boundary check reads all three from source.
    */
   dependsOn?: readonly string[]
   /**

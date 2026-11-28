@@ -1,6 +1,7 @@
 /**
  * `scripts/lib/units.mjs` — the boundary check over plugins and domains — against fixture trees,
- * one fault each: an internal import across domains, an undeclared dependency, a cycle, direct
+ * one fault each: an internal import across domains, an undeclared dependency (a failure on a
+ * domain, a warning on a plugin), dependsOn naming a plugin, a cycle, direct
  * table use (a warning), id and table collisions between a plugin and a domain, the examples'
  * shared namespace, a plugin importing a domain and core importing one, and a public function not
  * wrapped in `definePublic` (a failure in a domain, a warning in a plugin). The check over THIS
@@ -121,10 +122,44 @@ describe('imports between domains', () => {
     ).toEqual([['a', 'b', 'c']])
   })
 
-  it('fails dependsOn naming itself, a stranger or a plugin', () => {
+  it('fails dependsOn naming itself or a stranger, and accepts an installed plugin', () => {
     const files = twoDomains('', ", dependsOn: ['sales', 'nobody', 'orders']")
     files['apps/web/src/plugins/orders/index.ts'] = 'export const ordersServer = {}\n'
-    expect(fails(unitFindings(repo(files)))).toEqual(['depends-on', 'depends-on', 'depends-on'])
+    const found = unitFindings(repo(files))
+    expect(fails(found)).toEqual(['depends-on', 'depends-on'])
+    expect(found.map(f => f.problem).join('\n')).toContain("'nobody', which is neither")
+    expect(found.map(f => f.problem).join('\n')).not.toContain("'orders'")
+  })
+
+  it('warns, and only warns, on a plugin import its dependsOn does not list', () => {
+    const withPlugin = (
+      extra: string,
+      imports = "import { listOrders } from '@/plugins/orders'"
+    ) => {
+      const files = twoDomains(imports, extra)
+      files['apps/web/src/plugins/orders/index.ts'] =
+        "import { definePublic } from '@/plugins/api'\n" +
+        "export const listOrders = definePublic('orders', async (caller: never) => [])\n"
+      files['apps/web/tests/sales/api/orders.test.ts'] = `${imports}\nexport {}\n`
+      return unitFindings(repo(files))
+    }
+    const undeclared = withPlugin('')
+    expect(fails(undeclared)).toEqual([])
+    // Once, for the source file: a domain's own tests importing the plugin are no data flow.
+    expect(undeclared.map(f => [f.severity, f.kind, f.file])).toEqual([
+      ['warn', 'undeclared-plugin-dependency', 'apps/web/src/sales/server/routes.ts'],
+    ])
+    expect(undeclared[0]?.fix).toContain("add 'orders' to dependsOn")
+    expect(withPlugin(", dependsOn: ['orders']")).toEqual([])
+  })
+
+  it('fails no cycle through a plugin, which declares no edges', () => {
+    const files = twoDomains(
+      "import { onLeave } from '@/hr/public'",
+      ", dependsOn: ['hr', 'orders']"
+    )
+    files['apps/web/src/plugins/orders/index.ts'] = 'export const ordersServer = {}\n'
+    expect(fails(unitFindings(repo(files)))).toEqual([])
   })
 
   it('warns, and only warns, on another domain’s table objects — imported or re-exported', () => {

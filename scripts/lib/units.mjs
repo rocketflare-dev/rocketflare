@@ -12,7 +12,8 @@
  *
  * - ids: a legal id, not reserved (`core`, `kit`, `app`, or a name the kit's own modules use in a
  *   unit root), and no plugin and domain sharing one;
- * - edges: `dependsOn` names domains that exist, never itself, and has no cycle;
+ * - edges: `dependsOn` names domains or installed plugins that exist, never itself, and has no
+ *   cycle; a domain importing a plugin it does not list is a `warn` (a `fail` for a domain);
  * - imports: a domain reaches the kit only through the declared entries, another domain only
  *   through its `public.ts` (or its shared contracts) and only along a declared edge, and a plugin
  *   only through its published entries; a plugin never imports a domain; kit core never imports a
@@ -538,25 +539,23 @@ export function identityFindings(repoRoot, units) {
       )
     }
   }
-  // Edges.
+  // Edges. A domain may depend on another domain or on an installed plugin; a plugin declares none
+  // (it never imports a domain, so no edge can close a cycle through one).
   const domains = units.filter(u => u.kind === 'domain')
   for (const u of domains) {
     for (const dep of u.dependsOn) {
       const target = units.find(x => x.id === dep)
-      if (dep === u.id || !target || target.kind !== 'domain') {
-        out.push(
-          finding('fail', u.id, 'depends-on', {
-            file: `apps/web/src/${u.id}/index.ts`,
-            problem:
-              dep === u.id
-                ? `lists itself in dependsOn`
-                : !target
-                  ? `dependsOn names '${dep}', which is not a domain of this app`
-                  : `dependsOn names the plugin '${dep}' — a plugin needs no edge; import its published entry`,
-            fix: 'dependsOn lists the other domains this one reads from or writes through',
-          })
-        )
-      }
+      if (dep !== u.id && target) continue
+      out.push(
+        finding('fail', u.id, 'depends-on', {
+          file: `apps/web/src/${u.id}/index.ts`,
+          problem:
+            dep === u.id
+              ? `lists itself in dependsOn`
+              : `dependsOn names '${dep}', which is neither a domain of this app nor an installed plugin`,
+          fix: 'dependsOn lists the other domains and plugins this one reads from or writes through',
+        })
+      )
     }
   }
   for (const cycle of dependencyCycles(domains)) {
@@ -762,7 +761,26 @@ export function importFindings(repoRoot, units, { coreFiles = null } = {}) {
               )
               continue
             }
-          } else if (owner.kind === 'plugin' && !isPluginPublishedEntry(normalised, owner.id)) {
+          } else if (
+            unit.kind === 'domain' &&
+            owner.kind === 'plugin' &&
+            !unit.dependsOn.includes(owner.id) &&
+            !file.startsWith('apps/web/tests/')
+          ) {
+            // A warning, not the domain rule's failure: copies made before a domain could name a
+            // plugin already import plugins from their domains, and an upgrade must not turn their
+            // gate red. Undeclared, the flow is missing from Settings → Domains, and turning the
+            // plugin off gives no warning about the domains that stop with it. A test importing a
+            // plugin is no data flow, so the domain's tests are exempt.
+            out.push(
+              finding('warn', unit.id, 'undeclared-plugin-dependency', {
+                ...where(file, imported.line),
+                problem: `imports '${imported.specifier}' from the plugin '${owner.id}', which its dependsOn does not list`,
+                fix: `add '${owner.id}' to dependsOn in apps/web/src/${unit.id}/index.ts, so the data flow shows in Settings → Domains and turning '${owner.id}' off names this domain (a warning for now; it will fail later)`,
+              })
+            )
+          }
+          if (owner.kind === 'plugin' && !isPluginPublishedEntry(normalised, owner.id)) {
             // Plugin → plugin internals are `tests/config/plugins.test.ts`'s finding; a domain
             // reaching into a plugin is this one's.
             if (unit.kind === 'domain') {

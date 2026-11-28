@@ -75,8 +75,10 @@ describe('Settings → Domains', () => {
       within(hr).getByText('Everyone keeps their organisation role in example-hr.')
     ).toBeInTheDocument()
     // Plugins are units too, and are listed with the domains.
-    expect(await panel('analytics')).toBeInTheDocument()
-    expect(screen.getByText('Plugin')).toBeInTheDocument()
+    const analytics = await panel('analytics')
+    expect(
+      within(analytics.closest('.surface-panel') as HTMLElement).getByText('Plugin')
+    ).toBeInTheDocument()
   })
 
   it('lists a unit’s grants by group with their role', async () => {
@@ -235,6 +237,44 @@ describe('Settings → Domains', () => {
         enabled: false,
       })
     )
+  })
+
+  it('treats a plugin a domain reads from like a domain: flows, the off warning, the diagram', async () => {
+    mount([], {
+      '/api/domain-grants': {
+        units: [
+          ...UNITS.filter(u => u.id !== 'example-sales'),
+          { id: 'example-sales', kind: 'domain', dependsOn: ['example-hr', 'analytics'] },
+        ],
+        items: [],
+      },
+    })
+    const analytics = await panel('analytics')
+    expect(within(analytics).getByText('example-sales reads from analytics.')).toBeInTheDocument()
+    expect(
+      within(await panel('example-sales')).getByText(
+        'example-sales reads from example-hr and analytics. Granting example-sales also exposes what it shows of example-hr and analytics.'
+      )
+    ).toBeInTheDocument()
+
+    // The diagram on top: tracing the plugin's chip highlights its panel below.
+    const chip = screen.getByRole('button', { name: 'analytics, plugin; read by example-sales' })
+    fireEvent.mouseEnter(chip)
+    expect(analytics.closest('.surface-panel')?.className).toContain('outline-2')
+    fireEvent.mouseLeave(chip)
+    expect(analytics.closest('.surface-panel')?.className).not.toContain('outline-2')
+
+    fireEvent.click(within(analytics).getByLabelText('On for this organisation'))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/example-sales reads from analytics/)).toBeInTheDocument()
+  })
+
+  it('draws no diagram when no unit reads from another', async () => {
+    mount([], {
+      '/api/domain-grants': { units: UNITS.map(u => ({ ...u, dependsOn: [] })), items: [] },
+    })
+    await panel('example-hr')
+    expect(screen.queryByText('Data flows')).not.toBeInTheDocument()
   })
 
   it('shows a unit that is off', async () => {
