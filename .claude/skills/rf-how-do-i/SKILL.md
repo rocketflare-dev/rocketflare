@@ -60,7 +60,8 @@ change is to the kit's
 OWN tables (`tenants`, `users`, `tenant_users`, `documents`…), to auth or tenancy, or to a
 cross-cutting middleware — the things a unit composes ON TOP of and must not redefine. A domain that needs another domain imports its
 `public.ts` and lists it in `dependsOn`, or handles its event; `example-hr/` and `example-sales/`
-show both.
+show both. A domain that reads from a plugin (its published entries or its tables) lists the
+plugin in `dependsOn` too.
 
 Two things to say out loud when the answer is "plugin", because they surprise people:
 
@@ -250,7 +251,9 @@ Two more when the answer to step 0 was "domain", both enforced by `tests/config/
 - **Another domain is reached through its `public.ts` only, and only along a `dependsOn` edge.**
   An import past `public.ts`, an edge not declared and a cycle each fail the gate. Using another
   unit's table objects directly passes with a warning; steer to the owner's public functions, so
-  its rules apply. Something that *happened* is an event instead, with no import at all.
+  its rules apply. Something that *happened* is an event instead, with no import at all. A plugin
+  the domain imports belongs in `dependsOn` as well: without it the gate only warns, but the flow
+  is missing from Settings → Domains and turning the plugin off does not name the domain.
 - **The tables sit in the domain's namespace** (`<first segment of the id>_`, or a declared
   `tablePrefix` / `tables` list), and no two units may define one name.
 

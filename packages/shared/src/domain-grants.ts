@@ -64,12 +64,12 @@ export const ROW_VISIBILITIES = ['tenant', 'groups'] as const
 export const rowVisibilitySchema = z.enum(ROW_VISIBILITIES)
 export type RowVisibility = z.infer<typeof rowVisibilitySchema>
 
-/** One installed unit a grant may name. `dependsOn` is a domain's declared data flow. */
+/** One installed unit a grant may name. `dependsOn` is a domain's declared data flow (a plugin's is empty). */
 export const domainUnitSchema = z.object({
   id: z.string(),
   kind: z.enum(['domain', 'plugin']),
   /**
-   * The domains this one reads from or writes through. Granting this unit also exposes what it
+   * The domains and plugins this one reads from or writes through. Granting this unit also exposes what it
    * chooses to show of these: calls through their public entries are not gated by grants.
    */
   dependsOn: z.array(z.string()),

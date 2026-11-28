@@ -156,8 +156,12 @@ suites on vitest 4, §9 — never part of the gate).
   (`?tab=domains`, `manage Group`, `ui/pages/settings/DomainAccess.tsx`) shows one panel per unit,
   domains and plugins alike: its grants by group (add, change role, remove, saved at once), and
   its `dependsOn` in words both ways ("example-sales reads from example-hr. Granting example-sales
-  also exposes what it shows of example-hr."), shown, never edited. With no grants it says everyone
-  keeps their organisation role. The query key `['groups', 'domain-grants']` sits under the groups
+  also exposes what it shows of example-hr."), shown, never edited — a plugin a domain names is an
+  edge like any other. Above the panels, when any unit reads from another, a diagram draws the same
+  flows (`DomainFlows.tsx`, laid out by `domain-flows.ts`: readers first, an arrow per edge, domains
+  filled and plugins outlined, an off unit dimmed and struck; tracing a chip highlights its flows
+  and its panel; the arrows are `aria-hidden`, the sentences stay the text). With no grants it says
+  everyone keeps their organisation role. The query key `['groups', 'domain-grants']` sits under the groups
   root, so group changes and `access.changed` refresh it.
 - **The unit a run or a thread belongs to.** `agent_runs.domain` is the unit that owns the agent
   (`unitOfAgent(key)`: the plugin's or domain's id, else `core`), stamped at enqueue and never
@@ -3128,7 +3132,8 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   `packages/shared/src/app.ts`, `apps/cli/src/app.ts` — split because the UI bundle, the shared
   package and the schema may not import the server half.
 - **`defineDomain({ id, shared, dependsOn?, tablePrefix?, tables?, …slots })`**: `dependsOn` lists
-  the other domains this one reads from or writes through — a declared data flow; `tablePrefix`
+  the other domains AND the installed plugins this one reads from or writes through — a declared
+  data flow (a plugin declares none, and never depends on a domain); `tablePrefix`
   (default: the id's first segment + `_`) or an exact `tables` list is its table namespace. All
   three are read from SOURCE by the boundary check, so they are literals. A domain may not declare
   `loginMethods`, `ssoPolicy`, `publicSites`, `apiPrefixes`, `agentTools`, `uploadPaths` or
@@ -3143,7 +3148,9 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   the CALLER's context so the owner's rules apply, and only along a `dependsOn` edge; an agent
   needing both → one run, `ctx.tools` already holds every unit's tools for the requester. Calls
   through `public.ts` are not gated by the callee's grants (the caller's door decided); inside
-  one, the callee's subjects answer on the callee's grant (§1, "Domain grants").
+  one, the callee's subjects answer on the callee's grant (§1, "Domain grants"). A domain that
+  reads from a PLUGIN (its published entries, or its tables) names it in `dependsOn` too, so the
+  flow shows in Settings → Domains and turning the plugin off warns that the domain stops with it.
 - **Domain grants** (§1): a group granted `admin` of a unit runs that unit's own `grants` as an
   admin; `ctx.isAdmin` stays the tenant role, `ctx.unitRole` / `ctx.isUnitAdmin` carry the
   unit's. A run is stamped with its agent's unit (`agent_runs.domain`) and an admin of that unit
@@ -3159,15 +3166,20 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   boundary check fails one that is not); a domain's cron task is `perTenantTask(name, fn)`, never
   called where the domain is off, or a plain task marked `allTenants: true` that skips
   `ctx.tenantsOff` itself (the config test fails one that is neither); a public mount's handler
-  calls `ctx.requireOn(tenantId)` once it has proved the organisation.
+  calls `ctx.requireOn(tenantId)` once it has proved the organisation. With a plugin off, a
+  domain's calls into the plugin's `definePublic` functions refuse the same way; a plugin export
+  that is NOT wrapped (the published plugins still have some — the boundary check warns on each)
+  cannot be gated and runs anyway, as does a direct read of the plugin's tables.
 - **The boundary check** (`scripts/lib/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
   importing the kit outside the declared entries, another domain's internals, or a domain not in
-  its `dependsOn`; a function a domain's `public.ts` exports that is not `definePublic(...)` —
+  its `dependsOn` (a PLUGIN it imports but does not list is a warning, not a failure: copies made
+  before `dependsOn` could name a plugin already import plugins from their domains, and an upgrade
+  must not turn their gate red — it will fail in a later release); a function a domain's `public.ts` exports that is not `definePublic(...)` —
   types, constants, classes and re-exports of the shared contracts are exempt, a re-exported name
   is followed to its declaration, and `export *` of a local module fails because it cannot be read
-  (on a plugin's server entry the same reading is a warning); a `dependsOn` cycle, self-edge,
-  unknown id or plugin target; a plugin importing a
+  (on a plugin's server entry the same reading is a warning); a `dependsOn` cycle, self-edge or
+  id that is neither a domain nor an installed plugin; a plugin importing a
   domain; kit core importing a domain except through the lists; a domain table outside its
   namespace; one table name defined by two units; any unit's table inside a domain's namespace —
   except between two of the kit's examples, which share `example_` on purpose (an example is
@@ -3234,7 +3246,8 @@ names it in `requires.plugins`, moves with it or first. Start from a clean branc
      also a domain's default, so declare nothing. Add `tablePrefix` only when they do not. When
      another unit's id shares that first segment (`crm-leads` and `crm-deals`), give each an exact
      `tables: [...]` list;
-   - **`dependsOn: ['<other>']`** for every domain whose `public.ts` it now imports;
+   - **`dependsOn: ['<other>']`** for every domain whose `public.ts` it now imports, and every
+     plugin whose published entries it imports;
    - a test that read a slot off an entry (`server.mounts[0]`, `ui.queryKeys`) now sees
      `ServerDomain` or `UiDomain`, where every slot is optional: write `server.mounts?.[0]` and
      `ui.queryKeys ?? {}`;
@@ -3255,6 +3268,7 @@ What the checks say when a step is missed:
 | an identity slot left in `defineDomain` | `pnpm typecheck` | TS2353 `'loginMethods' does not exist in type 'DomainDefinition<…>'` |
 | two units in one table namespace | boundary check | `defines the table <t>, inside the domain '<d>'s namespace ('<p>_') — give '<d>' an exact tables: [...] list` |
 | `dependsOn` | boundary check | `imports '@/<d>/public' from the domain '<d>', which its dependsOn does not list` |
+| `dependsOn` on a plugin (a warning) | boundary check | `imports '@/plugins/<p>' from the plugin '<p>', which its dependsOn does not list` |
 | a caller reaching past `public.ts` | boundary check | `imports '@/<d>/…', inside the domain '<d>' — reach '<d>' through '@/<d>/public'` |
 | a plugin still importing it | boundary check | `imports '…' from the app's domain '<d>'` |
 | a table name changed | `pnpm db:generate` | a rename prompt or a new migration: put the old name back |

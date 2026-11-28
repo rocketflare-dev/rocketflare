@@ -15,6 +15,9 @@
  * everyone. Turning off a unit others read from asks first and names them, because their calls
  * into it stop too.
  *
+ * At the top, `DomainFlows` draws the same flows as a diagram (readers first, an arrow per
+ * `dependsOn`); tracing a unit there highlights its panel here.
+ *
  * Each panel also shows the unit's BUDGET: what its runs and its own chat may spend per day and
  * how many of its runs may be active at once. The ceiling comes from code and the deployment; the
  * organisation may only lower it here (`/api/budget-overrides`, `manage AiConfig`).
@@ -54,6 +57,7 @@ import {
   useUpdateDomainSettings,
 } from '@/ui/hooks/useDomainGrants'
 import { useGroups } from '@/ui/hooks/useGroups'
+import { DomainFlows } from './DomainFlows'
 import { settingsTabPath } from './tabs'
 
 const ROLE_LABELS: Record<DomainGrantRole, string> = { member: 'Member', admin: 'Admin' }
@@ -61,6 +65,9 @@ const ACCESS_LABELS: Record<DomainAccess, string> = {
   tenant: 'Everyone in the organisation',
   groups: 'Only granted groups',
 }
+
+/** The element the diagram's chips take focus to. */
+const panelId = (id: string) => `domain-panel-${id}`
 
 /** "a", "a and b", "a, b and c". */
 function joinNames(names: readonly string[]): string {
@@ -72,6 +79,7 @@ export default function DomainAccessSettings() {
   const grants = useDomainGrants()
   const groups = useGroups()
   const budgets = useBudgetOverview()
+  const [traced, setTraced] = useState<string | null>(null)
 
   if (grants.isLoading) {
     return (
@@ -99,8 +107,22 @@ export default function DomainAccessSettings() {
     )
   }
 
+  const offUnits = new Set(settings.filter(s => !s.enabled).map(s => s.domain))
+  const goToPanel = (id: string) => {
+    const target = document.getElementById(panelId(id))
+    target?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    target?.focus({ preventScroll: true })
+  }
+
   return (
     <div className="space-y-4">
+      <DomainFlows
+        units={units}
+        offUnits={offUnits}
+        active={traced}
+        onActive={setTraced}
+        onSelect={goToPanel}
+      />
       <p className="max-w-prose text-sm text-secondary">
         {items.length === 0
           ? 'No group has a role in any domain yet, so everyone keeps their organisation role everywhere. '
@@ -126,6 +148,7 @@ export default function DomainAccessSettings() {
           groups={allGroups}
           groupsLoading={groups.isLoading}
           budget={budgets.data?.targets.find(t => t.scope === 'domain' && t.key === unit.id)}
+          traced={traced === unit.id}
         />
       ))}
     </div>
@@ -140,6 +163,7 @@ function UnitPanel({
   groups,
   groupsLoading,
   budget,
+  traced,
 }: {
   unit: DomainUnit
   units: readonly DomainUnit[]
@@ -148,12 +172,19 @@ function UnitPanel({
   groups: Group[]
   groupsLoading: boolean
   budget?: BudgetTarget
+  /** The unit's chip is hovered or focused in the diagram above. */
+  traced: boolean
 }) {
   const readBy = units.filter(u => u.dependsOn.includes(unit.id)).map(u => u.id)
   const kind = unit.kind === 'domain' ? 'App domain' : 'Plugin'
   return (
-    <SectionPanel flush title={unit.id} description={settings.enabled ? kind : `${kind} · Off`}>
-      <section aria-label={`${unit.id} access`}>
+    <SectionPanel
+      flush
+      title={unit.id}
+      description={settings.enabled ? kind : `${kind} · Off`}
+      className={traced ? 'outline-2 outline-offset-2 outline-[var(--focus-ring)]' : ''}
+    >
+      <section id={panelId(unit.id)} tabIndex={-1} aria-label={`${unit.id} access`}>
         <UnitControls unit={settings} readBy={readBy} />
         {(unit.dependsOn.length > 0 || readBy.length > 0) && (
           <ul className="space-y-1 px-5 pb-3 text-sm" aria-label={`${unit.id} data flows`}>

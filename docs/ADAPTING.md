@@ -191,7 +191,7 @@ redefine. Domains and plugins are both **units**: the same slots, the same names
 prefixed from the id, `<id>.x` jobs and events, `/api/<id>`, `<id>:…` query keys) and one boundary
 check, `scripts/lib/units.mjs`, run by `tests/config/units.test.ts` and `pnpm plugin check`. A
 domain reaches another through that domain's `public.ts` along a `dependsOn` edge, or by handling
-its event. An app-owned plugin you built before domains existed can stay a plugin;
+its event; a plugin it reads from is named in `dependsOn` too. An app-owned plugin you built before domains existed can stay a plugin;
 `docs/CONCEPTS.md` §20 has the recipe that moves it.
 
 The layer walk is the same whichever it is; what changes is where the line goes. The contract comes

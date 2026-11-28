@@ -4,7 +4,8 @@
  *
  * - **from source** (`scripts/lib/units.mjs`, the same findings `pnpm plugin check` prints): ids,
  *   `dependsOn` edges and cycles, table namespaces and collisions, and the import walk. A `fail`
- *   fails here; a `warn` (another unit's table used directly) is printed and passes.
+ *   fails here; a `warn` (another unit's table used directly, a plugin import `dependsOn` does not
+ *   list) is printed and passes.
  * - **from the evaluated lists** (`units/server.ts`, `units/ui.ts`, `@rocketflare/shared/units`):
  *   the namespaces only a module can answer — job types, events, routes, query keys, agent and
  *   prompt keys — strict for every unit and never shared between two, plugins and domains alike.

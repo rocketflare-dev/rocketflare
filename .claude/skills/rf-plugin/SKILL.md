@@ -232,7 +232,10 @@ tables are not a stable state — the `db:generate` above is part of the removal
 also prints what to deprovision as HUMAN steps: provisioning creates a plugin's Cloudflare resources but
 never deletes one, and `pnpm remove` on a dependency is printed rather than run. It removes the
 plugin's Claude Code hooks, and lists under **Left in place** the host files it seeded — relay that
-list; they are the person's to delete or keep.
+list; they are the person's to delete or keep. A domain of the app that lists the plugin in its
+`dependsOn` (it reads from the plugin) breaks with it: before applying, grep `apps/web/src/*/index.ts`
+for the id, tell the person which domains read from it, and take the edge and the imports out
+first — the boundary check fails a `dependsOn` naming a unit that is not installed.
 
 **Moving an app-owned plugin into a domain is not a removal.** Follow the adoption recipe in
 `docs/CONCEPTS.md` §20: copy

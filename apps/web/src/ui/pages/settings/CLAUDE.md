@@ -52,7 +52,14 @@ Installed plugins append tabs LAST via `settingsTabs(ctx)`; a plugin tab's own `
 - `GET /api/domain-grants` is the whole truth: the units (domains and plugins, with `dependsOn`)
   and every grant. One panel per unit: its grants (role select PUTs at once, the bin DELETEs), an
   add form offering only groups without a grant there, and the data flows in words both ways
-  (`dependsOn`, and which units read from this one). Flows are shown, never edited or gated.
+  (`dependsOn`, and which units read from this one; a domain's edge may point at a plugin). Flows
+  are shown, never edited or gated.
+- Above the panels, `DomainFlows.tsx` draws the same flows when there is at least one edge:
+  `domain-flows.ts` (pure, tested) puts readers first and orders each layer by its readers; the
+  layers are flex boxes (columns in a wide panel, rows under `@xl`) and the arrows an
+  `aria-hidden` SVG drawn from the chips' measured boxes. Domain chips `tone-primary`, plugin
+  chips dashed; off dimmed and struck. Hover/focus traces a chip and outlines its panel; click
+  focuses the panel. No graph library — keep it that way.
 - Each panel also holds the unit's two organisation-wide controls from `settings` (one per unit):
   "Who can open it" (`tenant` / `groups`, the declared default marked) and the kill switch, both
   `PATCH /api/domain-grants/:domain` at once, refetching the grants and the session. Turning off a
