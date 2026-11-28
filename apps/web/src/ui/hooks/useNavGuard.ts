@@ -26,6 +26,13 @@ export type NavGuard =
    */
   | { feature: string }
   /**
+   * A unit (app domain or plugin) the reader may open here: satisfied by `session.domains`, never
+   * by the ability — so a global admin's `manage all` does not open a unit restricted to groups or
+   * turned off. The unit list ANDs it into every door a unit's UI offers (`units/ui.ts`); a unit
+   * page need not write it. An older server's session without `domains` opens every unit.
+   */
+  | { domain: string }
+  /**
    * Every guard must pass (AND). This is how a surface behind a feature flag is expressed —
    * `[{ feature: 'reports' }, { action: 'read', subject: 'Report' }]` — so the flag and the
    * permission stay two separate, readable facts instead of one conflated subject. An empty list is
@@ -45,6 +52,7 @@ export function useNavGuard(): (guard: NavGuard | undefined) => boolean {
 
   const hasTenant = tenant !== null
   const features = session?.features ?? []
+  const domains = session?.domains
 
   return useCallback(
     function check(guard: NavGuard | undefined): boolean {
@@ -52,6 +60,9 @@ export function useNavGuard(): (guard: NavGuard | undefined) => boolean {
       if (isGuardList(guard)) return guard.every(check)
       // Before the tenant check: a feature that is off is off for everyone, membership or not.
       if (typeof guard === 'object' && 'feature' in guard) return features.includes(guard.feature)
+      if (typeof guard === 'object' && 'domain' in guard) {
+        return hasTenant && (domains === undefined || domains.includes(guard.domain))
+      }
       if (guard === 'globalAdmin') return isGlobalAdmin
       // Without an organisation only the cross-tenant admin area is openable — a global admin's
       // `manage all` would otherwise light up every tenant page, each bouncing to `noTenantRoute`
@@ -60,6 +71,6 @@ export function useNavGuard(): (guard: NavGuard | undefined) => boolean {
       if (guard === 'admin') return isGlobalAdmin || (role !== null && ADMIN_ROLES.has(role))
       return ability.can(guard.action as Actions, guard.subject as Subjects)
     },
-    [ability, features, hasTenant, isGlobalAdmin, role]
+    [ability, domains, features, hasTenant, isGlobalAdmin, role]
   )
 }

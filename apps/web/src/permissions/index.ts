@@ -22,9 +22,14 @@ export {
   unpackRules,
 } from './abilities'
 export {
+  accessModeOf,
   type DomainRoles,
   type HeldDomainGrant,
+  type OpenDomains,
   resolveDomainRoles,
+  resolveOpenDomains,
+  type StoredDomainSetting,
+  type UnitAccessDefault,
   unitRoleOf,
 } from './domains'
 export { type FeatureSubjectContext, hasFeature, resolveFeatures } from './features'

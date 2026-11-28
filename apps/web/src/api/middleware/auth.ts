@@ -27,6 +27,7 @@ import {
   type HeldDomainGrant,
   resolveDomainRoles,
   resolveFeatures,
+  type StoredDomainSetting,
 } from '../../permissions'
 import { API_KEY_SESSION_PREFIX, isApiKeySession } from '../auth/api-key-session'
 import { touchApiKeyUsage, validateApiKey } from '../auth/api-keys'
@@ -39,11 +40,17 @@ import {
   updateSelectedTenant,
 } from '../auth/sessions'
 import { listUserDomainGrants } from '../services/domain-grants'
+import {
+  DomainUnavailableError,
+  listDomainSettings,
+  openDomainsFor,
+} from '../services/domain-settings'
 import { listFeatureFlagRows } from '../services/features'
 import { listUserGroups } from '../services/groups'
 import type { AppContext, AppEnv, AuthContext } from '../types'
 import { ForbiddenError, UnauthorizedError } from '../utils/core/errors'
 import { deferOrAwait } from './database'
+import { isAdminLevel } from './permissions'
 
 export { API_KEY_SESSION_PREFIX, isApiKeySession }
 
@@ -98,6 +105,15 @@ export async function resolveCookieAuth(
     userId: user.id,
   })
   const domainRoles = resolveDomainRoles(membership?.role ?? null, membership?.domainGrants ?? [])
+  const open = openDomainsFor({
+    tenantRole: membership?.role ?? null,
+    bypass: isAdminLevel({
+      isGlobalAdmin: user.isGlobalAdmin,
+      tenantUser: membership ? { role: membership.role } : null,
+    }),
+    grants: membership?.domainGrants ?? [],
+    settings: membership?.domainSettings ?? [],
+  })
 
   return {
     user,
@@ -117,6 +133,8 @@ export async function resolveCookieAuth(
     features,
     groups: membership?.groups ?? [],
     domainRoles,
+    domains: open.domains,
+    grantedDomains: open.granted,
     accessRequestStatus,
   }
 }
@@ -139,10 +157,11 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
   fireAndForget(c, () => touchTenantAccess(db, result.tenant.id), 'touch tenant access')
   // The cookie path gets both of these out of `resolveSession`'s one query; a Bearer request has no
   // session row to join onto, so it pays two small reads — run together rather than in sequence.
-  const [groups, flagRows, domainGrants] = await Promise.all([
+  const [groups, flagRows, domainGrants, domainSettings] = await Promise.all([
     listUserGroups(db, result.tenant.id, result.user.id),
     listFeatureFlagRows(db, result.tenant.id),
     listUserDomainGrants(db, result.tenant.id, result.user.id),
+    listDomainSettings(db, result.tenant.id),
   ])
   // A tenant key carries its CREATOR's groups, re-read on every request: removing someone
   // from a group narrows their keys on the next call, with nothing to revoke. Feature flags and
@@ -155,6 +174,7 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
     groups,
     flagRows,
     domainGrants,
+    domainSettings,
     sessionId: `${API_KEY_SESSION_PREFIX}${result.key.id}`,
     isGlobalAdmin: result.user.isGlobalAdmin,
   })
@@ -168,6 +188,8 @@ export interface TenantAuthInput {
   flagRows: readonly FeatureFlagEvaluation[]
   /** The domain grants `groups` hold (`listUserDomainGrants`) — `[]` when the tenant has none. */
   domainGrants: readonly HeldDomainGrant[]
+  /** The tenant's `domain_settings` rows (`listDomainSettings`) — `[]` when it has none. */
+  domainSettings: readonly StoredDomainSetting[]
   /** What `AuthContext.session.id` reads — a credential without a session row names itself. */
   sessionId: string
   /** The person's platform flag — or `false` for a credential that must act as the member only. */
@@ -188,6 +210,12 @@ export async function tenantAuthContext(
     userId: input.user.id,
   })
   const domainRoles = resolveDomainRoles(input.role, input.domainGrants)
+  const open = openDomainsFor({
+    tenantRole: input.role,
+    bypass: isAdminLevel({ isGlobalAdmin: input.isGlobalAdmin, tenantUser: { role: input.role } }),
+    grants: input.domainGrants,
+    settings: input.domainSettings,
+  })
   return {
     user: input.user,
     tenantId: input.tenant.id,
@@ -204,6 +232,8 @@ export async function tenantAuthContext(
     features,
     groups: input.groups,
     domainRoles,
+    domains: open.domains,
+    grantedDomains: open.granted,
     accessRequestStatus: null,
   }
 }
@@ -248,6 +278,20 @@ export const globalAdminMiddleware = createMiddleware<AppEnv>(async (c, next) =>
 export function unitMiddleware(unitId: string) {
   return createMiddleware<AppEnv>(async (c, next) => {
     c.set('unitId', unitId)
+    await next()
+  })
+}
+
+/**
+ * A unit's door, after its `authMiddleware` and stamp: 404 `domain_unavailable` unless the person
+ * may open the unit here (`auth.domains`) — restricted to groups they are not in, or turned off for
+ * the organisation. A session with no organisation passes, so the route answers `no_tenant` as
+ * before. With no domain settings every unit is in `auth.domains` and nothing changes.
+ */
+export function unitDoorMiddleware(unitId: string) {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    const auth = c.get('auth')
+    if (auth?.tenantId && !auth.domains.includes(unitId)) throw new DomainUnavailableError(unitId)
     await next()
   })
 }

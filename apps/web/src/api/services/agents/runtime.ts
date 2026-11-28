@@ -51,6 +51,7 @@ import { AiError, describeAiError, redactSecrets } from '../ai/errors'
 import { DECISIONS_FALLBACK_PROMPT_KEY, resolveChat, resolveDecisions } from '../ai/resolve'
 import type { AiEnv } from '../ai/types'
 import { chainRunBudget, resolveBudgetChain } from '../budgets'
+import { isUnitOff, unitsOff } from '../domain-switch'
 import { runRequester } from '../member-ability'
 import { type RegistryPromptKey, resolvePrompt } from '../prompts'
 import type { HubEnv, Realtime } from '../realtime'
@@ -327,6 +328,14 @@ export async function executeRun(
       await emit({ type: 'status', data: { status: 'cancelled', reason: 'tenant_suspended' } })
       return { runId, status: 'cancelled' }
     }
+    // The same for a run whose unit was turned off for the organisation since it was queued, or
+    // while it was parked: off means the unit's code does not run, so the run settles here.
+    if (await isUnitOff(db, tenantId, run.domain)) {
+      await cancelRun(db, tenantId, runId)
+      await expireInterrupts(db, tenantId, runId, realtime)
+      await emit({ type: 'status', data: { status: 'cancelled', reason: 'domain_unavailable' } })
+      return { runId, status: 'cancelled' }
+    }
     await checkCancelled()
     // Before anything is asked: a run that recorded another `meta.version` meets the agent's
     // `onVersionChange` here, and `fail` / `rerun` settle it without running the agent.
@@ -424,7 +433,10 @@ export async function executeRun(
             env,
             scope: toolScope,
             can: requester.can,
-            ...(requester.requester && { requester: requester.requester }),
+            ...(requester.requester
+              ? { requester: requester.requester }
+              : // Nobody's doors to ask for a system run: only the units turned off stay out.
+                { unitsOff: await unitsOff(db, tenantId) }),
             // Recomputed every attempt, so a resumed run keeps them. Only a person's own input.
             requesterUrls: requesterUrlsForRun(run, input),
           }),

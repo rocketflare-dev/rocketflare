@@ -96,6 +96,7 @@ async function resolveThread(
         provider,
         model,
         domain: CORE_UNIT_ID,
+        visibility: 'tenant',
       })
       .returning()
     if (!row) throw new Error('conversations: insert returned no row')

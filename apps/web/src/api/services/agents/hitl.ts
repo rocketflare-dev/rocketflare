@@ -15,12 +15,14 @@
  * answered) and wakes the run, exactly as if a person had said no. Never approve-by-default.
  */
 import type { AgentHitl } from '@rocketflare/shared/ai/agents'
+import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import {
   type AgentRunInterruptRow,
   agentRunInterrupts,
+  domainGrants,
   groupMembers,
   tenantUsers,
 } from '../../../db/schema'
@@ -86,29 +88,65 @@ async function tenantAdmins(db: Database, tenantId: string): Promise<string[]> {
 }
 
 /**
- * Who is told about an ask: its assignees when it names any (falling back to the tenant's admins
+ * The run's admins: the tenant's owners and admins, and — for a run of a unit — the members of
+ * groups granted `admin` of that unit, who may answer its asks and see its runs. With no domain
+ * grants this is exactly `tenantAdmins`.
+ */
+async function runAdmins(
+  db: Database,
+  run: { tenantId: string; domain?: string }
+): Promise<string[]> {
+  const admins = await tenantAdmins(db, run.tenantId)
+  if (!run.domain || run.domain === CORE_UNIT_ID) return admins
+  const granted = await db
+    .selectDistinct({ userId: groupMembers.userId })
+    .from(domainGrants)
+    .innerJoin(
+      groupMembers,
+      and(
+        eq(groupMembers.groupId, domainGrants.groupId),
+        eq(groupMembers.tenantId, domainGrants.tenantId)
+      )
+    )
+    .innerJoin(
+      tenantUsers,
+      and(eq(tenantUsers.userId, groupMembers.userId), eq(tenantUsers.tenantId, run.tenantId))
+    )
+    .where(
+      and(
+        eq(domainGrants.tenantId, run.tenantId),
+        eq(domainGrants.domain, run.domain),
+        eq(domainGrants.role, 'admin')
+      )
+    )
+  return [...new Set([...admins, ...granted.map(g => g.userId)])]
+}
+
+/**
+ * Who is told about an ask: its assignees when it names any (falling back to the run's admins
  * when none of them is still a member), else the requester under `approvers: 'requester'`, else
- * the admins. **A parked run nobody is told about is a hung agent**, so no branch returns nobody
- * while the tenant has an admin.
+ * the run's admins — the tenant's, and an admin of the run's unit through a domain grant. **A
+ * parked run nobody is told about is a hung agent**, so no branch returns nobody while the tenant
+ * has an admin.
  */
 export async function recipientsFor(
   db: Database,
-  run: { tenantId: string; requestedByUserId: string | null },
+  run: { tenantId: string; requestedByUserId: string | null; domain?: string },
   approvers: 'requester' | 'admin',
   ask: AgentRunInterruptRow
 ): Promise<string[]> {
   if (hasAssignees(ask)) {
     const assigned = await assigneeIds(db, ask)
-    return assigned.length > 0 ? assigned : tenantAdmins(db, run.tenantId)
+    return assigned.length > 0 ? assigned : runAdmins(db, run)
   }
   if (approvers === 'requester' && run.requestedByUserId) return [run.requestedByUserId]
-  return tenantAdmins(db, run.tenantId)
+  return runAdmins(db, run)
 }
 
 /** Tell the people who can answer that a run is waiting on them (`reminder` for the second time). */
 export async function notifyApprovers(
   db: Database,
-  run: { tenantId: string; id: string; requestedByUserId: string | null },
+  run: { tenantId: string; id: string; requestedByUserId: string | null; domain?: string },
   agentTitle: string,
   approvers: 'requester' | 'admin',
   ask: AgentRunInterruptRow,

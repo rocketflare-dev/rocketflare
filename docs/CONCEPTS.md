@@ -172,6 +172,44 @@ suites on vitest 4, §9 — never part of the gate).
   the run's unit the same way. With no grants it is exactly the old rule. A thread stays its
   owner's alone. `GET /api/agents/runs?domain=` (`rocketflare agents runs --domain`) narrows the
   list within what is visible.
+- **Domain access and the kill switch.** `domain_settings(tenant_id, domain, access, enabled)`,
+  one optional row per organisation and unit (plugins too). `access` is `tenant` (everyone) or
+  `groups` (members of a group holding ANY grant in the unit, plus the organisation's admin-level
+  roles, who always may); NULL = the unit's declared default (`defineDomain({ access })`, else
+  `tenant`). The mode decides and the grant rows only grant, as with document visibility.
+  `enabled = false` is the **kill switch**: off for everyone, owners and global admins included,
+  because off means the unit's code does not run. The session query reads the rows beside the
+  grants (the Bearer, MCP and run-requester paths read them per request), and
+  `resolveOpenDomains` (`permissions/domains.ts`) folds them into **`AuthContext.domains`**: the
+  installed unit ids this person may open, `[]` with no tenant; `grantedDomains` beside it lists
+  the units they hold any grant in. It is read like `features` — an array, never CASL, so
+  `manage all` opens nothing. **The doors**: a unit's API mounts answer 404 `domain_unavailable`
+  (`unitDoorMiddleware`, after the unit stamp; one code for "not yours" and "off"); the session
+  carries `domains`, and the unit list ANDs `{ domain: <id> }` into every guard a unit's UI offers
+  (routes, nav, Home links and cards, header items, settings tabs; `units/ui.ts`), so its pages
+  vanish; `GET /api/agents` and `/bindable` list none of its agents and `POST /runs` refuses them;
+  the tool list for chat, agent runs and MCP leaves out its tools and knowledge sources
+  (`openUnits`: the requester's `domains`, which `ToolRequester` carries only when some unit is
+  closed to them). **What the kill switch also stops**, for that organisation only: `enqueueRun`
+  refuses (a person, a trigger, a cron, a parent run alike), a queued or parked run settles
+  `cancelled` (`domain_unavailable`) at its next step, the unit's queued jobs (by declared job
+  type) and event handlers are acknowledged without running, a system run's tools leave it out
+  (`AgentToolContext.unitsOff`), its cron tasks receive `ctx.tenantsOff` and skip those
+  organisations, and **its public functions refuse** — `await requireUnitOn(caller, MY_ID)` from
+  `@/plugins/api` is their first line (one PK read, 404 `domain_unavailable`). A call through a
+  public function of a unit that is ON is still not gated by its grants or mode: a sales user who
+  may not open `example-hr` still has `example-sales` read leave through `whoIsOnLeave`, on their
+  role IN HR. **Runs and threads** carry `visibility` (`tenant | groups`, NOT NULL default
+  `tenant`), stamped at creation from the unit's mode (`unitPlacement`) and never re-derived: a
+  `groups` run is its requester's only while they hold a grant in the unit (admins of the unit and
+  the tenant as before), so opening a unit later never widens old runs; a thread is `core` and
+  `tenant`. An ask's notifications go to the run's admins: the tenant's owners and admins and the
+  members of groups granted `admin` of the run's unit. `PATCH /api/domain-grants/:domain
+  { access?, enabled? }` (`manage Group`, `domain_settings.changed`, a tenant-wide
+  `access.changed` nudge) changes them; `GET` adds `settings` (one per unit: `access`,
+  `defaultAccess`, `enabled`). Settings → Domains shows both controls in each unit's panel, and
+  turning off a unit other units read from asks first and names them. With no rows every unit is
+  open and on, and nothing changes.
 - **Tenants managed by the OIDC issuer (IdP-managed tenancy, `OIDC_MANAGED_TENANCY`, §2).**
   `tenants.external_org_id` (unique, NULL for every tenant the app made) ties a tenant to an org at
   the issuer, and `tenant_users.source` (`manual | idp`) says who manages a membership. The
@@ -202,12 +240,12 @@ suites on vitest 4, §9 — never part of the gate).
 **Known gaps:** no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
 inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility
 (`scope.bypass`) stay on the tenant role, and per-row or per-person app roles are the app's own;
-domain grants raise roles but do not yet restrict a domain to groups (no per-domain access, door
-gating or kill switch);
-runs are visible by requester or unit admin only (no group visibility stamped on a run or thread
-yet), and conversations, prompts and non-Knowledge files have no visibility; the "waiting on you"
-count and an ask's notifications still go to owners and admins by membership role, never to a unit
-admin; agent-written documents
+a unit's public mounts (`/api/hooks/<id>`), login methods and tenant hooks are not gated by domain
+access or the kill switch (pre-tenant or tenant-less surfaces); a cron task must skip
+`ctx.tenantsOff` itself; a stored access mode is not written when a tenant first sees a unit, so
+changing a unit's declared default changes it for every organisation that never chose; a unit's
+own row visibility ("HR-only" knowledge) still keys on `scope.bypass` rather than its grants;
+prompts and non-Knowledge files have no visibility; agent-written documents
 are always `tenant`; no audit log beyond `activity_events`; no personal API keys (tenant keys only);
 no supported pattern for organisations that must share some facts (partners, franchises, shared
 venues), so an app builds its own copy-and-consent exchange; no identity for people outside every
@@ -1090,8 +1128,10 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   with a `notification.read` nudge — so the bell never counts a question that is over. "Waiting on
   you" (the Agents nav badge and button) is `GET /interrupts?mine=true`: only the asks ADDRESSED to
   the reader, the same people `recipientsFor` notifies — an assignee; else the requester under
-  `approvers: 'requester'`, or the owners and admins by membership role under `'admin'` — never
-  every ask an admin or a support visitor may read and answer. **Child runs**: `ctx.spawn(key,
+  `approvers: 'requester'`, or the run's admins under `'admin'` (and for a run nobody requested) —
+  the owners and admins by membership role, and the members of groups granted `admin` of the run's
+  unit (§1, "Domain access and the kill switch") — never every ask an admin or a support visitor
+  may read and answer. **Child runs**: `ctx.spawn(key,
   agentKey, input)` starts another agent as its own run (`parent_run_id`, id from
   `spawn:<parent>:<key>`, so a retried parent finds the same child), parks the parent with NO ask
   while it runs, and the child's `finish` (or a cancel of it) wakes the parent, which gets the
@@ -2180,6 +2220,10 @@ The full gate stays green at every step. `SETUP.md` is the walkthrough.
 - Resolved inside the session query, with no extra round trip. Gate every door: API mounts (404
   `feature_disabled`, not 403), plugin registries, **hooks that create rows**, and nav/routes.
 - Admin UI at `/admin/feature-flags`; a tenant override nudges that tenant.
+- **Not the kill switch.** A flag is the platform's (a global admin's rollout); turning a unit
+  (domain or plugin) off for one organisation is that organisation's admin's, in Settings →
+  Domains (`domain_settings.enabled`, §1). Both read as arrays at the same doors — `features` and
+  `domains` — and a unit's mount answers 404 under either.
   `GET /api/features` / `rocketflare features list` show effective state.
 - **Rejected**: Cloudflare Flagship. It has no notion of your tenants, whole-object `PUT` loses
   updates, it has no local store, and the browser SDK needs a token. It fits the kit's own
@@ -2970,8 +3014,10 @@ tool and connecting a client; `.claude/rules/tools.md` is the checklist for a sa
   member, a support role, outside "who can connect"). The `AuthContext` is built by the same
   `tenantAuthContext` as an API key's, with `isGlobalAdmin` forced false: a client acts as the
   membership, never with platform reach.
-- **Tools**: `toolsFor('mcp', ctx)` from the caller's own access scope, CASL and features
-  (`requesterUrls` empty — the client's model typed every argument), then the organisation's
+- **Tools**: `toolsFor('mcp', ctx)` from the caller's own access scope, CASL, features and
+  `domains` (a unit restricted to groups they are not in, or turned off, offers no tool — §1,
+  "Domain access and the kill switch"; `requesterUrls` empty — the client's model typed every
+  argument), then the organisation's
   exposure: `read_only` (default — tools with no `sideEffects` and the read scope), `all`, or
   `selected`. A write tool is listed to a read-only token and answers 403 `insufficient_scope`
   naming `mcp:read mcp:write` (the step-up). An unexposed tool is "not found". Every result opens
@@ -3070,6 +3116,12 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   admin; `ctx.isAdmin` stays the tenant role, `ctx.unitRole` / `ctx.isUnitAdmin` carry the
   unit's. A run is stamped with its agent's unit (`agent_runs.domain`) and an admin of that unit
   sees it (§1, "The unit a run or a thread belongs to").
+- **Access and the kill switch** (§1, "Domain access and the kill switch"): an admin restricts a
+  unit to the groups granted in it, or turns it off for the organisation, in Settings → Domains;
+  `defineDomain({ access: 'groups' })` sets the default for an organisation that has not chosen.
+  Every door reads `auth.domains`. A domain's `public.ts` functions start with
+  `await requireUnitOn(caller, '<id>')`, so they refuse while it is off; and a domain's cron task
+  skips `ctx.tenantsOff`.
 - **The boundary check** (`scripts/lib/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
   importing the kit outside the declared entries, another domain's internals, or a domain not in
@@ -3174,9 +3226,10 @@ The way back, a domain into a plugin, is the same steps reversed plus a `plugin.
   domain's daily spend and active-run ceilings; its runs and its `streamChat` count against them,
   and a tenant admin may lower them in Settings → Domains.
 
-**Known gaps:** no access restriction or kill switch — a domain grant raises a
-role inside the unit but every unit is still open to the whole tenant, and a run or thread stores no visibility of its own (only its `domain`), and row visibility ("HR
-only" knowledge) is still `scope.bypass` (tenant admin-level); `public.ts` exports are not
+**Known gaps:** row visibility ("HR
+only" knowledge) is still `scope.bypass` (tenant admin-level), not the unit's grants; the kill
+switch in a public function is a line its author writes (`requireUnitOn`), not enforced by the
+boundary check, and direct use of another unit's tables bypasses it; `public.ts` exports are not
 read for shape (a module-state export is caught only in review); the table-use warning sees table
 OBJECTS imported across units, not raw SQL naming another unit's table; a domain's own migration
 is generated with the kit's (`pnpm db:generate`), so removing a domain leaves a drop migration to

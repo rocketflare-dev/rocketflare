@@ -365,6 +365,7 @@ export async function buildSessionResponse(
     tenants: summaries,
     permissions: packRules(auth.ability),
     features: auth.features,
+    domains: auth.domains,
     accessRequest,
     tenancyMode: cfg.TENANCY_MODE,
     signupMode: cfg.SIGNUP_MODE,

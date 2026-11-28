@@ -44,6 +44,13 @@ export const sessionResponseSchema = z.object({
   permissions: packedRulesSchema,
   /** Feature flags on for this tenant → `can('access', 'Feature:<name>')`. */
   features: z.array(z.string()),
+  /**
+   * The units (app domains and plugins) this person may open in the active tenant — every
+   * installed one unless an admin restricted it to groups or turned it off. The UI hides a unit's
+   * nav, routes and links when its id is missing; the server refuses the same doors. Absent from
+   * an older server: every unit is open.
+   */
+  domains: z.array(z.string()).optional(),
   accessRequest: sessionAccessRequestSchema.nullable(),
   tenancyMode: tenancyModeSchema,
   signupMode: signupModeSchema,

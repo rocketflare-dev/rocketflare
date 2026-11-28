@@ -53,6 +53,10 @@ Installed plugins append tabs LAST via `settingsTabs(ctx)`; a plugin tab's own `
   and every grant. One panel per unit: its grants (role select PUTs at once, the bin DELETEs), an
   add form offering only groups without a grant there, and the data flows in words both ways
   (`dependsOn`, and which units read from this one). Flows are shown, never edited or gated.
+- Each panel also holds the unit's two organisation-wide controls from `settings` (one per unit):
+  "Who can open it" (`tenant` / `groups`, the declared default marked) and the kill switch, both
+  `PATCH /api/domain-grants/:domain` at once, refetching the grants and the session. Turning off a
+  unit others read from (`dependsOn` pointing at it) asks first in a `ConfirmModal` naming them.
 - With no grants the page says everyone keeps their organisation role; no success toasts.
 - Key `queryKeys.groups.domainGrants` is under `['groups']` on purpose (group delete cascades).
 - Each panel ends with the unit's budget (`hooks/useBudgetOverrides.ts`, `GET /api/budget-overrides`,

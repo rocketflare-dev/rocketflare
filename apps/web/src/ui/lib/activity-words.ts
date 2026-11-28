@@ -93,6 +93,14 @@ const WORDS: Record<string, Words> = {
     `${a} made a group ${str(m.role) === 'admin' ? 'admin' : 'member'} of ${quoted(m.domain, 'a domain')}`,
   'domain_grant.removed': (a, m) =>
     `${a} removed a group’s grant in ${quoted(m.domain, 'a domain')}`,
+  'domain_settings.changed': (a, m) => {
+    const domain = quoted(m.domain, 'a domain')
+    if (m.enabled === false) return `${a} turned off ${domain}`
+    if (m.enabled === true) return `${a} turned on ${domain}`
+    return str(m.access) === 'groups'
+      ? `${a} restricted ${domain} to granted groups`
+      : `${a} opened ${domain} to everyone`
+  },
   'budget_override.set': (a, m) =>
     `${a} lowered the budget of ${quoted(m.key, str(m.scope) === 'agent' ? 'an agent' : 'a domain')}`,
   'budget_override.removed': (a, m) =>

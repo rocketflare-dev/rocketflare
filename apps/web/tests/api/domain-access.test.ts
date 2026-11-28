@@ -1,0 +1,431 @@
+/**
+ * Who may open a unit, and the kill switch (`domain_settings`). What this file pins:
+ *
+ * - with no settings every installed unit is in `auth.domains`, for every credential, and nothing
+ *   about a request changes;
+ * - `groups`: closed to a member of no granted group (404 at the door, out of the session, no
+ *   tools), open to a member of a group holding any grant, and to the organisation's admins;
+ * - off: closed to everyone, admins included; a job, a cron and another unit's call into its
+ *   public function stop too — while a call through the public function of a unit that is ON
+ *   answers on the callee's grant, whatever the caller may open;
+ * - an ask's notifications reach the admins of the run's unit;
+ * - the admin API is admin+ and tenant-bound.
+ *
+ * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
+ */
+import { Hono } from 'hono'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '@/api/middleware/auth'
+import { configMiddleware } from '@/api/middleware/config'
+import { databaseMiddleware } from '@/api/middleware/database'
+import { errorHandler } from '@/api/middleware/error-handler'
+import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
+import { unitMayRun } from '@/api/queues/jobs'
+import { dispatchScheduled, type ScheduledTask } from '@/api/scheduled'
+import { recipientsFor } from '@/api/services/agents/hitl'
+import { buildAgentTools } from '@/api/services/agents/tools'
+import { authRequester, runRequester } from '@/api/services/member-ability'
+import type { AppEnv } from '@/api/types'
+import { loadConfig } from '@/config'
+import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
+import { resolveOpenDomains } from '@/permissions'
+import { defineTool, type RequestCtx, requestCtx, requireUnitOn } from '@/plugins/api'
+import type { AnyServerPlugin } from '@/plugins/server'
+import {
+  bearerHeader,
+  createTestApiKey,
+  createTestSession,
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+  sessionCookieHeader,
+} from '../helpers/auth'
+import { setupTestDatabase } from '../helpers/db'
+import { json, request } from '../helpers/request'
+import { withServerPlugins } from '../helpers/server-plugins'
+import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
+
+/** "HR": the unit others read from. "Sales": reads A through A's public function. */
+const A = 'access-fixture-a'
+const B = 'access-fixture-b'
+const A_SUBJECT = 'AccessFixtureA'
+const B_SUBJECT = 'AccessFixtureB'
+const A_JOB = `${A}.sync`
+type Can = (action: string, subject: string) => void
+
+const cronRan: string[] = []
+const A_TASK: ScheduledTask = {
+  name: 'access-fixture-a-sweep',
+  async run({ tenantsOff }) {
+    cronRan.push([...(tenantsOff ?? [])].join(','))
+  },
+}
+
+function fixtureUnit(id: string, subject: string, dependsOn: string[] = []) {
+  return {
+    shared: { id, label: id },
+    ...(dependsOn.length && { dependsOn }),
+    grants: {
+      owner: (can: Can) => can('manage', subject),
+      admin: (can: Can) => can('manage', subject),
+      support: (can: Can) => can('read', subject),
+      // A member of the organisation may read; only an admin (of the tenant or the unit) manages.
+      member: (can: Can) => can('read', subject),
+    },
+    tools: () => [
+      defineTool({
+        name: `${id.replaceAll('-', '_')}_lookup`,
+        description: `Look something up in ${id}`,
+        schema: z.object({}),
+        handler: async () => 'ok',
+      }),
+    ],
+    ...(id === A && {
+      jobHandlers: { [A_JOB]: async () => {} },
+      scheduledTasks: { '* * * * *': [A_TASK] },
+    }),
+  }
+}
+
+withServerPlugins([
+  fixtureUnit(A, A_SUBJECT),
+  fixtureUnit(B, B_SUBJECT, [A]),
+] as unknown as AnyServerPlugin[])
+
+const db = setupTestDatabase()
+const env = createTestEnv()
+const cfg = loadConfig(env)
+
+/** A's ONE public function: off → refused; then A's own rule, on the person's role in A. */
+async function aPublicManage(ctx: Pick<RequestCtx, 'db' | 'tenantId' | 'can'>): Promise<string> {
+  await requireUnitOn(ctx, A)
+  if (!ctx.can('manage', A_SUBJECT as never)) return 'refused by A'
+  return 'managed'
+}
+
+/**
+ * The real middleware chain a unit mount gets: config → database → auth → stamp → door. `/a/*`
+ * and `/b/*` are the two units' mounts; `/b/a-call` is B's handler calling A's public function.
+ */
+const probe = new Hono<AppEnv>()
+probe.onError(errorHandler)
+probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+probe.use('/core/*', authMiddleware)
+probe.use('/a/*', authMiddleware, unitMiddleware(A), unitDoorMiddleware(A))
+probe.use('/b/*', authMiddleware, unitMiddleware(B), unitDoorMiddleware(B))
+probe.get('/core/domains', c => c.json({ domains: c.get('auth')?.domains }))
+probe.get('/a/ping', c => c.json({ unit: A }))
+probe.get('/b/ping', c => c.json({ unit: B }))
+probe.get('/b/a-call', async c => {
+  const ctx = requestCtx(c)
+  try {
+    return c.json({ result: await aPublicManage(ctx), isUnitAdmin: ctx.isUnitAdmin })
+  } catch (err) {
+    return c.json({ result: (err as { code?: string }).code ?? 'error' })
+  }
+})
+
+const get = (path: string, headers: Record<string, string>) =>
+  request(path, { headers }, { app: probe, env })
+const domainsOf = async (headers: Record<string, string>) =>
+  (await json<{ domains: string[] }>(await get('/core/domains', headers))).domains
+
+async function org() {
+  const tenantId = (await createTestTenant(db)).id
+  const person = async (role: 'owner' | 'admin' | 'member') => {
+    const user = await createTestUser(db)
+    await linkUserToTenant(db, user.id, tenantId, role)
+    const cookie = sessionCookieHeader(await createTestSession(db, user.id, tenantId))
+    return { userId: user.id, cookie }
+  }
+  const [type] = await db.insert(groupTypes).values({ tenantId, name: 'Department' }).returning()
+  const group = async (name: string, userIds: string[]) => {
+    const [row] = await db
+      .insert(groups)
+      .values({ tenantId, groupTypeId: type?.id ?? '', name })
+      .returning()
+    const groupId = row?.id ?? ''
+    for (const userId of userIds)
+      await db.insert(groupMembers).values({ tenantId, groupId, userId })
+    return groupId
+  }
+  const grant = async (domain: string, groupId: string, role: 'admin' | 'member') => {
+    await db.insert(domainGrants).values({ tenantId, domain, groupId, role })
+  }
+  const set = async (
+    domain: string,
+    values: { access?: 'tenant' | 'groups'; enabled?: boolean }
+  ) => {
+    await db
+      .insert(domainSettings)
+      .values({ tenantId, domain, ...values })
+      .onConflictDoUpdate({ target: [domainSettings.tenantId, domainSettings.domain], set: values })
+  }
+  return { tenantId, person, group, grant, set }
+}
+
+const toolNames = async (tenantId: string, userId: string) => {
+  const run = await runRequester(db, cfg, tenantId, userId)
+  const tools = await buildAgentTools({
+    db,
+    cfg,
+    env,
+    scope: run.scope,
+    can: run.can,
+    features: [],
+    ...(run.requester && { requester: run.requester }),
+  })
+  return tools.map(t => t.name).filter(n => n.startsWith('access_fixture'))
+}
+const A_TOOL = 'access_fixture_a_lookup'
+const B_TOOL = 'access_fixture_b_lookup'
+
+describe('resolveOpenDomains', () => {
+  const units = [{ id: 'x' }, { id: 'y', access: 'groups' as const }]
+  const resolve = (input: Partial<Parameters<typeof resolveOpenDomains>[0]>) =>
+    resolveOpenDomains({
+      units,
+      settings: [],
+      tenantRole: 'member',
+      bypass: false,
+      grants: [],
+      ...input,
+    }).domains
+
+  it('opens every tenant unit, a groups unit only to a grantee or an admin, and no unit off', () => {
+    expect(resolve({})).toEqual(['x'])
+    expect(resolve({ grants: [{ domain: 'y', role: 'member' }] })).toEqual(['x', 'y'])
+    expect(resolve({ bypass: true })).toEqual(['x', 'y'])
+    // A stored mode wins over the code's default, either way.
+    expect(resolve({ settings: [{ domain: 'y', access: 'tenant', enabled: true }] })).toEqual([
+      'x',
+      'y',
+    ])
+    expect(
+      resolve({ bypass: true, settings: [{ domain: 'x', access: null, enabled: false }] })
+    ).toEqual(['y'])
+    expect(resolve({ tenantRole: null, bypass: true })).toEqual([])
+  })
+})
+
+describe('with no domain settings', () => {
+  it('opens every unit to every credential, as before', async () => {
+    const o = await org()
+    const member = await o.person('member')
+    expect(await domainsOf(member.cookie)).toEqual(expect.arrayContaining([A, B]))
+    expect((await get('/a/ping', member.cookie)).status).toBe(200)
+    const { key } = await createTestApiKey(db, o.tenantId, member.userId, { scopes: ['*'] })
+    expect((await get('/a/ping', bearerHeader(key))).status).toBe(200)
+    // The requester carries no list at all, so it is exactly what it was before.
+    const run = await runRequester(db, cfg, o.tenantId, member.userId)
+    expect(run.requester).not.toHaveProperty('domains')
+    expect(await toolNames(o.tenantId, member.userId)).toEqual([A_TOOL, B_TOOL])
+  })
+})
+
+describe('a unit restricted to groups', () => {
+  it('is closed to a member of no granted group, at every door', async () => {
+    const o = await org()
+    const sales = await o.person('member')
+    await o.set(A, { access: 'groups' })
+
+    expect(await domainsOf(sales.cookie)).not.toContain(A)
+    const refused = await get('/a/ping', sales.cookie)
+    expect(refused.status).toBe(404)
+    expect(await json(refused)).toMatchObject({ code: 'domain_unavailable' })
+    const { key } = await createTestApiKey(db, o.tenantId, sales.userId, { scopes: ['*'] })
+    expect((await get('/a/ping', bearerHeader(key))).status).toBe(404)
+    expect(await toolNames(o.tenantId, sales.userId)).toEqual([B_TOOL])
+    const session = await json<{ domains?: string[] }>(
+      await request('/auth/session', { headers: sales.cookie }, { env })
+    )
+    expect(session.domains).not.toContain(A)
+    expect(session.domains).toContain(B)
+  })
+
+  it('opens to a member of a group holding any grant, and to the organisation’s admins', async () => {
+    const o = await org()
+    const hr = await o.person('member')
+    const admin = await o.person('admin')
+    await o.set(A, { access: 'groups' })
+    await o.grant(A, await o.group('HR', [hr.userId]), 'member')
+
+    for (const who of [hr, admin]) {
+      expect((await get('/a/ping', who.cookie)).status).toBe(200)
+      expect(await toolNames(o.tenantId, who.userId)).toEqual([A_TOOL, B_TOOL])
+    }
+    // The MCP and chat requester carries the same list.
+    expect(
+      authRequester({
+        user: { id: hr.userId },
+        tenantUser: { role: 'member' },
+        isGlobalAdmin: false,
+        groups: [],
+        domainRoles: {},
+        domains: [B],
+      } as never)
+    ).toMatchObject({ domains: [B] })
+  })
+})
+
+describe('the kill switch', () => {
+  it('closes the unit to everyone, owners included, and leaves the others open', async () => {
+    const o = await org()
+    const owner = await o.person('owner')
+    await o.set(A, { enabled: false })
+    expect((await get('/a/ping', owner.cookie)).status).toBe(404)
+    expect((await get('/b/ping', owner.cookie)).status).toBe(200)
+    expect(await domainsOf(owner.cookie)).toEqual(expect.arrayContaining([B]))
+    expect(await domainsOf(owner.cookie)).not.toContain(A)
+    expect(await toolNames(o.tenantId, owner.userId)).toEqual([B_TOOL])
+    // A system run's tools leave it out when the caller says it is off.
+    const system = await buildAgentTools({
+      db,
+      cfg,
+      env,
+      scope: { tenantId: o.tenantId, userId: null, groupIds: [], bypass: false },
+      can: () => false,
+      features: [],
+      unitsOff: new Set([A]),
+    })
+    expect(system.map(t => t.name)).not.toContain(A_TOOL)
+  })
+
+  it('drops the unit’s queued jobs and tells its cron which organisations to skip', async () => {
+    const on = await org()
+    const off = await org()
+    await off.set(A, { enabled: false })
+    const job = (tenantId: string) => ({ type: A_JOB, payload: { tenantId } }) as never
+    expect(await unitMayRun(db, job(on.tenantId))).toBe(true)
+    expect(await unitMayRun(db, job(off.tenantId))).toBe(false)
+    // A core job type is never the switch's business.
+    expect(
+      await unitMayRun(db, { type: 'email.send', payload: { tenantId: off.tenantId } } as never)
+    ).toBe(true)
+
+    cronRan.length = 0
+    const ctx = createExecutionContext()
+    await dispatchScheduled('* * * * *', env, ctx, { '* * * * *': [A_TASK] })
+    await waitOnExecutionContext(ctx)
+    expect(cronRan).toHaveLength(1)
+    expect(cronRan[0]?.split(',')).toContain(off.tenantId)
+    expect(cronRan[0]?.split(',')).not.toContain(on.tenantId)
+  })
+})
+
+describe('a call from one unit into another’s public function', () => {
+  it('works for a user who may open only the caller, on the callee’s grant, and stops once the callee is off', async () => {
+    const o = await org()
+    const salesOnly = await o.person('member')
+    const hrAdmin = await o.person('member')
+    await o.set(A, { access: 'groups' })
+    await o.grant(A, await o.group('HR admins', [hrAdmin.userId]), 'admin')
+    await o.grant(B, await o.group('Sales admins', [salesOnly.userId]), 'admin')
+
+    // Not granted A, and A is restricted: A's own door is shut to them…
+    expect((await get('/a/ping', salesOnly.cookie)).status).toBe(404)
+    // …but B's call into A's public function runs, and A's rule answers on their role IN A
+    // (member: may read, may not manage) — never on their admin role in B, the calling unit,
+    // which is what `isUnitAdmin` reports here.
+    expect(await json(await get('/b/a-call', salesOnly.cookie))).toEqual({
+      result: 'refused by A',
+      isUnitAdmin: true,
+    })
+    // An admin of A calling from B, where they are a member: A's rule passes on A's grant.
+    expect(await json(await get('/b/a-call', hrAdmin.cookie))).toEqual({
+      result: 'managed',
+      isUnitAdmin: false,
+    })
+
+    await o.set(A, { enabled: false })
+    expect(await json(await get('/b/a-call', hrAdmin.cookie))).toEqual({
+      result: 'domain_unavailable',
+    })
+    expect((await get('/b/ping', hrAdmin.cookie)).status).toBe(200)
+  })
+})
+
+describe('an ask', () => {
+  it('reaches the admins of the run’s unit beside the tenant’s, and nobody else', async () => {
+    const o = await org()
+    const owner = await o.person('owner')
+    const hrAdmin = await o.person('member')
+    const hrMember = await o.person('member')
+    await o.grant(A, await o.group('HR admins', [hrAdmin.userId]), 'admin')
+    await o.grant(A, await o.group('HR', [hrMember.userId]), 'member')
+    const ask = { assigneeUserIds: [], assigneeGroupIds: [] } as never
+    const run = { tenantId: o.tenantId, requestedByUserId: null }
+    expect((await recipientsFor(db, { ...run, domain: A }, 'admin', ask)).sort()).toEqual(
+      [owner.userId, hrAdmin.userId].sort()
+    )
+    expect(await recipientsFor(db, { ...run, domain: B }, 'admin', ask)).toEqual([owner.userId])
+    expect(await recipientsFor(db, { ...run, domain: 'core' }, 'admin', ask)).toEqual([
+      owner.userId,
+    ])
+  })
+})
+
+describe('/api/domain-grants settings', () => {
+  it('lets an admin restrict, open, turn off and on a unit, and lists each unit’s state', async () => {
+    const o = await org()
+    const admin = await o.person('admin')
+    const member = await o.person('member')
+    const patch = (body: unknown, who = admin) =>
+      request(
+        `/api/domain-grants/${A}`,
+        { method: 'PATCH', headers: who.cookie },
+        { env, json: body }
+      )
+
+    const listed = await json<{ settings: { domain: string }[] }>(
+      await request('/api/domain-grants', { headers: admin.cookie }, { env })
+    )
+    expect(listed.settings).toEqual(
+      expect.arrayContaining([
+        { domain: A, access: 'tenant', defaultAccess: 'tenant', enabled: true },
+        { domain: B, access: 'tenant', defaultAccess: 'tenant', enabled: true },
+      ])
+    )
+    const restricted = await patch({ access: 'groups' })
+    expect(restricted.status).toBe(200)
+    expect(await json(restricted)).toEqual({
+      domain: A,
+      access: 'groups',
+      defaultAccess: 'tenant',
+      enabled: true,
+    })
+    expect((await get('/a/ping', member.cookie)).status).toBe(404)
+    expect(await json(await patch({ enabled: false }))).toMatchObject({
+      access: 'groups',
+      enabled: false,
+    })
+    expect((await get('/a/ping', admin.cookie)).status).toBe(404)
+    expect(await json(await patch({ access: 'tenant', enabled: true }))).toMatchObject({
+      access: 'tenant',
+      enabled: true,
+    })
+    expect((await get('/a/ping', member.cookie)).status).toBe(200)
+  })
+
+  it('refuses a member, an unknown unit, an empty change, and never reaches another organisation', async () => {
+    const o = await org()
+    const other = await org()
+    const admin = await o.person('admin')
+    const member = await o.person('member')
+    const otherMember = await other.person('member')
+    const patch = (domain: string, body: unknown, who = admin) =>
+      request(
+        `/api/domain-grants/${domain}`,
+        { method: 'PATCH', headers: who.cookie },
+        { env, json: body }
+      )
+    expect((await patch(A, { enabled: false }, member)).status).toBe(403)
+    expect((await patch('no-such-unit', { enabled: false })).status).toBe(404)
+    expect((await patch(A, {})).status).toBe(400)
+    expect((await patch(A, { access: 'everyone' })).status).toBe(400)
+
+    expect((await patch(A, { enabled: false })).status).toBe(200)
+    expect((await get('/a/ping', otherMember.cookie)).status).toBe(200)
+  })
+})

@@ -11,9 +11,9 @@
  * Events are the preferred coupling for "something happened" (`example-hr.leave.approved`); this
  * file is for synchronous reads and commands.
  */
-import { EXAMPLE_LEAVE_SUBJECT } from '@rocketflare/shared/example-hr/index'
+import { EXAMPLE_HR_ID, EXAMPLE_LEAVE_SUBJECT } from '@rocketflare/shared/example-hr/index'
 import type { AbilityCheck, Database } from '@/plugins/api'
-import { ForbiddenError } from '@/plugins/api'
+import { ForbiddenError, requireUnitOn } from '@/plugins/api'
 import { today, usersOnLeave } from './server/leave'
 
 export type { LeaveApprovedPayload, LeaveRequest } from '@rocketflare/shared/example-hr/index'
@@ -27,13 +27,18 @@ export interface HrCaller {
 
 /**
  * Which of `userIds` are on approved leave on `on` (default today). Anyone who may READ leave
- * requests may ask; a caller without that grant gets a 403, not an empty answer.
+ * requests may ask; a caller without that grant gets a 403, not an empty answer. HR's own grants
+ * decide it — `ctx.can` answers HR's subject on the person's role in HR, whichever unit is calling
+ * — and nothing else of the caller's is asked: a sales user need not be able to open HR. With HR
+ * turned off for the organisation it refuses (404 `domain_unavailable`), because off means HR's
+ * code does not run.
  */
 export async function whoIsOnLeave(
   ctx: HrCaller,
   userIds: readonly string[],
   on: string = today()
 ): Promise<string[]> {
+  await requireUnitOn(ctx, EXAMPLE_HR_ID)
   if (!ctx.can('read', EXAMPLE_LEAVE_SUBJECT)) {
     throw new ForbiddenError('You may not read leave requests', 'example_hr_forbidden')
   }

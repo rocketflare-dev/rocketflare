@@ -157,6 +157,12 @@ export interface ToolRequester {
   groups: readonly GroupRef[]
   /** Per-unit roles raised by domain grants; absent or `{}` = the tenant role everywhere. */
   domainRoles?: DomainRoles
+  /**
+   * The units this person may open (`AuthContext.domains`) — present only when some installed
+   * unit is closed to them, restricted to groups or turned off. Absent = every unit is open. Only
+   * these units' tools and knowledge sources reach their chat, agent runs and MCP client.
+   */
+  domains?: readonly string[]
 }
 
 export interface AgentToolContext {
@@ -195,6 +201,12 @@ export interface AgentToolContext {
   features?: readonly string[]
   /** The person behind the call (`ToolRequester`); absent for a run nobody started. */
   requester?: ToolRequester
+  /**
+   * For work nobody requested (a system run): the units turned off for the tenant, whose tools and
+   * knowledge sources stay out. A requester's own `domains` already leave them out, so this is
+   * read only without one.
+   */
+  unitsOff?: ReadonlySet<string>
   /**
    * The unit whose `tools(ctx)` builder this context was handed to — stamped by `pluginTools`, so
    * `toolCtx(ctx).unitRole` is the requester's role in THAT unit. Absent for core tools.

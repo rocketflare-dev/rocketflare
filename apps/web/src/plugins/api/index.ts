@@ -110,7 +110,14 @@ export {
   toolInputSchema,
 } from './ai'
 export type { AbilityCheck, Actions, MembershipRole, PluginAuth, Subjects, User } from './auth'
-export { hasFeature, isAdminLevel, isGlobalAdmin, isOwnerLevel, requireFeature } from './auth'
+export {
+  hasFeature,
+  isAdminLevel,
+  isGlobalAdmin,
+  isOwnerLevel,
+  requireFeature,
+  requireUnitOn,
+} from './auth'
 export type {
   StreamChatEmit,
   StreamChatOptions,

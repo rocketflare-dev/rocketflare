@@ -876,6 +876,7 @@ export function recordingRunRow(
     parentRunId: null,
     budget: null,
     domain: unitOfAgent(recording.agentKey),
+    visibility: 'tenant',
     createdAt: now,
     updatedAt: now,
   }

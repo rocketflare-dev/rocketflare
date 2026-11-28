@@ -2,6 +2,9 @@
  * `/api/domain-grants` — which groups hold which role in which unit (an app domain or a plugin).
  *
  *   GET    /                    manage Group — every grantable unit (with `dependsOn`) + every grant
+ *                               + each unit's `settings` (access mode and switch)
+ *   PATCH  /:domain             manage Group — `{ access?, enabled? }`: who may open the unit
+ *                               (`tenant` | `groups`), and the kill switch
  *   PUT    /:domain/:groupId    manage Group — create or change one grant `{ role }`
  *   DELETE /:domain/:groupId    manage Group — 404 `domain_grant_not_found` when there is none
  *
@@ -9,23 +12,28 @@
  * than they already hold (a grant tops out at `admin`). A grant raises the role of that group's
  * members inside ONE unit, for that unit's own subjects only; every core check keeps the tenant
  * role. A change reaches the people in the group on their next request (the session query reads
- * the grants), and `access.changed` tells their open tabs to refetch now.
+ * the grants), and `access.changed` tells their open tabs to refetch now. A change of mode or
+ * switch reaches everyone in the organisation the same way.
  */
 import {
   type DomainGrantListResponse,
   domainGrantParamsSchema,
+  domainSettingsParamsSchema,
   setDomainGrantRequestSchema,
+  updateDomainSettingsRequestSchema,
 } from '@rocketflare/shared/domain-grants'
 import { guardPermission } from '../middleware/permissions'
 import { recordActivity } from '../services/activity'
 import {
+  assertGrantableUnit,
   grantableUnits,
   listDomainGrants,
   removeDomainGrant,
   setDomainGrant,
 } from '../services/domain-grants'
+import { setDomainSettings, unitSettingsView } from '../services/domain-settings'
 import { membersOfGroups } from '../services/groups'
-import { nudgeUsers, realtimeEvent } from '../services/realtime'
+import { nudge, nudgeUsers, realtimeEvent } from '../services/realtime'
 import type { AppContext } from '../types'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
@@ -46,9 +54,38 @@ domainGrantsRouter.get('/', async c => {
   const body: DomainGrantListResponse = {
     units: grantableUnits(),
     items: await listDomainGrants(db, tenantId),
+    settings: await unitSettingsView(db, tenantId),
   }
   return c.json(body)
 })
+
+domainGrantsRouter.patch(
+  '/:domain',
+  validate('param', domainSettingsParamsSchema),
+  validate('json', updateDomainSettingsRequestSchema),
+  async c => {
+    const { db, tenantId, user, defer, realtime } = withAuthAndDb(c)
+    guardPermission(c, 'manage', 'Group')
+    const { domain } = c.req.valid('param')
+    const change = c.req.valid('json')
+    assertGrantableUnit(domain)
+    await setDomainSettings(db, tenantId, domain, change, user.id)
+    defer(() =>
+      recordActivity(db, {
+        tenantId,
+        userId: user.id,
+        type: 'domain_settings.changed',
+        subjectType: 'Tenant',
+        subjectId: tenantId,
+        metadata: { domain, ...change },
+      })
+    )
+    // Who may open the unit moved for everyone here: every open tab refetches its session.
+    nudge(realtime, realtimeEvent('access.changed', tenantId))
+    const settings = (await unitSettingsView(db, tenantId)).find(s => s.domain === domain)
+    return c.json(settings)
+  }
+)
 
 domainGrantsRouter.put(
   '/:domain/:groupId',

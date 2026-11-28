@@ -16,6 +16,7 @@
 import type { JobOf } from '@rocketflare/shared/jobs'
 import { and, eq } from 'drizzle-orm'
 import { pluginEvents } from '../../../db/schema/plugin-events'
+import { isUnitOff } from '../../services/domain-switch'
 import { eventDefinition } from '../../services/events/registry'
 import { eventSubscribers } from '../../services/events/subscribers'
 import { ApiError } from '../../utils/core/errors'
@@ -52,6 +53,15 @@ export async function handleEventDeliver(
     ctx.logger.warn(
       { ...log, event: row.name, declared: Boolean(definition) },
       'event.deliver: no such event or subscriber in this deploy; acknowledging'
+    )
+    return
+  }
+  // A unit turned off for the organisation runs no handlers: dropped, like a removed subscriber.
+  // An agent trigger needs no check here — its enqueue refuses a unit that is off.
+  if (target.unit && (await isUnitOff(ctx.db, tenantId, target.unit))) {
+    ctx.logger.info(
+      { ...log, event: row.name, unit: target.unit },
+      'event.deliver: the subscriber’s unit is off for this organisation; acknowledging'
     )
     return
   }

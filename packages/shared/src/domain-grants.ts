@@ -44,6 +44,26 @@ export const domainGrantSchema = z.object({
 })
 export type DomainGrant = z.infer<typeof domainGrantSchema>
 
+/**
+ * Who may open a unit: `tenant` — everyone in the organisation (the default, and what every unit
+ * is until an admin says otherwise); `groups` — only the members of groups that hold a grant in it
+ * (any role), plus the organisation's admins, who always may. The mode decides and the grant rows
+ * only grant, as with document visibility.
+ */
+export const DOMAIN_ACCESS_MODES = ['tenant', 'groups'] as const
+export const domainAccessSchema = z.enum(DOMAIN_ACCESS_MODES)
+export type DomainAccess = z.infer<typeof domainAccessSchema>
+
+/**
+ * Who may see one agent run or thread, stored on the row at creation from its unit's access mode,
+ * so a later change to the mode never widens old rows: `tenant` — the usual rule (the requester and
+ * the unit's admins); `groups` — the same, and the requester only while they still hold a grant in
+ * the unit.
+ */
+export const ROW_VISIBILITIES = ['tenant', 'groups'] as const
+export const rowVisibilitySchema = z.enum(ROW_VISIBILITIES)
+export type RowVisibility = z.infer<typeof rowVisibilitySchema>
+
 /** One installed unit a grant may name. `dependsOn` is a domain's declared data flow. */
 export const domainUnitSchema = z.object({
   id: z.string(),
@@ -56,16 +76,48 @@ export const domainUnitSchema = z.object({
 })
 export type DomainUnit = z.infer<typeof domainUnitSchema>
 
-/** `GET /api/domain-grants` — every unit a grant may name, and every grant in the organisation. */
+/** One unit's organisation-wide controls (`domain_settings`, or the defaults when it has no row). */
+export const domainSettingsSchema = z.object({
+  domain: z.string(),
+  /** Who may open it in this organisation: the stored mode, else the unit's declared default. */
+  access: domainAccessSchema,
+  /** The mode the unit's code declares (`defineDomain({ access })`), shown beside a stored one. */
+  defaultAccess: domainAccessSchema,
+  /**
+   * The kill switch: `false` = turned off for this organisation. Its routes, tools, agents, jobs,
+   * crons and public functions stop for everyone, admins included.
+   */
+  enabled: z.boolean(),
+})
+export type DomainSettings = z.infer<typeof domainSettingsSchema>
+
+/**
+ * `GET /api/domain-grants` — every unit a grant may name, every grant in the organisation, and
+ * each unit's access mode and switch (`settings`, one per unit; absent from an older server).
+ */
 export const domainGrantListResponseSchema = z.object({
   units: z.array(domainUnitSchema),
   items: z.array(domainGrantSchema),
+  settings: z.array(domainSettingsSchema).default([]),
 })
 export type DomainGrantListResponse = z.infer<typeof domainGrantListResponseSchema>
 
 /** `PUT /api/domain-grants/:domain/:groupId` — create or change one grant. */
 export const setDomainGrantRequestSchema = z.object({ role: domainGrantRoleSchema })
 export type SetDomainGrantRequest = z.infer<typeof setDomainGrantRequestSchema>
+
+/**
+ * `PATCH /api/domain-grants/:domain` — change who may open a unit, or turn it off or on for the
+ * organisation. At least one field.
+ */
+export const updateDomainSettingsRequestSchema = z
+  .object({ access: domainAccessSchema.optional(), enabled: z.boolean().optional() })
+  .refine(body => body.access !== undefined || body.enabled !== undefined, {
+    message: 'Give access, enabled or both',
+  })
+export type UpdateDomainSettingsRequest = z.infer<typeof updateDomainSettingsRequestSchema>
+
+export const domainSettingsParamsSchema = z.object({ domain: domainIdSchema })
 
 export const domainGrantParamsSchema = z.object({
   domain: domainIdSchema,
