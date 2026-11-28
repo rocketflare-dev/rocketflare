@@ -468,9 +468,50 @@ export function describeProposal(t) {
   ]
 }
 
-/** The report lines `kit:upgrade` prints for the decision, or none when nothing needs an answer. */
-export function egressDecisionLines(tools, { command = 'pnpm kit:upgrade' } = {}) {
-  if (tools.length === 0) return []
+/**
+ * The lines for the plugins with a repository of their own whose tools still have no answer: never
+ * asked by default, because their release answers them, but the gate fails on them all the same.
+ */
+export function pluginEgressLines(plugins, { command = 'pnpm kit:upgrade' } = {}) {
+  if (plugins.length === 0) return []
+  return [
+    '',
+    `Also without an \`egress\` answer, in plugins with a repository of their own (the gate fails on`,
+    'these too):',
+    ...plugins.flatMap(p => [
+      `  ${p.id} — ${p.tools.length} tool(s)${p.repo ? `, from ${p.repo}` : ''}: ${p.tools.map(t => t.tool).join(', ')}`,
+    ]),
+    'For each: `pnpm plugin upgrade <id>` to a release of it that answers them. If the plugin is',
+    `yours and no release answers them yet, answer here (\`${command} --decide ${EGRESS_DECISION_ID} --plugin <id>\`)`,
+    'and carry the same answers into its repository.',
+  ]
+}
+
+/**
+ * The report lines `kit:upgrade` prints for the decision, or none when nothing needs an answer.
+ * `pending` counts the tools a plan left out because they sit in files the patch changes (the
+ * read after --apply asks about any still unanswered); `plugins` is {@link pluginEgressLines}'.
+ */
+export function egressDecisionLines(
+  tools,
+  { command = 'pnpm kit:upgrade', pending = 0, plugins = [] } = {}
+) {
+  if (tools.length === 0 && pending === 0 && plugins.length === 0) return []
+  const pendingLine =
+    pending > 0
+      ? [
+          `${tools.length > 0 ? 'Also ' : ''}${pending} tool(s) without an answer sit in files this upgrade changes, which may answer`,
+          "them (the kit's own tools answer from 0.47): the read after --apply lists any still open.",
+        ]
+      : []
+  if (tools.length === 0) {
+    return [
+      '',
+      `Manual decision — ${EGRESS_DECISION_ID} (this release requires \`egress\` on every tool):`,
+      ...pendingLine,
+      ...pluginEgressLines(plugins, { command }),
+    ]
+  }
   return [
     '',
     `Manual decision — ${EGRESS_DECISION_ID}: ${tools.length} app-owned tool(s) have no \`egress\` answer,`,
@@ -480,9 +521,12 @@ export function egressDecisionLines(tools, { command = 'pnpm kit:upgrade' } = {}
     '',
     ...tools.flatMap(t => describeProposal(t).map(l => `  ${l}`)),
     '',
+    ...pendingLine,
+    ...(pending > 0 ? [''] : []),
     `Decide them: \`${command} --decide ${EGRESS_DECISION_ID}\` asks each question, then writes every`,
     'answer on ONE confirmation (without a terminal it writes the proposals to',
     `${EGRESS_DECISION_FILE}; confirm them with the person, then add --apply).`,
+    ...pluginEgressLines(plugins, { command }),
   ]
 }
 

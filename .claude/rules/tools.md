@@ -46,7 +46,7 @@ outside the app, acting as one person, so write every tool for it. In a plugin, 
   builder that queries first) and FAILS a tool without it in `pnpm gate` and `pnpm plugin check`;
   `buildAgentTools` refuses one at run time (`tool_egress_unanswered`, nothing runs). Only a
   terminal tool (no handler) may leave it out. A copy that jumped releases answers its own tools
-  through `pnpm kit:upgrade --decide tool-egress`.
+  through `pnpm kit:upgrade --decide tool-egress` (`--plugin <id>` for a plugin of its own repository).
 - **The trifecta: a `readsContent` tool and an unapproved `egress` tool in one set.** Chat's set,
   an agent loop's and each unit's own are judged (`services/agents/tools/governance.ts`): the
   model reads a planted instruction in a document and sends the document out. A tool that fetches

@@ -64,6 +64,7 @@ import {
   EGRESS_DECISION_ID,
   EGRESS_DECISION_QUESTION,
   egressDecisionLines,
+  pluginEgressLines,
   unansweredAppTools,
   writeEgressAnswers,
 } from './lib/egress-decision.mjs'
@@ -138,7 +139,7 @@ const warn = (...lines) => {
 export const USAGE = `usage: node scripts/upgrade.mjs [--to <ref>] [--from <ref>] [--no-fetch]
                                 [--apply] [--apply-deletes] [--include-kit-tooling]
                                 [--adopt <ref>] [--dry-run] [--force] [--json] [--continue]
-                                [--3way] [--decide <id> [--apply]]
+                                [--3way] [--decide <id> [--plugin <id>]... [--apply]]
 
   --to <ref>             kit tag or commit to move to (default: newest release tag in the mirror)
   --from <ref>           override the adopted ref (default: kit.commit, else the kit.version tag)
@@ -164,6 +165,8 @@ export const USAGE = `usage: node scripts/upgrade.mjs [--to <ref>] [--from <ref>
                          it asks one question per item, then writes every answer on one
                          confirmation; otherwise it writes the proposals to .upgrade/decisions/
                          and --decide <id> --apply writes the answers confirmed there
+  --plugin <id>          with --decide tool-egress, also ask about this plugin's tools though it
+                         has a repository of its own (yours, with no release that answers them)
   -h, --help`
 
 export function parseArgs(argv) {
@@ -181,11 +184,18 @@ export function parseArgs(argv) {
     continue: false,
     threeWay: false,
     decide: null,
+    plugins: [],
   }
   const takesValue = { '--to': 'to', '--from': 'from', '--adopt': 'adopt', '--decide': 'decide' }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '-h' || a === '--help') return { help: true }
+    if (a === '--plugin') {
+      const v = argv[++i]
+      if (!v || v.startsWith('-')) return { error: `${a} needs a value` }
+      args.plugins.push(v)
+      continue
+    }
     if (a in takesValue) {
       const v = argv[++i]
       if (!v || v.startsWith('-')) return { error: `${a} needs a value` }
@@ -953,7 +963,14 @@ function main(argv) {
   }
 
   // The manual decisions the notes in range name (`app_steps`), over the tree as it now is.
-  plan.decisions = dueDecisions(applicableNotes, manifest)
+  plan.decisions = dueDecisions(applicableNotes, manifest, {
+    pendingFiles:
+      args.apply && !args.dryRun
+        ? null
+        : new Set(
+            files.filter(f => f.class === 'modified' || f.class === 'added').map(f => f.path)
+          ),
+  })
   if (args.json) out(JSON.stringify(plan, null, 2))
   else {
     const flags = {
@@ -1182,10 +1199,34 @@ function applyNames(text, names, relPath) {
  * The trees a decision never reads: each plugin owned by a repository of its own answers in its
  * own releases (`pnpm plugin upgrade`), so only app-owned code is asked about.
  */
-function ownRepoPluginDirs(manifest) {
+function ownRepoPlugins(manifest) {
   return pluginSurfaces(manifest)
     .filter(p => !isVendored(p.source, manifest.kit.repo))
-    .map(p => `apps/web/src/plugins/${p.id}`)
+    .map(p => ({ id: p.id, repo: p.source?.repo ?? null, dir: `apps/web/src/plugins/${p.id}` }))
+}
+
+/**
+ * One read of every tool under `apps/web/src`, split in two: `tools`, the app-owned ones to ask
+ * about (plus each plugin named in `include`), and `plugins`, each plugin with a repository of
+ * its own that still has tools without an answer. Those are never asked by default (their release
+ * answers them), but they are never hidden either: the gate fails on them just the same.
+ */
+function egressGaps(manifest, include = []) {
+  const own = ownRepoPlugins(manifest)
+  const unknown = include.filter(id => !own.some(p => p.id === id))
+  if (unknown.length > 0) {
+    throw new Error(
+      `--plugin ${unknown.join(', ')}: not an installed plugin with a repository of its own (${own.map(p => p.id).join(', ') || 'none'})`
+    )
+  }
+  const all = unansweredAppTools(REPO_ROOT)
+  const under = (t, dir) => t.file === dir || t.file.startsWith(`${dir}/`)
+  const reported = own.filter(p => !include.includes(p.id))
+  const tools = all.filter(t => !reported.some(p => under(t, p.dir)))
+  const plugins = reported
+    .map(p => ({ id: p.id, repo: p.repo, tools: all.filter(t => under(t, p.dir)) }))
+    .filter(p => p.tools.length > 0)
+  return { tools, plugins }
 }
 
 /**
@@ -1193,13 +1234,20 @@ function ownRepoPluginDirs(manifest) {
  * needs answering in this tree now. One that has nothing left to answer is left out; one whose
  * read failed carries the error, so the report says so rather than staying quiet.
  */
-function dueDecisions(notes, manifest) {
+function dueDecisions(notes, manifest, { pendingFiles = null } = {}) {
   const out = []
   for (const step of appStepsOf(notes)) {
     if (step !== `decision:${EGRESS_DECISION_ID}`) continue
     try {
-      const tools = unansweredAppTools(REPO_ROOT, { skipDirs: ownRepoPluginDirs(manifest) })
-      if (tools.length > 0) out.push({ id: EGRESS_DECISION_ID, tools })
+      const gaps = egressGaps(manifest)
+      // A plan reads the tree BEFORE the patch: a tool in a file the patch changes may be one the
+      // kit answers itself (its own tools gained `egress` in 0.47), so it is counted, not asked
+      // about. The read after --apply is the one to answer.
+      const pending = pendingFiles ? gaps.tools.filter(t => pendingFiles.has(t.file)) : []
+      const tools = gaps.tools.filter(t => !pending.includes(t))
+      if (tools.length + pending.length + gaps.plugins.length > 0) {
+        out.push({ id: EGRESS_DECISION_ID, tools, pending: pending.length, plugins: gaps.plugins })
+      }
     } catch (err) {
       out.push({ id: EGRESS_DECISION_ID, tools: [], error: err?.message ?? String(err) })
     }
@@ -1238,18 +1286,32 @@ function decide(manifest, args) {
     warn(`error: no manual decision '${args.decide}' (known: ${EGRESS_DECISION_ID})`)
     return 2
   }
+  const file = path.join(REPO_ROOT, EGRESS_DECISION_FILE)
+  // `--apply` asks about the plugins the recorded proposals were written for, named again or not.
+  const include = new Set(args.plugins)
+  if (args.apply && existsSync(file)) {
+    for (const id of JSON.parse(readFileSync(file, 'utf8')).plugins ?? []) include.add(id)
+  }
   let tools
+  let plugins
   try {
-    tools = unansweredAppTools(REPO_ROOT, { skipDirs: ownRepoPluginDirs(manifest) })
+    ;({ tools, plugins } = egressGaps(manifest, [...include]))
   } catch (err) {
     warn(`error: ${err?.message ?? String(err)}`)
     return 1
   }
   if (tools.length === 0) {
-    out(`✔ ${EGRESS_DECISION_ID}: every app-owned tool answers \`egress\` — nothing to decide.`)
+    if (plugins.length === 0) {
+      out(`✔ ${EGRESS_DECISION_ID}: every app-owned tool answers \`egress\` — nothing to decide.`)
+      return 0
+    }
+    out(
+      `✔ ${EGRESS_DECISION_ID}: every app-owned tool answers \`egress\`, but not every plugin's:`,
+      ...pluginEgressLines(plugins)
+    )
     return 0
   }
-  const file = path.join(REPO_ROOT, EGRESS_DECISION_FILE)
+  if (plugins.length > 0) warn(...pluginEgressLines(plugins))
   const key = t => `${t.file}\u0000${t.tool}`
   const finish = answers => {
     const changed = writeEgressAnswers(REPO_ROOT, answers)
@@ -1293,6 +1355,7 @@ function decide(manifest, args) {
     const record = {
       decision: EGRESS_DECISION_ID,
       question: EGRESS_DECISION_QUESTION,
+      ...(include.size > 0 ? { plugins: [...include] } : {}),
       tools: tools.map(t => ({ ...t, answer: t.proposal ?? null })),
     }
     writeFileSync(
@@ -1363,7 +1426,9 @@ function report(plan, notes, applicable, { dryRun, applied, applyDeletes, remove
   if (skippedSurface > 0) {
     lines.push(
       `Skipped ${skippedSurface} file(s) belonging to surfaces this app does not have ` +
-        `(${plan.surfaces.absent.join(', ')}). That is by design, not an error.`
+        // An example arriving in this release is not "absent" yet, but its files are skipped too.
+        `(${[...plan.surfaces.absent, ...(plan.surfaces.available ?? []).map(a => a.id)].join(', ')}). ` +
+        'That is by design, not an error.'
     )
   }
   if (skippedLocal > 0) lines.push(`Skipped ${skippedLocal} file(s) you had already deleted.`)
@@ -1498,7 +1563,7 @@ function report(plan, notes, applicable, { dryRun, applied, applyDeletes, remove
           `Manual decision — ${d.id}: the app's tools could not be read (${d.error}).`,
           `Run \`pnpm kit:upgrade --decide ${d.id}\` once that is fixed.`
         )
-      } else lines.push(...egressDecisionLines(d.tools))
+      } else lines.push(...egressDecisionLines(d.tools, { pending: d.pending, plugins: d.plugins }))
     }
   }
   lines.push(
