@@ -42,9 +42,10 @@ the full gate. Run the full `pnpm gate` before you push (docs/CONCEPTS.md §4).
 - `tsc` is TypeScript 7 (the native compiler): no `baseUrl` (removed in 7), so `paths` entries are
   `./`-relative. TypeScript 7 has no stable JavaScript API, so code that PARSES TypeScript — the
   source-scanning guards in `tests/config/` (`driver-results`, `driver-conformance`,
-  `shared-imports`, `unscoped-allowlist`), `scripts/lib/surface.mjs` and `plugin-api-doc.mjs` —
-  imports `typescript6` (`npm:typescript@6.0.3`, a dev dependency at the root and in `apps/web`)
-  instead. Never import `typescript` for its API
+  `shared-imports`, `unscoped-allowlist`) and `scripts/lib/plugin-lib.mjs` — imports `typescript6`
+  (`npm:typescript@6.0.3`, a dev dependency at the root and in `apps/web`) instead, or `oxc-parser`
+  where a parse is all it needs (`scripts/lib/surface.mjs`, `module-exports.mjs`). Never import
+  `typescript` for its API
 - Alias `@/*` → `apps/web/src/*` (web only). Shared contracts are imported as `@rocketflare/shared/<module>`
   (workspace link, resolved to `packages/shared/src/<module>.ts` — TS source, no build). `packages/shared`
   imports nothing from `apps/web` or `apps/cli` — it must bundle for the browser; `apps/cli` never

@@ -306,7 +306,7 @@ where the complaint is AT a place in a file, never fabricated. Per installed plu
   ahead of `package.json` until `pnpm kit:release` runs), every required surface is present, and
   every required plugin is installed at or above its `minVersion`;
 - **the ledger diff** — every symbol the plugin's `uses` names against what this kit's
-  `## Surface ledger` provides. This is the compatibility check, and unlike the two version numbers
+  `docs/plugin-surface.json` provides. This is the compatibility check, and unlike the two version numbers
   it replaced it cannot go stale: `uses` is derived from the plugin's own imports and the ledger is
   generated from the kit's own source. Each finding names the symbol and its replacement import;
 - for each of the six barrels, the **line and the half agree both ways** — a barrel that names a

@@ -668,7 +668,7 @@ Failing there means one of two things and the matrix says which: at the FLOOR, t
 started using something the kit only gained later — raise `minKit` and release the plugin; at the
 CEILING, the kit has moved under it — port the plugin (`pnpm plugin upgrade` is the adopter's side
 of the same change) and release it. `pnpm plugin check` names the symbols, because compatibility is
-the set difference between what a plugin `uses` and the kit's `## Surface ledger` (D31, §16).
+the set difference between what a plugin `uses` and the kit's `docs/plugin-surface.json` (D31, §16).
 
 **The driver seam** is how a fresh copy's DEPLOYED path (`neon`) is tested while local
 development and the gate's suite run `postgres` (D35, `apps/web/src/db/CLAUDE.md`). App code is

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Generate the kit's plugin surface from the declared entries (D31): `docs/plugin-surface.json`
- * and the `## Surface ledger` block of `docs/plugin-api.md`.
+ * Generate the kit's plugin surface from the declared entries (D31): `docs/plugin-surface.json`,
+ * and `docs/plugin-api.md`, the human-readable page beside it.
  *
  *     node scripts/plugin-api-doc.mjs            write both files
  *     node scripts/plugin-api-doc.mjs --check    exit 2 if either is out of date, write nothing
@@ -18,10 +18,11 @@
  * barrel itself. `apps/web/tests/kit-only/plugin-surface.test.ts` proves the parser lists exactly
  * what the type checker did.
  *
- * **Two files, one surface.** `plugin-surface.json` is what `readLedger` reads first. The Markdown
- * ledger is still emitted because plugin repositories vendor an older `surface.mjs` that reads only
- * it; it goes once they read the JSON (#182). The "what you want to do" index that used to open the
- * document is hand-written in `.claude/skills/rf-plugin/reference.md` now, and checked there.
+ * **Two files, one surface.** `plugin-surface.json` is the surface, and the only file `readLedger`
+ * reads. `plugin-api.md` lists the entries and what a manifest writes outside a plugin's roots, for
+ * a person; it carries no member list (the Markdown ledger it once ended with went in 0.48, #182).
+ * The "what you want to do" index that used to open the document is hand-written in
+ * `.claude/skills/rf-plugin/reference.md` now, and checked there.
  *
  * **A diff failure in CI means a file is stale, not that the gate is broken.** Run this script and
  * commit what it writes. It is the KIT's check (`.github/workflows/kit.yml`), not a copy's: the
@@ -59,8 +60,8 @@ promised to keep.
 - **What to import for a job** — "handle a request", "enqueue a job", "prove tenant isolation" —
   is the index in \`.claude/skills/rf-plugin/reference.md\` ("What you want to do").
 - **A member's signature** is in the entry barrel itself; each entry below names its file.
-- **The machine-readable surface** is \`docs/plugin-surface.json\`. The ledger at the end of this
-  file carries the same names, for plugin tooling that has not moved to the JSON yet.
+- **Every member, by entry** is \`docs/plugin-surface.json\`, the machine-readable surface plugin
+  tooling reads.
 `
 }
 
@@ -100,31 +101,8 @@ function renderOutsideRoots() {
 `
 }
 
-/**
- * `entry :: kind :: name :: -`, one line per member. The fourth field was the signature; it is
- * kept as `-` because the vendored readers skip a row with fewer than four fields.
- */
-function renderLedger(surface) {
-  const lines = surface.members.map(m => `${m.entry} :: ${m.kind} :: ${m.name} :: -`)
-  return `## Surface ledger
-
-The same members as \`docs/plugin-surface.json\`, one line each, \`entry :: kind :: name :: -\`.
-Kept for plugin tooling that reads this file rather than the JSON; it goes once that tooling has
-moved (#182). The fourth field was a signature and is always \`-\` now.
-
-\`\`\`text
-${lines.join('\n')}
-\`\`\`
-`
-}
-
 function renderMarkdown(surface) {
-  const parts = [
-    renderHeader(),
-    renderEntries(surface.entries),
-    renderOutsideRoots(),
-    renderLedger(surface),
-  ]
+  const parts = [renderHeader(), renderEntries(surface.entries), renderOutsideRoots()]
   return `${parts
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')

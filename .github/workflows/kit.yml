@@ -66,7 +66,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
         run: node scripts/release-check.mjs --unreleased --base "$BASE"
 
-      # `docs/plugin-surface.json` and the ledger in `docs/plugin-api.md` are generated from the
+      # `docs/plugin-surface.json` and the page `docs/plugin-api.md` are generated from the
       # source of the declared entries (D31), and they are the kit's PUBLISHED plugin API: the
       # committed files are the previous snapshot, so a member that went away fails HERE, naming it. It protects plugins in
       # OTHER repositories — "it compiles and the tests pass" only speaks for the ones installed
