@@ -198,6 +198,14 @@ JSON to what they said, show them the whole list once, and on their one confirma
 the files. (On a terminal, the person can run `--decide tool-egress` themselves: it asks the same
 questions and confirms once.)
 
+The decision asks only about app-owned code. A plugin with a repository of its own is listed
+apart ("Also without an `egress` answer, in plugins with a repository of their own"), because the
+gate fails on its tools too: upgrade it (`pnpm plugin upgrade <id>`) to a release that answers
+them. If the plugin is the person's own and no release answers them yet, ask whether to answer
+here, then run `--decide tool-egress --plugin <id>` and remind them to carry the answers into the
+plugin's repository. A plan (no `--apply`) leaves out tools in files the patch changes; only the
+read after `--apply` is the list to answer.
+
 ## 4. Migrations, if the report named any
 
 Never copy the kit's SQL. The schema change is already in the patch:

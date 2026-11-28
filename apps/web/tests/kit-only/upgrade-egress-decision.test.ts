@@ -108,6 +108,35 @@ const FILES: Record<string, string> = {
   'apps/web/src/orders/tests/tools.test.ts': PUBLISHED,
 }
 
+const KIT_TOOL = 'apps/web/src/api/services/kit-lookup.ts'
+const kitTool = (answered: boolean) => `import { z } from 'zod'
+
+export const kitLookup = (ctx: any) => ({
+  name: 'kit_lookup',
+  description: 'A kit tool.',${answered ? '\n  egress: false,' : ''}
+  schema: z.object({}),
+  handler: async () => JSON.stringify(await ctx.db.select().from(things)),
+})
+`
+const CRM_TOOLS = `export const crmTools = () => [
+  {
+    name: 'crm_push',
+    description: 'Push a contact to the CRM.',
+    schema,
+    handler: async () => fetch('https://crm.example.com/contacts', { method: 'POST' }),
+  },
+]
+`
+const CRM_SURFACE = {
+  id: 'crm',
+  kind: 'plugin',
+  label: 'CRM',
+  anchor: 'apps/web/src/plugins/crm/plugin.json',
+  paths: ['apps/web/src/plugins/crm/**'],
+  registries: [],
+  source: { repo: 'https://example.com/crm.git', subdir: '', version: '1.0.0', commit: null },
+}
+
 function writeAt(root: string, rel: string, text: string) {
   mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
   writeFileSync(path.join(root, rel), text)
@@ -255,6 +284,8 @@ describe('kit:upgrade, end to end', () => {
     ]
     for (const [version, previous, steps] of chain) {
       writeAt(kit, 'apps/web/src/units/server.ts', `export const kit = '${version}'\n`)
+      // A kit tool that gains its answer in 0.47, as the kit's own did.
+      writeAt(kit, KIT_TOOL, kitTool(version !== '0.46.0'))
       writeAt(kit, `docs/upgrades/${version}.md`, note(version, previous, steps))
       git(kit, ['add', '-A'])
       git(kit, ['commit', '-q', '-m', version])
@@ -263,8 +294,11 @@ describe('kit:upgrade, end to end', () => {
     }
   })
 
-  /** A copy made from `version`, named `acme`, with the fixture's tools. */
-  function makeApp(name: string, version: string) {
+  /**
+   * A copy made from `version`, named `acme`, with the fixture's tools — and, with `crm`, a plugin
+   * with a repository of its own whose one tool has no answer.
+   */
+  function makeApp(name: string, version: string, { crm = false } = {}) {
     const app = path.join(tmp, name)
     mkdirSync(app)
     for (const f of ['scripts/upgrade.mjs', 'scripts/lib']) {
@@ -281,12 +315,18 @@ describe('kit:upgrade, end to end', () => {
           kit: { ...manifest.kit, repo: kit, version, commit: commits[version] },
           app: { slug: 'acme', display: 'Acme', domain: 'acme.example.com' },
           history: [],
+          ...(crm && { surfaces: [...manifest.surfaces, CRM_SURFACE] }),
         },
         null,
         2
       )}\n`
     )
     writeAt(app, 'apps/web/src/units/server.ts', `export const kit = '${version}'\n`)
+    writeAt(app, KIT_TOOL, kitTool(version !== '0.46.0'))
+    if (crm) {
+      writeAt(app, 'apps/web/src/plugins/crm/plugin.json', '{ "id": "crm", "version": "1.0.0" }\n')
+      writeAt(app, 'apps/web/src/plugins/crm/tools.ts', CRM_TOOLS)
+    }
     for (const [rel, text] of Object.entries(FILES)) {
       if (!rel.includes('/plugins/web/')) writeAt(app, rel, text)
     }
@@ -356,5 +396,63 @@ describe('kit:upgrade, end to end', () => {
     )
     const again = run(app, ['--decide', 'tool-egress'])
     expect(again.stdout).toContain('nothing to decide')
+  })
+
+  it('a plan leaves out a tool in a file the patch changes; the read after --apply has it answered', () => {
+    const app = makeApp('pending', '0.46.0')
+    const planned = run(app, ['--to', '0.49.0'])
+    expect(planned.status, planned.stderr + planned.stdout).toBe(0)
+    expect(planned.stdout).toContain('Manual decision — tool-egress: 4 app-owned tool(s)')
+    expect(planned.stdout).not.toContain('kit_lookup')
+    expect(planned.stdout).toContain(
+      'Also 1 tool(s) without an answer sit in files this upgrade changes'
+    )
+    const applied = run(app, ['--to', '0.49.0', '--apply'])
+    expect(applied.stdout).toContain('Manual decision — tool-egress: 4 app-owned tool(s)')
+    expect(applied.stdout).not.toContain('sit in files this upgrade changes')
+  })
+
+  it('names a plugin with a repository of its own, and asks about it only with --plugin', () => {
+    const app = makeApp('own', '0.48.0', { crm: true })
+    const planned = run(app, ['--to', '0.49.0'])
+    expect(planned.status, planned.stderr + planned.stdout).toBe(0)
+    expect(planned.stdout).toMatch(
+      /plugins with a repository of their own[\s\S]*crm — 1 tool\(s\), from https:\/\/example.com\/crm.git: crm_push/
+    )
+    expect(planned.stdout).not.toMatch(/crm_push — plugin crm/)
+
+    const decided = run(app, ['--decide', 'tool-egress', '--plugin', 'crm'])
+    expect(decided.status, decided.stderr + decided.stdout).toBe(0)
+    const file = path.join(app, EGRESS_DECISION_FILE)
+    const record = JSON.parse(readFileSync(file, 'utf8'))
+    expect(record.plugins).toEqual(['crm'])
+    expect(record.tools.find((t: { tool: string }) => t.tool === 'crm_push')).toMatchObject({
+      unit: { kind: 'plugin', id: 'crm' },
+      answer: true,
+    })
+    for (const t of record.tools) if (t.answer === null) t.answer = true
+    writeFileSync(file, JSON.stringify(record))
+    // --apply takes the plugins the proposals were written for, without naming them again.
+    const applied = run(app, ['--decide', 'tool-egress', '--apply'])
+    expect(applied.status, applied.stderr + applied.stdout).toBe(0)
+    expect(applied.stdout).toMatch(/crm_push → egress: true/)
+    const again = run(app, ['--decide', 'tool-egress'])
+    expect(again.stdout).toContain('nothing to decide')
+
+    const unknown = run(app, ['--decide', 'tool-egress', '--plugin', 'nope'])
+    expect(unknown.status).toBe(1)
+    expect(unknown.stderr).toMatch(/--plugin nope: not an installed plugin/)
+  })
+
+  it('--decide with only a plugin left says so rather than "nothing to decide"', () => {
+    const app = makeApp('only-plugin', '0.48.0', { crm: true })
+    for (const rel of Object.keys(FILES)) rmSync(path.join(app, rel), { force: true })
+    git(app, ['add', '-A'])
+    git(app, ['commit', '-q', '-m', 'No app tools'])
+    const r = run(app, ['--decide', 'tool-egress'])
+    expect(r.status, r.stderr + r.stdout).toBe(0)
+    expect(r.stdout).toContain('every app-owned tool answers `egress`, but not every plugin')
+    expect(r.stdout).toContain('crm — 1 tool(s)')
+    expect(r.stdout).not.toContain('nothing to decide')
   })
 })

@@ -30,9 +30,18 @@ export function unitOfFile(
 export function scanAppTools(root: string, options?: Options): AppTool[]
 export function unansweredAppTools(root: string, options?: Options): AppTool[]
 export function describeProposal(tool: AppTool): string[]
+export interface PluginEgressGap {
+  id: string
+  repo: string | null
+  tools: readonly AppTool[]
+}
+export function pluginEgressLines(
+  plugins: readonly PluginEgressGap[],
+  options?: { command?: string }
+): string[]
 export function egressDecisionLines(
   tools: readonly AppTool[],
-  options?: { command?: string }
+  options?: { command?: string; pending?: number; plugins?: readonly PluginEgressGap[] }
 ): string[]
 export function writeEgressAnswers(
   root: string,

@@ -3749,7 +3749,9 @@ export function egressProblems(report, declarations = [], builders = []) {
   const fix =
     `set \`egress: true\` or \`egress: false\` on it, answering "${EGRESS_QUESTION}" from what ` +
     'its handler does — fetch, email, a webhook or a publish is true; reading or writing this ' +
-    "organisation's own records is false. Never default it to false (.claude/rules/tools.md)"
+    "organisation's own records is false. Never default it to false (.claude/rules/tools.md). " +
+    '`pnpm kit:upgrade --decide tool-egress` proposes an answer for each from its handler ' +
+    '(`--plugin <id>` for a plugin with a repository of its own)'
   const warn = (unit, tool, file, how) =>
     out.push({
       severity: 'fail',
