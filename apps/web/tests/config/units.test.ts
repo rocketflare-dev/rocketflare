@@ -30,6 +30,10 @@ const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json
 const units = readUnits(REPO_ROOT, { manifest })
 const findings = unitFindings(REPO_ROOT, { manifest, units })
 
+// Straight to stderr, not console.warn: Vitest drops a passing test's console output under its
+// agent reporter, so a coding agent running the gate would never see these warnings.
+const warn = (line: string) => process.stderr.write(`${line}\n`)
+
 describe('the boundary check, from source', () => {
   it('finds no boundary a unit crosses', () => {
     const fails = findings.filter(f => f.severity === 'fail')
@@ -40,7 +44,7 @@ describe('the boundary check, from source', () => {
 
   it('reports direct use of another unit’s tables and a plugin’s unwrapped functions, without failing', () => {
     for (const w of findings.filter(f => f.severity === 'warn')) {
-      console.warn(`[units] ${w.file}${w.line ? `:${w.line}` : ''} — ${w.problem}\n  ${w.fix}`)
+      warn(`[units] ${w.file}${w.line ? `:${w.line}` : ''} — ${w.problem}\n  ${w.fix}`)
     }
     expect(
       findings.every(
@@ -117,7 +121,7 @@ describe('the app’s domains', () => {
         if (!sub) continue
         const line = `${unit.id}: ${sub.problem}\n  fix: ${sub.fix}`
         if (unit.kind === 'domain') expect.fail(line)
-        else console.warn(`[units] ${line}`)
+        else warn(`[units] ${line}`)
       }
     }
   })
@@ -131,7 +135,7 @@ describe('the app’s domains', () => {
           if (task.perTenant || task.allTenants) continue
           const line = `${unit.id}: cron task '${task.name}' is neither perTenantTask(...) nor allTenants: true`
           if (unit.kind === 'domain') expect.fail(line)
-          else console.warn(`[units] ${line} — it runs where '${unit.id}' is turned off`)
+          else warn(`[units] ${line} — it runs where '${unit.id}' is turned off`)
         }
       }
     }

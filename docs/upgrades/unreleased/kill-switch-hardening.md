@@ -24,7 +24,7 @@ The kill switch no longer depends on each author remembering a line: public func
 - Take `scripts/lib/units.mjs` and `units.d.mts`, and the kit's `apps/web/tests/config/units.test.ts`.
 - In each of your domains' `public.ts`, turn every exported function into `export const name = definePublic('<your id>', async (caller, …) => { … })` and delete its `await requireUnitOn(…)` line, as `example-hr`'s `whoIsOnLeave` now is. Move a helper that needs no tenant to the domain's shared contracts. Replace an `export * from './…'` with named exports.
 - For each domain cron task, choose one of two forms. If it loops over organisations, rewrite it as `perTenantTask('<id>.name', async ctx => { … ctx.tenantId … })`. If it must touch every organisation, add `allTenants: true` with a comment saying why.
-- Plugin authors: the same steps clear the warnings `pnpm plugin check` now prints for your server entry's functions and your plain cron tasks. In a public mount handler, call `await ctx.requireOn(tenantId)` once the request has proved its organisation.
+- Plugin authors: the same steps clear the warnings now printed for your server entry's unwrapped functions (by `pnpm plugin check` and the config test) and for your plain cron tasks (by the config test, `tests/config/units.test.ts`, only). In a public mount handler, call `await ctx.requireOn(tenantId)` once the request has proved its organisation.
 - If you rely on a domain's declared access default, save the mode in Settings → Domains for the organisations that must keep it before you change the default in code.
 
 ## Conflicts to expect
