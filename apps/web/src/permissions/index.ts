@@ -21,4 +21,10 @@ export {
   rolePermissions,
   unpackRules,
 } from './abilities'
+export {
+  type DomainRoles,
+  type HeldDomainGrant,
+  resolveDomainRoles,
+  unitRoleOf,
+} from './domains'
 export { type FeatureSubjectContext, hasFeature, resolveFeatures } from './features'

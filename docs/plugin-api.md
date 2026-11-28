@@ -137,6 +137,8 @@ moved (#182). The fourth field was a signature and is always `-` now.
 @/plugins/api :: member :: DetachedCtx.userId :: -
 @/plugins/api :: member :: DetachedCtx.role :: -
 @/plugins/api :: member :: DetachedCtx.isAdmin :: -
+@/plugins/api :: member :: DetachedCtx.unitRole :: -
+@/plugins/api :: member :: DetachedCtx.isUnitAdmin :: -
 @/plugins/api :: member :: DetachedCtx.features :: -
 @/plugins/api :: member :: DetachedCtx.scope :: -
 @/plugins/api :: member :: DetachedCtx.groups :: -
@@ -237,6 +239,8 @@ moved (#182). The fourth field was a signature and is always `-` now.
 @/plugins/api :: member :: PluginAuth.tenantId :: -
 @/plugins/api :: member :: PluginAuth.role :: -
 @/plugins/api :: member :: PluginAuth.isAdmin :: -
+@/plugins/api :: member :: PluginAuth.unitRole :: -
+@/plugins/api :: member :: PluginAuth.isUnitAdmin :: -
 @/plugins/api :: member :: PluginAuth.isOwner :: -
 @/plugins/api :: member :: PluginAuth.isGlobalAdmin :: -
 @/plugins/api :: member :: PluginAuth.features :: -
@@ -445,6 +449,8 @@ moved (#182). The fourth field was a signature and is always `-` now.
 @/plugins/api :: member :: ToolCtx.storage :: -
 @/plugins/api :: member :: ToolCtx.features :: -
 @/plugins/api :: member :: ToolCtx.requester :: -
+@/plugins/api :: member :: ToolCtx.unitRole :: -
+@/plugins/api :: member :: ToolCtx.isUnitAdmin :: -
 @/plugins/api :: function :: toolInputSchema :: -
 @/plugins/api :: interface :: ToolLoopCheckpoint :: -
 @/plugins/api :: interface :: ToolLoopResult :: -

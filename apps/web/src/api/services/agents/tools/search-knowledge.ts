@@ -35,6 +35,7 @@ import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { z } from 'zod'
 import type { AppConfig } from '../../../../config'
 import type { Database } from '../../../../db/client'
+import type { DomainRoles } from '../../../../permissions/domains'
 import type { AccessScope } from '../../access'
 import type { Tool } from '../../ai/agent-loop'
 import { AiNotConfiguredError } from '../../ai/errors'
@@ -149,9 +150,13 @@ export interface SearchKnowledgeResult {
  */
 export interface ToolRequester {
   userId: string
+  /** The TENANT role. A unit's own role is `ToolCtx.unitRole`, which a domain grant may raise. */
   role: MembershipRole | null
+  /** Admin-level in the TENANT (owner, admin, support or a global admin). */
   isAdmin: boolean
   groups: readonly GroupRef[]
+  /** Per-unit roles raised by domain grants; absent or `{}` = the tenant role everywhere. */
+  domainRoles?: DomainRoles
 }
 
 export interface AgentToolContext {
@@ -190,6 +195,11 @@ export interface AgentToolContext {
   features?: readonly string[]
   /** The person behind the call (`ToolRequester`); absent for a run nobody started. */
   requester?: ToolRequester
+  /**
+   * The unit whose `tools(ctx)` builder this context was handed to — stamped by `pluginTools`, so
+   * `toolCtx(ctx).unitRole` is the requester's role in THAT unit. Absent for core tools.
+   */
+  unitId?: string
 }
 
 export interface SearchKnowledgeToolOptions {

@@ -7,7 +7,7 @@
 
 import type { Hono, MiddlewareHandler } from 'hono'
 import { serverUnits } from '../units/server'
-import { authMiddleware, globalAdminMiddleware } from './middleware/auth'
+import { authMiddleware, globalAdminMiddleware, unitMiddleware } from './middleware/auth'
 import {
   apiBodyLimit,
   isUnderPrefix,
@@ -38,6 +38,7 @@ import { aiPromptsRouter } from './routes/ai-prompts'
 import { aiUsageRouter } from './routes/ai-usage'
 import { authRouter } from './routes/auth/index'
 import { chatRouter } from './routes/chat'
+import { domainGrantsRouter } from './routes/domain-grants'
 import { evalsRouter } from './routes/evals'
 import { featuresRouter } from './routes/features'
 import { feedbackRouter } from './routes/feedback'
@@ -182,12 +183,13 @@ app.route('/ws', wsRouter)
 // Before the authed table, which never claims `/api/hooks`, so order is belt and braces. Each is
 // rate-limited per IP in its own bucket unless it opts out (`middleware/public-mounts.ts`).
 mountPublicRoutes(app, publicMounts)
-const mounts: readonly (readonly [string, Hono<AppEnv>, MiddlewareHandler?])[] = [
+const mounts: readonly (readonly [string, Hono<AppEnv>, MiddlewareHandler?, string?])[] = [
   ['/api/me', meRouter],
   ['/api/tenant', tenantRouter],
   ['/api/tenants', tenantsRouter],
   ['/api/members', membersRouter],
   ['/api/groups', groupsRouter],
+  ['/api/domain-grants', domainGrantsRouter],
   ['/api/features', featuresRouter],
   ['/api/invitations', invitationsRouter],
   ['/api/keys', keysRouter],
@@ -222,11 +224,19 @@ const mounts: readonly (readonly [string, Hono<AppEnv>, MiddlewareHandler?])[] =
   // registration order. Each mount gets `authMiddleware` and its own optional gate exactly like a
   // core mount; the convention is `/api/<plugin id>`, and `tests/config/plugins.test.ts` is what
   // keeps two plugins from claiming the same one.
-  ...serverUnits.flatMap(p => p.mounts ?? []),
+  // Each carries its unit's id, stamped beside auth so `requestCtx` knows whose role to read.
+  ...serverUnits.flatMap(p =>
+    (p.mounts ?? []).map(([prefix, router, gate]) => [prefix, router, gate, p.id] as const)
+  ),
 ]
-for (const [prefix, router, gate] of mounts) {
+for (const [prefix, router, gate, unitId] of mounts) {
   app.use(prefix, authMiddleware)
   app.use(`${prefix}/*`, authMiddleware)
+  if (unitId) {
+    const stampUnit = unitMiddleware(unitId)
+    app.use(prefix, stampUnit)
+    app.use(`${prefix}/*`, stampUnit)
+  }
   // After auth, never before: the gate reads `auth.features`, which `authMiddleware` sets.
   if (gate) {
     app.use(prefix, gate)

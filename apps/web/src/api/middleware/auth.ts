@@ -4,8 +4,9 @@
  *   - `Authorization: Bearer <api key>` → the key's tenant, acting as the key's creator (its
  *     GROUPS too, re-read per request)
  *   - `__Host-session` cookie → `resolveSession` (one LATERAL query), sliding expiry via waitUntil
- * Builds `AuthContext` (`buildAbility({ role, isGlobalAdmin, features })`, the features resolved by
- * `permissions/features.ts` from `[vars]` plus the tenant's rollout rows) and `c.set('auth')`.
+ * Builds `AuthContext` (`buildAbility({ role, isGlobalAdmin, features, domainRoles })`, the features
+ * resolved by `permissions/features.ts` from `[vars]` plus the tenant's rollout rows, the domain
+ * roles by `permissions/domains.ts` from the grants the person's groups hold) and `c.set('auth')`.
  * Errors are envelopes: 401 `unauthorized`; 403 `blocked` / `tenant_suspended` /
  * `insufficient_scope` (a Bearer key whose scopes do not allow the method). A valid session
  * with NO tenant passes with `tenantId: null` — `withAuthAndDb` turns that into 403 `no_tenant` /
@@ -21,7 +22,12 @@ import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { createMiddleware } from 'hono/factory'
 import type { AppConfig } from '../../config'
 import type { User } from '../../db/schema'
-import { buildAbility, resolveFeatures } from '../../permissions'
+import {
+  buildAbility,
+  type HeldDomainGrant,
+  resolveDomainRoles,
+  resolveFeatures,
+} from '../../permissions'
 import { API_KEY_SESSION_PREFIX, isApiKeySession } from '../auth/api-key-session'
 import { touchApiKeyUsage, validateApiKey } from '../auth/api-keys'
 import { readSessionToken } from '../auth/cookies'
@@ -32,6 +38,7 @@ import {
   touchTenantAccess,
   updateSelectedTenant,
 } from '../auth/sessions'
+import { listUserDomainGrants } from '../services/domain-grants'
 import { listFeatureFlagRows } from '../services/features'
 import { listUserGroups } from '../services/groups'
 import type { AppContext, AppEnv, AuthContext } from '../types'
@@ -90,6 +97,7 @@ export async function resolveCookieAuth(
     tenantId: membership?.tenantId ?? null,
     userId: user.id,
   })
+  const domainRoles = resolveDomainRoles(membership?.role ?? null, membership?.domainGrants ?? [])
 
   return {
     user,
@@ -103,10 +111,12 @@ export async function resolveCookieAuth(
       role: membership?.role ?? null,
       isGlobalAdmin: user.isGlobalAdmin,
       features,
+      domainRoles,
     }),
     isGlobalAdmin: user.isGlobalAdmin,
     features,
     groups: membership?.groups ?? [],
+    domainRoles,
     accessRequestStatus,
   }
 }
@@ -129,19 +139,22 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
   fireAndForget(c, () => touchTenantAccess(db, result.tenant.id), 'touch tenant access')
   // The cookie path gets both of these out of `resolveSession`'s one query; a Bearer request has no
   // session row to join onto, so it pays two small reads — run together rather than in sequence.
-  const [groups, flagRows] = await Promise.all([
+  const [groups, flagRows, domainGrants] = await Promise.all([
     listUserGroups(db, result.tenant.id, result.user.id),
     listFeatureFlagRows(db, result.tenant.id),
+    listUserDomainGrants(db, result.tenant.id, result.user.id),
   ])
   // A tenant key carries its CREATOR's groups, re-read on every request: removing someone
-  // from a group narrows their keys on the next call, with nothing to revoke. Feature flags are
-  // re-read the same way, so a rollout reaches API-key callers on their next request too.
+  // from a group narrows their keys on the next call, with nothing to revoke. Feature flags and
+  // the domain grants those groups hold are re-read the same way, so a rollout or a grant reaches
+  // API-key callers on their next request too.
   return tenantAuthContext(c.get('config'), {
     user: result.user,
     tenant: result.tenant,
     role: result.role,
     groups,
     flagRows,
+    domainGrants,
     sessionId: `${API_KEY_SESSION_PREFIX}${result.key.id}`,
     isGlobalAdmin: result.user.isGlobalAdmin,
   })
@@ -153,6 +166,8 @@ export interface TenantAuthInput {
   role: MembershipRole
   groups: GroupRef[]
   flagRows: readonly FeatureFlagEvaluation[]
+  /** The domain grants `groups` hold (`listUserDomainGrants`) — `[]` when the tenant has none. */
+  domainGrants: readonly HeldDomainGrant[]
   /** What `AuthContext.session.id` reads — a credential without a session row names itself. */
   sessionId: string
   /** The person's platform flag — or `false` for a credential that must act as the member only. */
@@ -172,16 +187,23 @@ export async function tenantAuthContext(
     tenantId: input.tenant.id,
     userId: input.user.id,
   })
+  const domainRoles = resolveDomainRoles(input.role, input.domainGrants)
   return {
     user: input.user,
     tenantId: input.tenant.id,
     tenantUser: { role: input.role },
     tenant: { id: input.tenant.id, name: input.tenant.name, slug: input.tenant.slug },
     session: { id: input.sessionId },
-    ability: buildAbility({ role: input.role, isGlobalAdmin: input.isGlobalAdmin, features }),
+    ability: buildAbility({
+      role: input.role,
+      isGlobalAdmin: input.isGlobalAdmin,
+      features,
+      domainRoles,
+    }),
     isGlobalAdmin: input.isGlobalAdmin,
     features,
     groups: input.groups,
+    domainRoles,
     accessRequestStatus: null,
   }
 }
@@ -218,3 +240,14 @@ export const globalAdminMiddleware = createMiddleware<AppEnv>(async (c, next) =>
   c.set('auth', auth)
   await next()
 })
+
+/**
+ * Stamp the unit (plugin or app domain) whose mount answers this request, after its
+ * `authMiddleware`. `requestCtx` reads it for `unitRole` / `isUnitAdmin`; nothing else does.
+ */
+export function unitMiddleware(unitId: string) {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    c.set('unitId', unitId)
+    await next()
+  })
+}

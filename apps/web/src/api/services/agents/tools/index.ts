@@ -132,10 +132,12 @@ export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Pro
 
 /** A plugin's tools: `tools`, or the deprecated `agentTools` it replaces when `tools` is absent. */
 export function pluginTools(
-  plugin: Pick<AnyServerPlugin, 'tools' | 'agentTools'>,
+  plugin: Pick<AnyServerPlugin, 'tools' | 'agentTools' | 'shared'>,
   ctx: AgentToolContext
 ): Tool[] | Promise<Tool[]> | undefined {
-  return plugin.tools ? plugin.tools(ctx) : plugin.agentTools?.(ctx)
+  // Each unit's builder sees its OWN id, so `toolCtx(ctx).unitRole` answers for that unit.
+  const own: AgentToolContext = { ...ctx, unitId: plugin.shared.id }
+  return plugin.tools ? plugin.tools(own) : plugin.agentTools?.(own)
 }
 
 /** `<plugin id>:<kind>` — what a platform source must look like (and never the core `kit:`). */

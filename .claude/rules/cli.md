@@ -71,8 +71,9 @@ confirm|reject|prefer <factId>` settles a fact. A possible match is listed but s
 app, where both entities' facts are side by side. `feature_disabled` becomes "Knowledge facts are
 not turned on for this organisation".
 
-Groups (D29) are READ-only here: `groups list` and `groups members <id>`. Creating or deleting a
-group is a decision about who sees what, and the confirmation the web UI gives before a delete
+Groups (D29) are READ-only here: `groups list`, `groups members <id>` and `groups grants` (the
+domain grants, `GET /api/domain-grants`). Creating or deleting a group, or granting one a role in a
+domain, is a decision about who sees what, and the confirmation the web UI gives before a delete
 narrows access has no honest one-line equivalent in a CLI.
 
 ## Output

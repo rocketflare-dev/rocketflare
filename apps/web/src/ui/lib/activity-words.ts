@@ -89,6 +89,10 @@ const WORDS: Record<string, Words> = {
   'group_type.created': (a, m) => `${a} created the group type ${quoted(m.name, '')}`.trimEnd(),
   'group_type.updated': (a, m) => `${a} updated the group type ${quoted(m.name, '')}`.trimEnd(),
   'group_type.deleted': a => `${a} deleted a group type`,
+  'domain_grant.set': (a, m) =>
+    `${a} made a group ${str(m.role) === 'admin' ? 'admin' : 'member'} of ${quoted(m.domain, 'a domain')}`,
+  'domain_grant.removed': (a, m) =>
+    `${a} removed a group’s grant in ${quoted(m.domain, 'a domain')}`,
 
   'ai_config.created': (a, m) =>
     `${a} connected a model for ${SCOPE_WORDS[str(m.scope) ?? ''] ?? 'AI'}`,

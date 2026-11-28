@@ -217,7 +217,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   bound to the caller's `AgentToolContext` (its `AccessScope`: read what the
   REQUESTER may read, never a `tenantId` it chose). A tool that writes is offered on
   `ToolCtx.can('manage', YOUR_SUBJECT)`, never on `scope.bypass`, which is row visibility.
-  `ToolCtx.requester` (`{ userId, role, isAdmin, groups }`, null with nobody behind the run) is
+  `ToolCtx.requester` (`{ userId, role, isAdmin, groups, domainRoles? }`, null with nobody behind the run) is
   the caller's own role and groups, already resolved — scope by it, never query for them. A tool
   that fetches a URL reads only one in `ToolCtx.requesterUrls` (what the person typed) or one its
   own search returned — never a URL the model, a page or a document supplied. Appended after the kit's three knowledge tools;
@@ -237,7 +237,13 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   a group, for group-visible rows) — `example-feature`'s "over MCP" cases are the template; the
   full safe-tool checklist is `.claude/rules/tools.md`.
 - **`grants` are ADDITIVE over its OWN subjects** (declared in `SharedPlugin.subjects`), applied
-  after the kit's matrix; never `cannot` — that would change what every role may do.
+  after the kit's matrix; never `cannot` — that would change what every role may do. They run on
+  the person's role IN THIS UNIT, which a domain grant may raise (`member` → `admin`,
+  `docs/CONCEPTS.md` §1): `ctx.can` on your subjects follows it, while `ctx.isAdmin` / `ctx.role`
+  stay the tenant's. `ctx.unitRole` / `ctx.isUnitAdmin` (`RequestCtx`, `DetachedCtx`, `ToolCtx`)
+  carry the effective role; use `ctx.isUnitAdmin` for unit-level power that grants should reach.
+  In a function another unit calls, decide with `ctx.can` on your own subjects — `isUnitAdmin`
+  there names the CALLER's unit.
 - **`hooks.onTenantCreated` / `onTenantDeleted` / `onTenantStatusChanged` / `seed` / `seedDemo` are post-commit, idempotent,
   best-effort**, try/caught after the kit's own — nothing a tenant NEEDS may arrive only that way.
   `seed` runs on every `pnpm seed` (reference data the plugin needs), `seedDemo` only with

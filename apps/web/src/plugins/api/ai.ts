@@ -25,6 +25,7 @@
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import type { AiProvider } from '@rocketflare/shared/ai/config'
 import type { PromptKey } from '@rocketflare/shared/ai/prompts'
+import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { AccessScope } from '../../api/services/access-sql'
 import type { AgentDecide } from '../../api/services/agents/decisions'
 import type {
@@ -47,6 +48,7 @@ import { recordUsage } from '../../api/services/ai/usage'
 import type { TenantEmit } from '../../api/services/events/types'
 import { tenantFeatures } from '../../api/services/features'
 import type { StorageService } from '../../api/services/storage'
+import { unitRoleOf } from '../../permissions/domains'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
 import { filesStorage } from './storage'
@@ -140,6 +142,13 @@ export interface ToolCtx {
    * layer's security context), and gate on `can` rather than on `role`.
    */
   requester: ToolRequester | null
+  /**
+   * The requester's role inside the unit whose `tools(ctx)` builder this is — their tenant role,
+   * raised by a domain grant one of their groups holds here. `null` for a run nobody started.
+   */
+  unitRole: MembershipRole | null
+  /** Admin-level inside this unit (a global admin always is); `false` with no requester. */
+  isUnitAdmin: boolean
 }
 
 /** One lazy read, shared by every call of the returned function. */
@@ -168,7 +177,21 @@ export function toolCtx(ctx: AgentToolContext): ToolCtx {
       ? async () => ctx.features as readonly string[]
       : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx.scope.tenantId)),
     requester: ctx.requester ?? null,
+    ...unitRoleFor(ctx),
   }
+}
+
+/** The requester's role in `ctx.unitId` (a requester's `isAdmin` already folds in a global admin). */
+function unitRoleFor(ctx: AgentToolContext): {
+  unitRole: MembershipRole | null
+  isUnitAdmin: boolean
+} {
+  const requester = ctx.requester
+  if (!requester) return { unitRole: null, isUnitAdmin: false }
+  const unitRole = unitRoleOf(requester.role, requester.domainRoles, ctx.unitId)
+  const isUnitAdmin =
+    requester.isAdmin || unitRole === 'owner' || unitRole === 'admin' || unitRole === 'support'
+  return { unitRole, isUnitAdmin }
 }
 
 /**
