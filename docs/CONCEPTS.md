@@ -1130,7 +1130,8 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   `node scripts/unit-doors.mjs` writes them with the boundary check's parser
   (`publicFunctions` in `scripts/lib/units.mjs`) to `apps/web/src/units/public-functions.json`,
   which the inventory serves and `tests/config/units.test.ts` fails on when stale (run it after
-  changing a `public.ts`, an import of one, or the installed plugins). **Long threads are compacted**: a
+  changing a `public.ts`, an import of one, or the installed plugins; `kit:upgrade --apply` runs it
+  after a clean apply, since the kit's copy names the kit's examples). **Long threads are compacted**: a
   character-budget window (`CHAT_HISTORY_MAX_CHARS`), with the dropped prefix folded into
   `conversations.summary` by the `chat.compact` job (compare-and-set). Document cards come from
   `kit.document` events produced by a pure mapper, so nothing about a card is stored. The admin

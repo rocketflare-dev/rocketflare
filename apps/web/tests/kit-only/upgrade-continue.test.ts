@@ -25,6 +25,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 const REPO = path.resolve(__dirname, '../../../..')
 const MANIFEST = readdirSync(REPO).find(f => /^\.[a-z0-9-]+\.json$/.test(f) && !f.includes('local'))
 const FILE = 'apps/web/src/api/greeting.ts'
+const DOORS_SCRIPT = 'scripts/unit-doors.mjs'
+const DOORS_FILE = 'apps/web/src/units/public-functions.json'
 
 const note = (version: string, previous: string) => `---
 version: ${version}
@@ -107,6 +109,14 @@ beforeAll(() => {
   git(kit, ['tag', '0.1.0'])
   const from = git(kit, ['rev-parse', 'HEAD'])
   writeAt(kit, FILE, "export const greeting = 'hello, world'\n")
+  // A generator of a file the copy derives from its own source (the unit doors): `--continue`
+  // runs it as a clean `--apply` does, since the apply that rejected stamped nothing.
+  writeAt(
+    kit,
+    DOORS_SCRIPT,
+    `import { writeFileSync } from 'node:fs'\nwriteFileSync('${DOORS_FILE}', 'regenerated\\n')\n`
+  )
+  writeAt(kit, DOORS_FILE, 'the kit examples\n')
   writeAt(kit, 'docs/upgrades/0.2.0.md', note('0.2.0', '0.1.0'))
   git(kit, ['add', '-A'])
   git(kit, ['commit', '-q', '-m', '0.2.0'])
@@ -171,6 +181,8 @@ describe('upgrade.mjs --continue', () => {
     expect(m.history).toEqual([
       expect.objectContaining({ to: toCommit, at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }),
     ])
+    expect(readFileSync(path.join(app, DOORS_FILE), 'utf8')).toBe('regenerated\n')
+    expect(r.stdout).toContain(`regenerated ${DOORS_FILE}`)
   })
 
   it('refuses to stamp twice: the plan no longer starts from what the copy records', () => {
