@@ -249,7 +249,9 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   there names the CALLER's unit.
 - **A function another unit calls is `definePublic(MY_ID, async (caller, …) => …)`** (every
   function a domain's `public.ts` exports — the boundary check fails one that is not — and what a
-  plugin's published entry should use; an unwrapped function there is a warning for now). Such a
+  plugin's published entry should use; an unwrapped function there is a warning for now). The
+  inventory lists each one with its callers from `units/public-functions.json`: run
+  `node scripts/unit-doors.mjs` after adding, removing or importing one. Such a
   call is not gated by your grants or access mode (the caller's door decided), but an admin may
   turn your unit OFF for an organisation, and then your code must not run: the wrapper answers 404
   `domain_unavailable`. The host stops everything else for you while you are off or closed to a

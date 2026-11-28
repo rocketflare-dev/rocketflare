@@ -1,22 +1,28 @@
 /**
  * Settings → Domains → Agents and tools: the unit inventory (`GET /api/agents/inventory`). For
- * the kit's core and every unit, its agents and its tools, with the autonomy tier each computes
- * to, any `maxAutonomy`, egress and approval, and the trifecta for chat's and the agents' whole
- * sets. Nothing here is editable: the tier and the trifecta are computed from the code, so the
- * page says what to change in it instead.
+ * the kit's core and every unit, its agents, its tools and the functions it publishes to other
+ * units (with who calls each), with the autonomy tier each set computes to, any `maxAutonomy`,
+ * egress and approval, and the trifecta for chat's and the agents' whole sets. The tier and the
+ * trifecta are computed from the code, so the page says what to change in it instead; the one
+ * thing an admin sets here is an autonomy LIMIT, which only lowers what the code allows — for one
+ * agent or for every agent of the unit (`PUT|DELETE /api/agents/autonomy-limits/:scope/:key`).
  *
  * `InventoryView` is the whole list (its own sub-nav entry); `UnitInventorySection` is one unit's
  * part, shown inside that unit's view.
  */
 import { ExclamationTriangleIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
-import type {
-  AutonomyTier,
-  InventoryTool,
-  InventoryUnit,
-  ToolSetAssessment,
+import {
+  type AutonomyLimitScope,
+  type AutonomyTier,
+  exceedsAutonomy,
+  type InventoryTool,
+  type InventoryUnit,
+  MAX_AUTONOMY_VALUES,
+  type MaxAutonomy,
+  type ToolSetAssessment,
 } from '@rocketflare/shared/ai/governance'
 import { EmptyState, SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
-import { useUnitInventory } from '@/ui/hooks/useUnitInventory'
+import { useSetAutonomyLimit, useUnitInventory } from '@/ui/hooks/useUnitInventory'
 
 const TIER_LABELS: Record<AutonomyTier, string> = {
   suggest: 'Suggest',
@@ -61,6 +67,56 @@ const APPROVAL_LABELS: Record<InventoryTool['approval'], string> = {
   none: 'No',
 }
 
+/** Loosest first: each step down the list takes more away. */
+const LIMIT_ORDER = [...MAX_AUTONOMY_VALUES].reverse()
+
+const LIMIT_LABELS: Record<MaxAutonomy, string> = {
+  approve: 'Ask before acting',
+  suggest: 'Suggest only',
+}
+
+/**
+ * This organisation's autonomy limit on one agent or one unit. `None` is what the code allows;
+ * a value above the agent's own `maxAutonomy` is not offered (a limit only lowers).
+ */
+function LimitSelect({
+  scope,
+  target,
+  value,
+  ceiling,
+  label,
+}: {
+  scope: AutonomyLimitScope
+  target: string
+  value: MaxAutonomy | null
+  ceiling?: MaxAutonomy
+  label: string
+}) {
+  const set = useSetAutonomyLimit()
+  return (
+    <select
+      aria-label={label}
+      className="select select-sm select-bordered"
+      value={value ?? ''}
+      disabled={set.isPending}
+      onChange={e =>
+        set.mutate({
+          scope,
+          key: target,
+          maxAutonomy: (e.target.value || null) as MaxAutonomy | null,
+        })
+      }
+    >
+      <option value="">{ceiling ? 'As the code allows' : 'No limit'}</option>
+      {LIMIT_ORDER.filter(v => !exceedsAutonomy(v, ceiling)).map(v => (
+        <option key={v} value={v}>
+          {LIMIT_LABELS[v]}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 /** A trifecta warning for one set, in words, or nothing. */
 function TrifectaNotice({ where, a }: { where: string; a: ToolSetAssessment }) {
   if (!a.trifecta.violated) return null
@@ -90,6 +146,21 @@ function UnitTables({ unit }: { unit: InventoryUnit }) {
         </div>
       )}
       {unit.agents.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5">
+          <p className="max-w-prose text-sm text-secondary">
+            Limit for every agent of {unit.id} in this organisation. <em>Ask before acting</em>{' '}
+            makes each tool that writes or sends data out wait for a person; <em>Suggest only</em>{' '}
+            stops a run whose tools could act. Limits only lower what the code allows.
+          </p>
+          <LimitSelect
+            scope="domain"
+            target={unit.id}
+            value={unit.tenantMaxAutonomy}
+            label={`Autonomy limit for every agent of ${unit.id}`}
+          />
+        </div>
+      )}
+      {unit.agents.length > 0 && (
         <div className="overflow-x-auto">
           <table className="data-table" aria-label={`${unit.id} agents`}>
             <thead>
@@ -97,6 +168,7 @@ function UnitTables({ unit }: { unit: InventoryUnit }) {
                 <th>Agent</th>
                 <th>Offered tier</th>
                 <th>Max autonomy</th>
+                <th>Organisation limit</th>
                 <th>Starts on</th>
               </tr>
             </thead>
@@ -117,6 +189,15 @@ function UnitTables({ unit }: { unit: InventoryUnit }) {
                         Below what it is offered: refused if its loop uses them
                       </span>
                     )}
+                  </td>
+                  <td>
+                    <LimitSelect
+                      scope="agent"
+                      target={a.key}
+                      value={a.tenantMaxAutonomy}
+                      {...(a.maxAutonomy && { ceiling: a.maxAutonomy })}
+                      label={`Autonomy limit for ${a.title}`}
+                    />
                   </td>
                   <td className="text-secondary">
                     {a.triggers.length > 0 ? a.triggers.join(', ') : 'On request'}
@@ -166,8 +247,34 @@ function UnitTables({ unit }: { unit: InventoryUnit }) {
           </table>
         </div>
       )}
-      {unit.agents.length === 0 && unit.tools.length === 0 && (
-        <p className="px-5 text-sm text-secondary">{unit.id} contributes no agents and no tools.</p>
+      {unit.publicFunctions.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="data-table" aria-label={`${unit.id} public functions`}>
+            <thead>
+              <tr>
+                <th>Public function</th>
+                <th>Called by</th>
+              </tr>
+            </thead>
+            <tbody>
+              {unit.publicFunctions.map(f => (
+                <tr key={f.name}>
+                  <td>
+                    <code className="text-sm">{f.name}</code>
+                  </td>
+                  <td className="text-secondary">
+                    {f.callers.length > 0 ? f.callers.join(', ') : 'No unit yet'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {unit.agents.length === 0 && unit.tools.length === 0 && unit.publicFunctions.length === 0 && (
+        <p className="px-5 text-sm text-secondary">
+          {unit.id} contributes no agents, no tools and no public functions.
+        </p>
       )}
     </div>
   )
@@ -182,7 +289,7 @@ export function UnitInventorySection({ unitId }: { unitId: string }) {
       aria-label={`${unitId} agents and tools`}
       className="border-t border-[var(--border-subtle)] pt-4"
     >
-      <h3 className="px-5 pb-2 text-sm font-medium">Agents and tools</h3>
+      <h3 className="px-5 pb-2 text-sm font-medium">Agents, tools and public functions</h3>
       {inventory.isLoading ? (
         <p className="px-5 pb-4 text-sm text-secondary">Reading the inventory…</p>
       ) : unit ? (

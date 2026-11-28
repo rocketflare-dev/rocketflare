@@ -57,6 +57,7 @@ import { type RegistryPromptKey, resolvePrompt } from '../prompts'
 import type { HubEnv, Realtime } from '../realtime'
 import { toAgentArtifact, upsertArtifact } from './artifacts'
 import { auditedTools, type ToolAuditDeps } from './audit'
+import { tenantAutonomyFor } from './autonomy-limits'
 import { AgentBudgetExceededError, budgetFor, createRunMeter, meterChatClient } from './budget'
 import { abortableChatClient, watchCancel } from './cancel'
 import {
@@ -94,7 +95,7 @@ import {
   saveCheckpoint,
 } from './runs'
 import { toolsFor } from './tools'
-import { AgentAutonomyExceededError, admitAgentTools } from './tools/governance'
+import { AgentAutonomyExceededError, admitAgentTools, tightenTools } from './tools/governance'
 import { requesterUrlsForRun } from './tools/requester-urls'
 import { createTurnJournal } from './turns'
 import { checkRunVersion } from './versions'
@@ -414,6 +415,9 @@ export async function executeRun(
           ),
           cancel.signal
         )
+        // The organisation's autonomy limit on this agent (its own row or its unit's), read at
+        // every attempt so a change reaches a resumed run too.
+        const tenantLimit = await tenantAutonomyFor(db, tenantId, agent.meta.key)
         const toolAudit: ToolAuditDeps = {
           db,
           tenantId,
@@ -472,11 +476,12 @@ export async function executeRun(
           journal: {
             ...createTurnJournal(db, tenantId, runId),
             onEvent: loopEventSink(emit),
-            // Refuses a loop above `maxAutonomy` before its first turn.
+            // Refuses a loop above `maxAutonomy` (or the organisation's limit) before its first
+            // turn; under a limit, every write or egress tool the loop runs asks a person first.
             admit: tools => {
-              admitAgentTools(agent.meta, tools, logger.child({ runId }))
+              admitAgentTools(agent.meta, tools, logger.child({ runId }), tenantLimit)
             },
-            auditTools: tools => auditedTools(tools, toolAudit),
+            auditTools: tools => tightenTools(auditedTools(tools, toolAudit), tenantLimit),
           },
           spawn: (key, agentKey, input) => spawnOf(spawner).spawn(key, agentKey, input),
           approvals,
@@ -742,6 +747,7 @@ export async function executeRun(
             tier: err.assessment.tier,
             maxAutonomy: err.assessment.maxAutonomy,
             raisedBy: err.assessment.raisedBy,
+            limitedBy: err.limitedBy,
           },
         },
       })

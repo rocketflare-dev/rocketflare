@@ -24,7 +24,12 @@ import { serverUnits } from '@/units/server'
 import { uiUnits } from '@/units/ui'
 import { subHourlyCronProblem } from '../../../../scripts/lib/plugin-lib.mjs'
 import { parseToml } from '../../../../scripts/lib/toml-lite.mjs'
-import { readUnits, unitFindings } from '../../../../scripts/lib/units.mjs'
+import {
+  publicFunctionsJson,
+  readUnits,
+  UNIT_DOORS_FILE,
+  unitFindings,
+} from '../../../../scripts/lib/units.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))
@@ -51,6 +56,16 @@ describe('the boundary check, from source', () => {
       findings.every(
         f => f.severity === 'fail' || f.kind === 'table-use' || f.kind === 'public-unwrapped'
       )
+    ).toBe(true)
+  })
+})
+
+describe('the public functions the inventory lists', () => {
+  it('match the source: every definePublic export and every unit that imports it', () => {
+    const written = readFileSync(path.join(REPO_ROOT, UNIT_DOORS_FILE), 'utf8')
+    expect(
+      written === publicFunctionsJson(REPO_ROOT, { manifest, units }),
+      `${UNIT_DOORS_FILE} is out of date — run: node scripts/unit-doors.mjs, and commit it`
     ).toBe(true)
   })
 })

@@ -22,9 +22,11 @@ import { z } from 'zod'
  * - `approval.settled` — a person answered an ask (or it expired)
  * - `domain_settings.changed`, `domain_grant.set|removed`, `budget_override.set|removed` — an admin
  *   changed who may use a unit, whether it is on, or what it may spend
- * - `autonomy.changed`, `run.refused` — RESERVED for the governance checks: a tenant tightening
- *   an agent's autonomy tier, and the runtime refusing to start a run whose tool set fails a check.
- *   Nothing writes them yet; the type is here so a writer needs no contract change
+ * - `autonomy.changed` — an admin set or removed an autonomy limit on an agent or a unit:
+ *   `{ scope, key, from, to }`, each `'approve' | 'suggest' | null` (null = no limit)
+ * - `run.refused` — RESERVED for the governance checks: the runtime refusing to start a run whose
+ *   tool set fails a check. Nothing writes it yet; the type is here so a writer needs no contract
+ *   change
  */
 export const AUDIT_EVENT_TYPES = [
   'run.settled',

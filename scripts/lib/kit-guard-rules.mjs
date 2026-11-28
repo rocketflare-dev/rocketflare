@@ -40,6 +40,13 @@ export const GUARD_RULES = [
     regenerate: 'node scripts/plugin-api-doc.mjs',
   },
   {
+    id: 'unit-doors',
+    tier: 'sealed',
+    paths: ['apps/web/src/units/public-functions.json'],
+    why: "The functions each unit publishes and who calls them, read from the units' source.",
+    regenerate: 'node scripts/unit-doors.mjs',
+  },
+  {
     id: 'migration-journal',
     tier: 'sealed',
     paths: ['apps/web/migrations/meta/**'],
@@ -185,6 +192,7 @@ export const GUARD_RULES = [
       'apps/web/src/api/routes/activity.ts',
       'apps/web/src/api/routes/admin.ts',
       'apps/web/src/api/routes/agents-audit.ts',
+      'apps/web/src/api/routes/agents-autonomy.ts',
       'apps/web/src/api/routes/agents.ts',
       'apps/web/src/api/routes/agui.ts',
       'apps/web/src/api/routes/ai-agent-models.ts',

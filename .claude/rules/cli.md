@@ -62,7 +62,8 @@ AFTER the rest have started), and `agents runs list [--batch <id>] [--parent <ru
 [--agent-version <n>] [--domain <id>]` (children are left out unless `--parent`; `--domain` is the
 unit that owns the agent). `agents list` also shows each agent's unit and `maxAutonomy`;
 `agents inventory` (admin+) prints `GET /api/agents/inventory` (`unitInventoryResponseSchema`):
-a row per agent and tool with its tier, then chat's and the agents' sets with the trifecta.
+a row per agent and tool with its tier (and the organisation's autonomy limit), a row per public
+function with the units that call it, then chat's and the agents' sets with the trifecta.
 `agents inspect <runId>` prints `GET /runs/:id/timeline`
 (`agentRunTimelineSchema`): versions, the run's unit when it is not `core`, spend vs budget,
 children, every record by time. `agents audit export [--from] [--to] [--type] [--run] [--out

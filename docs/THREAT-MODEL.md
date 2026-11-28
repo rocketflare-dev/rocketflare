@@ -26,7 +26,10 @@ development; a default that makes a deployment unsafe counts as deployed.
 - The MCP authorization server's: authorization codes, MCP access and refresh tokens
   (`mcpat_` / `mcprt_`), the sealed successor of a spent refresh token, and grants (connections) —
   one person in one organisation through one client.
-- Authority: tenant roles, global admin, IdP-derived membership.
+- Authority: tenant roles, global admin, IdP-derived membership, domain grants, and the controls
+  on each unit (access mode, kill switch, budget overrides, autonomy limits).
+- Evidence: the audit record (`audit_events`), which must hold what agents did and who changed
+  their rules.
 - Money: model spend against platform keys.
 
 ## Actors, least to most trusted
@@ -95,6 +98,85 @@ What `/mcp` and `/oauth/*` must hold (`docs/CONCEPTS.md` §19); each is a findin
   called; a write tool needs `mcp:write` as well as the person's own permission.
 - Rate limits (per connection and per organisation) and the organisation's cost caps hold over MCP.
 - Nothing a client or person sees names the product: `APP_NAME` and the organisation only.
+
+### Domains, grants, access and the kill switch
+
+An app holds its processes as UNITS: the kit's `core`, installed plugins, and app domains
+(`docs/CONCEPTS.md` §1 and §20). Four tenant-scoped controls sit on them, each a boundary:
+
+| Control | Who sets it | What it defends | A finding if |
+|---|---|---|---|
+| Domain grant (`domain_grants`) | Admin+ (`manage Group`) | A group's role INSIDE one unit: only that unit's own subjects follow it | A grant changes a core subject (documents, members, settings), raises an owner, admin or support visitor, survives its group, or reaches another tenant's unit |
+| Access mode (`domain_settings.access`) | Admin+ | `groups`: only granted groups and the tenant's admins open the unit | Any door — API mount, UI guard, agent list, `POST /runs`, the tool lists for chat, agents and MCP — lets in someone the mode excludes |
+| Kill switch (`domain_settings.enabled`) | Admin+ | Off: the unit's code does not run for that organisation, owners and global admins included | Any of its mounts, tools, agents, queued or parked runs, jobs, event handlers, `definePublic` functions, `perTenantTask` crons, or public mounts after `requireOn` runs while it is off there |
+| `dependsOn` and `public.ts` | Code (the boundary check) | A unit reaches another only through its public door, along a declared edge | A domain imports another's internals, or a door's function runs without `definePublic` |
+
+Trust notes:
+
+- A call through another unit's public function is gated at the CALLER's door, not by the
+  callee's grants or mode: a sales user may have `example-sales` read leave through
+  `whoIsOnLeave` without being able to open HR, on their role in HR. That is the design; a
+  public function that decides its powers with `ctx.isUnitAdmin` (the caller's unit) instead of
+  `ctx.can` is a finding.
+- A run is stamped with its agent's unit and visibility at enqueue and never re-derived, so
+  opening a unit later never widens an old run. An admin of the unit sees its runs and answers
+  its `approvers: 'admin'` asks; a `member` grant reveals nothing.
+- **Documented as ungated** (CONCEPTS §1 and §20 Known gaps; not findings unless the code does
+  less): what has no organisation yet — a public mount's door before its handler proves a tenant,
+  a public site's cache hit between a switch and its propagation, a plugin's login method and
+  start route under `multi`, a `signIn` or `ssoPolicy` claim that names no tenant,
+  `onTenantCreated` and `onTenantDeleted`; a plugin export that is not `definePublic` (a warning)
+  and a direct read of another unit's tables (a warning, not refused); row visibility ("HR only"
+  knowledge) is still `scope.bypass`, the tenant admin level, not the unit's grants.
+
+### Budgets
+
+Spend is capped as a chain, tightest first: run → agent → domain → tenant, plus chat's own caps
+(`docs/CONCEPTS.md` §9). Ceilings come from code and config; a tenant admin (`manage AiConfig`)
+may only LOWER an agent's or a domain's (`budget_overrides`). It defends model spend against a
+low-trust actor and against a runaway agent. A finding if: an override raises a cap; an active-run
+cap is counted in memory rather than from `agent_runs`; a running run's meter skips the agent's or
+the domain's daily cap; one tenant's spend or override changes another's; or a unit's
+`streamChat` escapes its domain's cap.
+
+### Agent governance: inventory, tier, maxAutonomy, the trifecta, the audit record
+
+- **The inventory** (`GET /api/agents/inventory`, admin+) is read from the code: every unit's
+  tools, agents, crons, events, public functions and their callers, and data flows. It names every
+  tool and what it can reach, so it is admin-only; it reveals no tenant data beyond the
+  organisation's own autonomy limits. A finding if a member reads it, or it lists another
+  tenant's limits.
+- **The autonomy tier** is computed, never declared: `suggest` (every tool only reads), `approve`
+  (every write or egress tool asks a person), `act`. A tool that does not answer `egress` counts as
+  egress, and `requiresApprovalWhen` is not approval. **`maxAutonomy`** on an agent is a ceiling
+  judged over the REAL tool set before a journaled loop's first turn; above it the run fails
+  (`agent_autonomy_exceeded`) and nothing reaches the model. **An organisation may lower a tier,
+  never raise it** (`autonomy_limits`, admin+): `approve` makes every write or egress tool in that
+  agent's loops ask a person, `suggest` refuses a loop handed one. A finding if: a limit raises an
+  agent above its `maxAutonomy` or above what its tools compute; a tightened tool runs without
+  the approval it now needs on any path (the resume path included); one tenant's limit changes
+  another's runs; or a refused loop sends anything to the model.
+- **The trifecta** is a set holding a tool that returns organisation content (private and
+  untrusted at once, `readsContent`, absent = true) and an egress tool without
+  `requiresApproval`: a planted instruction in a document can make the model send data out. It
+  is WARNED about in this release (gate, `plugin check`, run time), not refused. The chat
+  renderer counts as egress: model-written images render as links, so nothing loads without a
+  click. A finding if: the renderer loads a remote resource the model chose; or a kit tool's
+  `egress` answer is wrong (a `fetch`, an email, a webhook or a publish answered `false`).
+- **The audit record** (`audit_events`, 190 days by default) is what agents did and who changed
+  their rules: run settles, decisions, tool calls (recorded BEFORE the handler runs; a call whose
+  row fails does not run), approvals, and admin changes to grants, access, the kill switch,
+  budgets and autonomy limits, each in the change's transaction. Arguments are digests unless
+  `AGENT_AUDIT_FULL_ARGS=true`. A finding if: a tool call runs unrecorded through `ctx.tools` or
+  a journaled loop; an admin change commits without its row; the export
+  (`/api/agents/audit/export`, admin+) leaks another tenant's events or full arguments when
+  digests are configured.
+- **Documented as ungated** (CONCEPTS §9 Known gaps): MCP is not judged by the tier, the trifecta
+  or a tenant's limit (the remote client runs its own loop); a tool loop not handed
+  `ctx.journal`, and a model-free agent, are not judged; a tenant's limit does not reach chat
+  (which already drops every approval-gated tool); an agent's own tools are invisible to the gate
+  and the inventory; chat's tool calls are not in the audit record (MCP keeps its own call log),
+  and the record is append-only by convention, not tamper-evident.
 
 ## Out of scope
 

@@ -175,11 +175,14 @@ describe('agents inventory', () => {
             maxAutonomy: 'approve',
             mayExceed: true,
             triggers: [],
+            tenantMaxAutonomy: 'suggest',
           },
         ],
         crons: [],
         events: { emits: [], handles: [] },
         surfaces: ['mcp'],
+        publicFunctions: [{ name: 'whoIsOnLeave', callers: ['sales'] }],
+        tenantMaxAutonomy: null,
         assessment: assessment(true),
         unreadable: null,
       },
@@ -188,12 +191,15 @@ describe('agents inventory', () => {
     trifectaEnforcement: 'warn',
   }
 
-  it('prints one row per agent and tool, then the surfaces, and --json the whole response', async () => {
+  it('prints one row per agent, tool and public function, then the surfaces, and --json the whole response', async () => {
     const { store } = await setup()
     const { fetch } = mockFetch({ '/api/agents/inventory': () => jsonResponse(inventory) })
     const { ctx, out } = await testContext({ store, fetch })
     await runAgentsInventory(ctx)
-    expect(out.content()).toMatch(/core.*agent.*fixture-agent.*act.*max approve · may exceed/)
+    expect(out.content()).toMatch(
+      /core.*agent.*fixture-agent.*act.*max approve · limited to suggest here · may exceed/
+    )
+    expect(out.content()).toMatch(/core.*public.*whoIsOnLeave.*called by sales/)
     expect(out.content()).toMatch(/core.*tool.*web_fetch.*act.*egress/)
     expect(out.content()).toMatch(/chat: tier act, trifecta: web_fetch/)
     expect(out.content()).toMatch(/agents: tier suggest, no trifecta/)

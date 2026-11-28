@@ -1101,13 +1101,30 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   violation is blamed on the unit owning the egress tool); it also warns (`<unit>:autonomy:<agent>`)
   when an agent's ceiling is below the tier of the tools it is OFFERED — only the run can see its
   own tools, so only the run refuses. MCP is never judged: the remote client runs its own loop.
+  **An organisation may tighten a tier, never loosen it** (`services/agents/autonomy-limits.ts`,
+  `autonomy_limits`, tenant-scoped): an admin sets a limit on one agent or on every agent of one
+  unit (`core` included) in Settings → Domains (`PUT|DELETE /api/agents/autonomy-limits/:scope/:key`,
+  admin+). `approve` makes every tool with a handler that writes or may egress ask a person on
+  every call in that agent's loops (`tightenTools`, applied in `ToolLoopJournal.auditTools` and to
+  the set `admit` judges); `suggest` refuses a loop handed any such tool before its first turn,
+  `agent_autonomy_exceeded` with `details.limitedBy: 'organisation'`. The lower of the agent's and
+  its unit's rows applies, read at every attempt, so a change reaches a resumed run; a value above
+  the agent's own `maxAutonomy` is a 400 `autonomy_above_ceiling`. Each change is an
+  `autonomy.changed` row in the audit record (`{ scope, key, from, to }`), in the change's
+  transaction. Chat is not tightened (it already drops every approval-gated tool).
   **The unit inventory** (`services/agents/inventory.ts`, `GET /api/agents/inventory`, admin+):
   for core and every unit, its tools (writes, egress, readsContent, approval, the surfaces each
   is really offered on — chat drops approval-gated tools), its agents (the tier of the tools they
-  are offered, `maxAutonomy`, the events that start them), crons, events emitted and handled,
-  `dependsOn` both ways and where it is reached (`api`, `public`, `sites`, `email`, `mcp`), each
-  set judged — shown in Settings → Domains → Agents and tools and in each unit's view, and by
-  `rocketflare agents inventory [--json]`. **Long threads are compacted**: a
+  are offered, `maxAutonomy` and this organisation's limit, the events that start them), crons,
+  events emitted and handled, the functions it publishes to other units (`definePublic`) with the
+  units that import each, `dependsOn` both ways and where it is reached (`api`, `public`, `sites`,
+  `email`, `mcp`), each set judged — shown in Settings → Domains → Agents and tools and in each
+  unit's view, and by `rocketflare agents inventory [--json]`. The public functions come from
+  SOURCE: a bundled function does not know the name it was exported under, so
+  `node scripts/unit-doors.mjs` writes them with the boundary check's parser
+  (`publicFunctions` in `scripts/lib/units.mjs`) to `apps/web/src/units/public-functions.json`,
+  which the inventory serves and `tests/config/units.test.ts` fails on when stale (run it after
+  changing a `public.ts`, an import of one, or the installed plugins). **Long threads are compacted**: a
   character-budget window (`CHAT_HISTORY_MAX_CHARS`), with the dropped prefix folded into
   `conversations.summary` by the `chat.compact` job (compare-and-set). Document cards come from
   `kit.document` events produced by a pure mapper, so nothing about a card is stored. The admin
@@ -1331,8 +1348,9 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   `ai_usage`), `decision.made` (inputs hash, questions hash, answers, model), `tool.called` (tool,
   `egress`, args digest, result digest, outcome, who approved it), `approval.settled` (answered,
   declined, expired; who), and the admin changes `domain_settings.changed` (access mode, kill
-  switch), `domain_grant.set|removed`, `budget_override.set|removed`. `autonomy.changed` and
-  `run.refused` are reserved for the governance checks. Arguments and results are SHA-256 digests;
+  switch), `domain_grant.set|removed`, `budget_override.set|removed` and `autonomy.changed` (an
+  autonomy limit set or removed, `{ scope, key, from, to }`). `run.refused` is reserved for the
+  governance checks. Arguments and results are SHA-256 digests;
   `AGENT_AUDIT_FULL_ARGS=true` keeps the arguments too, secrets redacted. **Nothing is written in
   `waitUntil`**: a tool call is recorded BEFORE its handler runs, and a call whose row cannot be
   written does not run; a settle, an answer and an admin change commit in one transaction with
@@ -1856,8 +1874,9 @@ trifecta only warns (at run time and in the gate); a tool loop NOT handed `ctx.j
 judged at all (no `maxAutonomy` refusal); an agent's own tools are invisible to the gate and the
 inventory, whose agent tier is the tier of what it is OFFERED (`ctx.tools`), so an agent that
 offers the model nothing still shows that tier and one that adds its own write tools shows less;
-the inventory lists no `public.ts` functions (they are anonymous values at run time — the boundary
-check reads them from source); a tenant cannot yet tighten a tier; the tier and trifecta a run was
+a public function's callers are the units whose source imports it (an import that is never called
+still counts; a namespace import counts as calling every function); a tenant's limit does not
+reach chat, a model-free agent or a loop not handed `ctx.journal`; the tier and trifecta a run was
 admitted with are logged, not stored; and a gated builder whose tools are
 not `defineTool({ … })` calls is seen only as far as the stub context gets it (none returned is
 `egress-unverifiable`; some returned hides the rest); `enqueueRun`
@@ -3354,8 +3373,10 @@ The way back, a domain into a plugin, is the same steps reversed plus a `plugin.
 "authoring" in `/rf-plugin`); there is no command for either direction yet.
 
 - **Inventory** (§9, "The unit inventory"): each unit's view in Settings → Domains lists its agents
-  and tools with their computed autonomy tier, egress and approval, and "Agents and tools" lists
-  every unit's, core first, with the trifecta for chat's and the agents' whole sets.
+  and tools with their computed autonomy tier, egress and approval, and the functions its door
+  publishes with the units that call each; "Agents and tools" lists every unit's, core first,
+  with the trifecta for chat's and the agents' whole sets. An admin lowers the autonomy of one
+  agent, or of every agent of the unit, there (§9, "An organisation may tighten a tier").
 - **Budgets** (§9, "Budgets per agent and per domain"): `defineDomain({ budget })` declares the
   domain's daily spend and active-run ceilings; its runs and its `streamChat` count against them,
   and a tenant admin may lower them in Settings → Domains.

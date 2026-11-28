@@ -14,7 +14,9 @@
  */
 
 import type {
+  AutonomyLimit,
   InventoryAgent,
+  InventoryPublicFunction,
   InventorySurface,
   InventoryTool,
   InventoryUnit,
@@ -24,6 +26,7 @@ import type {
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { FEATURE_KEYS } from '@rocketflare/shared/features'
 import type { ServerUnit } from '../../../plugins/types'
+import unitDoors from '../../../units/public-functions.json'
 import { serverUnits } from '../../../units/server'
 import { TOOL_SURFACES, type Tool } from '../ai/agent-loop'
 import { AGENTS, type AnyAgentDefinition, unitOfAgent } from './registry'
@@ -52,7 +55,8 @@ export function inventoryTool(tool: Tool): InventoryTool {
 /** One agent against the tools it is offered (`ctx.tools`: every unit's agents-surface tools). */
 export function inventoryAgent(
   agent: AnyAgentDefinition,
-  offered: readonly Tool[]
+  offered: readonly Tool[],
+  tenantMaxAutonomy: InventoryAgent['tenantMaxAutonomy'] = null
 ): InventoryAgent {
   const max = agent.meta.maxAutonomy
   const a = assessToolSet(offered, max ? { maxAutonomy: max } : {})
@@ -63,7 +67,21 @@ export function inventoryAgent(
     offeredTier: a.tier,
     mayExceed: a.autonomyExceeded,
     triggers: [...new Set((agent.triggers ?? []).map(t => String(t.event)))],
+    tenantMaxAutonomy,
   }
+}
+
+/**
+ * The functions each unit publishes to the others, with their callers: read from source by
+ * `scripts/unit-doors.mjs` into `units/public-functions.json` (a Worker cannot read its source,
+ * and a bundled function does not know the name it was exported under). The config test fails
+ * when the file no longer matches the source.
+ */
+export function publicFunctionsOf(unitId: string): InventoryPublicFunction[] {
+  const door = (unitDoors.units as { unit: string; functions: InventoryPublicFunction[] }[]).find(
+    d => d.unit === unitId
+  )
+  return door ? door.functions.map(f => ({ name: f.name, callers: [...f.callers] })) : []
 }
 
 /** Where a unit is reached from outside the app shell. */
@@ -84,6 +102,8 @@ export interface InventoryOptions {
   units?: readonly ServerUnit[]
   /** The agents to list, by key. Default: the registry. */
   agents?: Readonly<Record<string, AnyAgentDefinition>>
+  /** This organisation's autonomy limits (`autonomy_limits`). Default: none (the gate). */
+  limits?: readonly AutonomyLimit[]
 }
 
 /** The whole inventory, every set judged. */
@@ -96,10 +116,12 @@ export async function buildInventory(
   const byUnit = new Map(built.map(b => [b.unit.id, b]))
   const all = built.flatMap(b => b.tools ?? [])
   const offered = surfaceToolSet(all, 'agents')
+  const limitOf = (scope: AutonomyLimit['scope'], key: string) =>
+    options.limits?.find(l => l.scope === scope && l.key === key)?.maxAutonomy ?? null
   const agentsOf = (id: string) =>
     Object.values(agents)
       .filter(a => unitOfAgent(a.meta.key) === id)
-      .map(a => inventoryAgent(a, offered))
+      .map(a => inventoryAgent(a, offered, limitOf('agent', a.meta.key)))
   const readBy = (id: string) => units.filter(u => (u.dependsOn ?? []).includes(id)).map(u => u.id)
 
   const entry = (
@@ -124,6 +146,8 @@ export async function buildInventory(
         handles: [...new Set((unit?.eventHandlers ?? []).map(h => String(h.event)))],
       },
       surfaces: unitSurfaces(unit, tools),
+      publicFunctions: publicFunctionsOf(id),
+      tenantMaxAutonomy: limitOf('domain', id),
       assessment: assessToolSet(tools),
       unreadable: b?.error ?? null,
     }

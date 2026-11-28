@@ -48,9 +48,10 @@ export async function runAgentsList(ctx: CommandContext): Promise<void> {
 }
 
 /**
- * `agents inventory` (admin+): every unit's agents and tools, the autonomy tier each computes
- * to, `maxAutonomy`, egress and the trifecta (`GET /api/agents/inventory`). The table is one row
- * per agent and per tool; `--json` is the whole response.
+ * `agents inventory` (admin+): every unit's agents, tools and public functions, the autonomy tier
+ * each computes to, `maxAutonomy` and this organisation's limit, egress and the trifecta
+ * (`GET /api/agents/inventory`). The table is one row per agent, per tool and per public function
+ * (with the units that call it); `--json` is the whole response.
  */
 export async function runAgentsInventory(ctx: CommandContext): Promise<void> {
   const { data, raw } = await requireClient(ctx).request('GET', '/api/agents/inventory', {
@@ -65,6 +66,8 @@ export async function runAgentsInventory(ctx: CommandContext): Promise<void> {
         tier: a.offeredTier,
         detail: [
           a.maxAutonomy ? `max ${a.maxAutonomy}` : null,
+          a.tenantMaxAutonomy ? `limited to ${a.tenantMaxAutonomy} here` : null,
+          u.tenantMaxAutonomy ? `unit limited to ${u.tenantMaxAutonomy} here` : null,
           a.mayExceed ? 'may exceed' : null,
           a.triggers.length ? `on ${a.triggers.join(', ')}` : null,
         ]
@@ -92,6 +95,14 @@ export async function runAgentsInventory(ctx: CommandContext): Promise<void> {
           .filter(Boolean)
           .join(' · '),
         flagged: u.assessment.trifecta.egress.includes(t.name) && u.assessment.trifecta.violated,
+      })),
+      ...u.publicFunctions.map(f => ({
+        unit: u.id,
+        what: 'public',
+        name: f.name,
+        tier: '—',
+        detail: f.callers.length ? `called by ${f.callers.join(', ')}` : 'no caller yet',
+        flagged: false,
       })),
     ])
     const table = renderTable(rows, [

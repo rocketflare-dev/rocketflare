@@ -1,0 +1,16 @@
+{
+  "generatedBy": "node scripts/unit-doors.mjs",
+  "units": [
+    {
+      "unit": "example-hr",
+      "kind": "domain",
+      "file": "apps/web/src/example-hr/public.ts",
+      "functions": [
+        {
+          "name": "whoIsOnLeave",
+          "callers": ["example-sales"]
+        }
+      ]
+    }
+  ]
+}

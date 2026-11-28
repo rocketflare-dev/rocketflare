@@ -309,6 +309,13 @@
       "when": 1795891239428,
       "tag": "0043_kit-audit-record",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795894035834,
+      "tag": "0044_kit-autonomy-limits",
+      "breakpoints": true
     }
   ]
 }

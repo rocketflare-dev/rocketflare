@@ -105,6 +105,10 @@ const WORDS: Record<string, Words> = {
     `${a} lowered the budget of ${quoted(m.key, str(m.scope) === 'agent' ? 'an agent' : 'a domain')}`,
   'budget_override.removed': (a, m) =>
     `${a} removed the budget override of ${quoted(m.key, str(m.scope) === 'agent' ? 'an agent' : 'a domain')}`,
+  'autonomy_limit.set': (a, m) =>
+    `${a} limited ${quoted(m.key, str(m.scope) === 'agent' ? 'an agent' : 'a domain')} to ${str(m.maxAutonomy) === 'suggest' ? 'suggesting only' : 'asking before it acts'}`,
+  'autonomy_limit.removed': (a, m) =>
+    `${a} removed the autonomy limit of ${quoted(m.key, str(m.scope) === 'agent' ? 'an agent' : 'a domain')}`,
 
   'ai_config.created': (a, m) =>
     `${a} connected a model for ${SCOPE_WORDS[str(m.scope) ?? ''] ?? 'AI'}`,

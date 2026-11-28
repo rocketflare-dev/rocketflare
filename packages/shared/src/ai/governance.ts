@@ -1,7 +1,8 @@
 /**
  * Governance contracts: the autonomy tier a tool set computes to, the ceiling an agent may assert
- * on it (`maxAutonomy`), the trifecta check, and the unit inventory the admin page and
- * `rocketflare agents inventory` read (`GET /api/agents/inventory`).
+ * on it (`maxAutonomy`), the ceiling an organisation may lower it to (an autonomy limit), the
+ * trifecta check, and the unit inventory the admin page and `rocketflare agents inventory` read
+ * (`GET /api/agents/inventory`).
  *
  * Nothing here is declared by hand except `maxAutonomy`: the tier and the trifecta result are
  * COMPUTED from each tool's own facts (`sideEffects`, `egress`, `readsContent`, `requiresApproval`)
@@ -23,6 +24,16 @@ export type AutonomyTier = z.infer<typeof autonomyTierSchema>
 export const MAX_AUTONOMY_VALUES = ['suggest', 'approve'] as const
 export const maxAutonomySchema = z.enum(MAX_AUTONOMY_VALUES)
 export type MaxAutonomy = z.infer<typeof maxAutonomySchema>
+
+/** The lower of two ceilings; `undefined` is no ceiling. */
+export function lowerAutonomy(
+  a: MaxAutonomy | undefined,
+  b: MaxAutonomy | undefined
+): MaxAutonomy | undefined {
+  if (!a) return b
+  if (!b) return a
+  return AUTONOMY_TIERS.indexOf(a) <= AUTONOMY_TIERS.indexOf(b) ? a : b
+}
 
 /** Is `tier` above `ceiling`? */
 export function exceedsAutonomy(tier: AutonomyTier, ceiling: MaxAutonomy | undefined): boolean {
@@ -92,8 +103,21 @@ export const inventoryAgentSchema = z.object({
   mayExceed: z.boolean(),
   /** The events that start it automatically (`triggers`). */
   triggers: z.array(z.string()),
+  /** This organisation's autonomy limit on the agent, or null (see {@link autonomyLimitSchema}). */
+  tenantMaxAutonomy: maxAutonomySchema.nullable(),
 })
 export type InventoryAgent = z.infer<typeof inventoryAgentSchema>
+
+/**
+ * One function a unit publishes to the others (`definePublic`, in a domain's `public.ts` or a
+ * plugin's server entry), and the units whose code imports it. Read from source by the boundary
+ * check's parser (`scripts/unit-doors.mjs`), so it is exactly what the gate saw.
+ */
+export const inventoryPublicFunctionSchema = z.object({
+  name: z.string(),
+  callers: z.array(z.string()),
+})
+export type InventoryPublicFunction = z.infer<typeof inventoryPublicFunctionSchema>
 
 /** One unit — the kit's core, a plugin or an app domain — with everything it contributes. */
 export const inventoryUnitSchema = z.object({
@@ -110,6 +134,10 @@ export const inventoryUnitSchema = z.object({
   events: z.object({ emits: z.array(z.string()), handles: z.array(z.string()) }),
   /** Where it is reached from outside the app shell: `api`, `public`, `sites`, `mcp`. */
   surfaces: z.array(z.string()),
+  /** The functions it publishes to other units, each with who calls it. */
+  publicFunctions: z.array(inventoryPublicFunctionSchema),
+  /** This organisation's autonomy limit on every agent of the unit, or null. */
+  tenantMaxAutonomy: maxAutonomySchema.nullable(),
   /** Its own tools judged as one set. */
   assessment: toolSetAssessmentSchema,
   /** `tools(ctx)` threw while the inventory was built: its tools are missing above. */
@@ -129,3 +157,40 @@ export const unitInventoryResponseSchema = z.object({
   trifectaEnforcement: z.enum(['warn', 'refuse']),
 })
 export type UnitInventoryResponse = z.infer<typeof unitInventoryResponseSchema>
+
+// ---- Autonomy limits: an organisation lowering a tier -------------------------------------------
+
+/**
+ * What an autonomy limit names: one agent (by key) or one unit (`core`, a plugin or a domain, by
+ * id — every agent of that unit). The same two scopes a budget override has.
+ */
+export const AUTONOMY_LIMIT_SCOPES = ['agent', 'domain'] as const
+export const autonomyLimitScopeSchema = z.enum(AUTONOMY_LIMIT_SCOPES)
+export type AutonomyLimitScope = z.infer<typeof autonomyLimitScopeSchema>
+
+export const autonomyLimitParamsSchema = z.object({
+  scope: autonomyLimitScopeSchema,
+  /** An agent key or a unit id. Unknown keys are the route's 404. */
+  key: z.string().min(1).max(128),
+})
+
+/**
+ * `PUT /api/agents/autonomy-limits/:scope/:key` — lower how far the agent (or every agent of the
+ * unit) may act in this organisation:
+ * - `approve`: every tool in its loops that writes or sends data out asks a person first, whatever
+ *   the tool declares;
+ * - `suggest`: a loop handed any such tool is refused before its first turn
+ *   (`agent_autonomy_exceeded`).
+ * A value above the agent's own `maxAutonomy` is a 400 `autonomy_above_ceiling`: a limit only
+ * lowers. Removing it (`DELETE`) restores what the code allows.
+ */
+export const setAutonomyLimitRequestSchema = z.object({ maxAutonomy: maxAutonomySchema }).strict()
+export type SetAutonomyLimitRequest = z.infer<typeof setAutonomyLimitRequestSchema>
+
+export const autonomyLimitSchema = z.object({
+  scope: autonomyLimitScopeSchema,
+  key: z.string(),
+  maxAutonomy: maxAutonomySchema,
+  updatedAt: z.coerce.date(),
+})
+export type AutonomyLimit = z.infer<typeof autonomyLimitSchema>

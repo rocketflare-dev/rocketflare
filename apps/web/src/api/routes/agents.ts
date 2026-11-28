@@ -69,6 +69,7 @@ import { guardPermission, isAdminLevel } from '../middleware/permissions'
 import { recordActivity } from '../services/activity'
 import { projectRunToAgui } from '../services/agents/agui-projection'
 import { listArtifacts, toAgentArtifact } from '../services/agents/artifacts'
+import { listAutonomyLimits } from '../services/agents/autonomy-limits'
 import { listDecisions } from '../services/agents/decisions'
 import { assignedToSql, canAnswerAsk, runAssignedTo } from '../services/agents/hitl'
 import {
@@ -117,11 +118,13 @@ import { uuidParam, withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
 import { validate } from '../utils/routes/validate'
 import { agentsAuditRouter } from './agents-audit'
+import { agentsAutonomyRouter } from './agents-autonomy'
 
 export const agentsRouter = createRouter()
 
 // The audit record's export, in its own file (`agents-audit.ts`) under this mount's auth.
 agentsRouter.route('/audit', agentsAuditRouter)
+agentsRouter.route('/autonomy-limits', agentsAutonomyRouter)
 
 /**
  * A member may only see runs they requested; an admin of the run's unit (a tenant admin+, or a
@@ -222,8 +225,9 @@ function assertMayStart(auth: AuthContext, agentKey: string): void {
 // ---- GET /api/agents/inventory --------------------------------------------------------------------
 
 /**
- * The unit inventory (`services/agents/inventory.ts`): every unit's tools, agents, crons, events
- * and data flows, each set's computed autonomy tier and the trifecta. Code, not tenant data — but
+ * The unit inventory (`services/agents/inventory.ts`): every unit's tools, agents, crons, events,
+ * public functions and data flows, each set's computed autonomy tier and the trifecta, and this
+ * organisation's autonomy limits beside them. The rest is code, not tenant data — but
  * built with this organisation's database so a builder that reads its settings answers, and
  * admin+ only (Settings → Domains): it names every tool and what it can reach.
  */
@@ -232,6 +236,7 @@ agentsRouter.get('/inventory', async c => {
   guardPermission(c, 'manage', 'Group')
   const body: UnitInventoryResponse = await buildInventory({
     ctx: inventoryToolContext({ db, cfg, env: c.env, tenantId, userId: user.id }),
+    limits: await listAutonomyLimits(db, tenantId),
   })
   return c.json(body)
 })
