@@ -6,6 +6,11 @@ copy of the kit forward without recreating anything its owner deleted.
 
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing.
 
+## 0.48.0 — 2026-11-28
+
+Domains and plugins gain per-unit roles, access modes, a kill switch and budgets, set in a new Settings → Domains screen; with no grants, settings or overrides an app behaves exactly as it did on 0.47.0.
+[Porting note](docs/upgrades/0.48.0.md).
+
 ## 0.47.0 — 2026-11-28
 
 App domains let an app hold its own processes beside its plugins under one boundary check; tools gain an egress answer, plugins resolve per-plugin tags, each checkout tests on its own database, and the agent-run sweep runs hourly.
