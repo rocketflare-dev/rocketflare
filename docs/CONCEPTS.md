@@ -153,14 +153,16 @@ suites on vitest 4, §9 — never part of the gate).
   another tenant), recorded as `domain_grant.set|removed` and nudging the group's members with
   `access.changed`. A grant goes with its group (FK cascade, fail-closed); one naming an
   uninstalled unit is inert. `rocketflare groups grants` lists them. **Settings → Domains**
-  (`?tab=domains`, `manage Group`, `ui/pages/settings/DomainAccess.tsx`) shows one panel per unit,
-  domains and plugins alike: its grants by group (add, change role, remove, saved at once), and
+  (`?tab=domains`, `manage Group`, `ui/pages/settings/DomainAccess.tsx`) has a left sub-nav, one
+  entry per unit (domains, then plugins, marked off / granted / budget lowered) after an Overview,
+  and shows the selected one alone (`&unit=<id>`, linkable), domains and plugins alike: its grants by group (add, change role, remove, saved at once), and
   its `dependsOn` in words both ways ("example-sales reads from example-hr. Granting example-sales
   also exposes what it shows of example-hr."), shown, never edited — a plugin a domain names is an
-  edge like any other. Above the panels, when any unit reads from another, a diagram draws the same
+  edge like any other. On the overview, when any unit reads from another, a diagram draws the same
   flows (`DomainFlows.tsx`, laid out by `domain-flows.ts`: readers first, an arrow per edge, domains
   filled and plugins outlined, an off unit dimmed and struck; tracing a chip highlights its flows
-  and its panel; the arrows are `aria-hidden`, the sentences stay the text). With no grants it says
+  and its sub-nav entry, selecting it opens the unit; the arrows are `aria-hidden`, the sentences
+  stay the text). With no grants it says
   everyone keeps their organisation role. The query key `['groups', 'domain-grants']` sits under the groups
   root, so group changes and `access.changed` refresh it.
 - **The unit a run or a thread belongs to.** `agent_runs.domain` is the unit that owns the agent
@@ -230,7 +232,7 @@ suites on vitest 4, §9 — never part of the gate).
   members of groups granted `admin` of the run's unit. `PATCH /api/domain-grants/:domain
   { access?, enabled? }` (`manage Group`, `domain_settings.changed`, a tenant-wide
   `access.changed` nudge) changes them; `GET` adds `settings` (one per unit: `access`,
-  `defaultAccess`, `enabled`). Settings → Domains shows both controls in each unit's panel, and
+  `defaultAccess`, `enabled`). Settings → Domains shows both controls in each unit's view, and
   turning off a unit other units read from asks first and names them. With no rows every unit is
   open and on, and nothing changes.
 - **Tenants managed by the OIDC issuer (IdP-managed tenancy, `OIDC_MANAGED_TENANCY`, §2).**

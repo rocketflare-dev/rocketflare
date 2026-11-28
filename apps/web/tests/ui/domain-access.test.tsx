@@ -1,9 +1,12 @@
 /**
- * Settings → Domains: each unit's grants by group (add, change role, remove), the data flows a
- * unit declares (`dependsOn`, shown both ways), the empty state that says nothing changes
- * until a group is granted a role, and each unit's budget (lower only, never above the ceiling).
+ * Settings → Domains: the sub-nav (Overview, domains, plugins, with state markers) and the one
+ * view it selects, kept in `?unit=` (links, back button, the narrow-screen select, a chip in the
+ * diagram); each unit's grants by group (add, change role, remove), the data flows a unit
+ * declares (`dependsOn`, shown both ways, linking to the other units), the empty states, and each
+ * unit's budget (lower only, never above the ceiling).
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { useLocation, useNavigate } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import DomainAccessSettings from '@/ui/pages/settings/DomainAccess'
 import {
@@ -49,19 +52,49 @@ const UNITS = [
   { id: 'analytics', kind: 'plugin', dependsOn: [] },
 ]
 
-function mount(items: unknown[] = [], routes: RouteTable = {}) {
+/** The current search string, and the browser's back button. */
+function Probe() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  return (
+    <>
+      <output data-testid="search">{location.search}</output>
+      <button type="button" onClick={() => navigate(-1)}>
+        Back
+      </button>
+    </>
+  )
+}
+
+function mount(items: unknown[] = [], routes: RouteTable = {}, route = '/settings?tab=domains') {
   const fetchMock = stubFetch({
     '/api/domain-grants': { units: UNITS, items },
     '/api/groups': { items: [group(HR_GROUP, 'HR'), group(SALES_GROUP, 'Sales')] },
     ...routes,
   })
-  renderWithProviders(<DomainAccessSettings />, {
-    session: makeSession({ tenant: makeTenant({ role: 'owner' }) }),
-  })
+  renderWithProviders(
+    <>
+      <DomainAccessSettings />
+      <Probe />
+    </>,
+    { session: makeSession({ tenant: makeTenant({ role: 'owner' }) }), route }
+  )
   return fetchMock
 }
 
-const panel = async (id: string) => screen.findByRole('region', { name: `${id} access` })
+const search = () => screen.getByTestId('search').textContent
+const nav = async () => screen.findByRole('navigation', { name: 'Domains and plugins' })
+const navLink = async (name: RegExp | string) =>
+  within(await nav()).findByRole('link', {
+    name: typeof name === 'string' ? new RegExp(`^${name}`) : name,
+  })
+/** Selects the unit in the sub-nav and returns its view. */
+const panel = async (id: string) => {
+  const view = screen.queryByRole('region', { name: `${id} access` })
+  if (view) return view
+  fireEvent.click(await navLink(id))
+  return screen.findByRole('region', { name: `${id} access` })
+}
 
 describe('Settings → Domains', () => {
   it('with no grants, says everyone keeps their organisation role', async () => {
@@ -70,6 +103,7 @@ describe('Settings → Domains', () => {
       await screen.findByText(/everyone keeps their organisation role everywhere/)
     ).toBeInTheDocument()
     const hr = await panel('example-hr')
+    expect(search()).toBe('?tab=domains&unit=example-hr')
     expect(within(hr).getByText('No groups granted')).toBeInTheDocument()
     expect(
       within(hr).getByText('Everyone keeps their organisation role in example-hr.')
@@ -91,18 +125,25 @@ describe('Settings → Domains', () => {
     expect(screen.queryByText(/No group has a role in any domain yet/)).not.toBeInTheDocument()
   })
 
-  it('shows declared data flows plainly, in both directions', async () => {
+  it('shows declared data flows plainly, in both directions, each unit a link to its own', async () => {
     mount()
     const sales = await panel('example-sales')
+    const flows = within(sales).getByRole('list', { name: 'example-sales data flows' })
+    expect(flows).toHaveTextContent(
+      'example-sales reads from example-hr. Granting example-sales also exposes what it shows of example-hr.'
+    )
+    fireEvent.click(within(flows).getByRole('link', { name: 'example-hr' }))
+    const hr = await screen.findByRole('region', { name: 'example-hr access' })
+    expect(search()).toBe('?tab=domains&unit=example-hr')
+    expect(within(hr).getByRole('list', { name: 'example-hr data flows' })).toHaveTextContent(
+      'example-sales reads from example-hr.'
+    )
+    // A unit with no flows says so, in one sentence.
     expect(
-      within(sales).getByText(
-        'example-sales reads from example-hr. Granting example-sales also exposes what it shows of example-hr.'
+      within(await panel('analytics')).getByText(
+        'analytics reads from no other unit, and none reads from it.'
       )
     ).toBeInTheDocument()
-    const hr = await panel('example-hr')
-    expect(within(hr).getByText('example-sales reads from example-hr.')).toBeInTheDocument()
-    // A unit with no flows says nothing about them.
-    expect(within(await panel('analytics')).queryByText(/reads from/)).not.toBeInTheDocument()
   })
 
   it('grants a group a role in a unit', async () => {
@@ -249,22 +290,31 @@ describe('Settings → Domains', () => {
         items: [],
       },
     })
-    const analytics = await panel('analytics')
-    expect(within(analytics).getByText('example-sales reads from analytics.')).toBeInTheDocument()
-    expect(
-      within(await panel('example-sales')).getByText(
-        'example-sales reads from example-hr and analytics. Granting example-sales also exposes what it shows of example-hr and analytics.'
-      )
-    ).toBeInTheDocument()
-
-    // The diagram on top: tracing the plugin's chip highlights its panel below.
-    const chip = screen.getByRole('button', { name: 'analytics, plugin; read by example-sales' })
+    // The overview's diagram: tracing the plugin's chip outlines its entry in the sub-nav, and
+    // selecting the chip opens the plugin.
+    const chip = await screen.findByRole('button', {
+      name: 'analytics, plugin; read by example-sales',
+    })
+    const entry = await navLink('analytics')
     fireEvent.mouseEnter(chip)
-    expect(analytics.closest('.surface-panel')?.className).toContain('outline-2')
+    expect(entry).toHaveAttribute('data-traced', 'true')
     fireEvent.mouseLeave(chip)
-    expect(analytics.closest('.surface-panel')?.className).not.toContain('outline-2')
+    expect(entry).not.toHaveAttribute('data-traced')
+    fireEvent.click(chip)
+    const analytics = await screen.findByRole('region', { name: 'analytics access' })
+    expect(search()).toBe('?tab=domains&unit=analytics')
+    // The chip went with the overview, so focus moves to the view rather than to the page.
+    expect(document.activeElement).toBe(analytics.closest('#domain-view'))
+    expect(within(analytics).getByRole('list', { name: 'analytics data flows' })).toHaveTextContent(
+      'example-sales reads from analytics.'
+    )
+    expect(
+      within(await panel('example-sales')).getByRole('list', { name: 'example-sales data flows' })
+    ).toHaveTextContent(
+      'example-sales reads from example-hr and analytics. Granting example-sales also exposes what it shows of example-hr and analytics.'
+    )
 
-    fireEvent.click(within(analytics).getByLabelText('On for this organisation'))
+    fireEvent.click(within(await panel('analytics')).getByLabelText('On for this organisation'))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/example-sales reads from analytics/)).toBeInTheDocument()
   })
@@ -273,8 +323,8 @@ describe('Settings → Domains', () => {
     mount([], {
       '/api/domain-grants': { units: UNITS.map(u => ({ ...u, dependsOn: [] })), items: [] },
     })
-    await panel('example-hr')
-    expect(screen.queryByText('Data flows')).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Data flows' })).not.toBeInTheDocument()
   })
 
   it('shows a unit that is off', async () => {
@@ -287,10 +337,120 @@ describe('Settings → Domains', () => {
         ],
       },
     })
-    expect(await screen.findByText('Plugin · Off')).toBeInTheDocument()
+    // Marked in the sub-nav and the overview, then in its own view.
+    expect(await navLink('analytics, off')).toBeInTheDocument()
+    expect(screen.getByText('Off for the organisation:').closest('div')).toHaveTextContent(
+      'analytics'
+    )
     expect(
       within(await panel('analytics')).getByLabelText('On for this organisation')
     ).not.toBeChecked()
+    expect(screen.getByText('Plugin · Off')).toBeInTheDocument()
+  })
+
+  describe('the sub-nav', () => {
+    it('lists Overview, then domains, then plugins, each with its state markers', async () => {
+      mount([grant('example-hr', HR_GROUP, 'HR', 'admin')], {
+        '/api/domain-grants': {
+          units: UNITS,
+          items: [grant('example-hr', HR_GROUP, 'HR', 'admin')],
+          settings: [
+            { domain: 'analytics', access: 'tenant', defaultAccess: 'tenant', enabled: false },
+          ],
+        },
+      })
+      const list = await nav()
+      const links = await within(list).findAllByRole('link')
+      expect(links.map(l => l.getAttribute('aria-label') ?? l.textContent)).toEqual([
+        'Overview',
+        'example-hr, 1 group granted',
+        'example-sales',
+        'analytics, off',
+      ])
+      expect(within(list).getByRole('list', { name: 'App domains' })).toHaveTextContent(
+        'example-sales'
+      )
+      expect(within(list).getByRole('list', { name: 'Plugins' })).toHaveTextContent('analytics')
+      // The overview is shown first, and it is the current entry.
+      expect(links[0]).toHaveAttribute('aria-current', 'page')
+      expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: /access$/ })).not.toBeInTheDocument()
+    })
+
+    it('opens the unit named in the URL, and only that one', async () => {
+      mount([], {}, '/settings?tab=domains&unit=example-sales')
+      expect(
+        await screen.findByRole('region', { name: 'example-sales access' })
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'example-hr access' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Overview' })).not.toBeInTheDocument()
+      expect(await navLink('example-sales')).toHaveAttribute('aria-current', 'page')
+      expect(await navLink('Overview')).not.toHaveAttribute('aria-current')
+    })
+
+    it('keeps each selection in history, so the back button returns to the last one', async () => {
+      mount()
+      await panel('example-hr')
+      await panel('analytics')
+      expect(search()).toBe('?tab=domains&unit=analytics')
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+      expect(await screen.findByRole('region', { name: 'example-hr access' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+      expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument()
+      expect(search()).toBe('?tab=domains')
+    })
+
+    it('offers the same choices as a select on a narrow screen', async () => {
+      mount([], {
+        '/api/domain-grants': {
+          units: UNITS,
+          items: [],
+          settings: [
+            { domain: 'analytics', access: 'tenant', defaultAccess: 'tenant', enabled: false },
+          ],
+        },
+      })
+      const select = await screen.findByLabelText('Domain or plugin to show')
+      expect(select).toHaveValue('')
+      expect(
+        within(select)
+          .getAllByRole('option')
+          .map(o => o.textContent)
+      ).toEqual(['Overview', 'example-hr', 'example-sales', 'analytics (off)'])
+      expect(within(select).getByRole('group', { name: 'Plugins' })).toHaveTextContent('analytics')
+      fireEvent.change(select, { target: { value: 'example-sales' } })
+      expect(
+        await screen.findByRole('region', { name: 'example-sales access' })
+      ).toBeInTheDocument()
+      expect(search()).toBe('?tab=domains&unit=example-sales')
+      fireEvent.change(select, { target: { value: '' } })
+      expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument()
+    })
+
+    it('says so when the URL names a unit that is not installed', async () => {
+      mount([], {}, '/settings?tab=domains&unit=gone')
+      expect(await screen.findByText('No domain or plugin called gone')).toBeInTheDocument()
+      const missing = screen.getByText('No domain or plugin called gone').closest('section')
+      fireEvent.click(within(missing as HTMLElement).getByRole('link', { name: 'Overview' }))
+      expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument()
+      expect(search()).toBe('?tab=domains')
+    })
+
+    it('summarises the units on the overview, each a link to its own view', async () => {
+      mount([grant('example-sales', SALES_GROUP, 'Sales', 'member')])
+      const summary = (await screen.findByText('Groups with a role:')).closest('div')
+      expect(summary).toHaveTextContent('example-sales')
+      fireEvent.click(within(summary as HTMLElement).getByRole('link', { name: 'example-sales' }))
+      expect(
+        await screen.findByRole('region', { name: 'example-sales access' })
+      ).toBeInTheDocument()
+    })
+
+    it('shows an empty state and no nav with no domains or plugins', async () => {
+      mount([], { '/api/domain-grants': { units: [], items: [] } })
+      expect(await screen.findByText('No domains or plugins installed')).toBeInTheDocument()
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    })
   })
 
   describe('the budget', () => {
@@ -365,6 +525,8 @@ describe('Settings → Domains', () => {
       })
       const form = await budgetForm('example-hr')
       expect(within(form).getByLabelText('Per day (USD)')).toHaveValue(2)
+      // The sub-nav marks a unit whose budget the organisation lowered.
+      expect(await navLink('example-hr, budget lowered')).toBeInTheDocument()
       fireEvent.click(within(form).getByRole('button', { name: 'Remove override' }))
       await waitFor(() =>
         expect(

@@ -2,7 +2,7 @@
  * The data-flow diagram on Settings → Domains: the layout function (readers first, every arrow
  * pointing to a later layer, units with no flow apart, nothing to draw without an edge), the
  * arrow geometry for both orientations, and the rendering — one labelled chip per unit, domains
- * and plugins told apart, an off unit marked, tracing a chip highlighting its flows and its panel.
+ * and plugins told apart, an off unit marked, tracing a chip highlighting its flows, selecting it opening its unit.
  */
 import type { DomainUnit } from '@rocketflare/shared/domain-grants'
 import { fireEvent, render, screen } from '@testing-library/react'
@@ -124,7 +124,7 @@ describe('DomainFlows', () => {
     expect(document.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('traces a unit on hover and focus, and takes the person to its panel', () => {
+  it('traces a unit on hover and focus, and opens it when selected', () => {
     const onActive = vi.fn()
     const onSelect = vi.fn()
     render(

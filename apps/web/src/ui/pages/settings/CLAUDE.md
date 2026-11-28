@@ -50,26 +50,36 @@ Installed plugins append tabs LAST via `settingsTabs(ctx)`; a plugin tab's own `
 ## Domains (`DomainAccess.tsx`, `hooks/useDomainGrants.ts`)
 
 - `GET /api/domain-grants` is the whole truth: the units (domains and plugins, with `dependsOn`)
-  and every grant. One panel per unit: its grants (role select PUTs at once, the bin DELETEs), an
-  add form offering only groups without a grant there, and the data flows in words both ways
-  (`dependsOn`, and which units read from this one; a domain's edge may point at a plugin). Flows
-  are shown, never edited or gated.
-- Above the panels, `DomainFlows.tsx` draws the same flows when there is at least one edge:
+  and every grant. Two columns: a left sub-nav (`DomainNav.tsx`: Overview, then domains, then
+  plugins, each a `Link` to `?tab=domains&unit=<id>`, `aria-current="page"` on the shown one, its
+  markers — grants count, budget lowered, Off — said in its `aria-label`) and the ONE view it
+  selects. `unit` is pushed, not replaced, so the back button walks the selections; an unknown
+  `unit` shows an EmptyState back to the overview. Below `lg` the list is hidden and a select
+  above the content does the same job. The rows copy the Groups type list (no shared sub-nav
+  component exists).
+- The overview (no `unit`): the lead sentence, a summary (off / has grants / budget lowered, each
+  unit a link) and the diagram. A unit's view: its grants (role select PUTs at once, the bin
+  DELETEs), an add form offering only groups without a grant there, and the data flows in words
+  both ways (`dependsOn`, and which units read from this one; a domain's edge may point at a
+  plugin; each named unit a link). Flows are shown, never edited or gated. A selection made from
+  inside the view (a chip, a flow link) moves focus to `#domain-view`, because the control that
+  made it is gone.
+- On the overview, `DomainFlows.tsx` draws the same flows when there is at least one edge:
   `domain-flows.ts` (pure, tested) puts readers first and orders each layer by its readers; the
   layers are flex boxes (columns in a wide panel, rows under `@xl`) and the arrows an
   `aria-hidden` SVG drawn from the chips' measured boxes. Domain chips `tone-primary`, plugin
-  chips dashed; off dimmed and struck. Hover/focus traces a chip and outlines its panel; click
-  focuses the panel. No graph library — keep it that way.
-- Each panel also holds the unit's two organisation-wide controls from `settings` (one per unit):
+  chips dashed; off dimmed and struck. Hover/focus traces a chip and outlines its sub-nav entry;
+  click opens the unit. No graph library — keep it that way.
+- Each unit's view also holds its two organisation-wide controls from `settings` (one per unit):
   "Who can open it" (`tenant` / `groups`, the declared default marked) and the kill switch, both
   `PATCH /api/domain-grants/:domain` at once, refetching the grants and the session. Turning off a
   unit others read from (`dependsOn` pointing at it) asks first in a `ConfirmModal` naming them.
 - With no grants the page says everyone keeps their organisation role; no success toasts.
 - Key `queryKeys.groups.domainGrants` is under `['groups']` on purpose (group delete cascades).
-- Each panel ends with the unit's budget (`hooks/useBudgetOverrides.ts`, `GET /api/budget-overrides`,
+- Each unit's view ends with its budget (`hooks/useBudgetOverrides.ts`, `GET /api/budget-overrides`,
   key `queryKeys.ai.budgets`): the cap in force, today's spend and active runs, the ceiling, and two
   inputs that PUT a lower override (blank = none; above the ceiling is refused in the form and by
-  the API), plus Remove override. A unit the overview does not list shows no budget.
+  the API), plus Remove override. A unit the budget overview does not list shows no budget.
 
 ## MCP (`Mcp.tsx`, `hooks/useMcp.ts`)
 

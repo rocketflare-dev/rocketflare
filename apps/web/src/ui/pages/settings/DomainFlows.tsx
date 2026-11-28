@@ -1,15 +1,15 @@
 /**
- * The data-flow diagram at the top of Settings → Domains: one chip per unit, an arrow for each
+ * The data-flow diagram on the Settings → Domains overview: one chip per unit, an arrow for each
  * `dependsOn` edge ("reads from"), readers first. Domains are filled chips and plugins outlined;
  * a unit that is off for the organisation is dimmed and struck through.
  *
  * The layers are plain flex boxes (columns when the panel is wide, rows when it is narrow) and the
  * arrows an SVG overlay drawn from the chips' measured boxes, so the browser does the layout and
- * the arrows follow it. Hovering or focusing a chip highlights its flows and the unit's panel below;
- * selecting it moves focus to that panel. The arrows are decoration (`aria-hidden`): each chip's
- * label says its flows, and the sentences in each panel stay the text equivalent.
+ * the arrows follow it. Hovering or focusing a chip highlights its flows and the unit's entry in the
+ * sub-nav; selecting it opens that unit's view. The arrows are decoration (`aria-hidden`): each
+ * chip's label says its flows, and the sentences in each unit's view stay the text equivalent.
  *
- * Nothing is drawn when no unit reads from another; the panels say it all.
+ * Nothing is drawn when no unit reads from another; the unit views say it all.
  */
 import type { DomainUnit } from '@rocketflare/shared/domain-grants'
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -34,7 +34,7 @@ export function DomainFlows({
   /** The unit being traced (hovered or focused here), or null. */
   active: string | null
   onActive: (id: string | null) => void
-  /** The person picked a unit: take them to its panel. */
+  /** The person picked a unit: open its view. */
   onSelect: (id: string) => void
 }) {
   const layout = useMemo(() => layoutFlows(units), [units])
@@ -124,7 +124,7 @@ export function DomainFlows({
   return (
     <SectionPanel
       title="Data flows"
-      description="An arrow points from a unit to one it reads from. Hover or focus a unit to trace its flows."
+      description="An arrow points from a unit to one it reads from. Hover or focus a unit to trace its flows; select it to open it."
     >
       <div ref={wrapRef} className="@container relative">
         <svg

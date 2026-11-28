@@ -13,7 +13,7 @@ A domain's `dependsOn` may now name installed plugins, so a domain that reads fr
 
 - `defineDomain({ dependsOn })` accepts plugin ids as well as domain ids; itself, an unknown id and a cycle still fail, and a plugin still never depends on a domain.
 - The boundary check (`scripts/lib/units.mjs`) warns when a domain imports a plugin it does not list in `dependsOn`; it does not fail yet, so an upgrade keeps the gate green.
-- Settings → Domains: a domain's edge to a plugin appears in both panels' sentences, and turning that plugin off asks first and names the domain.
+- Settings → Domains: a domain's edge to a plugin appears in both units' views, and turning that plugin off asks first and names the domain.
 - New `DomainFlows.tsx` + `domain-flows.ts` at the top of the tab: one chip per unit, arrows for `dependsOn`, an off unit dimmed; hidden when no unit reads from another.
 - Turning a plugin off refuses a domain's calls into its `definePublic` functions; an unwrapped plugin export or a direct table read cannot be gated (documented, already warned about).
 
