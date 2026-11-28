@@ -40,6 +40,7 @@ manual: false
 | `touches_surfaces` | surface ids from `.rocketflare.json`. Files under an absent surface are dropped |
 | `requires_surfaces` | gates the WHOLE note: absent locally, the release does not apply to this app |
 | `manual` | true when the change cannot be applied mechanically and the body is the only instruction |
+| `app_steps` | optional: the `kit:upgrade` steps a change ships for app code — `decision:<id>` (a manual decision, `kit:upgrade --decide <id>`) or `codemod:<id>`, each registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`). A `breaking: true` change must name one: app code is invisible to the plugin matrix, so a contract change ships a mechanical step, and `pnpm kit:release` refuses a breaking part without one |
 
 Any list may be written inline (`areas: [api, ui]`) or as a block sequence, one `  - item` per
 line. Quote an item that contains a comma — `parseNote` is quote-aware, so the comma stays inside
@@ -59,8 +60,8 @@ is still accepted and folded in too, but a new change writes a fragment.
 
 A fragment is a note cut down to one change (`unreleased/README.md` has an example):
 
-- **Frontmatter**: only `breaking`, `migrations`, `areas`, `touches_surfaces`, `requires_surfaces`
-  and `manual`, with the same rules as a note's. No `version`, `previous` or `date`: the release
+- **Frontmatter**: only `breaking`, `migrations`, `areas`, `touches_surfaces`, `requires_surfaces`,
+  `manual` and `app_steps`, with the same rules as a note's. No `version`, `previous` or `date`: the release
   fills them. Optionally `order: first` (or `last`, or an integer, lower first) to put its steps
   ahead of every other part. A step every copy must take before anything else is `order: first`.
 - **Body**: the same four headings in the same order, and nothing else. Steps in "How to apply" and
@@ -74,8 +75,8 @@ How the release folds them (`mergeNotes` in `scripts/release.mjs`):
 - **Order**, the same in every section: `order: first`, then integers low to high, then parts with
   no `order` (the legacy `unreleased.md` ahead of fragments), then `order: last`; fragments of the
   same rank by filename.
-- **Frontmatter**: `breaking` and `manual` are true if any part's is; the lists are unioned and
-  de-duplicated.
+- **Frontmatter**: `breaking` and `manual` are true if any part's is; the lists (and `app_steps`)
+  are unioned and de-duplicated.
 - **What changed**: every part's summary sentence becomes paragraph 1, then every part's bullets.
   With several parts that paragraph is several sentences, and `kit:release` says so: tighten it in
   the note and in `CHANGELOG.md` before committing the release.

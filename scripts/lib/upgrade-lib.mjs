@@ -801,6 +801,17 @@ export function noteProblems(
   for (const key of NOTE_LIST_FIELDS) {
     if (!Array.isArray(data[key])) problems.push(say(`${key} must be a list`))
   }
+  // Optional, and only ever checked when present: notes released before it existed carry none.
+  if ('app_steps' in data) {
+    if (!Array.isArray(data.app_steps)) problems.push(say('app_steps must be a list'))
+    for (const step of Array.isArray(data.app_steps) ? data.app_steps : []) {
+      if (!APP_STEPS[step]) {
+        problems.push(
+          say(`app_steps names '${step}', which is not one of ${Object.keys(APP_STEPS).join(', ')}`)
+        )
+      }
+    }
+  }
   for (const m of data.migrations ?? []) {
     if (/\.sql$|^\d{4}_/.test(m)) {
       problems.push(
@@ -833,6 +844,60 @@ export function noteProblems(
   return problems
 }
 
+// ---------------------------------------------------------------- app-side steps
+
+/**
+ * The app-side steps a porting note may name in `app_steps`: what `kit:upgrade` does in a COPY for
+ * a change the copy's own code has to follow. A contract change (a field becoming required, a
+ * removal) is invisible to the plugin matrix wherever it lands in app code, so it ships one of
+ * these — `decision:<id>`, a manual decision `kit:upgrade --decide <id>` walks with the person, or
+ * `codemod:<id>`, a mechanical rewrite — and the note names it. `scripts/release.mjs` refuses a
+ * release whose note carries a `breaking: true` part naming none ({@link breakingWithoutAppStep}).
+ *
+ * Keyed `<kind>:<id>`; the value says what it does, for the error that lists them.
+ */
+export const APP_STEPS = Object.freeze({
+  'decision:tool-egress':
+    'every app-owned tool without an `egress` answer: a proposal per tool from its handler, one question each, one confirmation writes them (`kit:upgrade --decide tool-egress`)',
+})
+
+/** The `app_steps` every note in `notes` (`{ text }`) names, in order, once each. */
+export function appStepsOf(notes) {
+  const out = []
+  for (const n of notes ?? []) {
+    const steps = parseNote(n.text ?? '')?.data?.app_steps
+    for (const step of Array.isArray(steps) ? steps : []) if (!out.includes(step)) out.push(step)
+  }
+  return out
+}
+
+/**
+ * Policy: a `breaking` change reaches an app only with a step the app can run. For each part of a
+ * release (`{ name, text }` — a fragment, or the legacy `unreleased.md`) that says
+ * `breaking: true`, a sentence when it names no `app_steps`, or names one that is not in
+ * {@link APP_STEPS}. Empty means the release may be cut.
+ */
+export function breakingWithoutAppStep(parts) {
+  const out = []
+  for (const part of parts ?? []) {
+    const data = parseNote(part.text ?? '')?.data
+    if (data?.breaking !== true) continue
+    const steps = Array.isArray(data.app_steps) ? data.app_steps : []
+    if (steps.length === 0) {
+      out.push(
+        `${part.name}: breaking: true but names no app_steps — a breaking change ships a ` +
+          `kit:upgrade step for app code (${Object.keys(APP_STEPS).join(', ')}, or a new ` +
+          'decision:<id> / codemod:<id> in APP_STEPS), named in the note'
+      )
+    }
+    for (const step of steps) {
+      if (!APP_STEPS[step])
+        out.push(`${part.name}: app_steps names '${step}', which kit:upgrade does not have`)
+    }
+  }
+  return out
+}
+
 // ---------------------------------------------------------------- porting-note fragments
 
 /**
@@ -853,6 +918,7 @@ export const FRAGMENT_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 /** The frontmatter a fragment may carry. Everything else is the release's to write. */
 export const FRAGMENT_KEYS = Object.freeze([
   'breaking',
+  'app_steps',
   'migrations',
   'areas',
   'touches_surfaces',

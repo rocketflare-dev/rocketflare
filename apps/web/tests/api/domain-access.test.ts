@@ -115,6 +115,7 @@ function fixtureUnit(id: string, subject: string, dependsOn: string[] = []) {
     },
     tools: () => [
       defineTool({
+        egress: false,
         name: `${id.replaceAll('-', '_')}_lookup`,
         description: `Look something up in ${id}`,
         schema: z.object({}),

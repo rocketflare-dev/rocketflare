@@ -123,10 +123,13 @@ export interface Tool<Input = unknown> {
    * model is `false` (`search_knowledge`). Which surfaces a tool is offered on (chat, agents, MCP)
    * is judged separately, by {@link Tool.surfaces} and the MCP rules, never folded in here.
    *
-   * Answer it from what the handler does; never default it to `false`. Optional for now: a tool
-   * without it is a WARNING in `pnpm gate` and `pnpm plugin check`, and it becomes required in a
-   * later release. Read as a VALUE (the check calls each `tools(ctx)`), so an `as Tool` cast does
-   * not hide a missing answer.
+   * Answer it from what the handler does; never default it to `false`. **Required**: `defineTool`
+   * will not compile without it, and because an `as Tool` cast compiles anyway, the answer is read
+   * as a VALUE too — `pnpm gate` and `pnpm plugin check` call each `tools(ctx)` and fail a tool
+   * without it, and `buildAgentTools` refuses to hand one to chat, an agent run or the MCP server.
+   *
+   * Optional on this type only for a TERMINAL tool (no `handler`) an agent builds for its own loop:
+   * its input is the answer and nothing runs, so it cannot send anything anywhere.
    */
   egress?: boolean
   /**

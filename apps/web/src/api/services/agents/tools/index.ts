@@ -23,6 +23,7 @@ import { loggerFor } from '../../../utils/core/logger'
 import type { AccessScope } from '../../access-sql'
 import type { Tool, ToolSurface } from '../../ai/agent-loop'
 import { tenantFeatures } from '../../features'
+import { refuseUnansweredEgress } from './egress-required'
 import { getDocumentTool } from './get-document'
 import { checkChatTools } from './governance'
 import { listDocumentsTool } from './list-documents'
@@ -30,6 +31,7 @@ import { lookupFactsTool } from './lookup-facts'
 import { type AgentToolContext, searchKnowledgeTool } from './search-knowledge'
 import { offeredOn } from './surfaces'
 
+export * from './egress-required'
 export * from './event-summary'
 export * from './get-document'
 export * from './list-documents'
@@ -50,8 +52,25 @@ export * from './surfaces'
  * own settings row for `ctx.scope.tenantId` and returns `[]` when the tenant has not turned it on,
  * so the model never sees a tool that could only fail. **A builder that throws is logged and
  * skipped** — one broken plugin must not take chat or every agent run down with it.
+ *
+ * **A tool with no `egress` answer is refused**: this throws `ToolEgressUnansweredError`, naming
+ * the tool and its unit, and nothing runs (`./egress-required.ts`). The gate fails such a tool
+ * first, so only one the gate never saw reaches this.
  */
 export async function buildAgentTools(ctx: AgentToolContext): Promise<Tool[]> {
+  const { tools, owners } = await assembleAgentTools(ctx)
+  refuseUnansweredEgress(tools, name => owners.get(name) ?? 'core')
+  return tools
+}
+
+/**
+ * {@link buildAgentTools} without the `egress` refusal, and with the unit each tool came from —
+ * for the readers that LIST tools rather than run them (the egress check itself, the MCP settings
+ * listing), so a tool without an answer is shown to fix rather than hiding the rest.
+ */
+export async function assembleAgentTools(
+  ctx: AgentToolContext
+): Promise<{ tools: Tool[]; owners: Map<string, string> }> {
   const log = loggerFor(ctx.cfg, {})
   const units = openUnits(ctx)
   const platformSources = await pluginKnowledgeSources(units, ctx.scope, (pluginId, err) =>
@@ -60,10 +79,14 @@ export async function buildAgentTools(ctx: AgentToolContext): Promise<Tool[]> {
   const contributed = await Promise.allSettled(
     units.map(async p => (await pluginTools(p, ctx)) ?? [])
   )
+  const owners = new Map<string, string>()
   const fromPlugins = admittedPluginTools(
     contributed.map((result, i) => {
       const pluginId = units[i]?.shared.id ?? 'unknown'
-      if (result.status === 'fulfilled') return { pluginId, tools: result.value }
+      if (result.status === 'fulfilled') {
+        for (const tool of result.value) if (!owners.has(tool.name)) owners.set(tool.name, pluginId)
+        return { pluginId, tools: result.value }
+      }
       loggerFor(ctx.cfg, { pluginId }).warn(
         { err: result.reason },
         'plugin tools failed; its tools are left out of this run'
@@ -76,13 +99,15 @@ export async function buildAgentTools(ctx: AgentToolContext): Promise<Tool[]> {
   // Knowledge facts (D43) ride on the tenant's flag: `lookup_facts` and search's facts block.
   const features = ctx.features ?? (await tenantFeatures(ctx.db, ctx.cfg, ctx.scope.tenantId))
   const facts = features.includes('knowledge-facts')
-  return [
+  const tools = [
     searchKnowledgeTool(ctx, { platformSources, facts }) as Tool,
     getDocumentTool(ctx) as Tool,
     listDocumentsTool(ctx) as Tool,
     ...(facts ? [lookupFactsTool(ctx) as Tool] : []),
     ...fromPlugins,
   ]
+  for (const name of CORE_TOOL_NAMES) owners.set(name, 'core')
+  return { tools, owners }
 }
 
 /**

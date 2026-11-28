@@ -3,10 +3,10 @@
  * JSON document on stdout, each tool's `egress` / `readsContent`, every unit that could not be
  * read (`src/api/services/agents/tools/egress.ts`) and the governance findings — the trifecta and
  * each agent's `maxAutonomy` (`src/api/services/agents/inventory.ts`). `pnpm plugin check` runs
- * this and turns each tool without `egress`, and each finding, into a warning.
+ * this, fails each tool without `egress` and warns on each governance finding.
  *
  * Everything else the builders log goes to stderr, so stdout stays the one document. Exit 0
- * whatever it finds (the warnings are the caller's to raise); 1 only if the check itself crashed.
+ * whatever it finds (the findings are the caller's to raise); 1 only if the check itself crashed.
  */
 for (const level of ['log', 'info', 'warn', 'debug'] as const) {
   console[level] = (...args: unknown[]) => console.error(...args)

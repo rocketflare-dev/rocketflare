@@ -556,7 +556,23 @@ export interface DeclaredToolEgress {
   name: string | null
   /** The `defineTool({ … })` call writes an `egress:` key. */
   answers: boolean
+  /** The literal `egress` / `readsContent` values, `null` when not a literal or absent. */
+  egress?: boolean | null
+  readsContent?: boolean | null
+  /** `requiresApproval: true`. */
+  approval?: boolean
 }
+export interface UnitToolDeclaration {
+  pluginId: string
+  kind?: string
+  file: string
+  tools: DeclaredToolEgress[]
+}
+/** Every `defineTool` declaration in each plugin's and domain's own source tree. */
+export function unitToolDeclarations(
+  root: string,
+  units: readonly { kind: string; id: string }[]
+): UnitToolDeclaration[]
 /** The static half of the egress check: which `defineTool` calls answer `egress`. */
 export function declaredToolEgress(
   source: string,
@@ -570,6 +586,7 @@ export interface ToolEgressReport {
     tool: string
     egress?: boolean
     readsContent?: boolean
+    requiresApproval?: boolean
   }[]
   unreadable: { kind: string; unit: string; error: string }[]
   /** Each unit as the check called it (absent from a report by an older kit). */
@@ -578,7 +595,7 @@ export interface ToolEgressReport {
 /** A plugin server entry declares `tools` or `agentTools`. */
 export function declaresToolBuilder(source: string): boolean
 export interface EgressProblem {
-  severity: 'warn'
+  severity: 'fail'
   unit: string
   tool: string
   file: string
@@ -587,12 +604,17 @@ export interface EgressProblem {
   fix: string
 }
 /**
- * One warning per tool with no `egress` answer — from the values, and statically for every defined
+ * One failure per tool with no `egress` answer — from the values, and statically for every defined
  * tool the values did not show — plus one per plugin with a builder neither read could see into.
  */
 export function egressProblems(
   report: ToolEgressReport | null,
-  declarations?: readonly { pluginId: string; file: string; tools: readonly DeclaredToolEgress[] }[],
+  declarations?: readonly {
+    pluginId: string
+    kind?: string
+    file: string
+    tools: readonly DeclaredToolEgress[]
+  }[],
   builders?: readonly { pluginId: string; builder: boolean }[]
 ): EgressProblem[]
 /** One finding of the value check's `governance` list (`inventory.ts`, `governanceFindings`). */
@@ -612,8 +634,14 @@ export interface GovernanceProblem {
   fix: string
 }
 export function governanceProblems(
-  report: { governance?: readonly GovernanceFinding[] } | null
+  report: (Partial<ToolEgressReport> & { governance?: readonly GovernanceFinding[] }) | null,
+  declarations?: readonly UnitToolDeclaration[]
 ): GovernanceProblem[]
+/** The trifecta over the tools only the static `defineTool` read saw. */
+export function staticTrifectaFindings(
+  report: (Partial<ToolEgressReport> & { governance?: readonly GovernanceFinding[] }) | null,
+  declarations?: readonly UnitToolDeclaration[]
+): GovernanceFinding[]
 export interface UploadBodyProblem {
   severity: 'warn'
   pluginId: string

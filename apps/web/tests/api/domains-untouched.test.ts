@@ -93,6 +93,7 @@ withServerPlugins([
     },
     tools: () => [
       defineTool({
+        egress: false,
         name: 'untouched_fixture_lookup',
         description: 'Look something up',
         schema: z.object({}),

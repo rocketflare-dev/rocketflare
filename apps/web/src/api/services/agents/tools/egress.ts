@@ -6,7 +6,8 @@
  * This module calls every unit's builder with a stub context — every flag on, every permission
  * granted, so each builder hands back its largest set — and reads `egress` off the values it
  * returns. `pnpm plugin check` (through `scripts/tool-egress.ts`) and the gate's config test both
- * run it, and both only WARN for a tool with no answer for now; it becomes required later.
+ * run it, and both FAIL a tool with no answer (`egress` is required); `buildAgentTools` refuses
+ * one at run time (`./egress-required.ts`).
  *
  * Unit-agnostic on purpose: a unit is anything with an id and a `tools(ctx)` — the kit's own tool
  * list (plus whatever an app appends in `buildAgentTools`) and each installed plugin today, and
@@ -27,7 +28,7 @@ import type { AnyServerPlugin } from '../../../../plugins/server'
 import { type ServerUnit, serverUnits } from '../../../../units/server'
 import type { Tool } from '../../ai/agent-loop'
 import type { AiEnv } from '../../ai/types'
-import { buildAgentTools, pluginTools } from './index'
+import { assembleAgentTools, pluginTools } from './index'
 import type { AgentToolContext } from './search-knowledge'
 
 /** Something that contributes tools: the kit's own list, a plugin, or any later kind of unit. */
@@ -55,6 +56,8 @@ export interface ToolEgressEntry {
   tool: string
   egress: boolean | undefined
   readsContent: boolean | undefined
+  /** `requiresApproval: true` — what the static trifecta read joins these with. */
+  requiresApproval: boolean
 }
 
 /** A unit whose builder threw under the stub context, so its tools could not be read. */
@@ -149,7 +152,8 @@ export function coreToolUnit(others: readonly ToolUnit[]): ToolUnit {
           // reported against that unit by readToolEgress
         }
       }
-      return (await buildAgentTools(ctx)).filter(tool => !theirs.has(tool.name))
+      // Unrefused: this check is what reports a missing answer, so it must see the whole list.
+      return (await assembleAgentTools(ctx)).tools.filter(tool => !theirs.has(tool.name))
     },
   }
 }
@@ -209,13 +213,14 @@ export function egressReportOf(built: readonly BuiltUnitTools[]): ToolEgressRepo
         tool: tool.name,
         egress: typeof tool.egress === 'boolean' ? tool.egress : undefined,
         readsContent: typeof tool.readsContent === 'boolean' ? tool.readsContent : undefined,
+        requiresApproval: tool.requiresApproval === true,
       })
     }
   }
   return report
 }
 
-/** The tools with no `egress` answer — what the check warns about. */
+/** The tools with no `egress` answer — what the check fails. */
 export function missingEgress(report: ToolEgressReport): ToolEgressEntry[] {
   return report.tools.filter(t => t.egress === undefined)
 }

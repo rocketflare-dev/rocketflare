@@ -2,10 +2,12 @@
  * The autonomy tier and the trifecta at the gate (`src/api/services/agents/tools/governance.ts`,
  * `src/api/services/agents/inventory.ts`): every installed unit's tool set and chat's and the
  * agents' whole sets are built by CALLING each `tools(ctx)` with the stub context, every flag on,
- * and judged. In this release a finding is a WARNING — printed here, so the gate shows it, and
+ * and judged — and, for a builder the stub could not call, its `defineTool` calls are judged
+ * statically. In this release a finding is a WARNING — printed here, so the gate shows it, and
  * raised by `pnpm plugin check` — never a failure; the runtime refuses an agent loop above its
  * `maxAutonomy` (`tests/api/agent-autonomy.test.ts`).
  */
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
@@ -15,6 +17,7 @@ import {
   inventoryTool,
 } from '@/api/services/agents/inventory'
 import type { AnyAgentDefinition } from '@/api/services/agents/registry'
+import { installedToolUnits, readToolEgress } from '@/api/services/agents/tools/egress'
 import {
   AgentAutonomyExceededError,
   admitAgentTools,
@@ -25,7 +28,13 @@ import {
 } from '@/api/services/agents/tools/governance'
 import type { Tool } from '@/api/services/ai/agent-loop'
 import type { ServerUnit } from '@/plugins/types'
-import { governanceProblems } from '../../../../scripts/lib/plugin-lib.mjs'
+import { serverUnits } from '@/units/server'
+import {
+  declaredToolEgress,
+  governanceProblems,
+  staticTrifectaFindings,
+  unitToolDeclarations,
+} from '../../../../scripts/lib/plugin-lib.mjs'
 
 const tool = (name: string, extra: Partial<Tool> = {}): Tool =>
   ({
@@ -55,6 +64,15 @@ describe('the installed units', () => {
     const inventory = await buildInventory()
     const say = (line: string) => process.stderr.write(`${line}\n`)
     for (const f of governanceFindings(inventory))
+      say(`warn: ${f.message} (.claude/rules/tools.md)`)
+    // And over the defineTool calls of a builder the stub context could not call.
+    const report = await readToolEgress(installedToolUnits())
+    const declarations = unitToolDeclarations(
+      fileURLToPath(new URL('../../../..', import.meta.url)),
+      serverUnits.map(u => ({ kind: u.kind, id: u.id }))
+    )
+    const judged = { ...report, governance: governanceFindings(inventory) }
+    for (const f of staticTrifectaFindings(judged, declarations))
       say(`warn: ${f.message} (.claude/rules/tools.md)`)
     expect(inventory.units[0]?.id).toBe('core')
     expect(inventory.trifectaEnforcement).toBe(TRIFECTA_ENFORCEMENT)
@@ -166,5 +184,61 @@ describe('plugin check — governance', () => {
       ['warn', 'sales:autonomy:sales.q', 'apps/web/src/sales/'],
     ])
     expect(governanceProblems(null)).toEqual([])
+  })
+
+  // A builder that reads its settings row before it builds throws under the stub context (as a
+  // web-fetching plugin does), so the values show none of its tools: its defineTool calls are
+  // judged instead, so the trifecta warning does not miss it.
+  const webSource = `
+    export const search = defineTool({ name: 'web_search', egress: true, readsContent: false, schema })
+    export const fetchPage = defineTool({ name: 'web_fetch', egress: true, schema })
+  `
+  const webDeclarations = () => [
+    { pluginId: 'web', kind: 'plugin', file: 'w.ts', tools: declaredToolEgress(webSource) },
+  ]
+
+  it('judges the trifecta from the defineTool calls of a builder the stub could not call', () => {
+    const report = {
+      tools: [{ kind: 'core', unit: 'core', tool: 'search_knowledge', egress: false }],
+      unreadable: [{ kind: 'plugin', unit: 'web', error: 'no database' }],
+      governance: [],
+    }
+    const findings = staticTrifectaFindings(report, webDeclarations())
+    expect(findings).toHaveLength(1)
+    expect(findings[0]).toMatchObject({ kind: 'trifecta', unit: 'web', unitKind: 'plugin' })
+    expect(findings[0]?.message).toMatch(/web_fetch/)
+    expect(governanceProblems(report, webDeclarations()).map(p => [p.severity, p.id])).toEqual([
+      ['warn', 'web:trifecta'],
+    ])
+  })
+
+  it('reports a statically read egress tool that meets content only in chat’s set', () => {
+    const source = `defineTool({ name: 'hook_post', egress: true, readsContent: false, schema })`
+    const declarations = [
+      { pluginId: 'hook', kind: 'plugin', file: 'h.ts', tools: declaredToolEgress(source) },
+    ]
+    const report = {
+      tools: [{ kind: 'core', unit: 'core', tool: 'search_knowledge', egress: false }],
+      unreadable: [],
+      governance: [],
+    }
+    expect(staticTrifectaFindings(report, declarations)[0]?.message).toMatch(/chat's/)
+    // With nothing anywhere that returns content, there is no trifecta to report.
+    expect(staticTrifectaFindings({ tools: [], unreadable: [] }, declarations)).toEqual([])
+  })
+
+  it('is quiet where approval gates the egress, or the value check already judged the unit', () => {
+    const approved = `defineTool({ name: 'web_fetch', egress: true, requiresApproval: true, schema })`
+    const declarations = [
+      { pluginId: 'web', kind: 'plugin', file: 'w.ts', tools: declaredToolEgress(approved) },
+    ]
+    const report = { tools: [], unreadable: [], governance: [] }
+    expect(staticTrifectaFindings(report, declarations)).toEqual([])
+    const judged = {
+      tools: [{ kind: 'plugin', unit: 'web', tool: 'web_fetch', egress: true }],
+      unreadable: [],
+      governance: [{ kind: 'trifecta' as const, unit: 'web', message: 'm' }],
+    }
+    expect(staticTrifectaFindings(judged, webDeclarations())).toEqual([])
   })
 })

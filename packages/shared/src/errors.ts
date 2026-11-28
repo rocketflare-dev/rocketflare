@@ -68,6 +68,8 @@ export const ERROR_CODES = {
   autonomyTargetNotFound: 'autonomy_target_not_found',
   /** 404: `DELETE` of an autonomy limit the organisation never set. */
   autonomyLimitNotFound: 'autonomy_limit_not_found',
+  /** Event code, not a status: a tool handed to a loop had no `egress` answer, so nothing ran. */
+  toolEgressUnanswered: 'tool_egress_unanswered',
   /** Two keyed calls of one agent run shared a key in one attempt (`ctx.once`, a tool loop). */
   agentEffectKeyConflict: 'agent_effect_key_conflict',
   agentVersionChanged: 'agent_version_changed',

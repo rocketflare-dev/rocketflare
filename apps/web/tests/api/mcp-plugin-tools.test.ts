@@ -31,6 +31,7 @@ import { withServerPlugins } from '../helpers/server-plugins'
 
 const tool = (name: string, extra: object = {}) =>
   defineTool({
+    egress: false,
     name,
     description: `the ${name} tool`,
     schema: z.object({ n: z.coerce.number().optional() }),
@@ -47,7 +48,12 @@ withServerPlugins(
         tool('fixture_write', { sideEffects: true }),
         tool('fixture_gated', { sideEffects: true, requiresApproval: true }),
         tool('fixture_chat_only', { surfaces: ['chat'] }),
-        defineTool({ name: 'fixture_terminal', description: 'answer', schema: z.object({}) }),
+        defineTool({
+          egress: false,
+          name: 'fixture_terminal',
+          description: 'answer',
+          schema: z.object({}),
+        }),
       ],
     },
     { shared: { id: 'late-plugin', label: 'Late' }, tools: () => [tool('late_read')] },
@@ -56,6 +62,7 @@ withServerPlugins(
       shared: { id: 'whoami-plugin', label: 'Who am I' },
       tools: (ctx: Parameters<typeof toolCtx>[0]) => [
         defineTool({
+          egress: false,
           name: 'whoami_read',
           description: 'who is calling',
           schema: z.object({}),

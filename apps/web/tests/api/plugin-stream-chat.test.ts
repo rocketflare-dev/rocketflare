@@ -52,6 +52,7 @@ vi.mock('@/plugins/server', async importOriginal => {
       maxTurns: 4,
       tools: ctx => [
         api.defineTool({
+          egress: false,
           name: 'lookup_widget',
           description: 'Look a widget up',
           schema: z.object({ name: z.string() }),

@@ -15,6 +15,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  APP_STEPS,
+  appStepsOf,
+  breakingWithoutAppStep,
   fragmentProblems,
   fragmentRank,
   isFragmentPath,
@@ -139,6 +142,45 @@ describe('the fragment schema', () => {
     expect(fragmentRank('-2')).toBe(-2)
     expect(fragmentRank('last')).toBe(Number.POSITIVE_INFINITY)
     expect(fragmentRank('soon')).toBeNull()
+  })
+})
+
+describe('app-side steps', () => {
+  const part = (front: string) => ({ name: 'p.md', text: fragment({ front }) })
+  const base =
+    'migrations: []\nareas: [api]\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: false'
+
+  it('a breaking part needs a known step; a part that is not breaking needs none', () => {
+    expect(breakingWithoutAppStep([part(`breaking: false\n${base}`)])).toEqual([])
+    expect(breakingWithoutAppStep([part(`breaking: true\n${base}`)])[0]).toMatch(
+      /names no app_steps/
+    )
+    expect(
+      breakingWithoutAppStep([part(`breaking: true\n${base}\napp_steps: [decision:tool-egress]`)])
+    ).toEqual([])
+    expect(Object.keys(APP_STEPS)).toContain('decision:tool-egress')
+  })
+
+  it('a fragment may name app_steps, and only known ones', () => {
+    const ok = fragment({ front: `breaking: true\n${base}\napp_steps: [decision:tool-egress]` })
+    expect(fragmentProblems(ok, { file: 'docs/upgrades/unreleased/x.md' })).toEqual([])
+    const bad = fragment({ front: `breaking: true\n${base}\napp_steps: [decision:nope]` })
+    expect(fragmentProblems(bad, { file: 'docs/upgrades/unreleased/x.md' }).join()).toMatch(
+      /app_steps names 'decision:nope'/
+    )
+  })
+
+  it('appStepsOf reads every note in a jump, once each', () => {
+    const note = (steps: string) => ({
+      text: fragment({ front: `breaking: true\n${base}\napp_steps: ${steps}` }),
+    })
+    expect(
+      appStepsOf([
+        { text: fragment() },
+        note('[decision:tool-egress]'),
+        note('[decision:tool-egress]'),
+      ])
+    ).toEqual(['decision:tool-egress'])
   })
 })
 
@@ -490,6 +532,46 @@ describe('scripts/release.mjs, end to end', () => {
         'date: 2026-11-28'
       )
     )
+  })
+
+  // Policy: a breaking change reaches app code only with a step the app can run.
+  const BREAKING = (appSteps: string | null) =>
+    fragment({
+      front: `breaking: true\nmigrations: []\nareas: [api]\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: true${appSteps === null ? '' : `\napp_steps: ${appSteps}`}`,
+      changed: 'A field becomes required.',
+      apply: '- Answer it.',
+    })
+
+  it('refuses a breaking fragment that names no app-side step', () => {
+    const dir = kit({ fragments: { 'contract.md': BREAKING(null) } })
+    const r = release(dir)
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/a breaking change has no app-side step/)
+    expect(r.stderr).toMatch(/unreleased\/contract\.md: breaking: true but names no app_steps/)
+    expect(existsSync(path.join(dir, 'docs/upgrades/0.2.0.md'))).toBe(false)
+  })
+
+  it('refuses a step kit:upgrade does not have, and releases one it does', () => {
+    const unknown = release(kit({ fragments: { 'contract.md': BREAKING('[codemod:nope]') } }))
+    expect(unknown.status).toBe(1)
+    expect(unknown.stderr).toMatch(/app_steps names 'codemod:nope'/)
+
+    const dir = kit({ fragments: { 'contract.md': BREAKING('[decision:tool-egress]') } })
+    const r = release(dir)
+    expect(r.status, r.stderr).toBe(0)
+    const note = readFileSync(path.join(dir, 'docs/upgrades/0.2.0.md'), 'utf8')
+    expect(note).toContain('breaking: true')
+    expect(note).toContain('app_steps: [decision:tool-egress]')
+    expect(appStepsOf([{ text: note }])).toEqual(['decision:tool-egress'])
+    const gate = node('release-check.mjs', ['--tag', '0.2.0', '--repo-root', dir], dir)
+    expect(gate.status, gate.stderr).toBe(0)
+  })
+
+  it('refuses a breaking legacy unreleased.md with no step too', () => {
+    const dir = kit({ legacy: LEGACY.replace('breaking: false', 'breaking: true') })
+    const r = release(dir)
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/unreleased\.md: breaking: true but names no app_steps/)
   })
 
   it('the tag gate refuses a fragment left behind', () => {
