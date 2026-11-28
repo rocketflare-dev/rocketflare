@@ -7,7 +7,10 @@
  *     summary is worded from the flags given — it used to tell you to pass the flag you passed;
  *   - a VENDORED plugin (the kit's own repository, no subdirectory) is ported like core — it was
  *     skipped as plugin-owned while `pnpm plugin upgrade` refused it as vendored;
- *   - `--apply` stages what it wrote, so the gate's `git ls-files` scanners see the new files.
+ *   - `--apply` stages what it wrote, so the gate's `git ls-files` scanners see the new files;
+ *   - a file the copy generates from its own source (the unit doors) is regenerated after the
+ *     apply — the kit's copy names the kit's example domains — or, when its generator cannot run
+ *     yet, the gate's Verify line names the command.
  * Real git, local repositories only.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -33,6 +36,21 @@ const DELETED = 'apps/web/tests/api/old-behaviour.test.ts'
 const PLUGIN_DIR = 'apps/web/src/plugins/example-feature'
 const PLUGIN_FILE = `${PLUGIN_DIR}/server.ts`
 const PLUGIN_ADDED = `${PLUGIN_DIR}/tests/api/mcp.test.ts`
+const DOORS_SCRIPT = 'scripts/unit-doors.mjs'
+const DOORS_FILE = 'apps/web/src/units/public-functions.json'
+const APP_DOMAIN = 'apps/web/src/billing/public.ts'
+/**
+ * A stand-in for the generator: lists the domains with a `public.ts`, from the tree it runs in.
+ * It fails while `.no-deps` exists, as the real one does before `pnpm install` brings its parser.
+ */
+const DOORS_STUB = `import { existsSync, readdirSync, writeFileSync } from 'node:fs'
+if (existsSync('.no-deps')) {
+  console.error('Cannot find module oxc-parser')
+  process.exit(1)
+}
+const units = readdirSync('apps/web/src').filter(d => existsSync(\`apps/web/src/\${d}/public.ts\`))
+writeFileSync('${DOORS_FILE}', JSON.stringify({ units }) + '\\n')
+`
 
 const note = (version: string, previous: string) => `---
 version: ${version}
@@ -113,6 +131,7 @@ function makeApp(name: string) {
   writeAt(app, DELETED, '// a test of behaviour the kit removed\n')
   writeAt(app, `${PLUGIN_DIR}/plugin.json`, '{ "id": "example-feature" }\n')
   writeAt(app, PLUGIN_FILE, "import { x } from '@acme/shared/plugins'\nexport const v = 1\n")
+  writeAt(app, APP_DOMAIN, 'export {}\n')
   writeAt(app, 'docs/upgrades/0.1.0.md', note('0.1.0', 'null'))
   writeAt(app, '.gitignore', '.upgrade/\n')
   git(app, ['init', '-q', '-b', 'main'])
@@ -157,6 +176,8 @@ beforeAll(() => {
   rmSync(path.join(kit, DELETED))
   writeAt(kit, PLUGIN_FILE, "import { x } from '@rocketflare/shared/plugins'\nexport const v = 2\n")
   writeAt(kit, PLUGIN_ADDED, "import '@rocketflare/shared/plugins'\n")
+  writeAt(kit, DOORS_SCRIPT, DOORS_STUB)
+  writeAt(kit, DOORS_FILE, '{"units":["example-hr"]}\n')
   writeAt(kit, 'docs/upgrades/0.2.0.md', note('0.2.0', '0.1.0'))
   git(kit, ['add', '-A'])
   git(kit, ['commit', '-q', '-m', '0.2.0'])
@@ -216,6 +237,29 @@ describe('upgrade.mjs --apply --apply-deletes', () => {
     expect(tracked).toContain(ADDED)
     expect(tracked).toContain(PLUGIN_ADDED)
     expect(tracked).not.toContain(DELETED)
+  })
+
+  it("regenerates the unit doors from the copy's own domains and stages them", () => {
+    expect(readFileSync(path.join(app, DOORS_FILE), 'utf8')).toBe('{"units":["billing"]}\n')
+    expect(r.stdout).toContain(`regenerated ${DOORS_FILE}`)
+    expect(git(app, ['diff', '--cached', '--name-only'])).toContain(DOORS_FILE)
+    expect(r.stdout).toContain('  pnpm install && pnpm gate')
+  })
+})
+
+describe('upgrade.mjs --apply when a generator cannot run yet', () => {
+  it('keeps the kit file, warns, and puts the command between install and the gate', () => {
+    const app = makeApp('no-deps')
+    writeAt(app, '.no-deps', '')
+    git(app, ['add', '.no-deps'])
+    git(app, ['commit', '-q', '-m', 'No parser installed yet'])
+    const r = run(app, ['--apply'])
+    expect(r.status, r.stderr).toBe(0)
+    expect(readFileSync(path.join(app, DOORS_FILE), 'utf8')).toContain('example-hr')
+    expect(r.stderr).toMatch(
+      /node scripts\/unit-doors\.mjs` failed \(Cannot find module oxc-parser\)/
+    )
+    expect(r.stdout).toContain(`  pnpm install && node ${DOORS_SCRIPT} && pnpm gate`)
   })
 })
 

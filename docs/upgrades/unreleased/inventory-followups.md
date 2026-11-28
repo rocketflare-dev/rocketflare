@@ -22,7 +22,7 @@ An organisation's admin can now lower an agent's or a unit's autonomy tier, and 
 ## How to apply
 
 - With `apps/web/src/db/schema/autonomy-limits.ts` and its line in `db/schema/index.ts` ported, run `pnpm db:generate --name kit-autonomy-limits`, then `pnpm db:migrate`.
-- Run `node scripts/unit-doors.mjs` and commit `apps/web/src/units/public-functions.json`. It lists your own domains' `definePublic` functions, not the kit's examples. Run it again whenever a `public.ts` or an import of one changes.
+- Check `apps/web/src/units/public-functions.json` lists your own domains' `definePublic` functions, not the kit's examples. `kit:upgrade --apply` regenerates it after a clean apply; if it warned that `node scripts/unit-doors.mjs` failed, run that after `pnpm install` and commit the file. Run it again whenever a `public.ts` or an import of one changes.
 - Your `docs/THREAT-MODEL.md` is your own: read the kit's new sections in the diff and copy the parts that apply to your app.
 
 ## Conflicts to expect

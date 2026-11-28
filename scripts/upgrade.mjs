@@ -251,6 +251,52 @@ function stampUpgrade(manifest, plan) {
   writeManifest(manifest)
 }
 
+/**
+ * Files a copy generates from its OWN source, which a kit release therefore ships wrong for it: the
+ * kit's file names the kit's examples. After a clean apply (and on `--continue`) each generator
+ * the copy now has is run over the upgraded tree and what it writes is staged with the rest. A run
+ * that fails — typically a dependency the release added, before `pnpm install` — is a warning,
+ * and the command joins the gate's "Verify" lines.
+ */
+export const REGENERATED = [
+  { script: 'scripts/unit-doors.mjs', file: 'apps/web/src/units/public-functions.json' },
+]
+
+/** Run each {@link REGENERATED} generator present; `{ written, failed }` as repo-relative paths. */
+function regenerate() {
+  const written = []
+  const failed = []
+  for (const g of REGENERATED) {
+    if (!existsSync(path.join(REPO_ROOT, g.script))) continue
+    const before = existsSync(path.join(REPO_ROOT, g.file))
+      ? readFileSync(path.join(REPO_ROOT, g.file), 'utf8')
+      : null
+    const r = spawnSync(process.execPath, [path.join(REPO_ROOT, g.script)], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+    })
+    if (r.status !== 0) {
+      failed.push(g.script)
+      warn(
+        `warning: \`node ${g.script}\` failed (${(r.stderr || r.stdout || '').trim().split('\n')[0]}),`,
+        `so ${g.file} still lists the kit's units, not yours. Run it after \`pnpm install\`.`
+      )
+      continue
+    }
+    const after = existsSync(path.join(REPO_ROOT, g.file))
+      ? readFileSync(path.join(REPO_ROOT, g.file), 'utf8')
+      : null
+    if (after !== null && after !== before) written.push(g.file)
+  }
+  return { written, failed }
+}
+
+/** The "Verify" line for generators that could not run: after `pnpm install`, before the gate. */
+const verifyLine = failed =>
+  failed.length > 0
+    ? `  pnpm install && ${failed.map(s => `node ${s}`).join(' && ')} && pnpm gate`
+    : '  pnpm install && pnpm gate'
+
 /** Untracked `*.rej` files anywhere in the tree: an apply's rejects not yet resolved. */
 function pendingRejects() {
   return git(['ls-files', '--others', '--exclude-standard'])
@@ -309,14 +355,16 @@ function continueUpgrade(manifest, args) {
     )
     return 4
   }
+  const regenerated = regenerate()
   stampUpgrade(manifest, plan)
-  gitQuiet(['add', '--', MANIFEST])
+  gitQuiet(['add', '--', MANIFEST, ...regenerated.written])
   out(
     `✔ kit ${plan.to.version ?? plan.to.ref} recorded in ${MANIFEST} (${plan.to.commit.slice(0, 12)})`,
+    ...regenerated.written.map(f => `  regenerated ${f}`),
     '',
     'Verify (the gate):',
     '  git add <each file you resolved>   the gate reads `git ls-files`',
-    '  pnpm install && pnpm gate'
+    verifyLine(regenerated.failed)
   )
   return 0
 }
@@ -800,6 +848,7 @@ function main(argv) {
   const conflictedFiles = []
   const removed = []
   const keptDeletes = []
+  let regenerated = { written: [], failed: [] }
   if (args.apply && !args.dryRun) {
     // Before the patch: a hunk whose context carries a kit link now matches the repaired line.
     for (const r of repairs) writeFileSync(path.join(REPO_ROOT, r.path), r.text)
@@ -912,6 +961,8 @@ function main(argv) {
     write('plan.json', `${JSON.stringify(plan, null, 2)}\n`)
     const outstanding = rejected + conflictedFiles.length
     if (outstanding === 0) {
+      regenerated = regenerate()
+      toStage.push(...regenerated.written)
       stampUpgrade(manifest, plan)
       toStage.push(MANIFEST)
     }
@@ -924,6 +975,7 @@ function main(argv) {
           : '')
     )
     if (formatted) out(`  formatted   ${formatted}`)
+    for (const f of regenerated.written) out(`  regenerated ${f}`)
     for (const r of repairs) {
       out(`  repaired    ${r.path} — ${r.repaired.map(x => `${x.from} → ${x.to}`).join(', ')}`)
     }
@@ -985,7 +1037,7 @@ function main(argv) {
   out(
     'Verify (the gate):',
     ...(rejected + conflictedFiles.length > 0 ? ['  git add <each file you resolved>'] : []),
-    '  pnpm install && pnpm gate',
+    verifyLine(regenerated.failed),
     ...(files.some(f => f.class === 'migration-derived')
       ? ["  pnpm db:generate   your OWN migration for the kit schema change — never copy the kit's"]
       : [])
