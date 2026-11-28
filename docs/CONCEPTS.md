@@ -152,7 +152,13 @@ suites on vitest 4, §9 — never part of the gate).
   remove one (404 `unknown_domain` / `domain_grant_not_found`, 400 `unknown_group` for a group of
   another tenant), recorded as `domain_grant.set|removed` and nudging the group's members with
   `access.changed`. A grant goes with its group (FK cascade, fail-closed); one naming an
-  uninstalled unit is inert. `rocketflare groups grants` lists them.
+  uninstalled unit is inert. `rocketflare groups grants` lists them. **Settings → Domains**
+  (`?tab=domains`, `manage Group`, `ui/pages/settings/DomainAccess.tsx`) shows one panel per unit,
+  domains and plugins alike: its grants by group (add, change role, remove, saved at once), and
+  its `dependsOn` in words both ways ("example-sales reads from example-hr. Granting example-sales
+  also exposes what it shows of example-hr."), shown, never edited. With no grants it says everyone
+  keeps their organisation role. The query key `['groups', 'domain-grants']` sits under the groups
+  root, so group changes and `access.changed` refresh it.
 - **Tenants managed by the OIDC issuer (IdP-managed tenancy, `OIDC_MANAGED_TENANCY`, §2).**
   `tenants.external_org_id` (unique, NULL for every tenant the app made) ties a tenant to an org at
   the issuer, and `tenant_users.source` (`manual | idp`) says who manages a membership. The

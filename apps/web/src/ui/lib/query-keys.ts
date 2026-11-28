@@ -219,6 +219,11 @@ const CORE_QUERY_KEYS = {
     list: (filters: object = {}) => ['groups', 'list', filters] as const,
     detail: (id: string) => ['groups', 'detail', id] as const,
     mine: ['groups', 'mine'] as const,
+    /**
+     * `/api/domain-grants` — which groups hold which role in each unit. Under `groups` because a
+     * grant names a group: deleting or renaming one refreshes the grants with the same invalidation.
+     */
+    domainGrants: ['groups', 'domain-grants'] as const,
   },
   /**
    * `/api/features`. The root is `features` because the server's `features.changed` nudge

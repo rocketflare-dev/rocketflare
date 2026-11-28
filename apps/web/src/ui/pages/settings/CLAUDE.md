@@ -1,8 +1,8 @@
 # Settings UI (`/settings`)
 
 One page, `SettingsLayout` with `URLTabs`
-(`?tab=general|people|groups|api-keys|ai|prompts|agent-models|usage|mcp`), behind
-`RequireGuard guard="admin"`. `groups` renders only for `manage Group`, `agent-models` and
+(`?tab=general|people|groups|domains|api-keys|ai|prompts|agent-models|usage|mcp`), behind
+`RequireGuard guard="admin"`. `groups` and `domains` render only for `manage Group`, `agent-models` and
 `usage` only for `manage AiConfig`, `mcp` only with the `mcp` flag AND `manage McpSettings` — a tab you cannot save from is worse than no tab. `ai` and
 `prompts` degrade to read-only inside; owner-only content (slug, delete org) gates inside its tab.
 Installed plugins append tabs LAST via `settingsTabs(ctx)`; a plugin tab's own `guard`
@@ -47,6 +47,15 @@ Installed plugins append tabs LAST via `settingsTabs(ctx)`; a plugin tab's own `
   `['auth'] ['documents'] ['groups']` plus every installed plugin's `realtimeRoots`. No hook here
   touches the socket.
 
+## Domains (`DomainAccess.tsx`, `hooks/useDomainGrants.ts`)
+
+- `GET /api/domain-grants` is the whole truth: the units (domains and plugins, with `dependsOn`)
+  and every grant. One panel per unit: its grants (role select PUTs at once, the bin DELETEs), an
+  add form offering only groups without a grant there, and the data flows in words both ways
+  (`dependsOn`, and which units read from this one). Flows are shown, never edited or gated.
+- With no grants the page says everyone keeps their organisation role; no success toasts.
+- Key `queryKeys.groups.domainGrants` is under `['groups']` on purpose (group delete cascades).
+
 ## MCP (`Mcp.tsx`, `hooks/useMcp.ts`)
 
 - The server decides what is exposed (`exposed` on each `/api/mcp/tools` row); the page never
@@ -62,5 +71,5 @@ Installed plugins append tabs LAST via `settingsTabs(ctx)`; a plugin tab's own `
 ## Tests
 
 `tests/ui/`: `ai-settings`, `prompts-settings`, `agent-models-settings`, `usage-settings`, `mcp-settings`, `profile-connected-apps`, `people`,
-`api-keys`, `groups` (list/create flows, the 409 confirm, the `AccessPicker` empty-selection
+`api-keys`, `domain-access` (grants list/add/role/remove, data flows, empty state), `groups` (list/create flows, the 409 confirm, the `AccessPicker` empty-selection
 warning).

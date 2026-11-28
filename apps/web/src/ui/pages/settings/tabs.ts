@@ -11,6 +11,7 @@ import {
   DocumentTextIcon,
   KeyIcon,
   LinkIcon,
+  PuzzlePieceIcon,
   RectangleGroupIcon,
   SparklesIcon,
   UserGroupIcon,
@@ -22,6 +23,7 @@ export type CoreSettingsTabId =
   | 'general'
   | 'people'
   | 'groups'
+  | 'domains'
   | 'api-keys'
   | 'ai'
   | 'prompts'
@@ -58,6 +60,13 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
     icon: RectangleGroupIcon,
     guard: { action: 'manage', subject: 'Group' },
     keywords: ['teams'],
+  },
+  {
+    id: 'domains',
+    label: 'Domains',
+    icon: PuzzlePieceIcon,
+    guard: { action: 'manage', subject: 'Group' },
+    keywords: ['domain access', 'grants', 'departments', 'plugins', 'roles'],
   },
   { id: 'api-keys', label: 'API keys', icon: KeyIcon, keywords: ['tokens', 'cli'] },
   { id: 'ai', label: 'AI', icon: SparklesIcon, keywords: ['providers', 'models', 'keys'] },
