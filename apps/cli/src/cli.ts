@@ -193,6 +193,7 @@ agentRuns
   .option('--status <status>', 'queued | running | awaiting_input | succeeded | failed | cancelled')
   .option('--batch <id>', 'only the runs one batch created')
   .option('--parent <runId>', "one run's child runs (children are otherwise left out)")
+  .option('--domain <id>', "only runs of one unit's agents (core, a plugin's or a domain's id)")
   .option('--since <date>', 'only runs created at or after this ISO date or time')
   .option(
     '--agent-version <n>',

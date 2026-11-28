@@ -66,7 +66,7 @@ import { nudge, type Realtime, realtimeEvent } from '../realtime'
 import { assertTenantDailyBudget } from './budget'
 import { TIMEOUT_REJECTION_NOTE } from './hitl'
 import { expireInterrupts, listInterrupts, resolveInterrupt } from './interrupts'
-import { getAgent, isAgentKey } from './registry'
+import { getAgent, isAgentKey, unitOfAgent } from './registry'
 
 /** `{ runId, tenantId }` — everything else is re-read from the row (a retry must not trust a message). */
 export interface AgentRunParams {
@@ -142,6 +142,7 @@ export function toAgentRun(row: AgentRunRow): AgentRun {
     agentVersion: row.agentVersion,
     workerVersionId: row.workerVersionId,
     parentRunId: row.parentRunId,
+    domain: row.domain,
   }
 }
 
@@ -392,6 +393,7 @@ export async function enqueueRun(
         requestedByUserId: input.userId,
         inputFromRequester: input.inputFromRequester === true && input.userId !== null,
         agentVersion: agentVersionOf(agent.meta),
+        domain: unitOfAgent(input.agentKey),
         parentRunId: input.parentRunId ?? null,
         budget: input.budget ?? null,
         ...(input.trigger && {
@@ -558,6 +560,7 @@ export async function enqueueRunBatch(
         requestedByUserId: input.userId,
         inputFromRequester: input.inputFromRequester === true && input.userId !== null,
         agentVersion: agentVersionOf(agent.meta),
+        domain: unitOfAgent(input.agentKey),
         batchId,
       }))
     )

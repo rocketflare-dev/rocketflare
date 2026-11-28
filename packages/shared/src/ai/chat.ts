@@ -40,6 +40,11 @@ export const conversationSchema = z.object({
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
   lastMessageAt: z.coerce.date().nullable(),
+  /**
+   * The unit whose chat opened the thread — `core` for the app's own. Always sent; optional so an
+   * older server's response and an existing fixture still parse — absent means `core`.
+   */
+  domain: z.string().optional(),
 })
 export type Conversation = z.infer<typeof conversationSchema>
 

@@ -10,6 +10,7 @@
  * endpoint `POST /api/agui/run` also calls). Frames are spec AG-UI: `data: <json>` with no
  * `event:` line, or protobuf when the client negotiates it.
  */
+
 import {
   type CompactConversationResponse,
   type Conversation,
@@ -20,6 +21,7 @@ import {
   type Message,
   sendMessageRequestSchema,
 } from '@rocketflare/shared/ai/chat'
+import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { type ConversationRow, conversations, type MessageRow, messages } from '../../db/schema'
@@ -49,6 +51,7 @@ export function toConversation(row: ConversationRow): Conversation {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     lastMessageAt: row.lastMessageAt,
+    domain: row.domain,
   }
 }
 
@@ -120,6 +123,8 @@ chatRouter.post('/conversations', validate('json', createConversationRequestSche
       title: c.req.valid('json').title ?? 'New conversation',
       provider: resolved.provider,
       model: resolved.model,
+      // The app's own chat. A unit's chat surface would stamp its id here.
+      domain: CORE_UNIT_ID,
     })
     .returning()
   if (!row) throw new Error('conversations: insert returned no row')

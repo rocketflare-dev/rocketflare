@@ -33,6 +33,11 @@ export const conversations = pgTable(
      * and the id is only ever compared, never joined.
      */
     summarisedThroughId: uuid('summarised_through_id'),
+    /**
+     * The unit whose chat surface opened the thread — `core` for the app's own chat (every thread
+     * today). Recorded at creation; it narrows nothing yet, since a thread is its owner's alone.
+     */
+    domain: text('domain').notNull().default('core'),
     ...timestamps(),
   },
   table => [

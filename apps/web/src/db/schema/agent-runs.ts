@@ -125,6 +125,13 @@ export const agentRuns = pgTable(
      * what its parent had left when it was spawned. NULL for every other run.
      */
     budget: jsonb('budget').$type<{ maxTokens?: number; maxCostUsd?: number }>(),
+    /**
+     * The unit that owns the agent — `core` for a built-in agent, else the plugin's or domain's id —
+     * stamped at enqueue from the registry, never re-derived on read, so a run keeps the domain it
+     * started in. Who may see a run beyond its requester is an admin IN this unit
+     * (`isAdminLevel(auth, run.domain)`). Defaulted so a fixture that inserts a run needs nothing.
+     */
+    domain: text('domain').notNull().default('core'),
     ...timestamps(),
   },
   table => [

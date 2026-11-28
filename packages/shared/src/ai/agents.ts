@@ -272,6 +272,12 @@ export const agentRunSchema = z.object({
   workerVersionId: z.string().nullable().default(null),
   /** The run that spawned this one (`ctx.spawn`); null for a top-level run. */
   parentRunId: z.string().uuid().nullable().default(null),
+  /**
+   * The unit that owns the agent (`core`, or a plugin's or domain's id), stamped at enqueue. An
+   * admin of that unit sees the run as a tenant admin does. This server always sends it; optional
+   * so an older server's response and an existing fixture still parse — absent means `core`.
+   */
+  domain: z.string().optional(),
 })
 export type AgentRun = z.infer<typeof agentRunSchema>
 
@@ -310,6 +316,8 @@ export const agentRunListQuerySchema = paginationQuerySchema.extend({
   until: z.coerce.date().optional(),
   /** Runs that recorded this `meta.version` — the ones a version change affects. */
   agentVersion: z.coerce.number().int().positive().optional(),
+  /** Only the runs of one unit's agents (`core`, a plugin's or a domain's id). */
+  domain: z.string().min(1).max(64).optional(),
 })
 export type AgentRunListQuery = z.infer<typeof agentRunListQuerySchema>
 

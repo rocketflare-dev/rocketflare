@@ -283,4 +283,30 @@ describe('agents inspect', () => {
     expect(params?.get('since')).toBe('2026-11-01')
     expect(params?.get('agentVersion')).toBe('2')
   })
+
+  it("passes --domain, and inspect names a run's unit when it is not core", async () => {
+    const { store } = await setup()
+    const hrRun = run({ status: 'succeeded', domain: 'acme-hr' })
+    const { fetch, calls } = mockFetch({
+      '/api/agents/runs': () =>
+        jsonResponse({ items: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 0 } }),
+      [`/api/agents/runs/${hrRun.id}/timeline`]: () =>
+        jsonResponse({
+          run: hrRun,
+          versions: { agentVersion: 1, currentAgentVersion: 1, workerVersionId: null },
+          spend: {
+            own: { calls: 0, tokens: 0, costUsd: 0 },
+            tree: { calls: 0, tokens: 0, costUsd: 0 },
+            budget: {},
+          },
+          children: [],
+          entries: [],
+        }),
+    })
+    const { ctx, out } = await testContext({ store, fetch })
+    await runAgentRunsList(ctx, { domain: 'acme-hr' })
+    expect(calls[0]?.url.searchParams.get('domain')).toBe('acme-hr')
+    await runAgentsInspect(ctx, hrRun.id)
+    expect(out.content()).toContain('domain acme-hr')
+  })
 })

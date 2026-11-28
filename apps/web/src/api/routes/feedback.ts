@@ -19,6 +19,7 @@ import {
   feedbackTargetParamSchema,
 } from '@rocketflare/shared/ai/evals'
 import { guardPermission, isAdminLevel } from '../middleware/permissions'
+import { adminUnitsOf } from '../services/agents/visibility'
 import {
   type FeedbackActor,
   listFeedback,
@@ -35,7 +36,7 @@ export const feedbackRouter = createRouter()
 
 function actorOf(c: AppContext): FeedbackActor {
   const { tenantId, user, auth } = withAuthAndDb(c)
-  return { tenantId, userId: user.id, isAdmin: isAdminLevel(auth) }
+  return { tenantId, userId: user.id, isAdmin: isAdminLevel(auth), adminUnits: adminUnitsOf(auth) }
 }
 
 feedbackRouter.post('/', validate('json', createFeedbackRequestSchema), async c => {

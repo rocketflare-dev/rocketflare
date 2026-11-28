@@ -15,6 +15,12 @@
  */
 import { z } from 'zod'
 
+/**
+ * The unit a row belongs to when no plugin or domain owns it: the kit's own agents and the app's
+ * chat. A reserved id, so no grant can name it and it always answers on the tenant role.
+ */
+export const CORE_UNIT_ID = 'core'
+
 /** What a grant may give. Owner stays a tenant-level fact; `member` is the floor. */
 export const DOMAIN_GRANT_ROLES = ['member', 'admin'] as const
 export const domainGrantRoleSchema = z.enum(DOMAIN_GRANT_ROLES)

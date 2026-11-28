@@ -164,6 +164,8 @@ export interface AgentRunsListOptions {
   batch?: string
   /** One run's children (`ctx.spawn`); without it, children are left out. */
   parent?: string
+  /** Only runs of one unit's agents (`core`, a plugin's or a domain's id). */
+  domain?: string
   /** Runs created at or after this ISO date or time. */
   since?: string
   /** Runs recorded under this `meta.version`. */
@@ -183,6 +185,7 @@ export async function runAgentRunsList(
       status: options.status,
       batchId: options.batch,
       parentRunId: options.parent,
+      domain: options.domain,
       since: options.since,
       agentVersion: options.agentVersion,
       page: options.page,
@@ -231,7 +234,7 @@ export async function runAgentsInspect(ctx: CommandContext, runId: string): Prom
       `${chalk.bold(run.agentKey)} ${run.id}  ${status}  attempt ${run.attempt}`,
       `version v${versions.agentVersion}${moved}  worker ${versions.workerVersionId ?? '—'}${
         run.parentRunId ? `  parent ${run.parentRunId}` : ''
-      }`,
+      }${run.domain && run.domain !== 'core' ? `  domain ${run.domain}` : ''}`,
       `spend ${spend.own.tokens} tokens ${usd(spend.own.costUsd)} in ${spend.own.calls} calls` +
         (children.length
           ? `; with children ${spend.tree.tokens} tokens ${usd(spend.tree.costUsd)}`

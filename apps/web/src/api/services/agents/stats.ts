@@ -3,8 +3,8 @@
  * mean duration over a window, plus each agent's newest run. Three grouped queries — counts,
  * spend, the last run — never one per agent, so the page costs the same with fifty agents as two.
  *
- * Scope is the caller's: `requestedByUserId` narrows a member to their own runs, exactly as the runs
- * list does, so a member's metrics never include work they cannot open. Child runs count as runs of
+ * Scope is the caller's: `visible` (`visibleRunsSql`) narrows a member to the runs they may open,
+ * exactly as the runs list does, so a member's metrics never include work they cannot open. Child runs count as runs of
  * their own agent; `lastRun` is top-level only, since the page links straight to it.
  */
 import {
@@ -22,15 +22,12 @@ import { isAgentKey } from './registry'
 
 export async function agentStats(
   db: Database,
-  scope: { tenantId: string; requestedByUserId?: string },
+  scope: { tenantId: string; visible?: SQL | undefined },
   days: number,
   now: Date = new Date()
 ): Promise<AgentStatsResponse> {
   const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
-  const visible: SQL | undefined = and(
-    eq(agentRuns.tenantId, scope.tenantId),
-    scope.requestedByUserId ? eq(agentRuns.requestedByUserId, scope.requestedByUserId) : undefined
-  )
+  const visible: SQL | undefined = and(eq(agentRuns.tenantId, scope.tenantId), scope.visible)
   const inWindow = and(visible, gte(agentRuns.createdAt, since))
 
   const [counts, spend, last] = await Promise.all([

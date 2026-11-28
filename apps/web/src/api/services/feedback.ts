@@ -43,6 +43,8 @@ export interface FeedbackActor {
   userId: string
   /** Admin-level raters may rate any run in the tenant (they can read every run). */
   isAdmin: boolean
+  /** The units a domain grant makes this rater admin of: they may rate those units' runs too. */
+  adminUnits?: readonly string[]
 }
 
 export function toFeedback(row: AiFeedbackRow): Feedback {
@@ -94,10 +96,15 @@ async function readableTarget(
     return { traceId: row.traceId, rootSpanId: null, conversationId: row.conversationId }
   }
   const run = await db.query.agentRuns.findFirst({
-    columns: { id: true, traceId: true, requestedByUserId: true },
+    columns: { id: true, traceId: true, requestedByUserId: true, domain: true },
     where: and(eq(agentRuns.tenantId, actor.tenantId), eq(agentRuns.id, targetId)),
   })
-  if (!run || (!actor.isAdmin && run.requestedByUserId !== actor.userId)) {
+  const readable =
+    run &&
+    (actor.isAdmin ||
+      run.requestedByUserId === actor.userId ||
+      (actor.adminUnits ?? []).includes(run.domain))
+  if (!run || !readable) {
     throw new NotFoundError('Agent run not found', 'agent_run_not_found')
   }
   return {
