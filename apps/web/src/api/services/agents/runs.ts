@@ -65,6 +65,7 @@ import { parseToolLoopCheckpoint, type ToolLoopCheckpoint } from '../ai/agent-lo
 import { assertChainCapacity, resolveBudgetChain } from '../budgets'
 import { DomainUnavailableError, unitPlacement } from '../domain-settings'
 import { nudge, type Realtime, realtimeEvent } from '../realtime'
+import { recordRunSettled } from './audit'
 import { assertTenantDailyBudget } from './budget'
 import { TIMEOUT_REJECTION_NOTE } from './hitl'
 import { expireInterrupts, listInterrupts, resolveInterrupt } from './interrupts'
@@ -685,20 +686,24 @@ async function settle(
   runId: string,
   patch: Partial<Pick<AgentRunRow, 'status' | 'output' | 'error'>>
 ): Promise<AgentRunRow | null> {
-  const [row] = await db
-    .update(agentRuns)
-    // The checkpoint is scratch space for a retry, so a settled run drops it: nothing will resume,
-    // and a verbatim model transcript should not sit in the table for the life of the row.
-    .set({ ...patch, finishedAt: sql`now()`, checkpoint: null })
-    .where(
-      and(
-        eq(agentRuns.id, runId),
-        eq(agentRuns.tenantId, tenantId),
-        inArray(agentRuns.status, [...ACTIVE])
+  // The settle and its audit row commit together: a settled run is never missing from the record.
+  return db.transaction(async tx => {
+    const [row] = await tx
+      .update(agentRuns)
+      // The checkpoint is scratch space for a retry, so a settled run drops it: nothing will
+      // resume, and a verbatim model transcript should not sit in the table for the life of the row.
+      .set({ ...patch, finishedAt: sql`now()`, checkpoint: null })
+      .where(
+        and(
+          eq(agentRuns.id, runId),
+          eq(agentRuns.tenantId, tenantId),
+          inArray(agentRuns.status, [...ACTIVE])
+        )
       )
-    )
-    .returning()
-  return row ?? null
+      .returning()
+    if (row) await recordRunSettled(tx, row)
+    return row ?? null
+  })
 }
 
 export function finishRun(db: Database, tenantId: string, runId: string, output: unknown) {
@@ -824,17 +829,21 @@ async function requestCancelOne(
   // outright rather than waiting for a poll that will never come: a parked instance is asleep on
   // `step.waitForEvent` and polls nothing at all.
   if (row.status === 'queued' || row.status === 'awaiting_input') {
-    const [updated] = await db
-      .update(agentRuns)
-      .set({ status: 'cancelled', cancelRequestedAt: sql`now()`, finishedAt: sql`now()` })
-      .where(
-        and(
-          eq(agentRuns.id, runId),
-          eq(agentRuns.tenantId, tenantId),
-          eq(agentRuns.status, row.status)
+    const updated = await db.transaction(async tx => {
+      const [settled] = await tx
+        .update(agentRuns)
+        .set({ status: 'cancelled', cancelRequestedAt: sql`now()`, finishedAt: sql`now()` })
+        .where(
+          and(
+            eq(agentRuns.id, runId),
+            eq(agentRuns.tenantId, tenantId),
+            eq(agentRuns.status, row.status)
+          )
         )
-      )
-      .returning()
+        .returning()
+      if (settled) await recordRunSettled(tx, settled)
+      return settled
+    })
     if (row.status === 'awaiting_input') {
       // A question whose run is over must not sit in somebody's inbox, and the sleeping instance
       // has to be woken or it holds its seven-day `waitForEvent` for nothing — it wakes, reads a

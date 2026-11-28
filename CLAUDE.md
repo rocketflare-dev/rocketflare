@@ -149,7 +149,7 @@ written justification, and `apps/web/tests/config/shared-imports.test.ts` enforc
 **`apps/cli`.** `login` opens `GET /auth/cli?redirect_uri=http://127.0.0.1:<port>/callback`; the server
 mints a tenant API key `cli:<host>` → `?key=&tenant_id=&tenant_name=`; stored `0600` in
 `~/.rocketflare/config.json` (`ROCKETFLARE_API_KEY`/`ROCKETFLARE_URL` for CI). Also `logout|whoami|status|config`,
-`members|keys|activity list --json`, `agents run <key> --input|--batch` (D39), `agents inspect <runId>` (the run timeline, D44), `docs list|search|ingest|retry`, `facts review|confirm|reject|prefer` (`.claude/rules/cli.md`)
+`members|keys|activity list --json`, `agents run <key> --input|--batch` (D39), `agents inspect <runId>` (the run timeline, D44), `agents audit export|list` (the audit record, admin+), `docs list|search|ingest|retry`, `facts review|confirm|reject|prefer` (`.claude/rules/cli.md`)
 
 ## Config model
 
@@ -168,6 +168,7 @@ chain run → agent → domain → tenant, tenant admins may only lower agent/do
 `CHAT_TENANT_DAILY_COST_USD` / `CHAT_USER_DAILY_COST_USD` (the kit chat per tenant / per person, unset = no cap) ·
 `KNOWLEDGE_TENANT_DAILY_COST_USD` (unset = no cap; pauses fact extraction and contextual prefixes only, never indexing or search) ·
 `AGENT_TRANSCRIPT_RETENTION_DAYS` (30 — days a settled run keeps its tool-loop journal, `agent_run_turns`) ·
+`AGENT_AUDIT_RETENTION_DAYS` (190 — the audit record, `audit_events`) · `AGENT_AUDIT_FULL_ARGS` (`true` keeps tool arguments in it, else digests) ·
 `RERANK_MIN_SCORE` (drop reranked hits below it; unset = off) · `RERANK_CANDIDATES` (chunks reranked, 20) ·
 `CHAT_KNOWLEDGE_TOOLS` (`true|false` — chat may call the knowledge tools) ·
 `CHAT_HISTORY_MAX_CHARS` (history a turn replays; older turns are summarised by `chat.compact`) ·

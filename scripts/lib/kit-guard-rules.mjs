@@ -184,6 +184,7 @@ export const GUARD_RULES = [
       'apps/web/src/api/routes/access-requests.ts',
       'apps/web/src/api/routes/activity.ts',
       'apps/web/src/api/routes/admin.ts',
+      'apps/web/src/api/routes/agents-audit.ts',
       'apps/web/src/api/routes/agents.ts',
       'apps/web/src/api/routes/agui.ts',
       'apps/web/src/api/routes/ai-agent-models.ts',

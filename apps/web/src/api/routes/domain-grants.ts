@@ -24,6 +24,7 @@ import {
 } from '@rocketflare/shared/domain-grants'
 import { guardPermission } from '../middleware/permissions'
 import { recordActivity } from '../services/activity'
+import { recordAudit } from '../services/agents/audit'
 import {
   assertGrantableUnit,
   grantableUnits,
@@ -69,7 +70,17 @@ domainGrantsRouter.patch(
     const { domain } = c.req.valid('param')
     const change = c.req.valid('json')
     assertGrantableUnit(domain)
-    await setDomainSettings(db, tenantId, domain, change, user.id)
+    // The change and its audit row commit together; the activity feed row may lag behind.
+    await db.transaction(async tx => {
+      await setDomainSettings(tx, tenantId, domain, change, user.id)
+      await recordAudit(tx, {
+        tenantId,
+        type: 'domain_settings.changed',
+        actorUserId: user.id,
+        domain,
+        data: { ...change },
+      })
+    })
     defer(() =>
       recordActivity(db, {
         tenantId,
@@ -96,11 +107,21 @@ domainGrantsRouter.put(
     guardPermission(c, 'manage', 'Group')
     const { domain, groupId } = c.req.valid('param')
     const { role } = c.req.valid('json')
-    const row = await setDomainGrant(db, tenantId, {
-      domain,
-      groupId,
-      role,
-      grantedByUserId: user.id,
+    const row = await db.transaction(async tx => {
+      const grant = await setDomainGrant(tx, tenantId, {
+        domain,
+        groupId,
+        role,
+        grantedByUserId: user.id,
+      })
+      await recordAudit(tx, {
+        tenantId,
+        type: 'domain_grant.set',
+        actorUserId: user.id,
+        domain,
+        data: { groupId, role },
+      })
+      return grant
     })
     defer(() =>
       recordActivity(db, {
@@ -124,7 +145,16 @@ domainGrantsRouter.delete(
     const { db, tenantId, user, defer } = withAuthAndDb(c)
     guardPermission(c, 'manage', 'Group')
     const { domain, groupId } = c.req.valid('param')
-    await removeDomainGrant(db, tenantId, domain, groupId)
+    await db.transaction(async tx => {
+      await removeDomainGrant(tx, tenantId, domain, groupId)
+      await recordAudit(tx, {
+        tenantId,
+        type: 'domain_grant.removed',
+        actorUserId: user.id,
+        domain,
+        data: { groupId },
+      })
+    })
     defer(() =>
       recordActivity(db, {
         tenantId,

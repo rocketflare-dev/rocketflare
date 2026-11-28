@@ -56,6 +56,7 @@ import { runRequester } from '../member-ability'
 import { type RegistryPromptKey, resolvePrompt } from '../prompts'
 import type { HubEnv, Realtime } from '../realtime'
 import { toAgentArtifact, upsertArtifact } from './artifacts'
+import { auditedTools, type ToolAuditDeps } from './audit'
 import { AgentBudgetExceededError, budgetFor, createRunMeter, meterChatClient } from './budget'
 import { abortableChatClient, watchCancel } from './cancel'
 import {
@@ -410,6 +411,17 @@ export async function executeRun(
           ),
           cancel.signal
         )
+        const toolAudit: ToolAuditDeps = {
+          db,
+          tenantId,
+          runId,
+          agentKey: agent.meta.key,
+          domain: run.domain,
+          actorUserId: run.requestedByUserId,
+          approvals,
+          fullArgs: cfg.AGENT_AUDIT_FULL_ARGS,
+          logger,
+        }
         const ctx = withFanout({
           db,
           cfg,
@@ -427,19 +439,23 @@ export async function executeRun(
           // Built here, at EXECUTE time, from the run's requester — current membership, not
           // a snapshot taken when the run was enqueued. No requester ("system") reads tenant-wide
           // documents only, never an owner's restricted ones.
-          tools: await toolsFor('agents', {
-            db,
-            cfg,
-            env,
-            scope: toolScope,
-            can: requester.can,
-            ...(requester.requester
-              ? { requester: requester.requester }
-              : // Nobody's doors to ask for a system run: only the units turned off stay out.
-                { unitsOff: await unitsOff(db, tenantId) }),
-            // Recomputed every attempt, so a resumed run keeps them. Only a person's own input.
-            requesterUrls: requesterUrlsForRun(run, input),
-          }),
+          // Every execution is in the audit record — written before the handler runs.
+          tools: auditedTools(
+            await toolsFor('agents', {
+              db,
+              cfg,
+              env,
+              scope: toolScope,
+              can: requester.can,
+              ...(requester.requester
+                ? { requester: requester.requester }
+                : // Nobody's doors to ask for a system run: only the units turned off stay out.
+                  { unitsOff: await unitsOff(db, tenantId) }),
+              // Recomputed every attempt, so a resumed run keeps them. Only a person's own input.
+              requesterUrls: requesterUrlsForRun(run, input),
+            }),
+            toolAudit
+          ),
           checkpoint: {
             load: () => loadCheckpoint(db, tenantId, runId),
             save: cp => saveCheckpoint(db, tenantId, runId, cp),
@@ -450,7 +466,11 @@ export async function executeRun(
             const key = onceKeys.claim(await effectKey(label, onceOptions?.inputs))
             return runOnce(db, tenantId, runId, key, fn)
           },
-          journal: { ...createTurnJournal(db, tenantId, runId), onEvent: loopEventSink(emit) },
+          journal: {
+            ...createTurnJournal(db, tenantId, runId),
+            onEvent: loopEventSink(emit),
+            auditTools: tools => auditedTools(tools, toolAudit),
+          },
           spawn: (key, agentKey, input) => spawnOf(spawner).spawn(key, agentKey, input),
           approvals,
           interrupt: async ask => {

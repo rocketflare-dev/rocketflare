@@ -1280,6 +1280,27 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   kit chat turn, on both `/api/chat` and `/api/agui/run`, before any row is written (429
   `ai_budget_exceeded`, scope `chat` / `chat_user`). They sum the `chat` and `chat:compaction`
   rows only, so a tool a turn calls stays chat spend and a unit's `streamChat` is its domain's.
+- **The audit record** (`audit_events`, `services/agents/audit.ts`, `@rocketflare/shared/ai/audit`):
+  what the agents did and who changed their rules, kept apart from the transcript for
+  `AGENT_AUDIT_RETENTION_DAYS` (190, nightly `pruneAuditEvents`), with no foreign key but the
+  tenant's, so it outlives the 30-day journal, the run row and the account (a tenant delete
+  removes it). Events: `run.settled` (status, requester, timing, input digest, spend from
+  `ai_usage`), `decision.made` (inputs hash, questions hash, answers, model), `tool.called` (tool,
+  `egress`, args digest, result digest, outcome, who approved it), `approval.settled` (answered,
+  declined, expired; who), and the admin changes `domain_settings.changed` (access mode, kill
+  switch), `domain_grant.set|removed`, `budget_override.set|removed`. `autonomy.changed` and
+  `run.refused` are reserved for the governance checks. Arguments and results are SHA-256 digests;
+  `AGENT_AUDIT_FULL_ARGS=true` keeps the arguments too, secrets redacted. **Nothing is written in
+  `waitUntil`**: a tool call is recorded BEFORE its handler runs, and a call whose row cannot be
+  written does not run; a settle, an answer and an admin change commit in one transaction with
+  their audit row; a decision is re-recorded (a no-op through `dedupe_key`) whenever a resume
+  replays it. The runtime wraps `ctx.tools` and, through `ctx.journal.auditTools`, every tool a
+  journaled `runToolLoop` runs, so an agent's own tools are recorded too and none twice. Read it
+  with `GET /api/agents/audit/export?from&to&type&runId&limit` (tenant admin+, NDJSON streamed by
+  keyset, a `{ end, count }` trailer proves it is complete) or `rocketflare agents audit
+  export|list`. **Known gaps:** chat's tool calls are not in it (MCP keeps its own call log,
+  `MCP_CALL_RETENTION_DAYS`); a handler an agent calls directly, outside `ctx.tools` and outside a
+  journaled loop, is not recorded; the record is append-only by convention, not tamper-evident.
 - **Policy (D39, issue #1)**: `meta.policy { maxTurns, maxToolCalls, maxConcurrentToolCalls,
   maxDurationSeconds, repeatedFailureLimit, onExhaustion }`, passed to `runToolLoop` as `policy`, is
   how far one run's loop may go; `AGENT_MAX_TURNS` stays the ceiling. Tool calls execute concurrently
