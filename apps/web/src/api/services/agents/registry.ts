@@ -16,6 +16,7 @@ import type {
 } from '@rocketflare/shared/ai/agents'
 import type { AgentArtifact, AgentArtifactInput } from '@rocketflare/shared/ai/artifacts'
 import type { AgentInterruptSpec, AgentSteeringNote } from '@rocketflare/shared/ai/interrupts'
+import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { serverUnits } from '../../../units/server'
@@ -314,6 +315,19 @@ export const AGENTS = {
     AnyAgentDefinition
   >),
 } as Record<AgentKey, AnyAgentDefinition>
+
+/** Each unit agent's owner, by key; a key absent here is a built-in agent. */
+const AGENT_UNITS: ReadonlyMap<string, string> = new Map(
+  serverUnits.flatMap(unit => Object.keys(unit.agents ?? {}).map(key => [key, unit.id] as const))
+)
+
+/**
+ * The unit that owns an agent: the plugin's or domain's id, else `core`. What `agent_runs.domain`
+ * is stamped with at enqueue, so a run keeps the unit it started in.
+ */
+export function unitOfAgent(key: string): string {
+  return AGENT_UNITS.get(key) ?? CORE_UNIT_ID
+}
 
 export function getAgent(key: AgentKey): AnyAgentDefinition {
   return AGENTS[key]

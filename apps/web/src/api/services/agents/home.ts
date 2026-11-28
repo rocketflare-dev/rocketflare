@@ -16,9 +16,9 @@ import {
 import { and, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { agentRuns, aiUsage, users } from '../../../db/schema'
-import { isAdminLevel } from '../../middleware/permissions'
 import type { AuthContext } from '../../types'
 import { isAgentKey, listAgentInfo } from './registry'
+import { visibleRunsSql } from './visibility'
 
 /** How many runs the list under the chart shows. */
 export const HOME_RECENT_RUNS = 6
@@ -36,7 +36,7 @@ export async function homeAgents(
   const before = new Date(since.getTime() - HOME_RUN_DAYS * DAY_MS)
   const visible = and(
     eq(agentRuns.tenantId, auth.tenantId),
-    isAdminLevel(auth) ? undefined : eq(agentRuns.requestedByUserId, auth.user.id),
+    visibleRunsSql(auth),
     isNull(agentRuns.parentRunId)
   )
   const day = sql<string>`to_char(${agentRuns.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`

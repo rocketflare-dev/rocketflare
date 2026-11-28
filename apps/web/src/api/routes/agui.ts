@@ -42,6 +42,7 @@ import {
   kitRunAgentInputSchema,
   readRunAgentTail,
 } from '@rocketflare/shared/ai/agui'
+import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, desc, eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
@@ -86,7 +87,15 @@ async function resolveThread(
   try {
     const [row] = await db
       .insert(conversations)
-      .values({ id: threadId, tenantId, userId, title: 'New conversation', provider, model })
+      .values({
+        id: threadId,
+        tenantId,
+        userId,
+        title: 'New conversation',
+        provider,
+        model,
+        domain: CORE_UNIT_ID,
+      })
       .returning()
     if (!row) throw new Error('conversations: insert returned no row')
     return row

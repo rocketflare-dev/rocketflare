@@ -159,6 +159,19 @@ suites on vitest 4, §9 — never part of the gate).
   also exposes what it shows of example-hr."), shown, never edited. With no grants it says everyone
   keeps their organisation role. The query key `['groups', 'domain-grants']` sits under the groups
   root, so group changes and `access.changed` refresh it.
+- **The unit a run or a thread belongs to.** `agent_runs.domain` is the unit that owns the agent
+  (`unitOfAgent(key)`: the plugin's or domain's id, else `core`), stamped at enqueue and never
+  re-derived, so a run keeps the unit it started in; `conversations.domain` is `core` for the app's
+  chat (every thread today). Both are NOT NULL with default `core`, so a fixture that inserts a row
+  needs nothing, and both are on the wire (`AgentRun.domain`, `Conversation.domain`, optional so an
+  older server still parses). **Who sees a run** (`services/agents/visibility.ts`, the one rule the
+  runs list, `GET /runs/:id`, cancel, steering, the inbox, `/stats`, Home and feedback share): its
+  requester, or an admin of its unit — `isAdminLevel(auth, run.domain)`, so a tenant admin+ sees
+  every run and a group granted `admin` of `example-hr` sees `example-hr`'s runs and no other
+  unit's; a `member` grant reveals nothing. `approvers: 'admin'` asks are answered by an admin of
+  the run's unit the same way. With no grants it is exactly the old rule. A thread stays its
+  owner's alone. `GET /api/agents/runs?domain=` (`rocketflare agents runs --domain`) narrows the
+  list within what is visible.
 - **Tenants managed by the OIDC issuer (IdP-managed tenancy, `OIDC_MANAGED_TENANCY`, §2).**
   `tenants.external_org_id` (unique, NULL for every tenant the app made) ties a tenant to an org at
   the issuer, and `tenant_users.source` (`manual | idp`) says who manages a membership. The
@@ -190,8 +203,11 @@ suites on vitest 4, §9 — never part of the gate).
 inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility
 (`scope.bypass`) stay on the tenant role, and per-row or per-person app roles are the app's own;
 domain grants raise roles but do not yet restrict a domain to groups (no per-domain access, door
-gating or kill switch), and there is no grant screen (the API and CLI only);
-conversations, runs, prompts and non-Knowledge files have no visibility; agent-written documents
+gating or kill switch);
+runs are visible by requester or unit admin only (no group visibility stamped on a run or thread
+yet), and conversations, prompts and non-Knowledge files have no visibility; the "waiting on you"
+count and an ask's notifications still go to owners and admins by membership role, never to a unit
+admin; agent-written documents
 are always `tenant`; no audit log beyond `activity_events`; no personal API keys (tenant keys only);
 no supported pattern for organisations that must share some facts (partners, franchises, shared
 venues), so an app builds its own copy-and-consent exchange; no identity for people outside every
@@ -3023,7 +3039,8 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   one, the callee's subjects answer on the callee's grant (§1, "Domain grants").
 - **Domain grants** (§1): a group granted `admin` of a unit runs that unit's own `grants` as an
   admin; `ctx.isAdmin` stays the tenant role, `ctx.unitRole` / `ctx.isUnitAdmin` carry the
-  unit's.
+  unit's. A run is stamped with its agent's unit (`agent_runs.domain`) and an admin of that unit
+  sees it (§1, "The unit a run or a thread belongs to").
 - **The boundary check** (`scripts/lib/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
   importing the kit outside the declared entries, another domain's internals, or a domain not in
@@ -3125,7 +3142,8 @@ The way back, a domain into a plugin, is the same steps reversed plus a `plugin.
 "authoring" in `/rf-plugin`); there is no command for either direction yet.
 
 **Known gaps:** no per-domain budgets, access restriction or kill switch — a domain grant raises a
-role inside the unit but every unit is still open to the whole tenant, and row visibility ("HR
+role inside the unit but every unit is still open to the whole tenant, `ai_usage` carries no
+domain yet, and a run or thread stores no visibility of its own (only its `domain`), and row visibility ("HR
 only" knowledge) is still `scope.bypass` (tenant admin-level); `public.ts` exports are not
 read for shape (a module-state export is caught only in review); the table-use warning sees table
 OBJECTS imported across units, not raw SQL naming another unit's table; a domain's own migration

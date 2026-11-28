@@ -100,7 +100,13 @@ import { withFanout } from './fanout'
 import { approvalsForRun } from './interrupts'
 import { attemptKeys, effectKey } from './keys'
 import { loopEventSink } from './recording'
-import type { AgentContext, AgentEvent, AgentInterruptAnswer, AnyAgentDefinition } from './registry'
+import {
+  type AgentContext,
+  type AgentEvent,
+  type AgentInterruptAnswer,
+  type AnyAgentDefinition,
+  unitOfAgent,
+} from './registry'
 import { AgentCancelledError, errorMessage } from './runs'
 import type { RuntimeEnv } from './runtime'
 import { toolsFor } from './tools'
@@ -869,6 +875,7 @@ export function recordingRunRow(
     workerVersionId: null,
     parentRunId: null,
     budget: null,
+    domain: unitOfAgent(recording.agentKey),
     createdAt: now,
     updatedAt: now,
   }

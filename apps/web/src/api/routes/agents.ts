@@ -20,7 +20,8 @@
  * what makes one 200 and one 409 `interrupt_not_pending` true when two people answer at once),
  * `POST /runs/:id/steering` adds a note to a live run, and `GET /api/agents/interrupts` is the
  * tenant-wide inbox. Members see, cancel and steer their OWN runs; admin+ (`isAdminLevel`) every
- * run in the tenant. Every query carries the tenant predicate from the auth context.
+ * run in the tenant, and an admin of one unit through a domain grant every run of that unit's
+ * agents (`services/agents/visibility.ts`). Every query carries the tenant predicate from the auth context.
  */
 import type { AgentRunTimeline } from '@rocketflare/shared/ai/agent-timeline'
 import {
@@ -97,6 +98,7 @@ import {
 import { agentStats } from '../services/agents/stats'
 import { runTimeline } from '../services/agents/timeline'
 import { bindableAgents } from '../services/agents/triggers'
+import { canSeeRun, isRunAdmin, visibleRunsSql } from '../services/agents/visibility'
 import { runSpend } from '../services/ai/usage'
 import { isEventName } from '../services/events/registry'
 import type { AppContext, AuthContext } from '../types'
@@ -114,9 +116,12 @@ import { validate } from '../utils/routes/validate'
 
 export const agentsRouter = createRouter()
 
-/** A member may only see runs they requested; admin+ see the tenant's. Others' runs are 404. */
+/**
+ * A member may only see runs they requested; an admin of the run's unit (a tenant admin+, or a
+ * group granted `admin` of that unit) sees it too. Others' runs are 404.
+ */
 function visible(auth: AuthContext, run: AgentRunRow): boolean {
-  return isAdminLevel(auth) || run.requestedByUserId === auth.user.id
+  return canSeeRun(auth, run)
 }
 
 /** The agent's approver policy, defaulting for a row whose key is no longer registered. */
@@ -136,7 +141,7 @@ function approversFor(agentKey: string): AgentApprovers {
  * An app that wants approvals on its own axis adds its OWN subject; `CORE_SUBJECTS` is extensible.
  */
 function canAnswer(auth: AuthContext, run: AgentRunRow): boolean {
-  return approversFor(run.agentKey) === 'admin' ? isAdminLevel(auth) : visible(auth, run)
+  return approversFor(run.agentKey) === 'admin' ? isRunAdmin(auth, run) : visible(auth, run)
 }
 
 /**
@@ -228,26 +233,27 @@ agentsRouter.get('/bindable', validate('query', bindableAgentListQuerySchema), a
  * runs, admin+ every run (`services/agents/stats.ts`).
  */
 agentsRouter.get('/stats', validate('query', agentStatsQuerySchema), async c => {
-  const { db, tenantId, user, auth } = withAuthAndDb(c)
+  const { db, tenantId, auth } = withAuthAndDb(c)
   guardPermission(c, 'read', 'AgentRun')
   const { days } = c.req.valid('query')
   const body: AgentStatsResponse = await agentStats(
     db,
-    { tenantId, ...(isAdminLevel(auth) ? {} : { requestedByUserId: user.id }) },
+    { tenantId, visible: visibleRunsSql(auth) },
     days
   )
   return c.json(body)
 })
 
 agentsRouter.get('/runs', validate('query', agentRunListQuerySchema), async c => {
-  const { db, tenantId, user, auth } = withAuthAndDb(c)
+  const { db, tenantId, auth } = withAuthAndDb(c)
   guardPermission(c, 'read', 'AgentRun')
   const query = c.req.valid('query')
   const { limit, offset } = pageWindow(query)
   const where = and(
     eq(agentRuns.tenantId, tenantId),
-    isAdminLevel(auth) ? undefined : eq(agentRuns.requestedByUserId, user.id),
+    visibleRunsSql(auth),
     query.agentKey ? eq(agentRuns.agentKey, query.agentKey) : undefined,
+    query.domain ? eq(agentRuns.domain, query.domain) : undefined,
     query.status ? eq(agentRuns.status, query.status) : undefined,
     query.batchId ? eq(agentRuns.batchId, query.batchId) : undefined,
     // A child is reached through its parent: the list holds top-level runs unless asked for one
@@ -567,7 +573,7 @@ agentsRouter.post(
     if (!interrupt) throw new NotFoundError('Interrupt not found')
     const may = await canAnswerAsk(
       db,
-      { id: user.id, isAdminLevel: isAdminLevel(auth) },
+      { id: user.id, isAdminLevel: isRunAdmin(auth, run) },
       interrupt,
       () => canAnswer(auth, run)
     )
@@ -761,10 +767,7 @@ agentsRouter.get('/interrupts', validate('query', interruptInboxQuerySchema), as
   guardPermission(c, 'read', 'AgentRun')
   const query = c.req.valid('query')
   const { limit, offset } = pageWindow(query)
-  const runsWhere = and(
-    eq(agentRuns.tenantId, tenantId),
-    isAdminLevel(auth) ? undefined : eq(agentRuns.requestedByUserId, user.id)
-  )
+  const runsWhere = and(eq(agentRuns.tenantId, tenantId), visibleRunsSql(auth))
   const where = and(
     eq(agentRunInterrupts.tenantId, tenantId),
     eq(agentRunInterrupts.status, query.status),
@@ -823,7 +826,7 @@ agentsRouter.get('/interrupts', validate('query', interruptInboxQuerySchema), as
     },
     canAnswer:
       interrupt.assigneeUserIds.length || interrupt.assigneeGroupIds.length
-        ? isAdminLevel(auth) || assignedIds.has(interrupt.id)
+        ? isRunAdmin(auth, run) || assignedIds.has(interrupt.id)
         : canAnswer(auth, run),
   }))
   return c.json(paginated(items, total?.n ?? 0, query))
