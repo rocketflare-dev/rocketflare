@@ -5,6 +5,8 @@ the note is the instruction set `pnpm kit:upgrade` and the `/rf-upgrade` skill f
 copy of the kit forward without recreating anything its owner deleted.
 
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing.
+Jumping a whole series at once? A roll-up in [`docs/upgrades/rollups/`](docs/upgrades/rollups/)
+orders its notes into one document: [0.47–0.49](docs/upgrades/rollups/0.47-0.49.md).
 
 ## 0.48.0 — 2026-11-28
 

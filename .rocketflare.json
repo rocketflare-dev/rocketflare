@@ -371,6 +371,7 @@
     "scripts/lib/*",
     "docs/*",
     "docs/upgrades/*",
+    "docs/upgrades/rollups/*",
     ".claude/rules/*",
     ".claude/skills/**",
     ".github/**",

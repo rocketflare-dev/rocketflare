@@ -49,6 +49,20 @@ the string instead of splitting it in two.
 The four headings are fixed and must appear in that order; `apps/web/tests/kit-only/upgrade-notes.test.ts`
 enforces every rule above.
 
+## Roll-ups
+
+A copy that upgrades less often than the kit releases faces a stack of notes, each written for
+the release before it. A roll-up, `rollups/<first>-<last>.md` (minor versions, e.g.
+[`rollups/0.47-0.49.md`](rollups/0.47-0.49.md)), orders one series of notes for a copy on the
+release before it: what changes, the breaking steps and their `app_steps`, the decisions
+`kit:upgrade` asks, what waits for configuration, then one numbered order that points into the
+notes. The notes stay the authority for file lists; a roll-up never restates them. It has no
+frontmatter and no fixed headings, and `scripts/upgrade.mjs` does not read it.
+
+In the kit repository, a roll-up written before its last release names that release's note
+without a link, because the note is folded at release time. When `pnpm kit:release` cuts it, link
+the note from the roll-up and check the roll-up's steps against it.
+
 ## Writing one (kit repository only)
 
 Add a **fragment**, `unreleased/<slug>.md` (a short kebab-case name, the branch topic), in the same
