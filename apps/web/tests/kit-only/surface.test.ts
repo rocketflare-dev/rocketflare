@@ -44,11 +44,18 @@ function fixtureRepo(files: Record<string, string>): string {
   return dir
 }
 
-/** A `docs/plugin-api.md` carrying nothing but the ledger — the only part anything reads back. */
-const ledgerDoc = (rows: string[]) =>
-  ['# The plugin API', '', '## Surface ledger', '', 'Prose nobody parses.', '', '```text']
-    .concat(rows, ['```', ''])
-    .join('\n')
+/** A `docs/plugin-surface.json` with these `entry :: kind :: name` members and nothing else. */
+const surfaceJson = (rows: string[]) =>
+  JSON.stringify({
+    schemaVersion: 1,
+    aliases: {},
+    entries: [],
+    members: rows.map(row => {
+      const [entry, kind, name] = row.split(' :: ')
+      return { entry, kind, name }
+    }),
+    moved: {},
+  })
 
 afterAll(() => {
   for (const dir of temporary) rmSync(dir, { recursive: true, force: true })
@@ -58,16 +65,15 @@ afterAll(() => {
 
 describe('readLedger', () => {
   /**
-   * Both row shapes, because the generator emits both and they are one key: a top-level export is
-   * `entry :: kind :: name :: sig`, and an expanded interface member is the same line with a kind
-   * of `member` and a dotted name. Reading only the first shape would report every context method
-   * a plugin calls as missing.
+   * Both member shapes, because the generator emits both and they are one key: a top-level export,
+   * and an expanded interface member with a kind of `member` and a dotted name. Reading only the
+   * first would report every context method a plugin calls as missing.
    */
   it('reads a top-level member and an expanded interface member alike', () => {
     const root = fixtureRepo({
-      'docs/plugin-api.md': ledgerDoc([
-        '@/plugins/api :: function :: requestCtx :: function requestCtx(c: Context): RequestCtx',
-        '@/plugins/api :: member :: RequestCtx.guard :: guard(action: Actions): void',
+      'docs/plugin-surface.json': surfaceJson([
+        '@/plugins/api :: function :: requestCtx',
+        '@/plugins/api :: member :: RequestCtx.guard',
       ]),
     })
     const ledger = readLedger(root) as Ledger
@@ -78,35 +84,26 @@ describe('readLedger', () => {
       entry: '@/plugins/api',
       kind: 'member',
       name: 'RequestCtx.guard',
-      signature: 'guard(action: Actions): void',
     })
     // Another entry's symbol of the same name is a different member; the key carries the entry.
     expect(ledger.has('@/plugins/api/ui', 'requestCtx')).toBe(false)
   })
 
-  /** A signature may contain the separator itself, so the tail is rejoined rather than dropped. */
-  it('keeps a signature that contains the separator', () => {
-    const root = fixtureRepo({
-      'docs/plugin-api.md': ledgerDoc([
-        '@/plugins/api :: type :: Weird :: type Weird = { a :: b } | null',
-      ]),
-    })
-    const ledger = readLedger(root) as Ledger
-    expect(ledger.get('@/plugins/api', 'Weird')?.signature).toBe('type Weird = { a :: b } | null')
-  })
-
   /**
-   * Null, never a throw, for each of the three ways there can be nothing to read — all of which
-   * are real states of somebody's checkout. The caller owns treating null as its own failure;
+   * Null, never a throw, for each of the ways there can be nothing to read — all of which are
+   * real states of somebody's checkout, a host older than 0.47.0 with only the Markdown among
+   * them. The caller owns treating null as its own failure;
    * `missingFrom` cannot tell "nothing missing" from "nothing to compare against".
    */
-  it('answers null when there is no file, no section, or no fenced block', () => {
+  it('answers null when there is no JSON, or only the old Markdown ledger', () => {
     expect(readLedger(fixtureRepo({}))).toBeNull()
     expect(
-      readLedger(fixtureRepo({ 'docs/plugin-api.md': '# The plugin API\n\nNo ledger.\n' }))
-    ).toBeNull()
-    expect(
-      readLedger(fixtureRepo({ 'docs/plugin-api.md': '## Surface ledger\n\nProse, no fence.\n' }))
+      readLedger(
+        fixtureRepo({
+          'docs/plugin-api.md':
+            '## Surface ledger\n\n```text\n@/plugins/api :: function :: x :: -\n```\n',
+        })
+      )
     ).toBeNull()
   })
 
@@ -173,6 +170,24 @@ describe('moduleImports', () => {
     expect(imports[1].typeOnly).toBe(true)
     expect(imports[3]).toMatchObject({ namespace: true, names: [] })
     expect(imports[0].line).toBe(1)
+  })
+
+  /**
+   * `staticImports` gets no file name, so a `.tsx` or `.d.mts` source arrives named `.ts`; the
+   * parse retries rather than losing every import after the first JSX. A real syntax error is a
+   * throw naming the file — the parser yields nothing past it, and a shorter list of uses is a
+   * plugin measured as using less than it does.
+   */
+  it('reads JSX and declarations under a .ts name, and throws on a syntax error', () => {
+    const jsx = ["import { api } from '@/plugins/api/ui'", 'export const A = () => <div />'].join(
+      '\n'
+    )
+    expect(moduleImports(jsx).map(i => i.names)).toEqual([['api']])
+    const dts = "import type { A } from '@/plugins/api'\nexport declare const x: A"
+    expect(moduleImports(dts).map(i => i.names)).toEqual([['A']])
+    expect(() => moduleImports("import { a } from '@/plugins/api'\nconst = ;", 'p.ts')).toThrow(
+      /^p\.ts: /
+    )
   })
 })
 
@@ -253,9 +268,7 @@ describe('usesOf', () => {
     const uses = { '@rocketflare/shared/pagination': ['paginationQuerySchema'] }
     const onlyApi = readLedger(
       fixtureRepo({
-        'docs/plugin-api.md': ledgerDoc([
-          '@/plugins/api :: function :: requestCtx :: function requestCtx(): RequestCtx',
-        ]),
+        'docs/plugin-surface.json': surfaceJson(['@/plugins/api :: function :: requestCtx']),
       })
     ) as Ledger
     // The ledger carries no `@rocketflare/shared/pagination` row, so it is not entitled to judge
@@ -273,10 +286,10 @@ describe('usesOf', () => {
 describe('missingFrom', () => {
   const ledger = readLedger(
     fixtureRepo({
-      'docs/plugin-api.md': ledgerDoc([
-        '@/plugins/api :: function :: requestCtx :: function requestCtx(c: Context): RequestCtx',
-        '@/plugins/api :: function :: createRouter :: function createRouter(): Hono',
-        '@/plugins/api/ui :: const :: api :: const api: ApiClient',
+      'docs/plugin-surface.json': surfaceJson([
+        '@/plugins/api :: function :: requestCtx',
+        '@/plugins/api :: function :: createRouter',
+        '@/plugins/api/ui :: const :: api',
       ]),
     })
   ) as Ledger

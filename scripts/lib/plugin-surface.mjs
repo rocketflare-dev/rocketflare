@@ -1,7 +1,7 @@
 /**
  * The kit's plugin surface, MEASURED from the declared entries' source: what
- * `scripts/plugin-api-doc.mjs` writes to `docs/plugin-surface.json` (and, for one more release, to
- * the Markdown ledger), and what `readLedger` in `surface.mjs` reads back.
+ * `scripts/plugin-api-doc.mjs` writes to `docs/plugin-surface.json`, and what `readLedger` in
+ * `surface.mjs` reads back.
  *
  * Kept apart from `surface.mjs` because that module is vendored into plugin repositories and must
  * work with no `node_modules`; this one needs a parser. The parsing itself is

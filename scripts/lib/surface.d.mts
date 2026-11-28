@@ -63,14 +63,13 @@ export interface LedgerMember {
   kind: string
   /** `foo`, or `Type.member` for an expanded interface member. */
   name: string
-  signature: string
 }
 
 /** The kit's surface, with membership keyed `"<entry> :: <name>"`. */
 export interface Ledger {
-  /** Which file it was read from: `docs/plugin-surface.json`, or the Markdown fallback. */
-  source?: 'json' | 'markdown'
-  /** The aliases the JSON records (`{}` from the Markdown, which has none). */
+  /** Which file it was read from: always `docs/plugin-surface.json` now. */
+  source?: 'json'
+  /** The aliases the JSON records. */
   aliases?: Readonly<Record<string, string>>
   members: ReadonlyMap<string, LedgerMember>
   size: number
@@ -78,15 +77,10 @@ export interface Ledger {
   get(entry: string, name: string): LedgerMember | undefined
 }
 
-/**
- * `docs/plugin-surface.json` when it is present and well-formed, else the Markdown ledger; null when
- * neither has anything to read — never a throw.
- */
+/** `docs/plugin-surface.json`; null when it is absent, unparseable or the wrong shape — never a throw. */
 export function readLedger(repoRoot: string): Ledger | null
 /** The JSON alone: null when absent, unparseable or the wrong shape. */
 export function readSurfaceJson(repoRoot: string): Ledger | null
-/** The `## Surface ledger` block of `docs/plugin-api.md` alone. */
-export function readMarkdownLedger(repoRoot: string): Ledger | null
 
 /**
  * `{ [entry]: [sorted unique symbol names] }`, derived from the plugin's own imports.

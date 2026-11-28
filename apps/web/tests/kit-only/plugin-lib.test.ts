@@ -596,10 +596,7 @@ describe('what a plugin may bring', () => {
  */
 const fakeLedger = (rows: Array<[string, string]>) => {
   const members = new Map(
-    rows.map(([entry, name]) => [
-      `${entry} :: ${name}`,
-      { entry, kind: 'function', name, signature: name },
-    ])
+    rows.map(([entry, name]) => [`${entry} :: ${name}`, { entry, kind: 'function', name }])
   )
   return {
     members,

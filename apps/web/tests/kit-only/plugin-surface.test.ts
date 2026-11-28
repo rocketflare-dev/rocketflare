@@ -1,14 +1,17 @@
 /**
- * The plugin surface the kit publishes (#182): the parser that measures it, the two files it is
- * written to, the reader that prefers the JSON and falls back to the Markdown, and the hand-written
- * "What you want to do" index in the `rf-plugin` reference, whose every name must exist.
+ * The plugin surface the kit publishes (#182): the parser that measures it, the JSON it is written
+ * to, the reader of that JSON, and the hand-written "What you want to do" index in the `rf-plugin`
+ * reference, whose every name must exist.
  *
  * **The parser is proved against the type checker it replaced.** The surface used to be extracted
  * with TypeScript's checker (`typescript6`); it is extracted with `oxc-parser` now, which follows
  * re-exports by syntax alone. The first test runs both over the real declared entries and demands
  * the same set of `entry :: kind :: name` rows — so a barrel shape the parser misreads (a default
  * re-export, an `export *`, a merged declaration) fails here by name rather than silently dropping a
- * member from every plugin's compatibility check. It goes when `typescript6` does.
+ * member from every plugin's compatibility check. `typescript6` stays a dev dependency regardless —
+ * the `tests/config` source guards and `plugin check` (`scripts/lib/plugin-lib.mjs`, whose
+ * unresolved-import audit needs TypeScript's own module resolution) still use it — so this keeps
+ * the real checker rather than a pinned fixture; it goes when `typescript6` does.
  *
  * Kit-only: the surface is the kit's published API, and a copy publishes none.
  */
@@ -29,8 +32,6 @@ import {
   ledgerEntryOfModule,
   missingFrom,
   readLedger,
-  readMarkdownLedger,
-  readSurfaceJson,
   resolveSpecifier,
   SURFACE_ALIASES,
 } from '../../../../scripts/lib/surface.mjs'
@@ -52,9 +53,6 @@ function fixtureRepo(files: Record<string, string>): string {
 afterAll(() => {
   for (const dir of temporary) rmSync(dir, { recursive: true, force: true })
 })
-
-const rowsOf = (ledger: Ledger | null) =>
-  new Set([...(ledger?.members.values() ?? [])].map(m => `${m.entry} :: ${m.kind} :: ${m.name}`))
 
 // ---- the type checker's answer, as the generator before #182 computed it -------------------------
 
@@ -197,18 +195,10 @@ describe('the parser', () => {
 
 // ---- the two files ------------------------------------------------------------------------------
 
-describe('docs/plugin-surface.json and the Markdown ledger', () => {
+describe('docs/plugin-surface.json', () => {
   it('is what the generator writes from this checkout', () => {
     const committed = readFileSync(path.join(REPO_ROOT, 'docs/plugin-surface.json'), 'utf8')
     expect(committed).toBe(renderSurfaceJson(readDeclaredSurface(REPO_ROOT)))
-  })
-
-  /** Both are read by somebody — the JSON by this kit, the Markdown by vendored readers. */
-  it('carries exactly the same members as the Markdown ledger', () => {
-    const json = readSurfaceJson(REPO_ROOT)
-    const markdown = readMarkdownLedger(REPO_ROOT)
-    expect(json?.size).toBeGreaterThan(400)
-    expect(rowsOf(json)).toEqual(rowsOf(markdown))
   })
 
   it('records the moved-symbol map and the @rf alias', () => {
@@ -226,50 +216,49 @@ describe('docs/plugin-surface.json and the Markdown ledger', () => {
   })
 })
 
-// ---- readLedger: the JSON first, the Markdown as the fallback ------------------------------------
+// ---- readLedger: the JSON, and nothing else --------------------------------------------------
 
 describe('readLedger', () => {
   const json = (members: Array<{ entry: string; kind: string; name: string }>) =>
     JSON.stringify({ schemaVersion: 1, aliases: {}, entries: [], members, moved: {} })
-  const markdown = (rows: string[]) =>
-    ['## Surface ledger', '', '```text', ...rows, '```', ''].join('\n')
 
-  it('reads the JSON when the host has it, and prefers it to the Markdown', () => {
+  it('reads the JSON the host has', () => {
     const root = fixtureRepo({
       'docs/plugin-surface.json': json([
         { entry: '@/plugins/api', kind: 'function', name: 'requestCtx' },
       ]),
-      'docs/plugin-api.md': markdown(['@/plugins/api :: function :: legacyOnly :: -']),
     })
     const ledger = readLedger(root) as Ledger
     expect(ledger.source).toBe('json')
     expect(ledger.has('@/plugins/api', 'requestCtx')).toBe(true)
-    expect(ledger.has('@/plugins/api', 'legacyOnly')).toBe(false)
   })
 
-  /** A copy on an older kit has only the Markdown; that is the transition this keeps working. */
-  it('falls back to the Markdown when there is no JSON, or the JSON is not a surface', () => {
-    const md = markdown(['@/plugins/api :: function :: requestCtx :: function requestCtx(): X'])
+  /**
+   * The Markdown ledger went in 0.48 (#182): a `## Surface ledger` block is no longer a surface,
+   * and a JSON that is not one is null — never a fall-through to the Markdown, never an empty pass.
+   */
+  it('is null when there is no JSON, or the JSON is not a surface — whatever the Markdown says', () => {
+    const md = [
+      '## Surface ledger',
+      '',
+      '```text',
+      '@/plugins/api :: function :: requestCtx :: -',
+      '```',
+      '',
+    ].join('\n')
     const cases: Record<string, string>[] = [
       { 'docs/plugin-api.md': md },
       { 'docs/plugin-api.md': md, 'docs/plugin-surface.json': '{ not json' },
       { 'docs/plugin-api.md': md, 'docs/plugin-surface.json': '{"schemaVersion": 99}' },
-      {
-        'docs/plugin-api.md': md,
-        'docs/plugin-surface.json': '{"schemaVersion": 1, "members": [{}]}',
-      },
+      { 'docs/plugin-surface.json': '{"schemaVersion": 1, "members": [{}]}' },
     ]
-    for (const files of cases) {
-      const ledger = readLedger(fixtureRepo(files)) as Ledger
-      expect(ledger.source).toBe('markdown')
-      expect(ledger.has('@/plugins/api', 'requestCtx')).toBe(true)
-    }
-    expect(readLedger(fixtureRepo({ 'docs/plugin-surface.json': '{ not json' }))).toBeNull()
+    for (const files of cases) expect(readLedger(fixtureRepo(files))).toBeNull()
   })
 
-  it('reads the real surface from the JSON, with the same moved-symbol answers', () => {
+  it('reads the real surface, with the moved-symbol answers', () => {
     const ledger = readLedger(REPO_ROOT) as Ledger
     expect(ledger.source).toBe('json')
+    expect(ledger.size).toBeGreaterThan(400)
     expect(missingFrom({ '@/plugins/api': ['api'] }, ledger)).toEqual([
       {
         entry: '@/plugins/api',
@@ -277,9 +266,11 @@ describe('readLedger', () => {
         suggestion: "import { api } from '@/plugins/api/ui'",
       },
     ])
-    const fromMarkdown = readMarkdownLedger(REPO_ROOT)
-    expect(missingFrom({ '@/plugins/api': ['api'] }, fromMarkdown)).toEqual(
-      missingFrom({ '@/plugins/api': ['api'] }, ledger)
+  })
+
+  it('docs/plugin-api.md carries no member list any more', () => {
+    expect(readFileSync(path.join(REPO_ROOT, 'docs/plugin-api.md'), 'utf8')).not.toContain(
+      '## Surface ledger'
     )
   })
 })
