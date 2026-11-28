@@ -571,6 +571,8 @@ describe('Settings → Domains → Agents and tools', () => {
     crons: [],
     events: { emits: [], handles: [] },
     surfaces: [],
+    publicFunctions: [],
+    tenantMaxAutonomy: null,
     assessment: assessment(),
     unreadable: null,
     ...over,
@@ -592,11 +594,13 @@ describe('Settings → Domains → Agents and tools', () => {
             maxAutonomy: 'approve',
             mayExceed: true,
             triggers: [],
+            tenantMaxAutonomy: null,
           },
         ],
       }),
       inventoryUnit('example-hr', 'domain', {
         tools: [tool('example_hr_availability')],
+        publicFunctions: [{ name: 'whoIsOnLeave', callers: ['example-sales'] }],
       }),
       inventoryUnit('analytics', 'plugin', {
         tools: [tool('web_fetch', { egress: true })],
@@ -619,12 +623,46 @@ describe('Settings → Domains → Agents and tools', () => {
     expect(screen.getAllByRole('alert')[0]).toHaveTextContent(/send data out without asking/)
   })
 
-  it("shows one unit's agents and tools inside its own view", async () => {
+  it("shows one unit's agents, tools and public functions inside its own view", async () => {
     mount([], { '/api/agents/inventory': INVENTORY })
     await panel('example-hr')
     const section = await screen.findByRole('region', { name: 'example-hr agents and tools' })
     expect(
       await within(section).findByRole('table', { name: 'example-hr tools' })
     ).toHaveTextContent('example_hr_availability')
+    const doors = within(section).getByRole('table', { name: 'example-hr public functions' })
+    expect(doors).toHaveTextContent('whoIsOnLeave')
+    expect(doors).toHaveTextContent('example-sales')
+  })
+
+  it('offers the limits at or below the agent’s own maxAutonomy, and saves the one chosen', async () => {
+    const fetchMock = mount([], {
+      '/api/agents/inventory': INVENTORY,
+      'PUT /api/agents/autonomy-limits/agent/fixture-agent': {
+        scope: 'agent',
+        key: 'fixture-agent',
+        maxAutonomy: 'suggest',
+        updatedAt: now,
+      },
+    })
+    fireEvent.click(await navLink('Agents and tools'))
+    const select = await screen.findByRole('combobox', { name: 'Autonomy limit for Fixture agent' })
+    // maxAutonomy 'approve': neither limit is above it, so both are offered.
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map(o => o.textContent)
+    ).toEqual(['As the code allows', 'Ask before acting', 'Suggest only'])
+    fireEvent.change(select, { target: { value: 'suggest' } })
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) =>
+            String(url).endsWith('/api/agents/autonomy-limits/agent/fixture-agent') &&
+            (init as RequestInit)?.method === 'PUT' &&
+            (init as RequestInit)?.body === JSON.stringify({ maxAutonomy: 'suggest' })
+        )
+      ).toBe(true)
+    )
   })
 })

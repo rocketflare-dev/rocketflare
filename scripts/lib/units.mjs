@@ -33,6 +33,7 @@
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { formatJson } from './json-format.mjs'
 import {
   DECLARED_ENTRIES,
   moduleImports,
@@ -900,7 +901,15 @@ const unwrapExpression = node => {
  * followed to its declaration, so `export { x } from './x'` is wrapped where it is declared or not
  * at all. A plugin's server entry exports its `ServerPlugin` object, so objects are not read there.
  */
-export function unwrappedPublicExports(repoRoot, file, { objects = true } = {}) {
+export function unwrappedPublicExports(repoRoot, file, options = {}) {
+  return publicDoorExports(repoRoot, file, options).filter(e => e.what !== 'public')
+}
+
+/**
+ * Every exported function of a public door, read as {@link unwrappedPublicExports} reads it, with
+ * the ones that ARE `definePublic(...)` included as `what: 'public'`.
+ */
+export function publicDoorExports(repoRoot, file, { objects = true } = {}) {
   const reader = createExportReader({ repoRoot, resolve: resolveSpecifier })
   const modules = new Map()
   const moduleOf = rel => {
@@ -953,7 +962,9 @@ export function unwrappedPublicExports(repoRoot, file, { objects = true } = {}) 
       case 'ArrowFunctionExpression':
         return 'function'
       case 'CallExpression':
-        return null
+        // `definePublic(...)` is the one call that makes a public function; any other call's
+        // result is exempt (a constant, a schema, a class instance).
+        return n.callee?.type === 'Identifier' && n.callee.name === 'definePublic' ? 'public' : null
       case 'Identifier':
         return localKind(rel, n.name, seen)
       case 'ObjectExpression':
@@ -1087,6 +1098,66 @@ export function publicDoorFindings(repoRoot, units) {
     }
   }
   return out
+}
+
+/**
+ * The functions each unit publishes to the others — every `definePublic(...)` export of its public
+ * door (a domain's `public.ts`, a plugin's server entry) — and, for each one, the units whose code
+ * imports it (tests excluded: a test is no data flow). `[{ unit, kind, file, functions: [{ name,
+ * callers }] }]`, units without a door or a wrapped function left out, everything sorted.
+ *
+ * A namespace import (`import * as hr from '@/example-hr/public'`) names nothing, so it counts as
+ * a call of every function the door publishes. Read by `scripts/unit-doors.mjs`, which writes the
+ * list the unit inventory serves (`apps/web/src/units/public-functions.ts`).
+ */
+export function publicFunctions(repoRoot, units) {
+  const out = []
+  for (const unit of units) {
+    const file = publicDoorOf(repoRoot, unit)
+    if (!file) continue
+    const names = publicDoorExports(repoRoot, file, { objects: unit.kind === 'domain' })
+      .filter(e => e.what === 'public')
+      .map(e => e.name)
+    if (names.length === 0) continue
+    const door = normaliseModulePath(file)
+    const callers = new Map(names.map(n => [n, new Set()]))
+    for (const caller of units) {
+      if (caller === unit) continue
+      for (const f of caller.files) {
+        if (f.startsWith('apps/web/tests/') || f.startsWith('apps/cli/')) continue
+        for (const imp of moduleImports(read(repoRoot, f), f)) {
+          if (imp.typeOnly) continue
+          const target = resolveSpecifier(f, imp.specifier)
+          if (!target || normaliseModulePath(target) !== door) continue
+          const used = imp.namespace ? names : imp.names.filter(n => callers.has(n))
+          for (const n of used) callers.get(n)?.add(caller.id)
+        }
+      }
+    }
+    out.push({
+      unit: unit.id,
+      kind: unit.kind,
+      file,
+      functions: [...names].sort().map(name => ({
+        name,
+        callers: [...(callers.get(name) ?? [])].sort(),
+      })),
+    })
+  }
+  return out.sort((a, b) => a.unit.localeCompare(b.unit))
+}
+
+/** Where `scripts/unit-doors.mjs` writes {@link publicFunctions} for the unit inventory. */
+export const UNIT_DOORS_FILE = 'apps/web/src/units/public-functions.json'
+
+/** The file's contents for the checkout at `repoRoot`: Biome's JSON formatting, one trailing newline. */
+export function publicFunctionsJson(repoRoot, { manifest = null, units = null } = {}) {
+  const all = units ?? readUnits(repoRoot, { manifest })
+  const body = {
+    generatedBy: 'node scripts/unit-doors.mjs',
+    units: publicFunctions(repoRoot, all),
+  }
+  return formatJson(body)
 }
 
 /** The extension a module path has on disk, or null. */

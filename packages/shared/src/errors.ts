@@ -62,6 +62,12 @@ export const ERROR_CODES = {
   agentPolicyExhausted: 'agent_policy_exhausted',
   /** Event code, not a status: a tool loop's tools computed above the agent's `maxAutonomy`. */
   agentAutonomyExceeded: 'agent_autonomy_exceeded',
+  /** 400: an autonomy limit above the agent's own `maxAutonomy` — a limit only lowers. */
+  autonomyAboveCeiling: 'autonomy_above_ceiling',
+  /** 404: an autonomy limit named an agent or unit that is not installed. */
+  autonomyTargetNotFound: 'autonomy_target_not_found',
+  /** 404: `DELETE` of an autonomy limit the organisation never set. */
+  autonomyLimitNotFound: 'autonomy_limit_not_found',
   /** Two keyed calls of one agent run shared a key in one attempt (`ctx.once`, a tool loop). */
   agentEffectKeyConflict: 'agent_effect_key_conflict',
   agentVersionChanged: 'agent_version_changed',

@@ -17,6 +17,7 @@
 import {
   type AutonomyTier,
   exceedsAutonomy,
+  lowerAutonomy,
   type MaxAutonomy,
   type ToolSetAssessment,
   type TrifectaResult,
@@ -116,38 +117,76 @@ export function describeAssessment(where: string, a: ToolSetAssessment): string[
 }
 
 /**
- * A tool loop's tools computed above its agent's `maxAutonomy`. Thrown before the loop's first
- * model turn, so nothing ran; never retryable (the same tools compute the same tier).
+ * A tool loop's tools computed above its agent's `maxAutonomy`, or above the organisation's
+ * autonomy limit. Thrown before the loop's first model turn, so nothing ran; never retryable (the
+ * same tools compute the same tier).
  */
 export class AgentAutonomyExceededError extends Error {
   readonly code = ERROR_CODES.agentAutonomyExceeded
   constructor(
     readonly agentKey: string,
-    readonly assessment: ToolSetAssessment
+    readonly assessment: ToolSetAssessment,
+    /** Whose ceiling refused it: the agent's code or this organisation's limit. */
+    readonly limitedBy: 'code' | 'organisation' = 'code'
   ) {
     super(
       `The agent '${agentKey}' was handed tools that compute to the autonomy tier ` +
-        `'${assessment.tier}', above its maxAutonomy '${assessment.maxAutonomy}' ` +
-        `(${assessment.raisedBy.join(', ')}). Add requiresApproval to those tools, leave them ` +
-        'out of the loop, or raise maxAutonomy.'
+        `'${assessment.tier}', above ` +
+        (limitedBy === 'organisation'
+          ? `this organisation's limit '${assessment.maxAutonomy}' ` +
+            `(${assessment.raisedBy.join(', ')}). An admin can lift the limit in Settings → Domains.`
+          : `its maxAutonomy '${assessment.maxAutonomy}' ` +
+            `(${assessment.raisedBy.join(', ')}). Add requiresApproval to those tools, leave them ` +
+            'out of the loop, or raise maxAutonomy.')
     )
     this.name = 'AgentAutonomyExceededError'
   }
 }
 
 /**
+ * The tools as an organisation's autonomy limit lets them run: under any limit, every tool with a
+ * handler that writes or may send data out asks a person on EVERY call (`requiresApproval: true`,
+ * any `requiresApprovalWhen` dropped). No limit returns the list unchanged. Applied to the tools
+ * the loop RUNS (`ToolLoopJournal.auditTools`) and to the set {@link admitAgentTools} judges, so
+ * the gate a person sees and the tier the run is held to are the same.
+ */
+export function tightenTools(tools: readonly Tool[], limit: MaxAutonomy | undefined): Tool[] {
+  if (!limit) return [...tools]
+  return tools.map(tool => {
+    if (!tool.handler || !acts(tool) || (approvedAlways(tool) && !tool.requiresApprovalWhen)) {
+      return tool
+    }
+    const { requiresApprovalWhen: _dropped, ...rest } = tool
+    return { ...rest, requiresApproval: true }
+  })
+}
+
+/**
  * The runtime's check on ONE agent tool loop, before its first turn (`ToolLoopJournal.admit`):
- * the real set the agent handed `runToolLoop` — `ctx.tools` plus its own. Above `maxAutonomy`
+ * the real set the agent handed `runToolLoop` — `ctx.tools` plus its own — as the organisation's
+ * autonomy limit (`tenantLimit`) lets it run. Above the lower of `maxAutonomy` and that limit
  * throws {@link AgentAutonomyExceededError}, which settles the run `failed`; the trifecta is
  * logged, and refused only once {@link TRIFECTA_ENFORCEMENT} says so. Returns the assessment.
  */
 export function admitAgentTools(
   meta: { key: string; maxAutonomy?: MaxAutonomy },
   tools: readonly Tool[],
-  logger: Pick<Logger, 'warn'>
+  logger: Pick<Logger, 'warn'>,
+  tenantLimit?: MaxAutonomy
 ): ToolSetAssessment {
-  const assessment = assessToolSet(tools, meta.maxAutonomy ? { maxAutonomy: meta.maxAutonomy } : {})
-  if (assessment.autonomyExceeded) throw new AgentAutonomyExceededError(meta.key, assessment)
+  const ceiling = lowerAutonomy(meta.maxAutonomy, tenantLimit)
+  const assessment = assessToolSet(
+    tightenTools(tools, tenantLimit),
+    ceiling ? { maxAutonomy: ceiling } : {}
+  )
+  if (assessment.autonomyExceeded) {
+    const byOrganisation = tenantLimit !== undefined && ceiling === tenantLimit
+    throw new AgentAutonomyExceededError(
+      meta.key,
+      assessment,
+      byOrganisation && meta.maxAutonomy !== ceiling ? 'organisation' : 'code'
+    )
+  }
   if (assessment.trifecta.violated) {
     if (TRIFECTA_ENFORCEMENT === 'refuse') {
       throw new Error(describeAssessment(`agent ${meta.key}`, assessment).join('; '))

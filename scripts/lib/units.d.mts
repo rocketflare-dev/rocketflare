@@ -84,6 +84,27 @@ export function unwrappedPublicExports(
   file: string,
   options?: { objects?: boolean }
 ): Array<{ name: string; line: number; what: 'function' | 'object of functions' | 'export *' }>
+export function publicDoorExports(
+  repoRoot: string,
+  file: string,
+  options?: { objects?: boolean }
+): Array<{
+  name: string
+  line: number
+  what: 'function' | 'object of functions' | 'export *' | 'public'
+}>
+export interface UnitPublicFunctions {
+  unit: string
+  kind: Unit['kind']
+  file: string
+  functions: Array<{ name: string; callers: string[] }>
+}
+export function publicFunctions(repoRoot: string, units: readonly Unit[]): UnitPublicFunctions[]
+export const UNIT_DOORS_FILE: string
+export function publicFunctionsJson(
+  repoRoot: string,
+  options?: { manifest?: unknown; units?: readonly Unit[] | null }
+): string
 export function publicDoorFindings(repoRoot: string, units: readonly Unit[]): UnitFinding[]
 export function coreSourceFiles(repoRoot: string, units: readonly Unit[]): string[]
 export function unitFindings(
