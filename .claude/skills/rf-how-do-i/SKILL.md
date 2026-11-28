@@ -177,7 +177,10 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
     and replays finished items on a retry. At most six in flight. Freeze the items behind `ctx.once`
     first, return ids and scalars from the item, and expect one park for every ask the items raise.
   - **A budget, before they ship it.** At volume a bad prompt is a bill: set `meta.budget`
-    (`maxTokens`, `maxCostUsd`) on the agent and `AGENT_TENANT_DAILY_COST_USD` in both tomls. Every
+    (`maxTokens`, `maxCostUsd` per run; `dailyCostUsd`, `maxActiveRuns` across its runs) on the
+    agent, `defineDomain({ budget })` on a domain so one runaway domain cannot starve the rest, and
+    `AGENT_TENANT_DAILY_COST_USD` in both tomls. A tenant admin may lower an agent's or a domain's
+    cap in Settings → Domains, never raise it. Every
     call through `ctx.chat.client` and `ctx.decide` is already one `ai_usage` row with the run id —
     so they must NOT write usage themselves (it double-counts); `ctx.recordUsage` is only for a
     client they built. `GET /api/agents/runs/:id` shows what a run cost.

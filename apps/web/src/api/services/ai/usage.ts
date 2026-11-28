@@ -39,6 +39,8 @@ export interface UsageInput {
   costMicrocents?: number | null
   /** The agent run this call was billed to — set by the run's meter, never by an agent. */
   agentRunId?: string | null
+  /** The unit the spend belongs to (an agent run's `domain`, a unit's `streamChat`); `core` when absent. */
+  domain?: string
 }
 
 /** Returns the cost it froze onto the row (null when the model has no price). */
@@ -49,6 +51,7 @@ export async function recordUsage(db: Database, input: UsageInput): Promise<numb
     tenantId: input.tenantId,
     userId: input.userId ?? null,
     agentRunId: input.agentRunId ?? null,
+    domain: input.domain ?? 'core',
     feature: input.feature,
     provider: input.provider,
     model: input.model,
@@ -125,6 +128,81 @@ export async function tenantAgentSpendToday(
         eq(aiUsage.tenantId, tenantId),
         gte(aiUsage.at, utcDayStart(now)),
         isNotNull(aiUsage.agentRunId)
+      )
+    )
+  return Number(row?.cost ?? 0)
+}
+
+/**
+ * What one agent's runs have spent in a tenant today (UTC), in microcents — the agent's daily cap.
+ * Priced rows only, every run of the agent (children it spawned are runs of THEIR agent).
+ */
+export async function agentSpendToday(
+  db: Database,
+  tenantId: string,
+  agentKey: string,
+  now: Date = new Date()
+): Promise<number> {
+  const [row] = await db
+    .select({ cost: sql<number>`coalesce(sum(${aiUsage.costMicrocents}), 0)::bigint` })
+    .from(aiUsage)
+    .where(
+      and(
+        eq(aiUsage.tenantId, tenantId),
+        gte(aiUsage.at, utcDayStart(now)),
+        sql`${aiUsage.agentRunId} IN (SELECT r.id FROM agent_runs r WHERE r.tenant_id = ${tenantId} AND r.agent_key = ${agentKey})`
+      )
+    )
+  return Number(row?.cost ?? 0)
+}
+
+/**
+ * What one unit has spent in a tenant today (UTC), in microcents — the domain's daily cap: its
+ * agents' runs and its own `streamChat` turns (`ai_usage.domain`). Priced rows only.
+ */
+export async function domainSpendToday(
+  db: Database,
+  tenantId: string,
+  domain: string,
+  now: Date = new Date()
+): Promise<number> {
+  const [row] = await db
+    .select({ cost: sql<number>`coalesce(sum(${aiUsage.costMicrocents}), 0)::bigint` })
+    .from(aiUsage)
+    .where(
+      and(
+        eq(aiUsage.tenantId, tenantId),
+        gte(aiUsage.at, utcDayStart(now)),
+        eq(aiUsage.domain, domain)
+      )
+    )
+  return Number(row?.cost ?? 0)
+}
+
+/** The ledger features the kit's chat writes: a turn, and the summary that compacts a thread. */
+export const CHAT_USAGE_FEATURES = ['chat', 'chat:compaction'] as const
+
+/**
+ * What the kit's chat has spent in a tenant today (UTC), in microcents — or one person's share of
+ * it, with `userId` (`CHAT_TENANT_DAILY_COST_USD` / `CHAT_USER_DAILY_COST_USD`). A unit's
+ * `streamChat` is its domain's spend, not chat's, and the knowledge calls a turn makes are
+ * knowledge's. Priced rows only.
+ */
+export async function chatSpendToday(
+  db: Database,
+  tenantId: string,
+  userId?: string,
+  now: Date = new Date()
+): Promise<number> {
+  const [row] = await db
+    .select({ cost: sql<number>`coalesce(sum(${aiUsage.costMicrocents}), 0)::bigint` })
+    .from(aiUsage)
+    .where(
+      and(
+        eq(aiUsage.tenantId, tenantId),
+        gte(aiUsage.at, utcDayStart(now)),
+        inArray(aiUsage.feature, [...CHAT_USAGE_FEATURES]),
+        userId === undefined ? undefined : eq(aiUsage.userId, userId)
       )
     )
   return Number(row?.cost ?? 0)

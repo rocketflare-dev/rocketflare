@@ -10,13 +10,18 @@
  * Everything here goes through `openDatabase`, the Worker's own path (neon-http for queries, the
  * WebSocket pool for transactions), NOT the pool-only handle scripts and fixtures get.
  */
+import type { AgentKey } from '@rocketflare/shared/ai/agents'
+import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { resolveSession } from '@/api/auth/sessions'
 import { fullAccessScope } from '@/api/services/access'
+import { AGENTS } from '@/api/services/agents/registry'
 import { ingestText } from '@/api/services/ai/ingest'
 import { ingestPlatformText, prunePlatformText } from '@/api/services/ai/platform-documents'
 import { searchKnowledgeChunks } from '@/api/services/ai/retrieval'
+import { agentSpendToday } from '@/api/services/ai/usage'
+import { budgetOverview, resolveBudgetChain, setBudgetOverride } from '@/api/services/budgets'
 import { loadConfig } from '@/config'
 import {
   affected,
@@ -29,7 +34,7 @@ import {
   pgErrorCode,
   rows,
 } from '@/db/client'
-import { aiSpans, featureFlags, pluginEvents, tenants } from '@/db/schema'
+import { agentRuns, aiSpans, aiUsage, featureFlags, pluginEvents, tenants } from '@/db/schema'
 import { withTenantScope } from '@/db/tenant-scope'
 import { runMigrations } from '../../scripts/migrate'
 import { createTestSession, createTestTenantWithUser } from '../helpers/auth'
@@ -282,6 +287,55 @@ describe(`database driver: ${driver}`, () => {
     expect(resolved?.user.createdAt).toBeInstanceOf(Date)
     expect(resolved?.session.expiresAt).toBeInstanceOf(Date)
     expect(resolved?.membership?.tenantId).toBe(tenant.id)
+  })
+
+  it('budgets: an override upserts, and the chain and the overview read the same numbers', async () => {
+    const { db } = open()
+    const cfg = loadConfig(createTestEnv({ AGENT_TENANT_DAILY_COST_USD: '10' }))
+    const { user, tenant } = await createTestTenantWithUser(fixtures, 'admin')
+    const agentKey = Object.keys(AGENTS)[0] as AgentKey
+    const set = (values: { dailyCostUsd?: number; maxActiveRuns?: number }) =>
+      setBudgetOverride(db, cfg, tenant.id, {
+        scope: 'agent',
+        key: agentKey,
+        values,
+        userId: user.id,
+      })
+    expect(await set({ dailyCostUsd: 2.5, maxActiveRuns: 3 })).toMatchObject({
+      dailyCostUsd: 2.5,
+      maxActiveRuns: 3,
+    })
+    expect(await set({ dailyCostUsd: 1.25 })).toMatchObject({
+      dailyCostUsd: 1.25,
+      maxActiveRuns: null,
+    })
+    const chain = await resolveBudgetChain(db, cfg, tenant.id, agentKey, 'core')
+    expect(chain.agent).toEqual({
+      key: agentKey,
+      dailyMicrocents: 125_000_000,
+      maxActiveRuns: undefined,
+    })
+    const [run] = await fixtures
+      .insert(agentRuns)
+      .values({ tenantId: tenant.id, agentKey, status: 'running', input: {}, domain: 'core' })
+      .returning()
+    await fixtures.insert(aiUsage).values({
+      tenantId: tenant.id,
+      agentRunId: run?.id ?? null,
+      feature: `agent:${agentKey}`,
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-5',
+      costMicrocents: 9_007_199_254,
+    })
+    // Sums are bigints on the wire: both drivers hand them back as the same number.
+    expect(await agentSpendToday(db, tenant.id, agentKey)).toBe(9_007_199_254)
+    const overview = await budgetOverview(db, cfg, tenant.id)
+    expect(overview.targets.find(t => t.scope === 'agent' && t.key === agentKey)).toMatchObject({
+      effective: { dailyCostUsd: 1.25, maxActiveRuns: cfg.AGENT_MAX_ACTIVE_RUNS_PER_TENANT },
+      spentTodayUsd: 9_007_199_254 / MICROCENTS_PER_USD,
+      activeRuns: 1,
+    })
+    expect(overview.tenant).toMatchObject({ spentTodayUsd: 9_007_199_254 / MICROCENTS_PER_USD })
   })
 
   it('a handle that never queried closes cleanly, twice', async () => {
