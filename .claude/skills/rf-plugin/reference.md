@@ -302,6 +302,11 @@ where the complaint is AT a place in a file, never fabricated. Per installed plu
   `requires.pluginApi`, a `requires.plugins` entry written as `"<id>@<range>"`, a `uses` that is not
   a map of arrays, a cron that is not five fields, a `vars` entry with no key, `schema.tables` that
   is not an array, a malformed `coreEdits` entry, and the `bindings[]` rules;
+- **crons hourly at a minimum** (a WARNING, `<id>:cron:<expr>`): a minute field other than one
+  value (`*`, `*/15`, `0,30`, `0-5`) fires more than once an hour, and each trigger that touches
+  Postgres wakes the Neon compute. Author `"17 * * * *"` — a fixed minute, not `:00` or the kit's
+  `:16`. Changing the expression in a release is safe: `plugin upgrade` removes the old one from
+  both tomls (kept while another installed plugin declares it too);
 - **`requires` and the floor** still hold: this kit is at or above `minKit` (skipped for a vendored
   plugin, and for one being authored inside the kit itself — there the floor is always one bump
   ahead of `package.json` until `pnpm kit:release` runs), every required surface is present, and

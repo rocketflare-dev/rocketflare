@@ -698,7 +698,14 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `ACTIVE_RUN_STATUSES` (exclusive index, includes parked runs) ⊃ `CLAIMABLE_RUN_STATUSES`
   (the claim). Keep those two lists separate. A lost instance is settled on read, and by the
   `sweepLostRuns` cron for a run nobody reads (below).
-- **Cron**: `scheduled.ts` looks up the task by expression. `0 4 * * *` prunes; `16 * * * *`
+- **Cron**: hourly at a minimum by default — every trigger that touches Postgres wakes a deployed
+  Neon compute, so a sub-hourly cron (a minute field of `*`, a step, a list or a range) keeps it
+  awake. `pnpm plugin check` warns on a plugin's (a released plugin cannot reschedule
+  retroactively); an app domain's fails the config test (`units.test.ts`), as its plain cron tasks
+  do. `plugin upgrade` and `plugin remove` take the crons a plugin stops declaring out of both
+  tomls, keeping any expression another installed plugin, an app domain's source, or the kit
+  (`KIT_CRONS`) still declares — provisioning only ever adds them.
+  `scheduled.ts` looks up the task by expression. `0 4 * * *` prunes; `16 * * * *`
   (hourly, so an idle Neon compute can suspend between sweeps) runs `sweepLostRuns` — up to 100
   active runs untouched for 10 minutes, oldest first, each
   through `sweepRun`: a `queued` row that never got its instance gets one, `queued`/`running`
@@ -2296,7 +2303,8 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   declares it (`revertCoreEditsKeeping`). A plugin whose recorded `repo` cannot be reached (an
   app's own in-tree plugin) makes `upgrade` stop with exit 3 before any clone, saying it lives only
   in this app. Never a hand edit. Crons go in `plugin.json` `crons`, written into both tomls by
-  `pnpm provision cloudflare <env>`.
+  `pnpm provision cloudflare <env>`; a cron a release stops declaring comes out of both on
+  `upgrade` (and every one of the plugin's on `remove`) unless another unit or the kit declares it.
 - **Namespacing**: the id is `^[a-z][a-z0-9-]*$` (never a reserved barrel or host directory name —
   `api` included — nor `core`, `kit` or `app`, nor the id of one of the app's domains, §20) and
   namespaces jobs (`<id>.x`), query keys
@@ -3125,7 +3133,8 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   three are read from SOURCE by the boundary check, so they are literals. A domain may not declare
   `loginMethods`, `ssoPolicy`, `publicSites`, `apiPrefixes`, `agentTools`, `uploadPaths` or
   `uploadLimits` — identity and public hosts are plugin capabilities, and a new `/api` prefix needs a
-  manifest to provision. A domain's cron must be an expression both tomls already trigger.
+  manifest to provision. A domain's cron must be an expression both tomls already trigger, and
+  fire at most hourly (a single minute value).
 - **Ids**: `^[a-z][a-z0-9-]*$`; `core`, `kit` and `app` are reserved for every unit, and a domain
   may not take the name of a kit module in a unit root (`api`, `ui`, `units`, …). A plugin and a
   domain never share an id.

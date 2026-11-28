@@ -1428,6 +1428,96 @@ export function pruneWorkerFirst(text, dropped) {
   }
 }
 
+// ---------------------------------------------------------------- crons
+
+/**
+ * The kit's own `[triggers] crons`: the nightly prune and the hourly agent-run sweep. No plugin
+ * upgrade or removal takes one out of a toml, whatever a plugin manifest once declared.
+ * `tests/kit-only/cron-rules.test.ts` keeps it equal to the kit's tomls.
+ */
+export const KIT_CRONS = Object.freeze(['0 4 * * *', '16 * * * *'])
+
+/** The expressions a manifest's `crons` declare (a string, or `{ cron }`). */
+export const manifestCrons = m =>
+  (Array.isArray(m?.crons) ? m.crons : [])
+    .map(c => (typeof c === 'object' && c !== null ? c.cron : c))
+    .filter(c => typeof c === 'string')
+    .map(c => c.trim())
+
+/**
+ * Does a five-field cron fire more often than once an hour? Only a minute field that is ONE value
+ * (`17`) fires once an hour or less; `*`, a step (`*\/15`), a list (`0,30`) or a range (`0-5`)
+ * fires several times. Sub-hourly is the costly case: every trigger that touches Postgres wakes
+ * the Neon compute, and one every 15 minutes means it never suspends.
+ */
+export function isSubHourlyCron(expression) {
+  const minute = String(expression ?? '')
+    .trim()
+    .split(/\s+/)[0]
+  const n = /^\d{1,2}$/.test(minute) ? Number(minute) : Number.NaN
+  return !(n >= 0 && n <= 59)
+}
+
+/** The sentence and the fix for one sub-hourly cron a unit declares, or null. */
+export function subHourlyCronProblem(expression) {
+  if (!isSubHourlyCron(expression)) return null
+  return {
+    problem: `declares cron "${expression}", which fires more often than hourly — each trigger that touches Postgres wakes the database compute, so a deployed Neon one never suspends`,
+    fix: 'run it hourly at a fixed minute ("17 * * * *") or less often; if it truly must run more often, say why in the unit\'s README',
+  }
+}
+
+/**
+ * The crons a plugin release stopped declaring that no one else still needs: what `before`
+ * declared and `after` does not (`after` null = the plugin is being removed), less any expression
+ * another installed unit declares (`others`: their manifests), the kit owns, or `protectedCrons`
+ * names (the kit's toml at its release, an app domain's expressions). A shared expression stays
+ * while anybody still runs a task on it.
+ */
+export function droppedCrons(before, after, { others = [], protectedCrons = [] } = {}) {
+  const keep = new Set([
+    ...manifestCrons(after),
+    ...others.flatMap(manifestCrons),
+    ...KIT_CRONS,
+    ...protectedCrons,
+  ])
+  return [...new Set(manifestCrons(before))].filter(c => !keep.has(c))
+}
+
+/**
+ * `[triggers] crons` without the entries in `dropped`, every other line (comments, the kit's own
+ * entries and their notes) exactly as it was. Returns the text and the expressions removed; a toml
+ * with no such array is unchanged. Applied to both tomls, the two stay identical.
+ */
+export function pruneCrons(text, dropped) {
+  const extent = tomlArrayExtent(text, 'crons')
+  if (!extent || dropped.length === 0) return { text, removed: [] }
+  const body = text.slice(extent.start, extent.end)
+  const removed = []
+  let next
+  if (!body.includes('\n')) {
+    const items = [...body.matchAll(/"([^"]*)"/g)].map(m => m[1])
+    const kept = items.filter(v => {
+      if (!dropped.includes(v)) return true
+      removed.push(v)
+      return false
+    })
+    next = `crons = [${kept.map(v => `"${v}"`).join(', ')}]`
+  } else {
+    next = body
+      .split('\n')
+      .filter(line => {
+        const m = /^\s*"([^"]*)"\s*,?\s*(#[^\n]*)?$/.exec(line)
+        if (!m || !dropped.includes(m[1])) return true
+        removed.push(m[1])
+        return false
+      })
+      .join('\n')
+  }
+  if (removed.length === 0) return { text, removed }
+  return { text: text.slice(0, extent.start) + next + text.slice(extent.end), removed }
+}
+
 /**
  * `revertWorkerFirstAll`, marked for `provision cloudflare` when the restored list lacks patterns
  * `prefixes` need — it predates every prefix provisioned while `/*` was in force.

@@ -95,6 +95,7 @@ import {
   deprecatedServerMembers,
   describeClash,
   describeClaudeHook,
+  droppedCrons,
   egressProblems,
   eventClashes,
   floorOf,
@@ -106,6 +107,7 @@ import {
   isVendored,
   jsonKeyLine,
   licenceTerms,
+  manifestCrons,
   manifestPathProblems,
   missingDependencies,
   missingWorkerFirstPatterns,
@@ -129,6 +131,7 @@ import {
   pluginPlatformProblems,
   pluginRoots,
   pluginSkillDirs,
+  pruneCrons,
   pruneWorkerFirst,
   removeBarrelLine,
   removeSteps,
@@ -151,8 +154,10 @@ import {
   skillFileProblems,
   skillTarget,
   stringConstants,
+  subHourlyCronProblem,
   surfaceDirectories,
   tableClashes,
+  tomlArrayExtent,
   toolProblems,
   undeclaredManifestEvents,
   undeclaredSkillDirs,
@@ -164,7 +169,7 @@ import {
 import { applyReplacements, deriveNames, isBinary, isLicenceFile } from './lib/rename-lib.mjs'
 import { containedPath, writePathProblem } from './lib/repo-paths.mjs'
 import { missingFrom, readLedger, usesOf } from './lib/surface.mjs'
-import { incomingPluginFindings, unitFindings } from './lib/units.mjs'
+import { incomingPluginFindings, readUnits, unitFindings } from './lib/units.mjs'
 import {
   compareVersions,
   countLines,
@@ -435,6 +440,46 @@ function restoreWranglerTomls(prefixes) {
     return restored.text
   })
   return { routed, lost: [...lost] }
+}
+
+/**
+ * Cron expressions no plugin upgrade or removal may take out of the tomls besides the kit's own
+ * (`KIT_CRONS`) and other plugins' (their manifests): those the kit's toml carries at the release
+ * this host records, and any of `candidates` an app domain's source names — a domain has no
+ * manifest, its expression is a key of its `scheduledTasks`, so a quoted literal is the record.
+ */
+function protectedCrons(host, candidates) {
+  const kept = new Set()
+  const kitToml = kitFileText(host, 'apps/web/wrangler.toml')
+  if (kitToml) for (const c of tomlCrons(kitToml)) kept.add(c)
+  if (candidates.length === 0) return [...kept]
+  let domains = []
+  try {
+    domains = readUnits(REPO_ROOT, { manifest: host.manifest }).filter(u => u.kind === 'domain')
+  } catch {
+    // No unit lists here: no domain can hold a cron either.
+  }
+  for (const file of domains.flatMap(d => d.files)) {
+    if (!existsSync(abs(file))) continue
+    const text = readFileSync(abs(file), 'utf8')
+    for (const c of candidates) if (text.includes(`'${c}'`) || text.includes(`"${c}"`)) kept.add(c)
+  }
+  return [...kept]
+}
+
+/** The expressions of a toml's `[triggers] crons`. */
+function tomlCrons(text) {
+  const extent = tomlArrayExtent(text, 'crons')
+  if (!extent) return []
+  const body = text.slice(extent.start, extent.end).replace(/#[^\n]*/g, '')
+  return [...body.matchAll(/"([^"]*)"/g)].map(x => x[1])
+}
+
+/** The crons a plugin stops declaring, net of everything that still needs them. */
+function cronsToDrop(host, before, after, others) {
+  const candidates = droppedCrons(before, after, { others })
+  if (candidates.length === 0) return []
+  return droppedCrons(before, after, { others, protectedCrons: protectedCrons(host, candidates) })
 }
 
 function writeWranglerTomls(routed) {
@@ -1575,6 +1620,15 @@ function cmdUpgrade(args, host) {
       })
     : { changes: [], install: {}, remove: {}, clashes: [] }
 
+  // Crons this release stops declaring that nothing else in the app still runs.
+  const staleCrons = targetManifest
+    ? cronsToDrop(
+        host,
+        { crons: [...manifestCrons(installedManifest), ...manifestCrons(fromManifest)] },
+        targetManifest,
+        others
+      )
+    : []
   const planDoc = {
     id,
     from: m.commitOf(from),
@@ -1587,6 +1641,7 @@ function cmdUpgrade(args, host) {
     warnings,
     dependencies: deps.changes,
     dependencyClashes: deps.clashes,
+    cronsRemoved: staleCrons,
   }
   artifacts.write('plan.json', `${JSON.stringify(planDoc, null, 2)}\n`)
   if (args.json) out(JSON.stringify(planDoc, null, 2))
@@ -1633,6 +1688,13 @@ function cmdUpgrade(args, host) {
     )
   }
   say(...renderClaudeSettingsChange(settings, 'Claude Code hooks replaced'))
+  if (staleCrons.length > 0) {
+    say(
+      '',
+      'Crons removed from both tomls (this release no longer declares them, and nothing else does):',
+      ...staleCrons.map(c => `  "${c}"`)
+    )
+  }
   say('', ...renderDependencyDelta(deps))
   // Two sources for one question: a release may raise its floor in a NOTE, or simply by changing
   // the manifest — and the manifest's is the one that ends up recorded on the surface, so checking
@@ -1819,6 +1881,21 @@ function cmdUpgrade(args, host) {
     )
   }
 
+  // Crons the installed release declared and the target does not come out of `[triggers] crons`
+  // in both tomls, or a copy keeps firing the old schedule beside the new one (connectors went
+  // "*/15 * * * *" → "17 * * * *" and copies ran both). Provisioning only ever adds crons. Read
+  // from both the anchor and the release at `from`: on `--continue` the anchor is already new.
+  const prunedCrons = new Set()
+  if (staleCrons.length > 0) {
+    writeWranglerTomls(
+      transformWranglerTomls(text => {
+        const pruned = pruneCrons(text, staleCrons)
+        for (const c of pruned.removed) prunedCrons.add(c)
+        return pruned.text
+      })
+    )
+  }
+
   // What this upgrade wrote, in the host's layout: translation lengthens names (an app slug longer
   // than the kit's pushes a line past the column limit, or reorders imports), so an upgrade that
   // skipped this failed the copy's `pnpm lint` on files nobody had touched. A file with a reject
@@ -1855,6 +1932,12 @@ function cmdUpgrade(args, host) {
       ? [
           `✔ run_worker_first: removed ${[...prunedPatterns].join(', ')} from both tomls — ` +
             'API prefixes this release no longer declares',
+        ]
+      : []),
+    ...(prunedCrons.size > 0
+      ? [
+          `✔ [triggers] crons: removed ${[...prunedCrons].map(c => `"${c}"`).join(', ')} from both tomls — ` +
+            'crons this release no longer declares',
         ]
       : []),
     ...(installs + removals > 0
@@ -2062,6 +2145,15 @@ function cmdRemove(args, host) {
   const { routed, lost: lostPatterns } = restoreRouting
     ? restoreWranglerTomls(remainingPrefixes)
     : { routed: transformWranglerTomls(t => settleReprovision(t, remainingPrefixes)), lost: [] }
+  // The plugin's crons go with it, unless another unit, an app domain or the kit still runs a task
+  // on the same expression (two plugins may share "17 * * * *"). Both tomls, so they stay equal.
+  const staleCrons = cronsToDrop(host, anchorManifest, null, remaining)
+  const cronsRemoved = new Set()
+  const tomls = routed.map(([file, text]) => {
+    const pruned = pruneCrons(text, staleCrons)
+    for (const c of pruned.removed) cronsRemoved.add(c)
+    return [file, pruned.text]
+  })
 
   const say = (...lines) => {
     if (!args.json) out(...lines)
@@ -2084,6 +2176,9 @@ function cmdRemove(args, host) {
     ...barrels.map(k => `  ${BARRELS[k].file}  —  ${barrelLines(k, id).join('  +  ')}`),
     ...(barrels.length === 0 ? ['  (none)'] : []),
     ...renderClaudeSettingsChange(settings, 'Claude Code hooks removed'),
+    ...(cronsRemoved.size > 0
+      ? ['', 'Crons removed from both tomls', ...[...cronsRemoved].map(c => `  "${c}"`)]
+      : []),
     ...(hostFilesLeft.length > 0
       ? [
           '',
@@ -2114,6 +2209,7 @@ function cmdRemove(args, host) {
           plugin: { id, version: surface.source?.version ?? null },
           deletes: { directories, barrels: barrels.map(k => BARRELS[k].file), tables },
           claudeHooks: { file: CLAUDE_SETTINGS_FILE, removed: settings.removed },
+          cronsRemoved: [...cronsRemoved],
           hostFilesLeft,
           appOwned: appOwnedEdits,
           steps,
@@ -2157,7 +2253,7 @@ function cmdRemove(args, host) {
       keptEdits.push(`${file}: ${line}`)
     }
   }
-  writeWranglerTomls(routed)
+  writeWranglerTomls(tomls)
   writeClaudeSettings(settings)
   const dropped = dropSurface(host, id)
   say(
@@ -2169,6 +2265,11 @@ function cmdRemove(args, host) {
       : []),
     ...keptEdits.map(k => `  kept (the kit or another plugin owns it): ${k}`),
     ...(restoreRouting ? ['✔ run_worker_first and not_found_handling restored in both tomls'] : []),
+    ...(cronsRemoved.size > 0
+      ? [
+          `✔ [triggers] crons: removed ${[...cronsRemoved].map(c => `"${c}"`).join(', ')} from both tomls`,
+        ]
+      : []),
     ...(settings.changed
       ? [`✔ ${settings.removed.length} Claude Code hook(s) removed from ${CLAUDE_SETTINGS_FILE}`]
       : []),
@@ -2486,6 +2587,18 @@ function cmdCheck(args, host) {
         problem: p.problem,
         fix: p.fix,
       })
+    }
+    // Hourly at a minimum by default: a warning, not a failure — a released plugin cannot change
+    // its schedule retroactively, and a few genuinely need one. An app's own domain is held to it
+    // strictly (`tests/config/units.test.ts`), the way #244 treated cron tasks.
+    for (const expression of manifestCrons(anchor)) {
+      const sub = subHourlyCronProblem(expression)
+      if (sub)
+        add('warn', `${id}:cron:${expression}`, {
+          file: s.anchor,
+          line: jsonKeyLine(anchorSource, 'crons'),
+          ...sub,
+        })
     }
 
     const authoredHere = host.isKit && host.sidecarIds.includes(id)
