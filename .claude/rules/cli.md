@@ -60,7 +60,10 @@ or `--batch x.jsonl` (one run per line, sent to `POST /api/agents/runs/batch` in
 `AGENT_RUN_BATCH_MAX`; every line that did not start is reported by number and the command exits 1
 AFTER the rest have started), and `agents runs list [--batch <id>] [--parent <runId>] [--since <date>]
 [--agent-version <n>] [--domain <id>]` (children are left out unless `--parent`; `--domain` is the
-unit that owns the agent). `agents inspect <runId>` prints `GET /runs/:id/timeline`
+unit that owns the agent). `agents list` also shows each agent's unit and `maxAutonomy`;
+`agents inventory` (admin+) prints `GET /api/agents/inventory` (`unitInventoryResponseSchema`):
+a row per agent and tool with its tier, then chat's and the agents' sets with the trifecta.
+`agents inspect <runId>` prints `GET /runs/:id/timeline`
 (`agentRunTimelineSchema`): versions, the run's unit when it is not `core`, spend vs budget,
 children, every record by time.
 

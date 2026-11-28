@@ -3753,6 +3753,55 @@ export function egressProblems(report, declarations = [], builders = []) {
   return out
 }
 
+/**
+ * The governance warnings `plugin check` raises from the value check's `governance` findings
+ * (`apps/web/src/api/services/agents/inventory.ts`, `governanceFindings`):
+ *
+ * - `<unit>:trifecta` — the unit's tools, or chat's or the agents' whole set through one of its
+ *   egress tools, hold organisation content (`readsContent`, absent = true) and egress that runs
+ *   without `requiresApproval: true`. A tool that reads a web page and sends a request is both;
+ * - `<unit>:autonomy:<agent>` — the agent asserts `maxAutonomy` below the tier of the tools it is
+ *   offered; its run is refused if a loop really hands them to the model.
+ *
+ * Always `warn` in this release: published plugins that fetch the web break the first, and the
+ * second can only be proved at run time. A finding for `chat` / `agents` with no owning unit is
+ * reported under that name.
+ */
+export function governanceProblems(report) {
+  const out = []
+  const fileOf = f =>
+    f.unitKind === 'core'
+      ? 'apps/web/src/api/services/agents/tools/index.ts'
+      : f.unitKind === 'domain'
+        ? `apps/web/src/${f.unit}/`
+        : `apps/web/src/plugins/${f.unit}/`
+  for (const f of report?.governance ?? []) {
+    if (f.kind === 'trifecta') {
+      out.push({
+        severity: 'warn',
+        id: `${f.unit}:trifecta`,
+        file: fileOf(f),
+        problem: f.message,
+        fix:
+          'set `requiresApproval: true` on the egress tool (chat then drops it; agents ask a ' +
+          'person first), or answer `readsContent: false` / `egress: false` where the handler ' +
+          'really returns no organisation text / sends nothing out (.claude/rules/tools.md)',
+      })
+    } else if (f.kind === 'autonomy') {
+      out.push({
+        severity: 'warn',
+        id: `${f.unit}:autonomy:${f.agent}`,
+        file: fileOf(f),
+        problem: f.message,
+        fix:
+          'hand the loop only the tools it needs, gate the write or egress tools with ' +
+          '`requiresApproval: true`, or raise `maxAutonomy`',
+      })
+    }
+  }
+  return out
+}
+
 /** The request-body readers that take a form: Hono's `c.req.parseBody()`, `Request.formData()`. */
 const FORM_BODY_READERS = new Set(['parseBody', 'formData'])
 /** What lifts the host's 1 MB body cap for a plugin: the upload seams and a public body limit. */

@@ -69,7 +69,11 @@ function scoped<Input>(base: BaseAgentContext<Input>, prefix: string): BaseAgent
     // No checkpoint in a scope — but a journal, so a tool loop inside one is served its recorded
     // turns and results on a retry instead of starting again from the seed at full price.
     checkpoint: { load: async () => null, save: async () => {} },
-    journal: { open: key => base.journal.open(k(key)) },
+    journal: {
+      open: key => base.journal.open(k(key)),
+      // A loop inside a scope is still this agent's: its tools are judged like any other.
+      ...(base.journal.admit && { admit: base.journal.admit }),
+    },
   }
 }
 

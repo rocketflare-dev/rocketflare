@@ -19,7 +19,7 @@
  * (`update AgentRun` plus the agent's `approvers` policy; a compare-and-set on `pending` is
  * what makes one 200 and one 409 `interrupt_not_pending` true when two people answer at once),
  * `POST /runs/:id/steering` adds a note to a live run, and `GET /api/agents/interrupts` is the
- * tenant-wide inbox. Members see, cancel and steer their OWN runs; admin+ (`isAdminLevel`) every
+ * tenant-wide inbox, and `GET /api/agents/inventory` (admin+) the unit inventory. Members see, cancel and steer their OWN runs; admin+ (`isAdminLevel`) every
  * run in the tenant, and an admin of one unit through a domain grant every run of that unit's
  * agents (`services/agents/visibility.ts`). Every query carries the tenant predicate from the auth context.
  */
@@ -39,6 +39,7 @@ import {
   isRunActive,
 } from '@rocketflare/shared/ai/agents'
 import type { AgentRunAguiResponse } from '@rocketflare/shared/ai/agui'
+import type { UnitInventoryResponse } from '@rocketflare/shared/ai/governance'
 import type { AgentApprovers, InterruptInboxItem } from '@rocketflare/shared/ai/interrupts'
 import {
   createSteeringNoteRequestSchema,
@@ -77,6 +78,7 @@ import {
   resolveInterrupt,
   toAgentRunInterrupt,
 } from '../services/agents/interrupts'
+import { buildInventory, inventoryToolContext } from '../services/agents/inventory'
 import { AGENTS, isAgentKey, listAgentInfo, unitOfAgent } from '../services/agents/registry'
 import { streamRunAgui } from '../services/agents/run-stream'
 import {
@@ -212,6 +214,23 @@ function assertMayStart(auth: AuthContext, agentKey: string): void {
   const unitId = unitOfAgent(agentKey)
   if (!mayOpenUnit(auth, unitId)) throw new DomainUnavailableError(unitId)
 }
+
+// ---- GET /api/agents/inventory --------------------------------------------------------------------
+
+/**
+ * The unit inventory (`services/agents/inventory.ts`): every unit's tools, agents, crons, events
+ * and data flows, each set's computed autonomy tier and the trifecta. Code, not tenant data — but
+ * built with this organisation's database so a builder that reads its settings answers, and
+ * admin+ only (Settings → Domains): it names every tool and what it can reach.
+ */
+agentsRouter.get('/inventory', async c => {
+  const { db, tenantId, user, cfg } = withAuthAndDb(c)
+  guardPermission(c, 'manage', 'Group')
+  const body: UnitInventoryResponse = await buildInventory({
+    ctx: inventoryToolContext({ db, cfg, env: c.env, tenantId, userId: user.id }),
+  })
+  return c.json(body)
+})
 
 // ---- GET /api/agents/bindable?event= ------------------------------------------------------------
 

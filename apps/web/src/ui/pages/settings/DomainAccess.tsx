@@ -6,6 +6,8 @@
  * - **Overview** (no `unit`): the data-flow diagram (`DomainFlows`, readers first, an arrow per
  *   `dependsOn`) and a short summary — which units are off, which have grants, which have a
  *   lowered budget. Selecting a chip in the diagram opens that unit.
+ * - **Agents and tools** (`view=inventory`): the unit inventory (`UnitInventory.tsx`) — every
+ *   unit's agents and tools, their computed autonomy tier, egress and the trifecta.
  * - **One unit**: its organisation-wide controls, its data flows in words, the groups granted a
  *   role inside it, and its budget.
  *
@@ -61,8 +63,9 @@ import {
 } from '@/ui/hooks/useDomainGrants'
 import { useGroups } from '@/ui/hooks/useGroups'
 import { DomainFlows } from './DomainFlows'
-import { DomainNav, type UnitMarkers, useUnitHref } from './DomainNav'
+import { DomainNav, INVENTORY_VIEW, type UnitMarkers, useUnitHref } from './DomainNav'
 import { settingsTabPath } from './tabs'
+import { InventoryView, UnitInventorySection } from './UnitInventory'
 
 const ROLE_LABELS: Record<DomainGrantRole, string> = { member: 'Member', admin: 'Admin' }
 const ACCESS_LABELS: Record<DomainAccess, string> = {
@@ -111,7 +114,8 @@ export default function DomainAccessSettings() {
   const navigate = useNavigate()
   const href = useUnitHref()
   const [traced, setTraced] = useState<string | null>(null)
-  const selected = params.get('unit')
+  const inventoryShown = params.get('view') === INVENTORY_VIEW
+  const selected = inventoryShown ? null : params.get('unit')
   // A selection made from inside the view (a diagram chip, a unit named in a flow) unmounts the
   // control that made it; focus then moves to the new view rather than falling to the page.
   // `undefined` = no such selection pending; `null` = the overview.
@@ -140,12 +144,19 @@ export default function DomainAccessSettings() {
   const allGroups = groups.data?.items ?? []
 
   if (units.length === 0) {
+    // The built-in agents and tools still have an inventory with no unit installed.
+    if (inventoryShown) return <InventoryView />
     return (
       <SectionPanel>
         <EmptyState
           icon={PuzzlePieceIcon}
           message="No domains or plugins installed"
           description="Once the app has a domain or a plugin, you can give groups a role inside it here."
+          action={
+            <Link className="btn btn-sm" to={href({ view: INVENTORY_VIEW })}>
+              Agents and tools
+            </Link>
+          }
         />
       </SectionPanel>
     )
@@ -163,9 +174,17 @@ export default function DomainAccessSettings() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
-      <DomainNav units={units} selected={selected} markers={markers} traced={traced} />
+      <DomainNav
+        units={units}
+        selected={selected}
+        markers={markers}
+        traced={traced}
+        inventory={inventoryShown}
+      />
       <div id={VIEW_ID} tabIndex={-1} className="min-w-0 space-y-4 focus:outline-none">
-        {selected === null ? (
+        {inventoryShown ? (
+          <InventoryView />
+        ) : selected === null ? (
           <Overview
             units={units}
             offUnits={offUnits}
@@ -375,6 +394,7 @@ function UnitView({
           />
         </div>
         {budget && <BudgetForm key={budgetFormKey(budget)} unitId={unit.id} target={budget} />}
+        <UnitInventorySection unitId={unit.id} />
       </section>
     </SectionPanel>
   )

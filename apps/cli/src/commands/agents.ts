@@ -19,6 +19,7 @@ import {
   createAgentRunBatchResponseSchema,
   createAgentRunResponseSchema,
 } from '@rocketflare/shared/ai/agents'
+import { unitInventoryResponseSchema } from '@rocketflare/shared/ai/governance'
 import { paginatedResponse } from '@rocketflare/shared/pagination'
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
@@ -35,13 +36,86 @@ export async function runAgentsList(ctx: CommandContext): Promise<void> {
     renderTable(data.items, [
       { header: 'Key', value: a => a.key },
       { header: 'Title', value: a => a.title },
+      { header: 'Unit', value: a => a.unit ?? 'core' },
       {
         header: 'Batch',
         value: a => (a.exclusive ? 'no — exclusive' : 'yes'),
         style: (text, a) => (a.exclusive ? chalk.dim(text) : text),
       },
+      { header: 'Max autonomy', value: a => a.maxAutonomy ?? '—' },
     ])
   )
+}
+
+/**
+ * `agents inventory` (admin+): every unit's agents and tools, the autonomy tier each computes
+ * to, `maxAutonomy`, egress and the trifecta (`GET /api/agents/inventory`). The table is one row
+ * per agent and per tool; `--json` is the whole response.
+ */
+export async function runAgentsInventory(ctx: CommandContext): Promise<void> {
+  const { data, raw } = await requireClient(ctx).request('GET', '/api/agents/inventory', {
+    schema: unitInventoryResponseSchema,
+  })
+  ctx.out.data(raw, () => {
+    const rows = data.units.flatMap(u => [
+      ...u.agents.map(a => ({
+        unit: u.id,
+        what: 'agent',
+        name: a.key,
+        tier: a.offeredTier,
+        detail: [
+          a.maxAutonomy ? `max ${a.maxAutonomy}` : null,
+          a.mayExceed ? 'may exceed' : null,
+          a.triggers.length ? `on ${a.triggers.join(', ')}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        flagged: a.mayExceed,
+      })),
+      ...u.tools.map(t => ({
+        unit: u.id,
+        what: 'tool',
+        name: t.name,
+        tier:
+          t.writes || t.egress !== false
+            ? t.approval === 'always'
+              ? 'approve'
+              : 'act'
+            : 'suggest',
+        detail: [
+          t.egress === null ? 'egress unanswered' : t.egress ? 'egress' : null,
+          t.writes ? 'writes' : null,
+          t.readsContent ? 'reads content' : null,
+          t.approval !== 'none' ? `approval: ${t.approval}` : null,
+          t.surfaces.join('/'),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        flagged: u.assessment.trifecta.egress.includes(t.name) && u.assessment.trifecta.violated,
+      })),
+    ])
+    const table = renderTable(rows, [
+      { header: 'Unit', value: r => r.unit },
+      { header: 'Kind', value: r => r.what },
+      { header: 'Name', value: r => r.name },
+      { header: 'Tier', value: r => r.tier },
+      {
+        header: 'Detail',
+        value: r => r.detail,
+        style: (text, r) => (r.flagged ? chalk.yellow(text) : text),
+      },
+    ])
+    const surfaces = (['chat', 'agents'] as const).map(name => {
+      const a = data.surfaces[name]
+      const trifecta = a.trifecta.violated
+        ? chalk.yellow(`trifecta: ${a.trifecta.egress.join(', ')} with organisation content`)
+        : 'no trifecta'
+      return `${name}: tier ${a.tier}, ${trifecta}`
+    })
+    return `${table}\n\n${surfaces.join('\n')}\n(the trifecta ${
+      data.trifectaEnforcement === 'warn' ? 'is warned about' : 'refuses the run'
+    }; MCP is not judged — the client runs its own loop)`
+  })
 }
 
 export interface AgentsRunOptions {

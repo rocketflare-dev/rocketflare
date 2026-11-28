@@ -1,0 +1,239 @@
+/**
+ * The unit inventory: for the kit's core, each installed plugin and each app domain, the tools it
+ * contributes (with `egress`, `readsContent`, approval and surfaces), its agents (with the tier of
+ * the tools they are offered and any `maxAutonomy`), its crons, the events it emits and handles,
+ * its `dependsOn` data flows and where it is reached from outside the app shell — and every set
+ * judged by the autonomy tier and the trifecta (`tools/governance.ts`).
+ *
+ * Nothing is declared for it: it is read off the same evaluated unit list every registry reads
+ * (`units/server.ts`) and the tools each builder RETURNS. Two readers, one builder:
+ * `GET /api/agents/inventory` (Settings → Domains → Agents and tools, `rocketflare agents
+ * inventory`) builds it with the admin's own database and every flag on; the gate
+ * (`tests/config/tool-governance.test.ts`, `pnpm plugin check` through `scripts/tool-egress.ts`)
+ * builds it with the no-database stub context the egress check uses.
+ */
+
+import type {
+  InventoryAgent,
+  InventorySurface,
+  InventoryTool,
+  InventoryUnit,
+  ToolSetAssessment,
+  UnitInventoryResponse,
+} from '@rocketflare/shared/ai/governance'
+import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
+import { FEATURE_KEYS } from '@rocketflare/shared/features'
+import type { ServerUnit } from '../../../plugins/types'
+import { serverUnits } from '../../../units/server'
+import { TOOL_SURFACES, type Tool } from '../ai/agent-loop'
+import { AGENTS, type AnyAgentDefinition, unitOfAgent } from './registry'
+import type { AgentToolContext } from './tools'
+import { buildUnitTools, installedToolUnits, stubToolContext } from './tools/egress'
+import {
+  approvedAlways,
+  assessToolSet,
+  surfaceToolSet,
+  TRIFECTA_ENFORCEMENT,
+} from './tools/governance'
+import { hasApprovalGate } from './tools/surfaces'
+
+/** One tool's facts as the inventory lists them. */
+export function inventoryTool(tool: Tool): InventoryTool {
+  return {
+    name: tool.name,
+    writes: tool.sideEffects === true,
+    egress: typeof tool.egress === 'boolean' ? tool.egress : null,
+    readsContent: tool.readsContent !== false,
+    approval: approvedAlways(tool) ? 'always' : hasApprovalGate(tool) ? 'conditional' : 'none',
+    surfaces: TOOL_SURFACES.filter(s => surfaceToolSet([tool], s).length > 0) as InventorySurface[],
+  }
+}
+
+/** One agent against the tools it is offered (`ctx.tools`: every unit's agents-surface tools). */
+export function inventoryAgent(
+  agent: AnyAgentDefinition,
+  offered: readonly Tool[]
+): InventoryAgent {
+  const max = agent.meta.maxAutonomy
+  const a = assessToolSet(offered, max ? { maxAutonomy: max } : {})
+  return {
+    key: agent.meta.key,
+    title: agent.meta.title,
+    ...(max && { maxAutonomy: max }),
+    offeredTier: a.tier,
+    mayExceed: a.autonomyExceeded,
+    triggers: [...new Set((agent.triggers ?? []).map(t => String(t.event)))],
+  }
+}
+
+/** Where a unit is reached from outside the app shell. */
+function unitSurfaces(unit: ServerUnit | null, tools: readonly Tool[]): string[] {
+  const out: string[] = []
+  if (unit?.mounts?.length) out.push('api')
+  if (unit?.publicMounts?.length) out.push('public')
+  if (unit?.publicSites) out.push('sites')
+  if (unit?.emailHandlers?.length) out.push('email')
+  if (surfaceToolSet(tools as Tool[], 'mcp').length > 0) out.push('mcp')
+  return out
+}
+
+export interface InventoryOptions {
+  /** The context every builder is called with. Default: the gate's stub (no database). */
+  ctx?: AgentToolContext
+  /** The units to read. Default: every installed one. */
+  units?: readonly ServerUnit[]
+  /** The agents to list, by key. Default: the registry. */
+  agents?: Readonly<Record<string, AnyAgentDefinition>>
+}
+
+/** The whole inventory, every set judged. */
+export async function buildInventory(
+  options: InventoryOptions = {}
+): Promise<UnitInventoryResponse> {
+  const units = options.units ?? serverUnits
+  const agents = options.agents ?? AGENTS
+  const built = await buildUnitTools(installedToolUnits(units), options.ctx ?? stubToolContext())
+  const byUnit = new Map(built.map(b => [b.unit.id, b]))
+  const all = built.flatMap(b => b.tools ?? [])
+  const offered = surfaceToolSet(all, 'agents')
+  const agentsOf = (id: string) =>
+    Object.values(agents)
+      .filter(a => unitOfAgent(a.meta.key) === id)
+      .map(a => inventoryAgent(a, offered))
+  const readBy = (id: string) => units.filter(u => (u.dependsOn ?? []).includes(id)).map(u => u.id)
+
+  const entry = (
+    id: string,
+    kind: InventoryUnit['kind'],
+    unit: ServerUnit | null
+  ): InventoryUnit => {
+    const b = byUnit.get(id)
+    const tools = b?.tools ?? []
+    return {
+      id,
+      kind,
+      dependsOn: [...(unit?.dependsOn ?? [])],
+      readBy: readBy(id),
+      tools: tools.map(inventoryTool),
+      agents: agentsOf(id),
+      crons: Object.entries(unit?.scheduledTasks ?? {}).flatMap(([cron, tasks]) =>
+        tasks.map(task => ({ cron, task: task.name }))
+      ),
+      events: {
+        emits: Object.keys(unit?.shared.events ?? {}),
+        handles: [...new Set((unit?.eventHandlers ?? []).map(h => String(h.event)))],
+      },
+      surfaces: unitSurfaces(unit, tools),
+      assessment: assessToolSet(tools),
+      unreadable: b?.error ?? null,
+    }
+  }
+
+  return {
+    units: [
+      entry(CORE_UNIT_ID, 'core', null),
+      ...units.map(u => entry(u.id, u.kind === 'domain' ? 'domain' : 'plugin', u)),
+    ],
+    surfaces: {
+      chat: assessToolSet(surfaceToolSet(all, 'chat')),
+      agents: assessToolSet(offered),
+    },
+    trifectaEnforcement: TRIFECTA_ENFORCEMENT,
+  }
+}
+
+/**
+ * The context the inventory route builds with: the admin's own database, configuration and
+ * bindings, so a builder that reads its settings row answers, but every flag on and every
+ * permission granted, so each returns the most it ever would. The tools are built, never run.
+ */
+export function inventoryToolContext(
+  base: Pick<AgentToolContext, 'db' | 'cfg' | 'env'> & {
+    tenantId: string
+    userId: string
+  }
+): AgentToolContext {
+  return {
+    db: base.db,
+    cfg: base.cfg,
+    env: base.env,
+    scope: { tenantId: base.tenantId, userId: base.userId, groupIds: [], bypass: true },
+    can: () => true,
+    features: [...FEATURE_KEYS],
+    requesterUrls: new Set<string>(),
+    requester: { userId: base.userId, role: 'owner', isAdmin: true, groups: [] },
+  }
+}
+
+/** What the gate reports for one finding — a set that breaks the trifecta or an agent's ceiling. */
+export interface GovernanceFinding {
+  kind: 'trifecta' | 'autonomy'
+  /** The unit, or `chat` / `agents` for a surface's whole set. */
+  unit: string
+  unitKind?: InventoryUnit['kind']
+  /** The agent, for an `autonomy` finding. */
+  agent?: string
+  assessment?: ToolSetAssessment
+  message: string
+}
+
+/**
+ * The gate's findings over an inventory: every unit set and surface set that breaks the trifecta,
+ * and every agent whose `maxAutonomy` is below the tier of the tools it is offered. Both are
+ * warnings in this release (the published web plugins break the first; the second can only be
+ * proved at run time, where it is refused).
+ */
+export function governanceFindings(inventory: UnitInventoryResponse): GovernanceFinding[] {
+  const out: GovernanceFinding[] = []
+  const trifectaOf = (u: InventoryUnit) => {
+    const a = u.assessment
+    if (!a.trifecta.violated) return
+    out.push({
+      kind: 'trifecta',
+      unit: u.id,
+      unitKind: u.kind,
+      assessment: a,
+      message:
+        `${u.kind} ${u.id} holds organisation content (${a.trifecta.readers.join(', ')}) and egress that ` +
+        `runs without approval (${a.trifecta.egress.join(', ')}) in one tool set`,
+    })
+  }
+  for (const u of inventory.units) trifectaOf(u)
+  // Across units: chat's and the agents' sets join every unit's tools, so an egress tool meets
+  // the core knowledge tools there. Reported against the unit that owns the egress tool, once.
+  const owner = new Map(inventory.units.flatMap(u => u.tools.map(t => [t.name, u] as const)))
+  const reported = new Set(out.map(f => f.unit))
+  for (const [surface, a] of Object.entries(inventory.surfaces)) {
+    if (!a.trifecta.violated) continue
+    for (const tool of a.trifecta.egress) {
+      const u = owner.get(tool)
+      if (!u || reported.has(u.id)) continue
+      reported.add(u.id)
+      out.push({
+        kind: 'trifecta',
+        unit: u.id,
+        unitKind: u.kind,
+        assessment: a,
+        message:
+          `${u.kind} ${u.id}'s tool ${tool} sends data out without approval, and ${surface}'s ` +
+          `tool set also holds organisation content (${a.trifecta.readers.join(', ')})`,
+      })
+    }
+  }
+  for (const u of inventory.units) {
+    for (const a of u.agents) {
+      if (!a.mayExceed) continue
+      out.push({
+        kind: 'autonomy',
+        unit: u.id,
+        unitKind: u.kind,
+        agent: a.key,
+        message:
+          `the agent ${a.key} asserts maxAutonomy '${a.maxAutonomy}', but the tools it is ` +
+          `offered compute to '${a.offeredTier}': a loop that hands them all to the model is ` +
+          'refused at run time',
+      })
+    }
+  }
+  return out
+}

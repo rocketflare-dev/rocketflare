@@ -360,6 +360,8 @@ export function listAgentInfo(): AgentInfo[] {
     exclusive: a.meta.exclusive,
     approvers: a.meta.approvers ?? 'requester',
     ...(a.meta.policy ? { policy: a.meta.policy } : {}),
+    unit: unitOfAgent(a.meta.key),
+    ...(a.meta.maxAutonomy ? { maxAutonomy: a.meta.maxAutonomy } : {}),
     inputJsonSchema: toolInputSchema(a.meta.inputSchema),
   }))
   return agentInfoCache

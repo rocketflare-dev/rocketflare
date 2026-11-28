@@ -575,6 +575,12 @@ export interface ToolLoopJournal {
    * this is never called.
    */
   onEvent?: (event: ToolLoopEvent) => void | Promise<void>
+  /**
+   * The run's judgement of the tools this loop was handed, before its first model turn: the
+   * runtime computes their autonomy tier and the trifecta (`tools/governance.ts`), and throws to
+   * refuse a set above the agent's `maxAutonomy`. Absent (a replay, a test journal) = no check.
+   */
+  admit?: (tools: readonly Tool[], key: string) => void | Promise<void>
 }
 
 export interface ToolLoopRecord {
@@ -926,6 +932,8 @@ export async function runToolLoop(
   const toolNames = opts.tools.map(t => t.name)
   // Opened before anything else: a second loop under the same key in this attempt throws here,
   // before it could read — or overwrite — the first one's record.
+  // Judged before anything is recorded or sent: a refused set never reaches the model.
+  await opts.journal?.admit?.(opts.tools, opts.key ?? 'tool-loop')
   const record = opts.journal ? await opts.journal.open(opts.key ?? 'tool-loop') : null
   const systemHash = record ? await toolLoopSystemHash(opts.system) : ''
   // A resumed loop starts from the stored transcript, NOT the seed: replaying it would re-ask the

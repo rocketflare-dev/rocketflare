@@ -1,5 +1,6 @@
 /**
- * Settings → Domains: the sub-nav (Overview, domains, plugins, with state markers) and the one
+ * Settings → Domains: the sub-nav (Overview, Agents and tools, domains, plugins, with state
+ * markers) and the one
  * view it selects, kept in `?unit=` (links, back button, the narrow-screen select, a chip in the
  * diagram); each unit's grants by group (add, change role, remove), the data flows a unit
  * declares (`dependsOn`, shown both ways, linking to the other units), the empty states, and each
@@ -363,6 +364,7 @@ describe('Settings → Domains', () => {
       const links = await within(list).findAllByRole('link')
       expect(links.map(l => l.getAttribute('aria-label') ?? l.textContent)).toEqual([
         'Overview',
+        'Agents and tools',
         'example-hr, 1 group granted',
         'example-sales',
         'analytics, off',
@@ -416,7 +418,7 @@ describe('Settings → Domains', () => {
         within(select)
           .getAllByRole('option')
           .map(o => o.textContent)
-      ).toEqual(['Overview', 'example-hr', 'example-sales', 'analytics (off)'])
+      ).toEqual(['Overview', 'Agents and tools', 'example-hr', 'example-sales', 'analytics (off)'])
       expect(within(select).getByRole('group', { name: 'Plugins' })).toHaveTextContent('analytics')
       fireEvent.change(select, { target: { value: 'example-sales' } })
       expect(
@@ -538,5 +540,91 @@ describe('Settings → Domains', () => {
         ).toBe(true)
       )
     })
+  })
+})
+
+describe('Settings → Domains → Agents and tools', () => {
+  const assessment = (over: Record<string, unknown> = {}) => ({
+    tier: 'suggest',
+    autonomyExceeded: false,
+    raisedBy: [],
+    trifecta: { violated: false, readers: [], egress: [] },
+    tools: 1,
+    ...over,
+  })
+  const tool = (name: string, over: Record<string, unknown> = {}) => ({
+    name,
+    writes: false,
+    egress: false,
+    readsContent: true,
+    approval: 'none',
+    surfaces: ['chat', 'agents', 'mcp'],
+    ...over,
+  })
+  const inventoryUnit = (id: string, kind: string, over: Record<string, unknown> = {}) => ({
+    id,
+    kind,
+    dependsOn: [],
+    readBy: [],
+    tools: [],
+    agents: [],
+    crons: [],
+    events: { emits: [], handles: [] },
+    surfaces: [],
+    assessment: assessment(),
+    unreadable: null,
+    ...over,
+  })
+  const broken = assessment({
+    tier: 'act',
+    raisedBy: ['web_fetch'],
+    trifecta: { violated: true, readers: ['search_knowledge'], egress: ['web_fetch'] },
+  })
+  const INVENTORY = {
+    units: [
+      inventoryUnit('core', 'core', {
+        tools: [tool('search_knowledge')],
+        agents: [
+          {
+            key: 'fixture-agent',
+            title: 'Fixture agent',
+            offeredTier: 'act',
+            maxAutonomy: 'approve',
+            mayExceed: true,
+            triggers: [],
+          },
+        ],
+      }),
+      inventoryUnit('example-hr', 'domain', {
+        tools: [tool('example_hr_availability')],
+      }),
+      inventoryUnit('analytics', 'plugin', {
+        tools: [tool('web_fetch', { egress: true })],
+        assessment: broken,
+      }),
+    ],
+    surfaces: { chat: broken, agents: broken },
+    trifectaEnforcement: 'warn',
+  }
+
+  it('lists every unit, core first, with tiers, egress and the trifecta in words', async () => {
+    mount([], { '/api/agents/inventory': INVENTORY })
+    fireEvent.click(await navLink('Agents and tools'))
+    expect(search()).toBe('?tab=domains&view=inventory')
+    const agents = await screen.findByRole('table', { name: 'core agents' })
+    expect(within(agents).getByText('fixture-agent')).toBeInTheDocument()
+    expect(within(agents).getByText(/refused if its loop uses them/)).toBeInTheDocument()
+    const tools = screen.getByRole('table', { name: 'analytics tools' })
+    expect(within(tools).getByText('Yes')).toBeInTheDocument()
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent(/send data out without asking/)
+  })
+
+  it("shows one unit's agents and tools inside its own view", async () => {
+    mount([], { '/api/agents/inventory': INVENTORY })
+    await panel('example-hr')
+    const section = await screen.findByRole('region', { name: 'example-hr agents and tools' })
+    expect(
+      await within(section).findByRole('table', { name: 'example-hr tools' })
+    ).toHaveTextContent('example_hr_availability')
   })
 })

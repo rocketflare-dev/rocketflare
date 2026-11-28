@@ -595,6 +595,25 @@ export function egressProblems(
   declarations?: readonly { pluginId: string; file: string; tools: readonly DeclaredToolEgress[] }[],
   builders?: readonly { pluginId: string; builder: boolean }[]
 ): EgressProblem[]
+/** One finding of the value check's `governance` list (`inventory.ts`, `governanceFindings`). */
+export interface GovernanceFinding {
+  kind: 'trifecta' | 'autonomy'
+  unit: string
+  unitKind?: 'core' | 'plugin' | 'domain'
+  agent?: string
+  message: string
+}
+export interface GovernanceProblem {
+  severity: 'warn'
+  /** `<unit>:trifecta` or `<unit>:autonomy:<agent>`. */
+  id: string
+  file: string
+  problem: string
+  fix: string
+}
+export function governanceProblems(
+  report: { governance?: readonly GovernanceFinding[] } | null
+): GovernanceProblem[]
 export interface UploadBodyProblem {
   severity: 'warn'
   pluginId: string

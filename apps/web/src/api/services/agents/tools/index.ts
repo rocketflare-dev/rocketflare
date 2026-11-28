@@ -24,6 +24,7 @@ import type { AccessScope } from '../../access-sql'
 import type { Tool, ToolSurface } from '../../ai/agent-loop'
 import { tenantFeatures } from '../../features'
 import { getDocumentTool } from './get-document'
+import { checkChatTools } from './governance'
 import { listDocumentsTool } from './list-documents'
 import { lookupFactsTool } from './lookup-facts'
 import { type AgentToolContext, searchKnowledgeTool } from './search-knowledge'
@@ -141,7 +142,11 @@ export function admittedPluginTools(
  * exposes over MCP, and what a token's scopes allow, is the MCP server's filter on top of this.
  */
 export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Promise<Tool[]> {
-  return (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
+  const tools = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
+  // Chat's set is judged here, per turn; an agent's in its tool loop (`ToolLoopJournal.admit`),
+  // where its own tools join. MCP is never judged: the remote client runs its own loop.
+  if (surface === 'chat') checkChatTools(tools, loggerFor(ctx.cfg, {}))
+  return tools
 }
 
 /** A plugin's tools: `tools`, or the deprecated `agentTools` it replaces when `tools` is absent. */

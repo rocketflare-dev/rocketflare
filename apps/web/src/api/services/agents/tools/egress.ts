@@ -24,7 +24,7 @@ import { FEATURE_KEYS } from '@rocketflare/shared/features'
 import { loadConfig } from '../../../../config'
 import type { Database } from '../../../../db/client'
 import type { AnyServerPlugin } from '../../../../plugins/server'
-import { serverUnits } from '../../../../units/server'
+import { type ServerUnit, serverUnits } from '../../../../units/server'
 import type { Tool } from '../../ai/agent-loop'
 import type { AiEnv } from '../../ai/types'
 import { buildAgentTools, pluginTools } from './index'
@@ -155,9 +155,32 @@ export function coreToolUnit(others: readonly ToolUnit[]): ToolUnit {
 }
 
 /** Every unit here: the kit's own list, then each plugin, then each app domain. */
-export function installedToolUnits(): ToolUnit[] {
-  const plugins = pluginToolUnits()
+export function installedToolUnits(units: readonly ServerUnit[] = serverUnits): ToolUnit[] {
+  const plugins = pluginToolUnits(units)
   return [coreToolUnit(plugins), ...plugins]
+}
+
+/** One unit's builder, called: the tools it returned, or why it could not be called. */
+export interface BuiltUnitTools {
+  unit: ToolUnit
+  tools: Tool[] | null
+  error: string | null
+}
+
+/** Call each unit's builder with `ctx`, keeping the VALUES — what every check here reads. */
+export async function buildUnitTools(
+  units: readonly ToolUnit[],
+  ctx: AgentToolContext = stubToolContext()
+): Promise<BuiltUnitTools[]> {
+  const out: BuiltUnitTools[] = []
+  for (const unit of units) {
+    try {
+      out.push({ unit, tools: (await unit.tools(ctx)) ?? [], error: null })
+    } catch (err) {
+      out.push({ unit, tools: null, error: err instanceof Error ? err.message : String(err) })
+    }
+  }
+  return out
 }
 
 /** Call each unit's builder with `ctx` and read `egress` / `readsContent` off what it returns. */
@@ -165,18 +188,16 @@ export async function readToolEgress(
   units: readonly ToolUnit[],
   ctx: AgentToolContext = stubToolContext()
 ): Promise<ToolEgressReport> {
+  return egressReportOf(await buildUnitTools(units, ctx))
+}
+
+/** {@link readToolEgress} over builders already called. */
+export function egressReportOf(built: readonly BuiltUnitTools[]): ToolEgressReport {
   const report: ToolEgressReport = { tools: [], unreadable: [], units: [] }
-  for (const unit of units) {
+  for (const { unit, tools, error } of built) {
     const builder = unit.builder ?? true
-    let tools: Tool[]
-    try {
-      tools = (await unit.tools(ctx)) ?? []
-    } catch (err) {
-      report.unreadable.push({
-        kind: unit.kind,
-        unit: unit.id,
-        error: err instanceof Error ? err.message : String(err),
-      })
+    if (tools === null) {
+      report.unreadable.push({ kind: unit.kind, unit: unit.id, error: error ?? 'unknown' })
       report.units.push({ kind: unit.kind, unit: unit.id, builder, returned: null })
       continue
     }
