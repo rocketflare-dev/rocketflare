@@ -67,6 +67,7 @@ import {
   ssoRequiredRedirect,
 } from '../../api/routes/auth/helpers'
 import { admitUser, findUserByEmail, isBootstrapAdmin } from '../../api/services/auth'
+import { requireUnitOn } from '../../api/services/domain-switch'
 import {
   blockDeprovisioned,
   deprovisionIdpMember,
@@ -298,12 +299,18 @@ async function tenantState(
   return row?.status ?? 'missing'
 }
 
-async function requireTenant(ctx: PluginContext, tenantId: string): Promise<void> {
+async function requireTenant(
+  ctx: PluginContext,
+  tenantId: string,
+  pluginId: string
+): Promise<void> {
   const state = await tenantState(ctx.db, ctx.config, tenantId)
   if (state === 'missing') throw new NotFoundError('Tenant not found')
   if (state === 'suspended') {
     throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
   }
+  // The plugin turned off for this organisation (Settings → Domains) provisions nothing there.
+  await requireUnitOn({ db: ctx.db, tenantId }, pluginId)
 }
 
 /**
@@ -410,7 +417,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
     },
 
     async setMembership({ tenantId, userId, role }) {
-      await requireTenant(ctx, tenantId)
+      await requireTenant(ctx, tenantId, pluginId)
       if (!(await userById(db, userId))) throw new NotFoundError('User not found')
       await upsertIdpMembership(db, {
         tenantId,
@@ -430,7 +437,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
     },
 
     async removeMembership({ tenantId, userId }) {
-      await requireTenant(ctx, tenantId)
+      await requireTenant(ctx, tenantId, pluginId)
       if (!z.string().uuid().safeParse(userId).success) return false
       const removed = await removeIdpMembership(db, { tenantId, userId }, realtime)
       await realtime.flush()
@@ -438,7 +445,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
     },
 
     async deprovision({ tenantId, userId }) {
-      await requireTenant(ctx, tenantId)
+      await requireTenant(ctx, tenantId, pluginId)
       const user = await userById(db, userId)
       if (!user) return { removed: false, sessionsEnded: 0, retained: null, blocked: false }
       const result = await deprovisionIdpMember(db, { tenantId, userId }, realtime)
@@ -466,7 +473,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
     },
 
     async listMembers({ tenantId }) {
-      await requireTenant(ctx, tenantId)
+      await requireTenant(ctx, tenantId, pluginId)
       const rows = await db
         .select({
           userId: tenantUsers.userId,

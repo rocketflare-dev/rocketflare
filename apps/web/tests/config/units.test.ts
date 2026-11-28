@@ -16,6 +16,7 @@ import path from 'node:path'
 import { eventNameProblem } from '@rocketflare/shared/plugins'
 import { sharedUnits } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
+import { publicUnitOf } from '@/api/services/domain-settings'
 import { APP_DOMAINS } from '@/app'
 import { APP_DOMAIN_UIS } from '@/app-ui'
 import { serverUnits } from '@/units/server'
@@ -36,17 +37,35 @@ describe('the boundary check, from source', () => {
     ).toEqual([])
   })
 
-  it('reports direct use of another unit’s tables, without failing', () => {
+  it('reports direct use of another unit’s tables and a plugin’s unwrapped functions, without failing', () => {
     for (const w of findings.filter(f => f.severity === 'warn')) {
       console.warn(`[units] ${w.file}${w.line ? `:${w.line}` : ''} — ${w.problem}\n  ${w.fix}`)
     }
-    expect(findings.every(f => f.severity === 'fail' || f.kind === 'table-use')).toBe(true)
+    expect(
+      findings.every(
+        f => f.severity === 'fail' || f.kind === 'table-use' || f.kind === 'public-unwrapped'
+      )
+    ).toBe(true)
   })
 })
 
 describe('the app’s domains', () => {
   const domains = serverUnits.filter(u => u.kind === 'domain')
   const staticDomains = units.filter(u => u.kind === 'domain')
+
+  it('publish only functions wrapped for their own id, so each refuses while its domain is off', () => {
+    const doors = import.meta.glob<Record<string, unknown>>('../../src/*/public.ts', {
+      eager: true,
+    })
+    for (const [file, exports] of Object.entries(doors)) {
+      const id = file.split('/').at(-2) ?? ''
+      if (!domains.some(d => d.id === id)) continue
+      for (const [name, value] of Object.entries(exports)) {
+        if (typeof value !== 'function' || /^[A-Z]/.test(name)) continue
+        expect(publicUnitOf(value), `${id}/public.ts ${name}`).toBe(id)
+      }
+    }
+  })
 
   it('are the domains app.ts lists, each in a directory named after its id', () => {
     expect(domains.map(d => d.id)).toEqual(staticDomains.map(d => d.id))
@@ -83,6 +102,21 @@ describe('the app’s domains', () => {
         for (const expr of Object.keys(d.scheduledTasks ?? {})) {
           // A domain has no manifest for `pnpm provision` to read a new expression from.
           expect(declared.has(expr), `${d.id}: cron '${expr}' is not in ${file}`).toBe(true)
+        }
+      }
+    }
+  })
+
+  it('run their cron tasks per organisation, or say they span every one', () => {
+    // A per-tenant task never runs where its unit is off; an `allTenants` one skips by hand. A
+    // domain's must be one or the other; a plugin's plain task is printed, and passes.
+    for (const unit of serverUnits) {
+      for (const tasks of Object.values(unit.scheduledTasks ?? {})) {
+        for (const task of tasks) {
+          if (task.perTenant || task.allTenants) continue
+          const line = `${unit.id}: cron task '${task.name}' is neither perTenantTask(...) nor allTenants: true`
+          if (unit.kind === 'domain') expect.fail(line)
+          else console.warn(`[units] ${line} — it runs where '${unit.id}' is turned off`)
         }
       }
     }

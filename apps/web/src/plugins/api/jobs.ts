@@ -18,10 +18,11 @@
 
 import type { JobEnvelope, JobInput } from '@rocketflare/shared/jobs'
 import type { JobContext } from '../../api/queues/jobs'
-import type { TaskContext } from '../../api/scheduled'
+import type { ScheduledTask, TaskContext } from '../../api/scheduled'
 import { tenantFeatures } from '../../api/services/features'
 import { enqueueJob, enqueueJobs } from '../../api/services/jobs'
 import type { StorageService } from '../../api/services/storage'
+import { iterateTenants } from '../../api/services/tenant-tasks'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
 import { type Emit, eventEmitter } from './emit'
 import { createStepRealtimeFor } from './realtime-step'
@@ -138,6 +139,25 @@ export function jobCtx(ctx: JobContext): JobCtx {
     env: ctx.env,
     ...backgroundMethods(ctx),
   }
+}
+
+/** One organisation's turn of a `perTenantTask`. */
+export interface TenantCronCtx extends CronCtx {
+  /** Never an organisation where this unit is turned off. */
+  readonly tenantId: string
+}
+
+/**
+ * A unit's cron task, run by the kit once per organisation — and never for one where the unit is
+ * turned off. Register it under `scheduledTasks` like any task. One organisation failing is logged
+ * and the rest still run. A task that must see every organisation is a plain `{ name, run }` with
+ * `allTenants: true`, and skips `ctx.tenantsOff` itself.
+ */
+export function perTenantTask(
+  name: string,
+  run: (ctx: TenantCronCtx) => Promise<void>
+): ScheduledTask {
+  return iterateTenants(name, ctx => run({ ...cronCtx(ctx), tenantId: ctx.tenantId }))
 }
 
 /** Adapt the core `TaskContext`. */

@@ -109,8 +109,17 @@ export {
   toolCtx,
   toolInputSchema,
 } from './ai'
-export type { AbilityCheck, Actions, MembershipRole, PluginAuth, Subjects, User } from './auth'
+export type {
+  AbilityCheck,
+  Actions,
+  MembershipRole,
+  PluginAuth,
+  PublicCaller,
+  Subjects,
+  User,
+} from './auth'
 export {
+  definePublic,
   hasFeature,
   isAdminLevel,
   isGlobalAdmin,
@@ -213,8 +222,9 @@ export type {
   StartAgentRun,
   StartAgentRunInput,
   StartedAgentRun,
+  TenantCronCtx,
 } from './jobs'
-export { cronCtx, jobCtx } from './jobs'
+export { cronCtx, jobCtx, perTenantTask } from './jobs'
 export type {
   PlatformDocumentInput,
   PlatformDocumentResult,

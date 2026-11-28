@@ -21,7 +21,9 @@
  *   unit defines a table inside a domain's namespace — except between two of the kit's examples,
  *   which share `example_` on purpose;
  * - direct use of ANOTHER unit's table objects: allowed, and a `warn` naming the file and the table
- *   and pointing at the owner's public functions, so the owner's rules apply and the edge shows.
+ *   and pointing at the owner's public functions, so the owner's rules apply and the edge shows;
+ * - public functions: every function a domain's `public.ts` exports is `definePublic(...)`, so it
+ *   refuses while the domain is off — a `fail`; a plugin's server entry, the same as a `warn`.
  *
  * Job, event, route and query-key namespaces need the evaluated modules, so they are checked by
  * the config test, which has them; everything here works on files alone.
@@ -840,6 +842,235 @@ export function importFindings(repoRoot, units, { coreFiles = null } = {}) {
   return out
 }
 
+// ---------------------------------------------------------------- public functions
+
+/**
+ * The file whose exported FUNCTIONS other units call: a domain's `public.ts`, a plugin's server
+ * entry. `null` when the unit has none.
+ */
+export function publicDoorOf(repoRoot, unit) {
+  const base =
+    unit.kind === 'domain'
+      ? `apps/web/src/${unit.id}/public`
+      : `apps/web/src/plugins/${unit.id}/index`
+  return ['.ts', '.tsx'].map(ext => `${base}${ext}`).find(f => exists(repoRoot, f)) ?? null
+}
+
+const unwrapExpression = node => {
+  let n = node
+  while (
+    n &&
+    (n.type === 'TSAsExpression' ||
+      n.type === 'TSSatisfiesExpression' ||
+      n.type === 'TSNonNullExpression' ||
+      n.type === 'ParenthesizedExpression')
+  ) {
+    n = n.expression
+  }
+  return n
+}
+
+/**
+ * Every exported FUNCTION of a unit's public door that is not `definePublic(...)`: `[{ name, line,
+ * what }]`, `what` one of `function`, `object of functions`, `export *`.
+ *
+ * Exempt: types and interfaces, constants (anything that is not a function or — in a domain — an
+ * object holding functions), classes (an error a caller tests with `instanceof`; a constructor
+ * cannot be wrapped, so a class that reaches a tenant is a review matter), and whatever comes from
+ * the shared contracts or a
+ * package (pure code that never touches a tenant). A name re-exported from a sibling module is
+ * followed to its declaration, so `export { x } from './x'` is wrapped where it is declared or not
+ * at all. A plugin's server entry exports its `ServerPlugin` object, so objects are not read there.
+ */
+export function unwrappedPublicExports(repoRoot, file, { objects = true } = {}) {
+  const reader = createExportReader({ repoRoot, resolve: resolveSpecifier })
+  const modules = new Map()
+  const moduleOf = rel => {
+    const cached = modules.get(rel)
+    if (cached) return cached
+    const source = read(repoRoot, rel)
+    const program = parse(rel, source)
+    const locals = new Map()
+    const imports = new Map()
+    const note = (name, node) => {
+      if (name && !locals.has(name)) locals.set(name, node)
+    }
+    for (const node of program.body) {
+      const decl = node.type === 'ExportNamedDeclaration' ? node.declaration : node
+      if (node.type === 'ImportDeclaration') {
+        if (node.importKind === 'type') continue
+        for (const sp of node.specifiers ?? []) {
+          if (sp.importKind === 'type') continue
+          const imported =
+            sp.type === 'ImportDefaultSpecifier'
+              ? 'default'
+              : sp.type === 'ImportNamespaceSpecifier'
+                ? '*'
+                : sp.imported.type === 'Identifier'
+                  ? sp.imported.name
+                  : String(sp.imported.value)
+          imports.set(sp.local.name, { from: node.source.value, imported })
+        }
+        continue
+      }
+      if (!decl) continue
+      if (decl.type === 'FunctionDeclaration' || decl.type === 'ClassDeclaration') {
+        note(decl.id?.name, decl)
+      } else if (decl.type === 'VariableDeclaration') {
+        for (const d of decl.declarations) if (d.id?.type === 'Identifier') note(d.id.name, d.init)
+      }
+    }
+    const module = { source, program, locals, imports }
+    modules.set(rel, module)
+    return module
+  }
+
+  /** What `node` (a declaration or an initialiser) is, in `rel`: null when it may be exported. */
+  const kindOf = (rel, node, seen) => {
+    const n = unwrapExpression(node)
+    if (!n) return null
+    switch (n.type) {
+      case 'FunctionDeclaration':
+      case 'FunctionExpression':
+      case 'ArrowFunctionExpression':
+        return 'function'
+      case 'CallExpression':
+        return null
+      case 'Identifier':
+        return localKind(rel, n.name, seen)
+      case 'ObjectExpression':
+        if (!objects) return null
+        for (const prop of n.properties) {
+          if (prop.type !== 'Property') continue
+          if (prop.method || kindOf(rel, prop.value, seen) === 'function')
+            return 'object of functions'
+        }
+        return null
+      default:
+        return null
+    }
+  }
+
+  /** What the binding `name` of `rel` is. */
+  const localKind = (rel, name, seen = new Set()) => {
+    const key = `${rel}#${name}`
+    if (seen.has(key)) return null
+    seen.add(key)
+    const module = moduleOf(rel)
+    if (module.locals.has(name)) return kindOf(rel, module.locals.get(name), seen)
+    const imported = module.imports.get(name)
+    if (imported) return importedKind(rel, imported.from, imported.imported, seen)
+    return null
+  }
+
+  /** What `name` exported by `specifier` (imported from `rel`) is. */
+  const importedKind = (rel, specifier, name, seen) => {
+    const target = resolveSpecifier(rel, specifier)
+    if (!target) return null // a package
+    const normalised = normaliseModulePath(target)
+    if (normalised.startsWith('packages/shared/')) return null // pure contracts
+    const targetFile = fileFor(repoRoot, normalised)
+    if (!targetFile) return null
+    if (name === '*') return 'export *'
+    let resolved = null
+    try {
+      resolved = reader.resolveExport(targetFile, name)
+    } catch {
+      return null
+    }
+    if (!resolved || resolved.kind === 'external') return null
+    if (normaliseModulePath(resolved.file).startsWith('packages/shared/')) return null
+    if (resolved.kind === 'function') return 'function'
+    if (resolved.kind !== 'const') return null
+    return localKind(resolved.file, name, seen)
+  }
+
+  const out = []
+  const { source, program } = moduleOf(file)
+  const flag = (name, node, what) => {
+    if (what) out.push({ name, line: lineAt(source, node.start), what })
+  }
+  for (const node of program.body) {
+    if (node.type === 'ExportNamedDeclaration') {
+      if (node.exportKind === 'type') continue
+      const decl = node.declaration
+      if (decl) {
+        if (decl.type === 'FunctionDeclaration') {
+          if (decl.declare) continue
+          flag(decl.id?.name ?? 'default', decl, kindOf(file, decl, new Set()))
+        } else if (decl.type === 'VariableDeclaration') {
+          for (const d of decl.declarations) {
+            for (const name of d.id?.type === 'Identifier' ? [d.id.name] : []) {
+              flag(name, d, kindOf(file, d.init, new Set()))
+            }
+          }
+        }
+        continue
+      }
+      for (const sp of node.specifiers ?? []) {
+        if (sp.exportKind === 'type') continue
+        const exported =
+          sp.exported.type === 'Identifier' ? sp.exported.name : String(sp.exported.value)
+        const local = sp.local.type === 'Identifier' ? sp.local.name : String(sp.local.value)
+        flag(
+          exported,
+          sp,
+          node.source
+            ? importedKind(file, node.source.value, local, new Set())
+            : localKind(file, local)
+        )
+      }
+      continue
+    }
+    if (node.type === 'ExportAllDeclaration') {
+      if (node.exportKind === 'type') continue
+      const what = importedKind(file, node.source.value, '*', new Set())
+      flag(node.exported ? String(node.exported.name ?? node.exported.value) : '*', node, what)
+      continue
+    }
+    if (node.type === 'ExportDefaultDeclaration') {
+      flag('default', node, kindOf(file, node.declaration, new Set()))
+    }
+  }
+  return out
+}
+
+/**
+ * The kill switch on the doors other units call: every function a domain's `public.ts` exports
+ * must be `definePublic('<id>', …)`, which refuses while the unit is off for the caller's
+ * organisation — a `fail`. A plugin's server entry gets the same reading as a `warn`, because the
+ * published plugins export helpers from it that predate the wrapper.
+ */
+export function publicDoorFindings(repoRoot, units) {
+  const out = []
+  for (const unit of units) {
+    const file = publicDoorOf(repoRoot, unit)
+    if (!file) continue
+    const domain = unit.kind === 'domain'
+    for (const e of unwrappedPublicExports(repoRoot, file, { objects: domain })) {
+      const whatText =
+        e.what === 'export *'
+          ? `re-exports a module with \`export *\`, whose functions cannot be checked`
+          : `exports the ${e.what} '${e.name}' without definePublic`
+      out.push(
+        finding(domain ? 'fail' : 'warn', unit.id, 'public-unwrapped', {
+          file,
+          line: e.line,
+          problem: `${whatText}, so it runs while '${unit.id}' is turned off for the caller's organisation`,
+          fix:
+            e.what === 'export *'
+              ? 'export the names one by one, each function wrapped'
+              : `export const ${e.name} = definePublic('${unit.id}', async (caller, …) => { … }) ` +
+                "from '@/plugins/api' — or, for a helper that needs no tenant, move it to the " +
+                'shared contracts' +
+                (domain ? '' : ' (a warning for a plugin for now; it will fail later)'),
+        })
+      )
+    }
+  }
+  return out
+}
+
 /** The extension a module path has on disk, or null. */
 function fileFor(repoRoot, modulePath) {
   for (const ext of ['', '.ts', '.tsx', '/index.ts', '/index.tsx']) {
@@ -864,6 +1095,7 @@ export function unitFindings(repoRoot, { manifest = null, units = null } = {}) {
     ...identityFindings(repoRoot, all),
     ...tableFindings(all),
     ...importFindings(repoRoot, all),
+    ...publicDoorFindings(repoRoot, all),
   ]
   return out.sort(
     (a, b) =>

@@ -60,5 +60,17 @@ export function mountPublicRoutes(app: Hono<AppEnv>, mounts: readonly PluginPubl
     app.use(prefix, guard)
     app.use(`${prefix}/*`, guard)
   }
+  // The unit each mount belongs to, `/api/hooks/<id>`'s segment (structural: the config test
+  // refuses any other prefix), stamped so `publicCtx` knows whose kill switch to read.
+  for (const [prefix] of mounts) {
+    const unitId = prefix.split('/')[3]
+    if (!unitId) continue
+    const stamp: MiddlewareHandler<AppEnv> = async (c, next) => {
+      if (ownerOf(c.req.path) === prefix) c.set('unitId', unitId)
+      await next()
+    }
+    app.use(prefix, stamp)
+    app.use(`${prefix}/*`, stamp)
+  }
   for (const [prefix, router] of mounts) app.route(prefix, router)
 }

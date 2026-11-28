@@ -244,12 +244,18 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   carry the effective role; use `ctx.isUnitAdmin` for unit-level power that grants should reach.
   In a function another unit calls, decide with `ctx.can` on your own subjects — `isUnitAdmin`
   there names the CALLER's unit.
-- **A function another unit calls starts with `await requireUnitOn(caller, MY_ID)`** (a domain's
-  `public.ts`, a plugin's published entry). Such a call is not gated by your grants or access mode
-  (the caller's door decided), but an admin may turn your unit OFF for an organisation, and then
-  your code must not run. The host stops everything else for you while you are off or closed to a
-  person — your mounts (404 `domain_unavailable`), UI doors, agents, tools on every surface, queued
-  jobs and event handlers; a cron task gets `ctx.tenantsOff` and skips those organisations itself
+- **A function another unit calls is `definePublic(MY_ID, async (caller, …) => …)`** (every
+  function a domain's `public.ts` exports — the boundary check fails one that is not — and what a
+  plugin's published entry should use; an unwrapped function there is a warning for now). Such a
+  call is not gated by your grants or access mode (the caller's door decided), but an admin may
+  turn your unit OFF for an organisation, and then your code must not run: the wrapper answers 404
+  `domain_unavailable`. The host stops everything else for you while you are off or closed to a
+  person — your mounts, UI doors, agents, tools on every surface, queued jobs and event handlers.
+  **A cron task is `perTenantTask(name, ctx => …)`**: the kit calls it once per organisation and
+  never where you are off; a task that must span every organisation (a cleanup) is a plain
+  `{ name, run, allTenants: true }` and skips `ctx.tenantsOff` itself. **A public mount** has no
+  organisation at its door, so once the handler has proved one it calls
+  `await ctx.requireOn(tenantId)`; `memberCan` and `provisionFor(…)`'s tenant methods already do
   (`docs/CONCEPTS.md` §1, "Domain access and the kill switch").
 - **`hooks.onTenantCreated` / `onTenantDeleted` / `onTenantStatusChanged` / `seed` / `seedDemo` are post-commit, idempotent,
   best-effort**, try/caught after the kit's own — nothing a tenant NEEDS may arrive only that way.

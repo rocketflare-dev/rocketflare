@@ -78,6 +78,13 @@ export function importFindings(
   units: readonly Unit[],
   options?: { coreFiles?: readonly string[] | null }
 ): UnitFinding[]
+export function publicDoorOf(repoRoot: string, unit: Pick<Unit, 'kind' | 'id'>): string | null
+export function unwrappedPublicExports(
+  repoRoot: string,
+  file: string,
+  options?: { objects?: boolean }
+): Array<{ name: string; line: number; what: 'function' | 'object of functions' | 'export *' }>
+export function publicDoorFindings(repoRoot: string, units: readonly Unit[]): UnitFinding[]
 export function coreSourceFiles(repoRoot: string, units: readonly Unit[]): string[]
 export function unitFindings(
   repoRoot: string,

@@ -39,7 +39,8 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Run a side effect after the response | `RequestCtx.defer` | `@/plugins/api` |
 | Enqueue a job | `RequestCtx.enqueue` | `@/plugins/api` |
 | Handle a job | `jobCtx` | `@/plugins/api` |
-| Run a scheduled task | `cronCtx` | `@/plugins/api` |
+| Run a scheduled task | `perTenantTask` (once per organisation, never where the unit is off), or `cronCtx` with `allTenants: true` | `@/plugins/api` |
+| Publish a function to other units | `definePublic` (refuses while the unit is off) | `@/plugins/api` |
 | Run a durable multi-step workflow | `workflowCtx` | `@/plugins/api` |
 | Park a run until somebody answers | `WorkflowCtx.waitForEvent` | `@/plugins/api` |
 | Tell open tabs a family of rows moved | `RequestCtx.nudge` | `@/plugins/api` |

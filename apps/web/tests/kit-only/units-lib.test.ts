@@ -2,7 +2,8 @@
  * `scripts/lib/units.mjs` — the boundary check over plugins and domains — against fixture trees,
  * one fault each: an internal import across domains, an undeclared dependency, a cycle, direct
  * table use (a warning), id and table collisions between a plugin and a domain, the examples'
- * shared namespace, a plugin importing a domain and core importing one. The check over THIS
+ * shared namespace, a plugin importing a domain and core importing one, and a public function not
+ * wrapped in `definePublic` (a failure in a domain, a warning in a plugin). The check over THIS
  * checkout is `tests/config/units.test.ts`.
  */
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -20,6 +21,7 @@ import {
   type UnitFinding,
   unitFindings,
   unitIdProblem,
+  unwrappedPublicExports,
 } from '../../../../scripts/lib/units.mjs'
 
 const roots: string[] = []
@@ -60,7 +62,8 @@ function twoDomains(
     'apps/web/src/hr/db/schema.ts': table('hrLeave', 'hr_leave'),
     'apps/web/src/hr/server/leave.ts': 'export const secret = 1\n',
     'apps/web/src/hr/public.ts':
-      "export { hrLeave } from './db/schema'\nexport async function onLeave() { return [] }\n",
+      "import { definePublic } from '@/plugins/api'\nexport { hrLeave } from './db/schema'\n" +
+      "export const onLeave = definePublic('hr', async (caller: never) => [])\n",
     'apps/web/src/sales/index.ts': domain('sales', salesExtra),
     'apps/web/src/sales/db/schema.ts': table('salesLeads', 'sales_leads'),
     'apps/web/src/sales/server/routes.ts': `${salesImports}\nexport {}\n`,
@@ -212,6 +215,73 @@ describe('plugins and domains together', () => {
     expect(
       incomingPluginFindings(root, { id: 'orders', schema: { tables: ['orders_x'] } })
     ).toEqual([])
+  })
+})
+
+describe('public functions', () => {
+  const withPublic = (text: string, extra: Record<string, string> = {}) => {
+    const files = { ...twoDomains("import { onLeave } from '@/hr/public'"), ...extra }
+    files['apps/web/src/hr/public.ts'] = text
+    return repo(files)
+  }
+  const header = "import { definePublic } from '@/plugins/api'\n"
+
+  it('passes definePublic functions, types, constants, classes and the shared contracts', () => {
+    const root = withPublic(
+      header +
+        "import { z } from 'zod'\n" +
+        "export type { Leave } from '@rocketflare/shared/hr/index'\n" +
+        "export { LeaveSchema, formatLeave } from '@rocketflare/shared/hr/index'\n" +
+        'export interface Caller { db: unknown }\n' +
+        "export const HR_ID = 'hr'\n" +
+        'export const Query = z.object({ on: z.string() })\n' +
+        'export class HrError extends Error {}\n' +
+        "export const onLeave = definePublic('hr', async (caller: never) => [])\n" +
+        "export { approve } from './server/approve'\n",
+      {
+        'apps/web/src/hr/server/approve.ts':
+          header + "export const approve = definePublic('hr', async (c: never) => true)\n",
+      }
+    )
+    expect(fails(unitFindings(root))).toEqual([])
+  })
+
+  it('fails a domain function that is not wrapped, however it is exported', () => {
+    const root = withPublic(
+      header +
+        'export async function onLeave() { return [] }\n' +
+        'export const arrow = async () => 1\n' +
+        'const later = () => 2\n' +
+        'export { later }\n' +
+        'export const api = { read: async () => 3 }\n' +
+        "export { approve } from './server/approve'\n" +
+        "export * from './server/approve'\n",
+      { 'apps/web/src/hr/server/approve.ts': 'export function approve() { return true }\n' }
+    )
+    const found = unitFindings(root).filter(f => f.kind === 'public-unwrapped')
+    expect(found.every(f => f.severity === 'fail')).toBe(true)
+    expect(found.map(f => f.problem.match(/'([^']+)' without/)?.[1] ?? '*')).toEqual([
+      'onLeave',
+      'arrow',
+      'later',
+      'api',
+      'approve',
+      '*',
+    ])
+    expect(found[0]?.fix).toContain("definePublic('hr'")
+  })
+
+  it('only warns on a plugin’s published server entry, where objects are not read', () => {
+    const root = repo({
+      'apps/web/src/plugins/orders/index.ts':
+        'export function ordersClient() { return 1 }\n' +
+        'export const ordersServer = { mounts: [], tools: () => [] }\n',
+    })
+    const found = unitFindings(root).filter(f => f.kind === 'public-unwrapped')
+    expect(found.map(f => [f.severity, f.unit])).toEqual([['warn', 'orders']])
+    expect(
+      unwrappedPublicExports(root, 'apps/web/src/plugins/orders/index.ts', { objects: false })
+    ).toEqual([{ name: 'ordersClient', line: 1, what: 'function' }])
   })
 })
 
