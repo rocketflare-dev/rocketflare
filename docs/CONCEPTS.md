@@ -152,7 +152,13 @@ suites on vitest 4, §9 — never part of the gate).
   remove one (404 `unknown_domain` / `domain_grant_not_found`, 400 `unknown_group` for a group of
   another tenant), recorded as `domain_grant.set|removed` and nudging the group's members with
   `access.changed`. A grant goes with its group (FK cascade, fail-closed); one naming an
-  uninstalled unit is inert. `rocketflare groups grants` lists them.
+  uninstalled unit is inert. `rocketflare groups grants` lists them. **Settings → Domains**
+  (`?tab=domains`, `manage Group`, `ui/pages/settings/DomainAccess.tsx`) shows one panel per unit,
+  domains and plugins alike: its grants by group (add, change role, remove, saved at once), and
+  its `dependsOn` in words both ways ("example-sales reads from example-hr. Granting example-sales
+  also exposes what it shows of example-hr."), shown, never edited. With no grants it says everyone
+  keeps their organisation role. The query key `['groups', 'domain-grants']` sits under the groups
+  root, so group changes and `access.changed` refresh it.
 - **The unit a run or a thread belongs to.** `agent_runs.domain` is the unit that owns the agent
   (`unitOfAgent(key)`: the plugin's or domain's id, else `core`), stamped at enqueue and never
   re-derived, so a run keeps the unit it started in; `conversations.domain` is `core` for the app's
@@ -197,7 +203,7 @@ suites on vitest 4, §9 — never part of the gate).
 inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility
 (`scope.bypass`) stay on the tenant role, and per-row or per-person app roles are the app's own;
 domain grants raise roles but do not yet restrict a domain to groups (no per-domain access, door
-gating or kill switch), and there is no grant screen (the API and CLI only);
+gating or kill switch);
 runs are visible by requester or unit admin only (no group visibility stamped on a run or thread
 yet), and conversations, prompts and non-Knowledge files have no visibility; the "waiting on you"
 count and an ask's notifications still go to owners and admins by membership role, never to a unit
