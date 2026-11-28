@@ -194,9 +194,28 @@ suites on vitest 4, §9 — never part of the gate).
   refuses (a person, a trigger, a cron, a parent run alike), a queued or parked run settles
   `cancelled` (`domain_unavailable`) at its next step, the unit's queued jobs (by declared job
   type) and event handlers are acknowledged without running, a system run's tools leave it out
-  (`AgentToolContext.unitsOff`), its cron tasks receive `ctx.tenantsOff` and skip those
-  organisations, and **its public functions refuse** — `await requireUnitOn(caller, MY_ID)` from
-  `@/plugins/api` is their first line (one PK read, 404 `domain_unavailable`). A call through a
+  (`AgentToolContext.unitsOff`), and three doors the kit closes without a line of the unit's:
+  **its public functions refuse** — every function a domain's `public.ts` exports is
+  `definePublic('<id>', fn)` from `@/plugins/api`, one PK read, 404 `domain_unavailable`; the
+  boundary check fails an unwrapped one, and warns on a plugin's server entry; **its cron tasks
+  skip those organisations** — `perTenantTask(name, fn)` is called once per organisation and never
+  where the unit is off, and a task that must span every organisation (a cleanup that also clears
+  where the unit is off, one statement over every tenant) is a plain `run` marked
+  `allTenants: true`, which receives `ctx.tenantsOff` to skip by hand (a domain's task that is
+  neither fails the config test; a plugin's is a warning); and **its public mounts refuse once a
+  tenant is proved** — the host stamps the unit on `/api/hooks/<id>` and on its public site, and
+  `publicCtx(c).requireOn(tenantId)`, `memberCan` and every `provisionFor(…)` method that takes a
+  `tenantId` answer 404 `domain_unavailable` while the unit is off there. What the host cannot gate
+  is what has no organisation yet: a public mount's door (the handler proves the tenant from a
+  state, a signature or a token only it can read), a public site's cache hit (served by hostname
+  without a database read; a miss reaches the router, which resolves the site's tenant and calls
+  `requireOn`), sign-in through a plugin's login method and its `ssoPolicy` (they prove a person,
+  not an organisation, and refusing would lock that person out of every organisation they belong
+  to — the session they make still meets every door), `onTenantCreated` (a new organisation has no
+  settings, so every unit is on) and `onTenantDeleted` (cleanup must run). A handler that only
+  verifies and enqueues is stopped downstream anyway: the job is dropped, the run refused. Turning
+  an identity plugin off for an organisation also stops its SCIM provisioning there, leavers
+  included. A call through a
   public function of a unit that is ON is still not gated by its grants or mode: a sales user who
   may not open `example-hr` still has `example-sales` read leave through `whoIsOnLeave`, on their
   role IN HR. **Runs and threads** carry `visibility` (`tenant | groups`, NOT NULL default
@@ -240,10 +259,14 @@ suites on vitest 4, §9 — never part of the gate).
 **Known gaps:** no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
 inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility
 (`scope.bypass`) stay on the tenant role, and per-row or per-person app roles are the app's own;
-a unit's public mounts (`/api/hooks/<id>`), login methods and tenant hooks are not gated by domain
-access or the kill switch (pre-tenant or tenant-less surfaces); a cron task must skip
-`ctx.tenantsOff` itself; a stored access mode is not written when a tenant first sees a unit, so
-changing a unit's declared default changes it for every organisation that never chose; a unit's
+a public mount is gated by the kill switch only once its handler proves a tenant (`requireOn`,
+`memberCan`, identity provisioning), and login methods, `ssoPolicy` and tenant hooks not at all
+(pre-tenant or tenant-less), nor by the access mode; a public site's cached pages keep being served
+after its unit is turned off, until its generation changes; a plugin's published functions and
+plain cron tasks are only warned about, not refused; a stored access mode is not written when a
+tenant first sees a unit — **by design**: an organisation that never chose follows the unit's
+declared default, so changing `defineDomain({ access })` in code changes it for every such
+organisation at the next deploy (write the mode in Settings → Domains first to pin it); a unit's
 own row visibility ("HR-only" knowledge) still keys on `scope.bypass` rather than its grants;
 prompts and non-Knowledge files have no visibility; agent-written documents
 are always `tenant`; no audit log beyond `activity_events`; no personal API keys (tenant keys only);
@@ -3119,13 +3142,23 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
 - **Access and the kill switch** (§1, "Domain access and the kill switch"): an admin restricts a
   unit to the groups granted in it, or turns it off for the organisation, in Settings → Domains;
   `defineDomain({ access: 'groups' })` sets the default for an organisation that has not chosen.
-  Every door reads `auth.domains`. A domain's `public.ts` functions start with
-  `await requireUnitOn(caller, '<id>')`, so they refuse while it is off; and a domain's cron task
-  skips `ctx.tenantsOff`.
+  **That default is live, not copied**: nothing is stored until an admin chooses, so changing it in
+  code changes it, at the next deploy, for every organisation that never chose — opening a
+  `groups` unit to everyone, or closing a `tenant` one. Pin an organisation first by saving its
+  mode in Settings → Domains. Every door reads `auth.domains`. Every function a domain's
+  `public.ts` exports is `definePublic('<id>', fn)`, so it refuses while the domain is off (the
+  boundary check fails one that is not); a domain's cron task is `perTenantTask(name, fn)`, never
+  called where the domain is off, or a plain task marked `allTenants: true` that skips
+  `ctx.tenantsOff` itself (the config test fails one that is neither); a public mount's handler
+  calls `ctx.requireOn(tenantId)` once it has proved the organisation.
 - **The boundary check** (`scripts/lib/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
   importing the kit outside the declared entries, another domain's internals, or a domain not in
-  its `dependsOn`; a `dependsOn` cycle, self-edge, unknown id or plugin target; a plugin importing a
+  its `dependsOn`; a function a domain's `public.ts` exports that is not `definePublic(...)` —
+  types, constants, classes and re-exports of the shared contracts are exempt, a re-exported name
+  is followed to its declaration, and `export *` of a local module fails because it cannot be read
+  (on a plugin's server entry the same reading is a warning); a `dependsOn` cycle, self-edge,
+  unknown id or plugin target; a plugin importing a
   domain; kit core importing a domain except through the lists; a domain table outside its
   namespace; one table name defined by two units; any unit's table inside a domain's namespace —
   except between two of the kit's examples, which share `example_` on purpose (an example is
@@ -3228,9 +3261,10 @@ The way back, a domain into a plugin, is the same steps reversed plus a `plugin.
 
 **Known gaps:** row visibility ("HR
 only" knowledge) is still `scope.bypass` (tenant admin-level), not the unit's grants; the kill
-switch in a public function is a line its author writes (`requireUnitOn`), not enforced by the
-boundary check, and direct use of another unit's tables bypasses it; `public.ts` exports are not
-read for shape (a module-state export is caught only in review); the table-use warning sees table
+switch reaches a public function only through `definePublic` — direct use of another unit's
+tables bypasses it, and a plugin's published entry is only warned about; `public.ts` exports are not
+read for shape (a module-state export is caught only in review), and `definePublic` is checked by
+its call, not by the id it is handed (the config test compares that at runtime); the table-use warning sees table
 OBJECTS imported across units, not raw SQL naming another unit's table; a domain's own migration
 is generated with the kit's (`pnpm db:generate`), so removing a domain leaves a drop migration to
 write by hand.

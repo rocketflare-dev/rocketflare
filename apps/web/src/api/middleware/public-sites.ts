@@ -74,7 +74,7 @@ interface SiteClaims {
 /** How a nested dispatch finds the outer context: no other argument survives `fetch`. */
 const parentContexts = new WeakMap<Request, AppContext>()
 
-function dispatcherFor(router: Hono<AppEnv>): Hono<AppEnv> {
+function dispatcherFor(router: Hono<AppEnv>, unitId: string): Hono<AppEnv> {
   const dispatcher = createRouter()
   dispatcher.onError(errorHandler)
   dispatcher.notFound(notFoundHandler)
@@ -85,6 +85,8 @@ function dispatcherFor(router: Hono<AppEnv>): Hono<AppEnv> {
         c.set(key as keyof AppVariables, value as never)
       }
     }
+    // Whose public site this is, so `publicCtx(c).requireOn(tenantId)` reads its kill switch.
+    c.set('unitId', unitId)
     await next()
   })
   dispatcher.route('/', router)
@@ -424,7 +426,7 @@ export function publicSitesMiddleware(
           {
             id: plugin.shared.id,
             declaration: plugin.publicSites,
-            dispatcher: dispatcherFor(plugin.publicSites.router),
+            dispatcher: dispatcherFor(plugin.publicSites.router, plugin.shared.id),
           },
         ]
       : []

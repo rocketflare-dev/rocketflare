@@ -42,10 +42,11 @@ export interface TaskContext {
   /** `ctx.waitUntil` — for fire-and-forget side effects that must outlive the task. */
   waitUntil: (p: Promise<unknown>) => void
   /**
-   * The organisations where this task's unit is turned off (Settings → Domains). A unit's cron
-   * runs once for every tenant, so it is the task that skips these: off means the unit's code does
-   * not run for that organisation. Work it enqueues is refused anyway (a job of an off unit is
-   * dropped, an agent run refused), so this is what stops the rest. Empty for a core task.
+   * The organisations where this task's unit is turned off (Settings → Domains). A task made with
+   * `perTenantTask` never sees them — the kit leaves them out of its iteration. An `allTenants`
+   * task is handed them to skip where that is right: off means the unit's code does not run for
+   * that organisation, and work it enqueues there is refused anyway (a job of an off unit is
+   * dropped, an agent run refused). Absent for a core task.
    */
   tenantsOff?: ReadonlySet<string>
 }
@@ -53,6 +54,17 @@ export interface TaskContext {
 export interface ScheduledTask {
   name: string
   run(ctx: TaskContext): Promise<void>
+  /**
+   * Set by `perTenantTask` (`@/plugins/api`): the kit calls the task once per organisation and
+   * never for one where its unit is off. What a unit's task should be.
+   */
+  readonly perTenant?: true
+  /**
+   * A unit's task that genuinely spans every organisation — a cleanup that must also clear where
+   * the unit is off, one statement over every tenant — says so here and skips `tenantsOff` itself.
+   * A domain's task that is neither fails the config test; a plugin's is a warning.
+   */
+  readonly allTenants?: true
 }
 
 export interface TaskReport {

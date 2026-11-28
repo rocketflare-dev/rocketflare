@@ -24,12 +24,19 @@ import type { User } from '../../db/schema'
 export type { Actions, Subjects } from '@rocketflare/shared/permissions'
 export type { MembershipRole } from '@rocketflare/shared/tenants'
 /**
- * The first line of every function a unit publishes to OTHER units (a domain's `public.ts`, a
- * plugin's published entry): `await requireUnitOn(caller, MY_ID)`. A call from another unit is not
- * gated by this unit's grants — the caller's own door decided — but a unit an admin turned OFF for
- * the organisation runs no code, whoever calls it: 404 `domain_unavailable`. One primary-key read.
+ * The kill switch on a function a unit publishes to OTHER units. `definePublic(MY_ID, fn)` wraps
+ * every function a domain's `public.ts` exports (the boundary check fails one that is not), and
+ * is what a plugin's published entry should use too. A call from another unit is not gated by
+ * this unit's grants — the caller's own door decided — but a unit an admin turned OFF for the
+ * organisation runs no code, whoever calls it: 404 `domain_unavailable`. One primary-key read.
+ * `requireUnitOn(caller, MY_ID)` is the same check as a statement, for code that is not a
+ * published function (a public mount's handler once it has proved the tenant).
  */
-export { requireUnitOn } from '../../api/services/domain-switch'
+export {
+  definePublic,
+  type PublicCaller,
+  requireUnitOn,
+} from '../../api/services/domain-switch'
 export type { User } from '../../db/schema'
 /**
  * The gate a plugin puts on its MOUNT, never on each route.

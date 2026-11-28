@@ -36,7 +36,9 @@ import { serverUnits } from '../../units/server'
 
 export {
   DomainUnavailableError,
+  definePublic,
   isUnitOff,
+  publicUnitOf,
   requireUnitOn,
   tenantsWithUnitOff,
   unitsOff,

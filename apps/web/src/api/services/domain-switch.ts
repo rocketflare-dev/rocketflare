@@ -60,3 +60,42 @@ export async function requireUnitOn(
 ): Promise<void> {
   if (await isUnitOff(caller.db, caller.tenantId, unitId)) throw new DomainUnavailableError(unitId)
 }
+
+/** What a public function's first argument must carry: the caller's handle and organisation. */
+export interface PublicCaller {
+  db: Database
+  tenantId: string
+}
+
+/** Where `definePublic` records the unit a function belongs to (read by the config test). */
+const PUBLIC_UNIT = Symbol.for('rocketflare.publicUnit')
+
+/**
+ * Wrap a function a unit publishes to other units (every function a domain's `public.ts` exports):
+ * the wrapper refuses with 404 `domain_unavailable` while `unitId` is off for the caller's
+ * organisation, then runs `fn` unchanged. The first argument is the CALLER's context — its `db`
+ * and `tenantId` name the organisation — so the owner's rules inside `fn` still answer on the
+ * caller's ability. The boundary check fails a `public.ts` function export that is not one.
+ *
+ * The result is always async, because the switch is a read. A generic `fn` loses its type
+ * parameters through the wrapper; give such a function concrete types, or keep it in the shared
+ * contracts if it needs no tenant at all.
+ */
+export function definePublic<A extends [PublicCaller, ...unknown[]], R>(
+  unitId: string,
+  fn: (...args: A) => R | Promise<R>
+): (...args: A) => Promise<Awaited<R>> {
+  const wrapped = async (...args: A): Promise<Awaited<R>> => {
+    await requireUnitOn(args[0], unitId)
+    return await fn(...args)
+  }
+  Object.defineProperty(wrapped, PUBLIC_UNIT, { value: unitId })
+  Object.defineProperty(wrapped, 'name', { value: fn.name || 'public' })
+  return wrapped
+}
+
+/** The unit `definePublic` wrapped `fn` for, or undefined for any other value. */
+export function publicUnitOf(fn: unknown): string | undefined {
+  if (typeof fn !== 'function') return undefined
+  return (fn as unknown as Record<symbol, string | undefined>)[PUBLIC_UNIT]
+}

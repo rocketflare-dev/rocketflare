@@ -5,9 +5,11 @@
  *   about a request changes;
  * - `groups`: closed to a member of no granted group (404 at the door, out of the session, no
  *   tools), open to a member of a group holding any grant, and to the organisation's admins;
- * - off: closed to everyone, admins included; a job, a cron and another unit's call into its
- *   public function stop too — while a call through the public function of a unit that is ON
- *   answers on the callee's grant, whatever the caller may open;
+ * - off: closed to everyone, admins included; a job, a cron (a `perTenantTask` is never called
+ *   for that organisation), a public mount once it has proved the tenant (`requireOn`,
+ *   `memberCan`, identity provisioning) and another unit's call into its `definePublic` function
+ *   stop too — while a call through the public function of a unit that is ON answers on the
+ *   callee's grant, whatever the caller may open;
  * - an ask's notifications reach the admins of the run's unit;
  * - the admin API is admin+ and tenant-bound.
  *
@@ -20,6 +22,7 @@ import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '@/api/middle
 import { configMiddleware } from '@/api/middleware/config'
 import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
+import { mountPublicRoutes } from '@/api/middleware/public-mounts'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
 import { unitMayRun } from '@/api/queues/jobs'
 import { dispatchScheduled, type ScheduledTask } from '@/api/scheduled'
@@ -27,10 +30,21 @@ import { recipientsFor } from '@/api/services/agents/hitl'
 import { buildAgentTools } from '@/api/services/agents/tools'
 import { authRequester, runRequester } from '@/api/services/member-ability'
 import type { AppEnv } from '@/api/types'
+import { loggerFor } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
 import { resolveOpenDomains } from '@/permissions'
-import { defineTool, type RequestCtx, requestCtx, requireUnitOn } from '@/plugins/api'
+import {
+  createRouter,
+  definePublic,
+  defineTool,
+  memberCan,
+  perTenantTask,
+  provisionFor,
+  publicCtx,
+  type RequestCtx,
+  requestCtx,
+} from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import {
   bearerHeader,
@@ -57,10 +71,28 @@ type Can = (action: string, subject: string) => void
 const cronRan: string[] = []
 const A_TASK: ScheduledTask = {
   name: 'access-fixture-a-sweep',
+  allTenants: true,
   async run({ tenantsOff }) {
     cronRan.push([...(tenantsOff ?? [])].join(','))
   },
 }
+const perTenantRan: string[] = []
+const A_PER_TENANT = perTenantTask('access-fixture-a-each', async ({ tenantId }) => {
+  perTenantRan.push(tenantId)
+})
+
+/** A's public mount: a consent-style callback that proves the tenant from its query. */
+const hooks = createRouter()
+hooks.get('/proved', async c => {
+  const ctx = publicCtx(c)
+  await ctx.requireOn(c.req.query('tenant') ?? '')
+  return c.json({ unit: ctx.unitId })
+})
+hooks.get('/consent', async c => {
+  const ctx = publicCtx(c)
+  const who = { tenantId: c.req.query('tenant') ?? '', userId: c.req.query('user') ?? '' }
+  return c.json({ allowed: await memberCan(ctx, who, 'manage', A_SUBJECT as never) })
+})
 
 function fixtureUnit(id: string, subject: string, dependsOn: string[] = []) {
   return {
@@ -83,7 +115,7 @@ function fixtureUnit(id: string, subject: string, dependsOn: string[] = []) {
     ],
     ...(id === A && {
       jobHandlers: { [A_JOB]: async () => {} },
-      scheduledTasks: { '* * * * *': [A_TASK] },
+      scheduledTasks: { '* * * * *': [A_TASK, A_PER_TENANT] },
     }),
   }
 }
@@ -97,12 +129,10 @@ const db = setupTestDatabase()
 const env = createTestEnv()
 const cfg = loadConfig(env)
 
-/** A's ONE public function: off → refused; then A's own rule, on the person's role in A. */
-async function aPublicManage(ctx: Pick<RequestCtx, 'db' | 'tenantId' | 'can'>): Promise<string> {
-  await requireUnitOn(ctx, A)
-  if (!ctx.can('manage', A_SUBJECT as never)) return 'refused by A'
-  return 'managed'
-}
+/** A's ONE public function: off → refused (the wrapper); then A's own rule, on the role in A. */
+const aPublicManage = definePublic(A, async (ctx: Pick<RequestCtx, 'db' | 'tenantId' | 'can'>) =>
+  ctx.can('manage', A_SUBJECT as never) ? 'managed' : 'refused by A'
+)
 
 /**
  * The real middleware chain a unit mount gets: config → database → auth → stamp → door. `/a/*`
@@ -111,6 +141,8 @@ async function aPublicManage(ctx: Pick<RequestCtx, 'db' | 'tenantId' | 'can'>): 
 const probe = new Hono<AppEnv>()
 probe.onError(errorHandler)
 probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+// A's public mount, through the host's own wiring (the stamp `publicCtx` reads).
+mountPublicRoutes(probe, [[`/api/hooks/${A}`, hooks]])
 probe.use('/core/*', authMiddleware)
 probe.use('/a/*', authMiddleware, unitMiddleware(A), unitDoorMiddleware(A))
 probe.use('/b/*', authMiddleware, unitMiddleware(B), unitDoorMiddleware(B))
@@ -305,12 +337,58 @@ describe('the kill switch', () => {
     ).toBe(true)
 
     cronRan.length = 0
+    perTenantRan.length = 0
     const ctx = createExecutionContext()
-    await dispatchScheduled('* * * * *', env, ctx, { '* * * * *': [A_TASK] })
+    const reports = await dispatchScheduled('* * * * *', env, ctx, {
+      '* * * * *': [A_TASK, A_PER_TENANT],
+    })
     await waitOnExecutionContext(ctx)
+    expect(reports.map(r => r.status)).toEqual(['ok', 'ok'])
+    // The task that spans every organisation is told which to skip…
     expect(cronRan).toHaveLength(1)
     expect(cronRan[0]?.split(',')).toContain(off.tenantId)
     expect(cronRan[0]?.split(',')).not.toContain(on.tenantId)
+    // …and the per-organisation one is never called for the organisation where A is off.
+    expect(perTenantRan).toContain(on.tenantId)
+    expect(perTenantRan).not.toContain(off.tenantId)
+  })
+
+  it('refuses a public mount once the handler has proved an organisation where the unit is off', async () => {
+    const on = await org()
+    const off = await org()
+    await off.set(A, { enabled: false })
+    const admin = await off.person('admin')
+    const onAdmin = await on.person('admin')
+    const hook = (path: string) => request(path, {}, { app: probe, env })
+
+    const proved = await hook(`/api/hooks/${A}/proved?tenant=${on.tenantId}`)
+    expect(await json(proved)).toEqual({ unit: A })
+    const refused = await hook(`/api/hooks/${A}/proved?tenant=${off.tenantId}`)
+    expect(refused.status).toBe(404)
+    expect(await json(refused)).toMatchObject({ code: 'domain_unavailable' })
+
+    // `memberCan` does it without a line of the handler's: a consent callback completes nothing.
+    const consentOn = await hook(
+      `/api/hooks/${A}/consent?tenant=${on.tenantId}&user=${onAdmin.userId}`
+    )
+    expect(await json(consentOn)).toEqual({ allowed: true })
+    const consentOff = await hook(
+      `/api/hooks/${A}/consent?tenant=${off.tenantId}&user=${admin.userId}`
+    )
+    expect(consentOff.status).toBe(404)
+
+    // And so does every identity provisioning method that takes the organisation.
+    const plugin = { db, config: cfg, env, logger: loggerFor(cfg, { test: 'domain-access' }) }
+    await expect(
+      provisionFor(plugin, A).setMembership({
+        tenantId: off.tenantId,
+        userId: admin.userId,
+        role: 'member',
+      })
+    ).rejects.toMatchObject({ statusCode: 404, code: 'domain_unavailable' })
+    await expect(provisionFor(plugin, A).listMembers({ tenantId: on.tenantId })).resolves.toEqual(
+      expect.arrayContaining([expect.objectContaining({ userId: onAdmin.userId })])
+    )
   })
 })
 
