@@ -8,6 +8,11 @@ If you are running a copy: `pnpm kit:upgrade` tells you which of these you are m
 Jumping a whole series at once? A roll-up in [`docs/upgrades/rollups/`](docs/upgrades/rollups/)
 orders its notes into one document: [0.47–0.49](docs/upgrades/rollups/0.47-0.49.md).
 
+## 0.49.0 — 2026-11-28
+
+Breaking: every tool must now answer `egress`, and `pnpm kit:upgrade --decide tool-egress` walks a copy through its own; agents also gain an audit record, autonomy tiers and limits, a unit inventory, and a kill switch that reaches sign-in. Copies on 0.46.1 can jump here with the [0.47–0.49 roll-up](docs/upgrades/rollups/0.47-0.49.md).
+[Porting note](docs/upgrades/0.49.0.md).
+
 ## 0.48.0 — 2026-11-28
 
 Domains and plugins gain per-unit roles, access modes, a kill switch and budgets, set in a new Settings → Domains screen; with no grants, settings or overrides an app behaves exactly as it did on 0.47.0.

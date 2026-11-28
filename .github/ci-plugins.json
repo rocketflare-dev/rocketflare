@@ -4,7 +4,7 @@
     {
       "id": "analytics",
       "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
-      "ref": "analytics-v3.15.0",
+      "ref": "analytics-v3.16.1",
       "subdir": "plugins/analytics"
     }
   ]
