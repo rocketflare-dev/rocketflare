@@ -138,7 +138,12 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   them by hand (below). **A plugin declares the EXPRESSION in its `plugin.json` and the TASK through
   `ServerPlugin.scheduledTasks`; the two tomls are the host's.** A task keyed on an expression no
   toml carries simply never runs, and nothing anywhere says so — which is why installing a plugin
-  with `crons[]` prints a numbered step, and `pnpm provision cloudflare <env>` writes it
+  with `crons[]` prints a numbered step, and `pnpm provision cloudflare <env>` writes it.
+  **Hourly at a minimum by default**: a trigger that touches Postgres wakes the Neon compute, and a
+  sub-hourly one (any minute field but one value — `*`, `*/15`, `0,30`, `0-5`) means it never
+  suspends. Pick a fixed minute (`17 * * * *`). `pnpm plugin check` warns on a plugin's; a domain's
+  fails `tests/config/units.test.ts`. `plugin upgrade` / `remove` take a cron the plugin stops
+  declaring out of both tomls, unless another plugin, an app domain or the kit still declares it
 - `email(message, env, ctx)` (`apps/web/src/api/email.ts`): Cloudflare Email Routing's "Send to a
   Worker" action. `loadConfig(env)`, then `resolveEmailHandler(message.to, EMAIL_HANDLERS)` — every
   installed plugin's `emailHandlers`, matched on the recipient's lower-cased local part without its

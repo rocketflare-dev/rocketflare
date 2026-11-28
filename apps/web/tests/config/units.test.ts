@@ -21,6 +21,7 @@ import { APP_DOMAINS } from '@/app'
 import { APP_DOMAIN_UIS } from '@/app-ui'
 import { serverUnits } from '@/units/server'
 import { uiUnits } from '@/units/ui'
+import { subHourlyCronProblem } from '../../../../scripts/lib/plugin-lib.mjs'
 import { parseToml } from '../../../../scripts/lib/toml-lite.mjs'
 import { readUnits, unitFindings } from '../../../../scripts/lib/units.mjs'
 
@@ -103,6 +104,20 @@ describe('the app’s domains', () => {
           // A domain has no manifest for `pnpm provision` to read a new expression from.
           expect(declared.has(expr), `${d.id}: cron '${expr}' is not in ${file}`).toBe(true)
         }
+      }
+    }
+  })
+
+  it('run their crons hourly at most, so a deployed database compute can suspend between them', () => {
+    // Strict for a domain, as its cron tasks are: the app owns its schedule and can change it the
+    // day it is written. A plugin's is printed (`pnpm plugin check` says the same) and passes.
+    for (const unit of serverUnits) {
+      for (const expr of Object.keys(unit.scheduledTasks ?? {})) {
+        const sub = subHourlyCronProblem(expr)
+        if (!sub) continue
+        const line = `${unit.id}: ${sub.problem}\n  fix: ${sub.fix}`
+        if (unit.kind === 'domain') expect.fail(line)
+        else console.warn(`[units] ${line}`)
       }
     }
   })

@@ -761,3 +761,116 @@ describe('pnpm plugin with claudeHooks and hostFiles, end to end', () => {
     )
   })
 })
+
+// ---------------------------------------------------------------- crons across upgrade and remove
+
+/** A plugin repository declaring only `crons`, tagged `version`. */
+function writeCronPlugin(root: string, id: string, version: string, crons: string[]) {
+  const manifest = `${JSON.stringify(
+    { id, label: id, version, repo: root, subdir: '', minKit: '0.1.0', uses: {}, crons },
+    null,
+    2
+  )}\n`
+  write(root, PLUGIN_MANIFEST_FILE, manifest)
+  write(root, `apps/web/src/plugins/${id}/plugin.json`, manifest)
+  git(root, ['add', '-A'])
+  git(root, ['commit', '-qm', version])
+  git(root, ['tag', '-a', '-m', version, version])
+}
+
+function makeCronPlugin(id: string, crons: string[]): string {
+  const root = mkdtempSync(path.join(tmpdir(), `rf-cron-${id}-`))
+  sandboxes.push(root)
+  git(root, ['init', '-q'])
+  writeCronPlugin(root, id, '1.0.0', crons)
+  return root
+}
+
+const TOMLS = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
+/** The `[triggers] crons` of a toml, in order. */
+const cronsOf = (text: string) => {
+  const body = /^crons = \[([\s\S]*?)^\]/m.exec(text)?.[1] ?? ''
+  return [...body.replace(/#[^\n]*/g, '').matchAll(/"([^"]*)"/g)].map(m => m[1])
+}
+
+/**
+ * Both tomls as `pnpm provision declarations` leaves them after `add`: the kit's crons, then each
+ * plugin's appended. Written by hand because the throwaway host has no provisioning scripts.
+ */
+function provisionCrons(host: string, crons: string[]) {
+  for (const toml of TOMLS) {
+    const kit = read(REPO_ROOT, toml)
+    const added = crons.map(c => `\n  "${c}",`).join('')
+    write(host, toml, kit.replace(/^(crons = \[[\s\S]*?)\n\]\n/m, `$1${added}\n]\n`))
+  }
+  git(host, ['add', '-A'])
+  git(host, ['commit', '-qm', 'provisioned'])
+}
+
+describe('pnpm plugin keeps [triggers] crons to what the installed units declare', () => {
+  it('upgrade drops a cron the release stopped declaring, and keeps one another plugin shares', () => {
+    // The real case: connectors went "*/15 * * * *" → "17 * * * *", and sites declares "17 * * * *"
+    // too. Before the fix both copies of the old schedule stayed and fired beside the new one.
+    const host = makeHost()
+    const connectors = makeCronPlugin('connectors', ['*/15 * * * *'])
+    const sites = makeCronPlugin('sites', ['17 * * * *'])
+    expect(run(host, ['add', connectors, '--local', '--apply', '--allow-dirty']).status).toBe(0)
+    expect(run(host, ['add', sites, '--local', '--apply', '--allow-dirty']).status).toBe(0)
+    provisionCrons(host, ['*/15 * * * *', '17 * * * *'])
+
+    writeCronPlugin(connectors, 'connectors', '1.1.0', ['17 * * * *'])
+    const plan = run(host, ['upgrade', 'connectors', '--to', '1.1.0'])
+    expect(plan.status, plan.out).toBe(0)
+    expect(plan.out).toContain('Crons removed from both tomls')
+    expect(plan.out).toContain('"*/15 * * * *"')
+    const up = run(host, ['upgrade', 'connectors', '--to', '1.1.0', '--apply', '--allow-dirty'])
+    expect(up.status, up.out).toBe(0)
+    expect(up.out).toContain('removed "*/15 * * * *" from both tomls')
+    for (const toml of TOMLS)
+      expect(cronsOf(read(host, toml)), toml).toEqual(['0 4 * * *', '16 * * * *', '17 * * * *'])
+    // Everything but the crons is untouched, so the two files stay as alike as they were.
+    expect(read(host, TOMLS[0]).replace(/\n {2}"[^"\n]*",\n/g, '\n')).toBe(
+      read(REPO_ROOT, TOMLS[0]).replace(/\n {2}"[^"\n]*",\n/g, '\n')
+    )
+  })
+
+  it('remove keeps a shared cron while another plugin still declares it, then drops it with the last', () => {
+    const host = makeHost()
+    const connectors = makeCronPlugin('connectors', ['17 * * * *'])
+    const sites = makeCronPlugin('sites', ['17 * * * *', '0 3 * * *'])
+    expect(run(host, ['add', connectors, '--local', '--apply', '--allow-dirty']).status).toBe(0)
+    expect(run(host, ['add', sites, '--local', '--apply', '--allow-dirty']).status).toBe(0)
+    provisionCrons(host, ['17 * * * *', '0 3 * * *'])
+
+    const plan = run(host, ['remove', 'sites', '--json'])
+    expect(JSON.parse(plan.out).cronsRemoved).toEqual(['0 3 * * *'])
+    const gone = run(host, ['remove', 'sites', '--apply', '--allow-dirty'])
+    expect(gone.status, gone.out).toBe(0)
+    for (const toml of TOMLS)
+      expect(cronsOf(read(host, toml)), toml).toEqual(['0 4 * * *', '16 * * * *', '17 * * * *'])
+
+    const last = run(host, ['remove', 'connectors', '--apply', '--allow-dirty'])
+    expect(last.status, last.out).toBe(0)
+    for (const toml of TOMLS) expect(read(host, toml), toml).toBe(read(REPO_ROOT, toml))
+  })
+
+  it("never removes the kit's own cron, even when a plugin declared the same expression", () => {
+    const host = makeHost()
+    const plugin = makeCronPlugin('nightly', ['0 4 * * *'])
+    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
+    provisionCrons(host, [])
+    expect(run(host, ['remove', 'nightly', '--apply', '--allow-dirty']).status).toBe(0)
+    for (const toml of TOMLS) expect(read(host, toml), toml).toBe(read(REPO_ROOT, toml))
+  })
+
+  it('check warns on a cron that fires more often than hourly, and still exits 0', () => {
+    const host = makeHost()
+    const plugin = makeCronPlugin('busy', ['*/15 * * * *', '17 * * * *'])
+    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
+    const checked = run(host, ['check', '--json'])
+    expect(checked.status, checked.out).toBe(0)
+    const warnings = (JSON.parse(checked.out).warnings as { id: string }[]).map(w => w.id)
+    expect(warnings).toContain('busy:cron:*/15 * * * *')
+    expect(warnings).not.toContain('busy:cron:17 * * * *')
+  })
+})
