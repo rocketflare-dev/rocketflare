@@ -3,7 +3,7 @@
  * behind `RequireGuard guard="admin"`; tabs whose content needs more (owner-only slug/delete)
  * gate inside. In single mode the heading reads "Workspace settings". AI tabs: `ai`
  * and `prompts` degrade to read-only inside; `agent-models` and `usage` are `manage AiConfig` only and hidden otherwise.
- * `groups` is `manage Group` only and hidden otherwise — a picker that 403s on save is worse
+ * `groups` and `domains` are `manage Group` only and hidden otherwise — a picker that 403s on save is worse
  * than no tab.
  */
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
@@ -17,6 +17,7 @@ import { uiUnits } from '@/units/ui'
 import AgentModelsSettings from './AgentModels'
 import AiSettings from './AI'
 import ApiKeys from './ApiKeys'
+import DomainAccessSettings from './DomainAccess'
 import General from './General'
 import GroupsSettings from './Groups'
 import McpSettings from './Mcp'
@@ -29,6 +30,7 @@ const CONTENT: Record<CoreSettingsTabId, () => ReactElement> = {
   general: () => <General />,
   people: () => <People />,
   groups: () => <GroupsSettings />,
+  domains: () => <DomainAccessSettings />,
   'api-keys': () => <ApiKeys />,
   ai: () => <AiSettings />,
   prompts: () => <PromptsSettings />,
