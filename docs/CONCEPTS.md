@@ -2168,6 +2168,11 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   `codemod:<id>`, registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`) — and the fragment
   names it in `app_steps: [...]` beside `breaking: true`. `pnpm kit:release` refuses a release
   with a breaking part that names none, or names one `kit:upgrade` does not have.
+- **Roll-ups**: a copy jumping a series reads one document, `docs/upgrades/rollups/<a>-<b>.md`,
+  which orders that series' notes (breaking steps, decisions, what waits for configuration) and
+  points into them; linked from `CHANGELOG.md` and `docs/upgrades/README.md`. Prose only, read by
+  no tool: `kit:upgrade` targets a version, not a series, and neither prints a roll-up nor
+  offers an LTS line yet.
 - **Manual decisions**: when the notes a jump crosses name `decision:<id>`, the upgrade report
   lists what needs answering in the copy's tree (after `--apply`, the tree it just wrote), however
   many releases the jump spans. `pnpm kit:upgrade --decide <id>` walks it: on a terminal, one
