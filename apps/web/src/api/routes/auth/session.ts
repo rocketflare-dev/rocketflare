@@ -15,16 +15,35 @@ import { configuredProviders, oidcEndSessionUrl } from '../../auth/providers'
 import { deleteSession, updateSelectedTenant, userTenantIds } from '../../auth/sessions'
 import { resolveCookieAuth } from '../../middleware/auth'
 import { buildSessionResponse } from '../../services/auth'
+import { unitsOff } from '../../services/domain-switch'
 import { closeSessionSockets } from '../../services/realtime'
 import type { AppContext } from '../../types'
 import { ForbiddenError, UnauthorizedError } from '../../utils/core/errors'
+import { getSingleTenant } from '../../utils/db/tenant-helpers'
 import { makeDefer, requireMultiTenant } from '../../utils/routes/route-helpers'
 import { createRouter } from '../../utils/routes/router'
 import { validate } from '../../utils/routes/validate'
 
 export const sessionRouter = createRouter()
 
-sessionRouter.get('/methods', c => {
+/**
+ * A plugin's methods, less those of a plugin turned off for THE tenant under `TENANCY_MODE=single`
+ * — the one case where the organisation is known before anybody signs in. Under `multi` the page
+ * cannot know whose sign-in it is, so every installed plugin's method shows and the plugin's
+ * `identityFor().signIn` refuses where it is off.
+ */
+async function offeredPluginMethods(c: AppContext) {
+  const cfg = c.get('config')
+  const methods = pluginLoginMethods(serverUnits, cfg, c.get('logger'))
+  if (methods.length === 0 || cfg.TENANCY_MODE !== 'single') return methods
+  const db = c.get('db')
+  const tenant = await getSingleTenant(db)
+  if (!tenant) return methods
+  const off = await unitsOff(db, tenant.id)
+  return off.size === 0 ? methods : methods.filter(m => !off.has(m.id.split(':')[0] ?? ''))
+}
+
+sessionRouter.get('/methods', async c => {
   const cfg = c.get('config')
   const methods: AuthMethods = {
     magicLink: !isOidcOnly(cfg),
@@ -37,7 +56,7 @@ sessionRouter.get('/methods', c => {
     methods.oidcOnly = isOidcOnly(cfg)
   }
   // Only when a plugin contributes one; shown under `oidcOnly` too — they are SSO as well.
-  const pluginMethods = pluginLoginMethods(serverUnits, cfg, c.get('logger'))
+  const pluginMethods = await offeredPluginMethods(c)
   if (pluginMethods.length > 0) methods.pluginMethods = pluginMethods
   return c.json(methods)
 })

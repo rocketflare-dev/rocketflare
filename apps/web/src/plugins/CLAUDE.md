@@ -138,7 +138,10 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   (leaver vs block, `single` mode, error codes): `rf-plugin/reference.md` § Identity and SSO.
 - **`ssoPolicy`** answers `{ required: true, methodId }` only for a domain your connection proved; a
   throw fails CLOSED. A plugin with several tenants' connections sets `connectionId` on the answer
-  and passes the same id to `signIn`, or another tenant's connection satisfies the claim. Host side: **every sign-in path asks the policy before it admits** — a new
+  and passes the same id to `signIn`, or another tenant's connection satisfies the claim. Set
+  `tenantId` on the answer too: while the plugin is off for that organisation the kit drops the
+  claim (and `signIn({ tenantId })` refuses with `domain_unavailable`), so its admins sign in the
+  kit's way and turn it back on. Host side: **every sign-in path asks the policy before it admits** — a new
   path that skips it is a hole in every customer's SSO requirement. Never import `routes/auth/sso`
   statically from `plugins/api/**` (it reads the barrel; use `await import`). Worked examples:
   `example-feature/api/sso.ts`, `sso-policy.ts`.
@@ -257,7 +260,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   organisation at its door, so once the handler has proved one it calls
   `await ctx.requireOn(tenantId)`; `memberCan` and `provisionFor(…)`'s tenant methods already do
   (`docs/CONCEPTS.md` §1, "Domain access and the kill switch").
-- **`hooks.onTenantCreated` / `onTenantDeleted` / `onTenantStatusChanged` / `seed` / `seedDemo` are post-commit, idempotent,
+- **`hooks.onTenantCreated` / `onTenantDeleted` / `onTenantStatusChanged` / `onUnitToggled` / `seed` / `seedDemo` are post-commit, idempotent,
   best-effort**, try/caught after the kit's own — nothing a tenant NEEDS may arrive only that way.
   `seed` runs on every `pnpm seed` (reference data the plugin needs), `seedDemo` only with
   `--demo`; both get a namespaced `demoId` (fixed ids + `onConflictDoNothing`) and
@@ -266,6 +269,10 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
 - **`onTenantStatusChanged(db, tenantId, status, env)`** runs after a suspend / reactivate
   (`setTenantSuspended`), each failure logged and swallowed — invalidate anything the plugin
   serves or caches for the tenant outside the auth middleware (public pages, KV, edge caches).
+- **`onUnitToggled(db, tenantId, enabled, env)`** runs in `waitUntil` after an admin switched THIS
+  unit off or on for one organisation (only when the switch moved), each failure logged and
+  swallowed — drop (or warm) what the unit serves for that tenant outside the doors. The kit's own
+  public-site cache needs nothing: the switch is part of its key.
 - **`onTenantDeleted` is for state the FK cascade cannot reach** (its tables are already gone): run
   from `tenant.purge` with the tenant id and `env`. **DO state is purgeable only because instance
   names are DERIVED** — declare a FINITE key set derived from the tenant id and loop it

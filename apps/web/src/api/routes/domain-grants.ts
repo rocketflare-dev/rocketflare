@@ -32,7 +32,12 @@ import {
   removeDomainGrant,
   setDomainGrant,
 } from '../services/domain-grants'
-import { setDomainSettings, unitSettingsView } from '../services/domain-settings'
+import {
+  isUnitOff,
+  runUnitToggledHooks,
+  setDomainSettings,
+  unitSettingsView,
+} from '../services/domain-settings'
 import { membersOfGroups } from '../services/groups'
 import { nudge, nudgeUsers, realtimeEvent } from '../services/realtime'
 import type { AppContext } from '../types'
@@ -65,13 +70,14 @@ domainGrantsRouter.patch(
   validate('param', domainSettingsParamsSchema),
   validate('json', updateDomainSettingsRequestSchema),
   async c => {
-    const { db, tenantId, user, defer, realtime } = withAuthAndDb(c)
+    const { db, tenantId, user, defer, realtime, logger } = withAuthAndDb(c)
     guardPermission(c, 'manage', 'Group')
     const { domain } = c.req.valid('param')
     const change = c.req.valid('json')
     assertGrantableUnit(domain)
     // The change and its audit row commit together; the activity feed row may lag behind.
-    await db.transaction(async tx => {
+    const switched = await db.transaction(async tx => {
+      const wasOff = await isUnitOff(tx, tenantId, domain)
       await setDomainSettings(tx, tenantId, domain, change, user.id)
       await recordAudit(tx, {
         tenantId,
@@ -80,7 +86,19 @@ domainGrantsRouter.patch(
         domain,
         data: { ...change },
       })
+      return change.enabled !== undefined && change.enabled === wasOff
     })
+    // The switch moved: the unit drops what it serves outside the doors (its caches).
+    if (switched) {
+      defer(() =>
+        runUnitToggledHooks(
+          db,
+          { tenantId, unitId: domain, enabled: change.enabled === true },
+          c.env,
+          logger
+        )
+      )
+    }
     defer(() =>
       recordActivity(db, {
         tenantId,

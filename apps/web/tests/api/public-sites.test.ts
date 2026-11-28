@@ -10,6 +10,7 @@ import { configMiddleware } from '@/api/middleware/config'
 import { publicSitesMiddleware } from '@/api/middleware/public-sites'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
 import { publicSiteCsp } from '@/api/middleware/security-headers'
+import { bumpPublicSiteSwitch } from '@/api/services/public-site-switch'
 import type { AppEnv } from '@/api/types'
 import type { AnyServerPlugin, PublicSitesDeclaration } from '@/plugins/types'
 import { request } from '../helpers/request'
@@ -412,6 +413,20 @@ describe('the cache', () => {
     await request(`${SITE}/about`, {}, { env })
     expect(state.routerCalls).toBe(2)
     expect(cache.store.size).toBe(2)
+  })
+
+  it('passes over every page stored before the unit’s kill switch moved', async () => {
+    const env = createTestEnv()
+    await request(`${SITE}/about`, {}, { env })
+    await request(`${SITE}/about`, {}, { env })
+    expect(state.routerCalls).toBe(1)
+    // Switched off (or on) for some organisation: the stored page is not served again, so the
+    // router runs and proves the tenant (`requireOn`) before anything is answered.
+    await bumpPublicSiteSwitch(env, 'site-fixture')
+    await request(`${SITE}/about`, {}, { env })
+    expect(state.routerCalls).toBe(2)
+    expect([...cache.store.keys()].at(-1)).toMatch(/\/g1\.[a-z0-9-]+\/about$/)
+    expect(state.dbTouches).toBe(0)
   })
 
   it('moves to a new entry when the deployment changes, so new code is never hidden', async () => {

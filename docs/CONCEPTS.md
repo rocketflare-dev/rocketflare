@@ -211,14 +211,30 @@ suites on vitest 4, §9 — never part of the gate).
   neither fails the config test; a plugin's is a warning); and **its public mounts refuse once a
   tenant is proved** — the host stamps the unit on `/api/hooks/<id>` and on its public site, and
   `publicCtx(c).requireOn(tenantId)`, `memberCan` and every `provisionFor(…)` method that takes a
-  `tenantId` answer 404 `domain_unavailable` while the unit is off there. What the host cannot gate
-  is what has no organisation yet: a public mount's door (the handler proves the tenant from a
-  state, a signature or a token only it can read), a public site's cache hit (served by hostname
-  without a database read; a miss reaches the router, which resolves the site's tenant and calls
-  `requireOn`), sign-in through a plugin's login method and its `ssoPolicy` (they prove a person,
-  not an organisation, and refusing would lock that person out of every organisation they belong
-  to — the session they make still meets every door), `onTenantCreated` (a new organisation has no
-  settings, so every unit is on) and `onTenantDeleted` (cleanup must run). A handler that only
+  `tenantId` answer 404 `domain_unavailable` while the unit is off there. **Sign-in through an
+  identity plugin stops once it names the organisation**: `identityFor(c, id).signIn({ tenantId })`
+  redirects to `/login?error=domain_unavailable` before it writes a link, an account or a
+  membership; an `ssoPolicy` claim that names its `tenantId` is dropped while the plugin is off
+  there, so the kit's own methods (magic link, Google, Microsoft, OIDC, dev login) sign that
+  organisation's people in again — the admin who turns the plugin back on included; and under
+  `TENANCY_MODE=single` `/auth/methods` leaves out the plugin's login method while it is off for
+  the one tenant. **A switch tells the unit**: when `enabled` moves, `PATCH
+  /api/domain-grants/:domain` runs `runUnitToggledHooks` in `waitUntil` after the commit — for a
+  unit that declares `publicSites.cache` it writes a new value under `public-site-switch:<id>` in
+  `RATE_LIMIT_KV`, which the kit's public-site cache key carries, so no page stored before the
+  switch is served after it (per unit, not per organisation: every site of that unit renders once
+  more; KV propagation and the site's `generationMaxAgeSeconds` bound the delay, about a minute),
+  then the unit's optional `hooks.onUnitToggled(db, tenantId, enabled, env)`, best-effort, for the
+  caches the kit does not own. What the host cannot gate is what has no organisation yet: a public
+  mount's door (the handler proves the tenant from a state, a signature or a token only it can
+  read), a public site's cache hit between a switch and its propagation (served by hostname without
+  a database read; a miss reaches the router, which resolves the site's tenant and calls
+  `requireOn`), a plugin's login method under `multi` and its start route (the login page does not
+  know whose sign-in it is), a `signIn` that names no `tenantId` and an `ssoPolicy` claim that
+  names none (they prove a person, not an organisation, and refusing would lock that person out of
+  every organisation they belong to — the session they make still meets every door),
+  `onTenantCreated` (a new organisation has no settings, so every unit is on) and
+  `onTenantDeleted` (cleanup must run). A handler that only
   verifies and enqueues is stopped downstream anyway: the job is dropped, the run refused. Turning
   an identity plugin off for an organisation also stops its SCIM provisioning there, leavers
   included. A call through a
@@ -3223,7 +3239,9 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   boundary check fails one that is not); a domain's cron task is `perTenantTask(name, fn)`, never
   called where the domain is off, or a plain task marked `allTenants: true` that skips
   `ctx.tenantsOff` itself (the config test fails one that is neither); a public mount's handler
-  calls `ctx.requireOn(tenantId)` once it has proved the organisation. With a plugin off, a
+  calls `ctx.requireOn(tenantId)` once it has proved the organisation, and the optional
+  `hooks.onUnitToggled` drops what the unit serves outside the doors when its switch moves (what
+  stays ungated, having no organisation yet, is listed in §1). With a plugin off, a
   domain's calls into the plugin's `definePublic` functions refuse the same way; a plugin export
   that is NOT wrapped (the published plugins still have some — the boundary check warns on each)
   cannot be gated and runs anyway, as does a direct read of the plugin's tables.

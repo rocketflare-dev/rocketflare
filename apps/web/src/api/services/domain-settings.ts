@@ -32,7 +32,10 @@ import {
   type StoredDomainSetting,
   type UnitAccessDefault,
 } from '../../permissions/domains'
-import { serverUnits } from '../../units/server'
+import { type ServerUnit, serverUnits } from '../../units/server'
+import type { AppBindings } from '../types'
+import type { Logger } from '../utils/core/logger'
+import { bumpPublicSiteSwitch } from './public-site-switch'
 
 export {
   DomainUnavailableError,
@@ -127,6 +130,36 @@ export async function setDomainSettings(
       target: [domainSettings.tenantId, domainSettings.domain],
       set: { ...set, updatedAt: new Date() },
     })
+}
+
+/**
+ * After the switch of `unitId` moved for one organisation: invalidate the kit's public-site cache
+ * for the unit (when it declares one), then the unit's own `hooks.onUnitToggled`. Best-effort, each
+ * step in its own try/catch, a failure logged and swallowed — the change has committed and stands.
+ * `units` is injectable so the contract can be tested against fixtures.
+ */
+export async function runUnitToggledHooks(
+  db: Database,
+  input: { tenantId: string; unitId: string; enabled: boolean },
+  env: AppBindings,
+  logger?: Pick<Logger, 'warn'>,
+  units: readonly ServerUnit[] = serverUnits
+): Promise<void> {
+  const unit = units.find(u => u.shared.id === input.unitId)
+  if (!unit) return
+  const log = { tenantId: input.tenantId, unit: input.unitId, enabled: input.enabled }
+  if (unit.publicSites?.cache) {
+    try {
+      await bumpPublicSiteSwitch(env, input.unitId)
+    } catch (err) {
+      logger?.warn({ err, ...log }, 'domain switch: public-site cache invalidation failed')
+    }
+  }
+  try {
+    await unit.hooks?.onUnitToggled?.(db, input.tenantId, input.enabled, env)
+  } catch (err) {
+    logger?.warn({ err, ...log }, 'domain switch: onUnitToggled hook failed')
+  }
 }
 
 /** May this person open `unitId` here? `core` always; any other unit only when in `domains`. */

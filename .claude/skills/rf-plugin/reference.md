@@ -483,7 +483,8 @@ The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prov
   reconcile), mints the session and answers the redirect, refusals included. A subject with no
   link needs `linkByEmail: true` (proved domain) to attach to an existing account or create a new
   one, else `account_exists` in both cases; a `BOOTSTRAP_ADMIN_EMAILS` address is refused always.
-  A suspended tenant named by `tenantId` answers `no_access`.
+  A suspended tenant named by `tenantId` answers `no_access`; one where the plugin is turned off
+  (Settings → Domains) answers `domain_unavailable`, before anything is written.
 - **`provisionFor(ctx, '<id>')`** is the cookie-free half for SCIM or a sync job: `findUser`,
   `upsertUser`, `setMembership`, `removeMembership`, `deprovision`, `listMembers`. The
   tenant-taking methods answer 403 `tenant_suspended` for a suspended tenant.
@@ -505,7 +506,9 @@ The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prov
   and every other plugin's `signIn`, and routes the person to the method; the plugin's own `signIn`
   passes. A plugin holding several tenants' connections names the claiming one with
   `connectionId` and passes the same id to `signIn`; another connection is then refused like
-  another plugin. Asked once per sign-in attempt — keep it one indexed lookup. A throw fails CLOSED
+  another plugin. Put the claiming organisation in `tenantId`: while the plugin is off there the
+  kit drops the claim, so that organisation signs in the kit's way (and its admin can turn the
+  plugin back on). Asked once per sign-in attempt — keep it one indexed lookup. A throw fails CLOSED
   for that email; `BOOTSTRAP_ADMIN_EMAILS` are exempt (break-glass).
 - **Host side, for a NEW sign-in path:** `ssoDecisionFor(db, cfg, emails, logger)`
   (`routes/auth/sso.ts`, the barrel bound into the pure `evaluateSsoPolicyForAll`), then
