@@ -27,6 +27,7 @@ import { tenantAuthContext } from '../../middleware/auth'
 import type { AuthContext } from '../../types'
 import { ForbiddenError, UnauthorizedError } from '../../utils/core/errors'
 import { listUserDomainGrants } from '../domain-grants'
+import { listDomainSettings } from '../domain-settings'
 import { listFeatureFlagRows } from '../features'
 import { listUserGroups } from '../groups'
 import { getMcpSettings, mayConnect } from './settings'
@@ -139,11 +140,12 @@ export async function resolveMcpMember(
     )
   }
 
-  const [groups, flagRows, settings, domainGrants] = await Promise.all([
+  const [groups, flagRows, settings, domainGrants, domainSettings] = await Promise.all([
     listUserGroups(db, input.tenantId, input.userId),
     listFeatureFlagRows(db, input.tenantId),
     getMcpSettings(db, input.tenantId),
     listUserDomainGrants(db, input.tenantId, input.userId),
+    listDomainSettings(db, input.tenantId),
   ])
   const tenant = { id: row.tenant.id, name: row.tenant.name, slug: row.tenant.slug }
   const auth = await tenantAuthContext(cfg, {
@@ -153,6 +155,7 @@ export async function resolveMcpMember(
     groups,
     flagRows,
     domainGrants,
+    domainSettings,
     sessionId: input.sessionId,
     isGlobalAdmin: false,
   })

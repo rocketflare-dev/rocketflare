@@ -10,24 +10,47 @@
  * the other unit's grants. Granting a unit therefore also exposes what it chooses to show of the
  * units it reads from, and the panel says so in those words.
  *
+ * Each panel also holds the unit's two organisation-wide controls: who may open it (everyone, or
+ * only the granted groups and the organisation's admins) and the kill switch, which stops it for
+ * everyone. Turning off a unit others read from asks first and names them, because their calls
+ * into it stop too.
+ *
  * `manage Group` (admin+), like the Groups tab; changes save at once with no success toast.
  */
 import { ArrowLongRightIcon, PuzzlePieceIcon, TrashIcon } from '@heroicons/react/24/outline'
-import type { DomainGrant, DomainGrantRole, DomainUnit } from '@rocketflare/shared/domain-grants'
+import type {
+  DomainAccess,
+  DomainGrant,
+  DomainGrantRole,
+  DomainSettings,
+  DomainUnit,
+} from '@rocketflare/shared/domain-grants'
 import { DOMAIN_GRANT_ROLES } from '@rocketflare/shared/domain-grants'
 import type { Group } from '@rocketflare/shared/groups'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { EmptyState, SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
+import {
+  ConfirmModal,
+  EmptyState,
+  SectionPanel,
+  SectionPanelSkeleton,
+  SettingRow,
+  SettingToggle,
+} from '@/ui/components/shared'
 import {
   useDomainGrants,
   useRemoveDomainGrant,
   useSetDomainGrant,
+  useUpdateDomainSettings,
 } from '@/ui/hooks/useDomainGrants'
 import { useGroups } from '@/ui/hooks/useGroups'
 import { settingsTabPath } from './tabs'
 
 const ROLE_LABELS: Record<DomainGrantRole, string> = { member: 'Member', admin: 'Admin' }
+const ACCESS_LABELS: Record<DomainAccess, string> = {
+  tenant: 'Everyone in the organisation',
+  groups: 'Only granted groups',
+}
 
 /** "a", "a and b", "a, b and c". */
 function joinNames(names: readonly string[]): string {
@@ -50,6 +73,7 @@ export default function DomainAccessSettings() {
 
   const units = grants.data?.units ?? []
   const items = grants.data?.items ?? []
+  const settings = grants.data?.settings ?? []
   const allGroups = groups.data?.items ?? []
 
   if (units.length === 0) {
@@ -79,6 +103,14 @@ export default function DomainAccessSettings() {
           key={unit.id}
           unit={unit}
           units={units}
+          settings={
+            settings.find(s => s.domain === unit.id) ?? {
+              domain: unit.id,
+              access: 'tenant',
+              defaultAccess: 'tenant',
+              enabled: true,
+            }
+          }
           grants={items.filter(g => g.domain === unit.id)}
           groups={allGroups}
           groupsLoading={groups.isLoading}
@@ -91,24 +123,24 @@ export default function DomainAccessSettings() {
 function UnitPanel({
   unit,
   units,
+  settings,
   grants,
   groups,
   groupsLoading,
 }: {
   unit: DomainUnit
   units: readonly DomainUnit[]
+  settings: DomainSettings
   grants: DomainGrant[]
   groups: Group[]
   groupsLoading: boolean
 }) {
   const readBy = units.filter(u => u.dependsOn.includes(unit.id)).map(u => u.id)
+  const kind = unit.kind === 'domain' ? 'App domain' : 'Plugin'
   return (
-    <SectionPanel
-      flush
-      title={unit.id}
-      description={unit.kind === 'domain' ? 'App domain' : 'Plugin'}
-    >
+    <SectionPanel flush title={unit.id} description={settings.enabled ? kind : `${kind} · Off`}>
       <section aria-label={`${unit.id} access`}>
+        <UnitControls unit={settings} readBy={readBy} />
         {(unit.dependsOn.length > 0 || readBy.length > 0) && (
           <ul className="space-y-1 px-5 pb-3 text-sm" aria-label={`${unit.id} data flows`}>
             {unit.dependsOn.length > 0 && (
@@ -164,6 +196,67 @@ function UnitPanel({
         />
       </section>
     </SectionPanel>
+  )
+}
+
+/** Who may open the unit, and the kill switch. Saved at once; turning off with readers asks first. */
+function UnitControls({ unit, readBy }: { unit: DomainSettings; readBy: string[] }) {
+  const update = useUpdateDomainSettings()
+  const [confirmOff, setConfirmOff] = useState(false)
+  const turn = (enabled: boolean) =>
+    update.mutate({ domain: unit.domain, enabled }, { onSuccess: () => setConfirmOff(false) })
+  const accessId = `domain-access-${unit.domain}`
+  return (
+    <div className="px-5 pb-2">
+      <SettingRow
+        label="Who can open it"
+        htmlFor={accessId}
+        description={
+          unit.access === 'groups'
+            ? `Only people in a group granted a role in ${unit.domain}, and the organisation’s admins.`
+            : `Everyone in the organisation can use ${unit.domain}.`
+        }
+      >
+        <select
+          id={accessId}
+          className="select select-sm select-bordered"
+          value={unit.access}
+          disabled={update.isPending}
+          onChange={e =>
+            update.mutate({ domain: unit.domain, access: e.target.value as DomainAccess })
+          }
+        >
+          {(Object.keys(ACCESS_LABELS) as DomainAccess[]).map(mode => (
+            <option key={mode} value={mode}>
+              {ACCESS_LABELS[mode]}
+              {mode === unit.defaultAccess ? ' (default)' : ''}
+            </option>
+          ))}
+        </select>
+      </SettingRow>
+      <SettingToggle
+        id={`domain-enabled-${unit.domain}`}
+        label="On for this organisation"
+        description={
+          unit.enabled
+            ? `Turning ${unit.domain} off stops its pages, tools, agents and background work for everyone, admins included.`
+            : `${unit.domain} is off: its pages, tools, agents and background work are stopped for everyone.`
+        }
+        checked={unit.enabled}
+        disabled={update.isPending}
+        onChange={on => (on || readBy.length === 0 ? turn(on) : setConfirmOff(true))}
+      />
+      <ConfirmModal
+        isOpen={confirmOff}
+        title={`Turn off ${unit.domain}?`}
+        message={`${joinNames(readBy)} ${readBy.length === 1 ? 'reads' : 'read'} from ${unit.domain}. While it is off, ${readBy.length === 1 ? 'that part' : 'those parts'} of ${joinNames(readBy)} stop working too.`}
+        confirmText="Turn off"
+        confirmButtonClass="btn-error"
+        isLoading={update.isPending}
+        onCancel={() => setConfirmOff(false)}
+        onConfirm={() => turn(false)}
+      />
+    </div>
   )
 }
 

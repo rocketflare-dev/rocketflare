@@ -211,3 +211,53 @@ describe('tenant isolation', () => {
     expect(outcome.status).toBe('failed')
   })
 })
+
+/**
+ * HR restricted to an HR group, then turned off (Settings → Domains): what sales keeps and loses.
+ * Calls through HR's public function are not gated by HR's grants — sales' own door decided —
+ * but HR off means HR's code does not run, whoever calls it.
+ */
+describe('HR’s access and kill switch', () => {
+  async function hrSetting(tenantId: string, values: { access?: 'groups'; enabled?: boolean }) {
+    const { domainSettings } = allTables()
+    await db
+      .insert(domainSettings)
+      .values({ tenantId, domain: 'example-hr', ...values })
+      .onConflictDoUpdate({ target: [domainSettings.tenantId, domainSettings.domain], set: values })
+  }
+
+  it('closes HR to a sales member outside the HR group, while sales still reads leave through HR', async () => {
+    const o = await org()
+    await hrSetting(o.tenantId, { access: 'groups' })
+    const hrList = await request('/api/example-hr/leave-requests', { headers: o.member })
+    expect(hrList.status).toBe(404)
+    expect(await json(hrList)).toMatchObject({ code: 'domain_unavailable' })
+    const session = await json<{ domains: string[] }>(
+      await request('/auth/session', { headers: o.member })
+    )
+    expect(session.domains).toContain('example-sales')
+    expect(session.domains).not.toContain('example-hr')
+    // The owner, an admin of the organisation, still opens HR.
+    expect((await request('/api/example-hr/leave-requests', { headers: o.owner })).status).toBe(200)
+
+    const lead = await newLead(o, { name: 'Hedy', company: 'Spread Spectrum' })
+    const assigned = await post(`/api/example-sales/leads/${lead.id}/assign`, o.member, {
+      ownerUserId: o.ownerId,
+    })
+    expect(assigned.status).toBe(200)
+  })
+
+  it('stops HR for everyone once it is off, and with it the sales call into HR', async () => {
+    const o = await org()
+    const lead = await newLead(o, { name: 'Katherine', company: 'Orbits' })
+    await hrSetting(o.tenantId, { enabled: false })
+    expect((await request('/api/example-hr/leave-requests', { headers: o.owner })).status).toBe(404)
+    const refused = await post(`/api/example-sales/leads/${lead.id}/assign`, o.owner, {
+      ownerUserId: o.memberId,
+    })
+    expect(refused.status).toBe(404)
+    expect(await json(refused)).toMatchObject({ code: 'domain_unavailable' })
+    // Sales itself is untouched.
+    expect((await request('/api/example-sales/leads', { headers: o.member })).status).toBe(200)
+  })
+})

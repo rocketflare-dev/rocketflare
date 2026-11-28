@@ -6,6 +6,7 @@
  * `agent_run_events`, the WebSocket carries an `entity.changed { entity: 'agent-run', id }` nudge.
  */
 import { z } from 'zod'
+import { rowVisibilitySchema } from '../domain-grants'
 import { paginationQuerySchema } from '../pagination'
 import type { DeclaredBy } from '../plugins'
 import { type SHARED_UNITS, sharedUnits } from '../units'
@@ -278,6 +279,11 @@ export const agentRunSchema = z.object({
    * so an older server's response and an existing fixture still parse — absent means `core`.
    */
   domain: z.string().optional(),
+  /**
+   * Who may see the run beyond the usual rule, stored at creation from its unit's access mode
+   * (`@rocketflare/shared/domain-grants`). Optional like `domain`: absent means `tenant`.
+   */
+  visibility: rowVisibilitySchema.optional(),
 })
 export type AgentRun = z.infer<typeof agentRunSchema>
 

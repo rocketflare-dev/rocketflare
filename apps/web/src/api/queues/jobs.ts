@@ -20,6 +20,7 @@ import { serverUnits } from '../../units/server'
 import { databaseSpanStore } from '../observability/span-store'
 import type { Tracer } from '../observability/tracer'
 import { tracerFor } from '../observability/tracing'
+import { isUnitOff } from '../services/domain-switch'
 import type { AppBindings } from '../types'
 import type { Logger } from '../utils/core/logger'
 import { handleActivityRecord } from './handlers/activity-record'
@@ -92,6 +93,18 @@ const handlers = {
     JobHandler<JobType>
   >),
 } as { [T in JobType]: JobHandler<T> }
+
+/** The unit that declared a job type; `undefined` for core's. A handful of units, read per job. */
+function unitOfJob(type: string): string | undefined {
+  return serverUnits.find(unit => Object.hasOwn(unit.jobHandlers ?? {}, type))?.id
+}
+
+/** A unit's job for an organisation where that unit is turned off does not run: dropped. */
+export async function unitMayRun(db: DatabaseHandle['db'], job: JobEnvelope): Promise<boolean> {
+  const unit = unitOfJob(job.type)
+  const tenantId = unit ? tenantIdOf(job) : null
+  return !unit || !tenantId || !(await isUnitOff(db, tenantId, unit))
+}
 
 /** First retry after 30 s, doubling, capped at 15 min. The toml's `retry_delay` is the floor. */
 export const BACKOFF_BASE_SECONDS = 30
@@ -197,6 +210,13 @@ async function processMessage(
       await afterDropped(handle.db, job)
       message.ack()
       logger.info('jobs: tenant not active, acknowledged without running')
+      return
+    }
+    if (!(await unitMayRun(handle.db, job))) {
+      // Dropped, not deferred, like a suspended tenant's: off means the unit's code does not run,
+      // and the unit restarts its own work from its own state when it is turned back on.
+      message.ack()
+      logger.info('jobs: the job’s unit is off for this organisation, acknowledged without running')
       return
     }
     const ctx: JobContext = { env: deps.env, config: deps.config, logger, db: handle.db, tracer }

@@ -7,7 +7,12 @@
 
 import type { Hono, MiddlewareHandler } from 'hono'
 import { serverUnits } from '../units/server'
-import { authMiddleware, globalAdminMiddleware, unitMiddleware } from './middleware/auth'
+import {
+  authMiddleware,
+  globalAdminMiddleware,
+  unitDoorMiddleware,
+  unitMiddleware,
+} from './middleware/auth'
 import {
   apiBodyLimit,
   isUnderPrefix,
@@ -236,6 +241,10 @@ for (const [prefix, router, gate, unitId] of mounts) {
     const stampUnit = unitMiddleware(unitId)
     app.use(prefix, stampUnit)
     app.use(`${prefix}/*`, stampUnit)
+    // The unit's door: 404 for a person it is not open to here, or once it is turned off.
+    const door = unitDoorMiddleware(unitId)
+    app.use(prefix, door)
+    app.use(`${prefix}/*`, door)
   }
   // After auth, never before: the gate reads `auth.features`, which `authMiddleware` sets.
   if (gate) {

@@ -52,6 +52,7 @@ export function toConversation(row: ConversationRow): Conversation {
     updatedAt: row.updatedAt,
     lastMessageAt: row.lastMessageAt,
     domain: row.domain,
+    visibility: row.visibility,
   }
 }
 
@@ -123,8 +124,10 @@ chatRouter.post('/conversations', validate('json', createConversationRequestSche
       title: c.req.valid('json').title ?? 'New conversation',
       provider: resolved.provider,
       model: resolved.model,
-      // The app's own chat. A unit's chat surface would stamp its id here.
+      // The app's own chat. A unit's chat surface would stamp its id here, and the visibility
+      // its access mode gives (`unitPlacement`); core is always open to the whole tenant.
       domain: CORE_UNIT_ID,
+      visibility: 'tenant',
     })
     .returning()
   if (!row) throw new Error('conversations: insert returned no row')

@@ -77,7 +77,7 @@ import {
   resolveInterrupt,
   toAgentRunInterrupt,
 } from '../services/agents/interrupts'
-import { AGENTS, isAgentKey, listAgentInfo } from '../services/agents/registry'
+import { AGENTS, isAgentKey, listAgentInfo, unitOfAgent } from '../services/agents/registry'
 import { streamRunAgui } from '../services/agents/run-stream'
 import {
   appendEventAtomic,
@@ -98,8 +98,9 @@ import {
 import { agentStats } from '../services/agents/stats'
 import { runTimeline } from '../services/agents/timeline'
 import { bindableAgents } from '../services/agents/triggers'
-import { canSeeRun, isRunAdmin, visibleRunsSql } from '../services/agents/visibility'
+import { adminUnitsOf, canSeeRun, isRunAdmin, visibleRunsSql } from '../services/agents/visibility'
 import { runSpend } from '../services/ai/usage'
+import { DomainUnavailableError, mayOpenUnit } from '../services/domain-settings'
 import { isEventName } from '../services/events/registry'
 import type { AppContext, AuthContext } from '../types'
 import {
@@ -200,10 +201,17 @@ async function settleOnRead(
 // ---- GET /api/agents ------------------------------------------------------------------------------
 
 agentsRouter.get('/', async c => {
-  withAuthAndDb(c)
+  const { auth } = withAuthAndDb(c)
   guardPermission(c, 'read', 'AgentRun')
-  return c.json({ items: listAgentInfo() })
+  // A unit this person may not open here lists none of its agents.
+  return c.json({ items: listAgentInfo().filter(a => mayOpenUnit(auth, unitOfAgent(a.key))) })
 })
+
+/** 404 `domain_unavailable` when the agent's unit is closed to this person, or turned off. */
+function assertMayStart(auth: AuthContext, agentKey: string): void {
+  const unitId = unitOfAgent(agentKey)
+  if (!mayOpenUnit(auth, unitId)) throw new DomainUnavailableError(unitId)
+}
 
 // ---- GET /api/agents/bindable?event= ------------------------------------------------------------
 
@@ -214,13 +222,14 @@ agentsRouter.get('/', async c => {
  * rather than an empty picker. Listing an agent here grants nothing: the start re-checks it.
  */
 agentsRouter.get('/bindable', validate('query', bindableAgentListQuerySchema), async c => {
-  withAuthAndDb(c)
+  const { auth } = withAuthAndDb(c)
   guardPermission(c, 'read', 'AgentRun')
   const { event } = c.req.valid('query')
   if (!isEventName(event)) {
     throw new BadRequestError(`Unknown event: ${event}`, ERROR_CODES.eventUnknown, { event })
   }
-  return c.json({ items: bindableAgents(event) } satisfies BindableAgentListResponse)
+  const items = bindableAgents(event).filter(a => mayOpenUnit(auth, unitOfAgent(a.key)))
+  return c.json({ items } satisfies BindableAgentListResponse)
 })
 
 // ---- GET /api/agents/runs -------------------------------------------------------------------------
@@ -294,6 +303,7 @@ agentsRouter.post('/runs', validate('json', createAgentRunRequestSchema), async 
   const { db, cfg, tenantId, user, auth, defer, realtime } = withAuthAndDb(c)
   guardPermission(c, 'create', 'AgentRun')
   const { agentKey, input } = c.req.valid('json')
+  assertMayStart(auth, agentKey)
   const strict = c.req.query('strict') === '1'
   const { run, deduplicated } = await enqueueRun(db, cfg, c.env, {
     tenantId,
@@ -341,9 +351,10 @@ agentsRouter.post('/runs', validate('json', createAgentRunRequestSchema), async 
  * and writes nothing. One activity row for the batch, not one per run.
  */
 agentsRouter.post('/runs/batch', validate('json', createAgentRunBatchRequestSchema), async c => {
-  const { db, cfg, tenantId, user, defer, realtime } = withAuthAndDb(c)
+  const { db, cfg, tenantId, user, auth, defer, realtime } = withAuthAndDb(c)
   guardPermission(c, 'create', 'AgentRun')
   const { agentKey, inputs } = c.req.valid('json')
+  assertMayStart(auth, agentKey)
   const { batchId, items } = await enqueueRunBatch(db, cfg, c.env, {
     tenantId,
     agentKey,
@@ -733,6 +744,7 @@ agentsRouter.post(
  */
 function addressedTo(db: Database, auth: AuthContext, tenantId: string, userId: string): SQL {
   const isTenantAdmin = auth.tenantUser?.role === 'owner' || auth.tenantUser?.role === 'admin'
+  const units = isTenantAdmin ? [] : adminUnitsOf(auth)
   // Plain strings: the column's type is the registry's key union, and the filter narrows nothing.
   const adminKeys: string[] = Object.keys(AGENTS).filter(key => approversFor(key) === 'admin')
   const agentKey = sql<string>`${agentRuns.agentKey}`
@@ -745,9 +757,22 @@ function addressedTo(db: Database, auth: AuthContext, tenantId: string, userId: 
           isNull(agentRuns.requestedByUserId),
           eq(agentRuns.requestedByUserId, userId)
         )
-      : and(
-          eq(agentRuns.requestedByUserId, userId),
-          adminKeys.length ? notInArray(agentKey, adminKeys) : undefined
+      : or(
+          and(
+            eq(agentRuns.requestedByUserId, userId),
+            adminKeys.length ? notInArray(agentKey, adminKeys) : undefined
+          ),
+          // An admin of a unit through a domain grant is one of its runs' admins
+          // (`recipientsFor`): its `approvers: 'admin'` asks and its system runs' asks.
+          units.length
+            ? and(
+                inArray(agentRuns.domain, units),
+                or(
+                  adminKeys.length ? inArray(agentKey, adminKeys) : undefined,
+                  isNull(agentRuns.requestedByUserId)
+                )
+              )
+            : undefined
         )
   )
   return or(

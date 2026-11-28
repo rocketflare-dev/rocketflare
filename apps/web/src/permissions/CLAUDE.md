@@ -70,6 +70,12 @@ CASL can only take a rule back with `cannot`, so a plugin that revoked a core gr
 every role may do merely by being installed. The core matrix test stays core-only; a plugin ships
 its own.
 
+**Who may open a unit is NOT the ability.** `resolveOpenDomains` (`domains.ts`) folds the
+organisation's `domain_settings` (access `tenant | groups`, the kill switch) and the person's
+grants into `AuthContext.domains`, an array read like `features`: a global admin's `manage all`
+must not open a unit an admin restricted or turned off. Admins (`isAdminLevel`, the row-visibility
+bypass set) open every `groups` unit; nobody opens one that is off.
+
 **Answering an agent's question is `update AgentRun` PLUS a policy the ABILITY cannot express**.
 `AgentMeta.approvers` is `'requester'` (the default — anyone who can see the run) or
 `'admin'`, and `canAnswer` in `routes/agents.ts` is `approversFor(agentKey) === 'admin' ?

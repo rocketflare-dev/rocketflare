@@ -26,6 +26,7 @@ import { pruneMagicLinkTokens } from './auth/magic-link'
 import { claimReminder, notifyApprovers } from './services/agents/hitl'
 import { getAgent, isAgentKey } from './services/agents/registry'
 import { sweepRun } from './services/agents/runs'
+import { tenantsWithUnitOff } from './services/domain-switch'
 import { pruneInvitationSendCounters, pruneInvitations } from './services/invitations'
 import { runPruneMcp } from './services/mcp/retention'
 import { prunePendingUploads } from './services/uploads/service'
@@ -40,6 +41,13 @@ export interface TaskContext {
   logger: Logger
   /** `ctx.waitUntil` — for fire-and-forget side effects that must outlive the task. */
   waitUntil: (p: Promise<unknown>) => void
+  /**
+   * The organisations where this task's unit is turned off (Settings → Domains). A unit's cron
+   * runs once for every tenant, so it is the task that skips these: off means the unit's code does
+   * not run for that organisation. Work it enqueues is refused anyway (a job of an off unit is
+   * dropped, an agent run refused), so this is what stops the rest. Empty for a core task.
+   */
+  tenantsOff?: ReadonlySet<string>
 }
 
 export interface ScheduledTask {
@@ -332,6 +340,13 @@ for (const plugin of serverUnits) {
   }
 }
 
+/** The unit that registered `task` (by identity), so its run is told where that unit is off. */
+function unitOfTask(task: ScheduledTask): string | undefined {
+  return serverUnits.find(unit =>
+    Object.values(unit.scheduledTasks ?? {}).some(tasks => tasks.includes(task))
+  )?.id
+}
+
 /** Runs every task registered for `cron` and returns a per-task report (used by tests). */
 export async function dispatchScheduled(
   cron: string,
@@ -354,12 +369,14 @@ export async function dispatchScheduled(
       const started = Date.now()
       const taskLogger = logger.child({ task: task.name })
       try {
+        const unit = unitOfTask(task)
         await task.run({
           env,
           config,
           db: handle.db,
           logger: taskLogger,
           waitUntil: p => ctx.waitUntil(p),
+          ...(unit && { tenantsOff: await tenantsWithUnitOff(handle.db, unit) }),
         })
         reports.push({ cron, task: task.name, status: 'ok', durationMs: Date.now() - started })
       } catch (error) {

@@ -23,6 +23,7 @@ import type { AuthContext } from '../types'
 import type { AccessScope } from './access-sql'
 import type { ToolRequester } from './agents/tools/search-knowledge'
 import { listUserDomainGrants } from './domain-grants'
+import { listDomainSettings, openDomainsFor, unitAccessDefaults } from './domain-settings'
 import { listFeatureFlagRows } from './features'
 import { listUserGroups } from './groups'
 
@@ -47,6 +48,7 @@ async function memberGrant(
   role: MembershipRole
   isGlobalAdmin: boolean
   domainRoles: DomainRoles
+  domains: string[]
 } | null> {
   const [row] = await db
     .select({
@@ -61,12 +63,19 @@ async function memberGrant(
     .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)))
     .limit(1)
   if (!row || row.blockedAt || row.status === 'suspended') return null
-  const [flagRows, grants] = await Promise.all([
+  const [flagRows, grants, settings] = await Promise.all([
     listFeatureFlagRows(db, tenantId),
     listUserDomainGrants(db, tenantId, userId),
+    listDomainSettings(db, tenantId),
   ])
   const features = await resolveFeatures(cfg, flagRows, { tenantId, userId })
   const domainRoles = resolveDomainRoles(row.role, grants)
+  const { domains } = openDomainsFor({
+    tenantRole: row.role,
+    bypass: isAdminLevel({ isGlobalAdmin: row.isGlobalAdmin, tenantUser: { role: row.role } }),
+    grants,
+    settings,
+  })
   return {
     ability: buildAbility({
       role: row.role,
@@ -77,6 +86,7 @@ async function memberGrant(
     role: row.role,
     isGlobalAdmin: row.isGlobalAdmin,
     domainRoles,
+    domains,
   }
 }
 
@@ -122,6 +132,7 @@ export async function runRequester(
       isAdmin: isAdminLevel({ isGlobalAdmin: grant.isGlobalAdmin, tenantUser: { role } }),
       groups,
       ...withDomainRoles(grant.domainRoles),
+      ...withDomains(grant.domains),
     },
   }
 }
@@ -134,10 +145,22 @@ export function authRequester(auth: AuthContext): ToolRequester {
     isAdmin: isAdminLevel(auth),
     groups: auth.groups,
     ...withDomainRoles(auth.domainRoles),
+    ...withDomains(auth.domains),
   }
 }
 
 /** Only when a grant raised something: with none, the requester is exactly what it was before. */
 function withDomainRoles(domainRoles: DomainRoles): { domainRoles?: DomainRoles } {
   return Object.keys(domainRoles).length > 0 ? { domainRoles } : {}
+}
+
+/**
+ * Only when some installed unit is closed to this person (restricted or turned off): with every
+ * unit open the requester is exactly what it was before, and an absent list means "all open".
+ */
+function withDomains(domains: readonly string[] | undefined): { domains?: readonly string[] } {
+  // Undefined only from a hand-built auth context (a test's): read as every unit open.
+  if (!domains) return {}
+  const all = unitAccessDefaults().every(unit => domains.includes(unit.id))
+  return all ? {} : { domains }
 }

@@ -180,4 +180,76 @@ describe('Settings → Domains', () => {
       '/settings?tab=groups'
     )
   })
+
+  it('restricts a unit to granted groups', async () => {
+    const fetchMock = mount([], {
+      'PATCH /api/domain-grants/example-hr': {
+        domain: 'example-hr',
+        access: 'groups',
+        defaultAccess: 'tenant',
+        enabled: true,
+      },
+    })
+    const hr = await panel('example-hr')
+    const access = within(hr).getByLabelText('Who can open it')
+    expect(access).toHaveValue('tenant')
+    fireEvent.change(access, { target: { value: 'groups' } })
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PATCH /api/domain-grants/example-hr')).toEqual({
+        access: 'groups',
+      })
+    )
+  })
+
+  it('asks before turning off a unit others read from, naming them, and not otherwise', async () => {
+    const fetchMock = mount([], {
+      'PATCH /api/domain-grants/example-hr': {
+        domain: 'example-hr',
+        access: 'tenant',
+        defaultAccess: 'tenant',
+        enabled: false,
+      },
+      'PATCH /api/domain-grants/example-sales': {
+        domain: 'example-sales',
+        access: 'tenant',
+        defaultAccess: 'tenant',
+        enabled: false,
+      },
+    })
+    const sales = await panel('example-sales')
+    fireEvent.click(within(sales).getByLabelText('On for this organisation'))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PATCH /api/domain-grants/example-sales')).toEqual({
+        enabled: false,
+      })
+    )
+
+    const hr = await panel('example-hr')
+    fireEvent.click(within(hr).getByLabelText('On for this organisation'))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/example-sales reads from example-hr/)).toBeInTheDocument()
+    expect(requestBody(fetchMock, 'PATCH /api/domain-grants/example-hr')).toBeUndefined()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PATCH /api/domain-grants/example-hr')).toEqual({
+        enabled: false,
+      })
+    )
+  })
+
+  it('shows a unit that is off', async () => {
+    mount([], {
+      '/api/domain-grants': {
+        units: UNITS,
+        items: [],
+        settings: [
+          { domain: 'analytics', access: 'tenant', defaultAccess: 'tenant', enabled: false },
+        ],
+      },
+    })
+    expect(await screen.findByText('Plugin · Off')).toBeInTheDocument()
+    expect(
+      within(await panel('analytics')).getByLabelText('On for this organisation')
+    ).not.toBeChecked()
+  })
 })

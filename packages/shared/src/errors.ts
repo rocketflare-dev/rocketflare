@@ -83,6 +83,12 @@ export const ERROR_CODES = {
    */
   featureDisabled: 'feature_disabled',
   /**
+   * 404: a domain or plugin this person may not open here — restricted to groups they are not in,
+   * or turned off for the organisation. One code for both, at the same doors, so a 404 never says
+   * which (nor that the unit exists).
+   */
+  domainUnavailable: 'domain_unavailable',
+  /**
    * 409: the interrupt was already answered, declined or expired. Two people opening
    * the same approval is normal, so one gets a 200 and the other this — and the UI renders it as
    * "somebody else answered", not as an error.

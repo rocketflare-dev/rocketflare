@@ -18,7 +18,7 @@
 import { KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
 import { MCP_TOOL_NAME_PATTERN } from '@rocketflare/shared/mcp'
 import type { AnyServerPlugin } from '../../../../plugins/server'
-import { serverUnits } from '../../../../units/server'
+import { type ServerUnit, serverUnits } from '../../../../units/server'
 import { loggerFor } from '../../../utils/core/logger'
 import type { AccessScope } from '../../access-sql'
 import type { Tool, ToolSurface } from '../../ai/agent-loop'
@@ -52,15 +52,16 @@ export * from './surfaces'
  */
 export async function buildAgentTools(ctx: AgentToolContext): Promise<Tool[]> {
   const log = loggerFor(ctx.cfg, {})
-  const platformSources = await pluginKnowledgeSources(serverUnits, ctx.scope, (pluginId, err) =>
+  const units = openUnits(ctx)
+  const platformSources = await pluginKnowledgeSources(units, ctx.scope, (pluginId, err) =>
     log.warn({ err, pluginId }, 'plugin knowledgeSources failed; its sources are left out')
   )
   const contributed = await Promise.allSettled(
-    serverUnits.map(async p => (await pluginTools(p, ctx)) ?? [])
+    units.map(async p => (await pluginTools(p, ctx)) ?? [])
   )
   const fromPlugins = admittedPluginTools(
     contributed.map((result, i) => {
-      const pluginId = serverUnits[i]?.shared.id ?? 'unknown'
+      const pluginId = units[i]?.shared.id ?? 'unknown'
       if (result.status === 'fulfilled') return { pluginId, tools: result.value }
       loggerFor(ctx.cfg, { pluginId }).warn(
         { err: result.reason },
@@ -81,6 +82,19 @@ export async function buildAgentTools(ctx: AgentToolContext): Promise<Tool[]> {
     ...(facts ? [lookupFactsTool(ctx) as Tool] : []),
     ...fromPlugins,
   ]
+}
+
+/**
+ * The units whose tools and knowledge sources this context may see: the requester's `domains`
+ * when some unit is closed to them, every unit when none is, and — for work nobody requested —
+ * every unit not in `ctx.unitsOff`. A unit closed here contributes nothing, on chat, agents and
+ * MCP alike, so the model never sees a tool whose door is shut.
+ */
+export function openUnits(ctx: AgentToolContext): readonly ServerUnit[] {
+  const open = ctx.requester?.domains
+  if (open) return serverUnits.filter(unit => open.includes(unit.id))
+  const off = ctx.requester ? undefined : ctx.unitsOff
+  return off?.size ? serverUnits.filter(unit => !off.has(unit.id)) : serverUnits
 }
 
 /** Every name a core tool answers to, whether or not this tenant is offered it right now. */

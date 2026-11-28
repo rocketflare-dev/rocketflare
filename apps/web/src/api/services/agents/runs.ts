@@ -62,6 +62,7 @@ import {
   ValidationError,
 } from '../../utils/core/errors'
 import { parseToolLoopCheckpoint, type ToolLoopCheckpoint } from '../ai/agent-loop'
+import { DomainUnavailableError, unitPlacement } from '../domain-settings'
 import { nudge, type Realtime, realtimeEvent } from '../realtime'
 import { assertTenantDailyBudget } from './budget'
 import { TIMEOUT_REJECTION_NOTE } from './hitl'
@@ -143,6 +144,7 @@ export function toAgentRun(row: AgentRunRow): AgentRun {
     workerVersionId: row.workerVersionId,
     parentRunId: row.parentRunId,
     domain: row.domain,
+    visibility: row.visibility,
   }
 }
 
@@ -314,6 +316,18 @@ export async function assertTenantActive(db: Database, tenantId: string): Promis
 }
 
 /**
+ * The agent's unit must be on for the tenant: a unit turned off starts no runs, whoever asks — a
+ * person, a trigger, a cron, a parent run. Answers where the run lands: the `visibility` its row is
+ * stamped with, from the unit's access mode now.
+ */
+async function assertUnitOn(db: Database, tenantId: string, agentKey: string) {
+  const unitId = unitOfAgent(agentKey)
+  const placement = await unitPlacement(db, tenantId, unitId)
+  if (!placement.enabled) throw new DomainUnavailableError(unitId)
+  return placement
+}
+
+/**
  * The two tenant-wide gates every enqueue passes: the active-run cap, counting the runs this
  * call would ADD, and the daily agent spend. Both are counted then inserted, not locked — a burst
  * of simultaneous requests can overshoot the cap by a few, which is fine for a brake.
@@ -352,6 +366,7 @@ export async function enqueueRun(
   const parsed = agent.meta.inputSchema.safeParse(input.input)
   if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid agent input')
   await assertTenantActive(db, input.tenantId)
+  const placement = await assertUnitOn(db, input.tenantId, input.agentKey)
   const concurrencyKey = input.parentRunId
     ? (input.concurrencyKey ?? null)
     : (input.concurrencyKey ?? (agent.meta.exclusive ? '' : null))
@@ -394,6 +409,7 @@ export async function enqueueRun(
         inputFromRequester: input.inputFromRequester === true && input.userId !== null,
         agentVersion: agentVersionOf(agent.meta),
         domain: unitOfAgent(input.agentKey),
+        visibility: placement.visibility,
         parentRunId: input.parentRunId ?? null,
         budget: input.budget ?? null,
         ...(input.trigger && {
@@ -544,6 +560,7 @@ export async function enqueueRunBatch(
   })
   if (valid.length === 0) return { batchId, items }
   await assertTenantActive(db, input.tenantId)
+  const placement = await assertUnitOn(db, input.tenantId, input.agentKey)
   await assertCapacity(db, cfg, input.tenantId, valid.length)
 
   const ids = valid.map(() => crypto.randomUUID())
@@ -561,6 +578,7 @@ export async function enqueueRunBatch(
         inputFromRequester: input.inputFromRequester === true && input.userId !== null,
         agentVersion: agentVersionOf(agent.meta),
         domain: unitOfAgent(input.agentKey),
+        visibility: placement.visibility,
         batchId,
       }))
     )

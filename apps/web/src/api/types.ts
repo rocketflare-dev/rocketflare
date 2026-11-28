@@ -68,6 +68,19 @@ export interface AuthContext {
    * role. Never CASL-derived and never consulted for core subjects.
    */
   domainRoles: DomainRoles
+  /**
+   * The installed units (app domains and plugins) this person may open in the active tenant:
+   * every one unless an admin restricted it to groups they are not in, or turned it off (the kill
+   * switch, which closes it to admins too). Read like `features`, never through CASL. Every door
+   * of a unit checks it: its mounts (404 `domain_unavailable`), the agent list, the tool list for
+   * chat, agents and MCP, and (through the session) its nav and routes. `[]` with no tenant.
+   */
+  domains: string[]
+  /**
+   * The units where one of this person's groups holds a grant, of any role — what a run or thread
+   * stamped `visibility: 'groups'` asks of its requester. Independent of the current access mode.
+   */
+  grantedDomains: string[]
 }
 
 /**

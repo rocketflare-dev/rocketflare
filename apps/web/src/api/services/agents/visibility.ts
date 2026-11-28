@@ -8,16 +8,24 @@
  * else's. With no domain grants `auth.domainRoles` is `{}`, so the rule is exactly the old one:
  * your own runs, or every run when you are admin-level.
  *
- * The domain is the row's, stamped at enqueue — never re-derived from today's registry.
+ * A run stamped `visibility: 'groups'` (its unit was restricted to groups when it was created)
+ * narrows the requester half: they see it only while one of their groups still holds a grant in
+ * the run's unit. Admins of the unit, and of the tenant, see it as before. Rows are stamped
+ * `tenant` unless an admin restricted the unit, so with no domain settings nothing changes.
+ *
+ * The domain and visibility are the row's, stamped at enqueue — never re-derived from today's
+ * registry or today's access mode, so opening a unit later never widens its old runs.
  */
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
-import { eq, inArray, or, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, or, type SQL } from 'drizzle-orm'
 import { agentRuns } from '../../../db/schema'
 import { isAdminLevel } from '../../middleware/permissions'
 import type { AuthContext } from '../../types'
 
 type RunViewer = Pick<AuthContext, 'isGlobalAdmin' | 'tenantUser' | 'domainRoles'> & {
   user: { id: string }
+  /** `AuthContext.grantedDomains`; absent reads as none. */
+  grantedDomains?: readonly string[]
 }
 
 /** The units this viewer administers through a grant (never `core`); empty with no grants. */
@@ -32,12 +40,14 @@ export function isRunAdmin(auth: RunViewer, run: { domain: string }): boolean {
   return isAdminLevel(auth, run.domain)
 }
 
-/** The requester, or an admin of the run's unit. */
+/** The requester (while they hold a grant in the unit, for a `groups` run), or a unit admin. */
 export function canSeeRun(
   auth: RunViewer,
-  run: { domain: string; requestedByUserId: string | null }
+  run: { domain: string; requestedByUserId: string | null; visibility?: string }
 ): boolean {
-  return isRunAdmin(auth, run) || run.requestedByUserId === auth.user.id
+  if (isRunAdmin(auth, run)) return true
+  if (run.requestedByUserId !== auth.user.id) return false
+  return run.visibility !== 'groups' || (auth.grantedDomains ?? []).includes(run.domain)
 }
 
 /**
@@ -46,7 +56,13 @@ export function canSeeRun(
  */
 export function visibleRunsSql(auth: RunViewer): SQL | undefined {
   if (isAdminLevel(auth)) return undefined
-  const own = eq(agentRuns.requestedByUserId, auth.user.id)
+  const granted = [...(auth.grantedDomains ?? [])]
+  const own = and(
+    eq(agentRuns.requestedByUserId, auth.user.id),
+    granted.length
+      ? or(eq(agentRuns.visibility, 'tenant'), inArray(agentRuns.domain, granted))
+      : eq(agentRuns.visibility, 'tenant')
+  )
   const units = adminUnitsOf(auth)
   return units.length ? or(own, inArray(agentRuns.domain, units)) : own
 }

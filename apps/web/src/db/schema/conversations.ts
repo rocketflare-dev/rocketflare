@@ -7,6 +7,7 @@
  * is set from the first user message.
  */
 import type { AiProvider } from '@rocketflare/shared/ai/config'
+import type { RowVisibility } from '@rocketflare/shared/domain-grants'
 import { relations } from 'drizzle-orm'
 import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from './_helpers'
@@ -38,6 +39,13 @@ export const conversations = pgTable(
      * today). Recorded at creation; it narrows nothing yet, since a thread is its owner's alone.
      */
     domain: text('domain').notNull().default('core'),
+    /**
+     * `tenant` | `groups` — stamped at creation from the unit's access mode in this organisation
+     * (`services/domain-settings.ts`), never re-derived, so restricting or opening a unit later
+     * never changes who sees an old thread. `groups`: the requester sees it only while they hold a
+     * grant in `domain` (admins as before). Defaulted so a fixture that inserts one needs nothing.
+     */
+    visibility: text('visibility').$type<RowVisibility>().notNull().default('tenant'),
     ...timestamps(),
   },
   table => [

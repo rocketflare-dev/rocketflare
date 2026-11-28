@@ -5,6 +5,7 @@
  * response fields.
  */
 import { z } from 'zod'
+import { rowVisibilitySchema } from '../domain-grants'
 import { paginationQuerySchema } from '../pagination'
 import { aiProviderSchema } from './config'
 
@@ -45,6 +46,11 @@ export const conversationSchema = z.object({
    * older server's response and an existing fixture still parse — absent means `core`.
    */
   domain: z.string().optional(),
+  /**
+   * Who may see the thread beyond the usual rule, stored at creation from its unit's access mode
+   * (`@rocketflare/shared/domain-grants`). Optional like `domain`: absent means `tenant`.
+   */
+  visibility: rowVisibilitySchema.optional(),
 })
 export type Conversation = z.infer<typeof conversationSchema>
 

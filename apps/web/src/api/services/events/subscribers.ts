@@ -19,13 +19,16 @@ import type { DeliveredEvent, EventHandler } from './types'
 export interface EventSubscriber {
   id: string
   event: string
+  /** The unit whose handler this is; a delivery to a unit turned off for the tenant is dropped. */
+  unit?: string
   deliver(event: DeliveredEvent, ctx: JobContext): Promise<void>
 }
 
-function handlerSubscriber(prefix: string, handler: EventHandler): EventSubscriber {
+function handlerSubscriber(prefix: string, handler: EventHandler, unit?: string): EventSubscriber {
   return {
     id: `${prefix}:${handler.name}`,
     event: handler.event,
+    ...(unit && { unit }),
     deliver: (event, ctx) => handler.handle(event, { ...ctx, event }),
   }
 }
@@ -36,7 +39,7 @@ let table: readonly EventSubscriber[] | null = null
 export function eventSubscribers(): readonly EventSubscriber[] {
   table ??= [
     ...serverUnits.flatMap(p =>
-      (p.eventHandlers ?? []).map(h => handlerSubscriber(`handler:${p.shared.id}`, h))
+      (p.eventHandlers ?? []).map(h => handlerSubscriber(`handler:${p.shared.id}`, h, p.id))
     ),
     ...APP_EVENT_HANDLERS.map(h => handlerSubscriber('app', h)),
     ...agentTriggerSubscribers(),

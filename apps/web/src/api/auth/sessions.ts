@@ -1,7 +1,8 @@
 /**
  * DB-backed cookie sessions: the cookie holds a random token, the row holds its SHA-256.
  * `resolveSession` is the ONE query behind every cookie-authenticated request — session + user +
- * best membership + tenant + the membership's groups and their domain grants + pending access
+ * best membership + tenant + the membership's groups and their domain grants + the tenant's domain
+ * settings + pending access
  * request through LATERAL joins, so the auth middleware costs one round trip however far the Worker is from Postgres.
  * Sliding 30-day expiry, never past the session's own `max_expires_at` when it has one (an OIDC
  * sign-in under `OIDC_MANAGED_TENANCY`): `touchSession` extends at most hourly (SQL-throttled) and
@@ -13,7 +14,7 @@ import type { MembershipRole, TenantStatus } from '@rocketflare/shared/tenants'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { type Database, rows } from '../../db/client'
 import { tenants, tenantUsers, type User, userSessions, users } from '../../db/schema'
-import type { HeldDomainGrant } from '../../permissions/domains'
+import type { HeldDomainGrant, StoredDomainSetting } from '../../permissions/domains'
 import { hashToken } from '../utils/core/hash'
 import { randomToken } from '../utils/core/ids'
 import { SESSION_TTL_MS } from './cookies'
@@ -70,6 +71,8 @@ export interface ResolvedMembership {
    * rows; `resolveDomainRoles` folds them into per-unit roles. Empty when the tenant has none.
    */
   domainGrants: HeldDomainGrant[]
+  /** The organisation's `domain_settings` rows — who may open each unit, and the kill switch. */
+  domainSettings: StoredDomainSetting[]
 }
 
 export interface ResolvedSession {
@@ -111,6 +114,7 @@ interface SessionRow {
   tenant_status: TenantStatus | null
   groups: GroupRef[] | string | null
   domain_grants: HeldDomainGrant[] | string | null
+  domain_settings: StoredDomainSetting[] | string | null
   flag_rows: FeatureFlagEvaluation[] | string | null
   access_request_status: 'pending' | 'approved' | 'rejected' | null
 }
@@ -151,6 +155,7 @@ export async function resolveSession(db: Database, token: string): Promise<Resol
       t.status                 AS tenant_status,
       g.groups                 AS groups,
       dg.domain_grants         AS domain_grants,
+      ds.domain_settings       AS domain_settings,
       ff.flag_rows             AS flag_rows,
       ar.status                AS access_request_status
     FROM user_sessions us
@@ -187,6 +192,17 @@ export async function resolveSession(db: Database, token: string): Promise<Resol
         ON dgm.group_id = d.group_id AND dgm.tenant_id = d.tenant_id
       WHERE d.tenant_id = m.tenant_id AND dgm.user_id = u.id
     ) dg ON true
+    LEFT JOIN LATERAL (
+      -- Who may open each unit and whether it is on (Settings → Domains): raw rows, folded into
+      -- auth.domains in TypeScript (resolveOpenDomains). None, for an organisation that never set one.
+      SELECT coalesce(
+               jsonb_agg(jsonb_build_object('domain', s.domain, 'access', s.access,
+                                            'enabled', s.enabled) ORDER BY s.domain),
+               '[]'::jsonb
+             ) AS domain_settings
+      FROM domain_settings s
+      WHERE s.tenant_id = m.tenant_id
+    ) ds ON true
     LEFT JOIN LATERAL (
       -- Feature flags. Joined here rather than fetched separately so the auth path stays ONE
       -- round trip, exactly as the groups lateral above does. It returns the stored STATE, not the
@@ -246,6 +262,7 @@ export async function resolveSession(db: Database, token: string): Promise<Resol
           },
           groups: parseJsonArray(row.groups),
           domainGrants: parseJsonArray(row.domain_grants),
+          domainSettings: parseJsonArray(row.domain_settings),
         }
       : null
   return {

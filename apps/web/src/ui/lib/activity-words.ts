@@ -93,6 +93,14 @@ const WORDS: Record<string, Words> = {
     `${a} made a group ${str(m.role) === 'admin' ? 'admin' : 'member'} of ${quoted(m.domain, 'a domain')}`,
   'domain_grant.removed': (a, m) =>
     `${a} removed a group’s grant in ${quoted(m.domain, 'a domain')}`,
+  'domain_settings.changed': (a, m) => {
+    const domain = quoted(m.domain, 'a domain')
+    if (m.enabled === false) return `${a} turned off ${domain}`
+    if (m.enabled === true) return `${a} turned on ${domain}`
+    return str(m.access) === 'groups'
+      ? `${a} restricted ${domain} to granted groups`
+      : `${a} opened ${domain} to everyone`
+  },
 
   'ai_config.created': (a, m) =>
     `${a} connected a model for ${SCOPE_WORDS[str(m.scope) ?? ''] ?? 'AI'}`,

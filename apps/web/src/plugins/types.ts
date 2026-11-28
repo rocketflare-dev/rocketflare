@@ -18,6 +18,7 @@
  */
 
 import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
+import type { DomainAccess } from '@rocketflare/shared/domain-grants'
 import type { JobType } from '@rocketflare/shared/jobs'
 import type { EffectiveRole } from '@rocketflare/shared/permissions'
 import type { AgentKeyOf, JobTypeOf, PromptKeyOf, SharedPlugin } from '@rocketflare/shared/plugins'
@@ -599,6 +600,12 @@ export interface DomainDefinition<S extends SharedPlugin = SharedPlugin>
   tablePrefix?: string
   /** An exact allow-list of table names instead of a prefix. Wins over `tablePrefix`. */
   tables?: readonly string[]
+  /**
+   * Who may open the domain in an organisation that has not chosen: `tenant` (the default) —
+   * everyone; `groups` — only members of groups granted a role in it, and the organisation's
+   * admins. An admin changes it per organisation in Settings → Domains; a stored choice wins.
+   */
+  access?: DomainAccess
 }
 
 /** A domain as the registries see it: a `ServerPlugin`-shaped unit with its id and kind. */
@@ -606,6 +613,7 @@ export interface ServerDomain<S extends SharedPlugin = SharedPlugin> extends Ser
   readonly id: string
   readonly kind: 'domain'
   readonly dependsOn: readonly string[]
+  readonly access?: DomainAccess
 }
 
 /** The UI half of a domain: `UiPlugin`'s slots, with the id written beside them. */
@@ -628,6 +636,8 @@ export type ServerUnit = AnyServerPlugin & {
   readonly id: string
   readonly kind: 'plugin' | 'domain'
   readonly dependsOn?: readonly string[]
+  /** A domain's declared default access mode (`defineDomain({ access })`); a plugin has none. */
+  readonly access?: DomainAccess
 }
 
 /** The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`). */

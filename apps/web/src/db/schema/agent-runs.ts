@@ -14,6 +14,7 @@
  */
 import type { AgentKey, AgentRunStatus } from '@rocketflare/shared/ai/agents'
 import { ACTIVE_RUN_STATUSES } from '@rocketflare/shared/ai/agents'
+import type { RowVisibility } from '@rocketflare/shared/domain-grants'
 import { relations, sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
@@ -132,6 +133,13 @@ export const agentRuns = pgTable(
      * (`isAdminLevel(auth, run.domain)`). Defaulted so a fixture that inserts a run needs nothing.
      */
     domain: text('domain').notNull().default('core'),
+    /**
+     * `tenant` | `groups` — stamped at creation from the unit's access mode in this organisation
+     * (`services/domain-settings.ts`), never re-derived, so restricting or opening a unit later
+     * never changes who sees an old run. `groups`: the requester sees it only while they hold a
+     * grant in `domain` (admins as before). Defaulted so a fixture that inserts one needs nothing.
+     */
+    visibility: text('visibility').$type<RowVisibility>().notNull().default('tenant'),
     ...timestamps(),
   },
   table => [
