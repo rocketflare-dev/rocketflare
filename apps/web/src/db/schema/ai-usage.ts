@@ -36,6 +36,11 @@ export const aiUsage = pgTable(
     cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
     cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
     costMicrocents: bigint('cost_microcents', { mode: 'number' }),
+    /**
+     * The unit the spend belongs to: an agent run's `domain`, a unit's `streamChat` its own id, and
+     * `core` for the kit's chat, knowledge and everything else. What a domain's daily cap sums.
+     */
+    domain: text('domain').notNull().default('core'),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
   },
   table => [

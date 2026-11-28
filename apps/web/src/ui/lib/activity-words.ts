@@ -93,6 +93,10 @@ const WORDS: Record<string, Words> = {
     `${a} made a group ${str(m.role) === 'admin' ? 'admin' : 'member'} of ${quoted(m.domain, 'a domain')}`,
   'domain_grant.removed': (a, m) =>
     `${a} removed a group’s grant in ${quoted(m.domain, 'a domain')}`,
+  'budget_override.set': (a, m) =>
+    `${a} lowered the budget of ${quoted(m.key, str(m.scope) === 'agent' ? 'an agent' : 'a domain')}`,
+  'budget_override.removed': (a, m) =>
+    `${a} removed the budget override of ${quoted(m.key, str(m.scope) === 'agent' ? 'an agent' : 'a domain')}`,
 
   'ai_config.created': (a, m) =>
     `${a} connected a model for ${SCOPE_WORDS[str(m.scope) ?? ''] ?? 'AI'}`,

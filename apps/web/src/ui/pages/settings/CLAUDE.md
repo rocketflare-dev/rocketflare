@@ -55,6 +55,10 @@ Installed plugins append tabs LAST via `settingsTabs(ctx)`; a plugin tab's own `
   (`dependsOn`, and which units read from this one). Flows are shown, never edited or gated.
 - With no grants the page says everyone keeps their organisation role; no success toasts.
 - Key `queryKeys.groups.domainGrants` is under `['groups']` on purpose (group delete cascades).
+- Each panel ends with the unit's budget (`hooks/useBudgetOverrides.ts`, `GET /api/budget-overrides`,
+  key `queryKeys.ai.budgets`): the cap in force, today's spend and active runs, the ceiling, and two
+  inputs that PUT a lower override (blank = none; above the ceiling is refused in the form and by
+  the API), plus Remove override. A unit the overview does not list shows no budget.
 
 ## MCP (`Mcp.tsx`, `hooks/useMcp.ts`)
 

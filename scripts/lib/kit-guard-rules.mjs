@@ -191,6 +191,7 @@ export const GUARD_RULES = [
       'apps/web/src/api/routes/ai-documents.ts',
       'apps/web/src/api/routes/ai-prompts.ts',
       'apps/web/src/api/routes/ai-usage.ts',
+      'apps/web/src/api/routes/budget-overrides.ts',
       'apps/web/src/api/routes/chat.ts',
       'apps/web/src/api/routes/evals.ts',
       'apps/web/src/api/routes/features.ts',

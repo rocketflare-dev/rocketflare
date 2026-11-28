@@ -18,6 +18,7 @@
  */
 
 import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
+import type { UnitBudget } from '@rocketflare/shared/budgets'
 import type { JobType } from '@rocketflare/shared/jobs'
 import type { EffectiveRole } from '@rocketflare/shared/permissions'
 import type { AgentKeyOf, JobTypeOf, PromptKeyOf, SharedPlugin } from '@rocketflare/shared/plugins'
@@ -599,6 +600,13 @@ export interface DomainDefinition<S extends SharedPlugin = SharedPlugin>
   tablePrefix?: string
   /** An exact allow-list of table names instead of a prefix. Wins over `tablePrefix`. */
   tables?: readonly string[]
+  /**
+   * The domain's ceilings per tenant: what all its runs and its `streamChat` may spend per UTC day
+   * (`dailyCostUsd`) and how many of its runs may be active at once (`maxActiveRuns`). Unset = no
+   * domain-level cap. A tenant admin may lower either (`budget_overrides`), never raise it; the
+   * tenant's own caps still apply above it.
+   */
+  budget?: UnitBudget
 }
 
 /** A domain as the registries see it: a `ServerPlugin`-shaped unit with its id and kind. */
@@ -606,6 +614,7 @@ export interface ServerDomain<S extends SharedPlugin = SharedPlugin> extends Ser
   readonly id: string
   readonly kind: 'domain'
   readonly dependsOn: readonly string[]
+  readonly budget?: UnitBudget
 }
 
 /** The UI half of a domain: `UiPlugin`'s slots, with the id written beside them. */
@@ -628,6 +637,8 @@ export type ServerUnit = AnyServerPlugin & {
   readonly id: string
   readonly kind: 'plugin' | 'domain'
   readonly dependsOn?: readonly string[]
+  /** A domain's declared ceilings (`defineDomain({ budget })`); a plugin declares none. */
+  readonly budget?: UnitBudget
 }
 
 /** The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`). */

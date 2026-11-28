@@ -10,15 +10,25 @@
  * the other unit's grants. Granting a unit therefore also exposes what it chooses to show of the
  * units it reads from, and the panel says so in those words.
  *
+ * Each panel also shows the unit's BUDGET: what its runs and its own chat may spend per day and
+ * how many of its runs may be active at once. The ceiling comes from code and the deployment; the
+ * organisation may only lower it here (`/api/budget-overrides`, `manage AiConfig`).
+ *
  * `manage Group` (admin+), like the Groups tab; changes save at once with no success toast.
  */
 import { ArrowLongRightIcon, PuzzlePieceIcon, TrashIcon } from '@heroicons/react/24/outline'
+import type { BudgetCaps, BudgetTarget } from '@rocketflare/shared/budgets'
 import type { DomainGrant, DomainGrantRole, DomainUnit } from '@rocketflare/shared/domain-grants'
 import { DOMAIN_GRANT_ROLES } from '@rocketflare/shared/domain-grants'
 import type { Group } from '@rocketflare/shared/groups'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { EmptyState, SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
+import {
+  useBudgetOverview,
+  useRemoveBudgetOverride,
+  useSetBudgetOverride,
+} from '@/ui/hooks/useBudgetOverrides'
 import {
   useDomainGrants,
   useRemoveDomainGrant,
@@ -38,6 +48,7 @@ function joinNames(names: readonly string[]): string {
 export default function DomainAccessSettings() {
   const grants = useDomainGrants()
   const groups = useGroups()
+  const budgets = useBudgetOverview()
 
   if (grants.isLoading) {
     return (
@@ -82,6 +93,7 @@ export default function DomainAccessSettings() {
           grants={items.filter(g => g.domain === unit.id)}
           groups={allGroups}
           groupsLoading={groups.isLoading}
+          budget={budgets.data?.targets.find(t => t.scope === 'domain' && t.key === unit.id)}
         />
       ))}
     </div>
@@ -94,12 +106,14 @@ function UnitPanel({
   grants,
   groups,
   groupsLoading,
+  budget,
 }: {
   unit: DomainUnit
   units: readonly DomainUnit[]
   grants: DomainGrant[]
   groups: Group[]
   groupsLoading: boolean
+  budget?: BudgetTarget
 }) {
   const readBy = units.filter(u => u.dependsOn.includes(unit.id)).map(u => u.id)
   return (
@@ -162,6 +176,7 @@ function UnitPanel({
           hasGroups={groups.length > 0}
           groupsLoading={groupsLoading}
         />
+        {budget && <BudgetForm key={budgetFormKey(budget)} unitId={unit.id} target={budget} />}
       </section>
     </SectionPanel>
   )
@@ -287,6 +302,129 @@ function AddGrantForm({
       >
         Grant
       </button>
+    </form>
+  )
+}
+
+const usdText = (usd: number) => `$${usd.toFixed(2)}`
+
+/** "$5.00 a day · 3 runs at once", or "no cap". */
+function capsText(caps: BudgetCaps): string {
+  const parts = [
+    caps.dailyCostUsd !== null && `${usdText(caps.dailyCostUsd)} a day`,
+    caps.maxActiveRuns !== null && `${caps.maxActiveRuns} runs at once`,
+  ].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : 'no cap'
+}
+
+/** Re-seeds the inputs whenever the saved override changes. */
+const budgetFormKey = (t: BudgetTarget) =>
+  `${t.key}:${t.override?.dailyCostUsd ?? ''}:${t.override?.maxActiveRuns ?? ''}`
+
+function parseCap(text: string, integer: boolean): number | null | 'invalid' {
+  if (text.trim() === '') return null
+  const n = Number(text)
+  if (!Number.isFinite(n) || n < 0 || (integer && !Number.isInteger(n))) return 'invalid'
+  return n
+}
+
+const above = (value: number | null | 'invalid', ceiling: number | null) =>
+  typeof value === 'number' && ceiling !== null && value > ceiling
+
+function BudgetForm({ unitId, target }: { unitId: string; target: BudgetTarget }) {
+  const save = useSetBudgetOverride()
+  const clear = useRemoveBudgetOverride()
+  const [daily, setDaily] = useState(target.override?.dailyCostUsd?.toString() ?? '')
+  const [active, setActive] = useState(target.override?.maxActiveRuns?.toString() ?? '')
+  const busy = save.isPending || clear.isPending
+  const dailyValue = parseCap(daily, false)
+  const activeValue = parseCap(active, true)
+  const invalid = dailyValue === 'invalid' || activeValue === 'invalid'
+  const overLimit =
+    above(dailyValue, target.ceiling.dailyCostUsd) ||
+    above(activeValue, target.ceiling.maxActiveRuns)
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (dailyValue === 'invalid' || activeValue === 'invalid' || overLimit) return
+    if (dailyValue === null && activeValue === null) {
+      if (target.override) clear.mutate({ scope: 'domain', key: unitId })
+      return
+    }
+    save.mutate({
+      scope: 'domain',
+      key: unitId,
+      values: { dailyCostUsd: dailyValue, maxActiveRuns: activeValue },
+    })
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      aria-label={`${unitId} budget`}
+      className="space-y-3 border-t border-base-300 p-5"
+    >
+      <div className="text-sm">
+        <p className="font-medium">Budget</p>
+        <p className="text-secondary">
+          In force: {capsText(target.effective)}. Today: {usdText(target.spentTodayUsd)} spent,{' '}
+          {target.activeRuns} {target.activeRuns === 1 ? 'run' : 'runs'} active.
+        </p>
+        <p className="text-muted">
+          The limit set in code and by the deployment is {capsText(target.ceiling)}. You can lower
+          it here, never raise it.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-1 text-sm">
+          <span>Per day (USD)</span>
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            inputMode="decimal"
+            className="input input-sm input-bordered w-32"
+            placeholder="No override"
+            value={daily}
+            onChange={e => setDaily(e.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span>Runs at once</span>
+          <input
+            type="number"
+            min={0}
+            step="1"
+            inputMode="numeric"
+            className="input input-sm input-bordered w-32"
+            placeholder="No override"
+            value={active}
+            onChange={e => setActive(e.target.value)}
+          />
+        </label>
+        <button
+          type="submit"
+          className="btn btn-sm btn-primary"
+          disabled={busy || invalid || overLimit}
+        >
+          Save budget
+        </button>
+        {target.override && (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            disabled={busy}
+            onClick={() => clear.mutate({ scope: 'domain', key: unitId })}
+          >
+            Remove override
+          </button>
+        )}
+      </div>
+      {overLimit && (
+        <p className="text-sm text-error" role="alert">
+          That is above the limit of {capsText(target.ceiling)}. An override can only lower it.
+        </p>
+      )}
     </form>
   )
 }

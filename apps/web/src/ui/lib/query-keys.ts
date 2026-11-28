@@ -105,6 +105,8 @@ const CORE_QUERY_KEYS = {
       all: ['ai', 'usage'] as const,
       summary: (filters: object = {}) => ['ai', 'usage', 'summary', filters] as const,
     },
+    /** `/api/budget-overrides` — each unit's and agent's caps, overrides and spend today */
+    budgets: ['ai', 'budgets'] as const,
     /** `/api/ai/agent-models` — every prompt key with its assignment + effective model */
     agentModels: ['ai', 'agent-models'] as const,
     /** `/api/feedback/mine` — the caller's own thumbs on a set of answers */

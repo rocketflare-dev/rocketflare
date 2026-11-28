@@ -288,6 +288,13 @@
       "when": 1795877380305,
       "tag": "0040_kit-run-domain",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795878588613,
+      "tag": "0041_kit-domain-budgets",
+      "breakpoints": true
     }
   ]
 }

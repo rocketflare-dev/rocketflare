@@ -1,7 +1,7 @@
 /**
  * Settings → Domains: each unit's grants by group (add, change role, remove), the data flows a
- * unit declares (`dependsOn`, shown both ways), and the empty state that says nothing changes
- * until a group is granted a role.
+ * unit declares (`dependsOn`, shown both ways), the empty state that says nothing changes
+ * until a group is granted a role, and each unit's budget (lower only, never above the ceiling).
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -179,5 +179,90 @@ describe('Settings → Domains', () => {
       'href',
       '/settings?tab=groups'
     )
+  })
+
+  describe('the budget', () => {
+    const target = (key: string, over: Record<string, unknown> = {}) => ({
+      scope: 'domain',
+      key,
+      ceiling: { dailyCostUsd: 10, maxActiveRuns: 50 },
+      override: null,
+      effective: { dailyCostUsd: 10, maxActiveRuns: 50 },
+      spentTodayUsd: 1.5,
+      activeRuns: 2,
+      ...over,
+    })
+    const overview = (targets: unknown[]) => ({
+      targets,
+      tenant: { dailyCostUsd: null, maxActiveRuns: 50, spentTodayUsd: 0, activeRuns: 0 },
+      chat: { tenantDailyCostUsd: null, userDailyCostUsd: null, spentTodayUsd: 0 },
+    })
+    const budgetForm = async (id: string) =>
+      within(await panel(id)).findByRole('form', { name: `${id} budget` })
+
+    it('shows the cap in force, the ceiling and today’s spend', async () => {
+      mount([], { '/api/budget-overrides': overview([target('example-hr')]) })
+      const form = await budgetForm('example-hr')
+      expect(
+        within(form).getByText(
+          'In force: $10.00 a day · 50 runs at once. Today: $1.50 spent, 2 runs active.'
+        )
+      ).toBeInTheDocument()
+      // Without an answer for a unit, its panel shows no budget at all.
+      expect(
+        within(await panel('analytics')).queryByRole('form', { name: 'analytics budget' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('saves a lower cap', async () => {
+      const fetchMock = mount([], {
+        '/api/budget-overrides': overview([target('example-hr')]),
+        'PUT /api/budget-overrides/domain/example-hr': {
+          scope: 'domain',
+          key: 'example-hr',
+          dailyCostUsd: 4,
+          maxActiveRuns: null,
+          updatedAt: now,
+        },
+      })
+      const form = await budgetForm('example-hr')
+      fireEvent.change(within(form).getByLabelText('Per day (USD)'), { target: { value: '4' } })
+      fireEvent.click(within(form).getByRole('button', { name: 'Save budget' }))
+      await waitFor(() =>
+        expect(requestBody(fetchMock, 'PUT /api/budget-overrides/domain/example-hr')).toEqual({
+          dailyCostUsd: 4,
+          maxActiveRuns: null,
+        })
+      )
+    })
+
+    it('will not save a value above the ceiling', async () => {
+      mount([], { '/api/budget-overrides': overview([target('example-hr')]) })
+      const form = await budgetForm('example-hr')
+      fireEvent.change(within(form).getByLabelText('Runs at once'), { target: { value: '51' } })
+      expect(within(form).getByRole('alert')).toHaveTextContent(/can only lower it/)
+      expect(within(form).getByRole('button', { name: 'Save budget' })).toBeDisabled()
+    })
+
+    it('removes an override', async () => {
+      const fetchMock = mount([], {
+        '/api/budget-overrides': overview([
+          target('example-hr', { override: { dailyCostUsd: 2, maxActiveRuns: null } }),
+        ]),
+        'DELETE /api/budget-overrides/domain/example-hr': new Response(null, { status: 204 }),
+      })
+      const form = await budgetForm('example-hr')
+      expect(within(form).getByLabelText('Per day (USD)')).toHaveValue(2)
+      fireEvent.click(within(form).getByRole('button', { name: 'Remove override' }))
+      await waitFor(() =>
+        expect(
+          fetchMock.mock.calls.some(
+            ([url, init]) =>
+              String(url).endsWith('/api/budget-overrides/domain/example-hr') &&
+              (init as RequestInit)?.method === 'DELETE'
+          )
+        ).toBe(true)
+      )
+    })
   })
 })
