@@ -20,6 +20,7 @@ const ENABLED_TENANT = '00000000-0000-4000-8000-00000000000a'
 
 const tool = (name: string, extra: object = {}) =>
   defineTool({
+    egress: false,
     name,
     description: name,
     schema: z.object({}),
@@ -56,7 +57,12 @@ withServerPlugins(
         tool('chat_only_tool', { surfaces: ['chat'] }),
         tool('gated_write_tool', { sideEffects: true, requiresApproval: true }),
         tool('sometimes_gated_tool', { requiresApprovalWhen: () => false }),
-        defineTool({ name: 'terminal_tool', description: 'answer', schema: z.object({}) }),
+        defineTool({
+          egress: false,
+          name: 'terminal_tool',
+          description: 'answer',
+          schema: z.object({}),
+        }),
       ],
     },
   ] as unknown as AnyServerPlugin[],

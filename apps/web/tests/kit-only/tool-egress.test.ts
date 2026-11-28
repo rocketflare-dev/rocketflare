@@ -50,14 +50,18 @@ describe('plugin check — egress', () => {
     export const b = defineTool({ name: 'gamma_list', description: 'y', schema })
   `
 
-  it('reads which defineTool calls answer egress', () => {
+  it('reads which defineTool calls answer egress, and the literal facts the trifecta reads', () => {
     expect(declaredToolEgress(src, stringConstants(src))).toEqual([
-      { name: 'gamma_fetch', answers: true },
-      { name: 'gamma_list', answers: false },
+      { name: 'gamma_fetch', answers: true, egress: true, readsContent: null, approval: false },
+      { name: 'gamma_list', answers: false, egress: null, readsContent: null, approval: false },
+    ])
+    const gated = `defineTool({ name: 'g_send', egress: true, readsContent: false, requiresApproval: true })`
+    expect(declaredToolEgress(gated)).toEqual([
+      { name: 'g_send', answers: true, egress: true, readsContent: false, approval: true },
     ])
   })
 
-  it('warns from the values, and statically for a tool the values did not show', () => {
+  it('fails from the values, and statically for a tool the values did not show', () => {
     const declarations = [
       { pluginId: 'gamma', file: 'g.ts', tools: declaredToolEgress(src) },
       { pluginId: 'delta', file: 'd.ts', tools: [{ name: 'delta_send', answers: false }] },
@@ -73,9 +77,9 @@ describe('plugin check — egress', () => {
     }
     const problems = egressProblems(report, declarations)
     expect(problems.map(p => `${p.severity}:${p.unit}:${p.tool}:${p.file}`)).toEqual([
-      'warn:gamma:gamma_list:g.ts',
-      'warn:core:app_tool:apps/web/src/api/services/agents/tools/index.ts',
-      'warn:delta:delta_send:d.ts',
+      'fail:gamma:gamma_list:g.ts',
+      'fail:core:app_tool:apps/web/src/api/services/agents/tools/index.ts',
+      'fail:delta:delta_send:d.ts',
     ])
     expect(problems[0]?.fix).toMatch(/send your data outside your organisation/)
     expect(problems[0]?.fix).toMatch(/Never default it to false/)

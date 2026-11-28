@@ -194,6 +194,9 @@ function unitRoleFor(ctx: AgentToolContext): {
   return { unitRole, isUnitAdmin }
 }
 
+/** A tool as {@link defineTool} takes it: `egress` answered, never left out. */
+export type DefinedTool<Input> = Tool<Input> & { egress: boolean }
+
 /**
  * Declare a tool. A thin helper, and its only job is to be the thing a plugin imports instead of
  * the `Tool` type from a core path — but it is also where the two rules in this file's header can
@@ -208,11 +211,11 @@ function unitRoleFor(ctx: AgentToolContext): {
  * `sideEffects`/`durable`), `title`, `outputSchema`. Whether a tenant exposes it is the tenant's.
  *
  * **Answer `egress`** — can this tool send your data outside your organisation, by email, a
- * webhook, a web request, or by publishing a page? — and `readsContent` (see `Tool`). Write them
- * in this call: the check reads the values `tools(ctx)` returns, and falls back to this call's
- * text when your builder queries before it builds.
+ * webhook, a web request, or by publishing a page? It is required, here and at run time — and
+ * `readsContent` (see `Tool`). Write them in this call: the check reads the values `tools(ctx)`
+ * returns, and falls back to this call's text when your builder queries before it builds.
  */
-export function defineTool<Input>(tool: Tool<Input>): Tool<Input> {
+export function defineTool<Input>(tool: DefinedTool<Input>): Tool<Input> {
   return tool
 }
 

@@ -3625,17 +3625,86 @@ export function declaredTools(source, constants = new Map()) {
  * and a builder gated on a connection or a configured secret returns fewer (often none), so
  * every defined tool the values did not show is judged from this. Best effort, like
  * {@link declaredTools}: a key inside the call is taken as the answer.
+ *
+ * Each entry also carries the facts the trifecta reads, where the call writes them as literals:
+ * `egress` and `readsContent` (`true` / `false`, else `null` — not a literal, or absent) and
+ * `approval` (`requiresApproval: true`). {@link staticTrifectaFindings} judges a unit from them
+ * when its builder could not be called.
  */
 export function declaredToolEgress(source, constants = new Map()) {
   const text = stripComments(source)
   const names = declaredTools(source, constants).map(t => t.name)
+  const literal = (body, key) => {
+    const m = new RegExp(`(?:^|[,{\\s])${key}\\s*:\\s*(true|false)\\b`).exec(body)
+    return m ? m[1] === 'true' : null
+  }
   const out = []
   let i = 0
   for (const m of text.matchAll(/\bdefineTool\s*(?:<[^>]*>)?\s*\(/g)) {
     const body = callBody(text, m.index + m[0].length - 1)
     if (body === null) continue
-    out.push({ name: names[i] ?? null, answers: /(?:^|[,{\s])egress\s*:/.test(body) })
+    out.push({
+      name: names[i] ?? null,
+      answers: /(?:^|[,{\s])egress\s*:/.test(body),
+      egress: literal(body, 'egress'),
+      readsContent: literal(body, 'readsContent'),
+      approval: literal(body, 'requiresApproval') === true,
+    })
     i++
+  }
+  return out
+}
+
+/**
+ * The `defineTool({ … })` declarations of each unit, read from its own source tree — the static
+ * half the gate unions with the value check (`apps/web/tests/config/tool-egress.test.ts`), the
+ * same read `pnpm plugin check` makes over the plugins. A plugin's tree is
+ * `apps/web/src/plugins/<id>/` and a domain's `apps/web/src/<id>/`, each with its contracts under
+ * `packages/shared/src/…` for the name constants; tests are never read.
+ *
+ * @param {string} root the repository root
+ * @param {readonly { kind: string, id: string }[]} units
+ * @returns {{ pluginId: string, kind: string, file: string, tools: ReturnType<typeof declaredToolEgress> }[]}
+ */
+export function unitToolDeclarations(root, units) {
+  const out = []
+  const list = dir => {
+    const abs = path.join(root, dir)
+    if (!fs.existsSync(abs)) return []
+    const found = []
+    const visit = rel => {
+      for (const entry of fs.readdirSync(path.join(abs, rel), { withFileTypes: true })) {
+        const child = rel ? `${rel}/${entry.name}` : entry.name
+        if (entry.isDirectory()) {
+          if (entry.name !== 'node_modules' && !/^tests?$/.test(entry.name)) visit(child)
+        } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+          found.push(`${dir}/${child}`)
+        }
+      }
+    }
+    visit('')
+    return found
+  }
+  for (const unit of units) {
+    if (unit.kind !== 'plugin' && unit.kind !== 'domain') continue
+    const tree =
+      unit.kind === 'plugin' ? `apps/web/src/plugins/${unit.id}` : `apps/web/src/${unit.id}`
+    const shared =
+      unit.kind === 'plugin'
+        ? `packages/shared/src/plugins/${unit.id}`
+        : `packages/shared/src/${unit.id}`
+    const sources = list(tree).map(file => ({
+      file,
+      text: fs.readFileSync(path.join(root, file), 'utf8'),
+    }))
+    const sharedText = list(shared)
+      .map(file => fs.readFileSync(path.join(root, file), 'utf8'))
+      .join('\n')
+    const constants = stringConstants([sharedText, ...sources.map(x => x.text)].join('\n'))
+    for (const { file, text } of sources) {
+      const tools = declaredToolEgress(text, constants)
+      if (tools.length > 0) out.push({ pluginId: unit.id, kind: unit.kind, file, tools })
+    }
   }
   return out
 }
@@ -3664,10 +3733,9 @@ const EGRESS_QUESTION =
  *   `builders`, `{ pluginId, builder }` read by {@link declaresToolBuilder}) but showed no tool
  *   either way: its tools are built some way neither read can see, so nothing says they answer.
  *
- * Always `warn`: `egress` is optional until a later kit release makes it required, so a released
- * plugin keeps passing meanwhile. The id is `<unit>:egress:<tool>`, which is how the plugin
- * matrix counts each plugin's warnings. A tool from a non-plugin unit (the kit's own list, an
- * app's tools) is reported under its unit id.
+ * Always `fail`: `egress` is required, so a tool without an answer is refused here, in the gate
+ * and at run time alike (`.claude/rules/tools.md`). The id is `<unit>:egress:<tool>`. A tool from
+ * a non-plugin unit (the kit's own list, an app's tools) is reported under its unit id.
  */
 export function egressProblems(report, declarations = [], builders = []) {
   const out = []
@@ -3684,7 +3752,7 @@ export function egressProblems(report, declarations = [], builders = []) {
     "organisation's own records is false. Never default it to false (.claude/rules/tools.md)"
   const warn = (unit, tool, file, how) =>
     out.push({
-      severity: 'warn',
+      severity: 'fail',
       unit,
       tool,
       file,
@@ -3735,7 +3803,7 @@ export function egressProblems(report, declarations = [], builders = []) {
     }
     if (builder && defined === 0 && shown.size === 0) {
       out.push({
-        severity: 'warn',
+        severity: 'fail',
         unit,
         tool: '*',
         file: `apps/web/src/plugins/${unit}/`,
@@ -3766,8 +3834,12 @@ export function egressProblems(report, declarations = [], builders = []) {
  * Always `warn` in this release: published plugins that fetch the web break the first, and the
  * second can only be proved at run time. A finding for `chat` / `agents` with no owning unit is
  * reported under that name.
+ *
+ * `declarations` (the static `defineTool` read, `declaredToolEgress`) adds the trifecta over the
+ * tools the values did not show — {@link staticTrifectaFindings} — so a unit whose builder reads
+ * the database before it builds is judged too, not left out of the warning.
  */
-export function governanceProblems(report) {
+export function governanceProblems(report, declarations = []) {
   const out = []
   const fileOf = f =>
     f.unitKind === 'core'
@@ -3775,7 +3847,10 @@ export function governanceProblems(report) {
       : f.unitKind === 'domain'
         ? `apps/web/src/${f.unit}/`
         : `apps/web/src/plugins/${f.unit}/`
-  for (const f of report?.governance ?? []) {
+  for (const f of [
+    ...(report?.governance ?? []),
+    ...staticTrifectaFindings(report, declarations),
+  ]) {
     if (f.kind === 'trifecta') {
       out.push({
         severity: 'warn',
@@ -3796,6 +3871,78 @@ export function governanceProblems(report) {
         fix:
           'hand the loop only the tools it needs, gate the write or egress tools with ' +
           '`requiresApproval: true`, or raise `maxAutonomy`',
+      })
+    }
+  }
+  return out
+}
+
+/**
+ * The trifecta over what only the STATIC read saw: for each unit, the `defineTool` declarations
+ * the value check did not return (its builder threw under the stub context — it reads a settings
+ * row first — or was gated on something the stub lacks), judged with the tools it did return.
+ * The value check's own findings already cover a unit it fully read, so a unit it reported is
+ * skipped, and so is one whose every declaration it saw.
+ *
+ * The facts are the literals the call writes: an `egress` that is not literally `false` counts as
+ * egress and a `readsContent` that is not literally `false` as content (fail closed, as at run
+ * time); only `requiresApproval: true` is approval. A unit is reported when its own set breaks
+ * the rule, or when one of its unapproved egress tools meets content anywhere — chat's and the
+ * agents' sets join every unit's tools. Returns findings in the value check's shape.
+ */
+export function staticTrifectaFindings(report, declarations = []) {
+  const out = []
+  const reported = new Set(
+    (report?.governance ?? []).filter(f => f.kind === 'trifecta').map(f => f.unit)
+  )
+  const shown = new Map()
+  for (const t of report?.tools ?? []) {
+    if (!shown.has(t.unit)) shown.set(t.unit, [])
+    shown.get(t.unit).push(t)
+  }
+  const anyReader = [...shown.values()].flat().some(t => t.readsContent !== false)
+  const units = [...new Set(declarations.map(d => d.pluginId))]
+  for (const unit of units) {
+    if (reported.has(unit)) continue
+    const returned = shown.get(unit) ?? []
+    const names = new Set(returned.map(t => t.tool))
+    const unseen = declarations
+      .filter(d => d.pluginId === unit)
+      .flatMap(d => d.tools.map(t => ({ ...t, kind: d.kind })))
+      .filter(t => t.name === null || !names.has(t.name))
+    if (unseen.length === 0) continue
+    const set = [
+      ...returned.map(t => ({
+        name: t.tool,
+        egress: t.egress ?? null,
+        readsContent: t.readsContent ?? null,
+        approval: t.requiresApproval === true,
+      })),
+      ...unseen.map(t => ({ ...t, name: t.name ?? '?' })),
+    ]
+    const readers = set.filter(t => t.readsContent !== false).map(t => t.name)
+    const egress = unseen.filter(t => t.egress !== false && !t.approval).map(t => t.name ?? '?')
+    const unitKind = unseen[0]?.kind ?? 'plugin'
+    if (egress.length === 0) continue
+    if (readers.length > 0) {
+      out.push({
+        kind: 'trifecta',
+        unit,
+        unitKind,
+        message:
+          `${unitKind} ${unit} holds organisation content (${readers.join(', ')}) and egress that ` +
+          `runs without approval (${egress.join(', ')}) in one tool set (read from its ` +
+          'defineTool calls: its builder could not be called with the stub context)',
+      })
+    } else if (anyReader) {
+      out.push({
+        kind: 'trifecta',
+        unit,
+        unitKind,
+        message:
+          `${unitKind} ${unit}'s tool ${egress[0]} sends data out without approval, and chat's ` +
+          "and the agents' tool sets also hold organisation content (read from its defineTool " +
+          'calls: its builder could not be called with the stub context)',
       })
     }
   }

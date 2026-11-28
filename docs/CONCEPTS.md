@@ -1071,16 +1071,22 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   HANDLER does (the app's own embeddings, reranker and chat model are not outside it, so
   `search_knowledge` is `false`; which surfaces it reaches is judged separately), and
   `Tool.readsContent` says it returns tenant text a model reads (private and untrusted; absent
-  reads as `true`). Every kit tool answers both. Both are optional for now: the **value check**
-  (`services/agents/tools/egress.ts`) CALLS every unit's `tools(ctx)` with a stub context (every
-  flag on, every permission, no database) and reads `egress` off the values, so an `as Tool` cast
-  hides nothing; a tool without it is a WARNING in the gate (`tests/config/tool-egress.test.ts`)
-  and in `pnpm plugin check` (`<unit>:egress:<tool>`, which the plugin matrix counts), never a
-  failure. A builder that queries the database is unreadable there, and one gated on something the
-  stub lacks (a connection, a configured secret) returns fewer tools than it defines, so
-  `plugin check` also reads every `defineTool({ … })` call statically and warns for each defined
-  tool the values did not show without an `egress:` key; a plugin with a builder that showed no
-  tool either way is `<id>:egress-unverifiable`, never zero. **The autonomy tier and the
+  reads as `true`). Every kit tool answers both. **`egress` is required** (`readsContent` stays
+  optional): `defineTool` does not compile without it, and since an `as Tool` cast compiles
+  anyway, the **value check** (`services/agents/tools/egress.ts`) CALLS every unit's `tools(ctx)`
+  with a stub context (every flag on, every permission, no database) and reads `egress` off the
+  values; a tool without it FAILS the gate (`tests/config/tool-egress.test.ts`, naming the unit,
+  the tool and the file) and `pnpm plugin check` (`<unit>:egress:<tool>`). A builder that queries
+  the database is unreadable there, and one gated on something the stub lacks (a connection, a
+  configured secret) returns fewer tools than it defines, so both also read every plugin's and
+  domain's `defineTool({ … })` calls statically and fail each defined tool the values did not
+  show without an `egress:` key; a plugin with a builder that showed no tool either way is
+  `<id>:egress-unverifiable`, never zero. At run time `buildAgentTools` refuses a list holding a
+  tool with no answer (`ToolEgressUnansweredError`, `tool_egress_unanswered`, naming the tool and
+  its unit): chat, an agent run (settled `failed`, never retried) and the MCP server all refuse,
+  and nothing runs — for a tool the gate never saw. Only a terminal tool (no handler, an agent's
+  own) may leave `egress` out. A copy that jumps past the release that made it required gets the
+  `tool-egress` manual decision from `kit:upgrade` (§13). **The autonomy tier and the
   trifecta** (`services/agents/tools/governance.ts`, one pure judge for the gate, the runtime and
   the inventory) are computed from those facts, never declared. A write is `sideEffects: true`;
   egress is `egress: true`, and a tool that does not answer counts as egress; approved means
@@ -1869,8 +1875,8 @@ tool with an approval gate is available to agent runs only), no `STATE_DELTA`; p
 stream cursor; a cancelled CHAT turn emits nothing rather than AG-UI 1.0's `RUN_FINISHED`
 `cancelled` outcome (the client closed the socket — agent runs do emit it); no token-level streaming for runs (would need a per-run DO); char-based history budget
 not derived from the model; sliding window defeats prompt caching on long threads;
-`Tool.egress` is optional and only warned about — nothing yet refuses a tool without it, and the
-trifecta only warns (at run time and in the gate); a tool loop NOT handed `ctx.journal` is not
+the trifecta only warns (at run time and in the gate), and a builder the stub context cannot call
+is judged for it only from its literal `defineTool` facts; a tool loop NOT handed `ctx.journal` is not
 judged at all (no `maxAutonomy` refusal); an agent's own tools are invisible to the gate and the
 inventory, whose agent tier is the tier of what it is OFFERED (`ctx.tools`), so an agent that
 offers the model nothing still shows that tier and one that adds its own write tools shows less;
@@ -2156,7 +2162,25 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   note (`mergeNotes`: frontmatter unioned, `order: first` first, steps renumbered), then deletes
   the fragments. An app writes none: `kit:upgrade` reads the notes from the
   kit's mirror, not from the copy's `docs/upgrades/`, and the copy releases by bumping its root
-  version and tagging.
+  version and tagging. **A breaking change ships an app-side step**: app code is invisible to the
+  plugin matrix, so a contract change (a field becoming required, a removal) comes with a
+  mechanical step in `kit:upgrade` — a manual decision `decision:<id>` or a codemod
+  `codemod:<id>`, registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`) — and the fragment
+  names it in `app_steps: [...]` beside `breaking: true`. `pnpm kit:release` refuses a release
+  with a breaking part that names none, or names one `kit:upgrade` does not have.
+- **Manual decisions**: when the notes a jump crosses name `decision:<id>`, the upgrade report
+  lists what needs answering in the copy's tree (after `--apply`, the tree it just wrote), however
+  many releases the jump spans. `pnpm kit:upgrade --decide <id>` walks it: on a terminal, one
+  question per item and ONE confirmation that writes every answer, then Biome; without one (an
+  agent's run) it writes the proposals to `.upgrade/decisions/<id>.json` for the person to
+  confirm, and `--decide <id> --apply` writes them. The one today is `tool-egress`
+  (`scripts/lib/egress-decision.mjs`): every app-owned tool without an `egress` answer — its
+  domains, core it appended to, any plugin not owned by a repository of its own; never a terminal
+  tool — with an answer proposed from a static read of the handler and the functions it calls
+  (fetch, email, a webhook, an outside URL, a publish or a remote MCP call → `true`; only the
+  database → `false`; a queue, an unreadable package or nothing either way → no proposal, ask),
+  the line it rests on, and the question *Can this tool send your data outside your organisation
+  (to another service, email, webhook, or the internet)?*
 - **`scripts/upgrade.mjs`**: a blobless mirror in `.upgrade/`. It classifies paths, drops absent
   surfaces and plugin-owned files (a vendored plugin's are ported as core — it has no release chain
   of its own), translates through the same `applyReplacements()` as the rename,

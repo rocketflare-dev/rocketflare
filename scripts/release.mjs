@@ -57,6 +57,7 @@ import { ensureMirror, mirrorDirFor, PLUGIN_MIRROR_ROOT } from './lib/git-lib.mj
 import { MANIFEST_FILE, readManifest } from './lib/manifest.mjs'
 import { PLUGIN_MANIFEST_FILE } from './lib/plugin-lib.mjs'
 import {
+  breakingWithoutAppStep,
   changelogSection,
   defaultPluginProblems,
   fragmentProblems,
@@ -581,7 +582,8 @@ const union = lists => [...new Set(lists.flat().filter(v => typeof v === 'string
  * fragments by filename.
  *
  * FRONTMATTER: `breaking` and `manual` are true if any part's is; the four lists are unioned in
- * that order and de-duplicated; `version`, `previous` and `date` are the release's.
+ * that order and de-duplicated, and so is `app_steps` (written only when a part names one);
+ * `version`, `previous` and `date` are the release's.
  *
  * BODY: "What changed" opens with every part's summary sentence in one paragraph (the CHANGELOG
  * line, so tighten it by hand when it runs long), then every part's bullets. "How to apply" and
@@ -647,6 +649,8 @@ export function mergeNotes(parts, { version, previous, date }) {
     `touches_surfaces: ${inlineList(list('touches_surfaces'))}`,
     `requires_surfaces: ${inlineList(list('requires_surfaces'))}`,
     `manual: ${data.some(d => d.manual === true)}`,
+    // Only when a part names one, so a release without any reads byte for byte as before.
+    ...(list('app_steps').length > 0 ? [`app_steps: ${inlineList(list('app_steps'))}`] : []),
     '---',
     '',
     '## What changed',
@@ -869,6 +873,26 @@ function main(argv) {
       return 1
     }
     const legacyHasEntries = unreleased !== null && !/_Nothing yet\./.test(unreleased)
+    // Policy: a breaking change reaches app code only with a step the app can run — a
+    // `kit:upgrade` manual decision or codemod, named in the part's `app_steps`. Kit only: a
+    // plugin's notes are ported by `plugin upgrade`, which has no app-side steps.
+    if (target.kind === 'kit') {
+      const unstepped = breakingWithoutAppStep([
+        ...(legacyHasEntries ? [{ name: unreleasedPath, text: unreleased }] : []),
+        ...fragments.map(f => ({ name: f.file, text: f.text })),
+      ])
+      if (unstepped.length > 0) {
+        warn(
+          `error: ${version} cannot be released — a breaking change has no app-side step:`,
+          ...unstepped.map(p => `  ${p}`),
+          '',
+          'App code is invisible to the plugin matrix, so a contract change ships a mechanical step',
+          'in `kit:upgrade` and the note names it (`app_steps: [decision:<id>]` or `[codemod:<id>]`,',
+          'APP_STEPS in scripts/lib/upgrade-lib.mjs) — or the change is not breaking.'
+        )
+        return 1
+      }
+    }
     if (!legacyHasEntries && fragments.length === 0) {
       warn(
         `error: ${unreleasedPath} is empty and ${fragmentsDir(target.notesDir)}/ has no fragment —`,

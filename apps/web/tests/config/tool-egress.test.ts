@@ -1,44 +1,94 @@
 /**
  * The `egress` value check (`src/api/services/agents/tools/egress.ts`): every unit's `tools(ctx)`
  * is CALLED with a stub context and `egress` is read off the values it returns, so an `as Tool`
- * cast cannot hide a missing answer. For now a missing answer is a WARNING — printed here, so the
- * gate shows it, and raised by `pnpm plugin check` — never a failure.
+ * cast cannot hide a missing answer — unioned with a static read of every unit's `defineTool`
+ * calls, for a builder that queries before it builds. `egress` is required: a tool without an
+ * answer FAILS the gate here, `pnpm plugin check` fails it too, and the runtime refuses it.
  */
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { isRetryableRunError } from '@/api/services/agents/runtime'
+import {
+  buildAgentTools,
+  refuseUnansweredEgress,
+  ToolEgressUnansweredError,
+  unansweredEgress,
+} from '@/api/services/agents/tools'
 import {
   coreToolUnit,
   installedToolUnits,
   missingEgress,
   pluginToolUnits,
   readToolEgress,
+  stubToolContext,
   type ToolUnit,
 } from '@/api/services/agents/tools/egress'
 import type { Tool } from '@/api/services/ai/agent-loop'
+import { serverUnits } from '@/units/server'
+import { egressProblems, unitToolDeclarations } from '../../../../scripts/lib/plugin-lib.mjs'
 
 const WEB = fileURLToPath(new URL('../..', import.meta.url))
+const REPO = fileURLToPath(new URL('../../../..', import.meta.url))
 
 const cast = (name: string, extra: Record<string, unknown> = {}): Tool =>
   ({ name, description: name, schema: z.object({}), ...extra }) as Tool
 
 describe('egress value check', () => {
-  it('warns (never fails) for every installed tool without an egress answer', async () => {
+  it('fails every installed tool without an egress answer, read as values and statically', async () => {
     const report = await readToolEgress(installedToolUnits())
+    const declarations = unitToolDeclarations(
+      REPO,
+      serverUnits.map(u => ({ kind: u.kind, id: u.id }))
+    )
     // Straight to stderr, not console.warn: Vitest drops a passing test's console output under
-    // its agent reporter, so a coding agent running the gate would never see the warnings.
-    const say = (line: string) => process.stderr.write(`${line}\n`)
-    for (const t of missingEgress(report)) {
-      say(
-        `warn: ${t.kind} ${t.unit}: the tool "${t.tool}" has no \`egress\` answer — can it send ` +
-          "this organisation's data outside it? (.claude/rules/tools.md)"
+    // its agent reporter, so a coding agent running the gate would never see the notes.
+    for (const u of report.unreadable) {
+      process.stderr.write(
+        `note: ${u.kind} ${u.unit}: tools(ctx) could not be called (${u.error}), so its tools ` +
+          'were read from its defineTool calls\n'
       )
     }
-    for (const u of report.unreadable) {
-      say(`note: ${u.kind} ${u.unit}: tools(ctx) could not be called (${u.error})`)
-    }
+    const problems = egressProblems(report, declarations).map(
+      p => `${p.unit}: ${p.problem} — ${p.file}. Fix: ${p.fix}`
+    )
+    expect(problems, problems.join('\n')).toEqual([])
     expect(report.tools.some(t => t.unit === 'core' && t.tool === 'search_knowledge')).toBe(true)
+  })
+
+  it('fails a tool cast with `as Tool` and no egress, naming the unit, the tool and the file', async () => {
+    const units: ToolUnit[] = [{ kind: 'domain', id: 'orders', tools: () => [cast('orders_find')] }]
+    const report = await readToolEgress(units)
+    const [problem, ...rest] = egressProblems(report, [])
+    expect(rest).toEqual([])
+    expect(problem).toMatchObject({
+      severity: 'fail',
+      unit: 'orders',
+      tool: 'orders_find',
+      file: 'apps/web/src/orders/',
+    })
+    expect(problem?.fix).toMatch(/send your data outside your organisation/)
+  })
+
+  it('refuses at run time: a tool with no answer throws, naming it and its unit', async () => {
+    // The installed tools all answer, so the stub context builds them.
+    await expect(buildAgentTools(stubToolContext())).resolves.toBeInstanceOf(Array)
+    const tools = [cast('x_find'), cast('x_send', { egress: true })]
+    expect(unansweredEgress(tools, () => 'x')).toEqual([{ tool: 'x_find', unit: 'x' }])
+    let thrown: unknown
+    try {
+      refuseUnansweredEgress(tools, () => 'x')
+    } catch (err) {
+      thrown = err
+    }
+    expect(thrown).toBeInstanceOf(ToolEgressUnansweredError)
+    expect((thrown as Error).message).toMatch(/"x_find" \(x\) has no `egress` answer/)
+    expect((thrown as Error).message).toMatch(/outside your organisation/)
+    expect((thrown as ToolEgressUnansweredError).code).toBe('tool_egress_unanswered')
+    // Missing on every attempt: an agent run settles failed rather than retrying.
+    expect(isRetryableRunError(thrown)).toBe(false)
+    expect(() => refuseUnansweredEgress([cast('x_ok', { egress: false })])).not.toThrow()
   })
 
   it('reads the VALUE: a tool cast with `as Tool` and no egress is reported', async () => {

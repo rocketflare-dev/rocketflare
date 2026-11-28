@@ -8,7 +8,7 @@ import type { McpSettings, McpToolListing } from '@rocketflare/shared/mcp'
 import { and, count, eq, gte } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { mcpToolCalls } from '../../../db/schema'
-import { buildAgentTools, CORE_TOOL_NAMES, openUnits, pluginTools } from '../agents/tools'
+import { assembleAgentTools, CORE_TOOL_NAMES, openUnits, pluginTools } from '../agents/tools'
 import type { AgentToolContext } from '../agents/tools/search-knowledge'
 import { mcpToolProfile, mcpUnavailableReason } from '../agents/tools/surfaces'
 import type { Tool } from '../ai/agent-loop'
@@ -76,8 +76,9 @@ export async function listMcpTools(
   ctx: AgentToolContext,
   settings: McpSettings
 ): Promise<McpToolListing[]> {
-  const [tools, owners, counts] = await Promise.all([
-    buildAgentTools(ctx),
+  // Listed, never run: a tool with no `egress` answer is shown here (and refused when called).
+  const [{ tools }, owners, counts] = await Promise.all([
+    assembleAgentTools(ctx),
     pluginOfTool(ctx),
     callCountsByTool(db, ctx.scope.tenantId),
   ])

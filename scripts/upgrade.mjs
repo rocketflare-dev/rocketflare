@@ -59,6 +59,15 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BIOME_FILE_RE, formatWritten } from './lib/biome-run.mjs'
 import {
+  describeProposal,
+  EGRESS_DECISION_FILE,
+  EGRESS_DECISION_ID,
+  EGRESS_DECISION_QUESTION,
+  egressDecisionLines,
+  unansweredAppTools,
+  writeEgressAnswers,
+} from './lib/egress-decision.mjs'
+import {
   collectChanges,
   collectRenames,
   dirtyTree,
@@ -80,6 +89,7 @@ import {
 import { containedPath, repoPathProblem, writePathProblem } from './lib/repo-paths.mjs'
 import {
   absentSurfaces,
+  appStepsOf,
   arrivingExamples,
   classifyPath,
   compareVersions,
@@ -128,7 +138,7 @@ const warn = (...lines) => {
 export const USAGE = `usage: node scripts/upgrade.mjs [--to <ref>] [--from <ref>] [--no-fetch]
                                 [--apply] [--apply-deletes] [--include-kit-tooling]
                                 [--adopt <ref>] [--dry-run] [--force] [--json] [--continue]
-                                [--3way]
+                                [--3way] [--decide <id> [--apply]]
 
   --to <ref>             kit tag or commit to move to (default: newest release tag in the mirror)
   --from <ref>           override the adopted ref (default: kit.commit, else the kit.version tag)
@@ -150,6 +160,10 @@ export const USAGE = `usage: node scripts/upgrade.mjs [--to <ref>] [--from <ref>
   --continue             after an --apply that left rejects or conflicts: once every *.rej is
                          resolved and deleted and no conflict marker remains, record the upgrade
                          (version, commit, history) that apply held back
+  --decide <id>          walk a manual decision a release names (\`tool-egress\`): on a terminal
+                         it asks one question per item, then writes every answer on one
+                         confirmation; otherwise it writes the proposals to .upgrade/decisions/
+                         and --decide <id> --apply writes the answers confirmed there
   -h, --help`
 
 export function parseArgs(argv) {
@@ -166,8 +180,9 @@ export function parseArgs(argv) {
     json: false,
     continue: false,
     threeWay: false,
+    decide: null,
   }
-  const takesValue = { '--to': 'to', '--from': 'from', '--adopt': 'adopt' }
+  const takesValue = { '--to': 'to', '--from': 'from', '--adopt': 'adopt', '--decide': 'decide' }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '-h' || a === '--help') return { help: true }
@@ -341,6 +356,8 @@ function main(argv) {
 
   // Before the clean-tree check: the tree a continue finishes is dirty by definition.
   if (args.continue) return continueUpgrade(manifest, args)
+  // A decision runs over the tree as it is — usually just after an --apply, before the commit.
+  if (args.decide) return decide(manifest, args)
 
   // Only `--apply` needs a clean tree: it stages exactly what it writes, which is one reviewable
   // diff only if nothing else was there. A plan run writes nothing outside the git-ignored
@@ -935,6 +952,8 @@ function main(argv) {
     out(`✔ 6/6 apply     not applied (re-run with --apply)`)
   }
 
+  // The manual decisions the notes in range name (`app_steps`), over the tree as it now is.
+  plan.decisions = dueDecisions(applicableNotes, manifest)
   if (args.json) out(JSON.stringify(plan, null, 2))
   else {
     const flags = {
@@ -1157,6 +1176,185 @@ function applyNames(text, names, relPath) {
   return applyReplacements(text, names).text
 }
 
+// ---------------------------------------------------------------- manual decisions
+
+/**
+ * The trees a decision never reads: each plugin owned by a repository of its own answers in its
+ * own releases (`pnpm plugin upgrade`), so only app-owned code is asked about.
+ */
+function ownRepoPluginDirs(manifest) {
+  return pluginSurfaces(manifest)
+    .filter(p => !isVendored(p.source, manifest.kit.repo))
+    .map(p => `apps/web/src/plugins/${p.id}`)
+}
+
+/**
+ * The manual decisions the applicable notes name (`app_steps: [decision:<id>]`), each with what it
+ * needs answering in this tree now. One that has nothing left to answer is left out; one whose
+ * read failed carries the error, so the report says so rather than staying quiet.
+ */
+function dueDecisions(notes, manifest) {
+  const out = []
+  for (const step of appStepsOf(notes)) {
+    if (step !== `decision:${EGRESS_DECISION_ID}`) continue
+    try {
+      const tools = unansweredAppTools(REPO_ROOT, { skipDirs: ownRepoPluginDirs(manifest) })
+      if (tools.length > 0) out.push({ id: EGRESS_DECISION_ID, tools })
+    } catch (err) {
+      out.push({ id: EGRESS_DECISION_ID, tools: [], error: err?.message ?? String(err) })
+    }
+  }
+  return out
+}
+
+/** One line from the terminal, or null at end of input. */
+async function ask(rl, prompt) {
+  try {
+    return (await rl.question(prompt)).trim().toLowerCase()
+  } catch {
+    return null
+  }
+}
+
+/** `y`/`yes` → true, `n`/`no` → false, empty → `fallback`, anything else → undefined. */
+const yesNo = (answer, fallback) =>
+  answer === ''
+    ? fallback
+    : /^y(es)?$/.test(answer)
+      ? true
+      : /^no?$/.test(answer)
+        ? false
+        : undefined
+
+/**
+ * `--decide <id>`: walk one manual decision over this tree. On a terminal: one question per tool,
+ * the proposal as the default where there is one, then ONE confirmation writes every answer.
+ * Without one (an agent's run): the proposals go to `EGRESS_DECISION_FILE` for the person to
+ * confirm, and `--decide <id> --apply` writes the answers recorded there. Either way, Biome
+ * formats what was written and the gate is next.
+ */
+function decide(manifest, args) {
+  if (args.decide !== EGRESS_DECISION_ID) {
+    warn(`error: no manual decision '${args.decide}' (known: ${EGRESS_DECISION_ID})`)
+    return 2
+  }
+  let tools
+  try {
+    tools = unansweredAppTools(REPO_ROOT, { skipDirs: ownRepoPluginDirs(manifest) })
+  } catch (err) {
+    warn(`error: ${err?.message ?? String(err)}`)
+    return 1
+  }
+  if (tools.length === 0) {
+    out(`✔ ${EGRESS_DECISION_ID}: every app-owned tool answers \`egress\` — nothing to decide.`)
+    return 0
+  }
+  const file = path.join(REPO_ROOT, EGRESS_DECISION_FILE)
+  const key = t => `${t.file}\u0000${t.tool}`
+  const finish = answers => {
+    const changed = writeEgressAnswers(REPO_ROOT, answers)
+    const formatted = formatWritten(REPO_ROOT, changed, { warn })
+    out(
+      ...answers.map(a => `✔ ${a.file}:${a.line} ${a.tool} → egress: ${a.answer}`),
+      ...(formatted ? [`  ${formatted}`] : []),
+      '',
+      'Next: pnpm gate — it fails any tool still without an answer.'
+    )
+    rmSync(file, { force: true })
+    return 0
+  }
+
+  if (args.apply) {
+    if (!existsSync(file)) {
+      warn(
+        `error: no ${EGRESS_DECISION_FILE} — run \`pnpm kit:upgrade --decide ${EGRESS_DECISION_ID}\``,
+        'first, and confirm its answers with the person.'
+      )
+      return 1
+    }
+    const recorded = new Map(
+      (JSON.parse(readFileSync(file, 'utf8')).tools ?? []).map(t => [key(t), t])
+    )
+    const missing = tools.filter(t => !recorded.has(key(t)))
+    const unanswered = tools.filter(t => typeof recorded.get(key(t))?.answer !== 'boolean')
+    if (missing.length > 0 || unanswered.length > 0) {
+      warn(
+        `error: ${EGRESS_DECISION_FILE} does not answer every tool — set \`answer\` to true or`,
+        'false for each (never default it to false), then run this again:',
+        ...[...new Set([...missing, ...unanswered])].map(t => `  ${t.tool} — ${t.file}:${t.line}`)
+      )
+      return 1
+    }
+    return finish(tools.map(t => ({ ...t, answer: recorded.get(key(t)).answer })))
+  }
+
+  if (!(process.stdin.isTTY && process.stdout.isTTY) || args.json) {
+    mkdirSync(path.dirname(file), { recursive: true })
+    const record = {
+      decision: EGRESS_DECISION_ID,
+      question: EGRESS_DECISION_QUESTION,
+      tools: tools.map(t => ({ ...t, answer: t.proposal ?? null })),
+    }
+    writeFileSync(
+      file,
+      `${JSON.stringify(record, null, 2)}
+`
+    )
+    if (args.json) out(JSON.stringify(record, null, 2))
+    else {
+      out(
+        ...egressDecisionLines(tools).slice(1, -4),
+        '',
+        `Wrote the proposals to ${EGRESS_DECISION_FILE} (\`answer\` = the proposal, null = none).`,
+        'Ask the person the question for each tool, set every `answer` to what they say, and once',
+        'they confirm the whole list, write them all:',
+        `  pnpm kit:upgrade --decide ${EGRESS_DECISION_ID} --apply`
+      )
+    }
+    return 0
+  }
+
+  return (async () => {
+    const { createInterface } = await import('node:readline/promises')
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    try {
+      out(
+        `${tools.length} app-owned tool(s) need an \`egress\` answer. For each one:`,
+        `  ${EGRESS_DECISION_QUESTION}`,
+        ''
+      )
+      const answers = []
+      for (const [i, t] of tools.entries()) {
+        out(`${i + 1}/${tools.length} ${describeProposal(t).join('\n')}`)
+        const hint = t.proposal === true ? '[Y/n]' : t.proposal === false ? '[y/N]' : '[y/n]'
+        let answer
+        while (answer === undefined) {
+          const line = await ask(rl, `  ${EGRESS_DECISION_QUESTION} ${hint} `)
+          if (line === null) {
+            warn('error: no answer — nothing written.')
+            return 1
+          }
+          answer = yesNo(line, t.proposal ?? undefined)
+        }
+        answers.push({ ...t, answer })
+        out('')
+      }
+      out('Your answers:', ...answers.map(a => `  ${a.tool} (${a.file}) → egress: ${a.answer}`), '')
+      const ok = yesNo(
+        (await ask(rl, `Write these ${answers.length} answer(s)? [y/N] `)) ?? '',
+        false
+      )
+      if (!ok) {
+        out('Nothing written.')
+        return 1
+      }
+      return finish(answers)
+    } finally {
+      rl.close()
+    }
+  })()
+}
+
 function report(plan, notes, applicable, { dryRun, applied, applyDeletes, removed }) {
   const lines = []
   const bucket = cls => plan.files.filter(f => f.class === cls)
@@ -1292,6 +1490,17 @@ function report(plan, notes, applicable, { dryRun, applied, applyDeletes, remove
     lines.push('', 'Moved in the kit — carry your local edits across:')
     for (const r of plan.renames) lines.push(`  ${r.from} → ${r.to} (${r.similarity}% similar)`)
   }
+  for (const d of plan.decisions ?? []) {
+    if (d.id === EGRESS_DECISION_ID) {
+      if (d.error) {
+        lines.push(
+          '',
+          `Manual decision — ${d.id}: the app's tools could not be read (${d.error}).`,
+          `Run \`pnpm kit:upgrade --decide ${d.id}\` once that is fixed.`
+        )
+      } else lines.push(...egressDecisionLines(d.tools))
+    }
+  }
   lines.push(
     ...noteReportLines(notes, applicable, { workDir: plan.workDir, dryRun, toRef: plan.to.ref })
   )
@@ -1331,9 +1540,15 @@ function renderPlan(plan, notes) {
   return `${lines.join('\n')}\n`
 }
 
-try {
-  process.exitCode = main(process.argv.slice(2))
-} catch (err) {
+const fail = err => {
   warn(`error: ${err instanceof Error ? err.message : String(err)}`)
   process.exitCode = err?.exitCode ?? 1
+}
+try {
+  // `--decide` on a terminal asks questions, so it answers later; everything else answers now.
+  const code = main(process.argv.slice(2))
+  if (code instanceof Promise) code.then(c => (process.exitCode = c), fail)
+  else process.exitCode = code
+} catch (err) {
+  fail(err)
 }

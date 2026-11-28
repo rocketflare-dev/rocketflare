@@ -95,6 +95,7 @@ import {
   saveCheckpoint,
 } from './runs'
 import { toolsFor } from './tools'
+import { ToolEgressUnansweredError } from './tools/egress-required'
 import { AgentAutonomyExceededError, admitAgentTools, tightenTools } from './tools/governance'
 import { requesterUrlsForRun } from './tools/requester-urls'
 import { createTurnJournal } from './turns'
@@ -232,6 +233,8 @@ export function isRetryableRunError(err: unknown): boolean {
   if (err instanceof ToolLoopExhaustedError) return false
   // The same tools compute the same tier on every attempt.
   if (err instanceof AgentAutonomyExceededError) return false
+  // A tool with no `egress` answer is missing it on every attempt.
+  if (err instanceof ToolEgressUnansweredError) return false
   // Neither interrupt type is a fault, and retrying either one re-asks a person who has already
   // been asked — or, worse, one who has already said no. They are handled by their own catch arms
   // above this classification; answering `true` here would let a step retry overtake them.
@@ -749,6 +752,22 @@ export async function executeRun(
             raisedBy: err.assessment.raisedBy,
             limitedBy: err.limitedBy,
           },
+        },
+      })
+      await emit({ type: 'status', data: { status: 'failed' } })
+      return { runId, status: 'failed', error: err.message }
+    }
+    if (err instanceof ToolEgressUnansweredError) {
+      // Refused while the tools were built: nothing ran. A tool to answer, not a fault.
+      await failRun(db, tenantId, runId, err.message)
+      await emit({
+        type: 'error',
+        data: {
+          message: err.message,
+          attempt: run.attempt,
+          willRetry: false,
+          code: err.code,
+          details: { tools: err.tools },
         },
       })
       await emit({ type: 'status', data: { status: 'failed' } })

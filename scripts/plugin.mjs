@@ -2985,7 +2985,8 @@ function cmdCheck(args, host) {
       const tools = declaredTools(text, constants)
       if (tools.length > 0) toolDeclarations.push({ pluginId: manifest.id, file, tools })
       const egress = declaredToolEgress(text, constants)
-      if (egress.length > 0) egressDeclarations.push({ pluginId: manifest.id, file, tools: egress })
+      if (egress.length > 0)
+        egressDeclarations.push({ pluginId: manifest.id, kind: 'plugin', file, tools: egress })
     }
     const entry = sources.find(x => x.file === `${tree}/index.ts`)
     toolBuilders.push({
@@ -3013,7 +3014,8 @@ function cmdCheck(args, host) {
   // **Egress, read as a VALUE.** Can each tool send this organisation's data outside it? A type
   // cannot say — `as Tool` casts are common, and a unit's tools exist only once `tools(ctx)` is
   // called — so this CALLS every builder with a stub context and reads `egress` off what comes
-  // back. A warning for now, never a failure; `<id>:egress:<tool>` is what the matrix counts.
+  // back, and reads every `defineTool` call for what it could not show. A tool with no answer is a
+  // FAILURE (`egress` is required; the runtime refuses it too): `<id>:egress:<tool>`.
   if (host.plugins.length > 0) {
     const report = readToolEgressReport()
     if (!report) {
@@ -3035,8 +3037,9 @@ function cmdCheck(args, host) {
         fix: p.fix,
       })
     }
-    // **The trifecta and `maxAutonomy`**, over the same values: warnings in this release.
-    for (const p of governanceProblems(report)) {
+    // **The trifecta and `maxAutonomy`**, over the same values — and the trifecta over the static
+    // read too, for a builder that queries before it builds: warnings in this release.
+    for (const p of governanceProblems(report, egressDeclarations)) {
       add(p.severity, p.id, { file: p.file, problem: p.problem, fix: p.fix })
     }
   }

@@ -34,6 +34,7 @@ const gatedTools: Tool<{ value: string }>[] = [
     description: 'A write a person must approve',
     schema,
     handler: handlers.always,
+    egress: false,
     requiresApproval: true,
   },
   {
@@ -41,9 +42,10 @@ const gatedTools: Tool<{ value: string }>[] = [
     description: 'A write a person must approve for some inputs',
     schema,
     handler: handlers.conditional,
+    egress: false,
     requiresApprovalWhen: () => false,
   },
-  { name: 'open_read', description: 'A read', schema, handler: handlers.open },
+  { name: 'open_read', description: 'A read', schema, handler: handlers.open, egress: false },
 ]
 
 withServerPlugins([

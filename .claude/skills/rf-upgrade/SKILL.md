@@ -181,6 +181,23 @@ Then the manual rows the report lists. `porting.md` beside this file has the per
 migrations, the wrangler tomls, `.dev.vars.example`, `package.json`, registries. **Read it before
 touching any of them** — each has a way to get it wrong that is silent.
 
+**A `Manual decision — <id>` block** is a release's app-side step: the copy's own code must answer
+something the kit now requires. Walk it after the apply, before the gate:
+
+```
+pnpm kit:upgrade --decide tool-egress        # writes .upgrade/decisions/tool-egress.json
+```
+
+For `tool-egress`, ask the person ONE plain question per tool, with the proposal and the line it
+rests on beside it: *"Can this tool send your data outside your organisation (to another
+service, email, webhook, or the internet)?"* A proposal is a reading of the handler, not an
+answer: "no proposal" means the read could not tell (a queue, a package it cannot see into), so
+ask without suggesting one, and never fill in `false` to get past it. Set each `answer` in the
+JSON to what they said, show them the whole list once, and on their one confirmation run
+`pnpm kit:upgrade --decide tool-egress --apply` — it writes `egress:` into every tool and formats
+the files. (On a terminal, the person can run `--decide tool-egress` themselves: it asks the same
+questions and confirms once.)
+
 ## 4. Migrations, if the report named any
 
 Never copy the kit's SQL. The schema change is already in the patch:

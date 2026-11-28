@@ -182,6 +182,14 @@ fields rather than as a sentence you have to parse.
 The common failure is `apps/web/migrations/meta/_journal.json names no migration for '<id>' …` —
 step 3's first row was never done.
 
+`<id>:egress:<tool>` (and `<id>:egress-unverifiable`) is a failure: every tool must answer
+`egress` — *can this tool send your data outside your organisation, by email, a webhook, a web
+request, or by publishing a page?* The check reads the values `tools(ctx)` returns and every
+`defineTool` call, and the runtime refuses an unanswered tool too. For a published plugin the
+fix is that plugin's next release (never edit its files here); for an app-owned one, ask the
+person the question from what the handler does, then set `egress:` on the tool — never default
+it to `false`. `<id>:trifecta` stays a warning.
+
 ## 5. `upgrade` and `remove`
 
 **Upgrade** ports the plugin's *own* later releases, by exactly the machinery `pnpm kit:upgrade`
