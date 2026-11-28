@@ -1,5 +1,5 @@
 /**
- * `agents list|run|runs list`: one run from a JSON file, a JSONL batch split into chunks of
+ * `agents list|inventory|run|runs list`: one run from a JSON file, a JSONL batch split into chunks of
  * `AGENT_RUN_BATCH_MAX` with failed lines reported by line number and exit 1, the `--batch` filter,
  * and the argument errors that never reach the server.
  *
@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   runAgentRunsList,
   runAgentsInspect,
+  runAgentsInventory,
   runAgentsList,
   runAgentsRun,
 } from '../src/commands/agents'
@@ -124,14 +125,82 @@ describe('agents list', () => {
               description: '',
               promptKey: 'fixture-batchable',
               exclusive: false,
+              unit: 'fixture',
+              maxAutonomy: 'approve',
             },
           ],
         }),
     })
     const { ctx, out } = await testContext({ store, fetch })
     await runAgentsList(ctx)
-    expect(out.content()).toMatch(/fixture-agent.*exclusive/)
-    expect(out.content()).toMatch(/fixture-batchable.*yes/)
+    expect(out.content()).toMatch(/fixture-agent.*core.*exclusive/)
+    expect(out.content()).toMatch(/fixture-batchable.*fixture.*yes.*approve/)
+  })
+})
+
+describe('agents inventory', () => {
+  const assessment = (violated: boolean) => ({
+    tier: violated ? 'act' : 'suggest',
+    autonomyExceeded: false,
+    raisedBy: violated ? ['web_fetch'] : [],
+    trifecta: {
+      violated,
+      readers: violated ? ['search_knowledge'] : [],
+      egress: violated ? ['web_fetch'] : [],
+    },
+    tools: 2,
+  })
+  const inventory = {
+    units: [
+      {
+        id: 'core',
+        kind: 'core',
+        dependsOn: [],
+        readBy: [],
+        tools: [
+          {
+            name: 'web_fetch',
+            writes: false,
+            egress: true,
+            readsContent: true,
+            approval: 'none',
+            surfaces: ['chat', 'agents', 'mcp'],
+          },
+        ],
+        agents: [
+          {
+            key: 'fixture-agent',
+            title: 'Fixture agent',
+            offeredTier: 'act',
+            maxAutonomy: 'approve',
+            mayExceed: true,
+            triggers: [],
+          },
+        ],
+        crons: [],
+        events: { emits: [], handles: [] },
+        surfaces: ['mcp'],
+        assessment: assessment(true),
+        unreadable: null,
+      },
+    ],
+    surfaces: { chat: assessment(true), agents: assessment(false) },
+    trifectaEnforcement: 'warn',
+  }
+
+  it('prints one row per agent and tool, then the surfaces, and --json the whole response', async () => {
+    const { store } = await setup()
+    const { fetch } = mockFetch({ '/api/agents/inventory': () => jsonResponse(inventory) })
+    const { ctx, out } = await testContext({ store, fetch })
+    await runAgentsInventory(ctx)
+    expect(out.content()).toMatch(/core.*agent.*fixture-agent.*act.*max approve · may exceed/)
+    expect(out.content()).toMatch(/core.*tool.*web_fetch.*act.*egress/)
+    expect(out.content()).toMatch(/chat: tier act, trifecta: web_fetch/)
+    expect(out.content()).toMatch(/agents: tier suggest, no trifecta/)
+
+    const json = await testContext({ store, fetch, json: true })
+    await runAgentsInventory(json.ctx)
+    expect(JSON.parse(json.out.content())).toEqual(inventory)
   })
 })
 

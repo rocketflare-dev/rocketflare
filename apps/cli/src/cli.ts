@@ -8,7 +8,13 @@ import { AUDIT_EVENT_TYPES, type AuditEventType } from '@rocketflare/shared/ai/a
 import { Command, InvalidArgumentError } from 'commander'
 import { APP_COMMANDS } from './app'
 import { runActivityList } from './commands/activity'
-import { runAgentRunsList, runAgentsInspect, runAgentsList, runAgentsRun } from './commands/agents'
+import {
+  runAgentRunsList,
+  runAgentsInspect,
+  runAgentsInventory,
+  runAgentsList,
+  runAgentsRun,
+} from './commands/agents'
 import { runAuditExport, runAuditList } from './commands/agents-audit'
 import { runConfigGet, runConfigPath, runConfigSet } from './commands/config'
 import { runDocsIngest, runDocsList, runDocsRetry, runDocsSearch } from './commands/docs'
@@ -179,7 +185,7 @@ const agents = program
   .description('agents of the active tenant — start runs, one at a time or in batches')
 agents
   .command('list')
-  .description('list the agents, and which of them can run in a batch')
+  .description('list the agents: their unit, maxAutonomy, and which can run in a batch')
   .action(action(runAgentsList))
 agents
   .command('run <key>')
@@ -205,6 +211,12 @@ agentRuns
   .option('--page <n>', 'page number', positiveInt('--page'))
   .option('--page-size <n>', 'items per page (max 200)', positiveInt('--page-size'))
   .action(action((ctx, cmd) => runAgentRunsList(ctx, cmd.opts())))
+agents
+  .command('inventory')
+  .description(
+    "every unit's agents and tools: computed autonomy tier, maxAutonomy, egress, trifecta (admin+)"
+  )
+  .action(action(runAgentsInventory))
 agents
   .command('inspect <runId>')
   .description("a run's timeline: events, turns, effects, decisions, asks, children, spend")

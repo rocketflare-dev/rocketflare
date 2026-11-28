@@ -12,6 +12,7 @@ import type { DeclaredBy } from '../plugins'
 import { type SHARED_UNITS, sharedUnits } from '../units'
 import { agentArtifactEventDataSchema, agentArtifactSchema } from './artifacts'
 import { agentDecisionEventDataSchema, agentRunDecisionSchema } from './decisions'
+import { type MaxAutonomy, maxAutonomySchema } from './governance'
 import {
   agentApproversSchema,
   agentInterruptEventDataSchema,
@@ -113,6 +114,15 @@ export interface AgentMeta<Input = unknown, Output = unknown> {
   onVersionChange?: AgentVersionChangePolicy
   /** Human-in-the-loop timing for this agent's asks. */
   hitl?: AgentHitl
+  /**
+   * The highest autonomy tier this agent's tool loops may compute to — a guard against a later
+   * tool change raising it unnoticed. The tier itself is never declared: it is computed from the
+   * tools a loop is handed (`suggest` all read-only, `approve` every write or egress tool asks a
+   * person, `act` otherwise). A loop whose tools compute above it is refused before its first
+   * turn (event code `agent_autonomy_exceeded`); the gate warns when the tools the agent is
+   * offered already do. Absent = no ceiling.
+   */
+  maxAutonomy?: MaxAutonomy
 }
 
 export const AGENT_VERSION_CHANGE_POLICIES = ['continue', 'fail', 'rerun'] as const
@@ -190,6 +200,10 @@ export const agentInfoSchema = z.object({
   approvers: agentApproversSchema.default('requester'),
   /** The agent's tool-loop policy, when it declares one — the Agents page shows it. */
   policy: agentPolicySchema.optional(),
+  /** The unit (plugin or app domain) the agent belongs to; `core` for a built-in one. */
+  unit: z.string().optional(),
+  /** The ceiling the agent asserts on its computed autonomy tier, when it asserts one. */
+  maxAutonomy: maxAutonomySchema.optional(),
   /**
    * The agent's `inputSchema` as JSON Schema, produced server-side by `toolInputSchema()`
    * (`services/ai/agent-loop.ts`). Three reasons it is this and not zod: the conversion already exists;

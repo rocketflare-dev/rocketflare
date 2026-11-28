@@ -94,6 +94,7 @@ import {
   saveCheckpoint,
 } from './runs'
 import { toolsFor } from './tools'
+import { AgentAutonomyExceededError, admitAgentTools } from './tools/governance'
 import { requesterUrlsForRun } from './tools/requester-urls'
 import { createTurnJournal } from './turns'
 import { checkRunVersion } from './versions'
@@ -228,6 +229,8 @@ export function isRetryableRunError(err: unknown): boolean {
   if (err instanceof AgentBudgetExceededError) return false
   // A policy that ran out would run out again: the retry resumes the same transcript.
   if (err instanceof ToolLoopExhaustedError) return false
+  // The same tools compute the same tier on every attempt.
+  if (err instanceof AgentAutonomyExceededError) return false
   // Neither interrupt type is a fault, and retrying either one re-asks a person who has already
   // been asked — or, worse, one who has already said no. They are handled by their own catch arms
   // above this classification; answering `true` here would let a step retry overtake them.
@@ -469,6 +472,10 @@ export async function executeRun(
           journal: {
             ...createTurnJournal(db, tenantId, runId),
             onEvent: loopEventSink(emit),
+            // Refuses a loop above `maxAutonomy` before its first turn.
+            admit: tools => {
+              admitAgentTools(agent.meta, tools, logger.child({ runId }))
+            },
             auditTools: tools => auditedTools(tools, toolAudit),
           },
           spawn: (key, agentKey, input) => spawnOf(spawner).spawn(key, agentKey, input),
@@ -716,6 +723,26 @@ export async function executeRun(
           willRetry: false,
           code: err.code,
           details: { primitive: err.primitive, key: err.key },
+        },
+      })
+      await emit({ type: 'status', data: { status: 'failed' } })
+      return { runId, status: 'failed', error: err.message }
+    }
+    if (err instanceof AgentAutonomyExceededError) {
+      // Refused before the loop's first turn: nothing ran. A change to the tools, not a fault.
+      await failRun(db, tenantId, runId, err.message)
+      await emit({
+        type: 'error',
+        data: {
+          message: err.message,
+          attempt: run.attempt,
+          willRetry: false,
+          code: err.code,
+          details: {
+            tier: err.assessment.tier,
+            maxAutonomy: err.assessment.maxAutonomy,
+            raisedBy: err.assessment.raisedBy,
+          },
         },
       })
       await emit({ type: 'status', data: { status: 'failed' } })

@@ -60,6 +60,8 @@ export const ERROR_CODES = {
   agentBudgetExceeded: 'agent_budget_exceeded',
   /** Event code, not a status: a run's tool loop ran out under its `policy` with no answer. */
   agentPolicyExhausted: 'agent_policy_exhausted',
+  /** Event code, not a status: a tool loop's tools computed above the agent's `maxAutonomy`. */
+  agentAutonomyExceeded: 'agent_autonomy_exceeded',
   /** Two keyed calls of one agent run shared a key in one attempt (`ctx.once`, a tool loop). */
   agentEffectKeyConflict: 'agent_effect_key_conflict',
   agentVersionChanged: 'agent_version_changed',

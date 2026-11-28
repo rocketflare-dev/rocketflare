@@ -120,6 +120,8 @@ const CORE_QUERY_KEYS = {
   agents: {
     all: ['agents'] as const,
     list: ['agents', 'list'] as const,
+    /** `GET /api/agents/inventory` — every unit's agents and tools, tiers and the trifecta. */
+    inventory: ['agents', 'inventory'] as const,
   },
   /**
    * `/api/agents/runs`. The root is `agent-run` ON PURPOSE: the server's progress nudge is

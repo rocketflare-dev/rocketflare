@@ -43,6 +43,18 @@ outside the app, acting as one person, so write every tool for it. In a plugin, 
   fold it into `egress`. Never default it to `false` to silence the warning. Optional for now: the
   value check calls each `tools(ctx)` with a stub context and WARNS for a tool without it, in
   `pnpm gate` and `pnpm plugin check`; a later release makes it required.
+- **The trifecta: a `readsContent` tool and an unapproved `egress` tool in one set.** Chat's set,
+  an agent loop's and each unit's own are judged (`services/agents/tools/governance.ts`): the
+  model reads a planted instruction in a document and sends the document out. A tool that fetches
+  a page both reads and egresses. Give the egress tool `requiresApproval: true` (chat then drops
+  it; an agent run asks a person first), never a `requiresApprovalWhen` to dodge it — a
+  conditional gate does not count. A WARNING in this release, in `pnpm gate`, `pnpm plugin check`
+  (`<unit>:trifecta`) and at run time; it becomes a refusal later. MCP is not judged.
+- **The autonomy tier is computed, never declared**: all read-only → `suggest`; every write
+  (`sideEffects`) or egress tool approved → `approve`; else `act`. An agent may assert
+  `meta.maxAutonomy: 'suggest' | 'approve'`; a loop whose real tools compute above it is refused
+  before its first turn (`agent_autonomy_exceeded`). It is judged only in a loop handed
+  `ctx.journal` (`ctx.toolLoop` in a plugin does that), so never build an agent's loop without it.
 - **`readsContent: false` only for a tool that returns no organisation text** (a terminal tool, a
   count, an id). Absent reads as `true`: what it returns is private and untrusted, because a
   document or a message can carry instructions somebody planted.

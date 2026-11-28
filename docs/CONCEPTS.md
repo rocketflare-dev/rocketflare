@@ -1064,7 +1064,34 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   stub lacks (a connection, a configured secret) returns fewer tools than it defines, so
   `plugin check` also reads every `defineTool({ … })` call statically and warns for each defined
   tool the values did not show without an `egress:` key; a plugin with a builder that showed no
-  tool either way is `<id>:egress-unverifiable`, never zero. **Long threads are compacted**: a
+  tool either way is `<id>:egress-unverifiable`, never zero. **The autonomy tier and the
+  trifecta** (`services/agents/tools/governance.ts`, one pure judge for the gate, the runtime and
+  the inventory) are computed from those facts, never declared. A write is `sideEffects: true`;
+  egress is `egress: true`, and a tool that does not answer counts as egress; approved means
+  `requiresApproval: true` (a `requiresApprovalWhen` predicate is not). A set whose every tool
+  only reads is `suggest`; one whose every write or egress tool asks a person is `approve`;
+  anything else is `act`. The **trifecta** is a set holding a `readsContent` tool and an
+  unapproved egress tool (one tool can be both — a page fetch). An agent may assert
+  `meta.maxAutonomy: 'suggest' | 'approve'` as a ceiling: every tool loop handed `ctx.journal`
+  (every kit agent; every plugin agent through `ctx.toolLoop`) is judged before its first turn
+  (`ToolLoopJournal.admit`) over the REAL set — `ctx.tools` plus the agent's own — and a set above
+  the ceiling is refused: the run settles `failed`, event code `agent_autonomy_exceeded`, nothing
+  sent. The trifecta is **warned** about in this release, at run time (an agent's loop; chat's set
+  in `toolsFor('chat')`, once per distinct set per isolate) and in the gate
+  (`tests/config/tool-governance.test.ts`, `pnpm plugin check` as `<unit>:trifecta`), because the
+  published web plugins (a page fetch reads and egresses at once) would otherwise stop chat in
+  every copy that installed one; `TRIFECTA_ENFORCEMENT` flips it to a refusal later. The gate
+  judges each unit's own set, and chat's and the agents' whole sets at their largest (a union
+  violation is blamed on the unit owning the egress tool); it also warns (`<unit>:autonomy:<agent>`)
+  when an agent's ceiling is below the tier of the tools it is OFFERED — only the run can see its
+  own tools, so only the run refuses. MCP is never judged: the remote client runs its own loop.
+  **The unit inventory** (`services/agents/inventory.ts`, `GET /api/agents/inventory`, admin+):
+  for core and every unit, its tools (writes, egress, readsContent, approval, the surfaces each
+  is really offered on — chat drops approval-gated tools), its agents (the tier of the tools they
+  are offered, `maxAutonomy`, the events that start them), crons, events emitted and handled,
+  `dependsOn` both ways and where it is reached (`api`, `public`, `sites`, `email`, `mcp`), each
+  set judged — shown in Settings → Domains → Agents and tools and in each unit's view, and by
+  `rocketflare agents inventory [--json]`. **Long threads are compacted**: a
   character-budget window (`CHAT_HISTORY_MAX_CHARS`), with the dropped prefix folded into
   `conversations.summary` by the `chat.compact` job (compare-and-set). Document cards come from
   `kit.document` events produced by a pure mapper, so nothing about a card is stored. The admin
@@ -1808,8 +1835,14 @@ tool with an approval gate is available to agent runs only), no `STATE_DELTA`; p
 stream cursor; a cancelled CHAT turn emits nothing rather than AG-UI 1.0's `RUN_FINISHED`
 `cancelled` outcome (the client closed the socket — agent runs do emit it); no token-level streaming for runs (would need a per-run DO); char-based history budget
 not derived from the model; sliding window defeats prompt caching on long threads;
-`Tool.egress` is optional and only warned about — nothing yet refuses a tool without it or checks a
-tool set's `readsContent` + unapproved `egress` combination, and a gated builder whose tools are
+`Tool.egress` is optional and only warned about — nothing yet refuses a tool without it, and the
+trifecta only warns (at run time and in the gate); a tool loop NOT handed `ctx.journal` is not
+judged at all (no `maxAutonomy` refusal); an agent's own tools are invisible to the gate and the
+inventory, whose agent tier is the tier of what it is OFFERED (`ctx.tools`), so an agent that
+offers the model nothing still shows that tier and one that adds its own write tools shows less;
+the inventory lists no `public.ts` functions (they are anonymous values at run time — the boundary
+check reads them from source); a tenant cannot yet tighten a tier; the tier and trifecta a run was
+admitted with are logged, not stored; and a gated builder whose tools are
 not `defineTool({ … })` calls is seen only as far as the stub context gets it (none returned is
 `egress-unverifiable`; some returned hides the rest); `enqueueRun`
 does not pre-resolve the client; Workers AI forced tools on off-list models are best-effort;
@@ -1993,7 +2026,8 @@ a second copy of the contract (D26). `api.ts` is the only `fetch` site. Config l
 `~/.rocketflare/config.json` (0600); `ROCKETFLARE_API_KEY`/`ROCKETFLARE_URL` override it for CI.
 `--json` is available on every read. `traces list|show` reads the local AI trace store (D32);
 `feedback list` is the thumbs queue and `evals promote <id> --dataset <name>` appends a draft eval
-case to `apps/evals/datasets/` (D33, both admin+). `agents list`, `agents run <key> --input x.json |
+case to `apps/evals/datasets/` (D33, both admin+). `agents list`, `agents inventory` (admin+, §9),
+`agents run <key> --input x.json |
 --batch x.jsonl` (chunks of 100, failed lines reported, exit 1) and `agents runs list [--batch id]`
 start and follow runs (D39). `docs list|search|ingest|retry` reach the knowledge base and `facts
 review` / `facts confirm|reject|prefer <factId>` the knowledge-facts review items (D43). Exit codes: 0 ok · 1 error · 2 not logged in ·
@@ -3301,6 +3335,9 @@ plugins installed — nothing to check" when nothing fails, so use the config te
 The way back, a domain into a plugin, is the same steps reversed plus a `plugin.json` (§16,
 "authoring" in `/rf-plugin`); there is no command for either direction yet.
 
+- **Inventory** (§9, "The unit inventory"): each unit's view in Settings → Domains lists its agents
+  and tools with their computed autonomy tier, egress and approval, and "Agents and tools" lists
+  every unit's, core first, with the trifecta for chat's and the agents' whole sets.
 - **Budgets** (§9, "Budgets per agent and per domain"): `defineDomain({ budget })` declares the
   domain's daily spend and active-run ceilings; its runs and its `streamChat` count against them,
   and a tenant admin may lower them in Settings → Domains.

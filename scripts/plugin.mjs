@@ -99,6 +99,7 @@ import {
   egressProblems,
   eventClashes,
   floorOf,
+  governanceProblems,
   hasBarrelLine,
   hostFileProblems,
   imagesBindingProblems,
@@ -3033,6 +3034,10 @@ function cmdCheck(args, host) {
         problem: p.problem,
         fix: p.fix,
       })
+    }
+    // **The trifecta and `maxAutonomy`**, over the same values: warnings in this release.
+    for (const p of governanceProblems(report)) {
+      add(p.severity, p.id, { file: p.file, problem: p.problem, fix: p.fix })
     }
   }
   // **Two plugins declaring one table name.** The prefix convention is what keeps them apart and
