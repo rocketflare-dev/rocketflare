@@ -11,7 +11,7 @@
  * - the tenant predicate is never replaced: a grant never reaches another tenant's runs;
  * - the migration's backfill maps `<unit>.<name>` keys to the unit and leaves the rest `core`.
  */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { agentRunSchema, agentStatsResponseSchema } from '@rocketflare/shared/ai/agents'
@@ -232,13 +232,22 @@ describe('who sees a run', () => {
   })
 })
 
+const BACKFILL = 'UPDATE "agent_runs" SET "domain" = split_part('
+
 describe('the migration backfill', () => {
   it("maps a '<unit>.<name>' key to the unit and leaves every other row core", async () => {
-    const file = fileURLToPath(new URL('../../migrations/0040_kit-run-domain.sql', import.meta.url))
-    const update = readFileSync(file, 'utf8')
-      .split('\n')
-      .find(line => line.startsWith('UPDATE "agent_runs"'))
-    expect(update).toBeDefined()
+    // Found by its text, not by file name: a copy never takes the kit's migration files, it
+    // generates its own and hand-ports this statement into it (`docs/upgrades/`, run-domain).
+    const dir = fileURLToPath(new URL('../../migrations/', import.meta.url))
+    const update = readdirSync(dir)
+      .filter(name => name.endsWith('.sql'))
+      .sort()
+      .flatMap(name => readFileSync(`${dir}${name}`, 'utf8').split('\n'))
+      .find(line => line.startsWith(BACKFILL))
+    expect(
+      update,
+      `no migration carries the run-domain backfill (a line starting ${BACKFILL}): hand-port it from the kit's 0040_kit-run-domain.sql`
+    ).toBeDefined()
 
     const o = await org()
     const keys = ['acme-hr.leave-review', 'plain-key', 'acme-crm.refresh']
