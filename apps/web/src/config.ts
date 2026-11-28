@@ -205,6 +205,14 @@ const coreConfigSchema = z.object({
    */
   AGENT_TENANT_DAILY_COST_USD: optionalCap('number'),
   /**
+   * What the kit's chat may spend per UTC day, in USD — per tenant, and per person in a tenant.
+   * Unset = no cap. Checked before a turn starts (429 `ai_budget_exceeded`, scope `chat` /
+   * `chat_user`); a unit's `streamChat` counts against its own domain instead, and agent runs
+   * never count here.
+   */
+  CHAT_TENANT_DAILY_COST_USD: optionalCap('number'),
+  CHAT_USER_DAILY_COST_USD: optionalCap('number'),
+  /**
    * What one tenant's KNOWLEDGE work — document and query embeddings, reranking and (phase 2)
    * fact extraction — may spend per UTC day, in USD. Unset = no cap. Only extraction pauses at it
    * (`knowledgeExtractionAllowed`); indexing and search never do, because search must keep working.

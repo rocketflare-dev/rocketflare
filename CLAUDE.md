@@ -163,7 +163,9 @@ mints a tenant API key `cli:<host>` → `?key=&tenant_id=&tenant_name=`; stored 
 `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` (50; 429 above) ·
 `MAX_OWNED_TENANTS_PER_USER` (10) · `INVITATION_EMAILS_PER_USER_PER_DAY` (500) ·
 `INVITATION_EMAILS_PER_TENANT_PER_DAY` (1000) (optional, undeclared = these defaults) · `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD` /
-`AGENT_TENANT_DAILY_COST_USD` (D39 budgets, unset = no cap; `meta.budget` overrides per agent) ·
+`AGENT_TENANT_DAILY_COST_USD` (D39 budgets, unset = no cap; `meta.budget` overrides per agent; the
+chain run → agent → domain → tenant, tenant admins may only lower agent/domain caps) ·
+`CHAT_TENANT_DAILY_COST_USD` / `CHAT_USER_DAILY_COST_USD` (the kit chat per tenant / per person, unset = no cap) ·
 `KNOWLEDGE_TENANT_DAILY_COST_USD` (unset = no cap; pauses fact extraction and contextual prefixes only, never indexing or search) ·
 `AGENT_TRANSCRIPT_RETENTION_DAYS` (30 — days a settled run keeps its tool-loop journal, `agent_run_turns`) ·
 `RERANK_MIN_SCORE` (drop reranked hits below it; unset = off) · `RERANK_CANDIDATES` (chunks reranked, 20) ·

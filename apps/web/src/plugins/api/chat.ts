@@ -29,12 +29,14 @@
  *   declares an approval gate is withheld (chat cannot park a turn).
  * - **Budgets are the chat's**: `AGENT_MAX_OUTPUT_TOKENS` per call (the resolved ceiling),
  *   `maxTurns` clamped to the interactive cap, history trimmed to `CHAT_HISTORY_MAX_CHARS`
- *   newest-first (a `kit.notice history_truncated` says so). Like the kit's chat, a turn is not
- *   counted against `AGENT_TENANT_DAILY_COST_USD`, which meters agent runs only.
+ *   newest-first (a `kit.notice history_truncated` says so). A turn is not counted against
+ *   `AGENT_TENANT_DAILY_COST_USD` (agent runs only) nor the kit chat's caps: it is recorded under
+ *   the unit's own `domain`, and the unit's daily cap, when one is set, refuses it BEFORE the
+ *   stream (429 `ai_budget_exceeded`, scope `domain`).
  * - **Cancellation emits nothing**; a failure closes open messages and emits `RUN_ERROR` — the
  *   same terminal conventions as the kit's chat.
  *
- * `services/prompts` (the registry, and `promptOwner` over it) is reached through a FUNCTION-SCOPE
+ * `services/prompts` (the registry, and `promptOwner` over it) and `services/budgets` are reached through a FUNCTION-SCOPE
  * `await import(...)`: it reads the plugin barrel at module scope, which imports every plugin,
  * which imports this module — the cycle `http.ts` documents.
  */
@@ -209,6 +211,10 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
   }
   const featureIssue = usageFeatureIssue(pluginId, options.feature)
   if (featureIssue) throw new Error(`streamChat: ${featureIssue}`)
+  // The unit's own daily cap (code, or a lower override): 429 `ai_budget_exceeded`, scope `domain`.
+  // Function-scope import for the same cycle as `services/prompts` above (it reads the registry).
+  const { assertDomainSpend } = await import('../../api/services/budgets')
+  await assertDomainSpend(db, tenantId, pluginId)
 
   // 503 `ai_not_configured` lands here, as an envelope.
   const resolved = await resolveChat(db, cfg, c.env, tenantId, { promptKey: options.promptKey })
@@ -338,6 +344,8 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
         tenantId,
         userId: user.id,
         feature: options.feature,
+        // The unit's spend, so its daily cap sees it; never the kit chat's.
+        domain: pluginId,
         provider: resolved.provider,
         model: resolved.model,
         usage: loop.usage,

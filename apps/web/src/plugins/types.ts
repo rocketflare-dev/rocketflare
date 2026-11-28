@@ -18,6 +18,7 @@
  */
 
 import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
+import type { UnitBudget } from '@rocketflare/shared/budgets'
 import type { DomainAccess } from '@rocketflare/shared/domain-grants'
 import type { JobType } from '@rocketflare/shared/jobs'
 import type { EffectiveRole } from '@rocketflare/shared/permissions'
@@ -606,6 +607,13 @@ export interface DomainDefinition<S extends SharedPlugin = SharedPlugin>
    * admins. An admin changes it per organisation in Settings → Domains; a stored choice wins.
    */
   access?: DomainAccess
+  /**
+   * The domain's ceilings per tenant: what all its runs and its `streamChat` may spend per UTC day
+   * (`dailyCostUsd`) and how many of its runs may be active at once (`maxActiveRuns`). Unset = no
+   * domain-level cap. A tenant admin may lower either (`budget_overrides`), never raise it; the
+   * tenant's own caps still apply above it.
+   */
+  budget?: UnitBudget
 }
 
 /** A domain as the registries see it: a `ServerPlugin`-shaped unit with its id and kind. */
@@ -614,6 +622,7 @@ export interface ServerDomain<S extends SharedPlugin = SharedPlugin> extends Ser
   readonly kind: 'domain'
   readonly dependsOn: readonly string[]
   readonly access?: DomainAccess
+  readonly budget?: UnitBudget
 }
 
 /** The UI half of a domain: `UiPlugin`'s slots, with the id written beside them. */
@@ -638,6 +647,8 @@ export type ServerUnit = AnyServerPlugin & {
   readonly dependsOn?: readonly string[]
   /** A domain's declared default access mode (`defineDomain({ access })`); a plugin has none. */
   readonly access?: DomainAccess
+  /** A domain's declared ceilings (`defineDomain({ budget })`); a plugin declares none. */
+  readonly budget?: UnitBudget
 }
 
 /** The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`). */

@@ -50,6 +50,7 @@ import { type ConversationRow, conversations, type MessageRow, messages } from '
 import { guardPermission } from '../middleware/permissions'
 import { HISTORY_FETCH_LIMIT, prepareChatTurn, streamChatTurn } from '../services/ai/chat-turn'
 import { resolveChat } from '../services/ai/resolve'
+import { assertChatBudget } from '../services/budgets'
 import { BadRequestError, isUniqueViolation, NotFoundError } from '../utils/core/errors'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
@@ -127,8 +128,10 @@ aguiRouter.post('/run', validate('json', kitRunAgentInputSchema), async c => {
   const tail = readRunAgentTail(input)
   if (!tail.ok) throw new BadRequestError(TAIL_ERRORS[tail.code], tail.code)
 
-  // Resolve once, before any row: a tenant with no provider gets the 503 envelope, and the
-  // adopted conversation freezes the same provider/model a `/api/chat` thread would.
+  // The chat caps, then resolve once, before any row: an organisation (or a person) at its chat
+  // cap gets the 429 envelope, a tenant with no provider the 503, and the adopted conversation
+  // freezes the same provider/model a `/api/chat` thread would.
+  await assertChatBudget(db, cfg, tenantId, user.id)
   const resolved = await resolveChat(db, cfg, c.env, tenantId, { promptKey: 'chat' })
   const conversation = await resolveThread(
     db,
@@ -156,6 +159,7 @@ aguiRouter.post('/run', validate('json', kitRunAgentInputSchema), async c => {
     userMessage: replayed,
     ...(UUID_RE.test(tail.id) ? { userMessageId: tail.id } : {}),
     runId: input.runId,
+    budgetChecked: true,
   })
 
   const transcript = await db

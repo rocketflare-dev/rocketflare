@@ -1,5 +1,5 @@
 {
-  "id": "436e1d40-8bd6-4bab-b466-4abea68ebad0",
+  "id": "76c5d38a-4dc6-4179-a248-d06896cb822e",
   "prevId": "6f9fdde2-7719-4430-b411-5baf0ec03a96",
   "version": "7",
   "dialect": "postgresql",
@@ -2210,13 +2210,6 @@
           "notNull": true,
           "default": "'core'"
         },
-        "visibility": {
-          "name": "visibility",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'tenant'"
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3136,6 +3129,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'core'"
+        },
         "at": {
           "name": "at",
           "type": "timestamp with time zone",
@@ -3385,6 +3385,116 @@
       "policies": {
         "api_keys_tenant_isolation": {
           "name": "api_keys_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "rocketflare_app"
+          ],
+          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
+          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.budget_overrides": {
+      "name": "budget_overrides",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "daily_cost_microcents": {
+          "name": "daily_cost_microcents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "max_active_runs": {
+          "name": "max_active_runs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by_user_id": {
+          "name": "updated_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "budget_overrides_tenant_id_tenants_id_fk": {
+          "name": "budget_overrides_tenant_id_tenants_id_fk",
+          "tableFrom": "budget_overrides",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "budget_overrides_updated_by_user_id_users_id_fk": {
+          "name": "budget_overrides_updated_by_user_id_users_id_fk",
+          "tableFrom": "budget_overrides",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "budget_overrides_tenant_id_scope_key_pk": {
+          "name": "budget_overrides_tenant_id_scope_key_pk",
+          "columns": [
+            "tenant_id",
+            "scope",
+            "key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "budget_overrides_tenant_isolation": {
+          "name": "budget_overrides_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
@@ -3713,13 +3823,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'core'"
-        },
-        "visibility": {
-          "name": "visibility",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'tenant'"
         },
         "created_at": {
           "name": "created_at",
@@ -4389,110 +4492,6 @@
       "policies": {
         "domain_grants_tenant_isolation": {
           "name": "domain_grants_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "rocketflare_app"
-          ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.domain_settings": {
-      "name": "domain_settings",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "domain": {
-          "name": "domain",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "access": {
-          "name": "access",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "updated_by_user_id": {
-          "name": "updated_by_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "domain_settings_tenant_id_tenants_id_fk": {
-          "name": "domain_settings_tenant_id_tenants_id_fk",
-          "tableFrom": "domain_settings",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "domain_settings_updated_by_user_id_users_id_fk": {
-          "name": "domain_settings_updated_by_user_id_users_id_fk",
-          "tableFrom": "domain_settings",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "domain_settings_tenant_id_domain_pk": {
-          "name": "domain_settings_tenant_id_domain_pk",
-          "columns": [
-            "tenant_id",
-            "domain"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "domain_settings_tenant_isolation": {
-          "name": "domain_settings_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [

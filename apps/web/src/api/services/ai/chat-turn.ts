@@ -53,6 +53,7 @@ import { streamDatabase, withAuthAndDb } from '../../utils/routes/route-helpers'
 import { accessScopeOf } from '../access'
 import { CHAT_GET_DOCUMENT_MAX_CHARS, toolsFor } from '../agents/tools'
 import { requesterUrlsFromTexts } from '../agents/tools/requester-urls'
+import { assertChatBudget } from '../budgets'
 import { enqueueJob } from '../jobs'
 import { authRequester } from '../member-ability'
 import { resolvePrompt } from '../prompts'
@@ -303,10 +304,13 @@ export interface PrepareChatTurnOptions {
   userMessageId?: string
   lead?: KitAguiEvent[]
   runId?: string
+  /** The caller already ran `assertChatBudget` (the AG-UI endpoint does, before it adopts a thread). */
+  budgetChecked?: boolean
 }
 
 /**
- * Everything that must happen — and may fail as a JSON envelope — BEFORE a stream opens: resolve
+ * Everything that must happen — and may fail as a JSON envelope — BEFORE a stream opens: the chat
+ * spend caps (429 `ai_budget_exceeded`, scope `chat` / `chat_user`, with no row written), resolve
  * the client (503 `ai_not_configured` lands here, with no row written), build the system prompt,
  * read the history the model sees, and persist the user turn.
  */
@@ -318,6 +322,7 @@ export async function prepareChatTurn(
 ): Promise<ChatTurnParams> {
   const { db, tenantId, user, cfg, auth, defer } = withAuthAndDb(c)
   const scope = accessScopeOf(auth)
+  if (!options.budgetChecked) await assertChatBudget(db, cfg, tenantId, user.id)
   const resolved =
     options.resolved ?? (await resolveChat(db, cfg, c.env, tenantId, { promptKey: 'chat' }))
   const system = await resolvePrompt(db, tenantId, 'chat', {

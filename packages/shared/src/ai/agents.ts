@@ -72,8 +72,9 @@ export interface AgentMeta<Input = unknown, Output = unknown> {
    */
   approvers?: z.infer<typeof agentApproversSchema>
   /**
-   * What ONE run of this agent may spend, overriding `AGENT_RUN_MAX_TOKENS` /
-   * `AGENT_RUN_MAX_COST_USD`. Checked before every model call and decision the run makes; a run
+   * What ONE run of this agent may spend (`maxTokens` / `maxCostUsd`), overriding
+   * `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD`, and what all its runs may spend per day or
+   * hold at once (`dailyCostUsd` / `maxActiveRuns`). Checked before every model call and decision the run makes; a run
    * over it fails with event code `agent_budget_exceeded`. Tokens include prompt-cache reads and
    * writes. Decision engines with no price (TypeSafe) count toward `maxTokens` only; a chat model
    * with no known price is refused while a cost cap applies.
@@ -136,10 +137,19 @@ export interface AgentHitl {
   onTimeout?: 'expire' | 'reject'
 }
 
-/** A per-run spending cap. Either side may be absent — the deployment's default applies. */
+/**
+ * An agent's caps. `maxTokens` / `maxCostUsd` are PER RUN — either may be absent and the
+ * deployment's default applies. `dailyCostUsd` / `maxActiveRuns` are per tenant across all of this
+ * agent's runs (unset = no agent-level cap); a tenant admin may lower them, never raise them
+ * (`@rocketflare/shared/budgets`).
+ */
 export interface AgentBudget {
   maxTokens?: number
   maxCostUsd?: number
+  /** What this agent's runs may spend per UTC day, in USD, per tenant. */
+  dailyCostUsd?: number
+  /** This agent's runs queued, running or waiting at once, per tenant. */
+  maxActiveRuns?: number
 }
 
 export const AGENT_EXHAUSTION_MODES = ['final-answer', 'fail'] as const

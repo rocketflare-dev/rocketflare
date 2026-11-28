@@ -42,6 +42,7 @@ import { aiDocumentsRouter } from './routes/ai-documents'
 import { aiPromptsRouter } from './routes/ai-prompts'
 import { aiUsageRouter } from './routes/ai-usage'
 import { authRouter } from './routes/auth/index'
+import { budgetOverridesRouter } from './routes/budget-overrides'
 import { chatRouter } from './routes/chat'
 import { domainGrantsRouter } from './routes/domain-grants'
 import { evalsRouter } from './routes/evals'
@@ -195,6 +196,7 @@ const mounts: readonly (readonly [string, Hono<AppEnv>, MiddlewareHandler?, stri
   ['/api/members', membersRouter],
   ['/api/groups', groupsRouter],
   ['/api/domain-grants', domainGrantsRouter],
+  ['/api/budget-overrides', budgetOverridesRouter],
   ['/api/features', featuresRouter],
   ['/api/invitations', invitationsRouter],
   ['/api/keys', keysRouter],

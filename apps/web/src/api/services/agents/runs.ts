@@ -62,6 +62,7 @@ import {
   ValidationError,
 } from '../../utils/core/errors'
 import { parseToolLoopCheckpoint, type ToolLoopCheckpoint } from '../ai/agent-loop'
+import { assertChainCapacity, resolveBudgetChain } from '../budgets'
 import { DomainUnavailableError, unitPlacement } from '../domain-settings'
 import { nudge, type Realtime, realtimeEvent } from '../realtime'
 import { assertTenantDailyBudget } from './budget'
@@ -244,12 +245,12 @@ export interface EnqueueRunResult {
 
 /** 429 `agent_runs_limit`: the tenant has `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` runs active already. */
 export class AgentRunsLimitError extends ApiError {
-  constructor(active: number, max: number) {
+  constructor(active: number, max: number, tenantId = '') {
     super(
       429,
       `This organisation already has ${active} agent runs queued, running or waiting (the limit is ${max})`,
       ERROR_CODES.agentRunsLimit,
-      { active, max }
+      { scope: 'tenant', key: tenantId, limit: max, spent: active, active, max }
     )
     this.name = 'AgentRunsLimitError'
   }
@@ -328,16 +329,27 @@ async function assertUnitOn(db: Database, tenantId: string, agentKey: string) {
 }
 
 /**
- * The two tenant-wide gates every enqueue passes: the active-run cap, counting the runs this
- * call would ADD, and the daily agent spend. Both are counted then inserted, not locked — a burst
- * of simultaneous requests can overshoot the cap by a few, which is fine for a brake.
+ * The gates every enqueue passes, as a chain (`services/budgets.ts`): the agent's and then its
+ * domain's caps where any is set (active runs, counting the runs this call would ADD, then spend
+ * today), then the two tenant-wide ones — the active-run cap and the daily agent spend. All are
+ * counted then inserted, not locked — a burst of simultaneous requests can overshoot a cap by a
+ * few, which is fine for a brake.
  */
-async function assertCapacity(db: Database, cfg: AppConfig, tenantId: string, adding: number) {
-  const active = await countActiveRuns(db, tenantId)
-  if (active + adding > cfg.AGENT_MAX_ACTIVE_RUNS_PER_TENANT) {
-    throw new AgentRunsLimitError(active, cfg.AGENT_MAX_ACTIVE_RUNS_PER_TENANT)
-  }
-  await assertTenantDailyBudget(db, cfg, tenantId)
+async function assertCapacity(
+  db: Database,
+  cfg: AppConfig,
+  tenantId: string,
+  agentKey: AgentKey,
+  adding: number
+) {
+  const chain = await resolveBudgetChain(db, cfg, tenantId, agentKey)
+  await assertChainCapacity(db, chain, tenantId, adding, async () => {
+    const active = await countActiveRuns(db, tenantId)
+    if (active + adding > cfg.AGENT_MAX_ACTIVE_RUNS_PER_TENANT) {
+      throw new AgentRunsLimitError(active, cfg.AGENT_MAX_ACTIVE_RUNS_PER_TENANT, tenantId)
+    }
+    await assertTenantDailyBudget(db, cfg, tenantId)
+  })
 }
 
 /**
@@ -387,7 +399,7 @@ export async function enqueueRun(
     const existing = await findActiveRun(db, input.tenantId, input.agentKey, concurrencyKey)
     if (existing) return { run: existing, deduplicated: true }
   }
-  await assertCapacity(db, cfg, input.tenantId, 1)
+  await assertCapacity(db, cfg, input.tenantId, input.agentKey, 1)
 
   let row: AgentRunRow | undefined
   try {
@@ -561,7 +573,7 @@ export async function enqueueRunBatch(
   if (valid.length === 0) return { batchId, items }
   await assertTenantActive(db, input.tenantId)
   const placement = await assertUnitOn(db, input.tenantId, input.agentKey)
-  await assertCapacity(db, cfg, input.tenantId, valid.length)
+  await assertCapacity(db, cfg, input.tenantId, input.agentKey, valid.length)
 
   const ids = valid.map(() => crypto.randomUUID())
   const inserted = await db

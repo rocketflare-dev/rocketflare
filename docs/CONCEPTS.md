@@ -1212,13 +1212,38 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   most `min(concurrency ?? 4, 6)` at a time: a retry replays the items that finished, the first
   error stops scheduling, and asks from several items become ONE park. No parent/child runs. Every
   call through `ctx.chat.client` and `ctx.decide` is metered — one `ai_usage` row carrying
-  `agent_run_id`, awaited as the call returns, so a run cancelled or failed mid-loop has a row for
+  `agent_run_id` and the run's `domain`, awaited as the call returns, so a run cancelled or failed mid-loop has a row for
   every turn it paid for (issue #2) — and an agent writes no ledger rows (`ctx.recordUsage` for a
   client of its own); `GET /runs/:id` returns `usage`. The meter checks the run's budget before each call
   (`meta.budget` over `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD`, plus the tenant's daily
   cap; tokens include prompt-cache reads and writes), starting from every earlier attempt's rows; over → `failed`, event code
   `agent_budget_exceeded`, never retried. Why: "thousands of cases a day" needs many runs, cheap
   fan-out inside one, and a ledger that can say what each run cost.
+- **Budgets per agent and per domain** (`services/budgets.ts`, `@rocketflare/shared/budgets`): the
+  check is a chain, tightest first — **run → agent → domain → tenant** — and the first cap reached
+  answers. The run is `meta.budget.maxTokens` / `maxCostUsd` over `AGENT_RUN_MAX_*` (the meter,
+  above). The agent is `meta.budget.dailyCostUsd` / `maxActiveRuns`, across all its runs in one
+  tenant. The domain is `defineDomain({ budget: { dailyCostUsd, maxActiveRuns } })`, across every
+  run of the unit's agents and its own `streamChat` turns (`ai_usage.domain`); a plugin declares no
+  ceiling but can still be given one. The tenant is `AGENT_TENANT_DAILY_COST_USD` and
+  `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`, unchanged. **Ceilings come from code and config; a tenant
+  admin may only lower them**: one `budget_overrides` row per (tenant, `agent` | `domain`, key)
+  (`tenantIsolation()`), set through `/api/budget-overrides` (`manage AiConfig`; a value above the
+  ceiling — the code's cap, and the tenant's above it — is 400 `budget_above_ceiling`) or Settings
+  → Domains. An override may set a cap where code set none. The cap in force is the lower of the
+  two per axis. At enqueue each level checks its active runs first (counted `agent_runs` rows by
+  `agent_key` or `domain`, the DB claim, never a `Map`; 429 `agent_runs_limit`), then its spend
+  today (`ai_usage`; 429 `ai_budget_exceeded`). Both name the cap that answered in `details:
+  { scope, key, limit, spent }` (the older `usedUsd` / `maxUsd` and `active` / `max` stay). A
+  running run's meter checks the agent's and the domain's daily caps before every call, beside its
+  own and the tenant's (event `agent_budget_exceeded`, `details.limit` `agent_daily_cost` /
+  `domain_daily_cost`, `details.key`). `core` is no domain here: the kit's own agents meet the
+  agent and tenant levels only. With no ceilings and no rows nothing new is read beyond one indexed
+  query of the overrides, and every cap is what it was. **Chat is a core budget**:
+  `CHAT_TENANT_DAILY_COST_USD` and `CHAT_USER_DAILY_COST_USD` (unset = no cap) are checked before a
+  kit chat turn, on both `/api/chat` and `/api/agui/run`, before any row is written (429
+  `ai_budget_exceeded`, scope `chat` / `chat_user`). They sum the `chat` and `chat:compaction`
+  rows only, so a tool a turn calls stays chat spend and a unit's `streamChat` is its domain's.
 - **Policy (D39, issue #1)**: `meta.policy { maxTurns, maxToolCalls, maxConcurrentToolCalls,
   maxDurationSeconds, repeatedFailureLimit, onExhaustion }`, passed to `runToolLoop` as `policy`, is
   how far one run's loop may go; `AGENT_MAX_TURNS` stays the ceiling. Tool calls execute concurrently
@@ -1787,9 +1812,11 @@ lexically), and have no admin view; HITL asks cannot be amended, have no
 reminders, and parks are bounded by instance retention (3 days Free / 30 Paid); runs nobody opens
 stay active-looking; no prompt versioning. Volume (D39): the active-run cap is counted, not locked,
 so a burst can overshoot it; a budget is checked BEFORE a call, so a run overshoots by its last
-call and, under `ctx.map`, by the calls in flight; **chat has no spend cap**: the run budgets and the
-daily cap meter agent rows only, so a chat turn on a platform key is bounded by nothing but its turn
-and output-token limits; the daily cap is a UTC day and TypeSafe is unpriced, so decisions count
+call and, under `ctx.map`, by the calls in flight, and the agent and domain caps are counted the
+same way; the chat caps are checked before a turn, so the turn that crosses one is answered, and
+they cannot be overridden per tenant; per-domain claims cover agent runs only, not queue jobs by
+`<id>.x` type; an override is read when a run starts, so a run already going keeps the caps it
+started with; the daily cap is a UTC day and TypeSafe is unpriced, so decisions count
 toward tokens alone; `map`
 runs inside one step on one DB client (six in flight is the ceiling; a tool loop inside a scope
 has no checkpoint and resumes only through its journal, re-reading every recorded turn); a budget error raised inside a tool
@@ -2399,7 +2426,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   the plugin's own, built inside the stream on its database client; gated tools are withheld.
   Budgets are chat's: `AGENT_MAX_OUTPUT_TOKENS`, `maxTurns` clamped to `CHAT_MAX_TOOL_TURNS`,
   history trimmed to `CHAT_HISTORY_MAX_CHARS` (`kit.notice history_truncated`), not counted against
-  `AGENT_TENANT_DAILY_COST_USD`. No provider is the JSON 503 before any frame. A plugin test drives
+  `AGENT_TENANT_DAILY_COST_USD` nor the kit chat's caps: the row is the unit's (`ai_usage.domain`),
+  and the unit's daily cap, when one is set, is a 429 `ai_budget_exceeded` (scope `domain`) before
+  the stream. No provider is the JSON 503 before any frame. A plugin test drives
   it with `scriptPlatformChat` from `@testkit/integration` (§9).
 - **Credentials**: a plugin stores a tenant's key with `sealSecret` / `openSecret` from
   `@/plugins/api`. That is the kit's AES-GCM under `OAUTH_ENCRYPTION_KEY`, with a 503 when the key
@@ -3193,7 +3222,11 @@ plugins installed — nothing to check" when nothing fails, so use the config te
 The way back, a domain into a plugin, is the same steps reversed plus a `plugin.json` (§16,
 "authoring" in `/rf-plugin`); there is no command for either direction yet.
 
-**Known gaps:** no per-domain budgets — `ai_usage` carries no domain yet; row visibility ("HR
+- **Budgets** (§9, "Budgets per agent and per domain"): `defineDomain({ budget })` declares the
+  domain's daily spend and active-run ceilings; its runs and its `streamChat` count against them,
+  and a tenant admin may lower them in Settings → Domains.
+
+**Known gaps:** row visibility ("HR
 only" knowledge) is still `scope.bypass` (tenant admin-level), not the unit's grants; the kill
 switch in a public function is a line its author writes (`requireUnitOn`), not enforced by the
 boundary check, and direct use of another unit's tables bypasses it; `public.ts` exports are not

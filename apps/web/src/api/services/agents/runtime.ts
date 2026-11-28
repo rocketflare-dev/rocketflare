@@ -50,6 +50,7 @@ import {
 import { AiError, describeAiError, redactSecrets } from '../ai/errors'
 import { DECISIONS_FALLBACK_PROMPT_KEY, resolveChat, resolveDecisions } from '../ai/resolve'
 import type { AiEnv } from '../ai/types'
+import { chainRunBudget, resolveBudgetChain } from '../budgets'
 import { isUnitOff, unitsOff } from '../domain-switch'
 import { runRequester } from '../member-ability'
 import { type RegistryPromptKey, resolvePrompt } from '../prompts'
@@ -358,8 +359,13 @@ export async function executeRun(
       runId,
       userId: run.requestedByUserId,
       agentKey: agent.meta.key,
-      // A child's `budget` column is its share of the parent's remainder; the lower cap wins.
-      budget: budgetFor(cfg, agent.meta.budget, run.budget),
+      domain: run.domain,
+      // A child's `budget` column is its share of the parent's remainder; the lower cap wins. Above
+      // the run, the agent's and its domain's daily caps (overrides included) join the chain.
+      budget: chainRunBudget(
+        budgetFor(cfg, agent.meta.budget, run.budget),
+        await resolveBudgetChain(db, cfg, tenantId, agent.meta.key, run.domain)
+      ),
       billedToPlatform: resolved.billedToPlatform,
       logger,
     })
@@ -656,7 +662,10 @@ export async function executeRun(
     if (err instanceof AgentBudgetExceededError) {
       // A failure with a reason a person can act on (raise the budget, or narrow the input), so it
       // carries the code and the numbers rather than only the sentence.
-      logger.warn({ limit: err.limit, used: err.used, max: err.max }, 'agent-run: budget exceeded')
+      logger.warn(
+        { limit: err.limit, used: err.used, max: err.max, key: err.key },
+        'agent-run: budget exceeded'
+      )
       await failRun(db, tenantId, runId, err.message)
       await emit({
         type: 'error',
@@ -665,7 +674,12 @@ export async function executeRun(
           attempt: run.attempt,
           willRetry: false,
           code: err.code,
-          details: { limit: err.limit, used: err.used, max: err.max },
+          details: {
+            limit: err.limit,
+            used: err.used,
+            max: err.max,
+            ...(err.key !== undefined && { key: err.key }),
+          },
         },
       })
       await emit({ type: 'status', data: { status: 'failed' } })
