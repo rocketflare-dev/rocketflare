@@ -4,6 +4,7 @@
  * all take it from one reader, and a plugin edits no kit file. `coreEdits` is refused, and the
  * lines an older release wrote come out on `upgrade` / `remove` without taking the kit's own.
  */
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -26,6 +27,12 @@ import {
 import { tunnelChildren } from '../../scripts/lib/tunnel-dev.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
+/**
+ * The kit's own committed copy of a file — never the working tree, where kit CI's `plugins` job
+ * has installed a plugin (and, while its pin predates the dev block, written its legacy lines).
+ */
+const kitFile = (rel: string) =>
+  execFileSync('git', ['show', `HEAD:${rel}`], { cwd: REPO_ROOT, encoding: 'utf8' })
 
 /** Today's two users, as their `dev` blocks. */
 const ANALYTICS = {
@@ -90,7 +97,10 @@ describe('the dev reader', () => {
   })
 
   it('reads nothing from a bare kit, so the kit wires nothing extra', () => {
-    const plugins = readPluginDevs({ webDir: path.join(REPO_ROOT, 'apps/web') })
+    // The kit's vendored reference plugin, as committed.
+    const plugins = readPluginDevs({
+      webDir: webDir(JSON.parse(kitFile('apps/web/src/plugins/example-feature/plugin.json'))),
+    })
     expect(viteDevProxy(plugins, { proxyTo, api: 'x' })).toEqual({})
     expect(devAliases(plugins, { webDir: '/w' })).toEqual({})
     expect(devProcesses(plugins, 'dev')).toEqual([])
@@ -142,7 +152,7 @@ describe('vite: proxies and aliases from the manifests', () => {
   })
 
   it("the kit's vite.config.ts takes them from the reader, not from edited lines", () => {
-    const text = readFileSync(path.join(REPO_ROOT, 'apps/web/vite.config.ts'), 'utf8')
+    const text = kitFile('apps/web/vite.config.ts')
     expect(text).toContain('...viteDevProxy(plugins, { proxyTo, api: API })')
     expect(text).toContain('...devAliases(plugins, { webDir: import.meta.dirname })')
     expect(text).not.toContain("'^/'")
@@ -179,8 +189,7 @@ describe('dev processes and build steps', () => {
   })
 
   it('build:ui ends with the plugin build steps, so the gate and deploy run them', () => {
-    const scripts = JSON.parse(readFileSync(path.join(REPO_ROOT, 'apps/web/package.json'), 'utf8'))
-      .scripts as Record<string, string>
+    const scripts = JSON.parse(kitFile('apps/web/package.json')).scripts as Record<string, string>
     expect(scripts['build:ui']).toMatch(/node scripts\/plugin-builds\.mjs$/)
     expect(scripts.build).toContain('pnpm build:ui')
     expect(scripts.deploy).toContain('pnpm build:ui')
@@ -264,7 +273,7 @@ describe('plugin check: coreEdits', () => {
 })
 
 describe('reverting what an older release wrote', () => {
-  const kitVite = readFileSync(path.join(REPO_ROOT, 'apps/web/vite.config.ts'), 'utf8')
+  const kitVite = kitFile('apps/web/vite.config.ts')
   const old = [
     {
       file: 'apps/web/vite.config.ts',

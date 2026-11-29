@@ -720,7 +720,11 @@ describe('pnpm plugin, with skills, end to end', () => {
     it("upgrade to a dev-block release leaves the kit's real vite.config.ts as the kit wrote it", () => {
       // The analytics case: an old release declared `/cubejs-api`, a stale `/mcp` (which the kit
       // now carries itself, under its own comment) and the `@nivo/heatmap` alias.
-      const kitVite = readFileSync(path.join(REPO_ROOT, 'apps/web/vite.config.ts'), 'utf8')
+      // The committed copy: kit CI's `plugins` job has a plugin installed in the working tree.
+      const kitVite = execFileSync('git', ['show', 'HEAD:apps/web/vite.config.ts'], {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+      })
       const old = {
         apiPrefixes: ['/orders-api'],
         coreEdits: [
