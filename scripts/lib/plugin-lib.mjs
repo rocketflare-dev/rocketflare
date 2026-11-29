@@ -315,8 +315,8 @@ export function removeBarrelLine(text, kind, id) {
  * **Retired in 0.50**: a manifest declaring `coreEdits` is refused (`pluginManifestProblems`), and
  * a plugin's dev wiring is its `dev` block, read by `scripts/lib/plugin-dev.mjs`. The REVERT half
  * stays for good — `plugin upgrade` and `remove` take out the lines an older release wrote — and
- * the apply half only for `legacyCoreEditIds` (the kit CI's pinned canary, until it is
- * re-released). What follows is the history of why the edits existed.
+ * the apply half is kept only for the tests that round-trip it. What follows is the history of why
+ * the edits existed.
  *
  * A plugin owns four directories and edits no core file — that rule is what lets two plugins share
  * one app. But some need a line in one: the analytics plugin cannot render at all unless
@@ -1966,16 +1966,6 @@ export function renderAddPlan(plan) {
   if (dev.length > 0) {
     lines.push('', 'Dev wiring (read from the manifest by the kit; no kit file is edited)', ...dev)
   }
-  const declaredEdits = m.coreEdits ?? []
-  if (declaredEdits.length > 0) {
-    lines.push(
-      '',
-      'Core files (legacy coreEdits, applied only under ROCKETFLARE_LEGACY_CORE_EDITS)'
-    )
-    for (const [file, edits] of coreEditsByFile(m)) {
-      lines.push(`  ${pad(file, 44)}${edits.flatMap(e => e.lines).length} line(s)`)
-    }
-  }
 
   if (declaresPublicSites(m)) {
     lines.push(
@@ -2608,7 +2598,7 @@ const isObj = v => typeof v === 'object' && v !== null && !Array.isArray(v)
  * `pluginPlatformProblems` owns the `bindings[]` half and is called from here, so a caller asks
  * once and gets one list.
  */
-export function pluginManifestProblems(manifest, { legacyCoreEdits = legacyCoreEditIds() } = {}) {
+export function pluginManifestProblems(manifest) {
   const out = []
   const bad = (field, problem, fix) => out.push({ field, problem, fix })
   if (!isObj(manifest)) {
@@ -2973,7 +2963,7 @@ export function pluginManifestProblems(manifest, { legacyCoreEdits = legacyCoreE
   // release wrote, from that release's manifest.
   if (m.coreEdits !== undefined && !Array.isArray(m.coreEdits)) {
     bad('coreEdits', 'declares coreEdits as other than an array', 'delete "coreEdits"')
-  } else if ((m.coreEdits ?? []).length > 0 && !legacyCoreEdits.includes(m.id)) {
+  } else if ((m.coreEdits ?? []).length > 0) {
     bad(
       'coreEdits',
       'declares coreEdits, which this kit refuses: a plugin never edits a kit file',
@@ -2981,36 +2971,11 @@ export function pluginManifestProblems(manifest, { legacyCoreEdits = legacyCoreE
         '(proxy, aliases, siteHosts, processes — docs/CONCEPTS.md §16); a host on the old ' +
         'release runs `pnpm plugin upgrade <id>`, which removes the lines it wrote'
     )
-  } else {
-    for (const e of m.coreEdits ?? []) {
-      if (!isObj(e) || !isStr(e.file) || !isStr(e.after) || !isStrArray(e.lines)) {
-        bad(
-          'coreEdits',
-          `carries the entry ${JSON.stringify(e)}`,
-          'each edit is { "file", "after", "lines": [] } — anchored on text, never a line number'
-        )
-      }
-    }
   }
 
   out.push(...pluginDevProblems(m.dev))
 
   return out
-}
-
-/**
- * TEMPORARY — remove once `.github/ci-plugins.json` pins an analytics release with a `dev` block.
- *
- * The plugin ids whose `coreEdits` are still accepted, and applied, from
- * `ROCKETFLARE_LEGACY_CORE_EDITS` (comma-separated). Only the kit's own `plugins` CI job sets it,
- * for the analytics canary it pins, whose released manifest predates the `dev` block. Nothing else
- * sets it, and no doc offers it: every other install refuses `coreEdits`.
- */
-export function legacyCoreEditIds(env = process.env) {
-  return String(env.ROCKETFLARE_LEGACY_CORE_EDITS ?? '')
-    .split(',')
-    .map(s => s.trim())
-    .filter(Boolean)
 }
 
 /** The dev wiring a manifest declares, as plan lines (empty when it declares none). */

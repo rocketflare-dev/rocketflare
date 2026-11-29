@@ -67,7 +67,6 @@ import {
   addBarrelLine,
   addedByPlugins,
   addPlanJson,
-  applyCoreEdits,
   applyWorkerFirstAll,
   archiveSql,
   awaitsReprovision,
@@ -107,7 +106,6 @@ import {
   isolationEvidence,
   isVendored,
   jsonKeyLine,
-  legacyCoreEditIds,
   licenceTerms,
   manifestCrons,
   manifestPathProblems,
@@ -121,7 +119,6 @@ import {
   PLUGIN_MANIFEST_FILE,
   parseClaudeHookCommand,
   parsePluginRequirement,
-  partialCoreEdits,
   pinDeclaredRanges,
   pluginAnchor,
   pluginAppOwned,
@@ -1082,18 +1079,8 @@ function cmdAdd(args, host) {
     const file = abs(BARRELS[kind].file)
     writeFileSync(file, addBarrelLine(readFileSync(file, 'utf8'), kind, m.id))
   }
-  // Core files the plugin declared but may not edit itself. The host writes them, exactly as
-  // `provision cloudflare` writes a declared binding — printing them as a "by hand" step left
-  // `pnpm build` broken for anyone who did not read the plan, `plugin-ci.yml` included.
-  // A plugin's dev wiring is its manifest's `dev` block, read by the kit at start-up: nothing to
-  // write. Only a plugin `ROCKETFLARE_LEGACY_CORE_EDITS` names (the kit CI's pinned canary, until
-  // it is re-released) still has `coreEdits` written — every other one was refused above.
-  const coreEdits = legacyCoreEditIds().includes(m.id) ? coreEditsByFile(m) : new Map()
-  for (const [file, edits] of coreEdits) {
-    const before = readFileSync(abs(file), 'utf8')
-    for (const p of partialCoreEdits(before, edits)) warn(`warning: ${p}`)
-    writeFileSync(abs(file), applyCoreEdits(before, edits))
-  }
+  // A plugin's dev wiring is its manifest's `dev` block, read by the kit at start-up: no core file
+  // is written. A manifest declaring `coreEdits` was refused above.
   writeWranglerTomls(routed)
   // Said again at the moment it happens, not only in the plan: `pnpm add` is about to overwrite
   // the range, and stderr is what a log keeps.
@@ -1104,7 +1091,6 @@ function cmdAdd(args, host) {
     ...targets.filter(t => !t.startsWith(SKILLS_ROOT)),
     ...seededTargets,
     ...barrels.map(k => BARRELS[k].file),
-    ...coreEdits.keys(),
   ])
   const recordedIn = recordSurface(
     host,
@@ -1121,9 +1107,6 @@ function cmdAdd(args, host) {
     '',
     `✔ ${written} file(s) copied${host.names ? ' and translated' : ''}`,
     `✔ ${barrels.length} barrel line(s) written`,
-    ...(coreEdits.size > 0
-      ? [`✔ core edit(s) applied to ${[...coreEdits.keys()].join(', ')}`]
-      : []),
     ...(seeds.length > 0
       ? [
           `✔ host files: ${seededTargets.length} seeded, ${seeds.filter(s => s.state === 'keep').length} kept (already there) — yours from now on`,
@@ -1301,9 +1284,6 @@ function changeDependencies(install = {}, remove = {}) {
 }
 
 // ---------------------------------------------------------------- upgrade
-
-/** Identity of one declared core edit, for "does the new release still want this one?". */
-const coreEditKey = edit => `${edit.file} ${edit.after} ${(edit.lines ?? []).join('\n')}`
 
 /** The frontmatter fields a PLUGIN note may carry beyond the kit's own. */
 const PLUGIN_NOTE_FIELDS = [
@@ -1832,45 +1812,18 @@ function cmdUpgrade(args, host) {
   // the PLUGIN's releases, which is what the next upgrade's `from` is read against.
   for (const n of notes) writeInto(`docs/plugins/${id}/upgrades/${path.basename(n.file)}`, n.text)
 
-  // Core files the plugin declared but may not edit itself — the same rule `add` follows, and an
-  // UPGRADE has to follow it too: a release that starts needing an alias in `vite.config.ts` would
-  // otherwise apply cleanly and fail at `pnpm build`, which is precisely the failure declared edits
-  // were introduced to remove. Idempotent, so a line already present is not written twice.
-  const coreEditWarnings = []
+  // The new release declares no `coreEdits` (refused above), so every line the INSTALLED release
+  // wrote is reverted here, from its own manifest: a host moving to a release with a `dev` block
+  // ends up with the kit's files as the kit wrote them.
   const coreEditFiles = []
   const coreEditKept = []
   if (targetManifest) {
-    // The new release declares none (`coreEdits` is refused above), so every line the INSTALLED
-    // release wrote is reverted here, from its own manifest — a host moving to a release with a
-    // `dev` block ends up with the kit's files as the kit wrote them. Only a plugin
-    // `ROCKETFLARE_LEGACY_CORE_EDITS` names still has its edits re-applied (`add` says why).
-    const wanted = legacyCoreEditIds().includes(id) ? coreEditsByFile(targetManifest) : new Map()
-    // An edit the new release no longer declares is REVERTED, or the host keeps a line pointing at
-    // something the plugin has stopped shipping.
     for (const [file, edits] of coreEditsByFile(installedManifest)) {
-      const keep = wanted.get(file) ?? []
-      const dropped = edits.filter(e => !keep.some(k => coreEditKey(k) === coreEditKey(e)))
-      if (dropped.length === 0 || !existsSync(abs(file))) continue
-      for (const line of revertCoreEditsInFile(host, file, dropped, others)) {
+      if (edits.length === 0 || !existsSync(abs(file))) continue
+      for (const line of revertCoreEditsInFile(host, file, edits, others)) {
         coreEditKept.push(`${file}: ${line}`)
       }
       coreEditFiles.push(file)
-    }
-    for (const [file, edits] of wanted) {
-      if (!existsSync(abs(file))) {
-        coreEditWarnings.push(`core edit for ${file}: no such file here — apply it by hand`)
-        continue
-      }
-      try {
-        const before = readFileSync(abs(file), 'utf8')
-        for (const p of partialCoreEdits(before, edits)) coreEditWarnings.push(p)
-        writeFileSync(abs(file), applyCoreEdits(before, edits))
-        if (!coreEditFiles.includes(file)) coreEditFiles.push(file)
-      } catch (err) {
-        // A moved anchor must not abort an upgrade whose files are already on disk: report it and
-        // let the person place the line, exactly as they would from the plan.
-        coreEditWarnings.push(err instanceof Error ? err.message : String(err))
-      }
     }
   }
 
@@ -1941,9 +1894,10 @@ function cmdUpgrade(args, host) {
       (hostFilesLeft.length > 0 ? `, ${hostFilesLeft.length} host file(s) left alone` : '') +
       (newSeeds.length > 0 ? `, ${newSeeds.length} host file(s) seeded` : ''),
     ...(settings.changed ? [`✔ Claude Code hooks replaced in ${CLAUDE_SETTINGS_FILE}`] : []),
-    ...(coreEditFiles.length > 0 ? [`✔ core edit(s) applied to ${coreEditFiles.join(', ')}`] : []),
+    ...(coreEditFiles.length > 0
+      ? [`✔ old core edit(s) reverted in ${coreEditFiles.join(', ')}`]
+      : []),
     ...coreEditKept.map(k => `  kept (the kit or another plugin owns it): ${k}`),
-    ...coreEditWarnings.map(w => `  warning: ${w}`),
     ...(prunedPatterns.size > 0
       ? [
           `✔ run_worker_first: removed ${[...prunedPatterns].join(', ')} from both tomls — ` +

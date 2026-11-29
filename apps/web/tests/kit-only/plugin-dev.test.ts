@@ -257,18 +257,15 @@ describe('plugin check: coreEdits', () => {
   const edits = [{ file: 'apps/web/vite.config.ts', after: "'/ws': proxyTo(", lines: ['x'] }]
 
   it('refuses a non-empty coreEdits by name, pointing at the dev block', () => {
-    const [p] = pluginManifestProblems({ ...ANALYTICS, coreEdits: edits }, { legacyCoreEdits: [] })
+    const [p] = pluginManifestProblems({ ...ANALYTICS, coreEdits: edits })
     expect(p?.field).toBe('coreEdits')
     expect(p?.problem).toMatch(/refuses/)
     expect(p?.fix).toContain('"dev" block')
     expect(p?.fix).toContain('plugin upgrade')
   })
 
-  it('passes an empty one, and the one plugin the kit CI names while its pin is old', () => {
+  it('passes an empty one', () => {
     expect(pluginManifestProblems({ ...ANALYTICS, coreEdits: [] })).toEqual([])
-    expect(
-      pluginManifestProblems({ ...ANALYTICS, coreEdits: edits }, { legacyCoreEdits: ['analytics'] })
-    ).toEqual([])
   })
 })
 
