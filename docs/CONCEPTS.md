@@ -2278,16 +2278,15 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   own `api/routes/<feature>.ts` stays open —, observability, `scripts/**`, `tests/config/**`,
   `ui/index.css`). The first edit of an EXISTING steer file in a session is PAUSED: refused once
   with the guidance — the existing seam (each rule's `instead` names one that exists, or says
-  there is none), a new file wired in with one line, an app-owned capability `name@1` with its
-  test at `apps/web/tests/capabilities/<name>@1/app.test.ts` (#183), or a ledger entry shown in the
-  final message — and "make it again; it will go through". The path is recorded as steered in the
+  there is none), a new file wired in with one line, or a recorded local edit (a ledger entry
+  shown in the final message) — and "make it again; it will go through". The path is recorded as steered in the
   session state before the refusal is returned, so the retry passes silently, and through the
   person's own permission prompt (no `allow` is ever set). It is a refusal rather than an allowed
   edit with context because Claude Code hands an allowed edit's `additionalContext` to the model
   only with the tool result, after the edit has landed. Nothing at all once the path is
   ledgered; a sealed path is refused every time. At `Stop`, a tracked steer file changed in the working tree with
   no acceptable `.rocketflare.json` `localEdits` entry (`{ path, kind: "fix"|"change", reason,
-  seamConsidered, capability?, date }`; a reason under 20 characters or "user asked" is rejected)
+  seamConsidered, date }`; a reason under 20 characters or "user asked" is rejected)
   holds the turn once and the agent drafts the entry and shows it to the person. `kit:upgrade`
   prints an entry's reason beside every kit change to its path (`localEditFor`), and `/rf-upgrade`
   drops a `fix` entry once the release carries the fix. The same hook runs the **UI lint**
@@ -2297,10 +2296,7 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   honoured and every error is silence. The core half runs in a copy (`app != null`) or with
   `ROCKETFLARE_GUARD=1`; the lint half wherever the guard is on, the kit included;
   `guard.enabled: false` or `ROCKETFLARE_GUARD=0` turns both off. State is per session in
-  `$TMPDIR/rocketflare-guard/<session_id>.json`. Carried capabilities (#183) are read from
-  `apps/web/src/plugins/<id>/capabilities/<name>/capability.diff` + `NOTE.md` — a provisional
-  location, inert until a carrier exists: a carried path gets "follow its NOTE.md" instead of the
-  ladder, with the path's ledger reason beside it.
+  `$TMPDIR/rocketflare-guard/<session_id>.json`.
 - **Released history is never rewritten** — every copy pins a commit.
 
 **Known gaps:** a copy pinned before 0.10.1 has no update hook until it upgrades (and
@@ -2415,18 +2411,45 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   tuple plus a widened list, so an empty kit still typechecks. **Opening a closed set** always
   follows one pattern: `X = [...CORE_X, ...plugins]`. `ServerPlugin<S>` checks handlers, agents and
   prompts exhaustively against the plugin's own keys.
-- **Core edits**: a line a plugin needs in a core file outside the barrels (a Vite dev proxy
-  prefix, a resolve alias) is a `coreEdits` entry in its manifest (`{ file, after, lines[] }`) —
-  a plain path inside the repository. `add` inserts it after the anchor, `remove` reverts it byte for byte, `upgrade` applies the new
-  release's list. A declared line is matched as code (`findEditLine`): one the host's formatter
-  wrapped onto several lines still counts as present and is reverted whole, so an upgrade never
-  writes it twice. `upgrade` also drops from `run_worker_first` the API prefixes the release no
-  longer declares and no other plugin needs (`pruneWorkerFirst`; one entry of a kit-owned path
-  stays). The same rule holds for core edits: a line `upgrade` or `remove` reverts stays (one copy)
-  when the host still owns it — the kit's own copy of the file at the host's release carries it
-  (read from the `.upgrade/kit.git` mirror `kit:upgrade` keeps), it is a vite proxy entry for a
-  path the kit reserves (`/mcp`, `/oauth`, the discovery documents), or another installed plugin
-  declares it (`revertCoreEditsKeeping`). A plugin whose recorded `repo` cannot be reached (an
+- **A plugin never edits a kit file; its dev wiring is the `dev` block.** What a plugin needs from
+  the dev server and the build is declared in `plugin.json` and read at start-up from every
+  installed plugin's manifest by one reader, `scripts/lib/plugin-dev.mjs` (`node:fs` and
+  `node:path` only), which `vite.config.ts`, `scripts/dev-server.mjs`, `scripts/lib/tunnel-dev.mjs`
+  and `scripts/plugin-builds.mjs` all use. Paths are relative to the plugin's directory:
+  ```json
+  "dev": {
+    "proxy": ["/site-assets"],
+    "aliases": { "@nivo/heatmap": "ui/lib/nivo-heatmap.tsx" },
+    "siteHosts": true,
+    "processes": [{ "name": "site", "color": "magenta",
+      "dev": ["vite", "build", "--watch", "-c", "<pluginDir>/vite.site.config.ts"],
+      "build": ["vite", "build", "-c", "<pluginDir>/vite.site.config.ts"] }]
+  }
+  ```
+  `proxy` adds Vite dev-proxy prefixes after the kit's own — never one overlapping `/api`, `/auth`,
+  `/ws`, `/mcp`, `/oauth` or `/.well-known` — and every `apiPrefixes` entry is proxied too, so
+  neither is said twice. `aliases` are resolve aliases onto a file inside the plugin. `siteHosts`
+  adds the catch-all `'^/'` LAST: a `*.localhost` host on the UI port goes to `wrangler dev` with
+  its Host kept, anything else falls through to Vite. `processes` are `[bin, ...args]` run from
+  `apps/web` (`<pluginDir>` is `src/plugins/<id>`, `bin` from `node_modules/.bin`): `dev` beside
+  `wrangler dev` and Vite under `pnpm dev` and `pnpm dev:tunnel`, `build` at the end of `build:ui`
+  — so `pnpm build`, the gate's build step and `pnpm run deploy` all run it, and a failure fails
+  the build. Troubleshooting rows a plugin adds to `/rf-preflight` go in its own
+  `src/plugins/<id>/preflight.md` (rows of the skill's table), which the skill reads.
+  `plugin check` validates the block, and refuses a non-empty `coreEdits` (anchored lines the
+  host used to write into core files, through 0.49) by name — `plugin add` and `upgrade` refuse it
+  before writing. `upgrade` and `remove` still REVERT the lines an older release wrote, from that
+  release's manifest, so a host moving to a release with a `dev` block ends up with the kit's
+  files as the kit wrote them. A declared line is matched as code (`findEditLine`): one the
+  host's formatter wrapped is reverted whole. A reverted line the host still owns stays (one copy)
+  — the kit's own copy of the file at the host's release carries it (the `.upgrade/kit.git`
+  mirror), it is a vite proxy entry for a path the kit reserves (`/mcp`, `/oauth`, the discovery
+  documents), or another installed plugin declares it (`revertCoreEditsKeeping`); when both copies
+  are there, the one in the inserted run after the edit's anchor is the one that goes. `upgrade`
+  also drops from `run_worker_first` the API prefixes the release no longer declares and no other
+  plugin needs (`pruneWorkerFirst`; one entry of a kit-owned path stays). **A change that only
+  adds to the kit's declared plugin surface ships as an ordinary kit release. Plugins never carry
+  core changes; dev wiring a plugin needs goes through the `dev` block.** A plugin whose recorded `repo` cannot be reached (an
   app's own in-tree plugin) makes `upgrade` stop with exit 3 before any clone, saying it lives only
   in this app. Never a hand edit. Crons go in `plugin.json` `crons`, written into both tomls by
   `pnpm provision cloudflare <env>`; a cron a release stops declaring comes out of both on

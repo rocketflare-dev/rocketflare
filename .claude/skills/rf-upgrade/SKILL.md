@@ -245,8 +245,9 @@ copied** — `pnpm db:generate --name plugin-<id>-<version>` writes yours; and *
 (one whose `source.repo` is the kit's own repository) answers *"upgrade it with `pnpm kit:upgrade`"*
 and does nothing, because the kit release you just applied is what moved it. Two things that are
 new: the plugin's `requires` is **refreshed** from the manifest at the version being installed
-rather than frozen at first install (and checked BEFORE the patch applies), and any `coreEdits` it
-declares are **re-applied**, with edits the new release no longer declares reverted.
+rather than frozen at first install (and checked BEFORE the patch applies), and the `coreEdits`
+lines an older release wrote into kit files are **reverted** (a release declaring any is refused:
+its dev wiring is the manifest's `dev` block, which the kit reads).
 
 Finish with `pnpm plugin check`, and **read its `warn:` lines rather than only its exit code**. A
 plugin that declares no `requires.pluginApi` — which is every plugin released before that field

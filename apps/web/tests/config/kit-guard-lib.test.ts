@@ -10,7 +10,6 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  carriedPaths,
   classifyGuardPath,
   guardSettings,
   ledgerProblems,
@@ -125,8 +124,6 @@ describe('the ledger', () => {
       ledgerProblems({ ...goodEntry('x'), reason: 'The user asked for this change today' }).join()
     ).toMatch(/not who asked/)
     expect(ledgerProblems({ ...goodEntry('x'), kind: 'tweak' }).join()).toMatch(/kind/)
-    expect(ledgerProblems({ ...goodEntry('x'), capability: 'Region' }).join()).toMatch(/name@1/)
-    expect(ledgerProblems({ ...goodEntry('x'), capability: 'tenant-region@1' })).toEqual([])
   })
 })
 
@@ -144,7 +141,7 @@ describe('PreToolUse', () => {
     expect(text).toContain('localEdits')
     expect(text).toContain('show the entry in your final message')
     expect(text).toContain(RETRY_LINE)
-    expect(text).toContain('tests/capabilities/<name>@1/app.test.ts')
+    expect(text).not.toContain('capabilit')
     expect(text).toContain('https://github.com/x/kit/issues')
     const second = preToolDecision({
       rel,
@@ -226,23 +223,6 @@ describe('PreToolUse', () => {
   it('says only a flagged file needs a localEdits entry', () => {
     expect(sessionStartText({ core: true })).toMatch(/Only a file the guard flags/)
     expect(sessionStartText({ core: false })).not.toContain('localEdits')
-  })
-
-  it('points a carried path at its capability note (inert until a carrier exists)', () => {
-    const carriers = [
-      { name: 'region@1', note: 'NOTE.md', paths: carriedPaths(`+++ b/${rel}\n@@`) },
-    ]
-    const { decision } = preToolDecision({
-      rel,
-      manifest: COPY,
-      state: null,
-      settings: ON,
-      exists: true,
-      carriers,
-    })
-    expect(decision?.reason ?? '').toMatch(/region@1.*NOTE\.md/)
-    expect(decision?.reason ?? '').toContain(RETRY_LINE)
-    expect(carriedPaths('')).toEqual([])
   })
 })
 

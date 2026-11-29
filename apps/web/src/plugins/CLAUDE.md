@@ -71,9 +71,10 @@ new registry reads those, never the plugin barrel.
   tables.
 - **It edits no toml, no `package.json` and never `src/worker.ts`.** Bindings, crons, `[vars]` and
   dependencies are declared in `plugin.json`; `pnpm provision cloudflare <env>` writes BOTH tomls
-  (`.claude/rules/cloudflare.md`). A line it needs in any other core file (`vite.config.ts`'s dev
-  proxy or an alias) is a declared `coreEdits` entry — anchored on text, applied by `plugin add`,
-  reverted by `remove` (except a line the kit itself also carries) — never a hand edit. A DO / Workflow class is re-exported (nothing else) from
+  (`.claude/rules/cloudflare.md`). What it needs from the dev server and the build (a Vite dev
+  proxy, an alias, a site-host catch-all, a watcher or a build step of its own) is its manifest's
+  `dev` block, which the kit reads at start-up — it never edits a kit file, and `coreEdits` is
+  refused (`docs/CONCEPTS.md` §16). A DO / Workflow class is re-exported (nothing else) from
   `src/plugins/<id>/worker-exports.ts` and named in `workerExports`.
 - **It never renames anything across releases** — expand/contract only; drizzle-kit's rename prompt
   has no non-interactive answer, so a rename stops an unattended install dead.
@@ -105,7 +106,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   (404 `feature_disabled`); never `access Feature:<id>` (global admins' `manage all` passes it).
 - **A prefix outside `/api`** goes in `apiPrefixes` (else the SPA catch-all answers `index.html`)
   and needs `[assets] run_worker_first` in BOTH tomls (provision writes it) and a Vite dev-proxy
-  line (a `coreEdits` entry after `'/ws': proxyTo(`).
+  entry, which every `apiPrefixes` entry gets from the `dev` reader without a word.
 - **Unauthenticated routes live under `/api/hooks/<id>` and nowhere else** (`publicMounts`; no
   session, no gate). The handler (`const ctx: PublicCtx = publicCtx(c)`, no tenant) PROVES the
   caller — `verifyState` over a token it minted with `signState`, a stored per-subscription secret,

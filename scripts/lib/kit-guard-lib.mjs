@@ -16,9 +16,6 @@
  *   files are always refused.
  *
  * `guard.enabled: false` in `.rocketflare.json`, or `ROCKETFLARE_GUARD=0`, turns both off.
- *
- * Capabilities (#183) are read but inert: no carrier exists yet, so `carriedPaths` of nothing is
- * nothing and every branch that consults it is a no-op until one does.
  */
 import { GUARD_RULES, TIER_ORDER } from './kit-guard-rules.mjs'
 import { formatFinding } from './ui-lint.mjs'
@@ -110,9 +107,6 @@ export function ledgerProblems(entry) {
   if (typeof entry.seamConsidered !== 'string' || entry.seamConsidered.trim() === '') {
     problems.push('`seamConsidered` must name the seam you looked at (or "none exists")')
   }
-  if (entry.capability != null && !/^[a-z][a-z0-9-]*@\d+$/.test(String(entry.capability))) {
-    problems.push('`capability` must look like `name@1`')
-  }
   if (typeof entry.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)) {
     problems.push('`date` must be YYYY-MM-DD')
   }
@@ -123,21 +117,6 @@ export function ledgerProblems(entry) {
 export function validLedgerEntry(manifest, rel) {
   const entry = ledgerEntryFor(manifest, rel)
   return entry && ledgerProblems(entry).length === 0 ? entry : null
-}
-
-// ------------------------------------------------------------------ capabilities (#183, inert)
-
-/** The files a `capability.diff` touches (`+++ b/<path>` lines). */
-export function carriedPaths(diffText) {
-  if (typeof diffText !== 'string') return []
-  const paths = new Set()
-  for (const m of diffText.matchAll(/^\+\+\+ b\/(\S+)/gm)) paths.add(m[1])
-  return [...paths]
-}
-
-/** The carrier whose diff covers a path: `{ name, note, paths }` or null. */
-export function carrierFor(carriers, rel) {
-  return (carriers ?? []).find(c => (c.paths ?? []).includes(rel)) ?? null
 }
 
 // ------------------------------------------------------------------ the words
@@ -155,23 +134,14 @@ export const RETRY_LINE =
  * purpose: an allowed edit's `additionalContext` reaches the model only with the tool result,
  * after the edit has landed, so a note "before" an edit has to stop that first attempt.
  */
-export function steerGuidance(rule, rel, { carrier = null, entry = null, repo = null } = {}) {
-  if (carrier) {
-    const ledger = entry ? ` Your localEdits entry for it says: "${entry.reason}".` : ''
-    return (
-      `${rel} is carried by the capability ${carrier.name}: before you make this edit, follow its NOTE.md${carrier.note ? ` (${carrier.note})` : ''} ` +
-      `rather than editing around it.${ledger}\n${RETRY_LINE}`
-    )
-  }
+export function steerGuidance(rule, rel, { repo = null } = {}) {
   const upstream = repo ? ` (${repo.replace(/\.git$/, '')}/issues)` : ''
   return [
     `${rel} is kit core — ${rule.why} Editing it is fine; it is also the line a later kit release`,
     'is most likely to change under you, so before you make this edit:',
     `  1. The seam that usually fits: ${rule.instead}`,
     '  2. If none does, a NEW file beside it (wired in with one line) keeps the kit file close to upstream.',
-    '  3. If it is a capability other code builds on, name it `name@1` and give it a test at',
-    '     `apps/web/tests/capabilities/<name>@1/app.test.ts`, then record `capability` in the entry below.',
-    `  4. Otherwise go ahead, record it in .rocketflare.json \`localEdits\`: ${ledgerShape(rel)}`,
+    `  3. Otherwise go ahead, record it in .rocketflare.json \`localEdits\`: ${ledgerShape(rel)}`,
     '     and show the entry in your final message.',
     `A bug in the kit itself is \`"kind": "fix"\` — worth reporting upstream${upstream} so the entry can go`,
     'once a release carries the fix.',
@@ -201,7 +171,7 @@ export function sessionStartText({ core }) {
       'theme tokens, docs/design/brand.css); make the edit again and it goes through.',
       'Your own code, the examples, Home and the design docs are free, and need no record.',
       'Only a file the guard flags (that pause, or the Stop check) needs an entry in .rocketflare.json',
-      '`localEdits` ({ path, kind: "fix"|"change", reason, seamConsidered, capability?, date }), and',
+      '`localEdits` ({ path, kind: "fix"|"change", reason, seamConsidered, date }), and',
       'only if the edit stands; /rf-upgrade shows',
       'that reason when a kit release changes the same lines. Generated files are refused: the guard',
       'names the command that regenerates each one.'
@@ -290,19 +260,17 @@ export const changesTrackedFile = status => !/^(?:\?\?|A.|.A)$/.test(status) && 
  * session is denied with the seam guidance, and the path is recorded as steered in the returned
  * state, so the retry goes through (the hook must save that state before it answers).
  */
-export function preToolDecision({ rel, manifest, state, settings, exists, carriers = [] }) {
+export function preToolDecision({ rel, manifest, state, settings, exists }) {
   const next = normaliseState(state)
   if (!settings.core || !rel) return { decision: null, state: next }
   const { tier, rule } = classifyGuardPath(rel, manifest)
   if (tier === 'sealed')
     return { decision: { kind: 'deny', reason: sealedReason(rule, rel) }, state: next }
   if (tier !== 'steer' || !exists) return { decision: null, state: next }
-  const carrier = carrierFor(carriers, rel)
-  const entry = ledgerEntryFor(manifest, rel)
-  if (!carrier && validLedgerEntry(manifest, rel)) return { decision: null, state: next }
+  if (validLedgerEntry(manifest, rel)) return { decision: null, state: next }
   if (next.steered.includes(rel)) return { decision: null, state: next }
   next.steered.push(rel)
-  const reason = steerGuidance(rule, rel, { carrier, entry, repo: manifest?.kit?.repo ?? null })
+  const reason = steerGuidance(rule, rel, { repo: manifest?.kit?.repo ?? null })
   return { decision: { kind: 'deny', reason, steer: true }, state: next }
 }
 
@@ -328,15 +296,7 @@ export function postToolDecision({ rel, findings, state, settings }) {
  * - Reflexes never hold it: they are asked once — inside a block that happens anyway, or as a
  *   notice in the transcript.
  */
-export function stopDecision({
-  changes,
-  manifest,
-  findings,
-  state,
-  settings,
-  stopHookActive,
-  carriers = [],
-}) {
+export function stopDecision({ changes, manifest, findings, state, settings, stopHookActive }) {
   const next = normaliseState(state)
   if (stopHookActive) return { block: null, notice: null, state: next }
   const parts = []
@@ -360,7 +320,6 @@ export function stopDecision({
     for (const { status, path } of changes) {
       if (!changesTrackedFile(status)) continue
       if (classifyGuardPath(path, manifest).tier !== 'steer') continue
-      if (carrierFor(carriers, path)) continue
       if (validLedgerEntry(manifest, path)) continue
       const entry = ledgerEntryFor(manifest, path)
       missing.push({ path, problems: entry ? ledgerProblems(entry) : null })
@@ -377,7 +336,7 @@ export function stopDecision({
               : `  ${m.path}`
           ),
           'Draft one entry per file from this conversation — { path, kind: "fix"|"change", reason,',
-          'seamConsidered, capability?, date } — with a reason that says what changed and why',
+          'seamConsidered, date } — with a reason that says what changed and why',
           `(${REASON_MIN}+ characters; "user asked" is not a reason), add it to \`localEdits\`, and show`,
           'the entries to the person in your final message. If the edit should not stand, revert it instead.',
         ].join('\n')

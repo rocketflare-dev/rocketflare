@@ -200,6 +200,12 @@ jobs:
       # of it, exactly what a person does locally. Each `plugin add --apply` ends with
       # `pnpm plugin check` over the tree it wrote.
       - name: Install the CI plugins
+        # TEMPORARY: the pinned analytics release predates the manifest `dev` block and still
+        # declares `coreEdits`, which `plugin add` now refuses. This accepts (and applies) them for
+        # analytics alone, in this step alone. Delete it when .github/ci-plugins.json pins an
+        # analytics release with a `dev` block (scripts/lib/plugin-lib.mjs `legacyCoreEditIds`).
+        env:
+          ROCKETFLARE_LEGACY_CORE_EDITS: analytics
         run: |
           set -euo pipefail
           # db:generate runs `dotenv -e .dev.vars`, so the file has to exist here as it does on a
