@@ -184,13 +184,6 @@ jobs:
     if: needs.kit-checks.outputs.count != '0'
     runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
-    # TEMPORARY: the pinned analytics release predates the manifest `dev` block and still declares
-    # `coreEdits`, which `plugin add` and `plugin check` now refuse. This accepts (and applies) them
-    # for analytics alone, in this job alone — the install and the gate's own `plugin check` runs.
-    # Delete it when .github/ci-plugins.json pins an analytics release with a `dev` block
-    # (scripts/lib/plugin-lib.mjs `legacyCoreEditIds`).
-    env:
-      ROCKETFLARE_LEGACY_CORE_EDITS: analytics
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

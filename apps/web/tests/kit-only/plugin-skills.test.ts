@@ -28,6 +28,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   addPlanJson,
+  applyCoreEdits,
   appOwnedProblems,
   BARRELS,
   buildPluginSurface,
@@ -667,17 +668,35 @@ describe('pnpm plugin, with skills, end to end', () => {
     const edit = (lines: string[]) => ({
       coreEdits: [{ file: 'apps/web/vite.config.ts', after: "'/ws': proxyTo(", lines }],
     })
-    // How a host on an older kit got the lines: the legacy apply, for this plugin only.
-    const legacy = { ...process.env, ROCKETFLARE_LEGACY_CORE_EDITS: 'orders' }
-
+    // What a host on an older kit holds: the release's manifest, `coreEdits` and all, as its anchor,
+    // the lines that kit's `add` wrote, and the release's commit recorded. Today's `add` refuses
+    // such a manifest, so the host is installed from the same release without `coreEdits` and then
+    // given what the old kit left.
     function installed(manifest: Record<string, unknown>, hostVite = vite()) {
       const host = makeHost()
       write(host, 'apps/web/vite.config.ts', hostVite)
       git(host, ['add', '-A'])
       git(host, ['commit', '-qm', 'vite'])
-      const plugin = makePlugin({ skills: [], files: {}, manifest })
-      const added = run(host, ['add', plugin, '--local', '--apply', '--allow-dirty'], legacy)
+      const { coreEdits, ...plain } = manifest
+      const plugin = makePlugin({ skills: [], files: {}, manifest: plain, tag: 'plain' })
+      const added = run(host, ['add', plugin, '--local', '--apply', '--allow-dirty'])
       expect(added.status, added.out).toBe(0)
+      writePluginVersion(plugin, { skills: [], files: {}, manifest })
+      const anchor = 'apps/web/src/plugins/orders/plugin.json'
+      write(host, anchor, readFileSync(path.join(plugin, anchor), 'utf8'))
+      const viteFile = path.join(host, 'apps/web/vite.config.ts')
+      writeFileSync(
+        viteFile,
+        applyCoreEdits(
+          readFileSync(viteFile, 'utf8'),
+          coreEdits as Parameters<typeof applyCoreEdits>[1]
+        )
+      )
+      const file = path.join(host, '.rocketflare.local.json')
+      const record = JSON.parse(readFileSync(file, 'utf8'))
+      const commit = git(plugin, ['rev-parse', 'HEAD']).trim()
+      for (const sfc of record.surfaces) if (sfc.source) sfc.source.commit = commit
+      writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`)
       git(host, ['add', '-A'])
       git(host, ['commit', '-qm', 'installed'])
       return { host, plugin }
