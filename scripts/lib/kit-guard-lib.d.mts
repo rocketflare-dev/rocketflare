@@ -7,7 +7,6 @@ export interface LocalEdit {
   kind: 'fix' | 'change'
   reason: string
   seamConsidered: string
-  capability?: string
   date: string
 }
 /** The slice of `.rocketflare.json` the guard reads. */
@@ -29,11 +28,6 @@ export interface GuardState {
   stopBlocked: string[]
   reflexAsked: string[]
 }
-export interface Carrier {
-  name: string
-  note?: string
-  paths: string[]
-}
 export interface PorcelainChange {
   status: string
   path: string
@@ -54,13 +48,11 @@ export function ledgerOf(manifest: GuardManifest | null): unknown[]
 export function ledgerEntryFor(manifest: GuardManifest | null, rel: string): LocalEdit | null
 export function ledgerProblems(entry: unknown): string[]
 export function validLedgerEntry(manifest: GuardManifest | null, rel: string): LocalEdit | null
-export function carriedPaths(diffText: unknown): string[]
-export function carrierFor(carriers: readonly Carrier[] | null | undefined, rel: string): Carrier | null
 export const RETRY_LINE: string
 export function steerGuidance(
   rule: GuardRule,
   rel: string,
-  options?: { carrier?: Carrier | null; entry?: LocalEdit | null; repo?: string | null }
+  options?: { repo?: string | null }
 ): string
 export function sealedReason(rule: GuardRule, rel: string): string
 export function sessionStartText(settings: { core: boolean }): string
@@ -76,7 +68,6 @@ export function preToolDecision(input: {
   state: unknown
   settings: GuardSettings
   exists: boolean
-  carriers?: readonly Carrier[]
 }): {
   decision: { kind: 'deny'; reason: string; steer?: true } | null
   state: GuardState
@@ -94,7 +85,6 @@ export function stopDecision(input: {
   state: unknown
   settings: GuardSettings
   stopHookActive: boolean
-  carriers?: readonly Carrier[]
 }): { block: string | null; notice: string | null; state: GuardState }
 export function denyOutput(reason: string): string
 export function guideOutput(event: string, context: string): string

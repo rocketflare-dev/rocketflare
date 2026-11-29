@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url'
 import { readDevVars } from '../../../scripts/lib/bootstrap-lib.mjs'
 import { wranglerDevConfigArgs } from '../../../scripts/lib/dev-ai.mjs'
 import { devPorts } from '../../../scripts/lib/dev-ports.mjs'
+import { devProcesses, readPluginDevs } from '../../../scripts/lib/plugin-dev.mjs'
 
 const WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const REPO_ROOT = path.resolve(WEB_DIR, '../..')
@@ -440,6 +441,12 @@ async function start({ verbose }) {
     '--infer-origin-from-routes=false',
   ])
   launch('ui', 'vite', [])
+  // Each installed plugin's `dev.processes` (a watcher building its own bundle, say), read from its
+  // manifest — a plugin never edits this file (scripts/lib/plugin-dev.mjs).
+  for (const proc of devProcesses(readPluginDevs({ webDir: WEB_DIR }), 'dev')) {
+    COLOR[proc.name] = proc.color
+    launch(proc.name, proc.bin, proc.args)
+  }
 }
 
 const args = process.argv.slice(2)

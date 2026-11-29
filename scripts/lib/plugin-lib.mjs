@@ -17,6 +17,7 @@ import fs from 'node:fs'
 import { createRequire, isBuiltin } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { pluginDevProblems } from './plugin-dev.mjs'
 import { KIT } from './rename-lib.mjs'
 import { repoPathProblem } from './repo-paths.mjs'
 import { missingFrom } from './surface.mjs'
@@ -311,6 +312,12 @@ export function removeBarrelLine(text, kind, id) {
 /**
  * A plugin's edits to a CORE file, applied and reversed (D31, decision 12's sibling).
  *
+ * **Retired in 0.50**: a manifest declaring `coreEdits` is refused (`pluginManifestProblems`), and
+ * a plugin's dev wiring is its `dev` block, read by `scripts/lib/plugin-dev.mjs`. The REVERT half
+ * stays for good — `plugin upgrade` and `remove` take out the lines an older release wrote — and
+ * the apply half only for `legacyCoreEditIds` (the kit CI's pinned canary, until it is
+ * re-released). What follows is the history of why the edits existed.
+ *
  * A plugin owns four directories and edits no core file — that rule is what lets two plugins share
  * one app. But some need a line in one: the analytics plugin cannot render at all unless
  * `apps/web/vite.config.ts` aliases `@nivo/heatmap` to the stub it ships, because drizzle-cube's
@@ -389,15 +396,28 @@ export function revertCoreEdits(text, edits) {
 export function revertCoreEditsKeeping(text, edits, hostOwns = () => false) {
   let next = text
   const kept = []
+  const declared = new Set(edits.flatMap(e => e.lines).map(l => l.trim()))
   for (const edit of edits) {
     for (const line of edit.lines) {
       if (hostOwns(line)) {
-        if (!findEditLine(next.split('\n'), line)) continue
-        let seen = 0
-        next = next
-          .split('\n')
-          .filter(existing => existing.trim() !== line.trim() || ++seen === 1)
-          .join('\n')
+        const lines = next.split('\n')
+        if (!findEditLine(lines, line)) continue
+        const copies = lines.flatMap((l, i) => (l.trim() === line.trim() ? [i] : []))
+        if (copies.length > 1) {
+          // The kit's copy and the plugin's are the same bytes, so WHERE decides which goes: the
+          // plugin's is the one in the run of declared lines straight after the edit's anchor.
+          // Without that, the first copy stayed — the plugin's, after `'/ws'` — and the kit's,
+          // under its own comment, went, so the file no longer read as the kit wrote it.
+          const inserted = insertedRun(lines, edit.after, declared)
+          const drop = copies.find(i => inserted.has(i)) ?? copies[1]
+          next = lines.filter((_, i) => i !== drop).join('\n')
+          // Any further duplicate (a line written twice) goes too, keeping one copy.
+          let seen = 0
+          next = next
+            .split('\n')
+            .filter(existing => existing.trim() !== line.trim() || ++seen === 1)
+            .join('\n')
+        }
         kept.push(line.trim())
         continue
       }
@@ -413,6 +433,18 @@ export function revertCoreEditsKeeping(text, edits, hostOwns = () => false) {
     }
   }
   return { text: next, kept }
+}
+
+/**
+ * The indices of the lines straight after the first line containing `after` that are among the
+ * `declared` lines (trimmed): the block an anchored edit inserted, however many edits shared it.
+ */
+function insertedRun(lines, after, declared) {
+  const out = new Set()
+  const anchor = typeof after === 'string' ? lines.findIndex(l => l.includes(after)) : -1
+  if (anchor === -1) return out
+  for (let i = anchor + 1; i < lines.length && declared.has(lines[i].trim()); i++) out.add(i)
+  return out
 }
 
 /**
@@ -1930,9 +1962,16 @@ export function renderAddPlan(plan) {
     )
   }
 
+  const dev = devPlanLines(m)
+  if (dev.length > 0) {
+    lines.push('', 'Dev wiring (read from the manifest by the kit; no kit file is edited)', ...dev)
+  }
   const declaredEdits = m.coreEdits ?? []
   if (declaredEdits.length > 0) {
-    lines.push('', 'Core files (applied for you — a plugin may not edit these itself)')
+    lines.push(
+      '',
+      'Core files (legacy coreEdits, applied only under ROCKETFLARE_LEGACY_CORE_EDITS)'
+    )
     for (const [file, edits] of coreEditsByFile(m)) {
       lines.push(`  ${pad(file, 44)}${edits.flatMap(e => e.lines).length} line(s)`)
     }
@@ -2569,7 +2608,7 @@ const isObj = v => typeof v === 'object' && v !== null && !Array.isArray(v)
  * `pluginPlatformProblems` owns the `bindings[]` half and is called from here, so a caller asks
  * once and gets one list.
  */
-export function pluginManifestProblems(manifest) {
+export function pluginManifestProblems(manifest, { legacyCoreEdits = legacyCoreEditIds() } = {}) {
   const out = []
   const bad = (field, problem, fix) => out.push({ field, problem, fix })
   if (!isObj(manifest)) {
@@ -2927,8 +2966,21 @@ export function pluginManifestProblems(manifest) {
     }
   }
 
+  // **A plugin never edits a kit file.** `coreEdits` (lines anchored into a core file, written by
+  // `plugin add`) is refused by name: the dev wiring it carried is the `dev` block, which the kit's
+  // tools read from the manifest at start-up (scripts/lib/plugin-dev.mjs). An empty array is
+  // harmless and passes. `plugin upgrade` and `plugin remove` still revert the lines an OLDER
+  // release wrote, from that release's manifest.
   if (m.coreEdits !== undefined && !Array.isArray(m.coreEdits)) {
-    bad('coreEdits', 'declares coreEdits as other than an array', 'set "coreEdits" to []')
+    bad('coreEdits', 'declares coreEdits as other than an array', 'delete "coreEdits"')
+  } else if ((m.coreEdits ?? []).length > 0 && !legacyCoreEdits.includes(m.id)) {
+    bad(
+      'coreEdits',
+      'declares coreEdits, which this kit refuses: a plugin never edits a kit file',
+      'delete "coreEdits" and declare the dev wiring in the "dev" block instead ' +
+        '(proxy, aliases, siteHosts, processes — docs/CONCEPTS.md §16); a host on the old ' +
+        'release runs `pnpm plugin upgrade <id>`, which removes the lines it wrote'
+    )
   } else {
     for (const e of m.coreEdits ?? []) {
       if (!isObj(e) || !isStr(e.file) || !isStr(e.after) || !isStrArray(e.lines)) {
@@ -2941,7 +2993,42 @@ export function pluginManifestProblems(manifest) {
     }
   }
 
+  out.push(...pluginDevProblems(m.dev))
+
   return out
+}
+
+/**
+ * TEMPORARY — remove once `.github/ci-plugins.json` pins an analytics release with a `dev` block.
+ *
+ * The plugin ids whose `coreEdits` are still accepted, and applied, from
+ * `ROCKETFLARE_LEGACY_CORE_EDITS` (comma-separated). Only the kit's own `plugins` CI job sets it,
+ * for the analytics canary it pins, whose released manifest predates the `dev` block. Nothing else
+ * sets it, and no doc offers it: every other install refuses `coreEdits`.
+ */
+export function legacyCoreEditIds(env = process.env) {
+  return String(env.ROCKETFLARE_LEGACY_CORE_EDITS ?? '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+}
+
+/** The dev wiring a manifest declares, as plan lines (empty when it declares none). */
+export function devPlanLines(m) {
+  const dev = isObj(m?.dev) ? m.dev : {}
+  const lines = []
+  const proxies = [...(m?.apiPrefixes ?? []), ...(dev.proxy ?? [])]
+  if (proxies.length > 0) lines.push(`  dev proxy        ${[...new Set(proxies)].join(', ')}`)
+  for (const [name, target] of Object.entries(dev.aliases ?? {})) {
+    lines.push(`  alias            ${name} → ${target}`)
+  }
+  if (dev.siteHosts === true)
+    lines.push('  site hosts       *.localhost on the UI port → wrangler dev')
+  for (const p of dev.processes ?? []) {
+    if (p.dev) lines.push(`  dev process      ${p.name}: ${p.dev.join(' ')}`)
+    if (p.build) lines.push(`  build step       ${p.name}: ${p.build.join(' ')}`)
+  }
+  return lines
 }
 
 /**

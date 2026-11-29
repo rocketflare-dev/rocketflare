@@ -24,20 +24,12 @@
  * Fails open: any error is silence and exit 0. A guard must never be the reason a session breaks.
  */
 import { execFileSync } from 'node:child_process'
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   blockOutput,
-  carriedPaths,
   denyOutput,
   guardSettings,
   guideOutput,
@@ -100,30 +92,6 @@ function saveState(sessionId, state) {
   } catch {}
 }
 
-/**
- * Installed capability carriers (#183): `apps/web/src/plugins/<id>/capabilities/<name>/` holding
- * a `capability.diff` and a `NOTE.md`. None exist yet, so this returns [] and nothing consults it.
- */
-function findCarriers() {
-  const base = path.join(ROOT, 'apps/web/src/plugins')
-  const carriers = []
-  if (!existsSync(base)) return carriers
-  for (const plugin of readdirSync(base, { withFileTypes: true })) {
-    const dir = path.join(base, plugin.name, 'capabilities')
-    if (!plugin.isDirectory() || !existsSync(dir)) continue
-    for (const cap of readdirSync(dir, { withFileTypes: true })) {
-      const diff = path.join(dir, cap.name, 'capability.diff')
-      if (!cap.isDirectory() || !existsSync(diff)) continue
-      carriers.push({
-        name: cap.name,
-        note: path.relative(ROOT, path.join(dir, cap.name, 'NOTE.md')),
-        paths: carriedPaths(readFileSync(diff, 'utf8')),
-      })
-    }
-  }
-  return carriers
-}
-
 const lintFile = rel => {
   const full = path.join(ROOT, rel)
   return existsSync(full) ? lintSource(readFileSync(full, 'utf8'), rel) : []
@@ -162,7 +130,6 @@ function main() {
         state,
         settings,
         exists: existsSync(path.join(ROOT, rel)),
-        carriers: settings.core ? findCarriers() : [],
       })
       if (!decision) return
       // A steer pause records the path BEFORE it answers, so the retry goes through.
@@ -203,7 +170,6 @@ function main() {
       state: loadState(sessionId),
       settings,
       stopHookActive: false,
-      carriers: settings.core ? findCarriers() : [],
     })
     saveState(sessionId, state)
     if (block) process.stdout.write(blockOutput(block))

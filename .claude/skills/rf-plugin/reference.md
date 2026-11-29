@@ -222,16 +222,19 @@ Field notes, in the order they bite:
   named exports of `src/worker.ts` and nowhere else, which is the whole reason the barrel exists.
 - **Paths** stay contained, and `add`, `upgrade` and `remove` refuse otherwise before writing:
   `anchor` and `paths` inside the plugin's own roots (and its `.claude/skills/<id>…` directories),
-  `coreEdits[].file` and `dependencies` keys as plain paths inside the repository, nothing under
+  `dependencies` keys as plain paths inside the repository, nothing under
   `.git/` and nothing through a symlink. The add plan prints the anchor
-- **`coreEdits`** are `{ file, after, lines[] }` — lines a CORE file needs (the analytics plugin's
-  `/cubejs-api` dev-proxy line and `@nivo/heatmap` alias in `apps/web/vite.config.ts`).
-  `add` inserts `lines` after the first line containing `after`, at its indentation, idempotently;
-  `remove` reverts them byte for byte; `upgrade` follows the new release's list. A reverted line
-  the host still owns stays — the kit's release carries it (the `.upgrade/kit.git` mirror), it is a
-  dev-proxy entry for a kit-reserved path (`/mcp`, `/oauth`, discovery), or another installed
-  plugin declares it — and the summary lists it as `kept`. Anchored on text,
-  never a line number; a missing anchor THROWS naming the file. The plugin still edits nothing.
+- **`dev`** is the plugin's dev wiring, read from the manifest by the kit at start-up
+  (`scripts/lib/plugin-dev.mjs`, `docs/CONCEPTS.md` §16) — nothing is written into a kit file:
+  `proxy` (Vite dev-proxy prefixes; `apiPrefixes` are proxied anyway), `aliases` (`{ name: path
+  inside the plugin }`), `siteHosts` (the `*.localhost` catch-all, last), `processes`
+  (`{ name, color?, dev?, build? }`, each `[bin, ...args]` run from `apps/web`, `<pluginDir>` for
+  `src/plugins/<id>`: `dev` beside the dev servers, `build` at the end of `build:ui`). Preflight
+  rows go in `src/plugins/<id>/preflight.md`.
+- **`coreEdits` is refused** (since 0.50): `plugin check`, `add` and `upgrade` name it and point at
+  `dev`. A host still carrying lines an older release wrote gets them removed by `plugin upgrade`
+  (or `remove`), from that release's manifest; a line the kit itself also carries keeps one copy,
+  the kit's, and the summary lists it as `kept`.
 - **`skills`** are the agent skills the plugin ships, one directory name each. The plugin keeps
   them at `skills/<dir>/SKILL.md` (plus any companion files — `reference.md`, one file per
   provider…) in its OWN tree, and `add` copies each to **`.claude/skills/<dir>/`**, where Claude
@@ -301,7 +304,9 @@ where the complaint is AT a place in a file, never fabricated. Per installed plu
   `minKit` that is not a bare `X.Y.Z` or is nested under `requires`, a retired `requires.kit` or
   `requires.pluginApi`, a `requires.plugins` entry written as `"<id>@<range>"`, a `uses` that is not
   a map of arrays, a cron that is not five fields, a `vars` entry with no key, `schema.tables` that
-  is not an array, a malformed `coreEdits` entry, and the `bindings[]` rules;
+  is not an array, a non-empty `coreEdits`, a malformed `dev` block (a proxy prefix not starting with `/` or
+  overlapping a kit path, an alias leaving the plugin's directory, a process with no usable name
+  or command), and the `bindings[]` rules;
 - **crons hourly at a minimum** (a WARNING, `<id>:cron:<expr>`): a minute field other than one
   value (`*`, `*/15`, `0,30`, `0-5`) fires more than once an hour, and each trigger that touches
   Postgres wakes the Neon compute. Author `"17 * * * *"` — a fixed minute, not `:00` or the kit's

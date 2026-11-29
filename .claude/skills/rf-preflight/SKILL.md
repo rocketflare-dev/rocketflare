@@ -77,6 +77,11 @@ hint are authoritative; the table below adds what each fix *does*.
 | `plugin check`: `<id>: …*.rej — an upgrade left work behind` | a `pnpm plugin upgrade` rejected hunks (exit 4) | resolve each `.rej` by hand and delete it, then re-run `pnpm plugin upgrade <id> --apply` — the version stamp is deliberately withheld until it is clean |
 | `plugin check`: `the surface says X, … says Y` | the recorded version and the installed manifest disagree | usually a half-finished upgrade — same fix as the row above |
 | `plugin check`: a `requires` line | the kit or another plugin moved out from under it | `pnpm plugin upgrade <id>` for a newer release of it, or stay on the kit version it supports (`/rf-upgrade` explains exit 6) |
+| `plugin check`: `<id>:manifest:coreEdits` — `declares coreEdits, which this kit refuses` | the installed release still edits kit files; this kit reads a plugin's dev wiring from its `dev` block instead | `pnpm plugin upgrade <id>` to a release with a `dev` block — the upgrade removes the lines the old release wrote |
+
+**Installed plugins add rows of their own.** Before matching a failure, read
+`apps/web/src/plugins/*/preflight.md` — each is rows of this same table for one installed plugin
+(no header) — and match against them too.
 
 ## 3. Rules
 

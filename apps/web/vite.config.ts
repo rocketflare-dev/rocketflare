@@ -6,6 +6,7 @@ import type { HttpProxy, Plugin } from 'vite'
 import { defineConfig } from 'vite'
 import { devAllowedHosts, devPorts } from '../../scripts/lib/dev-ports.mjs'
 import { applyPageIdentity, pageIdentity } from '../../scripts/lib/page-identity.mjs'
+import { devAliases, readPluginDevs, viteDevProxy } from '../../scripts/lib/plugin-dev.mjs'
 
 /** Fills `index.html`'s `<title>` and description from `[vars]` in `wrangler.toml` (CONCEPTS §7). */
 function pageIdentityPlugin(): Plugin {
@@ -47,6 +48,10 @@ const proxyTo = (target = API, extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 
+// What each installed plugin's manifest declares in its `dev` block (scripts/lib/plugin-dev.mjs):
+// a plugin never edits this file.
+const plugins = readPluginDevs({ webDir: import.meta.dirname })
+
 export default defineConfig({
   plugins: [react(), pageIdentityPlugin()],
   root: 'src/ui',
@@ -82,9 +87,9 @@ export default defineConfig({
         )
       },
     },
-    // Everything the Worker serves in production is proxied to `wrangler dev` here.
-    // An installed plugin's own prefixes land here as `coreEdits` its manifest declares — `pnpm
-    // plugin add` writes them and `remove` reverts them. The analytics plugin's is `/cubejs-api`.
+    // Everything the Worker serves in production is proxied to `wrangler dev` here. An installed
+    // plugin's prefixes (its `apiPrefixes` and `dev.proxy`) follow the kit's, and the `*.localhost`
+    // site-host catch-all a `dev.siteHosts` plugin asks for comes last of all.
     proxy: {
       '/api': proxyTo(),
       '/auth': proxyTo(),
@@ -95,16 +100,16 @@ export default defineConfig({
       '/mcp': proxyTo(),
       '/oauth': proxyTo(),
       '^/\\.well-known/(oauth-|openid-configuration)': proxyTo(),
+      ...viteDevProxy(plugins, { proxyTo, api: API }),
     },
   },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
-      // An installed plugin may need an alias of its own: a `coreEdits` entry in its manifest,
-      // which `pnpm plugin add` writes here and `remove` reverts. The analytics plugin
-      // needs two: `'@nivo/heatmap'` pointed at its own stub (drizzle-cube's heat-map chunk names
-      // that OPTIONAL peer, and Rolldown fails the build without the package), and `'recharts'`
-      // added to `dedupe` below, because drizzle-cube's chart chunks import it.
+      // An installed plugin's `dev.aliases`, each pointed at a file inside the plugin (the
+      // analytics plugin's `@nivo/heatmap` stub: drizzle-cube's heat-map chunk names that OPTIONAL
+      // peer, and Rolldown fails the build without the package).
+      ...devAliases(plugins, { webDir: import.meta.dirname }),
     },
     dedupe: ['react', 'react-dom'],
   },

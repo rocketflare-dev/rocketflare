@@ -15,7 +15,12 @@
 // Neither .dev.vars nor the tomls are touched; a plain `pnpm dev` still uses http://localhost:3000.
 // `--var` beats `.dev.vars`; why the flag carries no `--` is in lib/tunnel-dev.mjs.
 import { spawn } from 'node:child_process'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { devProcesses, readPluginDevs } from '../../../scripts/lib/plugin-dev.mjs'
 import { tunnelChildren } from './lib/tunnel-dev.mjs'
+
+const WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 main()
 
@@ -30,8 +35,9 @@ function main() {
 
   console.log(`[tunnel-dev] APP_URL → ${publicUrl}`)
 
-  const children = tunnelChildren(publicUrl).map(([cmd, args]) =>
-    spawn(cmd, args, { stdio: 'inherit', env: process.env })
+  const processes = devProcesses(readPluginDevs({ webDir: WEB_DIR }), 'dev')
+  const children = tunnelChildren(publicUrl, processes).map(([cmd, args]) =>
+    spawn(cmd, args, { stdio: 'inherit', env: process.env, cwd: WEB_DIR })
   )
 
   let exiting = false

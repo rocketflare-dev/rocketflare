@@ -648,9 +648,10 @@ describe('pnpm plugin, with skills, end to end', () => {
     })
   })
 
-  // A plugin's old core edit that the kit later adopted: reverting the edit must not take the
-  // kit's own line with it (a copy's dev server once lost its `/mcp` proxy this way).
-  describe('core edits the kit owns', () => {
+  // `coreEdits` is refused since 0.50; a host can still hold the lines an OLDER release wrote.
+  // `upgrade` and `remove` take them out from that release's manifest — but never the kit's own
+  // copy of a line (a copy's dev server once lost its `/mcp` proxy this way).
+  describe('core edits an older release wrote', () => {
     const vite = (extra?: string) =>
       [
         'export default {',
@@ -666,14 +667,16 @@ describe('pnpm plugin, with skills, end to end', () => {
     const edit = (lines: string[]) => ({
       coreEdits: [{ file: 'apps/web/vite.config.ts', after: "'/ws': proxyTo(", lines }],
     })
+    // How a host on an older kit got the lines: the legacy apply, for this plugin only.
+    const legacy = { ...process.env, ROCKETFLARE_LEGACY_CORE_EDITS: 'orders' }
 
-    function installed(lines: string[], hostVite = vite()) {
+    function installed(manifest: Record<string, unknown>, hostVite = vite()) {
       const host = makeHost()
       write(host, 'apps/web/vite.config.ts', hostVite)
       git(host, ['add', '-A'])
       git(host, ['commit', '-qm', 'vite'])
-      const plugin = makePlugin({ skills: [], files: {}, manifest: edit(lines) })
-      const added = run(host, ['add', plugin, '--local', '--apply', '--allow-dirty'])
+      const plugin = makePlugin({ skills: [], files: {}, manifest })
+      const added = run(host, ['add', plugin, '--local', '--apply', '--allow-dirty'], legacy)
       expect(added.status, added.out).toBe(0)
       git(host, ['add', '-A'])
       git(host, ['commit', '-qm', 'installed'])
@@ -683,27 +686,98 @@ describe('pnpm plugin, with skills, end to end', () => {
     const readVite = (host: string) =>
       readFileSync(path.join(host, 'apps/web/vite.config.ts'), 'utf8')
 
-    it('upgrade keeps a reserved proxy line the release stopped declaring', () => {
-      const { host, plugin } = installed(["'/orders-api': proxyTo(),", "'/mcp': proxyTo(),"])
-      expect(count(readVite(host), "'/mcp'")).toBe(1)
-      writePluginVersion(plugin, {
-        version: '1.1.0',
+    it('add refuses a manifest declaring coreEdits, naming the dev block', () => {
+      const host = makeHost()
+      write(host, 'apps/web/vite.config.ts', vite())
+      const plugin = makePlugin({
         skills: [],
         files: {},
         manifest: edit(["'/orders-api': proxyTo(),"]),
       })
+      const added = run(host, ['add', plugin, '--local', '--apply', '--allow-dirty'])
+      expect(added.status, added.out).toBe(6)
+      expect(added.out).toMatch(/coreEdits: declares coreEdits, which this kit refuses/)
+      expect(added.out).toContain('"dev" block')
+      expect(readVite(host)).toBe(vite())
+      expect(existsSync(path.join(host, 'apps/web/src/plugins/orders'))).toBe(false)
+    })
+
+    it('upgrade refuses a release that still declares coreEdits, before writing', () => {
+      const { host, plugin } = installed(edit(["'/orders-api': proxyTo(),"]))
+      const before = readVite(host)
+      writePluginVersion(plugin, {
+        version: '1.1.0',
+        skills: [],
+        files: {},
+        manifest: edit(["'/orders-api': proxyTo(),", "'/orders-two': proxyTo(),"]),
+      })
+      const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply'])
+      expect(up.status, up.out).not.toBe(0)
+      expect(up.out).toContain('coreEdits')
+      expect(readVite(host)).toBe(before)
+    })
+
+    it("upgrade to a dev-block release leaves the kit's real vite.config.ts as the kit wrote it", () => {
+      // The analytics case: an old release declared `/cubejs-api`, a stale `/mcp` (which the kit
+      // now carries itself, under its own comment) and the `@nivo/heatmap` alias.
+      // The committed copy: kit CI's `plugins` job has a plugin installed in the working tree.
+      const kitVite = execFileSync('git', ['show', 'HEAD:apps/web/vite.config.ts'], {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+      })
+      const old = {
+        apiPrefixes: ['/orders-api'],
+        coreEdits: [
+          {
+            file: 'apps/web/vite.config.ts',
+            after: "'/ws': proxyTo(",
+            lines: ["'/orders-api': proxyTo(),", "'/mcp': proxyTo(),"],
+          },
+          {
+            file: 'apps/web/vite.config.ts',
+            after: "'@': path.resolve(",
+            lines: [
+              "'@nivo/heatmap': path.resolve(import.meta.dirname, './src/plugins/orders/ui/lib/nivo-heatmap.tsx'),",
+            ],
+          },
+        ],
+      }
+      // Written on a kit without `/mcp`, which a later kit:upgrade added: two identical lines,
+      // the plugin's straight after `'/ws'`, the kit's under its comment.
+      const stale = kitVite
+        .replace(
+          /^(\s*)('\/ws': proxyTo\(.*\n)/m,
+          "$1$2$1'/mcp': proxyTo(),\n$1'/orders-api': proxyTo(),\n"
+        )
+        .replace(/^(\s*)('@': path\.resolve\(.*\n)/m, `$1$2$1${old.coreEdits[1]?.lines[0]}\n`)
+      expect(stale).not.toBe(kitVite)
+      const { host, plugin } = installed(old, stale)
+      const written = readVite(host)
+      expect(written).toBe(stale)
+      expect(count(written, "'/mcp': proxyTo(),")).toBe(2)
+      expect(written).toContain("'@nivo/heatmap'")
+
+      writePluginVersion(plugin, {
+        version: '1.1.0',
+        skills: [],
+        files: {},
+        manifest: {
+          apiPrefixes: ['/orders-api'],
+          dev: { aliases: { '@nivo/heatmap': 'ui/lib/nivo-heatmap.tsx' } },
+        },
+      })
       const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply'])
       expect(up.status, up.out).toBe(0)
-      expect(count(readVite(host), "'/mcp': proxyTo(),")).toBe(1)
-      expect(readVite(host)).toContain("'/orders-api': proxyTo(),")
+      expect(readVite(host)).toBe(kitVite)
       expect(up.out).toContain('kept (the kit or another plugin owns it): apps/web/vite.config.ts')
+      expect(run(host, ['check']).out).not.toContain('coreEdits')
     })
 
     it("upgrade and remove keep a line the kit's own release carries, read from the kit mirror", () => {
       // The host's kit release (`.rocketflare.json` kit.version) ships `/reports` itself.
       const kitVite = vite("    '/reports': proxyTo(),")
       const { host, plugin } = installed(
-        ["'/orders-api': proxyTo(),", "'/reports': proxyTo(),"],
+        edit(["'/orders-api': proxyTo(),", "'/reports': proxyTo(),"]),
         kitVite
       )
       const kitSrc = mkdtempSync(path.join(tmpdir(), 'rf-kit-src-'))
@@ -720,11 +794,11 @@ describe('pnpm plugin, with skills, end to end', () => {
         version: '1.1.0',
         skills: [],
         files: {},
-        manifest: edit(["'/orders-api': proxyTo(),"]),
+        manifest: { dev: { proxy: ['/orders-api'] } },
       })
       const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply'])
       expect(up.status, up.out).toBe(0)
-      expect(count(readVite(host), "'/reports': proxyTo(),")).toBe(1)
+      expect(readVite(host)).toBe(kitVite)
       git(host, ['add', '-A'])
       git(host, ['commit', '-qm', 'upgraded'])
 
@@ -734,7 +808,12 @@ describe('pnpm plugin, with skills, end to end', () => {
     })
 
     it('remove keeps a reserved proxy line and reverts the rest', () => {
-      const { host } = installed(["'/orders-api': proxyTo(),", "'/mcp': proxyTo(),"])
+      const stale = vite().replace(
+        "    '/ws': proxyTo(),\n",
+        "    '/ws': proxyTo(),\n    '/orders-api': proxyTo(),\n    '/mcp': proxyTo(),\n"
+      )
+      const { host } = installed(edit(["'/orders-api': proxyTo(),", "'/mcp': proxyTo(),"]), stale)
+      expect(count(readVite(host), "'/mcp'")).toBe(2)
       const gone = run(host, ['remove', 'orders', '--apply'])
       expect(gone.status, gone.out).toBe(0)
       expect(readVite(host)).toBe(vite())

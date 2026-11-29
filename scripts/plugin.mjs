@@ -107,6 +107,7 @@ import {
   isolationEvidence,
   isVendored,
   jsonKeyLine,
+  legacyCoreEditIds,
   licenceTerms,
   manifestCrons,
   manifestPathProblems,
@@ -994,6 +995,13 @@ function cmdAdd(args, host) {
   // clash is often the intended change) and is surfaced as a HUMAN step, which is where the
   // taxonomy makes a decision unmissable.
   problems.push(...imagesBindingProblems(m, installedManifests(host)))
+  // A plugin never edits a kit file: `coreEdits` is refused by name, before anything is copied, and
+  // a malformed `dev` block with it — the rest of the manifest is `plugin check`'s, at the end.
+  for (const p of pluginManifestProblems(m)) {
+    if (p.field === 'coreEdits' || p.field === 'dev' || p.field.startsWith('dev.')) {
+      problems.push(`${p.field}: ${p.problem} — ${p.fix}`)
+    }
+  }
   // The app's own domains share every namespace with plugins: an id or a table a domain already
   // holds is refused here, before anything is copied (docs/CONCEPTS.md §17).
   for (const f of incomingPluginFindings(REPO_ROOT, m, { kitManifest: host.manifest })) {
@@ -1077,7 +1085,10 @@ function cmdAdd(args, host) {
   // Core files the plugin declared but may not edit itself. The host writes them, exactly as
   // `provision cloudflare` writes a declared binding — printing them as a "by hand" step left
   // `pnpm build` broken for anyone who did not read the plan, `plugin-ci.yml` included.
-  const coreEdits = coreEditsByFile(m)
+  // A plugin's dev wiring is its manifest's `dev` block, read by the kit at start-up: nothing to
+  // write. Only a plugin `ROCKETFLARE_LEGACY_CORE_EDITS` names (the kit CI's pinned canary, until
+  // it is re-released) still has `coreEdits` written — every other one was refused above.
+  const coreEdits = legacyCoreEditIds().includes(m.id) ? coreEditsByFile(m) : new Map()
   for (const [file, edits] of coreEdits) {
     const before = readFileSync(abs(file), 'utf8')
     for (const p of partialCoreEdits(before, edits)) warn(`warning: ${p}`)
@@ -1829,7 +1840,11 @@ function cmdUpgrade(args, host) {
   const coreEditFiles = []
   const coreEditKept = []
   if (targetManifest) {
-    const wanted = coreEditsByFile(targetManifest)
+    // The new release declares none (`coreEdits` is refused above), so every line the INSTALLED
+    // release wrote is reverted here, from its own manifest — a host moving to a release with a
+    // `dev` block ends up with the kit's files as the kit wrote them. Only a plugin
+    // `ROCKETFLARE_LEGACY_CORE_EDITS` names still has its edits re-applied (`add` says why).
+    const wanted = legacyCoreEditIds().includes(id) ? coreEditsByFile(targetManifest) : new Map()
     // An edit the new release no longer declares is REVERTED, or the host keeps a line pointing at
     // something the plugin has stopped shipping.
     for (const [file, edits] of coreEditsByFile(installedManifest)) {

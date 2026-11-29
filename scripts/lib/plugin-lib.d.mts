@@ -462,8 +462,13 @@ export function jsonKeyLine(source: string, keyPath: string): number | null
 
 /** Everything wrong with a manifest, each naming the FIELD and its legal values. */
 export function pluginManifestProblems(
-  manifest: unknown
+  manifest: unknown,
+  options?: { legacyCoreEdits?: string[] }
 ): Array<{ field: string; problem: string; fix: string }>
+/** TEMPORARY: plugin ids whose `coreEdits` are still accepted (`ROCKETFLARE_LEGACY_CORE_EDITS`). */
+export function legacyCoreEditIds(env?: Record<string, string | undefined>): string[]
+/** The dev wiring a manifest declares, as plan lines. */
+export function devPlanLines(manifest: unknown): string[]
 
 /**
  * The value names a `worker-exports.ts` exports. `opaque` when it carries an `export *`, whose

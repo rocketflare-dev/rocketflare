@@ -49,5 +49,7 @@ promised to keep.
 - **`hostFiles`** — `[{ "path", "from" }]`, a file or a directory seeded into `docs/<id>/`,
   `apps/web/public/<id>/` or `apps/web/src/host/<id>/` only where absent. Never touched by
   upgrade, left in place by remove.
-- **`coreEdits`** and **`appOwned`** — anchored lines in a core file, and paths inside the
-  plugin's own roots that the developer owns (`apps/web/src/plugins/CLAUDE.md`).
+- **`dev`** and **`appOwned`** — the dev wiring the kit reads from the manifest (proxy
+  prefixes, aliases, site hosts, dev and build processes; `docs/CONCEPTS.md` §16; `coreEdits` is
+  refused), and paths inside the plugin's own roots that the developer owns
+  (`apps/web/src/plugins/CLAUDE.md`).

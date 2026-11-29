@@ -9,7 +9,7 @@ paths:
 
 React 19 + Vite, DaisyUI 5 on Tailwind v4, React Router 7, TanStack Query 5; served as Workers
 Static Assets (SPA fallback). Dev: Vite :3000 proxies `/api`, `/auth`, `/ws` (+ each installed
-plugin's prefixes, written by `pnpm plugin add` from its `coreEdits`) to `wrangler dev` :3001;
+plugin's prefixes and aliases, read from its manifest's `dev` block by `scripts/lib/plugin-dev.mjs`) to `wrangler dev` :3001;
 `DEV_UI_PORT` / `DEV_API_PORT` / `DEV_ALLOWED_HOSTS` (`scripts/lib/dev-ports.mjs`). Map,
 providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
 

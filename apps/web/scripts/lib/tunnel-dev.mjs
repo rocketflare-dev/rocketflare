@@ -5,10 +5,19 @@
 // then reads `--var` as a positional argument and drops it, so the Worker would keep
 // `.dev.vars`'s localhost URL and advertise it in every redirect and discovery document.
 
-/** `[command, args]` for the API and the UI, with the Worker's `APP_URL` set to `publicUrl`. */
-export function tunnelChildren(publicUrl) {
+//
+// Each installed plugin's `dev.processes` run beside them (`processes`, from
+// `devProcesses(readPluginDevs(...), 'dev')` in scripts/lib/plugin-dev.mjs), through `pnpm exec`
+// so the bin resolves from apps/web/node_modules/.bin, as dev-server.mjs launches it.
+
+/**
+ * `[command, args]` for the API, the UI and every plugin dev process, with the Worker's `APP_URL`
+ * set to `publicUrl`.
+ */
+export function tunnelChildren(publicUrl, processes = []) {
   return [
     ['pnpm', ['dev:api', '--var', `APP_URL:${publicUrl}`]],
     ['pnpm', ['dev:ui']],
+    ...processes.map(p => ['pnpm', ['exec', p.bin, ...p.args]]),
   ]
 }

@@ -13,9 +13,8 @@
  * install plan PRINTED "export { ApprovalsHub } from its plugin in apps/web/src/worker.ts". A
  * printed instruction is not a mechanism: an unattended install (`plugin-ci.yml` applies nothing it
  * reads) left a tree that deployed without the class and answered every request that reached it
- * with a binding error — the same failure `coreEdits` was introduced to remove, one file along.
- * `coreEdits` is not the fix either: using it here would have every class-shipping plugin mutating
- * `worker.ts`, which is precisely what a barrel exists to prevent.
+ * with a binding error. Editing `worker.ts` is not the fix either: every class-shipping plugin
+ * would then mutate it, which is precisely what a barrel exists to prevent.
  *
  * A plugin's half is `src/plugins/<id>/worker-exports.ts`, a file whose only job is to re-export
  * its classes; its PRESENCE is what makes `plugin add` write the line, exactly as every other
