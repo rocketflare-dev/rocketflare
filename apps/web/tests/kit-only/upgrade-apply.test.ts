@@ -10,7 +10,9 @@
  *   - `--apply` stages what it wrote, so the gate's `git ls-files` scanners see the new files;
  *   - a file the copy generates from its own source (the unit doors) is regenerated after the
  *     apply — the kit's copy names the kit's example domains — or, when its generator cannot run
- *     yet, the gate's Verify line names the command.
+ *     yet, the gate's Verify line names the command;
+ *   - a generated file whose kit patch does not fit the copy's own version (the plugin API doc) is
+ *     no reject: its generator writes the copy's version instead.
  * Real git, local repositories only.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -39,6 +41,12 @@ const PLUGIN_ADDED = `${PLUGIN_DIR}/tests/api/mcp.test.ts`
 const DOORS_SCRIPT = 'scripts/unit-doors.mjs'
 const DOORS_FILE = 'apps/web/src/units/public-functions.json'
 const APP_DOMAIN = 'apps/web/src/billing/public.ts'
+const API_DOC_SCRIPT = 'scripts/plugin-api-doc.mjs'
+const API_DOC = 'docs/plugin-api.md'
+/** A stand-in for the API-doc generator: writes the doc from the tree it runs in. */
+const API_DOC_STUB = `import { writeFileSync } from 'node:fs'
+writeFileSync('${API_DOC}', '# Plugin API\\n- generated from this tree\\n')
+`
 /**
  * A stand-in for the generator: lists the domains with a `public.ts`, from the tree it runs in.
  * It fails while `.no-deps` exists, as the real one does before `pnpm install` brings its parser.
@@ -132,6 +140,8 @@ function makeApp(name: string) {
   writeAt(app, `${PLUGIN_DIR}/plugin.json`, '{ "id": "example-feature" }\n')
   writeAt(app, PLUGIN_FILE, "import { x } from '@acme/shared/plugins'\nexport const v = 1\n")
   writeAt(app, APP_DOMAIN, 'export {}\n')
+  writeAt(app, API_DOC_SCRIPT, API_DOC_STUB)
+  writeAt(app, API_DOC, '# Plugin API\n- the app logo, its own words\n')
   writeAt(app, 'docs/upgrades/0.1.0.md', note('0.1.0', 'null'))
   writeAt(app, '.gitignore', '.upgrade/\n')
   git(app, ['init', '-q', '-b', 'main'])
@@ -166,6 +176,8 @@ beforeAll(() => {
   writeAt(kit, DELETED, '// a test of behaviour the kit removed\n')
   writeAt(kit, `${PLUGIN_DIR}/plugin.json`, '{ "id": "example-feature" }\n')
   writeAt(kit, PLUGIN_FILE, "import { x } from '@rocketflare/shared/plugins'\nexport const v = 1\n")
+  writeAt(kit, API_DOC_SCRIPT, API_DOC_STUB)
+  writeAt(kit, API_DOC, '# Plugin API\n- the kit logo, a rocket\n')
   writeAt(kit, 'docs/upgrades/0.1.0.md', note('0.1.0', 'null'))
   git(kit, ['add', '-A'])
   git(kit, ['commit', '-q', '-m', '0.1.0'])
@@ -178,6 +190,7 @@ beforeAll(() => {
   writeAt(kit, PLUGIN_ADDED, "import '@rocketflare/shared/plugins'\n")
   writeAt(kit, DOORS_SCRIPT, DOORS_STUB)
   writeAt(kit, DOORS_FILE, '{"units":["example-hr"]}\n')
+  writeAt(kit, API_DOC, '# Plugin API\n- the kit logo, a rocket with a cloud\n')
   writeAt(kit, 'docs/upgrades/0.2.0.md', note('0.2.0', '0.1.0'))
   git(kit, ['add', '-A'])
   git(kit, ['commit', '-q', '-m', '0.2.0'])
@@ -244,6 +257,15 @@ describe('upgrade.mjs --apply --apply-deletes', () => {
     expect(r.stdout).toContain(`regenerated ${DOORS_FILE}`)
     expect(git(app, ['diff', '--cached', '--name-only'])).toContain(DOORS_FILE)
     expect(r.stdout).toContain('  pnpm install && pnpm gate')
+  })
+
+  it('leaves a generated file whose patch does not fit to its generator, not a reject', () => {
+    expect(existsSync(path.join(app, `${API_DOC}.rej`))).toBe(false)
+    expect(readFileSync(path.join(app, API_DOC), 'utf8')).toBe(
+      '# Plugin API\n- generated from this tree\n'
+    )
+    expect(r.stdout).toContain(`regenerated ${API_DOC}`)
+    expect(git(app, ['diff', '--cached', '--name-only'])).toContain(API_DOC)
   })
 })
 

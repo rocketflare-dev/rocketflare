@@ -196,6 +196,9 @@ const PLUGIN = 'apps/web/src/plugins/example-feature'
 const PLUGIN_INDEX = `${PLUGIN}/index.ts`
 const PLUGIN_ADDED = `${PLUGIN}/tests/config/example-tools.test.ts`
 const PLUGIN_GONE = `${PLUGIN}/legacy.ts`
+// Added at 0.2.0 (which the copy's old upgrader skipped) and changed again at 0.3.0: in the hop's own
+// diff as `modified`, of a file the copy never had.
+const PLUGIN_ADDED_CHANGED = `${PLUGIN}/agents/note-stats.ts`
 const SITE_FILE = 'apps/web/src/api/catalogue.ts'
 const LONG_FILE = 'apps/web/src/api/long-imports.ts'
 const TOKENS = 'apps/web/src/shared/theme-tokens.css'
@@ -221,8 +224,8 @@ function commitTag(dir: string, tag: string) {
 }
 
 /**
- * 0.1.0 → 0.2.0 renames the plugin's deprecated member, adds a plugin test and deletes a plugin
- * file; 0.3.0 changes the plugin again, restyles the look and adds a file with a long import.
+ * 0.1.0 → 0.2.0 renames the plugin's deprecated member, adds a plugin test and an agent and deletes
+ * a plugin file; 0.3.0 changes the plugin and that agent again, restyles the look and adds a file with a long import.
  * The catalogue link never changes.
  */
 function makeKit(dir: string, extra: Record<string, string> = {}) {
@@ -238,10 +241,12 @@ function makeKit(dir: string, extra: Record<string, string> = {}) {
   commitTag(dir, '0.1.0')
   writeAt(dir, PLUGIN_INDEX, pluginIndex('tools', 1))
   writeAt(dir, PLUGIN_ADDED, "import { tools } from '../../index'\nexport const t = tools\n")
+  writeAt(dir, PLUGIN_ADDED_CHANGED, 'export const noteStats = 1\n')
   rmSync(path.join(dir, PLUGIN_GONE))
   writeAt(dir, 'docs/upgrades/0.2.0.md', note('0.2.0', '0.1.0'))
   commitTag(dir, '0.2.0')
   writeAt(dir, PLUGIN_INDEX, pluginIndex('tools', 3))
+  writeAt(dir, PLUGIN_ADDED_CHANGED, 'export const noteStats = 3\n')
   writeAt(dir, TOKENS, themeTokens('oklch(55% 0.12 35)'))
   writeAt(dir, LONG_FILE, LONG)
   writeAt(dir, 'docs/upgrades/0.3.0.md', note('0.3.0', '0.2.0'))
@@ -345,6 +350,11 @@ describe('an upgrade after an older upgrader', () => {
     expect(fileOf(app, PLUGIN_INDEX)).toMatchObject({ class: 'modified', base: '0.1.0' })
     expect(fileOf(app, PLUGIN_ADDED)).toMatchObject({ class: 'added' })
     expect(fileOf(app, PLUGIN_GONE)).toMatchObject({ class: 'deleted' })
+  })
+
+  it('adds a plugin file the copy never had, even when this hop changes it again', () => {
+    expect(fileOf(app, PLUGIN_ADDED_CHANGED)).toMatchObject({ class: 'added' })
+    expect(read(app, PLUGIN_ADDED_CHANGED)).toBe('export const noteStats = 3\n')
   })
 
   it("brings the vendored plugin to the target's version", () => {

@@ -186,3 +186,96 @@ export function generatedColumnOrderIssues(sql: string): GeneratedColumnOrderIss
   })
   return issues
 }
+
+/** The part of a drizzle-kit snapshot (`migrations/meta/NNNN_snapshot.json`) this check reads. */
+export interface SnapshotIndexes {
+  tables?: Record<
+    string,
+    {
+      name?: string
+      indexes?: Record<
+        string,
+        {
+          name: string
+          columns: { expression: string; isExpression?: boolean; asc?: boolean; nulls?: string }[]
+          isUnique?: boolean
+          method?: string
+        }
+      >
+    }
+  >
+}
+
+export interface DroppedIndexIssue {
+  table: string
+  column: string
+  index: string
+  /** 1-based statement number of the DROP COLUMN in the file. */
+  droppedAt: number
+  /** The statement that puts the index back, as drizzle-kit would have written it. */
+  recreate: string
+}
+
+const DROP_COLUMN_RE =
+  /^\s*ALTER TABLE\s+(?:"[^"]+"\.)?"([^"]+)"\s+DROP COLUMN\s+(?:IF EXISTS\s+)?"([^"]+)"/i
+
+/** `"col"` with drizzle-kit's ordering suffix: `DESC`, and NULLS only where it is not the default. */
+function indexColumn(c: {
+  expression: string
+  isExpression?: boolean
+  asc?: boolean
+  nulls?: string
+}) {
+  const expr = c.isExpression ? c.expression : `"${c.expression}"`
+  const desc = c.asc === false
+  const nulls = c.nulls ? c.nulls.toLowerCase() : desc ? 'first' : 'last'
+  const defaultNulls = desc ? 'first' : 'last'
+  return `${expr}${desc ? ' DESC' : ''}${nulls !== defaultNulls || desc ? ` NULLS ${nulls.toUpperCase()}` : ''}`
+}
+
+/**
+ * An index the migration silently loses. Dropping a column drops every index on it; when the same
+ * generate run re-adds the column (a generated column whose expression changed is DROP + ADD), the
+ * snapshot still lists the index, so drizzle-kit never writes its CREATE INDEX and the database ends
+ * up without it — with no error anywhere. `snapshot` is the one written for this migration (its
+ * state AFTER it); `laterSql` is every migration after it, where a later fix may already re-create it.
+ */
+export function droppedIndexIssues(
+  sql: string,
+  snapshot: SnapshotIndexes,
+  laterSql = ''
+): DroppedIndexIssue[] {
+  const statements = sql.split(/-->\s*statement-breakpoint/)
+  const created = (name: string) =>
+    new RegExp(
+      `CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(?:CONCURRENTLY\\s+)?(?:IF NOT EXISTS\\s+)?"${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`,
+      'i'
+    ).test(`${sql}\n${laterSql}`)
+  const issues: DroppedIndexIssue[] = []
+  statements.forEach((statement, i) => {
+    const m = DROP_COLUMN_RE.exec(statement)
+    if (!m) return
+    const [, table = '', column = ''] = m
+    const entry = Object.entries(snapshot.tables ?? {}).find(
+      ([key, t]) => (t.name ?? key.replace(/^[^.]+\./, '')) === table
+    )?.[1]
+    for (const index of Object.values(entry?.indexes ?? {})) {
+      const onColumn = index.columns.some(c =>
+        c.isExpression
+          ? new RegExp(`(^|[^A-Za-z0-9_])"?${column}"?(?![A-Za-z0-9_])`).test(c.expression)
+          : c.expression === column
+      )
+      if (!onColumn || created(index.name)) continue
+      issues.push({
+        table,
+        column,
+        index: index.name,
+        droppedAt: i + 1,
+        recreate:
+          `CREATE ${index.isUnique ? 'UNIQUE ' : ''}INDEX "${index.name}" ON "${table}" ` +
+          `USING ${index.method ?? 'btree'} (${index.columns.map(indexColumn).join(',')});`,
+      })
+    }
+  })
+  return issues
+}

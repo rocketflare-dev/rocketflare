@@ -16,14 +16,16 @@
  */
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import postgres from 'postgres'
 import { APP_ROLE } from '../src/db/schema/rls'
 import {
   describeMigrationFailure,
+  droppedIndexIssues,
   generatedColumnOrderIssues,
   newMigrationFiles,
+  type SnapshotIndexes,
   scratchCheckRefusal,
   scratchDatabaseName,
   withDatabase,
@@ -85,14 +87,36 @@ async function scratchCheck(added: string[]): Promise<number> {
   }
 }
 
+/** The snapshot drizzle-kit wrote with `NNNN_*.sql` (`meta/NNNN_snapshot.json`), or null. */
+function snapshotOf(file: string): SnapshotIndexes | null {
+  const p = path.join(MIGRATIONS, 'meta', `${file.slice(0, 4)}_snapshot.json`)
+  return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as SnapshotIndexes) : null
+}
+
 /**
  * The static half, before any database: a generated column reading a column the same migration
- * adds further down (Postgres: 42703). Runs where the scratch check is skipped, too.
+ * adds further down (Postgres: 42703), and an index a DROP COLUMN takes with it that nothing puts
+ * back (no error at all — the index is just gone). Runs where the scratch check is skipped, too.
  */
 function orderCheck(files: readonly string[]): number {
   let failed = 0
+  const all = listMigrations()
   for (const file of files) {
     const sql = readFileSync(path.join(MIGRATIONS, file), 'utf8')
+    const later = all
+      .filter(f => f > file)
+      .map(f => readFileSync(path.join(MIGRATIONS, f), 'utf8'))
+      .join('\n')
+    const snapshot = snapshotOf(file)
+    for (const issue of snapshot ? droppedIndexIssues(sql, snapshot, later) : []) {
+      failed++
+      console.error(
+        `✖ migrations/${file}: statement ${issue.droppedAt} drops "${issue.table}"."${issue.column}", ` +
+          `which drops the index "${issue.index}" with it, and drizzle-kit does not write it again ` +
+          `(its snapshot still lists it). Add after the column is back:\n    ${issue.recreate}\n` +
+          '  then run `pnpm db:generate --check`.'
+      )
+    }
     for (const issue of generatedColumnOrderIssues(sql)) {
       failed++
       console.error(
