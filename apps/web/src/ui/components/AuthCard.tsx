@@ -5,7 +5,8 @@
  * `split` (the sign-in page): the form on the left on a panel-white ground, and on the right a
  * tinted panel in the rail's tones — the drawing from `LoginArt` alone, or the app's name and tagline
  * when the deployment's `LOGIN_PANEL_ART` is `type` (`useAppInfo`). Below `lg` the panel folds away
- * and the form takes the screen.
+ * and the form takes the screen; with `none` there is no panel at any width, the form alone,
+ * centred.
  */
 import { ShieldCheckIcon } from '@heroicons/react/24/outline'
 import type { ReactNode } from 'react'
@@ -26,10 +27,13 @@ interface AuthCardProps {
 }
 
 export function AuthCard({ children, width = 'md', footer, split = false }: AuthCardProps) {
-  const { name } = useAppInfo()
+  const { name, loginPanelArt } = useAppInfo()
   if (split) {
+    const panel = loginPanelArt !== 'none'
     return (
-      <div className="min-h-dvh grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] bg-[color:var(--surface-panel)]">
+      <div
+        className={`min-h-dvh grid bg-[color:var(--surface-panel)] ${panel ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]' : ''}`}
+      >
         <div className="flex min-w-0 flex-col px-6 py-5 sm:px-10">
           <div className="flex h-12 items-center justify-between">
             <span className="flex items-center gap-2.5">
@@ -43,7 +47,7 @@ export function AuthCard({ children, width = 'md', footer, split = false }: Auth
           </div>
           {footer && <div className="pb-2 text-center text-sm text-secondary">{footer}</div>}
         </div>
-        <LoginPanel name={name} />
+        {panel && <LoginPanel name={name} />}
       </div>
     )
   }

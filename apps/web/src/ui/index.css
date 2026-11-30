@@ -80,7 +80,7 @@
         `APP_FAVICON_URL` in [vars]; a configured logo is styled by a `[data-brand-logo]` rule
         in `../shared/theme-tokens.css`: rounding, a ring, a per-theme filter); the login art
         (components/LoginArt.tsx, which takes its colours from the rail and flare tokens) or
-        `LOGIN_PANEL_ART = "type"` in [vars].
+        `LOGIN_PANEL_ART` in [vars]: `"type"` for the name set large, `"none"` for no panel.
    Theme NAMES (`rocketflare-light` / `rocketflare-dark`) appear in index.html, ThemeToggle.tsx and tests — a
    single find/replace if you rename them.
 

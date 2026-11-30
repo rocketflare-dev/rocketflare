@@ -8,6 +8,8 @@ import type { LoginPanelArt } from '@rocketflare/shared/branding'
  * - `art: 'rocket'` — the tonal rocket-and-flare drawing (`components/LoginArt.tsx`), coloured
  *   from the rail and flare tokens, so it follows a new brand until someone replaces it.
  * - `art: 'type'` — the app's name and `tagline` set large on the panel, no picture.
+ * - `art: 'none'` — no panel at all: the form alone, centred. The choice for an app with no
+ *   artwork of its own.
  *
  * `tagline` is the one line under the name on the type-only panel. Write it in the product's own
  * words.

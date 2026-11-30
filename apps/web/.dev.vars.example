@@ -11,7 +11,7 @@ APP_URL=http://localhost:3000
 # Branding, to try a different identity locally (docs/CONCEPTS.md §7). Commented out = the toml's
 # value; a blank `KEY=` line unsets it, which shows the bundled fallback.
 # APP_TAGLINE=
-# LOGIN_PANEL_ART=type
+# LOGIN_PANEL_ART=type   (rocket | type | none)
 # APP_LOGO_URL=/brand/logo.svg
 # APP_FAVICON_URL=/brand/favicon.svg
 # Dev ports (scripts/lib/dev-ports.mjs), for a machine where :3000/:3001 are taken (a Cloudflare

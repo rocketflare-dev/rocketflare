@@ -41,13 +41,15 @@ Give your recommendation and its reason each time, as in `SKILL.md`.
    Find a free equivalent of their face.
 6. **The sign-in image.** The right half of the sign-in page shows a drawing of the kit's rocket
    (`apps/web/src/ui/components/LoginArt.tsx`), coloured from the rail and flare tokens, so it
-   follows their hue on its own. Offer three choices:
+   follows their hue on its own. Offer four choices:
    - keep it in their colours;
    - their own imagery: replace the SVG in `LoginArt.tsx` with theirs, as an inline SVG that takes
      its colours from `currentColor` and the `.login-art*` classes, or an image in
      `apps/web/src/ui/public/`. Only artwork they own; never their logo redrawn by you;
    - no picture: the setting `LOGIN_PANEL_ART = "type"` (`[vars]` in both wrangler tomls) shows
-     the app's name and tagline large.
+     the app's name and tagline large;
+   - no panel: `LOGIN_PANEL_ART = "none"` drops the panel and centres the form alone — the
+     choice for an app with no artwork of its own.
 
    Either way, ask for the tagline: one line in their words, recorded as `app.tagline` in
    `design.json`. The rename writes it into `APP_TAGLINE` in both tomls. The tagline and the panel

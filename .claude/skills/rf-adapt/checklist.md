@@ -139,6 +139,7 @@ Beside them, the sign-in page's right-hand panel:
 - **the image:** `LOGIN_PANEL_ART` — `rocket` is `apps/web/src/ui/components/LoginArt.tsx`, the
   kit's rocket as tonal linework. It takes its colours from the rail and flare tokens, so it
   already wears the new hue, but it is still the kit's picture; `type` shows the name and tagline;
+  `none` drops the panel and centres the form;
 - **the tagline:** `APP_TAGLINE`. The rename set it in both tomls from
   `docs/design/design.json` `app.tagline` when the design has one (the report says which);
   otherwise it is still the kit's neutral line.
@@ -157,8 +158,9 @@ example `brand/logo.svg` and `brand/favicon.svg`) and set `APP_LOGO_URL = "/bran
 logo is shown as one image in both themes, so it must read on a light and a dark ground. For the
 panel, do what `docs/design/06-brand.md` recorded, or ask: keep the rocket in their colours,
 replace the SVG in `LoginArt.tsx` with imagery they own (colours from `currentColor` and the
-`.login-art*` classes, so it follows the theme), or set `LOGIN_PANEL_ART = "type"` for the name
-and tagline alone. Write `APP_TAGLINE` in their words if the rename did not. Locally the same
+`.login-art*` classes, so it follows the theme), set `LOGIN_PANEL_ART = "type"` for the name
+and tagline alone, or `LOGIN_PANEL_ART = "none"` for no panel — the choice for an app with no
+artwork of its own. Write `APP_TAGLINE` in their words if the rename did not. Locally the same
 names go in `apps/web/.dev.vars`.
 
 ## (g) Installed plugins — translated on the way in, and again on the way forward

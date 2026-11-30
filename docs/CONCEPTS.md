@@ -889,10 +889,11 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   development-only), a rail-toned panel on the right that collapses on a narrow screen. The panel
   shows `components/LoginArt.tsx`, the rocket as tonal linework coloured from the rail and flare
   tokens, so it follows a new hue until someone replaces it; `LOGIN_PANEL_ART = "type"` switches to
-  a type-only panel of the app's name and tagline.
+  a type-only panel of the app's name and tagline, and `"none"` drops the panel at every width,
+  leaving the form alone and centred (the choice for an app with no artwork of its own).
 - **Branding is deployment configuration** (`@rocketflare/shared/branding`): the name, the sign-in
   tagline, the panel art and the mark are `[vars]` — `APP_NAME`, `APP_TAGLINE`, `LOGIN_PANEL_ART`
-  (`rocket|type`), `APP_LOGO_URL`, `APP_FAVICON_URL` — read through `loadConfig` and served by the
+  (`rocket|type|none`), `APP_LOGO_URL`, `APP_FAVICON_URL` — read through `loadConfig` and served by the
   public `GET /api/health` (`name`, `tagline`, `loginPanelArt`, `logoUrl`, `faviconUrl`), the request
   the page already makes for the version. One build serves deployments that differ in all five,
   and changing one is a `[vars]` edit and a deploy, never a code edit. An unset var is absent from
