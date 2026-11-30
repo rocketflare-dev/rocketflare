@@ -53,8 +53,12 @@ context. Both use the same slots and namespaces, and one boundary check covers b
 
 **A domain for this app's own concepts and logic; a plugin only for a reusable capability that works
 across domains and across apps.** A second process ("add expense approvals to my app") is another
-domain in the same app, not a plugin and not a new copy; a new copy needs a reason a domain cannot
-meet (`docs/POSITIONING.md`). An app-owned plugin they already have stays a plugin unless they
+domain in the same app, not a plugin and not a new copy. A new customer is a new organisation in
+the app, not a new copy either. A new copy needs a reason neither can meet (`docs/POSITIONING.md`):
+a trust or customer boundary organisations cannot express, a regulatory or data-residency boundary
+(their data must live in another region than this deployment's), a high-risk component that needs
+its own blast radius, or a named platform limit. Those are answered by a second deployment, never
+by a core change to the kit's tenancy. An app-owned plugin they already have stays a plugin unless they
 choose to move it (the adoption recipe in `docs/CONCEPTS.md` §20). Core is still right when the
 change is to the kit's
 OWN tables (`tenants`, `users`, `tenant_users`, `documents`…), to auth or tenancy, or to a

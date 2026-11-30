@@ -85,6 +85,37 @@ export function regexScore(output: string, pattern: RegExp): Score {
   return { score: pass ? 1 : 0, rationale: `${pass ? 'matches' : 'does not match'} ${pattern}` }
 }
 
+/**
+ * Where a piece of work goes, as the placement skills answer it (`docs/POSITIONING.md`): a domain
+ * of this app, a plugin, the kit's core, a new copy of the kit, a new organisation (tenant) in the
+ * app, or a product bought instead of built.
+ */
+export const PLACEMENTS = ['domain', 'plugin', 'core', 'new-copy', 'tenant', 'buy'] as const
+export type Placement = (typeof PLACEMENTS)[number]
+
+/**
+ * The placement an answer ends with: its LAST `Placement: <id>` line (bold or backticks allowed).
+ * Null when there is none, or when that line names something not in `PLACEMENTS` (or two of them).
+ */
+export function parsePlacement(output: string): Placement | null {
+  const lines = [...output.matchAll(/^[\s>*_-]*placement\s*:\s*(.+)$/gim)]
+  const last = lines.at(-1)?.[1]
+  if (!last) return null
+  const value = last
+    .replace(/[*_`.]/g, '')
+    .trim()
+    .toLowerCase()
+  return (PLACEMENTS as readonly string[]).includes(value) ? (value as Placement) : null
+}
+
+export function placementScore(output: string, expected: string): Score {
+  const got = parsePlacement(output)
+  if (got === null) return { score: 0, rationale: 'the answer names no single Placement line' }
+  return got === expected
+    ? { score: 1, rationale: `placed as ${got}` }
+    : { score: 0, rationale: `placed as ${got}, expected ${expected}` }
+}
+
 export function schemaScore(output: unknown, schema: ZodTypeAny): Score {
   const parsed = schema.safeParse(output)
   if (parsed.success) return { score: 1, rationale: 'matches the schema' }

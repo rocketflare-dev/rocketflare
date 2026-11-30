@@ -1,0 +1,51 @@
+{
+  "suite": "skills-how-do-i",
+  "createdAt": "2026-11-30T07:35:38.180Z",
+  "sha": "7583467e",
+  "model": "claude-haiku-5-5",
+  "judgeModel": null,
+  "cases": {
+    "expenses-approval": {
+      "avgScore": 1,
+      "scores": {
+        "Placement": 1,
+        "Rubric": 1
+      }
+    },
+    "leave-requests-new-app": {
+      "avgScore": 1,
+      "scores": {
+        "Placement": 1,
+        "Rubric": 1
+      }
+    },
+    "hubspot-connector-plugin": {
+      "avgScore": 1,
+      "scores": {
+        "Placement": 1,
+        "Rubric": 1
+      }
+    },
+    "new-customer-tenant": {
+      "avgScore": 1,
+      "scores": {
+        "Placement": 1,
+        "Rubric": 1
+      }
+    },
+    "eu-residency-new-copy": {
+      "avgScore": 1,
+      "scores": {
+        "Placement": 1,
+        "Rubric": 1
+      }
+    },
+    "salesforce-buy": {
+      "avgScore": 1,
+      "scores": {
+        "Placement": 1,
+        "Rubric": 1
+      }
+    }
+  }
+}

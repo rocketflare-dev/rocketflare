@@ -27,6 +27,7 @@ import {
   decisionScore,
   expectedToolNames,
   outputText,
+  placementScore,
   type RecordedDecisions,
   regexScore,
   type Score,
@@ -70,6 +71,20 @@ export const ContainsJudge = (): EvalJudge =>
 /** The output matches a regular expression. */
 export const MatchesJudge = (pattern: RegExp, name = 'Matches'): EvalJudge =>
   judge(name, ({ output }) => scored(regexScore(outputText(output), pattern)))
+
+/**
+ * The answer's final `Placement: <id>` line against `expected.output` (one of `PLACEMENTS`) — where
+ * a skill said a piece of work goes. Deterministic: the rubric judge grades the reasoning.
+ */
+export const PlacementJudge = (): EvalJudge =>
+  judge(
+    'Placement',
+    ({ input, output }) =>
+      typeof input.expected.output === 'string'
+        ? scored(placementScore(outputText(output), input.expected.output))
+        : unscored('case has no expected.output placement'),
+    c => typeof c.expected.output === 'string'
+  )
 
 /** The output parses with a zod schema — structured output that the app can actually use. */
 export const SchemaJudge = (schema: ZodTypeAny, name = 'Schema'): EvalJudge =>

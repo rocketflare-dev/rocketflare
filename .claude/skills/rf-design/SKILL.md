@@ -1,6 +1,6 @@
 ---
 name: rf-design
-description: Design an app on the kit with its owner before the first screen — where it is going, the shape questions the kit makes expensive to change later (tenancy, roles and words, AI, money, non-functional needs, licence, integrations and the plugins that already do them), the stages with "Done when", and the style (palette, type, density, tone, shape, the sign-in image). Writes docs/design/, renders it as a local site in their brand, and optionally opens the stages as GitHub issues. Review mode reads an existing spec instead of starting blank
+description: Design an app on the kit with its owner before the first screen — where it is going, the shape questions the kit makes expensive to change later (a new domain of an app they already have or a new app, tenancy, roles and words, AI, money, non-functional needs, licence, integrations and the plugins that already do them), the stages with "Done when", and the style (palette, type, density, tone, shape, the sign-in image). Writes docs/design/, renders it as a local site in their brand, and optionally opens the stages as GitHub issues. Review mode reads an existing spec instead of starting blank
 argument-hint: "[--review <spec path>] [--brand <image|url|pdf>]"
 ---
 
@@ -58,8 +58,9 @@ Sort every topic in `shape.md` into exactly one of three groups. The test is whe
 
 Show them the three groups in a short table, citing sections. Then work through them in this
 order:
-1. **"Chosen, not weighed"**, in `shape.md` order. Tenancy is first there, because a choice with
-   no options priced is where the expensive surprises live.
+1. **"Chosen, not weighed"**, in `shape.md` order. Where the work goes (a domain of an app they
+   already have, or a new app) and then tenancy come first there, because a choice with no options
+   priced is where the expensive surprises live.
 2. **"Open"**, in `shape.md` order.
 3. **"Weighed"**: don't reopen these. Confirm each in one line, and write it into `02-shape.md`
    with the alternatives the document records. If the document names none, write "alternatives:
@@ -97,8 +98,10 @@ Reflect it back as a two-sentence destination and get a yes before going on.
 
 ## 2. Shape
 
-Walk `shape.md` (beside this file) topic by topic, in its order. Tenancy comes first, because the
-others depend on it. Each topic there says:
+Walk `shape.md` (beside this file) topic by topic, in its order. Its first question is where the
+work goes: in an app that already exists, "is this a new domain in the app you already have?"; in
+a fresh app, "which domains does it start with?". Tenancy follows, because the others depend on
+both. The answer and its reason go in `docs/design/boundaries.md`. Each topic in `shape.md` says:
 - why the kit asks;
 - the options;
 - what each one costs on this kit;
@@ -161,6 +164,7 @@ Write these files. Number prefixes set the order of the rendered pages:
 | `docs/design/03-glossary.md` | their words: the term on screen, what it means, the kit's word it replaces, and the code name (unchanged) |
 | `docs/design/04-stages.md` | the stages from §3 |
 | `docs/design/05-fog.md` | each open question: who can answer it, and by which stage |
+| `docs/design/boundaries.md` | one section per domain, from `shape.md` §1 "First: where does this go?": the domain id, the decision and its reason, what it depends on, and the alternatives rejected (a new app, a plugin). Written whenever the design ends at a new copy too, an override included |
 | `docs/design/06-brand.md` | what the style was borrowed from, the palette before and after the contrast nudge, the fonts, and the density, tone, shape and sign-in image chosen. Only if §4 ran |
 | `docs/design/DESIGN.md` | the visual system in one short page, for the agents that build screens later (`.claude/rules/ui.md` sends them here): the hue and what carries it, the fonts, density, radius and depth, the sign-in panel, and anything the owner ruled out ("no gradients"). Facts, not the conversation. Written even when §4 kept the kit's look, so it says so |
 | `docs/design/diagrams/*.svg` | at least `shape.svg`: who the organisations are, who is inside each, and what crosses between them. Use `currentColor` and the tokens' CSS variables (`var(--color-primary)`), never fixed colours, so it follows light and dark |
@@ -251,7 +255,8 @@ End with `AskUserQuestion` when run alone, offering "start Stage 1" or "revisit 
 
 `/rf-design` in an app with a `docs/design/design.json`:
 - shows the current decisions and fog;
-- asks what changed;
+- asks what changed. A new process starts at `shape.md` §1's first question, "is this a new domain
+  in the app you already have?", and adds its section to `boundaries.md`;
 - edits the files;
 - re-runs §6 on the changed parts only, and §7.
 
