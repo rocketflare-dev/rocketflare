@@ -43,8 +43,6 @@ export function useUpdateProfile() {
     mutationFn: (body: UpdateProfileRequest) =>
       api.patch('/api/me', body, {
         schema: userSchema,
-        showSuccessToast: true,
-        successMessage: 'Profile updated',
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.me.all })
@@ -75,8 +73,6 @@ export function useUploadAvatar() {
     mutationFn: (file: File) =>
       api.upload('avatars', file, {
         schema: uploadResponseSchema,
-        showSuccessToast: true,
-        successMessage: 'Photo updated',
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.me.all })
@@ -103,8 +99,6 @@ export function useUpdatePreferences() {
     mutationFn: (body: UpdateTenantUserSettingsRequest) =>
       api.patch('/api/me/preferences', body, {
         schema: tenantUserSettingsSchema,
-        showSuccessToast: true,
-        successMessage: 'Preferences saved',
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.me.preferences }),
   })
@@ -133,11 +127,7 @@ export function useLinkedProviders() {
 export function useUnlinkProvider() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (provider: string) =>
-      api.delete(`/auth/providers/${encodeURIComponent(provider)}`, undefined, {
-        showSuccessToast: true,
-        successMessage: 'Sign-in method disconnected',
-      }),
+    mutationFn: (provider: string) => api.delete(`/auth/providers/${encodeURIComponent(provider)}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.auth.providers }),
   })
 }

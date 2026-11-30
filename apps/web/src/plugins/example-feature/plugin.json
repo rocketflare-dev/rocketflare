@@ -55,7 +55,6 @@
       "api",
       "EmptyState",
       "SectionPanel",
-      "showToast",
       "SideNav",
       "useAuth",
       "usePermissions"

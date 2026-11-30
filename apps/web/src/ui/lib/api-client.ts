@@ -92,9 +92,13 @@ export function notifyUnauthorized(error: ApiError): void {
 export interface ApiRequestOptions<T = unknown> extends Omit<RequestInit, 'body'> {
   /** Show an error toast on failure (default: false for GET, true for mutations) */
   showErrorToast?: boolean
-  /** Show a success toast on success (default: false) */
+  /**
+   * @deprecated Toasts are for errors only: the kit never shows a success toast, the changed UI
+   * is the answer (a row that updates or goes, a form back to clean, a button saying "Copied").
+   * Kept so a plugin that passes it still compiles; it will be removed in a later release.
+   */
   showSuccessToast?: boolean
-  /** Message for the success toast */
+  /** @deprecated See `showSuccessToast`. */
   successMessage?: string
   /** Transform the error message before it is displayed */
   errorMessageTransform?: (message: string) => string

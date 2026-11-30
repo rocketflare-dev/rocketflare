@@ -103,7 +103,9 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
   factory in `lib/query-keys.ts` — never inline key arrays. `lib/queryClient.ts` is the
   module-level client
 - Mutations live in the resource hook and invalidate via `queryKeys`. Write methods toast errors by
-  default (`showErrorToast`); success toasts are opt-in (`showSuccessToast` + `successMessage`)
+  default (`showErrorToast`). **Toasts are for errors only**: success shows in the UI itself (the
+  row updates or goes, the form is clean again, the button reads "Copied" or "Sent", a
+  `role="status"` line beside it); `showSuccessToast` / `successMessage` are deprecated, never pass them
 - **Polling rules**: poll only while the server still owes an answer, the decision a pure function
   on the cached row — `refetchInterval: q => runPollInterval(q.state.data?.status)` (`RUN_POLL_MS`
   while **`runOwesAnswer`** = `queued || running`, deliberately NOT `isRunActive`, which includes

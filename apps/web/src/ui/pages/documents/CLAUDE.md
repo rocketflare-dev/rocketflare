@@ -12,7 +12,9 @@ All three are `guard read Document` and lazy. Hooks are `hooks/useDocuments.ts`,
   `MAX_UPLOAD_BYTES`) before any request, then `useUploadDocument()` uploads it straight to storage
   through the `documents` target (`api.upload`: presign → `PUT` → confirm), with `title`, `source`,
   `visibility` and `groupIds` as the target's `fields`.
-- Both toast `indexed (n chunks)` / `queued for …` and invalidate `documents`; the list polls
+- Both say `indexed (n passages)` / `queued for …` / `already in the knowledge base` in a
+  `role="status"` line beside the button (no success toast; a `failed` upload toasts an error) and
+  invalidate `documents`; the list polls
   `DOCUMENT_POLL_MS` while a row is `pending` (there is no document nudge yet).
 - Below `sm` the table stacks (title, then status, when and the actions; `lib/stacked-table.ts`).
   Source reads in words ("Pasted", "Uploaded file", "Summarize text agent" via
