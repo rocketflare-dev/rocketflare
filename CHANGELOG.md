@@ -8,6 +8,11 @@ If you are running a copy: `pnpm kit:upgrade` tells you which of these you are m
 Jumping a whole series at once? A roll-up in [`docs/upgrades/rollups/`](docs/upgrades/rollups/)
 orders its notes into one document: [0.47–0.49](docs/upgrades/rollups/0.47-0.49.md).
 
+## 0.51.2 — 2026-11-30
+
+`pnpm db:generate` now catches an index a DROP COLUMN silently loses, and `kit:upgrade` no longer turns a generated file or a skipped example-plugin file into a reject.
+[Porting note](docs/upgrades/0.51.2.md).
+
 ## 0.51.1 — 2026-11-30
 
 `kit:upgrade` merges kit files as the copy's Biome formats them, keeps an app's own look whole, plans far faster and fixes the other bugs from a 0.36.1 → 0.51.0 field report; `LOGIN_PANEL_ART = "none"` drops the sign-in side panel.
