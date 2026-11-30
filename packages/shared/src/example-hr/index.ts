@@ -29,8 +29,29 @@ export const EXAMPLE_LEAVE_SUBJECT = 'ExampleLeaveRequest'
 /** Emitted once when a request is approved; `example-sales` reassigns the person's open leads. */
 export const EXAMPLE_LEAVE_APPROVED_EVENT = 'example-hr.leave.approved'
 
-/** The platform knowledge collection only HR (whoever may manage leave requests) searches. */
+/**
+ * HR's policy collection: tenant documents of this source in the `example-hr` UNIT's collection
+ * (`documents.domain`), so they are read only by people who may open HR — every member while HR
+ * is open to the organisation, only the groups granted in HR once an admin restricts it, nobody
+ * while it is off (docs/CONCEPTS.md §1, "A unit's knowledge collection").
+ */
 export const EXAMPLE_HR_POLICY_SOURCE = 'example-hr:policies'
+
+export const EXAMPLE_HR_POLICY_TITLE_MAX = 200
+export const EXAMPLE_HR_POLICY_TEXT_MAX = 50_000
+
+/** `POST /api/example-hr/policies` — add or replace one policy (by title). HR admins only. */
+export const createHrPolicySchema = z.object({
+  title: z.string().trim().min(1).max(EXAMPLE_HR_POLICY_TITLE_MAX),
+  text: z.string().trim().min(1).max(EXAMPLE_HR_POLICY_TEXT_MAX),
+})
+export type CreateHrPolicy = z.infer<typeof createHrPolicySchema>
+
+export const hrPolicyIngestResponseSchema = z.object({
+  documentId: z.string().uuid(),
+  status: z.string(),
+})
+export type HrPolicyIngestResponse = z.infer<typeof hrPolicyIngestResponseSchema>
 
 /** The realtime entity a leave-request change nudges — also the UI's query-key root. */
 export const EXAMPLE_HR_LEAVE_ENTITY = 'example-hr:leave-requests'

@@ -42,6 +42,7 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Run a scheduled task | `perTenantTask` (once per organisation, never where the unit is off), or `cronCtx` with `allTenants: true` (the one opt-out; a task that is neither fails the gate and is refused while the unit is off anywhere) | `@/plugins/api` |
 | Publish a function to other units | `definePublic` (refuses while the unit is off; the gate fails an unwrapped server-entry function) | `@/plugins/api` |
 | Go on when another unit is turned off | `DomainUnavailableError` (what `definePublic` throws; catch with `instanceof`) | `@/plugins/api` |
+| Keep knowledge to the people who may open your unit | `ingestDocument` with `domain: '<your id>'` (the source's namespace; never `knowledgeSources` keyed on `scope.bypass`) | `@/plugins/api` |
 | Run a durable multi-step workflow | `workflowCtx` | `@/plugins/api` |
 | Park a run until somebody answers | `WorkflowCtx.waitForEvent` | `@/plugins/api` |
 | Tell open tabs a family of rows moved | `RequestCtx.nudge` | `@/plugins/api` |

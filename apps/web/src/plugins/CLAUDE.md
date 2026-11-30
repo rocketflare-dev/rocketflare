@@ -199,7 +199,11 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   plugin's document is `origin: 'integration'`, the lowest fact trust. A plain ingest (no
   `externalId`) whose text matches a tenant-wide document of the same `source` answers that
   document with `deduplicated: true`. Declare `requires.surfaces:
-  ["feature-knowledge"]`.
+  ["feature-knowledge"]`. **A unit's own collection**: `domain: '<your id>'` (the namespace of
+  `source`, else 400 `invalid_domain`) puts the document in your unit's collection, read only by
+  people who may open your unit — its access mode, grants and kill switch (CONCEPTS §1) — on top of
+  `visibility`. That, not a `knowledgeSources(scope)` keyed on `scope.bypass`, is how "HR-only"
+  knowledge is written; `example-hr`'s `POST /policies` is the example.
 - **Platform knowledge** (content about the APP, readable by every tenant): `ingestPlatformDocument`
   / `prunePlatformDocuments` from a `JobCtx` / `CronCtx` only (`kind` brands them; an `EmailCtx`
   is a type error), `source: '<your id>:<kind>'`, embedded synchronously by the platform embedder.

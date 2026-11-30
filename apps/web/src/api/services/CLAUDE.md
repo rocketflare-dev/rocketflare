@@ -41,7 +41,10 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 
 ## Visibility (`access.ts`)
 
-- `accessScopeOf(auth)` → `{ tenantId, userId, groupIds, bypass }` (`bypass` = `isAdminLevel`).
+- `accessScopeOf(auth)` → `{ tenantId, userId, groupIds, bypass, domains }` (`bypass` =
+  `isAdminLevel`; `domains` = `auth.domains`, the units whose knowledge collections it reads —
+  applied to admins too; absent reads `core` only unless `bypass`, which is maintenance).
+  A prompt's read rule is `prompt-visibility.ts` (`canSeePrompt`), not a predicate: the registry is code.
   A resource's predicate is **ANDed with the tenant predicate and never replaces it**; a hidden row
   is the SAME 404 as an absent one. `fullAccessScope(tenantId)` is for maintenance paths only
 - A restrictable resource is a `VisibilityResource` (`{ key, noun, usageKey, predicate, setGroups,

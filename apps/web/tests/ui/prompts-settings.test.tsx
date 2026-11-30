@@ -136,4 +136,40 @@ describe('Settings → Prompts', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reset to default' })).not.toBeInTheDocument()
   })
+
+  it("sets who may read a unit's prompt, and offers no such choice on a core one", async () => {
+    const unitPrompt = {
+      definition: { ...definition, key: 'sales-qualify', title: 'Qualify a lead' },
+      domain: 'sales',
+      visibility: 'tenant',
+      override: null,
+      isOverridden: false,
+      effectiveText: DEFAULT_TEXT,
+    }
+    const fetchMock = mount({
+      '/api/ai/prompts': { items: [defaultPrompt, unitPrompt] },
+      'PUT /api/ai/prompts/sales-qualify': {
+        ...unitPrompt,
+        visibility: 'groups',
+        isOverridden: true,
+      },
+    })
+    expect(await screen.findByText('sales')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Chat assistant' }))
+    await screen.findByLabelText('Prompt text')
+    expect(screen.queryByLabelText('Who can read it')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Qualify a lead' }))
+    const select = await screen.findByLabelText('Who can read it')
+    fireEvent.change(select, { target: { value: 'groups' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PUT /api/ai/prompts/sales-qualify')).toEqual({
+        text: DEFAULT_TEXT,
+        visibility: 'groups',
+      })
+    )
+  })
 })

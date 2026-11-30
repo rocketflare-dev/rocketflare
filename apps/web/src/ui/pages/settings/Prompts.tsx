@@ -4,6 +4,10 @@
  * chips inserted at the cursor, a live character count against `PROMPT_MAX_LENGTH`, Save (`PUT`),
  * Reset to default (`DELETE`, confirmed) and a preview through `interpolatePrompt` with sample
  * values. Members (`read Prompt`) open the editor read-only.
+ *
+ * A prompt registered by a unit (a domain or a plugin) shows the unit, and its editor sets who
+ * may read it: everyone who may open the unit, or only the groups granted in it (the server's
+ * rule, `services/prompt-visibility.ts`; a prompt the reader may not see is not listed at all).
  */
 
 import { DocumentTextIcon } from '@heroicons/react/24/outline'
@@ -13,6 +17,7 @@ import {
   type PromptWithResolved,
   updatePromptRequestSchema,
 } from '@rocketflare/shared/ai/prompts'
+import { CORE_UNIT_ID, type RowVisibility } from '@rocketflare/shared/domain-grants'
 import { type FormEvent, useRef, useState } from 'react'
 import {
   ConfirmModal,
@@ -68,6 +73,12 @@ export default function PromptsSettings() {
                   ) : (
                     <span className="badge badge-ghost badge-sm">Default</span>
                   )}
+                  {prompt.domain && prompt.domain !== CORE_UNIT_ID && (
+                    <span className="badge badge-outline badge-sm">{prompt.domain}</span>
+                  )}
+                  {prompt.visibility === 'groups' && (
+                    <span className="badge badge-ghost badge-sm">Granted groups only</span>
+                  )}
                 </div>
                 <p className="text-sm text-secondary mt-0.5">{prompt.definition.description}</p>
                 {prompt.override && (
@@ -121,6 +132,8 @@ function PromptEditorModal({
   const clear = useClearPrompt()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState(prompt.effectiveText)
+  const unitPrompt = !!prompt.domain && prompt.domain !== CORE_UNIT_ID
+  const [visibility, setVisibility] = useState<RowVisibility>(prompt.visibility ?? 'tenant')
   const [issues, setIssues] = useState<{ path: PropertyKey[]; message: string }[]>()
   const [preview, setPreview] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -130,7 +143,7 @@ function PromptEditorModal({
     tenantName: tenant?.name ?? 'Acme',
     userName: user?.name ?? 'Alex',
   }
-  const dirty = text !== prompt.effectiveText
+  const dirty = text !== prompt.effectiveText || visibility !== (prompt.visibility ?? 'tenant')
   const over = text.length > PROMPT_MAX_LENGTH
 
   const insertVariable = (name: string) => {
@@ -151,7 +164,10 @@ function PromptEditorModal({
 
   const save = (e: FormEvent) => {
     e.preventDefault()
-    const parsed = updatePromptRequestSchema.safeParse({ text })
+    const parsed = updatePromptRequestSchema.safeParse({
+      text,
+      ...(unitPrompt && { visibility }),
+    })
     if (!parsed.success) return setIssues(parsed.error.issues)
     setIssues(undefined)
     update.mutate({ key: definition.key, ...parsed.data }, { onSuccess: onClose })
@@ -250,6 +266,27 @@ function PromptEditorModal({
             <p className="text-xs text-muted mt-1">Showing the built-in default.</p>
           )}
         </div>
+
+        {unitPrompt && (
+          <div>
+            <label htmlFor="prompt-visibility" className="text-sm font-medium">
+              Who can read it
+            </label>
+            <select
+              id="prompt-visibility"
+              className="select select-sm w-full mt-1"
+              value={visibility}
+              disabled={!canManage}
+              onChange={e => setVisibility(e.target.value as RowVisibility)}
+            >
+              <option value="tenant">Everyone who can open {prompt.domain}</option>
+              <option value="groups">Only groups granted in {prompt.domain}</option>
+            </select>
+            <p className="text-xs text-muted mt-1">
+              Admins of {prompt.domain} always can. Saving writes an override with this text.
+            </p>
+          </div>
+        )}
 
         <div>
           <button

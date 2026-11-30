@@ -5,6 +5,7 @@
  * context (`appName`, `tenantName`, `userName`, ...) — no templating engine.
  */
 import { z } from 'zod'
+import { rowVisibilitySchema } from '../domain-grants'
 
 /** Kebab-case registry key, e.g. `chat`, `summarize-text`. */
 export const promptKeySchema = z
@@ -35,20 +36,38 @@ export const promptOverrideSchema = z.object({
   tenantId: z.string().uuid(),
   key: promptKeySchema,
   text: z.string(),
+  /** `tenant` | `groups` — who may read this prompt besides its unit's admins (see below). */
+  visibility: rowVisibilitySchema.optional(),
   updatedByUserId: z.string().uuid().nullable(),
   updatedAt: z.coerce.date(),
 })
 export type PromptOverride = z.infer<typeof promptOverrideSchema>
 
-/** `PUT /api/ai/prompts/:key` — set the override; `DELETE` reverts to the default. */
+/**
+ * `PUT /api/ai/prompts/:key` — set the override; `DELETE` reverts to the default. `visibility`
+ * applies to a unit's prompt only (a core prompt is 400 `invalid_visibility` for `groups`):
+ * absent keeps the stored one, or on a first save takes the unit's access mode.
+ */
 export const updatePromptRequestSchema = z.object({
   text: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
+  visibility: rowVisibilitySchema.optional(),
 })
 export type UpdatePromptRequest = z.infer<typeof updatePromptRequestSchema>
 
 /** One prompt as the settings page sees it: definition + override (if any) + what runs. */
 export const promptWithResolvedSchema = z.object({
   definition: promptDefinitionSchema,
+  /**
+   * The unit that registers the prompt — `core`, or a plugin's or domain's id. Optional so an
+   * older server still parses.
+   */
+  domain: z.string().optional(),
+  /**
+   * Who may read it (docs/CONCEPTS.md §1, "Prompts"): `tenant` — everyone who may open the unit;
+   * `groups` — only members of a group holding a grant in the unit, and the unit's admins. The
+   * override's, else `tenant`. Optional so an older server still parses.
+   */
+  visibility: rowVisibilitySchema.optional(),
   override: promptOverrideSchema.nullable(),
   isOverridden: z.boolean(),
   /** `override.text ?? definition.defaultText` — variables NOT interpolated (this is the editor view). */

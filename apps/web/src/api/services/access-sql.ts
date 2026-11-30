@@ -21,6 +21,14 @@ export interface AccessScope {
   groupIds: string[]
   /** Admin-level readers see every row in the tenant. */
   bypass: boolean
+  /**
+   * The units whose COLLECTIONS this reader may read (`documents.domain` other than `core`):
+   * `auth.domains` for a person — the units their access mode, grants and the kill switch let
+   * them open. Applied whether or not `bypass` is set, so an admin too loses a unit's documents
+   * while it is off. Absent: a maintenance scope (`fullAccessScope`, `bypass`) reads every
+   * collection; any other scope reads `core` only — fail-closed.
+   */
+  domains?: readonly string[]
 }
 
 /**
@@ -73,5 +81,7 @@ export function accessScopeOf(auth: AuthContext): AccessScope {
     userId: auth.user.id,
     groupIds: auth.groups.map(g => g.id),
     bypass: isAdminLevel(auth),
+    // Undefined only on a hand-built auth context (a test's): read as nothing but `core`.
+    domains: auth.domains ?? [],
   }
 }

@@ -45,11 +45,31 @@ export function fullAccessScope(tenantId: string): AccessScope {
   return { tenantId, userId: null, groupIds: [], bypass: true }
 }
 
+/**
+ * The unit-collection half of document visibility: a `core` document, or one of a unit this
+ * reader may open (`scope.domains`). `undefined` only for a maintenance scope (bypass, no list).
+ */
+export function visibleDocumentDomains(scope: AccessScope): SQL | undefined {
+  if (!scope.domains) return scope.bypass ? undefined : sql`${documents.domain} = 'core'`
+  if (scope.domains.length === 0) return sql`${documents.domain} = 'core'`
+  const ids = sql.join(
+    scope.domains.map(id => sql`${id}`),
+    sql`, `
+  )
+  return sql`(${documents.domain} = 'core' or ${documents.domain} in (${ids}))`
+}
+
+/**
+ * Who may read a document: its unit's collection first (`visibleDocumentDomains`, applied to
+ * admins too), then `visibility` and its group grants (dropped for an admin-level `bypass`).
+ */
 export function visibleDocuments(scope: AccessScope): SQL | undefined {
-  if (scope.bypass) return undefined
+  const domain = visibleDocumentDomains(scope)
+  if (scope.bypass) return domain
   const owned = scope.userId ? sql`${documents.ownerUserId} = ${scope.userId}` : sql`false`
   const shared = sharedWithMyGroups(scope, 'document_groups', 'document_id', sql`${documents.id}`)
-  return sql`(${documents.visibility} = 'tenant' or ${owned} or ${shared})`
+  const visible = sql`(${documents.visibility} = 'tenant' or ${owned} or ${shared})`
+  return domain ? sql`(${visible} and ${domain})` : visible
 }
 
 // ---- The registry of restrictable resources -----------------------------------------

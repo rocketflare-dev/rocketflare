@@ -255,6 +255,30 @@ suites on vitest 4, §9 — never part of the gate).
   `defaultAccess`, `enabled`). Settings → Domains shows both controls in each unit's view, and
   turning off a unit other units read from asks first and names them. With no rows every unit is
   open and on, and nothing changes.
+- **A unit's knowledge collection.** `documents.domain` (NOT NULL, default `core`) names the
+  collection a document is in: `core` for the organisation's knowledge base (every upload), or a
+  unit's id when the unit's own code ingested it with `ingestDocument(ctx, { domain: '<id>' })`
+  (`@/plugins/api`; the id must be the namespace of `source` and an installed unit, else 400
+  `invalid_domain`). A non-core document is read only by someone who may OPEN the unit —
+  `AccessScope.domains`, which `accessScopeOf(auth)` fills from `auth.domains` and an agent run's
+  `runRequester` from the requester's current grants (a system run: every unit not turned off) —
+  ANDed into `visibleDocuments` beside `visibility` and its group grants, and applied to admins
+  too, so with the unit off nobody reads it. It is the one predicate, so the documents list, the
+  viewer, search, facts, Home and the knowledge tools on chat, agents and MCP all follow it; a
+  scope with no `domains` reads `core` only (fail-closed) unless it is a maintenance scope
+  (`fullAccessScope`). Per-document `visibility` still narrows inside the collection. `example-hr`'s
+  policies (`POST /api/example-hr/policies`, HR admins) are the example: with HR open to the
+  organisation every member reads them; restricted to its groups, only those groups and the
+  organisation's admins do.
+- **Prompts follow their unit.** A prompt belongs to the unit that registers it (`core` for the
+  kit's); its override row (`prompt_overrides`) carries `domain`, stamped at write, and
+  `visibility` (`tenant | groups`), which the admin sets in Settings → Prompts (`PUT { text,
+  visibility? }`; a first save without one takes the unit's access mode, a core prompt refuses
+  `groups` with 400 `invalid_visibility`). Who reads one (`services/prompt-visibility.ts`, shared by
+  `GET /api/ai/prompts` and `GET /:key`): an admin of its unit always; anyone else only while they
+  may open the unit, and for `groups` only while one of their groups holds a grant in it. A hidden
+  prompt is left out of the list and is the same 404 `prompt_not_found` as an unknown key. Writing
+  stays `manage Prompt`. With no grants and no settings every member reads every prompt, as before.
 - **Tenants managed by the OIDC issuer (IdP-managed tenancy, `OIDC_MANAGED_TENANCY`, §2).**
   `tenants.external_org_id` (unique, NULL for every tenant the app made) ties a tenant to an org at
   the issuer, and `tenant_users.source` (`manual | idp`) says who manages a membership. The
@@ -284,17 +308,19 @@ suites on vitest 4, §9 — never part of the gate).
 
 **Known gaps:** no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
 inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility
-(`scope.bypass`) stay on the tenant role, and per-row or per-person app roles are the app's own;
+(`scope.bypass`) stay on the tenant role, and per-row or per-person app roles are the app's own
+(a unit's knowledge COLLECTION follows its access mode, not a per-document grant);
 a public mount is gated by the kill switch only once its handler proves a tenant (`requireOn`,
 `memberCan`, identity provisioning), and login methods, `ssoPolicy` and tenant hooks not at all
 (pre-tenant or tenant-less), nor by the access mode; a public site's cached pages keep being served
-after its unit is turned off, until its generation changes; a plugin's published functions and
-plain cron tasks are only warned about, not refused; a stored access mode is not written when a
+after its unit is turned off, until its generation changes; a stored access mode is not written when a
 tenant first sees a unit — **by design**: an organisation that never chose follows the unit's
 declared default, so changing `defineDomain({ access })` in code changes it for every such
-organisation at the next deploy (write the mode in Settings → Domains first to pin it); a unit's
-own row visibility ("HR-only" knowledge) still keys on `scope.bypass` rather than its grants;
-prompts and non-Knowledge files have no visibility; agent-written documents
+organisation at the next deploy (write the mode in Settings → Domains first to pin it); a unit's collection is
+filled only by its own code (`ingestDocument({ domain })`) — the Documents page uploads into
+`core` and cannot move a document between collections; a prompt's visibility lives on its
+override, so a prompt at its default is `tenant`; non-Knowledge files have no visibility;
+agent-written documents
 are always `tenant`; no audit log beyond `activity_events`; no personal API keys (tenant keys only);
 no supported pattern for organisations that must share some facts (partners, franchises, shared
 venues), so an app builds its own copy-and-consent exchange; no identity for people outside every
@@ -3342,7 +3368,7 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   unit's table objects, pointing at the owner's public functions. The config test also checks, on
   the evaluated lists, that every job type, event, agent and prompt key, mount and query-key root
   carries the unit's id and that no two units claim one.
-- **Examples**: `example-hr` (leave requests, an approval event, an HR-only knowledge source, the
+- **Examples**: `example-hr` (leave requests, an approval event, a policy knowledge collection, the
   `example_hr_availability` tool) and `example-sales` (leads, assignment refused through
   `example-hr/public.ts` while the owner is on leave, the approval event releasing leads, a
   model-free qualify agent using both domains' tools). Flags default off; `pnpm seed` turns them on
@@ -3442,10 +3468,10 @@ The way back, a domain into a plugin, is the same steps reversed plus a `plugin.
   domain's daily spend and active-run ceilings; its runs and its `streamChat` count against them,
   and a tenant admin may lower them in Settings → Domains.
 
-**Known gaps:** row visibility ("HR
-only" knowledge) is still `scope.bypass` (tenant admin-level), not the unit's grants; the kill
+**Known gaps:** a unit's knowledge collection follows its access mode and grants as a whole, not
+a per-document grant (`visibility` still narrows inside it); the kill
 switch reaches a public function only through `definePublic` — direct use of another unit's
-tables bypasses it, and a plugin's published entry is only warned about; `public.ts` exports are not
+tables bypasses it; `public.ts` exports are not
 read for shape (a module-state export is caught only in review), and `definePublic` is checked by
 its call, not by the id it is handed (the config test compares that at runtime); the table-use warning sees table
 OBJECTS imported across units, not raw SQL naming another unit's table; a domain's own migration
