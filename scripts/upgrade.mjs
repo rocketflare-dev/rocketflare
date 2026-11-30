@@ -276,7 +276,19 @@ function stampUpgrade(manifest, plan) {
  */
 export const REGENERATED = [
   { script: 'scripts/unit-doors.mjs', file: 'apps/web/src/units/public-functions.json' },
+  { script: 'scripts/plugin-api-doc.mjs', file: 'docs/plugin-api.md' },
 ]
+
+/**
+ * Generated files whose kit patch may not fit the copy's own version — it was generated from the
+ * copy's source (its tomls, its LogoMark) — and that the copy rewrites anyway: never a reject. The
+ * {@link REGENERATED} ones are rewritten after the apply; `worker-configuration.d.ts` by
+ * `wrangler types`, which `pnpm typecheck` runs first (`pnpm types`).
+ */
+export const LEFT_TO_GENERATOR = new Map([
+  ...REGENERATED.map(g => [g.file, `node ${g.script}`]),
+  ['apps/web/worker-configuration.d.ts', '`pnpm web types` (typecheck runs it)'],
+])
 
 /** Run each {@link REGENERATED} generator present; `{ written, failed }` as repo-relative paths. */
 function regenerate() {
@@ -918,6 +930,8 @@ function main(argv) {
   const rejectedFiles = []
   const mergedFiles = []
   const conflictedFiles = []
+  // Generated files whose patch did not fit: no reject, their generator rewrites them.
+  const leftToGenerator = []
   const removed = []
   const keptDeletes = []
   let regenerated = { written: [], failed: [] }
@@ -982,6 +996,8 @@ function main(argv) {
             writeFileSync(path.join(REPO_ROOT, f.path), merged.text)
             toStage.push(f.path)
             mergedFiles.push(f.path)
+          } else if (LEFT_TO_GENERATOR.has(f.path)) {
+            leftToGenerator.push(f.path)
           } else if (merged && args.threeWay) {
             writeFileSync(path.join(REPO_ROOT, f.path), merged.text)
             conflictedFiles.push(f.path)
@@ -1022,7 +1038,12 @@ function main(argv) {
         else keptDeletes.push(f.path)
       }
     }
-    const patched = patches.length - rejected - conflictedFiles.length - mergedFiles.length
+    const patched =
+      patches.length -
+      rejected -
+      conflictedFiles.length -
+      mergedFiles.length -
+      leftToGenerator.length
     out(
       `✔ 6/6 apply     ${addedFiles.length} added, ${patched} patched` +
         (mergedFiles.length > 0 ? `, ${mergedFiles.length} merged 3-way` : '') +
@@ -1049,6 +1070,13 @@ function main(argv) {
     )
     if (formatted) out(`  formatted   ${formatted}`)
     for (const f of regenerated.written) out(`  regenerated ${f}`)
+    for (const f of leftToGenerator) {
+      if (!regenerated.written.includes(f)) {
+        out(
+          `  generated   ${f} — the kit's patch does not fit this copy's version; ${LEFT_TO_GENERATOR.get(f)} rewrites it`
+        )
+      }
+    }
     for (const r of repairs) {
       out(`  repaired    ${r.path} — ${r.repaired.map(x => `${x.from} → ${x.to}`).join(', ')}`)
     }
@@ -1202,11 +1230,15 @@ function vendoredDrift({ kit, from, to, fromVersion, names, files, tracked, vend
       const translate = !isExcluded(rel)
       const entry = { path: rel, surface: p.id, translate }
       if (!local.includes(rel)) {
-        if (hop.has(rel) || everTracked(rel)) continue
+        // Never in this copy's history: an addition the old upgrader skipped — even when this hop's
+        // own diff carries it as `modified` (added in an earlier release, changed again since),
+        // which the patch would otherwise call a file the copy deleted.
+        if (hop.get(rel)?.change === 'added' || everTracked(rel)) continue
         out.files.push({
           ...entry,
           change: 'added',
           class: 'added',
+          base: undefined,
           reason: `vendored plugin ${p.id}: the kit added it in a release an older upgrader skipped`,
         })
         continue

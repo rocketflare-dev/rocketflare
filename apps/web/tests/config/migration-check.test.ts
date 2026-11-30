@@ -10,6 +10,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   describeMigrationFailure,
+  droppedIndexIssues,
   generatedColumnOrderIssues,
   newMigrationFiles,
   scratchCheckRefusal,
@@ -111,5 +112,94 @@ describe('generatedColumnOrderIssues', () => {
         ].join('\n--> statement-breakpoint\n')
       )
     ).toEqual([])
+  })
+})
+
+describe('droppedIndexIssues', () => {
+  const BP = '--> statement-breakpoint\n'
+  // As drizzle-kit writes a changed generated column: DROP, then ADD, with no CREATE INDEX.
+  const rebuild =
+    `ALTER TABLE "chunks" ADD COLUMN "context" text;${BP}` +
+    `ALTER TABLE "chunks" drop column "search_vector";${BP}` +
+    `ALTER TABLE "chunks" ADD COLUMN "search_vector" "tsvector" GENERATED ALWAYS AS (to_tsvector('english', coalesce(context, ''))) STORED;`
+  const snapshot = {
+    tables: {
+      'public.chunks': {
+        name: 'chunks',
+        indexes: {
+          chunks_search_vector_idx: {
+            name: 'chunks_search_vector_idx',
+            columns: [
+              { expression: 'search_vector', isExpression: false, asc: true, nulls: 'last' },
+            ],
+            isUnique: false,
+            method: 'gin',
+          },
+          chunks_tenant_created_idx: {
+            name: 'chunks_tenant_created_idx',
+            columns: [
+              { expression: 'tenant_id', isExpression: false, asc: true, nulls: 'last' },
+              { expression: 'created_at', isExpression: false, asc: false, nulls: 'last' },
+            ],
+            method: 'btree',
+          },
+        },
+      },
+    },
+  }
+
+  it('names the index a DROP COLUMN loses, with the statement that puts it back', () => {
+    expect(droppedIndexIssues(rebuild, snapshot)).toEqual([
+      {
+        table: 'chunks',
+        column: 'search_vector',
+        index: 'chunks_search_vector_idx',
+        droppedAt: 2,
+        recreate:
+          'CREATE INDEX "chunks_search_vector_idx" ON "chunks" USING gin ("search_vector");',
+      },
+    ])
+  })
+
+  it('is satisfied by a CREATE INDEX in the same file or in a later migration', () => {
+    const fixed = `${rebuild}${BP}CREATE INDEX "chunks_search_vector_idx" ON "chunks" USING gin ("search_vector");`
+    expect(droppedIndexIssues(fixed, snapshot)).toEqual([])
+    expect(
+      droppedIndexIssues(
+        rebuild,
+        snapshot,
+        'CREATE INDEX IF NOT EXISTS "chunks_search_vector_idx" ON "chunks" USING gin ("search_vector");'
+      )
+    ).toEqual([])
+  })
+
+  it('ignores indexes on other columns and other tables', () => {
+    expect(droppedIndexIssues(`ALTER TABLE "chunks" DROP COLUMN "context";`, snapshot)).toEqual([])
+    expect(
+      droppedIndexIssues(`ALTER TABLE "documents" DROP COLUMN "search_vector";`, snapshot)
+    ).toEqual([])
+  })
+
+  it('finds an expression index that reads the column, and writes DESC as drizzle-kit does', () => {
+    const exprSnapshot = {
+      tables: {
+        'public.chunks': {
+          indexes: {
+            chunks_lower_idx: {
+              name: 'chunks_lower_idx',
+              columns: [{ expression: 'lower("heading")', isExpression: true }],
+            },
+          },
+        },
+      },
+    }
+    expect(
+      droppedIndexIssues(`ALTER TABLE "chunks" DROP COLUMN "heading";`, exprSnapshot)[0]?.recreate
+    ).toBe('CREATE INDEX "chunks_lower_idx" ON "chunks" USING btree (lower("heading"));')
+    expect(
+      droppedIndexIssues(`ALTER TABLE "chunks" DROP COLUMN "created_at";`, snapshot)[0]?.recreate
+    ).toBe(
+      'CREATE INDEX "chunks_tenant_created_idx" ON "chunks" USING btree ("tenant_id","created_at" DESC NULLS LAST);'
+    )
   })
 })

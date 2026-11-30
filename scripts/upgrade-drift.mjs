@@ -36,7 +36,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { formatText } from './lib/biome-run.mjs'
+import { BIOME_FILE_RE, runBiome } from './lib/biome-run.mjs'
 import { applyReplacements, deriveNames, isExcluded } from './lib/rename-lib.mjs'
 
 const KIT_ROOT = path.resolve(import.meta.dirname, '..')
@@ -63,6 +63,64 @@ export function rejectedPaths(root) {
   }
   walk('')
   return found.sort()
+}
+
+const PROBE = { rel: 'upgrade-drift-probe.ts', text: 'const a = 1\n' }
+
+/** One Biome run over stdin: the formatted text, or null when Biome refused (config, parse). */
+function biomeFormat(run, copy, rel, text, configDir) {
+  const args = ['check', '--write', `--stdin-file-path=${rel}`]
+  if (configDir) args.push(`--config-path=${configDir}`)
+  const r = run(copy, args, {
+    input: text,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+  // An empty answer to a non-empty file is Biome declining, never the file's formatted form.
+  const ok =
+    !r.error && r.status === 0 && typeof r.stdout === 'string' && (r.stdout !== '' || text === '')
+  return ok ? r.stdout : null
+}
+
+/**
+ * A formatter for the copy, proved on a probe before any file is judged. Mid-apply the copy's
+ * `biome.json` is often the kit's NEW one while its installed Biome is still the old release; that
+ * Biome refuses the config, every text comes back unformatted, and every reject would read as
+ * "edited". So: the copy's own config first, then `oursConfig` (the `biome.json` at `--ours`, the
+ * one the installed Biome came with) from a temporary directory, else `{ error }`.
+ *
+ * Returns `{ format(rel, text), via: 'copy' | 'ours', cleanup() }` or `{ error }`. A single file
+ * Biome cannot parse comes back as it was, as before.
+ */
+export function copyFormatter(copy, { oursConfig = null, run = runBiome } = {}) {
+  let configDir = null
+  const cleanup = () => {
+    if (configDir) rmSync(configDir, { recursive: true, force: true })
+  }
+  let via = 'copy'
+  if (biomeFormat(run, copy, PROBE.rel, PROBE.text, null) === null) {
+    if (oursConfig === null) {
+      return {
+        error: "the copy's Biome refuses its own biome.json, and --ours has none to fall back to",
+      }
+    }
+    configDir = mkdtempSync(path.join(tmpdir(), 'upgrade-drift-biome-'))
+    writeFileSync(path.join(configDir, 'biome.json'), oursConfig)
+    if (biomeFormat(run, copy, PROBE.rel, PROBE.text, configDir) === null) {
+      cleanup()
+      return { error: "the copy's Biome refuses both its current biome.json and the one at --ours" }
+    }
+    via = 'ours'
+  }
+  const cache = new Map()
+  const format = (rel, text) => {
+    if (typeof text !== 'string' || !BIOME_FILE_RE.test(rel)) return text
+    const key = `${rel}\0${text}`
+    if (!cache.has(key)) cache.set(key, biomeFormat(run, copy, rel, text, configDir) ?? text)
+    return cache.get(key)
+  }
+  return { format, via, cleanup }
 }
 
 /** The ref the copy's in-progress apply started from: what `.rocketflare.json` still records. */
@@ -212,18 +270,38 @@ export function main(argv, { out = console.log, err = console.error } = {}) {
     out('No *.rej files in the copy, and no paths given — nothing to compare.')
     return 0
   }
-  const cache = new Map()
+  const formatter = copyFormatter(copy, { oursConfig: show(['-C', copy], ours, 'biome.json') })
+  if (formatter.error) {
+    err(
+      `error: ${formatter.error} — run \`pnpm install\` in the copy, or compare by hand; ` +
+        'without a working formatter every reject would read as edited'
+    )
+    return 1
+  }
+  if (formatter.via === 'ours') {
+    out(
+      `note: the copy's Biome refuses its current biome.json (the kit's new one?); formatting with ${ours}'s.`
+    )
+  }
+  try {
+    return compare({ args, copy, ours, from, kitArgs, names, paths, formatter, out })
+  } finally {
+    formatter.cleanup()
+  }
+}
+
+function compare({ args, copy, ours, from, kitArgs, names, paths, formatter, out }) {
   const prepare = (text, rel) => {
     if (text === null) return null
     const translated = isExcluded(rel) ? text : applyReplacements(text, names).text
-    return formatText(copy, rel, translated, cache)
+    return formatter.format(rel, translated)
   }
 
   const counts = {}
   let needsPerson = false
   for (const rel of paths) {
     const oursText = show(['-C', copy], ours, rel)
-    const oursFmt = oursText === null ? null : formatText(copy, rel, oursText, cache)
+    const oursFmt = oursText === null ? null : formatter.format(rel, oursText)
     const base = prepare(show(kitArgs, from, rel), rel)
     let verdict = classify({ ours: oursFmt, base })
     const rej = path.join(copy, `${rel}.rej`)

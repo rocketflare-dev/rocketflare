@@ -21,6 +21,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   classify,
+  copyFormatter,
   defaultFrom,
   main,
   parseArgs,
@@ -87,6 +88,48 @@ describe('parseArgs', () => {
   it('refuses an option without its value and an unknown option', () => {
     expect(() => parseArgs(['copy', '--to'])).toThrow(/--to needs a value/)
     expect(() => parseArgs(['copy', '--force'])).toThrow(/unknown option/)
+  })
+})
+
+describe('copyFormatter', () => {
+  // A fake Biome: refuses any run without --config-path (the copy's new, unreadable config) when
+  // `refuseCopy`, and every run when `refuseAll`; otherwise upper-cases the input.
+  const fakeBiome =
+    ({ refuseCopy = false, refuseAll = false } = {}) =>
+    (_root: string, args: string[], options: object) => {
+      const withConfig = args.some(a => a.startsWith('--config-path='))
+      if (refuseAll || (refuseCopy && !withConfig)) return { status: 1, stdout: '' }
+      return { status: 0, stdout: String((options as { input: string }).input).toUpperCase() }
+    }
+
+  it("formats with the copy's own config when its Biome accepts it", () => {
+    const f = copyFormatter('/copy', { oursConfig: '{}', run: fakeBiome() })
+    if (f.error !== undefined) throw new Error(f.error)
+    expect(f.via).toBe('copy')
+    expect(f.format('a.ts', 'x\n')).toBe('X\n')
+    expect(f.format('notes.md', 'x\n')).toBe('x\n')
+    f.cleanup()
+  })
+
+  it('falls back to the config at --ours when the installed Biome refuses the new one', () => {
+    const f = copyFormatter('/copy', { oursConfig: '{}', run: fakeBiome({ refuseCopy: true }) })
+    if (f.error !== undefined) throw new Error(f.error)
+    expect(f.via).toBe('ours')
+    expect(f.format('a.ts', 'x\n')).toBe('X\n')
+    f.cleanup()
+  })
+
+  it('refuses outright rather than call every file edited', () => {
+    expect(
+      copyFormatter('/copy', { oursConfig: '{}', run: fakeBiome({ refuseAll: true }) })
+    ).toEqual({
+      error: expect.stringMatching(/refuses both/),
+    })
+    expect(
+      copyFormatter('/copy', { oursConfig: null, run: fakeBiome({ refuseCopy: true }) })
+    ).toEqual({
+      error: expect.stringMatching(/no(ne)? to fall back/),
+    })
   })
 })
 
