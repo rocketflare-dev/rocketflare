@@ -330,6 +330,8 @@
     "scripts/release.d.mts",
     "scripts/plugin-matrix.mjs",
     "scripts/plugin-matrix.d.mts",
+    "scripts/upgrade-drift.mjs",
+    "scripts/upgrade-drift.d.mts",
     "scripts/changelog-nudge.mjs",
     "scripts/release-site-nudge.mjs",
     "scripts/lib/nudge-lib.mjs",
