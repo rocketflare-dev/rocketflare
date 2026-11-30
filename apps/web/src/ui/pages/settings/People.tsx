@@ -22,7 +22,7 @@ import {
   type TenantRole,
   tenantRoleSchema,
 } from '@rocketflare/shared/tenants'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { RoleBadge } from '@/ui/components/RoleBadge'
 import {
   ConfirmModal,
@@ -30,7 +30,6 @@ import {
   PaginationControls,
   SectionPanel,
   SkeletonRows,
-  showToast,
 } from '@/ui/components/shared'
 import { useAuth } from '@/ui/hooks/useAuth'
 import { useInvitations, useResendInvitation, useRevokeInvitation } from '@/ui/hooks/useInvitations'
@@ -250,12 +249,20 @@ function InvitationsPanel() {
   const revoke = useRevokeInvitation()
   const canManage = can('manage', 'Invitation')
   const items = (data?.items ?? []).filter(i => i.status === 'pending')
+  // What just worked shows on the button for two seconds: toasts are for errors only
+  const [done, setDone] = useState<{ id: string; action: 'copied' | 'resent' } | null>(null)
 
-  const copyLink = async (token: string) => {
+  useEffect(() => {
+    if (!done) return
+    const t = setTimeout(() => setDone(null), 2000)
+    return () => clearTimeout(t)
+  }, [done])
+
+  const copyLink = async (id: string, token: string) => {
     await navigator.clipboard.writeText(
       `${window.location.origin}/invite/${encodeURIComponent(token)}`
     )
-    showToast('Invite link copied', 'success')
+    setDone({ id, action: 'copied' })
   }
 
   return (
@@ -298,18 +305,25 @@ function InvitationsPanel() {
                           <button
                             type="button"
                             className="btn btn-ghost btn-xs gap-1"
-                            onClick={() => copyLink(token)}
+                            onClick={() => copyLink(invite.id, token)}
                           >
-                            <ClipboardIcon className="w-3.5 h-3.5" /> Copy link
+                            <ClipboardIcon className="w-3.5 h-3.5" />
+                            {done?.id === invite.id && done.action === 'copied'
+                              ? 'Copied'
+                              : 'Copy link'}
                           </button>
                         )}
                         <button
                           type="button"
                           className="btn btn-ghost btn-xs"
                           disabled={resend.isPending}
-                          onClick={() => resend.mutate(invite.id)}
+                          onClick={() =>
+                            resend.mutate(invite.id, {
+                              onSuccess: () => setDone({ id: invite.id, action: 'resent' }),
+                            })
+                          }
                         >
-                          Resend
+                          {done?.id === invite.id && done.action === 'resent' ? 'Sent' : 'Resend'}
                         </button>
                         <button
                           type="button"

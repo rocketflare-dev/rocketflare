@@ -89,7 +89,8 @@ Installed plugins append tabs LAST via `settingsTabs(ctx)`; a plugin tab's own `
 - The URL shown is `organisationServerUrl` (`/mcp/t/<slug>`) under multi-tenancy — claude.ai keeps
   one connector per URL — and `serverUrl` under single. Every name comes from `serverName`
   (`APP_NAME`); `mcp-settings.test.tsx` bans `/rocketflare/i` from the rendered page.
-- Copy shows "Copied" on the button, never a toast (toasts are for errors).
+- Copy shows "Copied" on the button, never a toast (toasts are for errors) — here, on API keys and
+  on an invitation's Copy link; Resend reads "Sent" the same way.
 - **Connected clients** and Profile → **Connected apps** share `components/mcp/McpConnectionsTable`
   (`show: 'person' | 'organisation'`). A revoke refetches both lists; errors toast, success does not.
 

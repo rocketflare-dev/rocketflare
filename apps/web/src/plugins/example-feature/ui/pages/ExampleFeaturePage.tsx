@@ -12,9 +12,8 @@
 import { useState } from 'react'
 // The COMPONENTS half of the UI kit. A page may import it because a page is lazy and ships in
 // its own chunk; the plugin's `ui/index.ts` may not, because that one is in everybody's first
-// download. `showToast` comes from here and only here — it is reachable in core by two public
-// paths, which is how two call sites of one function come to look like two.
-import { EmptyState, SectionPanel, showToast, useAuth, usePermissions } from '@/plugins/api/ui'
+// download.
+import { EmptyState, SectionPanel, useAuth, usePermissions } from '@/plugins/api/ui'
 import {
   useCreateExampleNote,
   useDeleteExampleNote,
@@ -78,18 +77,15 @@ export default function ExampleFeaturePage() {
               type="button"
               className="btn btn-sm btn-outline"
               disabled={ping.isPending}
-              onClick={() =>
-                ping.mutate(undefined, {
-                  onSuccess: job =>
-                    showToast(
-                      `Queued ${job.type} (${job.jobId.slice(0, 8)}) — watch wrangler dev`,
-                      'success'
-                    ),
-                })
-              }
+              onClick={() => ping.mutate()}
             >
               Send a queue ping
             </button>
+            {ping.data && (
+              <p role="status" className="text-sm text-muted mt-2">
+                Queued {ping.data.type} ({ping.data.jobId.slice(0, 8)}) — watch wrangler dev
+              </p>
+            )}
           </div>
         </div>
       </SectionPanel>

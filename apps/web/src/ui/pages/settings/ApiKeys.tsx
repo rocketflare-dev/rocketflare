@@ -10,7 +10,7 @@ import {
   apiKeyScopeSchema,
   createApiKeyRequestSchema,
 } from '@rocketflare/shared/api-keys'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ConfirmModal,
   EmptyState,
@@ -20,7 +20,6 @@ import {
   PaginationControls,
   SectionPanel,
   SkeletonRows,
-  showToast,
 } from '@/ui/components/shared'
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from '@/ui/hooks/useApiKeys'
 import { usePermissions } from '@/ui/hooks/usePermissions'
@@ -157,6 +156,13 @@ function CreateKeyModal({ open, onClose }: { open: boolean; onClose: () => void 
   const [expiresAt, setExpiresAt] = useState('')
   const [issues, setIssues] = useState<{ path: PropertyKey[]; message: string }[]>()
   const [plaintext, setPlaintext] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(false), 2000)
+    return () => clearTimeout(t)
+  }, [copied])
 
   const close = () => {
     setName('')
@@ -164,6 +170,7 @@ function CreateKeyModal({ open, onClose }: { open: boolean; onClose: () => void 
     setExpiresAt('')
     setIssues(undefined)
     setPlaintext(null)
+    setCopied(false)
     onClose()
   }
 
@@ -185,7 +192,7 @@ function CreateKeyModal({ open, onClose }: { open: boolean; onClose: () => void 
   const copy = async () => {
     if (!plaintext) return
     await navigator.clipboard.writeText(plaintext)
-    showToast('API key copied to clipboard', 'success')
+    setCopied(true)
   }
 
   if (plaintext) {
@@ -215,7 +222,7 @@ function CreateKeyModal({ open, onClose }: { open: boolean; onClose: () => void 
           />
           <button type="button" className="btn join-item gap-1" onClick={copy}>
             <ClipboardIcon className="w-4 h-4" />
-            Copy
+            {copied ? 'Copied' : 'Copy'}
           </button>
         </div>
       </Modal>

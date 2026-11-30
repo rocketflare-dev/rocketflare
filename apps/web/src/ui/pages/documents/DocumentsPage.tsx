@@ -234,6 +234,8 @@ function IngestForm() {
   })
   const [issues, setIssues] = useState<Issue[] | undefined>()
   const over = text.length > INGEST_TEXT_MAX_CHARS
+  // What the last add did, beside the button: toasts are for errors only
+  const [notice, setNotice] = useState<string | null>(null)
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -246,15 +248,15 @@ function IngestForm() {
     })
     if (!parsed.success) return setIssues(parsed.error.issues)
     setIssues(undefined)
+    setNotice(null)
     ingest.mutate(parsed.data, {
       onSuccess: doc => {
-        showToast(
+        setNotice(
           doc.deduplicated
             ? `"${doc.title}" is already in the knowledge base`
             : doc.status === 'indexed'
               ? `"${doc.title}" indexed (${doc.chunkCount} passages)`
-              : `"${doc.title}" queued for indexing`,
-          'success'
+              : `"${doc.title}" queued for indexing`
         )
         setTitle('')
         setText('')
@@ -328,7 +330,12 @@ function IngestForm() {
         onChange={setAccess}
         disabled={ingest.isPending}
       />
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-3">
+        {notice && (
+          <p role="status" className="text-sm text-muted">
+            {notice}
+          </p>
+        )}
         <button
           type="submit"
           className="btn btn-primary btn-sm"
@@ -361,6 +368,7 @@ function UploadForm() {
   const [title, setTitle] = useState('')
   const [source, setSource] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [issues, setIssues] = useState<Issue[] | undefined>()
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -383,20 +391,20 @@ function UploadForm() {
     })
     if (!parsed.success) return setIssues(parsed.error.issues)
     setIssues(undefined)
+    setNotice(null)
     upload.mutate(
       { file, ...parsed.data },
       {
         onSuccess: doc => {
-          showToast(
-            doc.deduplicated
-              ? `"${doc.title}" is already in the knowledge base`
-              : doc.status === 'indexed'
-                ? `"${doc.title}" indexed (${doc.chunkCount} passages)`
-                : doc.status === 'failed'
-                  ? `"${doc.title}" could not be indexed`
-                  : `"${doc.title}" queued for conversion and indexing`,
-            doc.status === 'failed' ? 'error' : 'success'
-          )
+          if (doc.status === 'failed') showToast(`"${doc.title}" could not be indexed`, 'error')
+          else
+            setNotice(
+              doc.deduplicated
+                ? `"${doc.title}" is already in the knowledge base`
+                : doc.status === 'indexed'
+                  ? `"${doc.title}" indexed (${doc.chunkCount} passages)`
+                  : `"${doc.title}" queued for conversion and indexing`
+            )
           setFile(null)
           setTitle('')
           setSource('')
@@ -478,7 +486,12 @@ function UploadForm() {
         onChange={setAccess}
         disabled={upload.isPending}
       />
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-3">
+        {notice && (
+          <p role="status" className="text-sm text-muted">
+            {notice}
+          </p>
+        )}
         <button
           type="submit"
           className="btn btn-primary btn-sm"

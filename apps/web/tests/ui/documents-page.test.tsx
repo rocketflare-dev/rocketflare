@@ -1,6 +1,6 @@
 /**
  * `/documents`: the ingest form counts characters against `INGEST_TEXT_MAX_CHARS`, validates
- * with the shared schema and POSTs the exact body (then toasts and clears); the upload tab refuses
+ * with the shared schema and POSTs the exact body (then says so and clears); the upload tab refuses
  * a wrong type or an oversized file before any request and POSTs the chosen file as multipart to
  * `/api/uploads` (the `documents` target: presign, PUT, confirm) with the optional title; the table shows status badges with the
  * failure reason, every title linking to the viewer, a download link only for uploaded originals,
@@ -120,11 +120,9 @@ describe('Documents page', () => {
         groupIds: [],
       })
     )
-    await waitFor(() =>
-      expect(useToastStore.getState().toasts.map(t => t.message)).toContain(
-        '"Handbook" indexed (3 passages)'
-      )
-    )
+    // Said beside the button, never as a toast: toasts are for errors only
+    expect(await screen.findByRole('status')).toHaveTextContent('"Handbook" indexed (3 passages)')
+    expect(useToastStore.getState().toasts).toEqual([])
     expect(screen.getByLabelText('Text')).toHaveValue('')
   })
 
@@ -173,11 +171,10 @@ describe('Documents page', () => {
     expect((put?.body as File | undefined)?.name).toBe('report.pdf')
     expect(put?.credentials).toBe('omit')
     expect(new Headers(put?.headers).get('If-None-Match')).toBe('*')
-    await waitFor(() =>
-      expect(useToastStore.getState().toasts.map(t => t.message)).toContain(
-        '"Q3 report" queued for conversion and indexing'
-      )
+    expect(await within(form).findByRole('status')).toHaveTextContent(
+      '"Q3 report" queued for conversion and indexing'
     )
+    expect(useToastStore.getState().toasts).toEqual([])
     expect(screen.getByText('No file chosen')).toBeInTheDocument()
   })
 

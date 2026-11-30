@@ -5,7 +5,7 @@
  */
 import type { Member } from '@rocketflare/shared/tenants'
 import { useEffect, useState } from 'react'
-import { EmptyState, Modal, SkeletonRows, showToast } from '@/ui/components/shared'
+import { EmptyState, Modal, SkeletonRows } from '@/ui/components/shared'
 import { useGroups, useSetMemberGroups } from '@/ui/hooks/useGroups'
 
 export function MemberGroupsModal({
@@ -36,7 +36,6 @@ export function MemberGroupsModal({
       { userId: member.userId, groupIds: selected },
       {
         onSuccess: () => {
-          showToast(`Updated ${member.name}'s groups`, 'success')
           onClose()
         },
       }

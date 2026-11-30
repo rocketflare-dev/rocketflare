@@ -206,8 +206,6 @@ export function useCancelAgentRun() {
     mutationFn: (id: string) =>
       api.post<AgentRun>(`/api/agents/runs/${encodeURIComponent(id)}/cancel`, undefined, {
         schema: agentRunSchema,
-        showSuccessToast: true,
-        successMessage: 'Cancel requested',
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.agentRuns.all }),
   })
