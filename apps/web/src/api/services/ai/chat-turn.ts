@@ -61,6 +61,7 @@ import { runStreamingChat, type Tool } from './agent-loop'
 import { aguiTextSegmenter, aguiToolEvents, createAguiEncoder, kitCustom } from './agui'
 import { pendingCompaction, selectHistoryWindow, withSummary } from './chat-history'
 import { workersAiStreamsTools } from './client'
+import type { EgressProvenance } from './egress-guard'
 import { AiError, describeAiError, normalizeAiError } from './errors'
 import { type ResolvedChat, resolveChat } from './resolve'
 import type { ChatMessage, SystemPrompt } from './types'
@@ -83,6 +84,11 @@ export interface ChatTurnParams {
   buildTools: (db: Database) => Promise<Tool[]>
   /** Hard cap on model turns for THIS run (interactive, so lower than a Workflow's). */
   maxTurns: number
+  /**
+   * Where URLs came from before this turn: the person's own turns and the tool calls of the
+   * assistant turns in the window — what a tool's source rule (`Tool.egressGuard`) is judged on.
+   */
+  egress?: EgressProvenance
   /** Set the thread's title from the user turn when it is the first one. */
   isFirstUserTurn: boolean
   /** Events emitted straight after `RUN_STARTED`, before the ids (`MESSAGES_SNAPSHOT`). */
@@ -194,6 +200,7 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
             onDelta: delta => text.delta(delta),
             onToolStart: toolEvents.onToolStart,
             onToolEnd: toolEvents.onToolEnd,
+            ...(params.egress && { egress: params.egress }),
           })
         }
       )
@@ -386,6 +393,20 @@ export async function prepareChatTurn(
     userMessage = row
   }
 
+  // What this person typed — their own turns (a conversation has one owner) and this one. Never
+  // the assistant's turns, a tool result or the summary of older turns.
+  const requesterUrls = requesterUrlsFromTexts([
+    ...window.filter(m => m.role === 'user').map(m => m.content),
+    turnText,
+  ])
+  // The window's earlier tool calls, for a source rule: a URL web_search returned two turns ago
+  // is as much this conversation's as one it returns now. Older turns fell out with the window.
+  const earlierCalls = window.flatMap(m =>
+    m.role === 'assistant'
+      ? (m.toolCalls ?? []).map(({ name, result, isError }) => ({ name, result, isError }))
+      : []
+  )
+
   const chatMessages: ChatMessage[] = [
     ...window.map(m => ({ role: m.role as 'user' | 'assistant', content: m.content })),
     { role: 'user', content: turnText },
@@ -419,12 +440,10 @@ export async function prepareChatTurn(
             maxDocumentChars: CHAT_GET_DOCUMENT_MAX_CHARS,
             // What this person typed — their own turns (a conversation has one owner) and this
             // one. Never the assistant's turns, a tool result or the summary of older turns.
-            requesterUrls: requesterUrlsFromTexts([
-              ...window.filter(m => m.role === 'user').map(m => m.content),
-              turnText,
-            ]),
+            requesterUrls,
           })
       : async () => [],
+    egress: { requesterUrls, earlierCalls },
     maxTurns: Math.min(cfg.AGENT_MAX_TURNS, CHAT_MAX_TOOL_TURNS),
     isFirstUserTurn,
     lead: options.lead,

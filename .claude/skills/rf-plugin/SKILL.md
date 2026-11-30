@@ -188,7 +188,11 @@ request, or by publishing a page?* The check reads the values `tools(ctx)` retur
 `defineTool` call, and the runtime refuses an unanswered tool too. For a published plugin the
 fix is that plugin's next release (never edit its files here); for an app-owned one, ask the
 person the question from what the handler does, then set `egress:` on the tool — never default
-it to `false`. `<id>:trifecta` stays a warning.
+it to `false`. `<id>:trifecta` is a failure too: an egress tool sits in a set with content
+readers and nothing answers it. A tool that requests a URL gets a source rule
+(`egressGuard: { urlInput, urlFrom }`); one that sends only to a party the organisation chose gets a
+recorded acceptance (`egressAccepted: '<reason>'`); anything else gets `requiresApproval: true`
+(`.claude/rules/tools.md` "The trifecta"). Again, a published plugin's fix is its next release.
 
 ## 5. `upgrade` and `remove`
 

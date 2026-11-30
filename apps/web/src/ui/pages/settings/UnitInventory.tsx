@@ -61,6 +61,25 @@ function egressLabel(t: InventoryTool): string {
   return t.egress ? 'Yes' : 'No'
 }
 
+/**
+ * How an egress tool answers the trifecta without a person: its source rule (which URLs it may
+ * request) or its recorded acceptance, with the reason the code gives.
+ */
+function EgressAnswer({ t }: { t: InventoryTool }) {
+  if (t.egressGuard) {
+    const from = t.egressGuard.urlFrom.map(s => (s === 'user' ? 'the person' : s)).join(' or ')
+    return (
+      <span className="block text-xs text-muted">
+        Only to a URL from {from}; any other asks a person in a run and is refused in chat
+      </span>
+    )
+  }
+  if (t.egressAccepted) {
+    return <span className="block text-xs text-muted">Accepted: {t.egressAccepted}</span>
+  }
+  return null
+}
+
 const APPROVAL_LABELS: Record<InventoryTool['approval'], string> = {
   always: 'Always',
   conditional: 'Some calls',
@@ -117,7 +136,7 @@ function LimitSelect({
   )
 }
 
-/** A trifecta warning for one set, in words, or nothing. */
+/** A refused trifecta for one set, in words, or nothing. */
 function TrifectaNotice({ where, a }: { where: string; a: ToolSetAssessment }) {
   if (!a.trifecta.violated) return null
   return (
@@ -125,8 +144,9 @@ function TrifectaNotice({ where, a }: { where: string; a: ToolSetAssessment }) {
       <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
       <span>
         {where} can read this organisation’s content ({a.trifecta.readers.join(', ')}) and send data
-        out without asking anyone ({a.trifecta.egress.join(', ')}). A planted instruction in a
-        document could make it leak. Gate the second with <code>requiresApproval</code>.
+        out with nothing to answer for it ({a.trifecta.egress.join(', ')}), so those tools are
+        refused: a planted instruction in a document could make them leak. The code fixes it — a
+        source rule, a recorded acceptance or <code>requiresApproval</code> on each.
       </span>
     </div>
   )
@@ -236,6 +256,7 @@ function UnitTables({ unit }: { unit: InventoryUnit }) {
                   </td>
                   <td className={t.egress === null ? 'text-warning' : 'text-secondary'}>
                     {egressLabel(t)}
+                    <EgressAnswer t={t} />
                   </td>
                   <td className="text-secondary">{APPROVAL_LABELS[t.approval]}</td>
                   <td className="text-secondary">

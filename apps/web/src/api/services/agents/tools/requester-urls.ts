@@ -1,8 +1,9 @@
 /**
- * The URLs the REQUESTER wrote — `ToolCtx.requesterUrls`. A tool that fetches the web reads a URL
- * only when it is one of these or one its own search returned, so text arriving from elsewhere (a
- * page, a document, an email, another tool's answer, the model's own output) cannot point it at an
- * address the person never asked for.
+ * The URLs the REQUESTER wrote — `ToolCtx.requesterUrls`, and the `'user'` source of a tool's
+ * source rule (`Tool.egressGuard`, judged by the kit in `../../ai/egress-guard.ts`): a guarded tool
+ * requests a URL without approval only when it is one of these or one an accepted search returned,
+ * so text arriving from elsewhere (a page, a document, an email, another tool's answer, the
+ * model's own output) cannot point it at an address the person never asked for.
  *
  * Where the text comes from is the caller's decision, and the only one that matters:
  * - a chat turn: the conversation's `user` messages (a conversation has one owner) and the new turn;

@@ -10,9 +10,13 @@
  * - **The tier**: every tool read-only (no write, no egress) → `suggest`; every write or egress
  *   tool approved → `approve`; otherwise `act`.
  * - **The trifecta**: a set holding a `readsContent` tool (absent = true: organisation text is
- *   private AND untrusted, a document can carry planted instructions) and an unapproved egress
- *   tool. A tool that reads and egresses is both at once. MCP is never judged here: a remote
- *   client runs its own loop.
+ *   private AND untrusted, a document can carry planted instructions) and an egress tool nothing
+ *   answers — no `requiresApproval: true`, no source rule (`egressGuard`) and no recorded
+ *   acceptance (`egressAccepted`). A tool that reads and egresses is both at once. It is REFUSED:
+ *   at the gate, in `pnpm plugin check`, and at run time (an agent loop fails before its first
+ *   turn; chat's refused tools answer `trifecta_refused`). There is no switch to make it a
+ *   warning again: the fix is one line on the tool. MCP is never judged here: a remote client
+ *   runs its own loop.
  */
 import {
   type AutonomyTier,
@@ -25,19 +29,20 @@ import {
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { Logger } from '../../../utils/core/logger'
 import type { Tool, ToolSurface } from '../../ai/agent-loop'
+import { answersTrifecta } from '../../ai/egress-guard'
 import { hasApprovalGate, offeredOn } from './surfaces'
-
-/**
- * What the trifecta does when a set breaks it. `warn` in this release: the published plugins
- * that fetch the web (a tool that reads a page and egresses at once) would otherwise stop chat in
- * every copy that installed one. It becomes `refuse` in a later release, once they answer it.
- */
-export const TRIFECTA_ENFORCEMENT: 'warn' | 'refuse' = 'warn'
 
 /** The facts the checks read off one tool. */
 type JudgedTool = Pick<
   Tool,
-  'name' | 'sideEffects' | 'egress' | 'readsContent' | 'requiresApproval' | 'requiresApprovalWhen'
+  | 'name'
+  | 'sideEffects'
+  | 'egress'
+  | 'readsContent'
+  | 'requiresApproval'
+  | 'requiresApprovalWhen'
+  | 'egressGuard'
+  | 'egressAccepted'
 >
 
 /** `requiresApproval: true` — every call asks a person. */
@@ -64,11 +69,16 @@ export function autonomyTier(tools: readonly JudgedTool[]): {
   return { tier: 'suggest', raisedBy: [] }
 }
 
-/** The trifecta over one set: a content reader and an unapproved egress tool together. */
+/**
+ * The trifecta over one set: a content reader and an egress tool nothing answers together. An
+ * egress tool with a source rule or a recorded acceptance is listed in `answered` instead.
+ */
 export function trifecta(tools: readonly JudgedTool[]): TrifectaResult {
   const readers = tools.filter(readsContent).map(t => t.name)
-  const egress = tools.filter(t => mayEgress(t) && !approvedAlways(t)).map(t => t.name)
-  return { violated: readers.length > 0 && egress.length > 0, readers, egress }
+  const sending = tools.filter(t => mayEgress(t) && !approvedAlways(t))
+  const egress = sending.filter(t => !answersTrifecta(t)).map(t => t.name)
+  const answered = sending.filter(answersTrifecta).map(t => t.name)
+  return { violated: readers.length > 0 && egress.length > 0, readers, egress, answered }
 }
 
 /** One set judged: its tier against `maxAutonomy`, and the trifecta. */
@@ -110,7 +120,8 @@ export function describeAssessment(where: string, a: ToolSetAssessment): string[
   if (a.trifecta.violated) {
     out.push(
       `${where}: one tool set holds organisation content (${a.trifecta.readers.join(', ')}) and ` +
-        `egress that runs without approval (${a.trifecta.egress.join(', ')})`
+        `egress that nothing answers — no approval, source rule or recorded acceptance ` +
+        `(${a.trifecta.egress.join(', ')})`
     )
   }
   return out
@@ -144,6 +155,27 @@ export class AgentAutonomyExceededError extends Error {
 }
 
 /**
+ * A tool loop holding organisation content and an egress tool nothing answers (the trifecta).
+ * Thrown before the loop's first model turn, so nothing ran; never retryable.
+ */
+export class AgentTrifectaError extends Error {
+  readonly code = ERROR_CODES.trifectaRefused
+  constructor(
+    readonly agentKey: string,
+    readonly assessment: ToolSetAssessment
+  ) {
+    super(
+      `The agent '${agentKey}' was handed tools that read organisation content ` +
+        `(${assessment.trifecta.readers.join(', ')}) and send data out with nothing to answer ` +
+        `for it (${assessment.trifecta.egress.join(', ')}). Give each of those tools ` +
+        'requiresApproval, a source rule (egressGuard) or a recorded acceptance (egressAccepted), ' +
+        'or leave it out of the loop.'
+    )
+    this.name = 'AgentTrifectaError'
+  }
+}
+
+/**
  * The tools as an organisation's autonomy limit lets them run: under any limit, every tool with a
  * handler that writes or may send data out asks a person on EVERY call (`requiresApproval: true`,
  * any `requiresApprovalWhen` dropped). No limit returns the list unchanged. Applied to the tools
@@ -165,13 +197,13 @@ export function tightenTools(tools: readonly Tool[], limit: MaxAutonomy | undefi
  * The runtime's check on ONE agent tool loop, before its first turn (`ToolLoopJournal.admit`):
  * the real set the agent handed `runToolLoop` — `ctx.tools` plus its own — as the organisation's
  * autonomy limit (`tenantLimit`) lets it run. Above the lower of `maxAutonomy` and that limit
- * throws {@link AgentAutonomyExceededError}, which settles the run `failed`; the trifecta is
- * logged, and refused only once {@link TRIFECTA_ENFORCEMENT} says so. Returns the assessment.
+ * throws {@link AgentAutonomyExceededError}, and the trifecta {@link AgentTrifectaError}; either
+ * settles the run `failed` with nothing run. Returns the assessment.
  */
 export function admitAgentTools(
   meta: { key: string; maxAutonomy?: MaxAutonomy },
   tools: readonly Tool[],
-  logger: Pick<Logger, 'warn'>,
+  logger: Pick<Logger, 'warn' | 'error'>,
   tenantLimit?: MaxAutonomy
 ): ToolSetAssessment {
   const ceiling = lowerAutonomy(meta.maxAutonomy, tenantLimit)
@@ -188,33 +220,52 @@ export function admitAgentTools(
     )
   }
   if (assessment.trifecta.violated) {
-    if (TRIFECTA_ENFORCEMENT === 'refuse') {
-      throw new Error(describeAssessment(`agent ${meta.key}`, assessment).join('; '))
-    }
-    logger.warn(
+    logger.error(
       { agentKey: meta.key, trifecta: assessment.trifecta },
-      'agent-run: the tool loop holds organisation content and unapproved egress (the trifecta)'
+      'agent-run: refused — the tool loop holds organisation content and unanswered egress (the trifecta)'
     )
+    throw new AgentTrifectaError(meta.key, assessment)
   }
   return assessment
 }
 
-/** Each chat tool set already warned about in this isolate, so a turn does not log it again. */
-const warnedChatSets = new Set<string>()
+/** Each chat tool set already logged as refused in this isolate, so a turn does not log it again. */
+const loggedChatSets = new Set<string>()
 
 /**
- * The runtime's check on chat's set for one turn: the trifecta, logged once per distinct set per
- * isolate (chat asks a person nothing, so an approval-gated tool is never in it).
+ * The runtime's check on chat's set for one turn: when it breaks the trifecta, each egress tool
+ * nothing answers stays on the list (the refusal is said, never a silent absence) but its handler
+ * answers `{ error: 'trifecta_refused', … }` instead of running. Logged once per distinct set per
+ * isolate. Chat asks a person nothing, so an approval-gated tool is never in it.
  */
-export function checkChatTools(tools: readonly Tool[], logger: Pick<Logger, 'warn'>): void {
-  const result = trifecta(surfaceToolSet(tools as Tool[], 'chat'))
-  if (!result.violated) return
+export function refuseChatTrifecta(tools: readonly Tool[], logger: Pick<Logger, 'error'>): Tool[] {
+  const result = trifecta(surfaceToolSet(tools, 'chat'))
+  if (!result.violated) return [...tools]
   const signature = `${result.readers.join(',')}|${result.egress.join(',')}`
-  if (warnedChatSets.has(signature)) return
-  if (warnedChatSets.size > 100) warnedChatSets.clear()
-  warnedChatSets.add(signature)
-  logger.warn(
-    { trifecta: result },
-    'chat: the tool set holds organisation content and unapproved egress (the trifecta)'
+  if (!loggedChatSets.has(signature)) {
+    if (loggedChatSets.size > 100) loggedChatSets.clear()
+    loggedChatSets.add(signature)
+    logger.error(
+      { trifecta: result },
+      'chat: refused tools — the set holds organisation content and unanswered egress (the trifecta)'
+    )
+  }
+  const refused = new Set(result.egress)
+  return tools.map(tool =>
+    refused.has(tool.name) && tool.handler
+      ? {
+          ...tool,
+          handler: async () =>
+            JSON.stringify({
+              error: ERROR_CODES.trifectaRefused,
+              tool: tool.name,
+              message:
+                `${tool.name} sends data out and nothing answers for it here (no approval, ` +
+                "source rule or recorded acceptance), while chat also reads this organisation's " +
+                'content, so it did not run.',
+              hint: 'Do not call this tool again in this conversation; answer without it.',
+            }),
+        }
+      : tool
   )
 }

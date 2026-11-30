@@ -3679,9 +3679,10 @@ export function declaredTools(source, constants = new Map()) {
  * {@link declaredTools}: a key inside the call is taken as the answer.
  *
  * Each entry also carries the facts the trifecta reads, where the call writes them as literals:
- * `egress` and `readsContent` (`true` / `false`, else `null` — not a literal, or absent) and
- * `approval` (`requiresApproval: true`). {@link staticTrifectaFindings} judges a unit from them
- * when its builder could not be called.
+ * `egress` and `readsContent` (`true` / `false`, else `null` — not a literal, or absent),
+ * `approval` (`requiresApproval: true`) and `answered` (an `egressGuard: { … }` source rule, or an
+ * `egressAccepted:` reason that is not an empty string). {@link staticTrifectaFindings} judges a
+ * unit from them when its builder could not be called.
  */
 export function declaredToolEgress(source, constants = new Map()) {
   const text = stripComments(source)
@@ -3701,6 +3702,9 @@ export function declaredToolEgress(source, constants = new Map()) {
       egress: literal(body, 'egress'),
       readsContent: literal(body, 'readsContent'),
       approval: literal(body, 'requiresApproval') === true,
+      answered:
+        /(?:^|[,{\s])egressGuard\s*:\s*\{/.test(body) ||
+        /(?:^|[,{\s])egressAccepted\s*:\s*(?!['"`]\s*['"`])\S/.test(body),
     })
     i++
   }
@@ -3880,14 +3884,15 @@ export function egressProblems(report, declarations = [], builders = []) {
  * (`apps/web/src/api/services/agents/inventory.ts`, `governanceFindings`):
  *
  * - `<unit>:trifecta` — the unit's tools, or chat's or the agents' whole set through one of its
- *   egress tools, hold organisation content (`readsContent`, absent = true) and egress that runs
- *   without `requiresApproval: true`. A tool that reads a web page and sends a request is both;
+ *   egress tools, hold organisation content (`readsContent`, absent = true) and egress nothing
+ *   answers: no `requiresApproval: true`, no source rule (`egressGuard`), no recorded acceptance
+ *   (`egressAccepted`). A tool that reads a web page and sends a request is both. A FAILURE —
+ *   the runtime refuses the same set;
  * - `<unit>:autonomy:<agent>` — the agent asserts `maxAutonomy` below the tier of the tools it is
  *   offered; its run is refused if a loop really hands them to the model.
  *
- * Always `warn` in this release: published plugins that fetch the web break the first, and the
- * second can only be proved at run time. A finding for `chat` / `agents` with no owning unit is
- * reported under that name.
+ * The second is a `warn`: only run time can prove a loop hands the model those tools. A finding
+ * for `chat` / `agents` with no owning unit is reported under that name.
  *
  * `declarations` (the static `defineTool` read, `declaredToolEgress`) adds the trifecta over the
  * tools the values did not show — {@link staticTrifectaFindings} — so a unit whose builder reads
@@ -3907,14 +3912,18 @@ export function governanceProblems(report, declarations = []) {
   ]) {
     if (f.kind === 'trifecta') {
       out.push({
-        severity: 'warn',
+        severity: 'fail',
         id: `${f.unit}:trifecta`,
         file: fileOf(f),
         problem: f.message,
         fix:
-          'set `requiresApproval: true` on the egress tool (chat then drops it; agents ask a ' +
-          'person first), or answer `readsContent: false` / `egress: false` where the handler ' +
-          'really returns no organisation text / sends nothing out (.claude/rules/tools.md)',
+          'answer the egress tool: a tool that requests a URL takes a source rule ' +
+          "(`egressGuard: { urlInput: 'url', urlFrom: ['user', '<search tool>'] }`); one that " +
+          'sends only to a party the organisation chose records why (`egressAccepted: ' +
+          "'<who receives it and why>'`); anything else takes `requiresApproval: true` (chat " +
+          'then drops it; agents ask a person first). Or answer `readsContent: false` / ' +
+          '`egress: false` where the handler really returns no organisation text / sends ' +
+          'nothing out (.claude/rules/tools.md)',
       })
     } else if (f.kind === 'autonomy') {
       out.push({
@@ -3940,7 +3949,8 @@ export function governanceProblems(report, declarations = []) {
  *
  * The facts are the literals the call writes: an `egress` that is not literally `false` counts as
  * egress and a `readsContent` that is not literally `false` as content (fail closed, as at run
- * time); only `requiresApproval: true` is approval. A unit is reported when its own set breaks
+ * time); only `requiresApproval: true` is approval, and an `egressGuard` / `egressAccepted` key
+ * answers the tool as the value check's `answered` does. A unit is reported when its own set breaks
  * the rule, or when one of its unapproved egress tools meets content anywhere — chat's and the
  * agents' sets join every unit's tools. Returns findings in the value check's shape.
  */
@@ -3971,11 +3981,14 @@ export function staticTrifectaFindings(report, declarations = []) {
         egress: t.egress ?? null,
         readsContent: t.readsContent ?? null,
         approval: t.requiresApproval === true,
+        answered: t.answered === true,
       })),
       ...unseen.map(t => ({ ...t, name: t.name ?? '?' })),
     ]
     const readers = set.filter(t => t.readsContent !== false).map(t => t.name)
-    const egress = unseen.filter(t => t.egress !== false && !t.approval).map(t => t.name ?? '?')
+    const egress = unseen
+      .filter(t => t.egress !== false && !t.approval && !t.answered)
+      .map(t => t.name ?? '?')
     const unitKind = unseen[0]?.kind ?? 'plugin'
     if (egress.length === 0) continue
     if (readers.length > 0) {
@@ -3985,7 +3998,7 @@ export function staticTrifectaFindings(report, declarations = []) {
         unitKind,
         message:
           `${unitKind} ${unit} holds organisation content (${readers.join(', ')}) and egress that ` +
-          `runs without approval (${egress.join(', ')}) in one tool set (read from its ` +
+          `nothing answers (${egress.join(', ')}) in one tool set (read from its ` +
           'defineTool calls: its builder could not be called with the stub context)',
       })
     } else if (anyReader) {
@@ -3994,7 +4007,7 @@ export function staticTrifectaFindings(report, declarations = []) {
         unit,
         unitKind,
         message:
-          `${unitKind} ${unit}'s tool ${egress[0]} sends data out without approval, and chat's ` +
+          `${unitKind} ${unit}'s tool ${egress[0]} sends data out and nothing answers it, and chat's ` +
           "and the agents' tool sets also hold organisation content (read from its defineTool " +
           'calls: its builder could not be called with the stub context)',
       })

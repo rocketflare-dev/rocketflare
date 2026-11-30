@@ -5,7 +5,7 @@
  *     turn — the run settles `failed`, event code `agent_autonomy_exceeded`, never retried, and
  *     the model was never asked; adding `requiresApproval` to the write tool lets the same loop
  *     run;
- *   - a loop holding organisation content and unapproved egress (the trifecta) is WARNED about
+ *   - a loop holding organisation content and unanswered egress (the trifecta) is REFUSED
  *     in this release, not refused;
  *   - `GET /api/agents/inventory` answers admin+ with every unit, core first, and 403 below.
  */
@@ -149,26 +149,29 @@ describe('maxAutonomy at run time', () => {
 })
 
 describe('the trifecta at run time', () => {
-  it('warns (this release) for a loop with organisation content and unapproved egress', async () => {
+  it('refuses a loop with organisation content and unanswered egress before its first turn', async () => {
     loopAgent([reader, sender])
-    const { outcome, logger } = await runOnce(createTestEnv())
-    expect(outcome.status).toBe('succeeded')
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        trifecta: { violated: true, readers: ['read_notes'], egress: ['post_webhook'] },
-      }),
-      expect.stringMatching(/trifecta/)
-    )
+    const { outcome, events } = await runOnce(createTestEnv())
+    expect(outcome.status).toBe('failed')
+    expect(events.find(e => e.type === 'error')?.data).toMatchObject({
+      code: 'trifecta_refused',
+      willRetry: false,
+      details: { readers: ['read_notes'], egress: ['post_webhook'] },
+    })
   })
 
-  it('says nothing once the egress tool asks first', async () => {
-    loopAgent([reader, { ...sender, requiresApproval: true } as Tool])
-    state.client = new FakeChatClient([{ toolUses: [{ name: 'submit', input: { answer: 'x' } }] }])
-    const { logger } = await runOnce(createTestEnv())
-    expect(logger.warn).not.toHaveBeenCalledWith(
-      expect.anything(),
-      expect.stringMatching(/trifecta/)
-    )
+  it('runs once the egress tool asks first, or records why its egress is acceptable', async () => {
+    for (const answered of [
+      { ...sender, requiresApproval: true },
+      { ...sender, egressAccepted: 'posts to the organisation’s own contracted CRM' },
+    ] as Tool[]) {
+      loopAgent([reader, answered])
+      state.client = new FakeChatClient([
+        { toolUses: [{ name: 'submit', input: { answer: 'x' } }] },
+      ])
+      const { outcome } = await runOnce(createTestEnv())
+      expect(outcome.status).toBe('succeeded')
+    }
   })
 })
 
@@ -187,7 +190,7 @@ describe('GET /api/agents/inventory', () => {
     expect(body.units[0]).toMatchObject({ id: 'core', kind: 'core' })
     expect(body.units[0]?.tools.map(t => t.name)).toContain('search_knowledge')
     expect(body.units.flatMap(u => u.agents.map(a => a.key))).toContain(FIXTURE_AGENT)
-    expect(body.trifectaEnforcement).toBe('warn')
+    expect(body.trifectaEnforcement).toBe('refuse')
 
     const member = await createTestTenantWithUser(db, 'member')
     const memberCookie = sessionCookieHeader(

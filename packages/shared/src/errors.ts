@@ -73,6 +73,18 @@ export const ERROR_CODES = {
    * tool result chat's model reads, a 403 tool error over MCP. Nothing ran.
    */
   autonomyLimited: 'autonomy_limited',
+  /**
+   * A call of an egress tool with a source rule (`Tool.egressGuard`) refused: its URL came from no
+   * source the rule names, or carries a credential. A tool result chat's model reads, a 403 tool
+   * error over MCP; an agent run asks a person instead for an unsourced URL. Nothing ran.
+   */
+  egressRefused: 'egress_refused',
+  /**
+   * The trifecta refused: one tool set holds organisation content and an egress tool with no
+   * approval, source rule or recorded acceptance. An agent run's event code (nothing ran); in
+   * chat, the result the refused tool answers.
+   */
+  trifectaRefused: 'trifecta_refused',
   /** Event code, not a status: a tool handed to a loop had no `egress` answer, so nothing ran. */
   toolEgressUnanswered: 'tool_egress_unanswered',
   /** Two keyed calls of one agent run shared a key in one attempt (`ctx.once`, a tool loop). */

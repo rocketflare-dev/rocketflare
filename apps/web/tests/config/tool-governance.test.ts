@@ -3,9 +3,10 @@
  * `src/api/services/agents/inventory.ts`): every installed unit's tool set and chat's and the
  * agents' whole sets are built by CALLING each `tools(ctx)` with the stub context, every flag on,
  * and judged — and, for a builder the stub could not call, its `defineTool` calls are judged
- * statically. In this release a finding is a WARNING — printed here, so the gate shows it, and
- * raised by `pnpm plugin check` — never a failure; the runtime refuses an agent loop above its
- * `maxAutonomy` (`tests/api/agent-autonomy.test.ts`).
+ * statically. A set that breaks the trifecta FAILS here and in `pnpm plugin check`, and is refused
+ * at run time (`tests/api/agent-autonomy.test.ts`, `tests/api/egress-guard.test.ts`); an agent
+ * whose `maxAutonomy` is below what it is offered is a warning, refused at run time if its loop
+ * really holds those tools.
  */
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -20,11 +21,12 @@ import type { AnyAgentDefinition } from '@/api/services/agents/registry'
 import { installedToolUnits, readToolEgress } from '@/api/services/agents/tools/egress'
 import {
   AgentAutonomyExceededError,
+  AgentTrifectaError,
   admitAgentTools,
   assessToolSet,
   autonomyTier,
+  refuseChatTrifecta,
   surfaceToolSet,
-  TRIFECTA_ENFORCEMENT,
 } from '@/api/services/agents/tools/governance'
 import type { Tool } from '@/api/services/ai/agent-loop'
 import type { ServerUnit } from '@/plugins/types'
@@ -57,13 +59,14 @@ const sender = (name = 'hook_post', extra: Partial<Tool> = {}) =>
 const unit = (id: string, tools: Tool[], extra: Record<string, unknown> = {}) =>
   ({ id, kind: 'domain', shared: { id }, tools: () => tools, ...extra }) as unknown as ServerUnit
 
-const silent = { warn: () => {} }
+const silent = { warn: () => {}, error: () => {} }
 
 describe('the installed units', () => {
-  it('warns (never fails) for every set that breaks the trifecta or an agent ceiling', async () => {
+  it('fails every set that breaks the trifecta, and warns for an agent ceiling', async () => {
     const inventory = await buildInventory()
     const say = (line: string) => process.stderr.write(`${line}\n`)
-    for (const f of governanceFindings(inventory))
+    const findings = governanceFindings(inventory)
+    for (const f of findings.filter(f => f.kind === 'autonomy'))
       say(`warn: ${f.message} (.claude/rules/tools.md)`)
     // And over the defineTool calls of a builder the stub context could not call.
     const report = await readToolEgress(installedToolUnits())
@@ -71,11 +74,14 @@ describe('the installed units', () => {
       fileURLToPath(new URL('../../../..', import.meta.url)),
       serverUnits.map(u => ({ kind: u.kind, id: u.id }))
     )
-    const judged = { ...report, governance: governanceFindings(inventory) }
-    for (const f of staticTrifectaFindings(judged, declarations))
-      say(`warn: ${f.message} (.claude/rules/tools.md)`)
+    const judged = { ...report, governance: findings }
+    const trifectas = [
+      ...findings.filter(f => f.kind === 'trifecta'),
+      ...staticTrifectaFindings(judged, declarations),
+    ].map(f => `${f.message} — answer each egress tool (.claude/rules/tools.md "The trifecta")`)
+    expect(trifectas).toEqual([])
     expect(inventory.units[0]?.id).toBe('core')
-    expect(inventory.trifectaEnforcement).toBe(TRIFECTA_ENFORCEMENT)
+    expect(inventory.trifectaEnforcement).toBe('refuse')
   })
 })
 
@@ -106,6 +112,7 @@ describe('the trifecta', () => {
       violated: true,
       readers: ['notes_read'],
       egress: ['hook_post'],
+      answered: [],
     })
     expect(governanceFindings(broken)).toContainEqual(
       expect.objectContaining({ kind: 'trifecta', unit: 'sales', unitKind: 'domain' })
@@ -123,7 +130,66 @@ describe('the trifecta', () => {
       violated: true,
       readers: ['cast'],
       egress: ['cast'],
+      answered: [],
     })
+  })
+
+  // The web-knowledge shape: a search sent to a contracted provider, and a page fetch whose URL
+  // must come from the person or that search.
+  const search = (extra: Partial<Tool> = {}) =>
+    tool('web_search', { egress: true, readsContent: true, ...extra })
+  const fetchPage = (extra: Partial<Tool> = {}) =>
+    tool('fetch_page', { egress: true, readsContent: true, ...extra })
+  const accepted = { egressAccepted: 'the query goes to the contracted search provider' }
+  const guarded = { egressGuard: { urlInput: 'url', urlFrom: ['user', 'web_search'] } }
+
+  it('refuses an unguarded trio and passes it once a source rule and an acceptance answer it', async () => {
+    const trio = [reader(), search(), fetchPage()]
+    expect(assessToolSet(trio).trifecta).toMatchObject({
+      violated: true,
+      egress: ['web_search', 'fetch_page'],
+    })
+    expect(() => admitAgentTools({ key: 'web.research' }, trio, silent)).toThrow(AgentTrifectaError)
+    const broken = await buildInventory({ units: [unit('web', trio)] })
+    expect(governanceFindings(broken)).toContainEqual(
+      expect.objectContaining({ kind: 'trifecta', unit: 'web' })
+    )
+
+    const answered = [reader(), search(accepted), fetchPage(guarded)]
+    expect(assessToolSet(answered).trifecta).toEqual({
+      violated: false,
+      readers: ['notes_read', 'web_search', 'fetch_page'],
+      egress: [],
+      answered: ['web_search', 'fetch_page'],
+    })
+    expect(admitAgentTools({ key: 'web.research' }, answered, silent).trifecta.violated).toBe(false)
+    const fixed = await buildInventory({ units: [unit('web', answered)] })
+    expect(governanceFindings(fixed).filter(f => f.unit === 'web')).toEqual([])
+    const tools = fixed.units.find(u => u.id === 'web')?.tools ?? []
+    expect(tools.find(t => t.name === 'web_search')?.egressAccepted).toBe(accepted.egressAccepted)
+    expect(tools.find(t => t.name === 'fetch_page')?.egressGuard).toEqual(guarded.egressGuard)
+  })
+
+  it('an acceptance with no reason answers nothing', () => {
+    expect(assessToolSet([reader(), search({ egressAccepted: '  ' })]).trifecta.violated).toBe(true)
+  })
+
+  it("chat keeps a refused tool on the list, answering 'trifecta_refused' instead of running", async () => {
+    let ran = false
+    const sends = sender('hook_post', {
+      handler: async () => {
+        ran = true
+        return 'sent'
+      },
+    })
+    const out = refuseChatTrifecta([reader(), sends], silent)
+    expect(out.map(t => t.name)).toEqual(['notes_read', 'hook_post'])
+    const answer = JSON.parse((await out[1]?.handler?.({})) ?? '{}')
+    expect(answer).toMatchObject({ error: 'trifecta_refused', tool: 'hook_post' })
+    expect(ran).toBe(false)
+    // An answered set is untouched.
+    const fine = [reader(), search(accepted)]
+    expect(refuseChatTrifecta(fine, silent)).toEqual(fine)
   })
 
   it("blames the unit whose egress tool meets another unit's content in chat", async () => {
@@ -172,7 +238,7 @@ describe('maxAutonomy', () => {
 })
 
 describe('plugin check — governance', () => {
-  it('turns each finding into a warning under the id the matrix counts', () => {
+  it('fails a trifecta and warns for an agent ceiling, under the ids the matrix counts', () => {
     const problems = governanceProblems({
       governance: [
         { kind: 'trifecta', unit: 'web', unitKind: 'plugin', message: 'm' },
@@ -180,7 +246,7 @@ describe('plugin check — governance', () => {
       ],
     })
     expect(problems.map(p => [p.severity, p.id, p.file])).toEqual([
-      ['warn', 'web:trifecta', 'apps/web/src/plugins/web/'],
+      ['fail', 'web:trifecta', 'apps/web/src/plugins/web/'],
       ['warn', 'sales:autonomy:sales.q', 'apps/web/src/sales/'],
     ])
     expect(governanceProblems(null)).toEqual([])
@@ -188,7 +254,7 @@ describe('plugin check — governance', () => {
 
   // A builder that reads its settings row before it builds throws under the stub context (as a
   // web-fetching plugin does), so the values show none of its tools: its defineTool calls are
-  // judged instead, so the trifecta warning does not miss it.
+  // judged instead, so the trifecta check does not miss it.
   const webSource = `
     export const search = defineTool({ name: 'web_search', egress: true, readsContent: false, schema })
     export const fetchPage = defineTool({ name: 'web_fetch', egress: true, schema })
@@ -208,8 +274,33 @@ describe('plugin check — governance', () => {
     expect(findings[0]).toMatchObject({ kind: 'trifecta', unit: 'web', unitKind: 'plugin' })
     expect(findings[0]?.message).toMatch(/web_fetch/)
     expect(governanceProblems(report, webDeclarations()).map(p => [p.severity, p.id])).toEqual([
-      ['warn', 'web:trifecta'],
+      ['fail', 'web:trifecta'],
     ])
+  })
+
+  it('reads a source rule and a recorded acceptance off the defineTool calls', () => {
+    const source = `
+      defineTool({ name: 'web_search', egress: true, readsContent: true,
+        egressAccepted: 'the query goes to the search provider', schema })
+      defineTool({ name: 'fetch_page', egress: true, readsContent: true,
+        egressGuard: { urlInput: 'url', urlFrom: ['user', WEB_SEARCH_TOOL] }, schema })
+      defineTool({ name: 'empty', egress: true, egressAccepted: '', schema })
+    `
+    expect(declaredToolEgress(source).map(t => [t.name, t.answered])).toEqual([
+      ['web_search', true],
+      ['fetch_page', true],
+      ['empty', false],
+    ])
+    const declarations = [
+      { pluginId: 'web', kind: 'plugin', file: 'w.ts', tools: declaredToolEgress(source) },
+    ]
+    const report = {
+      tools: [{ kind: 'core', unit: 'core', tool: 'search_knowledge', egress: false }],
+      unreadable: [{ kind: 'plugin', unit: 'web', error: 'no database' }],
+      governance: [],
+    }
+    // Only the acceptance with no reason is left to break it.
+    expect(staticTrifectaFindings(report, declarations)[0]?.message).toMatch(/\(empty\)/)
   })
 
   it('reports a statically read egress tool that meets content only in chat’s set', () => {

@@ -25,6 +25,7 @@ import type { Database } from '../../../../db/client'
 import { autonomyLimits } from '../../../../db/schema'
 import { ForbiddenError } from '../../../utils/core/errors'
 import type { Tool } from '../../ai/agent-loop'
+import { judgeEgressCall } from '../../ai/egress-guard'
 import { acts } from './governance'
 
 /** The surfaces a unit's limit is applied to here (an agent run applies its own). */
@@ -92,6 +93,33 @@ export function limitSurfaceTools(
           ...details,
           message,
           hint: 'Do not call this tool again in this conversation; tell the person why it did not run.',
+        })
+      },
+    }
+  })
+}
+
+/**
+ * A tool's source rule on the MCP server (`Tool.egressGuard`). An MCP request is stateless and its
+ * client's model typed every argument: there is no transcript of ours to find the URL in, and no
+ * person to ask. So every call of a guarded tool is judged with no source at all and refused as a
+ * 403 `egress_refused` tool error (`isError`) — saying why — its handler never run.
+ */
+export function guardMcpEgress(tools: readonly Tool[]): Tool[] {
+  return tools.map(tool => {
+    if (!tool.egressGuard || !tool.handler) return tool
+    return {
+      ...tool,
+      handler: async input => {
+        const verdict = judgeEgressCall(tool, input, () => new Set())
+        const message = verdict.ok
+          ? `${tool.name} cannot be called through a connected app.`
+          : `${verdict.message} A connected app's URLs cannot be traced to a person or a search ` +
+            'result here, so this tool only runs in chat or an agent in the app.'
+        throw new ForbiddenError(message, ERROR_CODES.egressRefused, {
+          tool: tool.name,
+          reason: verdict.ok ? 'unsourced' : verdict.reason,
+          url: verdict.url,
         })
       },
     }

@@ -54,6 +54,7 @@ import {
 import { stream } from 'hono/streaming'
 import { traceChatClient, withAgentTrace } from '../../api/observability/tracing'
 import { accessScopeOf } from '../../api/services/access-sql'
+import { requesterUrlsFromTexts } from '../../api/services/agents/tools/requester-urls'
 import {
   runStreamingChat,
   type StreamingToolCall,
@@ -329,6 +330,8 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
               signal: abort.signal,
               onDelta: delta => text.delta(delta),
               onToolStart: toolEvents.onToolStart,
+              // A source rule's 'user' source: what this person asked in this turn.
+              egress: { requesterUrls: requesterUrlsFromTexts([options.message]) },
               onToolEnd: async call => {
                 await toolEvents.onToolEnd(call)
                 if (refused) throw refused

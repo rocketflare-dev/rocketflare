@@ -27,6 +27,7 @@ import type { Database } from '../../../../db/client'
 import type { AnyServerPlugin } from '../../../../plugins/server'
 import { type ServerUnit, serverUnits } from '../../../../units/server'
 import type { Tool } from '../../ai/agent-loop'
+import { answersTrifecta } from '../../ai/egress-guard'
 import type { AiEnv } from '../../ai/types'
 import { assembleAgentTools, pluginTools } from './index'
 import type { AgentToolContext } from './search-knowledge'
@@ -58,6 +59,8 @@ export interface ToolEgressEntry {
   readsContent: boolean | undefined
   /** `requiresApproval: true` — what the static trifecta read joins these with. */
   requiresApproval: boolean
+  /** It has a source rule (`egressGuard`) or a recorded acceptance (`egressAccepted`). */
+  answered: boolean
 }
 
 /** A unit whose builder threw under the stub context, so its tools could not be read. */
@@ -214,6 +217,7 @@ export function egressReportOf(built: readonly BuiltUnitTools[]): ToolEgressRepo
         egress: typeof tool.egress === 'boolean' ? tool.egress : undefined,
         readsContent: typeof tool.readsContent === 'boolean' ? tool.readsContent : undefined,
         requiresApproval: tool.requiresApproval === true,
+        answered: answersTrifecta(tool),
       })
     }
   }

@@ -563,6 +563,8 @@ export interface DeclaredToolEgress {
   readsContent?: boolean | null
   /** `requiresApproval: true`. */
   approval?: boolean
+  /** An `egressGuard` source rule or an `egressAccepted` reason answers it. */
+  answered?: boolean
 }
 export interface UnitToolDeclaration {
   pluginId: string
@@ -589,6 +591,8 @@ export interface ToolEgressReport {
     egress?: boolean
     readsContent?: boolean
     requiresApproval?: boolean
+    /** A source rule or a recorded acceptance answers it (absent from an older kit's report). */
+    answered?: boolean
   }[]
   unreadable: { kind: string; unit: string; error: string }[]
   /** Each unit as the check called it (absent from a report by an older kit). */
@@ -628,7 +632,8 @@ export interface GovernanceFinding {
   message: string
 }
 export interface GovernanceProblem {
-  severity: 'warn'
+  /** `fail` for the trifecta, `warn` for an agent's ceiling. */
+  severity: 'warn' | 'fail'
   /** `<unit>:trifecta` or `<unit>:autonomy:<agent>`. */
   id: string
   file: string

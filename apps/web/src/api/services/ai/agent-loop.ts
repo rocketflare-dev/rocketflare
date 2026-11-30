@@ -15,6 +15,17 @@ import { type ZodType, z } from 'zod'
 import { traceToolCall } from '../../observability/context'
 import { hashToken } from '../../utils/core/hash'
 import { stableStringify } from '../../utils/core/stable-stringify'
+import {
+  type EgressGuard,
+  type EgressProvenance,
+  type EgressVerdict,
+  egressApprovalMessage,
+  egressRefusalResult,
+  judgeEgressCall,
+  sourcedUrls,
+  transcriptCalls,
+  urlCredentialProblem,
+} from './egress-guard'
 import { AiError } from './errors'
 import {
   addUsage,
@@ -140,6 +151,23 @@ export interface Tool<Input = unknown> {
    * tool that returns nothing of the kind (a terminal tool, a count, an id).
    */
   readsContent?: boolean
+  /**
+   * **A source rule on an egress tool that requests a URL** (`fetch_page`): the kit, never the
+   * handler, judges every call — the URL in `input[urlInput]` runs without approval only when it
+   * is exactly one the person wrote (`'user'`) or one a listed tool returned in this run or chat;
+   * every other URL asks a person in an agent run and is refused (`egress_refused`) in chat and
+   * over MCP, and a URL carrying a credential is refused everywhere (`./egress-guard.ts`). A tool
+   * with a guard answers the trifecta.
+   */
+  egressGuard?: EgressGuard
+  /**
+   * **A recorded acceptance of this tool's egress**, naming who receives it and why that is
+   * acceptable (`'the query goes to the organisation's contracted search provider'`). It answers
+   * the trifecta and shows in the agent inventory with its reason; it lets a guarded tool count
+   * this tool's results as a source. Only for egress to a party the organisation chose, never to
+   * an address the model picks.
+   */
+  egressAccepted?: string
   /**
    * The handler is safe to run again with the same {@link ToolCallInfo.idempotencyKey} — the
    * system it writes to deduplicates on it. A `sideEffects` tool marked `durable` is re-run after
@@ -592,6 +620,11 @@ export interface ToolLoopJournal {
    * comes back as it is. Absent (a replay's journal): nothing is recorded.
    */
   auditTools?: (tools: readonly Tool[]) => Tool[]
+  /**
+   * The URLs the person who requested the run wrote in its input (`requesterUrlsForRun`): the
+   * `'user'` source of a tool's {@link Tool.egressGuard}. Absent: no URL counts as the person's.
+   */
+  requesterUrls?: ReadonlySet<string>
 }
 
 export interface ToolLoopRecord {
@@ -881,6 +914,14 @@ async function executeHandler(
   }
 }
 
+/** The URL a guarded tool's input names (`egressGuard.urlInput`), or null. */
+function guardedUrlOf(tool: Tool, input: unknown): string | null {
+  const field = tool.egressGuard?.urlInput
+  const raw =
+    field && input && typeof input === 'object' ? (input as Record<string, unknown>)[field] : null
+  return typeof raw === 'string' ? raw.trim() : null
+}
+
 /** A `tool_use` block, as the loop and its gate pass one around. */
 type ToolUseBlock = Extract<ContentBlock, { type: 'tool_use' }>
 
@@ -1058,19 +1099,48 @@ export async function runToolLoop(
    */
   const authorize = async (toolUses: ToolUseBlock[], turn: number) => {
     const denied = new Map<string, string | undefined>()
-    if (!opts.authorizeTool) return denied
     for (const block of toolUses) {
-      const decision = isAllowed(
-        await opts.authorizeTool({
-          name: block.name,
-          input: block.input,
-          toolUseId: block.id,
-          turn,
-        })
-      )
-      if (!decision.allow) denied.set(block.id, decision.reason)
+      if (opts.authorizeTool) {
+        const decision = isAllowed(
+          await opts.authorizeTool({
+            name: block.name,
+            input: block.input,
+            toolUseId: block.id,
+            turn,
+          })
+        )
+        if (!decision.allow) {
+          denied.set(block.id, decision.reason)
+          continue
+        }
+      }
+      // A source rule refuses a URL with a credential (or none) outright — no person is asked,
+      // and an earlier approval does not change it. An unsourced URL is a gate, below.
+      const verdict = egressVerdictOf(block)
+      if (verdict && !verdict.ok && verdict.reason !== 'unsourced') {
+        denied.set(block.id, verdict.message)
+      }
     }
     return denied
+  }
+
+  /**
+   * The source rule's verdict on one call of a guarded tool (`Tool.egressGuard`), judged from
+   * THIS loop's transcript and the run's requester URLs; null for any other tool or a bad input.
+   */
+  const egressVerdictOf = (block: ToolUseBlock): EgressVerdict | null => {
+    const tool = byName.get(block.name)
+    if (!tool?.egressGuard) return null
+    const parsed = tool.schema.safeParse(block.input)
+    if (!parsed.success) return null
+    return judgeEgressCall(tool, parsed.data, () =>
+      sourcedUrls(
+        tool,
+        byName,
+        { requesterUrls: opts.journal?.requesterUrls },
+        transcriptCalls(messages)
+      )
+    )
   }
 
   /**
@@ -1086,14 +1156,24 @@ export async function runToolLoop(
     for (const block of toolUses) {
       const tool = byName.get(block.name)
       if (!tool || opts.approvals?.has(block.id) || denied.has(block.id)) continue
-      if (!tool.requiresApproval && !tool.requiresApprovalWhen) continue
+      if (!tool.requiresApproval && !tool.requiresApprovalWhen && !tool.egressGuard) continue
       const parsed = tool.schema.safeParse(block.input)
       if (!parsed.success) continue
-      const gated = tool.requiresApprovalWhen
-        ? tool.requiresApprovalWhen(parsed.data)
-        : tool.requiresApproval === true
+      // A URL no source of the tool's rule gave asks a person once — the run's approval flow.
+      const verdict = egressVerdictOf(block)
+      const unsourcedUrl =
+        verdict && !verdict.ok && verdict.reason === 'unsourced' ? verdict.url : null
+      const gated =
+        unsourcedUrl !== null ||
+        (tool.requiresApprovalWhen
+          ? tool.requiresApprovalWhen(parsed.data)
+          : tool.requiresApproval === true)
       if (!gated) continue
-      const message = tool.approvalMessage ?? `Run ${tool.name}?`
+      const message = unsourcedUrl
+        ? egressApprovalMessage(tool, unsourcedUrl)
+        : (tool.approvalMessage ?? `Run ${tool.name}?`)
+      // Declining an unsourced URL is an answer the model reads, not a reason to stop the run.
+      const onReject = tool.onReject ?? (unsourcedUrl ? 'tell_model' : undefined)
       requests.push({
         // The tool call's own id: the checkpoint replays the same assistant turn, so the same id
         // comes back on the next attempt — which is what makes `(run_id, key)` find the answer.
@@ -1108,7 +1188,7 @@ export async function runToolLoop(
             allowEdits: tool.allowEdits ?? false,
             inputSchema: toolInputSchema(tool.schema),
           },
-          ...(tool.onReject ? { onReject: tool.onReject } : {}),
+          ...(onReject ? { onReject } : {}),
         },
       })
     }
@@ -1211,6 +1291,12 @@ export async function runToolLoop(
       // An approver may have edited the arguments; the route re-validated them against the tool's
       // own schema before storing them, and `runHandler` validates once more here.
       const input = approval.input !== undefined ? approval.input : block.input
+      // An edited URL is the approver's choice of address, but never one carrying a credential.
+      const edited = tool?.egressGuard ? guardedUrlOf(tool, input) : null
+      const problem = edited ? urlCredentialProblem(edited) : null
+      if (problem) {
+        return { text: `This call was refused by policy: ${edited}: ${problem}.`, isError: true }
+      }
       const run = () => runHandler(tool, block.name, input, block.id)
       return opts.runApproved
         ? await opts.runApproved(`tool:${approval.interruptId}`, run)
@@ -1579,6 +1665,13 @@ export interface RunStreamingChatOptions {
     result: string
     isError: boolean
   }) => void | Promise<void>
+  /**
+   * Where URLs came from before this turn's transcript: the person's own words and the earlier
+   * turns' tool calls. A tool with a source rule (`Tool.egressGuard`) is judged against it and
+   * this turn's results; chat cannot ask a person, so an unsourced URL is refused. Absent: only
+   * this turn's results count.
+   */
+  egress?: EgressProvenance
 }
 
 export interface StreamingChatResult {
@@ -1657,12 +1750,19 @@ export async function runStreamingChat(
     // Chat HITL is Part 3 and arrives as `onInterrupt: 'return'` plus a conversation checkpoint.
     for (const block of toolUses) {
       await opts.onToolStart?.({ toolUseId: block.id, name: block.name, input: block.input })
-      const { text, isError } = await runHandler(
-        byName.get(block.name),
-        block.name,
-        block.input,
-        block.id
-      )
+      const tool = byName.get(block.name)
+      const parsed = tool?.egressGuard ? tool.schema.safeParse(block.input) : null
+      const verdict =
+        tool && parsed?.success
+          ? judgeEgressCall(tool, parsed.data, () =>
+              sourcedUrls(tool, byName, opts.egress ?? {}, transcriptCalls(messages))
+            )
+          : null
+      // Refused by the source rule: a typed result the model reads, the handler never run.
+      const { text, isError } =
+        tool && verdict && !verdict.ok
+          ? { text: egressRefusalResult(tool, verdict), isError: false }
+          : await runHandler(tool, block.name, block.input, block.id)
       toolCalls.push({ id: block.id, name: block.name, input: block.input, result: text, isError })
       results.push({ type: 'tool_result', toolUseId: block.id, content: text, isError })
       await opts.onToolEnd?.({ toolUseId: block.id, name: block.name, result: text, isError })

@@ -476,6 +476,8 @@ async function replayInside(
       onEvent: loopEventSink(async event => {
         events.push(event)
       }),
+      // As the run had them, so a source rule gates the same calls it gated then.
+      requesterUrls: requesterUrlsForRun(run, run.input),
     },
     once: async (label, fn, onceOptions) => {
       // The runtime's own key and its own guard: a key reused in one attempt fails here too.
