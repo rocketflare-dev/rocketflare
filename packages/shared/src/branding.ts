@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const LOGIN_PANEL_ARTS = ['rocket', 'type'] as const
+export const LOGIN_PANEL_ARTS = ['rocket', 'type', 'none'] as const
 export type LoginPanelArt = (typeof LOGIN_PANEL_ARTS)[number]
 export const loginPanelArtSchema = z.enum(LOGIN_PANEL_ARTS)
 

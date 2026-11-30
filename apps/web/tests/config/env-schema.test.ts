@@ -88,6 +88,10 @@ describe('loadConfig', () => {
     expect(cfg.APP_FAVICON_URL).toBe('/brand/favicon.svg')
   })
 
+  it('accepts no panel at all as the panel art', () => {
+    expect(loadConfig({ ...base, LOGIN_PANEL_ART: 'none' }).LOGIN_PANEL_ART).toBe('none')
+  })
+
   it('rejects panel art it does not draw and a mark the page could not load safely', () => {
     expect(() => loadConfig({ ...base, LOGIN_PANEL_ART: 'photo' })).toThrow(/LOGIN_PANEL_ART/)
     expect(() => loadConfig({ ...base, APP_TAGLINE: 'two\nlines' })).toThrow(/APP_TAGLINE/)

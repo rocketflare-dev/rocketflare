@@ -32,6 +32,13 @@ describe('the sign-in panel follows the deployment', () => {
     expect(within(panel).getByText('Front Desk')).toBeInTheDocument()
   })
 
+  it('shows the form alone, with no panel, when the deployment asks for none', async () => {
+    renderSignIn({ name: 'Front Desk', tagline: 'Rooms, guests, done.', loginPanelArt: 'none' })
+    await waitFor(() => expect(screen.getByText('Front Desk')).toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('login-panel')).toBeNull())
+    expect(screen.queryByText('Rooms, guests, done.')).toBeNull()
+  })
+
   it('keeps the bundled drawing when the deployment says nothing', async () => {
     renderSignIn({ name: 'Front Desk' })
     await waitFor(() => expect(screen.getByText('Front Desk')).toBeInTheDocument())

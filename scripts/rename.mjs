@@ -492,8 +492,8 @@ function main(argv) {
               : ` (no app.tagline in ${DESIGN_JSON})`
           } — write it in the product's words, in [vars] of both tomls`
     }. The drawing (components/LoginArt.tsx) is the kit's rocket in your colours: replace it ` +
-      'with your own imagery, or set LOGIN_PANEL_ART = "type" in [vars] for the name and ' +
-      'tagline alone.'
+      'with your own imagery, set LOGIN_PANEL_ART = "type" in [vars] for the name and ' +
+      'tagline alone, or LOGIN_PANEL_ART = "none" for no panel if the app has no artwork of its own.'
   )
 
   // (j) licence

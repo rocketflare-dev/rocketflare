@@ -13,3 +13,9 @@ export function formatWritten(
   paths: readonly string[],
   options?: { warn?: (...lines: string[]) => void }
 ): string | null
+export function formatText(
+  root: string,
+  relPath: string,
+  text: string,
+  cache?: Map<string, string> | null
+): string
