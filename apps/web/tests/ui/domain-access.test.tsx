@@ -603,12 +603,22 @@ describe('Settings → Domains → Agents and tools', () => {
         publicFunctions: [{ name: 'whoIsOnLeave', callers: ['example-sales'] }],
       }),
       inventoryUnit('analytics', 'plugin', {
-        tools: [tool('web_fetch', { egress: true })],
+        tools: [
+          tool('web_fetch', { egress: true }),
+          tool('web_lookup', {
+            egress: true,
+            egressAccepted: 'the query goes to the search provider',
+          }),
+          tool('web_read', {
+            egress: true,
+            egressGuard: { urlInput: 'url', urlFrom: ['user', 'web_lookup'] },
+          }),
+        ],
         assessment: broken,
       }),
     ],
     surfaces: { chat: broken, agents: broken },
-    trifectaEnforcement: 'warn',
+    trifectaEnforcement: 'refuse',
   }
 
   it('lists every unit, core first, with tiers, egress and the trifecta in words', async () => {
@@ -619,8 +629,16 @@ describe('Settings → Domains → Agents and tools', () => {
     expect(within(agents).getByText('fixture-agent')).toBeInTheDocument()
     expect(within(agents).getByText(/refused if its loop uses them/)).toBeInTheDocument()
     const tools = screen.getByRole('table', { name: 'analytics tools' })
-    expect(within(tools).getByText('Yes')).toBeInTheDocument()
-    expect(screen.getAllByRole('alert')[0]).toHaveTextContent(/send data out without asking/)
+    expect(within(tools).getAllByText('Yes')).toHaveLength(3)
+    expect(
+      within(tools).getByText('Accepted: the query goes to the search provider')
+    ).toBeInTheDocument()
+    expect(
+      within(tools).getByText(/Only to a URL from the person or web_lookup/)
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent(
+      /send data out with nothing to answer for it.*refused/
+    )
   })
 
   it("shows one unit's agents, tools and public functions inside its own view", async () => {

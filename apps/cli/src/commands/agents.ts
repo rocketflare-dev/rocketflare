@@ -90,6 +90,8 @@ export async function runAgentsInventory(ctx: CommandContext): Promise<void> {
           t.writes ? 'writes' : null,
           t.readsContent ? 'reads content' : null,
           t.approval !== 'none' ? `approval: ${t.approval}` : null,
+          t.egressGuard ? `urls from: ${t.egressGuard.urlFrom.join(', ')}` : null,
+          t.egressAccepted ? `egress accepted: ${t.egressAccepted}` : null,
           t.surfaces.join('/'),
         ]
           .filter(Boolean)
@@ -124,7 +126,9 @@ export async function runAgentsInventory(ctx: CommandContext): Promise<void> {
       return `${name}: tier ${a.tier}, ${trifecta}`
     })
     return `${table}\n\n${surfaces.join('\n')}\n(the trifecta ${
-      data.trifectaEnforcement === 'warn' ? 'is warned about' : 'refuses the run'
+      data.trifectaEnforcement === 'warn'
+        ? 'is warned about by this server'
+        : 'refuses the run, and chat refuses the tools'
     }; MCP is not judged — the client runs its own loop)`
   })
 }

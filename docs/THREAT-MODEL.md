@@ -161,9 +161,16 @@ the domain's daily cap; one tenant's spend or override changes another's; or a u
   the approval it now needs on any path (the resume path included); one tenant's limit changes
   another's runs; or a refused loop sends anything to the model.
 - **The trifecta** is a set holding a tool that returns organisation content (private and
-  untrusted at once, `readsContent`, absent = true) and an egress tool without
-  `requiresApproval`: a planted instruction in a document can make the model send data out. It
-  is WARNED about in this release (gate, `plugin check`, run time), not refused. The chat
+  untrusted at once, `readsContent`, absent = true) and an egress tool nothing answers: a planted
+  instruction in a document can make the model send data out. It is REFUSED — gate, `plugin
+  check`, an agent loop before its first turn, chat's tools at call time. An egress tool is
+  answered by `requiresApproval`, a recorded acceptance (`egressAccepted`, egress to a party the
+  organisation chose) or a source rule (`egressGuard`): the kit runs a guarded URL without a
+  person only when the person wrote it or an accepted tool's result returned it in the same run
+  or chat; never a link from fetched content, the model's text or another tool. A finding if: a
+  guarded call runs, unapproved, with a URL from any other source, on any surface or the resume
+  path; a URL with a credential or long opaque query value is requested; a plugin's handler can
+  widen the sources; or an acceptance is accepted with no reason. The chat
   renderer counts as egress: model-written images render as links, so nothing loads without a
   click. A finding if: the renderer loads a remote resource the model chose; or a kit tool's
   `egress` answer is wrong (a `fetch`, an email, a webhook or a publish answered `false`).

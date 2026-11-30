@@ -227,8 +227,11 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `ToolCtx.can('manage', YOUR_SUBJECT)`, never on `scope.bypass`, which is row visibility.
   `ToolCtx.requester` (`{ userId, role, isAdmin, groups, domainRoles? }`, null with nobody behind the run) is
   the caller's own role and groups, already resolved — scope by it, never query for them. A tool
-  that fetches a URL reads only one in `ToolCtx.requesterUrls` (what the person typed) or one its
-  own search returned — never a URL the model, a page or a document supplied. Appended after the kit's three knowledge tools;
+  that fetches a URL declares a source rule (`egressGuard: { urlInput: 'url', urlFrom: ['user',
+  '<search tool>'] }`) and the KIT refuses or asks for any URL the person did not write and the
+  search did not return; a tool that sends only to a provider the organisation contracted records
+  why (`egressAccepted: '<reason>'`). Never check provenance in the handler — the kit's judge is
+  the one a plugin cannot skip (`.claude/rules/tools.md` "The trifecta"). Appended after the kit's three knowledge tools;
   `[]` for a tenant without it; a throw is logged and skipped. A test pinning the tool list must be
   a prefix assertion; any test over a SHARED registry asserts only the plugin's own entries
   (`expectOwnContributions` from `@testkit/unit`). Each tool says where it is offered — `surfaces: ['chat' | 'agents' | 'mcp']`,

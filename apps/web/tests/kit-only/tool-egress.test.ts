@@ -52,12 +52,33 @@ describe('plugin check — egress', () => {
 
   it('reads which defineTool calls answer egress, and the literal facts the trifecta reads', () => {
     expect(declaredToolEgress(src, stringConstants(src))).toEqual([
-      { name: 'gamma_fetch', answers: true, egress: true, readsContent: null, approval: false },
-      { name: 'gamma_list', answers: false, egress: null, readsContent: null, approval: false },
+      {
+        name: 'gamma_fetch',
+        answers: true,
+        egress: true,
+        readsContent: null,
+        approval: false,
+        answered: false,
+      },
+      {
+        name: 'gamma_list',
+        answers: false,
+        egress: null,
+        readsContent: null,
+        approval: false,
+        answered: false,
+      },
     ])
     const gated = `defineTool({ name: 'g_send', egress: true, readsContent: false, requiresApproval: true })`
     expect(declaredToolEgress(gated)).toEqual([
-      { name: 'g_send', answers: true, egress: true, readsContent: false, approval: true },
+      {
+        name: 'g_send',
+        answers: true,
+        egress: true,
+        readsContent: false,
+        approval: true,
+        answered: false,
+      },
     ])
   })
 

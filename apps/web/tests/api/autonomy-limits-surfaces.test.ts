@@ -50,6 +50,8 @@ const limitedTools: Tool[] = [
     schema,
     handler: handlers.send,
     egress: true,
+    // Answers the trifecta (chat also holds the knowledge tools), so only the limit refuses it.
+    egressAccepted: 'sends to the organisation’s own contracted endpoint',
   },
   {
     name: 'limited_read',

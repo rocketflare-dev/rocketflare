@@ -48,14 +48,29 @@ outside the app, acting as one person, so write every tool for it. In a plugin, 
   `buildAgentTools` refuses one at run time (`tool_egress_unanswered`, nothing runs). A terminal
   tool (no handler) answers `false`. A copy that jumped releases answers its own tools
   through `pnpm kit:upgrade --decide tool-egress` (`--plugin <id>` for a plugin of its own repository).
-- **The trifecta: a `readsContent` tool and an unapproved `egress` tool in one set.** Chat's set,
-  an agent loop's and each unit's own are judged (`services/agents/tools/governance.ts`): the
-  model reads a planted instruction in a document and sends the document out. A tool that fetches
-  a page both reads and egresses. Give the egress tool `requiresApproval: true` (chat then drops
-  it; an agent run asks a person first), never a `requiresApprovalWhen` to dodge it — a
-  conditional gate does not count. A WARNING in this release, in `pnpm gate`, `pnpm plugin check`
+- **The trifecta: a `readsContent` tool and an egress tool nothing answers, in one set — REFUSED.**
+  Chat's set, an agent loop's and each unit's own are judged (`services/agents/tools/governance.ts`):
+  the model reads a planted instruction in a document and sends the document out. A tool that
+  fetches a page both reads and egresses. `pnpm gate` and `pnpm plugin check` fail it
   (`<unit>:trifecta`, judged from the `defineTool` calls too when a builder cannot be called with
-  the stub context) and at run time; it becomes a refusal later. MCP is not judged.
+  the stub context); at run time an agent loop fails before its first turn (`trifecta_refused`)
+  and chat's refused tools answer `{ error: 'trifecta_refused' }`. There is no warn-only switch.
+  Answer each egress tool one of three ways:
+  - **It requests a URL** → a source rule, `egressGuard: { urlInput: 'url', urlFrom: ['user',
+    '<search tool>'] }`. The KIT judges every call (`services/ai/egress-guard.ts`; never check it
+    in the handler): it runs without approval only when the exact URL (normalised, fragment
+    dropped) is one the person wrote (`'user'`) or a `url` value in a successful result of a
+    listed tool in this run or chat. A listed tool counts only if it is in the same set and has a
+    recorded acceptance. Never a source: links in fetched content, the model's own text, the
+    system prompt, any other tool's results. Any other URL asks a person once in an agent run,
+    and is refused in chat and over MCP (`egress_refused`). A URL with a credential-like
+    parameter, a JWT, a long opaque value or a user:password is refused everywhere. There is no
+    tenant domain allowlist.
+  - **It sends only to a party the organisation chose** (its contracted search provider, its own
+    CRM) → a recorded acceptance, `egressAccepted: '<who receives it and why that is acceptable>'`.
+    It shows in the agent inventory with its reason. Never use it for an address the model picks.
+  - **Anything else** → `requiresApproval: true` (chat then drops it; an agent run asks a person
+    first). A `requiresApprovalWhen` does not count. MCP is not judged by the trifecta.
 - **The autonomy tier is computed, never declared**: all read-only → `suggest`; every write
   (`sideEffects`) or egress tool approved → `approve`; else `act`. An agent may assert
   `meta.maxAutonomy: 'suggest' | 'approve'`; a loop whose real tools compute above it is refused

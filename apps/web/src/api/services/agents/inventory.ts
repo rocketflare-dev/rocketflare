@@ -29,15 +29,11 @@ import type { ServerUnit } from '../../../plugins/types'
 import unitDoors from '../../../units/public-functions.json'
 import { serverUnits } from '../../../units/server'
 import { TOOL_SURFACES, type Tool } from '../ai/agent-loop'
+import { egressAcceptedReason } from '../ai/egress-guard'
 import { AGENTS, type AnyAgentDefinition, unitOfAgent } from './registry'
 import type { AgentToolContext } from './tools'
 import { buildUnitTools, installedToolUnits, stubToolContext } from './tools/egress'
-import {
-  approvedAlways,
-  assessToolSet,
-  surfaceToolSet,
-  TRIFECTA_ENFORCEMENT,
-} from './tools/governance'
+import { approvedAlways, assessToolSet, surfaceToolSet } from './tools/governance'
 import { hasApprovalGate } from './tools/surfaces'
 
 /** One tool's facts as the inventory lists them. */
@@ -48,6 +44,10 @@ export function inventoryTool(tool: Tool): InventoryTool {
     egress: typeof tool.egress === 'boolean' ? tool.egress : null,
     readsContent: tool.readsContent !== false,
     approval: approvedAlways(tool) ? 'always' : hasApprovalGate(tool) ? 'conditional' : 'none',
+    egressGuard: tool.egressGuard
+      ? { urlInput: tool.egressGuard.urlInput, urlFrom: [...tool.egressGuard.urlFrom] }
+      : null,
+    egressAccepted: egressAcceptedReason(tool),
     surfaces: TOOL_SURFACES.filter(s => surfaceToolSet([tool], s).length > 0) as InventorySurface[],
   }
 }
@@ -162,7 +162,8 @@ export async function buildInventory(
       chat: assessToolSet(surfaceToolSet(all, 'chat')),
       agents: assessToolSet(offered),
     },
-    trifectaEnforcement: TRIFECTA_ENFORCEMENT,
+    // Refused at run time since kit 0.51 (`tools/governance.ts`); there is no warn-only mode.
+    trifectaEnforcement: 'refuse',
   }
 }
 
@@ -203,9 +204,9 @@ export interface GovernanceFinding {
 
 /**
  * The gate's findings over an inventory: every unit set and surface set that breaks the trifecta,
- * and every agent whose `maxAutonomy` is below the tier of the tools it is offered. Both are
- * warnings in this release (the published web plugins break the first; the second can only be
- * proved at run time, where it is refused).
+ * and every agent whose `maxAutonomy` is below the tier of the tools it is offered. The first
+ * FAILS the gate and `plugin check` (and is refused at run time); the second is a warning, because
+ * only run time can prove a loop really hands the model those tools.
  */
 export function governanceFindings(inventory: UnitInventoryResponse): GovernanceFinding[] {
   const out: GovernanceFinding[] = []
@@ -219,7 +220,8 @@ export function governanceFindings(inventory: UnitInventoryResponse): Governance
       assessment: a,
       message:
         `${u.kind} ${u.id} holds organisation content (${a.trifecta.readers.join(', ')}) and egress that ` +
-        `runs without approval (${a.trifecta.egress.join(', ')}) in one tool set`,
+        `nothing answers — no approval, source rule or recorded acceptance ` +
+        `(${a.trifecta.egress.join(', ')}) — in one tool set`,
     })
   }
   for (const u of inventory.units) trifectaOf(u)
@@ -239,7 +241,8 @@ export function governanceFindings(inventory: UnitInventoryResponse): Governance
         unitKind: u.kind,
         assessment: a,
         message:
-          `${u.kind} ${u.id}'s tool ${tool} sends data out without approval, and ${surface}'s ` +
+          `${u.kind} ${u.id}'s tool ${tool} sends data out with no approval, source rule or ` +
+          `recorded acceptance, and ${surface}'s ` +
           `tool set also holds organisation content (${a.trifecta.readers.join(', ')})`,
       })
     }

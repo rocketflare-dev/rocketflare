@@ -96,7 +96,12 @@ import {
 } from './runs'
 import { toolsFor } from './tools'
 import { ToolEgressUnansweredError } from './tools/egress-required'
-import { AgentAutonomyExceededError, admitAgentTools, tightenTools } from './tools/governance'
+import {
+  AgentAutonomyExceededError,
+  AgentTrifectaError,
+  admitAgentTools,
+  tightenTools,
+} from './tools/governance'
 import { requesterUrlsForRun } from './tools/requester-urls'
 import { createTurnJournal } from './turns'
 import { checkRunVersion } from './versions'
@@ -233,6 +238,8 @@ export function isRetryableRunError(err: unknown): boolean {
   if (err instanceof ToolLoopExhaustedError) return false
   // The same tools compute the same tier on every attempt.
   if (err instanceof AgentAutonomyExceededError) return false
+  // So does the trifecta.
+  if (err instanceof AgentTrifectaError) return false
   // A tool with no `egress` answer is missing it on every attempt.
   if (err instanceof ToolEgressUnansweredError) return false
   // Neither interrupt type is a fault, and retrying either one re-asks a person who has already
@@ -485,6 +492,8 @@ export async function executeRun(
               admitAgentTools(agent.meta, tools, logger.child({ runId }), tenantLimit)
             },
             auditTools: tools => tightenTools(auditedTools(tools, toolAudit), tenantLimit),
+            // A source rule's 'user' source: the URLs in the input the requester submitted.
+            requesterUrls: requesterUrlsForRun(run, input),
           },
           spawn: (key, agentKey, input) => spawnOf(spawner).spawn(key, agentKey, input),
           approvals,
@@ -751,6 +760,25 @@ export async function executeRun(
             maxAutonomy: err.assessment.maxAutonomy,
             raisedBy: err.assessment.raisedBy,
             limitedBy: err.limitedBy,
+          },
+        },
+      })
+      await emit({ type: 'status', data: { status: 'failed' } })
+      return { runId, status: 'failed', error: err.message }
+    }
+    if (err instanceof AgentTrifectaError) {
+      // Refused before the loop's first turn: nothing ran. A change to the tools, not a fault.
+      await failRun(db, tenantId, runId, err.message)
+      await emit({
+        type: 'error',
+        data: {
+          message: err.message,
+          attempt: run.attempt,
+          willRetry: false,
+          code: err.code,
+          details: {
+            readers: err.assessment.trifecta.readers,
+            egress: err.assessment.trifecta.egress,
           },
         },
       })

@@ -44,14 +44,18 @@ export function exceedsAutonomy(tier: AutonomyTier, ceiling: MaxAutonomy | undef
 /**
  * The trifecta: one tool set holding a tool that READS this organisation's content (private and
  * untrusted at once, `readsContent`, absent = true) and a tool that can send data OUT of it
- * (`egress`, absent counts as egress) that runs without a person's approval. A tool can be both.
+ * (`egress`, absent counts as egress) that nothing answers: no `requiresApproval: true`, no source
+ * rule (`egressGuard`) and no recorded acceptance (`egressAccepted`). A tool can be both. It is
+ * refused, at the gate and at run time.
  */
 export const trifectaResultSchema = z.object({
   violated: z.boolean(),
   /** The tools that return organisation content to the model. */
   readers: z.array(z.string()),
-  /** The egress tools that run without `requiresApproval: true`. */
+  /** The egress tools nothing answers: what breaks the rule. */
   egress: z.array(z.string()),
+  /** The egress tools with no approval that a source rule or a recorded acceptance answers. */
+  answered: z.array(z.string()).default([]),
 })
 export type TrifectaResult = z.infer<typeof trifectaResultSchema>
 
@@ -84,6 +88,16 @@ export const inventoryToolSchema = z.object({
   readsContent: z.boolean(),
   /** `always` (`requiresApproval`), `conditional` (`requiresApprovalWhen`) or `none`. */
   approval: z.enum(['always', 'conditional', 'none']),
+  /**
+   * The tool's source rule (`egressGuard`): the input field holding the URL it requests, and
+   * where that URL may come from without a person (`'user'` and tool names). Null: none.
+   */
+  egressGuard: z
+    .object({ urlInput: z.string(), urlFrom: z.array(z.string()) })
+    .nullable()
+    .default(null),
+  /** The recorded acceptance of its egress (`egressAccepted`), with its reason. Null: none. */
+  egressAccepted: z.string().nullable().default(null),
   /** Where it is offered: chat drops approval-gated tools, MCP drops those and terminal ones. */
   surfaces: z.array(inventorySurfaceSchema),
 })
@@ -153,7 +167,10 @@ export const unitInventoryResponseSchema = z.object({
    * the remote client runs its own loop.
    */
   surfaces: z.object({ chat: toolSetAssessmentSchema, agents: toolSetAssessmentSchema }),
-  /** `warn` while the trifecta only warns; `refuse` once a run with it is refused. */
+  /**
+   * `refuse` from kit 0.51: a set that breaks the trifecta is refused at run time. `warn` is what
+   * an older server answers (it only warned).
+   */
   trifectaEnforcement: z.enum(['warn', 'refuse']),
 })
 export type UnitInventoryResponse = z.infer<typeof unitInventoryResponseSchema>

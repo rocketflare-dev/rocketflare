@@ -25,11 +25,11 @@ import type { Tool, ToolSurface } from '../../ai/agent-loop'
 import { tenantFeatures } from '../../features'
 import { refuseUnansweredEgress } from './egress-required'
 import { getDocumentTool } from './get-document'
-import { acts, checkChatTools } from './governance'
+import { acts, refuseChatTrifecta } from './governance'
 import { listDocumentsTool } from './list-documents'
 import { lookupFactsTool } from './lookup-facts'
 import { type AgentToolContext, searchKnowledgeTool } from './search-knowledge'
-import { limitSurfaceTools, unitAutonomyLimits } from './surface-limits'
+import { guardMcpEgress, limitSurfaceTools, unitAutonomyLimits } from './surface-limits'
 import { hasApprovalGate, offeredOn } from './surfaces'
 
 export * from './egress-required'
@@ -197,10 +197,22 @@ export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Pro
           await unitAutonomyLimits(ctx.db, ctx.scope.tenantId),
           surface
         )
-  // Chat's set is judged here, per turn; an agent's in its tool loop (`ToolLoopJournal.admit`),
-  // where its own tools join. MCP is never judged: the remote client runs its own loop.
-  if (surface === 'chat') checkChatTools(tools, loggerFor(ctx.cfg, {}))
-  return tools
+  // Chat's set is judged here, per turn: the trifecta's unanswered egress tools answer
+  // `trifecta_refused`. An agent's is judged in its tool loop (`ToolLoopJournal.admit`), where its
+  // own tools join. MCP is never judged by the trifecta (the remote client runs its own loop), but
+  // a tool's source rule refuses there, with no transcript to trace a URL to.
+  const judged =
+    surface === 'chat'
+      ? refuseChatTrifecta(tools, loggerFor(ctx.cfg, {}))
+      : surface === 'mcp'
+        ? guardMcpEgress(tools)
+        : tools
+  // A refused tool is a new object: it still belongs to the unit that contributed it.
+  judged.forEach((tool, i) => {
+    const original = tools[i]
+    if (original && tool !== original) toolOwners.set(tool, unitOfTool(original))
+  })
+  return judged
 }
 
 /** A plugin's tools: `tools`, or the deprecated `agentTools` it replaces when `tools` is absent. */

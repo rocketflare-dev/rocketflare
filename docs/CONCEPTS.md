@@ -1122,17 +1122,36 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   egress is `egress: true`, and a tool that does not answer counts as egress; approved means
   `requiresApproval: true` (a `requiresApprovalWhen` predicate is not). A set whose every tool
   only reads is `suggest`; one whose every write or egress tool asks a person is `approve`;
-  anything else is `act`. The **trifecta** is a set holding a `readsContent` tool and an
-  unapproved egress tool (one tool can be both — a page fetch). An agent may assert
+  anything else is `act`. The **trifecta** is a set holding a `readsContent` tool and an egress
+  tool nothing answers (one tool can be both — a page fetch). An egress tool is answered by
+  `requiresApproval: true`, by a **source rule** (`Tool.egressGuard: { urlInput, urlFrom }`,
+  `services/ai/egress-guard.ts`), or by a **recorded acceptance** (`Tool.egressAccepted:
+  '<reason>'`, shown with its reason in the inventory). A source rule is the kit's, judged in
+  the dispatch of every surface so a plugin cannot skip it — the tool loop, `runStreamingChat`
+  and `toolsFor('mcp')` — modelled on the URL-provenance rule of hosted web-fetch tools: the
+  exact URL (normalised, no fragment) runs without approval only when the person wrote it (chat:
+  their turns in the window; a run: the input they submitted, `ToolLoopJournal.requesterUrls`) or
+  it is a `url` value in a successful result of a listed tool, in this loop's transcript or the
+  chat window's stored tool calls. A listed tool counts only when it is in the same set and has a
+  recorded acceptance. Links in fetched content, the model's own text, the system prompt and every
+  other tool's results never count, so an attacker page offering one link per letter cannot spell
+  data out. Any other URL asks a person once in an agent run (an approval, `onReject:
+  'tell_model'`); chat answers a typed `{ error: 'egress_refused', reason, tool, url }` result; MCP
+  a 403 `egress_refused` tool error (no transcript of ours to trace a URL to). A URL carrying a
+  credential-like parameter, a JWT, a long opaque value (≥ 32 characters, letters and digits) or a
+  user:password is refused on every surface, before any approval. The kit has no tenant domain
+  allowlist, so none is consulted. An agent may assert
   `meta.maxAutonomy: 'suggest' | 'approve'` as a ceiling: every tool loop handed `ctx.journal`
   (every kit agent; every plugin agent through `ctx.toolLoop`) is judged before its first turn
   (`ToolLoopJournal.admit`) over the REAL set — `ctx.tools` plus the agent's own — and a set above
   the ceiling is refused: the run settles `failed`, event code `agent_autonomy_exceeded`, nothing
-  sent. The trifecta is **warned** about in this release, at run time (an agent's loop; chat's set
-  in `toolsFor('chat')`, once per distinct set per isolate) and in the gate
-  (`tests/config/tool-governance.test.ts`, `pnpm plugin check` as `<unit>:trifecta`), because the
-  published web plugins (a page fetch reads and egresses at once) would otherwise stop chat in
-  every copy that installed one; `TRIFECTA_ENFORCEMENT` flips it to a refusal later. The gate
+  sent. The trifecta is **refused** (since 0.51): an agent loop fails before its first turn
+  (`AgentTrifectaError`, event code `trifecta_refused`, never retried); chat's set is judged in
+  `toolsFor('chat')` and each unanswered egress tool stays listed but answers `{ error:
+  'trifecta_refused' }`; the gate (`tests/config/tool-governance.test.ts`) and `pnpm plugin
+  check` (`<unit>:trifecta`) fail it. There is no warn-only switch (`TRIFECTA_ENFORCEMENT` is
+  gone): an emergency off would be one config value between a planted instruction and the data,
+  and the fix for a refused tool is one line on it. The gate
   judges each unit's own set, and chat's and the agents' whole sets at their largest (a union
   violation is blamed on the unit owning the egress tool); it also warns (`<unit>:autonomy:<agent>`)
   when an agent's ceiling is below the tier of the tools it is OFFERED — only the run can see its
@@ -1915,8 +1934,11 @@ tool with an approval gate is available to agent runs only), no `STATE_DELTA`; p
 stream cursor; a cancelled CHAT turn emits nothing rather than AG-UI 1.0's `RUN_FINISHED`
 `cancelled` outcome (the client closed the socket — agent runs do emit it); no token-level streaming for runs (would need a per-run DO); char-based history budget
 not derived from the model; sliding window defeats prompt caching on long threads;
-the trifecta only warns (at run time and in the gate), and a builder the stub context cannot call
-is judged for it only from its literal `defineTool` facts; a tool loop NOT handed `ctx.journal` is not
+a builder the stub context cannot call is judged for the trifecta only from its literal
+`defineTool` facts; a source rule sees only the chat window's stored tool calls (a search that
+fell out of the window, or another loop of the same run, is no source) and a guarded call in the
+same turn as the search that returned its URL asks (or, in chat, is refused); a guarded tool is
+refused on MCP whatever the URL; there is no tenant domain allowlist for a source rule; a tool loop NOT handed `ctx.journal` is not
 judged at all (no `maxAutonomy` refusal); an agent's own tools are invisible to the gate and the
 inventory, whose agent tier is the tier of what it is OFFERED (`ctx.tools`), so an agent that
 offers the model nothing still shows that tier and one that adds its own write tools shows less;
@@ -2634,9 +2656,11 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   (`services/agents/tools/requester-urls.ts`): in chat, their own turns in the conversation; in an
   agent run, the input when a person submitted it through `POST /api/agents/runs` or `/runs/batch`
   (`agent_runs.input_from_requester`), recomputed on every attempt. A run a plugin or an event
-  started, and a `streamChat` turn, carry none. A tool that fetches the web reads a URL only when
-  it is in this set or its own search returned it, so text from a page, a document, an email or
-  the model cannot point it somewhere the person never asked for.
+  started carries none; a `streamChat` turn's source rule counts that turn's message. A tool that
+  fetches the web does not check the set itself: it declares a source rule (`egressGuard: {
+  urlInput: 'url', urlFrom: ['user', '<search tool>'] }`, §9 "The trifecta") and the kit judges
+  every call, so text from a page, a document, an email or the model cannot point it somewhere
+  the person never asked for.
 - **A streamed chat turn (`streamChat`)**: `streamChat(c, { promptKey, feature, message, history?,
   system?, variables?, tools?, maxTurns?, signal?, threadId?, onFinish? })` from `@/plugins/api` is
   a plugin route's whole answer — the kit's resolve seam, streaming tool loop, AG-UI encoder (SSE or
