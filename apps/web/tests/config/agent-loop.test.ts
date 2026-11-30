@@ -114,12 +114,14 @@ const ZERO_TEST_USAGE = { inputTokens: 0, outputTokens: 0 }
 describe('runToolLoop', () => {
   const search: Tool<{ q: string }> = {
     name: 'search',
+    egress: false,
     description: 'search',
     schema: z.object({ q: z.string() }),
     handler: async ({ q }) => `results for ${q}`,
   }
   const record: Tool<{ answer: string }> = {
     name: 'record',
+    egress: false,
     description: 'terminal',
     schema: z.object({ answer: z.string() }),
   }
@@ -342,6 +344,7 @@ describe('runStreamingChat', () => {
   it('runs a read tool between turns and keeps the lead-in text', async () => {
     const lookup: Tool<{ id: string }> = {
       name: 'lookup',
+      egress: false,
       description: 'l',
       schema: z.object({ id: z.string() }),
       handler: async ({ id }) => `record ${id}`,

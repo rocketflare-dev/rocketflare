@@ -206,6 +206,11 @@ here, then run `--decide tool-egress --plugin <id>` and remind them to carry the
 plugin's repository. A plan (no `--apply`) leaves out tools in files the patch changes; only the
 read after `--apply` is the list to answer.
 
+The decision reads handler tools only. Since `egress` became a required field of the `Tool` type
+itself, a TERMINAL tool (no handler) written as a plain `Tool` object, and any `Tool` literal in
+the copy's tests, fails `pnpm typecheck` instead: add `egress: false` to a terminal tool (nothing
+runs, so nothing can leave), and answer a test fixture from what its fake handler pretends to do.
+
 ## 4. Migrations, if the report named any
 
 Never copy the kit's SQL. The schema change is already in the patch:

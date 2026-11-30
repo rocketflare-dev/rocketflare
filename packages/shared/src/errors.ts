@@ -68,6 +68,11 @@ export const ERROR_CODES = {
   autonomyTargetNotFound: 'autonomy_target_not_found',
   /** 404: `DELETE` of an autonomy limit the organisation never set. */
   autonomyLimitNotFound: 'autonomy_limit_not_found',
+  /**
+   * A chat or MCP tool call refused by the organisation's autonomy limit on the tool's unit: a
+   * tool result chat's model reads, a 403 tool error over MCP. Nothing ran.
+   */
+  autonomyLimited: 'autonomy_limited',
   /** Event code, not a status: a tool handed to a loop had no `egress` answer, so nothing ran. */
   toolEgressUnanswered: 'tool_egress_unanswered',
   /** Two keyed calls of one agent run shared a key in one attempt (`ctx.once`, a tool loop). */

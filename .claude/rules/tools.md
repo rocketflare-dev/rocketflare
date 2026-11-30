@@ -40,12 +40,13 @@ outside the app, acting as one person, so write every tool for it. In a plugin, 
   this organisation's own records. The app's own AI providers are part of the app: calling the
   embeddings model, the reranker or the chat model is not egress (`search_knowledge` is `false`).
   Which surfaces a tool is offered on is a separate question (`surfaces`, the MCP rules); never
-  fold it into `egress`. Never default it to `false` to silence an error. **Required**:
-  `defineTool` will not compile without it, and because an `as Tool` cast compiles anyway, the
+  fold it into `egress`. Never default it to `false` to silence an error. **Required** on the
+  `Tool` type: neither `defineTool` nor a plain `Tool` object compiles without it, and because an
+  `as unknown as Tool` cast compiles anyway, the
   value check calls each `tools(ctx)` with a stub context (and reads every `defineTool` call for a
   builder that queries first) and FAILS a tool without it in `pnpm gate` and `pnpm plugin check`;
-  `buildAgentTools` refuses one at run time (`tool_egress_unanswered`, nothing runs). Only a
-  terminal tool (no handler) may leave it out. A copy that jumped releases answers its own tools
+  `buildAgentTools` refuses one at run time (`tool_egress_unanswered`, nothing runs). A terminal
+  tool (no handler) answers `false`. A copy that jumped releases answers its own tools
   through `pnpm kit:upgrade --decide tool-egress` (`--plugin <id>` for a plugin of its own repository).
 - **The trifecta: a `readsContent` tool and an unapproved `egress` tool in one set.** Chat's set,
   an agent loop's and each unit's own are judged (`services/agents/tools/governance.ts`): the
@@ -60,6 +61,11 @@ outside the app, acting as one person, so write every tool for it. In a plugin, 
   `meta.maxAutonomy: 'suggest' | 'approve'`; a loop whose real tools compute above it is refused
   before its first turn (`agent_autonomy_exceeded`). It is judged only in a loop handed
   `ctx.journal` (`ctx.toolLoop` in a plugin does that), so never build an agent's loop without it.
+- **An organisation's autonomy limit reaches chat and MCP** for the tools of the limited unit:
+  under `approve` or `suggest`, a tool with a handler that writes (`sideEffects`) or may egress is
+  refused there (chat: an `autonomy_limited` result; MCP: a 403 `autonomy_limited` tool error),
+  because neither can ask a person. Answer `sideEffects` and `egress` truthfully and this needs
+  nothing from you; never check a limit in the handler.
 - **`readsContent: false` only for a tool that returns no organisation text** (a terminal tool, a
   count, an id). Absent reads as `true`: what it returns is private and untrusted, because a
   document or a message can carry instructions somebody planted.

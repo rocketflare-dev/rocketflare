@@ -14,6 +14,7 @@ import type { Tool } from '@/api/services/ai/agent-loop'
 
 const tool = (extra: Partial<Tool> = {}): Tool => ({
   name: 'a_tool',
+  egress: false,
   description: 'a tool',
   schema: z.object({}),
   handler: async () => '{}',

@@ -79,6 +79,7 @@ function memoryStore() {
 
 const answer: Tool<{ answer: string }> = {
   name: 'answer',
+  egress: false,
   description: 'terminal',
   schema: z.object({ answer: z.string() }),
 }
@@ -87,6 +88,7 @@ function readTool(name = 'search') {
   const handler = vi.fn(async (input: { q: string }) => `found ${input.q}`)
   const tool: Tool<{ q: string }> = {
     name,
+    egress: false,
     description: 'read',
     schema: z.object({ q: z.string() }),
     handler,
@@ -201,6 +203,7 @@ describe('runToolLoop with a journal', () => {
     const send = vi.fn(async () => 'sent')
     const sendTool: Tool<{ to: string }> = {
       name: 'send',
+      egress: true,
       description: 'sends',
       schema: z.object({ to: z.string() }),
       sideEffects: true,
@@ -245,6 +248,7 @@ describe('runToolLoop with a journal', () => {
     const charge = vi.fn(async () => 'charged')
     const chargeTool: Tool<{ cents: number }> = {
       name: 'charge',
+      egress: false,
       description: 'charges',
       schema: z.object({ cents: z.number() }),
       sideEffects: true,
@@ -293,6 +297,7 @@ describe('runToolLoop with a journal', () => {
     })
     const bookTool: Tool<{ room: string }> = {
       name: 'book',
+      egress: false,
       description: 'books',
       schema: z.object({ room: z.string() }),
       sideEffects: true,
@@ -334,6 +339,7 @@ describe('runToolLoop with a journal', () => {
     let reply = 'first'
     const flaky: Tool<{ q: string }> = {
       name: 'search',
+      egress: false,
       description: 'read',
       schema: z.object({ q: z.string() }),
       handler: async () => reply,

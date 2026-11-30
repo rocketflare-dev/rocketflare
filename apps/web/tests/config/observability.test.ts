@@ -243,6 +243,7 @@ describe('nesting', () => {
     const { tracer, spans } = collectingTracer()
     const lookup: Tool<{ q: string }> = {
       name: 'lookup',
+      egress: false,
       description: 'find things',
       schema: z.object({ q: z.string() }),
       handler: async ({ q }) =>
@@ -252,6 +253,7 @@ describe('nesting', () => {
     }
     const submit: Tool<{ answer: string }> = {
       name: 'submit',
+      egress: false,
       description: 'answer',
       schema: z.object({ answer: z.string() }),
     }
@@ -293,6 +295,7 @@ describe('nesting', () => {
     const { tracer, spans } = collectingTracer()
     const bad: Tool<{ n: number }> = {
       name: 'bad',
+      egress: false,
       description: 'x',
       schema: z.object({ n: z.number() }),
       handler: async () => {

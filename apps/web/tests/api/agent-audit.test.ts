@@ -94,6 +94,7 @@ afterEach(() => {
 
 const answerTool: Tool<{ answer: string }> = {
   name: 'answer',
+  egress: false,
   description: 'terminal',
   schema: z.object({ answer: z.string() }),
 }

@@ -26,6 +26,7 @@ const finalAnswerSchema = z.object({ answer: z.string() })
 
 const finalAnswerTool: Tool<{ answer: string }> = {
   name: 'final_answer',
+  egress: false,
   description: 'Provide final answer',
   schema: finalAnswerSchema,
 }
@@ -39,6 +40,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     const testTool: Tool<{ id: string }> = {
       name: 'async_worker',
+      egress: false,
       description: 'Worker tool',
       schema: dummySchema,
       handler: async ({ id }) => {
@@ -92,6 +94,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     const testTool: Tool<{ id: string; delayMs?: number }> = {
       name: 'async_worker',
+      egress: false,
       description: 'Worker tool',
       schema: dummySchema,
       handler: async ({ id, delayMs = 30 }) => {
@@ -138,6 +141,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     const testTool: Tool<{ id: string }> = {
       name: 'async_worker',
+      egress: false,
       description: 'Worker tool',
       schema: dummySchema,
       handler: async ({ id }) => {
@@ -199,6 +203,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     const testTool: Tool<{ id: string; delayMs?: number }> = {
       name: 'async_worker',
+      egress: false,
       description: 'Worker tool',
       schema: dummySchema,
       handler: async ({ id, delayMs = 30 }) => {
@@ -242,6 +247,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     const testTool: Tool<{ id: string; delayMs?: number }> = {
       name: 'async_worker',
+      egress: false,
       description: 'Worker tool',
       schema: dummySchema,
       handler: async ({ id, delayMs = 30 }) => {
@@ -288,6 +294,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     const testTool: Tool<{ id: string }> = {
       name: 'order_tool',
+      egress: false,
       description: 'Order test tool',
       schema: dummySchema,
       handler: async ({ id }) => {
@@ -355,6 +362,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
   it('7. safely handles tool errors without losing other concurrent tool results', async () => {
     const testTool: Tool<{ id: string; delayMs?: number }> = {
       name: 'flaky_tool',
+      egress: false,
       description: 'Flaky tool',
       schema: dummySchema,
       handler: async ({ id, delayMs = 10 }) => {
@@ -408,6 +416,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     const testTool: Tool<{ id: string }> = {
       name: 'interrupt_tool',
+      egress: false,
       description: 'Interrupt tool',
       schema: dummySchema,
       handler: async ({ id }) => {
@@ -459,6 +468,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     const testTool: Tool<{ id: string }> = {
       name: 'counter_tool',
+      egress: false,
       description: 'Counter tool',
       schema: dummySchema,
       handler: async ({ id }) => {
@@ -520,6 +530,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
   it('10. stops at repeatedFailureLimit under concurrent execution and throws when onExhaustion is fail', async () => {
     const testTool: Tool<{ id: string }> = {
       name: 'failing_tool',
+      egress: false,
       description: 'Failing tool',
       schema: dummySchema,
       handler: async ({ id }) => {
@@ -558,6 +569,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     const testTool: Tool<{ id: string }> = {
       name: 'worker_tool',
+      egress: false,
       description: 'Worker tool',
       schema: dummySchema,
       handler: async ({ id }) => {
@@ -614,6 +626,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     const testTool: Tool<{ id: string }> = {
       name: 'progressive_tool',
+      egress: false,
       description: 'Progressive tool',
       schema: dummySchema,
       handler: async ({ id }) => {
@@ -683,6 +696,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     const testTool: Tool<{ id: string }> = {
       name: 'worker_tool',
+      egress: false,
       description: 'Worker tool',
       schema: dummySchema,
       handler: async ({ id }) => {
@@ -744,6 +758,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     const testTool: Tool<{ id: string }> = {
       name: 'err_tool',
+      egress: false,
       description: 'Error tool',
       schema: dummySchema,
       handler: async ({ id }) => {

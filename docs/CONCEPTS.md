@@ -1072,8 +1072,9 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   `search_knowledge` is `false`; which surfaces it reaches is judged separately), and
   `Tool.readsContent` says it returns tenant text a model reads (private and untrusted; absent
   reads as `true`). Every kit tool answers both. **`egress` is required** (`readsContent` stays
-  optional): `defineTool` does not compile without it, and since an `as Tool` cast compiles
-  anyway, the **value check** (`services/agents/tools/egress.ts`) CALLS every unit's `tools(ctx)`
+  optional): it is a required field of the `Tool` type itself, so neither `defineTool` nor a plain
+  `Tool` object compiles without it, a terminal tool included (it answers `false`), and since an
+  `as unknown as Tool` cast compiles anyway, the **value check** (`services/agents/tools/egress.ts`) CALLS every unit's `tools(ctx)`
   with a stub context (every flag on, every permission, no database) and reads `egress` off the
   values; a tool without it FAILS the gate (`tests/config/tool-egress.test.ts`, naming the unit,
   the tool and the file) and `pnpm plugin check` (`<unit>:egress:<tool>`). A builder that queries
@@ -1084,8 +1085,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   `<id>:egress-unverifiable`, never zero. At run time `buildAgentTools` refuses a list holding a
   tool with no answer (`ToolEgressUnansweredError`, `tool_egress_unanswered`, naming the tool and
   its unit): chat, an agent run (settled `failed`, never retried) and the MCP server all refuse,
-  and nothing runs — for a tool the gate never saw. Only a terminal tool (no handler, an agent's
-  own) may leave `egress` out. A copy that jumps past the release that made it required gets the
+  and nothing runs — for a tool the gate never saw. A copy that jumps past the release that made it required gets the
   `tool-egress` manual decision from `kit:upgrade` (§13). **The autonomy tier and the
   trifecta** (`services/agents/tools/governance.ts`, one pure judge for the gate, the runtime and
   the inventory) are computed from those facts, never declared. A write is `sideEffects: true`;
@@ -1117,7 +1117,16 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   its unit's rows applies, read at every attempt, so a change reaches a resumed run; a value above
   the agent's own `maxAutonomy` is a 400 `autonomy_above_ceiling`. Each change is an
   `autonomy.changed` row in the audit record (`{ scope, key, from, to }`), in the change's
-  transaction. Chat is not tightened (it already drops every approval-gated tool).
+  transaction. **Chat and the MCP server honour a UNIT's limit** (`tools/surface-limits.ts`, in
+  `toolsFor('chat' | 'mcp')`; an agent's own limit has no agent to apply to there). Neither can
+  ask a person — chat has no host to park a turn on, an MCP call is one stateless request from a
+  client acting as the person — so under `approve` or `suggest` every tool of that unit with a
+  handler that writes or may egress is still listed but REFUSED at call time, its handler never
+  run: chat's model reads `{ error: 'autonomy_limited', tool, unit, maxAutonomy, message, hint }`
+  and can tell the person why; an MCP client gets a 403 `autonomy_limited` tool error (`isError`,
+  in `mcp_tool_calls` with that code). Reads are untouched. The limits are read once per turn or
+  call, and only when the set holds an ungated write or egress tool. MCP elicitation is not used:
+  the server keeps no session to carry the answer, and it would ask the caller, not an approver.
   **The unit inventory** (`services/agents/inventory.ts`, `GET /api/agents/inventory`, admin+):
   for core and every unit, its tools (writes, egress, readsContent, approval, the surfaces each
   is really offered on — chat drops approval-gated tools), its agents (the tier of the tools they

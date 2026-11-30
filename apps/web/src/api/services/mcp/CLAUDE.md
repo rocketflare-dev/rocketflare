@@ -9,7 +9,7 @@ and `../../routes/oauth.ts` (OAuth endpoints and discovery). How it works and it
 |---|---|
 | `server.ts` | `buildMcpServer(ctx, tools)` — a fresh SDK `McpServer` per request. `runMcpToolCall` runs every call the same way: three rate limits → handler → the untrusted-data notice + `capResult` (`MCP_RESULT_MAX_CHARS`) → `structuredContent` for an `outputSchema` → call log + span. The write-tool scope challenge. `mcpInstructions` |
 | `caller.ts` | `resolveMcpCaller` — bearer → access token → grant, bound to the URL it was made on. `resolveMcpMember` — the one admission rule, re-read on every call and at consent. `McpChallengeError` (401 + `WWW-Authenticate`) |
-| `tools.ts` | `mcpToolsFor` — `toolsFor('mcp', …)` built from the member's own scope, CASL, flags and `requester`, with empty `requesterUrls`, then filtered by `exposedOverMcp`. Used by `/mcp` and the consent screen |
+| `tools.ts` | `mcpToolsFor` — `toolsFor('mcp', …)` built from the member's own scope, CASL, flags and `requester`, with empty `requesterUrls`, then filtered by `exposedOverMcp`. A unit's autonomy limit makes its write and egress tools answer 403 `autonomy_limited` (`agents/tools/surface-limits.ts`). Used by `/mcp` and the consent screen |
 | `settings.ts` | `mcp_settings` read/upsert (no row = off, `read_only`, `everyone`). `exposedOverMcp` and `isReadOnlyTool` (the ONLY exposure decision), `mayConnect` (the connect policy) |
 | `listing.ts` | Settings → MCP's tool list: every tool, its provider, `unavailableReason`, `exposed`, 30-day call counts |
 | `tokens.ts` | Grants and token pairs (`mcpat_` / `mcprt_`, SHA-256 at rest). `findMcpAccessToken`, `mcpResourceUrl`, idle and absolute lapse, `touchMcpGrant` |
