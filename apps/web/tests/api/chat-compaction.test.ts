@@ -169,13 +169,28 @@ describe('the chat.compact job', () => {
     const t = await thread(8)
     const env = createTestEnv({ CHAT_HISTORY_MAX_CHARS: '2500' })
     // Both runs read the same state before either writes — the interleave two queue deliveries
-    // for one conversation actually produce. The compare-and-set is what makes that safe.
-    state.client = new FakeChatClient(
+    // for one conversation actually produce. The compare-and-set is what makes that safe. The
+    // model call comes after every read, so holding it until both runs reach it forces the
+    // interleave; `Promise.all` alone does not, and a run that started late saw nothing to do.
+    const client = new FakeChatClient(
       (_params, index) => ({
         toolUses: [{ name: 'submit_summary', input: { summary: `run ${index}` } }],
       }),
       'anthropic_compatible'
     )
+    let arrived = 0
+    let release: () => void = () => {}
+    const bothRead = new Promise<void>(resolve => {
+      release = resolve
+    })
+    const complete = client.complete.bind(client)
+    client.complete = async params => {
+      arrived += 1
+      if (arrived === 2) release()
+      await bothRead
+      return complete(params)
+    }
+    state.client = client
     const loggers = [fakeLogger(), fakeLogger()]
     await Promise.all(
       loggers.map(logger =>

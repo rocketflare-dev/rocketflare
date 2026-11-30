@@ -150,6 +150,26 @@ wrong hit is possible. Put one anywhere under `datasets/` (the kit's own fixture
 - `tests/corpus.test.ts` (in the gate) checks every corpus: each passage and quote is verbatim in
   its document, every id resolves, every conflict pairs two planted facts.
 
+## Skills: does the skill's text steer the answer?
+
+A coding-agent skill is prose, not a route, so `skillHarness` (`kit/skill-target.ts`) gives a model
+the skill's `SKILL.md` and the documents it points at as its instructions, puts the case's
+`context` (the app as it stands, what a command printed) and the request in the user turn, and
+asks for one step of the skill ending in a line a judge can read. The model resolves through the
+kit's resolver on prompt key `chat` (`--model` and `--provider` apply), each call is costed under
+feature `evals.skill`, and the skill and its documents hash as the prompt, so `--compare` reads a
+skill edit as a prompt change.
+
+- **`skills · how-do-i`** (`suites/skills/how-do-i.eval.ts`, `datasets/how-do-i.jsonl`, `pnpm eval
+  how-do-i`) runs `/rf-how-do-i` step 0 with `docs/POSITIONING.md` and `docs/CONCEPTS.md` §20:
+  "add expenses approval" in an existing app must place as an app **domain**, a second process
+  phrased as "a separate app for HR?" as a domain too, a HubSpot connector meant for other apps as
+  a **plugin**, a new customer firm as a **tenant**, an EU data-residency contract on a US
+  deployment as a **new copy**, and a process that lives inside Salesforce as **buy**.
+  `PlacementJudge` scores the placement, `RubricJudge` the reason. On 2026-11-30 (Haiku 5.5, 6
+  cases) the first runs placed the residency case as `core` once in three; after step 0 named the
+  new-copy reasons, three runs scored 18/18 (the baseline). About $0.003 a run.
+
 ## Pick judges
 
 Deterministic judges first: they're free, instant and never flaky. Use an LLM judge only for what a
@@ -162,6 +182,7 @@ string can't check.
 | it searched (or didn't), in what order | `TrajectoryJudge(mode)` + `expected.tools` / `toolsMatch` |
 | latency, tokens, cost | `BudgetJudge({ maxMs, maxTokens, maxCostUsd })` |
 | its typed decisions (`ctx.decide`, D37) came out right — and how well calibrated | `DecisionJudge()` + `expected.decisions` (scored from `agent_run_decisions`, no model call; Brier in the rationale). `suites/agents/triage-research.eval.ts` is the example; run it with and without `TYPESAFE_API_KEY` to compare Jev with the chat-model fallback |
+| where a skill said the work goes (domain, plugin, new copy…) | `PlacementJudge()` + `expected.output` (`suites/skills/how-do-i.eval.ts`) |
 | criteria in plain language | `RubricJudge()` + `expected.rubric` |
 | every claim is grounded in what it retrieved | `FaithfulnessJudge()` |
 | it agrees with a reference answer | `ReferenceJudge()` + `expected.output` |

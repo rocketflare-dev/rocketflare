@@ -31,6 +31,7 @@ export {
   type EvalJudge,
   FaithfulnessJudge,
   MatchesJudge,
+  PlacementJudge,
   ReferenceJudge,
   RubricJudge,
   SchemaJudge,
@@ -39,3 +40,4 @@ export {
 export { EVAL_PROVIDERS, type EvalProviderName, evalEmbeddings } from './providers'
 export { ContextPrecision, MRR, RecallAtK, retrievalHarness } from './retrieval'
 export * from './scoring'
+export { type SkillDoc, type SkillHarnessOptions, skillHarness } from './skill-target'

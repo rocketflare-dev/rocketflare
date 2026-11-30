@@ -10,6 +10,54 @@ cheap now and expensive after the first screens. For each one:
 
 ## 1. Organisations: who is kept apart from whom
 
+### First: where does this go?
+
+Ask this before anything about organisations, because its answer decides whether the rest of the
+design is a new app at all. It has two forms.
+
+**In an app that already exists** (`.rocketflare.json` has an `app` block, or `apps/web/src/app.ts`
+lists a domain): "Is this a new domain in the app you already have?" Recommend yes. The people,
+organisations, roles, sign-in, knowledge base, agents and audit trail are already there, and an
+agent can work across both processes in one run (`docs/POSITIONING.md`). A **no** needs one of these
+reasons and a sentence of evidence:
+- a separate trust or customer boundary that organisations cannot express;
+- a regulatory or data-residency boundary;
+- a high-risk component that needs its own blast radius (a card vault is the precedent);
+- a named platform limit a domain cannot live within: Worker CPU or bundle size, a binding count,
+  a different `compatibility_date` or runtime.
+
+A plugin is not the answer for their own process either. It is only for a capability other apps
+will install (`docs/CONCEPTS.md` §16 and §20).
+
+This is guidance, not a gate. If they choose a new copy with none of the reasons, record the
+reason as "no listed reason" and their words, so a later reader sees it was a choice. Then go on:
+for a new domain, the rest of this file covers only what the domain changes (its roles, words,
+money and integrations). Organisations and where it runs are already decided.
+
+**In a fresh app under `/rf-start`:** "Which domains does the app start with?" A domain is one
+process with its own things and rules: purchase orders, leave requests. Name the first two or
+three in their words, and which stage each arrives in. Ask the reverse question as well: "Is this
+really a new business, or a process of an app you already run?" If it is the second, stop and
+suggest running `/rf-design` in that app instead.
+
+Write the answer to `docs/design/boundaries.md`, one section per domain:
+
+```markdown
+## <domain id>
+
+- **Decision:** a domain of this app | a new copy | a plugin
+- **Reason:** <one or two sentences in their words; for a new copy, the listed reason and its
+  evidence, or "no listed reason">
+- **Depends on:** <the other domains and installed plugins it reads from or writes through, or "none">
+- **Rejected:** a new app, because <…>; a plugin, because <…>
+```
+
+The domain id is the code name (`^[a-z][a-z0-9-]*$`, never `core`, `kit` or `app`), and
+**Depends on** becomes its `dependsOn` list in `defineDomain`. A section is never deleted: a
+decision that changes gains a dated line under it.
+
+### Who is kept apart
+
 **Ask:** "Who are the businesses or groups using this, and must any of them be unable to see each
 other's information?"
 

@@ -2276,10 +2276,13 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
     2. setup (`/rf-setup`);
     3. `/rf-design`;
     4. `/rf-adapt`.
-  - `/rf-design` asks the shape questions the kit makes expensive later: organisations, roles and
-    words, AI, money, non-functional needs, hosting, licence, and integrations, matched against
+  - `/rf-design` asks the shape questions the kit makes expensive later. The first is where the
+    work goes: in an app that exists, "is this a new domain in the app you already have?"; in a
+    fresh one, "which domains does it start with?" (§20). Then organisations, roles and words, AI,
+    money, non-functional needs, hosting, licence, and integrations, matched against
     `pnpm plugin list --available`. Each decision records the options weighed. It writes
-    `docs/design/*.md` and `docs/design/design.json`, runs an independent reviewer, and renders it
+    `docs/design/*.md` (`boundaries.md` holds each domain's id, reason, dependencies and the
+    alternatives rejected) and `docs/design/design.json`, runs an independent reviewer, and renders it
     as local pages in the app's brand (`pnpm design:docs`, into `docs/design/html/`).
   - `/rf-adapt` then reads the names, `docs/design/brand.css` and the licence answer from the
     design. The app's `LICENSE` becomes its owner's, and the kit's MIT notice stays in
@@ -3476,6 +3479,12 @@ The way back, a domain into a plugin, is the same steps reversed plus a `plugin.
 - **Budgets** (§9, "Budgets per agent and per domain"): `defineDomain({ budget })` declares the
   domain's daily spend and active-run ceilings; its runs and its `streamChat` count against them,
   and a tenant admin may lower them in Settings → Domains.
+- **Deciding it**: `/rf-design` (`shape.md` §1) asks "is this a new domain in the app you already
+  have?" before anything about organisations, and writes the answer, its reason, its `dependsOn`
+  and the alternatives rejected to `docs/design/boundaries.md`; a new copy needs one of the reasons
+  in `docs/POSITIONING.md`, or is recorded as "no listed reason". `/rf-how-do-i` step 0 gives the
+  same answer, and `pnpm eval how-do-i` (`apps/evals/suites/skills/how-do-i.eval.ts`) measures that
+  it does.
 
 **Known gaps:** a unit's knowledge collection follows its access mode and grants as a whole, not
 a per-document grant (`visibility` still narrows inside it); the kill
