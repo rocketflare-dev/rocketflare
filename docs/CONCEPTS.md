@@ -3000,11 +3000,13 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 | 6 | A bound start is a method on the DELIVERED event's context, so neither the event nor its tenant can be forged, and the opt-in is re-checked there |
 | 7 | A subscriber's 4xx refusal is acked; anything else retries that subscriber only |
 
-**Plugin events known gaps (D42):** an app cannot DECLARE events of its own (it only subscribes,
-through `APP_EVENT_HANDLERS`); emit is not transactional with the caller's write (emit after the
-row is stored, with a key naming it); a binding has no `where`; there is no event log UI and no
-replay of a pruned event; subscribers run in queue order, with no ordering guarantee between
-events.
+**Plugin events known gaps (D42):** an app's code outside a domain cannot DECLARE events (it only
+subscribes, through `APP_EVENT_HANDLERS`) — to declare one, make that code a domain (§20), whose
+`SharedDomain` declares `events` exactly as a plugin's shared entry does (the registry reads
+`sharedUnits`, plugins and domains alike; `example-hr` declares `example-hr.leave.approved`);
+emit is not transactional with the caller's write (emit after the row is stored, with a key naming
+it); a binding has no `where`; there is no event log UI and no replay of a pruned event;
+subscribers run in queue order, with no ordering guarantee between events.
 
 **Known gaps:** no sandbox, review or signing; no rename migrations (expand/contract only); no
 cross-plugin FK tooling or `many()` onto core tables; `grants` is additive by convention only;
