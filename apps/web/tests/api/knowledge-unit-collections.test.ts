@@ -1,14 +1,13 @@
 /**
- * HR's policy collection follows the unit, not `scope.bypass`: a document in `example-hr`'s
+ * A unit's knowledge collection follows the unit, not `scope.bypass`: a document in a unit's
  * collection (`documents.domain`) is read only by someone who may OPEN the unit — its access mode
- * and grants, and nobody while it is off. Pinned on every path that hands a document to a person or
+ * and grants, and nobody while it is off. A fixture plugin is the unit (`withServerPlugins`). Pinned on every path that hands a document to a person or
  * a model: the documents list, `GET /:id`, search, the agent tools (`search_knowledge`,
  * `list_documents`, `get_document`) and chat's own `search_knowledge` call.
  *
- * Readers, with HR restricted to its groups: the owner (admin-level, always admitted), a member
- * in a group granted `member` of HR, and a member of a group granted in ANOTHER unit only.
+ * Readers, with the unit restricted to its groups: the owner (admin-level, always admitted), a
+ * member in a group granted `member` of it, and a member of a group granted in ANOTHER unit only.
  */
-import { EXAMPLE_HR_FLAG, EXAMPLE_HR_ID } from '@rocketflare/shared/example-hr/index'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { toolsFor } from '@/api/services/agents/tools'
@@ -21,23 +20,23 @@ import {
   documents,
   domainGrants,
   domainSettings,
-  featureFlags,
   groupMembers,
   groups,
   groupTypes,
-  tenantFeatureOverrides,
 } from '@/db/schema'
-import { aguiFrames, FakeChatClient } from '../../helpers/ai'
+import { ingestDocument } from '@/plugins/api'
+import { aguiFrames, FakeChatClient } from '../helpers/ai'
 import {
   createTestSession,
   createTestTenant,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { json, request } from '../../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '../../mocks/bindings'
+} from '../helpers/auth'
+import { setupTestDatabase } from '../helpers/db'
+import { json, request } from '../helpers/request'
+import { withServerPlugins } from '../helpers/server-plugins'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 overrideResolveChatForTests(async () => {
@@ -53,6 +52,13 @@ overrideResolveChatForTests(async () => {
 })
 
 const db = setupTestDatabase()
+
+const UNIT = 'kb-unit'
+const OTHER = 'kb-other'
+withServerPlugins([
+  { shared: { id: UNIT, label: 'KB unit' } },
+  { shared: { id: OTHER, label: 'KB other' } },
+] as never)
 
 /** Texts mentioning "leave" embed to one axis, anything else far away. */
 function embeddingEnv(): TestEnv {
@@ -76,13 +82,10 @@ function embeddingEnv(): TestEnv {
 
 const env = embeddingEnv()
 const cfg = loadConfig(env)
+const pluginCtx = { db, config: cfg, env, logger: console } as never
 
 async function org() {
   const tenantId = (await createTestTenant(db)).id
-  await db.insert(featureFlags).values({ key: EXAMPLE_HR_FLAG, state: 'off' }).onConflictDoNothing()
-  await db
-    .insert(tenantFeatureOverrides)
-    .values({ tenantId, flagKey: EXAMPLE_HR_FLAG, enabled: true })
   const [type] = await db.insert(groupTypes).values({ tenantId, name: 'Department' }).returning()
   const person = async (role: 'owner' | 'member', grantIn?: string) => {
     const user = await createTestUser(db)
@@ -103,17 +106,19 @@ async function org() {
     }
   }
   const owner = await person('owner')
-  const hr = await person('member', EXAMPLE_HR_ID)
-  const outsider = await person('member', 'example-sales')
-  await db.insert(domainSettings).values({ tenantId, domain: EXAMPLE_HR_ID, access: 'groups' })
+  const hr = await person('member', UNIT)
+  const outsider = await person('member', OTHER)
+  await db.insert(domainSettings).values({ tenantId, domain: UNIT, access: 'groups' })
 
-  const res = await request(
-    '/api/example-hr/policies',
-    { method: 'POST', headers: owner.cookie },
-    { env, json: { title: 'Annual leave', text: 'Annual leave is 25 days a year.' } }
-  )
-  expect(res.status).toBe(201)
-  const { documentId: hrDocId } = await json<{ documentId: string }>(res)
+  const { documentId: hrDocId } = await ingestDocument(pluginCtx, {
+    tenantId,
+    userId: owner.userId,
+    source: `${UNIT}:policies`,
+    externalId: 'annual-leave',
+    domain: UNIT,
+    title: 'Annual leave',
+    text: 'Annual leave is 25 days a year.',
+  })
   // A core document beside it, which everyone reads: proof the paths below do return rows.
   const core = await ingestText(db, cfg, env, {
     tenantId,
@@ -169,10 +174,10 @@ describe("a unit's knowledge collection", () => {
   it('stamps the unit on the document', async () => {
     const o = await org()
     const [row] = await db.select().from(documents).where(eq(documents.id, o.hrDocId))
-    expect(row?.domain).toBe(EXAMPLE_HR_ID)
+    expect(row?.domain).toBe(UNIT)
   })
 
-  it('hides an HR document from a member HR is closed to: list, get, search, agent tools', async () => {
+  it('hides a unit document from a member the unit is closed to: list, get, search, agent tools', async () => {
     const o = await org()
     expect(await listed(o.outsider)).not.toContain(o.hrDocId)
     expect(await listed(o.outsider)).toContain(o.coreDocId)
@@ -192,7 +197,7 @@ describe("a unit's knowledge collection", () => {
     expect(tools.get).not.toContain('25 days')
   })
 
-  it('shows it to a member granted in HR and to the owner', async () => {
+  it('shows it to a member granted in the unit and to the owner', async () => {
     const o = await org()
     for (const who of [o.hr, o.owner]) {
       expect(await listed(who)).toContain(o.hrDocId)
@@ -204,7 +209,7 @@ describe("a unit's knowledge collection", () => {
     }
   })
 
-  it('hides it from everyone, the owner included, while HR is turned off', async () => {
+  it('hides it from everyone, the owner included, while the unit is turned off', async () => {
     const o = await org()
     await db
       .update(domainSettings)
@@ -254,13 +259,12 @@ describe("a unit's knowledge collection", () => {
 
   it('refuses a unit collection the source is not namespaced with', async () => {
     const o = await org()
-    const { ingestDocument } = await import('@/plugins/api')
     await expect(
-      ingestDocument({ db, config: cfg, env, logger: console } as never, {
+      ingestDocument(pluginCtx, {
         tenantId: o.tenantId,
         userId: null,
-        source: 'example-sales:notes',
-        domain: EXAMPLE_HR_ID,
+        source: `${OTHER}:notes`,
+        domain: UNIT,
         title: 'x',
         text: 'x',
       })

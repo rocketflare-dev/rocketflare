@@ -1,6 +1,6 @@
 ---
 breaking: true
-migrations: [0045_moaning_doctor_doom]
+migrations: ["documents.domain (NOT NULL, default core)", "prompt_overrides.domain + visibility (NOT NULL, defaults core / tenant)"]
 areas: [api, ui, plugins, docs]
 touches_surfaces: []
 requires_surfaces: []
@@ -18,7 +18,8 @@ Prompts and a unit's knowledge collection now follow the unit's access mode and 
 
 ## How to apply
 
-- Port `apps/web/src/db/schema/documents.ts`, `apps/web/src/db/schema/prompt-overrides.ts` and migration `0045_moaning_doctor_doom.sql` with its snapshot and journal entry, then run `pnpm db:migrate`. Both new columns are NOT NULL with defaults (`core`, `tenant`), so existing rows keep today's behaviour.
+- Port `apps/web/src/db/schema/documents.ts` and `apps/web/src/db/schema/prompt-overrides.ts`, run `pnpm db:generate` for the three new columns, then `pnpm db:migrate`. Both new columns are NOT NULL with defaults (`core`, `tenant`), so existing rows keep today's behaviour.
+- Port `apps/web/tests/api/knowledge-unit-collections.test.ts` (new) and `apps/web/tests/api/run-requester.test.ts`.
 - Port `apps/web/src/api/services/access-sql.ts`, `access.ts`, `member-ability.ts`, `ai/ingest.ts`, `prompts.ts`, the new `prompt-visibility.ts`, `apps/web/src/api/routes/ai-prompts.ts`, `apps/web/src/plugins/api/knowledge.ts` and `packages/shared/src/ai/prompts.ts`.
 - Port `apps/web/src/ui/pages/settings/Prompts.tsx`, then run `pnpm design:lint`.
 - In app code that builds an `AccessScope` by hand for a person, add `domains` (the person's `auth.domains`); a scope without it reads only `core` documents unless it is `bypass`.
@@ -34,7 +35,8 @@ Prompts and a unit's knowledge collection now follow the unit's access mode and 
 
 ## Verify
 
-- `pnpm test api apps/web/tests/example-hr/api/policies-knowledge.test.ts apps/web/tests/example-sales/api/prompt-visibility.test.ts` passes, if the examples are still in the app.
+- `pnpm test api apps/web/tests/api/knowledge-unit-collections.test.ts apps/web/tests/api/run-requester.test.ts` passes.
+- `pnpm test api apps/web/tests/example-hr/api/policies.test.ts apps/web/tests/example-sales/api/prompt-visibility.test.ts` passes, if the examples are still in the app.
 - `pnpm test config apps/web/tests/config/units.test.ts` passes.
 - `pnpm plugin check` passes.
 - `pnpm gate` passes.
