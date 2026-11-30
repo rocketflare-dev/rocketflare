@@ -8,6 +8,11 @@ If you are running a copy: `pnpm kit:upgrade` tells you which of these you are m
 Jumping a whole series at once? A roll-up in [`docs/upgrades/rollups/`](docs/upgrades/rollups/)
 orders its notes into one document: [0.47–0.49](docs/upgrades/rollups/0.47-0.49.md).
 
+## 0.51.0 — 2026-11-30
+
+Breaking: the trifecta is refused, `Tool.egress` is required in the `Tool` type, and the kill switch refuses unwrapped published functions; autonomy limits also reach chat and MCP, prompts and unit knowledge follow grants, and success toasts are gone.
+[Porting note](docs/upgrades/0.51.0.md).
+
 ## 0.50.0 — 2026-11-29
 
 Plugins no longer edit kit files: a plugin declares its dev wiring in a `dev` block in `plugin.json`, and a manifest with `coreEdits` is refused (breaking for plugin authors; an app's step is `pnpm plugin upgrade`).
