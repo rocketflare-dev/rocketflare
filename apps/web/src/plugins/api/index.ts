@@ -119,6 +119,7 @@ export type {
   User,
 } from './auth'
 export {
+  DomainUnavailableError,
   definePublic,
   hasFeature,
   isAdminLevel,

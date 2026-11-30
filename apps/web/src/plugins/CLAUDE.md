@@ -249,17 +249,20 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   In a function another unit calls, decide with `ctx.can` on your own subjects — `isUnitAdmin`
   there names the CALLER's unit.
 - **A function another unit calls is `definePublic(MY_ID, async (caller, …) => …)`** (every
-  function a domain's `public.ts` exports — the boundary check fails one that is not — and what a
-  plugin's published entry should use; an unwrapped function there is a warning for now). The
+  function a domain's `public.ts` or a plugin's server entry exports — the boundary check fails
+  one that is not, in both). The
   inventory lists each one with its callers from `units/public-functions.json`: run
   `node scripts/unit-doors.mjs` after adding, removing or importing one. Such a
   call is not gated by your grants or access mode (the caller's door decided), but an admin may
-  turn your unit OFF for an organisation, and then your code must not run: the wrapper answers 404
-  `domain_unavailable`. The host stops everything else for you while you are off or closed to a
+  turn your unit OFF for an organisation, and then your code must not run: the wrapper throws
+  `DomainUnavailableError` (404 `domain_unavailable`, from `@/plugins/api`), which a caller that
+  can do without you catches with `instanceof`. The host stops everything else for you while you are off or closed to a
   person — your mounts, UI doors, agents, tools on every surface, queued jobs and event handlers.
   **A cron task is `perTenantTask(name, ctx => …)`**: the kit calls it once per organisation and
   never where you are off; a task that must span every organisation (a cleanup) is a plain
-  `{ name, run, allTenants: true }` and skips `ctx.tenantsOff` itself. **A public mount** has no
+  `{ name, run, allTenants: true }` and skips `ctx.tenantsOff` itself — the only opt-out. A task
+  that is neither fails the config test, and the scheduler refuses it outright whenever you are
+  off for any organisation (`UnitTaskUndeclaredError`). **A public mount** has no
   organisation at its door, so once the handler has proved one it calls
   `await ctx.requireOn(tenantId)`; `memberCan` and `provisionFor(…)`'s tenant methods already do
   (`docs/CONCEPTS.md` §1, "Domain access and the kill switch").

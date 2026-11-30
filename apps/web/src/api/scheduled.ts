@@ -63,9 +63,29 @@ export interface ScheduledTask {
   /**
    * A unit's task that genuinely spans every organisation — a cleanup that must also clear where
    * the unit is off, one statement over every tenant — says so here and skips `tenantsOff` itself.
-   * A domain's task that is neither fails the config test; a plugin's is a warning.
+   * This is the one explicit opt-out of the kill switch for a cron task. A unit's task that is
+   * neither fails the config test, and the scheduler refuses it ({@link UnitTaskUndeclaredError})
+   * wherever its unit is off for some organisation.
    */
   readonly allTenants?: true
+}
+
+/**
+ * A unit's cron task that is neither `perTenantTask(...)` nor `allTenants: true`, refused because
+ * its unit is turned off for at least one organisation: run as it is, it would run that unit's
+ * code there. Reported as the task's failure; the other tasks still run.
+ */
+export class UnitTaskUndeclaredError extends Error {
+  constructor(
+    readonly unitId: string,
+    readonly task: string
+  ) {
+    super(
+      `${unitId}: cron task '${task}' was not run — '${unitId}' is turned off for some ` +
+        'organisation, and the task is neither perTenantTask(...) nor allTenants: true'
+    )
+    this.name = 'UnitTaskUndeclaredError'
+  }
 }
 
 export interface TaskReport {
@@ -405,13 +425,19 @@ export async function dispatchScheduled(
       const taskLogger = logger.child({ task: task.name })
       try {
         const unit = unitOfTask(task)
+        const tenantsOff = unit ? await tenantsWithUnitOff(handle.db, unit) : undefined
+        // The kill switch on a plain task: the kit cannot split one run by organisation, so a
+        // task that did not say how it treats them is refused while any has its unit off.
+        if (unit && tenantsOff?.size && !task.perTenant && !task.allTenants) {
+          throw new UnitTaskUndeclaredError(unit, task.name)
+        }
         await task.run({
           env,
           config,
           db: handle.db,
           logger: taskLogger,
           waitUntil: p => ctx.waitUntil(p),
-          ...(unit && { tenantsOff: await tenantsWithUnitOff(handle.db, unit) }),
+          ...(tenantsOff && { tenantsOff }),
         })
         reports.push({ cron, task: task.name, status: 'ok', durationMs: Date.now() - started })
       } catch (error) {

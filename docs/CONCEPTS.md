@@ -201,14 +201,18 @@ suites on vitest 4, §9 — never part of the gate).
   `cancelled` (`domain_unavailable`) at its next step, the unit's queued jobs (by declared job
   type) and event handlers are acknowledged without running, a system run's tools leave it out
   (`AgentToolContext.unitsOff`), and three doors the kit closes without a line of the unit's:
-  **its public functions refuse** — every function a domain's `public.ts` exports is
-  `definePublic('<id>', fn)` from `@/plugins/api`, one PK read, 404 `domain_unavailable`; the
-  boundary check fails an unwrapped one, and warns on a plugin's server entry; **its cron tasks
-  skip those organisations** — `perTenantTask(name, fn)` is called once per organisation and never
-  where the unit is off, and a task that must span every organisation (a cleanup that also clears
-  where the unit is off, one statement over every tenant) is a plain `run` marked
-  `allTenants: true`, which receives `ctx.tenantsOff` to skip by hand (a domain's task that is
-  neither fails the config test; a plugin's is a warning); and **its public mounts refuse once a
+  **its public functions refuse** — every function a domain's `public.ts` or a plugin's server
+  entry exports is `definePublic('<id>', fn)` from `@/plugins/api`, one PK read, throwing
+  `DomainUnavailableError` (404 `domain_unavailable`, exported from `@/plugins/api` for a caller
+  that can go on without the other unit to catch); the boundary check fails an unwrapped one in
+  both; **its cron tasks skip those organisations** — `perTenantTask(name, fn)` is called once per
+  organisation and never where the unit is off, and a task that must span every organisation (a
+  cleanup that also clears where the unit is off, one statement over every tenant) is a plain
+  `run` marked `allTenants: true` — the one explicit opt-out — which receives `ctx.tenantsOff` to
+  skip by hand; a unit's task that is neither fails the config test, domain or plugin, and the
+  scheduler refuses it (`UnitTaskUndeclaredError`, reported as the task's failure) whenever its
+  unit is off for any organisation, since one run cannot be split by organisation; and **its
+  public mounts refuse once a
   tenant is proved** — the host stamps the unit on `/api/hooks/<id>` and on its public site, and
   `publicCtx(c).requireOn(tenantId)`, `memberCan` and every `provisionFor(…)` method that takes a
   `tenantId` answer 404 `domain_unavailable` while the unit is off there. **Sign-in through an
@@ -3312,22 +3316,24 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   `public.ts` exports is `definePublic('<id>', fn)`, so it refuses while the domain is off (the
   boundary check fails one that is not); a domain's cron task is `perTenantTask(name, fn)`, never
   called where the domain is off, or a plain task marked `allTenants: true` that skips
-  `ctx.tenantsOff` itself (the config test fails one that is neither); a public mount's handler
+  `ctx.tenantsOff` itself (the config test fails one that is neither, and the scheduler refuses
+  it while the domain is off anywhere); a public mount's handler
   calls `ctx.requireOn(tenantId)` once it has proved the organisation, and the optional
   `hooks.onUnitToggled` drops what the unit serves outside the doors when its switch moves (what
   stays ungated, having no organisation yet, is listed in §1). With a plugin off, a
-  domain's calls into the plugin's `definePublic` functions refuse the same way; a plugin export
-  that is NOT wrapped (the published plugins still have some — the boundary check warns on each)
-  cannot be gated and runs anyway, as does a direct read of the plugin's tables.
+  domain's calls into the plugin's published functions refuse the same way: the boundary check
+  fails a plugin's server-entry function that is not `definePublic`, as it does a domain's. A
+  direct read of the plugin's tables still runs.
 - **The boundary check** (`scripts/lib/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
   importing the kit outside the declared entries, another domain's internals, or a domain not in
   its `dependsOn` (a PLUGIN it imports but does not list is a warning, not a failure: copies made
   before `dependsOn` could name a plugin already import plugins from their domains, and an upgrade
-  must not turn their gate red — it will fail in a later release); a function a domain's `public.ts` exports that is not `definePublic(...)` —
-  types, constants, classes and re-exports of the shared contracts are exempt, a re-exported name
-  is followed to its declaration, and `export *` of a local module fails because it cannot be read
-  (on a plugin's server entry the same reading is a warning); a `dependsOn` cycle, self-edge or
+  must not turn their gate red — it will fail in a later release); a function a domain's `public.ts`
+  or a plugin's server entry exports that is not `definePublic(...)` — types, constants, classes
+  and re-exports of the shared contracts are exempt, a re-exported name is followed to its
+  declaration, `export *` of a local module fails because it cannot be read, and on a plugin's
+  entry objects are not read (its `ServerPlugin` object is one); a `dependsOn` cycle, self-edge or
   id that is neither a domain nor an installed plugin; a plugin importing a
   domain; kit core importing a domain except through the lists; a domain table outside its
   namespace; one table name defined by two units; any unit's table inside a domain's namespace —
