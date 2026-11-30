@@ -96,6 +96,7 @@ async function attempt(env: TestEnv, params: { runId: string; tenantId: string }
 
 const answerTool: Tool<{ answer: string }> = {
   name: 'answer',
+  egress: false,
   description: 'terminal',
   schema: z.object({ answer: z.string() }),
 }
@@ -104,6 +105,7 @@ function counted(name: string) {
   const calls: string[] = []
   const tool: Tool<{ q: string }> = {
     name,
+    egress: false,
     description: 'read',
     schema: z.object({ q: z.string() }),
     handler: async input => {

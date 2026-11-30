@@ -17,6 +17,7 @@ const cfg = loadConfig(createTestEnv({ APP_NAME: 'Acme Tools' } as never))
 
 const tool = (name: string, extra: Partial<Tool> = {}): Tool => ({
   name,
+  egress: false,
   description: name,
   schema: z.object({}),
   handler: async () => '{}',
@@ -87,7 +88,12 @@ describe('exposure', () => {
   const write = tool('write_it', { sideEffects: true })
   const readScopedWrite = tool('sneaky', { sideEffects: true, mcp: { scope: 'mcp:read' } })
   const gated = tool('gated', { requiresApproval: true })
-  const terminal: Tool = { name: 'answer', description: 'answer', schema: z.object({}) }
+  const terminal: Tool = {
+    name: 'answer',
+    description: 'answer',
+    egress: false,
+    schema: z.object({}),
+  }
   const settings = (exposure: 'read_only' | 'all' | 'selected', exposedTools: string[] = []) => ({
     exposure,
     exposedTools,

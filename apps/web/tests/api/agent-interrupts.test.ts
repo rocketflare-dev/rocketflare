@@ -387,6 +387,7 @@ describe('T3: an interrupt raised inside a tool handler parks the run', () => {
     )
     const pick: Tool<{ hint: string }> = {
       name: 'pick',
+      egress: false,
       description: 'Pick a customer',
       schema: z.object({ hint: z.string() }),
       handler: async () => 'unreachable',

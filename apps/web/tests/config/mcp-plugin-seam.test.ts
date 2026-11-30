@@ -22,6 +22,7 @@ import {
 
 const tool = (name: string): Tool => ({
   name,
+  egress: false,
   description: `the ${name} tool`,
   schema: z.object({}),
   handler: async () => '{}',

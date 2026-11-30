@@ -33,7 +33,7 @@ const WEB = fileURLToPath(new URL('../..', import.meta.url))
 const REPO = fileURLToPath(new URL('../../../..', import.meta.url))
 
 const cast = (name: string, extra: Record<string, unknown> = {}): Tool =>
-  ({ name, description: name, schema: z.object({}), ...extra }) as Tool
+  ({ name, description: name, schema: z.object({}), ...extra }) as unknown as Tool
 
 describe('egress value check', () => {
   it('fails every installed tool without an egress answer, read as values and statically', async () => {

@@ -187,11 +187,13 @@ describe('loopEventSink', () => {
 describe('runToolLoop and the journal sink', () => {
   const answer: Tool<{ answer: string }> = {
     name: 'answer',
+    egress: false,
     description: 'terminal',
     schema: z.object({ answer: z.string() }),
   }
   const lookup: Tool<{ q: string }> = {
     name: 'lookup',
+    egress: false,
     description: 'read',
     schema: z.object({ q: z.string() }),
     handler: async ({ q }) => `found ${q}`,

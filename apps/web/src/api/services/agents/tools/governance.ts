@@ -50,7 +50,7 @@ export const mayEgress = (tool: JudgedTool) => tool.egress !== false
 export const readsContent = (tool: JudgedTool) => tool.readsContent !== false
 
 /** Does the tool change anything, here or outside? */
-const acts = (tool: JudgedTool) => tool.sideEffects === true || mayEgress(tool)
+export const acts = (tool: JudgedTool) => tool.sideEffects === true || mayEgress(tool)
 
 /** The tier a set computes to, and the tools that put it there. */
 export function autonomyTier(tools: readonly JudgedTool[]): {

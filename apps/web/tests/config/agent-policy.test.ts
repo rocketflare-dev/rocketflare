@@ -29,6 +29,7 @@ import { FakeChatClient } from '../helpers/ai'
 const search = (handler = vi.fn(async ({ q }: { q: string }) => `found ${q}`)) =>
   ({
     name: 'search',
+    egress: false,
     description: 'Search',
     schema: z.object({ q: z.string() }),
     handler,
@@ -36,6 +37,7 @@ const search = (handler = vi.fn(async ({ q }: { q: string }) => `found ${q}`)) =
 
 const failing = (): Tool<{ q: string }> => ({
   name: 'flaky',
+  egress: false,
   description: 'Always fails',
   schema: z.object({ q: z.string() }),
   handler: async () => {
@@ -45,6 +47,7 @@ const failing = (): Tool<{ q: string }> => ({
 
 const answer: Tool<{ answer: string }> = {
   name: 'submit_answer',
+  egress: false,
   description: 'Submit the answer',
   schema: z.object({ answer: z.string() }),
 }
@@ -350,6 +353,7 @@ describe('authorizeTool', () => {
   it('never asks a person to approve a call policy refuses', async () => {
     const gated: Tool<{ to: string }> = {
       name: 'send',
+      egress: true,
       description: 'Send mail',
       schema: z.object({ to: z.string() }),
       requiresApproval: true,

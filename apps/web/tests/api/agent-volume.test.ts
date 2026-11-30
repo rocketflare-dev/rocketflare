@@ -719,12 +719,14 @@ describe('usage per run and budgets', () => {
 describe('policy and per-turn usage', () => {
   const lookup = {
     name: 'lookup',
+    egress: false,
     description: 'Look something up',
     schema: z.object({ q: z.string() }),
     handler: async ({ q }: { q: string }) => `found ${q}`,
   } as Tool<{ q: string }>
   const submit: Tool<{ answer: string }> = {
     name: 'submit',
+    egress: false,
     description: 'Submit the answer',
     schema: z.object({ answer: z.string() }),
   }

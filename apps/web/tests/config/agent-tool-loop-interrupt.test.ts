@@ -43,6 +43,7 @@ function snapshotting(turns: FakeTurn[]) {
 
 const sendTool = (handler = vi.fn(async () => 'sent')): Tool<{ to: string }> => ({
   name: 'send_email',
+  egress: true,
   description: 'Send an email',
   schema: z.object({ to: z.string() }),
   handler,
@@ -53,6 +54,7 @@ const sendTool = (handler = vi.fn(async () => 'sent')): Tool<{ to: string }> => 
 
 const lookupTool = (handler = vi.fn(async () => 'found')): Tool<{ q: string }> => ({
   name: 'lookup',
+  egress: false,
   description: 'Look something up',
   schema: z.object({ q: z.string() }),
   handler,
@@ -60,6 +62,7 @@ const lookupTool = (handler = vi.fn(async () => 'found')): Tool<{ q: string }> =
 
 const answerTool: Tool<{ answer: string }> = {
   name: 'submit_answer',
+  egress: false,
   description: 'Answer',
   schema: z.object({ answer: z.string() }),
 }
@@ -315,6 +318,7 @@ describe('runToolLoop: interrupts raised inside a handler (T3)', () => {
   it('propagates instead of becoming an isError result', async () => {
     const asking: Tool<{ q: string }> = {
       name: 'lookup',
+      egress: false,
       description: 'Look something up',
       schema: z.object({ q: z.string() }),
       handler: async () => {
@@ -337,6 +341,7 @@ describe('runToolLoop: interrupts raised inside a handler (T3)', () => {
   it('every other throw is still an isError result the model can recover from', async () => {
     const broken: Tool<{ q: string }> = {
       name: 'lookup',
+      egress: false,
       description: 'Look something up',
       schema: z.object({ q: z.string() }),
       handler: async () => {

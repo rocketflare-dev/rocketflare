@@ -36,6 +36,7 @@ async function parked(second: { text: string; extra?: number }) {
   const handler = vi.fn(async (input: { text: string }) => `saved ${input.text}`)
   const tool: Tool<{ text: string }> = {
     name: 'gated_write',
+    egress: false,
     description: 'a gated write',
     schema: z.object({ text: z.string() }),
     handler,

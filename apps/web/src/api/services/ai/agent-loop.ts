@@ -123,15 +123,15 @@ export interface Tool<Input = unknown> {
    * model is `false` (`search_knowledge`). Which surfaces a tool is offered on (chat, agents, MCP)
    * is judged separately, by {@link Tool.surfaces} and the MCP rules, never folded in here.
    *
-   * Answer it from what the handler does; never default it to `false`. **Required**: `defineTool`
-   * will not compile without it, and because an `as Tool` cast compiles anyway, the answer is read
-   * as a VALUE too — `pnpm gate` and `pnpm plugin check` call each `tools(ctx)` and fail a tool
-   * without it, and `buildAgentTools` refuses to hand one to chat, an agent run or the MCP server.
+   * Answer it from what the handler does; never default it to `false`. **Required**: no `Tool`
+   * compiles without it, and because an `as Tool` cast compiles anyway, the answer is read as a
+   * VALUE too — `pnpm gate` and `pnpm plugin check` call each `tools(ctx)` and fail a tool without
+   * it, and `buildAgentTools` refuses to hand one to chat, an agent run or the MCP server.
    *
-   * Optional on this type only for a TERMINAL tool (no `handler`) an agent builds for its own loop:
-   * its input is the answer and nothing runs, so it cannot send anything anywhere.
+   * A TERMINAL tool (no `handler`) answers `false`: its input is the answer and nothing runs, so
+   * it cannot send anything anywhere.
    */
-  egress?: boolean
+  egress: boolean
   /**
    * The tool returns this organisation's text for the model to read — a document, a message, a
    * record's free text. Such text is private AND untrusted (it may carry instructions somebody

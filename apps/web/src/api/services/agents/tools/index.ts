@@ -25,11 +25,12 @@ import type { Tool, ToolSurface } from '../../ai/agent-loop'
 import { tenantFeatures } from '../../features'
 import { refuseUnansweredEgress } from './egress-required'
 import { getDocumentTool } from './get-document'
-import { checkChatTools } from './governance'
+import { acts, checkChatTools } from './governance'
 import { listDocumentsTool } from './list-documents'
 import { lookupFactsTool } from './lookup-facts'
 import { type AgentToolContext, searchKnowledgeTool } from './search-knowledge'
-import { offeredOn } from './surfaces'
+import { limitSurfaceTools, unitAutonomyLimits } from './surface-limits'
+import { hasApprovalGate, offeredOn } from './surfaces'
 
 export * from './egress-required'
 export * from './event-summary'
@@ -37,6 +38,7 @@ export * from './get-document'
 export * from './list-documents'
 export * from './lookup-facts'
 export * from './search-knowledge'
+export * from './surface-limits'
 export * from './surfaces'
 
 /**
@@ -107,7 +109,22 @@ export async function assembleAgentTools(
     ...fromPlugins,
   ]
   for (const name of CORE_TOOL_NAMES) owners.set(name, 'core')
+  for (const tool of tools) toolOwners.set(tool, owners.get(tool.name) ?? 'core')
   return { tools, owners }
+}
+
+/**
+ * Could a unit's limit change this tool on chat or MCP? Only one that runs, writes or may egress,
+ * and asks nobody (a gated tool is never run there anyway). With none, the limits are not read.
+ */
+const mayBeLimited = (tool: Tool) => !!tool.handler && acts(tool) && !hasApprovalGate(tool)
+
+/** The unit each built tool came from, by object identity (a filter keeps it). */
+const toolOwners = new WeakMap<Tool, string>()
+
+/** The unit that contributed `tool`: a plugin's or a domain's id, else `core` (an app's own too). */
+export function unitOfTool(tool: Tool): string {
+  return toolOwners.get(tool) ?? 'core'
 }
 
 /**
@@ -167,7 +184,19 @@ export function admittedPluginTools(
  * exposes over MCP, and what a token's scopes allow, is the MCP server's filter on top of this.
  */
 export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Promise<Tool[]> {
-  const tools = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
+  const offered = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
+  // An agent run applies the organisation's autonomy limits in its own loop (`tightenTools`,
+  // `admitAgentTools`). Chat and MCP have no agent and nobody to ask: a unit's limit makes its
+  // write and egress tools refuse there instead (`./surface-limits.ts`).
+  const tools =
+    surface === 'agents' || !offered.some(mayBeLimited)
+      ? offered
+      : limitSurfaceTools(
+          offered,
+          unitOfTool,
+          await unitAutonomyLimits(ctx.db, ctx.scope.tenantId),
+          surface
+        )
   // Chat's set is judged here, per turn; an agent's in its tool loop (`ToolLoopJournal.admit`),
   // where its own tools join. MCP is never judged: the remote client runs its own loop.
   if (surface === 'chat') checkChatTools(tools, loggerFor(ctx.cfg, {}))
