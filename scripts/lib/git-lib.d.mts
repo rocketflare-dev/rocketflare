@@ -32,6 +32,8 @@ export interface Mirror {
   isAncestor(ancestor: string, descendant: string): boolean
   /** Fetch the blobs of `paths` at `ref` in one round trip (best effort). */
   prefetch(ref: string, paths: readonly string[]): void
+  /** Every missing blob under `prefixes` (none = the whole tree) at each ref, in one fetch. */
+  prefetchTrees(refs: readonly string[], prefixes?: readonly string[]): void
   /** Every `X.Y.Z` release tag, newest first. */
   releaseTags(): string[]
   latestTag(): string | null

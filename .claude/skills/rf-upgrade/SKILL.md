@@ -56,7 +56,12 @@ target release can change that. If `kit.version` is older than 0.44.0 (or
 `grep -c UPGRADE_ROOT_ENV scripts/upgrade.mjs` prints 0), run
 `pnpm kit:upgrade --to 0.44.1 --apply`, finish and commit that release as usual, and only then
 plan the later ones. From 0.44.1 on, the target's upgrader takes over, and the next jump repairs
-what the old one left (the vendored plugin, the kit's website links).
+what the old one left (the vendored plugin, the kit's website links). Check this BEFORE the first
+plan: an old upgrader plans the far jump without complaint, and the stop is otherwise only in a
+later release's note. In the 0.44.1 hop, look for the kit's own URLs rewritten into the app's
+domain in live code as well as docs — `PLUGIN_CATALOGUE_URL` in `scripts/lib/plugin-lib.mjs` is
+the usual one — and put them back (`rocketflare.dev/...`); the next hop repairs any you miss. A
+current upgrader refuses a jump across the stop with `error: a copy on X goes to 0.44.1 first`.
 
 ## 2. Plan
 
@@ -106,9 +111,12 @@ Four more things can appear, and each is the upgrader doing its job:
   names change line lengths and import order;
 - **a look file as `manual`** (`theme-tokens.css`, `index.css`, `index.html`, `main.tsx`, reason
   "this app has its own look") — the copy's look differs from the kit's, so nothing restyles it hunk
-  by hunk. Take the non-look hunks of each by hand (styles, imports other than fonts) and leave its
-  tokens, `[data-theme]` blocks, `theme-color` and font imports alone; the kit's look is adopted
-  only by `pnpm design:docs --adopt-default-look`, and only if the user asks.
+  by hunk. Its `merged/` copy already keeps the tokens, `[data-theme]` blocks, `theme-color` and
+  font imports as the app has them and takes only the non-look hunks; the `own-look` lines in the
+  report name the tokens the release added, derived from the app's palette into the merged
+  copies (or, failing contrast, left out — then `pnpm design:docs --add-missing-tokens` after
+  fixing the app's own pair). Check the merged copy still has the app's palette before taking it;
+  the kit's look is adopted only by `pnpm design:docs --adopt-default-look`, and only if the user asks.
 
 A `WARNING: this copy's scripts/upgrade.mjs still predates the hand-over` after `--apply` means
 its patch did not land: take the kit's file as the warning says before committing, or every later

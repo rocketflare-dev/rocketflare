@@ -57,7 +57,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BIOME_FILE_RE, formatWritten } from './lib/biome-run.mjs'
+import { BIOME_FILE_RE, formatText, formatWritten } from './lib/biome-run.mjs'
 import {
   describeProposal,
   EGRESS_DECISION_FILE,
@@ -75,6 +75,7 @@ import {
   ensureMirror,
   makeGit,
   makeWriter,
+  mirror,
   notesBetween,
 } from './lib/git-lib.mjs'
 import { formatJson } from './lib/json-format.mjs'
@@ -95,12 +96,14 @@ import {
   classifyPath,
   compareVersions,
   countLines,
+  keepOwnLookTokens,
   kitOnlyGlobs,
   kitSiteRepairs,
   LOOK_FILES,
   localEditFor,
   lookDivergence,
   lookManualReason,
+  manifestDefaults,
   matchesAny,
   matchingRelease,
   missingAppLists,
@@ -109,13 +112,17 @@ import {
   noteReportLines,
   parseNote,
   splitDiff,
+  stopBefore,
   stripIndexLines,
+  stripKitOnlyHooks,
+  stripKitOnlyWiring,
   translateBlock,
   UPGRADE_DELEGATED_ENV,
   UPGRADE_ROOT_ENV,
   UPGRADER_FILES,
   upgraderHandoff,
   upgraderLeftBehind,
+  withOwnLook,
 } from './lib/upgrade-lib.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -128,6 +135,10 @@ const REPO_ROOT = process.env[UPGRADE_ROOT_ENV]
 // and it builds the name from `KIT.slug` so a rename cannot rewrite it.
 const MANIFEST = MANIFEST_FILE
 const WORK_DIR = '.upgrade'
+
+/** `formatText` with one cache per run: the same kit text is often compared more than once. */
+const formatCache = new Map()
+const formatted = (relPath, text) => formatText(REPO_ROOT, relPath, text, formatCache)
 
 const out = (...lines) => {
   for (const l of lines) process.stdout.write(`${l}\n`)
@@ -238,6 +249,11 @@ function writeManifest(manifest) {
 function stampUpgrade(manifest, plan) {
   manifest.kit.version = plan.to.version ?? manifest.kit.version
   manifest.kit.commit = plan.to.commit
+  // Keys a later release's manifest carries and this one has never had (`guard`, `localEdits`):
+  // `.rocketflare.json` is never ported, so without this a copy older than them never gets them.
+  for (const [k, v] of Object.entries(plan.manifestDefaults ?? {})) {
+    if (!(k in manifest)) manifest[k] = v
+  }
   // Examples the release added, recorded so every later upgrade knows them — and, their anchors
   // missing, treats them as absent. Never their files.
   for (const a of plan.surfaces?.available ?? []) {
@@ -327,11 +343,14 @@ function continueUpgrade(manifest, args) {
     return 1
   }
   const plan = JSON.parse(readFileSync(planFile, 'utf8'))
-  const recorded = manifest.kit.commit
+  // The commit this copy records — or, when it records only a version (`kit.commit` null, every
+  // copy made before the installer stamped one) or an adopted tag, what the mirror resolves it to,
+  // exactly as the plan run resolved it. Comparing the raw null refused every such copy.
+  const recorded = recordedCommit(manifest)
   if (recorded !== plan.from.commit) {
     warn(
       `error: ${path.relative(REPO_ROOT, planFile)} upgrades from ${plan.from.commit.slice(0, 12)},`,
-      `but ${MANIFEST} records ${recorded ? recorded.slice(0, 12) : manifest.kit.version}: it is`,
+      `but ${MANIFEST} records ${manifest.kit.commit ? manifest.kit.commit.slice(0, 12) : manifest.kit.version}: it is`,
       'already stamped, or the plan is from another run. Nothing written.'
     )
     return 1
@@ -367,6 +386,20 @@ function continueUpgrade(manifest, args) {
     verifyLine(regenerated.failed)
   )
   return 0
+}
+
+/**
+ * The kit commit `.rocketflare.json` stands for: `kit.commit`, else `kit.version`, resolved through
+ * the cached mirror when it is not already a full id. Null when nothing resolves.
+ */
+function recordedCommit(manifest) {
+  const ref = manifest.kit.commit ?? manifest.kit.version
+  if (!ref) return null
+  if (/^[0-9a-f]{40}$/.test(ref)) return ref
+  const dir = path.join(REPO_ROOT, WORK_DIR, 'kit.git')
+  if (!existsSync(dir)) return null
+  const kit = mirror(dir)
+  return kit.resolves(ref) ? kit.commitOf(ref) : null
 }
 
 function main(argv) {
@@ -490,12 +523,31 @@ function main(argv) {
     )
   }
 
+  // A release a copy must stop at on the way (`upgradeStops`): crossing it in one jump is planned
+  // by an upgrader that cannot do the job, so it is refused before anything is read.
+  const stop = stopBefore(fromVersion, toVersion)
+  if (stop && !args.force) {
+    warn(
+      `error: a copy on ${fromVersion} goes to ${stop.at} first — ${stop.why}`,
+      '',
+      `  pnpm kit:upgrade --to ${stop.at} --apply`,
+      '',
+      `Finish and commit that release, then run \`pnpm kit:upgrade\` again for ${to}.`,
+      '(--force plans the jump anyway.)'
+    )
+    return 1
+  }
+
   // The TARGET release's upgrader plans this jump, not this copy's: a fix to the upgrader released
   // inside the range otherwise never applies to the one jump that crosses it (#178).
   if (!delegated) {
     const handed = handOver(kit, to, names, argv)
     if (handed !== null) return handed
   }
+  // Every blob of both ends in one round trip. The mirror is blobless, and this run reads most of
+  // both trees — the diff, each file's two versions, a `git grep` for kit-website links — which,
+  // fetched lazily one blob per request, made a first plan take minutes at almost no CPU.
+  kit.prefetchTrees([from, to])
 
   // 2/6 — surfaces
   const tracked = git(['ls-files']).trim().split('\n')
@@ -705,6 +757,9 @@ function main(argv) {
 
   const patches = []
   const addedFiles = []
+  // The kit-only paths of both ends: what a merged manifest or settings file must never name.
+  const kitOnlyList = kitOnlyGlobs(manifest, targetKitOnly)
+  let lookTokens = null
   if (!args.dryRun) {
     artifacts.reset()
     for (const f of files) {
@@ -748,7 +803,14 @@ function main(argv) {
         // A file that is yours to decide (package.json, the tomls, .dev.vars.example) still gets a
         // 3-way merge to start from: most of what changed in it is the kit's, and the merge
         // places it beside your own lines instead of leaving you to diff two versions by eye.
-        if (f.change === 'modified' && f.class !== 'binary' && localSet.has(f.path)) {
+        // Never a migration: the kit's journal and snapshots describe the kit's schema history,
+        // and a copy that took a merge of them would break its own `db:generate` chain.
+        if (
+          f.change === 'modified' &&
+          f.class !== 'binary' &&
+          f.class !== 'migration-derived' &&
+          localSet.has(f.path)
+        ) {
           const merged = mergeKitChange(f, {
             kit,
             from: f.base ?? from,
@@ -756,6 +818,8 @@ function main(argv) {
             names,
             workRoot,
             translate: !isExcluded(f.path),
+            kitOnly: kitOnlyList,
+            ownLook: f.look === true,
           })
           if (merged) {
             write(path.join('merged', f.path), merged.text)
@@ -764,6 +828,9 @@ function main(argv) {
         }
       }
     }
+    // The look files merged above kept the app's look whole; the tokens the release added come
+    // back here, derived from the app's palette, in the merged copies (`keepOwnLookTokens`).
+    lookTokens = addOwnLookTokens({ kit, to, names, files, workRoot, workDir, write })
     for (const n of notes) write(path.join(NOTES_SUBDIR, path.basename(n.file)), n.text)
     write('apply.patch', patches.join(''))
   }
@@ -818,9 +885,14 @@ function main(argv) {
       ...(f.look ? { look: true } : {}),
       ...(f.merge ? { merge: f.merge } : {}),
     })),
-    renames,
+    // A move into a kit-only path is a file this copy never carries: nothing to carry across.
+    renames: renames.filter(r => !matchesAny(r.to, kitOnlyList)),
     repairs: repairs.map(r => ({ path: r.path, repaired: r.repaired })),
-    look: { diverged: lookDiverged },
+    look: {
+      diverged: lookDiverged,
+      ...(lookTokens ? { added: lookTokens.added, failing: lookTokens.failing } : {}),
+    },
+    manifestDefaults: manifestDefaults(manifest, target),
     counts: byClass,
     warnings,
     workDir,
@@ -903,6 +975,7 @@ function main(argv) {
                 names,
                 workRoot,
                 translate: f.translate,
+                kitOnly: kitOnlyList,
               })
             : null
           if (merged && merged.conflicts === 0) {
@@ -1110,6 +1183,11 @@ function vendoredDrift({ kit, from, to, fromVersion, names, files, tracked, vend
   const hop = new Map(files.map(f => [f.path, f]))
   const atTo = kit.listFiles(to)
   const older = kit.releaseTags().filter(t => fromVersion && compareVersions(t, fromVersion) < 0)
+  // Each file is compared with every older release: their blobs in one round trip, not one each.
+  kit.prefetchTrees(
+    older,
+    vendoredPlugins.flatMap(p => (p.paths ?? []).map(g => g.replace(/\/?\*.*$/, '')))
+  )
   const kitText = (ref, rel, translate) => {
     const r = kit.tryShow(ref, rel)
     if (!r.ok) return null
@@ -1134,10 +1212,15 @@ function vendoredDrift({ kit, from, to, fromVersion, names, files, tracked, vend
         continue
       }
       const mine = readFileSync(path.join(REPO_ROOT, rel), 'utf8')
-      if (mine === kitText(to, rel, translate) || mine === kitText(from, rel, translate)) continue
+      // Equal as the copy's Biome leaves it, too: the translation moves line breaks and imports.
+      const same = text => text !== null && (mine === text || mine === formatted(rel, text))
+      if (same(kitText(to, rel, translate)) || same(kitText(from, rel, translate))) continue
       const base = matchingRelease(
         mine,
-        older.map(ref => ({ ref, text: kitText(ref, rel, translate) })).filter(c => c.text !== null)
+        older
+          .map(ref => ({ ref, text: kitText(ref, rel, translate) }))
+          .filter(c => c.text !== null),
+        { normalise: text => formatted(rel, text) }
       )
       if (!base) {
         out.warnings.push(
@@ -1198,7 +1281,10 @@ const CONFLICT_MARKER = /^(<{7}|>{7}) /m
  * ours = the file here. `{ text, conflicts }`, or null when git cannot merge it at all. Reads and
  * writes nothing in the tree: the three inputs are staged under the run's work directory.
  */
-function mergeKitChange(f, { kit, from, to, names, workRoot, translate }) {
+function mergeKitChange(
+  f,
+  { kit, from, to, names, workRoot, translate, kitOnly = [], ownLook = false }
+) {
   const base = kit.tryShow(from, f.path)
   const theirs = kit.tryShow(to, f.path)
   if (!base.ok || !theirs.ok) return null
@@ -1207,12 +1293,27 @@ function mergeKitChange(f, { kit, from, to, names, workRoot, translate }) {
   // `ours` has the kit-website links an older map rewrote put back first, as the tree itself gets
   // them (`siteRepairs`), so the starting point never carries a link the apply just repaired.
   const ours = readFileSync(path.join(REPO_ROOT, f.path), 'utf8')
+  const kitSide = text => {
+    let t = translate ? applyNames(text, names, f.path) : text
+    // The kit's maintainer wiring, gone from both kit sides, so the merge never brings it in: a
+    // hook or script naming a kit-only file — the rename removed the same from this copy.
+    t = withoutKitOnly(f.path, t, kitOnly)
+    // An app with its own look: the kit's look replaced by the app's on both kit sides, so only
+    // the changes outside the look merge (`withOwnLook`); added tokens come after.
+    if (ownLook) t = withOwnLook(f.path, t, ours)
+    // As the copy's Biome would leave it: the translated kit file is the kit's formatting of the
+    // app's names, and the copy's file was formatted after the rename — compared as they are,
+    // every line Biome joins or import it re-sorts is a conflict nobody made.
+    return formatted(f.path, t)
+  }
   const inputs = {
     ours: translate ? kitSiteRepairs(ours, theirs.out, names).text : ours,
-    base: translate ? applyNames(base.out, names, f.path) : base.out,
-    theirs: translate ? applyNames(theirs.out, names, f.path) : theirs.out,
+    base: kitSide(base.out),
+    theirs: kitSide(theirs.out),
   }
   for (const [k, v] of Object.entries(inputs)) writeFileSync(path.join(dir, k), v)
+  // Untouched since the kit's version: the kit's new version is the answer, whole.
+  if (inputs.ours === inputs.base) return { text: inputs.theirs, conflicts: 0 }
   const r = spawnSync(
     'git',
     [
@@ -1243,6 +1344,62 @@ function mergeKitChange(f, { kit, from, to, names, workRoot, translate }) {
 function applyNames(text, names, relPath) {
   if (relPath === KIT_MANIFEST_FILE) return renameKitManifest(text, names).text
   return applyReplacements(text, names).text
+}
+
+/**
+ * A kit version of `.claude/settings.json` or a `package.json` without the kit's maintainer wiring
+ * (`stripKitOnlyHooks`, `stripKitOnlyWiring` — what the rename removed from this copy). Any other
+ * file, or one that does not parse, as it is.
+ */
+function withoutKitOnly(relPath, text, kitOnly) {
+  try {
+    if (relPath === '.claude/settings.json') return stripKitOnlyHooks(text, kitOnly).text
+    if (relPath === 'package.json' || /^(apps|packages)\/[^/]+\/package\.json$/.test(relPath)) {
+      return stripKitOnlyWiring(text, kitOnly).text
+    }
+  } catch {
+    // Not JSON (a conflict-marked file, a hand edit): left for the merge to report.
+  }
+  return text
+}
+
+/**
+ * In an app with its own look, the theme tokens the target release added that the app does not
+ * declare, derived from the app's palette (`keepOwnLookTokens`), written into the MERGED copies of
+ * `theme-tokens.css` and `index.css` (the app's own file when it had no merge). Null when the app
+ * has the kit's look or the release added no token. Writes only under the run's work directory.
+ */
+function addOwnLookTokens({ kit, to, names, files, workRoot, workDir, write }) {
+  const look = files.filter(f => f.look)
+  if (look.length === 0) return null
+  const TOKENS = LOOK_FILES[0]
+  const INDEX = LOOK_FILES[1]
+  const current = rel => {
+    const merged = path.join(workRoot, 'merged', rel)
+    if (existsSync(merged)) return readFileSync(merged, 'utf8')
+    const own = path.join(REPO_ROOT, rel)
+    return existsSync(own) ? readFileSync(own, 'utf8') : null
+  }
+  const kitAt = rel => {
+    const r = kit.tryShow(to, rel)
+    return r.ok ? applyNames(r.out, names, rel) : null
+  }
+  const files0 = { tokensCss: current(TOKENS), indexCss: current(INDEX) }
+  const r = keepOwnLookTokens(files0, { tokensCss: kitAt(TOKENS), indexCss: kitAt(INDEX) })
+  if (r.added.length === 0 && r.failing.length === 0) return null
+  for (const [rel, key] of [
+    [TOKENS, 'tokensCss'],
+    [INDEX, 'indexCss'],
+  ]) {
+    if (r[key] === files0[key] || typeof r[key] !== 'string') continue
+    write(path.join('merged', rel), r[key])
+    const f = files.find(x => x.path === rel)
+    if (f && !f.merge) f.merge = { path: `${workDir}/merged/${rel}`, conflicts: 0 }
+  }
+  return {
+    added: r.added.map(a => `${a.file} ${a.kind === 'theme' ? '@theme' : a.kind} ${a.prop}`),
+    failing: r.failing,
+  }
 }
 
 // ---------------------------------------------------------------- manual decisions
@@ -1583,25 +1740,47 @@ function report(plan, notes, applicable, { dryRun, applied, applyDeletes, remove
   }
   // Worded from the flags this run was given: telling someone who passed --apply-deletes to pass
   // --apply-deletes is how a deleted test stayed behind unnoticed.
-  const deletes = bucket('deleted')
+  // The list is built first and the heading only follows a non-empty one: a heading counted from
+  // one list and filled from another printed "deleted 1 file(s) still listed here:" over nothing.
+  // Every path is named — the reader acts on each one — with no silent cap.
+  const deletes = [...new Set(bucket('deleted').map(f => f.path))].filter(Boolean)
   if (deletes.length > 0) {
-    const left = deletes.filter(f => !removed.includes(f.path))
+    const left = deletes.filter(p => !removed.includes(p) && existsSync(path.join(REPO_ROOT, p)))
     if (removed.length > 0) {
       lines.push(
         '',
-        `The kit deleted ${deletes.length} file(s); removed and staged ${removed.length}:`
+        `The kit deleted ${deletes.length} file(s); removed and staged ${removed.length}:`,
+        ...removed.map(p => `  ${p}`)
       )
-      for (const p of removed.slice(0, 10)) lines.push(`  ${p}`)
     }
     if (left.length > 0) {
       const why = !applied
         ? 'left in place — re-run with --apply --apply-deletes to remove them'
         : applyDeletes
-          ? 'left in place — not in this app, or `git rm` refused (see the warnings above)'
+          ? 'left in place — `git rm` refused (see the warnings above)'
           : 'left in place — `git rm <path>` each one you have not built on'
-      lines.push('', `The kit deleted ${left.length} file(s) still listed here; ${why}:`)
-      for (const f of left.slice(0, 10)) lines.push(`  ${f.path}`)
+      lines.push(
+        '',
+        `The kit deleted ${left.length} file(s) still in this tree; ${why}:`,
+        ...left.map(p => `  ${p}`)
+      )
     }
+  }
+  if (plan.look?.added?.length > 0) {
+    lines.push(
+      '',
+      `own-look — the release added ${plan.look.added.length} theme token(s) this app does not declare;`,
+      "derived from the app's palette into the merged copies (the rest of the look stays yours):",
+      ...plan.look.added.map(a => `  ${a}`)
+    )
+  }
+  if (plan.look?.failing?.length > 0) {
+    lines.push(
+      '',
+      "own-look — the release's new tokens were NOT added: no value derived from this app's palette",
+      'passes contrast against its own tokens. Fix those, then `pnpm design:docs --add-missing-tokens`:',
+      ...plan.look.failing.map(a => `  ${a}`)
+    )
   }
   if (plan.renames.length > 0) {
     lines.push('', 'Moved in the kit — carry your local edits across:')

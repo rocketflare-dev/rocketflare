@@ -34,7 +34,9 @@ export function makeGit(cwd) {
     })
   const quiet = (args, opts = {}) => {
     try {
-      return { ok: true, out: git(args, { stdio: ['ignore', 'pipe', 'pipe'], ...opts }) }
+      // stdin is a pipe only when there is `input` to write to it.
+      const stdin = opts.input === undefined ? 'ignore' : 'pipe'
+      return { ok: true, out: git(args, { stdio: [stdin, 'pipe', 'pipe'], ...opts }) }
     } catch (err) {
       return { ok: false, out: '', err }
     }
@@ -170,6 +172,38 @@ function disableCommitGraph(cwd, dir) {
   }
 }
 
+/**
+ * The blobs among `oids` a partial clone has not fetched, fetched in one request. `rev-list
+ * --missing=print` names a missing object (`?<oid>`) without fetching it, so a second run asks for
+ * nothing; the ids go on stdin, never argv, because a whole release is thousands of them.
+ */
+function fetchMissing(quiet, oids) {
+  if (oids.length === 0) return
+  const listed = quiet(['rev-list', '--objects', '--missing=print', '--no-walk', '--stdin'], {
+    input: `${oids.join('\n')}\n`,
+  })
+  const missing = listed.ok
+    ? listed.out
+        .split('\n')
+        .filter(l => l.startsWith('?'))
+        .map(l => l.slice(1).trim())
+    : oids
+  if (missing.length === 0) return
+  quiet(
+    [
+      '-c',
+      'fetch.negotiationAlgorithm=noop',
+      'fetch',
+      'origin',
+      '--no-tags',
+      '--no-write-fetch-head',
+      '--filter=blob:none',
+      '--stdin',
+    ],
+    { input: `${missing.join('\n')}\n` }
+  )
+}
+
 /** The read-only handle onto a bare mirror: everything either script asks of one. */
 export function mirror(dir) {
   const { git, quiet } = makeGit(dir)
@@ -200,17 +234,33 @@ export function mirror(dir) {
         .out.split(NUL)
         .filter(Boolean)
         .map(line => line.split(/\s+/)[2])
-      if (oids.length === 0) return
-      quiet([
-        '-c',
-        'fetch.negotiationAlgorithm=noop',
-        'fetch',
-        'origin',
-        '--no-tags',
-        '--no-write-fetch-head',
-        '--filter=blob:none',
-        ...oids,
-      ])
+      fetchMissing(quiet, oids)
+    },
+    /**
+     * Fetch, in ONE round trip, every blob under `prefixes` ('' or none = the whole tree) at each
+     * of `refs` that the mirror does not hold yet. A whole-tree read — `git grep` over a ref, a
+     * file compared against every older release — otherwise fetches each blob lazily, one request
+     * apiece: `git grep` over a release took more than ten minutes on a fresh mirror, and under two
+     * seconds after this. Best effort, as `prefetch`.
+     */
+    prefetchTrees: (refs, prefixes = []) => {
+      const oids = new Set()
+      const scope = prefixes.filter(Boolean).map(p => `${p.replace(/\/$/, '')}/`)
+      for (const ref of refs) {
+        const listed = quiet([
+          'ls-tree',
+          '-r',
+          '-z',
+          ref,
+          ...(scope.length ? ['--', ...scope] : []),
+        ])
+        for (const line of listed.out.split(NUL)) {
+          const [meta] = line.split('\t')
+          const [, type, oid] = meta.split(' ')
+          if (type === 'blob' && oid) oids.add(oid)
+        }
+      }
+      fetchMissing(quiet, [...oids])
     },
     /**
      * True when `ancestor` is reachable from `descendant` — i.e. the diff from `descendant` to

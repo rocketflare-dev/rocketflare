@@ -5,7 +5,7 @@
  * No I/O here — the script owns git, the network, the cache file and stdout — so every decision is
  * a unit test (`apps/web/tests/kit-only/update-check-lib.test.ts`).
  */
-import { compareVersions, VERSION_RE } from './upgrade-lib.mjs'
+import { compareVersions, stopBefore, VERSION_RE } from './upgrade-lib.mjs'
 
 /** How long a cached "newest release" answer is trusted: one network call a day, at most. */
 export const CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -117,6 +117,14 @@ export function updateMessage({ current, latest, summaries }) {
   ]
   const unlisted = summaries.length - listed.length
   if (unlisted > 0) lines.push(`- …and ${unlisted} earlier release(s).`)
+  // Said before anything is planned: the stop is otherwise read only in a later release's note,
+  // after an older upgrader has already planned (and maybe applied) the whole jump.
+  const stop = stopBefore(current, latest)
+  if (stop) {
+    lines.push(
+      `This app is below ${stop.below}: it upgrades to ${stop.at} FIRST (\`pnpm kit:upgrade --to ${stop.at} --apply\`, then commit), and only then to ${latest} — ${stop.why}. Say so when you mention the update.`
+    )
+  }
   lines.push(
     'Tell the user this ONCE, in one or two sentences, at the start of your first reply — then carry on with what they asked. Suggest `/rf-upgrade` to see what applies to this app (it plans before it changes anything). Do not start an upgrade unless they ask. To silence this check: ROCKETFLARE_UPDATE_CHECK=0.'
   )

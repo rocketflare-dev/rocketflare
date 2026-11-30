@@ -408,5 +408,32 @@ export function lookDivergence(files: {
 export function lookManualReason(diverged: readonly string[]): string
 export function matchingRelease(
   localText: string | null | undefined,
-  candidates: readonly { ref: string; text: string }[]
+  candidates: readonly { ref: string; text: string }[],
+  options?: { normalise?: ((text: string) => string) | null }
 ): string | null
+export function withOwnLook(relPath: string, text: string, ours: string): string
+export function keepOwnLookTokens(
+  files: { tokensCss: string | null; indexCss: string | null },
+  defaults: { tokensCss: string | null; indexCss: string | null }
+): {
+  tokensCss: string | null
+  indexCss: string | null
+  added: { file: string; kind: string; prop: string; value: string }[]
+  failing: string[]
+}
+export interface UpgradeStop {
+  below: string
+  at: string
+  why: string
+}
+export function upgradeStops(): UpgradeStop[]
+export function stopBefore(
+  from: string | null | undefined,
+  to: string | null | undefined,
+  stops?: readonly UpgradeStop[]
+): UpgradeStop | null
+export const MANIFEST_DEFAULT_KEYS: readonly string[]
+export function manifestDefaults(
+  local: Record<string, unknown> | null | undefined,
+  target: Record<string, unknown> | null | undefined
+): Record<string, unknown>

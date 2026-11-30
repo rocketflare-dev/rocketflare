@@ -2254,11 +2254,21 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   of its own), translates through the same `applyReplacements()` as the rename,
   then patches. A file whose patch no longer applies (usually hunk context the copy's own formatter
   moved — import order) is merged 3-way with `git merge-file` (base = the old kit file, theirs =
-  the new one, both translated); a clean merge is taken and staged, a conflicting one becomes a
-  `*.rej`, or conflict markers in place under `--3way`. A `manual` file the kit changed gets the
-  same merge as a starting point under `.upgrade/work/<v>/merged/`, never written into the tree;
-  its kit-website links are repaired first, as the tree's are, and `launch.kit.json` keeps its
-  `kit` block untranslated, as the rename leaves it.
+  the new one, both translated and then formatted by the copy's own Biome over stdin —
+  `formatText` — so a line a shorter name let Biome join, or an import it re-sorted, is not a
+  conflict; a copy file equal to the formatted base simply takes the formatted target); a clean
+  merge is taken and staged, a conflicting one becomes a `*.rej`, or conflict markers in place
+  under `--3way`. A `manual` file the kit changed gets the same merge as a starting point under
+  `.upgrade/work/<v>/merged/`, never written into the tree; its kit-website links are repaired
+  first, as the tree's are, `launch.kit.json` keeps its `kit` block untranslated, as the rename
+  leaves it, and `.claude/settings.json` and the `package.json` files lose every hook and script
+  naming a `kitOnly` file on both kit sides first, as the rename removed them. A migration file
+  gets no merge (only its `reference/` copy), and a move whose target is `kitOnly` is not listed
+  as one to carry edits across. The blobs of both ends are fetched in one round trip before the
+  plan reads them (`prefetchTrees`, missing blobs only); fetched lazily, one request each, a
+  first plan took minutes. `--continue` resolves a `kit.commit` of null (or a tag) to the commit
+  the plan run resolved, and the stamp adds the top-level manifest keys a copy older than them
+  lacks (`guard`, `localEdits` and their notes — `manifestDefaults`).
   **The target release's upgrader plans the jump**: when its `scripts/upgrade.mjs` differs from
   the copy's, the copy's extracts it and `scripts/lib/` from the mirror into `.upgrade/tool/<v>/`
   (translated as the rename translated the copy's) and runs that, pointed back at the checkout by
@@ -2279,7 +2289,9 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   code from the target ever runs there: the only channel to it is the porting notes, which its
   upgrader copies into the plan and its `/rf-upgrade` reads before applying. So the kit tells it
   in a note: stop, upgrade to **0.44.1** first (`HANDOVER_STOP`), then continue — from there the
-  target's upgrader plans every jump. That second jump repairs what an old upgrader left: the
+  target's upgrader plans every jump. The stop is also said before anything is planned: the
+  SessionStart update check names it, `/rf-upgrade` checks for it first, and a current upgrader
+  refuses a jump across it without `--force` (`upgradeStops`, `stopBefore`). That second jump repairs what an old upgrader left: the
   **vendored plugin** is brought to the target's version (each file compared with the kit's own
   releases, translated, and ported from the one it really is — `matchingRelease`; an addition or
   deletion the old upgrader skipped is planned too), and **kit-website links** the old name map
@@ -2288,7 +2300,11 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   `security@` still move). A copy whose **look** differs from the kit's at its recorded version
   (`LOOK_FILES`: `theme-tokens.css`, the token blocks of `index.css`, `theme-color`, the font
   imports of `main.tsx`) gets those files as `manual` — the look changes only through
-  `pnpm design:docs --adopt-default-look`. Every file the apply writes goes through the copy's own
+  `pnpm design:docs --adopt-default-look`. Their `merged/` copies keep the look whole: on both kit
+  sides the look is replaced by the app's before the merge (`withOwnLook`), so only changes
+  outside it land, and a token the release added that the app does not declare is derived from
+  the app's palette into them (`keepOwnLookTokens`, the same `addMissingTokens` as
+  `pnpm design:docs --add-missing-tokens`), or listed as failing contrast and left out. Every file the apply writes goes through the copy's own
   Biome (`scripts/lib/biome-run.mjs`, shared with `pnpm plugin`), since a translated name moves
   line lengths and import order. After an apply, a copy whose `scripts/upgrade.mjs` still cannot
   hand over is warned, because its next upgrade would plan without every fix since.
@@ -2384,7 +2400,8 @@ notes and applies a far jump with the old upgrader still gets the old result (re
 upgrade, from 0.44.1 on); a vendored-plugin file with local edits matches no release and is only
 named in a warning; a mistranslated bare mention of the site (no page path) is not repaired; the
 look check compares only the look files, so a look built elsewhere (a component's own colours)
-still takes the kit's hunks. The guard is
+still takes the kit's hunks; the formatted comparison needs Biome installed in the copy (without
+`node_modules` it compares the raw texts, as before). The guard is
 Claude Code only (an editor, a terminal or another agent never sees it, and no gate step checks the
 ledger); an edit made through Bash is seen only at `Stop`, through `git status`, so it is never
 paused; the pause costs one refused tool call per steer path per session, and an agent that retries

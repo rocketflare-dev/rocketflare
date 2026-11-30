@@ -58,3 +58,34 @@ export function formatWritten(root, paths, { warn = () => {} } = {}) {
   }
   return 'formatted with biome (translation changes import order and line length)'
 }
+
+/**
+ * `text` as the host's Biome would leave it at `relPath`: `check --write` over stdin, so the
+ * host's own `biome.json` — its line width, its import order, its ignores — decides, and nothing
+ * is written to disk. The text unchanged when Biome is missing, fails, ignores the path or the file
+ * is not one Biome formats.
+ *
+ * Why the upgrader needs it: a kit file translated into a copy's names is the kit's formatting of
+ * the kit's names. A shorter app slug lets Biome join lines `@rocketflare` wrapped, and a different
+ * one re-sorts imports, so the copy's file — formatted when it was renamed — never equals the
+ * translated kit file it came from. Compared or merged as they are, an untouched file reads as a
+ * local edit, and a patch's context no longer matches it.
+ */
+export function formatText(root, relPath, text, cache = null) {
+  if (typeof text !== 'string' || !BIOME_FILE_RE.test(relPath)) return text
+  const key = cache ? `${relPath}\0${text}` : null
+  if (cache?.has(key)) return cache.get(key)
+  const r = runBiome(root, ['check', '--write', `--stdin-file-path=${relPath}`], {
+    input: text,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+  // An empty answer to a non-empty file is Biome declining, never the file's formatted form.
+  const formatted =
+    !r.error && r.status === 0 && typeof r.stdout === 'string' && (r.stdout !== '' || text === '')
+      ? r.stdout
+      : text
+  cache?.set(key, formatted)
+  return formatted
+}

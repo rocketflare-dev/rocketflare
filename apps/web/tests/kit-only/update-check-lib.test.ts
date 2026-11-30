@@ -195,4 +195,12 @@ describe('updateMessage', () => {
     expect(message).toContain('/rf-upgrade')
     expect(message).toContain('ROCKETFLARE_UPDATE_CHECK=0')
   })
+
+  it('names the 0.44.1 stop for a copy below 0.44.0, before anything is planned', () => {
+    const below = updateMessage({ current: '0.36.1', latest: '0.51.0', summaries: [] }) ?? ''
+    expect(below).toContain('upgrades to 0.44.1 FIRST')
+    expect(below).toContain('pnpm kit:upgrade --to 0.44.1 --apply')
+    const past = updateMessage({ current: '0.44.1', latest: '0.51.0', summaries: [] }) ?? ''
+    expect(past).not.toContain('0.44.1 FIRST')
+  })
 })

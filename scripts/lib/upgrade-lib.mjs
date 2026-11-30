@@ -22,7 +22,7 @@
  *     content is translated, and their absence makes `git apply --3way` fail loudly rather than
  *     silently merge against the wrong preimage.
  */
-import { tokenBlocks } from './brand.mjs'
+import { addMissingTokens, tokenBlocks } from './brand.mjs'
 import { applyReplacements, isExcluded } from './rename-lib.mjs'
 
 // ---------------------------------------------------------------- globs
@@ -117,6 +117,58 @@ export const UPGRADE_DELEGATED_ENV = 'KIT_UPGRADE_DELEGATED'
 
 /** The tooling a hand-over extracts from the target release: the script and everything it imports. */
 export const UPGRADER_FILES = Object.freeze({ script: 'scripts/upgrade.mjs', lib: 'scripts/lib' })
+
+/**
+ * Releases a copy must stop at on the way up: `{ below, at, why }` — a copy older than `below`
+ * upgrades to `at` first, then on. Today one: below `HANDOVER_VERSION` a copy plans with its own
+ * upgrader (no 3-way merge, an older name map that rewrote kit-website links such as the plugin
+ * catalogue's into the app's domain, the vendored plugin skipped). Read by the upgrader (it refuses
+ * the jump), the SessionStart update check and `/rf-upgrade`, so a copy hears it before it plans.
+ * Declared after the constants it names, as a function, so the module's order cannot break it.
+ */
+export function upgradeStops() {
+  return [
+    {
+      below: HANDOVER_VERSION,
+      at: HANDOVER_STOP,
+      why:
+        'older upgraders plan the whole jump themselves (no 3-way merge, an older name map, the ' +
+        `vendored plugin skipped); from ${HANDOVER_STOP} on, the target release's upgrader plans it`,
+    },
+  ]
+}
+
+/**
+ * The first stop (`upgradeStops`) between `from` and `to`, or null. A null `to` (an untagged
+ * ref) is past every stop; an unknown `from` is never stopped.
+ */
+export function stopBefore(from, to, stops = upgradeStops()) {
+  if (!from || !/^\d+\.\d+\.\d+$/.test(from)) return null
+  for (const s of stops) {
+    if (compareVersions(from, s.below) >= 0) continue
+    if (to && /^\d+\.\d+\.\d+$/.test(to) && compareVersions(to, s.at) <= 0) continue
+    return s
+  }
+  return null
+}
+
+/** Top-level `.rocketflare.json` keys a stamp adds when a copy has never had them. */
+export const MANIFEST_DEFAULT_KEYS = Object.freeze(['$guard', 'guard', '$localEdits', 'localEdits'])
+
+/**
+ * The `MANIFEST_DEFAULT_KEYS` the target release's manifest carries and this copy's lacks, with
+ * the target's values (`localEdits` always empty: a copy's reasons are its own). The manifest is
+ * never ported, so a copy made before a key existed would otherwise never get it.
+ */
+export function manifestDefaults(local, target) {
+  const out = {}
+  if (!local || !target) return out
+  for (const k of MANIFEST_DEFAULT_KEYS) {
+    if (k in local || !(k in target)) continue
+    out[k] = k === 'localEdits' ? [] : structuredClone(target[k])
+  }
+  return out
+}
 
 /**
  * Whether to run the target release's upgrader in place of this one: `same` (the bytes match, so
@@ -1356,14 +1408,88 @@ export function lookManualReason(diverged) {
   return (
     `this app has its own look (${files} differ from the kit's): take only the hunks outside the ` +
     'look — the theme tokens, the `[data-theme]` blocks, `theme-color` and the font imports stay ' +
-    "yours; `pnpm design:docs --adopt-default-look` is the one way to take the kit's look"
+    'yours (the merged copy already keeps them, adding only the tokens the release introduced, ' +
+    "derived from your palette); `pnpm design:docs --adopt-default-look` is the one way to take the kit's look"
   )
+}
+
+const FONT_IMPORT = /^import\s+['"]@fontsource[^'"]*['"].*$/
+
+/** The first contiguous run of `@fontsource` import lines in `text`: `[first, last]` line indexes. */
+function fontImportRun(lines) {
+  const first = lines.findIndex(l => FONT_IMPORT.test(l))
+  if (first === -1) return null
+  let last = first
+  while (last + 1 < lines.length && FONT_IMPORT.test(lines[last + 1])) last += 1
+  return [first, last]
+}
+
+/**
+ * `text` (a kit version of one of `LOOK_FILES`) with its look — the part `lookOf` reads — replaced
+ * by the app's own (`ours`). Fed to a 3-way merge as both base and theirs, it makes the kit's
+ * restyle invisible to the merge, so the merge lands every change OUTSIDE the look and none
+ * inside it: the app's palette, radii, fonts and dark block stay exactly as they are, rather than
+ * merging hunk by hunk into half the kit's look and half the app's. A token the kit ADDED comes
+ * back separately, derived from the app's palette (`keepOwnLookTokens`).
+ */
+export function withOwnLook(relPath, text, ours) {
+  if (typeof text !== 'string' || typeof ours !== 'string') return text
+  switch (relPath) {
+    case 'apps/web/src/shared/theme-tokens.css':
+      return ours
+    case 'apps/web/src/ui/index.css': {
+      const own = tokenBlocks(ours)
+      let out = text
+      // From the end, so earlier offsets stay valid.
+      for (const b of tokenBlocks(text).reverse()) {
+        const mine = own.find(o => o.kind === b.kind && o.name === b.name)
+        if (mine) out = out.slice(0, b.start) + ours.slice(mine.start, mine.end) + out.slice(b.end)
+      }
+      return out
+    }
+    case 'apps/web/src/ui/index.html': {
+      const mine = /<meta name="theme-color" content="([^"]*)"/.exec(ours)?.[1]
+      if (mine === undefined) return text
+      return text.replace(
+        /(<meta name="theme-color" content=")[^"]*(")/,
+        (_, a, b) => `${a}${mine}${b}`
+      )
+    }
+    case 'apps/web/src/ui/main.tsx': {
+      const own = ours.split('\n')
+      const theirs = text.split('\n')
+      const a = fontImportRun(own)
+      const b = fontImportRun(theirs)
+      if (!a || !b) return text
+      theirs.splice(b[0], b[1] - b[0] + 1, ...own.slice(a[0], a[1] + 1))
+      return theirs.join('\n')
+    }
+    default:
+      return text
+  }
+}
+
+/**
+ * The tokens a release added, in an app with its own look: `addMissingTokens` over the merged
+ * look files, with the target release's as the defaults. `files` and `defaults` are
+ * `{ tokensCss, indexCss }`. Returns `{ tokensCss, indexCss, added, failing }`; a non-empty
+ * `failing` leaves both files as they were (the app's own contrast has to be fixed first).
+ */
+export function keepOwnLookTokens(files, defaults) {
+  if (
+    [files, defaults].some(x => typeof x?.tokensCss !== 'string' || typeof x?.indexCss !== 'string')
+  )
+    return { ...files, added: [], failing: [] }
+  const r = addMissingTokens({ current: files, defaults })
+  if (r.failing.length > 0) return { ...files, added: [], failing: r.failing }
+  return { tokensCss: r.tokensCss, indexCss: r.indexCss, added: r.added, failing: [] }
 }
 
 /**
  * The kit release a VENDORED plugin's file really is in this copy: the newest of `candidates`
  * (`[{ ref, text }]`, newest first, each already translated) whose text is byte-identical to the
- * copy's, or null when none is (local edits, or a name map that has moved since).
+ * copy's — or, failing that, identical once `normalise` (the copy's Biome) has formatted it — or
+ * null when none is (local edits, or a name map that has moved since).
  *
  * The vendored plugin (`example-feature`) is ported like core since 0.44.0, but an upgrader older
  * than that skipped it as plugin-owned. A copy that crossed releases with one is stamped at a later
@@ -1371,8 +1497,15 @@ export function lookManualReason(diverged) {
  * ports only its own hop's diff never brings them forward. Finding the real base turns that drift
  * back into an ordinary patch: base = that release, theirs = the target.
  */
-export function matchingRelease(localText, candidates) {
+export function matchingRelease(localText, candidates, { normalise = null } = {}) {
   if (typeof localText !== 'string') return null
   for (const c of candidates ?? []) if (c.text === localText) return c.ref
+  // Then as the copy's formatter would leave each one (`formatText`): a release that differs only
+  // in where the translation moved a line break or an import is still that release.
+  if (normalise) {
+    for (const c of candidates ?? []) {
+      if (typeof c.text === 'string' && normalise(c.text) === localText) return c.ref
+    }
+  }
   return null
 }
