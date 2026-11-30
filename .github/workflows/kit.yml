@@ -11,7 +11,7 @@ name: Kit
 #               then provisioned as Launch's write_config does it, with the copy's own Launch kit
 #               check in both states;
 #   plugins     the gate with every CI plugin installed — `defaultPlugins` (empty) plus the
-#               canaries in .github/ci-plugins.json (analytics, opt-in for a clone) — and the WHOLE
+#               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone) — and the WHOLE
 #               suite under `neon`, the backstop for the driver seam, which a copy's gate proves
 #               through the conformance pass alone (apps/web/src/db/CLAUDE.md).
 #
