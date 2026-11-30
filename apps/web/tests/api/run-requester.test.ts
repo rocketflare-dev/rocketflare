@@ -7,6 +7,7 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { accessScopeForUser } from '@/api/services/access'
+import { unitAccessDefaults } from '@/api/services/domain-settings'
 import { runRequester } from '@/api/services/member-ability'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes, users } from '@/db/schema'
@@ -39,7 +40,13 @@ describe('runRequester', () => {
   it('gives the requester’s role, groups and grant, and the same scope as before', async () => {
     const { tenant, user, finance } = await memberInFinance()
     const r = await runRequester(db, cfg, tenant.id, user.id)
-    expect(r.scope).toEqual(await accessScopeForUser(db, tenant.id, user.id))
+    // The same read scope as before, plus the units whose knowledge collections they may read:
+    // every installed unit, since none is restricted or off here.
+    const allUnits = unitAccessDefaults().map(u => u.id)
+    expect(r.scope).toEqual({
+      ...(await accessScopeForUser(db, tenant.id, user.id)),
+      domains: allUnits,
+    })
     expect(r.requester).toEqual({
       userId: user.id,
       role: 'member',
@@ -60,7 +67,14 @@ describe('runRequester', () => {
     const none = await runRequester(db, cfg, tenant.id, null)
     expect(none.requester).toBeUndefined()
     expect(none.can('read', 'Document')).toBe(false)
-    expect(none.scope).toEqual({ tenantId: tenant.id, userId: null, groupIds: [], bypass: false })
+    expect(none.scope).toEqual({
+      tenantId: tenant.id,
+      userId: null,
+      groupIds: [],
+      bypass: false,
+      // A system run reads every unit's collection that is not turned off.
+      domains: unitAccessDefaults().map(u => u.id),
+    })
 
     await db.update(users).set({ blockedAt: new Date() }).where(eq(users.id, user.id))
     const blocked = await runRequester(db, cfg, tenant.id, user.id)
