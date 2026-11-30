@@ -6,7 +6,8 @@
  * - `groups`: closed to a member of no granted group (404 at the door, out of the session, no
  *   tools), open to a member of a group holding any grant, and to the organisation's admins;
  * - off: closed to everyone, admins included; a job, a cron (a `perTenantTask` is never called
- *   for that organisation), a public mount once it has proved the tenant (`requireOn`,
+ *   for that organisation; a plain task is refused while any organisation has the unit off), a
+ *   public mount once it has proved the tenant (`requireOn`,
  *   `memberCan`, identity provisioning) and another unit's call into its `definePublic` function
  *   stop too — while a call through the public function of a unit that is ON answers on the
  *   callee's grant, whatever the caller may open;
@@ -17,6 +18,7 @@
  *
  * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
  */
+import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -27,7 +29,7 @@ import { errorHandler } from '@/api/middleware/error-handler'
 import { mountPublicRoutes } from '@/api/middleware/public-mounts'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
 import { unitMayRun } from '@/api/queues/jobs'
-import { dispatchScheduled, type ScheduledTask } from '@/api/scheduled'
+import { dispatchScheduled, type ScheduledTask, UnitTaskUndeclaredError } from '@/api/scheduled'
 import { recipientsFor } from '@/api/services/agents/hitl'
 import { buildAgentTools } from '@/api/services/agents/tools'
 import { runUnitToggledHooks } from '@/api/services/domain-settings'
@@ -40,6 +42,7 @@ import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '
 import { resolveOpenDomains } from '@/permissions'
 import {
   createRouter,
+  DomainUnavailableError,
   definePublic,
   defineTool,
   memberCan,
@@ -79,6 +82,14 @@ const A_TASK: ScheduledTask = {
   allTenants: true,
   async run({ tenantsOff }) {
     cronRan.push([...(tenantsOff ?? [])].join(','))
+  },
+}
+const plainRan: string[] = []
+/** Neither per-tenant nor `allTenants`: refused while A is off anywhere. */
+const A_PLAIN: ScheduledTask = {
+  name: 'access-fixture-a-plain',
+  async run() {
+    plainRan.push('ran')
   },
 }
 const perTenantRan: string[] = []
@@ -129,7 +140,7 @@ function fixtureUnit(id: string, subject: string, dependsOn: string[] = []) {
         },
       },
       jobHandlers: { [A_JOB]: async () => {} },
-      scheduledTasks: { '* * * * *': [A_TASK, A_PER_TENANT] },
+      scheduledTasks: { '* * * * *': [A_TASK, A_PER_TENANT, A_PLAIN] },
     }),
   }
 }
@@ -365,6 +376,41 @@ describe('the kill switch', () => {
     // …and the per-organisation one is never called for the organisation where A is off.
     expect(perTenantRan).toContain(on.tenantId)
     expect(perTenantRan).not.toContain(off.tenantId)
+  })
+
+  it('refuses a plain cron task of the unit while it is off for any organisation', async () => {
+    const run = async () => {
+      plainRan.length = 0
+      const ctx = createExecutionContext()
+      const reports = await dispatchScheduled('* * * * *', env, ctx, {
+        '* * * * *': [A_PLAIN],
+      })
+      await waitOnExecutionContext(ctx)
+      return reports
+    }
+    // The switch is read across every organisation, and earlier tests here turned A off in some.
+    await db.delete(domainSettings).where(eq(domainSettings.domain, A))
+    const on = await org()
+    // On everywhere: the plain task runs as it always did.
+    expect((await run()).map(r => r.status)).toEqual(['ok'])
+    expect(plainRan).toEqual(['ran'])
+    // Off for one organisation: it cannot be split by organisation, so it does not run at all.
+    const off = await org()
+    await off.set(A, { enabled: false })
+    const [report] = await run()
+    expect(plainRan).toEqual([])
+    expect(report?.status).toBe('failed')
+    expect(report?.error).toBeInstanceOf(UnitTaskUndeclaredError)
+    expect(report?.error).toMatchObject({ unitId: A, task: A_PLAIN.name })
+    expect(on.tenantId).not.toBe(off.tenantId)
+  })
+
+  it('refuses a published function with a typed error the caller can catch', async () => {
+    const o = await org()
+    await o.set(A, { enabled: false })
+    const call = aPublicManage({ db, tenantId: o.tenantId, can: () => true })
+    await expect(call).rejects.toBeInstanceOf(DomainUnavailableError)
+    await expect(call).rejects.toMatchObject({ statusCode: 404, code: 'domain_unavailable' })
   })
 
   it('refuses a public mount once the handler has proved an organisation where the unit is off', async () => {

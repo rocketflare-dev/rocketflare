@@ -125,9 +125,13 @@ Trust notes:
   less): what has no organisation yet — a public mount's door before its handler proves a tenant,
   a public site's cache hit between a switch and its propagation, a plugin's login method and
   start route under `multi`, a `signIn` or `ssoPolicy` claim that names no tenant,
-  `onTenantCreated` and `onTenantDeleted`; a plugin export that is not `definePublic` (a warning)
-  and a direct read of another unit's tables (a warning, not refused); row visibility ("HR only"
-  knowledge) is still `scope.bypass`, the tenant admin level, not the unit's grants.
+  `onTenantCreated` and `onTenantDeleted`; and a direct read of another unit's tables (a warning,
+  not refused). A plugin export that is not `definePublic` fails the boundary check, and a plain
+  cron task of a unit that is off anywhere is refused.
+- A unit's knowledge collection (`documents.domain`) and a unit's prompts follow its access mode,
+  grants and kill switch (CONCEPTS §1): a document or prompt of a unit the reader may not open is
+  a finding wherever it surfaces — the documents list, search, facts, the knowledge tools on chat,
+  agents and MCP, `/api/ai/prompts`.
 
 ### Budgets
 

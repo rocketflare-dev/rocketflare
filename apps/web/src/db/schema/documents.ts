@@ -78,6 +78,14 @@ export const documents = pgTable(
     visibility: text('visibility', { enum: RESOURCE_VISIBILITY_VALUES })
       .notNull()
       .default('tenant'),
+    /**
+     * The unit whose collection this document belongs to: `core` (the organisation's knowledge
+     * base, every document an upload writes) or a domain's or plugin's id, set only by that unit's
+     * own ingest (`ingestDocument({ domain })`). A non-core document is readable only by someone
+     * who may OPEN the unit (`AccessScope.domains`: its access mode, grants and kill switch), on
+     * top of `visibility` — `visibleDocuments` in `services/access.ts`.
+     */
+    domain: text('domain').notNull().default('core'),
     error: text('error'),
     /** `integration` when a plugin ingested it (`ingestDocument`); `upload` otherwise. */
     origin: text('origin', { enum: DOCUMENT_ORIGIN_VALUES }).notNull().default('upload'),

@@ -1,20 +1,25 @@
 /**
  * `/api/example-hr` — leave requests: list, create, decide. Mounted behind the domain's flag
  * (`index.ts`). Approving emits `example-hr.leave.approved`, which `example-sales` handles.
+ * `POST /policies` puts a policy into HR's knowledge collection (`domain: 'example-hr'`).
  */
 import {
+  type CreateHrPolicy,
   type CreateLeaveRequest,
+  createHrPolicySchema,
   createLeaveRequestSchema,
   type DecideLeaveRequest,
   decideLeaveRequestSchema,
+  EXAMPLE_HR_ID,
   EXAMPLE_HR_LEAVE_ENTITY,
+  EXAMPLE_HR_POLICY_SOURCE,
   EXAMPLE_LEAVE_APPROVED_EVENT,
   EXAMPLE_LEAVE_SUBJECT,
   type LeaveRequestListQuery,
   leaveRequestListQuerySchema,
 } from '@rocketflare/shared/example-hr/index'
 import type { RequestCtx } from '@/plugins/api'
-import { createRouter, requestCtx, validate } from '@/plugins/api'
+import { createRouter, ingestDocument, requestCtx, validate } from '@/plugins/api'
 import { createLeaveRequest, decideLeaveRequest, getLeaveRequest, listLeaveRequests } from './leave'
 
 export const exampleHrRouter = createRouter()
@@ -75,3 +80,23 @@ exampleHrRouter.post(
     return c.json(row)
   }
 )
+
+/**
+ * Add or replace a policy (keyed by its title) in HR's collection. Tenant-wide `visibility`: who
+ * reads it is decided by the unit, not by groups on the document — whoever may open `example-hr`.
+ */
+exampleHrRouter.post('/policies', validate('json', createHrPolicySchema), async c => {
+  const ctx: RequestCtx = requestCtx(c)
+  ctx.guard('manage', EXAMPLE_LEAVE_SUBJECT)
+  const { title, text } = ctx.valid<CreateHrPolicy>('json')
+  const result = await ingestDocument(ctx, {
+    tenantId: ctx.tenantId,
+    userId: ctx.userId,
+    source: EXAMPLE_HR_POLICY_SOURCE,
+    externalId: title.toLowerCase(),
+    domain: EXAMPLE_HR_ID,
+    title,
+    text,
+  })
+  return c.json({ documentId: result.documentId, status: result.status }, 201)
+})

@@ -94,6 +94,11 @@ export interface IngestTextInput {
   visibility?: ResourceVisibility
   groupIds?: readonly string[]
   /**
+   * The unit whose collection it joins (`documents.domain`); absent = `core`. Only a unit's own
+   * ingest sets it (`ingestDocument` in `@/plugins/api`, which checks it against the source).
+   */
+  domain?: string
+  /**
    * The item's id in `source`. With one, an existing row for `(tenantId, source, externalId)`
    * is UPDATED and re-indexed rather than a second row added — how a connector re-syncs an edited
    * message or file. Requires `source`.
@@ -520,7 +525,8 @@ async function findDuplicate(
   tenantId: string,
   source: string | null,
   hash: string,
-  visibility: ResourceVisibility
+  visibility: ResourceVisibility,
+  domain: string
 ): Promise<DocumentRow | undefined> {
   if (visibility !== 'tenant') return undefined
   const [row] = await db
@@ -532,6 +538,8 @@ async function findDuplicate(
         source === null ? isNull(documents.source) : eq(documents.source, source),
         eq(documents.contentHash, hash),
         eq(documents.visibility, 'tenant'),
+        // Same collection only: a core ingest must never answer with a unit's document.
+        eq(documents.domain, domain),
         ne(documents.status, 'failed')
       )
     )
@@ -575,7 +583,7 @@ async function touchUnchanged(
   db: Database,
   tenantId: string,
   previous: DocumentRow,
-  values: Pick<DocumentRow, 'title' | 'ownerUserId' | 'visibility' | 'contentType'> &
+  values: Pick<DocumentRow, 'title' | 'ownerUserId' | 'visibility' | 'contentType' | 'domain'> &
     Partial<Pick<DocumentRow, 'reviewerUserId'>>,
   groupIds: readonly string[] | undefined
 ): Promise<DocumentRow> {
@@ -587,6 +595,7 @@ async function touchUnchanged(
         title: values.title,
         ownerUserId: values.ownerUserId,
         visibility: values.visibility,
+        domain: values.domain,
         contentType: values.contentType,
         ...(values.reviewerUserId !== undefined ? { reviewerUserId: values.reviewerUserId } : {}),
       })
@@ -625,6 +634,7 @@ export async function ingestText(
     fileId: null,
     status: 'pending' as const,
     visibility: input.visibility ?? 'tenant',
+    domain: input.domain ?? 'core',
     origin: input.origin ?? 'upload',
     reviewerUserId: input.reviewerUserId ?? null,
   }
@@ -645,7 +655,8 @@ export async function ingestText(
       input.tenantId,
       values.source,
       hash,
-      values.visibility
+      values.visibility,
+      values.domain
     )
     if (duplicate) return { document: duplicate, mode: 'unchanged', deduplicated: true }
   }
@@ -787,6 +798,8 @@ export interface IngestFileInput {
   /** As `IngestTextInput`: validated at the route, defaults to tenant-wide. */
   visibility?: ResourceVisibility
   groupIds?: readonly string[]
+  /** As `IngestTextInput`. */
+  domain?: string
   /** As `IngestTextInput`; the replaced original is removed from storage. */
   externalId?: string | null
   /** As `IngestTextInput` (D43). */
@@ -871,6 +884,7 @@ export async function ingestFile(
             title: input.title?.trim() || titleFromFilename(input.filename),
             ownerUserId: input.userId,
             visibility,
+            domain: input.domain ?? 'core',
             contentType: input.type.contentType,
             reviewerUserId: input.reviewerUserId ?? null,
           },
@@ -880,7 +894,14 @@ export async function ingestFile(
         return { document, mode: 'unchanged', deduplicated: false }
       }
     } else {
-      const duplicate = await findDuplicate(db, input.tenantId, source, hash, visibility)
+      const duplicate = await findDuplicate(
+        db,
+        input.tenantId,
+        source,
+        hash,
+        visibility,
+        input.domain ?? 'core'
+      )
       if (duplicate) {
         await dropUnused()
         return { document: duplicate, mode: 'unchanged', deduplicated: true }
@@ -923,6 +944,7 @@ export async function ingestFile(
       fileId: fileRow.id,
       status: 'pending' as const,
       visibility: input.visibility ?? 'tenant',
+      domain: input.domain ?? 'core',
       origin: input.origin ?? 'upload',
       reviewerUserId: input.reviewerUserId ?? null,
     }

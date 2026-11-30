@@ -68,6 +68,14 @@ interface IngestCommon {
   /** Only with `visibility: 'groups'`; each must be a group of `tenantId`. */
   groupIds?: readonly string[]
   /**
+   * Put the document in this UNIT's collection rather than the organisation's: readable only by
+   * someone who may open the unit — its access mode, its grants, the kill switch (docs/CONCEPTS.md
+   * §1, "A unit's knowledge collection"), on top of `visibility`. Must be the id `source` is
+   * namespaced with (`example-hr` for `example-hr:policies`) and an installed unit, else 400
+   * `invalid_domain`. Absent = the organisation's knowledge base (`core`).
+   */
+  domain?: string
+  /**
    * The person who connected the integration: they are asked about the doubtful knowledge facts
    * read from what it syncs (D43). Omit and the document's owner (`userId`) is asked, else the
    * tenant's admins. Facts from a plugin's sync always carry `integration` trust.
@@ -108,6 +116,19 @@ function toResult({ document, mode, deduplicated }: IngestResult): PluginIngestR
   return { documentId: document.id, mode, status: document.status, deduplicated }
 }
 
+/** A unit collection is the unit's own: the source's namespace, and an installed unit. */
+async function checkDomain(input: IngestCommon): Promise<void> {
+  if (input.domain === undefined) return
+  const namespace = PLUGIN_SOURCE.exec(input.source)?.[1]
+  const { serverUnits } = await import('../../units/server')
+  if (namespace !== input.domain || !serverUnits.some(unit => unit.id === input.domain)) {
+    throw new BadRequestError(
+      `domain "${input.domain}" must be an installed unit and the namespace of source "${input.source}"`,
+      'invalid_domain'
+    )
+  }
+}
+
 async function checkGroups(ctx: PluginContext, input: IngestCommon): Promise<void> {
   const ids = [...new Set(input.groupIds ?? [])]
   if (ids.length === 0) return
@@ -138,6 +159,7 @@ export async function ingestDocument(
   ctx: PluginContext,
   input: PluginIngestTextInput
 ): Promise<PluginIngestResult> {
+  await checkDomain(input)
   await checkGroups(ctx, input)
   const result = await ingestText(
     ctx.db,
@@ -153,6 +175,7 @@ export async function ingestDocument(
       contentType: input.contentType,
       visibility: input.visibility,
       groupIds: input.groupIds,
+      ...(input.domain !== undefined && { domain: input.domain }),
       origin: 'integration',
       reviewerUserId: input.reviewerUserId ?? null,
     },
@@ -186,6 +209,7 @@ export async function ingestDocumentFile(
   if (!storage) {
     throw new ServiceUnavailableError('File storage is not configured', 'storage_not_configured')
   }
+  await checkDomain(input)
   await checkGroups(ctx, input)
   try {
     const result = await ingestFile(
@@ -203,6 +227,7 @@ export async function ingestDocumentFile(
         externalId: input.externalId,
         visibility: input.visibility,
         groupIds: input.groupIds,
+        ...(input.domain !== undefined && { domain: input.domain }),
         origin: 'integration',
         reviewerUserId: input.reviewerUserId ?? null,
       },

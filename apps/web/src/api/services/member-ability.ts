@@ -23,7 +23,7 @@ import type { AuthContext } from '../types'
 import type { AccessScope } from './access-sql'
 import type { ToolRequester } from './agents/tools/search-knowledge'
 import { listUserDomainGrants } from './domain-grants'
-import { listDomainSettings, openDomainsFor, unitAccessDefaults } from './domain-settings'
+import { listDomainSettings, openDomainsFor, unitAccessDefaults, unitsOff } from './domain-settings'
 import { listFeatureFlagRows } from './features'
 import { listUserGroups } from './groups'
 
@@ -114,13 +114,28 @@ export async function runRequester(
   userId: string | null
 ): Promise<{ scope: AccessScope; can: AbilityCheck; requester?: ToolRequester }> {
   if (!userId) {
-    return { scope: { tenantId, userId: null, groupIds: [], bypass: false }, can: () => false }
+    // Nobody's doors to ask: a system run reads every unit's collection except those turned off.
+    const off = await unitsOff(db, tenantId)
+    const domains = unitAccessDefaults()
+      .map(u => u.id)
+      .filter(id => !off.has(id))
+    return {
+      scope: { tenantId, userId: null, groupIds: [], bypass: false, domains },
+      can: () => false,
+    }
   }
   const [grant, groups] = await Promise.all([
     memberGrant(db, cfg, tenantId, userId),
     listUserGroups(db, tenantId, userId),
   ])
-  const scope: AccessScope = { tenantId, userId, groupIds: groups.map(g => g.id), bypass: false }
+  const scope: AccessScope = {
+    tenantId,
+    userId,
+    groupIds: groups.map(g => g.id),
+    bypass: false,
+    // The units they may open now; no membership opens none, so `core` only.
+    domains: grant?.domains ?? [],
+  }
   if (!grant) return { scope, can: () => false }
   const role = grant.role
   return {

@@ -48,15 +48,11 @@ describe('the boundary check, from source', () => {
     ).toEqual([])
   })
 
-  it('reports direct use of another unit’s tables and a plugin’s unwrapped functions, without failing', () => {
+  it('reports direct use of another unit’s tables, without failing', () => {
     for (const w of findings.filter(f => f.severity === 'warn')) {
       warn(`[units] ${w.file}${w.line ? `:${w.line}` : ''} — ${w.problem}\n  ${w.fix}`)
     }
-    expect(
-      findings.every(
-        f => f.severity === 'fail' || f.kind === 'table-use' || f.kind === 'public-unwrapped'
-      )
-    ).toBe(true)
+    expect(findings.every(f => f.severity === 'fail' || f.kind === 'table-use')).toBe(true)
   })
 })
 
@@ -143,18 +139,23 @@ describe('the app’s domains', () => {
   })
 
   it('run their cron tasks per organisation, or say they span every one', () => {
-    // A per-tenant task never runs where its unit is off; an `allTenants` one skips by hand. A
-    // domain's must be one or the other; a plugin's plain task is printed, and passes.
+    // A per-tenant task never runs where its unit is off; an `allTenants` one skips by hand. Any
+    // unit's task — a domain's or a plugin's — must be one or the other: the scheduler refuses a
+    // plain one wherever its unit is off (`dispatchScheduled`), so it would stop for everyone.
+    const plain: string[] = []
     for (const unit of serverUnits) {
       for (const tasks of Object.values(unit.scheduledTasks ?? {})) {
         for (const task of tasks) {
           if (task.perTenant || task.allTenants) continue
-          const line = `${unit.id}: cron task '${task.name}' is neither perTenantTask(...) nor allTenants: true`
-          if (unit.kind === 'domain') expect.fail(line)
-          else warn(`[units] ${line} — it runs where '${unit.id}' is turned off`)
+          plain.push(
+            `${unit.id}: cron task '${task.name}' is neither perTenantTask(...) nor allTenants: true\n` +
+              "  fix: perTenantTask(name, fn) from '@/plugins/api', or mark a task that must span " +
+              'every organisation allTenants: true and skip ctx.tenantsOff in it'
+          )
         }
       }
     }
+    expect(plain).toEqual([])
   })
 })
 

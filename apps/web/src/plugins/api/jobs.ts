@@ -151,7 +151,9 @@ export interface TenantCronCtx extends CronCtx {
  * A unit's cron task, run by the kit once per organisation — and never for one where the unit is
  * turned off. Register it under `scheduledTasks` like any task. One organisation failing is logged
  * and the rest still run. A task that must see every organisation is a plain `{ name, run }` with
- * `allTenants: true`, and skips `ctx.tenantsOff` itself.
+ * `allTenants: true` — the one explicit opt-out — and skips `ctx.tenantsOff` itself. A unit's task
+ * that is neither fails the config test and is refused by the scheduler while the unit is off for
+ * any organisation.
  */
 export function perTenantTask(
   name: string,

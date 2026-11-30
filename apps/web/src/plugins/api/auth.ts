@@ -30,9 +30,12 @@ export type { MembershipRole } from '@rocketflare/shared/tenants'
  * this unit's grants — the caller's own door decided — but a unit an admin turned OFF for the
  * organisation runs no code, whoever calls it: 404 `domain_unavailable`. One primary-key read.
  * `requireUnitOn(caller, MY_ID)` is the same check as a statement, for code that is not a
- * published function (a public mount's handler once it has proved the tenant).
+ * published function (a public mount's handler once it has proved the tenant). Both throw
+ * `DomainUnavailableError` (an `ApiError`, 404 `domain_unavailable`), which a caller that can go
+ * on without the other unit catches with `instanceof`; uncaught, a route answers the 404.
  */
 export {
+  DomainUnavailableError,
   definePublic,
   type PublicCaller,
   requireUnitOn,

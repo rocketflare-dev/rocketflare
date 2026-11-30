@@ -3,7 +3,13 @@
  * exists ONLY when overridden, so reverting is a delete and the registry default needs no row.
  * `key` is a `PromptKey` from `services/prompts.ts` — text, not an enum, so a new prompt is a
  * registry entry and no migration. All runtime reads go through `resolvePrompt()`.
+ *
+ * `domain` + `visibility` say who may READ the prompt (`services/prompt-visibility.ts`), the same
+ * pair `agent_runs` and `conversations` carry: `domain` is the unit whose registry entry it
+ * overrides (`core` or the unit id), stamped at write; `visibility` is `tenant` (whoever may open
+ * the unit) or `groups` (only members of a group holding a grant in the unit, plus its admins).
  */
+import type { RowVisibility } from '@rocketflare/shared/domain-grants'
 import { relations } from 'drizzle-orm'
 import { pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from './_helpers'
@@ -17,6 +23,10 @@ export const promptOverrides = pgTable(
     tenantId: tenantRef(tenants),
     key: text('key').notNull(),
     text: text('text').notNull(),
+    /** The unit that registers `key` (`promptOwner`), else `core`. Stamped at write. */
+    domain: text('domain').notNull().default('core'),
+    /** `tenant` | `groups` — set by the admin who saves the override; defaulted from the unit's mode. */
+    visibility: text('visibility').$type<RowVisibility>().notNull().default('tenant'),
     updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),

@@ -23,8 +23,9 @@
  *   which share `example_` on purpose;
  * - direct use of ANOTHER unit's table objects: allowed, and a `warn` naming the file and the table
  *   and pointing at the owner's public functions, so the owner's rules apply and the edge shows;
- * - public functions: every function a domain's `public.ts` exports is `definePublic(...)`, so it
- *   refuses while the domain is off — a `fail`; a plugin's server entry, the same as a `warn`.
+ * - public functions: every function a domain's `public.ts` or a plugin's server entry exports is
+ *   `definePublic(...)`, so it refuses while the unit is off — a `fail` for both (a plugin's
+ *   objects are not read: its `ServerPlugin` object is one).
  *
  * Job, event, route and query-key namespaces need the evaluated modules, so they are checked by
  * the config test, which has them; everything here works on files alone.
@@ -1067,8 +1068,9 @@ export function publicDoorExports(repoRoot, file, { objects = true } = {}) {
 /**
  * The kill switch on the doors other units call: every function a domain's `public.ts` exports
  * must be `definePublic('<id>', …)`, which refuses while the unit is off for the caller's
- * organisation — a `fail`. A plugin's server entry gets the same reading as a `warn`, because the
- * published plugins export helpers from it that predate the wrapper.
+ * organisation — a `fail`. A plugin's server entry gets the same reading, also a `fail`, with its
+ * objects left unread (the `ServerPlugin` object it exports is one): a published function that is
+ * not wrapped would run while the plugin is turned off, which is what the switch promises not to.
  */
 export function publicDoorFindings(repoRoot, units) {
   const out = []
@@ -1082,7 +1084,7 @@ export function publicDoorFindings(repoRoot, units) {
           ? `re-exports a module with \`export *\`, whose functions cannot be checked`
           : `exports the ${e.what} '${e.name}' without definePublic`
       out.push(
-        finding(domain ? 'fail' : 'warn', unit.id, 'public-unwrapped', {
+        finding('fail', unit.id, 'public-unwrapped', {
           file,
           line: e.line,
           problem: `${whatText}, so it runs while '${unit.id}' is turned off for the caller's organisation`,
@@ -1091,8 +1093,7 @@ export function publicDoorFindings(repoRoot, units) {
               ? 'export the names one by one, each function wrapped'
               : `export const ${e.name} = definePublic('${unit.id}', async (caller, …) => { … }) ` +
                 "from '@/plugins/api' — or, for a helper that needs no tenant, move it to the " +
-                'shared contracts' +
-                (domain ? '' : ' (a warning for a plugin for now; it will fail later)'),
+                'shared contracts',
         })
       )
     }

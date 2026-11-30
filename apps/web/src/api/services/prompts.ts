@@ -12,6 +12,7 @@ import {
   type PromptRegistry,
   type PromptWithResolved,
 } from '@rocketflare/shared/ai/prompts'
+import { CORE_UNIT_ID, type RowVisibility } from '@rocketflare/shared/domain-grants'
 import type { PromptKeyOf } from '@rocketflare/shared/plugins'
 import type { SHARED_UNITS } from '@rocketflare/shared/units'
 import { and, eq } from 'drizzle-orm'
@@ -359,17 +360,25 @@ export async function resolvePrompt(
   return interpolatePrompt(override?.text ?? PROMPT_REGISTRY[key].defaultText, vars)
 }
 
+/** The unit a prompt belongs to: the unit that registers it, else `core`. */
+export function promptDomain(key: string): string {
+  return promptOwner(key) ?? CORE_UNIT_ID
+}
+
 function toResolved(
   definition: PromptDefinition,
   override: PromptOverrideRow | null
-): PromptWithResolved {
+): PromptWithResolved & { domain: string; visibility: RowVisibility } {
   return {
     definition,
+    domain: override?.domain ?? promptDomain(definition.key),
+    visibility: override?.visibility ?? 'tenant',
     override: override
       ? {
           tenantId: override.tenantId,
           key: override.key,
           text: override.text,
+          visibility: override.visibility,
           updatedByUserId: override.updatedByUserId,
           updatedAt: override.updatedAt,
         }
@@ -379,8 +388,14 @@ function toResolved(
   }
 }
 
-/** Every registry entry with this tenant's override state — the settings page. */
-export async function listPrompts(db: Database, tenantId: string): Promise<PromptWithResolved[]> {
+/**
+ * Every registry entry with this tenant's override state — the settings page. The ROUTE narrows
+ * it to what the reader may see (`canSeePrompt`, `./prompt-visibility.ts`).
+ */
+export async function listPrompts(
+  db: Database,
+  tenantId: string
+): Promise<ReturnType<typeof toResolved>[]> {
   const rows = await db.query.promptOverrides.findMany({
     where: eq(promptOverrides.tenantId, tenantId),
   })
@@ -392,7 +407,7 @@ export async function getPrompt(
   db: Database,
   tenantId: string,
   key: RegistryPromptKey
-): Promise<PromptWithResolved> {
+): Promise<ReturnType<typeof toResolved>> {
   return toResolved(PROMPT_REGISTRY[key], await getPromptOverride(db, tenantId, key))
 }
 
@@ -401,14 +416,34 @@ export async function setPromptOverride(
   tenantId: string,
   key: RegistryPromptKey,
   text: string,
-  updatedByUserId: string | null
+  updatedByUserId: string | null,
+  options: {
+    /** Absent: keep the stored one; on a first save, `initialVisibility`. */
+    visibility?: RowVisibility
+    /** A first save's visibility when none is given — the route passes the unit's mode. */
+    initialVisibility?: RowVisibility
+  } = {}
 ): Promise<PromptWithResolved> {
+  const domain = promptDomain(key)
   const [row] = await db
     .insert(promptOverrides)
-    .values({ tenantId, key, text, updatedByUserId })
+    .values({
+      tenantId,
+      key,
+      text,
+      updatedByUserId,
+      domain,
+      visibility: options.visibility ?? options.initialVisibility ?? 'tenant',
+    })
     .onConflictDoUpdate({
       target: [promptOverrides.tenantId, promptOverrides.key],
-      set: { text, updatedByUserId, updatedAt: new Date() },
+      set: {
+        text,
+        updatedByUserId,
+        domain,
+        ...(options.visibility && { visibility: options.visibility }),
+        updatedAt: new Date(),
+      },
     })
     .returning()
   return toResolved(PROMPT_REGISTRY[key], row ?? null)

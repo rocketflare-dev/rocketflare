@@ -13,7 +13,6 @@
 import {
   EXAMPLE_HR_FLAG,
   EXAMPLE_HR_ID,
-  EXAMPLE_HR_POLICY_SOURCE,
   EXAMPLE_LEAVE_SUBJECT,
   exampleHrShared,
 } from '@rocketflare/shared/example-hr/index'
@@ -27,12 +26,9 @@ export const exampleHr = defineDomain({
   shared: exampleHrShared,
   mounts: [['/api/example-hr', exampleHrRouter, requireFeature(EXAMPLE_HR_FLAG)]],
   tools: ctx => exampleHrTools(toolCtx(ctx)),
-  /**
-   * The HR-only policy collection: platform documents under `example-hr:policies`, searched by
-   * `search_knowledge` only for an admin-level reader. Per-domain roles arrive with domain grants;
-   * until then "HR" is whoever sees every row in the organisation.
-   */
-  knowledgeSources: scope => (scope.bypass ? [EXAMPLE_HR_POLICY_SOURCE] : []),
+  // HR's policies are tenant documents in this unit's own knowledge collection, written by
+  // `POST /api/example-hr/policies` (`ingestDocument({ domain })`): the kit's search, document list
+  // and knowledge tools show them only to people who may open `example-hr` — no slot needed here.
   grants: {
     owner: can => can('manage', EXAMPLE_LEAVE_SUBJECT),
     admin: can => can('manage', EXAMPLE_LEAVE_SUBJECT),

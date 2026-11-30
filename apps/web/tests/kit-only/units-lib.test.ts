@@ -306,14 +306,14 @@ describe('public functions', () => {
     expect(found[0]?.fix).toContain("definePublic('hr'")
   })
 
-  it('only warns on a plugin’s published server entry, where objects are not read', () => {
+  it('fails a plugin’s unwrapped published function too, where objects are not read', () => {
     const root = repo({
       'apps/web/src/plugins/orders/index.ts':
         'export function ordersClient() { return 1 }\n' +
         'export const ordersServer = { mounts: [], tools: () => [] }\n',
     })
     const found = unitFindings(root).filter(f => f.kind === 'public-unwrapped')
-    expect(found.map(f => [f.severity, f.unit])).toEqual([['warn', 'orders']])
+    expect(found.map(f => [f.severity, f.unit])).toEqual([['fail', 'orders']])
     expect(
       unwrappedPublicExports(root, 'apps/web/src/plugins/orders/index.ts', { objects: false })
     ).toEqual([{ name: 'ordersClient', line: 1, what: 'function' }])
