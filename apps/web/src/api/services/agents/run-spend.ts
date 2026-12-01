@@ -12,7 +12,7 @@
  *   agent).
  */
 import { type SQL, sql } from 'drizzle-orm'
-import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { type RunSpend, runSpend, runsSpendToday } from '../ai/usage'
 
 /** The ids of `runId` and every run below it in `tenantId`, as a subquery. */
@@ -27,7 +27,7 @@ export function agentRunIds(tenantId: string, agentKey: string): SQL {
 
 /** What a run and every run below it have spent, every attempt included. */
 export function runTreeSpend(
-  db: AiSpendDatabase,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<RunSpend> {
@@ -39,7 +39,7 @@ export function runTreeSpend(
  * Priced rows only, every run of the agent.
  */
 export function agentSpendToday(
-  db: AiSpendDatabase,
+  db: AgentsDatabase,
   tenantId: string,
   agentKey: string,
   now: Date = new Date()

@@ -28,12 +28,13 @@ import type { AiProvider } from '@rocketflare/shared/ai/config'
 import { MICROCENTS_PER_USD, priceFor } from '@rocketflare/shared/ai/pricing'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { AgentBudget } from '@rocketflare/shared/kit/agents'
-import type { Database } from '../../../db/client'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
 import type { Logger } from '../../utils/core/logger'
 import { BudgetExceededError, microcentsOf, moneyOf, spendCapMessage } from '../ai/budgets'
 import type { ChatClient } from '../ai/types'
 import { domainSpendToday, type RunSpend, recordUsage, tenantAgentSpendToday } from '../ai/usage'
+import type { AgentsConfig } from './config'
 import { agentSpendToday, runTreeSpend } from './run-spend'
 
 /** A daily cap above the run: which agent or domain it belongs to, and the cap. */
@@ -103,7 +104,7 @@ function budgetMessage(limit: BudgetLimit, used: number, max: number, key = ''):
  * child can never be handed more than its parent could still spend.
  */
 export function budgetFor(
-  cfg: AppConfig,
+  cfg: AgentsConfig,
   agentBudget?: AgentBudget,
   runCap?: AgentBudget | null
 ): RunBudget {
@@ -135,8 +136,8 @@ export function remainingBudget(budget: RunBudget, spent: RunSpend): AgentBudget
 
 /** The enqueue-time check: 429 when the tenant's agent spend today is at its cap. */
 export async function assertTenantDailyBudget(
-  db: Database,
-  cfg: AppConfig,
+  db: AiSpendDatabase,
+  cfg: AgentsConfig,
   tenantId: string
 ): Promise<void> {
   const max = microcentsOf(cfg.AGENT_TENANT_DAILY_COST_USD)
@@ -170,7 +171,7 @@ export interface RunMeter {
 }
 
 export interface RunMeterDeps {
-  db: Database
+  db: AgentsDatabase
   tenantId: string
   runId: string
   userId: string | null
