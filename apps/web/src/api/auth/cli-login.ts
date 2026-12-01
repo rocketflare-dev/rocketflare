@@ -17,6 +17,7 @@
 import type { CliConfirmResponse } from '@rocketflare/shared/auth'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { KitDatabase } from '../../db/client'
+import type { CoreConfig } from '../../kit-config/core'
 import { recordActivity } from '../services/activity'
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '../utils/core/errors'
 import type { Defer } from '../utils/routes/route-helpers'
@@ -85,7 +86,7 @@ export async function cliLoginStart(
  * selected organisation.
  */
 export async function confirmCliLogin(
-  deps: { db: KitDatabase; defer: Defer },
+  deps: { db: KitDatabase; cfg: Pick<CoreConfig, 'APP_SLUG'>; defer: Defer },
   input: { redirectUri: string; hostname?: string; state?: string },
   currentAuth: CurrentAuth
 ): Promise<CliConfirmResponse> {
@@ -97,7 +98,7 @@ export async function confirmCliLogin(
   }
 
   const { db } = deps
-  const { row, plaintext } = await mintApiKey(db, {
+  const { row, plaintext } = await mintApiKey(db, deps.cfg, {
     tenantId: auth.tenantId,
     createdByUserId: auth.user.id,
     name: cliKeyName(input.hostname),

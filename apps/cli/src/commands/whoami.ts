@@ -15,7 +15,7 @@ export async function runWhoami(ctx: CommandContext): Promise<void> {
       user: raw.me,
       tenant: raw.tenant,
       serverUrl: ctx.config.serverUrl,
-      apiKey: redactKey(ctx.config.apiKey),
+      apiKey: redactKey(ctx.config.apiKey, ctx.names),
       apiKeySource: ctx.config.apiKeySource,
     },
     () =>
@@ -23,7 +23,7 @@ export async function runWhoami(ctx: CommandContext): Promise<void> {
         `${chalk.bold('User:')}    ${neutralise(user.name ?? '-')} <${neutralise(user.email ?? '-')}>${user.isGlobalAdmin ? chalk.magenta(' (global admin)') : ''}`,
         `${chalk.bold('Tenant:')}  ${neutralise(tenantName ?? '-')}${tenantId ? chalk.dim(` (${neutralise(tenantId)})`) : ''}`,
         `${chalk.bold('Server:')}  ${neutralise(ctx.config.serverUrl)}`,
-        `${chalk.bold('API key:')} ${redactKey(ctx.config.apiKey)} ${chalk.dim(`(from ${ctx.config.apiKeySource})`)}`,
+        `${chalk.bold('API key:')} ${redactKey(ctx.config.apiKey, ctx.names)} ${chalk.dim(`(from ${ctx.config.apiKeySource})`)}`,
       ].join('\n')
   )
 }

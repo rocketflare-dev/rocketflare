@@ -77,33 +77,19 @@ export function isLicenceFile(relPath: string): boolean
 export function isExcluded(relPath: string): boolean
 export function isBinary(buffer: Uint8Array): boolean
 
-export const API_KEY_HANDLE_MARGIN: number
-export const REDACTED_KEY_MARGIN: number
-export interface GuardValue {
-  current: number | null
-  required: number
-  change: boolean
+export const CLI_TS: string
+export interface CliNamesLiteral {
+  bin: string
+  envPrefix: string
+  configDir: string
+  apiKeyPrefix: string
 }
-export interface PrefixGuard {
-  prefix: string
-  prefixLength: number
-  apiKeyPrefixLength: GuardValue
-  redactedKeyChars: GuardValue
-}
-export function prefixGuard(
-  names: Names,
-  current: { apiKeyPrefixLength?: number | null; redactedKeyChars?: number | null }
-): PrefixGuard
-export function readIntConstant(source: string, name: string): number | null
-export function readStringConstant(source: string, name: string): string | null
-export function rewriteIntConstant(
+export function readCliNames(source: string): CliNamesLiteral | null
+export function cliNamesFor(names: Names): CliNamesLiteral
+export function cliNameMismatches(
   source: string,
-  name: string,
-  value: number,
-  prefix: string,
-  margin: number
-): string
-export function rewritePrefixComments(source: string, prefix: string, margin: number): string
+  names: Names
+): { field: keyof CliNamesLiteral; got: string | null; want: string }[]
 
 export function hexToRgb(hex: string): string
 export function designTagline(designJson: unknown): string | null
@@ -111,7 +97,7 @@ export function applyTagline(source: string, tagline: string): string | null
 export const BRAND_TS: string
 export function applyBrand(
   source: string,
-  fields: { name?: string; tagline?: string; devAccountDomain?: string }
+  fields: { slug?: string; name?: string; tagline?: string; devAccountDomain?: string }
 ): { source: string; missing: string[] }
 export function colourProblem(colour: string): string | null
 export interface ColourResult {

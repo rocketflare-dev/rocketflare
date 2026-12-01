@@ -11,20 +11,24 @@
  * the app's job contracts, so this module names no schema.
  */
 import type { JobEnvelope, JobInput } from '@rocketflare/shared/kit/jobs'
+import type { CoreConfig } from '../../kit-config/core'
 import type { ValidatedJobs } from '../../platform/types'
 import { newId } from '../utils/core/ids'
 
 /**
- * The queue NAME prefix both tomls use (`rocketflare-jobs` in production, `-staging` on staging).
- * Queue names are account-scoped, so each environment needs its own; the consumer therefore matches
- * `batch.queue` by PREFIX rather than exact name and no application code is environment-aware.
- * ADAPTING: rename the queue in BOTH tomls and change this one constant.
+ * The prefix of the jobs queue's NAME: `<APP_SLUG>-jobs`, the name both tomls give the queue
+ * (`-staging` on staging, `-dlq` for the dead letters). Queue names are account-scoped, so each
+ * environment needs its own; the consumer therefore matches `batch.queue` by PREFIX rather than
+ * exact name, and no application code is environment-aware. The slug is the app's
+ * (`src/brand.ts`): rename the queue in BOTH tomls when it changes.
  */
-export const JOBS_QUEUE_NAME_PREFIX = 'rocketflare-jobs'
+export function jobsQueuePrefix(cfg: Pick<CoreConfig, 'APP_SLUG'>): string {
+  return `${cfg.APP_SLUG}-jobs`
+}
 
-/** `true` for every environment's jobs queue (`rocketflare-jobs`, `rocketflare-jobs-staging`, …). */
-export function isJobsQueue(queueName: string): boolean {
-  return queueName.startsWith(JOBS_QUEUE_NAME_PREFIX)
+/** `true` for every environment's jobs queue (`<slug>-jobs`, `<slug>-jobs-staging`, …). */
+export function isJobsQueue(queueName: string, cfg: Pick<CoreConfig, 'APP_SLUG'>): boolean {
+  return queueName.startsWith(jobsQueuePrefix(cfg))
 }
 
 /**

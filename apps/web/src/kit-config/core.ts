@@ -26,8 +26,21 @@ import {
 
 export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'] as const
 
+/**
+ * An app's machine name: lowercase letters, digits and hyphens, starting with a letter and not
+ * ending with a hyphen (the rename's own rule for the slug it is given).
+ */
+export const APP_SLUG_RE = /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/
+
 /** The app's own defaults for the core keys that name it. */
 export interface CoreConfigDefaults {
+  /**
+   * `APP_SLUG` when the env sets none: the app's machine name. The kit has no default for it, so an
+   * app cannot compose the core slice without naming itself. The jobs queue the Worker consumes
+   * (`<slug>-jobs…`, `services/jobs.ts`) and the prefix of the API keys it issues
+   * (`<slug as snake>_`, `utils/core/hash.ts`) are derived from it.
+   */
+  readonly APP_SLUG: string
   /** `APP_NAME` when the env sets none. */
   readonly APP_NAME: string
   /** `EMAIL_FROM` when the env sets none. */
@@ -39,6 +52,11 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
   APP_ENV: z.enum(['development', 'staging', 'production']).default('development'),
   /** Public origin; derives OAuth redirect URIs, magic-link URLs, CSRF/CORS allow-lists. */
   APP_URL: z.string().url(),
+  /** The app's machine name; derives the jobs queue name it consumes and its API-key prefix. */
+  APP_SLUG: z
+    .string()
+    .regex(APP_SLUG_RE, 'APP_SLUG must be lowercase letters, digits and hyphens (my-app)')
+    .default(defaults.APP_SLUG),
   APP_NAME: z.string().min(1).default(defaults.APP_NAME),
   /** The one line under the name on the type-only sign-in panel; unset → the bundled line. */
   APP_TAGLINE: blankAsUnset(taglineSchema),

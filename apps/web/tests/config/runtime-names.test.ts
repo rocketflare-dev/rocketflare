@@ -18,13 +18,17 @@ import { cookieNameFor, OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/a
 import { ATTR, rootAttributes } from '@/api/observability/genai-attributes'
 import { SCOPE_NAME } from '@/api/observability/otlp-fetch'
 import { isJobsQueue } from '@/api/services/jobs'
-import { generateApiKey, hashToken } from '@/api/utils/core/hash'
+import { apiKeyPrefix, generateApiKey, hashToken } from '@/api/utils/core/hash'
+import { BRAND } from '@/brand'
 import { loadConfig } from '@/config'
 import { APP_ROLE } from '@/db/schema/rls'
 import { signState, verifyState } from '@/plugins/api'
 import { createTestEnv } from '../mocks/bindings'
 
 const WEB = path.resolve(__dirname, '../..')
+
+/** The app's config as the test env loads it: `APP_SLUG` from `src/brand.ts`. */
+const cfg = loadConfig(createTestEnv())
 
 /** Every queue name a toml's `[[queues.*]]` blocks give, with the vars it loads config from. */
 function tomlQueues(file: string) {
@@ -44,13 +48,13 @@ function tomlQueues(file: string) {
 
 describe('the jobs queue', () => {
   it('is matched by its prefix in every environment, the dead-letter queue included', () => {
-    expect(isJobsQueue('rocketflare-jobs')).toBe(true)
-    expect(isJobsQueue('rocketflare-jobs-staging')).toBe(true)
-    expect(isJobsQueue('rocketflare-jobs-dlq')).toBe(true)
-    expect(isJobsQueue('rocketflare-jobs-dlq-staging')).toBe(true)
-    expect(isJobsQueue('rocketflare-agent-run')).toBe(false)
-    expect(isJobsQueue('other-jobs')).toBe(false)
-    expect(isJobsQueue('')).toBe(false)
+    expect(isJobsQueue('rocketflare-jobs', cfg)).toBe(true)
+    expect(isJobsQueue('rocketflare-jobs-staging', cfg)).toBe(true)
+    expect(isJobsQueue('rocketflare-jobs-dlq', cfg)).toBe(true)
+    expect(isJobsQueue('rocketflare-jobs-dlq-staging', cfg)).toBe(true)
+    expect(isJobsQueue('rocketflare-agent-run', cfg)).toBe(false)
+    expect(isJobsQueue('other-jobs', cfg)).toBe(false)
+    expect(isJobsQueue('', cfg)).toBe(false)
   })
 
   it.each(['wrangler.toml', 'wrangler.staging.toml'])(
@@ -59,16 +63,17 @@ describe('the jobs queue', () => {
       const { producers, consumers } = tomlQueues(file)
       const jobs = producers.find(p => p.binding === 'JOBS_QUEUE')
       expect(jobs, 'a JOBS_QUEUE producer').toBeDefined()
-      expect(isJobsQueue(jobs?.queue ?? '')).toBe(true)
+      expect(isJobsQueue(jobs?.queue ?? '', cfg)).toBe(true)
       expect(consumers).toContain(jobs?.queue)
-      for (const queue of consumers) expect(isJobsQueue(queue)).toBe(true)
+      for (const queue of consumers) expect(isJobsQueue(queue, cfg)).toBe(true)
     }
   )
 })
 
 describe('API keys', () => {
   it('are `<prefix><43 base64url>`, stored by hash with the first 20 characters as the handle', async () => {
-    const { key, keyHash, keyPrefix } = await generateApiKey()
+    expect(apiKeyPrefix(cfg)).toBe('rocketflare_')
+    const { key, keyHash, keyPrefix } = await generateApiKey(apiKeyPrefix(cfg))
     expect(key).toMatch(/^rocketflare_[A-Za-z0-9_-]{43}$/)
     expect(keyPrefix).toBe(key.slice(0, 20))
     expect(keyPrefix.startsWith('rocketflare_')).toBe(true)
@@ -149,11 +154,29 @@ describe('plugin ids', () => {
 })
 
 describe('config defaults', () => {
-  it('name the app when the env sets no APP_NAME or EMAIL_FROM', () => {
+  it('name the app when the env sets no APP_NAME, EMAIL_FROM or APP_SLUG', () => {
     const env = createTestEnv()
     const { APP_NAME: _name, EMAIL_FROM: _from, ...rest } = env as Record<string, unknown>
-    const cfg = loadConfig({ ...rest })
-    expect(cfg.APP_NAME).toBe('Rocketflare')
-    expect(cfg.EMAIL_FROM).toBe('Rocketflare <noreply@example.com>')
+    const defaults = loadConfig({ ...rest })
+    expect(defaults.APP_SLUG).toBe('rocketflare')
+    expect(defaults.APP_NAME).toBe('Rocketflare')
+    expect(defaults.EMAIL_FROM).toBe('Rocketflare <noreply@example.com>')
+  })
+
+  it('come from the app’s brand file, so the names it shows and runs under are one decision', () => {
+    expect(cfg.APP_SLUG).toBe(BRAND.slug)
+    const {
+      APP_NAME: _name,
+      EMAIL_FROM: _from,
+      ...rest
+    } = createTestEnv() as Record<string, unknown>
+    expect(loadConfig({ ...rest }).APP_NAME).toBe(BRAND.name)
+  })
+
+  it('refuse an APP_SLUG that is no slug', () => {
+    for (const bad of ['My App', 'my_app', 'my-app-', '-app', '1app', '']) {
+      expect(() => loadConfig(createTestEnv({ APP_SLUG: bad } as never)), bad).toThrow(/APP_SLUG/)
+    }
+    expect(loadConfig(createTestEnv({ APP_SLUG: 'acme-ops' } as never)).APP_SLUG).toBe('acme-ops')
   })
 })

@@ -54,9 +54,10 @@ describe('the kit name is never an identifier in code (a hyphenated slug would n
 
 /** Source files where a bare kit-name literal is right renamed to the slug, and why. */
 const BARE_LITERAL_ALLOWED: Record<string, string> = {
-  'apps/cli/src/package-info.ts': 'the bin-name fallback — a bin may be `my-app`',
+  'apps/cli/src/cli.ts': 'the CLI’s command name (`NAMES.bin`) — a bin may be `my-app`',
   'apps/evals/scripts/eval.mjs': 'a bracket-access report key (`report[HEADER_KEY]`)',
   'apps/web/src/api/observability/otlp-fetch.ts': 'the OTLP instrumentation scope name',
+  'apps/web/src/brand.ts': 'the app’s slug (`BRAND.slug`, `APP_SLUG`) — `my-app` by design',
   'packages/shared/src/plugins/types.ts': 'plugin ids are hyphenated slugs too',
   'scripts/plugin.mjs': "the diff translator's fallback names, passed to deriveNames(slug)",
 }

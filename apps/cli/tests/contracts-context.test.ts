@@ -26,6 +26,7 @@ import {
   mockFetch,
   TENANT_ID,
   TEST_KEY,
+  TEST_NAMES,
   tempStore,
   testContext,
   USER_ID,
@@ -126,7 +127,12 @@ describe('createContext', () => {
   it('carries the contracts it is handed, unchanged', async () => {
     const t = await tempStore()
     cleanups.push(t.cleanup)
-    const ctx = await createContext({ store: t.store, env: {}, contracts: wider })
+    const ctx = await createContext({
+      names: TEST_NAMES,
+      store: t.store,
+      env: {},
+      contracts: wider,
+    })
     expect(ctx.contracts).toBe(wider)
   })
 })

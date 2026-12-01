@@ -3,7 +3,7 @@
  */
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { API_KEY_PREFIX_LENGTH } from '@/api/utils/core/hash'
+import { API_KEY_HANDLE_CHARS } from '@/api/utils/core/hash'
 import { apiKeys } from '@/db/schema'
 import {
   bearerHeader,
@@ -15,6 +15,9 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
+
+/** The stored handle: the app's prefix (`rocketflare_`) and the first characters of the key. */
+const KEY_HANDLE = 'rocketflare_'.length + API_KEY_HANDLE_CHARS
 
 const db = setupTestDatabase()
 
@@ -40,7 +43,7 @@ describe('/api/keys', () => {
       res
     )
     expect(created.key).toMatch(/^rocketflare_/)
-    expect(created.keyPrefix).toBe(created.key.slice(0, API_KEY_PREFIX_LENGTH))
+    expect(created.keyPrefix).toBe(created.key.slice(0, KEY_HANDLE))
     expect(created.scopes).toEqual(['read'])
     const list = await json<{ items: Array<Record<string, unknown>> }>(
       await request('/api/keys', { headers: a.cookie })

@@ -14,8 +14,8 @@ import {
   enqueueJob,
   enqueueJobs,
   isJobsQueue,
-  JOBS_QUEUE_NAME_PREFIX,
   JobsQueueNotConfiguredError,
+  jobsQueuePrefix,
 } from '@/api/services/jobs'
 import { teamInvitations } from '@/db/schema'
 import {
@@ -122,12 +122,16 @@ describe('enqueueJob / enqueueJobs', () => {
   })
 
   it('isJobsQueue matches every environment of the queue by prefix', () => {
-    expect(isJobsQueue(JOBS_QUEUE_NAME_PREFIX)).toBe(true)
-    expect(isJobsQueue('rocketflare-jobs')).toBe(true)
-    expect(isJobsQueue('rocketflare-jobs-staging')).toBe(true)
-    expect(isJobsQueue('rocketflare-jobs-dlq')).toBe(true)
-    expect(isJobsQueue('other-queue')).toBe(false)
-    expect(isJobsQueue('')).toBe(false)
+    const cfg = { APP_SLUG: 'rocketflare' }
+    expect(jobsQueuePrefix(cfg)).toBe('rocketflare-jobs')
+    expect(isJobsQueue('rocketflare-jobs', cfg)).toBe(true)
+    expect(isJobsQueue('rocketflare-jobs-staging', cfg)).toBe(true)
+    expect(isJobsQueue('rocketflare-jobs-dlq', cfg)).toBe(true)
+    expect(isJobsQueue('other-queue', cfg)).toBe(false)
+    expect(isJobsQueue('', cfg)).toBe(false)
+    // Another app's slug is another app's queue.
+    expect(isJobsQueue('rocketflare-jobs', { APP_SLUG: 'acme' })).toBe(false)
+    expect(isJobsQueue('acme-jobs-staging', { APP_SLUG: 'acme' })).toBe(true)
   })
 })
 

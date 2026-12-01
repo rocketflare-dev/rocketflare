@@ -342,7 +342,7 @@ const usd = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`
  * record it left, by time, with its versions, its children and its spend against its budget.
  */
 export async function runAgentsInspect(ctx: CommandContext, runId: string): Promise<void> {
-  if (!runId) throw new CliError('Give the run id: rocketflare agents inspect <runId>')
+  if (!runId) throw new CliError(`Give the run id: ${ctx.binName} agents inspect <runId>`)
   const { data, raw } = await requireClient(ctx).request(
     'GET',
     `/api/agents/runs/${encodeURIComponent(runId)}/timeline`,

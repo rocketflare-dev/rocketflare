@@ -5,12 +5,13 @@
  * variable, a config file, a script calling the binary — so it must not move under them.
  */
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { EXIT_NOT_LOGGED_IN, EXIT_OK } from '../src/errors'
-import { TEST_KEY, tempStore } from './helpers'
+import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
 
 const CLI_DIR = join(import.meta.dirname, '..')
 
@@ -104,5 +105,15 @@ describe('the CLI names', () => {
     )
     expect(down.stderr).toContain('`--server` or `ROCKETFLARE_URL`')
     expect(down.stderr).toMatch(/^rocketflare /m)
+  })
+
+  it('runs as the command package.json installs, and the tests run under the same names', async () => {
+    const pkg = JSON.parse(readFileSync(join(CLI_DIR, 'package.json'), 'utf8')) as {
+      bin: Record<string, string>
+    }
+    const [bin] = Object.keys(pkg.bin)
+    expect(bin).toBe(TEST_NAMES.bin)
+    const { stdout } = await cli({ HOME: home }, '--help')
+    expect(stdout).toContain(`Usage: ${bin} `)
   })
 })

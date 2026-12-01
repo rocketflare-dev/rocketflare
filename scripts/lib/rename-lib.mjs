@@ -321,68 +321,47 @@ export function isBinary(buffer) {
 
 // ---------------------------------------------------------------- careful rows
 
-/** Margins the kit's two display-handle constants keep beyond the `<prefix>_` (hash.ts, config.ts). */
-export const API_KEY_HANDLE_MARGIN = 8 // `rocketflare_` (12) + 8 = 20, the server's `keyPrefix`
-export const REDACTED_KEY_MARGIN = 4 // `rocketflare_` (12) + 4 = 16, the CLI's masked form
+/** The CLI's entry: it passes the app's names (`CliNames`) to every command. */
+export const CLI_TS = 'apps/cli/src/cli.ts'
+
+const CLI_NAME_FIELDS = ['bin', 'envPrefix', 'configDir', 'apiKeyPrefix']
 
 /**
- * Row (a): the two handle lengths as they must read for the new prefix. The CLI tests assume
- * `REDACTED_KEY_CHARS === prefix.length + 4` exactly (`<prefix>_test…`), so both are SET to
- * prefix + margin rather than merely bumped; a shorter prefix therefore also shrinks them.
+ * Row (a): the names the CLI's entry passes, read from its `NAMES` literal, or null when the file
+ * declares no such literal. Each field is `<field>: '<text>'`.
  */
-export function prefixGuard(names, current) {
-  const prefixLength = names.prefix.length
-  const want = (margin, cur) => ({
-    current: cur,
-    required: prefixLength + margin,
-    change: cur === null || cur !== prefixLength + margin,
-  })
+export function readCliNames(source) {
+  const block = source.match(/const NAMES(?::\s*CliNames)?\s*=\s*\{([^}]*)\}/)
+  if (!block) return null
+  const out = {}
+  for (const field of CLI_NAME_FIELDS) {
+    const m = block[1].match(new RegExp(`\\b${field}:\\s*'([^'\\n]*)'`))
+    if (!m) return null
+    out[field] = m[1]
+  }
+  return out
+}
+
+/**
+ * The CLI names a renamed copy must run under: its command is the slug, its env variables carry
+ * the upper snake prefix, its config sits in `~/.<slug>`, and the key prefix it redacts to is the
+ * one the server derives from `APP_SLUG` (`<snake>_`).
+ */
+export function cliNamesFor(names) {
   return {
-    prefix: names.prefix,
-    prefixLength,
-    apiKeyPrefixLength: want(API_KEY_HANDLE_MARGIN, current.apiKeyPrefixLength ?? null),
-    redactedKeyChars: want(REDACTED_KEY_MARGIN, current.redactedKeyChars ?? null),
+    bin: names.slug,
+    envPrefix: names.upper,
+    configDir: `.${names.slug}`,
+    apiKeyPrefix: names.prefix,
   }
 }
 
-const CONST_RE = name => new RegExp(`(export const ${name} = )(\\d+)([^\\n]*)`)
-
-/** The current value of `export const <name> = <int>` in a source, or null. */
-export function readIntConstant(source, name) {
-  const m = source.match(CONST_RE(name))
-  return m ? Number(m[2]) : null
-}
-
-const STRING_CONST_RE = name =>
-  new RegExp(`export const ${name}(?::\\s*string)?\\s*=\\s*'([^'\\n]*)'`)
-
-/**
- * The current value of `export const <name> = '<text>'` in a source, or null. Row (a) reads
- * `API_KEY_PREFIX` with it after the pass: it must equal `names.prefix` (`<snake>_`), because
- * the key format, the handle arithmetic and the tests all assume the snake form.
- */
-export function readStringConstant(source, name) {
-  const m = source.match(STRING_CONST_RE(name))
-  return m ? m[1] : null
-}
-
-/**
- * Rewrites `export const <name> = <old>` to `<value>` and refreshes the trailing comment's
- * `(<n>)` + `<margin>` arithmetic so the comment keeps telling the truth. Applied AFTER the token
- * pass, so the example handle in the comment already carries the new prefix.
- */
-export function rewriteIntConstant(source, name, value, prefix, margin) {
-  return source.replace(CONST_RE(name), (_m, head, _old, tail) => {
-    const comment = tail.replace(/\(\d+\) \+ \d+/, `(${prefix.length}) + ${margin}`)
-    return `${head}${value}${comment}`
-  })
-}
-
-/** Also fix a `\`<prefix>\` (12) + 4` docblock line above the constant, if present. */
-export function rewritePrefixComments(source, prefix, margin) {
-  return source.replace(
-    new RegExp(`(\`${escapeRegExp(prefix)}\` )\\(\\d+\\) \\+ \\d+`, 'g'),
-    `$1(${prefix.length}) + ${margin}`
+/** Each CLI name that does not read as `cliNamesFor(names)` says, as `{ field, got, want }`. */
+export function cliNameMismatches(source, names) {
+  const want = cliNamesFor(names)
+  const got = readCliNames(source)
+  return CLI_NAME_FIELDS.flatMap(field =>
+    got?.[field] === want[field] ? [] : [{ field, got: got?.[field] ?? null, want: want[field] }]
   )
 }
 
@@ -411,10 +390,10 @@ function tsString(value) {
 }
 
 /**
- * `src/brand.ts` with each given field's value set: `name`, `tagline`, `devAccountDomain`. The
- * rename writes the file this way instead of through the token pass, so the brand is the names it
- * was given (the display name, the design's tagline, the `--domain`), not whatever the kit's
- * values translate to. Fields left undefined keep their value. Returns `{ source, missing }`:
+ * `src/brand.ts` with each given field's value set: `slug`, `name`, `tagline`, `devAccountDomain`.
+ * The rename writes the file this way instead of through the token pass, so the brand is the
+ * names it was given (the slug, the display name, the design's tagline, the `--domain`), not
+ * whatever the kit's values translate to. Fields left undefined keep their value. Returns `{ source, missing }`:
  * `missing` names each field the file does not declare as `<field>: '<text>'`.
  */
 export function applyBrand(source, fields) {

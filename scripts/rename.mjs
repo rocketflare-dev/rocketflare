@@ -10,15 +10,16 @@
  * nine ordered replacement classes from `scripts/lib/rename-lib.mjs`, then checks and reports the
  * rows a rename cannot do blindly ("careful rows", the letters in `docs/ADAPTING.md`):
  *
- *   (a) the API-key display handles `API_KEY_PREFIX_LENGTH` / `REDACTED_KEY_CHARS` — fixed;
- *       `API_KEY_PREFIX` itself must come out as `<snake>_` — checked, warned
+ *   (a) the runtime names: `src/brand.ts` `slug` is WRITTEN (the server derives the jobs queue
+ *       and the API-key prefix from it), the CLI's `NAMES` must come out as the slug, `<UPPER>`,
+ *       `.<slug>` and `<snake>_` — checked, warned
  *   (b) `apps/web/migrations/**` names the RLS role — rename BEFORE the first migration — warned
  *   (c) the docker `container_name`s / volume — renamed, reported
  *   (d) staging names keep `-staging` — the parity test is the proof — reported
  *   (e) `--colour` turns the whole palette to the colour's hue, keeping every lightness — reported
  *   (f) the logo is a human choice (`APP_LOGO_URL`, `APP_FAVICON_URL`) — reported;
- *       `APP_TAGLINE` is set from the design; `src/brand.ts` (the UI's fallback name and tagline,
- *       the dev accounts' domain) is WRITTEN from the names, never translated (`applyBrand`)
+ *       `APP_TAGLINE` is set from the design; `src/brand.ts` (the slug, the UI's fallback name and
+ *       tagline, the dev accounts' domain) is WRITTEN from the names, never translated (`applyBrand`)
  *
  * First it DELETES what only the kit is — every file under a `kitOnly` glob in `.rocketflare.json`
  * (the kit's own tests, workflows and maintainer scripts) — unwires their vitest project, and drops
@@ -52,13 +53,14 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { formatJson } from './lib/json-format.mjs'
 import {
-  API_KEY_HANDLE_MARGIN,
   applyBrand,
   applyColour,
   applyReplacements,
   applyTagline,
   BRAND_TS,
   CLASS_IDS,
+  CLI_TS,
+  cliNameMismatches,
   deriveNames,
   designTagline,
   isBinary,
@@ -66,13 +68,7 @@ import {
   KIT,
   OPT_IN_IGNORED_PATHS,
   parseArgs,
-  prefixGuard,
-  REDACTED_KEY_MARGIN,
-  readIntConstant,
-  readStringConstant,
   restartAppVersion,
-  rewriteIntConstant,
-  rewritePrefixComments,
   USAGE,
 } from './lib/rename-lib.mjs'
 import {
@@ -83,8 +79,6 @@ import {
 } from './lib/upgrade-lib.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const HASH_TS = 'apps/web/src/api/utils/core/hash.ts'
-const CLI_CONFIG_TS = 'apps/cli/src/config.ts'
 const THEME_CSS = 'apps/web/src/ui/theme.css'
 const THEME_TOKENS_CSS = 'apps/web/src/shared/theme-tokens.css'
 const INDEX_HTML = 'apps/web/src/ui/index.html'
@@ -323,68 +317,26 @@ function main(argv) {
 
   // ------------------------------------------------------------- careful rows
   const report = []
-  // (a) API-key display handles
+  // (a) the runtime names. The server's are derived from `src/brand.ts` `slug` (written below,
+  // with the rest of the brand); the CLI's entry passes its own, which the pass translated.
   {
-    const hash = current(HASH_TS)
-    const cli = current(CLI_CONFIG_TS)
-    const guard = prefixGuard(names, {
-      apiKeyPrefixLength: readIntConstant(hash, 'API_KEY_PREFIX_LENGTH'),
-      redactedKeyChars: readIntConstant(cli, 'REDACTED_KEY_CHARS'),
-    })
-    const a = guard.apiKeyPrefixLength
-    const r = guard.redactedKeyChars
-    if (a.current === null || r.current === null) {
-      report.push(
-        `(a) API-key handles: could not read API_KEY_PREFIX_LENGTH (${HASH_TS}) or REDACTED_KEY_CHARS ` +
-          `(${CLI_CONFIG_TS}) — set them to ${a.required} / ${r.required} by hand (prefix \`${guard.prefix}\` is ${guard.prefixLength} chars)`
-      )
-    } else {
-      if (a.change) {
-        edits.set(
-          HASH_TS,
-          rewriteIntConstant(
-            hash,
-            'API_KEY_PREFIX_LENGTH',
-            a.required,
-            guard.prefix,
-            API_KEY_HANDLE_MARGIN
-          )
-        )
-      }
-      if (r.change) {
-        edits.set(
-          CLI_CONFIG_TS,
-          rewritePrefixComments(
-            rewriteIntConstant(
-              cli,
-              'REDACTED_KEY_CHARS',
-              r.required,
-              guard.prefix,
-              REDACTED_KEY_MARGIN
-            ),
-            guard.prefix,
-            REDACTED_KEY_MARGIN
-          )
-        )
-      }
-      // The handle arithmetic assumes the key starts with exactly `<snake>_`; a prefix the pass
-      // renamed to anything else (the bare kit name becomes the hyphenated slug) breaks that.
-      const keyPrefix = readStringConstant(edits.get(HASH_TS) ?? hash, 'API_KEY_PREFIX')
-      if (keyPrefix !== guard.prefix) {
-        report.push(
-          `(a) WARNING: API_KEY_PREFIX in ${HASH_TS} reads ${keyPrefix === null ? 'as nothing' : `'${keyPrefix}'`}` +
-            ` after the rename, not '${guard.prefix}' — keys, handles and the key tests expect '${guard.prefix}'; set it by hand.`
-        )
-      }
-      const show = (label, v) =>
-        `${label} ${v.current}${v.change ? ` → ${v.required}` : ' (unchanged)'}`
-      report.push(
-        `(a) API-key handles for prefix \`${guard.prefix}\` (${guard.prefixLength} chars): ` +
-          `${show('API_KEY_PREFIX_LENGTH', a)} in ${HASH_TS}; ${show('REDACTED_KEY_CHARS', r)} in ${CLI_CONFIG_TS}` +
-          ` — set to prefix + ${API_KEY_HANDLE_MARGIN} / + ${REDACTED_KEY_MARGIN} so a listed key still shows token characters` +
-          ' (the CLI tests assume exactly prefix + 4). Existing keys keep working; only the display handle changes.'
-      )
-    }
+    const mismatches = existsSync(path.join(REPO_ROOT, CLI_TS))
+      ? cliNameMismatches(current(CLI_TS), names)
+      : []
+    report.push(
+      mismatches.length === 0
+        ? `(a) Runtime names: the jobs queue is \`${names.slug}-jobs\` and new API keys start ` +
+            `\`${names.prefix}\` (both from APP_SLUG, \`src/brand.ts\` \`slug\`); the CLI runs as ` +
+            `\`${names.slug}\`, reads ${names.upper}_*, keeps its config in ~/.${names.slug}. ` +
+            'Keys issued before keep working.'
+        : `(a) WARNING: the CLI's names in ${CLI_TS} read ` +
+            mismatches
+              .map(
+                m => `${m.field} ${m.got === null ? 'as nothing' : `'${m.got}'`} (want '${m.want}')`
+              )
+              .join(', ') +
+            ' — set them by hand.'
+    )
   }
   // (b) migrations / RLS role / EMBEDDING_DIM
   {
@@ -484,6 +436,7 @@ function main(argv) {
   let brandLine = `    Brand: ${BRAND_TS} is missing — the UI falls back to a neutral name.`
   if (existsSync(path.join(REPO_ROOT, BRAND_TS))) {
     const brand = applyBrand(current(BRAND_TS), {
+      slug: names.slug,
       name: names.display,
       tagline: tagline ?? undefined,
       devAccountDomain: names.domain,

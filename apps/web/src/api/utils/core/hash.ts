@@ -3,6 +3,7 @@
  * tokens, API keys are all stored as SHA-256 hex of a random token, so a database read never
  * yields something usable. WebCrypto only — identical in workerd, Node and the browser bundle.
  */
+import type { CoreConfig } from '../../../kit-config/core'
 import { randomToken } from './ids'
 
 const encoder = new TextEncoder()
@@ -25,13 +26,17 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 /**
- * Default API-key prefix, separator included; parameterised, never from env. It carries
- * its `_` so `scripts/rename.mjs` renames it as the snake form (`my_app_`); the bare kit name
- * would become the hyphenated slug (`my-app`), while every reader expects `<snake>_`.
+ * The prefix of the API keys this app issues, separator included: its slug in snake form, then
+ * `_` (`my-app` → `my_app_`). Read from config, never a constant, so the code is the same in every
+ * app. A key is checked by its hash, so the prefix only names keys; keys issued under another
+ * prefix keep working.
  */
-export const API_KEY_PREFIX = 'rocketflare_'
-/** Characters of the plaintext kept as the human-readable handle in lists (`rocketflare_ab12cd34`). */
-export const API_KEY_PREFIX_LENGTH = 20 // `rocketflare_` (12) + 8 chars — must exceed the prefix
+export function apiKeyPrefix(cfg: Pick<CoreConfig, 'APP_SLUG'>): string {
+  return `${cfg.APP_SLUG.replaceAll('-', '_')}_`
+}
+
+/** Characters of the random part kept after the prefix as the key's handle in lists. */
+export const API_KEY_HANDLE_CHARS = 8
 
 export interface GeneratedApiKey {
   /** Plaintext — shown to the user ONCE, never stored. */
@@ -40,8 +45,15 @@ export interface GeneratedApiKey {
   keyPrefix: string
 }
 
-/** `rocketflare_<43 base64url chars>`; stored as `{ keyHash, keyPrefix }`, returned as `key` once. */
-export async function generateApiKey(prefix = API_KEY_PREFIX): Promise<GeneratedApiKey> {
+/**
+ * `<prefix><43 base64url chars>`; stored as `{ keyHash, keyPrefix }` (`keyPrefix` the prefix and
+ * `API_KEY_HANDLE_CHARS` of the random part, `my_app_ab12cd34`), returned as `key` once.
+ */
+export async function generateApiKey(prefix: string): Promise<GeneratedApiKey> {
   const key = `${prefix}${randomToken(32)}`
-  return { key, keyHash: await hashToken(key), keyPrefix: key.slice(0, API_KEY_PREFIX_LENGTH) }
+  return {
+    key,
+    keyHash: await hashToken(key),
+    keyPrefix: key.slice(0, prefix.length + API_KEY_HANDLE_CHARS),
+  }
 }

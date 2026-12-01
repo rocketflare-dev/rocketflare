@@ -7,12 +7,21 @@ import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { FetchLike } from '../src/api'
 import { type ConfigStore, createConfigStore } from '../src/config'
 import type { CommandContext } from '../src/context'
+import type { CliNames } from '../src/names'
 import { createMemoryLogger } from '../src/utils/logger'
 import { createMemoryOutput } from '../src/utils/output'
 
+/** The names the CLI runs under, as its entry (`cli.ts`) passes them. */
+export const TEST_NAMES: CliNames = {
+  bin: 'rocketflare',
+  envPrefix: 'ROCKETFLARE',
+  configDir: '.rocketflare',
+  apiKeyPrefix: 'rocketflare_',
+}
+
 export async function tempStore(env: Record<string, string | undefined> = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'rocketflare-cli-test-'))
-  const store = createConfigStore({ dir: join(dir, '.rocketflare'), env })
+  const store = createConfigStore({ names: TEST_NAMES, dir: join(dir, '.rocketflare'), env })
   return { dir, store, cleanup: () => rm(dir, { recursive: true, force: true }) }
 }
 
@@ -60,7 +69,8 @@ export async function testContext(options: TestContextOptions) {
     out,
     fetch: options.fetch ?? (() => Promise.reject(new Error('fetch not mocked'))),
     open: options.open ?? (async () => {}),
-    binName: 'rocketflare',
+    names: TEST_NAMES,
+    binName: TEST_NAMES.bin,
     contracts: options.contracts ?? appContracts,
   }
   return { ctx, log, out }

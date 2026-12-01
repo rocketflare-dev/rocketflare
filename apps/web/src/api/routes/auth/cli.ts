@@ -26,7 +26,7 @@ cliAuthRouter.get('/cli', async c => {
 
 cliAuthRouter.post('/cli/confirm', validate('json', cliConfirmRequestSchema), async c => {
   const body = await confirmCliLogin(
-    { db: c.get('db'), defer: makeDefer(c) },
+    { db: c.get('db'), cfg: c.get('config'), defer: makeDefer(c) },
     c.req.valid('json'),
     () => resolveCookieAuth(c)
   )

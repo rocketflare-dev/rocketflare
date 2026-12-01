@@ -13,6 +13,7 @@ import { sharedUnits } from '@rocketflare/shared/units'
 import { agentsConfig } from './api/services/agents/config'
 import { aiConfig } from './api/services/ai/config'
 import { mcpConfig } from './api/services/mcp/config'
+import { BRAND } from './brand'
 import { buildConfig, type ConfigOf, configSlice } from './kit-config/build'
 import { coreConfig } from './kit-config/core'
 
@@ -20,7 +21,12 @@ import { coreConfig } from './kit-config/core'
 const appConfig = configSlice({})
 
 const slices = [
-  coreConfig({ APP_NAME: 'Rocketflare', EMAIL_FROM: 'Rocketflare <noreply@example.com>' }),
+  // The app's names (`src/brand.ts`): its slug, and the name it shows and sends mail as.
+  coreConfig({
+    APP_SLUG: BRAND.slug,
+    APP_NAME: BRAND.name,
+    EMAIL_FROM: `${BRAND.name} <noreply@example.com>`,
+  }),
   aiConfig,
   agentsConfig,
   mcpConfig,
