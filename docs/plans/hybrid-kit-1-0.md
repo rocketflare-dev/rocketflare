@@ -1323,7 +1323,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 7 U6: fixed theme names (`hybrid-kit-1-0-step-7.md` §4); built and gated, awaiting merge (as built: §11) | `kit/s7-u6-theme-names` |
+| Step 6 S7: the config builder (`hybrid-kit-1-0-step-6.md` §4) | `kit/s6-7-config-builder` |
 | Step 7 U1: the UI assembly, without query keys, brand or contracts (`hybrid-kit-1-0-step-7.md` §1) | `kit/s7-u1-assembly` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
