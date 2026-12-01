@@ -1005,7 +1005,8 @@ On a short-lived branch, re-runnable against current `main`.
 - **B4.** `/rf-replant`, piloted on the lightest copy.
 - **B5.** Release 1.0.
 
-Afterwards: npm publishing as an option (see #201).
+Afterwards: npm publishing as an option (see #201); Workflows that call agents as steps, with a
+Workflow slot for domains (see #306).
 
 ### Replant: how an existing copy crosses
 
