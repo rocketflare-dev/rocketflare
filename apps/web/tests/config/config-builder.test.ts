@@ -20,6 +20,7 @@ import {
 import type { CoreConfig } from '@/kit-config/core'
 import type { AppConfig as RegisteredAppConfig } from '@/kit-config/registry'
 import { testHost } from '../helpers/entry-points'
+import type { TestEnv } from '../mocks/bindings'
 
 const low = configSlice(
   { LOW_NAME: z.string().default('low'), LOW_ON: z.enum(['yes', 'no']).default('no') },
@@ -99,7 +100,7 @@ describe('the app’s composition', () => {
   it('is the loader the app hands the kit: kit.config, and the test kit’s through it', async () => {
     const { kit } = await import('@/kit')
     expect(kit.config).toBe(loadConfig)
-    const env = { APP_URL: 'http://localhost:3001' }
+    const env = { APP_URL: 'http://localhost:3001' } as unknown as TestEnv
     expect(testHost.config(env)).toBe(loadConfig(env))
   })
 
