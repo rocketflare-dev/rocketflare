@@ -610,7 +610,18 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
 - **One Worker, one app** (D5): `src/worker.ts` exports `{ fetch, queue, scheduled }` plus the
   DO/Workflow classes; `api/index.ts` exports `app` so tests call `app.request(req, env, ctx)`.
 - **Config (D3/D4)**: `loadConfig(env)` validates `Cloudflare.Env` with zod once per isolate.
-  Routes read `c.get('config')`. `APP_ENV` replaces `NODE_ENV`, and `process.env` is banned in `src/`.
+  Routes read `c.get('config')`. Each kit package declares a config SLICE (its keys and its checks
+  across them): kit-core's in `kit-config/core.ts`, kit-ai's, kit-agents' and kit-mcp's in
+  `services/{ai,agents,mcp}/config.ts`. The app's `src/config.ts` composes them with
+  `buildConfig({ slices, units })`, adds its own typed vars in `appConfig`, and validates each
+  plugin's and domain's `config` shape beside them (untyped: a unit reads its keys with its own
+  shape). The type is inferred per slice and intersected, so `AppConfig` keeps every key's type and
+  has no index signature; the app registers it (`src/env.ts`) and kit code imports `AppConfig` from
+  `kit-config/registry.ts`, never `src/config.ts`. Where nothing carries a config yet (the config
+  and request-logger middleware, the tool gate's stub context) kit code is handed the loader,
+  `kit.config`. A key declared by two slices stops the app at load (`ConfigSliceCollisionError`).
+  Known gap: a package function still takes the whole `AppConfig`; narrowing each to its slice
+  type (`CoreConfig`, `AiConfig`, `AgentsConfig`, `McpConfig`) is still to do. `APP_ENV` replaces `NODE_ENV`, and `process.env` is banned in `src/`.
 - **Middleware order is deliberate** (error envelope → logger → config → security headers → body
   limit → CORS → CSRF → DB → tracing → mounts). Auth is per mount. The ASSETS catch-all 404s every
   API prefix, so a missing route never returns `index.html`. Order and exceptions:

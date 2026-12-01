@@ -20,8 +20,9 @@
  * link on delivery, so the person's own click on the confirm page is what posts the token back.
  */
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
-import { type AppConfig, isOidcOnly } from '../../config'
 import type { Database } from '../../db/client'
+import { isOidcOnly } from '../../kit-config/core'
+import type { AppConfig } from '../../kit-config/registry'
 import type { RateLimiter } from '../../platform/types'
 import { assertSameOrigin } from '../middleware/csrf'
 import { admitUser } from '../services/auth'

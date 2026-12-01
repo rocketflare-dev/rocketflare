@@ -200,7 +200,7 @@ first and lives in the shared package, so the API, the UI and the CLI parse one 
 | job types | `CORE_JOB_VARIANTS` (`shared/src/jobs.ts`) | `SharedPlugin.jobs` |
 | CASL subject | `CORE_SUBJECTS` (`shared/src/permissions.ts`) | `SharedPlugin.subjects` + `ServerPlugin.grants` |
 | feature flag | `CORE_FEATURES` / `CORE_FEATURE_FLAGS` (`shared/src/features.ts`) | `SharedPlugin.features` |
-| `[vars]` | `apps/web/src/config.ts` | `SharedPlugin.config` (a zod raw shape) |
+| `[vars]` | each package's slice (`kit-config/core.ts`, `services/{ai,agents,mcp}/config.ts`), composed in `apps/web/src/config.ts`; the app's own in its `appConfig` there | `SharedPlugin.config` (a zod raw shape) |
 | realtime roots | `REALTIME_INVALIDATIONS` (`shared/src/realtime.ts`) | `SharedPlugin.realtimeRoots` (what `access.changed` invalidates) |
 | table | `apps/web/src/db/schema/<feature>.ts` + the barrel | `<id>/db/schema/*` + one `export *` in `plugins/schema.ts` |
 | route | `api/routes/<feature>.ts` + the mount table | `ServerPlugin.mounts` (+ `apiPrefixes` for a prefix outside `/api`) |

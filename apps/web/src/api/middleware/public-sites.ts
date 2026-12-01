@@ -24,7 +24,7 @@
  */
 import type { Hono, MiddlewareHandler, ExecutionContext as RequestExecution } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import type { AppConfig } from '../../config'
+import type { AppConfig } from '../../kit-config/registry'
 import { readPublicSiteSwitch } from '../services/public-site-switch'
 import type { AppContext, AppEnv, AppVariables } from '../types'
 import { createRouter } from '../utils/routes/router'

@@ -83,7 +83,13 @@ const logger = createLogger({ level: 'silent' })
 /** The plugin's ACS, on the kit's own middleware: the "assertion" is the query string. */
 const idp = createRouter()
 idp.onError(errorHandler)
-idp.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
+idp.use(
+  '*',
+  requestIdMiddleware,
+  requestLogger(loadConfig),
+  configMiddleware(loadConfig),
+  testDatabaseMiddleware
+)
 idp.get('/acs', c => {
   const q = c.req.query()
   return identityFor(c, PLUGIN).signIn({

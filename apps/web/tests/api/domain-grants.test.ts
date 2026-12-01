@@ -88,7 +88,13 @@ const cfg = loadConfig(env)
  * handler calling A's public function with its own ctx: A's rule is `ctx.can` on A's subject.
  */
 const probe = new Hono<AppEnv>()
-probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
+probe.use(
+  '*',
+  requestIdMiddleware,
+  requestLogger(loadConfig),
+  configMiddleware(loadConfig),
+  testDatabaseMiddleware
+)
 probe.use('*', testUnitsMiddleware, testContractsMiddleware)
 probe.use('/core/*', authMiddleware)
 probe.use('/a/*', authMiddleware, unitMiddleware(A))

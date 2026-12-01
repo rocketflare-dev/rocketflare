@@ -5,7 +5,7 @@
  * base64 32-byte value or any ≥32-char string (SHA-256-derived), so `openssl rand -hex 32` works.
  * Web Crypto only.
  */
-import type { AppConfig } from '../../config'
+import type { AppConfig } from '../../kit-config/registry'
 import { ServiceUnavailableError } from '../utils/core/errors'
 
 const IV_LENGTH = 12

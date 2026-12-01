@@ -11,8 +11,8 @@
  * `--provider fireworks|gemini` puts the target on a tenant `ai_configs` row instead
  * (`providers.ts`); `--judge-provider` does the same for the judge.
  */
-import { loadConfig } from '@/config'
 import type { ModelRuntime } from '@/platform/types'
+import { testApp } from '../../web/tests/helpers/test-app'
 import { createTestEnv, type TestEnv, withWorkersAi } from '../../web/tests/mocks/bindings'
 import { evalProvider, evalReranker } from './providers'
 
@@ -105,6 +105,7 @@ export function workersAiRestBinding(): ModelRuntime {
   return { run }
 }
 
+/** The app's config over an eval env: its own loader (`kit.config`), handed in by the setup file. */
 export function evalConfig(env: TestEnv = evalWorkerEnv()) {
-  return loadConfig(env)
+  return testApp().kit.config(env)
 }

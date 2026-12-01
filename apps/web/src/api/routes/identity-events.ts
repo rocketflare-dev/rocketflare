@@ -16,7 +16,7 @@
  * failure answers 5xx and the issuer retries it.
  */
 import { identityEventEnvelopeSchema, identityEventSchema } from '@rocketflare/shared/idp'
-import { isIdpManaged } from '../../config'
+import { isIdpManaged } from '../../kit-config/core'
 import { verifyStandardWebhook, webhookHeaders } from '../auth/standard-webhooks'
 import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'

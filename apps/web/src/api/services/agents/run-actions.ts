@@ -21,8 +21,8 @@ import type {
   RunSubject,
 } from '@rocketflare/shared/kit/agents'
 import { isRunActive } from '@rocketflare/shared/kit/agents'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { CoreUnit } from '../../units'
 import { assertCan, requireUuid } from '../../utils/core/ability'
 import { BadRequestError, ConflictError, NotFoundError } from '../../utils/core/errors'

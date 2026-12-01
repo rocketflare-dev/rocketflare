@@ -14,9 +14,10 @@ import type {
   UserPreferences,
 } from '@rocketflare/shared/user-settings'
 import { and, eq } from 'drizzle-orm'
-import { type AppConfig, isIdpManaged } from '../../config'
 import type { Database } from '../../db/client'
 import { tenantSettings, tenants, tenantUserSettings } from '../../db/schema/pkg/core'
+import { isIdpManaged } from '../../kit-config/core'
+import type { AppConfig } from '../../kit-config/registry'
 import type { AuthContext } from '../types'
 import { ConflictError, ForbiddenError, NotFoundError } from '../utils/core/errors'
 import { enqueueJob, requireJobsQueue, type ValidatedJobs } from './jobs'

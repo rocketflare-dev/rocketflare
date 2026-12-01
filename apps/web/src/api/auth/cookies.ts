@@ -19,7 +19,7 @@
  */
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import type { CookieOptions } from 'hono/utils/cookie'
-import type { AppConfig } from '../../config'
+import type { AppConfig } from '../../kit-config/registry'
 import type { AppContext } from '../types'
 
 /** The login cookie. `middleware/csrf.ts` re-exports this so the CSRF check names the same cookie. */

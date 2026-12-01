@@ -51,7 +51,6 @@ import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import {
   chunks,
@@ -61,6 +60,7 @@ import {
   knowledgeFacts,
 } from '../../../db/schema/pkg/ai'
 import { tenants } from '../../../db/schema/pkg/core'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'

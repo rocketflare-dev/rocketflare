@@ -25,9 +25,9 @@ import {
   type KnowledgeUsageFeature,
 } from '@rocketflare/shared/ai/usage'
 import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { aiUsage } from '../../../db/schema/pkg/ai'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { AuthContext } from '../../types'
 import { assertCan } from '../../utils/core/ability'
 import { BadRequestError } from '../../utils/core/errors'

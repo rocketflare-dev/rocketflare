@@ -15,11 +15,14 @@ import {
 import type { ToolSourceUnit } from '../../src/api/services/ai/tools/context'
 import { readToolEgress, stubToolContext } from '../../src/api/services/ai/tools/egress'
 import { installedToolUnits } from '../../src/api/services/ai/tools/tool-units'
+import type { ConfigLoader } from '../../src/platform/host'
 
-/** What the report reads from the app: its units, its contracts and its agents. */
+/** What the report reads from the app: its units, its contracts, its config loader and its agents. */
 export interface ToolEgressApp {
   readonly units: readonly (ToolSourceUnit & InventorySourceUnit)[]
   readonly contracts: KitContracts
+  /** The app's config loader (`kit.config`): it validates the stub context's env. */
+  readonly config: ConfigLoader
   readonly agents: AgentDirectory
 }
 
@@ -27,11 +30,16 @@ export interface ToolEgressApp {
 export async function toolEgressReport(app: ToolEgressApp) {
   const report = await readToolEgress(
     installedToolUnits(app.units),
-    stubToolContext(app.units, app.contracts)
+    stubToolContext(app.units, app.contracts, app.config)
   )
   // The trifecta and each agent's `maxAutonomy`, over the same values (`inventory.ts`).
   const governance = governanceFindings(
-    await buildInventory({ agents: app.agents, units: app.units, contracts: app.contracts })
+    await buildInventory({
+      agents: app.agents,
+      units: app.units,
+      contracts: app.contracts,
+      loadConfig: app.config,
+    })
   )
   return { ...report, governance }
 }
