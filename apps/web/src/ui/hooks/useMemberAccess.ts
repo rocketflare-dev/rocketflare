@@ -1,0 +1,63 @@
+/**
+ * The member rules (`lib/member-access.ts`) bound to the signed-in person: what People, Invite and
+ * General may offer. One place decides; a screen asks.
+ */
+import type { Member, TenantRole } from '@rocketflare/shared/tenants'
+import { useMemo } from 'react'
+import { useAuth } from '@/ui/hooks/useAuth'
+import { usePermissions } from '@/ui/hooks/usePermissions'
+import {
+  assignableRolesFor,
+  canDeleteTenant,
+  canEditTenantSlug,
+  canManageOwners,
+  canRemoveMember,
+  type MemberActor,
+  memberRoleLocked,
+} from '@/ui/lib/member-access'
+
+type Row = Pick<Member, 'userId' | 'role' | 'source'>
+
+export interface MemberAccess {
+  actor: MemberActor
+  /** `manage TenantMember`: change roles, remove, invite. */
+  canManageMembers: boolean
+  /** `manage Group`: edit a member's groups. */
+  canManageGroups: boolean
+  /** Touch owner rows and give the owner role. */
+  canManageOwners: boolean
+  /** The roles this person may give. */
+  assignableRoles: TenantRole[]
+  roleLocked: (m: Row) => boolean
+  canRemove: (m: Row) => boolean
+  /** The organisation's slug is editable. */
+  canEditSlug: boolean
+  /** The organisation may be deleted from here. */
+  canDeleteTenant: boolean
+}
+
+export function useMemberAccess(): MemberAccess {
+  const { user, tenant, isGlobalAdmin, tenancyMode } = useAuth()
+  const { can } = usePermissions()
+  const canManageMembers = can('manage', 'TenantMember')
+  const canManageGroups = can('manage', 'Group')
+  return useMemo(() => {
+    const actor: MemberActor = {
+      userId: user?.id ?? null,
+      tenantRole: tenant?.role ?? null,
+      isGlobalAdmin,
+      canManageMembers,
+    }
+    return {
+      actor,
+      canManageMembers,
+      canManageGroups,
+      canManageOwners: canManageOwners(actor),
+      assignableRoles: assignableRolesFor(actor),
+      roleLocked: m => memberRoleLocked(actor, m),
+      canRemove: m => canRemoveMember(actor, m),
+      canEditSlug: canEditTenantSlug(actor, tenancyMode),
+      canDeleteTenant: canDeleteTenant(actor, tenancyMode),
+    }
+  }, [user?.id, tenant?.role, isGlobalAdmin, canManageMembers, canManageGroups, tenancyMode])
+}

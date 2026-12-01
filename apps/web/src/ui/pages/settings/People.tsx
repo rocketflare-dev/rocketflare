@@ -1,10 +1,9 @@
 /**
  * Settings → People: members (role select, remove) and pending invitations (resend, revoke),
  * plus the invite modal (one address, or a bulk paste). Who may do what:
- *   - `manage TenantMember` (admin+) → change roles, remove, invite
- *   - explicit `role === 'owner'` (or global admin) → touch owner rows / assign owner
- *   - `support` rows are read-only (not an assignable role)
- *   - `idp` rows (`source`, IdP-managed tenancy) are read-only: the identity provider owns them
+ * `useMemberAccess()` (the rules: `lib/member-access.ts`): `manage TenantMember` changes roles,
+ * removes and invites; owner rows and the owner role need an owner or a global admin; `support`
+ * and IdP-managed rows are read-only.
  * Invitation "copy link" appears only when the server includes a `token` on the row.
  * Groups come back on the member row itself — one query for the page, never one per group —
  * and "Edit groups" opens `MemberGroupsModal` for `manage Group`.
@@ -16,12 +15,7 @@ import {
   UserGroupIcon,
   UserPlusIcon,
 } from '@heroicons/react/24/outline'
-import {
-  type Member,
-  roleLabel,
-  type TenantRole,
-  tenantRoleSchema,
-} from '@rocketflare/shared/tenants'
+import { type Member, roleLabel, type TenantRole } from '@rocketflare/shared/tenants'
 import { useEffect, useState } from 'react'
 import { RoleBadge } from '@/ui/components/RoleBadge'
 import {
@@ -33,13 +27,12 @@ import {
 } from '@/ui/components/shared'
 import { useAuth } from '@/ui/hooks/useAuth'
 import { useInvitations, useResendInvitation, useRevokeInvitation } from '@/ui/hooks/useInvitations'
+import { useMemberAccess } from '@/ui/hooks/useMemberAccess'
 import { useMembers, useRemoveMember, useUpdateMemberRole } from '@/ui/hooks/useMembers'
 import { usePermissions } from '@/ui/hooks/usePermissions'
 import { formatDate, timeAgo } from '@/ui/lib/format'
 import { InviteModal } from './InviteModal'
 import { MemberGroupsModal } from './MemberGroupsModal'
-
-const ASSIGNABLE_ROLES = tenantRoleSchema.options
 
 export default function People() {
   const [inviteOpen, setInviteOpen] = useState(false)
@@ -56,8 +49,7 @@ export default function People() {
 }
 
 function MembersPanel({ onInvite }: { onInvite?: () => void }) {
-  const { user, tenant, isGlobalAdmin } = useAuth()
-  const { can } = usePermissions()
+  const { user, tenant } = useAuth()
   const [page, setPage] = useState(1)
   const { data, isLoading, isFetching } = useMembers({ page })
   const updateRole = useUpdateMemberRole()
@@ -65,25 +57,15 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
   const [removing, setRemoving] = useState<Member | null>(null)
   const [editingGroups, setEditingGroups] = useState<Member | null>(null)
 
-  const canManage = can('manage', 'TenantMember')
   // The Groups column shows for everyone (a badge is not a secret); editing is `manage Group`.
-  const canManageGroups = can('manage', 'Group')
-  const canManageOwners = tenant?.role === 'owner' || isGlobalAdmin
+  const {
+    canManageMembers: canManage,
+    canManageGroups,
+    assignableRoles,
+    roleLocked,
+    canRemove,
+  } = useMemberAccess()
   const members = data?.items ?? []
-
-  const roleLocked = (m: Member) =>
-    !canManage ||
-    m.userId === user?.id ||
-    (m.role === 'owner' && !canManageOwners) ||
-    m.source === 'idp' ||
-    !(ASSIGNABLE_ROLES as readonly string[]).includes(m.role)
-
-  const canRemove = (m: Member) =>
-    canManage &&
-    m.userId !== user?.id &&
-    m.role !== 'owner' &&
-    m.role !== 'support' &&
-    m.source !== 'idp'
 
   return (
     <SectionPanel
@@ -160,7 +142,7 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
                           })
                         }
                       >
-                        {ASSIGNABLE_ROLES.filter(r => r !== 'owner' || canManageOwners).map(r => (
+                        {assignableRoles.map(r => (
                           <option key={r} value={r}>
                             {roleLabel(r)}
                           </option>
