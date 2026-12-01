@@ -1202,150 +1202,161 @@ plugin out of an app for reuse is *export*.
 
 ## 22. Progress
 
-Updated 2026-12-01. This section is the handover: read it first when picking the work up.
+Updated 2026-12-01 (evening). This section is the handover: read it first when picking the work
+up. It is rewritten, not appended to, when it goes stale.
 
-**Where the work is.** One local branch, `kit/1.0-phase-a`, in the worktree `~/work/rf-phase-a`,
-cut from `origin/main` after the boundary lint merged (#296). Two reviews shaped the plan and both
-are in this folder: `hybrid-kit-1-0-review.md` (technical blockers, before Phase A) and
-`hybrid-kit-1-0-review-ddd.md` (a domain-driven-design read, 2026-12-01; decisions 21 to 25). Nothing on it is pushed. Each slice
-is built by a sub-agent on its own local branch cut from the integration branch, gated locally
-with `pnpm gate`, and merged in one at a time; the gate is re-run on the integration branch after
-each merge. No per-slice pull requests.
+### Where the work is
 
-**The two measures.** `pnpm kit:boundaries` holds two baselines that may only shrink: imports that
-cross a future package boundary (645 when first measured, 147 now, none of them upward) and reads of a binding off an
-env object in kit code (53 when first measured, 11 now).
+- **One local branch, `kit/1.0-phase-a`, in the worktree `~/work/rf-phase-a`. Nothing on it is
+  pushed.** Each slice is built by a sub-agent (Opus) in its own worktree, on a local branch cut
+  from the integration branch, gated with the full `pnpm gate`, and merged in `--no-ff` one at a
+  time. The gate is re-run on the integration branch after a merge unless the merged tree is the
+  one the agent gated. No per-slice pull requests.
+- **`main` is the 0.51 line.** Released from it today: 0.51.3 (two first-deploy fixes) and 0.51.4
+  (three upgrader fixes). Both are merged back into the integration branch.
+- **Documents in this folder:** this plan; `hybrid-kit-1-0-step-5.md` (the platform and units
+  design, with an "as built" note per slice; its older notes say `host.ts` for what is now
+  `kit.ts`); `hybrid-kit-1-0-roles.md` (step 12's design); the two reviews,
+  `hybrid-kit-1-0-review.md` and `hybrid-kit-1-0-review-ddd.md`.
+- **Kit-only guidance** an agent loads in this repository: `.claude/rules/kit-maintainer.md`.
+- **Throwaway branches kept as evidence, never merged:** `spike/shared-inversion`,
+  `spike/tooling`, `spike/members-vertical` (and `-diverge`, `-two-reacts`), each in its agent
+  worktree; `kit/roles-design` holds the roles prototype.
 
-### Done on the integration branch
+### The measures
 
-| Step (§18) | What |
+`pnpm kit:boundaries` holds three baselines that may only shrink.
+
+| Baseline | First measured | Now |
+|---|---|---|
+| Imports that cross a future package boundary | 645 | 147, none of them upward |
+| Reads of a binding off an env object in kit code | 53 | 11 |
+| Imports that go the wrong way between contexts inside `kit-ai` | 5 | 5 |
+
+### Phase A, step by step (§18)
+
+| Step | State |
 |---|---|
-| Spikes | Both passed (§18). |
-| 2 | The boundary lint, twelve packages, the binding-read ratchet. |
-| 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests, AI usage, traces, evals, feedback, prompts, agent models, budget overrides, knowledge facts, MCP settings and connections, chat conversations (the stream itself stays in the route: it is transport, shared with the AG-UI endpoint), the audit export and autonomy limits. Every route is thin; thin pages (§8.2) have not started. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
-| 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
-| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `kit.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `kit.database`, the close-after-deferred rule), S9a (kit units; job, cron and email dispatch over `kit.units`), S9b (grants, features, home and upload targets over `kit.units`), S9c (hooks and event subscribers over `kit.units`), S10 (agents registry split), S11 (tools, the tool loop and the budget engine under AI; admission required by the loop), S12 in part (plugin contexts carry the platform; the plugin API barrel is a shell file; slot types moved down; the kill switch and the email type are left), S13 in part (the agents, MCP and AI schema slices; 45 importers left for core, sdk, testkit, evals and tools), S14 (the `ai_usage` key as a SQL supplement). |
-| 10 | The Launch contract removed. |
-| Fixes from #290 | The seven listed in §16. The two first-deploy fixes also go to `main` as 0.51.3. |
-| Fixes found on the way | Domain UI Tailwind and hot reload (#295, on `main`); the db-roles deadlock; the suspended-tenant session wedge; logout of a blocked user; base test time limits raised to 20 s. |
+| Spikes 1 to 4 | Done. Results in §18: spike 3 (members end to end) and spike 4 (the busiest copy) each changed the plan. |
+| 1 Decision record | Not written. Settle "example" and "surface" first (open question 6a). |
+| 2 Boundary lint | Done: twelve packages, the binding-read ratchet, context groups inside `kit-ai`. |
+| 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). **Thin pages (§8.2) have not started.** |
+| 4 Shared inversion | Done. |
+| 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13 in part. **In flight: S9d, the rest of S13. Left: S15, S16.** |
+| 6 Database typing, config builder, runtime names | Not started; `KitDatabase` is attempted inside the S13 slice in flight. |
+| 7 UI assembly and the CSS split | Not started. |
+| 8 Ledger, deprecation rule, the actor rule | Not started. |
+| 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
+| 10 Launch contract | Removed. |
+| 11 Plugin preparation in both plugin repositories | Not started. |
+| 12 Roles as app data | Designed and agreed (decision 27). Not started; placed after step 5 and the guard widening, before step 8. |
+
+Also done on the branch: the seven fixes from #290 (§16); the three temporary extension points of
+decision 26 that needed no design (a run subject, `ctx.nudge`, the run-settled event with
+follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 ### In flight
 
 | Slice | Local branch |
 |---|---|
-| S9d, the remaining units-list readers and the two temporary doors | `kit/s9d-units-readers` |
-| S13, the rest: core, sdk, testkit, evals and tools importers; `files` to core | `kit/s13-schema-core` |
+| S9d: the last readers of the units list; delete `installedUnits()` and `units/plugin-doors.ts`; announce a run settled outside a Workflow step; fix four of the five `kit-ai` context crossings | `kit/s9d-units-readers` |
+| S13, the rest: core, sdk, testkit, evals and tools importers onto their schema slices; `files` to core; the client takes the schema and `KitDatabase` (its own commit, may be dropped) | `kit/s13-schema-core` |
+
+When each reports: merge `--no-ff`, run `pnpm kit:boundaries` and
+`node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
+gated, update this section, remove its worktree and branches.
 
 ### Next, in order
 
-0. From the second review: the composition file is `src/kit.ts` (decision 25; it was `host.ts`,
-   and the step 5 as-built notes still use that name). Spikes 3 and 4 are done (§18): spike 3 puts "widen every guard to `packages/kit-*`" first in steps 6 to 8.
-   Decision 26 takes four extension points into 1.0: the run subject, `ctx.nudge` and the
-   run-settled event with follow-ups are built and merged (one gap to close before 1.0: a run
-   settled outside a Workflow step, on read, by the sweeper or by an expired park, announces
-   nothing, so no follow-up starts after it); narrowing a built-in role and extensible roles are designed and agreed
-   (decision 27) and are Phase A step 12, to be built at its place in the order, not now.
-   For spike 4: its seams table is new scope to agree, and its kit bugs go to the 0.51
-   line. The context groups inside `kit-ai` (decision 24) are in the lint: spend, inference,
-   knowledge, conversation, with a third baseline of 5 imports that go the wrong way. The four
-   contexts are real: no knowledge file imports conversation, and inference reaches knowledge in
-   three places, one of which (re-embed when the embeddings model changes) should be an event.
-1. Step 5: S9d the remaining units-list readers (and the `installedUnits()` door S9b left), S11 the ai/agents boundary, S12 the
-   plugin facade, S13 the schema barrel, S14 the `ai_usage` foreign key, S15 testkit and tools,
-   S16 cleanup. S3–S8 share `kit.ts` and `platform/types.ts`: at most two at a time, on disjoint
-   call sites.
-2. Step 3, the rest: the remaining AI routes (`ai-agent-models`, `ai-prompts`, `ai-usage`,
-   `knowledge`, `evals`, `feedback`, `traces`, `chat`), `budget-overrides`, the two MCP settings
-   routes, and thin pages (§8.2), which have not started.
-3. Steps 6 to 9 and 11 (§18): database typing and runtime names, UI assembly and the CSS split,
-   the ledger, the guidance split, plugin preparation. Step 1, the decision record, is not written.
+1. **Finish step 5.**
+   - **S15, testkit, evals and tooling:** binding fakes move to the Cloudflare testing entry; the
+     replay and seed entries split; rename the testkit's `dispatchScheduled` (six plugins call
+     it; keep a deprecated alias); a helper that builds an agent context, so plugin tests stop
+     hand-writing literals before `platform` becomes required; package database tests need the
+     testkit below them or stay in the shell: decide here.
+   - **S16, cleanup:** the public-site kill switch off `RATE_LIMIT_KV`; the sdk `EmailHandler`
+     type; the Workflow step and plugin `workflowCtx` open their database through `kit.database`;
+     delete the deprecated `AppBindings` alias; the binding-read baseline to zero outside test
+     fakes; drop the SPLIT entries; chat stats and MCP consent stop taking `env` if plugin tools
+     can.
+2. **Widen every guard to `packages/kit-*`** and ban the app alias in packages (spike 3): the
+   boundary lint's scope, the source scans in `tests/config`, the design lint, the manifest,
+   `shared-imports`, the schema slices, the plugin-surface parser; each package's own typecheck
+   as a gate step. Nothing moves into a package before this.
+3. **Thin pages (§8.2)**, then steps 6 and 7.
+4. **Step 12, roles as app data**, in its build order (§18).
+5. **Step 8**, the ledger and the actor rule (265 exported service functions fail it today; an
+   upper bound). Then steps 9, 1 and 11.
+6. **Before the branch merges:** cut a `0.51` maintenance branch from the last 0.51 tag (after
+   the merge, `main` can no longer cut a 0.51 release); run the CI-only jobs on the branch;
+   settle how the step 5 porting notes are marked.
+7. **Phase B** (§18): the codemod move, `kit:verify`, copy-out, patch and eject, the new
+   upgrader, plugins restructured into engine and screens, `/rf-replant`, release 1.0.
 
 ### Working rules learned
 
-- Every slice named in the #290 table (§16) carries that row as an acceptance check.
-- A platform slice must do a real local run under plain Node (`pnpm seed`) and under wrangler dev:
-  vitest aliases `cloudflare:workers`, so an import mistake passes every test.
-- A refactor of access-control code proves its new tests with mutations and reports the table.
+- A platform slice does a real local run under plain Node (`pnpm seed`) and under wrangler dev
+  (`node scripts/wrangler-dev.mjs --port <free>`, `DEV_WORKERS_AI=off`, its own
+  `pgvector/pgvector:pg17` container). The test runner aliases `cloudflare:workers`, so an import
+  mistake passes every test. Never ports 3000 or 3001, never the shared test database.
+- **A slice may not say "plugins are unaffected" from a search for callers.** It installs
+  published plugins from their tags into a scratch clone, unmodified, and runs `plugin check`,
+  typecheck and their tests. S6 and S11 each broke one that way.
+- A change to access-control or once-only code proves its tests with mutations and reports the
+  table. A refactor pins today's behaviour with tests written against the base first.
 - Import a type by name; never derive it with `Parameters<typeof fn>` to keep it out of the lint.
-- Two slices that change the same functions conflict. The later one goes back to its author to
-  merge the integration branch in and re-run the gate.
+- Never hand-merge a baseline: resolve the source, run `--update`, check no line is new to both
+  parents.
+- Two slices that change the same functions conflict. Tell the later one which files overlap and
+  have it merge the integration branch in before its final gate.
+- Text about kit-only tooling goes in kit-only files (`tests/kit-only/kit-only-mentions.test.ts`).
+- A test waits on the event itself, never on a time budget. Three were fixed today.
+- `.claude/rules/testing.md` is about 100 characters under the 40,000-character agent-docs cap.
+- Every slice named in the #290 table (§16) carries that row as an acceptance check.
+
+### Decided today, beyond the numbered decisions
+
+- The tool-loop admission fix is not backported to 0.51; it ships with 1.0.
+- The thirteen kit bugs ship in 1.0.0; there is no 0.51.5 for them.
+- `DEV_COOKIE_SCOPE` (`port` by default, `host` in the test environment) is accepted.
+- The two in-operation hooks (`onTenantSuspended`, `onMembershipEnded`) are for kit units only.
 
 ### Open
 
-- **Phase A text must not reach copies.** 0.51.3 was cut from `main` and carried the boundary
-  lint's prose in `CLAUDE.md` and CONCEPTS §13 into copies, where it rejected: a kit-only tool
-  described in files every copy receives. Two consequences. Text about kit-only tooling lives in
-  kit-only files, with a test: `CONTRIBUTING.md`, and `.claude/rules/kit-maintainer.md`, which is
-  kit-only and always loaded. Released as 0.51.4 with two more upgrader fixes from the same
-  upgrades (`--continue` restoring removed example surfaces; `--apply` writing the version stamp
-  early, so `--continue` is now always the last step). And once this branch merges, `main` can no longer cut a 0.51 release: the first
-  step of that merge is a `0.51` maintenance branch from the last 0.51 tag, and every later 0.51
-  fix is cut from it (§18 says copies stay on one; it does not exist yet).
-
-- The integration branch has not been through the "Gate on a renamed copy" or "CI plugins" jobs,
-  which run only in CI. Pushing it with one draft pull request would run them; not yet agreed.
-- S12 installed nine published plugins, unmodified, from their tags. Seven pass. Two do not,
-  and neither failure is S12's: the sites page builder fails with `ToolLoopNotAdmittedError`
-  (S11 reported the plugin tool loop passed its own admission; for this plugin it does not), and
-  a web-knowledge test fails typecheck on `AgentToolContext.platform` (required since S6). Both
-  are fixed kit-side and all seven re-tested plugins pass unmodified. Production was never
-  broken: a run the runtime starts was always admitted; only a context a plugin's test builds by
-  hand was refused. Such a context is now judged for real by the plugin facade (the run's agent
-  limit if it names a run, else the organisation's strictest limit) and never admitted
-  unchecked. The published tool-context type takes `platform` as optional and deprecated until
-  1.0. Before 1.0 makes it required, the testkit needs a helper that builds an agent context. Lesson: a slice that says "plugins are unaffected"
-  must install them and run their tests, not grep for callers.
-- Left by S12: the public-site kill switch still reads `RATE_LIMIT_KV` (S16); the sdk
-  `EmailHandler` still names Cloudflare's message type; chat stats and MCP consent keep `env`,
-  because plugin tools receive it; there is no `sdk.ts`: `plugins/api/index.ts` keeps an explicit,
-  ordered re-export list, because `export *` hid the SDK from a plugin evaluated inside the
-  barrel cycle; a context a plugin builds by hand gets the app's platform at run time.
-- Left by S4: plugin upload targets still carry `R2Bucket` (S12). (The upload prune cron reads its
-  buckets from the tick's platform since S8.)
-- Left by S8: the Workflow step and the plugin `workflowCtx` still open their database from `env`
-  (S7, S12); plugin cron and email contexts do not read `TaskContext.platform` yet (S12); cron and
-  email dispatch still read module-level unit lists (S9a).
-- The step 5 porting notes say `breaking: false`, yet a copy that calls a changed service with
-  `env` would not compile. Copies take none of Phase A (they replant), so the notes are input to
-  `/rf-replant`, not to `kit:upgrade`; settle their final form before Phase B.
-- Left by S7: the Workflow still opens its database per step from `env`, not through
-  `kit.database` (a small follow-up, with S16); `agent-run.ts` stays where it is because it is the
-  anchor of the `feature-agents` surface, and moves in Phase B with the manifest; `runAgentRun`
-  still defaults `agents` to the app registry (S9).
-- S7 found that current wrangler dev KEEPS a parked Workflow instance across a restart; the rule
-  in `.claude/rules/cloudflare.md` and `SETUP.md` §2.5 says it loses them. Re-check on a second
-  machine, then correct both.
-- Left by S9a: the governance filters (`kind !== 'kit'`) are not written, because every site
-  that would need one still reads `serverUnits`, which holds no kit unit; S9d adds each as it
-  moves the site. `kit.ts` still imports `serverUnits`; `api/index.ts` and `API_PREFIXES` still
-  read it at import. The nightly upload prune now runs fourth, not seventh (accepted).
-- Left by S11: chat stats and the MCP consent screen still take `env`, because plugin tools
-  receive it (S12); `ai/tools/index.ts` reads the unit list itself and is a SPLIT entry (S9d);
-  replay runs with a no-op admission, as its journal did; the tools left the `feature-agents`
-  surface and are core now. The 23 upward edges left: S12 ten, S9b seven, S9c five, S14 one.
-- Before 1.0 an agent could build its own tool loop without the journal and run an egress tool
-  unchecked. S11 closes it here. Decided 2026-12-01: no backport to the 0.51 line; it ships
-  with 1.0 (it stops such a loop compiling, so it is breaking for an app that has one).
-- Left by S9b: paths with no unit list yet (the run requester, `unitPlacement`, tenant and
-  platform features, the testkit request context) read the old list through `installedUnits()`.
-  That equals `kit.units` only while no kit unit declares grants or deployment features; a test
-  covers grants, nothing covers deployment features. S9d threads the list and deletes the door.
-- Left by S13/S14: `files` is still in the AI slice and inline in `relations.ts` (the core part
-  moves it); a SQL supplement is pasted into the generated migration by hand, and a copy that
-  applies the generated `DROP` unedited loses the key silently, so the Phase B upgrader must
-  apply supplements itself; composing relations wrongly fails typecheck only, never at run time.
-- Left by S9c: plugin `emit` and identity calls reach `kit.units` through
-  `units/plugin-doors.ts` until plugin contexts carry the units (S12, or S9d after it). The two
-  in-operation hooks (`onTenantSuspended`, `onMembershipEnded`) are for kit units only; a plugin
-  cannot declare one. An app's own event handlers change subscriber id from `app:<name>` to
-  `handler:<domain>:<name>`, and a delivery queued under the old id at deploy time is acked, not
-  run: `/rf-replant` must say so.
-- Left by the last route slice: the prompt-visibility rule is proved only by a test in the
-  example-sales domain, which a copy deletes, so it needs a kit-owned test; malformed or absent
-  ids on knowledge actions answer 404 to every role, where a member would otherwise get 403.
-- Gaps recorded and left: the domain-grant audit writer is passed in by the route (goes with S9);
-  the public-site kill switch still reads `RATE_LIMIT_KV` directly (goes with S12); `.claude/rules/testing.md`
-  is 96 characters under the agent-docs size cap, so the next addition must trim it; a support
-  admin can enter a suspended tenant; a plain member cannot leave an organisation; an admin can
-  revoke but not resend a pending owner invitation; revoking a revoked key re-stamps it.
-
+- **Not yet agreed:** pushing the integration branch with one draft pull request so the
+  "Gate on a renamed copy" and "CI plugins" jobs run. Nothing is pushed without the owner's say.
+- **Unexplained:** one kit-only test failed once during the rename slice and passed on the rerun
+  and both gates; nobody captured which. Watch for it.
+- **To re-check, then correct:** S7 saw wrangler dev keep a parked Workflow instance across a
+  restart; `.claude/rules/cloudflare.md` and `SETUP.md` §2.5 say it loses them.
+- **Unverified against the real service:** the Neon organisation-key and `org_id` fixes; the
+  Resend record names; two Workers AI error codes; the toast-over-modal and phone-title fixes in
+  a browser; a real first deploy with the SQLite-backed hub.
+- **Porting notes:** the step 5 notes say `breaking: false`, yet a copy calling a changed service
+  with `env` would not compile, and the Workflow factory now needs a host with `units`. Copies
+  take none of Phase A (they replant), so these notes are input to `/rf-replant`; settle their
+  form before Phase B.
+- **For the Phase B upgrader and `/rf-replant`:**
+  - a SQL supplement is pasted into a generated migration by hand today, and a copy that applies
+    the generated `DROP` unedited loses the key silently: the upgrader applies supplements;
+  - a copy that predates domains has its own code inside kit folders: a "move the app into a
+    domain" step, deciding by provenance and never by path;
+  - an app's event handlers change subscriber id from `app:<name>` to `handler:<domain>:<name>`,
+    and a delivery queued under the old id is acked, not run;
+  - check agent keys against the registry before `db:generate` (§16);
+  - the normaliser needs a "matches an older kit release" mode.
+- **Still in the code, each with its slice:** plugin upload targets carry `R2Bucket` beside the
+  neutral store (deprecated, kept for plugins); `agent-run.ts` stays where it is because it is a
+  surface anchor, and moves in Phase B with the manifest; replay runs with a no-op admission;
+  there is no `sdk.ts`, because `export *` hid the SDK from a plugin evaluated inside the barrel
+  cycle; a context a plugin builds by hand gets the app's platform and a real admission
+  judgement at run time.
+- **Business choices still inside blocks (spike 4):** who may read AI readiness; the default
+  model; the default chat prompt; the roster's fields; the security header set; kit cron
+  cadences; brand rendering in the sign-in card and the nav. Step 12 covers the role-shaped
+  ones; the rest need a home before 1.0.
+- **Product gaps found and left:** a support admin can enter a suspended tenant; a plain member
+  cannot leave an organisation; an admin can revoke but not resend a pending owner invitation;
+  revoking a revoked key re-stamps it; malformed ids on knowledge actions answer 404 to every
+  role; the default matrix says a member can read API keys and activity while the services
+  refuse both; nothing in the gate enforces the ban on Node-only APIs.
