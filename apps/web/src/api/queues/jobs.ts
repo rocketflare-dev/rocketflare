@@ -25,7 +25,7 @@ import type {
 } from '@rocketflare/shared/kit/jobs'
 import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
-import { type DatabaseHandle, openDatabase } from '../../db/client'
+import type { DatabaseHandle } from '../../db/client'
 import { documents, tenants } from '../../db/schema'
 import type { JobBatch, JobMessage, Platform } from '../../platform/types'
 import { serverUnits } from '../../units/server'
@@ -78,8 +78,12 @@ export interface JobsConsumerDeps {
   logger: Logger
   /** The batch's platform, shared by every job of the batch. */
   platform: Platform
-  /** Override the per-message DB factory (tests). Defaults to `openDatabase({ ...config, HYPERDRIVE })`. */
-  createDb?: () => DatabaseHandle
+  /**
+   * Opens one message's database handle: the app's `host.database` over the batch's bindings and
+   * config (`platform/cloudflare/queue.ts`), or a test's own handle. Each message's is closed in
+   * the consumer's `finally`, after everything its handler awaited.
+   */
+  createDb: () => DatabaseHandle
 }
 
 /**
@@ -193,11 +197,8 @@ async function afterDropped(db: DatabaseHandle['db'], job: JobEnvelope): Promise
 }
 
 export async function processJobsBatch(batch: JobBatch, deps: JobsConsumerDeps): Promise<void> {
-  const createDb =
-    deps.createDb ?? (() => openDatabase({ ...deps.config, HYPERDRIVE: deps.env.HYPERDRIVE }))
-
   for (const message of batch.messages) {
-    await processMessage(message, deps, createDb)
+    await processMessage(message, deps, deps.createDb)
   }
 }
 

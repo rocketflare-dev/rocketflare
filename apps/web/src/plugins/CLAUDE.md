@@ -150,7 +150,9 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   catch-all; two plugins on one part fail `plugins.test.ts`). The host rejects unclaimed mail and
   turns a throw into a sender retry, never a bounce; the handler (`emailCtx`, no tenant — an
   address is not an organisation) parses MIME, checks the sender, resolves the tenant, stores and
-  enqueues. Routing the address to the Worker is a per-zone Cloudflare step, in no toml.
+  enqueues. Its `message` is Cloudflare's `ForwardableEmailMessage` itself (the plugin API's
+  `EmailHandler`); kit-core dispatches only the neutral `InboundEmail` part. Routing the address to
+  the Worker is a per-zone Cloudflare step, in no toml.
 - **Events (D42) are declared, then emitted after the write.** Declare `events: { '<id>.x.y':
   schema }` in the shared entry AND list the names in `plugin.json` `"events"`; `await ctx.emit(name,
   { payload, idempotencyKey: '<thing>:<id>' })` once the row is stored (a request/run context is

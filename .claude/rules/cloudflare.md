@@ -3,6 +3,7 @@ paths:
   - apps/web/wrangler*.toml
   - apps/web/src/worker.ts
   - apps/web/src/api/scheduled.ts
+  - apps/web/src/host.ts
   - apps/web/src/api/workflows/**
   - apps/web/src/platform/cloudflare/**
   - apps/web/scripts/cf-provision.sh
@@ -135,12 +136,15 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   delaySeconds })` (30 s doubling, 15 min cap; toml `max_retries = 3`, `retry_delay = 60` only for a
   retry without an explicit delay); own DB client per message, closed in `finally`; **no `waitUntil`
   in a consumer**. Plain function so tests call it (`.claude/rules/testing.md`)
-- `scheduled(event, env, ctx)`: `SCHEDULED_TASKS` keyed on `event.cron` (`'0 4 * * *'` →
+- `scheduledHandler(host)` (`src/platform/cloudflare/scheduled.ts`): `invocationOf(host, env, ctx)`
+  (config, platform, `host.database`, a recorded `waitUntil`) → kit-core
+  `dispatchScheduled(inv, controller.cron)`, `SCHEDULED_TASKS` keyed on the cron (`'0 4 * * *'` →
   `pruneExpired` + `pruneAiSpans` (D32 — `ai_spans` past `OBSERVABILITY_SPAN_RETENTION_DAYS`, ONE
   DELETE for every tenant, answered from the `(tenant_id, started_at)` index — never a round trip per tenant); plus every installed plugin's `scheduledTasks` (the analytics plugin's
   `'15 * * * *'` — every registered fact table, per tenant,
   DELETE+INSERT, per-tenant failures collected and logged as a warning); one DB client per run, closed
-  in `waitUntil`; each task try/caught; a new cron string must be added to BOTH tomls and the table
+  after every promise a task handed `ctx.waitUntil` has settled (`closeWhenSettled`); a task gets
+  the tick's `platform`; each task try/caught; a new cron string must be added to BOTH tomls and the table
   (the parity test compares `[triggers].crons`). `wrangler dev` never fires crons on its own — trigger
   them by hand (below). **A plugin declares the EXPRESSION in its `plugin.json` and the TASK through
   `ServerPlugin.scheduledTasks`; the two tomls are the host's.** A task keyed on an expression no
@@ -151,12 +155,14 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   suspends. Pick a fixed minute (`17 * * * *`). `pnpm plugin check` warns on a plugin's; a domain's
   fails `tests/config/units.test.ts`. `plugin upgrade` / `remove` take a cron the plugin stops
   declaring out of both tomls, unless another plugin, an app domain or the kit still declares it
-- `email(message, env, ctx)` (`apps/web/src/api/email.ts`): Cloudflare Email Routing's "Send to a
-  Worker" action. `loadConfig(env)`, then `resolveEmailHandler(message.to, EMAIL_HANDLERS)` — every
+- `emailHandler(host)` (`src/platform/cloudflare/email.ts`) → `dispatchEmail(inv, message)`
+  (`apps/web/src/api/email.ts`, over the neutral `InboundEmail`; the message is passed as it arrived,
+  so a plugin handler typed `ForwardableEmailMessage` keeps `reply`): Cloudflare Email Routing's "Send to a
+  Worker" action. Config from the host, then `resolveEmailHandler(message.to, EMAIL_HANDLERS)` — every
   installed plugin's `emailHandlers`, matched on the recipient's lower-cased local part without its
   `+tag`, `*` as the catch-all. No handler → `message.setReject('Unknown recipient')` (a permanent
   bounce); a handler that throws is logged and RETHROWN (a temporary failure the sender retries).
-  One DB client per message, closed in `waitUntil`. The kit claims no address itself; the routing
+  One DB client per message (`host.database`), closed after the handler's deferred work settles. The kit claims no address itself; the routing
   rule is a per-zone dashboard step (`docs/DEPLOY.md` § Inbound email). Locally:
   `curl -X POST 'http://localhost:3001/cdn-cgi/handler/email?from=a@x.test&to=b@y.test' --data-binary @m.eml`
 - `AgentRunWorkflow` (`apps/web/src/api/workflows/agent-run.ts`): `run(event, step)` → `step.do('claim')` →

@@ -12,12 +12,19 @@
  * message the handler wants bounced is `message.setReject(reason)`.
  */
 
-import type { EmailContext } from '../../api/email'
+import type { EmailHandler as CoreEmailHandler, EmailContext } from '../../api/email'
 import { type BackgroundMethods, backgroundMethods } from './jobs'
 import type { PluginContext } from './types'
 
-export type { EmailContext, EmailHandler } from '../../api/email'
+export type { EmailContext } from '../../api/email'
 export { EMAIL_CATCH_ALL, emailLocalPart, emailSubaddress } from '../../api/email-address'
+
+/**
+ * A `ServerPlugin.emailHandlers` entry. Its `message` is the runtime's own (Cloudflare's
+ * `ForwardableEmailMessage`, handed over as it arrived), so a handler may use every member of it;
+ * the kit's dispatch reads only the neutral `InboundEmail` part.
+ */
+export interface EmailHandler extends CoreEmailHandler<ForwardableEmailMessage> {}
 
 /** One inbound message's context. */
 export interface EmailCtx extends PluginContext, BackgroundMethods {

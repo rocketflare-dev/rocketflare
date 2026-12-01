@@ -653,7 +653,12 @@ path); no per-PR previews.
   `openDatabase(env)` (`db/client.ts`) is the one resolver — URL `PREVIEW_DATABASE_URL ??
   DATABASE_URL` under `neon`, `?? HYPERDRIVE.connectionString ??` in between under `postgres` — and
   the client is built per request / consumer message / step / cron run and closed in `waitUntil` or
-  `finally`. No LISTEN/NOTIFY, advisory lock or PREPARE on the request path under either.
+  `finally`. The entry points open it through the app's `host.database(env, config)`
+  (`src/host.ts` → `cloudflareDatabase`, `src/platform/cloudflare/database.ts`, the one reader of
+  `HYPERDRIVE` outside `db/client.ts`), and a request, cron tick or inbound message closes it only
+  after every promise it deferred has SETTLED (`platform/deferred.ts`, `closeWhenSettled`): a
+  deferred write never runs on a closed handle, which postgres.js 3.x would answer by reconnecting
+  and leaking that connection. No LISTEN/NOTIFY, advisory lock or PREPARE on the request path under either.
   Why two: Hyperdrive caps an account at 25 configs (a fleet of apps cannot each have one) and
   sandboxes have no TCP out, but Hyperdrive is also how a copy reaches a Postgres that is not Neon.
   Detail and the switch: `docs/DEPLOY.md` § Database driver, `docs/NEON-DRIVER.md`.
@@ -787,7 +792,12 @@ path); no per-PR previews.
 - **RLS** ships inert: every tenant table has `tenantIsolation()` (enforced by `rls-coverage`),
   and `TENANT_SCOPE_MODE=enforce` waits on the spike in `docs/RLS.md`.
 
-**Known gaps:** the RLS spike has not been run; no read replicas; the local Neon proxy is a
+**Known gaps:** the RLS spike has not been run; no read replicas; the close-after-deferred rule
+covers what goes through `deferOrAwait` / an invocation's `waitUntil` before the close starts —
+work a streaming body defers after the handler returned, or a direct `c.executionCtx.waitUntil`,
+is not waited for (streams write through `streamDatabase`); the kit pins postgres.js 4, under
+which closing first did not leak locally, so the rule is proved by order (tests) rather than by a
+connection count; the local Neon proxy is a
 community image, mirrored to `ghcr.io/rocketflare-dev` and rebuilt with our start script (pinned by digest) — Neon's official "Neon Local"
 needs a cloud account; `neon` in deployment has no read cache and pays a round trip per query
 (p95 is measured per app when it switches, not gated); the seam's guard catches only the
@@ -837,7 +847,10 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   do. `plugin upgrade` and `plugin remove` take the crons a plugin stops declaring out of both
   tomls, keeping any expression another installed plugin, an app domain's source, or the kit
   (`KIT_CRONS`) still declares — provisioning only ever adds them.
-  `scheduled.ts` looks up the task by expression. `0 4 * * *` prunes; `16 * * * *`
+  `scheduled.ts` looks up the task by expression; the Worker's `scheduled` entry is
+  `scheduledHandler(host)` (`src/platform/cloudflare/scheduled.ts`), which hands kit-core's
+  `dispatchScheduled(inv, cron)` an `Invocation` (config, platform, database opener and a recorded
+  `waitUntil`, `src/platform/host.ts`); a task gets `ctx.platform`, required. `0 4 * * *` prunes; `16 * * * *`
   (hourly, so an idle Neon compute can suspend between sweeps) runs `sweepLostRuns` — up to 100
   active runs untouched for 10 minutes, oldest first, each
   through `sweepRun`: a `queued` row that never got its instance gets one, `queued`/`running`
@@ -858,8 +871,10 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   maps its bindings to one per invocation (`host.platform(env, config)` →
   `cloudflarePlatform`, `src/platform/cloudflare/`). A request reads `platformOf(c)` (set by
   `platformMiddleware`, right after `configMiddleware`); a queue batch gets one from the host that
-  `worker.ts` hands `queueHandler` (`JobContext.platform`, required); the Workflow class builds one
-  per `run()`. `jobs` is the binding itself (`JobsQueue`, `null` without `JOBS_QUEUE`, and every
+  `worker.ts` hands `queueHandler` (`JobContext.platform`, required), a cron tick and an inbound
+  message from `invocationOf(host, env, ctx)` (`TaskContext.platform`, required); the Workflow class
+  builds one per `run()`. The host's third factory, `host.database`, opens each invocation's handle
+  (§4). `jobs` is the binding itself (`JobsQueue`, `null` without `JOBS_QUEUE`, and every
   `enqueueJob` then throws `JobsQueueNotConfiguredError` as before). Realtime is a member too: a `Realtime` is `{ defer, hub }`, `hub` being
   `platform.realtime` (`null` without the `NOTIFICATIONS_HUB` binding, and then every nudge is a
   no-op), and `/ws` hands the upgrade to `hub.accept(request, member)`, which forwards a FRESH
@@ -898,8 +913,9 @@ public-site cache's kill-switch value, `services/public-site-switch.ts`, still r
 `createStepRealtimeFor(env)` / `provisionFor`, the queue behind `ctx.enqueue` in `jobsOf(env)`,
 the store behind `ctx.storage()` in `storageOf(ctx)` outside a request or event, the models
 behind the knowledge and chat helpers in `modelsOf(env)`);
-cron tasks and inbound email get no platform, so the nightly `prunePendingUploads` still looks
-its buckets up on `env` by binding name. A plugin upload target's `confirm` is still handed the
+a cron or email PLUGIN context still builds its members from `env` although its core context now
+carries the platform. The Workflow step and the plugin `workflowCtx` still open their database
+from `env` (`withStepDatabase`, the run-engine change). A plugin upload target's `confirm` is still handed the
 raw `R2Bucket` (`PluginConfirmedUpload.bucket`, the plugin API's type). An agent's `ctx.env.JOBS_QUEUE` (the example agents)
 is still the binding.
 
@@ -3124,8 +3140,11 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `example-feature/api/sso-policy.ts` claims `@sso-required.example.test`, development only.
 - **Inbound email**: `emailHandlers` route Cloudflare Email Routing mail ("Send to a Worker") to
   a plugin by the recipient's LOCAL PART — `receipts` takes `receipts@…` and `receipts+tag@…`, `*`
-  is the catch-all — through the Worker's `email` export (`api/email.ts`). The host validates
-  config, opens one DB client, `setReject`s an address nobody claims and rethrows a handler's
+  is the catch-all — through the Worker's `email` export (`emailHandler(host)`,
+  `src/platform/cloudflare/email.ts`, over `dispatchEmail` in `api/email.ts`, which reads only the
+  neutral `InboundEmail`; a plugin's handler still receives Cloudflare's `ForwardableEmailMessage`
+  itself, `reply` included). The host validates config, opens one DB client (closed after the
+  handler's `waitUntil` work), `setReject`s an address nobody claims and rethrows a handler's
   failure (a temporary failure the sender retries, never a bounce). The handler gets `emailCtx` —
   `CronCtx`'s shape, no tenant: an address is not an organisation — and owns MIME parsing, sender
   checks, tenant resolution and storage; it should store, write a row and enqueue. Routing an

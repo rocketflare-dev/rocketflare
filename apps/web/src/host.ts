@@ -14,6 +14,7 @@
  */
 import { type AppConfig, loadConfig } from './config'
 import type { AppBindings } from './env'
+import { cloudflareDatabase } from './platform/cloudflare/database'
 import { cloudflarePlatform } from './platform/cloudflare/platform'
 import type { EnvHost } from './platform/host'
 
@@ -22,4 +23,6 @@ export const host = {
   config: (env: AppBindings) => loadConfig(env),
   /** The runtime's capabilities for one invocation: this app runs on Cloudflare. */
   platform: (env: AppBindings, config: AppConfig) => cloudflarePlatform(env, config),
+  /** A database handle for one invocation: the driver `DATABASE_DRIVER` picks, over Hyperdrive. */
+  database: (env: AppBindings, config: AppConfig) => cloudflareDatabase(env, config),
 } satisfies EnvHost<AppBindings>

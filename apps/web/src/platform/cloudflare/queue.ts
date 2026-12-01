@@ -1,7 +1,9 @@
 /**
  * The Worker's `queue` entry: `queueHandler(host)` turns Cloudflare's `MessageBatch` into the
  * neutral `JobBatch` and hands it to kit-core's `processJobsBatch`, with the config and platform the
- * app's host builds ONCE for the batch (every job of the batch shares that platform).
+ * app's host builds ONCE for the batch (every job of the batch shares that platform) and the host's
+ * database opener (one handle per message). A queue consumer has no `waitUntil`: every job awaits
+ * its work, so each handle closes after it without the tracker the cron and email entries use.
  *
  * One `queue` export serves every queue bound to the Worker, so it routes on `batch.queue`. The
  * jobs queue is matched by PREFIX (`isJobsQueue`) because the NAME differs per environment
@@ -50,6 +52,7 @@ export function queueHandler<E extends RegisteredBindings>(host: EnvHost<E>) {
         config,
         logger,
         platform: host.platform(env, config),
+        createDb: () => host.database(env, config),
       })
     }
 

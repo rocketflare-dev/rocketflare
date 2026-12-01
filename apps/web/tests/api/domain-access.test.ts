@@ -24,12 +24,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '@/api/middleware/auth'
 import { configMiddleware } from '@/api/middleware/config'
-import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { mountPublicRoutes } from '@/api/middleware/public-mounts'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
 import { unitMayRun } from '@/api/queues/jobs'
-import { dispatchScheduled, type ScheduledTask, UnitTaskUndeclaredError } from '@/api/scheduled'
+import { type ScheduledTask, UnitTaskUndeclaredError } from '@/api/scheduled'
 import { recipientsFor } from '@/api/services/agents/hitl'
 import { buildAgentTools } from '@/api/services/agents/tools'
 import { runUnitToggledHooks } from '@/api/services/domain-settings'
@@ -64,6 +63,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { dispatchScheduled, testDatabaseMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import {
@@ -173,7 +173,7 @@ const aPublicManage = definePublic(A, async (ctx: Pick<RequestCtx, 'db' | 'tenan
  */
 const probe = new Hono<AppEnv>()
 probe.onError(errorHandler)
-probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
 // A's public mount, through the host's own wiring (the stamp `publicCtx` reads).
 mountPublicRoutes(probe, [[`/api/hooks/${A}`, hooks]])
 probe.use('/core/*', authMiddleware)

@@ -176,8 +176,10 @@ predicate**, not SQL injection — the app role can `set_config` itself.
   `db.transaction` opens a WebSocket `Pool` (max 1) that `close()` ends. `NEON_LOCAL_PROXY` (local
   only) routes both through the proxy in front of the compose Postgres
 - `postgres` handle: postgres.js `max: 1`, `prepare: false`, `fetch_types: false` — Hyperdrive is the pool
-- One client per request/invocation, built in `databaseMiddleware` (or at the top of a queue
-  consumer / workflow step / cron task), closed in `waitUntil` or `finally`. Don't carry
+- One client per request/invocation, opened through the app's `host.database` (`databaseMiddleware`,
+  a queue message, a cron tick, an inbound message; a workflow step still opens its own), closed in
+  `finally` — or, where the invocation defers work, through `closeWhenSettled`
+  (`platform/deferred.ts`), after every deferred promise has settled. Don't carry
   pool-budget arithmetic into this repo — it is meaningless here
 - `db.transaction(tx => …)` for multi-table writes (invite accept, tenant create). Keep them short:
   under `neon` each one costs a WebSocket handshake, under `postgres` Hyperdrive cannot reuse a
