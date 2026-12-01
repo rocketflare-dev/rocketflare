@@ -9,7 +9,7 @@
  * the socket is down, and never otherwise.
  */
 import { type HomeSummary, homeSummarySchema } from '@rocketflare/shared/home'
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/ui/lib/api-client'
 import { queryKeys } from '@/ui/lib/query-keys'
 
@@ -41,4 +41,10 @@ export function useHomeSummary() {
     ...homeSummaryQueryOptions(),
     refetchInterval: q => homePollInterval(q.state.data),
   })
+}
+
+/** Re-read every Home area now: after an action taken on Home itself, which has no nudge. */
+export function useRefreshHome(): () => void {
+  const queryClient = useQueryClient()
+  return () => void queryClient.invalidateQueries({ queryKey: queryKeys.home.all })
 }

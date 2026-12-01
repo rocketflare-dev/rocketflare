@@ -29,8 +29,11 @@ All three are `guard read Document` and lazy. Hooks are `hooks/useDocuments.ts`,
   → `useRetryDocument()` → `POST /:id/retry`, then the list is invalidated and polls the `pending`
   row. Errors toast; **success toasts nothing** — the badge changing is the answer.
 - Visibility: both add forms carry an `AccessPicker`, each row a Visibility action (owner or
-  `manage Document`) and an `AccessBadge`. `useShareableGroups()` here is the rule the picker is fed
-  (every group for `manage Group`, `useMyGroups()` otherwise).
+  `manage Document`) and an `AccessBadge`. `hooks/useShareableGroups.ts` is the rule the picker is
+  fed (every group for `manage Group`, `useMyGroups()` otherwise).
+- The page lays out; the two add forms are blocks, `components/documents/IngestTextForm.tsx` and
+  `UploadDocumentForm.tsx`, and Search's pure parts (URL state, request, filter options, hit
+  groups) are `lib/knowledge-search.ts`.
 
 ## To review (`ReviewList.tsx`, `?view=review`, D43)
 
