@@ -1269,5 +1269,5 @@ builder and env-schema config tests):
   tags). `plugin check`: 8 plugins check out (with a note that web-knowledge's tools are read
   statically because its builder reads the database, which the stub context refuses; that code
   path is unchanged by this slice). Typecheck passes; every plugin's own config, api and ui tests
-  pass (connectors has no config tests, inbox no ui tests; sites 8 skipped, as on the base); the
+  pass (connectors has no config tests, inbox no ui tests; sites skips 8 of its own config tests); the
   driver suite passes (20). Not run there: the whole web suite with them installed.
