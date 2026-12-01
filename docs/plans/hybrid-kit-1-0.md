@@ -1313,6 +1313,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Step 7 U4: `RunAgentModal` as a block, the forms registry a prop (`hybrid-kit-1-0-step-7.md` §2) | `kit/s7-u4-run-agent-modal` |
 | Step 7 U5: the CSS split, emitted CSS byte-identical (`hybrid-kit-1-0-step-7.md` §3) | `kit/s7-u5-css-split` |
 | Step 6 S4: CLI contracts (`hybrid-kit-1-0-step-6.md` §8) | `kit/s6-4-cli-contracts` |
+| Step 7 U1: the UI assembly, without query keys, brand or contracts (`hybrid-kit-1-0-step-7.md` §1) | `kit/s7-u1-assembly` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
