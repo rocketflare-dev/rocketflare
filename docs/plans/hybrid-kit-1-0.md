@@ -1013,7 +1013,7 @@ with `pnpm gate`, and merged in one at a time; the gate is re-run on the integra
 each merge. No per-slice pull requests.
 
 **The two measures.** `pnpm kit:boundaries` holds two baselines that may only shrink: imports that
-cross a future package boundary (645 when first measured, 290 now) and reads of a binding off an
+cross a future package boundary (645 when first measured, 217 now) and reads of a binding off an
 env object in kit code (53 when first measured, 12 now).
 
 ### Done on the integration branch
@@ -1024,7 +1024,7 @@ env object in kit code (53 when first measured, 12 now).
 | 2 | The boundary lint, twelve packages, the binding-read ratchet. |
 | 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
 | 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
-| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S9a (kit units; job, cron and email dispatch over `host.units`), S10 (agents registry split), S11 (tools, the tool loop and the budget engine under AI; admission required by the loop). |
+| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S9a (kit units; job, cron and email dispatch over `host.units`), S9b (grants, features, home and upload targets over `host.units`), S10 (agents registry split), S11 (tools, the tool loop and the budget engine under AI; admission required by the loop), S13 in part (the agents, MCP and AI schema slices; 45 importers left for core, sdk, testkit, evals and tools), S14 (the `ai_usage` key as a SQL supplement). |
 | 10 | The Launch contract removed. |
 | Fixes from #290 | The seven listed in §16. The two first-deploy fixes also go to `main` as 0.51.3. |
 | Fixes found on the way | Domain UI Tailwind and hot reload (#295, on `main`); the db-roles deadlock; the suspended-tenant session wedge; logout of a blocked user; base test time limits raised to 20 s. |
@@ -1033,12 +1033,12 @@ env object in kit code (53 when first measured, 12 now).
 
 | Slice | Local branch |
 |---|---|
-| S13, the schema barrel: the agents, MCP and AI slices | `kit/s13-schema-slices` |
-| S9b, grants, features, home and upload targets over `host.units` | `kit/s9b-units-grants` |
+| S9c, hooks, subscribers and app registries | `kit/s9c-units-hooks` |
+| S12, the plugin facade | `kit/s12-plugin-facade` |
 
 ### Next, in order
 
-1. Step 5: S9c–d units dispatch, S11 the ai/agents boundary, S12 the
+1. Step 5: S9d the remaining units-list readers (and the `installedUnits()` door S9b left), S11 the ai/agents boundary, S12 the
    plugin facade, S13 the schema barrel, S14 the `ai_usage` foreign key, S15 testkit and tools,
    S16 cleanup. S3–S8 share `host.ts` and `platform/types.ts`: at most two at a time, on disjoint
    call sites.
@@ -1098,6 +1098,14 @@ env object in kit code (53 when first measured, 12 now).
 - Before 1.0 an agent could build its own tool loop without the journal and run an egress tool
   unchecked. S11 closes it here; whether the 0.51 line gets the fix is open (it stops such a
   loop compiling, so it is breaking for an app that has one).
+- Left by S9b: paths with no unit list yet (the run requester, `unitPlacement`, tenant and
+  platform features, the testkit request context) read the old list through `installedUnits()`.
+  That equals `host.units` only while no kit unit declares grants or deployment features; a test
+  covers grants, nothing covers deployment features. S9d threads the list and deletes the door.
+- Left by S13/S14: `files` is still in the AI slice and inline in `relations.ts` (the core part
+  moves it); a SQL supplement is pasted into the generated migration by hand, and a copy that
+  applies the generated `DROP` unedited loses the key silently, so the Phase B upgrader must
+  apply supplements itself; composing relations wrongly fails typecheck only, never at run time.
 - Gaps recorded and left: the domain-grant audit writer is passed in by the route (goes with S9);
   the public-site kill switch still reads `RATE_LIMIT_KV` directly (goes with S12); `.claude/rules/testing.md`
   is 96 characters under the agent-docs size cap, so the next addition must trim it; a support
