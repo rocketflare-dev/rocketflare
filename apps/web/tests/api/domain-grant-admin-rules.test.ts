@@ -38,7 +38,7 @@ import {
   groupTypes,
 } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
@@ -77,7 +77,7 @@ type Actor = DomainGrantAdminScope['auth']
 function actor(userId: string, role: MembershipRole, domainRoles = {}): Actor {
   return {
     user: { id: userId },
-    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles }, host.units),
+    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles }, kit.units),
   }
 }
 
@@ -102,7 +102,7 @@ function writeDeps(tenantId: string, auth: Actor, audit: GovernanceAuditWriter =
   const env = createTestEnv()
   const realtime: Realtime = { defer: nudges.defer, hub: testHub(env) }
   return {
-    deps: { db, tenantId, auth, units: host.units, audit, defer: activity.defer, realtime, env },
+    deps: { db, tenantId, auth, units: kit.units, audit, defer: activity.defer, realtime, env },
     activity,
     async broadcasts() {
       await nudges.flush()
@@ -179,7 +179,7 @@ describe('manage Group, per entry point', () => {
   const calls: Array<[string, (auth: Actor) => Promise<unknown>]> = [
     [
       'listDomainGrantsAs',
-      auth => listDomainGrantsAs({ db, tenantId: tenantA, auth, units: host.units }),
+      auth => listDomainGrantsAs({ db, tenantId: tenantA, auth, units: kit.units }),
     ],
     [
       'updateDomainSettingsAs',
@@ -248,7 +248,7 @@ describe('the tenant predicate, for an admin of two organisations', () => {
       db,
       tenantId: tenantA,
       auth: adminA,
-      units: host.units,
+      units: kit.units,
     })
     expect(list.items.map(g => g.groupId)).not.toContain(groupB)
     expect(list.units.map(u => u.id)).toContain(A)

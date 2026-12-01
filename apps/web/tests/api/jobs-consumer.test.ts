@@ -16,7 +16,7 @@ import { buildJobEnvelope } from '@/api/services/jobs'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { activityEvents } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { createTestEnv, testPlatform } from '../mocks/bindings'
@@ -60,7 +60,7 @@ function deps(overrides: Record<string, unknown> = {}) {
       config: loadConfig(env),
       logger,
       platform: testPlatform(env),
-      units: host.units,
+      units: kit.units,
       createDb: () => ({ db, close }),
     },
     logger,

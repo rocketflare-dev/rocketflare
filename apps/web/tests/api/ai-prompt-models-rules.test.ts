@@ -28,7 +28,7 @@ import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { activityEvents, agentModels, aiConfigs } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -53,10 +53,7 @@ function actor(userId: string, role: MembershipRole) {
     domainRoles: {},
     domains: ['core'],
     grantedDomains: [],
-    ability: buildAbility(
-      { role, isGlobalAdmin: false, features: [], domainRoles: {} },
-      host.units
-    ),
+    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }, kit.units),
   }
 }
 type Actor = ReturnType<typeof actor>

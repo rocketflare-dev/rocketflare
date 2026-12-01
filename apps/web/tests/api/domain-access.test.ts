@@ -38,7 +38,7 @@ import type { AppEnv } from '@/api/types'
 import { loggerFor } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { resolveOpenDomains } from '@/permissions'
 import {
   createRouter,
@@ -109,7 +109,7 @@ const A_PLAIN = {
   },
 } as unknown as ScheduledTask
 /** The job dispatch over the app's units, fixtures included, as the consumer builds it. */
-const jobs = () => jobDispatchOf(host.units)
+const jobs = () => jobDispatchOf(kit.units)
 const perTenantRan: string[] = []
 const A_PER_TENANT = perTenantTask('access-fixture-a-each', async ({ tenantId }) => {
   perTenantRan.push(tenantId)
@@ -404,7 +404,7 @@ describe('the kill switch', () => {
   })
 
   it('skips the unit’s per-tenant task only for the organisation that turned it off', async () => {
-    // No registry handed in: the tick derives its table from `host.units`, which sees this file's
+    // No registry handed in: the tick derives its table from `kit.units`, which sees this file's
     // fixture units exactly as it sees an installed plugin.
     await db.delete(domainSettings).where(eq(domainSettings.domain, A))
     const on = await org()

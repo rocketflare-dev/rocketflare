@@ -1,6 +1,6 @@
 /**
  * The kit's grants, access, features, Home and upload-target composition, pinned across the move
- * of those readers onto `host.units`. The fixture was generated from the code BEFORE the move —
+ * of those readers onto `kit.units`. The fixture was generated from the code BEFORE the move —
  * the readers then took no list and read the plugin and domain barrels themselves — so a
  * difference here is a behaviour change, never a refactor. Kit-only: it pins the kit's exact
  * makeup (the example plugin and domains included), which an app changes.
@@ -22,7 +22,7 @@ import { homeSummary } from '@/api/services/home'
 import { uploadTargets } from '@/api/services/uploads/targets'
 import { isGovernedUnit } from '@/api/units'
 import { loadConfig } from '@/config'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility, packRules } from '@/permissions'
 import { deploymentFeatures } from '@/permissions/features'
 import { createTestEnv } from '../mocks/bindings'
@@ -46,7 +46,7 @@ const before = JSON.parse(
 
 const env = createTestEnv()
 const cfg = loadConfig(env)
-const units = host.units
+const units = kit.units
 const governed = units.filter(isGovernedUnit)
 
 describe('the kit composition across grants, features, Home and upload targets', () => {

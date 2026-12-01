@@ -44,7 +44,7 @@ import {
   groupTypes,
 } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -57,10 +57,7 @@ type Actor = GroupAdminScope['auth']
 function actor(userId: string, role: MembershipRole): Actor {
   return {
     user: { id: userId },
-    ability: buildAbility(
-      { role, isGlobalAdmin: false, features: [], domainRoles: {} },
-      host.units
-    ),
+    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }, kit.units),
   }
 }
 
@@ -211,7 +208,7 @@ describe('the CASL action, per entry point', () => {
           features: [],
           domainRoles: { 'some-unit': 'admin' },
         },
-        host.units
+        kit.units
       ),
     }
     await expect(listGroupsAs({ db, tenantId: tenantA, auth: unitAdmin })).rejects.toMatchObject({

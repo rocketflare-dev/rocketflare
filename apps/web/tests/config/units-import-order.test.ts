@@ -47,7 +47,7 @@ describe('the dispatch path', () => {
         import('@/platform/cloudflare/queue'),
         import('@/platform/cloudflare/scheduled'),
         import('@/platform/cloudflare/email'),
-        import('@/host'),
+        import('@/kit'),
       ])
     ).resolves.toHaveLength(11)
   })
@@ -132,7 +132,7 @@ describe('an undefined unit', () => {
 
   it('stops a cron tick before any task runs', async () => {
     const { dispatchScheduled } = await import('@/api/scheduled')
-    const { host } = await import('@/host')
+    const { kit } = await import('@/kit')
     state.plugins = [undefined]
     const inv = {
       env: {},
@@ -144,7 +144,7 @@ describe('an undefined unit', () => {
       waitUntil: () => {},
       closeWhenSettled: async () => {},
     }
-    await expect(dispatchScheduled(host, inv as never, '0 4 * * *')).rejects.toThrow(
+    await expect(dispatchScheduled(kit, inv as never, '0 4 * * *')).rejects.toThrow(
       /serverPlugins \(src\/plugins\/server\.ts\)\[0\] is undefined/
     )
   })

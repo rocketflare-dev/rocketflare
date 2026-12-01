@@ -30,7 +30,7 @@ import type { AuthContext } from '@/api/types'
 import type { Database } from '@/db/client'
 import { activityEvents } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -57,7 +57,7 @@ function authFor(role: MembershipRole, features: string[], isGlobalAdmin = false
     tenant: { id: TENANT, name: 'T', slug: 't' } as AuthContext['tenant'],
     session: { id: 'test-session' },
     accessRequestStatus: null,
-    ability: buildAbility({ role, isGlobalAdmin, features, domainRoles: {} }, host.units),
+    ability: buildAbility({ role, isGlobalAdmin, features, domainRoles: {} }, kit.units),
     isGlobalAdmin,
     features,
     groups: [],

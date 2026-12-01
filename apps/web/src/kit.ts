@@ -8,7 +8,7 @@
  *      of a kit interface, or the env → config / platform / database mapping;
  *   2. read by more than one package or entry point;
  *   3. not per-invocation (a per-invocation VALUE — the request's config, platform, database — is
- *      built by a factory here and lives on the request or the job's context, never on `host`);
+ *      built by a factory here and lives on the request or the job's context, never on `kit`);
  *   4. not derivable from `units`: a dispatch table is derived inside the package that uses it.
  * A field that does not meet all four needs its reason written beside it.
  */
@@ -30,7 +30,7 @@ import { serverUnits } from './units/server'
 /** The kit's own units, lowest package first. Their tasks run before any plugin's or domain's. */
 const kitUnits = [kitCoreUnit, kitAiUnit, createKitAgentsUnit(agentDirectory), kitMcpUnit] as const
 
-export const host = {
+export const kit = {
   /**
    * Every unit, the kit's first, then the installed plugins and the app's domains
    * (`units/server.ts`): what job, cron and email dispatch derive their tables from. Joined on
@@ -38,7 +38,7 @@ export const host = {
    * read fails with its list and position named (`UnitListError`).
    */
   units: liveList<CoreUnit>(() => [
-    ...checkedUnits<CoreUnit>('kitUnits (src/host.ts)', kitUnits),
+    ...checkedUnits<CoreUnit>('kitUnits (src/kit.ts)', kitUnits),
     ...serverUnits,
   ]),
   /** Validated config for one invocation (memoised per isolate by `loadConfig`). */

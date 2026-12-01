@@ -27,7 +27,7 @@ import { createRouter } from '@/api/utils/routes/router'
 import { type AppConfig, loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { domainSettings, users } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { identityFor } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { ssoDecisionFor } from '@/units/sso'
@@ -71,7 +71,7 @@ function requestSignInEmail(
 ) {
   const sso = (emails: readonly (string | null | undefined)[]) =>
     ssoDecisionFor(db, cfg, emails, logger)
-  return sendSignInEmail({ db, config: cfg, logger, sso, units: host.units }, input)
+  return sendSignInEmail({ db, config: cfg, logger, sso, units: kit.units }, input)
 }
 const env = createTestEnv({ APP_ENV: 'development', SIGNUP_MODE: 'open' })
 const cfg = loadConfig(env)

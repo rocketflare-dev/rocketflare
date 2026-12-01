@@ -31,7 +31,7 @@ import {
 } from '@/api/services/notifications'
 import { activityEvents, apiKeys, notifications } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import {
   createTestApiKey,
@@ -48,10 +48,7 @@ type Actor = ApiKeyAdminScope['auth']
 function actor(userId: string, role: MembershipRole): Actor {
   return {
     user: { id: userId },
-    ability: buildAbility(
-      { role, isGlobalAdmin: false, features: [], domainRoles: {} },
-      host.units
-    ),
+    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }, kit.units),
   }
 }
 

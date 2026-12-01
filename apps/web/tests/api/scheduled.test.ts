@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ScheduledTask } from '@/api/scheduled'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { scheduledHandler } from '@/platform/cloudflare/scheduled'
 import { dispatchScheduled, SCHEDULED_TASKS } from '../helpers/entry-points'
 import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
@@ -61,7 +61,7 @@ describe('scheduled dispatcher', () => {
   it('the Worker handler accepts a ScheduledController', async () => {
     const ctx = createExecutionContext()
     await expect(
-      scheduledHandler(host)(
+      scheduledHandler(kit)(
         { cron: '0 4 * * *', scheduledTime: Date.now(), noRetry() {} },
         createTestEnv(),
         ctx

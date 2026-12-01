@@ -31,7 +31,7 @@ import { emitEvent } from '@/api/services/events/emit'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { activityEvents, agentRuns, pluginEvents, tenants } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { eventCtx } from '@/plugins/api/emit'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -100,7 +100,7 @@ async function consume(env: TestEnv, messages: FakeMessage[], logger = silentLog
     config: loadConfig(env),
     platform: testPlatform(env),
     logger,
-    units: host.units,
+    units: kit.units,
     createDb: () => ({ db, close: async () => {} }),
   })
   return logger
@@ -117,7 +117,7 @@ const payload = (over: Partial<{ thingId: string; kind: string; text: string }> 
 })
 
 async function emit(env: TestEnv, tenantId: string, body: unknown, idempotencyKey?: string) {
-  return emitEvent(db, testPlatform(env).jobs, host.units, {
+  return emitEvent(db, testPlatform(env).jobs, kit.units, {
     name: THING_HAPPENED,
     tenantId,
     payload: body,
@@ -166,7 +166,7 @@ describe('emit', () => {
       code: ERROR_CODES.validationFailed,
     })
     await expect(
-      emitEvent(db, testPlatform(env).jobs, host.units, {
+      emitEvent(db, testPlatform(env).jobs, kit.units, {
         name: 'fixture-ev.nope',
         tenantId: tenant.id,
         payload: {},
@@ -190,7 +190,7 @@ describe('emit', () => {
   it('an event with no subscriber is still recorded', async () => {
     const env = createTestEnv()
     const { tenant } = await createTestTenantWithUser(db)
-    const result = await emitEvent(db, testPlatform(env).jobs, host.units, {
+    const result = await emitEvent(db, testPlatform(env).jobs, kit.units, {
       name: OTHER_EVENT,
       tenantId: tenant.id,
       payload: { n: 1 },
@@ -379,7 +379,7 @@ describe('bindable agents', () => {
       config: base.config,
       env,
       platform: testPlatform(env),
-      units: host.units,
+      units: kit.units,
       logger: silentLogger(),
       event: {
         id: row.id,
@@ -445,7 +445,7 @@ describe('tenant isolation', () => {
       config: base.config,
       env,
       platform: testPlatform(env),
-      units: host.units,
+      units: kit.units,
       logger: silentLogger(),
       event: {
         id: crypto.randomUUID(),

@@ -31,7 +31,7 @@ Keep the classes out of `api/index.ts` — it lets tests drive `app.request(req,
    gets the JSON envelope; then `/cdn-cgi/*` → bare 404 before the logger
 2. `requestIdMiddleware` + `requestLogger` (hono-pino) — a request id for everything after
 3. `configMiddleware` — `loadConfig(c.env)`; everything below reads `c.get('config')`, **never
-   `c.env` for config**; then `platformMiddleware(c => host.platform(c.env, c.get('config')))` —
+   `c.env` for config**; then `platformMiddleware(c => kit.platform(c.env, c.get('config')))` —
    the request's `Platform` (`src/platform/types.ts`), read with `platformOf(c)`
 4. `securityHeaders` — **returns a 101 untouched**; the `embeddable` opt-in is for a route that has
    PROVED the content type, never a path allowlist (a plugin route: `ctx.embeddable(type)`)
@@ -45,7 +45,7 @@ Keep the classes out of `api/index.ts` — it lets tests drive `app.request(req,
    `/mcp`, `/oauth/token`, `/oauth/revoke` and the OAuth `.well-known` documents**, which answer
    their own: any origin, no credentials) → `csrf`
    (cookie-only, no DB)
-7. `databaseMiddleware(open)` — one client per request from `host.database`, closed in `waitUntil`
+7. `databaseMiddleware(open)` — one client per request from `kit.database`, closed in `waitUntil`
    after everything the request deferred has settled
 8. `tracerMiddleware` on `/api/*` and `/mcp` — the request's span recorder, flushed after the handler
 9. Mounts, in order: `/api/health|ready` → `/auth` → `/api/identity` (signed events, no session) →
@@ -135,7 +135,7 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 |---|---|
 | fire-and-forget, < 30 s | `enqueueJob` / `enqueueJobs` (`services/jobs.ts`) over `platformOf(c).jobs` — in a job, `ctx.platform.jobs` |
 | multi-step, retries, minutes+ | `AGENT_RUN_WORKFLOW` via `enqueueRun` — never an agent's `run()` |
-| periodic | `[triggers] crons` → a unit's `scheduledTasks`, dispatched over `host.units` (`api/scheduled.ts`) |
+| periodic | `[triggers] crons` → a unit's `scheduledTasks`, dispatched over `kit.units` (`api/scheduled.ts`) |
 
 - Cron: each task try/caught, one DB client per run. A plugin declares the TASK, the kit's tomls
   the EXPRESSION — a task under an expression no toml carries never runs
@@ -163,7 +163,7 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 - **Module-evaluation order is the trap the type system cannot see.** `api/index.ts`,
   `utils/routes/api-prefixes.ts` and `services/access.ts` read the plugin barrel at module scope; a
   cycle through one leaves one side `undefined` — a crash at import, not a compile error. Job, cron
-  and email dispatch read `host.units` per call instead, and an `undefined` entry fails there as
+  and email dispatch read `kit.units` per call instead, and an `undefined` entry fails there as
   `UnitListError` naming the list and position (`tests/config/units-import-order.test.ts`). So a
   registry a plugin's code imports back is a FUNCTION, not a const (`visibilityResources()`), and a
   value a plugin needs moves to a leaf (`services/access-sql.ts`) and is re-exported. `@/plugins/api`

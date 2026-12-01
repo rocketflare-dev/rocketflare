@@ -1,7 +1,7 @@
 /**
  * The storage members of the platform seam, without a database:
  *
- * - the Cloudflare builder (and the app's `host.platform`) yields `storage` over `FILES` whenever
+ * - the Cloudflare builder (and the app's `kit.platform`) yields `storage` over `FILES` whenever
  *   it is bound, `bucket(binding)` over any bound bucket, and `null` for either without one;
  * - `presignPut` exists exactly when the R2 key pair AND the bucket's S3 name are set — else the
  *   upload service falls back to the Worker's own URL — and signs byte for byte what the upload
@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { cloudflareBucket, cloudflareStorage, createR2Storage } from '@/platform/cloudflare/storage'
 import { StorageObjectExistsError } from '@/platform/types'
@@ -52,7 +52,7 @@ describe('the platform builder', () => {
     const env = createTestEnv({ MEDIA: media as unknown as R2Bucket })
     for (const platform of [
       cloudflarePlatform(env, loadConfig(env)),
-      host.platform(env, loadConfig(env)),
+      kit.platform(env, loadConfig(env)),
     ]) {
       expect(platform.storage).not.toBeNull()
       expect(platform.bucket('FILES')).not.toBeNull()

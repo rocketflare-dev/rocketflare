@@ -1,12 +1,12 @@
 /**
- * The plugin API's doors to `host.units`: the kit services a plugin context calls that now take
+ * The plugin API's doors to `kit.units`: the kit services a plugin context calls that now take
  * the app's unit list, kept here with the signatures the plugin API was written against, because
- * a plugin context (`PluginContext`) does not carry the list yet. Each reads `host.units` at CALL
- * time, through a dynamic import: `@/plugins/api` imports this module, and `src/host.ts` imports
+ * a plugin context (`PluginContext`) does not carry the list yet. Each reads `kit.units` at CALL
+ * time, through a dynamic import: `@/plugins/api` imports this module, and `src/kit.ts` imports
  * every plugin, so a static import would close the plugin barrel's cycle. Once plugin contexts
  * carry the units, the plugin API passes them and this file goes.
  *
- * Shell: it names the app's host. Nothing in the kit packages imports it except the plugin API.
+ * Shell: it names the app's `kit`. Nothing in the kit packages imports it except the plugin API.
  */
 import {
   type AdmitInput,
@@ -33,8 +33,8 @@ export { findUserByEmail, isBootstrapAdmin } from '../api/services/auth'
 export { liftIdpBlock, upsertIdpMembership } from '../api/services/idp-tenancy'
 
 async function hostUnits(): Promise<readonly CoreUnit[]> {
-  const { host } = await import('../host')
-  return host.units
+  const { kit } = await import('../kit')
+  return kit.units
 }
 
 /** `emitEvent` over the app's units: one delivery per subscriber. */

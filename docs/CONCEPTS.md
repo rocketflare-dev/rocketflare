@@ -658,8 +658,8 @@ path); no per-PR previews.
   `openDatabase(env)` (`db/client.ts`) is the one resolver — URL `PREVIEW_DATABASE_URL ??
   DATABASE_URL` under `neon`, `?? HYPERDRIVE.connectionString ??` in between under `postgres` — and
   the client is built per request / consumer message / step / cron run and closed in `waitUntil` or
-  `finally`. The entry points open it through the app's `host.database(env, config)`
-  (`src/host.ts` → `cloudflareDatabase`, `src/platform/cloudflare/database.ts`, the one reader of
+  `finally`. The entry points open it through the app's `kit.database(env, config)`
+  (`src/kit.ts` → `cloudflareDatabase`, `src/platform/cloudflare/database.ts`, the one reader of
   `HYPERDRIVE` outside `db/client.ts`), and a request, cron tick or inbound message closes it only
   after every promise it deferred has SETTLED (`platform/deferred.ts`, `closeWhenSettled`): a
   deferred write never runs on a closed handle, which postgres.js 3.x would answer by reconnecting
@@ -834,7 +834,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   with backoff up to `max_retries`. A missing binding throws. Consumers await everything and never
   use `waitUntil`. The queue is the platform's `jobs` member (below): producers enqueue through
   `platformOf(c).jobs` or a job's `ctx.platform.jobs`, and the Worker's `queue` entry is
-  `queueHandler(host)` (`src/platform/cloudflare/queue.ts`), which hands kit-core's
+  `queueHandler(kit)` (`src/platform/cloudflare/queue.ts`), which hands kit-core's
   `processJobsBatch` a neutral `JobBatch` and the batch's platform. Queued today: `tenant.purge`, invitation and access-decision emails,
   `document.index`/`document.convert`/`document.reembed`, `chat.compact`. The magic link stays
   inline. A message that fails all its `max_retries` lands in the dead-letter queue
@@ -853,7 +853,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   tomls, keeping any expression another installed plugin, an app domain's source, or the kit
   (`KIT_CRONS`) still declares — provisioning only ever adds them.
   `scheduled.ts` looks up the task by expression; the Worker's `scheduled` entry is
-  `scheduledHandler(host)` (`src/platform/cloudflare/scheduled.ts`), which hands kit-core's
+  `scheduledHandler(kit)` (`src/platform/cloudflare/scheduled.ts`), which hands kit-core's
   `dispatchScheduled(inv, cron)` an `Invocation` (config, platform, database opener and a recorded
   `waitUntil`, `src/platform/host.ts`); a task gets `ctx.platform`, required. `0 4 * * *` prunes; `16 * * * *`
   (hourly, so an idle Neon compute can suspend between sweeps) runs `sweepLostRuns` — up to 100
@@ -872,13 +872,13 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `REALTIME_INVALIDATIONS`. The `entity` of `entity.changed` IS the query-key root. All nudges go
   through `services/realtime.ts` inside `defer`, after commit.
 - **The platform seam.** Kit code reaches runtime capabilities through `Platform`
-  (`src/platform/types.ts`, the names Rocketpod uses), never a binding: the app's `src/host.ts`
-  maps its bindings to one per invocation (`host.platform(env, config)` →
+  (`src/platform/types.ts`, the names Rocketpod uses), never a binding: the app's `src/kit.ts`
+  maps its bindings to one per invocation (`kit.platform(env, config)` →
   `cloudflarePlatform`, `src/platform/cloudflare/`). A request reads `platformOf(c)` (set by
   `platformMiddleware`, right after `configMiddleware`); a queue batch gets one from the host that
   `worker.ts` hands `queueHandler` (`JobContext.platform`, required), a cron tick and an inbound
   message from `invocationOf(host, env, ctx)` (`TaskContext.platform`, required); the Workflow class
-  builds one per `run()`. The host's third factory, `host.database`, opens each invocation's handle
+  builds one per `run()`. The host's third factory, `kit.database`, opens each invocation's handle
   (§4). `jobs` is the binding itself (`JobsQueue`, `null` without `JOBS_QUEUE`, and every
   `enqueueJob` then throws `JobsQueueNotConfiguredError` as before). Realtime is a member too: a `Realtime` is `{ defer, hub }`, `hub` being
   `platform.realtime` (`null` without the `NOTIFICATIONS_HUB` binding, and then every nudge is a
@@ -910,7 +910,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `platform.versionId` (`CF_VERSION_METADATA.id`), both `null` without the binding, from
   `src/platform/cloudflare/runs.ts`. Every service that starts, wakes or cancels a run takes
   `runs: AgentRunEngine | null` as a REQUIRED argument (`null` → 503 `agent_runs_not_configured` on
-  a start, a no-op on a wake). The Workflow class is `createAgentRunWorkflow(host)`
+  a start, a no-op on a wake). The Workflow class is `createAgentRunWorkflow(kit)`
   (`api/workflows/agent-run.ts`), declared by `worker.ts` as a class.
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
@@ -1382,7 +1382,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   That body is `runAgentRun` (`workflows/agent-run-body.ts`), written against the neutral `Step`
   in `src/platform/types.ts` — the run-engine seam shared with Rocketpod, whose OpenWorkflow
   adapter drives the same body; `AgentRunWorkflow` is the Cloudflare adapter, built by
-  `createAgentRunWorkflow(host)`, which hands the body the host's config and platform (§5: the
+  `createAgentRunWorkflow(kit)`, which hands the body the host's config and platform (§5: the
   body reaches the engine only as `platform.runs`). A retry resumes:
   `ctx.checkpoint` keeps the tool-loop transcript and `ctx.once(key, fn)` gives once-per-run
   effects (a DB unique index; at-least-once with a recorded result).
@@ -3140,7 +3140,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `example-feature/api/sso-policy.ts` claims `@sso-required.example.test`, development only.
 - **Inbound email**: `emailHandlers` route Cloudflare Email Routing mail ("Send to a Worker") to
   a plugin by the recipient's LOCAL PART — `receipts` takes `receipts@…` and `receipts+tag@…`, `*`
-  is the catch-all — through the Worker's `email` export (`emailHandler(host)`,
+  is the catch-all — through the Worker's `email` export (`emailHandler(kit)`,
   `src/platform/cloudflare/email.ts`, over `dispatchEmail` in `api/email.ts`, which reads only the
   neutral `InboundEmail`; a plugin's handler still receives Cloudflare's `ForwardableEmailMessage`
   itself, `reply` included). The host validates config, opens one DB client (closed after the
@@ -3185,7 +3185,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `ServerPlugin.eventHandlers: [{ event, name, handle(event, ctx) }]` (adapt with `eventCtx(ctx)`:
   tenant-bound `emit`, `enqueue`, `nudge`, `features()`, `storage()`, `startAgentRun`,
   `startBoundAgent`); a copy's own code subscribes the same way, from a domain's `eventHandlers`
-  (§20). The subscribers are read from the units the caller holds (`host.units`): every unit's
+  (§20). The subscribers are read from the units the caller holds (`kit.units`): every unit's
   `eventHandlers` in unit order, then the agents' triggers, which the kit's agents unit derives.
   A throw retries that subscriber alone (the jobs backoff); a 4xx `ApiError` is logged and acked.
   **Agent triggers**: `AgentDefinition.triggers: [eventTrigger(event, { where?, input })]` starts
@@ -3585,8 +3585,8 @@ across domains and across apps.** A second process is another domain, not a new 
 recipe below ("Adopting an app-owned plugin as a domain"). Both are UNITS ("unit" means a plugin or a domain): an id, a
 tree, the same slots (`ServerPlugin` minus the plugin-only ones), the same namespaces, read by every
 registry through one list (`units/server.ts`, `units/ui.ts`, `@rocketflare/shared/units` — plugins
-first, then domains). The server list reaches job, cron and email dispatch as `host.units`
-(`src/host.ts`), and every request as `unitsOf(c)` (`api/middleware/units.ts`, mounted beside the
+first, then domains). The server list reaches job, cron and email dispatch as `kit.units`
+(`src/kit.ts`), and every request as `unitsOf(c)` (`api/middleware/units.ts`, mounted beside the
 platform): the kit's own units first (`kind: 'kit'` — `kit:core`, `kit:ai`, `kit:agents`,
 `kit:mcp`, each carrying its package's job handlers, cron tasks, Home parts and upload targets,
 `api/units.ts`), then the plugins and domains, so a unit's tasks on a cron the kit runs are
@@ -3798,7 +3798,7 @@ OBJECTS imported across units, not raw SQL naming another unit's table; a domain
 is generated with the kit's (`pnpm db:generate`), so removing a domain leaves a drop migration to
 write by hand. Job, cron and email dispatch, and on a request the grants, features, access
 defaults, grantable units, Home, upload targets, tenant hooks and event subscribers read
-`host.units`; the plugin API's identity and emit methods reach it through
+`kit.units`; the plugin API's identity and emit methods reach it through
 `units/plugin-doors.ts` until a plugin context carries the list; the paths that hold no unit
 list yet — an agent run's requester and placement, a plugin context's `memberCan` and `features`, a
 kit job's feature check, the features a new organisation is seeded with — read the installed

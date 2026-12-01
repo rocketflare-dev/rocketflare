@@ -9,7 +9,7 @@ import { admitUser } from '@/api/services/auth'
 import { createRouter } from '@/api/utils/routes/router'
 import { loadConfig } from '@/config'
 import { oauthProviders, tenants, users } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { identityFor, type PluginSignInInput, provisionFor } from '@/plugins/api'
 import { createTestTenant, createTestUser, uniqueId } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
@@ -128,7 +128,7 @@ describe('an IdP asserting a BOOTSTRAP_ADMIN_EMAILS address', () => {
       cfg,
       { email, verified: true, admittedBy: 'idp', proof: 'plugin' },
       logger as never,
-      host.units
+      kit.units
     )
     expect(viaPlugin).toMatchObject({ ok: true })
     if (!viaPlugin.ok) return
@@ -138,7 +138,7 @@ describe('an IdP asserting a BOOTSTRAP_ADMIN_EMAILS address', () => {
       cfg,
       { email, verified: true, proof: 'kit' },
       logger as never,
-      host.units
+      kit.units
     )
     expect(viaKit).toMatchObject({ ok: true })
     if (!viaKit.ok) return

@@ -2,7 +2,7 @@
 
 `buildAbility({ role, isGlobalAdmin, features }, units)` → typed `AppAbility` (`MongoAbility<[Actions, Subjects]>`,
 vocabulary in `packages/shared/src/permissions.ts`). `units` is REQUIRED: the app's unit list (on a
-request `unitsOf(c)`, the host's `host.units`), whose `grants` run after the core matrix in list
+request `unitsOf(c)`, the host's `kit.units`), whose `grants` run after the core matrix in list
 order; nothing here imports a unit list. Built once per request by the auth middleware into
 `c.get('auth').ability`; shipped to the UI as `packRules(ability)` on `/auth/session.permissions`.
 `deploymentFeatures(cfg, units)` / `resolveFeatures(cfg, units, rows, subject)` take the list the

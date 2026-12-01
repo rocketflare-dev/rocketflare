@@ -29,7 +29,7 @@ import {
   users,
 } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -74,7 +74,7 @@ function authFor(
     tenant,
     session: { id: 'test-session' },
     accessRequestStatus: null,
-    ability: buildAbility({ role, isGlobalAdmin: false, features, domainRoles: {} }, host.units),
+    ability: buildAbility({ role, isGlobalAdmin: false, features, domainRoles: {} }, kit.units),
     isGlobalAdmin: false,
     features,
     groups: extra.groups ?? [],

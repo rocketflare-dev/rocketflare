@@ -11,7 +11,7 @@ import {
 } from '@rocketflare/shared/permissions'
 import { membershipRoleSchema } from '@rocketflare/shared/tenants'
 import { describe, expect, it } from 'vitest'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import {
   abilityFromPackedRules,
   applyFeatureFlags,
@@ -66,7 +66,7 @@ const MATRIX: Record<string, Record<Role, Level>> = {
 }
 
 const build = (role: Role | null, features: string[] = [], isGlobalAdmin = false) =>
-  buildAbility({ role, isGlobalAdmin, features }, host.units)
+  buildAbility({ role, isGlobalAdmin, features }, kit.units)
 
 describe('ability matrix', () => {
   it('covers every core subject except `all`', () => {
