@@ -12,6 +12,7 @@
  * domain (`gateUnit`) and splices each unit's nav groups into the app's nav (`composeNav`); both
  * are read on every access, so a test that swaps the plugin barrel sees its own units.
  */
+import type { LoginPanelArt } from '@rocketflare/shared/branding'
 import { type ComponentType, createContext, type ReactNode, useContext } from 'react'
 import type {
   PluginHeaderItem,
@@ -20,6 +21,7 @@ import type {
   QuickLink,
 } from '@/ui/components/plugin-slots'
 import type { NavGuard } from '@/ui/hooks/useNavGuard'
+import { type DevAccount, devAccounts, NEUTRAL_DEV_ACCOUNT_DOMAIN } from './dev-accounts'
 import { composeNav, type NavConfig, type PluginNavGroup } from './nav-config'
 
 /** What the kit's UI reads of a unit: the doors it offers and its extensions. */
@@ -58,13 +60,26 @@ export interface KitSettings {
   readonly tabs: readonly SettingsTabInfo[]
 }
 
-/** The app's brand, as the kit's leaf components read it before `/api/health` answers. */
+/**
+ * The app's brand (`ui/brand/`), as the kit's chrome reads it. Every value is the fallback the
+ * deployment's `[vars]` replace once `/api/health` answers (`useAppInfo`).
+ */
 export interface KitBrand {
   /** The name shown before the deployment's `APP_NAME` arrives. */
   readonly name: string
+  /** The sign-in panel's line under the name (`type` layout), before `APP_TAGLINE` arrives. */
+  readonly tagline?: string
+  /** The sign-in panel's layout before `LOGIN_PANEL_ART` arrives; none given = no panel. */
+  readonly loginPanelArt?: LoginPanelArt
+  /** The app's mark, drawn by `LogoMark` unless the deployment sets `APP_LOGO_URL`. */
+  readonly Mark?: ComponentType<{ className?: string }>
+  /** The sign-in panel's drawing for `rocket`; none = the panel stays empty. */
+  readonly LoginArt?: ComponentType<{ className?: string }>
+  /** The seeded global admin's domain (`admin@<domain>`): `devAccounts(domain)`. */
+  readonly devAccountDomain?: string
 }
 
-/** What `useBrand()` answers with no assembly mounted: no app's name. */
+/** What `useBrand()` answers with no assembly mounted: no app's name, mark or drawing. */
 export const NEUTRAL_BRAND: KitBrand = Object.freeze({ name: 'App' })
 
 export interface KitUiInput<U extends readonly KitUiUnit[]> {
@@ -89,6 +104,8 @@ export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[]> {
   readonly quickLinks: readonly QuickLink[]
   readonly settings: KitSettings
   readonly brand: KitBrand
+  /** The seeded development accounts (`devAccounts(brand.devAccountDomain)`): the quick logins. */
+  readonly devAccounts: readonly DevAccount[]
 }
 
 /**
@@ -157,6 +174,7 @@ export function createKitUi<const U extends readonly KitUiUnit[]>(input: KitUiIn
     return out
   }
   const units = () => input.units.map(gate) as unknown as U
+  const brand = input.brand ?? NEUTRAL_BRAND
   return Object.freeze({
     get units() {
       return units()
@@ -170,7 +188,8 @@ export function createKitUi<const U extends readonly KitUiUnit[]>(input: KitUiIn
     appNav: input.nav,
     quickLinks: input.quickLinks,
     settings: input.settings,
-    brand: input.brand ?? NEUTRAL_BRAND,
+    brand,
+    devAccounts: devAccounts(brand.devAccountDomain ?? NEUTRAL_DEV_ACCOUNT_DOMAIN),
   })
 }
 

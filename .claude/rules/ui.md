@@ -24,6 +24,9 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
   `--tone-*`; `.surface-panel`, `.data-table`, `.status-badge`, `.text-muted`); **never
   `bg-blue-50`-style palette utilities**
 - `apps/web/tests/ui/contrast.test.ts` gates the emitted tokens (WCAG); if you change a colour, run it
+- The brand is the app's: `src/brand.ts` (name, tagline, dev-account domain; plain data the seed
+  reads too) and `ui/brand/` (the mark, the sign-in drawing), handed in as `createKitUi({ brand })`.
+  Kit components read it through `useBrand()` and never name a brand value
 - The stylesheet: `ui/index.css` is the app's entry — it imports `theme-tokens.css`, `theme.css`,
   then the kit's `ui/styles/kit.css`, in that order (the tokens before the kit's rules; an
   `@import` after a rule is refused) — and an app's own rule goes at its end. `kit.css` holds the

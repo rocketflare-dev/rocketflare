@@ -143,8 +143,11 @@ function unscannedFiles(
   return files.filter(f => !globs.some(g => path.posix.matchesGlob(f, g)))
 }
 
-/** The kit's UI in place: every subfolder of `src/ui` the kit owns (not pages, public, styles). */
-const APP_UI_FOLDERS = new Set(['pages', 'public', 'styles'])
+/**
+ * The kit's UI in place: every subfolder of `src/ui` the kit owns. Not the app's: its pages, public
+ * assets, its brand (`brand/`, scanned by the app's `index.css`), nor the stylesheets themselves.
+ */
+const APP_UI_FOLDERS = new Set(['brand', 'pages', 'public', 'styles'])
 
 describe("the kit's UI is scanned by the kit's own stylesheet", () => {
   it('in place: every .ts/.tsx under src/ui outside the pages is under a kit.css glob', () => {

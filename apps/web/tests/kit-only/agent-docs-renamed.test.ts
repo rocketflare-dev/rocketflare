@@ -82,6 +82,20 @@ describe('a renamed copy and /rf-agent-docs', () => {
     )
   })
 
+  // The same renamed copy, for the one file the rename WRITES rather than translates.
+  it("the rename writes the copy's brand: its display name and its domain's dev accounts", () => {
+    expect(rename.status, String(rename.stderr)).toBe(0)
+    const brand = readFileSync(path.join(copy, 'apps/web/src/brand.ts'), 'utf8')
+    expect(brand).toContain("name: 'Acme Hotel',")
+    expect(brand).toContain("devAccountDomain: 'acme-hotel.example.com',")
+    expect(brand).toContain(
+      `tagline: "Your team's work, its knowledge and its agents, in one place.",`
+    )
+    expect(String(rename.stdout)).toContain(
+      'the seeded global admin is admin@acme-hotel.example.com'
+    )
+  })
+
   it('the docs check finds no failure the rename introduced', () => {
     const after = failures(copy)
     expect(after.output).not.toMatch(/kit:release|test:kit-only/)

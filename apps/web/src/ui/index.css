@@ -37,3 +37,25 @@
 
 /* ------------------------------------------------ The app's own rules
    Below this line, after the kit's: they win over a kit rule of equal specificity. */
+
+/* The sign-in panel's drawing (brand/LoginArt.tsx, the app's): lines in the rail's light tone,
+   the body a step up from the rail, the flame in the flare's gold, the one bright note. All from
+   tokens, so it follows the palette. Replace them along with the drawing. */
+.login-art {
+  color: var(--rail-text-muted);
+}
+.login-art .login-art-fill {
+  fill: var(--rail-hover);
+}
+.login-art .login-art-faint {
+  opacity: 0.45;
+}
+.login-art .login-art-flare {
+  fill: var(--flare);
+  stroke: var(--flare);
+}
+.login-art .login-art-core {
+  fill: var(--rail-text);
+  stroke: var(--rail-text);
+  opacity: 0.85;
+}

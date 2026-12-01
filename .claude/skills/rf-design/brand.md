@@ -40,11 +40,11 @@ Give your recommendation and its reason each time, as in `SKILL.md`.
    face of h1–h3 alone (page and section titles, the sign-in heading) and defaults to the sans.
    Find a free equivalent of their face.
 6. **The sign-in image.** The right half of the sign-in page shows a drawing of the kit's rocket
-   (`apps/web/src/ui/components/LoginArt.tsx`), coloured from the rail and flare tokens, so it
+   (`apps/web/src/ui/brand/LoginArt.tsx`, the app's own file), coloured from the rail and flare tokens, so it
    follows their hue on its own. Offer four choices:
    - keep it in their colours;
-   - their own imagery: replace the SVG in `LoginArt.tsx` with theirs, as an inline SVG that takes
-     its colours from `currentColor` and the `.login-art*` classes, or an image in
+   - their own imagery: replace the SVG in `brand/LoginArt.tsx` with theirs, as an inline SVG that
+     takes its colours from `currentColor` and the `.login-art*` rules in `ui/index.css`, or an image in
      `apps/web/src/ui/public/`. Only artwork they own; never their logo redrawn by you;
    - no picture: the setting `LOGIN_PANEL_ART = "type"` (`[vars]` in both wrangler tomls) shows
      the app's name and tagline large;

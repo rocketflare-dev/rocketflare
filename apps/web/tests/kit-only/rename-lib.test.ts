@@ -12,9 +12,11 @@ import { brandHue } from '../../../../scripts/lib/brand.mjs'
 import { themeTokens } from '../../../../scripts/lib/contrast.mjs'
 import {
   API_KEY_HANDLE_MARGIN,
+  applyBrand,
   applyColour,
   applyReplacements,
   applyTagline,
+  BRAND_TS,
   CLASS_IDS,
   colourProblem,
   deriveNames,
@@ -544,6 +546,58 @@ LOGIN_PANEL_ART = "rocket"
 
   it('answers null for a toml that declares no APP_TAGLINE', () => {
     expect(applyTagline('[vars]\nAPP_NAME = "Inn"\n# APP_TAGLINE = "x"\n', 'x')).toBeNull()
+  })
+})
+
+describe('applyBrand', () => {
+  const kitBrand = readFileSync(path.join(path.resolve(__dirname, '../../../..'), BRAND_TS), 'utf8')
+  const FIELD = /^\s*(name|tagline|devAccountDomain): ('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")/gm
+  /** The three values as the module declares them. */
+  const valuesOf = (source: string) =>
+    Object.fromEntries(
+      [...source.matchAll(FIELD)].map(m => [
+        m[1],
+        m[2]?.startsWith('"') ? JSON.parse(m[2]) : m[2]?.slice(1, -1),
+      ])
+    )
+  const strip = (t: string) => t.replace(/^(\s*(?:name|tagline|devAccountDomain): ).*$/gm, '$1')
+
+  it("reads the kit's brand file: the kit's name, tagline and dev-account domain", () => {
+    expect(valuesOf(kitBrand)).toEqual({
+      name: KIT.display,
+      tagline: "Your team's work, its knowledge and its agents, in one place.",
+      devAccountDomain: 'rocketflare.local',
+    })
+  })
+
+  it('writes the names it is given, keeping everything else in the file', () => {
+    const names = deriveNames('front-desk', 'Front Desk', { domain: 'frontdesk.example.com' })
+    const { source, missing } = applyBrand(kitBrand, {
+      name: names.display,
+      tagline: 'Rooms, guests, done.',
+      devAccountDomain: names.domain,
+    })
+    expect(missing).toEqual([])
+    expect(valuesOf(source)).toEqual({
+      name: 'Front Desk',
+      tagline: 'Rooms, guests, done.',
+      devAccountDomain: 'frontdesk.example.com',
+    })
+    expect(strip(source)).toBe(strip(kitBrand))
+  })
+
+  it("quotes a value holding a ' with double quotes, and leaves an undefined field alone", () => {
+    const { source } = applyBrand(kitBrand, { name: "Bob's Inn", tagline: undefined })
+    expect(source).toContain(`name: "Bob's Inn",`)
+    expect(valuesOf(source).tagline).toBe(valuesOf(kitBrand).tagline)
+  })
+
+  it('names a field the file does not declare', () => {
+    const source = "export const BRAND = { name: 'X' }\n"
+    expect(applyBrand(source, { devAccountDomain: 'a.io' })).toEqual({
+      source,
+      missing: ['devAccountDomain'],
+    })
   })
 })
 

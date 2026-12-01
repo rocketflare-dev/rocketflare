@@ -17,7 +17,8 @@
  *   (d) staging names keep `-staging` — the parity test is the proof — reported
  *   (e) `--colour` turns the whole palette to the colour's hue, keeping every lightness — reported
  *   (f) the logo is a human choice (`APP_LOGO_URL`, `APP_FAVICON_URL`) — reported;
- *       `APP_TAGLINE` is set from the design
+ *       `APP_TAGLINE` is set from the design; `src/brand.ts` (the UI's fallback name and tagline,
+ *       the dev accounts' domain) is WRITTEN from the names, never translated (`applyBrand`)
  *
  * First it DELETES what only the kit is — every file under a `kitOnly` glob in `.rocketflare.json`
  * (the kit's own tests, workflows and maintainer scripts) — unwires their vitest project, and drops
@@ -52,9 +53,11 @@ import { fileURLToPath } from 'node:url'
 import { formatJson } from './lib/json-format.mjs'
 import {
   API_KEY_HANDLE_MARGIN,
+  applyBrand,
   applyColour,
   applyReplacements,
   applyTagline,
+  BRAND_TS,
   CLASS_IDS,
   deriveNames,
   designTagline,
@@ -265,7 +268,8 @@ function main(argv) {
   const rows = []
   const skippedBinary = []
   const edits = new Map() // rel → new content, written at the end
-  for (const rel of candidateFiles(new Set(kitOnly))) {
+  // The brand file is written from the names below (careful row f), never translated.
+  for (const rel of candidateFiles(new Set([...kitOnly, BRAND_TS]))) {
     const abs = path.join(REPO_ROOT, rel)
     const buf = readFileSync(abs)
     if (isBinary(buf)) {
@@ -462,7 +466,8 @@ function main(argv) {
   report.push(
     '(f) Logo: the app still shows the kit mark. Set APP_LOGO_URL and APP_FAVICON_URL in [vars] ' +
       'of both tomls (an https:// URL, or a path under apps/web/src/ui/public/ such as ' +
-      '/brand/logo.svg) — no code edit; the bundled mark stays as the fallback (not touched).'
+      '/brand/logo.svg) — no code edit; the bundled mark (apps/web/src/ui/brand/BrandMark.tsx, ' +
+      'the app’s own file) stays as the fallback (not touched).'
   )
   const design = existsSync(path.join(REPO_ROOT, DESIGN_JSON))
     ? (() => {
@@ -475,6 +480,24 @@ function main(argv) {
     : null
   const tagline = designTagline(design)
   const taglineSetIn = tagline ? setTagline(tagline, current, edits) : []
+  // The brand: the UI's fallback name and tagline, the dev accounts' domain — the names given.
+  let brandLine = `    Brand: ${BRAND_TS} is missing — the UI falls back to a neutral name.`
+  if (existsSync(path.join(REPO_ROOT, BRAND_TS))) {
+    const brand = applyBrand(current(BRAND_TS), {
+      name: names.display,
+      tagline: tagline ?? undefined,
+      devAccountDomain: names.domain,
+    })
+    if (brand.source !== current(BRAND_TS)) edits.set(BRAND_TS, brand.source)
+    brandLine =
+      `    Brand: ${BRAND_TS} names ${names.display}` +
+      `${tagline ? ` with ${DESIGN_JSON}'s tagline` : ''}, and the seeded global admin is ` +
+      `admin@${names.domain} (the seed and the sign-in page's quick-login buttons both read it)` +
+      (brand.missing.length > 0
+        ? ` — WARNING: no ${brand.missing.join(', ')} field to set; set it by hand.`
+        : '.')
+  }
+  report.push(brandLine)
   report.push(
     `    Sign-in panel: ${
       taglineSetIn.length > 0
@@ -485,7 +508,7 @@ function main(argv) {
               ? ' (no APP_TAGLINE in the tomls to set)'
               : ` (no app.tagline in ${DESIGN_JSON})`
           } — write it in the product's words, in [vars] of both tomls`
-    }. The drawing (components/LoginArt.tsx) is the kit's rocket in your colours: replace it ` +
+    }. The drawing (apps/web/src/ui/brand/LoginArt.tsx) and the mark (ui/brand/BrandMark.tsx) are the kit's rocket in your colours: replace them ` +
       'with your own imagery, set LOGIN_PANEL_ART = "type" in [vars] for the name and ' +
       'tagline alone, or LOGIN_PANEL_ART = "none" for no panel if the app has no artwork of its own.'
   )

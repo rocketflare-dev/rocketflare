@@ -36,9 +36,10 @@ The rules every UI edit follows (cache-only server data, realtime roots, SSE via
 - `navigation.ts` — `NavigationBridge`, `navigateTo`, `hardNavigate` (full-page: OAuth,
   dev-login, logout), `loginUrl`, `safeReturnUrl`.
 - `kit-ui.tsx` — `createKitUi` (gates each unit's doors by its `{ domain }`, composes the nav),
-  `KitUiProvider`, `useKitUi` (throws `KitUiMissingError` with no provider), `useBrand` (neutral
-  fallback). `kit-nav.ts` — `KIT_NAV` and the guard consts the kit's routes share with their nav
-  items; `nav-config.ts` — the nav model (`composeNav`, `filterNavConfig`, `activeNavTarget`);
+  `KitUiProvider`, `useKitUi` (throws `KitUiMissingError` with no provider), `useBrand` (the app's
+  `brand`, else `NEUTRAL_BRAND`: no mark, no drawing, so a leaf rendered alone never throws);
+  `kitUi.devAccounts` is `devAccounts(brand.devAccountDomain)` (`dev-accounts.ts`).
+  `kit-nav.ts` — `KIT_NAV` and the guard consts the kit's routes share with their nav items; `nav-config.ts` — the nav model (`composeNav`, `filterNavConfig`, `activeNavTarget`);
   `plugin-extensions.ts` — `uiExtensionsOf(units, key)` and `useUiExtensions(key)`;
   `settings-path.ts` — `settingsTabPath(id)`.
 - `feature-guards.ts` exports only `featureGuard`; core declares no flag consts here.

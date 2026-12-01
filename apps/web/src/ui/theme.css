@@ -51,8 +51,9 @@
         (default `var(--font-sans)`) is the face of h1–h3 alone: set it for a heading serif.
      6. `<meta name="theme-color">` in index.html; the logo and tab icon (`APP_LOGO_URL` /
         `APP_FAVICON_URL` in [vars]; a configured logo is styled by a `[data-brand-logo]` rule
-        in `../shared/theme-tokens.css`: rounding, a ring, a per-theme filter); the login art
-        (components/LoginArt.tsx, which takes its colours from the rail and flare tokens) or
+        in `../shared/theme-tokens.css`: rounding, a ring, a per-theme filter); the bundled
+        mark and the login art (brand/BrandMark.tsx, brand/LoginArt.tsx: the art takes its
+        colours from the rail and flare tokens through the `.login-art` rules in index.css) or
         `LOGIN_PANEL_ART` in [vars]: `"type"` for the name set large, `"none"` for no panel.
    Theme NAMES (`rocketflare-light` / `rocketflare-dark`) are fixed, the same in every app (the
    rename keeps them): keep both selectors below as they are. `THEMES` in ThemeToggle.tsx is the

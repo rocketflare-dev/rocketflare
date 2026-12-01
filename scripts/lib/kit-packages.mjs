@@ -450,8 +450,6 @@ export const KIT_PACKAGES = Object.freeze([
     id: 'kit-ui',
     files: [
       `${W}/ui/components/**`,
-      // The default mark is the app's own (`manual` in `.rocketflare.json`).
-      `!${W}/ui/components/shared/LogoMark.tsx`,
       `${W}/ui/hooks/**`,
       `${W}/ui/lib/**`,
       `${W}/ui/stores/**`,
@@ -542,6 +540,10 @@ export const SHELL = Object.freeze({
   files: [
     // `kit.ts`: the app's assembly of the kit, handed to the entry points (env → config, platform).
     ...files(W, ['app', 'app-ui', 'app-schema', 'worker', 'kit']),
+    // The app's brand: its name, tagline and dev accounts' domain as plain data (the seed reads
+    // it too), and its mark and sign-in drawing (`ui/brand/`), handed to `createKitUi`.
+    `${W}/brand.ts`,
+    `${W}/ui/brand/**`,
     // The app's binding type and its registration in the kit's type registry: platform-specific,
     // so kit code sees it only as `RegisteredBindings`.
     `${W}/env.ts`,
@@ -570,7 +572,6 @@ export const SHELL = Object.freeze({
     `${W}/ui/theme.css`,
     `${W}/ui/pages/**`,
     `${W}/ui/public/**`,
-    `${W}/ui/components/shared/LogoMark.tsx`,
     ...files(CLI, ['cli', 'app']),
     `${CLI}/plugins/index.ts`,
     ...files(SHARED, ['app', 'units', 'contracts']),

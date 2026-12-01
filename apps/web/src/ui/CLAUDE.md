@@ -18,9 +18,14 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
 
 ## Shell
 
-- `kit.ts` — the app's UI assembly (`kitUi = createKitUi({ units, nav, quickLinks, settings })`),
-  read through `useKitUi()`; `nav.ts` — the app's side nav, groups of `KIT_NAV` items by id. A copy
-  edits its nav there, never in `SideNav` (`docs/CONCEPTS.md` §7).
+- `kit.ts` — the app's UI assembly (`kitUi = createKitUi({ units, nav, quickLinks, settings,
+  brand })`), read through `useKitUi()`; `nav.ts` — the app's side nav, groups of `KIT_NAV` items by
+  id. A copy edits its nav there, never in `SideNav` (`docs/CONCEPTS.md` §7).
+- `brand/` — the app's brand: `index.ts` (`brand`: `apps/web/src/brand.ts`'s name, tagline and
+  dev-account domain, the default `loginPanelArt`, `Mark`, `LoginArt`), `BrandMark.tsx` (the mark
+  `LogoMark` draws when no `APP_LOGO_URL` is set) and `LoginArt.tsx` (the sign-in panel's drawing,
+  coloured by the `.login-art` rules at the end of `index.css`). A rebrand edits these and
+  `src/brand.ts`, never a kit component; the kit reads them only through `useBrand()`.
 - `App.tsx` — providers `KitUiProvider` → `ErrorBoundary` → `QueryClientProvider` → `AuthProvider` →
   `AbilityProvider` → `WebSocketProvider` → `BrowserRouter`; dev-only `ReactQueryDevtools` in a
   `Suspense`. Route table in three tiers: public (`/login`, `/magic-link/sent`,
@@ -100,8 +105,9 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   `methods.oidcOnly` shows the one SSO button and never redirects to `/auth/oidc` on its own —
   signing in is always a click. `?as=<email>` (what `pnpm bootstrap` opens) calls
   `POST /auth/dev-login` once on mount, ONLY when `methods.devLogin` is true AND the email is in
-  `DEV_ACCOUNTS` (`lib/dev-accounts.ts` — also what the seed (`scripts/lib/seed.ts`) creates and the quick-login
-  buttons show); never widen the allow-list beyond the seeded accounts.
+  `useKitUi().devAccounts` (`devAccounts(brand.devAccountDomain)`, `lib/dev-accounts.ts` — the same
+  call `scripts/seed.ts` hands the seed, and what the quick-login buttons show); never widen the
+  allow-list beyond the seeded accounts.
 - Roles render through `roleLabel(role)` (`@rocketflare/shared/tenants` `ROLE_LABELS`), never the
   raw value with `capitalize`: an app relabels them in one place.
 - No active tenant → `noTenantRoute(session)`: access request → `/pending`; memberships →
@@ -122,8 +128,8 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   home), org create/delete and the slug field, the `new_org` approve branch, and collapses
   `/admin/tenants` to the one detail.
 - `useAppInfo` (`GET /api/health`) also carries the deployment's branding — name, sign-in tagline
-  and panel art, logo and favicon URLs (`[vars]`, CONCEPTS §7) — each falling back to what is
-  bundled; `LogoMark` and `AuthCard` read it (a configured logo is `<img data-brand-logo>`, the
+  and panel art, logo and favicon URLs (`[vars]`, CONCEPTS §7) — each falling back to the app's
+  brand (`useBrand()`, `brand/`); `LogoMark` and `AuthCard` read it (a configured logo is `<img data-brand-logo>`, the
   hook an app's rule in `shared/theme-tokens.css` styles it by — keep the attribute), and
   `BrandFavicon` (mounted once in `App.tsx`, inside `QueryClientProvider`) swaps the tab icon
   once the configured one has loaded. The tab title and meta description are not runtime: the
