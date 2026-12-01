@@ -52,7 +52,15 @@ suites on vitest 4, §9 — never part of the gate).
   a person with no membership whose access request is pending or rejected (403
   `pending_approval`; a global admin is not held by one), and one person's owned organisations stop
   at `MAX_OWNED_TENANTS_PER_USER` (default 10, global admins exempt, 403 `tenant_limit_reached`),
-  counted under a lock on the user row so simultaneous grants cannot pass it. The ceiling holds
+  counted under a lock on the user row so simultaneous grants cannot pass it.
+  **`TENANT_CREATION = self_service | admin_only`** (missing = `self_service`) closes self-service
+  creation altogether: under `admin_only`, `POST /api/tenants` answers 403
+  `tenant_creation_admin_only` to everyone but a global admin and the session's `canCreateTenant`
+  is false for them, so the UI offers no "Create organisation". It is for an app whose
+  organisations exist only as a side effect of its own action: `createTenantForUser`, the admin
+  console's access-request approval and IdP-managed tenancy are untouched. `loadConfig` refuses
+  `admin_only` together with `SIGNUP_MODE=open` in multi mode, because open sign-up founds a
+  personal organisation for each new person. The ceiling holds
   wherever ownership is gained: creating an organisation, a promotion to `owner` on the members
   route, and accepting an `owner` invitation (refused, the invitation left pending). The same
   number bounds the organisations one person may CREATE per UTC day through `POST /api/tenants`

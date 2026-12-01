@@ -4,8 +4,9 @@
  * single mode. Tenant-free: a user with no membership must be able to create their first org,
  * unless their access request is pending or rejected. Under IdP-managed tenancy the issuer decides
  * which organisations exist, so self-service creation answers 409 `idp_managed`. A person's owned
- * organisations stop at `MAX_OWNED_TENANTS_PER_USER`. An API key lists only its own organisation
- * and cannot create one (403 `insufficient_scope`): a key acts within the organisation it belongs to.
+ * organisations stop at `MAX_OWNED_TENANTS_PER_USER`; `TENANT_CREATION=admin_only` → 403. An API
+ * key lists only its own organisation and cannot create one (403 `insufficient_scope`): a key acts
+ * within the organisation it belongs to.
  */
 import { createTenantRequestSchema } from '@rocketflare/shared/tenants'
 import { updateSelectedTenant } from '../auth/sessions'

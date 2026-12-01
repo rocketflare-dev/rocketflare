@@ -150,6 +150,26 @@ describe('loadConfig', () => {
     expect(isOidcOnly(cfg)).toBe(true)
   })
 
+  it('TENANT_CREATION defaults to self_service and rejects an unknown value', () => {
+    expect(loadConfig(base).TENANT_CREATION).toBe('self_service')
+    expect(loadConfig({ ...base, TENANT_CREATION: ' ' }).TENANT_CREATION).toBe('self_service')
+    expect(loadConfig({ ...base, TENANT_CREATION: 'admin_only' }).TENANT_CREATION).toBe(
+      'admin_only'
+    )
+    expect(() => loadConfig({ ...base, TENANT_CREATION: 'nobody' })).toThrow(/TENANT_CREATION/)
+  })
+
+  it('TENANT_CREATION=admin_only refuses SIGNUP_MODE=open in multi mode', () => {
+    const closed = { ...base, TENANT_CREATION: 'admin_only' }
+    expect(() => loadConfig({ ...closed, SIGNUP_MODE: 'open' })).toThrow(
+      /TENANT_CREATION=admin_only.*SIGNUP_MODE=open/
+    )
+    expect(loadConfig({ ...closed, SIGNUP_MODE: 'approval' }).SIGNUP_MODE).toBe('approval')
+    expect(
+      loadConfig({ ...closed, SIGNUP_MODE: 'open', TENANCY_MODE: 'single' }).TENANT_CREATION
+    ).toBe('admin_only')
+  })
+
   it('OIDC_MANAGED_TENANCY needs an issuer, a client id and multi-tenancy', () => {
     const issuer = { OIDC_ISSUER: 'https://idp.test', OIDC_CLIENT_ID: 'app' }
     expect(loadConfig({ ...base, OIDC_MANAGED_TENANCY: '' }).OIDC_MANAGED_TENANCY).toBe(false)

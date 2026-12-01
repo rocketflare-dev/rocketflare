@@ -286,6 +286,59 @@ describe('the ceiling holds wherever ownership is gained', () => {
   })
 })
 
+describe('TENANT_CREATION=admin_only closes self-service creation', () => {
+  const closedEnv = () => createTestEnv({ TENANT_CREATION: 'admin_only' } as never)
+
+  it('refuses a member with 403 tenant_creation_admin_only and creates nothing', async () => {
+    const { user, tenant } = await createTestTenantWithUser(db, 'owner')
+    const cookie = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))
+
+    const res = await create(cookie, closedEnv())
+
+    expect(res.status).toBe(403)
+    expect(await json(res)).toMatchObject({
+      statusCode: 403,
+      code: 'tenant_creation_admin_only',
+    })
+    expect(await ownedBy(user.id)).toEqual([{ tenantId: tenant.id }])
+  })
+
+  it('refuses a person with no organisation yet', async () => {
+    const user = await createTestUser(db)
+    const cookie = sessionCookieHeader(await createTestSession(db, user.id))
+
+    const res = await create(cookie, closedEnv())
+
+    expect(res.status).toBe(403)
+    expect(await json(res)).toMatchObject({ code: 'tenant_creation_admin_only' })
+    expect(await ownedBy(user.id)).toEqual([])
+  })
+
+  it('still lets a global admin create one', async () => {
+    const admin = await createTestGlobalAdmin(db)
+    const cookie = sessionCookieHeader(await createTestSession(db, admin.id))
+
+    expect((await create(cookie, closedEnv())).status).toBe(201)
+    expect(await ownedBy(admin.id)).toHaveLength(1)
+  })
+
+  it('the session offers creation to a global admin only', async () => {
+    const session = async (cookie: Record<string, string>) => {
+      const res = await request('/auth/session', { headers: cookie }, { env: closedEnv() })
+      return (await json<{ canCreateTenant: boolean }>(res)).canCreateTenant
+    }
+    const { user, tenant } = await createTestTenantWithUser(db, 'owner')
+    const admin = await createTestGlobalAdmin(db)
+
+    expect(
+      await session(sessionCookieHeader(await createTestSession(db, user.id, tenant.id)))
+    ).toBe(false)
+    expect(await session(sessionCookieHeader(await createTestSession(db, admin.id)))).toBe(true)
+    const newcomer = await createTestUser(db)
+    expect(await session(sessionCookieHeader(await createTestSession(db, newcomer.id)))).toBe(false)
+  })
+})
+
 describe('the session says whether creating an organisation is allowed', () => {
   const canCreate = async (
     cookie: Record<string, string>,

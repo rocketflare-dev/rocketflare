@@ -32,6 +32,7 @@ LOG_LEVEL = "info"
 EMAIL_FROM = "Rocketflare <noreply@rocketflare.dev>"
 TENANCY_MODE = "multi"                 # multi | single   (docs/CONCEPTS.md → Tenancy)
 SIGNUP_MODE = "invite_only"            # open | invite_only | approval
+#   TENANT_CREATION = "admin_only"     # self_service (default) | admin_only (global admins only)
 TENANT_SCOPE_MODE = "off"              # off | enforce    (docs/RLS.md — enforce needs an app-role connection)
 DATABASE_DRIVER = "neon"               # neon | postgres (D35, docs/DEPLOY.md § Database driver). Missing = postgres.
                                        # neon: the DATABASE_URL Worker secret (pooled Neon URI), no Hyperdrive.
