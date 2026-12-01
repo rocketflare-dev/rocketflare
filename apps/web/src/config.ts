@@ -540,9 +540,18 @@ export function oauthRedirectUri(cfg: AppConfig, provider: OAuthProviderName): s
   return new URL(`/auth/${provider}/callback`, cfg.APP_URL).toString()
 }
 
+/** One message as the app hands it to the `EMAIL` `send_email` binding. */
+export interface OutboundEmail {
+  from: string | { name: string; email: string }
+  to: string
+  subject: string
+  html: string
+  text: string
+}
+
 /** The slice of the `EMAIL` `send_email` binding the app calls, so a test can pass a recorder. */
 export interface EmailBinding {
-  send(message: EmailMessageBuilder): Promise<EmailSendResult>
+  send(message: OutboundEmail): Promise<{ messageId: string }>
 }
 
 /** Is the sender `EMAIL_SENDER` names usable? If not, mail is logged instead of sent. */

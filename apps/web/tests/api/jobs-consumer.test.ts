@@ -110,7 +110,7 @@ describe('processJobsBatch', () => {
   it('email.send under EMAIL_SENDER=cloudflare: sent through the EMAIL binding and acked', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const binding = new RecordingSendEmail()
-    const { deps: d } = deps({ EMAIL_SENDER: 'cloudflare', EMAIL: binding as unknown as SendEmail })
+    const { deps: d } = deps({ EMAIL_SENDER: 'cloudflare', EMAIL: binding })
     const job = buildJobEnvelope({
       type: 'email.send',
       payload: { to: 'cf@example.test', subject: 'Hello', html: '<p>hi</p>', reason: 'test' },
@@ -126,7 +126,7 @@ describe('processJobsBatch', () => {
   it('email.send under EMAIL_SENDER=cloudflare: a rejected send retries, as a Resend failure does', async () => {
     const binding = new RecordingSendEmail()
     binding.failWith = new Error('E_RATE_LIMIT_EXCEEDED')
-    const { deps: d } = deps({ EMAIL_SENDER: 'cloudflare', EMAIL: binding as unknown as SendEmail })
+    const { deps: d } = deps({ EMAIL_SENDER: 'cloudflare', EMAIL: binding })
     const job = buildJobEnvelope({
       type: 'email.send',
       payload: { to: 'cf@example.test', subject: 'Hello', html: '<p>hi</p>', reason: 'test' },

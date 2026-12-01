@@ -107,7 +107,7 @@ describe('POST /auth/magic-link/request', () => {
     const binding = new RecordingSendEmail()
     const env = createTestEnv({
       EMAIL_SENDER: 'cloudflare',
-      EMAIL: binding as unknown as SendEmail,
+      EMAIL: binding,
     })
     const email = `cf_${uniqueId().toLowerCase()}@example.test`
     const res = await request(

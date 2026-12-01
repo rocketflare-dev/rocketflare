@@ -8,7 +8,7 @@ import type { AppAbility } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { Context } from 'hono'
 import type { PinoLogger } from 'hono-pino'
-import type { AppConfig } from '../config'
+import type { AppConfig, EmailBinding } from '../config'
 import type { Database } from '../db/client'
 import type { User } from '../db/schema'
 import type { DomainRoles } from '../permissions/domains'
@@ -88,7 +88,7 @@ export interface AuthContext {
  * types` omits them: `HYPERDRIVE` (`DATABASE_DRIVER = "postgres"`) and the `send_email` binding
  * `EMAIL` (`EMAIL_SENDER = "cloudflare"`). A copy on either has it. Optional either way.
  */
-export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive; EMAIL?: SendEmail }
+export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive; EMAIL?: EmailBinding }
 
 export interface AppVariables {
   /** Validated config — routes read this, never `c.env`. */
