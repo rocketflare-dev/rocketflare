@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { ROLE_LABELS, roleLabel } from '@rocketflare/shared/tenants'
+import { testKitUi } from '@testkit/integration'
 import { describe, expect, it } from 'vitest'
 import { BRAND } from '@/brand'
 import { kitUi } from '@/ui/kit'
@@ -56,6 +57,7 @@ describe("the assembly's accounts", () => {
       nav: [],
       quickLinks: [],
       settings: { guard: 'admin' as const, tabs: [] },
+      contracts: testKitUi().contracts,
     }
     const acme = createKitUi({
       ...base,

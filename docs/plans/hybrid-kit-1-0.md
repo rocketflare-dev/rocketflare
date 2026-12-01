@@ -1340,6 +1340,8 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 |---|---|
 | Step 6 S9b: kit-ai retyped to `AiDatabase` and `AiConfig` (`hybrid-kit-1-0-step-6.md` §6, §11 "S9a") | `kit/s6-9b-ai-retyped` |
 | Step 6 S8: runtime names, `APP_SLUG`, the server name from `src/brand.ts` (`hybrid-kit-1-0-step-6.md` §5) | `kit/s6-8-runtime-names` |
+| Step 6 S6: the composers to the shell; the last contracts and plugin-barrel lines (`hybrid-kit-1-0-step-6.md` §8) | `kit/s6-6-composers-shell` |
+| Step 7 U8: kit-ui entries, the `internal` lint, one copy of each shared library, the start-up file count (`hybrid-kit-1-0-step-7.md` §5) | `kit/s7-u8-entries` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
@@ -1359,6 +1361,14 @@ The step 7 design's open questions are settled as it recommends: the forms regis
 a copy's own unprefixed query families are allowed, checked for collisions; one kit-ui entry per
 public module; `config.ts` reads the app's name and slug from `src/brand.ts`; the kit exports
 its nav items by id.
+
+Step 7 U3 and U7 are merged. The UI has no boundary line left. With U7 the build is 82 chunks
+and the start loads 13 files: the agents composer left the eager set, so the bundler folded ten
+of U2's fourteen groups back into the main chunk (main 321 KB → 368 KB; bytes at start
+unchanged). U8 still pins the start-up file count. The two slices were gated apart: together,
+U3's `dev-accounts` test built an assembly without the `contracts` U7 requires; fixed at the
+merge, and the combined tree passes the gate. Found by U3 and left: the document title ignores
+`APP_NAME` (it comes from the built `index.html`).
 
 Step 7 U2 is merged. **The UI build went from 78 to 92 chunks.** Removing the import from the
 kit's query keys to the app's unit list stopped the bundler folding 14 shared module groups into
