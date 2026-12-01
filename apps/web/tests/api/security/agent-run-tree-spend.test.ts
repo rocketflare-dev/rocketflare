@@ -4,9 +4,14 @@
  * budget meters the tree (a child's budget is carved from its parent's, so a child's spend must
  * not escape the parent's cap), and the run timeline shows both the run's own spend and the
  * tree's. The tree is followed through `agent_runs.parent_run_id`, inside the run's tenant only.
+ * An agent's daily cap reads every run of THAT agent in the tenant, and no other.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { AgentBudgetExceededError, createRunMeter } from '@/api/services/agents/budget'
+import {
+  AgentBudgetExceededError,
+  createRunMeter,
+  type RunBudget,
+} from '@/api/services/agents/budget'
 import { agentDirectory } from '@/api/services/agents/registry'
 import { runTimeline } from '@/api/services/agents/timeline'
 import type { Logger } from '@/api/utils/core/logger'
@@ -14,7 +19,7 @@ import { loadConfig } from '@/config'
 import { agentRuns, aiUsage } from '@/db/schema'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
-import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../../helpers/fixture-agents'
 import { createTestEnv } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -24,12 +29,17 @@ function fakeLogger() {
   return log as unknown as Logger
 }
 
-async function insertRun(tenantId: string, userId: string, parentRunId: string | null = null) {
+async function insertRun(
+  tenantId: string,
+  userId: string,
+  parentRunId: string | null = null,
+  agentKey = FIXTURE_AGENT
+) {
   const [run] = await db
     .insert(agentRuns)
     .values({
       tenantId,
-      agentKey: FIXTURE_AGENT,
+      agentKey,
       status: 'running',
       input: { text: 'x' },
       requestedByUserId: userId,
@@ -75,9 +85,9 @@ async function tree() {
 }
 
 const meterOf = (
-  f: Awaited<ReturnType<typeof tree>>,
+  f: { tenant: { id: string }; user: { id: string } },
   runId: string,
-  budget: { maxTokens?: number; maxCostMicrocents?: number }
+  budget: RunBudget
 ) =>
   createRunMeter({
     db,
@@ -131,5 +141,30 @@ describe("a run's tree spend", () => {
     const ofChild = await runTimeline(db, cfg, agentDirectory, f.child)
     expect(ofChild.spend.own).toMatchObject({ calls: 1, tokens: 200 })
     expect(ofChild.spend.tree).toMatchObject({ calls: 2, tokens: 600 })
+  })
+
+  it("an agent's daily cap counts that agent's runs in the tenant, and nothing else", async () => {
+    const { tenant, user } = await createTestTenantWithUser(db, 'admin')
+    const other = await createTestTenantWithUser(db, 'admin')
+    const mine = await insertRun(tenant.id, user.id)
+    const child = await insertRun(tenant.id, user.id, mine.id, FIXTURE_AGENT_B)
+    // A run of the same agent in another tenant, its usage (wrongly) booked under this tenant.
+    const foreign = await insertRun(other.tenant.id, other.user.id)
+    await spend(tenant.id, mine.id, 10, 1_000)
+    await spend(tenant.id, child.id, 20, 2_000)
+    await spend(tenant.id, foreign.id, 40, 4_000)
+    const f = { tenant, user }
+    const daily = (key: string, microcents: number): RunBudget => ({
+      agentDaily: { key, microcents },
+    })
+    await expect((await meterOf(f, mine.id, daily(FIXTURE_AGENT, 1_000))).check()).rejects.toThrow(
+      AgentBudgetExceededError
+    )
+    await expect(
+      (await meterOf(f, mine.id, daily(FIXTURE_AGENT, 1_001))).check()
+    ).resolves.toBeUndefined()
+    await expect(
+      (await meterOf(f, child.id, daily(FIXTURE_AGENT_B, 2_001))).check()
+    ).resolves.toBeUndefined()
   })
 })
