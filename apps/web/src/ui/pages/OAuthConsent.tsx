@@ -9,19 +9,12 @@
  * says so, because a website pretending to be a desktop app is the phishing case.
  */
 import { ExclamationTriangleIcon, LinkIcon } from '@heroicons/react/24/outline'
-import {
-  type ConsentDetails,
-  consentDecisionResponseSchema,
-  consentDetailsSchema,
-} from '@rocketflare/shared/oauth'
-import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import type { ConsentDetails } from '@rocketflare/shared/oauth'
 import { useSearchParams } from 'react-router'
 import { AuthCard, SignedInAs } from '@/ui/components/AuthCard'
 import { LoadingIndicator } from '@/ui/components/LoadingIndicator'
 import { useAuth } from '@/ui/hooks/useAuth'
-import { api } from '@/ui/lib/api-client'
-import { hardNavigate } from '@/ui/lib/navigation'
+import { useConsentDecision, useConsentDetails } from '@/ui/hooks/useOAuthConsent'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -39,13 +32,7 @@ export default function OAuthConsent() {
   const { user, logout } = useAuth()
   const requestId = searchParams.get('request') ?? ''
   const valid = UUID.test(requestId)
-  const details = useQuery({
-    queryKey: ['oauth-consent', requestId],
-    queryFn: () => api.get(`/oauth/consent/${requestId}`, { schema: consentDetailsSchema }),
-    enabled: valid,
-    retry: false,
-    staleTime: Number.POSITIVE_INFINITY,
-  })
+  const details = useConsentDetails(requestId, valid)
   const footer = user ? <SignedInAs email={user.email} onSignOut={() => logout()} /> : null
 
   return (
@@ -66,29 +53,8 @@ export default function OAuthConsent() {
 
 function ConsentForm({ details }: { details: ConsentDetails }) {
   const { organisations } = details
-  const [tenantId, setTenantId] = useState(organisations[0]?.id ?? '')
-  const [phase, setPhase] = useState<'idle' | 'working' | 'failed'>('idle')
-  useEffect(() => {
-    if (!organisations.some(o => o.id === tenantId)) setTenantId(organisations[0]?.id ?? '')
-  }, [organisations, tenantId])
-  const chosen = organisations.find(o => o.id === tenantId)
+  const { tenantId, setTenantId, chosen, phase, decide } = useConsentDecision(details)
   const writes = details.scopes.includes('mcp:write')
-
-  const decide = async (approve: boolean) => {
-    setPhase('working')
-    try {
-      const { redirectTo } = await api.post(
-        '/oauth/consent',
-        approve
-          ? { requestId: details.requestId, approve: true, tenantId }
-          : { requestId: details.requestId, approve: false },
-        { schema: consentDecisionResponseSchema }
-      )
-      hardNavigate(redirectTo)
-    } catch {
-      setPhase('failed')
-    }
-  }
 
   return (
     <div>

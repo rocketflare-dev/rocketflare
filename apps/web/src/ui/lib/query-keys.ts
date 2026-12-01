@@ -33,6 +33,11 @@ const CORE_QUERY_KEYS = {
     methods: ['auth', 'methods'] as const,
     providers: ['auth', 'providers'] as const,
   },
+  /** `/oauth/consent/:request` — an AI client's pending consent, read once by the consent page */
+  oauthConsent: {
+    all: ['oauth-consent'] as const,
+    detail: (requestId: string) => ['oauth-consent', requestId] as const,
+  },
   /** `/api/me*` — the signed-in person and their per-tenant preferences */
   me: {
     all: ['me'] as const,

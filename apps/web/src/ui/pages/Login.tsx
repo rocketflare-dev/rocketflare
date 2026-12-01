@@ -33,22 +33,21 @@
 
 import { EnvelopeIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import {
-  type MagicLinkRequest,
   magicLinkRequestSchema,
   type OAuthProviderName,
   type PluginLoginMethod,
 } from '@rocketflare/shared/auth'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { AuthCard } from '@/ui/components/AuthCard'
 import { PROVIDER_ICONS, providerLabel } from '@/ui/components/icons/ProviderIcons'
 import { LoadingIndicator } from '@/ui/components/LoadingIndicator'
 import { MagicLinkSentCard } from '@/ui/components/MagicLinkSentCard'
-import { FieldError, fieldErrorFor, SkeletonRows } from '@/ui/components/shared'
+import { FieldError, SkeletonRows } from '@/ui/components/shared'
 import { useAuth } from '@/ui/hooks/useAuth'
 import { useAuthMethods } from '@/ui/hooks/useAuthMethods'
-import { ApiError, api } from '@/ui/lib/api-client'
+import { useSignIn } from '@/ui/hooks/useSignIn'
 import { DEV_ACCOUNTS, devAccountLabel, isDevAccount } from '@/ui/lib/dev-accounts'
 import { hardNavigate, safeReturnUrl } from '@/ui/lib/navigation'
 
@@ -77,42 +76,28 @@ export default function Login() {
   const { status } = useAuth()
   const { data: methods, isLoading: methodsLoading, isError: methodsError } = useAuthMethods()
 
-  const [email, setEmail] = useState('')
-  const [fieldError, setFieldError] = useState<string | undefined>()
-  const [submitError, setSubmitError] = useState<string | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [sentTo, setSentTo] = useState<string | null>(null)
-
-  const redirectTo = returnUrl === '/' ? undefined : returnUrl
-
-  const devLogin = async (devEmail: string) => {
-    setBusy(`dev:${devEmail}`)
-    try {
-      await api.post('/auth/dev-login', { email: devEmail, redirectTo })
-      hardNavigate(returnUrl)
-    } catch (error) {
-      setBusy(null)
-      if (error instanceof ApiError && error.code === ERROR_CODES.ssoRequired) {
-        const method = (error.details as { method?: unknown } | undefined)?.method
-        const next = new URLSearchParams({ error: ERROR_CODES.ssoRequired })
-        if (typeof method === 'string') next.set('method', method)
-        if (redirectTo) next.set('returnUrl', redirectTo)
-        setSearchParams(next, { replace: true })
-      }
-    }
-  }
-
-  // `?as=` fires once (the ref survives StrictMode's double effect) and only for an allow-listed
-  // account on a server that offers dev login — see the header comment.
+  // `?as=` fires once and only for an allow-listed account on a server that offers dev login —
+  // see the header comment.
   const asEmail = searchParams.get('as')
-  const autoLoginFired = useRef(false)
   const autoLoginEmail = methods?.devLogin && isDevAccount(asEmail) ? asEmail : null
-  // biome-ignore lint/correctness/useExhaustiveDependencies: devLogin is recreated every render; the effect keys on the email only
-  useEffect(() => {
-    if (!autoLoginEmail || status === 'authenticated' || autoLoginFired.current) return
-    autoLoginFired.current = true
-    void devLogin(autoLoginEmail)
-  }, [autoLoginEmail, status])
+  const {
+    email,
+    setEmail,
+    fieldError,
+    submitError,
+    busy,
+    setBusy,
+    sentTo,
+    clearSent,
+    devLogin,
+    signInWith,
+    requestMagicLink,
+  } = useSignIn({
+    returnUrl,
+    setSearchParams,
+    autoLoginEmail,
+    authenticated: status === 'authenticated',
+  })
 
   // OIDC-only: the one SSO button, never an automatic redirect (see the header comment).
   const oidcOnly = methods?.oidcOnly === true && (methods.providers ?? []).includes('oidc')
@@ -121,37 +106,10 @@ export default function Login() {
 
   const forInvitation = returnUrl.startsWith('/invite/')
 
-  const signInWith = (provider: string) => {
-    setBusy(provider)
-    hardNavigate(`/auth/${provider}?returnUrl=${encodeURIComponent(returnUrl)}`)
-  }
-
-  const requestMagicLink = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSubmitError(null)
-    const parsed = magicLinkRequestSchema.safeParse({ email, redirectTo })
-    if (!parsed.success) {
-      setFieldError(fieldErrorFor(parsed.error.issues, 'email') ?? 'Enter a valid email address')
-      return
-    }
-    setFieldError(undefined)
-    setBusy('magic-link')
-    try {
-      await api.post('/auth/magic-link/request', parsed.data satisfies MagicLinkRequest, {
-        showErrorToast: false,
-      })
-      setSentTo(parsed.data.email)
-    } catch (error) {
-      setSubmitError(error instanceof ApiError ? error.message : 'Could not send the link')
-    } finally {
-      setBusy(null)
-    }
-  }
-
   if (sentTo) {
     return (
       <AuthCard split>
-        <MagicLinkSentCard email={sentTo} onReset={() => setSentTo(null)} />
+        <MagicLinkSentCard email={sentTo} onReset={clearSent} />
       </AuthCard>
     )
   }

@@ -78,7 +78,10 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   `navigateTo`s `/login?returnUrl=` unless already on a public path (D20). OAuth, dev-login and
   logout are full-page (`hardNavigate`) so the cookie round-trips cleanly; logout follows a
   `200 { endSessionUrl }`, else lands on `/login?signedOut=1`.
-- `Login.tsx`: `GET /auth/methods` drives the buttons; other methods are hidden, not disabled.
+- `Login.tsx` lays out what `GET /auth/methods` offers; its actions (dev login, `?as=`, OAuth,
+  magic link) are `hooks/useSignIn.ts`. The consent page's request and decision are
+  `hooks/useOAuthConsent.ts`, the CLI confirm's `hooks/useCliSignIn.ts` (its `loopbackPort` rule).
+  `GET /auth/methods` drives the buttons; other methods are hidden, not disabled.
   `methods.oidcOnly` shows the one SSO button and never redirects to `/auth/oidc` on its own —
   signing in is always a click. `?as=<email>` (what `pnpm bootstrap` opens) calls
   `POST /auth/dev-login` once on mount, ONLY when `methods.devLogin` is true AND the email is in

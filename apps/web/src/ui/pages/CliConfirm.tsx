@@ -4,27 +4,11 @@
  * navigates there. Cancel stops here and tells the person to end the waiting command.
  */
 import { CommandLineIcon } from '@heroicons/react/24/outline'
-import { cliConfirmResponseSchema } from '@rocketflare/shared/auth'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 import { AuthCard, SignedInAs } from '@/ui/components/AuthCard'
 import { useAuth } from '@/ui/hooks/useAuth'
-import { api } from '@/ui/lib/api-client'
-import { hardNavigate } from '@/ui/lib/navigation'
-
-/** The port of a loopback callback, or null when the URL is not one. */
-function loopbackPort(redirectUri: string | null): string | null {
-  if (!redirectUri) return null
-  try {
-    const url = new URL(redirectUri)
-    return url.protocol === 'http:' &&
-      (url.hostname === '127.0.0.1' || url.hostname === 'localhost')
-      ? url.port || '80'
-      : null
-  } catch {
-    return null
-  }
-}
+import { loopbackPort, useCliSignIn } from '@/ui/hooks/useCliSignIn'
 
 export default function CliConfirm() {
   const [searchParams] = useSearchParams()
@@ -33,21 +17,7 @@ export default function CliConfirm() {
   const hostname = searchParams.get('hostname') ?? undefined
   const state = searchParams.get('state') ?? undefined
   const port = useMemo(() => loopbackPort(redirectUri), [redirectUri])
-  const [phase, setPhase] = useState<'idle' | 'working' | 'cancelled' | 'failed'>('idle')
-
-  const approve = async () => {
-    setPhase('working')
-    try {
-      const { redirectTo } = await api.post(
-        '/auth/cli/confirm',
-        { redirectUri, hostname, state },
-        { schema: cliConfirmResponseSchema }
-      )
-      hardNavigate(redirectTo)
-    } catch {
-      setPhase('failed')
-    }
-  }
+  const { phase, approve, cancel } = useCliSignIn({ redirectUri, hostname, state })
 
   return (
     <AuthCard footer={user ? <SignedInAs email={user.email} onSignOut={() => logout()} /> : null}>
@@ -89,7 +59,7 @@ export default function CliConfirm() {
                 type="button"
                 className="btn btn-ghost flex-1"
                 disabled={phase === 'working'}
-                onClick={() => setPhase('cancelled')}
+                onClick={cancel}
               >
                 Cancel
               </button>
