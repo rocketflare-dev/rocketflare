@@ -1093,8 +1093,11 @@ env object in kit code (53 when first measured, 11 now).
 
 ### Next, in order
 
-0. From the second review: rename `src/host.ts` to `src/kit.ts` (decision 25); context groups
-   inside `kit-ai` in the lint (decision 24); spikes 3 and 4 (§18).
+0. From the second review: rename `src/host.ts` to `src/kit.ts` (decision 25); spikes 3 and 4
+   (§18). The context groups inside `kit-ai` (decision 24) are in the lint: spend, inference,
+   knowledge, conversation, with a third baseline of 5 imports that go the wrong way. The four
+   contexts are real: no knowledge file imports conversation, and inference reaches knowledge in
+   three places, one of which (re-embed when the embeddings model changes) should be an event.
 1. Step 5: S9d the remaining units-list readers (and the `installedUnits()` door S9b left), S11 the ai/agents boundary, S12 the
    plugin facade, S13 the schema barrel, S14 the `ai_usage` foreign key, S15 testkit and tools,
    S16 cleanup. S3–S8 share `host.ts` and `platform/types.ts`: at most two at a time, on disjoint
