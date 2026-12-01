@@ -8,6 +8,7 @@ import { agentRunArtifacts } from '../agent-run-artifacts'
 import { agentRunEvents } from '../agent-run-events'
 import { agentRunInterrupts } from '../agent-run-interrupts'
 import { agentRuns } from '../agent-runs'
+import { aiUsage } from '../ai-usage'
 
 /** kit-agents' `many()` fields on `users`. */
 export const agentsUserRelations = ({ many }: TableRelationsHelpers<'users'>) => ({
@@ -20,4 +21,12 @@ export const agentsTenantRelations = ({ many }: TableRelationsHelpers<'tenants'>
   agentRunEvents: many(agentRunEvents),
   agentRunInterrupts: many(agentRunInterrupts),
   agentRunArtifacts: many(agentRunArtifacts),
+})
+
+/**
+ * The run an `ai_usage` row was billed to. kit-ai's table stores the id; the link to the run is
+ * kit-agents', like the foreign key behind it (`./agents-supplements.ts`).
+ */
+export const agentsAiUsageRelations = ({ one }: TableRelationsHelpers<'ai_usage'>) => ({
+  agentRun: one(agentRuns, { fields: [aiUsage.agentRunId], references: [agentRuns.id] }),
 })

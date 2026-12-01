@@ -6,10 +6,9 @@
  * app supplies a pricing table — cheap to record now, impossible to backfill later.
  */
 import type { AiProvider } from '@rocketflare/shared/ai/config'
-import { relations, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import { bigint, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef } from './_helpers'
-import { agentRuns } from './agent-runs'
 import { tenantIsolation } from './rls'
 import { tenants } from './tenants'
 import { users } from './users'
@@ -25,8 +24,12 @@ export const aiUsage = pgTable(
      * chat turn and a connection test have no run, and a deleted run must not take the ledger with
      * it. **Recorded now because it cannot be backfilled** — the same argument `costMicrocents`
      * makes. Without it "what did this run cost?" is unanswerable for every row already written.
+     *
+     * The foreign key to `agent_runs` (`ON DELETE SET NULL`) exists in the database but is not
+     * declared here: `agent_runs` is kit-agents', a package above this one, so kit-agents declares
+     * it as a SQL supplement (`pkg/agents-supplements.ts`), and the `agentRun` relation with it.
      */
-    agentRunId: uuid('agent_run_id').references(() => agentRuns.id, { onDelete: 'set null' }),
+    agentRunId: uuid('agent_run_id'),
     /** Prompt key or feature name: `chat`, `summarize-text`, `connection-test`. */
     feature: text('feature').notNull(),
     provider: text('provider').$type<AiProvider>().notNull(),
@@ -53,11 +56,7 @@ export const aiUsage = pgTable(
   ]
 )
 
-export const aiUsageRelations = relations(aiUsage, ({ one }) => ({
-  tenant: one(tenants, { fields: [aiUsage.tenantId], references: [tenants.id] }),
-  user: one(users, { fields: [aiUsage.userId], references: [users.id] }),
-  agentRun: one(agentRuns, { fields: [aiUsage.agentRunId], references: [agentRuns.id] }),
-}))
+// The relations (`tenant`, `user`, `agentRun`) are composed in `relations.ts` from two parts.
 
 export type AiUsageRow = typeof aiUsage.$inferSelect
 export type NewAiUsageRow = typeof aiUsage.$inferInsert

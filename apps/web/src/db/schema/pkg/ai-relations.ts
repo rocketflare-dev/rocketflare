@@ -14,6 +14,8 @@ import { chunks } from '../chunks'
 import { conversations } from '../conversations'
 import { documents } from '../documents'
 import { promptOverrides } from '../prompt-overrides'
+import { tenants } from '../tenants'
+import { users } from '../users'
 
 /** kit-ai's `many()` fields on `users`. */
 export const aiUserRelations = ({ many }: TableRelationsHelpers<'users'>) => ({
@@ -30,4 +32,13 @@ export const aiTenantRelations = ({ many }: TableRelationsHelpers<'tenants'>) =>
   agentModels: many(agentModels),
   documents: many(documents),
   chunks: many(chunks),
+})
+
+/**
+ * `ai_usage`'s own `one()` fields. Its `agentRun` field is kit-agents' (`./agents-relations.ts`):
+ * kit-ai does not import a kit-agents table, so the shell composes `aiUsageRelations` from both.
+ */
+export const aiUsageOwnRelations = ({ one }: TableRelationsHelpers<'ai_usage'>) => ({
+  tenant: one(tenants, { fields: [aiUsage.tenantId], references: [tenants.id] }),
+  user: one(users, { fields: [aiUsage.userId], references: [users.id] }),
 })

@@ -268,7 +268,7 @@ export const KIT_PACKAGES = Object.freeze([
       `${API}/workflows/agent-run-body.ts`,
       `${SCHEMA}/agent-run-*.ts`,
       ...files(SCHEMA, ['agent-runs', 'ai-feedback', 'audit-events', 'budget-overrides']),
-      ...files(`${SCHEMA}/pkg`, ['agents', 'agents-relations']),
+      ...files(`${SCHEMA}/pkg`, ['agents', 'agents-relations', 'agents-supplements']),
     ],
   },
   {

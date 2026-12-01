@@ -101,7 +101,6 @@ apps/web/src/api/utils/routes/route-helpers.ts -> apps/web/src/db/schema/index.t
 apps/web/src/api/workflows/agent-run-body.ts -> apps/web/src/api/services/agents/registry.ts [shell: kit-agents -> shell]
 apps/web/src/config.ts -> packages/shared/src/units.ts [shell: kit-core -> shell]
 apps/web/src/db/client.ts -> apps/web/src/db/schema/index.ts [shell: kit-core -> shell]
-apps/web/src/db/schema/ai-usage.ts -> apps/web/src/db/schema/agent-runs.ts [upward: kit-ai -> kit-agents]
 apps/web/src/permissions/abilities.ts -> apps/web/src/units/server.ts [shell: kit-core -> shell]
 apps/web/src/permissions/features.ts -> apps/web/src/units/server.ts [shell: kit-core -> shell]
 apps/web/src/plugins/api/app-agents.ts -> apps/web/src/api/services/agents/registry.ts [shell: kit-sdk -> shell]

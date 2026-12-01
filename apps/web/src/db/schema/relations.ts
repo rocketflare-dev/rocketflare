@@ -7,17 +7,22 @@
  * The shell's file: drizzle allows one `relations()` call per table, and an app adds its own fields.
  * Each kit package exports the fields it contributes as a part (`pkg/<package>-relations.ts`), and
  * the call here spreads them. kit-core's fields (and `files`, which moves to kit-core) are still
- * written inline.
+ * written inline. `aiUsageRelations` is composed here too: its `agentRun` field is kit-agents'.
  */
 import { relations } from 'drizzle-orm'
 import { accessRequests } from './access-requests'
 import { activityEvents } from './activity-events'
+import { aiUsage } from './ai-usage'
 import { apiKeys } from './api-keys'
 import { files } from './files'
 import { notifications } from './notifications'
 import { oauthProviders } from './oauth-providers'
-import { agentsTenantRelations, agentsUserRelations } from './pkg/agents-relations'
-import { aiTenantRelations, aiUserRelations } from './pkg/ai-relations'
+import {
+  agentsAiUsageRelations,
+  agentsTenantRelations,
+  agentsUserRelations,
+} from './pkg/agents-relations'
+import { aiTenantRelations, aiUsageOwnRelations, aiUserRelations } from './pkg/ai-relations'
 import { teamInvitations } from './team-invitations'
 import { tenantSettings } from './tenant-settings'
 import { tenantUserSettings } from './tenant-user-settings'
@@ -52,4 +57,9 @@ export const tenantsRelations = relations(tenants, helpers => ({
   files: helpers.many(files),
   ...aiTenantRelations(helpers),
   ...agentsTenantRelations(helpers),
+}))
+
+export const aiUsageRelations = relations(aiUsage, helpers => ({
+  ...aiUsageOwnRelations(helpers),
+  ...agentsAiUsageRelations(helpers),
 }))
