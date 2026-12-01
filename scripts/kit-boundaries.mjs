@@ -2,10 +2,10 @@
 /**
  * `pnpm kit:boundaries` — the boundary lint over the future kit packages (kit repository only).
  *
- *   pnpm kit:boundaries            check against the baseline: fail on a new violation, on a
- *                                  baseline line that no longer occurs, and on any file not
- *                                  classified exactly once
- *   pnpm kit:boundaries --update   rewrite the baseline from the tree (after fixing edges, or
+ *   pnpm kit:boundaries            check against both baselines: fail on a new violation or
+ *                                  binding read, on a baseline line that no longer occurs, and
+ *                                  on any file not classified exactly once
+ *   pnpm kit:boundaries --update   rewrite both baselines from the tree (after fixing edges, or
  *                                  with a reviewed reason for a new one)
  *   pnpm kit:boundaries --report   the work inventory: sizes, edges by pair, top offenders, the
  *                                  split list (--top <n> lengthens the lists)
@@ -14,7 +14,8 @@
  *   pnpm kit:boundaries --json     the same report as JSON, plus every violation
  *
  * The map is `scripts/lib/kit-packages.mjs`, the rules `scripts/lib/kit-boundaries.mjs`, the
- * baseline `scripts/kit-boundaries-baseline.txt`. The gate runs the same check through
+ * baselines `scripts/kit-boundaries-baseline.txt` (import edges) and
+ * `scripts/kit-boundaries-bindings-baseline.txt` (package files reading a binding off `env`). The gate runs the same check through
  * `apps/web/tests/kit-only/kit-boundaries.test.ts`.
  */
 import fs from 'node:fs'
@@ -22,9 +23,12 @@ import path from 'node:path'
 import {
   analyse,
   BASELINE_FILE,
+  BINDING_BASELINE_FILE,
+  bindingReadLine,
   buildReport,
   compareBaseline,
   formatBaseline,
+  formatBindingBaseline,
   formatMatrix,
   formatReport,
   parseBaseline,
@@ -55,7 +59,15 @@ function main(argv) {
   if (args.has('--json')) {
     const report = buildReport(result)
     console.log(
-      JSON.stringify({ ...report, violations: result.violations.map(violationLine) }, null, 2)
+      JSON.stringify(
+        {
+          ...report,
+          violations: result.violations.map(violationLine),
+          bindingReadLines: result.bindingReads.map(bindingReadLine),
+        },
+        null,
+        2
+      )
     )
     return 0
   }
@@ -69,16 +81,20 @@ function main(argv) {
   }
 
   const baselinePath = path.join(ROOT, BASELINE_FILE)
+  const bindingPath = path.join(ROOT, BINDING_BASELINE_FILE)
   if (args.has('--update')) {
     fs.writeFileSync(baselinePath, formatBaseline(result.ratcheted))
+    fs.writeFileSync(bindingPath, formatBindingBaseline(result.bindingRatcheted))
     console.log(`kit:boundaries: wrote ${BASELINE_FILE} (${result.ratcheted.length} edges)`)
+    console.log(
+      `kit:boundaries: wrote ${BINDING_BASELINE_FILE} (${result.bindingRatcheted.length} binding reads)`
+    )
     return problemsExit(result)
   }
 
-  const recorded = fs.existsSync(baselinePath)
-    ? parseBaseline(fs.readFileSync(baselinePath, 'utf8'))
-    : []
-  const { added, fixed } = compareBaseline(result.ratcheted, recorded)
+  const read = file => (fs.existsSync(file) ? parseBaseline(fs.readFileSync(file, 'utf8')) : [])
+  const { added, fixed } = compareBaseline(result.ratcheted, read(baselinePath))
+  const reads = compareBaseline(result.bindingRatcheted, read(bindingPath), bindingReadLine)
   let failed = problemsExit(result) !== 0
   if (added.length > 0) {
     failed = true
@@ -96,9 +112,25 @@ function main(argv) {
     for (const line of fixed) console.error(`  - ${line}`)
     console.error('  Run `pnpm kit:boundaries --update` and commit the smaller baseline.')
   }
+  if (reads.added.length > 0) {
+    failed = true
+    console.error(`kit:boundaries: ${reads.added.length} new binding read(s) in a package file:`)
+    for (const line of reads.added) console.error(`  + ${line}`)
+    console.error(
+      '  Take it from the platform the caller hands you, or pass `env` along unread (docs/plans/hybrid-kit-1-0-step-5.md §2).'
+    )
+  }
+  if (reads.fixed.length > 0) {
+    failed = true
+    console.error(
+      `kit:boundaries: ${reads.fixed.length} binding-read baseline line(s) no longer occur — record the fix:`
+    )
+    for (const line of reads.fixed) console.error(`  - ${line}`)
+    console.error('  Run `pnpm kit:boundaries --update` and commit the smaller baseline.')
+  }
   if (!failed) {
     console.log(
-      `kit:boundaries: ok — ${result.files.length} files classified, ${result.ratcheted.length} known violations (baseline)`
+      `kit:boundaries: ok — ${result.files.length} files classified, ${result.ratcheted.length} known violations and ${result.bindingRatcheted.length} binding reads (baselines)`
     )
   }
   return failed ? 1 : 0

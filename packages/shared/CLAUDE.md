@@ -19,7 +19,7 @@ keys and the `access.changed` realtime roots. They are built in two halves.
 
 - **`src/kit/` — generic, imports nothing app-owned.** `units.ts` (`ContractUnit`, the fields a
   builder reads; `DeclaredBy`, `KeysOfEach`, `JobVariant`), `registry.ts` (`KitRegistry`,
-  `RegisteredUnits`), and one module per set: `jobs.ts` (every core payload schema,
+  `RegisteredUnits`, `RegisteredBindings`), and one module per set: `jobs.ts` (every core payload schema,
   `CORE_JOB_VARIANTS`, `buildJobSchemas(units)`, `JobSchemasFrom<U>` / `JobEnvelopeFrom<U>` /
   `JobInputFrom<U>`, `jobEnvelopeBaseSchema`), `agents.ts` (the run lifecycle, the event schemas,
   `AgentMeta`, the policy and stream constants as plain exports; `buildAgentContracts(units)` →
@@ -53,7 +53,12 @@ keys and the `access.changed` realtime roots. They are built in two halves.
   they always did; their closed types are `…From<typeof CONTRACT_UNITS>` (or `z.infer` of the
   schema they destructured), so `JobType` here and `JobType` in `kit/jobs.ts` are one type.
   `ai/agent-timeline.ts` and the two barrels only re-export; they are app-side for that reason, and
-  `shared-imports.test.ts` checks that nothing else in `src/` reaches the unit lists. The example
+  `shared-imports.test.ts` checks that nothing else in `src/` reaches the unit lists.
+- **The registry's second key, `bindings`, is filled from the web app**, never from this package
+  (which names no platform type): `apps/web/src/env.ts` declares
+  `declare module '@rocketflare/shared/kit/registry' { interface KitRegistry { bindings: AppBindings } }`.
+  `RegisteredBindings` is that type in the app and `Readonly<Record<string, unknown>>` with nothing
+  registered (both type-test programs assert it); kit code types `env` with it and passes it on. The example
   agents' input/output schemas live with their keys in `ai/example-agents.ts`; `ai/agents.ts`
   publishes them through `units.ts`.
 - **Compiled twice more.** `typecheck` also runs `tsconfig.kit.json` (`src/kit/` alone, nothing

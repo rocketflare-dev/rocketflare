@@ -187,7 +187,7 @@ When the platform object is built: it is cheap closures with no I/O state, so it
 **Hono typing.**
 - The app's concrete `AppBindings` lives only in the shell (`src/env.ts`), used by `worker.ts` (`satisfies ExportedHandler<AppBindings>`) and `api/index.ts` (`ASSETS`).
 - Package middleware and helpers keep typing against kit-core's `AppEnv`/`AppContext`. Their bindings come from the registry, so `Context<AppEnv>` is the same type in shell and packages: no assignability risk and no churn.
-- A package may *pass* `c.env` into a plugin context, but never read a binding from it. The `binding-read` ratchet enforces that (S1, ~95 lines est. in its own baseline file, shrinking to 0 by S16).
+- A package may *pass* `c.env` into a plugin context, but never read a binding from it. The `binding-read` ratchet enforces that (S1: 53 lines in `scripts/kit-boundaries-bindings-baseline.txt`, one per file and binding; shrinking to 0 by S16).
 - New middleware exports, each its own: `platformMiddleware(build: (c: AppContext) => Platform)`, and `databaseMiddleware(open: (c: AppContext) => DatabaseHandle)` replacing the zero-argument `middleware/database.ts:20`.
 
 **Why existing plugins keep compiling**
@@ -195,6 +195,13 @@ When the platform object is built: it is cheap closures with no I/O state, so it
 - The exceptions are `Realtime`'s `env` → `hub` (H9) and `durableObject`'s type parameter. No plugin in either repository constructs a `Realtime`; the only reads are `ctx.realtime` and `step.realtime`, passed through in sites. No plugin calls `durableObject`.
 - Gates: `docs/plugin-surface.json` member names unchanged except additions, `pnpm plugin check`, and `plugin-matrix.yml` in both repositories.
 - A plugin that reads a raw binding keeps working: `sitesBindings(ctx.env).SITES_MEDIA`, `env.AI`, and `c.env` in a public router all see the same type and value as today.
+
+**What S1 measured (2026-12-01).** The carriers went as the table says, with these differences:
+- All 27 `Realtime`/`HubEnv`/`RunRealtime` alias edges, all 14 `JobContext`, all 7 `TaskContext`/`ScheduledTask`, the 12 `PluginContext` and the `EventHandler`/`EventContext` chains left in S1 itself: each carried ONLY through `AppBindings`. Nothing was added to `PluginContext` or `JobContext` (`platform` is S2/S3).
+- `TestEnv` (`tests/mocks/bindings.ts`, `= AppBindings & …`) stopped carrying too: 10 alias edges left in S1, not S15. The fakes' real platform dependence stays visible as their `cloudflare` (direct) lines and 7 `binding-read` lines.
+- Still carrying, as predicted: `AiEnv` (19), `JobsQueue` (11), `AnyServerPlugin`/`ServerUnit`/`ServerPlugin` (through `EmailHandler`, `PluginUploadTarget`, `AgentToolContext`), `RequestCtx`/`JobCtx`/`CronCtx`/`BackgroundMethods` (through `durableObject`), the agents registry types: 109 alias lines remain.
+- The `binding-read` baseline is 53 lines, not ~95: it counts one line per file and binding (the plan counted call sites), and the 12 route reads are shell. By binding: `JOBS_QUEUE` 15, `AI` 9 (2 type-only), `HYPERDRIVE` 9, `FILES` 6, `NOTIFICATIONS_HUB` 5, `RATE_LIMIT_KV` 5, `AGENT_RUN_WORKFLOW` 2, `CF_VERSION_METADATA` 1, `[computed]` 1 (`uploads/service.ts:85`, `c.env[target.binding]`). By package: kit-core 15, kit-ai 14, kit-testkit 9, kit-sdk 7, kit-agents 4, kit-mcp 2, kit-evals 1, kit-tools 1.
+- `src/env.ts` needs no importer to be loaded: the web app's `tsconfig.json` includes `src/**`, and every program that includes `worker-configuration.d.ts` reaches it through `src/worker.ts` (the generated `GlobalProps.mainModule` imports the Worker entry, which imports `AppBindings` from `./env`). The eval kit's `tsconfig.json` names it as well, so that does not rest on the generated file.
 
 ### 3. `src/host.ts`
 
@@ -438,7 +445,7 @@ Every slice passes the full `pnpm gate` and the plugin matrix, and strictly shri
 
 | Slice | Content | Depends on | Files | Edges removed (est.) | Risk |
 |---|---|---|---|---|---|
-| **S1. Bindings through the registry, plus the ratchet** | `RegisteredBindings` in `packages/shared/src/kit/registry.ts`; new shell `src/env.ts` (concrete `AppBindings`, the AI augmentation, the registry augmentation); `api/types.ts`; `binding-read` kind in `scripts/lib/kit-boundaries.mjs` with its own baseline (~95 lines); `kit-packages.mjs` (`env.ts` → shell) | — | ~8 | 120–140 alias, 2 direct | low: types are identical in the app |
+| **S1. Bindings through the registry, plus the ratchet** (done) | `RegisteredBindings` in `packages/shared/src/kit/registry.ts`; new shell `src/env.ts` (concrete `AppBindings`, the AI augmentation, the registry augmentation); `api/types.ts`; `plugins/api/types.ts`; `worker.ts`; `binding-read` kind in `scripts/lib/kit-boundaries.mjs` with its own baseline; `kit-packages.mjs` (`env.ts` → shell) | — | 16 source and test files (+ 2 baselines, docs) | **170**: 168 alias, 2 direct (579 → 409). `binding-read` baseline: **53** lines (one per file and binding, not per call site) | low: types are identical in the app (`tests/config/bindings-registry.test.ts`) |
 | **S2. Pattern slice: Platform plus realtime end to end** | Platform types; `platform/cloudflare/{platform,realtime}.ts`; `createNotificationsHub()` factory; `host.ts` (`config`, `platform` fields); `platformMiddleware`; `Realtime = {defer, hub}`; `ws.ts` uses `accept`; `knowledge/{extract,review}.ts`; `plugins/api/realtime-step.ts`; testkit helpers; package map | S1 | ~18 | 2 upward, 1 direct, ~4 alias; 11 binding reads | medium (websocket path) |
 | S3. Jobs | `platform.jobs`; Rocketpod `JobsQueue`; `queueHandler(host)` (from `api/queue.ts`); `processJobsBatch(host, inv, batch)`; `JobContext.platform`; ~37 `JOBS_QUEUE` reads | S2 | ~40 | ~16; 39 reads | medium-low |
 | S4. Storage and uploads | `platform.storage`, `bucket()`, `presignPut`; `createR2Storage` and `sigv4` → CF; `uploads/service.ts:85,361,407`; `plugins/api/{storage,uploads}.ts`; handlers; routes | S2 | ~15 | ~10; ~16 reads | **high** (presign security) |

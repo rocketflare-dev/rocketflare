@@ -1,0 +1,106 @@
+/**
+ * The app's bindings reach kit code through the type registry (`src/env.ts` registers
+ * `AppBindings` as `KitRegistry['bindings']`), and every type that hands `env` on is the same type
+ * it was when it named `Cloudflare.Env` directly.
+ *
+ * The `expectTypeOf` block is the proof and runs in `pnpm typecheck`, not in vitest: an
+ * augmentation that is not loaded fails nothing at run time, it silently turns every binding into
+ * `unknown`. The run-time half checks the programs that must load `src/env.ts` still name it.
+ */
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
+import type { Context } from 'hono'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { EmailContext } from '@/api/email'
+import type { JobContext } from '@/api/queues/jobs'
+import type { TaskContext } from '@/api/scheduled'
+import type {
+  AppContext,
+  AppEnv,
+  AppVariables,
+  AppBindings as DeprecatedAppBindings,
+} from '@/api/types'
+import type { AppBindings } from '@/env'
+import type {
+  AgentCtx,
+  CronCtx,
+  DetachedCtx,
+  EmailCtx,
+  EventCtx,
+  JobCtx,
+  PluginBindings,
+  PluginContext,
+  PublicCtx,
+  RequestCtx,
+  StepCtx,
+  TenantCronCtx,
+  ToolCtx,
+  WorkflowCtx,
+} from '@/plugins/api'
+import type { DurableObjectBindings } from '@/plugins/api/events'
+import type { AnyServerPlugin } from '@/plugins/types'
+
+/** What `AppBindings` was before it moved to `src/env.ts`, spelled out again here. */
+type Before = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive }
+
+type Hooks = NonNullable<AnyServerPlugin['hooks']>
+
+describe('the registered bindings', () => {
+  it('are the app’s binding type, not the empty fallback', () => {
+    expectTypeOf<AppBindings>().toEqualTypeOf<Before>()
+    expectTypeOf<RegisteredBindings>().toEqualTypeOf<AppBindings>()
+    // Spot checks a degraded registry would fail: each would be `unknown`.
+    expectTypeOf<RegisteredBindings['JOBS_QUEUE']>().toEqualTypeOf<Queue>()
+    expectTypeOf<RegisteredBindings['FILES']>().toEqualTypeOf<R2Bucket>()
+    expectTypeOf<RegisteredBindings['AI']>().toEqualTypeOf<Ai>()
+    expectTypeOf<RegisteredBindings['HYPERDRIVE']>().toEqualTypeOf<Hyperdrive | undefined>()
+  })
+
+  it('leave every carrier that hands `env` on the type it was', () => {
+    expectTypeOf<DeprecatedAppBindings>().toEqualTypeOf<Before>()
+    expectTypeOf<PluginBindings>().toEqualTypeOf<Before>()
+    expectTypeOf<DurableObjectBindings>().toEqualTypeOf<Before>()
+    expectTypeOf<AppEnv>().toEqualTypeOf<{ Bindings: Before; Variables: AppVariables }>()
+    expectTypeOf<AppContext>().toEqualTypeOf<
+      Context<{ Bindings: Before; Variables: AppVariables }>
+    >()
+    expectTypeOf<AppContext['env']>().toEqualTypeOf<Before>()
+    // The kit's own dispatch contexts.
+    expectTypeOf<JobContext['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<TaskContext['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<EmailContext['env']>().toEqualTypeOf<Before>()
+    // The plugin-facing contexts: plugins in other repositories compile against these.
+    expectTypeOf<PluginContext['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<RequestCtx['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<DetachedCtx['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<JobCtx['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<CronCtx['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<TenantCronCtx['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<EmailCtx['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<EventCtx['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<PublicCtx['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<StepCtx['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<WorkflowCtx['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<ToolCtx['env']>().toEqualTypeOf<Before>()
+    expectTypeOf<AgentCtx['env']>().toEqualTypeOf<Before>()
+    // A plugin's hooks receive the same `env`.
+    expectTypeOf<Parameters<NonNullable<Hooks['onTenantDeleted']>>[2]>().toEqualTypeOf<Before>()
+    expectTypeOf<
+      Parameters<NonNullable<Hooks['onTenantStatusChanged']>>[3]
+    >().toEqualTypeOf<Before>()
+    expectTypeOf<Parameters<NonNullable<Hooks['onUnitToggled']>>[3]>().toEqualTypeOf<Before>()
+    // What a plugin narrows with still narrows to the platform type.
+    expectTypeOf<Pick<PluginBindings, 'AI'>>().toEqualTypeOf<{ AI: Ai }>()
+  })
+
+  it('are registered in every program that compiles the app’s code', () => {
+    const web = path.resolve(import.meta.dirname, '../..')
+    const tsconfig = (rel: string) =>
+      JSON.parse(readFileSync(path.join(web, rel), 'utf8')) as { include: string[] }
+    // The web app compiles all of `src/`; the eval kit compiles what it imports, so it names the
+    // registering file itself.
+    expect(tsconfig('tsconfig.json').include).toContain('src/**/*')
+    expect(tsconfig('../evals/tsconfig.json').include).toContain('../web/src/env.ts')
+  })
+})

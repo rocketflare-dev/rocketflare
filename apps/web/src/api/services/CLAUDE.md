@@ -7,7 +7,9 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 
 - Signature `(db, cfg, logger, …args)` — dependencies are passed, never imported as process
   globals. No service reads `c.env`, `process.env` or a module-level `config`
-- A binding (KV, Queue, R2, AI) is a parameter typed from `Cloudflare.Env`. A service that
+- A binding (KV, Queue, R2, AI) is a parameter typed from the bindings (`RegisteredBindings`,
+  `@rocketflare/shared/kit/registry`: the app's `Cloudflare.Env`), and a new READ of one off `env`
+  outside the shell fails the kit's `binding-read` ratchet (`pnpm kit:boundaries`, kit repository). A service that
   **queues** takes it after the logger — `createInvitation(db, cfg, logger, jobs, input)`,
   `decideAccessRequest(db, cfg, logger, jobs, input)` (`jobs: JobsQueue`, a structural slice so
   tests pass a `RecordingQueue`). A service that **nudges** takes `realtime?: Realtime` trailing

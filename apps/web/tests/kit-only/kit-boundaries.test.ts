@@ -1,8 +1,8 @@
 /**
  * The boundary lint over THIS checkout (`pnpm kit:boundaries`, docs/plans/hybrid-kit-1-0.md §18
- * Phase A step 2): every file in scope is placed exactly once, the import graph matches the
- * committed baseline in both directions (no new crossing, no fixed one left recorded), and the
- * map's own lists name files that exist. The checker's behaviour on fixtures is
+ * Phase A step 2): every file in scope is placed exactly once, the import graph and the binding
+ * reads each match their committed baseline in both directions (no new crossing, no fixed one left
+ * recorded), and the map's own lists name files that exist. The checker's behaviour on fixtures is
  * `kit-boundaries-lib.test.ts`.
  */
 import { existsSync, readFileSync } from 'node:fs'
@@ -14,6 +14,9 @@ import {
   type Analysis,
   analyse,
   BASELINE_FILE,
+  BINDING_BASELINE_FILE,
+  bindingNames,
+  bindingReadLine,
   cloudflareGlobalNames,
   compareBaseline,
   parseBaseline,
@@ -70,6 +73,30 @@ describe('the ratchet', () => {
       { added, fixed },
       'new: import from an earlier package or move the code; fixed: run `pnpm kit:boundaries --update`'
     ).toEqual({ added: [], fixed: [] })
+  })
+
+  it('matches the committed binding-read baseline: no new read, and every fixed one removed', () => {
+    const recorded = parseBaseline(
+      readFileSync(path.join(REPO_ROOT, BINDING_BASELINE_FILE), 'utf8')
+    )
+    const { added, fixed } = compareBaseline(result.bindingRatcheted, recorded, bindingReadLine)
+    expect(
+      { added, fixed },
+      'new: take it from the platform, or pass env along unread; fixed: run `pnpm kit:boundaries --update`'
+    ).toEqual({ added: [], fixed: [] })
+  })
+})
+
+describe('the binding names', () => {
+  it('are the generated Env’s non-string members plus what the app’s env.ts adds', () => {
+    const names = bindingNames(REPO_ROOT)
+    for (const n of ['JOBS_QUEUE', 'FILES', 'AI', 'RATE_LIMIT_KV', 'HYPERDRIVE']) {
+      expect(names.has(n), n).toBe(true)
+    }
+    // A var or a secret is config, and the registry's own key is not a binding.
+    for (const n of ['APP_NAME', 'DATABASE_URL', 'ANTHROPIC_API_KEY', 'bindings']) {
+      expect(names.has(n), n).toBe(false)
+    }
   })
 })
 

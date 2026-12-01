@@ -23,7 +23,7 @@
  * declared entries, and receives everything else as injected context.*
  */
 
-import type { AppBindings } from '../../api/types'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { Logger } from '../../api/utils/core/logger'
 import type { AppConfig } from '../../config'
 import type { Database, DatabaseHandle } from '../../db/client'
@@ -90,5 +90,8 @@ export type PluginConfig = AppConfig
  */
 export type PluginLogger = Pick<Logger, 'debug' | 'info' | 'warn' | 'error'>
 
-/** What `ctx.env` is (`Cloudflare.Env`), named for the same reason. */
-export type PluginBindings = AppBindings
+/**
+ * What `ctx.env` is, named for the same reason: the app's registered bindings (`src/env.ts`; on
+ * Cloudflare, `Cloudflare.Env`), so a plugin reading its own binding sees the type it always did.
+ */
+export type PluginBindings = RegisteredBindings

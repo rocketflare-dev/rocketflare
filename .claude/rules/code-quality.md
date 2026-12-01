@@ -50,7 +50,9 @@ the full gate. Run the full `pnpm gate` before you push (docs/CONCEPTS.md §4).
   (workspace link, resolved to `packages/shared/src/<module>.ts` — TS source, no build). `packages/shared`
   imports nothing from `apps/web` or `apps/cli` — it must bundle for the browser; `apps/cli` never
   imports `apps/web`
-- Bindings are typed by the generated `Cloudflare.Env`; do not hand-write an `Env` interface
+- Bindings are typed by the generated `Cloudflare.Env`; do not hand-write an `Env` interface. The
+  app's binding type is `apps/web/src/env.ts`'s `AppBindings`, which registers itself in the kit's
+  type registry; kit code names `RegisteredBindings` (`@rocketflare/shared/kit/registry`) instead
 - Infer types from zod schemas (`z.infer`) rather than duplicating interfaces
 
 ## Contracts first

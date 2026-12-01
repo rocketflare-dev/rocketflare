@@ -94,7 +94,7 @@ pnpm lint · pnpm typecheck · pnpm build  # workspace-wide
 pnpm web <script>  # any apps/web script (test:api, db:check…)
 pnpm db:generate · pnpm db:studio · pnpm run deploy[:staging] · pnpm provision all  # (or one phase: --help)
 pnpm kit:upgrade [--to X.Y.Z] [--apply]  # port a later kit release into this app (the kit repo also has kit:release)
-pnpm kit:boundaries [--report|--matrix|--json|--update]  # kit repo only: imports vs the future kit-* packages (CONCEPTS §13); --update after fixing a crossing
+pnpm kit:boundaries [--report|--matrix|--json|--update]  # kit repo only: imports and binding reads vs the future kit-* packages (CONCEPTS §13); --update after fixing one
 ```
 
 `wrangler` lives in `apps/web`: `pnpm --filter @rocketflare/web exec wrangler …`, never at the root. No
@@ -107,6 +107,7 @@ apps/web/          @rocketflare/web — wrangler*.toml, worker-configuration.d.t
 │                  drizzle.config.ts, migrations/, scripts/, tests/
 │  src/worker.ts   export default { fetch, queue, scheduled }; export { NotificationsHub, AgentRunWorkflow }
 │  src/config.ts   loadConfig(env): zod over Cloudflare.Env; routes read c.get('config')
+│  src/env.ts      AppBindings (Cloudflare.Env + HYPERDRIVE?), registered as the kit's RegisteredBindings
 │  src/permissions/  CASL owner/admin/member/support + isGlobalAdmin   src/db/  client, tenant-scope, schema/
 │  src/api/        index.ts (Hono app, middleware order, ASSETS catch-all) · queue.ts · scheduled.ts ·
 │                  middleware/ · auth/ · routes/ (thin) · services/ (ai/, agents/, mcp/, prompts.ts) ·

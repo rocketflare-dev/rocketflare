@@ -2243,7 +2243,10 @@ return type (`JobSchemasFrom<U>`, `AgentKeyFrom<U>`, `FeatureNameFrom<U>`, `Subj
 union and its schema cannot disagree. `units.ts` also registers the tuple once, by augmenting
 `KitRegistry` in `kit/registry.ts`; generic code reads the same unions from there
 (`JobEnvelope`, `AgentKey`… in `src/kit/`) and receives composed schemas as arguments, as the
-queue consumer's `dispatchJobMessage` does. Compiled alone (`tsconfig.kit.json`, part of the
+queue consumer's `dispatchJobMessage` does. The registry's second key, `bindings`, is filled by the
+web app (`apps/web/src/env.ts`, its `AppBindings`), so `RegisteredBindings` is the app's binding
+type there and a record of unknowns in the package alone: kit code types `env` with it without the
+shared package naming a platform type. Compiled alone (`tsconfig.kit.json`, part of the
 package's `typecheck`) the unions are the kit's members only and agent keys are `never`, because
 every agent the kit ships is an example the app owns; `tsconfig.kit-fixture.json` compiles the same
 files against a one-unit fixture registry. `agentKeySchema` is therefore a refined `z.string()`,
@@ -2437,10 +2440,21 @@ moving `src/kit/` into a package also re-points those imports.
   domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first), parses every
   import with `oxc-parser`, and fails a package importing the shell, a package listed after it, a
   plugin, or a Cloudflare module or global type outside `kit-platform-cloudflare` — directly, or
-  by importing a type that carries one (`AppBindings`, `AiEnv`; `cloudflare-alias`). Type-only
+  by importing a type that carries one (`AiEnv`, `JobsQueue`; `cloudflare-alias`). Type-only
   imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
   fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries
-  --update` and commits the shorter file. The ratchet covers the kit's files and the plugins it
+  --update` and commits the shorter file. Kit code types `env` as the registry's
+  `RegisteredBindings` (the app's `src/env.ts` registers `AppBindings`, so the type is unchanged in
+  the app and a record of unknowns in a package compiled alone), which names no Cloudflare type, so
+  a file that only passes `env` along crosses nothing. What is still platform work — a package file
+  READING a binding off `env` (`env.JOBS_QUEUE`, `c.env.FILES`, `const { AI } = env`,
+  `Pick<AppBindings, 'AI'>`, `c.env[name]`) — is a second kind, `binding-read`, ratcheted the same
+  way in its own file, `scripts/kit-boundaries-bindings-baseline.txt`, one line per file and
+  binding, with its own section in `--report`. A binding is a non-string member of the generated
+  `Env` or of `src/env.ts`; a bindings object is anything named `env`/`bindings`/`…Env`/`…Bindings`
+  or a `.env` member, never `process.env` (the rule's misses are listed in
+  `scripts/lib/kit-boundaries.mjs`). The shell and `kit-platform-cloudflare` may read bindings, and
+  a plugin may read the ones its own `plugin.json` declares. The ratchet covers the kit's files and the plugins it
   vendors (a plugin surface whose source is the kit repository itself, the rule `pnpm plugin`
   uses: `example-feature`); a plugin installed on top, as CI's plugin gate installs the published
   ones, is classified and reported under `plugin:<id>`, but its own crossings are its
@@ -2452,7 +2466,8 @@ moving `src/kit/` into a package also re-points those imports.
   for any change in the map's scope (a test there pins that). Known gaps: entry points
   (`index.ts` per package, no deep imports) are not checked yet, only measured ("reached" in the
   report); a Cloudflare type reached through a value's inferred type or a namespace import is not
-  followed; a dynamic import with a computed specifier is listed, not checked.
+  followed; a dynamic import with a computed specifier is listed, not checked; a binding read off
+  an object under another name (`const e = c.env; e.FILES`) is not seen.
 - **The security audit travels** (§18): `/rf-security`, its runner and the sandbox are `core`, so
   a copy keeps them; the rename moves its runs root with the config directory
   (`~/.<slug>/security-runs`) and the guard hook with it. `docs/THREAT-MODEL.md` is the copy's

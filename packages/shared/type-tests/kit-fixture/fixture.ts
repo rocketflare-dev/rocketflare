@@ -32,9 +32,9 @@ import type {
 } from '../../src/kit/jobs'
 import { buildJobSchemas } from '../../src/kit/jobs'
 import type { CoreSubject, FeatureSubject, Subjects } from '../../src/kit/permissions'
-import type { RegisteredUnits } from '../../src/kit/registry'
+import type { RegisteredBindings, RegisteredUnits } from '../../src/kit/registry'
 import type { Assert, Equal } from '../equal'
-import './registry'
+import type { FixtureBindings } from './registry'
 import { FIXTURE_UNITS } from './units'
 
 const jobs = buildJobSchemas(FIXTURE_UNITS)
@@ -44,6 +44,10 @@ const featureContracts = buildFeatureContracts(FIXTURE_UNITS)
 
 export type Checks = [
   Assert<Equal<RegisteredUnits, typeof FIXTURE_UNITS>>,
+  // The registered bindings are the app's type itself, not a copy: optional members stay optional.
+  Assert<Equal<RegisteredBindings, FixtureBindings>>,
+  Assert<Equal<RegisteredBindings['ORDERS_REGION'], string>>,
+  Assert<Equal<RegisteredBindings['OPTIONAL_CACHE'], FixtureBindings['OPTIONAL_CACHE']>>,
   Assert<Equal<AgentKey, 'orders-reconcile'>>,
   Assert<Equal<AgentKey, AgentKeyFrom<typeof FIXTURE_UNITS>>>,
   Assert<Equal<z.infer<typeof agents.agentKeySchema>, AgentKey>>,

@@ -33,5 +33,7 @@ Constraints:
 ## Adding one
 
 1. `export const xMiddleware = createMiddleware<AppEnv>(async (c, next) => { ... })` — typed via `AppEnv`, never a bare `Context`.
-2. Add a `Variables` field to `src/api/types.ts` if it sets context.
+2. Add a `Variables` field to `src/api/types.ts` if it sets context. That file names no platform
+   type: `AppEnv`'s `Bindings` is `RegisteredBindings` (the app's, registered by `src/env.ts`), and
+   `AppBindings` there is a deprecated alias of it — the concrete type is `src/env.ts`'s.
 3. Insert it in `src/api/index.ts` at the step whose inputs it needs, update the table above, and add a test in `tests/api/`.

@@ -3,8 +3,9 @@
  * fixture trees: each alias kind resolves, an upward edge and a package → shell edge are flagged
  * while the edges the order allows are not, a plugin tree is its own group, type-only imports are
  * recorded as such, `cloudflare:*` and Cloudflare global types are confined to the platform
- * package, a file claimed by no group or by two is a problem, and the ratchet fails in both
- * directions. The check over THIS checkout is `kit-boundaries.test.ts`.
+ * package, a file claimed by no group or by two is a problem, the ratchet fails in both
+ * directions, and a package file reading a binding off `env` is recorded for its own ratchet while
+ * one passing `env` along is not. The check over THIS checkout is `kit-boundaries.test.ts`.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -13,12 +14,18 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   type AnalyseOptions,
   analyse,
+  type BindingRead,
+  bindingNames,
+  bindingReadLine,
   buildMatrix,
+  buildReport,
   classifyFile,
   compareBaseline,
   compileMap,
   createResolver,
   formatBaseline,
+  formatBindingBaseline,
+  formatReport,
   parseBaseline,
   readDependencies,
   type Violation,
@@ -74,6 +81,8 @@ const options = (extra: Partial<AnalyseOptions> = {}): AnalyseOptions => ({
   domains: [],
   cfNames: new Set(['R2Bucket', 'Cloudflare', 'Tool']),
   scope: [`${SRC}/`, 'packages/shared/src/', 'apps/web/tests/kit/'],
+  bindingNames: new Set(),
+  pluginBindings: new Map(),
   ...extra,
 })
 
@@ -458,5 +467,164 @@ describe('plugins installed on top of the kit', () => {
       ],
       fixed: [],
     })
+  })
+})
+
+describe('binding reads', () => {
+  const BINDINGS = new Set(['JOBS_QUEUE', 'FILES', 'AI', 'HYPERDRIVE', 'SITES_MEDIA'])
+  const reads = (text: string) =>
+    readDependencies('x.ts', text, new Set(), BINDINGS).bindingReads.map(
+      r => `${r.name}${r.typeOnly ? ' (type)' : ''}:${r.line}`
+    )
+
+  it('takes the binding names from the generated Env and the app’s env.ts, never a var', () => {
+    const root = repo({
+      'apps/web/worker-configuration.d.ts': [
+        'interface __BaseEnv_Env {',
+        '  JOBS_QUEUE: Queue;',
+        '  FILES: R2Bucket;',
+        '  APP_NAME: string;',
+        '}',
+        'declare namespace Cloudflare { interface Env extends __BaseEnv_Env {} }',
+        'interface Unrelated { NOT_A_BINDING: Fetcher }',
+      ].join('\n'),
+      [`${SRC}/env.ts`]: [
+        'declare global { namespace Cloudflare { interface Env { AI: Ai } } }',
+        'export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive }',
+        "declare module '@rocketflare/shared/kit/registry' {",
+        '  interface KitRegistry { bindings: AppBindings }',
+        '}',
+      ].join('\n'),
+    })
+    expect([...bindingNames(root)].sort()).toEqual(['AI', 'FILES', 'HYPERDRIVE', 'JOBS_QUEUE'])
+  })
+
+  it('records each way a file reads a binding off a bindings object, once per binding', () => {
+    expect(
+      reads(
+        [
+          'env.JOBS_QUEUE.send(x)',
+          'c.env?.FILES;',
+          '(ctx.env as Bindings).AI;',
+          "this.env['HYPERDRIVE']",
+          // The same binding again: one line per binding, the first kept.
+          'env.JOBS_QUEUE',
+        ].join('\n')
+      )
+    ).toEqual(['JOBS_QUEUE:1', 'FILES:2', 'AI:3', 'HYPERDRIVE:4'])
+    expect(reads('const { AI, FILES: files } = c.env')).toEqual(['AI:1', 'FILES:1'])
+    expect(reads('let AI\n;({ AI } = workerEnv)')).toEqual(['AI:2'])
+    expect(reads('export function f({ AI }: AiEnv) { return AI }')).toEqual(['AI:1'])
+    expect(
+      reads("type T = Pick<AppBindings, 'AI' | 'FILES'>\ntype U = Cloudflare.Env['AI']")
+    ).toEqual(['AI (type):1', 'FILES (type):1'])
+    // A type read and a value read of one binding make a value read.
+    expect(reads("type T = Pick<AppBindings, 'AI'>\nenv.AI.run()")).toEqual(['AI:1'])
+    // A computed key off `.env` may be any binding.
+    expect(reads('const b = (c.env as Record<string, R2Bucket>)[target.binding]')).toEqual([
+      '[computed]:1',
+    ])
+  })
+
+  it('ignores passing env along, vars, other objects, process.env and a bare computed key', () => {
+    expect(
+      reads(
+        [
+          'handle({ env: c.env, db })',
+          'const cfg = loadConfig(env)',
+          'env.APP_NAME',
+          'process.env.JOBS_QUEUE',
+          'settings.AI',
+          'env[key] = value',
+          // A bindings object under another name is missed, by design.
+          'const e = c.env; e.FILES',
+          // Supplying a binding is not reading one.
+          'createTestEnv({ AI: stub })',
+          "type T = Pick<Options, 'AI'>",
+        ].join('\n')
+      )
+    ).toEqual([])
+  })
+
+  // A package, the platform package, the shell; `demo` vendored with no bindings of its own,
+  // `sites` installed from another repository with its own `SITES_MEDIA`.
+  const KIT_REPO = 'https://github.com/example/kit.git'
+  const surface = (id: string, repoUrl: string, subdir: string) => ({
+    id,
+    kind: 'plugin',
+    source: { repo: repoUrl, subdir },
+  })
+  const tree = {
+    '.rocketflare.json': JSON.stringify({
+      kit: { repo: KIT_REPO },
+      surfaces: [
+        surface('demo', `${KIT_REPO}/`, ''),
+        surface('sites', 'https://github.com/example/plugins.git', 'plugins/sites'),
+      ],
+    }),
+    'packages/shared/package.json': SHARED_PKG,
+    [`${SRC}/app.ts`]: 'export const app = (env: Env) => env.FILES',
+    [`${SRC}/low/reads.ts`]: 'export const send = (env: Env) => env.JOBS_QUEUE.send(1)',
+    [`${SRC}/low/passes.ts`]: 'export const pass = (c: Ctx) => run({ env: c.env })',
+    [`${SRC}/platform/cf.ts`]: 'export const ai = (env: Env) => env.AI',
+    [`${SRC}/plugins/demo/index.ts`]: 'export const d = (ctx: Ctx) => ctx.env.JOBS_QUEUE',
+    [`${SRC}/plugins/demo/plugin.json`]: JSON.stringify({ id: 'demo', bindings: [] }),
+    [`${SRC}/plugins/sites/index.ts`]:
+      'export const s = (ctx: Ctx) => [ctx.env.SITES_MEDIA, ctx.env.AI]',
+    [`${SRC}/plugins/sites/plugin.json`]: JSON.stringify({
+      id: 'sites',
+      bindings: [{ type: 'r2', binding: 'SITES_MEDIA', name: 'media' }],
+    }),
+  }
+  // No `pluginBindings`: each plugin's own are read from its fixture manifest.
+  const run = () =>
+    analyse(repo(tree), options({ bindingNames: BINDINGS, pluginBindings: undefined }))
+  const readLines = (rs: BindingRead[]) => rs.map(bindingReadLine)
+
+  it('counts package files and a plugin reading a kit binding, never the shell, the platform package or a plugin’s own', () => {
+    const result = run()
+    expect(readLines(result.bindingReads)).toEqual([
+      `${SRC}/low/reads.ts -> JOBS_QUEUE [binding-read: low]`,
+      `${SRC}/plugins/demo/index.ts -> JOBS_QUEUE [binding-read: plugin:demo]`,
+      `${SRC}/plugins/sites/index.ts -> AI [binding-read: plugin:sites]`,
+    ])
+    // The installed plugin's read is reported, never ratcheted; the vendored one's is.
+    expect(readLines(result.bindingRatcheted)).toEqual([
+      `${SRC}/low/reads.ts -> JOBS_QUEUE [binding-read: low]`,
+      `${SRC}/plugins/demo/index.ts -> JOBS_QUEUE [binding-read: plugin:demo]`,
+    ])
+    // A read is not an import edge: the edge baseline never sees one.
+    expect(result.violations).toEqual([])
+  })
+
+  it('ratchets in its own baseline, failing a new read and a fixed one still recorded', () => {
+    const result = run()
+    const text = formatBindingBaseline(result.bindingRatcheted)
+    expect(text.startsWith('# Kit binding-read baseline')).toBe(true)
+    const baseline = parseBaseline(text)
+    expect(compareBaseline(result.bindingRatcheted, baseline, bindingReadLine)).toEqual({
+      added: [],
+      fixed: [],
+    })
+    const more: BindingRead = { file: 'x.ts', group: 'low', name: 'AI', typeOnly: true, line: 1 }
+    expect(
+      compareBaseline([...result.bindingRatcheted, more], baseline, bindingReadLine).added
+    ).toEqual(['x.ts -> AI [binding-read, type-only: low]'])
+    expect(compareBaseline(result.bindingRatcheted.slice(1), baseline, bindingReadLine)).toEqual({
+      added: [],
+      fixed: [`${SRC}/low/reads.ts -> JOBS_QUEUE [binding-read: low]`],
+    })
+  })
+
+  it('has its own section in the report', () => {
+    const report = buildReport(run(), { packages: PACKAGES, split: [] })
+    expect(report.bindingReads).toMatchObject({ total: 3, outsideRatchet: 1 })
+    expect(report.bindingReads.byBinding).toEqual([
+      { key: 'JOBS_QUEUE', value: 2, typeOnly: 0 },
+      { key: 'AI', value: 1, typeOnly: 0 },
+    ])
+    const text = formatReport(report)
+    expect(text).toContain('Binding reads (3)')
+    expect(text).toContain('by package: low 1 (0), plugin:demo 1 (0), plugin:sites 1 (0)')
   })
 })
