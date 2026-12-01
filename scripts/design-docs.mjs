@@ -8,7 +8,7 @@
  *   pnpm design:docs --open           …and open it in the default browser
  *   pnpm design:docs --check          exit 1 when the pages are out of date with its inputs
  *   pnpm design:docs --contrast       the kit's contrast floors over the tokens + brand.css
- *   pnpm design:docs --apply-brand    write brand.css into theme-tokens.css, index.css, index.html
+ *   pnpm design:docs --apply-brand    write brand.css into theme-tokens.css, theme.css, index.html
  *   pnpm design:docs --adopt-default-look [--from <kit checkout>] [--kit-ref <ref>]
  *                                     take the kit's default look, then brand.css on top
  *   pnpm design:docs --add-missing-tokens [--from <kit checkout>] [--kit-ref <ref>]
@@ -74,6 +74,7 @@ const USAGE = `Usage: node scripts/design-docs.mjs [--open | --check | --contras
                   script runs on a copy with --root <copy> --from <that kit>`
 
 const TOKENS_CSS = 'apps/web/src/shared/theme-tokens.css'
+const THEME_CSS = 'apps/web/src/ui/theme.css'
 const INDEX_CSS = 'apps/web/src/ui/index.css'
 const INDEX_HTML = 'apps/web/src/ui/index.html'
 const LOGO = 'apps/web/src/ui/public/logo.svg'
@@ -152,7 +153,7 @@ function inputs(root) {
     pages: files.map(file => ({ file, source: readFileSync(path.join(dir, file), 'utf8') })),
     diagrams: readDiagrams(root),
     tokensCss: read(root, TOKENS_CSS),
-    indexCss: read(root, INDEX_CSS),
+    themeCss: read(root, THEME_CSS),
     brandCss: readIfExists(root, BRAND),
     logo: read(root, LOGO),
     appName: appName(root),
@@ -212,7 +213,7 @@ function contrast(root) {
   const brandCss = readIfExists(root, BRAND)
   const { themes, brand } = designTokens({
     tokensCss: read(root, TOKENS_CSS),
-    indexCss: read(root, INDEX_CSS),
+    themeCss: read(root, THEME_CSS),
     brandCss,
   })
   console.log(
@@ -257,7 +258,7 @@ function applyBrandFiles(root) {
   const r = applyBrand(
     {
       tokensCss: read(root, TOKENS_CSS),
-      indexCss: read(root, INDEX_CSS),
+      themeCss: read(root, THEME_CSS),
       indexHtml: readIfExists(root, INDEX_HTML),
     },
     brandCss
@@ -267,7 +268,7 @@ function applyBrandFiles(root) {
   for (const w of r.warnings) console.error(`warning: ${w}`)
   const writes = [
     [TOKENS_CSS, r.tokensCss],
-    [INDEX_CSS, r.indexCss],
+    [THEME_CSS, r.themeCss],
     [INDEX_HTML, r.indexHtml],
   ]
   for (const [rel, content] of writes) {
@@ -283,7 +284,7 @@ function applyBrandFiles(root) {
   return 0
 }
 
-const LOOK_FILES = { tokensCss: TOKENS_CSS, indexCss: INDEX_CSS, indexHtml: INDEX_HTML }
+const LOOK_FILES = { tokensCss: TOKENS_CSS, themeCss: THEME_CSS, indexHtml: INDEX_HTML }
 
 /** The kit release's three token files, in this app's names, and where they came from. */
 function readDefaults(root, { from, kitRef }) {
@@ -358,7 +359,7 @@ function readDefaults(root, { from, kitRef }) {
 function reportFonts(root, kitFonts = {}) {
   const fonts = fontLoading({
     tokensCss: read(root, TOKENS_CSS),
-    indexCss: read(root, INDEX_CSS),
+    stylesCss: `${readIfExists(root, INDEX_CSS) ?? ''}\n${read(root, THEME_CSS)}`,
     indexHtml: readIfExists(root, INDEX_HTML) ?? '',
     mainTsx: readIfExists(root, MAIN_TSX) ?? '',
     packageJson: readIfExists(root, WEB_PACKAGE) ?? '',
@@ -387,7 +388,7 @@ function adoptDefaultLookFiles(root, opts) {
   const r = adoptDefaultLook({
     current: {
       tokensCss: read(root, TOKENS_CSS),
-      indexCss: read(root, INDEX_CSS),
+      themeCss: read(root, THEME_CSS),
       indexHtml: readIfExists(root, INDEX_HTML),
     },
     defaults,
@@ -403,7 +404,7 @@ function adoptDefaultLookFiles(root, opts) {
   for (const w of r.brand?.warnings ?? []) console.error(`warning: ${w}`)
   for (const [rel, content] of [
     [TOKENS_CSS, r.tokensCss],
-    [INDEX_CSS, r.indexCss],
+    [THEME_CSS, r.themeCss],
     [INDEX_HTML, r.indexHtml],
   ]) {
     if (content === null || content === readIfExists(root, rel)) continue
@@ -424,7 +425,7 @@ function adoptDefaultLookFiles(root, opts) {
 function addMissingTokensFiles(root, opts) {
   const { files: defaults, source, kitFonts } = readDefaults(root, opts)
   const r = addMissingTokens({
-    current: { tokensCss: read(root, TOKENS_CSS), indexCss: read(root, INDEX_CSS) },
+    current: { tokensCss: read(root, TOKENS_CSS), themeCss: read(root, THEME_CSS) },
     defaults,
   })
   for (const s of r.skipped) console.log(`skipped ${s}`)
@@ -454,7 +455,7 @@ function addMissingTokensFiles(root, opts) {
     )
   for (const [rel, content] of [
     [TOKENS_CSS, r.tokensCss],
-    [INDEX_CSS, r.indexCss],
+    [THEME_CSS, r.themeCss],
   ]) {
     if (content === read(root, rel)) continue
     writeFileSync(path.join(root, rel), content)

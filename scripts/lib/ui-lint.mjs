@@ -76,7 +76,7 @@ export const UI_RULES = {
   'tiny-type': {
     severity: 'ban',
     message: 'Type under 12px.',
-    fix: 'The `text-xs` step (12px) is the floor; quieten with `.text-muted` rather than size. DaisyUI `-xs` controls (`btn-xs`, `badge-xs`, `select-xs`…) are fine: `ui/index.css` lifts them to 12px.',
+    fix: 'The `text-xs` step (12px) is the floor; quieten with `.text-muted` rather than size. DaisyUI `-xs` controls (`btn-xs`, `badge-xs`, `select-xs`…) are fine: `ui/styles/kit.css` lifts them to 12px.',
   },
   'hard-shadow': {
     severity: 'ban',
@@ -302,7 +302,7 @@ const COLOURED_SHADOW = new RegExp(
 const ARBITRARY_SHADOW = /(?<![\w-])(?:[a-z0-9-]+:)*(?:drop-)?shadow-\[([^\]]+)\]/g
 const SIDE_STRIPE = new RegExp(`${V}border-[lrse]-(?:[2-9]|\\[(?:[2-9]|\\d{2,})px\\])${END}`)
 const ROUNDED = new RegExp(`${V}(?:rounded(?!-none)(?:-[a-z0-9]+)?|card|alert|surface-panel)${END}`)
-/** The type floor (`text-xs`). DaisyUI's `-xs` sizes are under it, so `ui/index.css` lifts them. */
+/** The type floor (`text-xs`). DaisyUI's `-xs` sizes are under it, so `ui/styles/kit.css` lifts them. */
 const TINY_PX = 12
 const TINY_ARBITRARY = /(?<![\w-])(?:[a-z0-9-]+:)*text-\[(\d*\.?\d+)(px|rem|em)\]/g
 const CARD_CLASS = /(?<![\w-])(?:card|surface-panel)(?![\w-])/

@@ -1030,7 +1030,19 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
 
 - **Design tokens (D20)**: two DaisyUI themes in `shared/theme-tokens.css` (read by `ui/index.css`
   and by public-site stylesheets) and the semantic tokens in the two `[data-theme]` blocks of
-  `ui/index.css`; colour literals live nowhere else, and `contrast.test.ts` gates both files.
+  `ui/theme.css`; colour literals live nowhere else, and `contrast.test.ts` gates both files.
+  **The stylesheet is four files**: `ui/index.css` is the app's entry and imports, in this order,
+  `../shared/theme-tokens.css` (the brand), `./theme.css` (the tokens) and `./styles/kit.css`
+  (the kit's structure and primitives, with its own `@source` lines for the kit's folders and
+  the prop-built safelist), then its own `@source` globs for pages, plugins and domains; an app's
+  own rule goes at its end and wins over the kit's at equal specificity. The order is forced:
+  with the kit's stylesheet before the tokens, shared rules are emitted in another order, and an
+  `@import` after a rule is refused. A rebrand edits `theme-tokens.css` and `theme.css`, never
+  `kit.css`. Every token the kit reads is in `KIT_TOKENS` (`ui/lib/tokens.ts`) with a fallback
+  built from DaisyUI's colours; `kit.css` opens with those fallbacks in a zero-specificity
+  `:where(:root)` block, so the app's `[data-theme]` blocks always win and a token a theme leaves
+  out degrades instead of breaking. `tests/ui/kit-tokens.test.ts` holds the list, the block and
+  `theme.css` in step, and holds the fallbacks alone to the contrast floors.
   The default look is ember: a warm rust hue (35) with quiet neutrals, IBM Plex Sans, and the
   logo's gold as the flare. It is a tinted shell on ONE hue at low chroma, a default any brand
   recolours from that one hue: every hued colour is a literal `oklch(L C 35)` — the tinted canvas
@@ -1142,7 +1154,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   goes in `docs/design/brand.css`, written in the token files' own block shapes (`@theme`,
   `@plugin "daisyui/theme"`, `[data-theme]`, matched by the `-light`/`-dark` suffix) and holding
   only what it changes. `scripts/lib/brand.mjs` layers it per property over `theme-tokens.css`
-  and `index.css`: the pages' stylesheet, `--contrast` (the gate's floors, failing pairs printed per
+  and `theme.css`: the pages' stylesheet, `--contrast` (the gate's floors, failing pairs printed per
   theme) and `--apply-brand` (writes each property into whichever file defines it, plus
   `<meta name="theme-color">`) all read that one result, and each warns about a derived tone
   (`--focus-ring`, `--surface-active`, `--tone-*`, `--rail-active`, `--rail-focus-ring`,
@@ -1152,7 +1164,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   (only when asked: an upgrade never restyles) takes the kit release's default token files —
   from the upgrade's mirror `.upgrade/kit.git` at `.rocketflare.json` `kit.commit`, or
   `--from <kit checkout>` — translated into the copy's names: `theme-tokens.css` whole, the
-  `[data-theme]` blocks of `index.css` (its styles untouched), `theme-color`; a token of the app's
+  `[data-theme]` blocks of `theme.css` (anything else in it untouched), `theme-color`; a token of the app's
   own the defaults lack is kept, and so is everything of the app's in `theme-tokens.css` outside
   the token blocks (a `[data-brand-logo]` rule, an `@media` block, its `:root` logo colours, each
   printed as `kept …`); then brand.css on top (`adoptDefaultLook`). An app keeping its OWN look
@@ -2601,8 +2613,11 @@ moving `src/kit/` into a package also re-points those imports.
   rewrote into the app's domain are put back (`kitSiteRepairs`; the map now keeps the apex
   `rocketflare.dev` and its pages, `KIT.sitePattern`, while `app.`/`staging.`/`noreply@`/
   `security@` still move). A copy whose **look** differs from the kit's at its recorded version
-  (`LOOK_FILES`: `theme-tokens.css`, the token blocks of `index.css`, `theme-color`, the font
-  imports of `main.tsx`) gets those files as `manual` — the look changes only through
+  (`LOOK_FILES`: `theme-tokens.css`, the token blocks of `theme.css`, `theme-color`, the font
+  imports of `main.tsx`, and the token blocks `index.css` held before the stylesheet was split)
+  gets those files as `manual`; the release that adds `theme.css` to such a copy plans it
+  `manual` too, its merged copy the kit's file holding the copy's own blocks
+  (`ownLookForAddedFile`) — the look changes only through
   `pnpm design:docs --adopt-default-look`. Their `merged/` copies keep the look whole: on both kit
   sides the look is replaced by the app's before the merge (`withOwnLook`), so only changes
   outside it land, and a token the release added that the app does not declare is derived from
@@ -2660,7 +2675,7 @@ moving `src/kit/` into a package also re-points those imports.
   middleware, auth, the tenancy/driver seam, permissions, the plugin types and `plugins/api`, the
   queue dispatcher, the route files the kit ships in `api/routes/` — listed by name, so an app's
   own `api/routes/<feature>.ts` stays open —, observability, `scripts/**`, `tests/config/**`,
-  `ui/index.css`). The first edit of an EXISTING steer file in a session is PAUSED: refused once
+  `ui/styles/**`, the kit's stylesheet; `ui/index.css` and `ui/theme.css` are open). The first edit of an EXISTING steer file in a session is PAUSED: refused once
   with the guidance — the existing seam (each rule's `instead` names one that exists, or says
   there is none), a new file wired in with one line, or a recorded local edit (a ledger entry
   shown in the final message) — and "make it again; it will go through". The path is recorded as steered in the

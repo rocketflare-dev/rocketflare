@@ -14,7 +14,7 @@ primary for actions and selection. JetBrains Mono for code. 8px corners on contr
 panels. Comfortable density. A five-step chart series derived from the hue. The gold "flare"
 appears only in the sign-in drawing. It is a default, not a brand: one hue recolours all of it.
 Every hued colour is `oklch(L C 35)` in
-`apps/web/src/shared/theme-tokens.css` and `apps/web/src/ui/index.css`; the header of `index.css`
+`apps/web/src/shared/theme-tokens.css` and `apps/web/src/ui/theme.css`; the header of `theme.css`
 lists every token.
 
 Show them the running app or `pnpm design:docs --open` before asking anything: most people decide

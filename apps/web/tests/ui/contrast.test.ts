@@ -1,6 +1,7 @@
 /**
- * The contrast floors `src/ui/index.css` promises in its header, asserted over the tokens it
- * actually emits (WCAG 2.x relative luminance): text ≥ 4.5:1 on every surface it sits on, each
+ * The contrast floors `src/ui/theme.css` promises in its header, asserted over the tokens the app
+ * actually emits — `src/shared/theme-tokens.css`, then `src/ui/theme.css`, in the order
+ * `src/ui/index.css` imports them (WCAG 2.x relative luminance): text ≥ 4.5:1 on every surface it sits on, each
  * DaisyUI colour ≥ 4.5:1 against its `-content`, each semantic colour readable as text on the
  * panel and on its own tone surface, `--border-control` and `--focus-ring` ≥ 3:1.
  *
@@ -26,7 +27,7 @@ import {
   themeTokens,
 } from '../../../../scripts/lib/contrast.mjs'
 
-const css = ['../../src/shared/theme-tokens.css', '../../src/ui/index.css']
+const css = ['../../src/shared/theme-tokens.css', '../../src/ui/theme.css']
   .map(file => readFileSync(path.resolve(__dirname, file), 'utf8'))
   .join('\n')
 const themes = themeTokens(css)
@@ -124,10 +125,10 @@ describe('a token written as a var() alias', () => {
  * where the rule is written: outside every `@layer` block, where it wins.
  */
 describe('the text-ramp overrides of DaisyUI sit outside every layer', () => {
-  const source = readFileSync(path.resolve(__dirname, '../../src/ui/index.css'), 'utf8').replace(
-    /\/\*[\s\S]*?\*\//g,
-    ''
-  )
+  const source = readFileSync(
+    path.resolve(__dirname, '../../src/ui/styles/kit.css'),
+    'utf8'
+  ).replace(/\/\*[\s\S]*?\*\//g, '')
 
   /** Each top-level rule whose selector list is exactly `selector`, with its body. */
   function unlayeredRules(selector: string): string[] {
@@ -158,7 +159,7 @@ describe('the text-ramp overrides of DaisyUI sit outside every layer', () => {
     ['.tab', '--text-secondary'],
   ])('%s is coloured %s', (selector, token) => {
     const bodies = unlayeredRules(selector)
-    expect(bodies.join('\n'), `no unlayered \`${selector}\` rule in index.css`).toMatch(
+    expect(bodies.join('\n'), `no unlayered \`${selector}\` rule in styles/kit.css`).toMatch(
       new RegExp(`(^|[;\\s])color:\\s*var\\(${token}\\)`)
     )
   })

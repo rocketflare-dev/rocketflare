@@ -136,7 +136,7 @@ describe('bans in TSX', () => {
     expect(rules(tsx('<span className="text-[0.6875rem]" />'))).toEqual(['tiny-type'])
     expect(rules(tsx('<text fontSize={11}>x</text>'))).toEqual(['tiny-type'])
     expect(tsx('<span className="text-[12px] text-xs" />')).toEqual([])
-    // DaisyUI's xs controls are lifted to 12px in ui/index.css, so the class itself is fine.
+    // DaisyUI's xs controls are lifted to 12px in ui/styles/kit.css, so the class itself is fine.
     expect(tsx('<button className="btn btn-xs">Go</button>')).toEqual([])
     expect(tsx('<span className="badge badge-xs">3</span>')).toEqual([])
   })
