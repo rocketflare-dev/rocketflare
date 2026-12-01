@@ -2,7 +2,8 @@
  * The UI build's report: a Vite plugin that writes, beside `dist/ui` (never into it, so it is not
  * served), what `apps/web/scripts/check-ui-bundle.mjs` needs and cannot read from the emitted
  * files alone — every chunk with its modules and their rendered sizes, the static and dynamic
- * imports between chunks, each chunk's stylesheets, which module imports which, and the app's
+ * imports between chunks, each chunk's stylesheets, which module imports which (statically and
+ * lazily), and the app's
  * start-up budget, handed in from `vite.config.ts`, the app's own file. The check then measures
  * what a first visit loads (what `index.html` names), the copies of each shared library among the
  * module ids, and the signed-in views the budget names.
@@ -19,12 +20,13 @@ export const UI_BUILD_REPORT = 'dist/ui-build.json'
 /**
  * @param {{
  *   webDir: string,
- *   startUp?: { files: number, gzipBytes: number },
- *   views?: Record<string, { modules: string[], files: number, gzipBytes: number }>,
+ *   startUp?: { files?: number, jsGzipBytes?: number },
+ *   views?: Record<string, { modules: string[], files?: number, jsGzipBytes?: number }>,
  * }} options `startUp`: the ceilings on what `index.html` loads (files, gzip bytes of the app's
- *   and the kit's code — an installed plugin's share is not counted); `views`: the same for a
- *   signed-in view, beyond the start-up set — `modules` are app-relative module paths whose lazy
- *   imports the view loads (`src/ui/pages/home-sections.ts`).
+ *   and the kit's JavaScript — an installed plugin's share and its own chunk are not counted, nor
+ *   the stylesheet); `views`: the same for a signed-in view, beyond the start-up set — `modules`
+ *   are app-relative module paths whose lazy imports the view loads
+ *   (`src/ui/pages/home-sections.ts`).
  */
 export function uiBuildReport({ webDir, startUp, views = {} }) {
   const repoRoot = path.resolve(webDir, '../..')
@@ -52,12 +54,15 @@ export function uiBuildReport({ webDir, startUp, views = {} }) {
           modules: ids.map(id => ({ id: rel(id), size: out.modules[id]?.renderedLength ?? 0 })),
         })
       }
+      // Every module of the graph, not only those a chunk renders: a barrel the bundler dropped
+      // (`zod/index.js`) still carries the static edge through it.
       const modules = {}
-      for (const id of seen) {
+      for (const id of new Set([...seen, ...this.getModuleIds()])) {
         const info = this.getModuleInfo(id)
         if (!info) continue
         const entry = {}
         if (info.importers.length > 0) entry.importers = info.importers.map(rel)
+        if (info.importedIds.length > 0) entry.imports = info.importedIds.map(rel)
         if (info.dynamicallyImportedIds.length > 0) {
           entry.dynamicImports = info.dynamicallyImportedIds.map(rel)
         }

@@ -77,7 +77,8 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   callers), never a block's parts: each such module is one subpath of the kit's UI package in
   1.0. A test of the kit's own UI may reach a part; a page may not.
 - `main.tsx` is the entry. What it imports statically is the start-up set, which `vite.config.ts`
-  groups into the entry and a `vendor` chunk (`.claude/rules/ui.md`, chunk discipline);
+  groups into the entry, a `vendor` chunk and a `plugins` chunk (`.claude/rules/ui.md`, chunk
+  discipline);
   `scripts/check-ui-bundle.mjs` holds it to the ceilings in `vite.config.ts`.
 - `pages/` — route components, lazy except Home/Login/NotFound: layout and choices (`.claude/rules/ui.md`
   → Conventions), their logic in hooks, lib and components. Home lays out

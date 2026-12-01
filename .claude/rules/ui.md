@@ -237,15 +237,19 @@ TanStack Query owns server state — never add a store for it. zustand owns only
   (`whitespace-pre-wrap`)
 - Heavy dependencies stay in a lazy chunk, never reached from the shared barrel, `App.tsx`,
   `SideNav` or an eager hook; when you touch an import, compare `pnpm web build:ui` before/after
-- **The start-up set is three files and a stylesheet**: `vite.config.ts` groups what the entry
-  imports statically (`$initial`) into the entry and a `vendor` chunk, so no lazy page joins it
-  and the count does not move with the import graph. `scripts/check-ui-bundle.mjs` fails above the
-  app's ceilings (`uiBuildReport({ startUp, views })` in `vite.config.ts`: files and gzip bytes
-  for a first visit, and for Home's lazy sections beyond it; an installed plugin's share is not
-  counted) and on a second copy of a shared library among the bundle's modules. Raise a ceiling
-  only with the reason in the commit. One copy is held at resolution too: a library the app and a
-  UI package share (`UI_SHARED_LIBRARIES`, `scripts/lib/source-roots.mjs`) is the package's
-  `peerDependency`, and `tests/config/ui-single-copy.test.ts` fails a package that resolves its own
+- **The start-up set is three files and a stylesheet**, plus one for the installed plugins:
+  `vite.config.ts` groups what the entry imports statically (`$initial`) into the entry, a
+  `vendor` chunk and a `plugins` chunk (each plugin's eager `ui/index.ts` and the contracts it
+  reads), so no lazy page joins them, the entry stays the app's, and the count does not move with
+  the import graph. `scripts/check-ui-bundle.mjs` fails above the app's ceilings
+  (`uiBuildReport({ startUp, views })` in `vite.config.ts`: files and gzip bytes of JavaScript for
+  a first visit, and for Home's lazy sections beyond it; a plugin's share and its chunk are not
+  counted, nor the stylesheet), on a start-up module only a lazy import reaches, on a plugin's
+  module in the entry chunk, and on a second copy of a shared library among the bundle's modules.
+  Raise a ceiling only with the reason in the commit. One copy is held at resolution too: a
+  library the app and a UI package share (`UI_SHARED_LIBRARIES`, `scripts/lib/source-roots.mjs`)
+  is the package's `peerDependency`, and `tests/config/ui-single-copy.test.ts` fails a package
+  that resolves its own copy
 - **Visibility (D29)**: `AccessPicker` / `AccessBadge` / `VisibilityModal` are the ONE wording of
   "who can see this". Render them only where the save would succeed; offer an admin every group, a
   member only `useMyGroups()` (what `resolveRequestedVisibility` accepts). An EMPTY selection is

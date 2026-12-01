@@ -15,14 +15,20 @@
  *   second net: `resolve.dedupe` hides a second React here, so `tests/config/ui-single-copy.test.ts`
  *   is the check that resolution gives one copy; this catches a library `dedupe` does not name.
  * - **The start-up budget**: what `index.html` loads (the entry, its preloads, its stylesheets and
- *   classic scripts) may not exceed the app's ceilings on files and gzip bytes, and each signed-in
- *   view the budget names (Home: the sections it loads lazily) its own, beyond the start-up set.
+ *   classic scripts) may not exceed the app's ceilings on files and on gzip bytes of JavaScript,
+ *   and each signed-in view the budget names (Home: the sections it loads lazily) its own, beyond
+ *   the start-up set. A view's ceiling is on bytes only by default: which lazy chunks the bundler
+ *   cuts depends on every other lazy page sharing a module, a plugin's included.
  *   The ceilings are the app's (`uiBuildReport({ startUp, views })` in `vite.config.ts`). An
  *   installed plugin's code is not counted against them: its modules (`src/plugins/<id>/`,
  *   `packages/plugin-*`), and a library only they import, take their rendered share of each
  *   chunk's gzip bytes out, and a lazy chunk of a plugin's is never part of a view. So a plugin
  *   adding a lazy page, or a nav entry, never fails the app's budget; the app's own eager code does.
- *   Gzip at level 9, per file, as a browser receives it.
+ *   A chunk carrying a plugin's own source is not counted as a file. Gzip at level 9, per file, as a
+ *   browser receives it.
+ * - **Nothing misplaced at start**: no module in a start-up chunk that only a lazy import
+ *   reaches (a lazy page's code every visit would pay for), and no installed plugin's module in
+ *   the entry chunk (the `plugins` group in `vite.config.ts` gives them their own).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -90,26 +96,41 @@ export function libraryCopies(report, libraries = UI_SHARED_LIBRARIES) {
 }
 
 /**
- * What a set of loaded files weighs: `files` (count), `bytes`, `gzipBytes` of all of them, and
- * `kitGzipBytes`, the same less an installed plugin's share.
+ * What a set of loaded files weighs: `files` (count, less the plugins' own chunk), `bytes` and
+ * `gzipBytes` of all of them, `cssGzipBytes` of the stylesheets alone, and `kitGzipBytes`, the
+ * JavaScript's gzip bytes less an installed plugin's share. The stylesheet is left out of that
+ * one: it is generated from every class any page uses, a plugin's included, and no module owns a
+ * share of it, so a plugin's styles would trip a ceiling the app set.
  */
 function weigh(dist, files, report, owned) {
   const byFile = new Map(report.chunks.map(c => [c.file, c]))
+  // A chunk carrying a plugin's own source (the `plugins` group: its eager entry, with what it
+  // imports that no other group took) is the plugins' file, not one of the app's; the app's share
+  // of its bytes still counts. The entry never qualifies: `pluginsInEntry` refuses that.
+  const theirs = f => (byFile.get(f)?.modules ?? []).some(m => PLUGIN_MODULE.test(m.id))
   let bytes = 0
   let gzipBytes = 0
+  let cssGzipBytes = 0
   let pluginGzip = 0
   for (const file of files) {
     const buf = readFileSync(path.join(dist, file))
     const gz = gzipSync(buf, { level: 9 }).length
     bytes += buf.length
     gzipBytes += gz
+    if (file.endsWith('.css')) cssGzipBytes += gz
     const chunk = byFile.get(file)
     if (!chunk) continue
     const total = chunk.modules.reduce((n, m) => n + m.size, 0)
     const theirs = chunk.modules.reduce((n, m) => n + (owned.has(m.id) ? m.size : 0), 0)
     if (total > 0) pluginGzip += Math.round((gz * theirs) / total)
   }
-  return { files: files.length, bytes, gzipBytes, kitGzipBytes: gzipBytes - pluginGzip }
+  return {
+    files: files.filter(f => !theirs(f)).length,
+    bytes,
+    gzipBytes,
+    cssGzipBytes,
+    kitGzipBytes: gzipBytes - cssGzipBytes - pluginGzip,
+  }
 }
 
 /** The JS chunks `files` load statically, `files` included. */
@@ -123,6 +144,37 @@ function staticClosure(report, files) {
   }
   for (const f of files) walk(f)
   return seen
+}
+
+/** The module ids `from` reaches by static imports alone, `from` included. */
+function staticModules(report, from) {
+  const seen = new Set()
+  const walk = id => {
+    if (seen.has(id)) return
+    seen.add(id)
+    for (const i of report.modules[id]?.imports ?? []) walk(i)
+  }
+  walk(from)
+  return seen
+}
+
+/**
+ * Modules loaded at start that do not belong there: `lazyOnly`, a module in a start-up chunk that
+ * no static import from the entry reaches (a lazy page's code paid for by every visit), and
+ * `pluginsInEntry`, an installed plugin's module inside the entry chunk itself (the `plugins`
+ * group keeps the entry the app's).
+ */
+function misplaced(report, start, owned) {
+  const entry = report.chunks.find(c => c.isEntry)
+  const reached = staticModules(report, entry.facade)
+  const startChunks = report.chunks.filter(c => start.includes(c.file))
+  const lazyOnly = startChunks.flatMap(c =>
+    c.modules
+      .map(m => m.id)
+      .filter(id => !id.startsWith('\0') && report.modules[id] && !reached.has(id))
+  )
+  const pluginsInEntry = entry.modules.map(m => m.id).filter(id => owned.has(id))
+  return { lazyOnly, pluginsInEntry }
 }
 
 /**
@@ -147,6 +199,7 @@ export function measureUiBundle(dist) {
   const owned = pluginOwned(report)
   const start = startFiles(html)
   const startUp = weigh(dist, start, report, owned)
+  const { lazyOnly, pluginsInEntry } = misplaced(report, start, owned)
   const startSet = new Set(start)
   const byFacade = new Map(report.chunks.filter(c => c.facade).map(c => [c.facade, c]))
   const views = {}
@@ -174,6 +227,8 @@ export function measureUiBundle(dist) {
     chunks: report.chunks.length,
     budget: report.budget,
     startUp,
+    lazyOnly,
+    pluginsInEntry,
     views,
     copies: libraryCopies(report),
   }
@@ -226,14 +281,26 @@ export function checkUiBundle(dist) {
   }
   const over = (label, measured, ceiling) => {
     if (!ceiling) return
-    if (measured.files > ceiling.files) {
+    if (ceiling.files !== undefined && measured.files > ceiling.files) {
       problems.push(`${label} loads ${measured.files} files, above its ceiling of ${ceiling.files}`)
     }
-    if (measured.kitGzipBytes > ceiling.gzipBytes) {
+    if (ceiling.jsGzipBytes !== undefined && measured.kitGzipBytes > ceiling.jsGzipBytes) {
       problems.push(
-        `${label} loads ${measured.kitGzipBytes} gzip bytes, above its ceiling of ${ceiling.gzipBytes}`
+        `${label} loads ${measured.kitGzipBytes} gzip bytes of JavaScript, above its ceiling of ${ceiling.jsGzipBytes}`
       )
     }
+  }
+  const some = ids =>
+    `${ids.slice(0, 5).join(', ')}${ids.length > 5 ? `, and ${ids.length - 5} more` : ''}`
+  if (m.lazyOnly.length > 0) {
+    problems.push(
+      `the start-up set carries ${m.lazyOnly.length} module(s) only a lazy import reaches: ${some(m.lazyOnly)}`
+    )
+  }
+  if (m.pluginsInEntry.length > 0) {
+    problems.push(
+      `the entry chunk carries ${m.pluginsInEntry.length} module(s) of installed plugins (keep the \`plugins\` group in vite.config.ts): ${some(m.pluginsInEntry)}`
+    )
   }
   over('the start-up set (what index.html loads)', m.startUp, m.budget.startUp)
   for (const [name, view] of Object.entries(m.views)) {
@@ -246,8 +313,14 @@ export function checkUiBundle(dist) {
 /** One line per measure, for the success message. */
 export function describeUiBundle(m) {
   const kb = n => `${(n / 1000).toFixed(1)} kB`
-  const line = (label, w, c) =>
-    `${label}: ${w.files} files, ${kb(w.kitGzipBytes)} gzip${w.kitGzipBytes !== w.gzipBytes ? ` (${kb(w.gzipBytes)} with plugins)` : ''}${c ? ` — ceiling ${c.files} files, ${kb(c.gzipBytes)}` : ''}`
+  const line = (label, w, c) => {
+    const plugins = w.gzipBytes - w.cssGzipBytes - w.kitGzipBytes
+    const ceiling = [
+      c?.files !== undefined ? `${c.files} files` : null,
+      c?.jsGzipBytes !== undefined ? kb(c.jsGzipBytes) : null,
+    ].filter(Boolean)
+    return `${label}: ${w.files} files, ${kb(w.kitGzipBytes)} JS gzip${plugins > 0 ? ` (+${kb(plugins)} of plugins)` : ''}, ${kb(w.cssGzipBytes)} CSS${ceiling.length ? ` — ceiling ${ceiling.join(', ')}` : ''}`
+  }
   return [
     line('start-up', m.startUp, m.budget.startUp),
     ...Object.entries(m.views).map(([name, w]) =>

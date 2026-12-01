@@ -1,18 +1,26 @@
-/** What a set of loaded files weighs; `kitGzipBytes` leaves an installed plugin's share out. */
+/**
+ * What a set of loaded files weighs; `kitGzipBytes` is the JavaScript's, less an installed
+ * plugin's share.
+ */
 export interface UiWeight {
   files: number
   bytes: number
   gzipBytes: number
+  cssGzipBytes: number
   kitGzipBytes: number
 }
 
 export interface UiBundleMeasure {
   chunks: number
   budget: {
-    startUp: { files: number; gzipBytes: number } | null
-    views: Record<string, { modules: string[]; files: number; gzipBytes: number }>
+    startUp: { files?: number; jsGzipBytes?: number } | null
+    views: Record<string, { modules: string[]; files?: number; jsGzipBytes?: number }>
   }
   startUp: UiWeight
+  /** Modules in a start-up chunk that only a lazy import reaches. */
+  lazyOnly: string[]
+  /** An installed plugin's modules inside the entry chunk. */
+  pluginsInEntry: string[]
   views: Record<string, UiWeight | { problem: string }>
   copies: Record<string, string[]>
 }

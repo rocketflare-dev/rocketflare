@@ -3,7 +3,8 @@
  * loads, not "the chunk named `index-*`": Rollup names a shared chunk after its own entry module,
  * so a dependency whose entry file is `index.js` (react-markdown, imported by two lazy pages)
  * becomes a second `index-<hash>.js`. From the build's report beside `dist/ui`: one copy of each
- * shared library, and the start-up and view ceilings, with an installed plugin's share left out.
+ * shared library, the start-up and view ceilings with an installed plugin's share left out, and
+ * nothing misplaced at start (a lazy-only module, a plugin's module in the entry).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -28,14 +29,14 @@ interface FixtureChunk {
 
 interface Report {
   budget?: {
-    startUp: { files: number; gzipBytes: number } | null
-    views?: Record<string, { modules: string[]; files: number; gzipBytes: number }>
+    startUp: { files?: number; jsGzipBytes?: number } | null
+    views?: Record<string, { modules: string[]; files?: number; jsGzipBytes?: number }>
   }
   chunks?: FixtureChunk[]
-  modules?: Record<string, { importers?: string[]; dynamicImports?: string[] }>
+  modules?: Record<string, { importers?: string[]; imports?: string[]; dynamicImports?: string[] }>
 }
 
-const LIBERAL = { startUp: { files: 100, gzipBytes: 10_000_000 }, views: {} }
+const LIBERAL = { startUp: { files: 100, jsGzipBytes: 10_000_000 }, views: {} }
 
 /**
  * A `dist/ui` whose `index.html` loads `entry` (and preloads `vendor-Ab12.js`), with `chunks`
@@ -197,7 +198,7 @@ describe('check-ui-bundle: the start-up budget', () => {
       entry,
       { [entry]: 'shell' },
       {
-        budget: { startUp: { files: 2, gzipBytes: 10_000 } },
+        budget: { startUp: { files: 2, jsGzipBytes: 10_000 } },
       }
     )
     expect(checkUiBundle(tight)).toEqual([
@@ -208,30 +209,35 @@ describe('check-ui-bundle: the start-up budget', () => {
   it('fails above the gzip ceiling, and leaves an installed plugin’s share out of it', () => {
     const app = noise(4000, 1)
     const plugin = noise(4000, 2)
+    // The plugin's eager entry in a chunk of its own beside the app's kit code, as the `plugins`
+    // group cuts it: neither its bytes nor the file count against the app.
     const chunks = (pluginId: string): FixtureChunk[] => [
       {
         file: `assets/${entry}`,
         isEntry: true,
-        modules: [
-          { id: 'apps/web/src/ui/App.tsx', size: app.length },
-          { id: pluginId, size: plugin.length },
-        ],
+        facade: 'apps/web/src/ui/App.tsx',
+        modules: [{ id: 'apps/web/src/ui/App.tsx', size: app.length }],
       },
-      // An icon only the plugin's nav entry imports: the plugin's too.
       {
         file: 'assets/vendor-Ab12.js',
-        modules: [{ id: 'node_modules/.pnpm/icons@1/node_modules/icons/Star.js', size: 5 }],
+        modules: [
+          { id: pluginId, size: plugin.length },
+          // An icon only the plugin's nav entry imports: the plugin's too.
+          { id: 'node_modules/.pnpm/icons@1/node_modules/icons/Star.js', size: 5 },
+        ],
       },
     ]
     const modules = (pluginId: string) => ({
+      'apps/web/src/ui/App.tsx': { imports: [pluginId] },
+      [pluginId]: { imports: ['node_modules/.pnpm/icons@1/node_modules/icons/Star.js'] },
       'node_modules/.pnpm/icons@1/node_modules/icons/Star.js': { importers: [pluginId] },
     })
-    const budget = { startUp: { files: 3, gzipBytes: 4000 } }
+    const budget = { startUp: { files: 3, jsGzipBytes: 4000 } }
     const withPlugin = build(
       entry,
-      { [entry]: app + plugin },
+      { [entry]: app, 'vendor-Ab12.js': plugin },
       {
-        budget,
+        budget: { startUp: { files: 2, jsGzipBytes: 4000 } },
         chunks: chunks('apps/web/src/plugins/orders/ui.ts'),
         modules: modules('apps/web/src/plugins/orders/ui.ts'),
       }
@@ -240,11 +246,13 @@ describe('check-ui-bundle: the start-up budget', () => {
     if ('problem' in m) throw new Error(m.problem)
     expect(m.startUp.gzipBytes).toBeGreaterThan(4000)
     expect(m.startUp.kitGzipBytes).toBeLessThan(4000)
+    // theme-init and the entry; the plugins' chunk is theirs.
+    expect(m.startUp.files).toBe(2)
     expect(checkUiBundle(withPlugin)).toEqual([])
     // The same bytes as the app's own code fail: the plugin API folder is the kit's, not a plugin.
     const asApp = build(
       entry,
-      { [entry]: app + plugin },
+      { [entry]: app, 'vendor-Ab12.js': plugin },
       {
         budget,
         chunks: chunks('apps/web/src/plugins/api/ui.ts'),
@@ -253,7 +261,7 @@ describe('check-ui-bundle: the start-up budget', () => {
     )
     expect(checkUiBundle(asApp)).toEqual([
       expect.stringMatching(
-        /^the start-up set \(what index.html loads\) loads \d+ gzip bytes, above its ceiling of 4000$/
+        /^the start-up set \(what index.html loads\) loads \d+ gzip bytes of JavaScript, above its ceiling of 4000$/
       ),
     ])
   })
@@ -272,6 +280,7 @@ describe('check-ui-bundle: the start-up budget', () => {
       {
         file: `assets/${entry}`,
         isEntry: true,
+        facade: sections,
         imports: ['assets/vendor-Ab12.js'],
         modules: [{ id: sections, size: 5 }],
       },
@@ -313,7 +322,7 @@ describe('check-ui-bundle: the start-up budget', () => {
             home: {
               modules: ['src/ui/pages/home-sections.ts'],
               files: filesCeiling,
-              gzipBytes: 9999,
+              jsGzipBytes: 9999,
             },
           },
         },
@@ -330,6 +339,23 @@ describe('check-ui-bundle: the start-up budget', () => {
     ])
   })
 
+  it('leaves the stylesheet out of the gzip ceiling, which every plugin’s classes grow', () => {
+    const css = noise(6000, 3)
+    const dist = build(
+      entry,
+      { [entry]: 'shell', 'index-Css1.css': css },
+      { budget: { startUp: { jsGzipBytes: 1000 } } }
+    )
+    writeFileSync(
+      path.join(dist, 'index.html'),
+      `<script type="module" src="/assets/${entry}"></script><link rel="stylesheet" href="/assets/index-Css1.css">`
+    )
+    const m = measureUiBundle(dist)
+    if ('problem' in m) throw new Error(m.problem)
+    expect(m.startUp.cssGzipBytes).toBeGreaterThan(1000)
+    expect(checkUiBundle(dist)).toEqual([])
+  })
+
   it('says so when a view names a module the build does not contain', () => {
     const dist = build(
       entry,
@@ -337,12 +363,64 @@ describe('check-ui-bundle: the start-up budget', () => {
       {
         budget: {
           startUp: null,
-          views: { home: { modules: ['src/ui/pages/gone.ts'], files: 1, gzipBytes: 1 } },
+          views: { home: { modules: ['src/ui/pages/gone.ts'], jsGzipBytes: 1 } },
         },
       }
     )
     expect(checkUiBundle(dist)).toEqual([
       'view home names apps/web/src/ui/pages/gone.ts, which the build does not contain',
+    ])
+  })
+})
+
+describe('check-ui-bundle: nothing misplaced at start', () => {
+  const entry = 'index-Entry1.js'
+  const html = 'apps/web/src/ui/index.html'
+  const main = 'apps/web/src/ui/main.tsx'
+  const editor = 'apps/web/src/plugins/pages/ui/Editor.tsx'
+  const pluginUi = 'apps/web/src/plugins/pages/ui/index.ts'
+  const contracts = 'packages/shared/src/plugins/pages/index.ts'
+  const shell = (extra: { id: string; size: number }[]): FixtureChunk[] => [
+    {
+      file: `assets/${entry}`,
+      isEntry: true,
+      facade: html,
+      imports: ['assets/vendor-Ab12.js'],
+      modules: [{ id: main, size: 10 }, ...extra],
+    },
+    { file: 'assets/vendor-Ab12.js', modules: [{ id: pluginUi, size: 10 }] },
+  ]
+  // main → the plugin's eager entry, which imports its contracts and loads its editor lazily.
+  const graph = {
+    [html]: { imports: [main] },
+    [main]: { imports: [pluginUi] },
+    [pluginUi]: { imports: [contracts], dynamicImports: [editor] },
+    [editor]: { imports: [contracts] },
+  }
+
+  it('holds when the entry is the app’s and every start-up module is reached statically', () => {
+    const dist = build(entry, { [entry]: 'shell' }, { chunks: shell([]), modules: graph })
+    expect(checkUiBundle(dist)).toEqual([])
+  })
+
+  it('fails on a module only a lazy import reaches, and on a plugin module in the entry', () => {
+    const lazy = build(
+      entry,
+      { [entry]: 'shell' },
+      { chunks: shell([{ id: editor, size: 10 }]), modules: graph }
+    )
+    expect(checkUiBundle(lazy)).toEqual([
+      `the start-up set carries 1 module(s) only a lazy import reaches: ${editor}`,
+      `the entry chunk carries 1 module(s) of installed plugins (keep the \`plugins\` group in vite.config.ts): ${editor}`,
+    ])
+    // The plugin's contracts are eager (its nav entry reads them), but not the entry's to carry.
+    const contractsInEntry = build(
+      entry,
+      { [entry]: 'shell' },
+      { chunks: shell([{ id: contracts, size: 10 }]), modules: graph }
+    )
+    expect(checkUiBundle(contractsInEntry)).toEqual([
+      `the entry chunk carries 1 module(s) of installed plugins (keep the \`plugins\` group in vite.config.ts): ${contracts}`,
     ])
   })
 })
