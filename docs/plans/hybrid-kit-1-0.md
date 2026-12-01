@@ -114,10 +114,10 @@ edit is where kit lines and app lines share a file.
 ```
 acme-ops/
 ├─ packages/
-│  ├─ kit-core/ kit-identity/ kit-org/ kit-ui/          sealed
-│  ├─ kit-ai/ kit-knowledge/ kit-agents/ kit-mcp/       sealed
-│  ├─ kit-uploads/ kit-observability/ kit-contracts/    sealed
-│  ├─ kit-cli/ kit-testkit/ kit-tools/ kit-evals/       sealed
+│  ├─ kit-contracts/ kit-core/ kit-ai/ kit-agents/     sealed
+│  ├─ kit-mcp/ kit-platform-cloudflare/ kit-ui/        sealed
+│  ├─ kit-sdk/ kit-cli/ kit-tools/ kit-testkit/        sealed
+│  ├─ kit-evals/                                       sealed
 │  ├─ plugin-analytics/                                 sealed: a plugin's engine
 │  └─ shared/                                           the app's contracts
 ├─ apps/web/
@@ -150,13 +150,8 @@ cycles. All share the kit's version; there is no per-package version.
 | Package | Holds | Comes from |
 |---|---|---|
 | `kit-contracts` | the kit's zod contracts; generic builders for permissions, jobs, features, realtime, agents | about 6.9k lines of `packages/shared/src` |
-| `kit-observability` | tracer, OTLP export, the `ai_spans` table | `api/observability` (1.7k lines) |
-| `kit-core` | host types, the `Platform` interface, `KitDatabase`, db client, RLS and tenant scope, config schema builder, errors, router and validation helpers, each middleware as its own export, CASL builder, flags resolver, realtime hub, job and cron dispatch, email transport, storage, events, core tables | middleware (1.7k), utils (1.0k), db (3.9k), permissions (0.4k), platform services (1.2k), `config.ts` |
-| `kit-org` | services for members, invitations, tenants, groups, domain grants and settings, access, activity, notifications, access requests, admin queries | about 4.3k lines of services |
-| `kit-identity` | session and API-key engines, OAuth/OIDC providers, magic-link issuing, SSO policy, IdP-managed tenancy | `api/auth` (1.9k) and logic now in `routes/auth` |
-| `kit-uploads` | presigning, Worker fallback, upload targets | `services/uploads` |
-| `kit-ai` | model resolution, egress guard, contextualising, AG-UI streaming, documents and files, AI configs, prompt engines, feedback, evals | `services/ai` (11.2k) and others |
-| `kit-knowledge` | retrieval, chunking, rerank, facts | `services/knowledge` (6.0k) |
+| `kit-core` | host types, the `Platform` interface, `KitDatabase`, db client, RLS and tenant scope, config schema builder, errors, router and validation helpers, each middleware as its own export, CASL builder, flags resolver, realtime hub, job and cron dispatch, email transport, storage, events, core tables; **observability** (tracer, OTLP export, the `ai_spans` table); **identity** (session and API-key engines, OAuth/OIDC providers, magic-link issuing, SSO policy, IdP-managed tenancy); **org** (members, invitations, tenants, groups, domain grants and settings, access, activity, notifications, access requests, admin queries); **uploads** (presigning, Worker fallback, upload targets) | middleware (1.7k), utils (1.0k), db (3.9k), permissions (0.4k), platform services (1.2k), `config.ts`, `api/observability` (1.7k), `api/auth` (1.9k) and logic now in `routes/auth`, about 4.3k lines of org services, `services/uploads` |
+| `kit-ai` | model resolution, egress guard, contextualising, AG-UI streaming, documents and files, AI configs, prompt engines, feedback, evals; **knowledge** (retrieval, chunking, rerank, facts) | `services/ai` (11.2k) and others, `services/knowledge` (6.0k) |
 | `kit-agents` | runtime, agent loop, decisions, run access and queries, budgets, audit, the engine-neutral run body | `services/agents` (11.5k), without `registry.ts` and the examples |
 | `kit-mcp` | MCP request handling, the OAuth authorization server, CIMD | `services/mcp` (2.5k) |
 | `kit-platform-cloudflare` | the Cloudflare implementation of the platform interface: Queues, R2, KV, the Durable Object class, the Workflow class factory, Workers AI | `durable-objects/`, `workflows/agent-run.ts`, binding access now spread across services |
@@ -173,16 +168,25 @@ unit-shaped object (`kind: 'kit'`) carrying its `jobHandlers`, `scheduledTasks`,
 never imports a feature package. Today `scheduled.ts` and `queues/jobs.ts` break that rule by
 naming handlers from ai, agents, mcp and uploads directly.
 
-**Granularity.** Because versions are in lockstep, having many packages costs little, and finer
-packages make an eject smaller.
+**Twelve packages, not seventeen.** The first draft split core further (observability, identity,
+org, uploads) and kept knowledge apart from ai. The boundary lint's import counts argued against
+it:
 
-**The order was corrected by the boundary lint** (§18, step 2), which counted every import between
-the future packages. Four places moved from the first draft of this table:
+- Every import that crosses a package line becomes a public export on the ledger (§10). Fine
+  packages turn hundreds of internal imports into API the kit must then keep stable.
+- Core already holds `users`, `tenants` and the auth middleware. No app runs it without identity
+  and org, and the lint found core, identity, org and observability importing each other.
+- ai and knowledge import each other (10 one way, 19 the other).
+
+`kit-agents` stays apart because it is the block copies have actually edited, so a patch or an
+eject of it should stay small. The cost of the wider `kit-core` (about 17k lines) is a larger
+eject; the copies' history says that code is not edited.
+
+**The order was corrected by the same lint** (§18, step 2):
 
 - `kit-contracts` is lowest: it imports nothing.
 - `kit-platform-cloudflare` sits above every platform-neutral server package, because it implements
   `kit-core`'s `Platform` interface. Only the shell imports it.
-- `kit-org` is below `kit-identity`: sign-in reads membership far more than the reverse.
 - `kit-ui` is below `kit-sdk`, whose UI half re-exports it; `kit-tools` is below `kit-testkit`,
   which uses its database helpers.
 
@@ -193,17 +197,13 @@ crossings and their intended fixes:
 | Crossing today | Where | Intended fix |
 |---|---|---|
 | core → ai | `queues/jobs.ts` `afterDropped` updates the `documents` table when a tenant is suspended | an `onDropped` hook on the job handler, owned by `kit-ai` |
-| ai → agents | `services/evals.ts` and `feedback.ts` query `agentRuns` | move both to `kit-agents`, or to a small package above it |
-| ai ↔ knowledge | `ai/ingest.ts` enqueues `knowledge.extract`; `chat-turn.ts` calls knowledge tools; knowledge uses `documents`, `chunks` and the model resolver | enqueue by job name and take tools from units, so `kit-ai` never imports knowledge; if that fails, merge the two packages |
+| ai → agents | `services/evals.ts` and `feedback.ts` query `agentRuns` | move both to `kit-agents` |
 | budgets | `services/budgets.ts` spans chat, knowledge extraction and agents | a neutral budget engine low in the stack, with each feature contributing its scope |
 | core registries | `abilities.ts` hardcodes ten feature subjects; likewise `CORE_SUBJECTS`, `CORE_FEATURES`, `CORE_JOB_VARIANTS`, `CORE_REALTIME_INVALIDATIONS`, `CORE_QUERY_KEYS`, `RLS_REVOKED_TABLES` | each feature package's `kind: 'kit'` unit carries its own entries; the job-envelope builder then has no guaranteed first variant and needs a runtime-checked union |
 | contracts → examples | `CORE_AGENT_KEYS` names the three example agents | the keys move to the app as a unit's `agentKeys` (§8.4) |
 | sdk → app | `plugins/api/peers.ts` imports the whole schema barrel and `serverUnits` | `allTables()` and `extensions()` come from the host |
-| observability ↔ core | core's middleware and dispatch use the tracer; the `ai_spans` table and span store need core's table helpers, `tenants` and the db client | the tracer and OTLP export stay below core; the table and its store move up (to `kit-ai`, or core takes them), written to through a sink the host supplies |
-| core → org, identity | `middleware/auth.ts`, `csrf.ts`, route and tenant helpers, `jobs.ts`, `scheduled.ts` | the auth middleware belongs to `kit-identity`; the rest take what they need as arguments |
-| org → identity | two imports | passed as arguments |
-| org → ai, knowledge, agents, mcp | `admin.ts`, `members.ts`, `home.ts`, `member-ability.ts` | counts and home sections contributed by each feature's unit |
-| uploads → ai, sdk | `uploads/targets.ts` | upload targets contributed by units |
+| core → ai, agents, mcp | `admin.ts`, `members.ts`, `home.ts`, `member-ability.ts`, `uploads/targets.ts`; `scheduled.ts` and `queues/jobs.ts` naming feature handlers | counts, home sections, upload targets and handlers contributed by each feature's unit |
+| core → platform | `routes/ws.ts` takes `HUB_HEADERS` from the Durable Object file; `services/realtime.ts` imports its type | the header names and the hub's interface are declared in core; the platform package implements them |
 | Cloudflare types everywhere | 61 direct uses and 267 through `AppBindings`, `AppEnv`, `AiEnv` and the plugin context types | narrow structural bindings and the `Platform` interface (§8.3, §8.13) |
 
 ## 7. What stays in the shell
@@ -239,8 +239,8 @@ service, respond). About 3.7k lines carry logic that must move down first:
 | `ai-documents.ts` | 542 | `findVisibleDocument`, list query, ingest response | `kit-ai` |
 | `oauth.ts` (MCP) | 354 | authorize, token, discovery, error mapping | `kit-mcp` |
 | `ai-config.ts` | 323 | upsert transaction, stored-key retention, default handling | `kit-ai` |
-| `groups.ts`, `domain-grants.ts` | 488 | transactions, in-use refusal, realtime nudges | `kit-org` |
-| `auth/oauth.ts`, `session.ts`, `magic-link.ts`, `cli.ts` | 671 | state cookie, account linking, magic-link issuing, CLI redirect validation | `kit-identity` |
+| `groups.ts`, `domain-grants.ts` | 488 | transactions, in-use refusal, realtime nudges | `kit-core` |
+| `auth/oauth.ts`, `session.ts`, `magic-link.ts`, `cli.ts` | 671 | state cookie, account linking, magic-link issuing, CLI redirect validation | `kit-core` |
 | `mcp.ts` | 212 | request handling, deployment gate | `kit-mcp` |
 | `files.ts`, `agui.ts` | 332 | file access, thread resolution | `kit-ai` |
 
@@ -698,6 +698,7 @@ Accepted costs:
 | 17 | Plugin versions | Each plugin versioned on its own, checked against the ledger | Lockstep with the kit: ties every plugin release to a kit release (#176). |
 | 18 | Plugin dashboards and similar content | Examples, so scaffolded and app-owned | Sealing them in the engine: they are app content. |
 | 19 | Plugin package scope | The author's scope; an app is the author of a plugin it builds | The installing app's scope: the name would differ per app and need translating. |
+| 20 | Package granularity | Twelve packages: one wide `kit-core`, knowledge inside `kit-ai`, `kit-agents` apart | Seventeen: every cross-package import becomes ledgered API, and the lint found the fine packages importing each other. Fewer still: an eject of agents should stay small. |
 
 ## 18. Getting there
 
@@ -943,4 +944,5 @@ plugin out of an app for reuse is *export*.
     the example route's tests.
 12. ~~Ambient Workers types~~ Answered: the platform package generates its own runtime types
     file, and no source file references it (§8.3).
-13. Which of ai, knowledge and budgets merge if the crossings in §6 can't be inverted?
+13. ~~Which of ai, knowledge and budgets merge?~~ Answered: knowledge is part of `kit-ai` (§6).
+    Budgets still needs its neutral engine.
