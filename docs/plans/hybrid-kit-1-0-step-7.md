@@ -1199,7 +1199,7 @@ composer, a re-export, the contracts object, a unit list or the plugins barrel. 
   `example-feature`, `example-hr`, `example-sales`. No console error or exception (the one log line
   is the signed-out `/auth/session` 401 before dev login), no `ZodError` or response-validation
   message, no `ERROR` in the wrangler log.
-- **Plugins unmodified, on the final code** (`26ecfd74`, U2 and S7 merged): a scratch clone of the
+- **Plugins unmodified, on the final code** (`81fc156e`, U2, S7 and S9a merged; the same on `26ecfd74` before S9a): a scratch clone of the
   branch, installed as `kit.yml`'s plugins job does (`pnpm plugin add <repo>@<id>-v<ver> --subdir
   plugins/<id> --apply --allow-dirty`, then `db:generate --name plugin-<id>-<ver>` for each with
   tables): `Plugin analytics@3.17.0`, `Plugin web-knowledge@3.17.0`, `Plugin inbox@3.16.0`,
