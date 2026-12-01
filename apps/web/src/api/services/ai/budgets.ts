@@ -9,9 +9,9 @@ import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
 import type { BudgetScope } from '@rocketflare/shared/budgets'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import type { Database } from '../../../db/client'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
 import { ApiError } from '../../utils/core/errors'
+import type { AiConfig } from './config'
 import { chatSpendToday } from './usage'
 
 export const usdOf = (microcents: number) => microcents / MICROCENTS_PER_USD
@@ -76,8 +76,8 @@ export class BudgetExceededError extends ApiError {
  * `chat_user`. Neither set → no read at all.
  */
 export async function assertChatBudget(
-  db: Database,
-  cfg: AppConfig,
+  db: AiSpendDatabase,
+  cfg: AiConfig,
   tenantId: string,
   userId: string
 ): Promise<void> {

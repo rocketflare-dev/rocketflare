@@ -15,16 +15,16 @@ import {
 } from '@rocketflare/shared/home'
 import { and, eq, gte, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
 import { aiUsage } from '../../../db/schema/ai-usage'
-import type { AppConfig } from '../../../kit-config/registry'
 import { isAdminLevel } from '../../middleware/permissions'
 import type { HomeContext } from '../home'
+import type { AiConfig } from './config'
 
 const KNOWLEDGE_FEATURE_NAMES = Object.values(KNOWLEDGE_USAGE_FEATURES)
 
 /** What each budget counts: the agents' rows carry a run id, the knowledge base's a feature name. */
 const SPEND_SCOPES: Record<
   HomeSpendScope,
-  { budget: (cfg: AppConfig) => number | undefined; where: SQL }
+  { budget: (cfg: AiConfig) => number | undefined; where: SQL }
 > = {
   agents: { budget: cfg => cfg.AGENT_TENANT_DAILY_COST_USD, where: isNotNull(aiUsage.agentRunId) },
   knowledge: {
