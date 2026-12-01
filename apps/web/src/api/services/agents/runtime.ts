@@ -26,11 +26,13 @@
  * attempt's; `AgentBudgetExceededError` settles `failed` with event code `agent_budget_exceeded`
  * and is never retried.
  */
-import { type AgentRunStatus, isRunActive } from '@rocketflare/shared/ai/agents'
+
 import type { AgentSteeringNote } from '@rocketflare/shared/ai/interrupts'
 import { rejectionFor, steeringNoteDataSchema } from '@rocketflare/shared/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import { unitEntityProblem } from '@rocketflare/shared/realtime'
+import { type AgentRunStatus, isRunActive } from '@rocketflare/shared/kit/agents'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import { unitEntityProblem } from '@rocketflare/shared/kit/realtime'
 import { and, asc, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
@@ -334,6 +336,8 @@ export async function executeRun(
      * may see, its prompts and its unit's spend caps — read from this list, never a barrel.
      */
     units: readonly CoreUnit[]
+    /** The app's contracts (`kit.contracts`), beside `units`: the requester's features resolve over them. */
+    contracts: KitContracts
     /** The Workflow round (`execute#N`) — names this step's span. */
     round?: number
     /** How often the attempt reads its row for a cancel; `CANCEL_POLL_MS` unless a test lowers it. */
@@ -346,7 +350,7 @@ export async function executeRun(
   if (run.status !== 'running') {
     return { runId, status: run.status === 'queued' ? 'skipped' : run.status }
   }
-  const { agents, units } = options
+  const { agents, units, contracts } = options
   // A key no installed unit declares (a removed plugin's run) fails the run inside the `try`
   // below, on its first read of `agent.meta`, as it always has.
   const agent = agents.get(run.agentKey) as AnyAgentDefinition
@@ -405,7 +409,7 @@ export async function executeRun(
     const resolved = await resolveChat(db, cfg, options.platform, tenantId, {
       promptKey: agent.meta.promptKey,
     })
-    const requester = await runRequester(db, cfg, units, tenantId, run.requestedByUserId)
+    const requester = await runRequester(db, cfg, units, contracts, tenantId, run.requestedByUserId)
     const toolScope = requester.scope
     // Answers to this run's gated tool calls, read ONCE per attempt and handed to the agent as
     // `ctx.approvals`. The agent never queries for them, so there is one set of approval rules.
@@ -501,6 +505,7 @@ export async function executeRun(
           env,
           platform: options.platform,
           units,
+          contracts,
           logger: logger.child({ runId, agentKey: agent.meta.key }),
           tracer,
           tenantId,
@@ -532,6 +537,7 @@ export async function executeRun(
               env,
               platform: options.platform,
               units,
+              contracts,
               scope: toolScope,
               can: requester.can,
               ...(requester.requester

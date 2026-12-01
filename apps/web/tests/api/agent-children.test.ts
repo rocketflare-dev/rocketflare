@@ -87,6 +87,7 @@ async function startParent(env: TestEnv) {
 const attempt = (env: TestEnv, params: { runId: string; tenantId: string }) =>
   executeRun(db, loadConfig(env), env, fakeLogger(), params, {
     units: testHost.units,
+    contracts: testHost.contracts,
     platform: testPlatform(env),
     agents: agentDirectory,
   })

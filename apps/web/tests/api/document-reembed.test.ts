@@ -83,7 +83,7 @@ async function indexedDoc(
       title,
       text: `${title}. ${'Some words about the subject. '.repeat(10)}`,
     },
-    { units: testHost.units }
+    { units: testHost.units, contracts: testHost.contracts }
   )
   if (model !== TODAY) {
     await db
@@ -547,7 +547,7 @@ describe('inline ingest is traced', () => {
       loadConfig(env),
       testPlatform(env),
       { tenantId: a.tenant.id, userId: a.user.id, title: 'Traced', text: 'A short traced text.' },
-      { units: testHost.units, tracer }
+      { units: testHost.units, contracts: testHost.contracts, tracer }
     )
     expect(mode).toBe('inline')
     await tracer.flush()
@@ -577,7 +577,7 @@ describe('inline ingest is traced', () => {
           title: 'Nested',
           text: 'Nested traced text.',
         },
-        { units: testHost.units }
+        { units: testHost.units, contracts: testHost.contracts }
       )
     )
     await tracer.flush()

@@ -138,7 +138,12 @@ describe('agent runs: only input a person submitted counts', () => {
       env,
       logger(),
       { runId, tenantId },
-      { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
+      {
+        units: testHost.units,
+        contracts: testHost.contracts,
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      }
     )
     return lastUrls()
   }
@@ -163,6 +168,7 @@ describe('agent runs: only input a person submitted counts', () => {
     const { user, tenant } = await actor()
     const start = agentRunStarter({
       units: testHost.units,
+      contracts: testHost.contracts,
       db,
       config: loadConfig(env),
       env,

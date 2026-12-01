@@ -8,6 +8,7 @@
  * - `lookup_facts` resolves a name through the reader's view, so an entity known only from hidden
  *   documents answers exactly like a name nobody knows.
  */
+
 import {
   documentFactsResponseSchema,
   entityCardSchema,
@@ -15,6 +16,7 @@ import {
   knowledgeEntityListSchema,
   type LookupFactsResult,
 } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { type AccessScope, accessScopeForUser } from '@/api/services/access'
@@ -68,6 +70,7 @@ const get = (path: string, who: Reader) => request(path, { headers: who.cookie }
 async function lookup(who: Reader, input: unknown): Promise<LookupFactsResult> {
   const tools = await buildAgentTools({
     units: testHost.units,
+    contracts: testHost.contracts,
     db,
     cfg,
     env,
@@ -91,7 +94,7 @@ beforeAll(async () => {
   admin = await reader('admin')
   insider = await reader('member', true)
   outsider = await reader('member')
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, admin.userId)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, admin.userId)
 })
 
 describe('a fact replaced only by a fact the reader cannot see', () => {

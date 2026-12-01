@@ -27,6 +27,7 @@ import {
 } from '@rocketflare/shared/features'
 import { deleteTenantRequestSchema } from '@rocketflare/shared/tenants'
 import { resolveCookieAuth } from '../middleware/auth'
+import { contractsOf } from '../middleware/contracts'
 import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'
 import {
@@ -70,7 +71,15 @@ adminRouter.post(
   validate('json', decideAccessRequestSchema),
   async c => {
     const { db, cfg, logger, auth } = withAuth(c)
-    const deps = { db, cfg, logger, auth, jobs: platformOf(c).jobs, units: unitsOf(c) }
+    const deps = {
+      db,
+      cfg,
+      logger,
+      auth,
+      jobs: platformOf(c).jobs,
+      units: unitsOf(c),
+      contracts: contractsOf(c),
+    }
     return c.json(await decideAccessRequestAs(deps, c.req.param('id'), c.req.valid('json')))
   }
 )
@@ -170,7 +179,13 @@ adminRouter.post('/users/:id/block', validate('json', blockUserRequestSchema), a
 
 adminRouter.get('/feature-flags', async c => {
   const { db, cfg, auth } = withAuth(c)
-  const { items } = await listFeatureFlagsAs({ db, cfg, auth, units: unitsOf(c) })
+  const { items } = await listFeatureFlagsAs({
+    db,
+    cfg,
+    auth,
+    units: unitsOf(c),
+    contracts: contractsOf(c),
+  })
   return c.json({ items })
 })
 
@@ -181,7 +196,7 @@ adminRouter.patch(
     const { db, cfg, auth } = withAuth(c)
     return c.json(
       await updateFeatureFlagAs(
-        { db, cfg, auth, units: unitsOf(c) },
+        { db, cfg, auth, units: unitsOf(c), contracts: contractsOf(c) },
         c.req.param('key'),
         c.req.valid('json')
       )
@@ -191,7 +206,10 @@ adminRouter.patch(
 
 adminRouter.get('/feature-flags/:key/overrides', async c => {
   const { db, cfg, auth } = withAuth(c)
-  const { items } = await listFlagOverridesAs({ db, cfg, auth }, c.req.param('key'))
+  const { items } = await listFlagOverridesAs(
+    { db, cfg, auth, contracts: contractsOf(c) },
+    c.req.param('key')
+  )
   return c.json({ items })
 })
 
@@ -201,7 +219,7 @@ adminRouter.put(
   async c => {
     const { db, cfg, auth, realtime } = withAuth(c)
     const { enabled } = c.req.valid('json')
-    const deps = { db, cfg, auth, realtime }
+    const deps = { db, cfg, auth, realtime, contracts: contractsOf(c) }
     await setTenantOverrideAs(deps, c.req.param('key'), c.req.param('tenantId'), enabled)
     return c.body(null, 204)
   }
@@ -209,7 +227,7 @@ adminRouter.put(
 
 adminRouter.delete('/feature-flags/:key/overrides/:tenantId', async c => {
   const { db, cfg, auth, realtime } = withAuth(c)
-  const deps = { db, cfg, auth, realtime }
+  const deps = { db, cfg, auth, realtime, contracts: contractsOf(c) }
   await clearTenantOverrideAs(deps, c.req.param('key'), c.req.param('tenantId'))
   return c.body(null, 204)
 })

@@ -198,7 +198,7 @@ describe('POST /api/ai/documents/ingest + /search', () => {
         loadConfig(env),
         testPlatform(env),
         { tenantId: a.tenant.id, userId: a.user.id, title: 'Big 2', text: big },
-        { units: testHost.units, jobs: null }
+        { units: testHost.units, contracts: testHost.contracts, jobs: null }
       )
     ).rejects.toBeInstanceOf(JobsQueueNotConfiguredError)
   })

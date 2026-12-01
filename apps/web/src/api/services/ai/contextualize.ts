@@ -29,8 +29,10 @@
  * Reached lazily from `ingest.ts` (`afterTextIndexed`), like knowledge-fact extraction, so the
  * module `@/plugins/api` loads gains no static path to the feature registry.
  */
+
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
@@ -166,10 +168,11 @@ export async function contextualizeDocument(
   cfg: AppConfig,
   platform: Pick<Platform, 'ai'>,
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   input: ContextualizeInput,
   deps: ContextualizeDeps = {}
 ): Promise<ContextualizeReport> {
-  const run = () => runContextualize(db, cfg, platform, units, input, deps)
+  const run = () => runContextualize(db, cfg, platform, units, contracts, input, deps)
   const describe = (r: ContextualizeReport) => ({
     output: { status: r.status, reason: r.reason, pending: r.pending, written: r.written },
   })
@@ -207,6 +210,7 @@ async function runContextualize(
   cfg: AppConfig,
   platform: Pick<Platform, 'ai'>,
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   input: ContextualizeInput,
   deps: ContextualizeDeps
 ): Promise<ContextualizeReport> {
@@ -220,7 +224,9 @@ async function runContextualize(
   if (input.contentHash && doc.contentHash !== input.contentHash) {
     return report('skipped', 'content_changed')
   }
-  if (!(await tenantFeatures(db, cfg, units, tenantId)).includes(KNOWLEDGE_CONTEXT_FEATURE)) {
+  if (
+    !(await tenantFeatures(db, cfg, units, contracts, tenantId)).includes(KNOWLEDGE_CONTEXT_FEATURE)
+  ) {
     return report('skipped', 'feature_off')
   }
   const pending: PendingChunk[] = await db
@@ -451,10 +457,11 @@ export async function enqueueContextualize(
   cfg: AppConfig,
   jobs: ValidatedJobs | null | undefined,
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   input: { tenantId: string; documentId: string; contentHash: string | null }
 ): Promise<boolean> {
   try {
-    const features = await tenantFeatures(db, cfg, units, input.tenantId)
+    const features = await tenantFeatures(db, cfg, units, contracts, input.tenantId)
     if (!features.includes(KNOWLEDGE_CONTEXT_FEATURE)) {
       return false
     }

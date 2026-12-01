@@ -104,7 +104,7 @@ describe('RLS on platform documents (scoped app-role connection)', () => {
         title: 'A only',
         text: 'Tenant A private notes.',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     const docB = await ingestText(
       db,
@@ -116,7 +116,7 @@ describe('RLS on platform documents (scoped app-role connection)', () => {
         title: 'B only',
         text: 'Tenant B private notes.',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
 
     for (const [self, other] of [
@@ -339,7 +339,7 @@ describe('searching platform documents', () => {
         text: 'Our own onboarding: invite new hires on their first day.',
         source: 'upload',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     return { source, tenant, user, env, cfg }
   }
@@ -486,6 +486,7 @@ describe('tenant document views never show a platform document', () => {
       env,
       platform: testPlatform(env),
       units: testHost.units,
+      contracts: testHost.contracts,
       scope: fullAccessScope(tenant.id),
     }
     const listed = JSON.parse((await listDocumentsTool(tool).handler?.({})) ?? '{}') as {

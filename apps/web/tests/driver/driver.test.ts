@@ -388,7 +388,7 @@ describe(`database driver: ${driver}`, () => {
         title: 'Our onboarding',
         text: 'Invite new hires on their first day.',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     const scope = fullAccessScope(tenant.id)
     const query = { query: 'invite teammate', limit: 5 }

@@ -11,7 +11,7 @@
  * removed facts nudges `entity.changed { entity: 'knowledge' }` tenant-wide, so the review badge,
  * the list and an open entity page refetch.
  */
-import type { JobOf } from '@rocketflare/shared/jobs'
+import type { JobOf } from '@rocketflare/shared/kit/jobs'
 import { noopTracer } from '../../observability/tracer'
 import { extractDocumentFacts } from '../../services/knowledge/extract'
 import { collectingRealtime } from '../../services/realtime'
@@ -28,6 +28,7 @@ export async function handleKnowledgeExtract(
     ctx.config,
     ctx.platform,
     ctx.units,
+    ctx.contracts,
     job.payload,
     {
       jobs: ctx.platform.jobs,

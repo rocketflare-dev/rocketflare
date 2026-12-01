@@ -13,6 +13,7 @@
  * - `features.changed` nudged to exactly the tenant whose override moved.
  */
 
+import { contracts } from '@rocketflare/shared/contracts'
 import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { eq } from 'drizzle-orm'
@@ -129,7 +130,15 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
       'decideAccessRequestAs',
       auth =>
         decideAccessRequestAs(
-          { db, cfg, logger, jobs: new RecordingJobsQueue(), auth, units: kit.units },
+          {
+            db,
+            cfg,
+            logger,
+            jobs: new RecordingJobsQueue(),
+            auth,
+            units: kit.units,
+            contracts: kit.contracts,
+          },
           'x',
           {
             decision: 'reject',
@@ -174,19 +183,30 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
       'setUserBlockedAs',
       auth => setUserBlockedAs({ db, auth, realtime: rt(), units: kit.units }, 'x', true),
     ],
-    ['listFeatureFlagsAs', auth => listFeatureFlagsAs({ db, cfg, auth, units: kit.units })],
+    [
+      'listFeatureFlagsAs',
+      auth => listFeatureFlagsAs({ db, cfg, auth, units: kit.units, contracts: kit.contracts }),
+    ],
     [
       'updateFeatureFlagAs',
-      auth => updateFeatureFlagAs({ db, cfg, auth, units: kit.units }, 'nope', {} as never),
+      auth =>
+        updateFeatureFlagAs(
+          { db, cfg, auth, units: kit.units, contracts: kit.contracts },
+          'nope',
+          {} as never
+        ),
     ],
-    ['listFlagOverridesAs', auth => listFlagOverridesAs({ db, cfg: single, auth }, 'nope')],
+    [
+      'listFlagOverridesAs',
+      auth => listFlagOverridesAs({ db, cfg: single, auth, contracts }, 'nope'),
+    ],
     [
       'setTenantOverrideAs',
-      auth => setTenantOverrideAs({ db, cfg, auth, realtime: rt() }, 'nope', 'x', true),
+      auth => setTenantOverrideAs({ db, cfg, auth, realtime: rt(), contracts }, 'nope', 'x', true),
     ],
     [
       'clearTenantOverrideAs',
-      auth => clearTenantOverrideAs({ db, cfg, auth, realtime: rt() }, 'nope', 'x'),
+      auth => clearTenantOverrideAs({ db, cfg, auth, realtime: rt(), contracts }, 'nope', 'x'),
     ],
   ]
 
@@ -198,7 +218,7 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
     await expect(listAdminUsersAs({ db, auth: admin }, page)).resolves.toHaveProperty('items')
     await expect(listAccessRequestsAs({ db, auth: admin }, page)).resolves.toHaveProperty('items')
     await expect(
-      listFeatureFlagsAs({ db, cfg, auth: admin, units: kit.units })
+      listFeatureFlagsAs({ db, cfg, auth: admin, units: kit.units, contracts: kit.contracts })
     ).resolves.toHaveProperty('items')
   })
 })
@@ -230,19 +250,36 @@ describe('the tenancy mode', () => {
     ).rejects.toMatchObject(tenancySingle)
     await expect(
       decideAccessRequestAs(
-        { db, cfg: single, logger, jobs: new RecordingJobsQueue(), auth: admin, units: kit.units },
+        {
+          db,
+          cfg: single,
+          logger,
+          jobs: new RecordingJobsQueue(),
+          auth: admin,
+          units: kit.units,
+          contracts: kit.contracts,
+        },
         crypto.randomUUID(),
         { decision: 'approve', approve: { mode: 'new_org', name: 'x' } } as never
       )
     ).rejects.toMatchObject(tenancySingle)
-    await expect(listFlagOverridesAs({ db, cfg: single, auth: admin }, FLAG)).rejects.toMatchObject(
-      tenancySingle
-    )
     await expect(
-      setTenantOverrideAs({ db, cfg: single, auth: admin, realtime: rt }, FLAG, tenant.id, true)
+      listFlagOverridesAs({ db, cfg: single, auth: admin, contracts }, FLAG)
     ).rejects.toMatchObject(tenancySingle)
     await expect(
-      clearTenantOverrideAs({ db, cfg: single, auth: admin, realtime: rt }, FLAG, tenant.id)
+      setTenantOverrideAs(
+        { db, cfg: single, auth: admin, realtime: rt, contracts },
+        FLAG,
+        tenant.id,
+        true
+      )
+    ).rejects.toMatchObject(tenancySingle)
+    await expect(
+      clearTenantOverrideAs(
+        { db, cfg: single, auth: admin, realtime: rt, contracts },
+        FLAG,
+        tenant.id
+      )
     ).rejects.toMatchObject(tenancySingle)
     expect(await db.select().from(tenants).where(eq(tenants.id, tenant.id))).toHaveLength(1)
   })
@@ -254,7 +291,15 @@ describe('the tenancy mode', () => {
     // A rejection never needs a new organisation: past the tenancy check, to the 404.
     await expect(
       decideAccessRequestAs(
-        { db, cfg: single, logger, jobs: new RecordingJobsQueue(), auth: admin, units: kit.units },
+        {
+          db,
+          cfg: single,
+          logger,
+          jobs: new RecordingJobsQueue(),
+          auth: admin,
+          units: kit.units,
+          contracts: kit.contracts,
+        },
         crypto.randomUUID(),
         { decision: 'reject' } as never
       )
@@ -274,7 +319,7 @@ describe('ids and keys', () => {
     })
     await expect(
       setTenantOverrideAs(
-        { db, cfg, auth: admin, realtime: collectingRealtime().realtime },
+        { db, cfg, auth: admin, realtime: collectingRealtime().realtime, contracts },
         FLAG,
         'x',
         true
@@ -284,13 +329,17 @@ describe('ids and keys', () => {
 
   it('an unknown feature key is not found, and never created', async () => {
     await expect(
-      updateFeatureFlagAs({ db, cfg, auth: admin, units: kit.units }, 'no-such-flag', {
-        state: 'on',
-      } as never)
+      updateFeatureFlagAs(
+        { db, cfg, auth: admin, units: kit.units, contracts: kit.contracts },
+        'no-such-flag',
+        {
+          state: 'on',
+        } as never
+      )
     ).rejects.toMatchObject({ statusCode: 404, message: 'Not found: no-such-flag' })
     await expect(
       setTenantOverrideAs(
-        { db, cfg, auth: admin, realtime: collectingRealtime().realtime },
+        { db, cfg, auth: admin, realtime: collectingRealtime().realtime, contracts },
         'no-such-flag',
         tenant.id,
         true
@@ -325,11 +374,15 @@ describe('refusals', () => {
 
   it('a rollout counted in organisations is refused in single mode', async () => {
     await expect(
-      updateFeatureFlagAs({ db, cfg: single, auth: admin, units: kit.units }, FLAG, {
-        state: 'rollout',
-        rolloutPercent: 50,
-        rolloutUnit: 'tenant',
-      } as never)
+      updateFeatureFlagAs(
+        { db, cfg: single, auth: admin, units: kit.units, contracts: kit.contracts },
+        FLAG,
+        {
+          state: 'rollout',
+          rolloutPercent: 50,
+          rolloutUnit: 'tenant',
+        } as never
+      )
     ).rejects.toMatchObject({ statusCode: 400 })
   })
 })
@@ -395,7 +448,7 @@ describe('flag overrides', () => {
   it('a set and a clear each nudge features.changed to that tenant only', async () => {
     const set = collectingRealtime()
     await setTenantOverrideAs(
-      { db, cfg, auth: admin, realtime: set.realtime },
+      { db, cfg, auth: admin, realtime: set.realtime, contracts },
       FLAG,
       tenant.id,
       true
@@ -410,7 +463,11 @@ describe('flag overrides', () => {
     ])
 
     const clear = collectingRealtime()
-    await clearTenantOverrideAs({ db, cfg, auth: admin, realtime: clear.realtime }, FLAG, tenant.id)
+    await clearTenantOverrideAs(
+      { db, cfg, auth: admin, realtime: clear.realtime, contracts },
+      FLAG,
+      tenant.id
+    )
     expect(await clear.events()).toEqual([
       { tenantId: tenant.id, event: expect.objectContaining({ type: 'features.changed' }) },
     ])

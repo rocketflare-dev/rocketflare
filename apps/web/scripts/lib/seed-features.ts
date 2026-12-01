@@ -9,10 +9,11 @@
  *   so reference data a plugin needs, and the flag that shows it, arrive with plain `pnpm seed`.
  *
  * An unknown key is refused by name, with the registry's keys: an override on a key nobody
- * declared would be a row the app never reads.
+ * declared would be a row the app never reads. The registry is the app's (`contracts`, handed in
+ * by the seed entry as `kit.contracts`).
  */
-import { FEATURE_KEYS } from '@rocketflare/shared/features'
-import type { FeatureName } from '@rocketflare/shared/permissions'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import type { FeatureName } from '@rocketflare/shared/kit/features'
 import { eq } from 'drizzle-orm'
 import { setTenantOverride } from '../../src/api/services/features'
 import type { Database } from '../../src/db/client'
@@ -58,8 +59,9 @@ function parseOne(value: string): SeedFeatureRequest {
 }
 
 /** The key as a registered flag, or an error naming the keys that exist. */
-export function featureKey(key: string): FeatureName {
-  if ((FEATURE_KEYS as readonly string[]).includes(key)) return key as FeatureName
+export function featureKey(contracts: KitContractsSlice<'features'>, key: string): FeatureName {
+  const { FEATURE_KEYS, isFeatureName } = contracts.features
+  if (isFeatureName(key)) return key
   const known = FEATURE_KEYS.length > 0 ? FEATURE_KEYS.join(', ') : 'none registered'
   throw new Error(`unknown feature flag "${key}" (known: ${known})`)
 }
@@ -67,24 +69,33 @@ export function featureKey(key: string): FeatureName {
 /** `ctx.setFeature`: an override on `tenantId` (default: the seeded tenant), set by `setByUserId`. */
 export function seedFeatureSetter(
   db: Database,
+  contracts: KitContractsSlice<'features'>,
   defaultTenantId: string,
   setByUserId: string
 ): PluginSeedContext['setFeature'] {
   return async (key, enabled = true, tenantId = defaultTenantId) => {
-    await setTenantOverride(db, featureKey(key), tenantId, enabled, setByUserId)
+    await setTenantOverride(
+      db,
+      contracts,
+      featureKey(contracts, key),
+      tenantId,
+      enabled,
+      setByUserId
+    )
   }
 }
 
 /** Apply the command line's `--feature` requests; answers one log line per override. */
 export async function applySeedFeatures(
   db: Database,
+  contracts: KitContractsSlice<'features'>,
   requests: readonly SeedFeatureRequest[],
   seeded: { id: string; slug: string },
   setByUserId: string
 ): Promise<string[]> {
   const lines: string[] = []
   for (const request of requests) {
-    const key = featureKey(request.key)
+    const key = featureKey(contracts, request.key)
     let tenant = seeded
     if (request.tenantSlug && request.tenantSlug !== seeded.slug) {
       const found = await db.query.tenants.findFirst({
@@ -94,7 +105,7 @@ export async function applySeedFeatures(
         throw new Error(`--feature ${key}@${request.tenantSlug}: no tenant with that slug`)
       tenant = { id: found.id, slug: found.slug }
     }
-    await setTenantOverride(db, key, tenant.id, request.enabled, setByUserId)
+    await setTenantOverride(db, contracts, key, tenant.id, request.enabled, setByUserId)
     lines.push(`  feature ${key.padEnd(24)} ${request.enabled ? 'on' : 'off'} for ${tenant.slug}`)
   }
   return lines

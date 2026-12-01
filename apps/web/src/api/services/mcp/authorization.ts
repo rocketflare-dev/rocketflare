@@ -24,6 +24,7 @@
  *    revokes the grant — except inside `MCP_REFRESH_RETRY_GRACE_MS` while its successor is unused,
  *    where it answers the same successor pair (`seal.ts` says how, without storing a plaintext).
  */
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { McpScope } from '@rocketflare/shared/mcp'
 import { MCP_SCOPES } from '@rocketflare/shared/mcp'
 import type { ConsentDetails, ConsentOrganisation } from '@rocketflare/shared/oauth'
@@ -311,6 +312,7 @@ export interface McpToolsInvocation {
   platform: Pick<Platform, 'ai' | 'storage'>
   /** The app's units (`unitsOf(c)`): who is admitted, with which grants and features. */
   units: readonly CoreUnit[]
+  contracts: KitContracts
 }
 
 /**
@@ -330,6 +332,7 @@ export async function eligibleOrganisations(
   for (const tenant of await candidateTenants(db, input.userId, target.tenantId)) {
     const member = await resolveMcpMember(db, cfg, {
       units: invocation.units,
+      contracts: invocation.contracts,
       userId: input.userId,
       tenantId: tenant.id,
       sessionId: `oauth:${input.request.id}`,
@@ -428,7 +431,12 @@ async function issueCode(
 export async function rememberedConsent(
   db: Database,
   cfg: AppConfig,
-  input: { units: readonly CoreUnit[]; userId: string; request: OAuthRequestRow },
+  input: {
+    units: readonly CoreUnit[]
+    contracts: KitContracts
+    userId: string
+    request: OAuthRequestRow
+  },
   now = new Date()
 ): Promise<string | null> {
   const { request } = input
@@ -446,6 +454,7 @@ export async function rememberedConsent(
   if (!grant || !request.scopes.every(s => grant.scopes.includes(s))) return null
   const member = await resolveMcpMember(db, cfg, {
     units: input.units,
+    contracts: input.contracts,
     userId: input.userId,
     tenantId,
     sessionId: `oauth:${request.id}`,
@@ -465,6 +474,7 @@ export async function decideConsent(
   cfg: AppConfig,
   input: {
     units: readonly CoreUnit[]
+    contracts: KitContracts
     userId: string
     request: OAuthRequestRow
     client: OAuthClientRow
@@ -491,6 +501,7 @@ export async function decideConsent(
   }
   const member = await resolveMcpMember(db, cfg, {
     units: input.units,
+    contracts: input.contracts,
     userId: input.userId,
     tenantId: input.tenantId,
     sessionId: `oauth:${request.id}`,

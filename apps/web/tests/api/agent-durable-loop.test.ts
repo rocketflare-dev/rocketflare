@@ -98,6 +98,7 @@ async function enqueueAndClaim(env: TestEnv) {
 async function attempt(env: TestEnv, params: { runId: string; tenantId: string }) {
   return executeRun(db, loadConfig(env), env, fakeLogger(), params, {
     units: testHost.units,
+    contracts: testHost.contracts,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -211,6 +212,7 @@ describe('the durable tool loop', () => {
     if (!row) throw new Error('run vanished')
     const replay = await replayRun(db, loadConfig(env), env, row, AGENTS[FIXTURE_AGENT], {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -235,6 +237,7 @@ describe('the durable tool loop', () => {
     })
     const drift = await replayRun(db, loadConfig(env), env, row, reworded, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -439,6 +442,7 @@ describe('cancel reaches the call in flight', () => {
     const params = await enqueueAndClaim(env)
     const running = executeRun(db, loadConfig(env), env, fakeLogger(), params, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       agents: agentDirectory,
       cancelPollMs: 20,

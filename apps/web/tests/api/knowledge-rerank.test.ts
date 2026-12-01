@@ -94,7 +94,7 @@ async function world(e: TestEnv) {
       cfg,
       testPlatform(e),
       { tenantId: tenant.id, userId: user.id, title, text },
-      { units: testHost.units, jobs: testPlatform(e).jobs }
+      { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(e).jobs }
     )
     expect(document.status).toBe('indexed')
   }
@@ -152,7 +152,7 @@ describe('reranking', () => {
           title: `extra ${i}`,
           text: `${DOCS.volcano} ${i}`,
         },
-        { units: testHost.units, jobs: testPlatform(e).jobs }
+        { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(e).jobs }
       )
     }
     stubs(e).ai?.clear()
@@ -289,7 +289,7 @@ describe('reranking', () => {
           title: `tie ${i}`,
           text: `Granite quarry log, entry ${'x'.repeat(i + 1)}.`,
         },
-        { units: testHost.units, jobs: testPlatform(e).jobs }
+        { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(e).jobs }
       )
     }
     const search = () =>

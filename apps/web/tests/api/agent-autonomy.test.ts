@@ -113,6 +113,7 @@ async function runOnce(env: TestEnv, logger = fakeLogger()) {
   expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
     units: testHost.units,
+    contracts: testHost.contracts,
     platform: testPlatform(env),
     agents: agentDirectory,
   })

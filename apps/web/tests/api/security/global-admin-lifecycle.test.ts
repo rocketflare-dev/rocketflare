@@ -102,6 +102,7 @@ describe('losing the global-admin role', () => {
       { orgs: [], admit: false, globalAdmin: false, issuedAt: new Date() },
       logger,
       kit.units,
+      kit.contracts,
       loadConfig(createTestEnv())
     )
     expect(await supportRows(admin.id)).toEqual([])

@@ -21,6 +21,7 @@
 
 import type { TenantSummary } from '@rocketflare/shared/auth'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import type {
   TenantSettings,
   UpdateTenantSettingsRequest,
@@ -232,10 +233,12 @@ export async function createTenantAs(
     locks: Locks | null
     /** The app's units (`unitsOf(c)`): the new organisation's `onTenantCreated` hooks. */
     units: readonly CoreUnit[]
+    /** The app's contracts (`contractsOf(c)`): the new tenant's features resolve over them. */
+    contracts: KitContractsSlice<'features'>
   },
   input: CreateTenantRequest
 ): Promise<TenantDto> {
-  const { db, cfg, auth, locks, units } = deps
+  const { db, cfg, auth, locks, units, contracts } = deps
   assertAccountSession(auth)
   requireMultiTenant(cfg)
   const refusal = tenantCreationRefusal(cfg, auth)
@@ -250,6 +253,7 @@ export async function createTenantAs(
       config: cfg,
       maxOwnedTenants: auth.isGlobalAdmin ? undefined : cfg.MAX_OWNED_TENANTS_PER_USER,
       units,
+      contracts,
     })
   )
   await updateSelectedTenant(db, auth.session.id, tenant.id)

@@ -14,8 +14,9 @@
  * `onTimeout: 'reject'` answers an expired ask as a REJECTION (`cancelled`, a note saying nobody
  * answered) and wakes the run, exactly as if a person had said no. Never approve-by-default.
  */
-import type { AgentHitl } from '@rocketflare/shared/ai/agents'
+
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
+import type { AgentHitl } from '@rocketflare/shared/kit/agents'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'

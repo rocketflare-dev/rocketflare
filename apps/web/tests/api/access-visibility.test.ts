@@ -114,7 +114,7 @@ beforeAll(async () => {
       visibility: 'groups',
       groupIds: [groupId],
     },
-    { units: testHost.units }
+    { units: testHost.units, contracts: testHost.contracts }
   )
   restrictedId = restricted.document.id
 
@@ -128,7 +128,7 @@ beforeAll(async () => {
       title: 'Office handbook',
       text: 'The office opens at eight. Payroll is not discussed here.',
     },
-    { units: testHost.units }
+    { units: testHost.units, contracts: testHost.contracts }
   )
   openId = open.document.id
 })
@@ -240,6 +240,7 @@ describe('the knowledge tools see exactly what their requester sees', () => {
     const scope = await accessScopeForUser(db, tenantId, userId)
     const [search, get, list] = await buildAgentTools({
       units: testHost.units,
+      contracts: testHost.contracts,
       db,
       cfg,
       env,
@@ -316,7 +317,7 @@ describe('an EMPTY grant list is private, not public', () => {
         visibility: 'groups',
         groupIds: [groupId],
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     // What deleting the last group leaves behind: the column stays `groups`, the grants are gone.
     await db.delete(documentGroups).where(eq(documentGroups.documentId, document.id))
@@ -342,7 +343,7 @@ describe('who may restrict what', () => {
         title: 'Mine',
         text: 'A document the outsider owns.',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     const refused = await request(
       `/api/ai/documents/${document.id}/visibility`,
@@ -405,7 +406,7 @@ describe('retrieval recall under a restrictive scope', () => {
               visibility: 'groups',
               groupIds: [group?.id ?? ''],
             },
-            { units: testHost.units }
+            { units: testHost.units, contracts: testHost.contracts }
           )
         )
       )
@@ -420,7 +421,7 @@ describe('retrieval recall under a restrictive scope', () => {
         title: 'The one visible payroll note',
         text: 'Payroll closes on the 25th, and this note is open to the organisation.',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
 
     const scope = await accessScopeForUser(db, tenant.id, user.id)
@@ -501,7 +502,7 @@ describe('ctx.visibility: the published helpers', () => {
         title: 'Shift rota',
         text: 'The rota is published on Fridays.',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     const ctx = ctxFor(admin, 'admin')
 

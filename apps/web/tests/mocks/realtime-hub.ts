@@ -4,7 +4,7 @@
  * `sends` holds every broadcast in call order, `closes` every `closeSockets` target, `accepted` every
  * upgrade handed over; `accept` answers 501 like the namespace stub (Node cannot carry a 101).
  */
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
+import type { RealtimeEvent } from '@rocketflare/shared/kit/realtime'
 import type {
   BroadcastResult,
   RealtimeHub,

@@ -29,6 +29,7 @@
  * (`deduplicated: true`) — only between two TENANT-wide documents, so a dedupe can never hand
  * back, or reveal, a document restricted to groups the caller may not be in.
  */
+
 import {
   type Document,
   type DocumentUploadType,
@@ -37,6 +38,7 @@ import {
 } from '@rocketflare/shared/ai/embeddings'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/shared/groups'
+import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
@@ -121,6 +123,7 @@ export interface IngestDeps {
    * entity types the units register).
    */
   units: readonly CoreUnit[]
+  contracts: KitContracts
   /** `env.JOBS_QUEUE` — required only when the text exceeds the inline limit. */
   jobs?: ValidatedJobs | null
   /** R2 — only to remove an original that an external-id re-ingest replaced. */
@@ -442,7 +445,8 @@ async function indexOrEnqueue(
     const document = await traceInlineIndex(deps.tracer, tenantId, row, pieces.length, () =>
       indexDocument(db, cfg, platform, tenantId, row.id, { chunks: pieces, embeddings })
     )
-    if (textChanged) await afterTextIndexed(db, cfg, deps.jobs, deps.units, document)
+    if (textChanged)
+      await afterTextIndexed(db, cfg, deps.jobs, deps.units, deps.contracts, document)
     return { document, mode: 'inline', deduplicated: false }
   } catch {
     const failed = await db.query.documents.findFirst({
@@ -464,6 +468,7 @@ export async function afterTextIndexed(
   cfg: AppConfig,
   jobs: ValidatedJobs | null | undefined,
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   document: Pick<DocumentRow, 'id' | 'tenantId' | 'status' | 'contentHash'>
 ): Promise<void> {
   if (document.status !== 'indexed' || !document.tenantId) return
@@ -476,8 +481,8 @@ export async function afterTextIndexed(
     import('../knowledge/enqueue'),
     import('./contextualize'),
   ])
-  await enqueueKnowledgeExtraction(db, cfg, jobs, units, input)
-  await enqueueContextualize(db, cfg, jobs, units, input)
+  await enqueueKnowledgeExtraction(db, cfg, jobs, units, contracts, input)
+  await enqueueContextualize(db, cfg, jobs, units, contracts, input)
 }
 
 /**

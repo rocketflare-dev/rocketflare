@@ -10,15 +10,17 @@
  * service below as an {@link AgentDirectory} its caller hands in. Nothing in this directory but
  * `registry.ts` imports the list.
  */
+
+import type { AgentArtifact, AgentArtifactInput } from '@rocketflare/shared/ai/artifacts'
+import type { AgentInterruptSpec, AgentSteeringNote } from '@rocketflare/shared/ai/interrupts'
+import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import type {
   AgentKey,
   AgentMeta,
   AgentRunEventType,
   RunSubject,
-} from '@rocketflare/shared/ai/agents'
-import type { AgentArtifact, AgentArtifactInput } from '@rocketflare/shared/ai/artifacts'
-import type { AgentInterruptSpec, AgentSteeringNote } from '@rocketflare/shared/ai/interrupts'
-import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
+} from '@rocketflare/shared/kit/agents'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import type { Platform } from '../../../platform/types'
@@ -117,6 +119,8 @@ export interface AgentContext<Input = unknown> {
   platform: Pick<Platform, 'ai' | 'storage' | 'jobs'>
   /** The app's units (`kit.units`): whose subscribers hear what the agent emits (`agentCtx`). */
   units: readonly CoreUnit[]
+  /** The app's contracts (`kit.contracts`), beside `units`: what the kit services it calls read. */
+  contracts: KitContracts
   logger: Logger
   tracer: Tracer
   tenantId: string

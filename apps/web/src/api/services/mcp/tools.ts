@@ -3,6 +3,7 @@
  * grant, then the organisation's exposure. One function, so the `/mcp` server and the consent
  * screen ("the tools that will be available") can never disagree.
  */
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { McpSettings } from '@rocketflare/shared/mcp'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
@@ -24,6 +25,7 @@ export async function mcpToolsFor(input: {
   platform: Pick<Platform, 'ai' | 'storage'>
   /** The app's units (`unitsOf(c)`): whose tools are offered, and the caller's doors. */
   units: readonly ToolSourceUnit[]
+  contracts: KitContracts
   auth: AuthContext & { tenantId: string }
   settings: Pick<McpSettings, 'exposure' | 'exposedTools'>
 }): Promise<Tool[]> {
@@ -34,6 +36,7 @@ export async function mcpToolsFor(input: {
     env: input.env,
     platform: input.platform,
     units: input.units,
+    contracts: input.contracts,
     scope: accessScopeOf(auth),
     can: (action, subject) => auth.ability.can(action, subject),
     features: auth.features,

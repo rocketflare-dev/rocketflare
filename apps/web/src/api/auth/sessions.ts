@@ -8,8 +8,9 @@
  * sign-in under `OIDC_MANAGED_TENANCY`): `touchSession` extends at most hourly (SQL-throttled) and
  * is called through `waitUntil`, never awaited on the response path.
  */
-import type { FeatureFlagEvaluation } from '@rocketflare/shared/features'
+
 import type { GroupRef } from '@rocketflare/shared/groups'
+import type { FeatureFlagEvaluation } from '@rocketflare/shared/kit/features'
 import type { MembershipRole, TenantStatus } from '@rocketflare/shared/tenants'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { type Database, rows } from '../../db/client'

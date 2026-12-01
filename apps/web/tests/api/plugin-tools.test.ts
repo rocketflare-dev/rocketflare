@@ -80,6 +80,7 @@ const db = {} as Database
 const ctxFor = (tenantId: string) => ({
   db,
   units: testHost.units,
+  contracts: testHost.contracts,
   cfg,
   env,
   platform: testPlatform(env),

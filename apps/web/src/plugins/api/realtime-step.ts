@@ -17,7 +17,7 @@
  * hub from bindings is the app's choice of platform, not the SDK's.
  */
 
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
+import type { RealtimeEvent } from '@rocketflare/shared/kit/realtime'
 import type { Realtime } from '../../api/services/realtime'
 import { nudge, nudgeUser, nudgeUsers, realtimeEvent } from '../../api/services/realtime'
 import type { RealtimeHub } from '../../platform/types'

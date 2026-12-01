@@ -88,6 +88,7 @@ describe(`identity seam: ${driver}`, () => {
     const found = await provisionFor(
       {
         units: testHost.units,
+        contracts: testHost.contracts,
         db,
         config,
         logger,
@@ -125,6 +126,7 @@ describe(`identity seam: ${driver}`, () => {
     const provision = provisionFor(
       {
         units: testHost.units,
+        contracts: testHost.contracts,
         db,
         config,
         logger,
@@ -188,6 +190,7 @@ describe(`identity seam: ${driver}`, () => {
     const provision = provisionFor(
       {
         units: testHost.units,
+        contracts: testHost.contracts,
         db,
         config: singleConfig,
         logger,

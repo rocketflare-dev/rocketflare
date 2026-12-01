@@ -9,7 +9,7 @@
  * The mapped type checks each entry against its variant; the config test
  * (`tests/config/units-dispatch.test.ts`) checks every variant has exactly one handler.
  */
-import type { CoreJobType } from '@rocketflare/shared/jobs'
+import type { CoreJobType } from '@rocketflare/shared/kit/jobs'
 import { handleActivityRecord } from './queues/handlers/activity-record'
 import { handleEmailSend } from './queues/handlers/email-send'
 import { handleEventDeliver } from './queues/handlers/event-deliver'

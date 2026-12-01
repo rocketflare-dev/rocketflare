@@ -195,6 +195,7 @@ describe('a unit turned off', () => {
     await o.set({ enabled: false })
     const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       agents: agentDirectory,
     })

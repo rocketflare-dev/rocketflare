@@ -8,6 +8,7 @@
  * Registers a fixture flag (and restores the registry after), like `feature-flags.test.ts`, so
  * this file shares the `api` registry.
  */
+import { contracts } from '@rocketflare/shared/contracts'
 import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
 import type { FeatureName } from '@rocketflare/shared/permissions'
 import { featureSubject } from '@rocketflare/shared/permissions'
@@ -107,6 +108,7 @@ describe("a kit unit's deployment features", () => {
     await updateMcpSettings(db, tenant.id, user.id, { enabled: true })
     const member = await resolveMcpMember(db, cfg(), {
       units,
+      contracts,
       userId: user.id,
       tenantId: tenant.id,
       sessionId: 'mcp:fixture',
@@ -116,15 +118,15 @@ describe("a kit unit's deployment features", () => {
 
   it("reach an agent run's requester", async () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
-    const run = await runRequester(db, cfg(), units, tenant.id, user.id)
+    const run = await runRequester(db, cfg(), units, contracts, tenant.id, user.id)
     expect(run.can('access', featureSubject(KEY) as never)).toBe(true)
-    const without = await runRequester(db, cfg(), kit.units, tenant.id, user.id)
+    const without = await runRequester(db, cfg(), kit.units, kit.contracts, tenant.id, user.id)
     expect(without.can('access', featureSubject(KEY) as never)).toBe(false)
   })
 
   it("reach a new organisation's created hooks", async () => {
     const user = await createTestUser(db)
-    const tenantId = await onNoTenant(db, cfg(), user, logger, units)
+    const tenantId = await onNoTenant(db, cfg(), user, logger, units, contracts)
     expect(tenantId).toBeTruthy()
     expect(seen.get(tenantId as string)).toContain(KEY)
   })

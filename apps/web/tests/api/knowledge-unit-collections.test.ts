@@ -132,7 +132,7 @@ async function org() {
       title: 'Leave the office tidy',
       text: 'Please leave the office tidy.',
     },
-    { units: testHost.units }
+    { units: testHost.units, contracts: testHost.contracts }
   )
   return { tenantId, owner, hr, outsider, hrDocId, coreDocId: core.document.id }
 }
@@ -157,9 +157,17 @@ async function searched(who: Who): Promise<string> {
 }
 
 async function agentTools(o: Org, who: Who) {
-  const requester = await runRequester(db, cfg, testHost.units, o.tenantId, who.userId)
+  const requester = await runRequester(
+    db,
+    cfg,
+    testHost.units,
+    testHost.contracts,
+    o.tenantId,
+    who.userId
+  )
   const tools = await toolsFor('agents', {
     units: testHost.units,
+    contracts: testHost.contracts,
     db,
     cfg,
     env,

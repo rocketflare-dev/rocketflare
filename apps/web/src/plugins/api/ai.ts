@@ -22,9 +22,9 @@
  * shape a plugin can get subtly wrong.
  */
 
-import type { AgentKey, RunSubject } from '@rocketflare/shared/ai/agents'
 import type { AiProvider } from '@rocketflare/shared/ai/config'
 import type { PromptKey } from '@rocketflare/shared/ai/prompts'
+import type { AgentKey, RunSubject } from '@rocketflare/shared/kit/agents'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { AccessScope } from '../../api/services/access-sql'
 import type { AgentDecide } from '../../api/services/agents/decisions'
@@ -99,7 +99,7 @@ export { anyTermTsquery, candidatePoolSize, fuseByRank } from '../../api/service
  * hand (a test calling its own builder) may leave it out, and `toolCtx` from `@/plugins/api` then
  * supplies the app's.
  */
-export type AgentToolContext = Omit<CoreAgentToolContext, 'platform' | 'units'> & {
+export type AgentToolContext = Omit<CoreAgentToolContext, 'platform' | 'units' | 'contracts'> & {
   /**
    * What the kit's tools run on. Always present on a context the kit built.
    *
@@ -114,6 +114,13 @@ export type AgentToolContext = Omit<CoreAgentToolContext, 'platform' | 'units'> 
    * `@/plugins/api` then supplies the app's. It becomes required at 1.0.
    */
   units?: CoreAgentToolContext['units']
+  /**
+   * The app's contracts. Always present on a context the kit built.
+   *
+   * @deprecated Optional only so a hand-built context without it still compiles; `toolCtx` from
+   * `@/plugins/api` then supplies the app's. It becomes required at 1.0.
+   */
+  contracts?: CoreAgentToolContext['contracts']
 }
 export type { ToolRequester } from '../../api/services/member-ability'
 /** A tool whose input schema failed to convert is a tool the model cannot see — fail loudly. */
@@ -208,7 +215,7 @@ export function toolCtx(ctx: CoreAgentToolContext): ToolCtx {
     // The caller's resolved flags when it has them (chat, MCP); otherwise the tenant's, read once.
     features: ctx.features
       ? async () => ctx.features as readonly string[]
-      : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx.units, ctx.scope.tenantId)),
+      : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx.units, ctx.contracts, ctx.scope.tenantId)),
     requester: ctx.requester ?? null,
     ...unitRoleFor(ctx),
   }

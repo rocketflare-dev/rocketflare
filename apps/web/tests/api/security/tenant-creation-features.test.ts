@@ -5,6 +5,7 @@
  * organisation, and IdP-managed tenancy. Never an empty list because no tenant existed yet, and
  * never the features of another organisation the creator happens to have selected.
  */
+import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { decideAccessRequest } from '@/api/services/admin'
@@ -54,7 +55,7 @@ function recordingUnits() {
 }
 
 async function expectNewTenantFeatures(seen: Map<string, readonly string[]>, tenantId: string) {
-  const expected = await tenantFeatures(db, cfg(), testHost.units, tenantId)
+  const expected = await tenantFeatures(db, cfg(), testHost.units, testHost.contracts, tenantId)
   expect(expected).toContain('mcp')
   expect(seen.get(tenantId)).toEqual(expected)
 }
@@ -63,7 +64,7 @@ describe("a new organisation's created hooks see its own features", () => {
   it('on sign-up (an open sign-up founds a workspace)', async () => {
     const { units, seen } = recordingUnits()
     const user = await createTestUser(db)
-    const tenantId = await onNoTenant(db, cfg(), user, logger, units)
+    const tenantId = await onNoTenant(db, cfg(), user, logger, units, contracts)
     expect(tenantId).toBeTruthy()
     await expectNewTenantFeatures(seen, tenantId as string)
   })
@@ -87,6 +88,7 @@ describe("a new organisation's created hooks see its own features", () => {
         } as never,
         locks: null,
         units,
+        contracts,
       },
       { name: `Org ${uniqueId()}` }
     )
@@ -108,6 +110,7 @@ describe("a new organisation's created hooks see its own features", () => {
       decision: { decision: 'approve', approve: { mode: 'new_org', name: 'Approved', slug } },
       admin,
       units,
+      contracts,
     } as never)
     const tenant = await db.query.tenants.findFirst({ where: eq(tenants.slug, slug) })
     await expectNewTenantFeatures(seen, tenant?.id as string)
@@ -128,6 +131,7 @@ describe("a new organisation's created hooks see its own features", () => {
       },
       logger,
       units,
+      contracts,
       cfg()
     )
     const tenant = await db.query.tenants.findFirst({ where: eq(tenants.externalOrgId, orgId) })

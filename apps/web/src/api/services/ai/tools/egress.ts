@@ -22,7 +22,7 @@
  * defined tool the values did not show, and `units` says which units have a builder at all, so
  * a builder that showed nothing and declares nothing readable is reported as unverifiable.
  */
-import { FEATURE_KEYS } from '@rocketflare/shared/features'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { loadConfig } from '../../../../config'
 import type { Database } from '../../../../db/client'
 import { EMPTY_PLATFORM } from '../../../../platform/types'
@@ -97,9 +97,13 @@ function noDatabase(): Database {
 /**
  * The context every builder is called with: an owner who may do anything, every feature flag on
  * and no database, so each builder returns the most it ever would without reading a row. `units`
- * is the app's list, which a builder's context carries like any other.
+ * and `contracts` are the app's, which a builder's context carries like any other; "every flag"
+ * is the app's registry (`contracts.features.FEATURE_KEYS`).
  */
-export function stubToolContext(units: readonly ToolSourceUnit[]): AgentToolContext {
+export function stubToolContext(
+  units: readonly ToolSourceUnit[],
+  contracts: KitContracts
+): AgentToolContext {
   // Only what the config schema requires; no binding, so a builder reaching for one gets nothing.
   const env = {
     APP_ENV: 'development',
@@ -114,10 +118,11 @@ export function stubToolContext(units: readonly ToolSourceUnit[]): AgentToolCont
     platform: EMPTY_PLATFORM,
     scope: { tenantId: STUB_TENANT, userId: STUB_USER, groupIds: [], bypass: true },
     can: () => true,
-    features: [...FEATURE_KEYS],
+    features: [...contracts.features.FEATURE_KEYS],
     requesterUrls: new Set<string>(),
     requester: { userId: STUB_USER, role: 'owner', isAdmin: true, groups: [] },
     units,
+    contracts,
   }
 }
 

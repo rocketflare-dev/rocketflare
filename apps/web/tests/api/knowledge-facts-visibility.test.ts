@@ -11,11 +11,13 @@
  *
  * Readers: somebody in the group, somebody who is not, and an admin (who sees everything).
  */
+
 import {
   entityCardSchema,
   knowledgeReviewListSchema,
   type LookupFactsResult,
 } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { type AccessScope, accessScopeForUser } from '@/api/services/access'
@@ -73,6 +75,7 @@ const get = (path: string, who: Reader) => request(path, { headers: who.cookie }
 async function tool(who: Reader, name: string, input: unknown, features = ['knowledge-facts']) {
   const tools = await buildAgentTools({
     units: testHost.units,
+    contracts: testHost.contracts,
     db,
     cfg,
     env,
@@ -90,7 +93,7 @@ beforeAll(async () => {
   inGroup = await reader('member')
   outsider = await reader('member')
   admin = await reader('admin')
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, admin.userId)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, admin.userId)
 
   const [type] = await db.insert(groupTypes).values({ tenantId, name: 'Department' }).returning()
   const [group] = await db
@@ -253,6 +256,7 @@ describe('lookup_facts', () => {
   it('is offered only with the flag', async () => {
     const off = await buildAgentTools({
       units: testHost.units,
+      contracts: testHost.contracts,
       db,
       cfg,
       env,
@@ -263,6 +267,7 @@ describe('lookup_facts', () => {
     expect(off.map(t => t.name)).not.toContain('lookup_facts')
     const on = await buildAgentTools({
       units: testHost.units,
+      contracts: testHost.contracts,
       db,
       cfg,
       env,

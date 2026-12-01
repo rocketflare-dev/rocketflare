@@ -25,8 +25,8 @@
 
 import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/shared/files'
 import type { GroupRef } from '@rocketflare/shared/groups'
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { AgentToolContext } from '@/api/services/ai/tools'
 import { requesterUrlsFromTexts } from '@/api/services/ai/tools/requester-urls'
@@ -204,6 +204,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   const domainRoles = options.domainRoles ?? {}
   // The app's units, as the request's `unitsOf(c)` holds them (the test host's `kit.units`).
   const units = testHost.units
+  const contracts = testHost.contracts
   const ability = buildAbility({ role, isGlobalAdmin, features, domainRoles }, units)
   const isAdminRole = (r: MembershipRole | null) =>
     isGlobalAdmin || r === 'owner' || r === 'admin' || r === 'support'
@@ -237,7 +238,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     env,
     platform,
     units,
-
+    contracts,
     user,
     userId,
     apiKeyId: options.apiKeyId ?? null,
@@ -356,6 +357,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
       env,
       platform,
       units,
+      contracts,
       tenantId: options.tenantId,
       userId,
       role,
@@ -551,6 +553,7 @@ export function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx {
     logger: logger as Logger,
     platform: testHost.platform(env, config),
     units: testHost.units,
+    contracts: testHost.contracts,
     // The app's own opener (`kit.database`): its whole schema, the driver it picks.
     openDatabase: () => testHost.database(env, config),
   })
@@ -603,6 +606,7 @@ function agentToolContextOf(options: AgentToolContextOptions, builder: string): 
     env,
     platform: testHost.platform(env, config),
     units: testHost.units,
+    contracts: testHost.contracts,
     scope: {
       tenantId: options.tenantId,
       userId: options.userId ?? null,

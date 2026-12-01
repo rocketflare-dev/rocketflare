@@ -258,7 +258,7 @@ beforeAll(async () => {
         source: 'rules-b-only-source',
         contentType: 'text/x-b-only',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
   ).document
 })
@@ -266,6 +266,7 @@ beforeAll(async () => {
 const scopeOf = (auth: AuthContext) => ({
   db,
   units: testHost.units,
+  contracts: testHost.contracts,
   tenantId: auth.tenantId ?? '',
   auth,
 })
@@ -632,7 +633,7 @@ describe('activity rows go through the caller defer', () => {
         title: 'Indexed',
         text: 'Something worth embedding.',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     const deps = (auth: AuthContext, defer: (fn: () => Promise<unknown>) => void) => ({
       ...scopeOf(auth),

@@ -28,20 +28,21 @@
  *                 attempts (an ingest, a ledger write) runs once and replays its recorded result.
  * Every query carries the tenant predicate; `runId` alone is never trusted.
  */
+
+import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type {
   AgentKey,
   AgentRun,
   AgentRunEvent,
   AgentRunEventType,
   RunSubject,
-} from '@rocketflare/shared/ai/agents'
+} from '@rocketflare/shared/kit/agents'
 import {
   ACTIVE_RUN_STATUSES,
   AGENT_RESUME_EVENT,
   CLAIMABLE_RUN_STATUSES,
   isRunActive,
-} from '@rocketflare/shared/ai/agents'
-import { ERROR_CODES } from '@rocketflare/shared/errors'
+} from '@rocketflare/shared/kit/agents'
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import { type Database, isUniqueViolation, rows } from '../../../db/client'

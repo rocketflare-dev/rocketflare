@@ -9,7 +9,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { AGENT_KEYS, type AgentKey } from '@rocketflare/shared/ai/agents'
+import type { AgentKey } from '@rocketflare/shared/kit/agents'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { count, desc, eq, or } from 'drizzle-orm'
 import { devWorkersAiMode } from '../../../../scripts/lib/dev-ai.mjs'
@@ -46,14 +47,20 @@ import type { Platform } from '../../src/platform/types'
 export interface ReplayApp {
   readonly agents: AgentDirectory<AnyAgentDefinition>
   readonly units: readonly CoreUnit[]
+  /** The app's contracts (`kit.contracts`): its agent keys, and what the runs it replays read. */
+  readonly contracts: KitContracts
   openDatabase(url: string): Database
   platform(env: RegisteredBindings, config: AppConfig): Pick<Platform, 'ai'>
 }
 
-const USAGE = `usage: pnpm web agent:replay <agentKey> --tenant <id|slug> [--since 7d] [--limit 20]
+/** The app's agent keys, for the usage line; set from the app the run is handed. */
+let agentKeys: readonly string[] = []
+
+const usageText =
+  () => `usage: pnpm web agent:replay <agentKey> --tenant <id|slug> [--since 7d] [--limit 20]
                              [--run <id>] [--live] [--candidate <file>] [--json] [--db-url <url>]
                              [--record <dir>]
-agents: ${AGENT_KEYS.join(', ')}`
+agents: ${agentKeys.join(', ')}`
 
 function parseArgs(argv: string[]) {
   const flags: Record<string, string | true> = {}
@@ -77,7 +84,7 @@ function parseArgs(argv: string[]) {
 
 function usage(message?: string): never {
   if (message) console.error(message)
-  console.error(USAGE)
+  console.error(usageText())
   process.exit(2)
 }
 
@@ -183,6 +190,7 @@ function line(result: ReplayResult): string {
  * `scripts/agent-replay.ts`). Sets `process.exitCode`; exits 2 itself on a usage error.
  */
 export async function runAgentReplay(app: ReplayApp, argv: readonly string[]): Promise<void> {
+  agentKeys = app.contracts.agents.AGENT_KEYS
   const agentDirectory = app.agents
   const { positional, flags } = parseArgs([...argv])
   if (flags.help) usage()
@@ -270,6 +278,7 @@ export async function runAgentReplay(app: ReplayApp, argv: readonly string[]): P
         mode,
         platform,
         units: app.units,
+        contracts: app.contracts,
         logger,
       })
       results.push(result)

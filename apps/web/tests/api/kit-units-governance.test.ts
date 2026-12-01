@@ -4,6 +4,7 @@
  * an admin sees, never among the units a person may open. Each assertion runs through the real
  * app, whose request carries the whole list, kit units included.
  */
+import { contracts } from '@rocketflare/shared/contracts'
 import { domainGrantListResponseSchema } from '@rocketflare/shared/domain-grants'
 import { describe, expect, it } from 'vitest'
 import { assertAutonomyTarget } from '@/api/services/agents/autonomy-limits'
@@ -145,10 +146,10 @@ describe('a kit unit that declares what a governed unit does', () => {
 
   it('contributes no tool unit, opens no tools and is not in the inventory', async () => {
     expect(pluginToolUnits(units).map(u => u.id)).not.toContain(ID)
-    const ctx = stubToolContext(units)
+    const ctx = stubToolContext(units, contracts)
     expect(openUnits(ctx).map(u => u.id)).not.toContain(ID)
     expect(openUnits({ ...ctx, requester: undefined }).map(u => u.id)).not.toContain(ID)
-    const inventory = await buildInventory({ agents: agentDirectory, units })
+    const inventory = await buildInventory({ agents: agentDirectory, units, contracts })
     expect(JSON.stringify(inventory)).not.toContain(ID)
   })
 
@@ -162,7 +163,15 @@ describe('a kit unit that declares what a governed unit does', () => {
     const config = loadConfig(env)
     await expect(
       ingestDocument(
-        { db, config, env, logger: console as never, platform: testPlatform(env), units },
+        {
+          db,
+          config,
+          env,
+          logger: console as never,
+          platform: testPlatform(env),
+          units,
+          contracts,
+        },
         { tenantId: tenant.id, source: `${ID}:doc`, title: 'x', text: 'x', domain: ID } as never
       )
     ).rejects.toMatchObject({ statusCode: 400 })

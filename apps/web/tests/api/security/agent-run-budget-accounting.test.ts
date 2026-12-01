@@ -235,6 +235,7 @@ describe("ctx.decide's chat fallback under the run meter", () => {
     expect(await claimStep(db, testPlatform(testEnv), logger, params)).toBe(true)
     const outcome = await executeRun(db, cfg, testEnv, logger, params, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(testEnv),
       agents: agentDirectory,
     })

@@ -80,7 +80,7 @@ async function suspendedTenantWithDocument(env: ReturnType<typeof createTestEnv>
       title: 'Handbook',
       text: `Handbook. ${'Plain words for a small document. '.repeat(10)}`,
     },
-    { units: testHost.units }
+    { units: testHost.units, contracts: testHost.contracts }
   )
   const admin = await createTestUser(db)
   const suspend = (suspended: boolean) =>

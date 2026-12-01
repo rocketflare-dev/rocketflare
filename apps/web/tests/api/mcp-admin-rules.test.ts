@@ -103,7 +103,15 @@ const adminCalls = (auth: AuthContext, id = ABSENT) => {
   return [
     () => getMcpSettingsAs({ ...deps, cfg }),
     () => updateMcpSettingsAs({ ...deps, defer: noDefer }, { enabled: true }),
-    () => listMcpToolsAs({ ...deps, cfg, env, platform: testPlatform(env), units: testHost.units }),
+    () =>
+      listMcpToolsAs({
+        ...deps,
+        cfg,
+        env,
+        platform: testPlatform(env),
+        units: testHost.units,
+        contracts: testHost.contracts,
+      }),
     () => listMcpToolCallsAs(deps, { limit: 10 }),
     () => listTenantMcpConnectionsAs({ ...deps, cfg }, 'live'),
     () => revokeTenantMcpConnectionAs(deps, id),

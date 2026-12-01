@@ -14,6 +14,7 @@ import {
 import { withEvalScope } from '@/api/observability/context'
 import { accessScopeForUser } from '@/api/services/access'
 import { searchKnowledgeChunks } from '@/api/services/ai/retrieval'
+import { testPlatform } from '../../web/tests/helpers/platform'
 import type { Corpus, RetrievalCase } from './corpus'
 import { EVAL_RERANK } from './env'
 import { corpusWorld } from './fixtures'
@@ -24,7 +25,6 @@ import {
   recallAtK,
   reciprocalRank,
 } from './scoring'
-import { testPlatform } from '../../web/tests/helpers/platform'
 
 /** How many hits a query asks for — the pool every k below is read from. */
 export const RETRIEVAL_LIMIT = 20

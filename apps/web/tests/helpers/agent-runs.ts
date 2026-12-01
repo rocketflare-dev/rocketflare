@@ -5,7 +5,7 @@
  * agent needs nothing else; an agent that calls a model needs a scripted client
  * (`scriptPlatformChat`).
  */
-import type { RunSubject } from '@rocketflare/shared/ai/agents'
+import type { RunSubject } from '@rocketflare/shared/kit/agents'
 import type { AgentDirectory, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { agentDirectoryOf } from '@/api/services/agents/kit-unit'
 import { enqueueRun, getRun } from '@/api/services/agents/runs'
@@ -57,6 +57,7 @@ export async function runAgent(env: TestEnv, db: Database, options: RunAgentOpti
     platform: testPlatform(env),
     agents,
     units: testHost.units,
+    contracts: testHost.contracts,
   })
   if (options.announce) {
     const platform = testPlatform(env)

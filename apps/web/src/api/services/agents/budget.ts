@@ -21,11 +21,12 @@
  * unpriced, so they count toward the token budget only. A chat model the price table cannot cost
  * is refused outright while a cost cap applies: its calls would add nothing to the sum the cap reads.
  */
-import type { AgentBudget } from '@rocketflare/shared/ai/agents'
+
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import type { AiProvider } from '@rocketflare/shared/ai/config'
 import { MICROCENTS_PER_USD, priceFor } from '@rocketflare/shared/ai/pricing'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { AgentBudget } from '@rocketflare/shared/kit/agents'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import type { Logger } from '../../utils/core/logger'

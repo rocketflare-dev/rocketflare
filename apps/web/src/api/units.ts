@@ -12,9 +12,9 @@
  * never applied to core.
  */
 import type { DomainAccess } from '@rocketflare/shared/domain-grants'
-import type { JobEnvelope } from '@rocketflare/shared/jobs'
+import type { JobEnvelope } from '@rocketflare/shared/kit/jobs'
+import type { EffectiveRole } from '@rocketflare/shared/kit/permissions'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
-import type { EffectiveRole } from '@rocketflare/shared/permissions'
 import type { AppConfig } from '../config'
 import type { Database } from '../db/client'
 import type { Tenant } from '../db/schema/tenants'

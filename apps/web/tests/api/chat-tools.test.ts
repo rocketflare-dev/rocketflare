@@ -116,7 +116,7 @@ describe('chat with the knowledge tools', () => {
         title: 'Volcanoes',
         text: VOLCANO,
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     const client = script([
       { toolUses: [{ id: 'call_1', name: SEARCH_KNOWLEDGE_TOOL, input: { query: 'volcano' } }] },

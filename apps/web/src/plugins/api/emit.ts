@@ -19,8 +19,8 @@
  * travels in no queue message, and must never reach a log line of yours either.
  */
 
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import type { JobEnvelope, JobInput } from '@rocketflare/shared/jobs'
+import type { AgentKey } from '@rocketflare/shared/kit/agents'
+import type { JobEnvelope, JobInput } from '@rocketflare/shared/kit/jobs'
 import { emitEvent } from '../../api/services/events/emit'
 import type {
   DeliveredEvent,
@@ -126,6 +126,7 @@ export function eventCtx(ctx: EventContext): EventCtx {
     env: ctx.env,
     platform: ctx.platform,
     units: ctx.units,
+    contracts: ctx.contracts,
   }
   const event: DeliveredEvent = ctx.event
   const tenantId = event.tenantId
@@ -141,7 +142,7 @@ export function eventCtx(ctx: EventContext): EventCtx {
       await stepRealtime(ctx.platform.realtime).nudgeEntity(tenantId, entity, id)
     },
     emit: tenantEmitter(base, tenantId),
-    features: () => tenantFeatures(ctx.db, ctx.config, ctx.units, tenantId),
+    features: () => tenantFeatures(ctx.db, ctx.config, ctx.units, ctx.contracts, tenantId),
     storage: () => filesStorage(ctx.platform.storage),
     durableObject: (namespace, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),

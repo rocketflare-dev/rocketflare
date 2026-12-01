@@ -15,7 +15,9 @@
  * this module imports nothing of the app's.
  */
 
+import { createMiddleware } from 'hono/factory'
 import { dispatchEmail as dispatchEmailFor, type EmailHandler } from '@/api/email'
+import { contractsMiddleware } from '@/api/middleware/contracts'
 import { databaseMiddleware } from '@/api/middleware/database'
 import { unitsMiddleware } from '@/api/middleware/units'
 import {
@@ -24,6 +26,7 @@ import {
   scheduledTasksOf,
   type TaskReport,
 } from '@/api/scheduled'
+import type { AppEnv } from '@/api/types'
 import { liveList, liveRecord } from '@/api/utils/core/live-record'
 import { loadConfig } from '@/config'
 import { invocationOf } from '@/platform/cloudflare/invocation'
@@ -91,3 +94,11 @@ export const testDatabaseMiddleware = databaseMiddleware(c =>
  * mounts a bare router with its own middleware chain instead of the app.
  */
 export const testUnitsMiddleware = unitsMiddleware(testHost.units)
+
+/**
+ * The app's contracts on the request (`kit.contracts`), as `api/index.ts` mounts them, for a bare
+ * router of a test's own. Read when the request runs, so importing this needs no app yet.
+ */
+export const testContractsMiddleware = createMiddleware<AppEnv>((c, next) =>
+  contractsMiddleware(testHost.contracts)(c, next)
+)

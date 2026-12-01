@@ -714,24 +714,51 @@ describe('my tenants', () => {
       const kv = new MemoryKV()
       await expect(
         createTenantAs(
-          { db, cfg: single, auth: apiKey(auth), locks: testLocks(kv), units: kit.units },
+          {
+            db,
+            cfg: single,
+            auth: apiKey(auth),
+            locks: testLocks(kv),
+            units: kit.units,
+            contracts: kit.contracts,
+          },
           input()
         )
       ).rejects.toMatchObject({ statusCode: 403, code: 'insufficient_scope' })
       await expect(
-        createTenantAs({ db, cfg: single, auth, locks: testLocks(kv), units: kit.units }, input())
+        createTenantAs(
+          {
+            db,
+            cfg: single,
+            auth,
+            locks: testLocks(kv),
+            units: kit.units,
+            contracts: kit.contracts,
+          },
+          input()
+        )
       ).rejects.toMatchObject({
         statusCode: 404,
         code: 'tenancy_mode_single',
       })
       await expect(
         createTenantAs(
-          { db, cfg: idpManaged, auth, locks: testLocks(kv), units: kit.units },
+          {
+            db,
+            cfg: idpManaged,
+            auth,
+            locks: testLocks(kv),
+            units: kit.units,
+            contracts: kit.contracts,
+          },
           input()
         )
       ).rejects.toMatchObject({ statusCode: 409, code: 'idp_managed' })
       await expect(
-        createTenantAs({ db, cfg, auth, locks: testLocks(kv), units: kit.units }, input())
+        createTenantAs(
+          { db, cfg, auth, locks: testLocks(kv), units: kit.units, contracts: kit.contracts },
+          input()
+        )
       ).rejects.toMatchObject({
         statusCode: 403,
         code: 'pending_approval',
@@ -744,7 +771,10 @@ describe('my tenants', () => {
       await kv.put(`op_lock:tenant:create:${auth.user.id}`, '{}')
       const body = input()
       await expect(
-        createTenantAs({ db, cfg, auth, locks: testLocks(kv), units: kit.units }, body)
+        createTenantAs(
+          { db, cfg, auth, locks: testLocks(kv), units: kit.units, contracts: kit.contracts },
+          body
+        )
       ).rejects.toMatchObject({
         statusCode: 409,
         code: 'operation_in_progress',
@@ -756,7 +786,7 @@ describe('my tenants', () => {
       const auth = await person()
       const kv = new MemoryKV()
       const created = await createTenantAs(
-        { db, cfg, auth, locks: testLocks(kv), units: kit.units },
+        { db, cfg, auth, locks: testLocks(kv), units: kit.units, contracts: kit.contracts },
         input()
       )
       const [membership] = await db
@@ -775,10 +805,13 @@ describe('my tenants', () => {
     it('with no lock store (none bound) still refuses an API key, then just creates', async () => {
       const auth = await person()
       await expect(
-        createTenantAs({ db, cfg, auth: apiKey(auth), locks: null, units: kit.units }, input())
+        createTenantAs(
+          { db, cfg, auth: apiKey(auth), locks: null, units: kit.units, contracts: kit.contracts },
+          input()
+        )
       ).rejects.toMatchObject({ statusCode: 403, code: 'insufficient_scope' })
       const created = await createTenantAs(
-        { db, cfg, auth, locks: null, units: kit.units },
+        { db, cfg, auth, locks: null, units: kit.units, contracts: kit.contracts },
         input()
       )
       expect(await db.select().from(tenants).where(eq(tenants.id, created.id))).toHaveLength(1)

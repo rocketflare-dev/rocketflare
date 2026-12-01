@@ -6,6 +6,7 @@
  * per-recipient mail budget, SSO required, the Origin check, single use, sign-up gating — is
  * `api/auth/magic-link-sign-in.ts`.
  */
+
 import { magicLinkRequestSchema } from '@rocketflare/shared/auth'
 import { ssoDecisionFor } from '../../../units/sso'
 import { cookieJar } from '../../auth/cookies'
@@ -15,6 +16,7 @@ import {
   requestEmailSignIn,
   verifyMagicLinkSignIn,
 } from '../../auth/magic-link-sign-in'
+import { contractsOf } from '../../middleware/contracts'
 import { platformOf } from '../../middleware/platform'
 import { unitsOf } from '../../middleware/units'
 import type { AppContext } from '../../types'
@@ -33,6 +35,7 @@ function magicLinkDeps(c: AppContext): MagicLinkDeps {
     logger,
     sso: emails => ssoDecisionFor(db, config, emails, logger),
     units: unitsOf(c),
+    contracts: contractsOf(c),
   }
 }
 

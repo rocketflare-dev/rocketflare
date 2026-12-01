@@ -48,6 +48,7 @@ import { getPrompt } from '@/api/services/prompts'
 import { knowledgeEntities, knowledgeFacts } from '@/db/schema/pkg/ai'
 import { tenants } from '@/db/schema/pkg/core'
 import { testHost } from '../../web/tests/helpers/entry-points'
+import { testPlatform } from '../../web/tests/helpers/platform'
 import type { Corpus } from './corpus'
 import { EVAL_PROVIDER } from './env'
 import { corpusWorld } from './fixtures'
@@ -60,7 +61,6 @@ import {
   normalizeName,
 } from './scoring'
 import { promptHash } from './spend'
-import { testPlatform } from '../../web/tests/helpers/platform'
 
 // ── The corpus's entity types ─────────────────────────────────────────────────────────────────
 
@@ -215,7 +215,14 @@ export function factsRun(corpus: Corpus): Promise<FactsRun> {
   if (existing) return existing
   const run = (async (): Promise<FactsRun> => {
     const world = await corpusWorld(corpus, ['knowledge-extract'])
-    await setTenantOverride(world.db, 'knowledge-facts', world.tenantId, true, world.userId)
+    await setTenantOverride(
+      world.db,
+      testHost.contracts,
+      'knowledge-facts',
+      world.tenantId,
+      true,
+      world.userId
+    )
     // A real tenant is named after its business, and the prompt tells the model it is no entity.
     if (corpus.organisation) {
       await world.db
@@ -239,6 +246,7 @@ export function factsRun(corpus: Corpus): Promise<FactsRun> {
           world.cfg,
           testPlatform(world.env),
           testHost.units,
+          testHost.contracts,
           { tenantId: world.tenantId, documentId },
           { types }
         )

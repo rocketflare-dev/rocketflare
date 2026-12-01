@@ -7,8 +7,10 @@
  * Model turns carry their usage and stop reason, never the transcript (that is the replay's and
  * the trace's job, and a timeline is read on a phone).
  */
-import type { AgentRunTimeline, AgentTimelineEntry } from '@rocketflare/shared/ai/agent-timeline'
+
 import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
+import type { AgentTimelineEntry } from '@rocketflare/shared/kit/agent-timeline'
+import type { AgentRunTimeline } from '@rocketflare/shared/kit/agents'
 import { and, asc, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'

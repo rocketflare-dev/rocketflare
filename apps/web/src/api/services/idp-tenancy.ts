@@ -33,6 +33,7 @@
  * (the issuer has said something newer since) and is skipped, so events apply in any order, and a
  * retried event, whose `occurredAt` equals the stamp it left, changes nothing.
  */
+
 import {
   type IdentityEvent,
   type IdentityPersonRef,
@@ -40,6 +41,7 @@ import {
   type IdpOrgClaim,
   idpOrgsClaimSchema,
 } from '@rocketflare/shared/idp'
+import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import type { MembershipRole, MembershipSource } from '@rocketflare/shared/tenants'
 import { and, eq, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
@@ -153,6 +155,7 @@ export async function reconcileIdpClaims(
   logger: IdpLogger,
   /** Every unit (`kit.units`): a new tenant's created hooks, a removal's membership hooks. */
   units: readonly CoreUnit[],
+  contracts: KitContracts,
   /** The deployment's config: a tenant created here hands its hooks its own features. */
   cfg: AppConfig,
   realtime?: Realtime
@@ -163,7 +166,7 @@ export async function reconcileIdpClaims(
   for (const org of claims.orgs) {
     if (seen.has(org.id)) continue
     seen.add(org.id)
-    const tenant = await ensureOrgTenant(db, user, org, cfg, units, logger, at)
+    const tenant = await ensureOrgTenant(db, user, org, cfg, units, contracts, logger, at)
     await upsertIdpMembership(db, {
       tenantId: tenant.id,
       userId: user.id,
@@ -197,6 +200,7 @@ async function ensureOrgTenant(
   org: IdpClaims['orgs'][number],
   cfg: AppConfig,
   units: readonly CoreUnit[],
+  contracts: KitContracts,
   logger: IdpLogger,
   at: Date
 ): Promise<Tenant> {
@@ -222,7 +226,7 @@ async function ensureOrgTenant(
     }
     if (org.slug && (await linkTenantBySlug(db, org.id, org.slug, logger))) continue
     try {
-      return await createOrgTenant(db, user, org, cfg, units, logger, at)
+      return await createOrgTenant(db, user, org, cfg, units, contracts, logger, at)
     } catch (err) {
       // Another first sign-in to the same org made it (found on the next pass), or another org
       // took the same free slug (the next pass picks again).
@@ -240,6 +244,7 @@ async function createOrgTenant(
   org: IdpClaims['orgs'][number],
   cfg: AppConfig,
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   logger: IdpLogger,
   now: Date
 ): Promise<Tenant> {
@@ -254,6 +259,7 @@ async function createOrgTenant(
     config: cfg,
     idpSyncedAt: now,
     units,
+    contracts,
   })
   logger.info(
     { tenantId: created.id, externalOrgId: org.id },

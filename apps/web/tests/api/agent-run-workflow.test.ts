@@ -338,7 +338,12 @@ describe('AgentRunWorkflow', () => {
         runId: run.id,
         tenantId: tenant.id,
       },
-      { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
+      {
+        units: testHost.units,
+        contracts: testHost.contracts,
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      }
     )
     expect(second.status).toBe('succeeded')
 
@@ -377,6 +382,7 @@ describe('AgentRunWorkflow', () => {
     await expect(
       executeRun(db, cfg, env, fakeLogger(), params, {
         units: testHost.units,
+        contracts: testHost.contracts,
         platform: testPlatform(env),
         agents: agentDirectory,
       })
@@ -385,6 +391,7 @@ describe('AgentRunWorkflow', () => {
       (
         await executeRun(db, cfg, env, fakeLogger(), params, {
           units: testHost.units,
+          contracts: testHost.contracts,
           platform: testPlatform(env),
           agents: agentDirectory,
         })

@@ -24,8 +24,9 @@
  * app, so it imports nothing at runtime but `zod`: a value import of a composer
  * (`@rocketflare/shared/ai/agents`) would read a barrel before the fixture is in it.
  */
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
+
 import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
+import type { AgentKey } from '@rocketflare/shared/kit/agents'
 import type { SharedPlugin } from '@rocketflare/shared/plugins/types'
 import { z } from 'zod'
 import type { AnyAgentDefinition } from '@/api/services/agents/definition'

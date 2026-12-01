@@ -217,7 +217,7 @@ describe('content hash', () => {
         visibility: 'groups',
         groupIds: [],
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     const open = await ingestText(
       db,
@@ -227,7 +227,7 @@ describe('content hash', () => {
         ...base,
         text: 'Railway salaries.',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     expect(open.deduplicated).toBe(false)
     expect(open.document.id).not.toBe(restricted.document.id)
@@ -241,7 +241,7 @@ describe('content hash', () => {
         visibility: 'groups',
         groupIds: [],
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     expect(restrictedAgain.deduplicated).toBe(false)
   })
@@ -258,7 +258,10 @@ describe('content hash', () => {
       source: 'test:mail',
       externalId: 'msg-1',
     }
-    const first = await ingestText(db, cfg, testPlatform(env), input, { units: testHost.units })
+    const first = await ingestText(db, cfg, testPlatform(env), input, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+    })
     expect(first.mode).toBe('inline')
     const before = await chunksOf(a.tenant.id, first.document.id)
     const calls = embedded.length
@@ -271,7 +274,7 @@ describe('content hash', () => {
         ...input,
         title: 'Message (renamed)',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     expect(second).toMatchObject({ mode: 'unchanged', deduplicated: false })
     expect(second.document).toMatchObject({ id: first.document.id, title: 'Message (renamed)' })
@@ -290,7 +293,7 @@ describe('content hash', () => {
         ...input,
         text: 'The railway stays shut.',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     expect(third.mode).toBe('inline')
     expect(embedded.length).toBeGreaterThan(calls)

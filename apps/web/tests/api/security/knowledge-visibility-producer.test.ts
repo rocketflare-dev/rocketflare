@@ -7,7 +7,9 @@
  * an entity: the aliases on an entity card and behind the Facts view's name filter come from
  * documents every member can open.
  */
+
 import { entityCardSchema } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -91,7 +93,7 @@ async function world() {
   const tenantId = (await createTestTenant(db)).id
   const admin = await createTestUser(db)
   await linkUserToTenant(db, admin.id, tenantId, 'admin')
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, admin.id)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, admin.id)
   const insider = await createTestUser(db)
   await linkUserToTenant(db, insider.id, tenantId, 'member')
   const outsider = await createTestUser(db)
@@ -126,7 +128,7 @@ async function addDoc(
       text,
       ...(restricted ? { visibility: 'groups' as const, groupIds: [w.groupId] } : {}),
     },
-    { units: testHost.units, jobs: testPlatform(env).jobs }
+    { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
   )
   return document.id
 }
@@ -154,6 +156,7 @@ const extract = (w: World, documentId: string, extra = {}) =>
     cfg,
     testPlatform(env),
     testHost.units,
+    testHost.contracts,
     { tenantId: w.tenantId, documentId },
     { jobs: testPlatform(env).jobs, ...extra }
   )
@@ -269,6 +272,7 @@ describe('the extraction prompt is built from documents every reader of the new 
     await extract(w, note)
     const tools = await buildAgentTools({
       units: testHost.units,
+      contracts: testHost.contracts,
       db,
       cfg,
       env,

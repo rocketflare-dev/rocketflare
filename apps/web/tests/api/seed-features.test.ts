@@ -3,6 +3,7 @@
  * slug) and a plugin's `hooks.seed` calling `ctx.setFeature` — each a `tenant_feature_overrides`
  * row on exactly the tenant it names, and the flag then on in that tenant's features and no other.
  */
+import { contracts } from '@rocketflare/shared/contracts'
 import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
 import type { FeatureName } from '@rocketflare/shared/permissions'
 import { and, eq } from 'drizzle-orm'
@@ -60,6 +61,7 @@ describe('seed --feature', () => {
     const other = await createTestTenantWithUser(db)
     const lines = await applySeedFeatures(
       db,
+      contracts,
       [
         { key: KEY, enabled: true },
         { key: KEY, enabled: false, tenantSlug: other.tenant.slug },
@@ -73,8 +75,12 @@ describe('seed --feature', () => {
       expect.stringMatching(new RegExp(`feature ${KEY} +on for ${seeded.tenant.slug}$`)),
       expect.stringMatching(new RegExp(`feature ${KEY} +off for ${other.tenant.slug}$`)),
     ])
-    expect(await tenantFeatures(db, cfg, testHost.units, seeded.tenant.id)).toContain(KEY)
-    expect(await tenantFeatures(db, cfg, testHost.units, other.tenant.id)).not.toContain(KEY)
+    expect(
+      await tenantFeatures(db, cfg, testHost.units, testHost.contracts, seeded.tenant.id)
+    ).toContain(KEY)
+    expect(
+      await tenantFeatures(db, cfg, testHost.units, testHost.contracts, other.tenant.id)
+    ).not.toContain(KEY)
   })
 
   it('refuses an unknown slug and an unknown key, writing nothing', async () => {
@@ -82,13 +88,20 @@ describe('seed --feature', () => {
     await expect(
       applySeedFeatures(
         db,
+        contracts,
         [{ key: KEY, enabled: true, tenantSlug: 'no-such-tenant-slug' }],
         seeded.tenant,
         seeded.user.id
       )
     ).rejects.toThrow(/no tenant with that slug/)
     await expect(
-      applySeedFeatures(db, [{ key: 'nope', enabled: true }], seeded.tenant, seeded.user.id)
+      applySeedFeatures(
+        db,
+        contracts,
+        [{ key: 'nope', enabled: true }],
+        seeded.tenant,
+        seeded.user.id
+      )
     ).rejects.toThrow(/unknown feature flag "nope"/)
     expect(await override(seeded.tenant.id)).toBeNull()
   })
@@ -130,7 +143,7 @@ describe('hooks.seed', () => {
         ownerId: seeded.user.id,
         demoId: key => `${plugin.shared.id}:${key}`,
         log: line => log.push(line),
-        setFeature: seedFeatureSetter(db, seeded.tenant.id, seeded.user.id),
+        setFeature: seedFeatureSetter(db, contracts, seeded.tenant.id, seeded.user.id),
       }),
       line => log.push(line)
     )

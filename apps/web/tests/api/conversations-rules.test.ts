@@ -128,7 +128,12 @@ function calls(who: Actor, database: Database, id: string) {
         {
           ...deps,
           cfg,
-          invocation: { env, platform: unreachable as never, units: testHost.units },
+          invocation: {
+            env,
+            platform: unreachable as never,
+            units: testHost.units,
+            contracts: testHost.contracts,
+          },
         },
         id
       ),
@@ -264,7 +269,7 @@ describe('create, stats and compaction', () => {
         tenantId: tenantA,
         auth: adminA,
         cfg,
-        invocation: { env, platform, units: testHost.units },
+        invocation: { env, platform, units: testHost.units, contracts: testHost.contracts },
       },
       adminsA
     )

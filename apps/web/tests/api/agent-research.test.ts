@@ -76,7 +76,7 @@ async function tenantWithDocument(env: TestEnv) {
       text: 'Access requests are reviewed by a global admin within two working days.',
       source: 'test',
     },
-    { units: testHost.units }
+    { units: testHost.units, contracts: testHost.contracts }
   )
   return { user, tenant, document }
 }
@@ -95,6 +95,7 @@ async function runResearch(env: TestEnv, tenantId: string, userId: string, topic
   expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
     units: testHost.units,
+    contracts: testHost.contracts,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -135,7 +136,12 @@ async function answerAndReExecute(
       env,
       fakeLogger(),
       { runId, tenantId },
-      { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
+      {
+        units: testHost.units,
+        contracts: testHost.contracts,
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      }
     ),
   }
 }
@@ -319,6 +325,7 @@ describe('research-topic agent', () => {
     await expect(
       executeRun(db, loadConfig(env), env, logger, params, {
         units: testHost.units,
+        contracts: testHost.contracts,
         platform: testPlatform(env),
         agents: agentDirectory,
       })
@@ -349,6 +356,7 @@ describe('research-topic agent', () => {
     ])
     const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       agents: agentDirectory,
     })
@@ -419,6 +427,7 @@ describe('research-topic agent', () => {
 
     const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       agents: agentDirectory,
     })

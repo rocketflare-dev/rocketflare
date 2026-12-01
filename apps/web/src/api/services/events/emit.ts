@@ -21,7 +21,7 @@
  *   which also narrows WHO hears it (`accepts`) and records nothing when nobody does.
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import type { JobInput } from '@rocketflare/shared/jobs'
+import type { JobInput } from '@rocketflare/shared/kit/jobs'
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { pluginEvents } from '../../../db/schema/plugin-events'

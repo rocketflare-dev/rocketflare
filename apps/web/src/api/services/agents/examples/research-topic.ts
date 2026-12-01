@@ -274,7 +274,7 @@ function indexFindingTool(ctx: AgentContext<ResearchTopicInput>): Tool {
           text,
           source: 'agent:research-topic',
         },
-        { units: ctx.units, jobs: ctx.platform.jobs }
+        { units: ctx.units, contracts: ctx.contracts, jobs: ctx.platform.jobs }
       )
       await ctx.artifact({
         key: `finding:${document.id}`,

@@ -3,7 +3,7 @@
  * nightly retention of the tool-loop journal and the audit record, and the hourly sweep of lost
  * runs and the ask reminders. Each spans every tenant in one statement or one batch.
  */
-import { ACTIVE_RUN_STATUSES } from '@rocketflare/shared/ai/agents'
+import { ACTIVE_RUN_STATUSES } from '@rocketflare/shared/kit/agents'
 import { and, asc, eq, exists, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { affected, type Database } from '../../../db/client'
 import { agentRunEvents } from '../../../db/schema/agent-run-events'

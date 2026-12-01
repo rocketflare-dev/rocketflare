@@ -127,7 +127,7 @@ async function recordedRun(env: TestEnv) {
       text: 'Access requests are reviewed by a global admin within two working days.',
       source: 'test',
     },
-    { units: testHost.units }
+    { units: testHost.units, contracts: testHost.contracts }
   )
   state.decide = answerAll(0.95)
   script([
@@ -152,6 +152,7 @@ async function recordedRun(env: TestEnv) {
   expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
     units: testHost.units,
+    contracts: testHost.contracts,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -206,6 +207,7 @@ describe('replay', () => {
     expect(listed?.id).toBe(row.id)
     const result = await replayRun(db, loadConfig(env), env, row, triageResearchAgent, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -237,6 +239,7 @@ describe('replay', () => {
     })
     const result = await replayRun(db, loadConfig(env), env, row, reworded, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -258,6 +261,7 @@ describe('replay', () => {
     ])
     const result = await replayRun(db, loadConfig(env), env, row, narrowed, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -272,6 +276,7 @@ describe('replay', () => {
     const renamed = withDecide((key, request) => [key === 'answerable' ? 'enough' : key, request])
     const result = await replayRun(db, loadConfig(env), env, row, renamed, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -305,6 +310,7 @@ describe('replay', () => {
     }
     const result = await replayRun(db, loadConfig(env), env, row, unsure, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -333,6 +339,7 @@ describe('replay', () => {
     const before = await rowCounts(row.id, row.tenantId)
     const result = await replayRun(db, loadConfig(env), env, row, writer, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -354,6 +361,7 @@ describe('replay', () => {
     const before = await rowCounts(row.id, row.tenantId)
     const result = await replayRun(db, loadConfig(env), env, row, raw, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -378,6 +386,7 @@ describe('replay', () => {
     ])
     const result = await replayRun(db, loadConfig(env), env, row, triageResearchAgent, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       mode: 'live',
       logger: fakeLogger(),

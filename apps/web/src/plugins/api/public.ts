@@ -31,6 +31,7 @@
  */
 
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { contractsOf } from '../../api/middleware/contracts'
 import { platformOf } from '../../api/middleware/platform'
 import { unitsOf } from '../../api/middleware/units'
 import { DomainUnavailableError, isUnitOff } from '../../api/services/domain-switch'
@@ -92,7 +93,14 @@ export async function memberCan(
   }
   // Function-scope import: `member-ability` builds abilities from the plugin barrel (see `http.ts`).
   const { memberAbility } = await import('../../api/services/member-ability')
-  const ability = await memberAbility(ctx.db, ctx.config, ctx.units, who.tenantId, who.userId)
+  const ability = await memberAbility(
+    ctx.db,
+    ctx.config,
+    ctx.units,
+    ctx.contracts,
+    who.tenantId,
+    who.userId
+  )
   return ability?.can(action, subject) ?? false
 }
 
@@ -114,6 +122,7 @@ export function publicCtx(c: AppContext): PublicCtx {
     env: c.env,
     platform: platformOf(c),
     units: unitsOf(c),
+    contracts: contractsOf(c),
   }
   const unitId = publicUnitOf(c)
   return {

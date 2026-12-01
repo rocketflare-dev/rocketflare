@@ -11,6 +11,7 @@ import {
   uploadDocumentFieldsSchema,
 } from '@rocketflare/shared/ai/embeddings'
 import { MAX_UPLOAD_BYTES } from '@rocketflare/shared/files'
+import { contractsOf } from '../../middleware/contracts'
 import { guardPermission } from '../../middleware/permissions'
 import { platformOf } from '../../middleware/platform'
 import { unitsOf } from '../../middleware/units'
@@ -100,7 +101,13 @@ export const documentsUploadTarget: UploadTarget = {
           visibility: state.visibility,
           groupIds: state.groupIds,
         },
-        { units: unitsOf(c), jobs: platformOf(c).jobs, storage: upload.storage, tracer }
+        {
+          units: unitsOf(c),
+          contracts: contractsOf(c),
+          jobs: platformOf(c).jobs,
+          storage: upload.storage,
+          tracer,
+        }
       )
     } catch (err) {
       if (err instanceof ConversionNotConfiguredError) throw conversionNotConfigured()

@@ -10,6 +10,7 @@
  */
 
 import { preferredFact } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import type { JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -147,7 +148,7 @@ beforeEach(() => {
 async function world(options: { flag?: boolean } = {}) {
   const { user, tenant } = await createTestTenantWithUser(db, 'owner')
   if (options.flag !== false) {
-    await setTenantOverride(db, 'knowledge-facts', tenant.id, true, user.id)
+    await setTenantOverride(db, contracts, 'knowledge-facts', tenant.id, true, user.id)
   }
   return { tenantId: tenant.id, userId: user.id }
 }
@@ -168,7 +169,7 @@ async function addDoc(
       text,
       origin: options.origin,
     },
-    { units: testHost.units, jobs: testPlatform(env).jobs }
+    { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
   )
   if (options.date) {
     const at = new Date(`${options.date}T09:00:00Z`)
@@ -186,6 +187,7 @@ const extract = (w: { tenantId: string }, documentId: string, extra = {}) =>
     cfg,
     testPlatform(env),
     testHost.units,
+    testHost.contracts,
     { tenantId: w.tenantId, documentId },
     { jobs: testPlatform(env).jobs, ...extra }
   )
@@ -241,7 +243,7 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
         cfg,
         testPlatform(env),
         { tenantId: w.tenantId, userId: w.userId, title: 't', text, source, externalId },
-        { units: testHost.units, jobs: testPlatform(env).jobs }
+        { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
       )
     await ingest(HVD, 'crm', 'item-1')
     expect(extractMessages(env)).toHaveLength(1)
@@ -293,15 +295,22 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
     const id = await addDoc(w, HVD)
     model([{ key: 'visit_day', value: 'Tuesday', quote: 'Routine visits take place on Tuesdays' }])
     expect(await extract(w, id)).toMatchObject({ status: 'skipped', reason: 'feature_off' })
-    await setTenantOverride(db, 'knowledge-facts', w.tenantId, true, w.userId)
+    await setTenantOverride(db, contracts, 'knowledge-facts', w.tenantId, true, w.userId)
     state.types = []
     expect(await extract(w, id)).toMatchObject({ status: 'skipped', reason: 'no_entity_types' })
     state.types = [customer]
-    const report = await extractDocumentFacts(db, cfg, testPlatform(env), testHost.units, {
-      tenantId: w.tenantId,
-      documentId: id,
-      contentHash: 'not-the-current-hash',
-    })
+    const report = await extractDocumentFacts(
+      db,
+      cfg,
+      testPlatform(env),
+      testHost.units,
+      testHost.contracts,
+      {
+        tenantId: w.tenantId,
+        documentId: id,
+        contentHash: 'not-the-current-hash',
+      }
+    )
     expect(report).toMatchObject({ status: 'skipped', reason: 'content_changed' })
     expect(state.client?.calls ?? []).toHaveLength(0)
   })
@@ -393,7 +402,7 @@ describe('the pass: prompt, verifier, values, dates, provenance', () => {
         origin: 'integration',
         reviewerUserId: connector.id,
       },
-      { units: testHost.units, jobs: testPlatform(env).jobs }
+      { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
     )
     model([
       { key: 'monthly_fee_gbp', value: 285, confidence: 0.4, quote: 'Monthly Fee: £285 per month' },

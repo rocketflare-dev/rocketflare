@@ -52,7 +52,14 @@ async function adminOfNewTenant() {
 }
 
 function admit(email: string) {
-  return admitUser(db, cfg, { email, verified: true, proof: 'kit' }, logger, kit.units)
+  return admitUser(
+    db,
+    cfg,
+    { email, verified: true, proof: 'kit' },
+    logger,
+    kit.units,
+    kit.contracts
+  )
 }
 
 async function accountExists(email: string) {

@@ -91,6 +91,7 @@ const ctxFor = (env: TestEnv) => ({
   env,
   platform: testPlatform(env),
   units: testHost.units,
+  contracts: testHost.contracts,
 })
 const provision = (pluginId = 'scim', env: TestEnv = singleEnv) =>
   provisionFor(ctxFor(env), pluginId)

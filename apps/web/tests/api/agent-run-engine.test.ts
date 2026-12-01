@@ -173,6 +173,7 @@ describe('the run engine seam: start → park → resume → finish', () => {
       config,
       platform: platformWith(env, engine),
       units: kit.units,
+      contracts: kit.contracts,
     })
 
     expect(parkedAs).toBe('awaiting_input')

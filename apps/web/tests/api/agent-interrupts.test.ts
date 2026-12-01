@@ -153,7 +153,12 @@ function execute(env: TestEnv, runId: string, tenantId: string) {
     env,
     fakeLogger(),
     { runId, tenantId },
-    { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
+    {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
+      agents: agentDirectory,
+    }
   )
 }
 

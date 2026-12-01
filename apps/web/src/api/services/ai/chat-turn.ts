@@ -29,6 +29,7 @@
  * Response is returned, which is before this body runs), every write and `tracer.flush()` is
  * awaited, and the handle is closed in `finally`. There is no `defer` after the Response.
  */
+
 import {
   AguiEventType,
   type ChatRunResult,
@@ -46,6 +47,7 @@ import { stream } from 'hono/streaming'
 import type { Database } from '../../../db/client'
 import type { ConversationRow, MessageRow } from '../../../db/schema/pkg/ai'
 import { conversations, messages } from '../../../db/schema/pkg/ai'
+import { contractsOf } from '../../middleware/contracts'
 import { platformOf } from '../../middleware/platform'
 import { unitsOf } from '../../middleware/units'
 import { withAgentTrace } from '../../observability/tracing'
@@ -332,6 +334,7 @@ export async function prepareChatTurn(
 ): Promise<ChatTurnParams> {
   const { db, tenantId, user, cfg, auth, defer } = withAuthAndDb(c)
   const units = unitsOf(c)
+  const contracts = contractsOf(c)
   const scope = accessScopeOf(auth)
   if (!options.budgetChecked) await assertChatBudget(db, cfg, tenantId, user.id)
   const resolved =
@@ -433,6 +436,7 @@ export async function prepareChatTurn(
             env: c.env,
             platform: platformOf(c),
             units,
+            contracts,
             // The chatting person's own visibility — chat cannot surface a document its
             // reader could not open on the Knowledge page.
             scope,
