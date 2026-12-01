@@ -1,5 +1,5 @@
 /**
- * The kit's own units sit in the app's unit list (`host.units`, the kit's first), and none of
+ * The kit's own units sit in the app's unit list (`kit.units`, the kit's first), and none of
  * them is ever the app's to govern: not grantable, not restricted, not turned off, never in a list
  * an admin sees, never among the units a person may open. Each assertion runs through the real
  * app, whose request carries the whole list, kit units included.
@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { assertGrantableUnit, setDomainGrant } from '@/api/services/domain-grants'
 import { openDomainsFor, unitSettingsView } from '@/api/services/domain-settings'
 import { isGovernedUnit, KIT_UNIT_IDS } from '@/api/units'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import {
   bearerHeader,
   createTestApiKey,
@@ -22,11 +22,11 @@ import { json, request } from '../helpers/request'
 
 const db = setupTestDatabase()
 const KIT_IDS: string[] = Object.values(KIT_UNIT_IDS)
-const GOVERNED_IDS = host.units.filter(isGovernedUnit).map(u => u.id)
+const GOVERNED_IDS = kit.units.filter(isGovernedUnit).map(u => u.id)
 
-describe('the kit units in host.units', () => {
+describe('the kit units in kit.units', () => {
   it('are in the list a request carries', () => {
-    expect(host.units.map(u => u.id)).toEqual(expect.arrayContaining(KIT_IDS))
+    expect(kit.units.map(u => u.id)).toEqual(expect.arrayContaining(KIT_IDS))
     expect(GOVERNED_IDS.length).toBeGreaterThan(0)
   })
 
@@ -52,11 +52,11 @@ describe('the kit units in host.units', () => {
   it('are refused by the grant and settings services, even when named directly', async () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'owner')
     for (const id of KIT_IDS) {
-      expect(() => assertGrantableUnit(host.units, id)).toThrow(
+      expect(() => assertGrantableUnit(kit.units, id)).toThrow(
         expect.objectContaining({ code: 'unknown_domain' })
       )
       await expect(
-        setDomainGrant(db, tenant.id, host.units, {
+        setDomainGrant(db, tenant.id, kit.units, {
           domain: id,
           groupId: crypto.randomUUID(),
           role: 'admin',
@@ -64,7 +64,7 @@ describe('the kit units in host.units', () => {
         })
       ).rejects.toMatchObject({ code: 'unknown_domain' })
     }
-    const view = await unitSettingsView(db, tenant.id, host.units)
+    const view = await unitSettingsView(db, tenant.id, kit.units)
     expect(view.map(s => s.domain)).toEqual(GOVERNED_IDS)
   })
 
@@ -81,7 +81,7 @@ describe('the kit units in host.units', () => {
     expect(res.status).toBe(200)
 
     // A kit unit named in a stored setting or grant is still not opened: only governed units are.
-    const open = openDomainsFor(host.units, {
+    const open = openDomainsFor(kit.units, {
       tenantRole: 'member',
       bypass: true,
       grants: KIT_IDS.map(domain => ({ domain, role: 'admin' as const })),

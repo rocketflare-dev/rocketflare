@@ -21,7 +21,7 @@ import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { activityEvents, auditEvents, budgetOverrides } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
@@ -42,10 +42,7 @@ const untouchable = new Proxy({} as Database, {
 function actor(userId: string, role: MembershipRole) {
   return {
     user: { id: userId },
-    ability: buildAbility(
-      { role, isGlobalAdmin: false, features: [], domainRoles: {} },
-      host.units
-    ),
+    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }, kit.units),
   }
 }
 type Actor = ReturnType<typeof actor>

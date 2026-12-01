@@ -23,7 +23,7 @@ import { authRequester, runRequester } from '@/api/services/member-ability'
 import type { AppEnv } from '@/api/types'
 import { loadConfig } from '@/config'
 import { domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { abilityFromPackedRules, buildAbility, packRules } from '@/permissions'
 import { type RequestCtx, requestCtx, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
@@ -151,10 +151,10 @@ describe('with no grants', () => {
   it('builds exactly the ability it built before, for every role', () => {
     for (const role of ['owner', 'admin', 'support', 'member'] as const) {
       const before = packRules(
-        buildAbility({ role, isGlobalAdmin: false, features: [] }, host.units)
+        buildAbility({ role, isGlobalAdmin: false, features: [] }, kit.units)
       )
       const after = packRules(
-        buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }, host.units)
+        buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }, kit.units)
       )
       expect(after).toEqual(before)
     }

@@ -12,7 +12,7 @@
  *   terminates it — both through the engine;
  * - the active-run cap is a 429 before the engine is asked anything, and no engine is a 503 before
  *   any write, even when the env has the binding;
- * - the Workflow class: `createAgentRunWorkflow(host)` builds the config and the platform from its
+ * - the Workflow class: `createAgentRunWorkflow(kit)` builds the config and the platform from its
  *   host once per `run()` and hands them to the body.
  */
 import { AGENT_RESUME_EVENT } from '@rocketflare/shared/ai/agents'
@@ -37,7 +37,7 @@ import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { runAgentRun } from '@/api/workflows/agent-run-body'
 import { type AppConfig, loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import type { EnvHost } from '@/platform/host'
 import type { Platform, Step } from '@/platform/types'
 import { FakeChatClient } from '../helpers/ai'
@@ -288,13 +288,13 @@ describe('the run engine seam: the gates before the engine', () => {
   })
 })
 
-describe('createAgentRunWorkflow(host)', () => {
+describe('createAgentRunWorkflow(kit)', () => {
   it('builds the config and the platform from its host once per run(), and the body runs on them', async () => {
     const env = bindinglessEnv()
     const engine = new RecordingRunEngine()
-    const config = vi.fn((e: TestEnv) => host.config(e))
+    const config = vi.fn((e: TestEnv) => kit.config(e))
     const platform = vi.fn((e: TestEnv, _config: AppConfig) => platformWith(e, engine))
-    const testHost: EnvHost<TestEnv> = { config, platform, database: host.database }
+    const testHost: EnvHost<TestEnv> = { config, platform, database: kit.database }
     class Workflow extends createAgentRunWorkflow(testHost) {}
 
     // A queued run, then its instance: the ask is answered before the instance waits, so the

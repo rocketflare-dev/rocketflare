@@ -1,6 +1,6 @@
 /**
  * Per-request database client: `databaseMiddleware(open)` opens the request's handle with the
- * app's opener (`host.database` in `src/host.ts`, mounted in `api/index.ts`), `c.set('db')`, and
+ * app's opener (`kit.database` in `src/kit.ts`, mounted in `api/index.ts`), `c.set('db')`, and
  * closes it AFTER the response — and after every promise the request deferred has settled.
  * Hyperdrive or Neon is the pool, so nothing is kept across requests. `finally`, not post-`next()`:
  * a throwing handler must not leak a socket.

@@ -32,7 +32,7 @@ import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { activityEvents, groups, groupTypes, mcpToolCalls } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -43,7 +43,7 @@ const db = setupTestDatabase()
 const env = mcpTestEnv()
 const cfg = loadConfig(env)
 const dark = loadConfig(createTestEnv())
-const units = host.units
+const units = kit.units
 const BAD = 'not-a-uuid'
 const ABSENT = '00000000-0000-4000-8000-000000000001'
 

@@ -1,7 +1,7 @@
 /**
  * The AI members of the platform seam (`platform.ai`, `platform.converter`), without a database:
  *
- * - the Cloudflare builder (and the app's `host.platform`) yields both from the `AI` binding — `ai`
+ * - the Cloudflare builder (and the app's `kit.platform`) yields both from the `AI` binding — `ai`
  *   IS the binding, so the binding fake records every call — and neither without it, which is the
  *   zero-spend switch (no `[ai]`) and local dev under `DEV_WORKERS_AI=off`;
  * - a binding without `toMarkdown` gives models but no converter, as before;
@@ -19,7 +19,7 @@ import { createEmbeddingsClient } from '@/api/services/ai/client'
 import { ConversionFailedError, canConvert, convertToText } from '@/api/services/ai/convert'
 import { createWorkersAiRerankClient, RerankError } from '@/api/services/ai/rerank'
 import { loadConfig } from '@/config'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import {
   cloudflareAi,
   cloudflareConverter,
@@ -35,7 +35,7 @@ describe('the platform builder: ai and converter', () => {
     const env = createTestEnv()
     for (const platform of [
       cloudflarePlatform(env, loadConfig(env)),
-      host.platform(env, loadConfig(env)),
+      kit.platform(env, loadConfig(env)),
     ]) {
       expect(platform.ai).toBe(env.AI)
       expect(platform.converter).not.toBeNull()
@@ -49,7 +49,7 @@ describe('the platform builder: ai and converter', () => {
     const env = createTestEnv({ AI: undefined })
     for (const platform of [
       cloudflarePlatform(env, loadConfig(env)),
-      host.platform(env, loadConfig(env)),
+      kit.platform(env, loadConfig(env)),
     ]) {
       expect(platform.ai).toBeNull()
       expect(platform.converter).toBeNull()

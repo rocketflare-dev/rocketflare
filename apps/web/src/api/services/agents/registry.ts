@@ -40,7 +40,7 @@ const CORE_AGENTS = {
  * Core plus every installed plugin's. `AGENT_KEYS` already carries a plugin's keys, and the
  * plugin's own `agents` is checked against the keys IT declared — so the only thing this merge
  * asserts is that the two halves together cover the union. Merged on first use, never at import,
- * so a module that imports this one (a cron or job path through `host.ts`) reads no unit list
+ * so a module that imports this one (a cron or job path through `kit.ts`) reads no unit list
  * while the barrels may still be evaluating; then the same object, which a test may write into.
  */
 export const AGENTS = onceRecord(

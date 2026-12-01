@@ -1,7 +1,7 @@
 /**
  * The rate-limit and lock members of the platform seam, without a database:
  *
- * - the Cloudflare builder (and the app's `host.platform`) yields a limiter and a lock store
+ * - the Cloudflare builder (and the app's `kit.platform`) yields a limiter and a lock store
  *   whenever `RATE_LIMIT_KV` is bound — the deployed case — and neither without it (local dev);
  * - the KV implementation, byte for byte what it stores: the window, exactly-at-limit,
  *   `retryAfterSeconds`, the rollover, the TTLs, the `op_lock:` keys, expiry and release;
@@ -24,7 +24,7 @@ import { enforceRateLimit, operationLock, rateLimit } from '@/api/middleware/rat
 import { AI_CONFIG_TEST_RATE_LIMIT, testAiConfigAs } from '@/api/services/ai/configs'
 import { createRouter } from '@/api/utils/routes/router'
 import { loadConfig } from '@/config'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { EMPTY_PLATFORM, type Locks, type RateLimiter } from '@/platform/types'
@@ -38,7 +38,7 @@ describe('the platform builder', () => {
     const env = createTestEnv()
     for (const platform of [
       cloudflarePlatform(env, loadConfig(env)),
-      host.platform(env, loadConfig(env)),
+      kit.platform(env, loadConfig(env)),
     ]) {
       expect(platform.rateLimiter).not.toBeNull()
       expect(platform.locks).not.toBeNull()

@@ -18,7 +18,7 @@ import { AiNotConfiguredError } from '@/api/services/ai/errors'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import { loadConfig } from '@/config'
 import { conversations, messages } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { aguiFrames, customEvent, FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -103,7 +103,7 @@ function jobContext(env: TestEnv): JobContext {
     logger: fakeLogger(),
     db,
     platform: testPlatform(env),
-    units: host.units,
+    units: kit.units,
   }
 }
 

@@ -1,5 +1,5 @@
 /**
- * `c.set('units', units)`: the app's unit list (`host.units` in `src/host.ts`, mounted in
+ * `c.set('units', units)`: the app's unit list (`kit.units` in `src/kit.ts`, mounted in
  * `api/index.ts` beside `platformMiddleware`). Kit code on a request reads it as `unitsOf(c)` —
  * the grants `buildAbility` runs, the features units switch on, who may open which unit, the Home
  * parts, the upload targets — never by importing an app registry.
@@ -22,7 +22,7 @@ export function unitsMiddleware(units: readonly CoreUnit[]) {
 export class UnitsNotMountedError extends Error {
   constructor() {
     super(
-      'unitsOf(c): no unit list on this request. Mount unitsMiddleware(host.units) before any ' +
+      'unitsOf(c): no unit list on this request. Mount unitsMiddleware(kit.units) before any ' +
         'route that authenticates, lists units or reads their grants.'
     )
     this.name = 'UnitsNotMountedError'

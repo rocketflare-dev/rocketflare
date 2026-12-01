@@ -38,7 +38,7 @@ import type { ChatClient } from '@/api/services/ai/types'
 import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRunInterrupts, agentRuns } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { FakeChatClient } from '../helpers/ai'
 import {
   createTestSession,
@@ -60,7 +60,7 @@ import {
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
-class AgentRunWorkflow extends createAgentRunWorkflow(host) {}
+class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 
 const state: { client: ChatClient | null } = { client: null }
 

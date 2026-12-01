@@ -1,7 +1,7 @@
 /**
  * Cloudflare Worker entry: `export default { fetch, queue, scheduled, email }` plus the in-script
  * Durable Object class (`NotificationsHub`) and the Workflow class (`AgentRunWorkflow`). The app's
- * `host` (`./host.ts`) is handed to every entry point but `fetch` (whose middleware reads it in
+ * `kit` (`./kit.ts`) is handed to every entry point but `fetch` (whose middleware reads it in
  * `api/index.ts`) and to the Workflow class: each builds the invocation's config, platform and
  * database from it.
  *
@@ -22,19 +22,19 @@
 import { app } from './api/index'
 import { createAgentRunWorkflow } from './api/workflows/agent-run'
 import type { AppBindings } from './env'
-import { host } from './host'
+import { kit } from './kit'
 import { emailHandler } from './platform/cloudflare/email'
 import { createNotificationsHub } from './platform/cloudflare/notifications-hub'
 import { queueHandler } from './platform/cloudflare/queue'
 import { scheduledHandler } from './platform/cloudflare/scheduled'
 
 export class NotificationsHub extends createNotificationsHub<AppBindings>() {}
-export class AgentRunWorkflow extends createAgentRunWorkflow(host) {}
+export class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 export * from './plugins/worker-exports'
 
 export default {
   fetch: app.fetch,
-  queue: queueHandler(host),
-  scheduled: scheduledHandler(host),
-  email: emailHandler(host),
+  queue: queueHandler(kit),
+  scheduled: scheduledHandler(kit),
+  email: emailHandler(kit),
 } satisfies ExportedHandler<AppBindings>

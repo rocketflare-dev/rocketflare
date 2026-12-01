@@ -179,7 +179,7 @@ predicate**, not SQL injection — the app role can `set_config` itself.
   `db.transaction` opens a WebSocket `Pool` (max 1) that `close()` ends. `NEON_LOCAL_PROXY` (local
   only) routes both through the proxy in front of the compose Postgres
 - `postgres` handle: postgres.js `max: 1`, `prepare: false`, `fetch_types: false` — Hyperdrive is the pool
-- One client per request/invocation, opened through the app's `host.database` (`databaseMiddleware`,
+- One client per request/invocation, opened through the app's `kit.database` (`databaseMiddleware`,
   a queue message, a cron tick, an inbound message; a workflow step still opens its own), closed in
   `finally` — or, where the invocation defers work, through `closeWhenSettled`
   (`platform/deferred.ts`), after every deferred promise has settled. Don't carry

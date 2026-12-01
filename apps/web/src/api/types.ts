@@ -88,7 +88,7 @@ export interface AppVariables {
   /** Ends the request's DB client; the database middleware schedules it in `waitUntil`. */
   dbClose?: () => Promise<void>
   /**
-   * Opens ANOTHER handle with the request's opener (`host.database`): `streamDatabase(c)` for a
+   * Opens ANOTHER handle with the request's opener (`kit.database`): `streamDatabase(c)` for a
    * stream, the tracer's span store. The caller closes it. Set by `databaseMiddleware`.
    */
   openDatabase?: () => DatabaseHandle
@@ -107,7 +107,7 @@ export interface AppVariables {
    */
   platform: Platform
   /**
-   * The app's units, the kit's first (`host.units`), set by `unitsMiddleware`. Read through
+   * The app's units, the kit's first (`kit.units`), set by `unitsMiddleware`. Read through
    * `unitsOf(c)` (`middleware/units.ts`).
    */
   units?: readonly CoreUnit[]

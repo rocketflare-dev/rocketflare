@@ -6,7 +6,7 @@
  */
 
 import type { Context, Hono, MiddlewareHandler } from 'hono'
-import { host } from '../host'
+import { kit } from '../kit'
 import { serverUnits } from '../units/server'
 import {
   authMiddleware,
@@ -108,9 +108,9 @@ app.use('*', requestIdMiddleware, requestLogger)
 app.use('*', configMiddleware)
 app.use(
   '*',
-  platformMiddleware(c => host.platform(c.env, c.get('config')))
+  platformMiddleware(c => kit.platform(c.env, c.get('config')))
 )
-app.use('*', unitsMiddleware(host.units))
+app.use('*', unitsMiddleware(kit.units))
 app.use('*', securityHeaders)
 
 // 5. Reject oversized bodies before any parsing or DB work. No core route takes a file (uploads
@@ -151,7 +151,7 @@ app.use('*', csrfProtection)
 // 8. Per-request DB client — last of the globals because it is the first thing with real cost.
 app.use(
   '*',
-  databaseMiddleware(c => host.database(c.env, c.get('config')))
+  databaseMiddleware(c => kit.database(c.env, c.get('config')))
 )
 
 // 9. Public site hosts: on a host a plugin claims, its router answers everything, so none of the

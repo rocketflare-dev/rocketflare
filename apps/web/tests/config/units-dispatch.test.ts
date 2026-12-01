@@ -1,5 +1,5 @@
 /**
- * Job and cron dispatch over `host.units` (`api/units.ts`), as an app composes it:
+ * Job and cron dispatch over `kit.units` (`api/units.ts`), as an app composes it:
  *
  * - every job type the composed envelope knows has exactly one handler across the units — the
  *   completeness check the consumer's mapped table used to give, now that each kit package's
@@ -17,7 +17,7 @@ import { declaresTenancy, scheduledTasksOf } from '@/api/scheduled'
 import { grantableUnits } from '@/api/services/domain-grants'
 import { unitAccessDefaults } from '@/api/services/domain-settings'
 import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS, ownerUnitId } from '@/api/units'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import type { AnyServerPlugin, DomainDefinition } from '@/plugins/types'
 import { serverUnits } from '@/units/server'
 
@@ -26,7 +26,7 @@ const KIT_IDS: readonly string[] = Object.values(KIT_UNIT_IDS)
 describe('job dispatch over the units', () => {
   it('has exactly one handler for every job type the envelope knows', () => {
     const declared = new Map<string, string[]>()
-    for (const unit of host.units) {
+    for (const unit of kit.units) {
       for (const type of Object.keys(unit.jobHandlers ?? {})) {
         declared.set(type, [...(declared.get(type) ?? []), unit.id])
       }
@@ -50,21 +50,21 @@ describe('job dispatch over the units', () => {
       kind,
       jobHandlers: { shared: handler(id), [`${id}.own`]: handler(id) },
     })
-    const kit = unit('kit:test', 'kit')
+    const kitUnit = unit('kit:test', 'kit')
     const first = unit('first', 'plugin')
     const second = unit('second', 'domain')
-    const dispatch = jobDispatchOf([kit, first, second])
+    const dispatch = jobDispatchOf([kitUnit, first, second])
     expect((dispatch.handlers.shared as unknown as { id: string }).id).toBe('second')
     expect(dispatch.unitOf('shared')?.id).toBe('first')
     expect(dispatch.unitOf('kit:test.own')?.id).toBe('kit:test')
     expect(dispatch.unitOf('nobody')).toBeUndefined()
     // A kit unit declaring a unit's type after it never takes the type over.
-    expect(jobDispatchOf([first, kit]).unitOf('shared')?.id).toBe('first')
+    expect(jobDispatchOf([first, kitUnit]).unitOf('shared')?.id).toBe('first')
   })
 
   it('never applies the kill switch to a kit job', () => {
-    const dispatch = jobDispatchOf(host.units)
-    for (const unit of host.units.filter(u => u.kind === 'kit')) {
+    const dispatch = jobDispatchOf(kit.units)
+    for (const unit of kit.units.filter(u => u.kind === 'kit')) {
       for (const type of Object.keys(unit.jobHandlers ?? {})) {
         expect(dispatch.unitOf(type)?.id, type).toBe(unit.id)
         expect(ownerUnitId(dispatch.unitOf(type)), type).toBeUndefined()
@@ -80,22 +80,22 @@ describe('job dispatch over the units', () => {
 
 describe('the kit units', () => {
   it('come first, then exactly the installed plugins and domains', () => {
-    const ids = host.units.map(u => u.id)
+    const ids = kit.units.map(u => u.id)
     expect(ids.slice(0, KIT_IDS.length)).toEqual(KIT_IDS)
-    expect(host.units.filter(isGovernedUnit)).toEqual([...serverUnits])
+    expect(kit.units.filter(isGovernedUnit)).toEqual([...serverUnits])
   })
 
   it('appear in no list an app governs', () => {
     for (const id of KIT_IDS) {
-      expect(unitAccessDefaults(host.units).map(u => u.id)).not.toContain(id)
-      expect(grantableUnits(host.units).map(u => u.id)).not.toContain(id)
+      expect(unitAccessDefaults(kit.units).map(u => u.id)).not.toContain(id)
+      expect(grantableUnits(kit.units).map(u => u.id)).not.toContain(id)
     }
   })
 })
 
 describe('cron tasks', () => {
   it('every unit task says whether it runs per organisation or for all of them', () => {
-    const undeclared = Object.entries(scheduledTasksOf(host.units)).flatMap(([cron, tasks]) =>
+    const undeclared = Object.entries(scheduledTasksOf(kit.units)).flatMap(([cron, tasks]) =>
       tasks.filter(task => !declaresTenancy(task)).map(task => `${cron}: ${task.name}`)
     )
     expect(undeclared).toEqual([])

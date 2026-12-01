@@ -7,7 +7,7 @@
  * `{ replace: true }` the installed plugins are taken out for the file, which is what a mock that
  * returned only the fixtures did. It works only for code that reads `serverPlugins` at CALL time:
  * the tool builder (`buildAgentTools`), the MCP listing, the tenant hooks and the event
- * subscribers (both over `host.units`, which joins the barrel on every read). A consumer that
+ * subscribers (both over `kit.units`, which joins the barrel on every read). A consumer that
  * reads the barrel at module load — the route mounts, `API_PREFIXES` — or memoises its first read
  * (the agent registry) has already read the installed plugins and
  * never sees a fixture, so a file testing one of those still mocks the barrel (and is

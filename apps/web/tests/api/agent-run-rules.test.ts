@@ -54,7 +54,7 @@ import {
 import type { Realtime } from '@/api/services/realtime'
 import { agentRuns } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
@@ -95,7 +95,7 @@ function actor(
         features: [],
         domainRoles: extra.domainRoles ?? {},
       },
-      host.units
+      kit.units
     ),
     ...extra,
   }

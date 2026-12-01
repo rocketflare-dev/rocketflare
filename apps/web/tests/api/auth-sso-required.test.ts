@@ -24,7 +24,7 @@ import { createRouter } from '@/api/utils/routes/router'
 import { type AppConfig, loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { magicLinkTokens, oauthProviders, users } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { identityFor } from '@/plugins/api'
 import { ssoDecisionFor } from '@/units/sso'
 import { createTestUser, uniqueId } from '../helpers/auth'
@@ -77,7 +77,7 @@ function requestSignInEmail(
 ) {
   const sso = (emails: readonly (string | null | undefined)[]) =>
     ssoDecisionFor(db, cfg, emails, logger)
-  return sendSignInEmail({ db, config: cfg, logger, sso, units: host.units }, input)
+  return sendSignInEmail({ db, config: cfg, logger, sso, units: kit.units }, input)
 }
 
 const stubLogger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })

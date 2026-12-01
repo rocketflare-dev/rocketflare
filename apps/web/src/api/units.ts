@@ -1,6 +1,6 @@
 /**
  * What kit-core reads from a unit — the kit's own, an installed plugin or an app domain — and the
- * one list the app's host hands every entry point (`host.units`, `src/host.ts`). The kit's own
+ * one list the app's host hands every entry point (`kit.units`, `src/kit.ts`). The kit's own
  * code arrives as units too (`kind: 'kit'`): the jobs and cron tasks of each kit package
  * (`api/kit-unit.ts`, `services/ai/kit-unit.ts`, `services/agents/kit-unit.ts`,
  * `services/mcp/kit-unit.ts`), so the dispatch tables are derived from the list instead of naming

@@ -1,6 +1,6 @@
 /**
  * The Cloudflare `Platform`: the app's Worker bindings mapped to kit-core's neutral interface
- * (`../types.ts`). Called by the app's `src/host.ts` once per invocation — cheap closures, no I/O,
+ * (`../types.ts`). Called by the app's `src/kit.ts` once per invocation — cheap closures, no I/O,
  * never cached. Every member is built here; each answers `null` without its binding.
  */
 import type { AppConfig } from '../../config'

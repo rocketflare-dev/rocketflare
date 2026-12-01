@@ -1,5 +1,7 @@
 # Rocketflare 1.0, Phase A step 5: platform, host, units dispatch and the schema barrel
 
+> On 2026-12-01 the app's composition file `apps/web/src/host.ts` (exporting `host`) was renamed `apps/web/src/kit.ts` (exporting `kit`), decision 25. The notes below keep the old name where they record what was built.
+
 The working design for step 5 of `hybrid-kit-1-0.md` (§18), written 2026-12-01 from a read of the code at `87440ef2`. Section 8 lists the decisions it rests on; each records what was chosen.
 
 All checked against `kit/1.0-phase-a` at `87440ef2`. The lint reports 574 violating edges: shell 198, upward 43, cloudflare 61, cloudflare-alias 272. Edge counts come from `scripts/kit-boundaries-baseline.txt`. Counts marked "est." are my estimates: I cannot run `--update` in read-only mode, so each PR records the exact number.

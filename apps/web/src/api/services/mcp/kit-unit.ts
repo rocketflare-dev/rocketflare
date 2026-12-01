@@ -1,5 +1,5 @@
 /**
- * kit-mcp as a unit of the app's `host.units` (`api/units.ts`): the MCP server's nightly retention,
+ * kit-mcp as a unit of the app's `kit.units` (`api/units.ts`): the MCP server's nightly retention,
  * and the rule that a person's AI-client connections end with their membership (or everywhere,
  * with a block), in the transaction that ended it.
  */

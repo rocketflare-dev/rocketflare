@@ -60,7 +60,7 @@ turns); CPU is bounded PER STEP by `[limits] cpu_ms`; no `waitUntil` — await e
 nudges (`createStepRealtime(platform.realtime, logger).settle()`; the platform is built once per `run()` by the class and passed to `runAgentRun` as `deps.platform`, then to each step). `wrangler dev` runs instances locally; inspect deployed ones
 with `wrangler workflows instances describe rocketflare-agent-run <runId>`.
 
-Testing: `tests/api/agent-run-workflow.test.ts` declares the class over the app's `host` (as
+Testing: `tests/api/agent-run-workflow.test.ts` declares the class over the app's `kit` (as
 `worker.ts` does), instantiates it with `createTestEnv()` and
 `createFakeWorkflowStep(options)` (`tests/mocks/cloudflare-workers.ts`) and asserts on the rows.
 The fake's `waitForEvent` is a recorder: `{ events?, onWait? }` in, `{ step, calls, waits, names,

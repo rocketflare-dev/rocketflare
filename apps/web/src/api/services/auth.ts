@@ -149,7 +149,7 @@ export async function admitUser(
   cfg: AppConfig,
   input: AdmitInput,
   logger: AdmitLogger,
-  /** Every unit (`host.units`): the organisation a first sign-in may create runs their hooks. */
+  /** Every unit (`kit.units`): the organisation a first sign-in may create runs their hooks. */
   units: readonly CoreUnit[]
 ): Promise<AdmitResult> {
   const email = input.email.toLowerCase()
@@ -302,7 +302,7 @@ export async function onNoTenant(
   cfg: AppConfig,
   user: User,
   logger: AdmitLogger,
-  /** Every unit (`host.units`): a tenant created here runs their `onTenantCreated`. */
+  /** Every unit (`kit.units`): a tenant created here runs their `onTenantCreated`. */
   units: readonly CoreUnit[]
 ): Promise<string | null> {
   if (cfg.TENANCY_MODE === 'single') {
