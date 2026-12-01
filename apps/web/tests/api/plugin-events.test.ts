@@ -44,7 +44,7 @@ import {
   TRIGGERED_AGENT,
 } from '../helpers/fixture-events'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
   (await import('../helpers/fixture-events')).withFixtureEventsShared(await importOriginal())
@@ -97,6 +97,7 @@ async function consume(env: TestEnv, messages: FakeMessage[], logger = silentLog
   await processJobsBatch(batch, {
     env,
     config: loadConfig(env),
+    platform: testPlatform(env),
     logger,
     createDb: () => ({ db, close: async () => {} }),
   })
@@ -114,7 +115,7 @@ const payload = (over: Partial<{ thingId: string; kind: string; text: string }> 
 })
 
 async function emit(env: TestEnv, tenantId: string, body: unknown, idempotencyKey?: string) {
-  return emitEvent(db, env, {
+  return emitEvent(db, testPlatform(env).jobs, {
     name: THING_HAPPENED,
     tenantId,
     payload: body,
@@ -163,7 +164,11 @@ describe('emit', () => {
       code: ERROR_CODES.validationFailed,
     })
     await expect(
-      emitEvent(db, env, { name: 'fixture-ev.nope', tenantId: tenant.id, payload: {} })
+      emitEvent(db, testPlatform(env).jobs, {
+        name: 'fixture-ev.nope',
+        tenantId: tenant.id,
+        payload: {},
+      })
     ).rejects.toMatchObject({ statusCode: 400, code: ERROR_CODES.eventUnknown })
     expect(
       await db.select().from(pluginEvents).where(eq(pluginEvents.tenantId, tenant.id))
@@ -183,7 +188,7 @@ describe('emit', () => {
   it('an event with no subscriber is still recorded', async () => {
     const env = createTestEnv()
     const { tenant } = await createTestTenantWithUser(db)
-    const result = await emitEvent(db, env, {
+    const result = await emitEvent(db, testPlatform(env).jobs, {
       name: OTHER_EVENT,
       tenantId: tenant.id,
       payload: { n: 1 },
@@ -371,6 +376,7 @@ describe('bindable agents', () => {
       db: base.db,
       config: base.config,
       env,
+      platform: testPlatform(env),
       logger: silentLogger(),
       event: {
         id: row.id,
@@ -435,6 +441,7 @@ describe('tenant isolation', () => {
       db,
       config: base.config,
       env,
+      platform: testPlatform(env),
       logger: silentLogger(),
       event: {
         id: crypto.randomUUID(),

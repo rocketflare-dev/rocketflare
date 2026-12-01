@@ -1,10 +1,15 @@
 # Jobs queue
 
 Producer `enqueueJob(queue, input)` / `enqueueJobs` (`../services/jobs.ts`: validates
-`jobInputSchema` from `@rocketflare/shared/jobs`, stamps `{ id, enqueuedAt }`). Consumer
-`processJobsBatch(batch, { env, config, logger })` (`jobs.ts`), dispatching on `type` to
-`handlers/*`; `../queue.ts` routes `batch.queue` by prefix (`isJobsQueue`) because the name differs
-per environment. Work over ~30 s or with multiple steps is a Workflow, not a job.
+`jobInputSchema` from `@rocketflare/shared/jobs`, stamps `{ id, enqueuedAt }`), over the
+platform's `JobsQueue` (`platform.jobs`: `platformOf(c).jobs` in a request, `ctx.platform.jobs` in a
+job). Consumer `processJobsBatch(batch, { env, config, logger, platform })` (`jobs.ts`), over the
+neutral `JobBatch` (`src/platform/types.ts`), dispatching on `type` to `handlers/*`. The Worker's
+entry is `queueHandler(host)` (`src/platform/cloudflare/queue.ts`): it routes `batch.queue` by
+prefix (`isJobsQueue`, because the name differs per environment), wraps the `MessageBatch`, and
+builds the batch's platform once. Nothing here names a Cloudflare type
+(`tests/config/platform-jobs.test.ts`). Work over ~30 s or with multiple steps is a Workflow, not a
+job.
 
 ## Adding a job type
 
@@ -22,7 +27,10 @@ per environment. Work over ~30 s or with multiple steps is a Workflow, not a job
 
 ## Handler contract
 
-- `(job: JobOf<'x'>, ctx: { env, config, logger, db, tracer? })`. Each message gets its own DB
+- `(job: JobOf<'x'>, ctx: { env, config, logger, db, platform, tracer? })`. Follow-on work is
+  `enqueueJob(ctx.platform.jobs, …)` and a nudge goes to `ctx.platform.realtime` — never
+  `ctx.env.JOBS_QUEUE`; `env` is there for a plugin's handlers, which read their own bindings from
+  it. A test hands `platform: testPlatform(env)` (`tests/mocks/bindings.ts`). Each message gets its own DB
   client, closed in `finally` after the consumer awaits `tracer.flush()`. An AI handler brackets its
   work in `withAgentTrace(..., { kind: 'job', spanName: 'invoke_workflow <type>' })`
 - **Never `waitUntil` in a consumer — await everything.** A handler that throws is retried, one that

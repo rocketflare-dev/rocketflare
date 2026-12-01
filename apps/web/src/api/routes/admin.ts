@@ -69,7 +69,7 @@ adminRouter.post(
   validate('json', decideAccessRequestSchema),
   async c => {
     const { db, cfg, logger, auth } = withAuth(c)
-    const deps = { db, cfg, logger, auth, jobs: c.env.JOBS_QUEUE }
+    const deps = { db, cfg, logger, auth, jobs: platformOf(c).jobs }
     return c.json(await decideAccessRequestAs(deps, c.req.param('id'), c.req.valid('json')))
   }
 )
@@ -100,15 +100,8 @@ adminRouter.put(
 
 adminRouter.delete('/tenants/:id', validate('json', deleteTenantRequestSchema), async c => {
   const { db, cfg, logger, auth, realtime } = withAuth(c)
-  const deps = {
-    db,
-    cfg,
-    logger,
-    auth,
-    realtime,
-    jobs: c.env.JOBS_QUEUE,
-    locks: platformOf(c).locks,
-  }
+  const { jobs, locks } = platformOf(c)
+  const deps = { db, cfg, logger, auth, realtime, jobs, locks }
   await deleteTenantAsAdmin(deps, c.req.param('id'), c.req.valid('json').confirm)
   return c.body(null, 204)
 })

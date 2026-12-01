@@ -43,8 +43,8 @@ interface StartContext {
   logger: Pick<Logger, 'warn'>
   /** The app's agents (`registry.ts` `agentDirectory`). */
   agents: AgentDirectory
-  /** The delivery's platform: where the run's first nudge goes. Absent = no nudge. */
-  platform?: Pick<Platform, 'realtime'>
+  /** The delivery's platform: where the run's first nudge goes (no hub = no nudge). */
+  platform: Pick<Platform, 'realtime'>
 }
 
 /** The idempotency key an event's runs share: one run per (tenant, agent, event). */
@@ -62,7 +62,7 @@ async function startForEvent(
   const pending: Promise<unknown>[] = []
   const realtime: Realtime = {
     defer: fn => void pending.push(fn().catch(() => {})),
-    hub: ctx.platform?.realtime ?? null,
+    hub: ctx.platform.realtime,
   }
   const { run, deduplicated } = await enqueueRun(ctx.db, ctx.config, ctx.env, {
     agents: ctx.agents,

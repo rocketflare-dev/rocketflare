@@ -30,6 +30,6 @@ export async function handleDocumentReembed(
     },
     () => reembedBatch(ctx.db, ctx.config, ctx.env, ctx.logger, tenantId, model, limits)
   )
-  if (result.status === 'more') await enqueueReembed(ctx.env.JOBS_QUEUE, tenantId, model)
+  if (result.status === 'more') await enqueueReembed(ctx.platform.jobs, tenantId, model)
   ctx.logger.info({ tenantId, model, ...result }, 'document.reembed: batch done')
 }

@@ -54,7 +54,7 @@ export async function handleDocumentConvert(
       'document.convert: indexed'
     )
     // Knowledge facts (D43): a converted upload is always new text. Never throws.
-    await afterTextIndexed(ctx.db, ctx.config, ctx.env.JOBS_QUEUE, indexed)
+    await afterTextIndexed(ctx.db, ctx.config, ctx.platform.jobs, indexed)
   } catch (err) {
     if (err instanceof ConversionFailedError) {
       ctx.logger.warn({ tenantId, documentId, reason: err.message }, 'document.convert: failed')

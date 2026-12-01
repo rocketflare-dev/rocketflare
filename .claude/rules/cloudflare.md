@@ -2,7 +2,6 @@
 paths:
   - apps/web/wrangler*.toml
   - apps/web/src/worker.ts
-  - apps/web/src/api/queue.ts
   - apps/web/src/api/scheduled.ts
   - apps/web/src/api/workflows/**
   - apps/web/src/platform/cloudflare/**
@@ -98,7 +97,7 @@ The kit's Workflow is `rocketflare-agent-run` (production) / `rocketflare-agent-
 Nothing is created by hand — `wrangler deploy` registers the Workflow, `[ai]` needs no resource.
 
 The one place a name leaks into code is the queue consumer: `batch.queue` is the NAME
-(`rocketflare-jobs` / `rocketflare-jobs-staging`), so `apps/web/src/api/queue.ts` matches it by
+(`rocketflare-jobs` / `rocketflare-jobs-staging`), so `apps/web/src/platform/cloudflare/queue.ts` matches it by
 **prefix** — `isJobsQueue()` / `JOBS_QUEUE_NAME_PREFIX` in `apps/web/src/api/services/jobs.ts` —
 and `ackAll()`s any queue it does not know. Renaming the queue = both tomls (`[[queues.producers]]`
 + `[[queues.consumers]]`) + that one constant (`tests/api/queue-dispatch.test.ts` pins both names).
@@ -106,7 +105,7 @@ Prefix matching also means the jobs dead-letter queue (`rocketflare-jobs-dlq` /
 `rocketflare-jobs-dlq-staging`, `dead_letter_queue` on both consumers, created by `pnpm provision
 cloudflare`) would be dispatched to the SAME consumer if you ever bound a consumer to it — it is
 deliberately unconsumed (inspected from the dashboard); one you want to drain needs a name outside
-the prefix or its own branch in `queue.ts` (`wrangler-parity.test.ts` refuses a consumer on it).
+the prefix or its own branch in `queueHandler` (`wrangler-parity.test.ts` refuses a consumer on it).
 
 ## `[limits] cpu_ms` is per step
 
@@ -125,10 +124,13 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
 
 ## Handler shapes
 
-- `queue(batch, env, ctx, host)` (`apps/web/src/api/queue.ts`; `worker.ts` passes the app's `host`):
-  `host.config(env)` like `fetch`, prefix-match `batch.queue` → `processJobsBatch(batch, { env,
-  config, logger, platform: host.platform(env, config) })`, each job's `JobContext.platform` (`api/queues/jobs.ts`); per
-  message: invalid envelope → `ack()` (poison), handler ok → `ack()`, handler threw → `retry({
+- `queue: queueHandler(host)` (`apps/web/src/platform/cloudflare/queue.ts`, the app's `host`):
+  `host.config(env)` like `fetch`, prefix-match `batch.queue`, wrap the `MessageBatch` as the
+  neutral `JobBatch` (`jobBatchOf`: the same id, body, attempts, `ack`, `retry`) →
+  `processJobsBatch(jobBatch, { env, config, logger, platform: host.platform(env, config) })` in
+  kit-core (`api/queues/jobs.ts`), the platform built ONCE per batch and handed to every job as the
+  REQUIRED `JobContext.platform`; a handler enqueues through `ctx.platform.jobs`, never
+  `ctx.env.JOBS_QUEUE`. Per message: invalid envelope → `ack()` (poison), handler ok → `ack()`, handler threw → `retry({
   delaySeconds })` (30 s doubling, 15 min cap; toml `max_retries = 3`, `retry_delay = 60` only for a
   retry without an explicit delay); own DB client per message, closed in `finally`; **no `waitUntil`
   in a consumer**. Plain function so tests call it (`.claude/rules/testing.md`)
@@ -330,7 +332,7 @@ curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=15+*+*+*+*"    # the an
 # call from the running worker is delivered locally: invite someone (POST /api/invitations from the
 # People page) and watch the same terminal print `queue: processing jobs batch` → `[email:dev] …
 # Link: <accept url>` → `jobs: done`. For deterministic runs call `processJobsBatch` from a test with
-# a hand-built MessageBatch (tests/api/jobs-consumer.test.ts).
+# a hand-built batch and `platform: testPlatform(env)` (tests/api/jobs-consumer.test.ts).
 # Durable Object: the /ws upgrade (101) only works under wrangler dev / deployed — Node's fetch
 # rejects status 101, so tests/api/notifications-hub.test.ts covers the RPC methods and the 400
 # guards with a fake DurableObjectState, and tests/api/ws.test.ts stops at the forwarded request

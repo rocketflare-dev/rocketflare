@@ -817,7 +817,10 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   (`CORE_JOB_VARIANTS` + plugin `jobs`). A mapped handler table proves completeness, so there is no
   switch. `type` is the version seam (`x.v2`). An invalid envelope is acked; a handler error retries
   with backoff up to `max_retries`. A missing binding throws. Consumers await everything and never
-  use `waitUntil`. Queued today: `tenant.purge`, invitation and access-decision emails,
+  use `waitUntil`. The queue is the platform's `jobs` member (below): producers enqueue through
+  `platformOf(c).jobs` or a job's `ctx.platform.jobs`, and the Worker's `queue` entry is
+  `queueHandler(host)` (`src/platform/cloudflare/queue.ts`), which hands kit-core's
+  `processJobsBatch` a neutral `JobBatch` and the batch's platform. Queued today: `tenant.purge`, invitation and access-decision emails,
   `document.index`/`document.convert`/`document.reembed`, `chat.compact`. The magic link stays
   inline. A message that fails all its `max_retries` lands in the dead-letter queue
   (`<app>-jobs-dlq`, `-staging` on staging; no consumer bound, inspected from the dashboard) rather
@@ -855,8 +858,9 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   maps its bindings to one per invocation (`host.platform(env, config)` →
   `cloudflarePlatform`, `src/platform/cloudflare/`). A request reads `platformOf(c)` (set by
   `platformMiddleware`, right after `configMiddleware`); a queue batch gets one from the host that
-  `worker.ts` hands `queue` (`JobContext.platform`); the Workflow class builds one per `run()`.
-  Realtime is the first member on it: a `Realtime` is `{ defer, hub }`, `hub` being
+  `worker.ts` hands `queueHandler` (`JobContext.platform`, required); the Workflow class builds one
+  per `run()`. `jobs` is the binding itself (`JobsQueue`, `null` without `JOBS_QUEUE`, and every
+  `enqueueJob` then throws `JobsQueueNotConfiguredError` as before). Realtime is a member too: a `Realtime` is `{ defer, hub }`, `hub` being
   `platform.realtime` (`null` without the `NOTIFICATIONS_HUB` binding, and then every nudge is a
   no-op), and `/ws` hands the upgrade to `hub.accept(request, member)`, which forwards a FRESH
   request carrying only the identity the route resolved. The hub class is
@@ -873,13 +877,14 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
 `activity.record` has no producer; the DO 101 upgrade is untestable under Node; nothing reads or
 replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-pool-workers smoke
-project. Only `realtime`, `rateLimiter` and `locks` are on the platform yet: jobs, storage, AI,
+project. Only `realtime`, `jobs`, `rateLimiter` and `locks` are on the platform yet: storage, AI,
 the run engine and the version id are declared there but still read from the bindings (and the
 public-site cache's kill-switch value, `services/public-site-switch.ts`, still reads
-`RATE_LIMIT_KV` itself: it is neither a limit nor a lock), and plugin contexts carry
-no `platform`, so the plugin API's realtime helpers (`createStepRealtimeFor(env)`,
-`provisionFor`) build the hub from `env` themselves; cron tasks and inbound email get no
-platform.
+`RATE_LIMIT_KV` itself: it is neither a limit nor a lock), and plugin contexts carry no
+`platform`, so the plugin API's helpers build the member from `env` themselves (the hub in
+`createStepRealtimeFor(env)` / `provisionFor`, the queue behind `ctx.enqueue` in `jobsOf(env)`);
+cron tasks and inbound email get no platform. An agent's `ctx.env.JOBS_QUEUE` (the example agents)
+is still the binding.
 
 ## 6. Email and storage
 
@@ -2171,8 +2176,8 @@ alone (provider ids are unique per response — an adapter that minted repeating
 a key conflict is detected within one attempt, not between two attempts that reached different
 code; a `ctx.once` without `inputs` is still the author's key; `callStructuredTool` and
 `ctx.chat.client` calls outside a loop are not journaled (wrap them in `once`). The run-engine seam
-covers the Workflow step only — jobs, realtime and storage are still Worker bindings, unlike
-Rocketpod's `Platform`. Operability (D44 phase 2): cancel is polled (up to 3 s late, one indexed
+covers the Workflow step only — storage is still a Worker binding, unlike Rocketpod's
+`Platform` (jobs and realtime are platform members, §5). Operability (D44 phase 2): cancel is polled (up to 3 s late, one indexed
 read per poll while an attempt runs), and a model call abandoned mid-flight may be billed by the
 provider with no `ai_usage` row; the sweeper checks 100 runs an hour, so a backlog of lost
 runs drains over several sweeps; Workflows' per-Workflow `concurrency.limit` (2026-11-10) is NOT

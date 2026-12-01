@@ -22,6 +22,7 @@ import {
 } from '@rocketflare/shared/ai/embeddings'
 import { setVisibilityRequestSchema } from '@rocketflare/shared/groups'
 import { paginationQuerySchema } from '@rocketflare/shared/pagination'
+import { platformOf } from '../middleware/platform'
 import {
   deleteDocument,
   documentFacets,
@@ -51,7 +52,7 @@ export const aiDocumentsRouter = createRouter()
 aiDocumentsRouter.post('/ingest', validate('json', ingestTextRequestSchema), async c => {
   const { db, tenantId, cfg, auth, defer, tracer } = withAuthAndDb(c)
   const body = await ingestDocumentText(
-    { db, cfg, env: c.env, tenantId, auth, defer, jobs: c.env.JOBS_QUEUE, tracer },
+    { db, cfg, env: c.env, tenantId, auth, defer, jobs: platformOf(c).jobs, tracer },
     c.req.valid('json')
   )
   // 201 with the new document, or 200 with the EXISTING one (`deduplicated: true`).
@@ -102,7 +103,7 @@ aiDocumentsRouter.post('/reembed', async c => {
     tenantId,
     auth,
     defer,
-    jobs: c.env.JOBS_QUEUE,
+    jobs: platformOf(c).jobs,
   })
   return c.json(body, 202)
 })
@@ -113,7 +114,7 @@ aiDocumentsRouter.post('/reembed', async c => {
 aiDocumentsRouter.post('/contextualize', async c => {
   const { db, tenantId, auth, defer } = withAuthAndDb(c)
   const body = await requestContextualizeBackfill(
-    { db, tenantId, auth, defer, jobs: c.env.JOBS_QUEUE },
+    { db, tenantId, auth, defer, jobs: platformOf(c).jobs },
     { path: new URL(c.req.url).pathname }
   )
   return c.json(body, 202)
@@ -171,7 +172,7 @@ aiDocumentsRouter.delete('/:id', async c => {
 aiDocumentsRouter.post('/:id/retry', async c => {
   const { db, tenantId, auth, defer } = withAuthAndDb(c)
   const body = await retryDocument(
-    { db, tenantId, auth, defer, jobs: c.env.JOBS_QUEUE },
+    { db, tenantId, auth, defer, jobs: platformOf(c).jobs },
     c.req.param('id')
   )
   return c.json(body, 202)

@@ -73,7 +73,7 @@ aiConfigRouter.post('/test', validate('json', testAiConfigRequestSchema), async 
 aiConfigRouter.post('/', validate('json', upsertAiConfigRequestSchema), async c => {
   const { db, tenantId, cfg, auth, defer, logger } = withAuthAndDb(c)
   const { config, created } = await saveAiConfig(
-    { db, cfg, env: c.env, tenantId, auth, defer, logger, jobs: c.env.JOBS_QUEUE },
+    { db, cfg, env: c.env, tenantId, auth, defer, logger, jobs: platformOf(c).jobs },
     c.req.valid('json')
   )
   return c.json(config, created ? 201 : 200)
@@ -84,7 +84,7 @@ aiConfigRouter.post('/', validate('json', upsertAiConfigRequestSchema), async c 
 aiConfigRouter.delete('/:id', async c => {
   const { db, tenantId, cfg, auth, defer, logger } = withAuthAndDb(c)
   await deleteAiConfig(
-    { db, cfg, env: c.env, tenantId, auth, defer, logger, jobs: c.env.JOBS_QUEUE },
+    { db, cfg, env: c.env, tenantId, auth, defer, logger, jobs: platformOf(c).jobs },
     c.req.param('id')
   )
   return c.body(null, 204)

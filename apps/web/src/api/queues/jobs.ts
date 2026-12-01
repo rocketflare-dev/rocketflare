@@ -1,10 +1,11 @@
 /**
- * `JOBS_QUEUE` consumer: a plain `(batch, deps)` function so tests call it with a hand-built
- * `MessageBatch` and no platform. Per message: parse the envelope (invalid → log + `ack()`, a poison
- * message must never retry), dispatch on `type` to `handlers/*`, `ack()` on success, `retry({
- * delaySeconds })` with exponential backoff on failure (the platform stops after the toml's
- * `max_retries`). Each message gets its own DB client, closed in `finally` — there is no
- * `waitUntil` in a queue consumer, everything is awaited.
+ * `JOBS_QUEUE` consumer: a plain `(batch, deps)` function over the neutral `JobBatch`
+ * (`platform/types.ts`), so tests call it with a hand-built batch and the Cloudflare entry
+ * (`platform/cloudflare/queue.ts`, `queueHandler`) adapts the platform's. Per message: parse the
+ * envelope (invalid → log + `ack()`, a poison message must never retry), dispatch on `type` to
+ * `handlers/*`, `ack()` on success, `retry({ delaySeconds })` with exponential backoff on failure
+ * (the platform stops after the toml's `max_retries`). Each message gets its own DB client, closed
+ * in `finally` — there is no `waitUntil` in a queue consumer, everything is awaited.
  *
  * That loop is `dispatchJobMessage`, which takes the composed envelope schema and the handler
  * table as ARGUMENTS (a host slice) and reads no module-level app list; `processMessage` is this
@@ -26,7 +27,7 @@ import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
 import { type DatabaseHandle, openDatabase } from '../../db/client'
 import { documents, tenants } from '../../db/schema'
-import type { Platform } from '../../platform/types'
+import type { JobBatch, JobMessage, Platform } from '../../platform/types'
 import { serverUnits } from '../../units/server'
 import { databaseSpanStore } from '../observability/span-store'
 import type { Tracer } from '../observability/tracer'
@@ -58,11 +59,12 @@ export interface JobContext {
    */
   tracer?: Tracer
   /**
-   * The batch's platform (`src/platform/types.ts`), built by the app's host. Optional only so a
-   * hand-built context (a test, a plugin's own harness) need not supply one; absent reads as the
-   * empty platform — no hub, so a nudge is a no-op.
+   * The batch's platform (`src/platform/types.ts`), built once per batch by the app's host. A
+   * handler reaches every runtime capability through it — `platform.jobs` to enqueue follow-on
+   * work, `platform.realtime` to nudge — never through `env`. `env` stays for a plugin's handlers,
+   * which read their own bindings from it.
    */
-  platform?: Platform
+  platform: Platform
 }
 
 export type JobHandler<T extends JobType> = (
@@ -74,8 +76,8 @@ export interface JobsConsumerDeps {
   env: AppBindings
   config: AppConfig
   logger: Logger
-  /** The batch's platform; absent = the empty one (a test driving the consumer directly). */
-  platform?: Platform
+  /** The batch's platform, shared by every job of the batch. */
+  platform: Platform
   /** Override the per-message DB factory (tests). Defaults to `openDatabase({ ...config, HYPERDRIVE })`. */
   createDb?: () => DatabaseHandle
 }
@@ -190,10 +192,7 @@ async function afterDropped(db: DatabaseHandle['db'], job: JobEnvelope): Promise
     )
 }
 
-export async function processJobsBatch(
-  batch: MessageBatch<unknown>,
-  deps: JobsConsumerDeps
-): Promise<void> {
+export async function processJobsBatch(batch: JobBatch, deps: JobsConsumerDeps): Promise<void> {
   const createDb =
     deps.createDb ?? (() => openDatabase({ ...deps.config, HYPERDRIVE: deps.env.HYPERDRIVE }))
 
@@ -202,14 +201,8 @@ export async function processJobsBatch(
   }
 }
 
-/** The part of a platform queue message the dispatch touches. */
-export interface QueueMessage {
-  readonly id: string
-  readonly body: unknown
-  readonly attempts: number
-  ack(): void
-  retry(options?: { delaySeconds?: number }): void
-}
+/** The part of a platform queue message the dispatch touches: the neutral `JobMessage`. */
+export type QueueMessage = JobMessage
 
 /**
  * One handler per job type the app knows, over a context the host chooses. Typed with the kit's
@@ -289,7 +282,7 @@ export async function dispatchJobMessage<Ctx>(
 
 /** This app's host: its composed schema, its handler table, a database and a tracer per message. */
 async function processMessage(
-  message: Message<unknown>,
+  message: JobMessage,
   deps: JobsConsumerDeps,
   createDb: () => DatabaseHandle
 ): Promise<void> {
@@ -307,7 +300,7 @@ async function processMessage(
           logger,
           db: handle.db,
           tracer,
-          ...(deps.platform && { platform: deps.platform }),
+          platform: deps.platform,
         },
         async dropReason() {
           if (!(await tenantMayRun(handle.db, job))) {

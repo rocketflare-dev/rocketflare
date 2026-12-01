@@ -203,13 +203,18 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   ```ts
   const message = { id: crypto.randomUUID(), timestamp: new Date(), body, attempts: 1, ack: vi.fn(), retry: vi.fn() }
   const batch = { queue: 'rocketflare-jobs', messages: [message], ackAll: vi.fn(), retryAll: vi.fn() } as unknown as MessageBatch<unknown>
-  await processJobsBatch(batch, { env, config: loadConfig(env), logger: fakeLogger(), createDb: () => ({ db, close }) })
+  await processJobsBatch(batch, { env, config: loadConfig(env), logger: fakeLogger(), platform: testPlatform(env), createDb: () => ({ db, close }) })
   ```
 
   `createDb` lets the test hand in the shared pool with a `close` spy (assert it was called once per
   message). Assert on DB rows and `ack`/`retry` — valid → `ack`, invalid envelope → `ack` and no
   retry, handler threw → `retry({ delaySeconds: backoffSeconds(attempts) })`. The dispatcher
-  `queue(batch, env, ctx)` is tested the same way with the two queue names (`queue-dispatch.test.ts`)
+  `queueHandler(host)(batch, env, ctx)` — the Worker's own entry — is tested the same way with the
+  two queue names, and its `MessageBatch` → `JobBatch` mapping (ack, retry with the backoff, attempts,
+  `ackAll`) beside it (`queue-dispatch.test.ts`). A hand-built `JobContext` (or consumer deps) takes
+  `platform: testPlatform(env)` (`tests/mocks/bindings.ts`, the app's builder over the binding
+  fakes: its `jobs` IS `stubs(env).queue`); code written against `platform.jobs` alone can take the
+  neutral `RecordingJobsQueue` (`@testkit/unit`) instead
 - Durable Object: declare the class as `worker.ts` does (`class NotificationsHub extends
   createNotificationsHub() {}`, `@/platform/cloudflare/notifications-hub`), instantiate it with a fake `DurableObjectState`
   (`getWebSockets(tag)` over tagged fake sockets with `send` spies) and call the RPC methods; the
@@ -221,13 +226,6 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   builds over the namespace stub) when the test reads `stubs(env).hub`; code written against the
   platform takes the neutral `RecordingRealtimeHub` (`mocks/realtime-hub.ts`, also `@testkit/unit`:
   `sends`, `closes`, `accepted`) and needs no Durable Object fake (`config/platform-realtime.test.ts`)
-- Rate limits and locks: a service takes `rateLimiter` / `locks` (required, `null` = none bound).
-  Code written against them takes the neutral `MemoryRateLimiter` / `MemoryLocks`
-  (`mocks/limits.ts`, also `@testkit/unit`: `checks`, `acquired`, `released`, `holdLock(key)`); a
-  test that seeds or reads the KV entries (`op_lock:<key>`, `rl:…`) builds the app's implementation
-  over a `MemoryKV` with `testLocks(kv)` / `testRateLimiter(kv)` (`mocks/bindings.ts`). A bare
-  router that wants the limiter needs `platformMiddleware` in front of it — without it,
-  `platformOf(c)` is the empty platform and nothing is limited (`config/platform-rate-limits.test.ts`)
 - Workflow (`agent-run-workflow.test.ts`, a fake chat client through `overrideResolveChatForTests`):
   the step bodies are plain exported functions in `services/agents/runtime.ts` — `claimStep(db, env,
   logger, params, { cfg?, hub? })`, `executeRun(db, cfg, env, logger, params, { agents, round?, hub? })`,

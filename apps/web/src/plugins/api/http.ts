@@ -33,6 +33,7 @@ import type { PaginationMeta, PaginationQuery } from '@rocketflare/shared/pagina
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import { apiKeyIdOf } from '../../api/auth/api-key-session'
 import { can as canDo, guardPermission } from '../../api/middleware/permissions'
+import { platformOf } from '../../api/middleware/platform'
 import type { SetResourceGroupsInput } from '../../api/services/access'
 import type { AccessScope } from '../../api/services/access-sql'
 import { accessScopeOf } from '../../api/services/access-sql'
@@ -363,9 +364,9 @@ export function requestCtx(c: AppContext): RequestCtx {
     },
 
     defer: route.defer,
-    enqueue: (input, options) => enqueueJob(c.env.JOBS_QUEUE, input, options),
+    enqueue: (input, options) => enqueueJob(platformOf(c).jobs, input, options),
     enqueueMany: async (inputs, options) => {
-      await enqueueJobs(c.env.JOBS_QUEUE, inputs, options)
+      await enqueueJobs(platformOf(c).jobs, inputs, options)
     },
     nudge: (entity, id) => nudgeEntity(route.realtime, route.tenantId, entity, id),
     storage: () => filesStorage(c.env),

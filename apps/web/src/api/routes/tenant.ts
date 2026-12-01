@@ -42,7 +42,7 @@ tenantRouter.delete('/', validate('json', deleteTenantRequestSchema), async c =>
     tenantId,
     auth,
     realtime,
-    jobs: c.env.JOBS_QUEUE,
+    jobs: platformOf(c).jobs,
     locks: platformOf(c).locks,
   }
   await deleteCurrentTenant(deps, c.req.valid('json').confirm)

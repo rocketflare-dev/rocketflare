@@ -33,6 +33,7 @@ import { enqueueJob, enqueueJobs } from '../../api/services/jobs'
 import type { StorageService } from '../../api/services/storage'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
 import { appAgents } from './app-agents'
+import { jobsOf } from './jobs-queue'
 import { createStepRealtimeFor } from './realtime-step'
 import { filesStorage } from './storage'
 import type { PluginContext } from './types'
@@ -56,7 +57,7 @@ export function eventEmitter({ db, env, logger }: PluginContext): Emit {
   return (event, input) =>
     emitEvent(
       db,
-      env,
+      jobsOf(env),
       {
         name: event,
         tenantId: input.tenantId,
@@ -120,9 +121,9 @@ export function eventCtx(ctx: EventContext): EventCtx {
   return {
     ...base,
     tenantId,
-    enqueue: (input, options) => enqueueJob(ctx.env.JOBS_QUEUE, input, options),
+    enqueue: (input, options) => enqueueJob(ctx.platform.jobs, input, options),
     enqueueMany: async (inputs, options) => {
-      await enqueueJobs(ctx.env.JOBS_QUEUE, inputs, options)
+      await enqueueJobs(ctx.platform.jobs, inputs, options)
     },
     nudge: async (entity, id) => {
       await createStepRealtimeFor(ctx.env).nudgeEntity(tenantId, entity, id)

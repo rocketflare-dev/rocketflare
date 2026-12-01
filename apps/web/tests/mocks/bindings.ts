@@ -11,9 +11,11 @@
  */
 import { deterministicEmbedding } from '@/api/services/ai/deterministic-embedding'
 import type { AppBindings } from '@/api/types'
+import { loadConfig } from '@/config'
+import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
-import type { Locks, RateLimiter, RealtimeHub } from '@/platform/types'
+import type { Locks, Platform, RateLimiter, RealtimeHub } from '@/platform/types'
 
 // ---- KV -----------------------------------------------------------------------------------
 
@@ -615,6 +617,16 @@ export function createTestEnv(overrides: Partial<TestEnv> = {}): TestEnv {
  */
 export function testHub(env: TestEnv): RealtimeHub | null {
   return cloudflareRealtime(env)
+}
+
+/**
+ * The platform the app builds over this env (`host.platform`): what a test hands a hand-built
+ * `JobContext` or the jobs consumer. Its `jobs` IS `stubs(env).queue` (`null` without
+ * `JOBS_QUEUE`), its `realtime` sends to `stubs(env).hub`, its `rateLimiter` and `locks` write
+ * `stubs(env).kv` (`null` without `RATE_LIMIT_KV`).
+ */
+export function testPlatform(env: TestEnv): Platform {
+  return cloudflarePlatform(env, loadConfig(env))
 }
 
 /**

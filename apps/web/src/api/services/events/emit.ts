@@ -8,7 +8,8 @@
  * - An unknown name is a 400 `event_unknown`; a payload the declaration refuses is a 400
  *   `validation_failed` whose details are zod's issues (paths and messages — zod 4 copies no input
  *   value into an issue). The payload itself is never logged.
- * - A missing `JOBS_QUEUE` throws BEFORE the insert, so no event is recorded that nothing delivers.
+ * - A missing queue (`platform.jobs`) throws BEFORE the insert, so no event is recorded that
+ *   nothing delivers.
  * - With an `idempotencyKey`, the partial unique index answers a second emit with the first row
  *   (`deduplicated`). A first emit that recorded and then failed to queue left `dispatched_at`
  *   NULL; the retry with the same key queues it then. Delivery is at least once either way, which
@@ -36,7 +37,8 @@ export interface EmitEventInput {
 
 export async function emitEvent(
   db: Database,
-  env: { JOBS_QUEUE?: JobsQueue | Queue | null },
+  /** The context's `platform.jobs`; absent → `JobsQueueNotConfiguredError`, before the insert. */
+  jobs: JobsQueue | null | undefined,
   input: EmitEventInput,
   logger?: Pick<Logger, 'info'>
 ): Promise<EmittedEvent> {
@@ -48,7 +50,7 @@ export async function emitEvent(
   }
   const parsed = definition.schema.safeParse(input.payload)
   if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid event payload')
-  const queue = requireJobsQueue(env.JOBS_QUEUE as JobsQueue | null | undefined)
+  const queue = requireJobsQueue(jobs)
 
   const values = {
     tenantId: input.tenantId,
@@ -81,19 +83,19 @@ export async function emitEvent(
   // plugin reaches this module through `@/plugins/api` — a static import would close the cycle.
   const { subscribersFor } = await import('./subscribers')
   const subscribers = subscribersFor(definition.name)
-  const jobs: JobInput[] = subscribers.map(s => ({
+  const deliveries: JobInput[] = subscribers.map(s => ({
     type: 'event.deliver',
     payload: { tenantId: input.tenantId, eventId: row.id, subscriber: s.id },
   }))
-  if (jobs.length > 0) await enqueueJobs(queue, jobs)
+  if (deliveries.length > 0) await enqueueJobs(queue, deliveries)
   await db
     .update(pluginEvents)
     .set({ dispatchedAt: new Date() })
     .where(and(eq(pluginEvents.id, row.id), eq(pluginEvents.tenantId, input.tenantId)))
   // Names and counts only: the payload is never a log line.
   logger?.info(
-    { event: definition.name, eventId: row.id, deliveries: jobs.length, deduplicated },
+    { event: definition.name, eventId: row.id, deliveries: deliveries.length, deduplicated },
     'event: emitted'
   )
-  return { eventId: row.id, deduplicated, deliveries: jobs.length }
+  return { eventId: row.id, deduplicated, deliveries: deliveries.length }
 }

@@ -25,6 +25,7 @@ import type { StorageService } from '../../api/services/storage'
 import { iterateTenants } from '../../api/services/tenant-tasks'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
 import { type Emit, eventEmitter } from './emit'
+import { jobsOf } from './jobs-queue'
 import { createStepRealtimeFor } from './realtime-step'
 import { filesStorage } from './storage'
 import type { PluginContext } from './types'
@@ -113,9 +114,9 @@ export interface CronCtx extends PluginContext, BackgroundMethods {
 export function backgroundMethods(ctx: PluginContext): BackgroundMethods {
   const { db, config, env } = ctx
   return {
-    enqueue: (input, options) => enqueueJob(env.JOBS_QUEUE, input, options),
+    enqueue: (input, options) => enqueueJob(jobsOf(env), input, options),
     enqueueMany: async (inputs, options) => {
-      await enqueueJobs(env.JOBS_QUEUE, inputs, options)
+      await enqueueJobs(jobsOf(env), inputs, options)
     },
     nudge: async (tenantId, entity, id) => {
       await createStepRealtimeFor(env).nudgeEntity(tenantId, entity, id)

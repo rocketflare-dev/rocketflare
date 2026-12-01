@@ -26,6 +26,7 @@ import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { type ConversationRow, conversations, type MessageRow, messages } from '../../db/schema'
 import { guardPermission } from '../middleware/permissions'
+import { platformOf } from '../middleware/platform'
 import { recordActivity } from '../services/activity'
 import { pendingCompaction, selectHistoryWindow } from '../services/ai/chat-history'
 import { buildConversationStats } from '../services/ai/chat-stats'
@@ -214,7 +215,7 @@ chatRouter.post('/conversations/:id/compact', async c => {
       'nothing_to_compact'
     )
   }
-  await enqueueJob(c.env.JOBS_QUEUE, {
+  await enqueueJob(platformOf(c).jobs, {
     type: 'chat.compact',
     payload: { tenantId, conversationId: row.id, force: true },
   })

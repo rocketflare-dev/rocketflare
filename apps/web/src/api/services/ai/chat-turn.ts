@@ -46,6 +46,7 @@ import { stream } from 'hono/streaming'
 import type { Database } from '../../../db/client'
 import type { ConversationRow, MessageRow } from '../../../db/schema'
 import { conversations, messages } from '../../../db/schema'
+import { platformOf } from '../../middleware/platform'
 import { traceChatClient, withAgentTrace } from '../../observability/tracing'
 import type { AppContext } from '../../types'
 import { ConflictError, isUniqueViolation } from '../../utils/core/errors'
@@ -359,7 +360,7 @@ export async function prepareChatTurn(
     // material is worth a model call, so enqueuing on every long turn is cheap and idempotent.
     if (pendingCompaction(dropped, conversation.summarisedThroughId).length > 0) {
       defer(() =>
-        enqueueJob(c.env.JOBS_QUEUE, {
+        enqueueJob(platformOf(c).jobs, {
           type: 'chat.compact',
           payload: { tenantId, conversationId: conversation.id },
         })

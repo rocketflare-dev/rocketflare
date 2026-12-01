@@ -27,6 +27,7 @@ import { users } from '../../../db/schema'
 import type { PluginUploadTarget } from '../../../plugins/api/uploads'
 import { serverUnits } from '../../../units/server'
 import { guardPermission } from '../../middleware/permissions'
+import { platformOf } from '../../middleware/platform'
 import type { AppContext } from '../../types'
 import { ApiError, ServiceUnavailableError, ValidationError } from '../../utils/core/errors'
 import { withAuthAndDb } from '../../utils/routes/route-helpers'
@@ -237,7 +238,7 @@ const documentsTarget: UploadTarget = {
           visibility: state.visibility,
           groupIds: state.groupIds,
         },
-        { jobs: c.env.JOBS_QUEUE, storage: upload.storage, tracer }
+        { jobs: platformOf(c).jobs, storage: upload.storage, tracer }
       )
     } catch (err) {
       if (err instanceof ConversionNotConfiguredError) throw conversionNotConfigured()

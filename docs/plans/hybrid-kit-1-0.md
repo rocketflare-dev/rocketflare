@@ -1,6 +1,8 @@
 # Rocketflare 1.0: copied examples assembled from sealed building blocks
 
-Status: **proposal, for consideration.** Nothing here is built. Written 2026-12-01 against `main`
+Status: **in progress.** Phase A is under way on the local branch `kit/1.0-phase-a`; §22 says
+what is built and what is next. The rest of this paragraph is the plan's history.
+Written 2026-12-01 against `main`
 at `636d5d4e` (0.51.2), after a round of upgrades across real copies and a design interview that
 settled eleven decisions. Revised the same day after an outside review
 (`hybrid-kit-1-0-review.md`), which added four decisions and several corrections (§17). Revised
@@ -946,3 +948,68 @@ plugin out of an app for reuse is *export*.
     file, and no source file references it (§8.3).
 13. ~~Which of ai, knowledge and budgets merge?~~ Answered: knowledge is part of `kit-ai` (§6).
     Budgets still needs its neutral engine.
+
+## 22. Progress
+
+Updated 2026-12-01. This section is the handover: read it first when picking the work up.
+
+**Where the work is.** One local branch, `kit/1.0-phase-a`, in the worktree `~/work/rf-phase-a`,
+cut from `origin/main` after the boundary lint merged (#296). Nothing on it is pushed. Each slice
+is built by a sub-agent on its own local branch cut from the integration branch, gated locally
+with `pnpm gate`, and merged in one at a time; the gate is re-run on the integration branch after
+each merge. No per-slice pull requests.
+
+**The two measures.** `pnpm kit:boundaries` holds two baselines that may only shrink: imports that
+cross a future package boundary (645 when first measured, 374 now) and reads of a binding off an
+env object in kit code (53 when first measured, 37 now).
+
+### Done on the integration branch
+
+| Step (§18) | What |
+|---|---|
+| Spikes | Both passed (§18). |
+| 2 | The boundary lint, twelve packages, the binding-read ratchet. |
+| 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
+| 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
+| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S10 (agents registry split). |
+| 10 | The Launch contract removed. |
+| Fixes found on the way | Domain UI Tailwind and hot reload (#295, on `main`); the db-roles deadlock; the suspended-tenant session wedge; logout of a blocked user; base test time limits raised to 20 s. |
+
+### In flight
+
+| Slice | Local branch |
+|---|---|
+| S5, rate limits and locks | `kit/s5-platform-rate-limits` |
+
+### Next, in order
+
+1. Step 5: S4 storage and uploads, S6 AI, S7 run engine and Workflow factory, S8 remaining entry
+   points and database opening; then S9a–d units dispatch, S11 the ai/agents boundary, S12 the
+   plugin facade, S13 the schema barrel, S14 the `ai_usage` foreign key, S15 testkit and tools,
+   S16 cleanup. S3–S8 share `host.ts` and `platform/types.ts`: at most two at a time, on disjoint
+   call sites.
+2. Step 3, the rest: the remaining AI routes (`ai-agent-models`, `ai-prompts`, `ai-usage`,
+   `knowledge`, `evals`, `feedback`, `traces`, `chat`), `budget-overrides`, the two MCP settings
+   routes, and thin pages (§8.2), which have not started.
+3. Steps 6 to 9 and 11 (§18): database typing and runtime names, UI assembly and the CSS split,
+   the ledger, the guidance split, plugin preparation. Step 1, the decision record, is not written.
+
+### Working rules learned
+
+- A platform slice must do a real local run under plain Node (`pnpm seed`) and under wrangler dev:
+  vitest aliases `cloudflare:workers`, so an import mistake passes every test.
+- A refactor of access-control code proves its new tests with mutations and reports the table.
+- Import a type by name; never derive it with `Parameters<typeof fn>` to keep it out of the lint.
+- Two slices that change the same functions conflict. The later one goes back to its author to
+  merge the integration branch in and re-run the gate.
+
+### Open
+
+- The integration branch has not been through the "Gate on a renamed copy" or "CI plugins" jobs,
+  which run only in CI. Pushing it with one draft pull request would run them; not yet agreed.
+- No plugin from either plugin repository has been installed and compiled against the branch.
+- Gaps recorded and left: the domain-grant audit writer is passed in by the route (goes with S9);
+  the rate limit on `POST /api/ai/config/test` is route middleware (S5 may close it); a support
+  admin can enter a suspended tenant; a plain member cannot leave an organisation; an admin can
+  revoke but not resend a pending owner invitation; revoking a revoked key re-stamps it.
+
