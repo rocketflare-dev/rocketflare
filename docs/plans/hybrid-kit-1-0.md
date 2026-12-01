@@ -792,6 +792,7 @@ line. None waits for the packages.
 | 24 | Contexts inside `kit-ai` | Named groups in the boundary lint (inference, knowledge, conversation, spend), not more packages | Re-cutting into five packages: reverses decision 20. |
 | 25 | The composition file | `src/kit.ts`, exporting `kit` | `host.ts`, its first name: collides with the declared plugin entry `@/host/<id>/*`. |
 | 26 | Extension points before 1.0 | Four, from the busiest copy (§18, spike 4): narrowing a built-in role, extensible tenant roles, a run-settled hook, a run subject | All seven rows: role-aware feature evaluation and a feature gate on a unit's agents wait until after 1.0. None: the busiest copy would carry standing patches on `kit-core` and `kit-agents`. |
+| 27 | Roles | The role matrix is app data, passed in `src/kit.ts` and compiled by the one function that builds every ability; narrowing replaces a cell; CASL conditions are allowed; a plugin grants only on its own subjects and never changes a built-in role; a role the app changed is denied a permission a later release adds until the app reviews it (design: `hybrid-kit-1-0-roles.md`) | Units subtracting with `cannot`: measured not to work in CASL (`manage` still passes, and a later `can` undoes it). Per-tenant roles edited at run time: after 1.0. A recorded patch on `kit-core`: what the design exists to avoid. |
 
 ## 18. Getting there
 
@@ -967,6 +968,21 @@ Ordinary PRs through the ordinary gate, released as 0.52 onward, with feature wo
 9. The guidance split (§13).
 10. Remove the Launch contract (see Launch, below).
 11. Plugin preparation in both plugin repositories, on their current majors (see below).
+12. Roles as app data (decision 27; design and slices in `hybrid-kit-1-0-roles.md`). Not started,
+    and not next: it goes **after step 5 is complete and the guards are widened, and before the
+    ledger (step 8)**, because it changes the signatures the ledger will freeze (a check that
+    takes the row) and the contracts that type a role. Built in this order: the matrix as data;
+    conditions for the subjects a chat-only member needs; extensible roles; the conformance suite
+    and testkit actors; then the remaining hard-coded rules, which are the riskiest and may slip
+    past 1.0. Two requirements beyond the design:
+    - **A check cannot be made without the row** for a subject that declares conditions. A rule
+      with a condition answers yes when checked without the row, so one forgotten argument
+      would quietly widen a role the app narrowed. The kit's check function must not accept
+      such a call: a compile error, not a review comment. This lands before the first
+      condition does.
+    - What stays fixed whatever the matrix says: owner control of the tenant, its members and
+      invitations; the last-owner guard; global admin; tenant isolation. Support can only be
+      narrowed. A startup check fails closed with a named error.
 
 Existing copies take none of this. They stay on a `0.51` maintenance branch that receives security
 and serious fixes only.
@@ -1214,15 +1230,14 @@ env object in kit code (53 when first measured, 11 now).
 |---|---|
 | A run-settled hook and a run subject (decision 26) | `kit/run-hook-subject` |
 | The kit bugs from spike 4, reproduced then fixed | `kit/bugs-from-inventory` |
-| Design: narrowing a built-in role, extensible roles (decision 26) | `kit/roles-design` |
 
 ### Next, in order
 
 0. From the second review: the composition file is `src/kit.ts` (decision 25; it was `host.ts`,
    and the step 5 as-built notes still use that name). Spikes 3 and 4 are done (§18): spike 3 puts "widen every guard to `packages/kit-*`" first in steps 6 to 8.
    Decision 26 takes four extension points into 1.0: the run-settled hook and the run subject
-   are being built; narrowing a built-in role and extensible roles get a design first
-   (`hybrid-kit-1-0-roles.md`), because they change the permission model.
+   are being built; narrowing a built-in role and extensible roles are designed and agreed
+   (decision 27) and are Phase A step 12, to be built at its place in the order, not now.
    For spike 4: its seams table is new scope to agree, and its kit bugs go to the 0.51
    line. The context groups inside `kit-ai` (decision 24) are in the lint: spend, inference,
    knowledge, conversation, with a third baseline of 5 imports that go the wrong way. The four
