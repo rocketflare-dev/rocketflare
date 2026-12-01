@@ -29,9 +29,9 @@ import type {
   UpdateFeatureFlagRequest,
 } from '@rocketflare/shared/kit/features'
 import { and, eq, sql } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { featureFlags, tenantFeatureOverrides, tenants } from '../../db/schema/pkg/core'
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import { deploymentFeatures, resolveFeatures } from '../../permissions/features'
 import type { CoreUnit } from '../units'
 
@@ -51,7 +51,7 @@ export function availableInEnvironment(
  * because evaluation iterates the registry, not the rows.
  */
 export async function listFeatureFlagRows(
-  db: Database,
+  db: KitDatabase,
   tenantId: string | null
 ): Promise<FeatureFlagEvaluationBase[]> {
   const rows = await db
@@ -82,8 +82,8 @@ export async function listFeatureFlagRows(
  * behalf of the organisation rather than of any one member.
  */
 export async function tenantFeatures(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
   tenantId: string
@@ -105,8 +105,8 @@ export async function tenantFeatures(
  * `deploymentFeatures` counts here as it does on every request.
  */
 export async function newTenantFeatures(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
   tenantId: string
@@ -117,8 +117,8 @@ export async function newTenantFeatures(
 
 /** The admin list: every registry entry, its saved state (if any) and its override count. */
 export async function listFeatureFlags(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>
 ): Promise<FeatureFlag[]> {
@@ -161,8 +161,8 @@ export async function listFeatureFlags(
  * registry default until somebody moves it — so this is an insert with an update on conflict.
  */
 export async function updateFeatureFlag(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
   key: FeatureName,
@@ -190,7 +190,7 @@ export async function updateFeatureFlag(
 
 /** Every override on one flag, across tenants — the admin detail page's table. */
 export async function listFlagOverrides(
-  db: Database,
+  db: KitDatabase,
   key: FeatureName
 ): Promise<TenantFeatureOverride[]> {
   const rows = await db
@@ -214,7 +214,7 @@ export async function listFlagOverrides(
  * a perfectly ordinary thing to want (ship it dark, then let one design partner in).
  */
 export async function setTenantOverride(
-  db: Database,
+  db: KitDatabase,
   contracts: KitContractsSlice<'features'>,
   key: FeatureName,
   tenantId: string,
@@ -241,7 +241,7 @@ export async function setTenantOverride(
 
 /** Remove an override, so this tenant follows the platform state again. */
 export async function clearTenantOverride(
-  db: Database,
+  db: KitDatabase,
   key: FeatureName,
   tenantId: string
 ): Promise<void> {

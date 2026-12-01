@@ -5,7 +5,7 @@
  * base64 32-byte value or any ≥32-char string (SHA-256-derived), so `openssl rand -hex 32` works.
  * Web Crypto only.
  */
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import { ServiceUnavailableError } from '../utils/core/errors'
 
 const IV_LENGTH = 12
@@ -62,7 +62,7 @@ export async function decrypt(encrypted: string, key: string): Promise<string> {
 }
 
 /** The configured key, or a 503 `oauth_encryption_key_missing` — checked at USE time. */
-export function requireEncryptionKey(cfg: AppConfig): string {
+export function requireEncryptionKey(cfg: CoreConfig): string {
   if (!cfg.OAUTH_ENCRYPTION_KEY) {
     throw new ServiceUnavailableError(
       'OAUTH_ENCRYPTION_KEY is not configured; OAuth login is unavailable',
@@ -73,12 +73,12 @@ export function requireEncryptionKey(cfg: AppConfig): string {
 }
 
 /** Null-safe wrappers used by the provider link writes. */
-export async function encryptToken(cfg: AppConfig, token: string | null | undefined) {
+export async function encryptToken(cfg: CoreConfig, token: string | null | undefined) {
   if (token === null || token === undefined) return null
   return encrypt(token, requireEncryptionKey(cfg))
 }
 
-export async function decryptToken(cfg: AppConfig, encrypted: string | null | undefined) {
+export async function decryptToken(cfg: CoreConfig, encrypted: string | null | undefined) {
   if (encrypted === null || encrypted === undefined) return null
   return decrypt(encrypted, requireEncryptionKey(cfg))
 }

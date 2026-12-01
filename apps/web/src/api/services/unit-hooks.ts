@@ -5,24 +5,26 @@
  * the packages above it (the agents' runs, the MCP server's connections) without importing them:
  * the unit that owns the work declares it, and the service calls the units it is given.
  */
-import type { Database } from '../../db/client'
+
+import type { KitDatabase } from '../../db/client'
+import { asAppDatabase } from '../../db/client'
 import type { CoreUnit, MembershipEnded, TenantSuspendedContext } from '../units'
 
 /** After the status write of a suspension, before its activity row and status hooks. */
 export async function runTenantSuspendedHooks(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   units: readonly CoreUnit[],
   ctx: TenantSuspendedContext
 ): Promise<void> {
-  for (const unit of units) await unit.hooks?.onTenantSuspended?.(db, tenantId, ctx)
+  for (const unit of units) await unit.hooks?.onTenantSuspended?.(asAppDatabase(db), tenantId, ctx)
 }
 
 /** Inside the transaction that removed a membership or set a block: a throw rolls it back. */
 export async function runMembershipEndedHooks(
-  tx: Database,
+  tx: KitDatabase,
   units: readonly CoreUnit[],
   event: MembershipEnded
 ): Promise<void> {
-  for (const unit of units) await unit.hooks?.onMembershipEnded?.(tx, event)
+  for (const unit of units) await unit.hooks?.onMembershipEnded?.(asAppDatabase(tx), event)
 }

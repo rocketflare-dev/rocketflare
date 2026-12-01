@@ -359,6 +359,8 @@
     "scripts/kit-thin-pages-baseline.txt",
     "scripts/lib/kit-thin-pages.mjs",
     "scripts/lib/kit-thin-pages.d.mts",
+    "scripts/lib/kit-wide-params.mjs",
+    "scripts/lib/kit-wide-params.d.mts",
     "scripts/changelog-nudge.mjs",
     "scripts/release-site-nudge.mjs",
     "scripts/lib/nudge-lib.mjs",

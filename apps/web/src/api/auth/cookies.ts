@@ -19,7 +19,7 @@
  */
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import type { CookieOptions } from 'hono/utils/cookie'
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import type { AppContext } from '../types'
 
 /** The login cookie. `middleware/csrf.ts` re-exports this so the CSRF check names the same cookie. */
@@ -42,8 +42,8 @@ export interface CookieJar {
 const HOST_PREFIX = '__Host-'
 
 /** What decides a cookie's name: the environment, the app's URL and `DEV_COOKIE_SCOPE`. */
-export type CookieScopeConfig = Pick<AppConfig, 'APP_ENV' | 'APP_URL'> &
-  Partial<Pick<AppConfig, 'DEV_COOKIE_SCOPE'>>
+export type CookieScopeConfig = Pick<CoreConfig, 'APP_ENV' | 'APP_URL'> &
+  Partial<Pick<CoreConfig, 'DEV_COOKIE_SCOPE'>>
 
 /**
  * The port a local http development app's cookies are named for, or `null` when the cookies keep

@@ -31,9 +31,9 @@ import type {
   Tenant as TenantDto,
   UpdateTenantRequest,
 } from '@rocketflare/shared/tenants'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
+import type { CoreConfig } from '../../kit-config/core'
 import { isIdpManaged } from '../../kit-config/core'
-import type { AppConfig } from '../../kit-config/registry'
 import type { Locks } from '../../platform/types'
 import { assertAccountSession, isApiKeySession } from '../auth/api-key-session'
 import { updateSelectedTenant } from '../auth/sessions'
@@ -68,7 +68,7 @@ type TenantActor = Pick<
 
 /** Who acts on which tenant. `tenantId` is the auth context's, never the request's. */
 export interface TenantAdminScope {
-  db: Database
+  db: KitDatabase
   tenantId: string
   auth: TenantActor
 }
@@ -101,7 +101,7 @@ export async function getCurrentTenant(scope: TenantAdminScope): Promise<TenantD
  * row with the patch as its metadata.
  */
 export async function updateCurrentTenant(
-  deps: TenantWriteDeps & { cfg: AppConfig; realtime: Realtime },
+  deps: TenantWriteDeps & { cfg: CoreConfig; realtime: Realtime },
   patch: UpdateTenantRequest
 ): Promise<TenantDto> {
   const { db, cfg, tenantId, auth, defer, realtime } = deps
@@ -144,7 +144,7 @@ export interface TenantDeleteEffects {
  * caller's check — {@link deleteCurrentTenant} for an owner, the admin console for a global admin.
  */
 export async function deleteTenantConfirmed(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   confirm: string,
   effects: TenantDeleteEffects
@@ -167,7 +167,7 @@ export async function deleteTenantConfirmed(
  * then {@link deleteTenantConfirmed}.
  */
 export async function deleteCurrentTenant(
-  deps: TenantAdminScope & TenantDeleteEffects & { cfg: Pick<AppConfig, 'TENANCY_MODE'> },
+  deps: TenantAdminScope & TenantDeleteEffects & { cfg: Pick<CoreConfig, 'TENANCY_MODE'> },
   confirm: string
 ): Promise<void> {
   const { db, cfg, tenantId, auth } = deps
@@ -208,7 +208,7 @@ export async function updateCurrentTenantSettings(
  * key acts only within its own organisation, so it is shown only that one.
  */
 export async function listMyTenants(scope: {
-  db: Database
+  db: KitDatabase
   auth: Pick<AuthContext, 'session' | 'tenantId'> & { user: { id: string } }
 }): Promise<{ items: TenantSummary[]; total: number }> {
   const { db, auth } = scope
@@ -225,8 +225,8 @@ export async function listMyTenants(scope: {
  */
 export async function createTenantAs(
   deps: {
-    db: Database
-    cfg: AppConfig
+    db: KitDatabase
+    cfg: CoreConfig
     auth: Pick<AuthContext, 'session' | 'isGlobalAdmin' | 'tenantId' | 'accessRequestStatus'> & {
       user: { id: string }
     }

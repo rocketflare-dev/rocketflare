@@ -24,7 +24,8 @@
  */
 import type { Hono, MiddlewareHandler, ExecutionContext as RequestExecution } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
+import { asAppConfig } from '../../kit-config/registry'
 import { readPublicSiteSwitch } from '../services/public-site-switch'
 import type { AppContext, AppEnv, AppVariables } from '../types'
 import { createRouter } from '../utils/routes/router'
@@ -97,12 +98,12 @@ function dispatcherFor(router: Hono<AppEnv>, unitId: string): Hono<AppEnv> {
   return dispatcher
 }
 
-function appHostOf(config: AppConfig): string {
+function appHostOf(config: CoreConfig): string {
   return new URL(config.APP_URL).hostname
 }
 
 /** Evaluate every plugin's claim once per config, so a bad one is logged once per isolate. */
-function resolveClaims(sites: readonly Site[], c: AppContext, config: AppConfig): SiteClaims {
+function resolveClaims(sites: readonly Site[], c: AppContext, config: CoreConfig): SiteClaims {
   const logger = c.get('logger')
   const appHost = appHostOf(config)
   const hosts = new Map<string, Site>()
@@ -110,7 +111,7 @@ function resolveClaims(sites: readonly Site[], c: AppContext, config: AppConfig)
   for (const site of sites) {
     let claimed: readonly string[] | null
     try {
-      claimed = site.declaration.hosts(config)
+      claimed = site.declaration.hosts(asAppConfig(config))
     } catch (err) {
       logger.error({ err, plugin: site.id }, 'public site hosts() threw; plugin is dormant')
       claimed = null
@@ -135,11 +136,11 @@ function declaredCsp(
   site: Site,
   c: AppContext,
   host: string,
-  config: AppConfig,
+  config: CoreConfig,
   pathname: string
 ): PublicSiteCsp {
   try {
-    return site.declaration.csp?.(host, config, pathname) ?? {}
+    return site.declaration.csp?.(host, asAppConfig(config), pathname) ?? {}
   } catch (err) {
     c.get('logger').error({ err, plugin: site.id, host }, 'public site csp() threw')
     return {}
@@ -305,7 +306,7 @@ interface GenerationMemo {
 }
 
 /** Per isolate, per config (one per environment), per site. */
-const generationMemos = new WeakMap<AppConfig, Map<string, GenerationMemo>>()
+const generationMemos = new WeakMap<CoreConfig, Map<string, GenerationMemo>>()
 
 /**
  * One boot per `wrangler dev` reload: locally, a code change must show without a publish. Made on
@@ -314,7 +315,7 @@ const generationMemos = new WeakMap<AppConfig, Map<string, GenerationMemo>>()
 let devBootId: string | undefined
 
 /** The deployment's id: new on every deploy, so a page stored by older code is never served. */
-function deploymentOf(config: AppConfig): string {
+function deploymentOf(config: CoreConfig): string {
   if (config.APP_ENV === 'development') {
     devBootId ??= crypto.randomUUID()
     return devBootId
@@ -325,7 +326,7 @@ function deploymentOf(config: AppConfig): string {
 async function readGeneration(
   c: AppContext,
   site: Site,
-  config: AppConfig
+  config: CoreConfig
 ): Promise<string | null> {
   const cache = site.declaration.cache
   if (!cache) return null
@@ -333,7 +334,7 @@ async function readGeneration(
     // The kill switch's value rides in the key, so a page stored before the unit was switched off
     // (or on) for any organisation is never served after it (`services/public-site-switch.ts`).
     const [generation, switched] = await Promise.all([
-      cache.generation(c.env, config),
+      cache.generation(c.env, asAppConfig(config)),
       readPublicSiteSwitch(platformOf(c).publicSiteSwitches, site.id),
     ])
     if (generation === null) return null
@@ -344,10 +345,11 @@ async function readGeneration(
   }
 }
 
-async function generationOf(c: AppContext, site: Site, config: AppConfig): Promise<string | null> {
+async function generationOf(c: AppContext, site: Site, config: CoreConfig): Promise<string | null> {
   const declared = site.declaration.cache?.generationMaxAgeSeconds
   const maxAgeMs =
-    1000 * Math.max(0, (typeof declared === 'function' ? declared(config) : declared) ?? 0)
+    1000 *
+    Math.max(0, (typeof declared === 'function' ? declared(asAppConfig(config)) : declared) ?? 0)
   if (maxAgeMs === 0) return readGeneration(c, site, config)
 
   let memos = generationMemos.get(config)
@@ -378,7 +380,7 @@ async function answerPage(
   site: Site,
   host: string,
   url: URL,
-  config: AppConfig
+  config: CoreConfig
 ): Promise<Response> {
   const declaration = site.declaration
   const head = c.req.method === 'HEAD'
@@ -445,7 +447,7 @@ export function publicSitesMiddleware(
   if (sites.length === 0) return (_c, next) => next()
 
   // `loadConfig` caches per env, so this is once per isolate rather than once per request.
-  const claimsByConfig = new WeakMap<AppConfig, SiteClaims>()
+  const claimsByConfig = new WeakMap<CoreConfig, SiteClaims>()
 
   return async (c, next) => {
     const config = c.get('config')

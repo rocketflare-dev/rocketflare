@@ -14,7 +14,7 @@
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { createMiddleware } from 'hono/factory'
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import { cookieJar, readSessionToken, SESSION_COOKIE_NAME } from '../auth/cookies'
 import type { AppContext, AppEnv } from '../types'
 import { ForbiddenError } from '../utils/core/errors'
@@ -43,7 +43,7 @@ export function isAllowedOrigin(value: string, allowed: Set<string>): boolean {
  * `csrf_failed` when it fails. What the middleware runs, and what a sign-in flow that must run it
  * without a session cookie (`api/auth/magic-link-sign-in.ts`) calls itself.
  */
-export function assertSameOrigin(cfg: AppConfig, requestUrl: string, headers: Headers): void {
+export function assertSameOrigin(cfg: CoreConfig, requestUrl: string, headers: Headers): void {
   const secFetchSite = headers.get('Sec-Fetch-Site')?.toLowerCase()
   if (secFetchSite && !SAME_SITE_FETCH_VALUES.has(secFetchSite)) {
     throw new ForbiddenError('Cross-site request blocked', ERROR_CODES.csrf)

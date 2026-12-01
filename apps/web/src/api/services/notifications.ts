@@ -16,7 +16,7 @@ import type {
   NotificationListQuery,
 } from '@rocketflare/shared/notifications'
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { type Notification, notifications } from '../../db/schema/notifications'
 import type { AuthContext } from '../types'
 import { assertCan } from '../utils/core/ability'
@@ -32,7 +32,11 @@ export interface NotifyInput {
   data?: NotificationData
 }
 
-export async function notify(db: Database, input: NotifyInput, realtime?: Realtime): Promise<void> {
+export async function notify(
+  db: KitDatabase,
+  input: NotifyInput,
+  realtime?: Realtime
+): Promise<void> {
   const [row] = await db
     .insert(notifications)
     .values({
@@ -57,7 +61,7 @@ export async function notify(db: Database, input: NotifyInput, realtime?: Realti
 
 /** Same notification to several users (e.g. every owner/admin of a tenant). */
 export async function notifyMany(
-  db: Database,
+  db: KitDatabase,
   userIds: string[],
   input: Omit<NotifyInput, 'userId'>,
   realtime?: Realtime
@@ -88,7 +92,7 @@ export async function notifyMany(
  * `realtime`, each affected user's bell is nudged to re-count.
  */
 export async function markNotificationsReadByData(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   type: string,
   key: string,
@@ -123,7 +127,7 @@ export async function markNotificationsReadByData(
 
 /** Whose inbox, in which tenant: both from the auth context, never the request. */
 export interface InboxScope {
-  db: Database
+  db: KitDatabase
   tenantId: string
   /** Only its `ability` (asserted) and `user.id` (the owner predicate) are read. */
   auth: Pick<AuthContext, 'ability'> & { user: { id: string } }

@@ -10,7 +10,7 @@
  * the scope.
  */
 import { sql } from 'drizzle-orm'
-import type { Database } from './client'
+import type { KitDatabase } from './client'
 
 export type TenantScopeMode = 'off' | 'enforce'
 
@@ -50,11 +50,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * interpolated; `set_config(..., true)` makes it transaction-local so nothing leaks to the
  * next borrower of the pooled connection.
  */
-export async function withTenantScope<T>(
-  db: Database,
+export async function withTenantScope<D extends KitDatabase, T>(
+  db: D,
   tenantId: string,
   mode: TenantScopeMode,
-  fn: (db: Database) => Promise<T>
+  fn: (db: D) => Promise<T>
 ): Promise<T> {
   if (mode === 'off') return fn(db)
 
@@ -69,8 +69,10 @@ export async function withTenantScope<T>(
   return db.transaction(async tx => {
     scopedHandles.set(tx, tenantId)
     await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`)
-    // drizzle's transaction handle extends the `PgDatabase` base `Database` is, so every
-    // service signature stays `(db: Database)` without a second type or a cast.
-    return fn(tx)
+    // `fn` gets the caller's own type back: the app's `Database` stays `Database`, a package's
+    // view stays that view. A transaction on a handle is a handle over the same schema (drizzle's
+    // transaction extends the `PgDatabase` the handle is), which the view's `transaction`
+    // signature cannot say generically, hence the one assertion.
+    return fn(tx as D)
   })
 }

@@ -8,7 +8,7 @@
  */
 import type { ActivityListQuery, ActivityMetadata } from '@rocketflare/shared/activity'
 import { and, desc, eq, gte, lte, sql } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { activityEvents } from '../../db/schema/activity-events'
 import { users } from '../../db/schema/users'
 import { isAdminLevel } from '../middleware/permissions'
@@ -26,7 +26,7 @@ export interface ActivityInput {
   metadata?: ActivityMetadata
 }
 
-export async function recordActivity(db: Database, input: ActivityInput): Promise<void> {
+export async function recordActivity(db: KitDatabase, input: ActivityInput): Promise<void> {
   await db.insert(activityEvents).values({
     tenantId: input.tenantId,
     userId: input.userId,
@@ -39,7 +39,7 @@ export async function recordActivity(db: Database, input: ActivityInput): Promis
 
 /** Who reads the feed, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface ActivityReadScope {
-  db: Database
+  db: KitDatabase
   tenantId: string
   /** The tenant role (and global-admin flag) `isAdminLevel` decides on. */
   auth: Pick<AuthContext, 'isGlobalAdmin' | 'tenantUser'>

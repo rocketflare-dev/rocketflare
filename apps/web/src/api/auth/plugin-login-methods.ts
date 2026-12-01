@@ -10,8 +10,11 @@
  * plugin's. The test fails such a plugin; at runtime the method is dropped and logged, never
  * rendered.
  */
+
 import type { PluginLoginMethod } from '@rocketflare/shared/auth'
+import type { CoreConfig } from '../../kit-config/core'
 import type { AppConfig } from '../../kit-config/registry'
+import { asAppConfig } from '../../kit-config/registry'
 import type { Logger } from '../utils/core/logger'
 
 /** What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire. */
@@ -65,14 +68,14 @@ export function loginMethodIssue(
 
 export function pluginLoginMethods(
   plugins: readonly LoginMethodSource[],
-  cfg: AppConfig,
+  cfg: CoreConfig,
   logger?: Pick<Logger, 'warn'>
 ): PluginLoginMethod[] {
   const methods: PluginLoginMethod[] = []
   for (const plugin of plugins) {
     let declared: readonly PluginLoginMethodDeclaration[]
     try {
-      declared = plugin.loginMethods?.(cfg) ?? []
+      declared = plugin.loginMethods?.(asAppConfig(cfg)) ?? []
     } catch (err) {
       // One broken plugin must not take the login page down with it.
       logger?.warn({ err, plugin: plugin.shared.id }, 'plugin loginMethods threw; skipped')

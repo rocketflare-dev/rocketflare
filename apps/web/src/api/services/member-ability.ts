@@ -12,9 +12,9 @@ import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import type { Actions, AppAbility, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { tenants, tenantUsers, users } from '../../db/schema/pkg/core'
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import {
   buildAbility,
   type DomainRoles,
@@ -56,8 +56,8 @@ export interface ToolRequester {
 }
 
 export async function memberAbility(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
   tenantId: string,
@@ -67,8 +67,8 @@ export async function memberAbility(
 }
 
 async function memberGrant(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   /** The app's units (`kit.units`): their grants, deployment features and access modes. */
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
@@ -121,8 +121,8 @@ async function memberGrant(
 
 /** `can` for one requester, or the answer "no" to everything when there is none. */
 export async function requesterCan(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
   tenantId: string,
@@ -139,8 +139,8 @@ export async function requesterCan(
  * same cases `can` answers "no" to everything for). One membership read and one groups read.
  */
 export async function runRequester(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
   tenantId: string,

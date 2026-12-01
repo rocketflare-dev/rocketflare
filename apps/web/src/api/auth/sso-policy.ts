@@ -41,8 +41,11 @@
  *   a person to a button that does not exist.
  */
 
-import type { Database } from '../../db/client'
+import type { Database, KitDatabase } from '../../db/client'
+import { asAppDatabase } from '../../db/client'
+import type { CoreConfig } from '../../kit-config/core'
 import type { AppConfig } from '../../kit-config/registry'
+import { asAppConfig } from '../../kit-config/registry'
 import { isBootstrapAdmin } from '../services/auth'
 import { isUnitOff } from '../services/domain-switch'
 import type { Logger } from '../utils/core/logger'
@@ -124,15 +127,15 @@ function isRequirement(value: unknown): value is SsoRequirement {
 
 async function claimOf(
   plugin: SsoPolicySource & { ssoPolicy: SsoPolicy },
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   email: string,
   logger?: SsoLogger
 ): Promise<SsoClaim | null> {
   const pluginId = plugin.shared.id
   let answer: unknown
   try {
-    answer = await plugin.ssoPolicy(db, email, { config: cfg })
+    answer = await plugin.ssoPolicy(asAppDatabase(db), email, { config: asAppConfig(cfg) })
   } catch (err) {
     logger?.error({ err, plugin: pluginId }, 'ssoPolicy threw; failing closed for this email')
     return { pluginId, method: null, failed: true }
@@ -167,7 +170,7 @@ async function claimOf(
 
 /** Is the claiming plugin off for the claim's organisation? A failed read keeps the claim. */
 async function claimantOff(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   pluginId: string,
   logger?: SsoLogger
@@ -187,8 +190,8 @@ async function claimantOff(
  */
 export async function evaluateSsoPolicy(
   plugins: readonly SsoPolicySource[],
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   email: string,
   logger?: SsoLogger
 ): Promise<SsoDecision> {
@@ -220,8 +223,8 @@ export async function evaluateSsoPolicy(
 /** Every distinct address of the sign-in (the asserted one, the account's), evaluated once each. */
 export async function evaluateSsoPolicyForAll(
   plugins: readonly SsoPolicySource[],
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   emails: readonly (string | null | undefined)[],
   logger?: SsoLogger
 ): Promise<SsoDecision> {

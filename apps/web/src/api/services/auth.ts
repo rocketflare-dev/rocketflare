@@ -10,7 +10,7 @@ import type { CreateAccessRequest } from '@rocketflare/shared/access-requests'
 import type { SessionResponse, TenantSummary } from '@rocketflare/shared/auth'
 import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import {
   accessRequests,
   teamInvitations,
@@ -19,7 +19,7 @@ import {
   type User,
   users,
 } from '../../db/schema/pkg/core'
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import { packRules } from '../../permissions'
 import { assertAccountSession } from '../auth/api-key-session'
 import type { AuthContext } from '../types'
@@ -67,11 +67,11 @@ export function nameFromEmail(email: string): string {
   return words.join(' ') || 'User'
 }
 
-export function isBootstrapAdmin(cfg: AppConfig, email: string): boolean {
+export function isBootstrapAdmin(cfg: CoreConfig, email: string): boolean {
   return cfg.BOOTSTRAP_ADMIN_EMAILS.includes(email.toLowerCase())
 }
 
-export async function findUserByEmail(db: Database, email: string): Promise<User | undefined> {
+export async function findUserByEmail(db: KitDatabase, email: string): Promise<User | undefined> {
   return db.query.users.findFirst({ where: sql`lower(${users.email}) = ${email.toLowerCase()}` })
 }
 
@@ -81,7 +81,7 @@ export async function findUserByEmail(db: Database, email: string): Promise<User
  * applies — decides. An invitation whose issuer was blocked or lost the role that issued it is no
  * invitation at all.
  */
-export async function hasPendingInvitation(db: Database, email: string): Promise<boolean> {
+export async function hasPendingInvitation(db: KitDatabase, email: string): Promise<boolean> {
   const rows = await db
     .select({
       role: teamInvitations.role,
@@ -114,7 +114,7 @@ export async function hasPendingInvitation(db: Database, email: string): Promise
   )
 }
 
-export async function membershipCount(db: Database, userId: string): Promise<number> {
+export async function membershipCount(db: KitDatabase, userId: string): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(tenantUsers)
@@ -123,7 +123,7 @@ export async function membershipCount(db: Database, userId: string): Promise<num
 }
 
 async function createUser(
-  db: Database,
+  db: KitDatabase,
   input: AdmitInput,
   extra: { isGlobalAdmin: boolean }
 ): Promise<User> {
@@ -146,8 +146,8 @@ async function createUser(
  * redirect-based callers can map `reason` to `/login?error=<code>`.
  */
 export async function admitUser(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   input: AdmitInput,
   logger: AdmitLogger,
   /** Every unit (`kit.units`): the organisation a first sign-in may create runs their hooks. */
@@ -226,7 +226,7 @@ export async function admitUser(
 
 /** One pending request per email; re-login updates `userId` on the open row instead of duplicating. */
 export async function ensureAccessRequest(
-  db: Database,
+  db: KitDatabase,
   input: {
     email: string
     userId: string | null
@@ -269,7 +269,7 @@ export async function ensureAccessRequest(
  * the body's. Creates or updates the one pending request for that address.
  */
 export async function requestAccessAs(
-  scope: { db: Database; auth: Pick<AuthContext, 'session' | 'user'> },
+  scope: { db: KitDatabase; auth: Pick<AuthContext, 'session' | 'user'> },
   input: Pick<CreateAccessRequest, 'message' | 'requestedTenantId'>
 ) {
   const { db, auth } = scope
@@ -300,8 +300,8 @@ export async function requestAccessAs(
  *   otherwise        → nothing; the session has no tenant (→ /pending or /select-tenant)
  */
 export async function onNoTenant(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   user: User,
   logger: AdmitLogger,
   /** Every unit (`kit.units`): a tenant created here runs their `onTenantCreated`. */
@@ -359,7 +359,7 @@ export async function onNoTenant(
  * The tenant a fresh session selects: the oldest ACTIVE membership, else the oldest suspended one
  * (the session then answers `suspendedTenant`, and the person has nowhere else to go).
  */
-export async function defaultTenantFor(db: Database, userId: string): Promise<string | null> {
+export async function defaultTenantFor(db: KitDatabase, userId: string): Promise<string | null> {
   const [row] = await db
     .select({ tenantId: tenantUsers.tenantId })
     .from(tenantUsers)
@@ -370,7 +370,10 @@ export async function defaultTenantFor(db: Database, userId: string): Promise<st
   return row?.tenantId ?? null
 }
 
-export async function listTenantSummaries(db: Database, userId: string): Promise<TenantSummary[]> {
+export async function listTenantSummaries(
+  db: KitDatabase,
+  userId: string
+): Promise<TenantSummary[]> {
   return db
     .select({ id: tenants.id, name: tenants.name, slug: tenants.slug, role: tenantUsers.role })
     .from(tenantUsers)
@@ -398,8 +401,8 @@ function suspendedTenantField(summaries: TenantSummary[], id: string | null | un
 }
 
 export async function buildSessionResponse(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   auth: AuthContext,
   /** The session's selected organisation when it is suspended (`auth` then has no tenant). */
   options: { suspendedTenantId?: string | null } = {}

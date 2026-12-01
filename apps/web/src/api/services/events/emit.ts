@@ -23,7 +23,7 @@
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { JobInput } from '@rocketflare/shared/kit/jobs'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
+import type { KitDatabase } from '../../../db/client'
 import { pluginEvents } from '../../../db/schema/plugin-events'
 import type { CoreUnit } from '../../units'
 import { BadRequestError, ValidationError } from '../../utils/core/errors'
@@ -41,7 +41,7 @@ export interface EmitEventInput {
 }
 
 export async function emitEvent(
-  db: Database,
+  db: KitDatabase,
   /** The context's `platform.jobs`; absent → `JobsQueueNotConfiguredError`, before the insert. */
   jobs: ValidatedJobs | null | undefined,
   /** Every unit (`kit.units`): the subscribers are theirs, one delivery each, in their order. */
@@ -62,7 +62,7 @@ export async function emitEvent(
  * recorded at all when it admits none — a kit event nobody hears is not worth a row per run.
  */
 export async function emitKitEvent(
-  db: Database,
+  db: KitDatabase,
   jobs: ValidatedJobs | null | undefined,
   units: readonly CoreUnit[],
   input: EmitEventInput,
@@ -76,7 +76,7 @@ export async function emitKitEvent(
 }
 
 async function record(
-  db: Database,
+  db: KitDatabase,
   jobs: ValidatedJobs | null | undefined,
   units: readonly CoreUnit[],
   subscribers: readonly EventSubscriber[],

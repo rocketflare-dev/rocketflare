@@ -13,6 +13,7 @@
  * `cubesFor`, `listTemplates`, the nav — reads the array it returns. A third source (a per-plan
  * entitlement, say) would be unioned in here and nothing else would change.
  */
+
 import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import {
   evaluateFeaturesIn,
@@ -20,7 +21,8 @@ import {
   type FeatureName,
 } from '@rocketflare/shared/kit/features'
 import type { CoreUnit } from '../api/units'
-import type { AppConfig } from '../kit-config/registry'
+import type { CoreConfig } from '../kit-config/core'
+import { asAppConfig } from '../kit-config/registry'
 
 /**
  * **A feature flag is configuration, not a permission, and is deliberately NOT read through CASL.**
@@ -44,8 +46,11 @@ export function hasFeature(features: readonly string[], name: FeatureName): bool
  * The keys this deployment ships: `FEATURES_ENABLED` plus what each unit's own config switches on
  * (`deploymentFeatures` on a unit of `units`, the app's `kit.units`). Pure over what it is handed.
  */
-export function deploymentFeatures(cfg: AppConfig, units: readonly CoreUnit[]): readonly string[] {
-  return [...cfg.FEATURES_ENABLED, ...units.flatMap(u => u.deploymentFeatures?.(cfg) ?? [])]
+export function deploymentFeatures(cfg: CoreConfig, units: readonly CoreUnit[]): readonly string[] {
+  return [
+    ...cfg.FEATURES_ENABLED,
+    ...units.flatMap(u => u.deploymentFeatures?.(asAppConfig(cfg)) ?? []),
+  ]
 }
 
 /** Who the flags are being resolved for. Either id may be absent (a session with no membership). */
@@ -64,7 +69,7 @@ export interface FeatureSubjectContext {
  * Order is stable (`FEATURE_KEYS`) so tests can compare arrays.
  */
 export async function resolveFeatures(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
   rows: readonly FeatureFlagEvaluationBase[],

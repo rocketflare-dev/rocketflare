@@ -26,7 +26,8 @@ import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
+import { asAppDatabase } from '../../db/client'
 import { domainSettings } from '../../db/schema/pkg/core'
 import {
   accessModeOf,
@@ -63,7 +64,7 @@ export function unitAccessDefaults(units: readonly CoreUnit[]): UnitAccessDefaul
 
 /** One organisation's stored rows. Empty for an organisation that never changed one. */
 export async function listDomainSettings(
-  db: Database,
+  db: KitDatabase,
   tenantId: string
 ): Promise<StoredDomainSetting[]> {
   return db
@@ -94,7 +95,7 @@ export function openDomainsFor(
  * stamp on the row from its access mode. `core` is always on and `tenant`.
  */
 export async function unitPlacement(
-  db: Database,
+  db: KitDatabase,
   units: readonly CoreUnit[],
   tenantId: string,
   unitId: string
@@ -111,7 +112,7 @@ export async function unitPlacement(
 
 /** Each governed unit's mode and switch in this organisation, in unit order, for the admin screen. */
 export async function unitSettingsView(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   units: readonly CoreUnit[]
 ): Promise<DomainSettings[]> {
@@ -129,7 +130,7 @@ export async function unitSettingsView(
 
 /** Change a unit's mode, its switch, or both. The caller has checked the unit is installed. */
 export async function setDomainSettings(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   domain: string,
   change: UpdateDomainSettingsRequest,
@@ -159,7 +160,7 @@ export type ToggledUnit = CoreUnit & { readonly publicSites?: { readonly cache?:
  * `units` is the request's (`unitsOf(c)`); only a governed unit is ever switched.
  */
 export async function runUnitToggledHooks(
-  db: Database,
+  db: KitDatabase,
   input: { tenantId: string; unitId: string; enabled: boolean },
   units: readonly ToggledUnit[],
   platform: Pick<Platform, 'publicSiteSwitches'>,
@@ -177,7 +178,7 @@ export async function runUnitToggledHooks(
     }
   }
   try {
-    await unit.hooks?.onUnitToggled?.(db, input.tenantId, input.enabled, env)
+    await unit.hooks?.onUnitToggled?.(asAppDatabase(db), input.tenantId, input.enabled, env)
   } catch (err) {
     logger?.warn({ err, ...log }, 'domain switch: onUnitToggled hook failed')
   }

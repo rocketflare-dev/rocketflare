@@ -18,7 +18,7 @@ import {
   type StoredFile,
 } from '@rocketflare/shared/files'
 import { eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { type FileRow, files } from '../../db/schema/pkg/core'
 import type { StorageListPage, StorageService } from '../../platform/types'
 import { newId } from '../utils/core/ids'
@@ -132,7 +132,7 @@ export interface StoreUploadInput {
  * to storage instead (`services/uploads`) and is recorded with `recordStoredFile`.
  */
 export async function storeUploadedFile(
-  db: Database,
+  db: KitDatabase,
   storage: StorageService,
   input: StoreUploadInput
 ): Promise<FileRow> {
@@ -170,7 +170,7 @@ export interface RecordStoredFileInput {
  * cannot be written the object is deleted, so a failure leaves neither.
  */
 export async function recordStoredFile(
-  db: Database,
+  db: KitDatabase,
   storage: StorageService,
   input: RecordStoredFileInput
 ): Promise<FileRow> {
@@ -215,7 +215,7 @@ export function toStoredFile(row: FileRow): StoredFile {
 
 /** Delete an object and its row together (idempotent on both sides). Tenant predicate on the row. */
 export async function deleteStoredFile(
-  db: Database,
+  db: KitDatabase,
   storage: StorageService | null,
   row: Pick<FileRow, 'id' | 'key'>
 ): Promise<void> {

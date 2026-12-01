@@ -11,7 +11,7 @@
  */
 import type { DomainGrant, DomainGrantRole, DomainUnit } from '@rocketflare/shared/domain-grants'
 import { and, asc, eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { domainGrants, groupMembers, groups, groupTypes } from '../../db/schema/pkg/core'
 import type { HeldDomainGrant } from '../../permissions/domains'
 import { type CoreUnit, isGovernedUnit } from '../units'
@@ -20,7 +20,7 @@ import { assertGroupsInTenant } from './groups'
 
 /** The grants one person holds in one tenant, through every group they are in. */
 export async function listUserDomainGrants(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   userId: string
 ): Promise<HeldDomainGrant[]> {
@@ -52,7 +52,7 @@ export function assertGrantableUnit(units: readonly CoreUnit[], domain: string):
 }
 
 /** Every grant in the organisation, with each group's name and type, for the admin list. */
-export async function listDomainGrants(db: Database, tenantId: string): Promise<DomainGrant[]> {
+export async function listDomainGrants(db: KitDatabase, tenantId: string): Promise<DomainGrant[]> {
   return db
     .select({
       domain: domainGrants.domain,
@@ -82,7 +82,7 @@ export interface SetDomainGrantInput {
  * `unknown_group` for a group of another organisation (or none). Answers the stored row.
  */
 export async function setDomainGrant(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   units: readonly CoreUnit[],
   input: SetDomainGrantInput
@@ -111,7 +111,7 @@ export async function setDomainGrant(
 
 /** Remove one grant. 404 `domain_grant_not_found` when there is none. */
 export async function removeDomainGrant(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   domain: string,
   groupId: string

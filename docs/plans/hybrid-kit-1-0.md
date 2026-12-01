@@ -1288,7 +1288,8 @@ up. It is rewritten, not appended to, when it goes stale.
 ### The measures
 
 `pnpm kit:boundaries` holds three baselines that may only shrink, and `pnpm kit:thin-pages` a
-fourth.
+fourth. Since step 6 S9a `pnpm kit:boundaries` also reports two measures with per-package
+ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
 
 | Baseline | First measured | Now |
 |---|---|---|
@@ -1296,6 +1297,8 @@ fourth.
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
+| Kit functions whose parameters name the app's whole `Database` (step 6 §6; a ceiling per package, `pnpm kit:boundaries`) | 535 (kit-core 190) | 345: kit-core 0 since step 6 S9a; kit-ai 144, kit-agents 129, kit-mcp 36, kit-testkit 22, kit-tools 10, kit-evals 4 |
+| Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 110: kit-core 0 since S9a; kit-ai 48, kit-agents 26, kit-mcp 25, kit-platform-cloudflare 6, kit-evals 3, kit-tools 1, kit-testkit 1 |
 
 ### Phase A, step by step (§18)
 
@@ -1307,7 +1310,7 @@ fourth.
 | 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). Pages: all 78 files thin; the reusable parts are kit-ui blocks (`components/agents`, including `RunAgentModal` since step 7 U4, `components/documents`, `components/ai/ChatStatsPanel`) and the logic hooks and lib. |
 | 4 Shared inversion | Done. |
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
-| 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. Designed in `hybrid-kit-1-0-step-6.md` (slices S1 to S9d); not started. |
+| 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. Designed in `hybrid-kit-1-0-step-6.md` (slices S1 to S9d). Kit-core retyped to its view in S9a (built, awaiting merge); kit-ai, agents, mcp and the rest are S9b to S9d. |
 | 7 UI assembly and the CSS split | Designed in `hybrid-kit-1-0-step-7.md` (slices U1 to U8; U7 folds step 6 S5). U5 (the CSS split) built and gated on `kit/s7-u5-css-split`, awaiting merge; its as-built note is the step 7 doc's §11. |
 | 8 Ledger, deprecation rule, the actor rule | Not started. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
@@ -1323,7 +1326,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 6 S9a: kit-core retyped to `KitDatabase` and `CoreConfig`; the measure (`hybrid-kit-1-0-step-6.md` §6) | `kit/s6-9a-core-retyped` |
+| Step 6 S9a: kit-core retyped to `KitDatabase` and `CoreConfig`; the measure (`hybrid-kit-1-0-step-6.md` §6), built, awaiting merge | `kit/s6-9a-core-retyped` |
 | Step 7 U3: brand, `LogoMark` and dev accounts (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u3-brand` |
 | Step 7 U7: UI contracts, replacing step 6 S5 (`hybrid-kit-1-0-step-7.md` §7) | `kit/s7-u7-ui-contracts` |
 
@@ -1372,6 +1375,17 @@ translated them too; so the replant renames installed plugins' files with the co
 For S8: the runtime-names allowlist takes `KIT.fixed`. Not verified: `kit:upgrade` end to end on
 a copy renamed before the change (the porting note says to rename first); a browser on a deployed
 Worker (the browser check used `vite preview` with no API).
+
+Step 6 S9a (kit-core retyped) is built on `kit/s6-9a-core-retyped`, awaiting merge (as built:
+`hybrid-kit-1-0-step-6.md` §11). Every kit-core function with a wide parameter takes `KitDatabase`
+and `CoreConfig`; the measure took kit-core from 190 and 84 to 0 and 0. Two identity widenings,
+`asAppDatabase` and `asAppConfig`, mark where kit-core hands its view to a hook, a resource or a
+plugin; a kit-only scan allows no other cast. `withTenantScope` became generic. The `with:` rule
+differs from §6: relation parts are not visible on a view. The Worker grew by the two functions
+(743 bytes), and is otherwise identical; UI and CLI byte-identical. For S9b to S9d: the measure is
+in place; `HomeContext`, the home sections' context, is handed to kit-ai and kit-agents and
+stays wide until they are retyped; the governance audit writer is kit-core's one call up into
+kit-agents. Not verified: a real `wrangler dev` run (type-only change, bundles compared instead).
 
 Step 6 S7 (the config builder) is built on `kit/s6-7-config-builder`, awaiting merge (as built:
 `hybrid-kit-1-0-step-6.md` §11). Each kit package declares a config slice; `src/config.ts` is the

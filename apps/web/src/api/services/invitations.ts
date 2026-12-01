@@ -13,7 +13,7 @@ import type {
   TenantRole,
 } from '@rocketflare/shared/tenants'
 import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import {
   INVITATION_ROLES,
   type InvitationRole,
@@ -26,7 +26,7 @@ import {
   userSessions,
   users,
 } from '../../db/schema/pkg/core'
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import { isOwnerLevel, type RoleView } from '../middleware/permissions'
 import {
   ApiError,
@@ -62,7 +62,7 @@ export function invitationStatus(
   return 'pending'
 }
 
-export function acceptUrl(cfg: AppConfig, token: string): string {
+export function acceptUrl(cfg: CoreConfig, token: string): string {
   return new URL(`/invite/${token}`, cfg.APP_URL).toString()
 }
 
@@ -95,7 +95,7 @@ const pendingWhere = (tenantId: string) =>
     sql`${teamInvitations.expiresAt} > now()`
   )
 
-export async function listInvitations(db: Database, tenantId: string, query: PaginationQuery) {
+export async function listInvitations(db: KitDatabase, tenantId: string, query: PaginationQuery) {
   const { limit, offset } = pageWindow(query)
   const [rows, [count]] = await Promise.all([
     db
@@ -159,8 +159,8 @@ function secondsToNextUtcDay(): number {
  * both counters where they were.
  */
 async function chargeInvitationEmail(
-  tx: Database,
-  cfg: AppConfig,
+  tx: KitDatabase,
+  cfg: CoreConfig,
   input: { tenantId: string; userId: string }
 ): Promise<void> {
   const scopes = [
@@ -187,7 +187,7 @@ async function chargeInvitationEmail(
 }
 
 /** Nightly prune: counters from before yesterday can no longer limit anything. */
-export async function pruneInvitationSendCounters(db: Database): Promise<number> {
+export async function pruneInvitationSendCounters(db: KitDatabase): Promise<number> {
   const rows = await db
     .delete(invitationSendCounters)
     .where(sql`${invitationSendCounters.day} < (now() at time zone 'utc')::date - 1`)
@@ -205,7 +205,7 @@ type InviteLogger = Pick<Logger, 'info' | 'warn' | 'error'>
  */
 async function queueInvitationEmail(
   jobs: ValidatedJobs | null,
-  cfg: AppConfig,
+  cfg: CoreConfig,
   input: {
     to: string
     tenantId: string
@@ -235,7 +235,7 @@ async function queueInvitationEmail(
   })
 }
 
-async function tenantName(db: Database, tenantId: string): Promise<string> {
+async function tenantName(db: KitDatabase, tenantId: string): Promise<string> {
   const row = await db.query.tenants.findFirst({
     columns: { name: true },
     where: eq(tenants.id, tenantId),
@@ -245,8 +245,8 @@ async function tenantName(db: Database, tenantId: string): Promise<string> {
 
 /** Insert the row and queue the email. Throws 409 when the address is a member or already invited. */
 export async function createInvitation(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   _logger: InviteLogger,
   jobs: ValidatedJobs | null,
   input: InviteInput
@@ -271,7 +271,7 @@ export async function createInvitation(
   const token = randomToken(32)
   const tokenHash = await hashToken(token)
   const row = await db.transaction(async tx => {
-    await chargeInvitationEmail(tx as unknown as Database, cfg, {
+    await chargeInvitationEmail(tx, cfg, {
       tenantId: input.tenantId,
       userId: input.inviter.id,
     })
@@ -322,8 +322,8 @@ export interface BulkInviteOutcome {
 }
 
 export async function bulkInvite(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   logger: InviteLogger,
   jobs: ValidatedJobs | null,
   input: { tenantId: string; emails: string[]; role: TenantRole; inviter: User; actor: RoleView }
@@ -365,8 +365,8 @@ export async function bulkInvite(
 
 /** New token + fresh 7-day expiry, email re-queued. Only pending invitations can be resent. */
 export async function resendInvitation(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   _logger: InviteLogger,
   jobs: ValidatedJobs | null,
   input: { tenantId: string; id: string; inviter: User; actor: RoleView }
@@ -407,7 +407,7 @@ export async function resendInvitation(
         Math.max(1, INVITATION_RESEND_COOLDOWN_SECONDS - elapsedSeconds)
       )
     }
-    await chargeInvitationEmail(tx as unknown as Database, cfg, {
+    await chargeInvitationEmail(tx, cfg, {
       tenantId: input.tenantId,
       userId: input.inviter.id,
     })
@@ -425,7 +425,7 @@ export async function resendInvitation(
 }
 
 export async function revokeInvitation(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   id: string,
   realtime?: Realtime
@@ -443,7 +443,7 @@ export async function revokeInvitation(
  * commit.
  */
 export async function revokeInvitationsIssuedBy(
-  tx: Database,
+  tx: KitDatabase,
   input: { tenantId: string; userId: string; roles?: readonly InvitationRole[] }
 ): Promise<string[]> {
   if (input.roles?.length === 0) return []
@@ -470,7 +470,7 @@ export async function revokeInvitationsIssuedBy(
  * restores none. Returns the revoked rows, for the caller's nudges after commit.
  */
 export async function revokeEveryInvitationIssuedBy(
-  tx: Database,
+  tx: KitDatabase,
   userId: string
 ): Promise<{ id: string; tenantId: string }[]> {
   return tx
@@ -486,7 +486,7 @@ export async function revokeEveryInvitationIssuedBy(
     .returning({ id: teamInvitations.id, tenantId: teamInvitations.tenantId })
 }
 
-async function revokeRow(db: Database, tenantId: string, id: string): Promise<Invitation> {
+async function revokeRow(db: KitDatabase, tenantId: string, id: string): Promise<Invitation> {
   const [row] = await db
     .update(teamInvitations)
     .set({ revokedAt: new Date() })
@@ -503,7 +503,7 @@ async function revokeRow(db: Database, tenantId: string, id: string): Promise<In
   return toInvitation(row, null)
 }
 
-async function findByToken(db: Database, token: string) {
+async function findByToken(db: KitDatabase, token: string) {
   if (!token || token.length > 256) return undefined
   const tokenHash = await hashToken(token)
   const [row] = await db
@@ -522,7 +522,7 @@ async function findByToken(db: Database, token: string) {
 
 /** What the public accept page may see. Null → 404. */
 export async function getInvitationDetails(
-  db: Database,
+  db: KitDatabase,
   token: string
 ): Promise<InvitationDetails | null> {
   const row = await findByToken(db, token)
@@ -559,7 +559,7 @@ export function issuerMayIssue(issuer: IssuerStanding | undefined, role: Invitat
 }
 
 /** `issuerMayIssue` over the issuer's rows as they are now. */
-async function issuerMayStillIssue(tx: Database, inv: TeamInvitation): Promise<boolean> {
+async function issuerMayStillIssue(tx: KitDatabase, inv: TeamInvitation): Promise<boolean> {
   const [issuer] = await tx
     .select({
       blockedAt: users.blockedAt,
@@ -582,7 +582,7 @@ async function issuerMayStillIssue(tx: Database, inv: TeamInvitation): Promise<b
  * invitation is marked revoked, committed, and the answer is 410 `invitation_revoked`.
  */
 export async function acceptInvitation(
-  db: Database,
+  db: KitDatabase,
   input: {
     token: string
     user: User
@@ -619,7 +619,7 @@ export async function acceptInvitation(
   const result = await db.transaction(async tx => {
     // The invitation is only as good as its issuer's authority NOW: a role change, a block or a
     // lost global-admin flag since it was sent ends it here, and the row says so once committed.
-    if (!(await issuerMayStillIssue(tx as unknown as Database, inv))) {
+    if (!(await issuerMayStillIssue(tx, inv))) {
       await tx
         .update(teamInvitations)
         .set({ revokedAt: new Date() })
@@ -634,7 +634,7 @@ export async function acceptInvitation(
     const role = existing?.source === 'idp' ? existing.role : inv.role
     const becomesOwner = role === 'owner' && existing?.role !== 'owner'
     if (becomesOwner && input.maxOwnedTenants !== undefined) {
-      await assertMayOwnAnother(tx as unknown as Database, input.user.id, input.maxOwnedTenants)
+      await assertMayOwnAnother(tx, input.user.id, input.maxOwnedTenants)
     }
     if (!existing) {
       await tx.insert(tenantUsers).values({
@@ -663,8 +663,7 @@ export async function acceptInvitation(
         .set({ selectedTenantId: inv.tenantId })
         .where(eq(userSessions.id, input.sessionId))
     }
-    const txDb = tx as unknown as Database
-    await recordActivity(txDb, {
+    await recordActivity(tx, {
       tenantId: inv.tenantId,
       userId: input.user.id,
       type: 'member.joined',
@@ -674,7 +673,7 @@ export async function acceptInvitation(
     })
     if (joined) {
       await notify(
-        txDb,
+        tx,
         {
           tenantId: inv.tenantId,
           userId: inv.invitedByUserId,
@@ -697,7 +696,7 @@ export async function acceptInvitation(
           )
         )
       await notifyMany(
-        txDb,
+        tx,
         admins.map(a => a.userId),
         {
           tenantId: inv.tenantId,
@@ -728,7 +727,7 @@ export async function acceptInvitation(
 }
 
 /** Pending invitations addressed to `email` across every tenant (cross-tenant by nature). */
-export async function listPendingForEmail(db: Database, email: string): Promise<Invitation[]> {
+export async function listPendingForEmail(db: KitDatabase, email: string): Promise<Invitation[]> {
   const rows = await db
     .select({ invitation: teamInvitations, tenantName: tenants.name, invitedByName: users.name })
     .from(teamInvitations)
@@ -747,7 +746,7 @@ export async function listPendingForEmail(db: Database, email: string): Promise<
 }
 
 /** Nightly prune: expired, never-accepted invitations older than 30 days. */
-export async function pruneInvitations(db: Database): Promise<number> {
+export async function pruneInvitations(db: KitDatabase): Promise<number> {
   const rows = await db
     .delete(teamInvitations)
     .where(
