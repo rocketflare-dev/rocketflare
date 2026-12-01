@@ -24,6 +24,7 @@ import { cloudflareRuns } from '@/platform/cloudflare/runs'
 import { cloudflareStorage } from '@/platform/cloudflare/storage'
 import type {
   Locks,
+  ModelRuntime,
   Platform,
   RateLimiter,
   RealtimeHub,
@@ -616,6 +617,15 @@ export function testLocks(kv: MemoryKV): Locks {
 /** The rate limiter the app builds over a `MemoryKV`: for a test that ages hits in the KV. */
 export function testRateLimiter(kv: MemoryKV): RateLimiter {
   return kvRateLimiter(kv)
+}
+
+/**
+ * The env overrides that put a neutral model runtime where the `AI` binding goes, for a test (or an
+ * eval) that answers model calls with something other than the recording fake. `platform.ai` is
+ * the binding itself (`platform/cloudflare/ai.ts`), so it is exactly this runtime.
+ */
+export function withWorkersAi(runtime: ModelRuntime): Partial<TestEnv> {
+  return { AI: runtime as unknown as Ai }
 }
 
 /** Typed access to the in-memory stubs behind a `createTestEnv()` env. */
