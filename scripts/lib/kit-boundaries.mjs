@@ -87,6 +87,12 @@ import {
   SPLIT,
 } from './kit-packages.mjs'
 import { pluginSurfaces, readManifest } from './manifest.mjs'
+import {
+  listPackages,
+  packageImportProblem,
+  packageOfPath,
+  packageSpecifierTarget,
+} from './source-roots.mjs'
 import { pluginIdOfPath, unalias } from './surface.mjs'
 import { appDomainIds, DOMAIN_ROOTS } from './units.mjs'
 import { isVendored } from './upgrade-lib.mjs'
@@ -175,7 +181,15 @@ export function classifyFile(file, { map, domains }) {
     if (!matches(g, file)) continue
     claims.push({ group: g.id, kind: g.kind, rank: g.rank, ...(g.contexts && contextOf(g, file)) })
   }
-  const pluginId = pluginIdOfPath(file)
+  // A file that physically lives in a package is that package's, whatever the globs say: the
+  // folder is the claim (`./source-roots.mjs`). A kit package the map does not list is an error.
+  const pkg = packageOfPath(file)
+  if (pkg?.kind === 'kit') {
+    const g = map.find(m => m.kind === 'package' && m.id === pkg.name)
+    if (!g) return { error: `in ${pkg.dir}/, a package the map does not list`, claims: [] }
+    claims.push({ group: g.id, kind: g.kind, rank: g.rank, ...(g.contexts && contextOf(g, file)) })
+  }
+  const pluginId = pkg?.kind === 'plugin' ? pkg.id : pluginIdOfPath(file)
   if (pluginId) claims.push({ group: `plugin:${pluginId}`, kind: 'plugin', rank: null })
   for (const id of domains) {
     if (DOMAIN_ROOTS.some(root => file.startsWith(`${root}${id}/`))) {
@@ -187,6 +201,15 @@ export function classifyFile(file, { map, domains }) {
 }
 
 // ---------------------------------------------------------------- files
+
+/**
+ * The scope over one checkout: `SCOPE`, plus every workspace package folder present
+ * (`packages/kit-*`, `packages/plugin-*`; `./source-roots.mjs`), so a file moved into a package is
+ * read, classified and held to the same rules as before the move.
+ */
+export function checkoutScope(repoRoot, scope = SCOPE) {
+  return [...scope, ...listPackages(repoRoot).map(p => `${p.dir}/`)]
+}
 
 /** Every file under the scope, repo-relative and sorted, minus `IGNORED`. */
 export function scopeFiles(repoRoot, scope = SCOPE, ignored = IGNORED) {
@@ -872,6 +895,9 @@ export function createResolver(repoRoot) {
       const target = viaExports(exportsMap, sub)
       base = target ? path.posix.join('packages/shared', target) : null
       if (!base) return { missing: specifier }
+    } else if (packageSpecifierTarget(specifier)) {
+      // A workspace package by name: `@rocketflare/kit-core[/x]` → `packages/kit-core/src/…`.
+      base = packageSpecifierTarget(specifier)
     } else if (specifier.startsWith('.')) {
       base = path.posix.normalize(path.posix.join(path.posix.dirname(importer), specifier))
     } else {
@@ -975,6 +1001,7 @@ export function vendoredPlugins(repoRoot) {
  * @returns {{
  *   files: { file: string, group: string | null, kind: string | null, lines: number }[],
  *   problems: { file: string, error: string, claims: string[] }[],
+ *   escapes: { file: string, specifier: string, line: number, problem: string }[],
  *   violations: Violation[],
  *   ratcheted: Violation[],
  *   edges: { from: string, to: string, fromGroup: string, toGroup: string, typeOnly: boolean }[],
@@ -986,7 +1013,7 @@ export function analyse(repoRoot, options = {}) {
   const map = options.map ?? compileMap()
   const domains = options.domains ?? appDomainIds(repoRoot)
   const cfNames = options.cfNames ?? cloudflareGlobalNames(repoRoot)
-  const scope = options.scope ?? SCOPE
+  const scope = options.scope ?? checkoutScope(repoRoot)
   const vendored = new Set(options.vendored ?? vendoredPlugins(repoRoot))
   const bindings = options.bindingNames ?? bindingNames(repoRoot)
   const ownBindings = options.pluginBindings ?? pluginBindings(repoRoot)
@@ -1004,6 +1031,7 @@ export function analyse(repoRoot, options = {}) {
 
   const files = []
   const problems = []
+  const escapes = []
   const byPair = new Map()
   const unresolved = []
   const computed = []
@@ -1062,6 +1090,13 @@ export function analyse(repoRoot, options = {}) {
   for (const [file, { self, deps, resolved }] of facts) {
     for (const line of deps.computed) computed.push({ file, line })
     for (const imp of deps.imports) {
+      // A package file naming the app's alias or a path out of its package: never baselined.
+      const leaves = packageImportProblem(file, imp.specifier)
+      // It is not an edge as well, so it can never reach a baseline through `--update`.
+      if (leaves) {
+        escapes.push({ file, specifier: imp.specifier, line: imp.line, problem: leaves })
+        continue
+      }
       const target = resolve(file, imp.specifier)
       if (target.platform) {
         if (platformBound(self)) {
@@ -1139,6 +1174,7 @@ export function analyse(repoRoot, options = {}) {
   return {
     files,
     problems,
+    escapes,
     violations,
     ratcheted,
     bindingReads,

@@ -7,6 +7,7 @@ import { defineConfig } from 'vite'
 import { devAllowedHosts, devPorts } from '../../scripts/lib/dev-ports.mjs'
 import { applyPageIdentity, pageIdentity } from '../../scripts/lib/page-identity.mjs'
 import { devAliases, readPluginDevs, viteDevProxy } from '../../scripts/lib/plugin-dev.mjs'
+import { packageBoundaryPlugin } from '../../scripts/lib/source-roots.mjs'
 
 /** Fills `index.html`'s `<title>` and description from `[vars]` in `wrangler.toml` (CONCEPTS §7). */
 function pageIdentityPlugin(): Plugin {
@@ -81,7 +82,13 @@ const proxyTo = (target = API, extra: Record<string, unknown> = {}) => ({
 const plugins = readPluginDevs({ webDir: import.meta.dirname })
 
 export default defineConfig({
-  plugins: [react(), pageIdentityPlugin()],
+  // A file in a workspace package may not reach the app (`@/…`, or a relative path out of its
+  // package): refused at resolution, as its own typecheck refuses it.
+  plugins: [
+    packageBoundaryPlugin(path.resolve(import.meta.dirname, '../..')),
+    react(),
+    pageIdentityPlugin(),
+  ],
   root: 'src/ui',
   build: {
     outDir: '../../dist/ui',
