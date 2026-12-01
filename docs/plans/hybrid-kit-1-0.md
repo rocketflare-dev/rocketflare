@@ -1233,14 +1233,17 @@ env object in kit code (53 when first measured, 11 now).
 
 | Slice | Local branch |
 |---|---|
-| A run-settled hook and a run subject (decision 26) | `kit/run-hook-subject` |
+| S9d, the remaining units-list readers and the two temporary doors | `kit/s9d-units-readers` |
+| S13, the rest: core, sdk, testkit, evals and tools importers; `files` to core | `kit/s13-schema-core` |
 
 ### Next, in order
 
 0. From the second review: the composition file is `src/kit.ts` (decision 25; it was `host.ts`,
    and the step 5 as-built notes still use that name). Spikes 3 and 4 are done (§18): spike 3 puts "widen every guard to `packages/kit-*`" first in steps 6 to 8.
-   Decision 26 takes four extension points into 1.0: the run-settled hook and the run subject
-   are being built; narrowing a built-in role and extensible roles are designed and agreed
+   Decision 26 takes four extension points into 1.0: the run subject, `ctx.nudge` and the
+   run-settled event with follow-ups are built and merged (one gap to close before 1.0: a run
+   settled outside a Workflow step, on read, by the sweeper or by an expired park, announces
+   nothing, so no follow-up starts after it); narrowing a built-in role and extensible roles are designed and agreed
    (decision 27) and are Phase A step 12, to be built at its place in the order, not now.
    For spike 4: its seams table is new scope to agree, and its kit bugs go to the 0.51
    line. The context groups inside `kit-ai` (decision 24) are in the lint: spend, inference,
