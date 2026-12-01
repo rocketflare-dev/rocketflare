@@ -13,8 +13,8 @@ import {
   type PromptWithResolved,
 } from '@rocketflare/shared/ai/prompts'
 import { CORE_UNIT_ID, type RowVisibility } from '@rocketflare/shared/domain-grants'
-import type { PromptKeyOf } from '@rocketflare/shared/plugins'
-import type { SHARED_UNITS } from '@rocketflare/shared/units'
+import type { RegisteredUnits } from '@rocketflare/shared/kit/registry'
+import type { DeclaredBy } from '@rocketflare/shared/kit/units'
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { type PromptOverrideRow, promptOverrides } from '../../db/schema/pkg/ai'
@@ -305,10 +305,13 @@ export interface PromptUnit extends CoreUnit {
   readonly prompts?: Readonly<Record<string, PromptDefinition>>
 }
 
-/** Every key the registry can hold: the kit's own and every installed unit's declared ones. */
+/**
+ * Every key the registry can hold: the kit's own and every registered unit's declared
+ * `promptKeys` (the app's units through the kit's type registry, `RegisteredUnits`).
+ */
 export type RegistryPromptKey =
   | keyof typeof CORE_PROMPT_REGISTRY
-  | PromptKeyOf<(typeof SHARED_UNITS)[number]>
+  | NonNullable<DeclaredBy<RegisteredUnits[number], 'promptKeys'>>[number]
 
 /** The kit's prompts plus every unit's, as {@link promptRegistry} merges them. */
 export type MergedPromptRegistry = typeof CORE_PROMPT_REGISTRY &

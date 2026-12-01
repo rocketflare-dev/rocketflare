@@ -18,8 +18,6 @@ apps/web/src/api/services/events/registry.ts -> packages/shared/src/units.ts [sh
 apps/web/src/api/services/knowledge/registry.ts -> apps/web/src/api/services/knowledge/entity-types.ts [shell: kit-ai -> shell]
 apps/web/src/api/services/mcp/authorization.ts -> global Cloudflare [cloudflare, type-only: kit-mcp]
 apps/web/src/api/services/mcp/tools.ts -> global Cloudflare [cloudflare, type-only: kit-mcp]
-apps/web/src/api/services/prompts.ts -> packages/shared/src/plugins/index.ts [shell, type-only: kit-ai -> shell]
-apps/web/src/api/services/prompts.ts -> packages/shared/src/units.ts [shell, type-only: kit-ai -> shell]
 apps/web/src/api/workflows/agent-run-body.ts -> apps/web/src/api/services/agents/registry.ts [shell: kit-agents -> shell]
 apps/web/src/config.ts -> packages/shared/src/units.ts [shell: kit-core -> shell]
 apps/web/src/plugins/api/app-agents.ts -> apps/web/src/api/services/agents/registry.ts [shell: kit-sdk -> shell]
