@@ -8,7 +8,7 @@
 import type { HomeKnowledge } from '@rocketflare/shared/home'
 import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { documents, knowledgeFacts } from '../../../db/schema'
+import { documents, knowledgeFacts } from '../../../db/schema/pkg/ai'
 import type { AuthContext } from '../../types'
 import { accessScopeOf, visibleDocuments } from '../access'
 

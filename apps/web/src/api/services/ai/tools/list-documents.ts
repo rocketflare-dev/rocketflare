@@ -13,7 +13,7 @@
 import { KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
 import { and, desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
-import { documents } from '../../../../db/schema'
+import { documents } from '../../../../db/schema/pkg/ai'
 import { visibleDocuments } from '../../access'
 import type { Tool } from '../agent-loop'
 import type { AgentToolContext } from './search-knowledge'

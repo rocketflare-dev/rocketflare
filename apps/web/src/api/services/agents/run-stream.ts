@@ -51,7 +51,11 @@ import type { KitAguiEvent } from '@rocketflare/shared/ai/agui'
 import { and, asc, eq, gt } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
 import type { Database } from '../../../db/client'
-import { type AgentRunEventRow, type AgentRunRow, agentRunEvents } from '../../../db/schema'
+import {
+  type AgentRunEventRow,
+  type AgentRunRow,
+  agentRunEvents,
+} from '../../../db/schema/pkg/agents'
 import type { AppContext } from '../../types'
 import { assertCan } from '../../utils/core/ability'
 import { ValidationError } from '../../utils/core/errors'

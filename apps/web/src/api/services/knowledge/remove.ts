@@ -6,7 +6,7 @@
  */
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { type DocumentRow, documents, knowledgeFacts } from '../../../db/schema'
+import { type DocumentRow, documents, knowledgeFacts } from '../../../db/schema/pkg/ai'
 import { ACCEPT_CONFIDENCE } from './state'
 
 /**

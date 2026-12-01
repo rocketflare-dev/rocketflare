@@ -46,7 +46,12 @@ import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, desc, eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { type ConversationRow, conversations, type MessageRow, messages } from '../../db/schema'
+import {
+  type ConversationRow,
+  conversations,
+  type MessageRow,
+  messages,
+} from '../../db/schema/pkg/ai'
 import { guardPermission } from '../middleware/permissions'
 import { platformOf } from '../middleware/platform'
 import { assertChatBudget } from '../services/ai/budgets'

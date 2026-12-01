@@ -65,7 +65,10 @@ predicate**, not SQL injection — the app role can `set_config` itself.
 
 ## Schema conventions
 
-- One file per table in `apps/web/src/db/schema/`, re-exported from `index.ts` (drizzle-kit reads `index.ts`)
+- One file per table in `apps/web/src/db/schema/`, re-exported by its kit package's slice
+  (`pkg/{core,ai,agents,mcp}.ts`), which `index.ts` composes (drizzle-kit reads `index.ts`). Kit code
+  imports tables from its package's slice or a lower one, never from `@/db/schema`
+  (`apps/web/src/db/CLAUDE.md`)
 - `id: uuid('id').primaryKey().defaultRandom()`; `...timestamps()` gives `createdAt`/`updatedAt` as
   `timestamptz` — never bare `timestamp`
 - `pgEnum` for closed sets; append values last (a migration cannot USE an enum value it adds)
@@ -247,6 +250,13 @@ DDL never hits a pooled backend.
 
 Never hand-edit an applied migration or `apps/web/migrations/meta/`. Custom SQL (an extension, a fact table)
 is a generated file edited before it is applied, journal intact.
+
+**SQL supplements**: a constraint a table file cannot declare, because naming its target would
+import a higher kit package's table, is kept as SQL beside that package's slice
+(`db/schema/pkg/agents-supplements.ts`: the `ai_usage.agent_run_id` foreign key). drizzle-kit never
+sees it, so it never generates it nor drops it again; the migration that removed it from the
+snapshot runs the supplement instead of the `DROP`, and `tests/api/schema-supplements.test.ts`
+proves each one is in the history and in the migrated database.
 
 Tests migrate a throwaway database on 5433 — this checkout's own, `<.env.test db>_<hash>`, created
 on first use — from `apps/web/tests/setup.ts` — never Neon (the

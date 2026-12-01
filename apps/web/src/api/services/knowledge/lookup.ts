@@ -20,7 +20,7 @@ import {
 } from '@rocketflare/shared/ai/knowledge-facts'
 import { and, asc, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { knowledgeFacts } from '../../../db/schema'
+import { knowledgeFacts } from '../../../db/schema/pkg/ai'
 import type { AccessScope } from '../access'
 import { entitiesMentionedIn, type FoundEntity, findEntitiesByName } from './entities'
 import {

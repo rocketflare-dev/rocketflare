@@ -6,7 +6,7 @@
  */
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { knowledgeValueJudgements, type ValueVerdict } from '../../../db/schema'
+import { knowledgeValueJudgements, type ValueVerdict } from '../../../db/schema/pkg/ai'
 import type { EntityRef } from './facts-read'
 import type { Judgement } from './judge'
 import type { JudgedPair } from './state'

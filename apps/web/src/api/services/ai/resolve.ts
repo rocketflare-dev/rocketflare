@@ -36,7 +36,12 @@ import type { PromptKey } from '@rocketflare/shared/ai/prompts'
 import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
-import { type AgentModelRow, type AiConfigRow, agentModels, aiConfigs } from '../../../db/schema'
+import {
+  type AgentModelRow,
+  type AiConfigRow,
+  agentModels,
+  aiConfigs,
+} from '../../../db/schema/pkg/ai'
 import type { Platform } from '../../../platform/types'
 import { decrypt, requireEncryptionKey } from '../../auth/oauth-encryption'
 import { createChatClient, createEmbeddingsClient, type FetchLike } from './client'

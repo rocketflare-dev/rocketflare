@@ -57,8 +57,8 @@ import {
   documents,
   knowledgeEntities,
   knowledgeFacts,
-  tenants,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/ai'
+import { tenants } from '../../../db/schema/pkg/core'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'

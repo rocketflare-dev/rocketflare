@@ -1,0 +1,39 @@
+---
+breaking: false
+migrations:
+  - "ai_usage.agent_run_id keeps its foreign key to agent_runs: the generated DROP CONSTRAINT is replaced by kit-agents' supplement, which creates it only where missing"
+areas: [db, api, docs]
+touches_surfaces: []
+requires_surfaces: []
+manual: false
+---
+
+## What changed
+
+The kit's tables reach `db/schema` through one slice per kit area, the AI, agent and MCP services import tables from their slice, and the `ai_usage` → `agent_runs` foreign key is now a supplement; the database is unchanged.
+
+- New `apps/web/src/db/schema/pkg/{core,ai,agents,mcp}.ts`: each re-exports the table files of one area of the kit (core 24, AI 14, agents 10, MCP 2). `db/schema/index.ts` now re-exports these four, `app-schema`, `plugins/schema` and `relations` instead of every table file; it exports exactly the names it did.
+- New `apps/web/src/db/schema/pkg/{ai,agents}-relations.ts`: the fields the AI and agent areas add to `users` and `tenants`, as functions over drizzle's relation helpers. `db/schema/relations.ts` spreads them into its `usersRelations` and `tenantsRelations`; the relations drizzle builds are identical.
+- 61 files under `services/ai/`, `services/agents/`, `services/knowledge/`, `services/mcp/`, the AI queue handlers, `routes/agui.ts`, `services/{prompts,budgets,evals,feedback,traces}.ts` import their tables from `db/schema/pkg/<area>` rather than `db/schema`. Nothing else changed in them.
+- `ai_usage.agent_run_id` no longer declares `.references(() => agentRuns.id)`, and `aiUsageRelations` moved from `ai-usage.ts` to `relations.ts`, composed from `aiUsageOwnRelations` (`tenant`, `user`) and kit-agents' `agentsAiUsageRelations` (`agentRun`). The foreign key itself stays, same name and `ON DELETE SET NULL`: it is now kit-agents' SQL supplement, `AGENTS_SQL_SUPPLEMENTS` in the new `apps/web/src/db/schema/pkg/agents-supplements.ts`, which the kit's migration `0046_kit-ai-usage-run-fk.sql` runs in place of the `DROP CONSTRAINT` drizzle-kit generates. It creates the constraint only where it is missing, so an existing database is not touched.
+- The plugin API is unchanged: `@/db/schema/kit` exports the same names, and no plugin imports any other `db/schema` path.
+- New tests: `tests/api/schema-relations.test.ts` (a `with:` across areas, type and row) and `tests/api/schema-supplements.test.ts` (each supplement is in a migration verbatim, the migrated database holds the foreign key, a deleted run clears its usage rows' run id).
+
+## How to apply
+
+- Take the kit's new files `apps/web/src/db/schema/pkg/*.ts`, `apps/web/tests/api/schema-relations.test.ts` and `apps/web/tests/api/schema-supplements.test.ts`, and the kit's `apps/web/src/db/schema/ai-usage.ts`.
+- Take the kit's `apps/web/src/db/schema/index.ts`. If the copy added a table file of its own directly to it (not through `app-schema.ts`), keep that `export *` line: a table the barrel does not reach is a table `pnpm db:generate` would drop.
+- `apps/web/src/db/schema/relations.ts`, the app's own: add `export const aiUsageRelations = relations(aiUsage, helpers => ({ ...aiUsageOwnRelations(helpers), ...agentsAiUsageRelations(helpers) }))`, and replace the `conversations` and `documents` fields of `usersRelations` with `...aiUserRelations(helpers)`, its `agentRuns` with `...agentsUserRelations(helpers)`, and the `aiConfigs`, `aiUsage`, `promptOverrides`, `conversations`, `agentModels`, `documents`, `chunks`, `agentRuns`, `agentRunEvents`, `agentRunInterrupts` and `agentRunArtifacts` fields of `tenantsRelations` with `...aiTenantRelations(helpers)` and `...agentsTenantRelations(helpers)`, as in the kit's file (each call takes `helpers => ({ … })` instead of destructuring). Keep the copy's own fields.
+- Take the kit's versions of the 61 service, handler and route files for their import lines only; where the copy edited one of them, change just its `db/schema` import to the slices, splitting the names by the slice that exports them.
+- Run `pnpm db:generate --name kit-ai-usage-run-fk`. It writes one statement, `ALTER TABLE "ai_usage" DROP CONSTRAINT "ai_usage_agent_run_id_agent_runs_id_fk";`. Before applying it, replace that statement with the `sql` of the `ai-usage-agent-run-fk` entry in `pkg/agents-supplements.ts`, verbatim (the kit's `migrations/0046_kit-ai-usage-run-fk.sql` shows the result), then `pnpm db:generate --check` and `pnpm db:migrate`. Never edit the snapshot drizzle-kit wrote beside it.
+
+## Conflicts to expect
+
+- Applying the generated `DROP CONSTRAINT` unedited loses the foreign key without an error; `tests/api/schema-supplements.test.ts` then fails on a fresh test database. Add a `pnpm db:generate --custom --name kit-ai-usage-run-fk-restore` migration holding the supplement's `sql`.
+- A copy that edited one of the 61 files conflicts on its import block only.
+- A copy that removed a kit table: delete its `export *` line from the slice that holds it as well.
+
+## Verify
+
+- After the migration, `pnpm db:generate` reports no schema changes, and `pnpm typecheck` passes.
+- `pnpm test api apps/web/tests/api/schema-relations.test.ts apps/web/tests/api/schema-supplements.test.ts` passes.

@@ -20,7 +20,7 @@
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Database } from '../../../db/client'
-import { type OAuthClientRow, oauthClients } from '../../../db/schema'
+import { type OAuthClientRow, oauthClients } from '../../../db/schema/pkg/mcp'
 
 export const CIMD_MAX_BYTES = 5 * 1024
 export const CIMD_TIMEOUT_MS = 10_000

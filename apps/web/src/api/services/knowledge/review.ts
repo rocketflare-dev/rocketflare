@@ -50,7 +50,11 @@ import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, asc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { Database } from '../../../db/client'
-import { type KnowledgeEntityRow, knowledgeEntities, knowledgeFacts } from '../../../db/schema'
+import {
+  type KnowledgeEntityRow,
+  knowledgeEntities,
+  knowledgeFacts,
+} from '../../../db/schema/pkg/ai'
 import {
   BadRequestError,
   ConflictError,

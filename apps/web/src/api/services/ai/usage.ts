@@ -25,7 +25,7 @@ import {
 import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
-import { aiUsage } from '../../../db/schema'
+import { aiUsage } from '../../../db/schema/pkg/ai'
 import { estimateTokens } from './chunking'
 import type { ChatClient, ChatResult, EmbeddingsClient } from './types'
 

@@ -57,7 +57,7 @@ the full gate. Run the full `pnpm gate` before you push (docs/CONCEPTS.md §4).
   type registry; kit code names `RegisteredBindings` (`@rocketflare/shared/kit/registry`) instead
 - Infer types from zod schemas (`z.infer`) rather than duplicating interfaces
 - Name a type you depend on: import it. Never derive it with `Parameters<typeof fn>[n]` or
-  `ReturnType<typeof fn>` to keep an import out of the boundary lint (`pnpm kit:boundaries`) — the
+  `ReturnType<typeof fn>` to keep an import out of a boundary check — the
   dependency is still there, only hidden. An honest import that adds a baseline line is the right
   answer until the code that removes the dependency lands
 

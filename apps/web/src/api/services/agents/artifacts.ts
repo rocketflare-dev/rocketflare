@@ -15,7 +15,7 @@ import type { AgentArtifact, AgentArtifactInput } from '@rocketflare/shared/ai/a
 import { agentArtifactInputSchema } from '@rocketflare/shared/ai/artifacts'
 import { and, asc, eq } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { type AgentRunArtifactRow, agentRunArtifacts } from '../../../db/schema'
+import { type AgentRunArtifactRow, agentRunArtifacts } from '../../../db/schema/pkg/agents'
 import { ValidationError } from '../../utils/core/errors'
 
 export function toAgentArtifact(row: AgentRunArtifactRow): AgentArtifact {

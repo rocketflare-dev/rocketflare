@@ -30,7 +30,7 @@ import {
 } from '@rocketflare/shared/ai/decisions'
 import { and, asc, eq } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { type AgentRunDecisionRow, agentRunDecisions } from '../../../db/schema'
+import { type AgentRunDecisionRow, agentRunDecisions } from '../../../db/schema/pkg/agents'
 import { traceStep } from '../../observability/context'
 import { decisionAttributes } from '../../observability/genai-attributes'
 import { hashToken } from '../../utils/core/hash'

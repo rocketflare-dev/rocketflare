@@ -1,0 +1,1123 @@
+{
+  "barrel": [
+    "AccessRequest type",
+    "accessRequests const",
+    "accessRequestsRelations const",
+    "accessRequestStatusEnum const",
+    "ActivityEvent type",
+    "activityEvents const",
+    "activityEventsRelations const",
+    "AGENT_RUN_STATUS_VALUES const",
+    "AGENT_RUN_TURN_ROLES const",
+    "AGENT_RUN_TURN_STATUSES const",
+    "AgentModelRow type",
+    "agentModels const",
+    "agentModelsRelations const",
+    "AgentRunArtifactRow type",
+    "agentRunArtifacts const",
+    "agentRunArtifactsRelations const",
+    "AgentRunDecisionRow type",
+    "agentRunDecisions const",
+    "agentRunDecisionsRelations const",
+    "AgentRunEffectRow type",
+    "agentRunEffects const",
+    "agentRunEffectsRelations const",
+    "AgentRunEventRow type",
+    "agentRunEvents const",
+    "agentRunEventsRelations const",
+    "AgentRunInterruptRow type",
+    "agentRunInterrupts const",
+    "agentRunInterruptsRelations const",
+    "AgentRunRow type",
+    "agentRuns const",
+    "agentRunsRelations const",
+    "AgentRunTurnContent type",
+    "agentRunTurnRole const",
+    "AgentRunTurnRow type",
+    "agentRunTurns const",
+    "agentRunTurnsRelations const",
+    "agentRunTurnStatus const",
+    "AI_PROVIDER_VALUES const",
+    "AI_SCOPE_VALUES const",
+    "AiConfigRow type",
+    "aiConfigs const",
+    "aiConfigsRelations const",
+    "aiFeedback const",
+    "aiFeedbackRelations const",
+    "AiFeedbackRow type",
+    "AiSpanRow type",
+    "aiSpans const",
+    "aiSpansRelations const",
+    "aiUsage const",
+    "aiUsageRelations const",
+    "AiUsageRow type",
+    "ApiKey type",
+    "apiKeys const",
+    "apiKeysRelations const",
+    "APP_ROLE const",
+    "AuditEventRow type",
+    "auditEvents const",
+    "AutonomyLimitRow type",
+    "autonomyLimits const",
+    "BlockedSource type",
+    "BudgetOverrideRow type",
+    "budgetOverrides const",
+    "CHAT_ROLES const",
+    "ChunkRow type",
+    "chunks const",
+    "chunksRelations const",
+    "ConversationRow type",
+    "conversations const",
+    "conversationsRelations const",
+    "DOCUMENT_ORIGIN_VALUES const",
+    "DOCUMENT_STATUS_VALUES const",
+    "DocumentGroupRow type",
+    "documentGroups const",
+    "DocumentOrigin type",
+    "DocumentRow type",
+    "documents const",
+    "documentsRelations const",
+    "DomainGrantRow type",
+    "domainGrants const",
+    "domainSettings const",
+    "DomainSettingsRow type",
+    "exampleLeads const",
+    "exampleLeaveRequests const",
+    "ExampleNoteRow type",
+    "exampleNotes const",
+    "exampleNotesRelations const",
+    "FeatureFlagRow type",
+    "featureFlags const",
+    "featureFlagsRelations const",
+    "featureFlagStateEnum const",
+    "featureRolloutUnitEnum const",
+    "FILE_SCOPES const",
+    "FileRow type",
+    "files const",
+    "FileScope type",
+    "filesRelations const",
+    "GLOBAL_ADMIN_SOURCES const",
+    "GlobalAdminSource type",
+    "GroupMemberRow type",
+    "groupMembers const",
+    "groupMembersRelations const",
+    "GroupRow type",
+    "groups const",
+    "groupsRelations const",
+    "GroupTypeRow type",
+    "groupTypes const",
+    "groupTypesRelations const",
+    "INVITATION_ROLES const",
+    "InvitationRole type",
+    "invitationSendCounters const",
+    "knowledgeEntities const",
+    "KnowledgeEntityRow type",
+    "KnowledgeFactRow type",
+    "knowledgeFacts const",
+    "KnowledgeValueJudgementRow type",
+    "knowledgeValueJudgements const",
+    "LeadRow type",
+    "LeaveRequestRow type",
+    "MagicLinkToken type",
+    "magicLinkTokens const",
+    "MCP_TOKEN_KINDS const",
+    "McpGrantRow type",
+    "mcpGrants const",
+    "mcpGrantsRelations const",
+    "mcpSettings const",
+    "McpSettingsRow type",
+    "McpTokenKind type",
+    "McpTokenRow type",
+    "mcpTokens const",
+    "McpToolCallRow type",
+    "mcpToolCalls const",
+    "MEMBERSHIP_ROLES const",
+    "MEMBERSHIP_SOURCES const",
+    "membershipIsolation function",
+    "MembershipRole type",
+    "MembershipSource type",
+    "MessageRow type",
+    "messages const",
+    "messagesRelations const",
+    "NewAccessRequest type",
+    "NewActivityEvent type",
+    "NewAgentModelRow type",
+    "NewAgentRunArtifactRow type",
+    "NewAgentRunDecisionRow type",
+    "NewAgentRunEffectRow type",
+    "NewAgentRunEventRow type",
+    "NewAgentRunInterruptRow type",
+    "NewAgentRunRow type",
+    "NewAgentRunTurnRow type",
+    "NewAiConfigRow type",
+    "NewAiFeedbackRow type",
+    "NewAiSpanRow type",
+    "NewAiUsageRow type",
+    "NewApiKey type",
+    "NewAuditEventRow type",
+    "NewChunkRow type",
+    "NewConversationRow type",
+    "NewDocumentRow type",
+    "NewExampleNoteRow type",
+    "NewFeatureFlagRow type",
+    "NewFileRow type",
+    "NewGroupRow type",
+    "NewGroupTypeRow type",
+    "NewKnowledgeEntityRow type",
+    "NewKnowledgeFactRow type",
+    "NewMagicLinkToken type",
+    "NewMcpGrantRow type",
+    "NewMessageRow type",
+    "NewNotification type",
+    "NewOauthProvider type",
+    "NewPromptOverrideRow type",
+    "NewTeamInvitation type",
+    "NewTenant type",
+    "NewTenantFeatureOverrideRow type",
+    "NewTenantSettings type",
+    "NewTenantUser type",
+    "NewTenantUserSettings type",
+    "NewUser type",
+    "NewUserSession type",
+    "Notification type",
+    "notifications const",
+    "notificationsRelations const",
+    "OAuthClientRow type",
+    "oauthClients const",
+    "OauthProvider type",
+    "oauthProviders const",
+    "oauthProvidersRelations const",
+    "OAuthRequestRow type",
+    "oauthRequests const",
+    "PendingUploadRow type",
+    "pendingUploads const",
+    "platformReadable function",
+    "platformTenantRef function",
+    "PluginEventRow type",
+    "pluginEvents const",
+    "PromptOverrideRow type",
+    "promptOverrides const",
+    "promptOverridesRelations const",
+    "RESOURCE_VISIBILITY_VALUES const",
+    "RLS_EXCLUDED_TABLES const",
+    "RLS_REVOKED_TABLES const",
+    "TeamInvitation type",
+    "teamInvitations const",
+    "teamInvitationsRelations const",
+    "Tenant type",
+    "tenantCreationCounters const",
+    "TenantFeatureOverrideRow type",
+    "tenantFeatureOverrides const",
+    "tenantFeatureOverridesRelations const",
+    "tenantIsolation function",
+    "tenantRef function",
+    "tenants const",
+    "tenantSettings const",
+    "TenantSettings type",
+    "tenantSettingsRelations const",
+    "tenantsRelations const",
+    "tenantStatusEnum const",
+    "TenantUser type",
+    "tenantUsers const",
+    "tenantUserSettings const",
+    "TenantUserSettings type",
+    "tenantUserSettingsRelations const",
+    "tenantUsersRelations const",
+    "timestamps function",
+    "User type",
+    "users const",
+    "UserSession type",
+    "userSessions const",
+    "userSessionsRelations const",
+    "usersRelations const",
+    "VALUE_VERDICTS const",
+    "ValueVerdict type"
+  ],
+  "kit": [
+    "activityEvents const",
+    "groupMembers const",
+    "groups const",
+    "groupTypes const",
+    "membershipIsolation function",
+    "RESOURCE_VISIBILITY_VALUES const",
+    "tenantIsolation function",
+    "tenantRef function",
+    "tenants const",
+    "tenantUsers const",
+    "timestamps function",
+    "users const"
+  ],
+  "relations": {
+    "accessRequests access_requests": {
+      "decidedBy": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["access_requests.decided_by_user_id"],
+        "references": ["users.id"]
+      },
+      "requestedTenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["access_requests.requested_tenant_id"],
+        "references": ["tenants.id"]
+      },
+      "user": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["access_requests.user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "activityEvents activity_events": {
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["activity_events.tenant_id"],
+        "references": ["tenants.id"]
+      },
+      "user": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["activity_events.user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "agentModels agent_models": {
+      "config": {
+        "kind": "One",
+        "table": "ai_configs",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["agent_models.ai_config_id"],
+        "references": ["ai_configs.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_models.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "agentRunArtifacts agent_run_artifacts": {
+      "run": {
+        "kind": "One",
+        "table": "agent_runs",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_run_artifacts.run_id"],
+        "references": ["agent_runs.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_run_artifacts.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "agentRunDecisions agent_run_decisions": {
+      "run": {
+        "kind": "One",
+        "table": "agent_runs",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_run_decisions.run_id"],
+        "references": ["agent_runs.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_run_decisions.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "agentRunEffects agent_run_effects": {
+      "run": {
+        "kind": "One",
+        "table": "agent_runs",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_run_effects.run_id"],
+        "references": ["agent_runs.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_run_effects.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "agentRunEvents agent_run_events": {
+      "run": {
+        "kind": "One",
+        "table": "agent_runs",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_run_events.run_id"],
+        "references": ["agent_runs.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_run_events.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "agentRunInterrupts agent_run_interrupts": {
+      "resolvedBy": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["agent_run_interrupts.resolved_by_user_id"],
+        "references": ["users.id"]
+      },
+      "run": {
+        "kind": "One",
+        "table": "agent_runs",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_run_interrupts.run_id"],
+        "references": ["agent_runs.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_run_interrupts.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "agentRunTurns agent_run_turns": {
+      "run": {
+        "kind": "One",
+        "table": "agent_runs",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_run_turns.run_id"],
+        "references": ["agent_runs.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_run_turns.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "agentRuns agent_runs": {
+      "requestedBy": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["agent_runs.requested_by_user_id"],
+        "references": ["users.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["agent_runs.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "aiConfigs ai_configs": {
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["ai_configs.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "aiFeedback ai_feedback": {
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["ai_feedback.tenant_id"],
+        "references": ["tenants.id"]
+      },
+      "user": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["ai_feedback.user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "aiSpans ai_spans": {
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["ai_spans.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "aiUsage ai_usage": {
+      "agentRun": {
+        "kind": "One",
+        "table": "agent_runs",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["ai_usage.agent_run_id"],
+        "references": ["agent_runs.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["ai_usage.tenant_id"],
+        "references": ["tenants.id"]
+      },
+      "user": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["ai_usage.user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "apiKeys api_keys": {
+      "createdBy": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["api_keys.created_by_user_id"],
+        "references": ["users.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["api_keys.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "auditEvents audit_events": {},
+    "autonomyLimits autonomy_limits": {},
+    "budgetOverrides budget_overrides": {},
+    "chunks chunks": {
+      "document": {
+        "kind": "One",
+        "table": "documents",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["chunks.document_id"],
+        "references": ["documents.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["chunks.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "conversations conversations": {
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["conversations.tenant_id"],
+        "references": ["tenants.id"]
+      },
+      "user": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["conversations.user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "documentGroups document_groups": {},
+    "documents documents": {
+      "file": {
+        "kind": "One",
+        "table": "files",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["documents.file_id"],
+        "references": ["files.id"]
+      },
+      "owner": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["documents.owner_user_id"],
+        "references": ["users.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["documents.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "domainGrants domain_grants": {},
+    "domainSettings domain_settings": {},
+    "exampleLeads example_leads": {},
+    "exampleLeaveRequests example_leave_requests": {},
+    "exampleNotes example_notes": {
+      "owner": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["example_notes.owner_user_id"],
+        "references": ["users.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["example_notes.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "featureFlags feature_flags": {
+      "overrides": {
+        "kind": "Many",
+        "table": "tenant_feature_overrides",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      }
+    },
+    "files files": {
+      "owner": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["files.owner_user_id"],
+        "references": ["users.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["files.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "groupMembers group_members": {
+      "group": {
+        "kind": "One",
+        "table": "groups",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["group_members.group_id"],
+        "references": ["groups.id"]
+      },
+      "user": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["group_members.user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "groupTypes group_types": {
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["group_types.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "groups groups": {
+      "groupType": {
+        "kind": "One",
+        "table": "group_types",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["groups.group_type_id"],
+        "references": ["group_types.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["groups.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "invitationSendCounters invitation_send_counters": {},
+    "knowledgeEntities knowledge_entities": {},
+    "knowledgeFacts knowledge_facts": {},
+    "knowledgeValueJudgements knowledge_value_judgements": {},
+    "magicLinkTokens magic_link_tokens": {},
+    "mcpGrants mcp_grants": {
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["mcp_grants.tenant_id"],
+        "references": ["tenants.id"]
+      },
+      "user": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["mcp_grants.user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "mcpSettings mcp_settings": {},
+    "mcpTokens mcp_tokens": {},
+    "mcpToolCalls mcp_tool_calls": {},
+    "messages messages": {
+      "conversation": {
+        "kind": "One",
+        "table": "conversations",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["messages.conversation_id"],
+        "references": ["conversations.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["messages.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "notifications notifications": {
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["notifications.tenant_id"],
+        "references": ["tenants.id"]
+      },
+      "user": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["notifications.user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "oauthClients oauth_clients": {},
+    "oauthProviders oauth_providers": {
+      "user": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["oauth_providers.user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "oauthRequests oauth_requests": {},
+    "pendingUploads pending_uploads": {},
+    "pluginEvents plugin_events": {},
+    "promptOverrides prompt_overrides": {
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["prompt_overrides.tenant_id"],
+        "references": ["tenants.id"]
+      },
+      "updatedBy": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["prompt_overrides.updated_by_user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "teamInvitations team_invitations": {
+      "invitedBy": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["team_invitations.invited_by_user_id"],
+        "references": ["users.id"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["team_invitations.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "tenantCreationCounters tenant_creation_counters": {},
+    "tenantFeatureOverrides tenant_feature_overrides": {
+      "flag": {
+        "kind": "One",
+        "table": "feature_flags",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["tenant_feature_overrides.flag_key"],
+        "references": ["feature_flags.key"]
+      },
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["tenant_feature_overrides.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "tenantSettings tenant_settings": {
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["tenant_settings.tenant_id"],
+        "references": ["tenants.id"]
+      }
+    },
+    "tenantUserSettings tenant_user_settings": {
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["tenant_user_settings.tenant_id"],
+        "references": ["tenants.id"]
+      },
+      "user": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["tenant_user_settings.user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "tenantUsers tenant_users": {
+      "tenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["tenant_users.tenant_id"],
+        "references": ["tenants.id"]
+      },
+      "user": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["tenant_users.user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "tenants tenants": {
+      "activityEvents": {
+        "kind": "Many",
+        "table": "activity_events",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "agentModels": {
+        "kind": "Many",
+        "table": "agent_models",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "agentRunArtifacts": {
+        "kind": "Many",
+        "table": "agent_run_artifacts",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "agentRunEvents": {
+        "kind": "Many",
+        "table": "agent_run_events",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "agentRunInterrupts": {
+        "kind": "Many",
+        "table": "agent_run_interrupts",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "agentRuns": {
+        "kind": "Many",
+        "table": "agent_runs",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "aiConfigs": {
+        "kind": "Many",
+        "table": "ai_configs",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "aiUsage": {
+        "kind": "Many",
+        "table": "ai_usage",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "apiKeys": {
+        "kind": "Many",
+        "table": "api_keys",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "chunks": {
+        "kind": "Many",
+        "table": "chunks",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "conversations": {
+        "kind": "Many",
+        "table": "conversations",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "documents": {
+        "kind": "Many",
+        "table": "documents",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "files": {
+        "kind": "Many",
+        "table": "files",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "invitations": {
+        "kind": "Many",
+        "table": "team_invitations",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "members": {
+        "kind": "Many",
+        "table": "tenant_users",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "notifications": {
+        "kind": "Many",
+        "table": "notifications",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "promptOverrides": {
+        "kind": "Many",
+        "table": "prompt_overrides",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "settings": {
+        "kind": "One",
+        "table": "tenant_settings",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["tenants.id"],
+        "references": ["tenant_settings.tenant_id"]
+      }
+    },
+    "userSessions user_sessions": {
+      "selectedTenant": {
+        "kind": "One",
+        "table": "tenants",
+        "relationName": null,
+        "isNullable": false,
+        "fields": ["user_sessions.selected_tenant_id"],
+        "references": ["tenants.id"]
+      },
+      "user": {
+        "kind": "One",
+        "table": "users",
+        "relationName": null,
+        "isNullable": true,
+        "fields": ["user_sessions.user_id"],
+        "references": ["users.id"]
+      }
+    },
+    "users users": {
+      "accessRequests": {
+        "kind": "Many",
+        "table": "access_requests",
+        "relationName": "requester",
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "agentRuns": {
+        "kind": "Many",
+        "table": "agent_runs",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "apiKeys": {
+        "kind": "Many",
+        "table": "api_keys",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "conversations": {
+        "kind": "Many",
+        "table": "conversations",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "documents": {
+        "kind": "Many",
+        "table": "documents",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "files": {
+        "kind": "Many",
+        "table": "files",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "memberships": {
+        "kind": "Many",
+        "table": "tenant_users",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "notifications": {
+        "kind": "Many",
+        "table": "notifications",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "oauthProviders": {
+        "kind": "Many",
+        "table": "oauth_providers",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "sessions": {
+        "kind": "Many",
+        "table": "user_sessions",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      },
+      "tenantUserSettings": {
+        "kind": "Many",
+        "table": "tenant_user_settings",
+        "relationName": null,
+        "isNullable": null,
+        "fields": null,
+        "references": null
+      }
+    }
+  }
+}

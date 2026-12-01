@@ -1,0 +1,122 @@
+/**
+ * The schema barrel, pinned across its split into one slice per kit package (`db/schema/pkg/*.ts`)
+ * and the relation parts the shell spreads. The fixture was generated from the code BEFORE the
+ * split: the names (and kinds) `db/schema` and the declared plugin entry `db/schema/kit` export, and
+ * every relation drizzle builds from the barrel, with its target table and its columns. A difference
+ * is a change to what the app, drizzle-kit or a plugin sees, never a refactor. Kit-only: it pins the
+ * kit's exact makeup (the example plugin and domains included), and reads the package map.
+ */
+import { readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import {
+  createTableRelationsHelpers,
+  extractTablesRelationalConfig,
+  getTableName,
+  type Relation,
+  type Table,
+} from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import * as schema from '@/db/schema'
+import { classifyFile, compileMap } from '../../../../scripts/lib/kit-boundaries.mjs'
+import { createExportReader } from '../../../../scripts/lib/module-exports.mjs'
+import { resolveSpecifier } from '../../../../scripts/lib/surface.mjs'
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
+const SCHEMA_DIR = 'apps/web/src/db/schema'
+
+interface Before {
+  barrel: string[]
+  kit: string[]
+  relations: Record<string, Record<string, unknown>>
+}
+
+const before: Before = JSON.parse(
+  readFileSync(path.join(import.meta.dirname, 'fixtures/schema-barrel-before.json'), 'utf8')
+)
+
+const reader = createExportReader({ repoRoot: REPO_ROOT, resolve: resolveSpecifier })
+const exportsOf = (file: string) => reader.exportsOf(file).map(e => `${e.name} ${e.kind}`)
+
+interface TableColumn {
+  name: string
+  table: Table
+}
+
+/** A column as `<table>.<column>`, the way the fixture spells it. */
+const columnName = (column: TableColumn) => `${getTableName(column.table)}.${column.name}`
+
+/** Every relation drizzle derives from the barrel, keyed `<tsKey> <dbName>` like the fixture. */
+function relationsNow(): Before['relations'] {
+  const { tables } = extractTablesRelationalConfig(schema, createTableRelationsHelpers)
+  const out: Before['relations'] = {}
+  for (const key of Object.keys(tables).sort()) {
+    const table = tables[key]
+    if (!table) continue
+    const relations: Record<string, unknown> = {}
+    for (const name of Object.keys(table.relations).sort()) {
+      const r = table.relations[name] as Relation & {
+        isNullable?: boolean
+        config?: { fields?: TableColumn[]; references?: TableColumn[] }
+      }
+      relations[name] = {
+        kind: r.constructor.name,
+        table: r.referencedTableName,
+        relationName: r.relationName ?? null,
+        isNullable: r.isNullable ?? null,
+        fields: r.config?.fields?.map(columnName) ?? null,
+        references: r.config?.references?.map(columnName) ?? null,
+      }
+    }
+    out[`${key} ${table.dbName}`] = relations
+  }
+  return out
+}
+
+describe('the schema barrel across its split into package slices', () => {
+  it('exports the same names, of the same kinds', () => {
+    expect(exportsOf(`${SCHEMA_DIR}/index.ts`)).toEqual(before.barrel)
+  })
+
+  it('leaves the declared plugin entry `@/db/schema/kit` unchanged', () => {
+    expect(exportsOf(`${SCHEMA_DIR}/kit.ts`)).toEqual(before.kit)
+  })
+
+  it('composes the same relations: every table, field, target and column', () => {
+    expect(relationsNow()).toEqual(before.relations)
+  })
+
+  it('puts every kit table file in exactly one slice, the one its package owns', () => {
+    const map = compileMap()
+    const slices = ['core', 'ai', 'agents', 'mcp'] as const
+    const sliceOf = new Map<string, string>()
+    for (const slice of slices) {
+      const source = readFileSync(path.join(REPO_ROOT, SCHEMA_DIR, `pkg/${slice}.ts`), 'utf8')
+      for (const [, file] of source.matchAll(/^export \* from '\.\.\/([a-z_-]+)'$/gm)) {
+        expect(sliceOf.has(file as string), `${file} is in two slices`).toBe(false)
+        sliceOf.set(file as string, slice)
+        // The slice's package owns the file (the package map in scripts/lib/kit-packages.mjs).
+        const owner = classifyFile(`${SCHEMA_DIR}/${file}.ts`, { map, domains: [] })
+        expect('group' in owner ? owner.group : owner, file).toBe(`kit-${slice}`)
+      }
+    }
+    // The barrel, the shell's relations and the plugin facade are not tables of any package.
+    const tableFiles = readdirSync(path.join(REPO_ROOT, SCHEMA_DIR))
+      .filter(f => f.endsWith('.ts') && !['index.ts', 'relations.ts', 'kit.ts'].includes(f))
+      .map(f => f.replace(/\.ts$/, ''))
+    expect([...sliceOf.keys()].sort()).toEqual(tableFiles.sort())
+  })
+
+  it('reaches no table file directly from the barrel: it composes the slices', () => {
+    const source = readFileSync(path.join(REPO_ROOT, SCHEMA_DIR, 'index.ts'), 'utf8')
+    const lines = [...source.matchAll(/^export \* from '([^']+)'$/gm)].map(m => m[1])
+    expect(lines).toEqual([
+      '../../app-schema',
+      '../../plugins/schema',
+      './pkg/agents',
+      './pkg/ai',
+      './pkg/core',
+      './pkg/mcp',
+      './relations',
+    ])
+  })
+})

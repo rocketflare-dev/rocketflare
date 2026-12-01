@@ -17,7 +17,7 @@ import type { PromptKeyOf } from '@rocketflare/shared/plugins'
 import type { SHARED_UNITS } from '@rocketflare/shared/units'
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { type PromptOverrideRow, promptOverrides } from '../../db/schema'
+import { type PromptOverrideRow, promptOverrides } from '../../db/schema/pkg/ai'
 import { serverUnits } from '../../units/server'
 import { liveList, liveRecord } from '../utils/core/live-record'
 

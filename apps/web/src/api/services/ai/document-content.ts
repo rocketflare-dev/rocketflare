@@ -26,7 +26,7 @@ import {
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import { and, asc, count, eq, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { chunks, documents } from '../../../db/schema'
+import { chunks, documents } from '../../../db/schema/pkg/ai'
 import { pageWindow } from '../../utils/routes/pagination'
 import { type AccessScope, visibleDocuments } from '../access'
 import { chunkCharOffsetSql } from './retrieval'

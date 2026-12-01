@@ -15,7 +15,7 @@ import type { McpScope } from '@rocketflare/shared/mcp'
 import { and, eq, gt, isNull } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
-import { type McpGrantRow, mcpGrants, mcpTokens } from '../../../db/schema'
+import { type McpGrantRow, mcpGrants, mcpTokens } from '../../../db/schema/pkg/mcp'
 import { hashToken } from '../../utils/core/hash'
 import { randomToken } from '../../utils/core/ids'
 

@@ -4,6 +4,15 @@
 tenant-scoped work (`withTenantScope`, `docs/RLS.md`), `schema/` holds the tables (its own
 CLAUDE.md). Rules for queries: `.claude/rules/database.md`.
 
+**Schema slices.** Each kit package's tables are one slice, `schema/pkg/{core,ai,agents,mcp}.ts`,
+re-exporting the table files that package owns; the barrel `schema/index.ts` composes the slices
+with the app's domains, the plugins and `relations.ts`. Kit code under `services/{ai,agents,mcp}/`
+(and the other files of those packages) imports tables from its own slice or a lower one, never
+from `db/schema`, which also holds the app's own tables and the plugins'. A package's fields on a table
+it does not own (`users`, `tenants`, `ai_usage`) are a relation PART (`pkg/<package>-relations.ts`)
+the shell's `relations.ts` spreads, never a second `relations()` call: that one strips `with:` from
+the result type without failing at run time (`tests/api/schema-relations.test.ts`).
+
 ## The driver seam
 
 The app runs on two drivers (`docs/NEON-DRIVER.md`): `postgres` (postgres.js: local, CI,

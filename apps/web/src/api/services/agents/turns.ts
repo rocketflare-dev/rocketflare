@@ -16,7 +16,11 @@
  */
 import { and, eq, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { type AgentRunTurnContent, type AgentRunTurnRow, agentRunTurns } from '../../../db/schema'
+import {
+  type AgentRunTurnContent,
+  type AgentRunTurnRow,
+  agentRunTurns,
+} from '../../../db/schema/pkg/agents'
 import {
   parseRecordedModelTurn,
   type RecordedModelTurn,

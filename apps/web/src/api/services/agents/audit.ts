@@ -28,10 +28,10 @@ import {
   type AgentRunDecisionRow,
   type AgentRunInterruptRow,
   type AgentRunRow,
-  aiUsage,
   auditEvents,
-  users,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/agents'
+import { aiUsage } from '../../../db/schema/pkg/ai'
+import { users } from '../../../db/schema/pkg/core'
 import { hashToken } from '../../utils/core/hash'
 import type { Logger } from '../../utils/core/logger'
 import { stableStringify } from '../../utils/core/stable-stringify'

@@ -26,7 +26,8 @@ import type {
 import { evalCaseSchema } from '@rocketflare/shared/ai/evals'
 import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { agentRunEvents, agentRuns, aiFeedback, messages } from '../../db/schema'
+import { agentRunEvents, agentRuns, aiFeedback } from '../../db/schema/pkg/agents'
+import { messages } from '../../db/schema/pkg/ai'
 import { NotFoundError } from '../utils/core/errors'
 import { SEARCH_KNOWLEDGE_TOOL } from './ai/tools/search-knowledge'
 

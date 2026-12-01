@@ -12,7 +12,12 @@ import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
 import { and, asc, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
-import { type AgentRunRow, agentRunEffects, agentRuns, agentRunTurns } from '../../../db/schema'
+import {
+  type AgentRunRow,
+  agentRunEffects,
+  agentRuns,
+  agentRunTurns,
+} from '../../../db/schema/pkg/agents'
 import { type RunSpend, runSpend } from '../ai/usage'
 import { budgetFor } from './budget'
 import { listDecisions } from './decisions'

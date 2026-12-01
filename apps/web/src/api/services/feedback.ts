@@ -25,14 +25,9 @@ import type {
 import { paginationMeta } from '@rocketflare/shared/pagination'
 import { and, count, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import {
-  type AiFeedbackRow,
-  agentRuns,
-  aiFeedback,
-  aiSpans,
-  conversations,
-  messages,
-} from '../../db/schema'
+import { type AiFeedbackRow, agentRuns, aiFeedback } from '../../db/schema/pkg/agents'
+import { conversations, messages } from '../../db/schema/pkg/ai'
+import { aiSpans } from '../../db/schema/pkg/core'
 import { ATTR } from '../observability/genai-attributes'
 import { rootSpanIdForRun, traceIdForRun } from '../observability/trace-ids'
 import type { Tracer } from '../observability/tracer'

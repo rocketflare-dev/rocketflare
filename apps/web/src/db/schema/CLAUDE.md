@@ -1,8 +1,11 @@
 # Database Schema
 
-Drizzle table definitions, one file per table, re-exported from `index.ts` (which `drizzle.config.ts`,
-`src/db/client.ts` and the RLS coverage test all read). `many()` relations live in `relations.ts`
-(the hub tables `users`/`tenants` must not import their dependents — `tenantRef(tenants)` is eager).
+Drizzle table definitions, one file per table, re-exported by the slice of the kit package that
+owns it (`pkg/{core,ai,agents,mcp}.ts`), which `index.ts`
+composes (`drizzle.config.ts`, `src/db/client.ts` and the RLS coverage test all read `index.ts`).
+`many()` relations live in `relations.ts` (the hub tables `users`/`tenants` must not import their
+dependents — `tenantRef(tenants)` is eager); a kit package's fields there come from its part,
+`pkg/<package>-relations.ts`, spread into the one `relations()` call per table.
 
 **`index.ts` carries `export * from '../../plugins/schema'`** (Biome sorts these lines, so
 it sits where the sorter puts it; its position decides nothing, because a name exported twice is
@@ -37,7 +40,7 @@ closes a cycle back through `plugins/schema.ts`.
 | `prompt_overrides` | `prompt-overrides.ts` | `tenant_id` | ✓ | PK `(tenant_id, key)`; row exists only when a registry prompt is overridden (revert = delete); `updatedByUserId` |
 | `conversations` | `conversations.ts` | `tenant_id` | ✓ | chat threads: `userId` is ownership (routes filter tenant AND user — others' threads are 404), `provider`/`model` frozen at creation, `lastMessageAt`, `domain` text NOT NULL default `core` (the unit whose chat opened it; narrows nothing), `visibility` text NOT NULL default `tenant` (stamped at creation); index `(tenant_id, user_id, last_message_at DESC)` |
 | `messages` | `messages.ts` | `tenant_id` | ✓ | chat turns: `role` text enum, `content`, `toolCalls` jsonb, `usage` jsonb, `traceId` (the turn's trace, on the assistant row; `traces show <messageId>` resolves through it); immutable. Index `(conversation_id, created_at)` — deliberate exception to tenant-first (fetched by thread id after the ownership check) |
-| `ai_usage` | `ai-usage.ts` | `tenant_id` | ✓ | one row per generation: `feature`, `provider`, `model`, four token counters, `costMicrocents` nullable bigint, `agentRunId` nullable FK → `agent_runs` **set null** — written on EVERY row of an agent run by the run's meter (one row per call or decision), `domain` text NOT NULL default `core` (the run's unit, a unit's own `streamChat`; what a domain's daily cap sums), `at`; append-only; indexes `(tenant_id, at DESC)` and partial `(tenant_id, agent_run_id)` (a run's spend, read before every metered call) |
+| `ai_usage` | `ai-usage.ts` | `tenant_id` | ✓ | one row per generation: `feature`, `provider`, `model`, four token counters, `costMicrocents` nullable bigint, `agentRunId` nullable FK → `agent_runs` **set null** (a kit-agents SQL supplement, `pkg/agents-supplements.ts`, not declared on the table) — written on EVERY row of an agent run by the run's meter (one row per call or decision), `domain` text NOT NULL default `core` (the run's unit, a unit's own `streamChat`; what a domain's daily cap sums), `at`; append-only; indexes `(tenant_id, at DESC)` and partial `(tenant_id, agent_run_id)` (a run's spend, read before every metered call) |
 | `ai_feedback` | `ai-feedback.ts` | `tenant_id` | ✓ | thumbs on AI answers: `target` `message\|agent_run` (`$type` from `@rocketflare/shared/ai/evals`), `targetId` **plain uuid, NO foreign key** (it points at one of two tables, and deleting a thread must not rewrite the promotion queue), `rating` smallint `1\|-1`, `comment`, `userId` → `users` `SET NULL`, `traceId` copied from the rated row. Unique `(tenant_id, target, target_id, user_id)` — voting again is an upsert, withdrawing is a delete; index `(tenant_id, created_at DESC)`. Written by `services/feedback.ts`, which proves the rater can read the target |
 | `ai_spans` | `ai-spans.ts` | `tenant_id` | ✓ | the local AI trace store: one row per recorded span — `traceId` (32 hex), `spanId` (16 hex), `parentSpanId`, `name`, `kind` (`agent\|llm\|tool\|retrieval\|embedding\|job\|span`, `$type` from `@rocketflare/shared/ai/traces`), `status` `ok\|error`, `statusMessage`, `startedAt`/`endedAt`/`durationMs`, `runId`/`conversationId`/`userId` **plain uuids, NO foreign key** (a deleted run or thread never rewrites its trace; the tenant FK is the one cascade), `model`/`provider`/`inputTokens`/`outputTokens`/`toolName`, `attributes` jsonb (never content), `content` jsonb nullable (null unless `OBSERVABILITY_CAPTURE_CONTENT=true`). Unique `(tenant_id, trace_id, span_id)` → `onConflictDoNothing`; indexes `(tenant_id, started_at DESC)` (also the nightly prune), `(tenant_id, run_id)`, `(tenant_id, conversation_id)`. Append-only, written by background flushes — the READ (`services/traces.ts`) is where tenancy is proven |
 | `agent_models` | `agent-models.ts` | `tenant_id` | ✓ | per-agent model assignment: PK `(tenant_id, prompt_key)`; `aiConfigId` nullable FK → `ai_configs` **cascade** (deleting a provider reverts its agents), `model` nullable; row exists only when overridden (revert = delete); only `services/ai/resolve.ts` reads it |
@@ -116,7 +119,8 @@ connection (`DATABASE_URL` under `neon`, `HYPERDRIVE` under `postgres`) bypasses
 ## Adding a table — checklist
 
 1. `src/db/schema/<name>.ts` with `tenantRef`, `timestamps()`, indexes, and `tenantIsolation('<name>')`.
-2. Export from `index.ts`; add the row to the table registry here.
+2. Export it from its kit package's slice (`pkg/<package>.ts`), or an app table from
+   `app-schema.ts`, never from `index.ts` directly; add the row to the table registry here.
 3. `pnpm db:generate` → review the SQL in `migrations/` (policies included) → `pnpm db:migrate`
    (role → migrate → grants). Tests run migrations automatically.
 4. `packages/shared/src/<name>.ts` zod contract if the API exposes it (`@rocketflare/shared/<name>`).

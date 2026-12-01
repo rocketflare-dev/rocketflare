@@ -7,7 +7,7 @@
 import type { McpSettings, McpToolListing } from '@rocketflare/shared/mcp'
 import { and, count, eq, gte } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { mcpToolCalls } from '../../../db/schema'
+import { mcpToolCalls } from '../../../db/schema/pkg/mcp'
 import type { Tool } from '../ai/agent-loop'
 import { assembleAgentTools, CORE_TOOL_NAMES, openUnits, pluginTools } from '../ai/tools'
 import type { AgentToolContext } from '../ai/tools/search-knowledge'

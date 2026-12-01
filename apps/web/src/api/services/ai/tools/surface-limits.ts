@@ -22,7 +22,7 @@ import { lowerAutonomy, type MaxAutonomy } from '@rocketflare/shared/ai/governan
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../../../db/client'
-import { autonomyLimits } from '../../../../db/schema'
+import { autonomyLimits } from '../../../../db/schema/pkg/ai'
 import { ForbiddenError } from '../../../utils/core/errors'
 import type { Tool } from '../agent-loop'
 import { judgeEgressCall } from '../egress-guard'

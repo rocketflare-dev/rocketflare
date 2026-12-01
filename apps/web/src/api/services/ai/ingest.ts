@@ -47,7 +47,7 @@ import {
   documentGroups,
   documents,
   files,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/ai'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'

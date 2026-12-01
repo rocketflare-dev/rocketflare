@@ -19,13 +19,8 @@ import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
-import {
-  type AgentRunInterruptRow,
-  agentRunInterrupts,
-  domainGrants,
-  groupMembers,
-  tenantUsers,
-} from '../../../db/schema'
+import { type AgentRunInterruptRow, agentRunInterrupts } from '../../../db/schema/pkg/agents'
+import { domainGrants, groupMembers, tenantUsers } from '../../../db/schema/pkg/core'
 import { notifyMany } from '../notifications'
 import type { Realtime } from '../realtime'
 import { ASK_NOTIFICATION_TYPE, parseDurationMs } from './interrupts'
