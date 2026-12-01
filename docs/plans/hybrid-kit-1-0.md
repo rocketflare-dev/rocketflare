@@ -791,6 +791,7 @@ line. None waits for the packages.
 | 23 | Coupling between kit contexts | Events where a queued delivery is enough; hooks where the call is part of the operation | Events only: a hook that rolls back the transaction (membership ended) or fails the operation (suspend) cannot be a queued event. |
 | 24 | Contexts inside `kit-ai` | Named groups in the boundary lint (inference, knowledge, conversation, spend), not more packages | Re-cutting into five packages: reverses decision 20. |
 | 25 | The composition file | `src/kit.ts`, exporting `kit` | `host.ts`: collides with the declared plugin entry `@/host/<id>/*`. |
+| 26 | Extension points before 1.0 | Four, from the busiest copy (§18, spike 4): narrowing a built-in role, extensible tenant roles, a run-settled hook, a run subject | All seven rows: role-aware feature evaluation and a feature gate on a unit's agents wait until after 1.0. None: the busiest copy would carry standing patches on `kit-core` and `kit-agents`. |
 
 ## 18. Getting there
 
@@ -1212,11 +1213,16 @@ env object in kit code (53 when first measured, 11 now).
 | Slice | Local branch |
 |---|---|
 | The `kit.ts` rename; the last two routes (`agents-audit`, `agents-autonomy`) | `kit/rename-kit-ts` |
+| A run-settled hook and a run subject (decision 26) | `kit/run-hook-subject` |
+| Design: narrowing a built-in role, extensible roles (decision 26) | `kit/roles-design` |
 
 ### Next, in order
 
 0. From the second review: rename `src/host.ts` to `src/kit.ts` (decision 25). Spikes 3 and 4 are
    done (§18): spike 3 puts "widen every guard to `packages/kit-*`" first in steps 6 to 8.
+   Decision 26 takes four extension points into 1.0: the run-settled hook and the run subject
+   are being built; narrowing a built-in role and extensible roles get a design first
+   (`hybrid-kit-1-0-roles.md`), because they change the permission model.
    For spike 4: its seams table is new scope to agree, and its kit bugs go to the 0.51
    line. The context groups inside `kit-ai` (decision 24) are in the lint: spend, inference,
    knowledge, conversation, with a third baseline of 5 imports that go the wrong way. The four
