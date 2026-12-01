@@ -6,10 +6,14 @@
  * `config` shares a module registry, and Vitest restores spies after each file but not stubs:
  * undo a file's `vi.stubGlobal` / `vi.stubEnv` when it ends, so the next file starts clean.
  */
-import { afterAll, vi } from 'vitest'
+import { afterAll, beforeAll, vi } from 'vitest'
 import { installNetworkGuard } from '../helpers/network-guard'
+import { preloadTestApp } from '../helpers/test-app'
 
 installNetworkGuard()
+
+// The app the test kit drives (`tests/test-app.ts`), when a test kit module the file imported reads it.
+beforeAll(preloadTestApp)
 
 afterAll(() => {
   vi.unstubAllGlobals()

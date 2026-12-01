@@ -8,6 +8,9 @@
  * published: a plugin's test passes the expression its manifest declares and reads the report.
  * The units are the app's own (`kit.units`), read when the test dispatches, so a fixture spliced
  * in with `withServerPlugins` is dispatched — and governed by its kill switch — as a real one is.
+ *
+ * The app's `kit` arrives through `./test-app.ts`, handed in by the app's `tests/test-app.ts`:
+ * this module imports nothing of the app's.
  */
 
 import { dispatchEmail as dispatchEmailFor, type EmailHandler } from '@/api/email'
@@ -19,21 +22,24 @@ import {
   scheduledTasksOf,
   type TaskReport,
 } from '@/api/scheduled'
-import { liveRecord } from '@/api/utils/core/live-record'
+import { liveList, liveRecord } from '@/api/utils/core/live-record'
 import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { invocationOf } from '@/platform/cloudflare/invocation'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import type { CoreHost, EnvHost } from '@/platform/host'
 import type { InboundEmail, WaitUntil } from '@/platform/types'
 import type { TestEnv } from '../mocks/bindings'
+import { loadTestApp, needTestApp, testApp } from './test-app'
+
+needTestApp()
 
 /** The app's `kit`, as far as an entry point reads it, over a test env's fakes. */
 export const testHost: CoreHost & EnvHost<TestEnv> = {
-  units: kit.units,
+  // Read from the app on every access, as `kit.units` joins its barrels on every read.
+  units: liveList(() => testApp().kit.units),
   config: env => loadConfig(env),
   platform: (env, config) => cloudflarePlatform(env, config),
-  database: (env, config) => kit.database(env, config),
+  database: (env, config) => testApp().kit.database(env, config),
 }
 
 /**
@@ -41,26 +47,28 @@ export const testHost: CoreHost & EnvHost<TestEnv> = {
  * from the app's units on every read, as the dispatcher derives it on every tick. Read-only.
  */
 export const SCHEDULED_TASKS: Readonly<Record<string, readonly ScheduledTask[]>> = liveRecord(() =>
-  scheduledTasksOf(kit.units)
+  scheduledTasksOf(testHost.units)
 )
 
 /** One cron tick through the real dispatcher; a report per task registered for `cron`. */
-export function dispatchScheduled(
+export async function dispatchScheduled(
   cron: string,
   env: TestEnv,
   ctx: WaitUntil,
   registry?: Readonly<Record<string, readonly ScheduledTask[]>>
 ): Promise<TaskReport[]> {
+  await loadTestApp()
   return dispatchScheduledFor(testHost, invocationOf(testHost, env, ctx), cron, registry)
 }
 
 /** One inbound message through the real dispatcher. */
-export function dispatchEmail(
+export async function dispatchEmail(
   message: InboundEmail,
   env: TestEnv,
   ctx: WaitUntil,
   registry?: readonly EmailHandler[]
 ): Promise<void> {
+  await loadTestApp()
   return dispatchEmailFor(testHost, invocationOf(testHost, env, ctx), message, registry)
 }
 
@@ -68,10 +76,12 @@ export function dispatchEmail(
  * The request's database middleware over the same opener, for a test that mounts a bare router
  * with its own middleware chain instead of the app.
  */
-export const testDatabaseMiddleware = databaseMiddleware(c => kit.database(c.env, c.get('config')))
+export const testDatabaseMiddleware = databaseMiddleware(c =>
+  testHost.database(c.env as TestEnv, c.get('config'))
+)
 
 /**
  * The app's unit list on the request (`kit.units`), as `api/index.ts` mounts it, for a test that
  * mounts a bare router with its own middleware chain instead of the app.
  */
-export const testUnitsMiddleware = unitsMiddleware(kit.units)
+export const testUnitsMiddleware = unitsMiddleware(testHost.units)

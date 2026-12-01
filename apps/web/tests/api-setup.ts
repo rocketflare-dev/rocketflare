@@ -9,11 +9,15 @@
  * `@rocketflare/shared/ai/agents` and the plugin barrels — before the test file's `vi.mock` calls
  * exist, and a mocked barrel (`tests/helpers/fixture-events.ts`) would never be read.
  */
-import { afterAll, vi } from 'vitest'
+import { afterAll, beforeAll, vi } from 'vitest'
 import { installNetworkGuard } from './helpers/network-guard'
+import { preloadTestApp } from './helpers/test-app'
 
 // No api test reaches the internet: a non-local request fails at once, naming its URL.
 installNetworkGuard()
+
+// The app the test kit drives, handed in by `tests/test-app.ts`: loaded after the file's mocks.
+beforeAll(preloadTestApp)
 
 afterAll(async () => {
   // `api` shares a module registry, and Vitest undoes spies after each file but not stubs.

@@ -20,6 +20,7 @@ import {
   setupTestDatabase,
 } from './helpers/db'
 import { plainStartupError } from './helpers/startup-error'
+import { loadTestApp } from './helpers/test-app'
 
 const MEMO = Symbol.for('rocketflare.tests.globalSetup')
 type MemoHost = typeof globalThis & { [MEMO]?: Promise<TestSeed> }
@@ -49,6 +50,9 @@ async function prepareTestDatabase(): Promise<TestSeed> {
   await runTestMigrations()
   // Grants + REVOKE of the infrastructure tables, only now that the tables exist.
   await applyDbRoles({ phase: 'grants', quiet: true })
+  // The handle is opened over the app's schema, which `tests/test-app.ts` (the global setup before
+  // this one) hands in: load it now, as each file's setup does.
+  await loadTestApp()
   const db = setupTestDatabase()
   await cleanDatabase(db)
   return seedTestFixtures(db)

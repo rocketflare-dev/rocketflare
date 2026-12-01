@@ -42,11 +42,8 @@ import { createLogger, type Logger } from '@/api/utils/core/logger'
 import { paginated } from '@/api/utils/routes/pagination'
 import { type AppConfig, loadConfig } from '@/config'
 import type { Database } from '@/db/client'
-// The app's whole schema, for the workflow context's database opener (as `kit.database` passes it).
-import * as appSchema from '@/db/schema'
 import type { User } from '@/db/schema/pkg/core'
 import { buildAbility, type DomainRoles, unitRoleOf } from '@/permissions'
-import { cloudflareDatabase } from '@/platform/cloudflare/database'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import type { Step } from '@/platform/types'
 import type { AccessScope } from '@/plugins/api/access'
@@ -552,7 +549,8 @@ export function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx {
     logger: logger as Logger,
     platform: cloudflarePlatform(env, config),
     units: testHost.units,
-    openDatabase: () => cloudflareDatabase(env, config, appSchema),
+    // The app's own opener (`kit.database`): its whole schema, the driver it picks.
+    openDatabase: () => testHost.database(env, config),
   })
   return Object.assign(ctx, { recorded })
 }
