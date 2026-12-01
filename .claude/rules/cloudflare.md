@@ -80,7 +80,7 @@ and `not_found_handling = "single-page-application"` answers anything it treats 
 an `<object>`/`<iframe>` embed and an `<a download>` click are navigations too — so a server prefix
 missing from `run_worker_first` is silently served the app shell for exactly those requests. No test
 of the Hono app can see this (they never reach the asset router), so the list is derived from
-`API_PREFIXES` (`api/utils/routes/api-prefixes.ts`) and `wrangler-parity.test.ts` asserts both tomls
+`apiPrefixes(units)` (`api/utils/routes/api-prefixes.ts`) and `wrangler-parity.test.ts` asserts both tomls
 equal it. Add a top-level route prefix → add it there. While a plugin declares `publicSites` the
 value is `["/*", "!/assets/*", "!/site-assets/*"]` and `not_found_handling` is `"none"` instead (a
 miss under either prefix is a 404, never the shell): the catch-all in `api/index.ts` fetches the
@@ -261,7 +261,7 @@ leave the gate red until somebody remembered the other.
 | `bindings[]` — `{ type: "workflow", binding, name, className }` | inserts `[[workflows]]` in BOTH tomls with the same `binding` and `class_name` and the account-scoped `name = "<app>-<id>-<name>[-staging]"`. **Nothing is created**: `wrangler deploy` registers it | `pnpm types` |
 | `bindings[]` — `{ type: "durable_object", binding, className, storage }` | inserts `[[durable_objects.bindings]]` in BOTH tomls (`name = "<BINDING>"`, `class_name`) **plus one `[[migrations]]` entry tagged `plugin-<id>-v1`**, `new_sqlite_classes` or `new_classes` per `storage` | `pnpm types`; on REMOVAL, the `deleted_classes` migration is a **human** step — it destroys the namespace and everything in it |
 | `crons[]` | appends to `[triggers] crons` in BOTH tomls, idempotently | the task itself arrives through `ServerPlugin.scheduledTasks`, keyed on the same expression |
-| `apiPrefixes[]` | appends `p` and `p/*` to `[assets] run_worker_first` in BOTH tomls | the Vite dev proxy. The prefix is also unioned into `API_PREFIXES` from the server barrel, and `wrangler-parity.test.ts` asserts both tomls MIRROR that list — so a drift between the MANIFEST and the barrel fails the gate rather than silently serving the app shell for an `<object>` embed or an `<a download>` |
+| `apiPrefixes[]` | appends `p` and `p/*` to `[assets] run_worker_first` in BOTH tomls | the Vite dev proxy. The prefix is also unioned into `apiPrefixes(units)` from the unit list, and `wrangler-parity.test.ts` asserts both tomls MIRROR that list — so a drift between the MANIFEST and the barrel fails the gate rather than silently serving the app shell for an `<object>` embed or an `<a download>` |
 | `vars[]` — `{ key, example?, secret? }` | a non-secret key is appended to `[vars]` in BOTH tomls with its `example` as the value (an existing key is never rewritten — its value is the operator's); a `"secret": true` one is offered by `pnpm provision secrets <env>` from an exported variable or `.provision.env` | the `.dev.vars.example` line for a secret, and the local value. The key itself is validated by `SharedPlugin.config`, merged into the Worker's config schema |
 
 The account-scoping rule is unchanged and applies to a plugin's resources exactly as to the kit's: a

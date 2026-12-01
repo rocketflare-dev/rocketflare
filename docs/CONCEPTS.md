@@ -2751,6 +2751,10 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   pages). Tests use `@testkit/{integration,unit}`, whose builders refuse a database handle not
   created by `setupTestDatabase`. `tests/helpers/plugins.ts` enforces all of this, and every
   diagnostic names the replacement import.
+- **Every context carries the app's units** (`PluginContext.units: PluginUnits`, the list its
+  entry point holds — the request's `unitsOf(c)`, the job's, the run's): `ctx.emit`, `memberCan`,
+  `features` and the identity methods read it, never a registry. The barrel fills it when a
+  plugin builds a context itself, so no published signature changed.
 - **Every context carries the platform** (`PluginContext.platform: PluginPlatform`, the neutral
   `Platform` of `src/platform/types.ts`): the one its entry point holds — the request's, the queue
   batch's, the cron tick's, the run's. `ctx.enqueue`, `ctx.nudge`, `ctx.storage()`,
@@ -3642,12 +3646,16 @@ first, then domains). The server list reaches job, cron and email dispatch as `k
 platform): the kit's own units first (`kind: 'kit'` — `kit:core`, `kit:ai`, `kit:agents`,
 `kit:mcp`, each carrying its package's job handlers, cron tasks, Home parts and upload targets,
 `api/units.ts`), then the plugins and domains, so a unit's tasks on a cron the kit runs are
-appended after the kit's. The request's list is what `buildAbility` runs the units' `grants` over,
+appended after the kit's. Every other reader takes the list as a required argument — a route
+passes `unitsOf(c)`, a job, cron or email handler `ctx.units`, an agent run the list its
+Workflow step was handed — and nothing reads it at import: `createApp(units)` builds the app, and
+`api/index.ts`'s `app` builds it from `kit.units` on its first request. The request's list is what `buildAbility` runs the units' `grants` over,
 what the deployment's features (`deploymentFeatures`), who may open which unit
 (`unitAccessDefaults`), the grantable units, Home and the upload targets are derived from. A kit
 unit is never governed: every list an admin sees, and everything a grant, an access mode or the
 kill switch may name, filters it out (`isGovernedUnit`), and its grants always run on the tenant
-role. A unit also carries the hooks the org services call (`CoreUnit.hooks`): the best-effort
+role — and so is any slot a kit unit declares that a governed unit also could (prompts, a budget,
+tools, entity types, a knowledge domain): it is never an owner, a target or a grantable unit. A unit also carries the hooks the org services call (`CoreUnit.hooks`): the best-effort
 tenant hooks a plugin or domain declares, and two that are part of an operation and only the
 kit's units declare — `onTenantSuspended` (the kit's agents end the runs nothing is executing,
 after the status write and before the activity row and every `onTenantStatusChanged`; a failure
@@ -3850,13 +3858,8 @@ read for shape (a module-state export is caught only in review), and `definePubl
 its call, not by the id it is handed (the config test compares that at runtime); the table-use warning sees table
 OBJECTS imported across units, not raw SQL naming another unit's table; a domain's own migration
 is generated with the kit's (`pnpm db:generate`), so removing a domain leaves a drop migration to
-write by hand. Job, cron and email dispatch, and on a request the grants, features, access
-defaults, grantable units, Home, upload targets, tenant hooks and event subscribers read
-`kit.units`; the plugin API's identity and emit methods reach it through
-`units/plugin-doors.ts` until a plugin context carries the list; the paths that hold no unit
-list yet — an agent run's requester and placement, a plugin context's `memberCan` and `features`, a
-kit job's feature check, the features a new organisation is seeded with — read the installed
-plugins and domains through `installedUnits()` (`services/domain-settings.ts`) at call time; the
-other registries still read `serverUnits` themselves
-(several at module load: the route mounts and `API_PREFIXES`), and the agent registry memoises its
-first read, so a fixture spliced in later is not seen there.
+write by hand. Four shell readers still take `serverUnits` from the barrel rather than a list
+they are handed: the agent registry (`AGENTS`, read once and memoised — the agent-key enum is
+frozen at import, so a fixture spliced in later is not seen there), the peer extension points
+(`plugins/api/peers.ts`), and the plugin-only login methods and SSO policy (`/auth/methods`,
+`units/sso.ts` — slots a kit unit cannot declare).
