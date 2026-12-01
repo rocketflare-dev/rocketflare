@@ -4,7 +4,9 @@
  * split: the names (and kinds) `db/schema` and the declared plugin entry `db/schema/kit` export, and
  * every relation drizzle builds from the barrel, with its target table and its columns. A difference
  * is a change to what the app, drizzle-kit or a plugin sees, never a refactor. Kit-only: it pins the
- * kit's exact makeup (the example plugin and domains included), and reads the package map.
+ * kit's exact makeup (the example plugin and domains included), and reads the package map. The
+ * plugins kit.yml's CI job adds are left out: their exports and their tables' relations
+ * (`./added-plugins.ts`).
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -20,6 +22,7 @@ import * as schema from '@/db/schema'
 import { analyse, classifyFile, compileMap } from '../../../../scripts/lib/kit-boundaries.mjs'
 import { createExportReader } from '../../../../scripts/lib/module-exports.mjs'
 import { resolveSpecifier } from '../../../../scripts/lib/surface.mjs'
+import { addedPluginSchemaFiles } from './added-plugins'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const SCHEMA_DIR = 'apps/web/src/db/schema'
@@ -37,6 +40,10 @@ const before: Before = JSON.parse(
 const reader = createExportReader({ repoRoot: REPO_ROOT, resolve: resolveSpecifier })
 const exportsOf = (file: string) => reader.exportsOf(file).map(e => `${e.name} ${e.kind}`)
 
+/** What the added plugins' schemas export, as `<name> <kind>`, and their names alone. */
+const added = new Set(addedPluginSchemaFiles().flatMap(exportsOf))
+const addedNames = new Set([...added].map(e => e.split(' ')[0]))
+
 interface TableColumn {
   name: string
   table: Table
@@ -51,7 +58,7 @@ function relationsNow(): Before['relations'] {
   const out: Before['relations'] = {}
   for (const key of Object.keys(tables).sort()) {
     const table = tables[key]
-    if (!table) continue
+    if (!table || addedNames.has(key)) continue
     const relations: Record<string, unknown> = {}
     for (const name of Object.keys(table.relations).sort()) {
       const r = table.relations[name] as Relation & {
@@ -74,7 +81,7 @@ function relationsNow(): Before['relations'] {
 
 describe('the schema barrel across its split into package slices', () => {
   it('exports the same names, of the same kinds', () => {
-    expect(exportsOf(`${SCHEMA_DIR}/index.ts`)).toEqual(before.barrel)
+    expect(exportsOf(`${SCHEMA_DIR}/index.ts`).filter(e => !added.has(e))).toEqual(before.barrel)
   })
 
   it('leaves the declared plugin entry `@/db/schema/kit` unchanged', () => {

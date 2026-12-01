@@ -3,7 +3,8 @@
  * of those readers onto `kit.units`. The fixture was generated from the code BEFORE the move —
  * the readers then took no list and read the plugin and domain barrels themselves — so a
  * difference here is a behaviour change, never a refactor. Kit-only: it pins the kit's exact
- * makeup (the example plugin and domains included), which an app changes.
+ * makeup (the example plugin and domains included), which an app changes, and reads it without
+ * the plugins kit.yml's CI job adds (`./added-plugins.ts`).
  *
  * - `grantable`, `accessDefaults`: what an admin may grant and restrict — the governed units only.
  * - `features`: the registry, and what the deployment ships with and without `FEATURES_ENABLED`.
@@ -26,6 +27,7 @@ import { kit } from '@/kit'
 import { buildAbility, packRules } from '@/permissions'
 import { deploymentFeatures } from '@/permissions/features'
 import { createTestEnv } from '../mocks/bindings'
+import { ADDED_FEATURE_KEYS, shippedUnits } from './added-plugins'
 
 // The Home loaders answer a sentinel naming their part, so the test sees which loader the unit
 // list wired to which part without a database.
@@ -46,7 +48,7 @@ const before = JSON.parse(
 
 const env = createTestEnv()
 const cfg = loadConfig(env)
-const units = kit.units
+const units = shippedUnits(kit.units)
 const governed = units.filter(isGovernedUnit)
 
 describe('the kit composition across grants, features, Home and upload targets', () => {
@@ -56,8 +58,10 @@ describe('the kit composition across grants, features, Home and upload targets',
   })
 
   it('ships the same features with the same flags', () => {
+    const shipped = <K extends string>(keys: readonly K[]) =>
+      keys.filter(k => !ADDED_FEATURE_KEYS.has(k))
     expect(
-      FEATURE_KEYS.map(key => {
+      shipped(FEATURE_KEYS).map(key => {
         const flag = FEATURE_FLAGS[key] as unknown as Record<string, unknown>
         return {
           key,
@@ -67,12 +71,12 @@ describe('the kit composition across grants, features, Home and upload targets',
         }
       })
     ).toEqual(before.features.registry)
-    expect(deploymentFeatures({ ...cfg, FEATURES_ENABLED: [] }, units)).toEqual(
+    expect(shipped(deploymentFeatures({ ...cfg, FEATURES_ENABLED: [] }, units))).toEqual(
       before.features.deployedNone
     )
-    expect(deploymentFeatures({ ...cfg, FEATURES_ENABLED: [...FEATURE_KEYS] }, units)).toEqual(
-      before.features.deployedAll
-    )
+    expect(
+      shipped(deploymentFeatures({ ...cfg, FEATURES_ENABLED: [...FEATURE_KEYS] }, units))
+    ).toEqual(before.features.deployedAll)
     expect(units.filter(u => u.deploymentFeatures).map(u => u.id)).toEqual(
       before.features.unitsDeclaring
     )
