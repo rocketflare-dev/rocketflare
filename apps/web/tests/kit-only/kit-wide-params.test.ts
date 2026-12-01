@@ -37,6 +37,15 @@ describe('wideFunctions', () => {
     ])
   })
 
+  it('counts a wide type named inline by an import type, with no import line', () => {
+    const text = `
+      export function e(db: import('@/db/client').Database) {}
+      export const f = (cfg: Pick<import('@/kit-config/registry').AppConfig, 'APP_ENV'>) => {}
+      export function g(db: import('@/db/client').KitDatabase) {}
+    `
+    expect(names(text)).toEqual(['e:Database', 'f:AppConfig'])
+  })
+
   it('does not count signatures, carriers, narrow views, or a name the file declares itself', () => {
     const text = `
       import type { Database } from '@/db/client'

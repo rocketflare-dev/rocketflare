@@ -1,14 +1,15 @@
 /**
- * kit-core and kit-ai widen a narrow handle in exactly one place each: `asAppDatabase` (`db/client.ts`) for
- * the database and `asAppConfig` (`kit-config/registry.ts`) for the config, called where the kit
- * hands its view OUTWARD to code typed against the app's whole schema or config (a unit hook, a
- * visibility resource, a plugin's declaration). Any other assertion to `Database` or `AppConfig`
- * in a kit-core or kit-ai file (`x as Database`, `x as unknown as AppConfig`, `<Database>x`) fails
+ * kit-core, kit-ai, kit-agents and kit-mcp widen a narrow handle in exactly one place each:
+ * `asAppDatabase` (`db/client.ts`) for the database and `asAppConfig` (`kit-config/registry.ts`)
+ * for the config, called where the kit hands its view OUTWARD to code typed against the app's
+ * whole schema or config (a unit hook, a visibility resource, a plugin's declaration, an agent's
+ * context, a tool builder's context). Any other assertion to `Database` or `AppConfig` in a file
+ * of one of them (`x as Database`, `x as unknown as AppConfig`, `<Database>x`) fails
  * here: it is the cast the retyping removed, back. One more assertion is allowed, and it is not a
  * widening: the egress check's stub database (`noDatabase`, `services/ai/tools/egress.ts`), a
  * `Proxy` whose every member throws, stands in for a handle in the tool context it builds; no
  * schema describes it, so it is asserted to the type the context carries. The packages above
- * kit-ai are retyped in later slices and join the scan as they are.
+ * kit-mcp are retyped in a later slice and join the scan when they are.
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -25,7 +26,7 @@ const ALLOWED = new Map([
   ['apps/web/src/api/services/ai/tools/egress.ts', 'noDatabase'],
 ])
 /** The packages whose functions take their own views (one per retyping slice). */
-const SCANNED = new Set(['kit-core', 'kit-ai'])
+const SCANNED = new Set(['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'])
 
 interface Widening {
   file: string
@@ -50,8 +51,16 @@ function widenings(file: string, text: string): Widening[] {
     const id = n.id as { name?: string } | undefined
     const inside = n.type === 'FunctionDeclaration' && id?.name ? id.name : fn
     if (n.type === 'TSAsExpression' || n.type === 'TSTypeAssertion') {
-      const t = n.typeAnnotation as { type?: string; typeName?: { name?: string } } | undefined
-      const name = t?.type === 'TSTypeReference' ? t.typeName?.name : undefined
+      const t = n.typeAnnotation as
+        | { type?: string; typeName?: { name?: string }; qualifier?: { name?: string } }
+        | undefined
+      // `x as Database`, or the type named inline: `x as import('@/db/client').Database`.
+      const name =
+        t?.type === 'TSTypeReference'
+          ? t.typeName?.name
+          : t?.type === 'TSImportType'
+            ? t.qualifier?.name
+            : undefined
       if (name && WIDE.has(name)) out.push({ file, line: lineOf(n.start ?? 0), type: name, inside })
     }
     for (const key in n) {
@@ -66,7 +75,7 @@ function widenings(file: string, text: string): Widening[] {
 
 const forbidden = (w: Widening) => ALLOWED.get(w.file) !== w.inside
 
-describe('widenings in kit-core and kit-ai', () => {
+describe('widenings in the retyped kit packages', () => {
   it('flags an assertion to Database or AppConfig, and only inside the two named widenings passes', () => {
     const text = `
       export function asAppDatabase(db: KitDatabase): Database { return db as unknown as Database }
@@ -97,6 +106,24 @@ describe('widenings in kit-core and kit-ai', () => {
     ])
     const elsewhere = widenings('apps/web/src/api/services/knowledge/entities.ts', text)
     expect(elsewhere.filter(forbidden).map(w => w.line)).toEqual([2, 3, 4])
+  })
+
+  it('flags a cast in a kit-agents or kit-mcp file', () => {
+    const text = `
+      export async function replay(db: AgentsDatabase) { return db.transaction(tx => inside(tx as unknown as Database)) }
+      export function toolsOf(db: McpDatabase, cfg: McpConfig) { return toolsFor({ db: db as Database, cfg: cfg as AppConfig }) }
+      export function runCtx(db: AgentsDatabase) { return { db: db as unknown as import('@/db/client').Database } }
+    `
+    for (const file of [
+      'apps/web/src/api/services/agents/replay.ts',
+      'apps/web/src/api/services/mcp/tools.ts',
+    ]) {
+      expect(
+        widenings(file, text)
+          .filter(forbidden)
+          .map(w => `${w.type}@${w.line}`)
+      ).toEqual(['Database@2', 'Database@3', 'AppConfig@3', 'Database@4'])
+    }
   })
 
   it('finds none in this checkout but the two widenings and the egress stub', () => {
