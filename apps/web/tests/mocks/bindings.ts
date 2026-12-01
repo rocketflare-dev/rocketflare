@@ -524,8 +524,7 @@ function hyperdriveStub(connectionString: string): Hyperdrive {
  * process.env with .env.test-compatible defaults; pass `overrides` to change any of them.
  */
 export function createTestEnv(overrides: Partial<TestEnv> = {}): TestEnv {
-  const databaseUrl =
-    process.env.DATABASE_URL ?? 'postgresql://test:test@localhost:5433/rocketflare_test'
+  const databaseUrl = process.env.DATABASE_URL ?? 'postgresql://test:test@localhost:5433/app_test'
   const driver = process.env.DATABASE_DRIVER || 'postgres'
   const env: Record<string, unknown> = {
     RATE_LIMIT_KV: new MemoryKV() as unknown as KVNamespace,
@@ -539,10 +538,10 @@ export function createTestEnv(overrides: Partial<TestEnv> = {}): TestEnv {
     AGENT_RUN_WORKFLOW: new RecordingRunEngine() as unknown as Workflow,
     APP_ENV: process.env.APP_ENV ?? 'development',
     APP_URL: process.env.APP_URL ?? 'http://localhost:3001',
-    APP_NAME: process.env.APP_NAME ?? 'Rocketflare Test',
+    APP_NAME: process.env.APP_NAME ?? 'Test App',
     RELEASE_VERSION: process.env.RELEASE_VERSION ?? 'test',
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'silent',
-    EMAIL_FROM: process.env.EMAIL_FROM ?? 'Rocketflare Test <noreply@example.com>',
+    EMAIL_FROM: process.env.EMAIL_FROM ?? 'Test App <noreply@example.com>',
     TENANCY_MODE: process.env.TENANCY_MODE ?? 'multi',
     SIGNUP_MODE: process.env.SIGNUP_MODE ?? 'invite_only',
     TENANT_SCOPE_MODE: process.env.TENANT_SCOPE_MODE ?? 'off',

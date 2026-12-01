@@ -20,7 +20,8 @@
  *
  * `domain` runs before `cfgdir` because `app.rocketflare.dev` contains `.rocketflare`; `dbuser`
  * runs before `bare` for the identifier reason above. Case-sensitive throughout. The theme names
- * (`rocketflare-light`, `rocketflare-dark`) are fixed: `KIT.fixed` keeps them out of `kebab`.
+ * and the rest of the kit's fixed names are kept verbatim: `KIT.fixed` (whole names) and
+ * `KIT.fixedPatterns` (the `rocketflare.<x>` attribute namespace) keep them out of every class.
  * The app's brand file (`BRAND_TS`, `src/brand.ts`) is not translated: the rename writes its
  * values from the names it was given (`applyBrand`).
  */
@@ -71,11 +72,48 @@ export const KIT = Object.freeze({
     '.rocketflare.json',
   ],
   /**
-   * Names that are the kit's in every app, kept verbatim like `preserved`: the two theme names
-   * (`THEMES` in `ThemeToggle.tsx`). The kit's own UI and plugins' stylesheets name them, and
-   * kit code that arrives as a package is never translated into an app's names.
+   * Names that are the kit's in every app, kept verbatim like `preserved`, each as a whole name
+   * (`rocketflare-agent`, never `rocketflare-agent-run`). Kit code that arrives as a package is
+   * never translated into an app's names, so the names it runs under are the kit's:
+   *
+   * - the two theme names (`THEMES` in `ThemeToggle.tsx`), which plugins' stylesheets name too;
+   * - the kit's name itself (`KIT_NAME`, `@rocketflare/shared/kit/name`): the OTLP scope, and the
+   *   word no plugin id may contain;
+   * - the HKDF label of signed OAuth/SAML state (`plugins/api/secrets.ts`);
+   * - the eval targets (`apps/evals/kit/*`) and the skill eval's opening sentence;
+   * - the kit tooling's own switches (`ROCKETFLARE_GUARD` and the rest).
+   *
+   * The app's own names are not here: the jobs queue and the API-key prefix come from `APP_SLUG`,
+   * the CLI's from `cli.ts`, and the RLS role (`rocketflare_app`) is still translated, because a
+   * copy's database holds the role under its own name (see the runtime-names guard).
    */
-  fixed: ['rocketflare-light', 'rocketflare-dark'],
+  fixed: [
+    'rocketflare-light',
+    'rocketflare-dark',
+    "KIT_NAME = 'rocketflare'",
+    'rocketflare:signed-state:v1',
+    'rocketflare-agent',
+    'rocketflare-chat',
+    'rocketflare-facts',
+    'rocketflare-judge',
+    'rocketflare-retrieval',
+    'rocketflare-skill',
+    'a copy of the Rocketflare kit',
+    'ROCKETFLARE_ALLOW_ROOT',
+    'ROCKETFLARE_BOOTSTRAP_SKIP',
+    'ROCKETFLARE_GUARD',
+    'ROCKETFLARE_UPDATE_CHECK',
+    'ROCKETFLARE_PROC_VERSION',
+    'ROCKETFLARE_WINDOWS_ROOT',
+  ],
+  /**
+   * Fixed by pattern: the kit's attribute and symbol namespace, `rocketflare.<lowercase>` — the
+   * span attributes (`rocketflare.tenant_id`, `rocketflare.${key}`) that the trace store, the
+   * CLI's `traces` and every trace backend read, and the process-wide `Symbol.for(...)` keys.
+   * Not the kit's domains (`rocketflare.dev`, `.local`), its files (`.rocketflare.json`), a git
+   * URL (`/rocketflare.git`) or an address (`admin@rocketflare.example`).
+   */
+  fixedPatterns: [/(?<![\w.@/-])rocketflare\.(?!(?:dev|local|json|git|example)\b)(?=[a-z_$])/g],
 })
 
 export const SLUG_RE = /^[a-z][a-z0-9-]*$/
@@ -192,6 +230,7 @@ export const CLASS_IDS = Object.freeze(buildReplacements(deriveNames('x')).map(c
 
 const PRESERVE_MARK = i => `\u0000P${i}\u0000`
 const UPSTREAM_MARK = i => `\u0000U${i}\u0000`
+const FIXED_MARK = i => `\u0000F${i}\u0000`
 
 /**
  * One pass over `text`: every class in order, counting matches per class. Returns the new text
@@ -217,6 +256,15 @@ export function applyReplacements(text, names) {
     preservedHits += parts.length - 1
     out = parts.join(PRESERVE_MARK(i))
   })
+  // The fixed namespace: only the kit's name is held, whatever follows it is translated as usual.
+  const namespaced = []
+  for (const pattern of KIT.fixedPatterns) {
+    out = out.replace(new RegExp(pattern.source, 'g'), ref => {
+      preservedHits += 1
+      namespaced.push(ref)
+      return FIXED_MARK(namespaced.length - 1)
+    })
+  }
   for (const cls of buildReplacements(names)) {
     out = out.replace(cls.pattern, (...m) => {
       counts[cls.id] += 1
@@ -224,6 +272,9 @@ export function applyReplacements(text, names) {
       return cls.replacement.includes('$1') ? cls.replacement.replace('$1', m[1]) : cls.replacement
     })
   }
+  namespaced.forEach((ref, i) => {
+    out = out.split(FIXED_MARK(i)).join(ref)
+  })
   kept.forEach((literal, i) => {
     out = out.split(PRESERVE_MARK(i)).join(literal)
   })

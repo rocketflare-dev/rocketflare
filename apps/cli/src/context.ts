@@ -11,7 +11,7 @@ import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { type ApiClient, createApiClient, type FetchLike } from './api'
 import { type ConfigStore, createConfigStore, type Env, type ResolvedConfig } from './config'
 import { NotLoggedInError } from './errors'
-import { type CliNames, envNames } from './names'
+import { type CliNames, envNames } from './cli-names'
 import { createLogger, type Logger } from './utils/logger'
 import { createOutput, type Output } from './utils/output'
 

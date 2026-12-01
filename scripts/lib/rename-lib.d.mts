@@ -13,8 +13,10 @@ export interface KitNames {
   /** Global: the kit's own website, the apex `rocketflare.dev` with no subdomain or `@` before it. */
   readonly sitePattern: RegExp
   readonly preserved: readonly string[]
-  /** The kit's names in every app (the two theme names): kept verbatim, like `preserved`. */
+  /** The kit's names in every app, kept verbatim as whole names, like `preserved`. */
   readonly fixed: readonly string[]
+  /** The kit's attribute and symbol namespace (`rocketflare.<x>`): the name kept, the rest translated. */
+  readonly fixedPatterns: readonly RegExp[]
 }
 export const KIT: KitNames
 

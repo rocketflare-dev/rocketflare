@@ -1,7 +1,7 @@
 /**
  * The agent audit record — what a tenant's agents did, and who changed the rules they run under,
  * kept for `AGENT_AUDIT_RETENTION_DAYS` (190) whatever happens to the transcript. Read back as
- * NDJSON from `GET /api/agents/audit/export` (admin) and `rocketflare agents audit export|list`.
+ * NDJSON from `GET /api/agents/audit/export` (admin) and the CLI's `agents audit export|list`.
  *
  * One line per event, then ONE trailer line (`{ "end": true, "count": n }`) that proves the
  * export finished: a stream cut short has no trailer. A failure after the first line ends the

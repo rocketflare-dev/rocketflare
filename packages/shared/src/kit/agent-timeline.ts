@@ -1,6 +1,6 @@
 /**
  * The run inspector's contract, the generic half: `GET /api/agents/runs/:id/timeline`, read by
- * `rocketflare agents inspect <runId>` and the admin run-timeline page.
+ * The CLI's `agents inspect <runId>` and the admin run-timeline page.
  *
  * One chronological list built from every record a run leaves — events, model turns and tool
  * calls, `ctx.once` effects, decisions, asks, child runs — plus what the timeline cannot show as a

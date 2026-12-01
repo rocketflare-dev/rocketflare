@@ -8,7 +8,7 @@ import { apiErrorSchema } from '@rocketflare/shared/errors'
 import { confirmUploadPath, createUploadResponseSchema } from '@rocketflare/shared/uploads'
 import type { z } from 'zod'
 import { CliError, EXIT_ERROR, EXIT_FORBIDDEN, EXIT_NOT_LOGGED_IN } from './errors'
-import { type CliNames, envNames } from './names'
+import { type CliNames, envNames } from './cli-names'
 import { VERSION } from './package-info'
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>

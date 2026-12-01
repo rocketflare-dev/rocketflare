@@ -7,7 +7,7 @@ import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { FetchLike } from '../src/api'
 import { type ConfigStore, createConfigStore } from '../src/config'
 import type { CommandContext } from '../src/context'
-import type { CliNames } from '../src/names'
+import type { CliNames } from '../src/cli-names'
 import { createMemoryLogger } from '../src/utils/logger'
 import { createMemoryOutput } from '../src/utils/output'
 

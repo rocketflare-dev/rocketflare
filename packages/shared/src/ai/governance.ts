@@ -1,7 +1,7 @@
 /**
  * Governance contracts: the autonomy tier a tool set computes to, the ceiling an agent may assert
  * on it (`maxAutonomy`), the ceiling an organisation may lower it to (an autonomy limit), the
- * trifecta check, and the unit inventory the admin page and `rocketflare agents inventory` read
+ * trifecta check, and the unit inventory the admin page and the CLI's `agents inventory` read
  * (`GET /api/agents/inventory`).
  *
  * Nothing here is declared by hand except `maxAutonomy`: the tier and the trifecta result are

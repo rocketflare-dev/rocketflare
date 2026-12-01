@@ -8,7 +8,7 @@ import { chmod, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { type CliNames, envNames } from './names'
+import { type CliNames, envNames } from './cli-names'
 
 export const CONFIG_FILE_NAME = 'config.json'
 /** The local `wrangler dev` port; a real app sets its production URL here. */

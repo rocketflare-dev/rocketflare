@@ -255,9 +255,27 @@ describe('applyReplacements', () => {
       ":root[data-theme='rocketflare-dark'] .x {}",
       'acme-lightbox acme-dark-mode acme-light_x acme-jobs',
     ])
-    expect(KIT.fixed).toEqual(['rocketflare-light', 'rocketflare-dark'])
+    expect(KIT.fixed.slice(0, 2)).toEqual(['rocketflare-light', 'rocketflare-dark'])
     expect(preserved).toBe(6)
     expect(counts.kebab).toBe(4)
+  })
+
+  it('keeps the kit’s attribute namespace, and nothing else that starts with its name and a dot', () => {
+    const input = [
+      "attrs['rocketflare.tenant_id'] = 1; out[`rocketflare.${key}`] = v",
+      "Symbol.for('rocketflare.publicUnit') rocketflare.feedback.rating",
+      'admin@rocketflare.local https://app.rocketflare.dev ~/.rocketflare/config.json',
+      'repo https://example.com/x/rocketflare.git; admin@rocketflare.example',
+      "KIT_NAME = 'rocketflare' then 'rocketflare'",
+    ].join('\n')
+    const { text } = applyReplacements(input, deriveNames('my-app', 'My App', { domain: 'x.io' }))
+    expect(text.split('\n')).toEqual([
+      "attrs['rocketflare.tenant_id'] = 1; out[`rocketflare.${key}`] = v",
+      "Symbol.for('rocketflare.publicUnit') rocketflare.feedback.rating",
+      'admin@x.io https://app.x.io ~/.my-app/config.json',
+      'repo https://example.com/x/my-app.git; admin@my-app.example',
+      "KIT_NAME = 'rocketflare' then 'my-app'",
+    ])
   })
 
   it('never rewrites the published plugin catalogue page, while the app domain still moves', () => {

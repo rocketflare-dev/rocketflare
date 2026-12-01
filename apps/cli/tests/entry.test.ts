@@ -15,7 +15,7 @@ import { contracts } from '@rocketflare/shared/contracts'
 import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { EXIT_ERROR, EXIT_OK } from '../src/errors'
-import { envNames } from '../src/names'
+import { envNames } from '../src/cli-names'
 import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
 
 const CLI_DIR = join(import.meta.dirname, '..')

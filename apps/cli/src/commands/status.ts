@@ -1,4 +1,4 @@
-/** `rocketflare status` — `GET /api/health` on the configured server plus the local login state. */
+/** The CLI's `status` — `GET /api/health` on the configured server plus the local login state. */
 import chalk from 'chalk'
 import { z } from 'zod'
 import { redactKey } from '../config'

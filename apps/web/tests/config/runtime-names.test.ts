@@ -12,6 +12,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import TOML from '@iarna/toml'
+import { KIT_NAME } from '@rocketflare/shared/kit/name'
 import { isPluginId } from '@rocketflare/shared/plugins/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cookieNameFor, OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/api/auth/cookies'
@@ -92,9 +93,10 @@ describe('cookies', () => {
 
 describe('traces', () => {
   it('export under the kit scope and the kit attribute namespace', () => {
-    expect(SCOPE_NAME).toBe('rocketflare')
+    // The kit's name, fixed in every app (`KIT_NAME`); the kit-only runtime-names test pins its value.
+    expect(SCOPE_NAME).toBe(KIT_NAME)
     const kitAttrs = Object.entries(ATTR)
-      .filter(([, name]) => name.startsWith('rocketflare.'))
+      .filter(([, name]) => name.startsWith(`${KIT_NAME}.`))
       .sort(([a], [b]) => a.localeCompare(b))
     expect(Object.fromEntries(kitAttrs)).toEqual({
       decisionKey: 'rocketflare.decision.key',
@@ -148,7 +150,7 @@ describe('signed state', () => {
 
 describe('plugin ids', () => {
   it("refuse the kit's name", () => {
-    expect(isPluginId('rocketflare-extra')).toBe(false)
+    expect(isPluginId(`${KIT_NAME}-extra`)).toBe(false)
     expect(isPluginId('acme-extra')).toBe(true)
   })
 })

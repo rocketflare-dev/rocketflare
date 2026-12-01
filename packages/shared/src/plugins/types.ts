@@ -25,18 +25,19 @@
  */
 import type { TypeOf, ZodRawShape, ZodTypeAny } from 'zod'
 import type { FeatureDefinition } from '../kit/features'
+import { KIT_NAME } from '../kit/name'
 import type { DeclaredBy, JobVariant } from '../kit/units'
 
 export type { DeclaredBy, JobVariant } from '../kit/units'
 
 /**
- * `^[a-z][a-z0-9-]*$` and never containing `rocketflare`: an id carrying the app's
- * original name would be rewritten with everything else when the app is renamed.
+ * `^[a-z][a-z0-9-]*$` and never containing the kit's name (`KIT_NAME`): the kit's name is
+ * reserved in every app, and an id carrying it would be rewritten when a copy is renamed.
  */
 export const PLUGIN_ID_RE = /^[a-z][a-z0-9-]*$/
 
 export function isPluginId(value: string): boolean {
-  return PLUGIN_ID_RE.test(value) && !value.includes('rocketflare')
+  return PLUGIN_ID_RE.test(value) && !value.includes(KIT_NAME)
 }
 
 /**
