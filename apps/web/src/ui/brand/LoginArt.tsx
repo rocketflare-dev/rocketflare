@@ -1,9 +1,10 @@
 /**
- * The sign-in panel's drawing: the rocket from `shared/LogoMark` redrawn as tonal linework, large,
- * climbing out of the panel's top edge with its launch cloud cropped off the bottom. Every colour
- * comes from the panel's tokens (`.login-art*` in styles/kit.css: the rail tones for the lines and
- * the body, `--flare` for the flame), so a new brand recolours it. Replace it with your own
- * imagery, or set `LOGIN_PANEL_ART` in `[vars]`: `"type"` for a type-only panel, `"none"` for no
+ * The sign-in panel's drawing (`brand.LoginArt`, `./index.ts`): the rocket from `./BrandMark`
+ * redrawn as tonal linework, large, climbing out of the panel's top edge with its launch cloud
+ * cropped off the bottom. Every colour comes from the panel's tokens (the `.login-art*` rules at the
+ * end of `ui/index.css`: the rail tones for the lines and the body, `--flare` for the flame), so a
+ * new palette recolours it. The app's own file: replace it with your own imagery (and those rules
+ * with it), or set `LOGIN_PANEL_ART` in `[vars]`: `"type"` for a type-only panel, `"none"` for no
  * panel at all (the form alone, centred).
  */
 export function LoginArt({ className = '' }: { className?: string }) {

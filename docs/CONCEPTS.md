@@ -1102,15 +1102,17 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   It ANDs each unit's `{ domain }` into its doors and composes the nav with the units' groups.
   `App.tsx` mounts it outermost (`KitUiProvider`); the kit's chrome reads it with `useKitUi()`
   (`SideNav`, `Home`, `SettingsLayout`, `useNavigationEntries`, `useUiExtensions`), which throws
-  `KitUiMissingError` with no provider; `useBrand()` falls back to a neutral name. A kit page's
+  `KitUiMissingError` with no provider; `useBrand()` falls back to a neutral brand (the name
+  `App`, no mark, no drawing), so a leaf rendered alone never throws. A kit page's
   route guard is the const its `KIT_NAV` item carries (`CHAT_GUARD`, `SETTINGS_GUARD`…), so a link
   never points at a page its reader cannot open. A copy edits its nav in `ui/nav.ts` (order, groups,
   dropping an item) and adds pages in `App.tsx`; tests mount the app's assembly through
   `renderWithProviders`, or `testKitUi()` (`@testkit/integration`) for a block on its own.
 - **Sign-in page**: a split screen — the form on the left (dev quick-login below it, marked as
   development-only), a rail-toned panel on the right that collapses on a narrow screen. The panel
-  shows `components/LoginArt.tsx`, the rocket as tonal linework coloured from the rail and flare
-  tokens, so it follows a new hue until someone replaces it; `LOGIN_PANEL_ART = "type"` switches to
+  shows the app's drawing, `ui/brand/LoginArt.tsx` (the kit's: the rocket as tonal linework
+  coloured from the rail and flare tokens by the `.login-art` rules at the end of `ui/index.css`),
+  so it follows a new hue until someone replaces it; `LOGIN_PANEL_ART = "type"` switches to
   a type-only panel of the app's name and tagline, and `"none"` drops the panel at every width,
   leaving the form alone and centred (the choice for an app with no artwork of its own).
 - **Branding is deployment configuration** (`@rocketflare/shared/branding`): the name, the sign-in
@@ -1119,8 +1121,13 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   public `GET /api/health` (`name`, `tagline`, `loginPanelArt`, `logoUrl`, `faviconUrl`), the request
   the page already makes for the version. One build serves deployments that differ in all five,
   and changing one is a `[vars]` edit and a deploy, never a code edit. An unset var is absent from
-  the answer and the page falls back to what is bundled: `LOGIN_PANEL` in `ui/lib/login-panel.ts`
-  (art and tagline), `LogoMark`'s inline paths, `public/favicon.svg`. A logo or favicon is an
+  the answer and the page falls back to the app's brand: `src/brand.ts` (plain data: `name`,
+  `tagline`, `devAccountDomain`, written by the rename) and `ui/brand/` (`BrandMark`, `LoginArt`
+  and the panel's default art, `rocket`), handed to the kit as `createKitUi({ brand })` and read
+  with `useBrand()`; then `public/favicon.svg`. The kit's UI names no brand value: `LogoMark` draws
+  the configured logo or `brand.Mark`, `AuthCard` draws `brand.LoginArt` for `rocket` (nothing
+  when the brand has none), `useAppInfo` falls back field by field. A copy rebrands in those two
+  places, never in a kit component. A logo or favicon is an
   `https://` URL or a root-relative path into the app's own static assets (`/brand/logo.svg` is
   `src/ui/public/brand/logo.svg`); anything else stops the Worker at `loadConfig`, and the page
   drops a value the same schema refuses. `LogoMark` renders the configured logo as an `<img>` and
@@ -1223,8 +1230,12 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   clears the cache and redirects to `/login?returnUrl=`.
 - **Guards**: one `RequireGuard` primitive; nav items use the same guard as their page.
   `/login?as=` dev sign-in only works when the server reports `devLogin` and the email is a seeded
-  account — one of `DEV_ACCOUNTS` (`ui/lib/dev-accounts.ts`), the list `pnpm seed` creates and the
-  quick-login buttons show, so the two cannot drift.
+  account — one of `devAccounts(domain)` (`ui/lib/dev-accounts.ts`) over the app's
+  `devAccountDomain` (`src/brand.ts`): the assembly builds the list for the quick-login buttons
+  (`useKitUi().devAccounts`) and the seed's entry hands the same call to `pnpm seed`, so the two
+  cannot drift. The three tenant accounts are `@example.test`; the global admin is
+  `admin@<devAccountDomain>` (`admin@rocketflare.local` in the kit, the copy's `--domain` after the
+  rename).
 - **Role labels**: a role reaches the screen only through `roleLabel(role)` / `ROLE_LABELS`
   (`@rocketflare/shared/tenants`) — badges, pickers, menus and the quick-login buttons. The stored
   values (`owner`/`admin`/`member`/`support`) never change; an app whose people say "Manager"
@@ -1237,7 +1248,10 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
 
 **Known gaps:** no route preloading; no "system" theme or cross-tab sync; every dev account is
 seeded into the one main tenant (an app wanting a second tenant's owner seeds that tenant itself);
-the CLI prints raw role values, not `ROLE_LABELS`. The rendered design's markdown has no raw HTML,
+only the global admin's address follows `devAccountDomain` (the three tenant accounts stay
+`@example.test`), and changing the domain after a seed leaves the old global admin in the database
+with no button until the next seed; the server's own `APP_NAME` default (`loadConfig`) is still a
+literal, not `src/brand.ts`'s name; the CLI prints raw role values, not `ROLE_LABELS`. The rendered design's markdown has no raw HTML,
 footnotes, task lists or reference-style links. It inlines only SVGs under `docs/design/diagrams/`,
 and a brand font is linked from Google Fonts whenever it is not a known system font, without
 checking that Google serves it. A hue turn keeps lightness, not WCAG luminance: the light

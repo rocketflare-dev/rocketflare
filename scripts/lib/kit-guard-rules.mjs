@@ -91,12 +91,14 @@ export const GUARD_RULES = [
       // The app's stylesheet entry and its theme tokens; the kit's stylesheet is `ui-primitives`.
       'apps/web/src/ui/index.css',
       'apps/web/src/ui/theme.css',
-      'apps/web/src/ui/components/shared/LogoMark.tsx',
+      // The app's brand: its name, tagline, dev accounts' domain, mark and sign-in drawing.
+      'apps/web/src/brand.ts',
+      'apps/web/src/ui/brand/**',
       'apps/web/src/ui/public/**',
       'docs/design/**',
       '.rocketflare.json',
     ],
-    why: 'Made to be replaced: the examples, Home, the theme tokens and the stylesheet entry, the logo, the design docs.',
+    why: 'Made to be replaced: the examples, Home, the theme tokens and the stylesheet entry, the brand, the design docs.',
   },
   {
     id: 'app-domains',

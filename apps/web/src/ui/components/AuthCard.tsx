@@ -3,16 +3,16 @@
  * brand header + theme toggle on the canvas. Keeps the public pages visually one family.
  *
  * `split` (the sign-in page): the form on the left on a panel-white ground, and on the right a
- * tinted panel in the rail's tones — the drawing from `LoginArt` alone, or the app's name and tagline
- * when the deployment's `LOGIN_PANEL_ART` is `type` (`useAppInfo`). Below `lg` the panel folds away
- * and the form takes the screen; with `none` there is no panel at any width, the form alone,
- * centred.
+ * tinted panel in the rail's tones — the app's drawing (`brand.LoginArt`, `ui/brand/`) alone, or
+ * the app's name and tagline when the deployment's `LOGIN_PANEL_ART` is `type` (`useAppInfo`, which
+ * falls back to the brand's). Below `lg` the panel folds away and the form takes the screen; with
+ * `none` there is no panel at any width, the form alone, centred.
  */
 import { ShieldCheckIcon } from '@heroicons/react/24/outline'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAppInfo } from '@/ui/hooks/useAppInfo'
-import { LoginArt } from './LoginArt'
+import { useBrand } from '@/ui/lib/kit-ui'
 import { LogoMark } from './shared/LogoMark'
 import ThemeToggle from './ThemeToggle'
 
@@ -73,19 +73,20 @@ export function AuthCard({ children, width = 'md', footer, split = false }: Auth
 /** The sign-in page's right-hand panel: the drawing, or the name and tagline set large. */
 function LoginPanel({ name }: { name: string }) {
   const { loginPanelArt: art, tagline } = useAppInfo()
+  const { LoginArt } = useBrand()
   return (
     <aside
       data-testid="login-panel"
       data-art={art}
       className="rail-surface relative m-3 hidden overflow-hidden rounded-[var(--radius-panel)] lg:flex lg:flex-col lg:justify-end"
     >
-      {art === 'rocket' && <LoginArt className="absolute inset-0 h-full w-full" />}
+      {art === 'rocket' && LoginArt && <LoginArt className="absolute inset-0 h-full w-full" />}
       {art === 'type' && (
         <div className="relative max-w-md p-10">
           <p className="font-heading mb-3 text-4xl font-semibold tracking-tight text-balance">
             {name}
           </p>
-          <p className="text-lg rail-muted text-pretty">{tagline}</p>
+          {tagline && <p className="text-lg rail-muted text-pretty">{tagline}</p>}
         </div>
       )}
     </aside>

@@ -3,11 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { api } from '@/ui/lib/api-client'
 import { type AppEnv, isAppEnv } from '@/ui/lib/environment'
-import { LOGIN_PANEL } from '@/ui/lib/login-panel'
+import { useBrand } from '@/ui/lib/kit-ui'
 import { queryKeys } from '@/ui/lib/query-keys'
-
-/** Fallback shown before `/api/health` answers, or if it lacks a `name`. */
-export const APP_NAME = 'Rocketflare'
 
 /**
  * Contract with `GET /api/health` (src/api/routes/health.ts):
@@ -43,14 +40,17 @@ export function appInfoQueryOptions() {
 
 /**
  * Version + environment for the shell (EnvironmentBadge, SideNav footer, tab title, Home).
- * Undefined fields while loading; components render nothing rather than a placeholder.
+ * Undefined fields while loading; components render nothing rather than a placeholder. The
+ * branding fields fall back to the app's brand (`useBrand()`, `ui/brand/`) until the deployment's
+ * answer arrives, and if it never does; with no brand mounted, to the neutral one.
  */
 export function useAppInfo() {
   const query = useQuery(appInfoQueryOptions())
+  const brand = useBrand()
   return {
-    name: query.data?.name ?? APP_NAME,
-    tagline: query.data?.tagline ?? LOGIN_PANEL.tagline,
-    loginPanelArt: query.data?.loginPanelArt ?? LOGIN_PANEL.art,
+    name: query.data?.name ?? brand.name,
+    tagline: query.data?.tagline ?? brand.tagline,
+    loginPanelArt: query.data?.loginPanelArt ?? brand.loginPanelArt ?? 'none',
     logoUrl: query.data?.logoUrl,
     faviconUrl: query.data?.faviconUrl,
     version: query.data?.version,

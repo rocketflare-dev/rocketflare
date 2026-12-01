@@ -14,6 +14,7 @@ import {
 import { estimateCostMicrocents } from '@rocketflare/shared/ai/pricing'
 import { agentStepEventDataSchema } from '@rocketflare/shared/kit/agents'
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { TenantRole } from '@rocketflare/shared/tenants'
 import { and, count, eq, gt, isNull, sql } from 'drizzle-orm'
 import { databaseUrlTarget } from '../../../../scripts/lib/bootstrap-lib.mjs'
 import { devPorts } from '../../../../scripts/lib/dev-ports.mjs'
@@ -48,7 +49,6 @@ import {
   tenantUsers,
   users,
 } from '../../src/db/schema/pkg/core'
-import { DEV_ACCOUNTS } from '../../src/ui/lib/dev-accounts'
 import {
   applySeedFeatures,
   parseSeedFeatureArgs,
@@ -60,7 +60,6 @@ import { modelCall, pastRunEvents } from './seed-run-events'
 
 const DATABASE_URL = process.env.DATABASE_URL
 const TENANCY_MODE = process.env.TENANCY_MODE === 'single' ? 'single' : 'multi'
-const APP_NAME = process.env.APP_NAME || 'Rocketflare'
 const DEV_PORTS = devPorts()
 const APP_URL = process.env.APP_URL || `http://localhost:${DEV_PORTS.ui}`
 /** `wrangler dev`'s origin: APP_URL with the UI port swapped for the API's (a tunnel URL stays). */
@@ -73,17 +72,28 @@ const DEMO = process.argv.includes('--demo') || process.env.SEED_DEMO === '1'
 // Parsed up front so a malformed `--feature` fails before anything is written.
 const FEATURE_REQUESTS = parseSeedFeatureArgs(process.argv.slice(2))
 
-// The accounts come from the ONE list the login page's quick-login buttons also read.
-const SEED_USERS = DEV_ACCOUNTS.flatMap(a =>
-  a.role ? [{ email: a.email, name: a.name, role: a.role }] : []
-)
-function seedOwner() {
-  const owner = SEED_USERS.find(u => u.role === 'owner')
-  if (!owner) throw new Error('seed: DEV_ACCOUNTS (src/ui/lib/dev-accounts.ts) needs an owner')
-  return owner
+/**
+ * One seeded development account, as the entry hands it in: the app's `devAccounts(domain)`, the
+ * ONE list the login page's quick-login buttons also read.
+ */
+export interface SeedAccount {
+  readonly email: string
+  readonly name: string
+  /** The role in the seeded tenant; `null` for the global admin. */
+  readonly role: TenantRole | null
+  readonly isGlobalAdmin?: true
 }
-const SEED_OWNER = seedOwner()
-const GLOBAL_ADMIN = DEV_ACCOUNTS.find(a => a.isGlobalAdmin)
+
+/** The accounts split as the seed writes them: tenant members by role, the owner, the global admin. */
+export function seedAccounts(accounts: readonly SeedAccount[]) {
+  const members = accounts.flatMap(a =>
+    a.role ? [{ email: a.email, name: a.name, role: a.role }] : []
+  )
+  const owner = members.find(u => u.role === 'owner')
+  if (!owner)
+    throw new Error('seed: the dev accounts (devAccounts, ui/lib/dev-accounts.ts) need an owner')
+  return { members, owner, globalAdmin: accounts.find(a => a.isGlobalAdmin) }
+}
 const INVITED_EMAIL = 'invited@example.test'
 const SEED_KEY_NAME = 'Seed key'
 /** The label on the key's line — `extractSeedKey` (scripts/lib/bootstrap-lib.mjs) reads it back. */
@@ -136,6 +146,10 @@ export interface SeedApp {
   readonly contracts: KitContracts
   /** The example agents' schemas, for the demo's recorded runs of them (`--demo`). */
   readonly exampleAgents: SeedExampleAgents
+  /** The app's name (`src/brand.ts`): the single tenant's, when `APP_NAME` is not in the env. */
+  readonly appName: string
+  /** The seeded development accounts (`devAccounts(BRAND.devAccountDomain)`). */
+  readonly devAccounts: readonly SeedAccount[]
 }
 
 /** A schema the demo parses its fixtures with: what it reads back is all it relies on. */
@@ -186,6 +200,11 @@ async function main(app: SeedApp) {
   }
   const db = app.openDatabase(DATABASE_URL)
   const log = (s: string) => console.log(s)
+  const {
+    members: SEED_USERS,
+    owner: SEED_OWNER,
+    globalAdmin: GLOBAL_ADMIN,
+  } = seedAccounts(app.devAccounts)
 
   log(`Seeding (${TENANCY_MODE}-tenant mode)…`)
   const owner = await upsertUser(db, SEED_OWNER)
@@ -196,7 +215,7 @@ async function main(app: SeedApp) {
     tenant =
       single ??
       (await createTenantForUser(db, {
-        name: APP_NAME,
+        name: process.env.APP_NAME || app.appName,
         slug: 'default',
         userId: owner.id,
         role: 'owner',
@@ -1163,6 +1182,7 @@ async function seedDemo(
   app: SeedApp
 ) {
   const { units: serverUnits, contracts, exampleAgents } = app
+  const { members: SEED_USERS } = seedAccounts(app.devAccounts)
   log('')
   log('Demo data (--demo)…')
   const tenantId = tenant.id
@@ -1188,7 +1208,7 @@ async function seedDemo(
   const seededAdmin = SEED_USERS.find(u => u.role === 'admin')
   const seededMember = SEED_USERS.find(u => u.role === 'member')
   if (!seededAdmin || !seededMember) {
-    throw new Error('seed --demo: DEV_ACCOUNTS needs an admin and a member account')
+    throw new Error('seed --demo: the dev accounts need an admin and a member account')
   }
   const admin = await upsertUser(db, seededAdmin)
   const member = await upsertUser(db, seededMember)
