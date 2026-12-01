@@ -1,0 +1,107 @@
+/**
+ * `AppConfig`, member for member, as the single-schema `config.ts` typed it BEFORE the move to
+ * package slices: the list below was printed by the compiler from that type. A composition that
+ * widened a member (to `string`, `unknown` or `any`), dropped one, or let an index signature in
+ * fails `pnpm typecheck` here. Kit-only: it pins the kit's own keys, and a copy's `appConfig` adds
+ * its own.
+ */
+import { describe, expectTypeOf, it } from 'vitest'
+import type { AppConfig } from '@/config'
+
+interface AppConfigBefore {
+  AGENT_AUDIT_FULL_ARGS: boolean
+  AGENT_AUDIT_RETENTION_DAYS: number
+  AGENT_INTERRUPT_TIMEOUT: string
+  AGENT_MAX_ACTIVE_RUNS_PER_TENANT: number
+  AGENT_MAX_OUTPUT_TOKENS: number
+  AGENT_MAX_TURNS: number
+  AGENT_RUN_MAX_COST_USD?: number | undefined
+  AGENT_RUN_MAX_TOKENS?: number | undefined
+  AGENT_TENANT_DAILY_COST_USD?: number | undefined
+  AGENT_TRANSCRIPT_RETENTION_DAYS: number
+  ANTHROPIC_API_KEY?: string | undefined
+  APP_ENV: 'development' | 'staging' | 'production'
+  APP_FAVICON_URL?: string | undefined
+  APP_LOGO_URL?: string | undefined
+  APP_NAME: string
+  APP_TAGLINE?: string | undefined
+  APP_URL: string
+  AUTH_OIDC_ONLY: boolean
+  BOOTSTRAP_ADMIN_EMAILS: string[]
+  CHAT_HISTORY_MAX_CHARS: number
+  CHAT_KNOWLEDGE_TOOLS: boolean
+  CHAT_TENANT_DAILY_COST_USD?: number | undefined
+  CHAT_USER_DAILY_COST_USD?: number | undefined
+  DATABASE_DRIVER: 'neon' | 'postgres'
+  DATABASE_URL?: string | undefined
+  DEPLOYMENT_ID?: string | undefined
+  DEV_COOKIE_SCOPE: 'port' | 'host'
+  EMAIL_FROM: string
+  EMBEDDINGS_API_KEY?: string | undefined
+  EVENTS_RETENTION_DAYS: number
+  FEATURES_ENABLED: string[]
+  FILES_BUCKET_NAME?: string | undefined
+  GOOGLE_CLIENT_ID?: string | undefined
+  GOOGLE_CLIENT_SECRET?: string | undefined
+  IDENTITY_WEBHOOK_SECRET?: string | undefined
+  INVITATION_EMAILS_PER_TENANT_PER_DAY: number
+  INVITATION_EMAILS_PER_USER_PER_DAY: number
+  KNOWLEDGE_TENANT_DAILY_COST_USD?: number | undefined
+  LANGFUSE_BASE_URL: string
+  LANGFUSE_PUBLIC_KEY?: string | undefined
+  LANGFUSE_SECRET_KEY?: string | undefined
+  LANGFUSE_TRACING_ENVIRONMENT?: string | undefined
+  LOGIN_PANEL_ART?: 'type' | 'rocket' | 'none' | undefined
+  LOG_LEVEL: 'error' | 'trace' | 'debug' | 'info' | 'warn' | 'fatal' | 'silent'
+  MAX_OWNED_TENANTS_PER_USER: number
+  MCP_CALLS_PER_GRANT_PER_MINUTE: number
+  MCP_CALLS_PER_TENANT_PER_MINUTE: number
+  MCP_CALLS_PER_USER_PER_MINUTE: number
+  MCP_CALL_RETENTION_DAYS: number
+  MCP_GRANT_IDLE_DAYS: number
+  MCP_GRANT_MAX_DAYS: number
+  MICROSOFT_CLIENT_ID?: string | undefined
+  MICROSOFT_CLIENT_SECRET?: string | undefined
+  NEON_LOCAL_PROXY?: string | undefined
+  OAUTH_ENCRYPTION_KEY?: string | undefined
+  OBSERVABILITY_CAPTURE_CONTENT: boolean
+  OBSERVABILITY_PRESET?: 'langfuse' | 'phoenix' | 'generic' | undefined
+  OBSERVABILITY_SPAN_RETENTION_DAYS: number
+  OBSERVABILITY_TRACE_URL?: string | undefined
+  OIDC_ADMIT_CLAIM?: string | undefined
+  OIDC_CLIENT_ID?: string | undefined
+  OIDC_CLIENT_SECRET?: string | undefined
+  OIDC_GLOBAL_ADMIN_CLAIM?: string | undefined
+  OIDC_ISSUER?: string | undefined
+  OIDC_LABEL: string
+  OIDC_MANAGED_TENANCY: boolean
+  OIDC_ORGS_CLAIM: string
+  OIDC_ROLE_MAP: { [x: string]: 'admin' | 'member' }
+  OIDC_SCOPES: string
+  OIDC_SESSION_MAX_AGE_DAYS: number
+  OIDC_TRUST_EMAIL: boolean
+  OTEL_EXPORTER_OTLP_ENDPOINT?: string | undefined
+  OTEL_EXPORTER_OTLP_HEADERS?: string | undefined
+  OTEL_EXPORTER_OTLP_PROTOCOL?: 'http/json' | 'http/protobuf' | undefined
+  PREVIEW_DATABASE_URL?: string | undefined
+  R2_ACCESS_KEY_ID?: string | undefined
+  R2_ACCOUNT_ID?: string | undefined
+  R2_SECRET_ACCESS_KEY?: string | undefined
+  RELEASE_VERSION: string
+  RERANK_CANDIDATES?: number | undefined
+  RERANK_MIN_SCORE?: number | undefined
+  RESEND_API_KEY?: string | undefined
+  SIGNUP_MODE: 'open' | 'invite_only' | 'approval'
+  TENANCY_MODE: 'multi' | 'single'
+  TENANT_SCOPE_MODE: 'off' | 'enforce'
+  TYPESAFE_API_KEY?: string | undefined
+}
+
+describe('AppConfig', () => {
+  it('is the type it was before the slices, member for member', () => {
+    expectTypeOf<AppConfig>().toEqualTypeOf<AppConfigBefore>()
+    expectTypeOf<keyof AppConfig>().toEqualTypeOf<keyof AppConfigBefore>()
+    // No index signature: an arbitrary string is not a key.
+    expectTypeOf<string>().not.toExtend<keyof AppConfig>()
+  })
+})
