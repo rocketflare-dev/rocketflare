@@ -1085,6 +1085,18 @@ There is no in-place upgrader for the hop to 1.0.
      with the 1.0 tooling. `grep -rn "<slug>-light\|<slug>-dark"` over `apps/web` finds every
      one; `tests/config/theme-names.test.ts` then holds them. `docs/design/brand.css` matches by
      suffix and needs nothing. People's saved theme falls back to their OS preference once.
+   - The brand becomes the copy's own files (step 7 U3). `apps/web/src/brand.ts` is written from
+     the old copy: `name` its display name (the old `APP_NAME` in `ui/hooks/useAppInfo.ts`),
+     `tagline` its `LOGIN_PANEL.tagline` (`ui/lib/login-panel.ts`), `devAccountDomain` the domain
+     of its `admin@…` entry in `ui/lib/dev-accounts.ts`, so its seeded global admin keeps
+     matching. The mark the copy drew inside `ui/components/shared/LogoMark.tsx` goes to
+     `ui/brand/BrandMark.tsx`; its `ui/components/LoginArt.tsx` to `ui/brand/LoginArt.tsx`; its
+     `.login-art*` rules to the end of `ui/index.css`; a copy whose `LOGIN_PANEL.art` was not
+     `rocket` sets `loginPanelArt` in `ui/brand/index.ts`. `LogoMark.tsx`, `useAppInfo.ts`,
+     `dev-accounts.ts` and `AuthCard.tsx` come from kit-ui unedited; `login-panel.ts` is gone. The
+     old copy's `.rocketflare.json` `manual` entry for `LogoMark.tsx` becomes `src/brand.ts` and
+     `ui/brand/**`. A drift-normaliser hit on any of the four kit files is a brand value to move,
+     not a local edit to keep.
 5. Acceptance is the app's own tests and a deployed staging check, before the branch replaces main.
 6. The lightest copy goes first; the most-edited goes last.
 
