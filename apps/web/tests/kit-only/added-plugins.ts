@@ -9,6 +9,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { sharedUnits } from '@rocketflare/shared/units'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
@@ -40,3 +41,8 @@ export function addedPluginSchemaFiles(): string[] {
     return [`${base}.ts`, `${base}/index.ts`].filter(f => existsSync(path.join(REPO_ROOT, f)))
   })
 }
+
+/** The feature keys the added plugins declare (a plugin's flags join the app's registry). */
+export const ADDED_FEATURE_KEYS: ReadonlySet<string> = new Set(
+  sharedUnits.filter(u => ADDED_PLUGINS.has(u.id)).flatMap(u => Object.keys(u.features ?? {}))
+)

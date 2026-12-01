@@ -27,7 +27,7 @@ import { kit } from '@/kit'
 import { buildAbility, packRules } from '@/permissions'
 import { deploymentFeatures } from '@/permissions/features'
 import { createTestEnv } from '../mocks/bindings'
-import { shippedUnits } from './added-plugins'
+import { ADDED_FEATURE_KEYS, shippedUnits } from './added-plugins'
 
 // The Home loaders answer a sentinel naming their part, so the test sees which loader the unit
 // list wired to which part without a database.
@@ -58,8 +58,10 @@ describe('the kit composition across grants, features, Home and upload targets',
   })
 
   it('ships the same features with the same flags', () => {
+    const shipped = <K extends string>(keys: readonly K[]) =>
+      keys.filter(k => !ADDED_FEATURE_KEYS.has(k))
     expect(
-      FEATURE_KEYS.map(key => {
+      shipped(FEATURE_KEYS).map(key => {
         const flag = FEATURE_FLAGS[key] as unknown as Record<string, unknown>
         return {
           key,
@@ -69,12 +71,12 @@ describe('the kit composition across grants, features, Home and upload targets',
         }
       })
     ).toEqual(before.features.registry)
-    expect(deploymentFeatures({ ...cfg, FEATURES_ENABLED: [] }, units)).toEqual(
+    expect(shipped(deploymentFeatures({ ...cfg, FEATURES_ENABLED: [] }, units))).toEqual(
       before.features.deployedNone
     )
-    expect(deploymentFeatures({ ...cfg, FEATURES_ENABLED: [...FEATURE_KEYS] }, units)).toEqual(
-      before.features.deployedAll
-    )
+    expect(
+      shipped(deploymentFeatures({ ...cfg, FEATURES_ENABLED: [...FEATURE_KEYS] }, units))
+    ).toEqual(before.features.deployedAll)
     expect(units.filter(u => u.deploymentFeatures).map(u => u.id)).toEqual(
       before.features.unitsDeclaring
     )
