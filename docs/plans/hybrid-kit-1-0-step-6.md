@@ -404,15 +404,19 @@ Nothing. Plugins already must prefix.
 > UPDATE knowledge_facts SET entity_type = '<d>.customer' WHERE entity_type = 'customer';
 > UPDATE knowledge_value_judgements SET entity_type = '<d>.customer' WHERE entity_type = 'customer';
 > UPDATE knowledge_facts SET value_ref = regexp_replace(value_ref, '^([^:]+):customer:', '\1:<d>.customer:')
->   WHERE value_ref LIKE '%:customer:%';
+>   WHERE split_part(value_ref, ':', 2) = 'customer';
 > ```
 >
 > Saved links to `/knowledge/entities/customer/<id>` stop resolving. An entity type's `refs`
 > naming a bare type must be prefixed too. `/rf-replant` generates these lines from the copy's
 > `APP_ENTITY_TYPES`.
 
-The `value_ref` line must be checked against the real format before it ships (see "Claims not
-verified").
+Checked in S1 (§11): the `value_ref` format is `<kind>:<type>:<id>` (`valueRefOf`, `parseValueRef`,
+the id last and free to hold a colon), and the `regexp_replace` above is right. The `WHERE` was
+`value_ref LIKE '%:customer:%'`, which also passes the test (the anchored regex changes only the
+right rows) but selects rows it then leaves alone, and reads `_` in a type name as a wildcard; it
+is now `split_part`. The generator is `renameEntityTypesSql` (`scripts/lib/replant-entity-types.mjs`,
+kit-only), tested on real rows by `tests/kit-only/replant-entity-types.test.ts`.
 
 ### Tests
 
@@ -838,15 +842,15 @@ after it (S5 waits for thin pages); S6; S7; S8 and S9a in parallel (S8 touches
 
 ## 10. Claims not verified
 
-- The `value_ref` format (`<kind>:<type>:<id>`) and the exact `regexp_replace` in the replant
-  supplement: read from the knowledge-facts code, not run against a database.
+- ~~The `value_ref` format and the replant `regexp_replace`.~~ Run against a migrated database in
+  S1 (§3, §11).
 - The line numbers of the `tx as unknown as Database` casts are from a search at `7b047b33`; which
   of them feed a unit hook (and so stay as `asAppDatabase`) is an expectation, not a measurement.
 - The function counts in §6 count every function or method signature whose parameter types
   mention `Database` (an AST walk); a function with two such parameters counts once, and a few may
   be carriers' callback types. The per-slice targets are therefore approximate.
-- "The demo seed writes no knowledge rows": from a search of `scripts/lib/seed.ts`; the demo
-  path was not run.
+- ~~"The demo seed writes no knowledge rows".~~ Run in S1: `seed --demo` on a fresh database
+  leaves no row in the three knowledge tables (§11).
 - `ValidatedJobs` is not prototyped; the contracts object and the config builder are.
 - That `ROCKETFLARE_*` tooling switches and `rocketflare_test` can stay fixed in every copy:
   reasoned, not tried in a renamed scratch copy.
@@ -857,3 +861,36 @@ after it (S5 waits for thin pages); S6; S7; S8 and S9a in parallel (S8 touches
 ## 11. As built
 
 (One note per slice, added when it merges.)
+
+### S1. Bare entity types retired (`kit/s6-1-entity-types`)
+
+Built as §3 says, with these differences:
+
+- **The route answers 400, by tightening `entityCardParamSchema.type` to `entityTypeNameSchema`.**
+  Before, an unregistered bare type was a 404. Response schemas still read `type` as a plain
+  string, so a copy's rows that the replant has not yet renamed still parse.
+- **More places named the bare type than §3 listed:** `SETUP.md` (the knowledge-facts setup step),
+  `scripts/lib/kit-packages.mjs` (three entries: two `!` exclusions in `kit-ai` and the shell
+  entry), the `knowledge_entities` schema comments, `knowledge/types.ts`, and the `lookup_facts`
+  tool's description of `type` (it offered `"customer"` as an example, which now matches nothing;
+  it says `"sales.customer"`). The registration example in `entity-types.ts`'s header moved to
+  `knowledge/types.ts`, as a domain's.
+- **Registry messages say `unit <id>`** where they said `plugin <id>` or `the app`: domains are
+  units too.
+- **Tests use the fixture prefix `crm.`**, not `example-feature.`: the knowledge tests register
+  through `overrideKnowledgeEntityTypesForTests` or insert rows directly, and a kit test should not
+  borrow an example's id (a copy deletes the examples). `kit-makeup`'s assertion is gone.
+- **The facts eval corpus** is prefixed `example-sales.` in `corpusEntityTypes`, the three answer
+  keys (329 lines) and the unit tests; a new unit test checks every type the answer keys use is a
+  registered corpus type. The baselines hold scores only, so nothing in them changed. A real
+  re-baseline (three runs per side) is owed: the extraction prompt now shows prefixed type names.
+- **The supplement:** five statements per type, one transaction, generated and tested (§3). The
+  design's SQL held except the `value_ref` `WHERE` (§3). Also checked against the code: a
+  judgement's `value_a`/`value_b` never hold an entity reference (a fact with a `value_ref` is
+  never judged as text), `possible_matches` holds ids and labels only, and activity metadata holds
+  no type, so five places is all. Chat transcripts, run events and spans keep the old name as
+  history; their entity links open on a 400.
+- **Seed:** `pnpm seed --demo` on a fresh `pgvector/pgvector:pg17` database: 0 rows in
+  `knowledge_entities`, `knowledge_facts` and `knowledge_value_judgements`, and no tool call or
+  run event names an entity type. The kit ships no bare-type data.
+- Baseline 29 → 28 (the integration branch had already lost one line to thin pages).
