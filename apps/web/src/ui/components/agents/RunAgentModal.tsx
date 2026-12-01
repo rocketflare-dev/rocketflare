@@ -1,5 +1,6 @@
 /**
- * "Run <agent>": the agent's form from the registry (`forms/`), parsed with its
+ * "Run <agent>": the agent's form from the app's registry (the `formFor` prop — every caller passes
+ * the app's, `pages/agents/forms`), parsed with its
  * shared input schema on submit, then `POST /api/agents/runs` → 202. A `deduplicated` answer is
  * still a run — the hook toasts and the caller navigates to it. A 503 `agent_runs_not_configured`
  * replaces the form with the explanatory empty state (the Workflow binding is a deployment fact,
@@ -12,15 +13,21 @@ import { type FormEvent, useState } from 'react'
 import { type Issue, issuesFrom } from '@/ui/components/agents/issues'
 import { EmptyState, Modal } from '@/ui/components/shared'
 import { isAgentRunsNotConfigured, useCreateAgentRun } from '@/ui/hooks/useAgents'
-import { formFor } from './forms'
+import type { FormFor } from './forms/registry'
 
 export function RunAgentModal({
   agent,
+  formFor,
   onClose,
   onStarted,
 }: {
   /** The agent to run; `null` closes the modal. */
   agent: AgentInfo | null
+  /**
+   * The app's forms registry: `formFor` from `pages/agents/forms`, or `createFormFor(registered)`
+   * (`./forms/registry`). Read once per opened agent.
+   */
+  formFor: FormFor
   onClose: () => void
   onStarted: (run: CreateAgentRunResponse) => void
 }) {
@@ -44,16 +51,20 @@ export function RunAgentModal({
         ) : null
       }
     >
-      {agent && <RunAgentForm key={agent.key} agent={agent} onStarted={onStarted} />}
+      {agent && (
+        <RunAgentForm key={agent.key} agent={agent} formFor={formFor} onStarted={onStarted} />
+      )}
     </Modal>
   )
 }
 
 function RunAgentForm({
   agent,
+  formFor,
   onStarted,
 }: {
   agent: AgentInfo
+  formFor: FormFor
   onStarted: (run: CreateAgentRunResponse) => void
 }) {
   // Built ONCE per mounted form (the parent keys it by agent): `schemaForm` returns a fresh

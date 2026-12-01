@@ -716,3 +716,75 @@ where it waited for S5. **U8** last.
   contrast floors is a requirement, not a result.
 - The 114-entry count includes test-kit-facing and SDK re-export targets; how many are pages'
   deep imports of block internals (as against intended entries) was not reviewed file by file.
+
+---
+
+## 11. As built
+
+(One note per slice, added when it merges.)
+
+### U4. `RunAgentModal` as a block (`kit/s7-u4-run-agent-modal`)
+
+Built as §2 says, and open question 1 as recommended (a prop): the block is
+`ui/components/agents/RunAgentModal.tsx` with a required `formFor` prop, kit-ui has
+`createFormFor(registered)` and `jsonForm` in `ui/components/agents/forms/registry.ts`,
+`pages/agents/forms/index.ts` keeps the app's registry and is `createFormFor(AGENT_FORMS)`, and
+`AgentsPage`, `AgentPage` and `HomeRuns` pass `formFor={formFor}` from `./forms`. The block imports
+no shell file; `pnpm kit:boundaries` stays at 26 with no new line. Thin pages 1 → 0 by `--update`;
+`AWAITING_DECISION` is kept, empty, for the next page that waits on a decision. Where it differed:
+
+- **`FormFor` keeps the bare-key overload.** The shell's `formFor` took an agent or an `AgentKey`
+  (a key alone gets the registered form or the JSON one). `createFormFor` returns the same
+  signature, typed `FormFor`, and the prop takes that type, so a copy that calls `formFor('key')`
+  still compiles. The registry type is `AgentFormRegistry` (`Partial<Record<AgentKey, AgentForm>>`).
+- **The unit list is still `uiUnits`.** §2's line reads `kitUi.units`; that is U1's change to the
+  same line, so U4 left the read as it was.
+- **`pages/agents/forms` still exports `jsonForm`** (re-exported from the registry), with
+  `schemaForm` and the form types: `tests/config/run-timeline.test.ts` and a copy's own code import
+  them from there.
+- **The pins use the app's registry, not `createFormFor({})`.** Written and passing on the base
+  first, they render the modal as its callers do, with a plugin form contributed through the
+  plugin UI barrel (mocked, so the file runs in `ui-isolated`): a plugin's registered form beats
+  the agent's schema and posts its own parsed draft; the schema form keeps focus while typing, posts
+  `{ agentKey, input }` and hands the run to `onStarted`; the JSON fallback refuses text that is not
+  JSON without posting, then posts the parsed object; a 400's `details` land on the field and the
+  message is toasted; a 503 `agent_runs_not_configured` replaces the form with no toast; no agent
+  renders nothing. After the move they changed only by supplying `formFor`. §2's two cases were
+  added beside them (`createFormFor({})` gives the plugin's agent its schema form; a hand-written
+  form in a given registry wins).
+- **A callers test the design did not list**, `tests/ui/run-agent-modal-callers.test.tsx`: it
+  replaces `pages/agents/forms`' `formFor` with one answering a marker form and opens the modal
+  from each of the three pages. Without it, a caller passing `createFormFor({})` passes every
+  other test (the fixture agent has no registered form).
+- **Mutations**, each run against the two modal files and `run-timeline.test.ts`; all caught:
+
+  | Mutation | Tests that fail |
+  |---|---|
+  | `createFormFor` always answers `jsonForm` | 7 modal + `formFor` in run-timeline |
+  | the app's registry drops plugin forms | the plugin-form pin + run-timeline's `formFor` |
+  | `AgentsPage` passes `createFormFor({})` | callers: the agents list |
+  | `AgentPage` passes `createFormFor({})` | callers: an agent's page |
+  | `HomeRuns` passes `createFormFor({})` | callers: Home's runs section |
+  | `createFormFor` skips the schema rung | 5 modal + run-timeline's `formFor` |
+  | `createFormFor` ignores the registered rung | the plugin-form pin, the given-registry case, run-timeline's `formFor` |
+  | the modal ignores its prop (builds `createFormFor({})`) | the plugin-form pin, the given-registry case, all three callers |
+  | `jsonForm` accepts text that is not JSON | the JSON fallback pin |
+  | the modal rebuilds the form every render | the focus pin |
+  | the modal drops the 503 empty state | the 503 pin |
+  | the modal drops a 400's field issues | the 400 pin |
+  | submit posts the raw draft, not the parsed one | the plugin-form and JSON pins |
+
+- **Real run:** `pnpm web build:ui`, `wrangler dev` with `DEV_WORKERS_AI=off` on its own
+  `pgvector/pgvector:pg17` database, `pnpm seed --demo`, headless Chrome over CDP as the owner.
+  From the agents list and from the qualify agent's page the modal opened with the schema form
+  (`Lead Id`), and the submitted run settled `succeeded` with the lead as its input. Home offers
+  the modal only to an organisation with no runs, and only for its starter agent
+  (`research-topic`): with the owner added to the seed's run-free `northwind` (in that throwaway
+  database), Home opened the modal with research-topic's hand-written form (the registered rung,
+  in the built bundle) and the run started, then failed for want of a provider, as it should.
+  The §6 screenshot matrix was not run: the modal's markup is unchanged but for the prop.
+- **Plugins**, unmodified, from their tags into a scratch clone of the branch at the slice's commit
+  (before step 6 S3 was merged in), installed as `kit.yml`'s plugins job does: analytics 3.17.0,
+  web-knowledge 3.17.0, guide 3.16.0 and the commercial sites plugin 0.13.1. `plugin check`,
+  typecheck and each plugin's ui and config tests pass. The plugin surface is unchanged
+  (`node scripts/plugin-api-doc.mjs`: up to date, 847 members).

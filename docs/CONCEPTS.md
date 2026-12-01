@@ -1061,9 +1061,11 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `useShareableGroups`, `useLiveRun`, `useMayAnswer`…), pure rules and models in `ui/lib/`
   (`member-access.ts`, `knowledge-search.ts`, `home-runs.ts`…), reusable blocks in
   `ui/components/` (`components/agents/` — the run timeline, the action panel, the schema form
-  builders, the runs table; `components/documents/` — the add forms; `components/ai/ChatStatsPanel`).
-  A block never imports a page; a page passes it what is the app's to choose. The forms registry
-  (`pages/agents/forms`) and the outputs registry stay in pages, as app-owned choices.
+  builders, the runs table, the run modal; `components/documents/` — the add forms;
+  `components/ai/ChatStatsPanel`). A block never imports a page; a page passes it what is the app's
+  to choose. The forms registry (`pages/agents/forms`) and the outputs registry stay in pages, as
+  app-owned choices: each page that opens `RunAgentModal` passes it the app's `formFor`, which
+  `createFormFor` (`components/agents/forms/registry.ts`) builds over the registered forms.
 - **Sign-in page**: a split screen — the form on the left (dev quick-login below it, marked as
   development-only), a rail-toned panel on the right that collapses on a narrow screen. The panel
   shows `components/LoginArt.tsx`, the rocket as tonal linework coloured from the rail and flare
