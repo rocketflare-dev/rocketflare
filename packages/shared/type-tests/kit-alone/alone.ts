@@ -29,11 +29,14 @@ import type { CoreJobType, JobEnvelope, JobOf, JobType } from '../../src/kit/job
 import { buildJobSchemas } from '../../src/kit/jobs'
 import type { CoreSubject, FeatureSubject, Subjects } from '../../src/kit/permissions'
 import { buildRealtime } from '../../src/kit/realtime'
-import type { RegisteredUnits } from '../../src/kit/registry'
+import type { RegisteredBindings, RegisteredUnits } from '../../src/kit/registry'
 import type { Assert, Equal } from '../equal'
 
 export type Checks = [
   Assert<Equal<RegisteredUnits, readonly []>>,
+  // No platform: a bindings object can be passed along, and every binding read off it is unknown.
+  Assert<Equal<RegisteredBindings, Readonly<Record<string, unknown>>>>,
+  Assert<Equal<RegisteredBindings['JOBS_QUEUE'], unknown>>,
   Assert<Equal<AgentKey, never>>,
   Assert<Equal<JobType, CoreJobType>>,
   Assert<Equal<JobEnvelope['type'], CoreJobType>>,

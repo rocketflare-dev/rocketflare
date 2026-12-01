@@ -318,6 +318,9 @@ export const SHELL = Object.freeze({
   id: 'shell',
   files: [
     ...files(W, ['app', 'app-ui', 'app-schema', 'worker']),
+    // The app's binding type and its registration in the kit's type registry: platform-specific,
+    // so kit code sees it only as `RegisteredBindings`.
+    `${W}/env.ts`,
     `${API}/index.ts`,
     `${API}/routes/**`,
     ...Object.keys(PROTOCOL_ROUTERS).map(f => `!${f}`),

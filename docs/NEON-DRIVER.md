@@ -60,7 +60,7 @@ It is set in two layers:
   SQLSTATE through the cause chain (`pgErrorCode()`, `isUniqueViolation()`).
 - **`loadConfig`** — `DATABASE_DRIVER` (enum, default `postgres`), `NEON_LOCAL_PROXY` (URL);
   `neon` without `DATABASE_URL`/`PREVIEW_DATABASE_URL` is a `ConfigError` at startup.
-  `AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive }`.
+  `AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive }` (`src/env.ts`).
 - **The guard** — `tests/config/driver-results.test.ts` (TypeScript AST over `src/`, plugins
   included): no cast, index or `.rows`/`.rowCount`/`.count`/`.length` on an `execute()` result, no
   cast to a `{ count | rowCount | rows }` literal, no driver import outside `db/client.ts`, no

@@ -15,7 +15,7 @@ import { email } from './api/email'
 import { app } from './api/index'
 import { queue } from './api/queue'
 import { scheduled } from './api/scheduled'
-import type { AppBindings } from './api/types'
+import type { AppBindings } from './env'
 
 export { NotificationsHub } from './api/durable-objects/notifications-hub'
 export { AgentRunWorkflow } from './api/workflows/agent-run'

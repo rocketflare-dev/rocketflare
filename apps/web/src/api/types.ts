@@ -1,9 +1,11 @@
 /**
- * Hono typing: bindings come from `wrangler types` (`Cloudflare.Env` in
- * worker-configuration.d.ts), variables are declared once here, and every `Hono` instance is
- * `Hono<AppEnv>` via `utils/routes/router.ts`. No `declare module 'hono'` augmentation.
+ * Hono typing: bindings are `RegisteredBindings` from the kit's type registry — the app's own
+ * binding type, registered by `src/env.ts` (on Cloudflare, `Cloudflare.Env` from `wrangler types`)
+ * — so this file names no platform type. Variables are declared once here, and every `Hono`
+ * instance is `Hono<AppEnv>` via `utils/routes/router.ts`. No `declare module 'hono'` augmentation.
  */
 import type { GroupRef } from '@rocketflare/shared/groups'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { AppAbility } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { Context } from 'hono'
@@ -13,23 +15,6 @@ import type { Database } from '../db/client'
 import type { User } from '../db/schema'
 import type { DomainRoles } from '../permissions/domains'
 import type { Tracer } from './observability/tracer'
-
-declare global {
-  namespace Cloudflare {
-    /**
-     * `AI` is declared here as well as by `wrangler types` so that the type exists in BOTH toml
-     * states: a copy that removes `[ai]` from both tomls (the zero-spend switch) regenerates a
-     * `worker-configuration.d.ts` with no `AI`, and every `c.env` handed to an `AiEnv` slice would
-     * then fail TypeScript's weak-type check (TS2559). With `[ai]` present the two declarations are
-     * identical and merge. The runtime value is absent there, and locally under
-     * `DEV_WORKERS_AI=off` (`scripts/lib/dev-ai.mjs`) — read it only through `AiEnv` (`AI?`) and
-     * `services/ai/resolve.ts`.
-     */
-    interface Env {
-      AI: Ai
-    }
-  }
-}
 
 /**
  * What `authMiddleware` sets. Read ONLY through `withAuthAndDb` in routes and the
@@ -84,11 +69,13 @@ export interface AuthContext {
 }
 
 /**
- * The generated `Cloudflare.Env` plus the one binding that exists only under
- * `DATABASE_DRIVER = "postgres"`: the tomls ship without `[[hyperdrive]]`, so
- * `wrangler types` omits it, while a copy on postgres has it. Optional either way.
+ * The app's bindings as the kit sees them: `RegisteredBindings`, which in the app IS `src/env.ts`'s
+ * `AppBindings` (the identical type). Kept so existing importers and plugins compile unchanged.
+ *
+ * @deprecated Name `RegisteredBindings` (`@rocketflare/shared/kit/registry`) in kit code, and
+ * `AppBindings` from `src/env.ts` in the app's own files.
  */
-export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive }
+export type AppBindings = RegisteredBindings
 
 export interface AppVariables {
   /** Validated config — routes read this, never `c.env`. */
@@ -121,5 +108,5 @@ export interface AppVariables {
   publicSiteCsp?: string
 }
 
-export type AppEnv = { Bindings: AppBindings; Variables: AppVariables }
+export type AppEnv = { Bindings: RegisteredBindings; Variables: AppVariables }
 export type AppContext = Context<AppEnv>

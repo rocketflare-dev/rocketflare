@@ -6,11 +6,20 @@
  * It holds TYPES only. Nothing reads it at runtime: a composed schema reaches generic code as an
  * argument (the host slice it is handed), never through this module.
  *
- * The app writes exactly one entry, in the module every composer imports (`../units.ts`):
+ * The app fills two keys, each where every program that needs it already looks:
  *
- *     declare module './kit/registry' {
- *       interface KitRegistry { units: typeof CONTRACT_UNITS }
- *     }
+ * - `units`, in the module every composer imports (`../units.ts`):
+ *
+ *       declare module './kit/registry' {
+ *         interface KitRegistry { units: typeof CONTRACT_UNITS }
+ *       }
+ *
+ * - `bindings`, the app's runtime bindings, from the web app's own `src/env.ts` (this package never
+ *   names a platform type, so the app's side supplies it):
+ *
+ *       declare module '@rocketflare/shared/kit/registry' {
+ *         interface KitRegistry { bindings: AppBindings }
+ *       }
  *
  * Augment THIS module, the one that declares the interface: augmenting a module that only
  * re-exports it is an error (TS2664). Every closed union the generic side exposes is derived from
@@ -20,6 +29,8 @@
  * With nothing registered (the generic files compiled alone) `RegisteredUnits` is the empty tuple
  * and each union degrades to the kit's own members: core job types, core feature names, core
  * subjects — and no agent key at all, because every agent the kit ships is an example the app owns.
+ * `RegisteredBindings` degrades to a read-only record of unknowns: a package compiled alone may
+ * pass a bindings object along, but any binding it reads is `unknown` until it narrows it.
  *
  * **A unit's contract literal never mentions a type derived from here** (`AgentKey`, `JobType`,
  * `FeatureName`, `Subjects`… as exported by `src/kit/`). The unit tuple would then refer to itself,
@@ -34,3 +45,13 @@ export interface KitRegistry {}
 export type RegisteredUnits = KitRegistry extends { units: infer U extends readonly ContractUnit[] }
   ? U
   : readonly []
+
+/**
+ * The app's runtime bindings (on Cloudflare, `Cloudflare.Env` plus what the app adds), or a
+ * read-only record of unknowns when nothing is registered. Kit code types `env` with this and
+ * passes it along; a binding is READ only by the app's shell, the platform adapter, or a plugin
+ * reading its own (the kit repository's `binding-read` ratchet holds the rest to that).
+ */
+export type RegisteredBindings = KitRegistry extends { bindings: infer B extends object }
+  ? B
+  : Readonly<Record<string, unknown>>

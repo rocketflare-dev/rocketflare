@@ -23,7 +23,8 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   toml, run `pnpm types` and commit the result
 - Baseline: `ASSETS`, `RATE_LIMIT_KV`, and `HYPERDRIVE` **only under `DATABASE_DRIVER = "postgres"`**
   (D35): the kit's tomls say `neon` and carry no `[[hyperdrive]]` block, so `wrangler types` omits
-  it and `AppBindings` (`api/types.ts`) adds it back as optional — `Cloudflare.Env & { HYPERDRIVE?:
+  it and `AppBindings` (`src/env.ts`, the app's one binding type, registered in the kit's type
+  registry as `RegisteredBindings`) adds it back as optional — `Cloudflare.Env & { HYPERDRIVE?:
   Hyperdrive }`. The parity test wants the block in both tomls or neither, and none in a `neon` file.
   Phase 2: `JOBS_QUEUE`, `NOTIFICATIONS_HUB`,
   `FILES`. Phase 3 (built): `AGENT_RUN_WORKFLOW` (`[[workflows]]`, class `AgentRunWorkflow`) and `AI`

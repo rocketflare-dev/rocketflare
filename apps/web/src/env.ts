@@ -1,0 +1,43 @@
+/**
+ * The app's runtime bindings: the one place the web app names its platform's binding type, and
+ * the entry that hands it to the kit through the type registry.
+ *
+ * Kit code types `env` as `RegisteredBindings` (`@rocketflare/shared/kit/registry`), which is this
+ * file's `AppBindings` in the app and a read-only record of unknowns in a package compiled alone.
+ * Types only. The augmentation below applies to every program that loads this file: the web app's
+ * `tsconfig.json` includes all of `src/`, the eval kit's names it, and any program that includes
+ * `worker-configuration.d.ts` reaches it through `src/worker.ts` (the generated file imports the
+ * Worker entry, which imports `AppBindings` from here). A program that loads neither sees every
+ * binding as `unknown`; `tests/config/bindings-registry.test.ts` fails if the web app's does.
+ */
+
+declare global {
+  namespace Cloudflare {
+    /**
+     * `AI` is declared here as well as by `wrangler types` so that the type exists in BOTH toml
+     * states: a copy that removes `[ai]` from both tomls (the zero-spend switch) regenerates a
+     * `worker-configuration.d.ts` with no `AI`, and every `c.env` handed to an `AiEnv` slice would
+     * then fail TypeScript's weak-type check (TS2559). With `[ai]` present the two declarations are
+     * identical and merge. The runtime value is absent there, and locally under
+     * `DEV_WORKERS_AI=off` (`scripts/lib/dev-ai.mjs`) — read it only through `AiEnv` (`AI?`) and
+     * `services/ai/resolve.ts`.
+     */
+    interface Env {
+      AI: Ai
+    }
+  }
+}
+
+/**
+ * The generated `Cloudflare.Env` plus the one binding that exists only under
+ * `DATABASE_DRIVER = "postgres"`: the tomls ship without `[[hyperdrive]]`, so
+ * `wrangler types` omits it, while a copy on postgres has it. Optional either way.
+ */
+export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive }
+
+// Augment the module that DECLARES `KitRegistry`: augmenting one that re-exports it is TS2664.
+declare module '@rocketflare/shared/kit/registry' {
+  interface KitRegistry {
+    bindings: AppBindings
+  }
+}

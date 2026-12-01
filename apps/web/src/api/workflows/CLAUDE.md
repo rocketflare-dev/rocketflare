@@ -4,7 +4,8 @@ Two files, one seam. `agent-run-body.ts` — `runAgentRun(params, step, { env, m
 the run's durable body, written against the neutral `Step` in `src/platform/types.ts` (Rocketpod's
 types, kept identical so the body ports to its OpenWorkflow adapter unchanged). `agent-run.ts` —
 the Cloudflare adapter: `cloudflareStep(step)` (a `WorkflowStep` as a `Step`) and
-`AgentRunWorkflow extends WorkflowEntrypoint<AppBindings, { runId, tenantId }>`, bound as
+`AgentRunWorkflow extends WorkflowEntrypoint<AppBindings, { runId, tenantId }>` (`AppBindings`
+the registry's, identical to `src/env.ts`'s), bound as
 `AGENT_RUN_WORKFLOW` in BOTH tomls (`name` is account-scoped: `rocketflare-agent-run` /
 `-staging`; `binding` + `class_name` identical — the parity test enforces). Exported from
 `src/worker.ts` only. **Never import `cloudflare:workers` in the body**; a rule about the run goes

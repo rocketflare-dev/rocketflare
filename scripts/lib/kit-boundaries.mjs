@@ -11,7 +11,9 @@
  *                `Env`, `DurableObjectState`…), used outside `kit-platform-cloudflare` and outside
  *                the shell (plan §8.13);
  * - `cloudflare-alias` the same, reached by importing a type that carries a Cloudflare type
- *                (`AppBindings`, `AiEnv`): it goes once the carrying type is made structural.
+ *                (`AiEnv`, `JobsQueue`): it goes once the carrying type is made structural;
+ * - `binding-read` not an import edge: a package file reading a binding off `env` (below). Its own
+ *                baseline, so moving a carrier type onto the registry never hides the work.
  *
  * **Type-only imports count.** A type import is still a dependency between packages: the move
  * gives each package its own `tsc --noEmit`, and a type from a later package or the shell will not
@@ -31,10 +33,42 @@
  * not followed: a carrying type reached through a value's inferred type, or through a namespace
  * import (`import * as t` then `t.AppBindings`).
  *
+ * **Binding reads, a second ratchet.** Kit code types `env` with the registry's
+ * `RegisteredBindings`, which names no Cloudflare type, so the alias rule stops seeing a file that
+ * merely passes `env` along, rightly. What is still platform work is a package file that READS a
+ * binding off it: `env.JOBS_QUEUE`, `c.env.FILES`, `const { AI } = env`, `Pick<AppBindings, 'AI'>`.
+ * Each is recorded per file and binding (`bindingReads`) and ratcheted in its own baseline
+ * (`BINDING_BASELINE_FILE`). Without a type checker this is a rule about NAMES, so it is stated
+ * with its errors:
+ *
+ * - a binding is a non-string member of the generated `Env` (`worker-configuration.d.ts`) or of a
+ *   type in the app's `src/env.ts` (`HYPERDRIVE`): a `[vars]` string read off `env` is config, not
+ *   a binding, and is not counted;
+ * - a bindings object is an identifier named `env` or `bindings` or ending in `Env`/`Bindings`, or
+ *   a member named `env` (`c.env`, `ctx.env`, `this.env`), never `process.env`; casts, `!` and
+ *   parentheses around it are seen through;
+ * - a read is a member access of a binding name on such an object (optional chaining included), a
+ *   destructuring of one from it (a declaration, an assignment, or a parameter whose type is a name
+ *   ending in `Env`/`Bindings`), or, type-only, `Pick<X, 'NAME'>` / `X['NAME']` where X is such a
+ *   name;
+ * - a computed key off a `.env` member (`c.env[target.binding]`) is a read of any binding, recorded
+ *   as `[computed]`; a bare `env[key]` is not (Node code indexes `process.env` copies that way).
+ *
+ * It misses a bindings object under another name (`const e = c.env; e.FILES`), a computed key off
+ * a bare identifier, a binding supplied rather than read (`createTestEnv({ AI: stub })`), and a
+ * structural parameter type (`env: { FILES?: R2Bucket }`: the `cloudflare` rule sees its
+ * `R2Bucket`, this one its `env.FILES`); it flags a binding NAME read off an unrelated object
+ * that happens to be named `env`, and a write (`env.FILES = x`). Shell files and
+ * `kit-platform-cloudflare` may read bindings. A plugin may read the bindings its own
+ * `plugin.json` declares (`bindings[].binding`), which reach it only through `ctx.env`, so those
+ * are never counted; its reads of a kit binding are, and are ratcheted only when the kit vendors
+ * it, like its edges.
+ *
  * **The ratchet.** Existing violations are recorded in a committed baseline, one edge per line. A
  * violation not in it fails; a baseline line that no longer occurs also fails, so a PR that fixes
  * an edge records the fix and the file only ever shrinks. `--update` rewrites it. A file that no
- * glob classifies, or that two groups claim, always fails: it is never baselined.
+ * glob classifies, or that two groups claim, always fails: it is never baselined. The binding
+ * reads follow the same rules in their own file.
  *
  * Pure but for reading files; no type checker (`typescript` is never imported for its API).
  */
@@ -51,7 +85,12 @@ import { appDomainIds, DOMAIN_ROOTS } from './units.mjs'
 import { isVendored } from './upgrade-lib.mjs'
 
 export const BASELINE_FILE = 'scripts/kit-boundaries-baseline.txt'
+export const BINDING_BASELINE_FILE = 'scripts/kit-boundaries-bindings-baseline.txt'
 export const WORKER_TYPES_FILE = 'apps/web/worker-configuration.d.ts'
+/** The app's own binding type (shell): names it adds to the generated `Env` count as bindings. */
+export const APP_ENV_FILE = 'apps/web/src/env.ts'
+/** The kind of a binding-read line, kept out of `KINDS`: a read is not an import edge. */
+export const BINDING_READ = 'binding-read'
 export const PLATFORM_PACKAGE = 'kit-platform-cloudflare'
 
 /** The violation kinds, in report order. */
@@ -203,6 +242,82 @@ export function cloudflareGlobalNames(repoRoot) {
   return new Set([...cf].filter(n => !standard.has(n)))
 }
 
+// ---------------------------------------------------------------- binding names
+
+/**
+ * The members whose type is not a string (`[vars]` and secrets are strings, bindings are objects)
+ * of every interface named `Env` or `…_Env` and, unless `envOnly`, of every type literal: the
+ * generated file declares much else, and the app's `src/env.ts` adds its extra bindings as a
+ * literal (`& { HYPERDRIVE?: Hyperdrive }`) beside a registry interface that is not one.
+ */
+function bindingMembers(file, text, { envOnly }) {
+  const { program, errors } = parseSync(file, text, { sourceType: 'module' })
+  if (errors.length > 0) throw new Error(`${file}: ${errors[0].message}`)
+  const out = new Set()
+  const members = body => {
+    for (const m of body ?? []) {
+      if (m.type !== 'TSPropertySignature' || m.computed || m.key?.type !== 'Identifier') continue
+      if (m.typeAnnotation?.typeAnnotation?.type === 'TSStringKeyword') continue
+      out.add(m.key.name)
+    }
+  }
+  walk(program, node => {
+    if (node.type === 'TSInterfaceDeclaration') {
+      if (/(?:^|_)Env$/.test(node.id?.name ?? '')) members(node.body?.body)
+    } else if (!envOnly && node.type === 'TSTypeLiteral') {
+      members(node.members)
+    }
+  })
+  return out
+}
+
+/**
+ * The binding names: the non-string members of the generated `Env`, plus those the app's
+ * `src/env.ts` adds (`HYPERDRIVE`, which `wrangler types` omits on the `neon` driver).
+ */
+export function bindingNames(repoRoot) {
+  const workerTypes = path.join(repoRoot, WORKER_TYPES_FILE)
+  if (!fs.existsSync(workerTypes)) {
+    throw new Error(`${WORKER_TYPES_FILE} is missing: run \`pnpm types\` first`)
+  }
+  const names = bindingMembers(WORKER_TYPES_FILE, fs.readFileSync(workerTypes, 'utf8'), {
+    envOnly: true,
+  })
+  const appEnv = path.join(repoRoot, APP_ENV_FILE)
+  if (fs.existsSync(appEnv)) {
+    const text = fs.readFileSync(appEnv, 'utf8')
+    for (const n of bindingMembers(APP_ENV_FILE, text, { envOnly: false })) names.add(n)
+  }
+  return names
+}
+
+/**
+ * Each installed plugin's own bindings, `Map<pluginId, Set<binding>>`, from the `bindings[]` of
+ * its server tree's `plugin.json`: a plugin reading one of these off `ctx.env` is by design.
+ */
+export function pluginBindings(repoRoot) {
+  const dir = path.join(repoRoot, 'apps/web/src/plugins')
+  const out = new Map()
+  if (!fs.existsSync(dir)) return out
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const manifest = path.join(dir, entry.name, 'plugin.json')
+    if (!entry.isDirectory() || !fs.existsSync(manifest)) continue
+    let bindings
+    try {
+      bindings = JSON.parse(fs.readFileSync(manifest, 'utf8')).bindings
+    } catch {
+      continue
+    }
+    const own = new Set()
+    for (const b of Array.isArray(bindings) ? bindings : []) {
+      const name = b?.binding ?? b?.name
+      if (typeof name === 'string') own.add(name)
+    }
+    out.set(entry.name, own)
+  }
+  return out
+}
+
 // ---------------------------------------------------------------- reading one file
 
 const SKIP_KEYS = new Set(['start', 'end', 'range', 'loc', 'parent'])
@@ -282,12 +397,13 @@ function literalSpecifier(node) {
 }
 
 /**
- * What one source file depends on: `imports` — `{ specifier, typeOnly, line }`, static, re-export,
+ * What one source file depends on, and the bindings it reads (`bindingReads`, when `bindings` names
+ * any — "Binding reads" in the header): `imports` — `{ specifier, typeOnly, line }`, static, re-export,
  * dynamic (literal only), `import x = require()` and `import('x')` types — and `globals`, the
  * Cloudflare-only global names it references (`{ name, typeOnly, line }`, first use each).
  * `computed` lists the lines of dynamic imports whose specifier is not a literal (not checked).
  */
-export function readDependencies(file, text, cfNames = new Set()) {
+export function readDependencies(file, text, cfNames = new Set(), bindings = new Set()) {
   const result = parseSync(file, text, { sourceType: 'module' })
   if (result.errors.length > 0) {
     throw new Error(`${file}: ${result.errors.map(e => e.message).join('; ')}`)
@@ -407,7 +523,148 @@ export function readDependencies(file, text, cfNames = new Set()) {
     globals: [...globals.values()],
     computed,
     types: typeFacts(result, cfNames, locals, lineOf),
+    bindingReads: bindings.size > 0 ? readBindings(result.program, bindings, lineOf) : [],
   }
+}
+
+// ---------------------------------------------------------------- binding reads
+
+const ENV_NAME = /^(?:env|bindings)$|(?:Env|Bindings)$/
+/** What a read through a computed key (`c.env[target.binding]`) is recorded as: any binding. */
+export const DYNAMIC_BINDING = '[computed]'
+
+/** `x` under `(x)`, `x!`, `x as T`, `x satisfies T`, `<T>x`. */
+function unwrap(node) {
+  let n = node
+  while (
+    n &&
+    (n.type === 'ParenthesizedExpression' ||
+      n.type === 'TSNonNullExpression' ||
+      n.type === 'TSAsExpression' ||
+      n.type === 'TSSatisfiesExpression' ||
+      n.type === 'TSTypeAssertion')
+  ) {
+    n = n.expression
+  }
+  return n
+}
+
+/** A member's static name: `a.NAME`, `a['NAME']`; null when computed from an expression. */
+function memberName(node) {
+  if (!node.computed) return node.property?.type === 'Identifier' ? node.property.name : null
+  return node.property?.type === 'Literal' && typeof node.property.value === 'string'
+    ? node.property.value
+    : null
+}
+
+/** True for an expression the rule treats as a bindings object (see the file header). */
+function isBindingsObject(node) {
+  const n = unwrap(node)
+  if (n?.type === 'Identifier') return ENV_NAME.test(n.name)
+  if (n?.type === 'MemberExpression' && memberName(n) === 'env') {
+    const owner = unwrap(n.object)
+    return !(owner?.type === 'Identifier' && owner.name === 'process')
+  }
+  return false
+}
+
+/** The rightmost name of a type reference (`AppBindings`; `Cloudflare.Env` is `Env`). */
+function typeName(node) {
+  if (node?.type !== 'TSTypeReference') return null
+  const t = node.typeName
+  if (t?.type === 'Identifier') return t.name
+  if (t?.type === 'TSQualifiedName') return t.right?.name ?? null
+  return null
+}
+
+/** The string literals of `'A'` or `'A' | 'B'`. */
+function literalKeys(node) {
+  if (node?.type === 'TSLiteralType') {
+    const v = node.literal?.value
+    return typeof v === 'string' ? [v] : []
+  }
+  if (node?.type === 'TSUnionType') return node.types.flatMap(literalKeys)
+  return []
+}
+
+/** The keys an object pattern takes: `{ AI, FILES: files, ['X']: x }` is AI, FILES, X. */
+function patternKeys(pattern) {
+  const out = []
+  for (const p of pattern.properties ?? []) {
+    if (p.type !== 'Property') continue
+    if (!p.computed && p.key?.type === 'Identifier') out.push(p.key.name)
+    else if (p.key?.type === 'Literal' && typeof p.key.value === 'string') out.push(p.key.value)
+  }
+  return out
+}
+
+/** Every binding read in a parsed file: `{ name, typeOnly, line }`, one per binding. */
+function readBindings(program, bindings, lineOf) {
+  const seen = new Map()
+  const read = (name, typeOnly, node) => {
+    if (name !== DYNAMIC_BINDING && !bindings.has(name)) return
+    const line = lineOf(node.start)
+    const prev = seen.get(name)
+    if (!prev) seen.set(name, { name, typeOnly, line })
+    else {
+      prev.typeOnly &&= typeOnly
+      prev.line = Math.min(prev.line, line)
+    }
+  }
+  const destructure = (pattern, node) => {
+    for (const key of patternKeys(pattern)) read(key, false, node)
+  }
+  walk(program, node => {
+    switch (node.type) {
+      case 'MemberExpression': {
+        if (!isBindingsObject(node.object)) break
+        const name = memberName(node)
+        if (name) read(name, false, node)
+        // A computed key only off a `.env` member (`c.env[target.binding]`): a bare `env[key]` is
+        // what Node code does with `process.env` copies, and is not a Worker's bindings.
+        else if (node.computed && unwrap(node.object)?.type === 'MemberExpression') {
+          read(DYNAMIC_BINDING, false, node)
+        }
+        break
+      }
+      case 'VariableDeclarator':
+        if (node.id?.type === 'ObjectPattern' && node.init && isBindingsObject(node.init)) {
+          destructure(node.id, node)
+        }
+        break
+      case 'AssignmentExpression':
+        if (node.left?.type === 'ObjectPattern' && isBindingsObject(node.right)) {
+          destructure(node.left, node)
+        }
+        break
+      case 'FunctionDeclaration':
+      case 'FunctionExpression':
+      case 'ArrowFunctionExpression':
+        for (const p of node.params ?? []) {
+          const param = p.type === 'AssignmentPattern' ? p.left : p
+          if (param?.type !== 'ObjectPattern') continue
+          const name = typeName(param.typeAnnotation?.typeAnnotation)
+          if (name && ENV_NAME.test(name)) destructure(param, param)
+        }
+        break
+      case 'TSTypeReference': {
+        const args = node.typeArguments?.params ?? node.typeParameters?.params ?? []
+        if (typeName(node) === 'Pick' && args.length === 2) {
+          const from = typeName(args[0])
+          if (from && ENV_NAME.test(from)) for (const k of literalKeys(args[1])) read(k, true, node)
+        }
+        break
+      }
+      case 'TSIndexedAccessType': {
+        const from = typeName(node.objectType)
+        if (from && ENV_NAME.test(from)) {
+          for (const k of literalKeys(node.indexType)) read(k, true, node)
+        }
+        break
+      }
+    }
+  })
+  return [...seen.values()]
 }
 
 /**
@@ -641,6 +898,8 @@ export function analyse(repoRoot, options = {}) {
   const cfNames = options.cfNames ?? cloudflareGlobalNames(repoRoot)
   const scope = options.scope ?? SCOPE
   const vendored = new Set(options.vendored ?? vendoredPlugins(repoRoot))
+  const bindings = options.bindingNames ?? bindingNames(repoRoot)
+  const ownBindings = options.pluginBindings ?? pluginBindings(repoRoot)
   const resolve = createResolver(repoRoot)
 
   const classified = new Map()
@@ -690,7 +949,7 @@ export function analyse(repoRoot, options = {}) {
     }
     files.push({ file, group: self.group, kind: self.kind, lines })
     if (!CODE_FILE.test(file)) continue
-    const deps = readDependencies(file, text, cfNames)
+    const deps = readDependencies(file, text, cfNames, bindings)
     const resolved = new Map()
     for (const imp of deps.imports) {
       const target = resolve(file, imp.specifier)
@@ -702,7 +961,8 @@ export function analyse(repoRoot, options = {}) {
   // Pass 2: which exported types carry a Cloudflare type, through any number of aliases.
   const carrying = carriers(facts)
 
-  // Pass 3: the edges.
+  // Pass 3: the edges, and the binding reads beside them.
+  const bindingReads = []
   for (const [file, { self, deps, resolved }] of facts) {
     for (const line of deps.computed) computed.push({ file, line })
     for (const imp of deps.imports) {
@@ -731,6 +991,10 @@ export function analyse(repoRoot, options = {}) {
       add(file, self, target.file, other, imp.typeOnly, imp.line, edgeKind(self, other))
     }
     if (!platformBound(self)) continue
+    const own = self.kind === 'plugin' ? ownBindings.get(self.group.slice('plugin:'.length)) : null
+    for (const r of deps.bindingReads) {
+      if (!own?.has(r.name)) bindingReads.push({ file, group: self.group, ...r })
+    }
     for (const g of deps.globals) {
       add(file, self, `global ${g.name}`, { group: 'cloudflare' }, g.typeOnly, g.line, 'cloudflare')
     }
@@ -757,11 +1021,23 @@ export function analyse(repoRoot, options = {}) {
   // The baseline covers the kit's own files and its vendored plugins; an edge FROM another
   // installed plugin's tree is that plugin's business. An edge from a kit file into such a tree
   // stays in: that is the kit breaking the plugin rule.
-  const ratcheted = violations.filter(v => {
-    const id = v.fromGroup.startsWith('plugin:') ? v.fromGroup.slice('plugin:'.length) : null
+  const kitOwned = group => {
+    const id = group.startsWith('plugin:') ? group.slice('plugin:'.length) : null
     return id === null || vendored.has(id)
-  })
-  return { files, problems, violations, ratcheted, edges, unresolved, computed }
+  }
+  const ratcheted = violations.filter(v => kitOwned(v.fromGroup))
+  bindingReads.sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name))
+  return {
+    files,
+    problems,
+    violations,
+    ratcheted,
+    bindingReads,
+    bindingRatcheted: bindingReads.filter(r => kitOwned(r.group)),
+    edges,
+    unresolved,
+    computed,
+  }
 }
 
 // ---------------------------------------------------------------- the ratchet
@@ -785,6 +1061,24 @@ export function formatBaseline(violations) {
   return `${[...BASELINE_HEADER, ...lines].join('\n')}\n`
 }
 
+/** One binding read as a baseline line: the file, the binding, whether only a type names it. */
+export function bindingReadLine(r) {
+  const kind = r.typeOnly ? `${BINDING_READ}, type-only` : BINDING_READ
+  return `${r.file} -> ${r.name} [${kind}: ${r.group}]`
+}
+
+export const BINDING_BASELINE_HEADER = [
+  '# Kit binding-read baseline: every package file that reads a binding off `env` today.',
+  '# Generated by `pnpm kit:boundaries --update`; never edit by hand. A new line fails the lint,',
+  '# and so does a line that no longer occurs: take the capability from the platform instead, then',
+  '# run --update so this file shrinks. Rule: scripts/lib/kit-boundaries.mjs ("Binding reads").',
+]
+
+export function formatBindingBaseline(reads) {
+  const lines = [...new Set(reads.map(bindingReadLine))].sort()
+  return `${[...BINDING_BASELINE_HEADER, ...lines].join('\n')}\n`
+}
+
 export function parseBaseline(text) {
   return text
     .split('\n')
@@ -792,9 +1086,12 @@ export function parseBaseline(text) {
     .filter(l => l !== '' && !l.startsWith('#'))
 }
 
-/** `{ added, fixed }`: lines the tree has and the baseline lacks, and the reverse. Sorted. */
-export function compareBaseline(violations, baselineLines) {
-  const current = new Set(violations.map(violationLine))
+/**
+ * `{ added, fixed }`: lines the tree has and the baseline lacks, and the reverse. Sorted. `lineOf`
+ * is `bindingReadLine` for the binding-read baseline.
+ */
+export function compareBaseline(violations, baselineLines, lineOf = violationLine) {
+  const current = new Set(violations.map(lineOf))
   const recorded = new Set(baselineLines)
   return {
     added: [...current].filter(l => !recorded.has(l)).sort(),
@@ -883,6 +1180,31 @@ export function buildReport(result, { packages = KIT_PACKAGES, split = SPLIT } =
     unresolved: result.unresolved,
     computed: result.computed,
     matrix: buildMatrix(result, packages),
+    bindingReads: bindingReadReport(result),
+  }
+}
+
+/** The binding reads, counted by group, by binding and by file (most first). */
+function bindingReadReport(result) {
+  const reads = result.bindingReads ?? []
+  const count = key => {
+    const m = new Map()
+    for (const r of reads) {
+      const k = key(r)
+      const c = m.get(k) ?? { key: k, value: 0, typeOnly: 0 }
+      c[r.typeOnly ? 'typeOnly' : 'value']++
+      m.set(k, c)
+    }
+    return [...m.values()].sort(
+      (a, b) => b.value + b.typeOnly - (a.value + a.typeOnly) || a.key.localeCompare(b.key)
+    )
+  }
+  return {
+    total: reads.length,
+    outsideRatchet: reads.length - (result.bindingRatcheted ?? []).length,
+    byGroup: count(r => r.group),
+    byBinding: count(r => r.name),
+    byFile: count(r => r.file),
   }
 }
 
@@ -931,6 +1253,10 @@ export function formatReport(report, { top = 25 } = {}) {
       `${t.outsideRatchet} of them from installed plugins the kit does not vendor: shown, never ratcheted`
     )
   }
+  const br = report.bindingReads
+  out.push(
+    `${br.total} binding reads in package files (${BINDING_BASELINE_FILE}, see "Binding reads" below)`
+  )
   if (t.problems > 0) out.push(`${t.problems} file(s) not classified exactly once — see below`)
   out.push('')
   out.push('Packages, lowest first (may import only those above). "reached": files of the package')
@@ -964,6 +1290,18 @@ export function formatReport(report, { top = 25 } = {}) {
   for (const x of report.targets.slice(0, top)) {
     out.push(`  ${padL(x.importers, 4)}  ${x.target}  [${x.group}]`)
   }
+  out.push('')
+  out.push(
+    `Binding reads (${br.total}): package files reading a binding off \`env\`, counted all (type-only)`
+  )
+  if (br.outsideRatchet > 0) {
+    out.push(`  ${br.outsideRatchet} of them from installed plugins the kit does not vendor`)
+  }
+  const counts = rows => rows.map(r => `${r.key} ${r.value + r.typeOnly} (${r.typeOnly})`)
+  out.push(`  by package: ${counts(br.byGroup).join(', ')}`)
+  out.push(`  by binding: ${counts(br.byBinding).join(', ')}`)
+  out.push(`  files with the most (top ${top} of ${br.byFile.length}):`)
+  for (const f of br.byFile.slice(0, top)) out.push(`  ${padL(f.value + f.typeOnly, 4)}  ${f.key}`)
   out.push('')
   out.push(`To split before the move (${report.split.length}): file [where it sits] -> parts`)
   for (const s of report.split) {
