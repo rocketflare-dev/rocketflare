@@ -128,7 +128,7 @@ behaviour rather than the attack.
   `isEphemeralTestRun(process.env)` and a stated reason (`db-roles.test.ts`)
 - **Time limits scale with the target, never per test.** `vitest.config.ts` multiplies the test,
   hook and teardown limits by one latency factor (`tests/helpers/latency.ts`): 1 locally under
-  `postgres` (vitest's 5 s stays the tripwire for a genuinely slow test), 4 under `neon` through
+  `postgres` (base limits: 20 s a test, 30 s a hook, 60 s for the process-driving `config`/`kit-only` projects — wide enough that machine load never trips one; a genuinely slow test shows in the reporter's timings), 4 under `neon` through
   the proxy, 12 on a real Neon branch. `TEST_LATENCY_FACTOR` raises it (never lowers it) on a slow
   machine — a coding sandbox running a test by hand; anything but a positive number throws. No test carries a numeric budget of its own: a test that is slow only on a slow link is
   walking to a limit query by query, so it LOWERS that limit — `runStreamBody`'s injectable

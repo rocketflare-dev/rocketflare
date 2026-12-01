@@ -7,7 +7,7 @@
  * whose agent runs one test by hand, outside the gate, on a fraction of a laptop's CPU. It never
  * lowers it: the effective factor is the larger of the two, so a sandbox setting it cannot shorten
  * the gate's 12. Anything but a positive finite number throws, so a typo cannot silently leave a
- * slow machine on the 5 s limit. Pure.
+ * slow machine on the base limit. Pure.
  */
 export function latencyFactor(env: Record<string, string | undefined>): number {
   const computed = env.TEST_DATABASE_EPHEMERAL === '1' ? 12 : env.DATABASE_DRIVER === 'neon' ? 4 : 1

@@ -56,7 +56,9 @@ const EPHEMERAL = process.env.TEST_DATABASE_EPHEMERAL === '1'
  * hook and teardown limits, so no test carries a budget of its own: a test that is slow only on a
  * slow link is walking to a limit query by query, and it lowers that limit (the duration cap in
  * `agent-run-stream.test.ts`, the round cap in `agent-run-workflow.test.ts`) instead. The local
- * `postgres` run keeps vitest's 5 s, so it is still the tripwire for a test that is genuinely slow.
+ * `postgres` base is 20 s a test, not vitest's 5 s: a busy machine (several checkouts running the
+ * suite at once) stretches a half-second test past 5 s, and a limit that fires on load teaches
+ * nothing. A test that is genuinely slow shows in the reporter's slow-test timings instead.
  * `TEST_LATENCY_FACTOR` raises it (never lowers it) for a slow machine; `tests/helpers/latency.ts`.
  */
 const LATENCY_FACTOR = latencyFactor(process.env)
@@ -65,10 +67,10 @@ const LATENCY_FACTOR = latencyFactor(process.env)
  * `config` and `kit-only` have no database, but they drive the kit's own tooling END TO END
  * through child processes — `pnpm plugin add|upgrade`, the bootstrap, the bundle, `tsx` scripts —
  * and a child process is CPU-bound work that slows with everything else the gate runs beside it
- * (a 2 s plugin upgrade measured 6 s under the full suite). Their limit is a project setting, not a
+ * (a 2 s plugin upgrade measured 6 s under the full suite), so they get three times the base. Their limit is a project setting, not a
  * per-test number, and it still scales with the factor.
  */
-const PROCESS_TEST_TIMEOUT = 20_000 * LATENCY_FACTOR
+const PROCESS_TEST_TIMEOUT = 60_000 * LATENCY_FACTOR
 
 // Forks are capped because each holds its own Postgres connections (test DB runs
 // max_connections=300). Floor 3 = what a 2-vCPU CI runner gets; ceiling 10 measured ~10 s off
@@ -158,9 +160,9 @@ export default defineConfig({
     watch: false,
     pool: 'forks',
     maxWorkers: MAX_WORKERS,
-    testTimeout: 5_000 * LATENCY_FACTOR,
-    hookTimeout: 10_000 * LATENCY_FACTOR,
-    teardownTimeout: 5_000 * LATENCY_FACTOR,
+    testTimeout: 20_000 * LATENCY_FACTOR,
+    hookTimeout: 30_000 * LATENCY_FACTOR,
+    teardownTimeout: 20_000 * LATENCY_FACTOR,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json-summary', 'lcov'],
