@@ -21,8 +21,8 @@ import type { RateLimiter } from '../../../platform/types'
 import type { Tracer } from '../../observability/tracer'
 import { isApiError } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
-import { mcpToolProfile } from '../agents/tools/surfaces'
 import type { Tool } from '../ai/agent-loop'
+import { mcpToolProfile } from '../ai/tools/surfaces'
 import type { McpCaller } from './caller'
 
 /** One answer's ceiling. A client's model pays for every character, and pages a document itself. */

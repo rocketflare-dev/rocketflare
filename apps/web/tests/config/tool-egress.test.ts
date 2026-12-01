@@ -1,5 +1,5 @@
 /**
- * The `egress` value check (`src/api/services/agents/tools/egress.ts`): every unit's `tools(ctx)`
+ * The `egress` value check (`src/api/services/ai/tools/egress.ts`): every unit's `tools(ctx)`
  * is CALLED with a stub context and `egress` is read off the values it returns, so an `as Tool`
  * cast cannot hide a missing answer — unioned with a static read of every unit's `defineTool`
  * calls, for a builder that queries before it builds. `egress` is required: a tool without an
@@ -10,12 +10,13 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { isRetryableRunError } from '@/api/services/agents/runtime'
+import type { Tool } from '@/api/services/ai/agent-loop'
 import {
   buildAgentTools,
   refuseUnansweredEgress,
   ToolEgressUnansweredError,
   unansweredEgress,
-} from '@/api/services/agents/tools'
+} from '@/api/services/ai/tools'
 import {
   coreToolUnit,
   installedToolUnits,
@@ -24,8 +25,7 @@ import {
   readToolEgress,
   stubToolContext,
   type ToolUnit,
-} from '@/api/services/agents/tools/egress'
-import type { Tool } from '@/api/services/ai/agent-loop'
+} from '@/api/services/ai/tools/egress'
 import { serverUnits } from '@/units/server'
 import { egressProblems, unitToolDeclarations } from '../../../../scripts/lib/plugin-lib.mjs'
 

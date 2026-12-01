@@ -11,8 +11,8 @@ import { KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
 import { MCP_TOOL_NAME_PATTERN } from '@rocketflare/shared/mcp'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { admittedPluginTools, CORE_TOOL_NAMES } from '@/api/services/agents/tools'
 import type { Tool } from '@/api/services/ai/agent-loop'
+import { admittedPluginTools, CORE_TOOL_NAMES } from '@/api/services/ai/tools'
 import { isReservedPath } from '@/api/utils/routes/api-prefixes'
 import {
   isReservedPluginPath,

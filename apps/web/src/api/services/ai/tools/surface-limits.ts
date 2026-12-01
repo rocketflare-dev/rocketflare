@@ -24,8 +24,8 @@ import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../../../db/client'
 import { autonomyLimits } from '../../../../db/schema'
 import { ForbiddenError } from '../../../utils/core/errors'
-import type { Tool } from '../../ai/agent-loop'
-import { judgeEgressCall } from '../../ai/egress-guard'
+import type { Tool } from '../agent-loop'
+import { judgeEgressCall } from '../egress-guard'
 import { acts } from './governance'
 
 /** The surfaces a unit's limit is applied to here (an agent run applies its own). */

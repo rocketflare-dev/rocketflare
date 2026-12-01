@@ -146,6 +146,7 @@ function lookupAgent() {
       messages: [{ role: 'user', content: 'go' }],
       tools: [...ctx.tools, lookupTool as Tool, answerTool as Tool],
       journal: ctx.journal,
+      admission: ctx.admission,
     })
     return loop.terminalInput
   })

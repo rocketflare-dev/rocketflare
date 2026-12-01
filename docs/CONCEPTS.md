@@ -1247,7 +1247,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   tools (`CHAT_KNOWLEDGE_TOOLS`), capped at 6 turns. **One tool list, filtered per surface**:
   `buildAgentTools(ctx)` builds every tool (the knowledge tools, then each plugin's `tools`), and
   chat, agent runs and the MCP server each ask `toolsFor('chat' | 'agents' | 'mcp', ctx)`
-  (`services/agents/tools/surfaces.ts`). A tool names its surfaces (`Tool.surfaces`, absent =
+  (`services/ai/tools/surfaces.ts`). A tool names its surfaces (`Tool.surfaces`, absent =
   all); on `mcp` a terminal tool or one with an approval gate is never offered, and
   `mcpToolProfile(tool)` derives the scope a call needs (`mcp:read`, or `mcp:write` for
   `sideEffects`) and the annotations (`readOnlyHint`/`destructiveHint`/`idempotentHint` from
@@ -1260,7 +1260,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   reads as `true`). Every kit tool answers both. **`egress` is required** (`readsContent` stays
   optional): it is a required field of the `Tool` type itself, so neither `defineTool` nor a plain
   `Tool` object compiles without it, a terminal tool included (it answers `false`), and since an
-  `as unknown as Tool` cast compiles anyway, the **value check** (`services/agents/tools/egress.ts`) CALLS every unit's `tools(ctx)`
+  `as unknown as Tool` cast compiles anyway, the **value check** (`services/ai/tools/egress.ts`) CALLS every unit's `tools(ctx)`
   with a stub context (every flag on, every permission, no database) and reads `egress` off the
   values; a tool without it FAILS the gate (`tests/config/tool-egress.test.ts`, naming the unit,
   the tool and the file) and `pnpm plugin check` (`<unit>:egress:<tool>`). A builder that queries
@@ -1273,7 +1273,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   its unit): chat, an agent run (settled `failed`, never retried) and the MCP server all refuse,
   and nothing runs — for a tool the gate never saw. A copy that jumps past the release that made it required gets the
   `tool-egress` manual decision from `kit:upgrade` (§13). **The autonomy tier and the
-  trifecta** (`services/agents/tools/governance.ts`, one pure judge for the gate, the runtime and
+  trifecta** (`services/ai/tools/governance.ts`, one pure judge for the gate, the runtime and
   the inventory) are computed from those facts, never declared. A write is `sideEffects: true`;
   egress is `egress: true`, and a tool that does not answer counts as egress; approved means
   `requiresApproval: true` (a `requiresApprovalWhen` predicate is not). A set whose every tool
@@ -1297,11 +1297,15 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   credential-like parameter, a JWT, a long opaque value (≥ 32 characters, letters and digits) or a
   user:password is refused on every surface, before any approval. The kit has no tenant domain
   allowlist, so none is consulted. An agent may assert
-  `meta.maxAutonomy: 'suggest' | 'approve'` as a ceiling: every tool loop handed `ctx.journal`
-  (every kit agent; every plugin agent through `ctx.toolLoop`) is judged before its first turn
-  (`ToolLoopJournal.admit`) over the REAL set — `ctx.tools` plus the agent's own — and a set above
-  the ceiling is refused: the run settles `failed`, event code `agent_autonomy_exceeded`, nothing
-  sent. The trifecta is **refused** (since 0.51): an agent loop fails before its first turn
+  `meta.maxAutonomy: 'suggest' | 'approve'` as a ceiling: every tool loop is judged before its
+  first turn over the REAL set — `ctx.tools` plus the agent's own — and a set above the ceiling
+  is refused: the run settles `failed`, event code `agent_autonomy_exceeded`, nothing sent.
+  **Admission is not optional**: `runToolLoop` REQUIRES `admission` (`ctx.admission`, a
+  `ToolLoopAdmission` the runtime builds; `ctx.toolLoop` passes it for a plugin), whether or not
+  the loop has a journal, so a loop built without it does not compile, and one that dodges the
+  type (`as any`, or an object shaped like one) is refused before the model is asked anything:
+  event code `tool_loop_unadmitted`, never retried. A test of the loop alone passes
+  `ADMIT_ALL` (`tests/helpers/ai.ts`); a replay judges nothing again. The trifecta is **refused** (since 0.51): an agent loop fails before its first turn
   (`AgentTrifectaError`, event code `trifecta_refused`, never retried); chat's set is judged in
   `toolsFor('chat')` and each unanswered egress tool stays listed but answers `{ error:
   'trifecta_refused' }`; the gate (`tests/config/tool-governance.test.ts`) and `pnpm plugin
@@ -1316,8 +1320,8 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   `autonomy_limits`, tenant-scoped): an admin sets a limit on one agent or on every agent of one
   unit (`core` included) in Settings → Domains (`PUT|DELETE /api/agents/autonomy-limits/:scope/:key`,
   admin+). `approve` makes every tool with a handler that writes or may egress ask a person on
-  every call in that agent's loops (`tightenTools`, applied in `ToolLoopJournal.auditTools` and to
-  the set `admit` judges); `suggest` refuses a loop handed any such tool before its first turn,
+  every call in that agent's loops (`tightenTools`, applied by the loop's `ToolLoopAdmission` to
+  the tools it runs and to the set it judges); `suggest` refuses a loop handed any such tool before its first turn,
   `agent_autonomy_exceeded` with `details.limitedBy: 'organisation'`. The lower of the agent's and
   its unit's rows applies, read at every attempt, so a change reaches a resumed run; a value above
   the agent's own `maxAutonomy` is a 400 `autonomy_above_ceiling`. Each change is an
@@ -1571,7 +1575,9 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   cap; tokens include prompt-cache reads and writes), starting from every earlier attempt's rows; over → `failed`, event code
   `agent_budget_exceeded`, never retried. Why: "thousands of cases a day" needs many runs, cheap
   fan-out inside one, and a ledger that can say what each run cost.
-- **Budgets per agent and per domain** (`services/budgets.ts`, `@rocketflare/shared/budgets`): the
+- **Budgets per agent and per domain** (`services/budgets.ts`, `@rocketflare/shared/budgets`; the
+  scope-neutral 429 `BudgetExceededError`, the microcents arithmetic and the chat caps
+  `assertChatBudget` are kit-ai's `services/ai/budgets.ts`, which chat uses without the agents): the
   check is a chain, tightest first — **run → agent → domain → tenant** — and the first cap reached
   answers. The run is `meta.budget.maxTokens` / `maxCostUsd` over `AGENT_RUN_MAX_*` (the meter,
   above). The agent is `meta.budget.dailyCostUsd` / `maxActiveRuns`, across all its runs in one
@@ -1611,13 +1617,13 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   `waitUntil`**: a tool call is recorded BEFORE its handler runs, and a call whose row cannot be
   written does not run; a settle, an answer and an admin change commit in one transaction with
   their audit row; a decision is re-recorded (a no-op through `dedupe_key`) whenever a resume
-  replays it. The runtime wraps `ctx.tools` and, through `ctx.journal.auditTools`, every tool a
-  journaled `runToolLoop` runs, so an agent's own tools are recorded too and none twice. Read it
+  replays it. The runtime wraps `ctx.tools` and, through `ctx.admission`, every tool a `runToolLoop`
+  runs, so an agent's own tools are recorded too and none twice. Read it
   with `GET /api/agents/audit/export?from&to&type&runId&limit` (tenant admin+, NDJSON streamed by
   keyset, a `{ end, count }` trailer proves it is complete) or `rocketflare agents audit
   export|list`. **Known gaps:** chat's tool calls are not in it (MCP keeps its own call log,
   `MCP_CALL_RETENTION_DAYS`); a handler an agent calls directly, outside `ctx.tools` and outside a
-  journaled loop, is not recorded; the record is append-only by convention, not tamper-evident.
+  loop, is not recorded; the record is append-only by convention, not tamper-evident.
 - **Policy (D39, issue #1)**: `meta.policy { maxTurns, maxToolCalls, maxConcurrentToolCalls,
   maxDurationSeconds, repeatedFailureLimit, onExhaustion }`, passed to `runToolLoop` as `policy`, is
   how far one run's loop may go; `AGENT_MAX_TURNS` stays the ceiling. Tool calls execute concurrently
@@ -2908,7 +2914,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   stays on `can`. `ToolCtx.features()` answers the caller's own resolved flags when it has them
   (chat, MCP) and reads the tenant's once otherwise.
   `ToolCtx.requesterUrls` is the frozen set of http(s) URLs the person wrote themselves
-  (`services/agents/tools/requester-urls.ts`): in chat, their own turns in the conversation; in an
+  (`services/ai/tools/requester-urls.ts`): in chat, their own turns in the conversation; in an
   agent run, the input when a person submitted it through `POST /api/agents/runs` or `/runs/batch`
   (`agent_runs.input_from_requester`), recomputed on every attempt. A run a plugin or an event
   started carries none; a `streamChat` turn's source rule counts that turn's message. A tool that

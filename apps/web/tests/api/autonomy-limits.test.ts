@@ -78,6 +78,7 @@ function loopAgent(meta: Partial<AnyAgentDefinition['meta']> = {}) {
         messages: [{ role: 'user', content: 'go' }],
         tools: [writer, submit],
         journal: ctx.journal,
+        admission: ctx.admission,
         approvals: ctx.approvals,
         runApproved: ctx.once,
       })

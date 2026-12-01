@@ -38,8 +38,9 @@ import type { Database } from '../../db/client'
 import { agentRuns, aiUsage, budgetOverrides } from '../../db/schema'
 import { serverUnits } from '../../units/server'
 import { ApiError, BadRequestError, NotFoundError } from '../utils/core/errors'
-import { BudgetExceededError, microcentsOf, type RunBudget } from './agents/budget'
+import type { RunBudget } from './agents/budget'
 import type { AgentDirectory } from './agents/definition'
+import { BudgetExceededError, microcentsOf } from './ai/budgets'
 import {
   agentSpendToday,
   chatSpendToday,
@@ -259,29 +260,6 @@ export function chainRunBudget(budget: RunBudget, chain: BudgetChain): RunBudget
 }
 
 // ---- chat and a unit's streamChat ------------------------------------------------------------
-
-/**
- * Before a kit chat turn: the tenant's chat spend today against `CHAT_TENANT_DAILY_COST_USD`, then
- * this person's against `CHAT_USER_DAILY_COST_USD`. 429 `ai_budget_exceeded`, scope `chat` /
- * `chat_user`. Neither set → no read at all.
- */
-export async function assertChatBudget(
-  db: Database,
-  cfg: AppConfig,
-  tenantId: string,
-  userId: string
-): Promise<void> {
-  const tenantMax = microcentsOf(cfg.CHAT_TENANT_DAILY_COST_USD)
-  if (tenantMax !== undefined) {
-    const spent = await chatSpendToday(db, tenantId)
-    if (spent >= tenantMax) throw new BudgetExceededError('chat', CORE_UNIT_ID, spent, tenantMax)
-  }
-  const userMax = microcentsOf(cfg.CHAT_USER_DAILY_COST_USD)
-  if (userMax !== undefined) {
-    const spent = await chatSpendToday(db, tenantId, userId)
-    if (spent >= userMax) throw new BudgetExceededError('chat_user', userId, spent, userMax)
-  }
-}
 
 /**
  * Before a unit's `streamChat` turn: the unit's spend today against its daily cap (code, or a

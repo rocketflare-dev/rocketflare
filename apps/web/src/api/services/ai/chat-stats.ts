@@ -25,12 +25,12 @@ import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import type { ConversationRow, MessageRow } from '../../../db/schema'
 import { fullAccessScope } from '../access'
-import { type AgentToolContext, toolsFor } from '../agents/tools'
 import { resolvePrompt } from '../prompts'
 import { toToolDefinition } from './agent-loop'
 import { pendingCompaction, selectHistoryWindow, withSummary } from './chat-history'
 import { CHARS_PER_TOKEN } from './chunking'
 import { readiness } from './resolve'
+import { type AgentToolContext, toolsFor } from './tools'
 import type { SystemPrompt } from './types'
 
 const ZERO: TokenUsage = { inputTokens: 0, outputTokens: 0 }

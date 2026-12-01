@@ -17,7 +17,7 @@ import {
   toolInputSchema,
   withRollingCacheBreakpoints,
 } from '@/api/services/ai/agent-loop'
-import { FakeChatClient } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 describe('prompt caching helpers', () => {
   it('cachedSystem puts one breakpoint on the stable prefix and none on the volatile tail', () => {
@@ -134,6 +134,7 @@ describe('runToolLoop', () => {
       { toolUses: [{ name: 'record', input: { answer: '42' } }] },
     ])
     const result = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: [{ role: 'user', content: 'go' }],
@@ -166,6 +167,7 @@ describe('runToolLoop', () => {
       ],
     }))
     const result = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: [],
@@ -185,6 +187,7 @@ describe('runToolLoop', () => {
   it('a turn without tool calls ends with no_tool_call; an aborted signal throws before calling', async () => {
     const client = new FakeChatClient([{ text: 'done talking' }])
     const result = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: [],
@@ -196,6 +199,7 @@ describe('runToolLoop', () => {
     const untouched = new FakeChatClient([{ text: 'x' }])
     await expect(
       runToolLoop(untouched, {
+        admission: ADMIT_ALL,
         model: 'm',
         system: 's',
         messages: [],
@@ -214,6 +218,7 @@ describe('runToolLoop', () => {
     ])
     await expect(
       runToolLoop(first, {
+        admission: ADMIT_ALL,
         model: 'm',
         system: 's',
         messages: [{ role: 'user', content: 'go' }],
@@ -235,6 +240,7 @@ describe('runToolLoop', () => {
 
     const second = new FakeChatClient([{ toolUses: [{ name: 'record', input: { answer: '42' } }] }])
     const result = await runToolLoop(second, {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       // The seed is deliberately different: `resume` must win, or the model loses its context.
@@ -255,6 +261,7 @@ describe('runToolLoop', () => {
   it('an exhausted turn budget stops a resumed loop without calling the provider', async () => {
     const client = new FakeChatClient([{ toolUses: [{ name: 'record', input: { answer: 'x' } }] }])
     const result = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: [],

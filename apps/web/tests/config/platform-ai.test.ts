@@ -158,7 +158,7 @@ const NEUTRAL_FILES = [
   'platform/types.ts',
   ...tsFiles('api/services/ai'),
   ...tsFiles('api/services/knowledge'),
-  ...tsFiles('api/services/agents/tools'),
+  ...tsFiles('api/services/ai/tools'),
   'api/services/agents/definition.ts',
   'api/services/agents/runtime.ts',
   'api/services/agents/replay.ts',

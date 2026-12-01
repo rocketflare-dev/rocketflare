@@ -1,14 +1,13 @@
 /**
  * The tracing seams every AI entry point uses: `withAgentTrace(name, ctx, fn)` brackets one
- * agent run step / chat turn / AI job as a span and makes it ACTIVE (`context.ts`), and
- * `traceChatClient(client, trace, meta)` wraps a `ChatClient` so every `complete`/`stream` is one
- * `chat <model>` child with usage. Tool, retrieval and embeddings spans nest under the active span
- * on their own. `tracerFor(cfg, { store })` is the switch: a recorder with the OTLP exporter when a
+ * agent run step / chat turn / AI job as a span and makes it ACTIVE (`context.ts`); the model
+ * client wrapper that makes every call a `chat <model>` child of it is kit-ai's
+ * (`services/ai/tracing.ts`, `traceChatClient`). Tool, retrieval and embeddings spans nest under
+ * the active span on their own. `tracerFor(cfg, { store })` is the switch: a recorder with the OTLP exporter when a
  * backend is configured (`exporterSettings`) and the `ai_spans` store when a database is, the
  * no-op when neither.
  */
 import type { AppConfig } from '../../config'
-import type { ChatClient, ChatParams, ChatResult } from '../services/ai/types'
 import type { Logger } from '../utils/core/logger'
 import { withActiveSpan } from './context'
 import { createOtlpExporter, type OtlpProtocol } from './otlp-fetch'
@@ -169,70 +168,5 @@ export async function withAgentTrace<T>(
   } catch (error) {
     trace.end({ error })
     throw error
-  }
-}
-
-export interface TraceClientMeta {
-  provider: string
-  /** Kept as `rocketflare.generation.name`; the span itself is `chat <model>` per semconv. */
-  name?: string
-}
-
-function generationInput(params: ChatParams) {
-  return { system: params.system, messages: params.messages, tools: params.tools?.map(t => t.name) }
-}
-
-/** Wrap a client so each call emits a `chat <model>` child of `trace`. Unchanged when tracing is off. */
-export function traceChatClient(
-  client: ChatClient,
-  trace: TraceHandle,
-  meta: TraceClientMeta,
-  tracer?: Tracer
-): ChatClient {
-  if (tracer && !tracer.enabled) return client
-  const name = meta.name ?? `${meta.provider}.messages`
-  const record = (params: ChatParams, startTime: Date, result?: ChatResult, error?: unknown) => {
-    trace.generation({
-      name,
-      model: result?.model ?? params.model,
-      provider: meta.provider,
-      input: generationInput(params),
-      output: result?.content,
-      usage: result?.usage,
-      startTime,
-      endTime: new Date(),
-      level: error ? 'ERROR' : 'DEFAULT',
-      statusMessage: error ? (error instanceof Error ? error.message : String(error)) : undefined,
-      metadata: { maxTokens: params.maxTokens, stopReason: result?.stopReason },
-    })
-  }
-  return {
-    provider: client.provider,
-    countTokens: client.countTokens?.bind(client),
-    async complete(params) {
-      const startTime = new Date()
-      try {
-        const result = await client.complete(params)
-        record(params, startTime, result)
-        return result
-      } catch (err) {
-        record(params, startTime, undefined, err)
-        throw err
-      }
-    },
-    async *stream(params) {
-      const startTime = new Date()
-      let result: ChatResult | undefined
-      try {
-        for await (const delta of client.stream(params)) {
-          if (delta.type === 'end') result = delta.result
-          yield delta
-        }
-        record(params, startTime, result)
-      } catch (err) {
-        record(params, startTime, result, err)
-        throw err
-      }
-    },
   }
 }

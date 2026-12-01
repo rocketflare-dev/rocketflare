@@ -3798,7 +3798,7 @@ export function egressProblems(report, declarations = [], builders = []) {
   const fileOf = (unit, tool, kind) =>
     declarations.find(d => d.pluginId === unit && d.tools.some(t => t.name === tool))?.file ??
     (unit === 'core'
-      ? 'apps/web/src/api/services/agents/tools/index.ts'
+      ? 'apps/web/src/api/services/ai/tools/index.ts'
       : kind === 'domain'
         ? `apps/web/src/${unit}/`
         : `apps/web/src/plugins/${unit}/`)
@@ -3902,7 +3902,7 @@ export function governanceProblems(report, declarations = []) {
   const out = []
   const fileOf = f =>
     f.unitKind === 'core'
-      ? 'apps/web/src/api/services/agents/tools/index.ts'
+      ? 'apps/web/src/api/services/ai/tools/index.ts'
       : f.unitKind === 'domain'
         ? `apps/web/src/${f.unit}/`
         : `apps/web/src/plugins/${f.unit}/`

@@ -9,7 +9,7 @@ import {
   requesterUrlsForRun,
   requesterUrlsFromInput,
   requesterUrlsFromTexts,
-} from '@/api/services/agents/tools/requester-urls'
+} from '@/api/services/ai/tools/requester-urls'
 
 describe('requester URLs', () => {
   it('finds http(s) URLs in prose, drops sentence punctuation and the fragment', () => {

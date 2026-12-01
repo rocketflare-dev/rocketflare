@@ -10,10 +10,10 @@
  */
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { toolsFor } from '@/api/services/agents/tools'
 import { AiNotConfiguredError } from '@/api/services/ai/errors'
 import { ingestText } from '@/api/services/ai/ingest'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
+import { toolsFor } from '@/api/services/ai/tools'
 import { runRequester } from '@/api/services/member-ability'
 import { loadConfig } from '@/config'
 import {

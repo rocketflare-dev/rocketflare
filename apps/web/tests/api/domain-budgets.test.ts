@@ -20,15 +20,11 @@ import { budgetOverviewSchema } from '@rocketflare/shared/budgets'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import {
-  AgentBudgetExceededError,
-  BudgetExceededError,
-  budgetFor,
-  createRunMeter,
-} from '@/api/services/agents/budget'
+import { AgentBudgetExceededError, budgetFor, createRunMeter } from '@/api/services/agents/budget'
 import type { AnyAgentDefinition } from '@/api/services/agents/definition'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun } from '@/api/services/agents/runs'
+import { BudgetExceededError } from '@/api/services/ai/budgets'
 import { assertDomainSpend, chainRunBudget, resolveBudgetChain } from '@/api/services/budgets'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'

@@ -30,7 +30,7 @@ import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-log
 import { unitMayRun } from '@/api/queues/jobs'
 import { type ScheduledTask, UnitTaskUndeclaredError } from '@/api/scheduled'
 import { recipientsFor } from '@/api/services/agents/hitl'
-import { buildAgentTools } from '@/api/services/agents/tools'
+import { buildAgentTools } from '@/api/services/ai/tools'
 import { runUnitToggledHooks } from '@/api/services/domain-settings'
 import { authRequester, runRequester } from '@/api/services/member-ability'
 import { readPublicSiteSwitch } from '@/api/services/public-site-switch'

@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { fullAccessScope } from '@/api/services/access'
-import { buildAgentTools, toolsFor } from '@/api/services/agents/tools'
+import { buildAgentTools, toolsFor } from '@/api/services/ai/tools'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { defineTool, openSecret, sealSecret } from '@/plugins/api'

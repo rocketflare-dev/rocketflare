@@ -28,7 +28,7 @@
  * consulted.
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import { normaliseRequesterUrl } from '../agents/tools/requester-urls'
+import { normaliseRequesterUrl } from './tools/requester-urls'
 import type { ChatMessage, ContentBlock } from './types'
 
 /**

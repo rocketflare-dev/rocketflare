@@ -46,7 +46,7 @@ import type { Platform } from '../../../platform/types'
 import { hashToken, safeEqual } from '../../utils/core/hash'
 import { randomToken, toBase64Url } from '../../utils/core/ids'
 import { recordActivity } from '../activity'
-import { mcpToolProfile } from '../agents/tools/surfaces'
+import { mcpToolProfile } from '../ai/tools/surfaces'
 import { resolveMcpMember } from './caller'
 import {
   isLoopbackRedirect,

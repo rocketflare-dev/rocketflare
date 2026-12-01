@@ -62,13 +62,14 @@ import {
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
-import { traceChatClient, withAgentTrace } from '../../observability/tracing'
+import { withAgentTrace } from '../../observability/tracing'
 import type { Logger } from '../../utils/core/logger'
 import { stripControlChars } from '../../utils/core/text'
 import { type AccessScope, visibleDocuments } from '../access'
 import { callStructuredTool, StructuredOutputError } from '../ai/agent-loop'
 import { AiNotConfiguredError } from '../ai/errors'
 import { type ResolvedChat, resolveChat, resolveEmbeddings } from '../ai/resolve'
+import { traceChatClient } from '../ai/tracing'
 import { addUsage, ZERO_USAGE } from '../ai/types'
 import {
   embedCounted,

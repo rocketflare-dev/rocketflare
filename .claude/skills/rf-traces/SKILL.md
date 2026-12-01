@@ -64,7 +64,7 @@ invoke_agent research-topic   ERROR …            ← root: the run / turn / jo
    is the sentence the run stored. A provider error on a `chat <model>` span (rate limit,
    overloaded, bad credentials) is infrastructure — point at `resolveChat`'s tier (tenant config,
    platform key, Workers AI) rather than the agent.
-2. **Tool arguments and results.** Read `in:` against the tool's schema (`services/agents/tools/`):
+2. **Tool arguments and results.** Read `in:` against the tool's schema (`services/ai/tools/`):
    a model passing strings for numbers, a wrong document id, an offset past the end. Read `out:`: a
    tool answering `{ error, hint }` is a dead end the model should act on — did the next generation
    act on it or call the same thing again?

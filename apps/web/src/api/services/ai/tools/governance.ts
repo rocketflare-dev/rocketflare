@@ -28,8 +28,8 @@ import {
 } from '@rocketflare/shared/ai/governance'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { Logger } from '../../../utils/core/logger'
-import type { Tool, ToolSurface } from '../../ai/agent-loop'
-import { answersTrifecta } from '../../ai/egress-guard'
+import type { Tool, ToolSurface } from '../agent-loop'
+import { answersTrifecta } from '../egress-guard'
 import { hasApprovalGate, offeredOn } from './surfaces'
 
 /** The facts the checks read off one tool. */

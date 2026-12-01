@@ -11,6 +11,7 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { fullAccessScope } from '@/api/services/access'
+import { ingestText } from '@/api/services/ai/ingest'
 import {
   buildAgentTools,
   EVENT_PREVIEW_CHARS,
@@ -27,8 +28,7 @@ import {
   type SearchKnowledgeResult,
   searchKnowledgeTool,
   summariseToolResult,
-} from '@/api/services/agents/tools'
-import { ingestText } from '@/api/services/ai/ingest'
+} from '@/api/services/ai/tools'
 import { loadConfig } from '@/config'
 import { documents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'

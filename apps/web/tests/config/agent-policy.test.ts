@@ -24,7 +24,7 @@ import {
 } from '@/api/services/ai/agent-loop'
 import { AiError } from '@/api/services/ai/errors'
 import type { ChatMessage, ContentBlock } from '@/api/services/ai/types'
-import { FakeChatClient } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 const search = (handler = vi.fn(async ({ q }: { q: string }) => `found ${q}`)) =>
   ({
@@ -69,7 +69,12 @@ describe('no policy: the loop behaves as it always has', () => {
       { toolUses: [{ name: 'search', input: { q: 'a' } }] },
       { toolUses: [{ name: 'search', input: { q: 'b' } }] },
     ])
-    const loop = await runToolLoop(client, { ...base, tools: [search(), answer], maxTurns: 2 })
+    const loop = await runToolLoop(client, {
+      admission: ADMIT_ALL,
+      ...base,
+      tools: [search(), answer],
+      maxTurns: 2,
+    })
     expect(loop).toMatchObject({ stopReason: 'max_turns', terminalInput: null })
     expect(loop.salvaged).toBeUndefined()
     expect(client.calls).toHaveLength(2)
@@ -77,7 +82,11 @@ describe('no policy: the loop behaves as it always has', () => {
 
   it('returns no_tool_call on prose, unsalvaged', async () => {
     const client = new FakeChatClient([{ text: 'I think the answer is 4.' }])
-    const loop = await runToolLoop(client, { ...base, tools: [search(), answer] })
+    const loop = await runToolLoop(client, {
+      admission: ADMIT_ALL,
+      ...base,
+      tools: [search(), answer],
+    })
     expect(loop).toMatchObject({ stopReason: 'no_tool_call', terminalInput: null })
     expect(client.calls).toHaveLength(1)
   })
@@ -91,6 +100,7 @@ describe("onExhaustion: 'final-answer' (the default)", () => {
       { toolUses: [{ name: 'submit_answer', input: { answer: '4' } }] },
     ])
     const loop = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       ...base,
       tools: [search(), answer],
       policy: { maxTurns: 5 },
@@ -112,6 +122,7 @@ describe("onExhaustion: 'final-answer' (the default)", () => {
       { toolUses: [{ name: 'submit_answer', input: { answer: 'from salvage' } }] },
     ])
     const loop = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       ...base,
       tools: [search(), answer],
       maxTurns: 1,
@@ -127,7 +138,7 @@ describe("onExhaustion: 'final-answer' (the default)", () => {
       { text: 'and again' },
     ])
     await expect(
-      runToolLoop(client, { ...base, tools: [search(), answer], policy: {} })
+      runToolLoop(client, { admission: ADMIT_ALL, ...base, tools: [search(), answer], policy: {} })
     ).rejects.toBeInstanceOf(StructuredOutputError)
   })
 
@@ -137,14 +148,14 @@ describe("onExhaustion: 'final-answer' (the default)", () => {
       { error: new AiError('unavailable', 'anthropic', 'Agent run cancelled') },
     ])
     await expect(
-      runToolLoop(client, { ...base, tools: [search(), answer], policy: {} })
+      runToolLoop(client, { admission: ADMIT_ALL, ...base, tools: [search(), answer], policy: {} })
     ).rejects.toBeInstanceOf(AiError)
   })
 
   it('throws ToolLoopExhaustedError when there is no single terminal tool to force', async () => {
     const client = new FakeChatClient([{ text: 'prose' }])
     await expect(
-      runToolLoop(client, { ...base, tools: [search()], policy: {} })
+      runToolLoop(client, { admission: ADMIT_ALL, ...base, tools: [search()], policy: {} })
     ).rejects.toMatchObject({ name: 'ToolLoopExhaustedError', reason: 'no_tool_call' })
   })
 })
@@ -153,6 +164,7 @@ describe("onExhaustion: 'fail'", () => {
   it('throws instead of salvaging', async () => {
     const client = new FakeChatClient([{ text: 'prose' }])
     const err = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       ...base,
       tools: [search(), answer],
       policy: { onExhaustion: 'fail' },
@@ -171,6 +183,7 @@ describe('repeatedFailureLimit', () => {
       { toolUses: [{ name: 'flaky', input: { q: '3' } }] },
     ])
     const err = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       ...base,
       tools: [failing(), answer],
       policy: { repeatedFailureLimit: 2, onExhaustion: 'fail' },
@@ -187,6 +200,7 @@ describe('repeatedFailureLimit', () => {
       { toolUses: [{ name: 'submit_answer', input: { answer: 'done' } }] },
     ])
     const loop = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       ...base,
       tools: [failing(), search(), answer],
       policy: { repeatedFailureLimit: 2 },
@@ -210,6 +224,7 @@ describe('maxToolCalls', () => {
       { toolUses: [{ name: 'submit_answer', input: { answer: 'salvaged' } }] },
     ])
     const loop = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       ...base,
       tools: [search(handler), answer],
       policy: { maxToolCalls: 2 },
@@ -253,6 +268,7 @@ describe('maxToolCalls', () => {
       { toolUses: [{ name: 'submit_answer', input: { answer: 'salvaged' } }] },
     ])
     const loop = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       ...base,
       tools: [search(), answer],
       resume,
@@ -275,6 +291,7 @@ describe('maxDurationSeconds', () => {
     }
     const client = new FakeChatClient([])
     const err = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       ...base,
       tools: [search(), answer],
       resume,
@@ -291,6 +308,7 @@ describe('maxDurationSeconds', () => {
       { toolUses: [{ name: 'submit_answer', input: { answer: 'ok' } }] },
     ])
     await runToolLoop(client, {
+      admission: ADMIT_ALL,
       ...base,
       tools: [search(), answer],
       resume: {
@@ -331,6 +349,7 @@ describe('authorizeTool', () => {
     ])
     const authorizeTool = vi.fn(async () => ({ allow: false, reason: 'no secrets here' }))
     const loop = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       ...base,
       tools: [search(handler), answer],
       authorizeTool,
@@ -364,6 +383,7 @@ describe('authorizeTool', () => {
       { toolUses: [{ name: 'submit_answer', input: { answer: 'refused' } }] },
     ])
     const loop = runToolLoop(client, {
+      admission: ADMIT_ALL,
       ...base,
       tools: [gated as Tool, answer],
       authorizeTool: call => call.name !== 'send',
