@@ -194,6 +194,8 @@
         "apps/web/src/api/routes/chat.ts",
         "apps/web/src/api/services/ai/chat-turn.ts",
         "apps/web/src/api/services/ai/chat-history.ts",
+        "apps/web/src/api/services/ai/conversations.ts",
+        "apps/web/tests/api/conversations-rules.test.ts",
         "apps/web/src/api/queues/handlers/chat-compact.ts",
         "apps/web/tests/api/chat-compaction.test.ts",
         "apps/web/tests/config/chat-history.test.ts",
