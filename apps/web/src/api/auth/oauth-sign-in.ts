@@ -34,9 +34,9 @@
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { randomNonce, randomPKCECodeVerifier, randomState } from 'openid-client'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
+import type { CoreConfig } from '../../kit-config/core'
 import { isIdpManaged, isOidcOnly, oauthRedirectUri } from '../../kit-config/core'
-import type { AppConfig } from '../../kit-config/registry'
 import { admitUser, findUserByEmail } from '../services/auth'
 import { idpClaimsAdmit, readIdpClaims, reconcileIdpClaims } from '../services/idp-tenancy'
 import type { Realtime } from '../services/realtime'
@@ -107,7 +107,7 @@ export function takeOAuthFlow(jar: CookieJar): OAuthFlowState | null {
 }
 
 /** The provider the URL names, configured for this deployment, else 404. */
-export function requireConfiguredProvider(cfg: AppConfig, id: string): ProviderDefinition {
+export function requireConfiguredProvider(cfg: CoreConfig, id: string): ProviderDefinition {
   const def = getProvider(id)
   if (!def?.configured(cfg)) {
     throw new NotFoundError('Unknown or unconfigured provider', ERROR_CODES.notFound)
@@ -116,7 +116,7 @@ export function requireConfiguredProvider(cfg: AppConfig, id: string): ProviderD
 }
 
 /** `AUTH_OIDC_ONLY` hides the other providers on the login page AND refuses them here. */
-export function refusedByOidcOnly(cfg: AppConfig, def: ProviderDefinition): boolean {
+export function refusedByOidcOnly(cfg: CoreConfig, def: ProviderDefinition): boolean {
   return isOidcOnly(cfg) && def.id !== 'oidc'
 }
 
@@ -126,7 +126,7 @@ export function refusedByOidcOnly(cfg: AppConfig, def: ProviderDefinition): bool
  * provider and 503 without `OAUTH_ENCRYPTION_KEY`.
  */
 export async function startOAuthSignIn(
-  deps: { config: AppConfig; logger: Pick<Logger, 'warn'> },
+  deps: { config: CoreConfig; logger: Pick<Logger, 'warn'> },
   jar: CookieJar,
   input: {
     provider: string
@@ -177,8 +177,8 @@ export async function startOAuthSignIn(
 
 /** What the callback leg needs beyond the cookie jar. */
 export interface OAuthCallbackDeps {
-  db: Database
-  config: AppConfig
+  db: KitDatabase
+  config: CoreConfig
   logger: Pick<Logger, 'info' | 'warn' | 'error'>
   sso: SsoCheck
   /** Realtime nudges for IdP-managed tenancy's membership changes. */

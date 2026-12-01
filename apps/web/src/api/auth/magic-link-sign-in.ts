@@ -20,9 +20,9 @@
  * link on delivery, so the person's own click on the confirm page is what posts the token back.
  */
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
+import type { CoreConfig } from '../../kit-config/core'
 import { isOidcOnly } from '../../kit-config/core'
-import type { AppConfig } from '../../kit-config/registry'
 import type { RateLimiter } from '../../platform/types'
 import { assertSameOrigin } from '../middleware/csrf'
 import { admitUser } from '../services/auth'
@@ -41,8 +41,8 @@ type MailLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 
 /** What a magic-link flow needs: the request's database, config and logger, and the SSO check. */
 export interface MagicLinkDeps {
-  db: Database
-  config: AppConfig
+  db: KitDatabase
+  config: CoreConfig
   logger: MailLogger
   sso: SsoCheck
   /** Every unit (`kit.units`): a sign-in that creates an organisation runs their hooks. */
@@ -50,7 +50,7 @@ export interface MagicLinkDeps {
   contracts: KitContracts
 }
 
-export function verifyUrl(cfg: AppConfig, token: string): string {
+export function verifyUrl(cfg: CoreConfig, token: string): string {
   const url = new URL('/auth/magic-link/verify', cfg.APP_URL)
   url.searchParams.set('token', token)
   return url.toString()
@@ -63,8 +63,8 @@ export function verifyUrl(cfg: AppConfig, token: string): string {
  * route never puts it in the response.
  */
 export async function requestMagicLink(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   logger: MailLogger,
   input: { email: string; redirectTo?: string | null }
 ): Promise<{ verifyUrl: string; expiresAt: Date }> {

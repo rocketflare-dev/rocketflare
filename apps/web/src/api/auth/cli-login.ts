@@ -16,7 +16,7 @@
  */
 import type { CliConfirmResponse } from '@rocketflare/shared/auth'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { recordActivity } from '../services/activity'
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '../utils/core/errors'
 import type { Defer } from '../utils/routes/route-helpers'
@@ -85,7 +85,7 @@ export async function cliLoginStart(
  * selected organisation.
  */
 export async function confirmCliLogin(
-  deps: { db: Database; defer: Defer },
+  deps: { db: KitDatabase; defer: Defer },
   input: { redirectUri: string; hostname?: string; state?: string },
   currentAuth: CurrentAuth
 ): Promise<CliConfirmResponse> {

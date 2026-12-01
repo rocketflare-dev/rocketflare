@@ -37,7 +37,7 @@ import {
   type ServerMetadata,
 } from 'openid-client'
 import { z } from 'zod'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { CoreConfig } from '../../../kit-config/core'
 import { openidOAuthClient } from './openid'
 import { fetchJson, type OAuthProfile, type ProviderDefinition } from './types'
 
@@ -78,7 +78,7 @@ function discoveryUrl(issuer: string): string {
 }
 
 /** The issuer's discovery document (cached), or a throw naming what is wrong with it. */
-export async function discoverOidc(cfg: AppConfig): Promise<OidcDiscovery> {
+export async function discoverOidc(cfg: CoreConfig): Promise<OidcDiscovery> {
   const issuer = cfg.OIDC_ISSUER
   if (!issuer) throw new Error('OIDC_ISSUER is not set')
   const hit = discoveryCache.get(issuer)
@@ -97,7 +97,7 @@ export async function discoverOidc(cfg: AppConfig): Promise<OidcDiscovery> {
   return parsed.data
 }
 
-function scopesFor(cfg: AppConfig): string[] {
+function scopesFor(cfg: CoreConfig): string[] {
   const scopes = cfg.OIDC_SCOPES.split(/[\s,]+/).filter(Boolean)
   return scopes.includes('openid') ? scopes : ['openid', ...scopes]
 }
@@ -137,7 +137,7 @@ export async function isAccessDeniedAtTokenExchange(err: unknown): Promise<boole
 
 /** Verify an `id_token` for this deployment; returns its claims or throws. */
 export async function verifyIdToken(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   doc: OidcDiscovery,
   idToken: string,
   nonce: string | undefined
@@ -187,7 +187,7 @@ export const oidcProvider: ProviderDefinition = {
 }
 
 /** A confidential client authenticates with HTTP Basic; a public one sends `client_id` alone. */
-function oidcConfiguration(cfg: AppConfig, doc: OidcDiscovery): Configuration {
+function oidcConfiguration(cfg: CoreConfig, doc: OidcDiscovery): Configuration {
   const secret = cfg.OIDC_CLIENT_SECRET
   const server: ServerMetadata = doc
   return new Configuration(
@@ -200,7 +200,7 @@ function oidcConfiguration(cfg: AppConfig, doc: OidcDiscovery): Configuration {
 
 /** The profile from a verified `id_token`, topped up from `userinfo` when the token has no email. */
 export async function oidcProfile(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   tokens: { accessToken: string; idToken?: string | null },
   nonce: string | undefined
 ): Promise<OAuthProfile> {
@@ -259,7 +259,7 @@ export async function oidcProfile(
  * that parameter (it shows "Invalid request" without it); other issuers ignore it.
  * No `id_token_hint`: the app does not keep id_tokens, so the issuer may ask for confirmation.
  */
-export async function oidcEndSessionUrl(cfg: AppConfig): Promise<string | null> {
+export async function oidcEndSessionUrl(cfg: CoreConfig): Promise<string | null> {
   const doc = await discoverOidc(cfg)
   if (!doc.end_session_endpoint) return null
   const url = new URL(doc.end_session_endpoint)

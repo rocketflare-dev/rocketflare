@@ -6,11 +6,11 @@
 import type { AuthMethods } from '@rocketflare/shared/auth'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { tenantUsers } from '../../db/schema/tenant-users'
 import { tenants } from '../../db/schema/tenants'
+import type { CoreConfig } from '../../kit-config/core'
 import { hasOidc, isOidcOnly } from '../../kit-config/core'
-import type { AppConfig } from '../../kit-config/registry'
 import { unitsOff } from '../services/domain-switch'
 import { closeSessionSockets, type Realtime } from '../services/realtime'
 import { ForbiddenError } from '../utils/core/errors'
@@ -28,7 +28,7 @@ import { deleteSessionByToken, updateSelectedTenant, userTenantIds } from './ses
  * `identityFor().signIn` refuses where it is off.
  */
 async function offeredPluginMethods(
-  deps: { db: Database; config: AppConfig; logger: Pick<Logger, 'warn'> },
+  deps: { db: KitDatabase; config: CoreConfig; logger: Pick<Logger, 'warn'> },
   units: readonly LoginMethodSource[]
 ) {
   const { db, config: cfg } = deps
@@ -42,7 +42,7 @@ async function offeredPluginMethods(
 
 /** `GET /auth/methods` for the app's unit list (`serverUnits`, passed by the route). */
 export async function authMethods(
-  deps: { db: Database; config: AppConfig; logger: Pick<Logger, 'warn'> },
+  deps: { db: KitDatabase; config: CoreConfig; logger: Pick<Logger, 'warn'> },
   units: readonly LoginMethodSource[]
 ): Promise<AuthMethods> {
   const cfg = deps.config
@@ -69,7 +69,7 @@ export async function authMethods(
  * response.
  */
 export async function selectSessionTenant(
-  db: Database,
+  db: KitDatabase,
   session: { sessionId: string; userId: string },
   tenantId: string
 ): Promise<void> {
@@ -99,8 +99,8 @@ export async function selectSessionTenant(
  */
 export async function signOut(
   deps: {
-    db: Database
-    config: AppConfig
+    db: KitDatabase
+    config: CoreConfig
     logger: Pick<Logger, 'warn'>
     realtime: Realtime
   },
