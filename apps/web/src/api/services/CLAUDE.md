@@ -116,16 +116,19 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 
 ## Feature flags (`features.ts`, `../../permissions/features.ts`)
 
-- **One seam**: `resolveFeatures(cfg, units, flagRows, { tenantId, userId })` is the only place the
+- **One seam**: `resolveFeatures(cfg, units, contracts, flagRows, { tenantId, userId })` is the only place the
   two layers combine — `deploymentFeatures(cfg, units)` (`FEATURES_ENABLED` plus each unit's own
   `deploymentFeatures`; fail-closed, consulted only for an `environmentGated` flag) and the
-  `feature_flags` / `tenant_feature_overrides` rollout. `units` is the request's `unitsOf(c)`;
-  `tenantFeatures(db, cfg, units, …)` takes the list like every other reader;
-  `newTenantFeatures(db, cfg, units, tenantId)` is what a new organisation's `onTenantCreated`
+  `feature_flags` / `tenant_feature_overrides` rollout. `units` is the request's `unitsOf(c)` and
+  `contracts` its `contractsOf(c)` (the flag registry: `contracts.features`, never the composer);
+  `tenantFeatures(db, cfg, units, contracts, …)` takes both like every other reader, and so do
+  `listFeatureFlags`, `updateFeatureFlag` and `setTenantOverride(db, contracts, …)`;
+  `newTenantFeatures(db, cfg, units, contracts, tenantId)` is what a new organisation's `onTenantCreated`
   hooks are handed — resolved for THAT tenant once it has committed, never the creator's selected
   organisation's. A third source unions in there and no consumer changes. `[]` without a tenant
 - **Keys are code**: `CORE_FEATURES` (`@rocketflare/shared/permissions`) + metadata in
-  `CORE_FEATURE_FLAGS` (`@rocketflare/shared/features`). No migration; an orphaned row is inert;
+  `CORE_FEATURE_FLAGS` (`@rocketflare/shared/features`). No migration; an orphaned row is inert
+  (`listFeatureFlagRows` returns every row and the registry ignores a key it does not declare);
   no create endpoint by design
 - **`featureBucket` is a wire format** — changing the hash, separator or modulus reshuffles every
   live rollout (golden vectors in `tests/config/features.test.ts`). Never hash the percentage in:
