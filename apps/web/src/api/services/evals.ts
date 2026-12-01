@@ -12,8 +12,9 @@
  *   a gold answer until somebody signs it off, which is the `rf-evals` skill's hard stop.
  * - `expected.tools` is the tools that were called, in order — the trajectory the case pins.
  *
- * Every read carries the tenant predicate; the route is admin+ (`read Feedback`) because the
- * result is another member's conversation.
+ * Every read carries the tenant predicate. `exportEvalCaseAs` is the entry a route calls: it
+ * asserts `read Feedback` (admin-level) first, because the result is another member's
+ * conversation, and says so in the answer (`containsTenantData: true`).
  */
 import type { AgentToolEndEventData, AgentToolStartEventData } from '@rocketflare/shared/ai/agents'
 import type { ToolCallRecord } from '@rocketflare/shared/ai/chat'
@@ -23,11 +24,17 @@ import type {
   EvalExportQuery,
   EvalMessage,
 } from '@rocketflare/shared/ai/evals'
-import { evalCaseSchema } from '@rocketflare/shared/ai/evals'
+import {
+  type EvalExportResponse,
+  evalCaseSchema,
+  evalExportResponseSchema,
+} from '@rocketflare/shared/ai/evals'
 import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { agentRunEvents, agentRuns, aiFeedback } from '../../db/schema/pkg/agents'
 import { messages } from '../../db/schema/pkg/ai'
+import type { AuthContext } from '../types'
+import { assertCan } from '../utils/core/ability'
 import { NotFoundError } from '../utils/core/errors'
 import { SEARCH_KNOWLEDGE_TOOL } from './ai/tools/search-knowledge'
 
@@ -220,4 +227,17 @@ export function exportEvalCase(
 ): Promise<EvalCase> {
   if (query.messageId) return caseFromMessage(db, tenantId, query.messageId)
   return caseFromRun(db, tenantId, query.runId as string)
+}
+
+/**
+ * `GET /api/evals/export`: `read Feedback` (403), then the draft from this tenant's message or run
+ * (404 `message_not_found` / `agent_run_not_found` — another tenant's id included).
+ */
+export async function exportEvalCaseAs(
+  deps: { db: Database; tenantId: string; auth: Pick<AuthContext, 'ability'> },
+  query: EvalExportQuery
+): Promise<EvalExportResponse> {
+  assertCan(deps.auth.ability, 'read', 'Feedback')
+  const evalCase = await exportEvalCase(deps.db, deps.tenantId, query)
+  return evalExportResponseSchema.parse({ case: evalCase, containsTenantData: true })
 }

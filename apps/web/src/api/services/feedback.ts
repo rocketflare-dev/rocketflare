@@ -14,13 +14,20 @@
  * event because the local store has no events column and the recorder no events API; a finished
  * child span carries the same facts and every backend renders it. No root recorded (pruned, or
  * tracing produced nothing) → the vote is still stored, just not traced.
+ *
+ * A route calls the `…As` entries, handed the caller's `auth`: each asserts its own CASL action
+ * first — `create Feedback` (every member) for a vote, a withdrawal and "my votes", `read
+ * Feedback` (admin-level) for the queue — and derives the rater (`feedbackActorOf`) from the auth
+ * context, never from the request.
  */
-import type {
-  CreateFeedbackRequest,
-  Feedback,
-  FeedbackListQuery,
-  FeedbackListResponse,
-  FeedbackTarget,
+import {
+  type CreateFeedbackRequest,
+  type Feedback,
+  type FeedbackListQuery,
+  type FeedbackListResponse,
+  type FeedbackTarget,
+  feedbackListResponseSchema,
+  feedbackSchema,
 } from '@rocketflare/shared/ai/evals'
 import { paginationMeta } from '@rocketflare/shared/pagination'
 import { and, count, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
@@ -28,10 +35,14 @@ import type { Database } from '../../db/client'
 import { type AiFeedbackRow, agentRuns, aiFeedback } from '../../db/schema/pkg/agents'
 import { conversations, messages } from '../../db/schema/pkg/ai'
 import { aiSpans } from '../../db/schema/pkg/core'
+import { isAdminLevel } from '../middleware/permissions'
 import { ATTR } from '../observability/genai-attributes'
 import { rootSpanIdForRun, traceIdForRun } from '../observability/trace-ids'
 import type { Tracer } from '../observability/tracer'
+import type { AuthContext } from '../types'
+import { assertCan } from '../utils/core/ability'
 import { NotFoundError } from '../utils/core/errors'
+import { adminUnitsOf, type RunViewer } from './agents/visibility'
 
 export interface FeedbackActor {
   tenantId: string
@@ -243,4 +254,61 @@ export async function listFeedback(
     items: rows.map(toFeedback),
     pagination: paginationMeta(query.page, query.pageSize, Number(total?.value ?? 0)),
   }
+}
+
+/** Who rates, in which tenant. `tenantId` is the auth context's, never the request's. */
+export interface FeedbackScope {
+  db: Database
+  tenantId: string
+  /** Its `ability` (asserted) and the role views that decide which runs the rater may read. */
+  auth: Pick<AuthContext, 'ability'> & RunViewer
+}
+
+/** The rater as the target rules read them: admin-level, and the units a grant makes them admin of. */
+export function feedbackActorOf(tenantId: string, auth: RunViewer): FeedbackActor {
+  return {
+    tenantId,
+    userId: auth.user.id,
+    isAdmin: isAdminLevel(auth),
+    adminUnits: adminUnitsOf(auth),
+  }
+}
+
+/** `POST /api/feedback`: `create Feedback` (403), then a target the rater can read (404). */
+export async function recordFeedbackAs(
+  deps: FeedbackScope & { tracer: Tracer },
+  input: CreateFeedbackRequest
+): Promise<Feedback> {
+  assertCan(deps.auth.ability, 'create', 'Feedback')
+  const actor = feedbackActorOf(deps.tenantId, deps.auth)
+  return feedbackSchema.parse(await recordFeedback(deps.db, deps.tracer, actor, input))
+}
+
+/** `DELETE /api/feedback/:target/:targetId`: `create Feedback` (403); the caller's own vote only. */
+export async function withdrawFeedbackAs(
+  deps: FeedbackScope,
+  target: FeedbackTarget,
+  targetId: string
+): Promise<void> {
+  assertCan(deps.auth.ability, 'create', 'Feedback')
+  await withdrawFeedback(deps.db, feedbackActorOf(deps.tenantId, deps.auth), target, targetId)
+}
+
+/** `GET /api/feedback/mine`: `create Feedback` (403); the caller's own votes on those targets. */
+export async function myFeedbackAs(
+  deps: FeedbackScope,
+  target: FeedbackTarget,
+  targetIds: string[]
+): Promise<Feedback[]> {
+  assertCan(deps.auth.ability, 'create', 'Feedback')
+  return myFeedback(deps.db, feedbackActorOf(deps.tenantId, deps.auth), target, targetIds)
+}
+
+/** `GET /api/feedback`: `read Feedback` (admin-level, 403); every vote in the tenant. */
+export async function listFeedbackAs(
+  deps: Pick<FeedbackScope, 'db' | 'tenantId'> & { auth: Pick<AuthContext, 'ability'> },
+  query: FeedbackListQuery
+): Promise<FeedbackListResponse> {
+  assertCan(deps.auth.ability, 'read', 'Feedback')
+  return feedbackListResponseSchema.parse(await listFeedback(deps.db, deps.tenantId, query))
 }

@@ -1,7 +1,9 @@
 /**
  * AI usage ledger: `recordUsage` writes one `ai_usage` row from a provider's usage report,
  * `tapUsage` wraps a `ChatClient` so every generation reports through one callback (the chat
- * route records), and `summarizeUsage` answers `GET /api/ai/usage/summary`. An agent run meters
+ * route records), and `summarizeUsage` is the summary `usageSummaryAs` answers to a person for
+ * `GET /api/ai/usage/summary` — `manage AiConfig` (admin-level: usage is a cost concern), asserted
+ * first, then the range. An agent run meters
  * its own client instead (`services/agents/budget.ts`): one row per call, carrying the run
  * id, awaited — because the next call's budget check has to see it. `runSpend` and
  * `tenantAgentSpendToday` are the two reads that check runs on.
@@ -19,6 +21,7 @@ import { estimateCostMicrocents, MICROCENTS_PER_USD } from '@rocketflare/shared/
 import {
   type AiUsageRowSummary,
   type AiUsageSummary,
+  aiUsageSummarySchema,
   KNOWLEDGE_USAGE_FEATURES,
   type KnowledgeUsageFeature,
 } from '@rocketflare/shared/ai/usage'
@@ -26,6 +29,9 @@ import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { aiUsage } from '../../../db/schema/pkg/ai'
+import type { AuthContext } from '../../types'
+import { assertCan } from '../../utils/core/ability'
+import { BadRequestError } from '../../utils/core/errors'
 import { estimateTokens } from './chunking'
 import type { ChatClient, ChatResult, EmbeddingsClient } from './types'
 
@@ -446,4 +452,19 @@ export async function summarizeUsage(
     } as AiUsageSummary['totals']
   )
   return { from, to, rows, totals }
+}
+
+/**
+ * The usage summary as a person asks for it: `manage AiConfig` first (403), then `from` before
+ * `to` (400 `invalid_range`), then the tenant's totals. `tenantId` is the auth context's.
+ */
+export async function usageSummaryAs(
+  deps: { db: Database; tenantId: string; auth: Pick<AuthContext, 'ability'> },
+  range: { from?: Date; to?: Date }
+): Promise<AiUsageSummary> {
+  assertCan(deps.auth.ability, 'manage', 'AiConfig')
+  const { from, to } = range
+  if (from && to && from >= to)
+    throw new BadRequestError('`from` must be before `to`', 'invalid_range')
+  return aiUsageSummarySchema.parse(await summarizeUsage(deps.db, deps.tenantId, { from, to }))
 }
