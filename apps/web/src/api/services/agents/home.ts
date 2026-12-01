@@ -15,8 +15,8 @@ import {
 } from '@rocketflare/shared/home'
 import { ACTIVE_RUN_STATUSES } from '@rocketflare/shared/kit/agents'
 import { and, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { agentRuns } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { aiUsage } from '../../../db/schema/pkg/ai'
 import { users } from '../../../db/schema/pkg/core'
 import type { AuthContext } from '../../types'
@@ -29,7 +29,7 @@ export const HOME_RECENT_RUNS = 6
 const DAY_MS = 86_400_000
 
 export async function homeAgents(
-  db: Database,
+  db: AgentsDatabase,
   agents: AgentDirectory,
   auth: AuthContext & { tenantId: string },
   now: Date = new Date()

@@ -34,10 +34,11 @@ import { type AgentRunStatus, isRunActive } from '@rocketflare/shared/kit/agents
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { unitEntityProblem } from '@rocketflare/shared/kit/realtime'
 import { and, asc, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
+import { asAppDatabase } from '../../../db/client'
 import { agentRunEvents } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { tenants } from '../../../db/schema/pkg/core'
-import type { AppConfig } from '../../../kit-config/registry'
+import { asAppConfig } from '../../../kit-config/registry'
 import type { Platform, RealtimeHub } from '../../../platform/types'
 import { ATTR, rootAttributes } from '../../observability/genai-attributes'
 import { databaseSpanStore } from '../../observability/span-store'
@@ -79,6 +80,7 @@ import {
   createSpawn,
   wakeParent,
 } from './children'
+import type { AgentsConfig } from './config'
 import { createDecide } from './decisions'
 import type {
   AgentContext,
@@ -168,7 +170,7 @@ export function createStepRealtime(hub: RealtimeHub | null | undefined, logger: 
 
 /** Per-run event writer: continues `seq` from the last stored event; never throws. */
 export async function createEmitter(
-  db: Database,
+  db: AgentsDatabase,
   params: AgentRunParams,
   realtime: Realtime,
   logger: Logger
@@ -186,14 +188,14 @@ export async function createEmitter(
 
 /** Step 1: claim the row. `false` when the run was cancelled while queued (or already settled). */
 export async function claimStep(
-  db: Database,
+  db: AgentsDatabase,
   /** Where the claim's `status: running` nudge goes. */
   platform: Pick<Platform, 'realtime'>,
   logger: Logger,
   params: AgentRunParams,
   options: {
     /** Given by the workflow's claim step: the FIRST claim records the run's `run started` span. */
-    cfg?: AppConfig
+    cfg?: AgentsConfig
   } = {}
 ): Promise<boolean> {
   const row = await claimRun(db, params.tenantId, params.runId)
@@ -228,8 +230,8 @@ function runConversation(runId: string) {
  * Never throws.
  */
 export async function recordRunStarted(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   logger: Logger,
   run: { id: string; tenantId: string; agentKey: string; requestedByUserId: string | null }
 ): Promise<void> {
@@ -329,7 +331,7 @@ export function unconfiguredChat(
  * A note whose `data` no longer parses is CLAIMED and skipped rather than retried forever.
  */
 export async function takeSteeringNotes(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentSteeringNote[]> {
@@ -361,8 +363,8 @@ function spawnOf(spawner: ReturnType<typeof createSpawn> | undefined) {
 
 /** Step 2: run the agent. Returns the terminal outcome, or throws ONLY to request a step retry. */
 export async function executeRun(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   env: RuntimeEnv,
   logger: Logger,
   params: AgentRunParams,
@@ -557,8 +559,8 @@ export async function executeRun(
           logger,
         }
         const ctx = withFanout({
-          db,
-          cfg,
+          db: asAppDatabase(db),
+          cfg: asAppConfig(cfg),
           env,
           platform: options.platform,
           units,
@@ -589,8 +591,8 @@ export async function executeRun(
           // Every execution is in the audit record — written before the handler runs.
           tools: auditedTools(
             await toolsFor('agents', {
-              db,
-              cfg,
+              db: asAppDatabase(db),
+              cfg: asAppConfig(cfg),
               env,
               platform: options.platform,
               units,
@@ -1015,7 +1017,7 @@ export async function executeRun(
  * call finds a settled row and only nudges.
  */
 export async function finishStep(
-  db: Database,
+  db: AgentsDatabase,
   /** Where the last nudges go, and the engine that wakes a parent this run's settle releases. */
   platform: Pick<Platform, 'realtime' | 'runs'>,
   logger: Logger,
@@ -1025,7 +1027,7 @@ export async function finishStep(
    * Given ONLY by the workflow's final `finish` step, which records the run's root span
    * (`invoke_agent <key>`) — the expiry arm calls this too, and one root per run is the point.
    */
-  options: { cfg?: AppConfig } = {}
+  options: { cfg?: AgentsConfig } = {}
 ): Promise<ExecuteOutcome> {
   const { tenantId, runId } = params
   const { realtime, settle } = createStepRealtime(platform.realtime, logger)
@@ -1075,8 +1077,8 @@ export async function finishStep(
  * own Worker invocation — already point at it. Never throws: a trace is not worth a failed step.
  */
 export async function recordRunRoot(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   logger: Logger,
   run: {
     id: string

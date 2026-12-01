@@ -5,12 +5,13 @@
  */
 import { ACTIVE_RUN_STATUSES } from '@rocketflare/shared/kit/agents'
 import { and, asc, eq, exists, inArray, isNull, lt, sql } from 'drizzle-orm'
-import { affected, type Database } from '../../../db/client'
+import { affected } from '../../../db/client'
 import { agentRunEvents } from '../../../db/schema/agent-run-events'
 import { agentRunInterrupts } from '../../../db/schema/agent-run-interrupts'
 import { agentRunTurns } from '../../../db/schema/agent-run-turns'
 import { agentRuns } from '../../../db/schema/agent-runs'
 import { auditEvents } from '../../../db/schema/audit-events'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import type { Logger } from '../../utils/core/logger'
 import type { AgentDirectory } from './definition'
 import { claimReminder, notifyApprovers } from './hitl'
@@ -25,7 +26,11 @@ import { announceRunSettled, type SettledDeps } from './settled'
  * settled before it. An ACTIVE run's journal is never touched however old it is — `finished_at`
  * stays NULL until the run settles, and a parked run resumes from it.
  */
-export async function runPruneAgentTurns(db: Database, retentionDays: number, now = new Date()) {
+export async function runPruneAgentTurns(
+  db: AgentsDatabase,
+  retentionDays: number,
+  now = new Date()
+) {
   const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000)
   const turns = affected(
     await db.delete(agentRunTurns).where(
@@ -49,7 +54,11 @@ export async function runPruneAgentTurns(db: Database, retentionDays: number, no
  * DELETE per tenant would cost a round trip each under `neon`. Nightly — the window is months, so
  * an hourly prune would only wake an idle compute for nothing.
  */
-export async function runPruneAuditEvents(db: Database, retentionDays: number, now = new Date()) {
+export async function runPruneAuditEvents(
+  db: AgentsDatabase,
+  retentionDays: number,
+  now = new Date()
+) {
   const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000)
   const events = affected(await db.delete(auditEvents).where(lt(auditEvents.at, cutoff)))
   return { events, cutoff: cutoff.toISOString() }
@@ -70,7 +79,7 @@ export const SWEEP_BATCH = 100
  * probed. One failing row is logged and skipped: the next sweep tries it again.
  */
 export async function runSweepLostRuns(
-  db: Database,
+  db: AgentsDatabase,
   runs: AgentRunEngine | null,
   agents: AgentDirectory,
   logger: Logger,
@@ -118,7 +127,7 @@ export const REMIND_BATCH = 100
  * `notifyApprovers`. An ask of an agent no longer registered is reminded under `requester`.
  */
 export async function runSendReminders(
-  db: Database,
+  db: AgentsDatabase,
   agents: AgentDirectory,
   logger: Logger,
   now = new Date()

@@ -44,7 +44,7 @@ import {
   isRunActive,
 } from '@rocketflare/shared/kit/agents'
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
-import { type Database, isUniqueViolation, rows } from '../../../db/client'
+import { isUniqueViolation, type KitDatabase, rows } from '../../../db/client'
 import {
   type AgentRunEventRow,
   type AgentRunInterruptRow,
@@ -53,8 +53,8 @@ import {
   agentRunEvents,
   agentRuns,
 } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { tenants } from '../../../db/schema/pkg/core'
-import type { AppConfig } from '../../../kit-config/registry'
 import type { RunEngine, RunStatus } from '../../../platform/types'
 import { traceIdForRun } from '../../observability/trace-ids'
 import type { CoreUnit } from '../../units'
@@ -72,6 +72,7 @@ import { DomainUnavailableError, unitPlacement } from '../domain-settings'
 import { nudge, type Realtime, realtimeEvent } from '../realtime'
 import { recordRunSettled } from './audit'
 import { assertTenantDailyBudget } from './budget'
+import type { AgentsConfig } from './config'
 import { type AgentDirectory, agentOf } from './definition'
 import { TIMEOUT_REJECTION_NOTE } from './hitl'
 import { expireInterrupts, listInterrupts, resolveInterrupt } from './interrupts'
@@ -164,7 +165,7 @@ const ACTIVE = ACTIVE_RUN_STATUSES
 const CLAIMABLE = CLAIMABLE_RUN_STATUSES
 
 export async function getRun(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunRow | null> {
@@ -176,7 +177,7 @@ export async function getRun(
 
 /** The active run holding an exclusive slot (`''` = the agent's tenant-wide one), if any. */
 export async function findActiveRun(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   agentKey: AgentKey,
   concurrencyKey = ''
@@ -299,7 +300,7 @@ function isInstanceExistsError(err: unknown): boolean {
 }
 
 /** Runs the tenant has queued, running or parked — what the concurrency cap counts. */
-export async function countActiveRuns(db: Database, tenantId: string): Promise<number> {
+export async function countActiveRuns(db: AgentsDatabase, tenantId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(agentRuns)
@@ -311,7 +312,7 @@ export async function countActiveRuns(db: Database, tenantId: string): Promise<n
  * A suspended organisation starts no runs, whoever asks — a route, a plugin, an event trigger.
  * 403 `tenant_suspended`, the refusal its members get at sign-in; a missing tenant reads the same.
  */
-export async function assertTenantActive(db: Database, tenantId: string): Promise<void> {
+export async function assertTenantActive(db: KitDatabase, tenantId: string): Promise<void> {
   const tenant = await db.query.tenants.findFirst({
     columns: { status: true },
     where: eq(tenants.id, tenantId),
@@ -327,7 +328,7 @@ export async function assertTenantActive(db: Database, tenantId: string): Promis
  * stamped with, from the unit's access mode now.
  */
 async function assertUnitOn(
-  db: Database,
+  db: KitDatabase,
   units: readonly CoreUnit[],
   agents: AgentDirectory,
   tenantId: string,
@@ -347,8 +348,8 @@ async function assertUnitOn(
  * few, which is fine for a brake.
  */
 async function assertCapacity(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   agents: AgentDirectory,
   units: readonly CoreUnit[],
   tenantId: string,
@@ -380,8 +381,8 @@ async function assertCapacity(
  * row under the derived id would answer every retry with "deduplicated" and the work would never run.
  */
 export async function enqueueRun(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   runs: AgentRunEngine | null,
   input: EnqueueRunInput
 ): Promise<EnqueueRunResult> {
@@ -498,7 +499,7 @@ export async function enqueueRun(
  * is the run id, so a racing creator makes the platform answer "already exists", which is success.
  */
 async function ensureInstance(
-  db: Database,
+  db: AgentsDatabase,
   runs: AgentRunEngine,
   row: AgentRunRow,
   tenantId: string
@@ -514,7 +515,7 @@ async function ensureInstance(
 }
 
 async function storeInstanceId(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   instanceId: string
@@ -566,8 +567,8 @@ export interface EnqueueBatchResult {
  *    and only the rows whose `create()` really fails are settled `failed`
  */
 export async function enqueueRunBatch(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   runs: AgentRunEngine | null,
   input: EnqueueBatchInput
 ): Promise<EnqueueBatchResult> {
@@ -689,7 +690,7 @@ export async function enqueueRunBatch(
  * earlier attempt) — the caller skips.
  */
 export async function claimRun(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunRow | null> {
@@ -717,7 +718,7 @@ export async function claimRun(
  * isolate's `Date` can sit behind Postgres, and `finishedAt < startedAt` is not a row we want.
  */
 async function settle(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   patch: Partial<Pick<AgentRunRow, 'status' | 'output' | 'error'>>
@@ -742,15 +743,15 @@ async function settle(
   })
 }
 
-export function finishRun(db: Database, tenantId: string, runId: string, output: unknown) {
+export function finishRun(db: AgentsDatabase, tenantId: string, runId: string, output: unknown) {
   return settle(db, tenantId, runId, { status: 'succeeded', output, error: null })
 }
 
-export function failRun(db: Database, tenantId: string, runId: string, error: string) {
+export function failRun(db: AgentsDatabase, tenantId: string, runId: string, error: string) {
   return settle(db, tenantId, runId, { status: 'failed', error: error.slice(0, 2000) })
 }
 
-export function cancelRun(db: Database, tenantId: string, runId: string) {
+export function cancelRun(db: AgentsDatabase, tenantId: string, runId: string) {
   return settle(db, tenantId, runId, { status: 'cancelled', error: null })
 }
 
@@ -766,7 +767,7 @@ export function cancelRun(db: Database, tenantId: string, runId: string) {
  * most likely — and the caller reports what the row says rather than what it intended.
  */
 export async function parkRun(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunRow | null> {
@@ -793,7 +794,7 @@ export async function parkRun(
  * Null means the row was not parked: 409 `run_not_awaiting_input`.
  */
 export async function resumeRun(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunRow | null> {
@@ -830,7 +831,7 @@ export async function resumeRun(
  *   stop the row being settled — the row is the truth.
  */
 export async function requestCancel(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   realtime: Realtime | undefined,
@@ -859,7 +860,7 @@ export async function requestCancel(
  * — but a failure to READ them throws, and fails the suspend.
  */
 export async function cancelIdleRuns(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   deps: {
     runs: AgentRunEngine | null
@@ -883,7 +884,7 @@ export async function cancelIdleRuns(
 }
 
 async function requestCancelOne(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   realtime: Realtime | undefined,
@@ -962,7 +963,7 @@ async function requestCancelOne(
 export const ATTEMPT_DEAD_MS = 12 * 60 * 1000
 
 /** The newest of the row's own update and its newest event: what a live attempt keeps moving. */
-async function lastSignOfLife(db: Database, row: AgentRunRow): Promise<Date> {
+async function lastSignOfLife(db: AgentsDatabase, row: AgentRunRow): Promise<Date> {
   const [latest] = await db
     .select({ at: agentRunEvents.at })
     .from(agentRunEvents)
@@ -983,7 +984,7 @@ async function lastSignOfLife(db: Database, row: AgentRunRow): Promise<Date> {
  * Best-effort: the ROW is the truth, so a failed append is logged by the caller's absence of it.
  */
 async function recordOutOfBandSettle(
-  db: Database,
+  db: AgentsDatabase,
   run: AgentRunRow,
   reason: 'cancel_requested' | 'forced' | 'no_live_attempt' | 'reconciled',
   realtime?: Realtime
@@ -1059,7 +1060,7 @@ export function nextInstanceId(runId: string, current: string | null): string {
  * stays `unique()`, so a probe still maps back 1:1.
  */
 export async function nudgeOrRestartInstance(
-  db: Database,
+  db: AgentsDatabase,
   runs: AgentRunEngine | null,
   run: AgentRunRow,
   payload: { interruptId: string | null }
@@ -1104,7 +1105,7 @@ export async function nudgeOrRestartInstance(
  * milliseconds.
  */
 export async function expireParkedRun(
-  db: Database,
+  db: AgentsDatabase,
   run: AgentRunRow,
   realtime?: Realtime,
   now: Date = new Date(),
@@ -1135,7 +1136,7 @@ export async function expireParkedRun(
  * child's settle and by the sweeper; safe to call twice (the second finds nothing parked).
  */
 export async function wakeParent(
-  db: Database,
+  db: AgentsDatabase,
   runs: AgentRunEngine | null,
   tenantId: string,
   parentRunId: string,
@@ -1164,7 +1165,7 @@ export async function wakeParent(
  * gate whose `onReject` is `tell_model` tells the model, any other ask cancels the run.
  */
 async function rejectExpiredAsks(
-  db: Database,
+  db: AgentsDatabase,
   runs: AgentRunEngine | null,
   run: AgentRunRow,
   asks: AgentRunInterruptRow[],
@@ -1207,7 +1208,7 @@ async function rejectExpiredAsks(
  * run makes between turns.
  */
 export async function isCancelRequested(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<boolean> {
@@ -1266,7 +1267,7 @@ export const RECONCILE_LIVENESS_MS = 30_000
  * detected up to {@link RECONCILE_LIVENESS_MS} later than it would have been.
  */
 async function reconciled(
-  db: Database,
+  db: AgentsDatabase,
   run: AgentRunRow,
   settled: AgentRunRow | null
 ): Promise<AgentRunRow> {
@@ -1276,7 +1277,7 @@ async function reconciled(
 }
 
 export async function reconcileRun(
-  db: Database,
+  db: AgentsDatabase,
   runs: AgentRunEngine | null,
   run: AgentRunRow,
   options: { lastEventAt?: Date | null } = {}
@@ -1330,7 +1331,7 @@ export async function reconcileRun(
  * Never settles a run the runtime still holds: a slow step is `running`, a park is `waiting`.
  */
 export async function sweepRun(
-  db: Database,
+  db: AgentsDatabase,
   runs: AgentRunEngine | null,
   run: AgentRunRow,
   options: { agents: AgentDirectory; lastEventAt?: Date | null; realtime?: Realtime }
@@ -1375,7 +1376,11 @@ export function nudgeInterrupts(
 }
 
 /** `max(seq)` for a run — the writer continues numbering from here across attempts. */
-export async function lastEventSeq(db: Database, tenantId: string, runId: string): Promise<number> {
+export async function lastEventSeq(
+  db: AgentsDatabase,
+  tenantId: string,
+  runId: string
+): Promise<number> {
   const [row] = await db
     .select({ max: sql<number | null>`max(${agentRunEvents.seq})` })
     .from(agentRunEvents)
@@ -1384,7 +1389,7 @@ export async function lastEventSeq(db: Database, tenantId: string, runId: string
 }
 
 export async function appendEvent(
-  db: Database,
+  db: AgentsDatabase,
   input: {
     tenantId: string
     runId: string
@@ -1421,7 +1426,7 @@ export async function appendEvent(
  * It is not the hot path: the emitter's counter is still what a step uses for its own stream.
  */
 export async function appendEventAtomic(
-  db: Database,
+  db: AgentsDatabase,
   input: {
     tenantId: string
     runId: string
@@ -1456,7 +1461,7 @@ export async function appendEventAtomic(
 }
 
 export async function listEvents(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunEventRow[]> {
@@ -1476,7 +1481,7 @@ export async function listEvents(
  * existed. Never widen this to a throw.
  */
 export async function loadCheckpoint(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<ToolLoopCheckpoint | null> {
@@ -1490,7 +1495,7 @@ export async function loadCheckpoint(
 
 /** Store the resume point. Only ever writes to an ACTIVE row — a settled run stays settled. */
 export async function saveCheckpoint(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   checkpoint: ToolLoopCheckpoint
@@ -1517,7 +1522,7 @@ export async function saveCheckpoint(
  * so return ids and scalars, never rows with dates in them.
  */
 export async function runOnce<T>(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   key: string,
@@ -1547,7 +1552,7 @@ export async function runOnce<T>(
  * jsonb `true` while reading as though the work were replayable; it is not — it already happened.
  */
 export async function claimEffect(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   key: string
@@ -1562,7 +1567,7 @@ export async function claimEffect(
 
 /** Wrapped so `null`/`undefined` results are distinguishable from "not recorded". */
 async function readEffect<T>(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   key: string

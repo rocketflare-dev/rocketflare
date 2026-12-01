@@ -18,12 +18,13 @@
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import type { AgentHitl } from '@rocketflare/shared/kit/agents'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
+import type { KitDatabase } from '../../../db/client'
 import { type AgentRunInterruptRow, agentRunInterrupts } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { domainGrants, groupMembers, tenantUsers } from '../../../db/schema/pkg/core'
-import type { AppConfig } from '../../../kit-config/registry'
 import { notifyMany } from '../notifications'
 import type { Realtime } from '../realtime'
+import type { AgentsConfig } from './config'
 import { ASK_NOTIFICATION_TYPE, parseDurationMs } from './interrupts'
 
 /** The note an ask rejected by its deadline carries — what the agent and the timeline read. */
@@ -31,7 +32,7 @@ export const TIMEOUT_REJECTION_NOTE = 'Nobody answered before the deadline'
 
 /** When an ask raised `now` expires and when its assignees are reminded. */
 export function askTiming(
-  cfg: Pick<AppConfig, 'AGENT_INTERRUPT_TIMEOUT'>,
+  cfg: Pick<AgentsConfig, 'AGENT_INTERRUPT_TIMEOUT'>,
   hitl: AgentHitl | undefined,
   now = new Date()
 ): { expiresAt: Date | null; remindAt: Date | null } {
@@ -53,7 +54,7 @@ function hasAssignees(ask: Pick<AgentRunInterruptRow, 'assigneeUserIds' | 'assig
 }
 
 /** The members of the ask's groups who belong to the tenant, plus its named users who do. */
-async function assigneeIds(db: Database, ask: AgentRunInterruptRow): Promise<string[]> {
+async function assigneeIds(db: KitDatabase, ask: AgentRunInterruptRow): Promise<string[]> {
   const fromGroups = ask.assigneeGroupIds.length
     ? await db
         .select({ userId: groupMembers.userId })
@@ -75,7 +76,7 @@ async function assigneeIds(db: Database, ask: AgentRunInterruptRow): Promise<str
   return members.map(m => m.userId)
 }
 
-async function tenantAdmins(db: Database, tenantId: string): Promise<string[]> {
+async function tenantAdmins(db: KitDatabase, tenantId: string): Promise<string[]> {
   const admins = await db
     .select({ userId: tenantUsers.userId })
     .from(tenantUsers)
@@ -89,7 +90,7 @@ async function tenantAdmins(db: Database, tenantId: string): Promise<string[]> {
  * grants this is exactly `tenantAdmins`.
  */
 export async function runAdmins(
-  db: Database,
+  db: KitDatabase,
   run: { tenantId: string; domain?: string }
 ): Promise<string[]> {
   const admins = await tenantAdmins(db, run.tenantId)
@@ -126,7 +127,7 @@ export async function runAdmins(
  * has an admin.
  */
 export async function recipientsFor(
-  db: Database,
+  db: KitDatabase,
   run: { tenantId: string; requestedByUserId: string | null; domain?: string },
   approvers: 'requester' | 'admin',
   ask: AgentRunInterruptRow
@@ -141,7 +142,7 @@ export async function recipientsFor(
 
 /** Tell the people who can answer that a run is waiting on them (`reminder` for the second time). */
 export async function notifyApprovers(
-  db: Database,
+  db: KitDatabase,
   run: { tenantId: string; id: string; requestedByUserId: string | null; domain?: string },
   agentTitle: string,
   approvers: 'requester' | 'admin',
@@ -173,7 +174,7 @@ export async function notifyApprovers(
  * agent's own rule (`fallback`: `canAnswerRun` in `visibility.ts`).
  */
 export async function canAnswerAsk(
-  db: Database,
+  db: KitDatabase,
   user: { id: string; isAdminLevel: boolean },
   ask: AgentRunInterruptRow,
   fallback: () => boolean
@@ -193,7 +194,7 @@ export function assignedToSql(tenantId: string, userId: string): SQL {
 
 /** `true` when some ask of this run is assigned to `userId` — they may then see the run. */
 export async function runAssignedTo(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   userId: string
@@ -213,7 +214,10 @@ export async function runAssignedTo(
 }
 
 /** Mark the reminder sent — compare-and-set, so two sweeps never remind twice. */
-export async function claimReminder(db: Database, ask: AgentRunInterruptRow): Promise<boolean> {
+export async function claimReminder(
+  db: AgentsDatabase,
+  ask: AgentRunInterruptRow
+): Promise<boolean> {
   const [row] = await db
     .update(agentRunInterrupts)
     .set({ remindedAt: new Date() })

@@ -12,16 +12,16 @@ import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
 import type { AgentTimelineEntry } from '@rocketflare/shared/kit/agent-timeline'
 import type { AgentRunTimeline } from '@rocketflare/shared/kit/agents'
 import { and, asc, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import {
   type AgentRunRow,
   agentRunEffects,
   agentRuns,
   agentRunTurns,
 } from '../../../db/schema/pkg/agents'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { type RunSpend, runSpend } from '../ai/usage'
 import { budgetFor } from './budget'
+import type { AgentsConfig } from './config'
 import { listDecisions } from './decisions'
 import type { AgentDirectory } from './definition'
 import { listInterrupts } from './interrupts'
@@ -40,8 +40,8 @@ function spendOf(spend: RunSpend) {
 }
 
 export async function runTimeline(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   agents: AgentDirectory,
   run: AgentRunRow
 ): Promise<AgentRunTimeline> {

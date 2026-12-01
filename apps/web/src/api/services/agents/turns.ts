@@ -15,12 +15,12 @@
  * retry that matters most (the one after a crash) would run the tool again.
  */
 import { and, eq, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import {
   type AgentRunTurnContent,
   type AgentRunTurnRow,
   agentRunTurns,
 } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import {
   parseRecordedModelTurn,
   type RecordedModelTurn,
@@ -72,7 +72,7 @@ function stored<K extends AgentRunTurnContent['kind']>(
 
 /** Every recorded row of one run, grouped by loop — replay's read. */
 export async function loadRunTurns(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<Map<string, LoopRows>> {
@@ -91,7 +91,11 @@ export function groupRunTurns(rows: readonly AgentRunTurnRow[]): Map<string, Loo
 }
 
 /** The runtime's journal for one attempt of one run. */
-export function createTurnJournal(db: Database, tenantId: string, runId: string): ToolLoopJournal {
+export function createTurnJournal(
+  db: AgentsDatabase,
+  tenantId: string,
+  runId: string
+): ToolLoopJournal {
   const keys = attemptKeys('tool loop')
   return {
     async open(loopKey) {

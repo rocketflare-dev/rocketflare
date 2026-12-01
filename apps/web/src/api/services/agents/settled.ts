@@ -34,8 +34,8 @@ import {
   runSettledPayloadSchema,
 } from '@rocketflare/shared/kit/agents'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import type { AgentRunRow } from '../../../db/schema/agent-runs'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { pluginEvents } from '../../../db/schema/plugin-events'
 import type { Platform } from '../../../platform/types'
 import type { CoreUnit } from '../../units'
@@ -72,7 +72,7 @@ export function runSettledAudience(
  * is its parent's, a run started by a settle is one more than the settled run's, any other run 0.
  * The triggering event pruned or missing reads as the cap — a chain with no record stops.
  */
-export async function runFollowUpDepth(db: Database, run: AgentRunRow): Promise<number> {
+export async function runFollowUpDepth(db: AgentsDatabase, run: AgentRunRow): Promise<number> {
   let current: AgentRunRow | null = run
   // A parent chain is bounded by spawning, and the loop by the rows: a row never parents itself.
   for (let hops = 0; current?.parentRunId && hops < 64; hops++) {
@@ -92,7 +92,7 @@ export async function runFollowUpDepth(db: Database, run: AgentRunRow): Promise<
 
 /** The settled event's payload for a settled row. */
 export async function settledPayload(
-  db: Database,
+  db: AgentsDatabase,
   run: AgentRunRow
 ): Promise<RunSettledPayload | null> {
   if (run.status !== 'succeeded' && run.status !== 'failed' && run.status !== 'cancelled') {
@@ -119,7 +119,7 @@ export async function settledPayload(
  * subscriber may hear it. Never throws.
  */
 export async function announceRunSettled(
-  db: Database,
+  db: AgentsDatabase,
   deps: SettledDeps,
   params: AgentRunParams
 ): Promise<void> {

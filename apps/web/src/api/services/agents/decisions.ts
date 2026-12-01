@@ -29,8 +29,8 @@ import {
   decisionRequestSchema,
 } from '@rocketflare/shared/ai/decisions'
 import { and, asc, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { type AgentRunDecisionRow, agentRunDecisions } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { traceStep } from '../../observability/context'
 import { decisionAttributes } from '../../observability/genai-attributes'
 import { hashToken } from '../../utils/core/hash'
@@ -105,7 +105,7 @@ export interface AgentDecide {
 }
 
 export interface DecideDeps {
-  db: Database
+  db: AgentsDatabase
   tenantId: string
   runId: string
   userId: string | null
@@ -316,7 +316,7 @@ export function pickRequest<T>(options: PickOptions<T>): {
 // ---- persistence -----------------------------------------------------------------------------
 
 export async function findDecision(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   key: string
@@ -337,7 +337,7 @@ export async function findDecision(
 
 /** Insert, or — when a concurrent attempt won the race — the row that won. */
 async function insertDecision(
-  db: Database,
+  db: AgentsDatabase,
   values: typeof agentRunDecisions.$inferInsert
 ): Promise<AgentRunDecisionRow> {
   const [inserted] = await db
@@ -352,7 +352,7 @@ async function insertDecision(
 }
 
 export async function listDecisions(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunDecision[]> {
