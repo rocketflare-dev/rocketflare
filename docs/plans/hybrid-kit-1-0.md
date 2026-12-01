@@ -1013,8 +1013,8 @@ with `pnpm gate`, and merged in one at a time; the gate is re-run on the integra
 each merge. No per-slice pull requests.
 
 **The two measures.** `pnpm kit:boundaries` holds two baselines that may only shrink: imports that
-cross a future package boundary (645 when first measured, 207 now) and reads of a binding off an
-env object in kit code (53 when first measured, 12 now).
+cross a future package boundary (645 when first measured, 147 now, none of them upward) and reads of a binding off an
+env object in kit code (53 when first measured, 11 now).
 
 ### Done on the integration branch
 
@@ -1024,7 +1024,7 @@ env object in kit code (53 when first measured, 12 now).
 | 2 | The boundary lint, twelve packages, the binding-read ratchet. |
 | 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
 | 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
-| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S9a (kit units; job, cron and email dispatch over `host.units`), S9b (grants, features, home and upload targets over `host.units`), S9c (hooks and event subscribers over `host.units`), S10 (agents registry split), S11 (tools, the tool loop and the budget engine under AI; admission required by the loop), S13 in part (the agents, MCP and AI schema slices; 45 importers left for core, sdk, testkit, evals and tools), S14 (the `ai_usage` key as a SQL supplement). |
+| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S9a (kit units; job, cron and email dispatch over `host.units`), S9b (grants, features, home and upload targets over `host.units`), S9c (hooks and event subscribers over `host.units`), S10 (agents registry split), S11 (tools, the tool loop and the budget engine under AI; admission required by the loop), S12 in part (plugin contexts carry the platform; the plugin API barrel is a shell file; slot types moved down; the kill switch and the email type are left), S13 in part (the agents, MCP and AI schema slices; 45 importers left for core, sdk, testkit, evals and tools), S14 (the `ai_usage` key as a SQL supplement). |
 | 10 | The Launch contract removed. |
 | Fixes from #290 | The seven listed in §16. The two first-deploy fixes also go to `main` as 0.51.3. |
 | Fixes found on the way | Domain UI Tailwind and hot reload (#295, on `main`); the db-roles deadlock; the suspended-tenant session wedge; logout of a blocked user; base test time limits raised to 20 s. |
@@ -1034,7 +1034,7 @@ env object in kit code (53 when first measured, 12 now).
 | Slice | Local branch |
 |---|---|
 | Step 3, the remaining AI, budget and MCP routes | `kit/thin-ai-routes` |
-| S12, the plugin facade | `kit/s12-plugin-facade` |
+| Plugin compatibility: two published plugins fail unmodified | `kit/plugin-compat` |
 
 ### Next, in order
 
@@ -1072,7 +1072,17 @@ env object in kit code (53 when first measured, 12 now).
 
 - The integration branch has not been through the "Gate on a renamed copy" or "CI plugins" jobs,
   which run only in CI. Pushing it with one draft pull request would run them; not yet agreed.
-- No plugin from either plugin repository has been installed and compiled against the branch.
+- S12 installed nine published plugins, unmodified, from their tags. Seven pass. Two do not,
+  and neither failure is S12's: the sites page builder fails with `ToolLoopNotAdmittedError`
+  (S11 reported the plugin tool loop passed its own admission; for this plugin it does not), and
+  a web-knowledge test fails typecheck on `AgentToolContext.platform` (required since S6). Being
+  fixed kit-side, without weakening admission. Lesson: a slice that says "plugins are unaffected"
+  must install them and run their tests, not grep for callers.
+- Left by S12: the public-site kill switch still reads `RATE_LIMIT_KV` (S16); the sdk
+  `EmailHandler` still names Cloudflare's message type; chat stats and MCP consent keep `env`,
+  because plugin tools receive it; there is no `sdk.ts`: `plugins/api/index.ts` keeps an explicit,
+  ordered re-export list, because `export *` hid the SDK from a plugin evaluated inside the
+  barrel cycle; a context a plugin builds by hand gets the app's platform at run time.
 - Left by S4: plugin upload targets still carry `R2Bucket` (S12). (The upload prune cron reads its
   buckets from the tick's platform since S8.)
 - Left by S8: the Workflow step and the plugin `workflowCtx` still open their database from `env`
