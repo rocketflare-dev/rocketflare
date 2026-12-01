@@ -3,6 +3,7 @@
 # and so does a line that no longer occurs: fix an edge, then run --update so this file shrinks.
 # Map: scripts/lib/kit-packages.mjs. Rules: scripts/lib/kit-boundaries.mjs.
 apps/cli/src/plugins/types.ts -> packages/shared/src/plugins/index.ts [shell, type-only: kit-cli -> shell]
+apps/evals/kit/agent-target.ts -> apps/web/src/api/services/agents/definition.ts#AnyAgentDefinition [cloudflare-alias, type-only: kit-evals]
 apps/evals/kit/agent-target.ts -> apps/web/src/db/schema/index.ts [shell: kit-evals -> shell]
 apps/evals/kit/env.ts -> global Ai [cloudflare, type-only: kit-evals]
 apps/evals/kit/facts.ts -> apps/web/src/db/schema/index.ts [shell: kit-evals -> shell]
@@ -177,6 +178,7 @@ apps/web/src/api/services/events/subscribers.ts -> apps/web/src/units/server.ts 
 apps/web/src/api/services/features.ts -> apps/web/src/db/schema/index.ts [shell: kit-core -> shell]
 apps/web/src/api/services/feedback.ts -> apps/web/src/db/schema/index.ts [shell: kit-ai -> shell]
 apps/web/src/api/services/groups.ts -> apps/web/src/db/schema/index.ts [shell: kit-core -> shell]
+apps/web/src/api/services/home.ts -> apps/web/src/api/services/agents/definition.ts [upward, type-only: kit-core -> kit-agents]
 apps/web/src/api/services/home.ts -> apps/web/src/api/services/agents/home.ts [upward: kit-core -> kit-agents]
 apps/web/src/api/services/home.ts -> apps/web/src/api/services/ai/home-knowledge.ts [upward: kit-core -> kit-ai]
 apps/web/src/api/services/home.ts -> apps/web/src/api/services/ai/resolve.ts [upward: kit-core -> kit-ai]
@@ -256,6 +258,7 @@ apps/web/src/api/utils/db/tenant-helpers.ts -> apps/web/src/plugins/server.ts#An
 apps/web/src/api/utils/db/tenant-helpers.ts -> apps/web/src/units/server.ts [shell: kit-core -> shell]
 apps/web/src/api/utils/routes/api-prefixes.ts -> apps/web/src/units/server.ts [shell: kit-core -> shell]
 apps/web/src/api/utils/routes/route-helpers.ts -> apps/web/src/db/schema/index.ts [shell, type-only: kit-core -> shell]
+apps/web/src/api/workflows/agent-run-body.ts -> apps/web/src/api/services/agents/definition.ts#AnyAgentDefinition [cloudflare-alias, type-only: kit-agents]
 apps/web/src/api/workflows/agent-run-body.ts -> apps/web/src/api/services/agents/registry.ts [shell: kit-agents -> shell]
 apps/web/src/config.ts -> packages/shared/src/units.ts [shell: kit-core -> shell]
 apps/web/src/db/client.ts -> apps/web/src/db/schema/index.ts [shell: kit-core -> shell]
@@ -353,6 +356,7 @@ apps/web/src/ui/lib/query-keys.ts -> packages/shared/src/plugins/index.ts [shell
 apps/web/tests/api-fixtures-setup.ts -> apps/web/src/plugins/server.ts [shell: kit-testkit -> shell]
 apps/web/tests/api-fixtures-setup.ts -> apps/web/src/plugins/server.ts#AnyServerPlugin [cloudflare-alias, type-only: kit-testkit]
 apps/web/tests/api-fixtures-setup.ts -> packages/shared/src/plugins/index.ts [shell: kit-testkit -> shell]
+apps/web/tests/helpers/agent-runs.ts -> apps/web/src/api/services/agents/definition.ts#AnyAgentDefinition [cloudflare-alias, type-only: kit-testkit]
 apps/web/tests/helpers/auth.ts -> apps/web/src/db/schema/index.ts [shell: kit-testkit -> shell]
 apps/web/tests/helpers/fixture-agents.ts -> apps/web/src/api/services/agents/definition.ts#AnyAgentDefinition [cloudflare-alias, type-only: kit-testkit]
 apps/web/tests/helpers/fixture-agents.ts -> apps/web/src/plugins/server.ts [shell, type-only: kit-testkit -> shell]

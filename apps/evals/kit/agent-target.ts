@@ -17,7 +17,11 @@ import { and, asc, eq } from 'drizzle-orm'
 import { createHarness, type Harness, type JsonValue } from 'vitest-evals'
 import { withEvalScope } from '@/api/observability/context'
 import { listDecisions } from '@/api/services/agents/decisions'
-import { agentOf } from '@/api/services/agents/definition'
+import {
+  type AgentDirectory,
+  type AnyAgentDefinition,
+  agentOf,
+} from '@/api/services/agents/definition'
 import { enqueueRun, getRun } from '@/api/services/agents/runs'
 import {
   claimStep,
@@ -37,7 +41,7 @@ import { transcriptFromRunEvents } from './transcript'
 /** `agents` is the app's directory (`registry.ts` `agentDirectory`), handed in by the suite. */
 export function agentHarness(
   agentKey: AgentKey,
-  agents: Parameters<typeof executeRun>[5]['agents']
+  agents: AgentDirectory<AnyAgentDefinition>
 ): Harness<EvalCase, JsonValue | undefined> {
   return createHarness<EvalCase, JsonValue | undefined>({
     name: `rocketflare-agent:${agentKey}`,

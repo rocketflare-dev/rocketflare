@@ -5,7 +5,7 @@
  * agent needs nothing else; an agent that calls a model needs a scripted client
  * (`scriptPlatformChat`).
  */
-import type { AgentDirectory } from '@/api/services/agents/definition'
+import type { AgentDirectory, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { enqueueRun, getRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { loggerFor } from '@/api/utils/core/logger'
@@ -28,8 +28,7 @@ export async function runAgent(env: TestEnv, db: Database, options: RunAgentOpti
   const cfg = loadConfig(env)
   const logger = loggerFor(cfg, { test: 'runAgent' })
   // The app's directory (or a test's own) holds full definitions: the runtime calls `run`.
-  type RunnableAgents = Parameters<typeof executeRun>[5]['agents']
-  const agents = (options.agents ?? (await appAgents())) as RunnableAgents
+  const agents = (options.agents ?? (await appAgents())) as AgentDirectory<AnyAgentDefinition>
   const { run } = await enqueueRun(db, cfg, env, {
     agents,
     tenantId: options.tenantId,

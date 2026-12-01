@@ -35,6 +35,7 @@ import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai
 import { type AppConfig, loadConfig } from '../../config'
 import { type Database, openDatabase } from '../../db/client'
 import type { Duration, Step } from '../../platform/types'
+import type { AgentDirectory, AnyAgentDefinition } from '../services/agents/definition'
 // The one import of the app's agent list left in the run body: the Workflow class constructs it
 // with its bindings only, so the directory defaults here until the host hands it in.
 import { agentDirectory } from '../services/agents/registry'
@@ -67,7 +68,7 @@ export interface AgentRunDeps {
   /** Vars (for `loadConfig`), the database binding and what the run touches: realtime, AI, jobs. */
   env: AppBindings
   /** The app's agents. Default: the app's registry (`agentDirectory`). */
-  agents?: Parameters<typeof executeRun>[5]['agents']
+  agents?: AgentDirectory<AnyAgentDefinition>
   /**
    * The runaway guard's round count. Overridable so a test can lower it: the behaviour under test
    * is what happens AT the cap, and 32 rounds of real queries is latency-bound on a slow link.

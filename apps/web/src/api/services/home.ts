@@ -25,6 +25,7 @@ import type { Database } from '../../db/client'
 import { activityEvents, aiUsage, tenantUsers, users } from '../../db/schema'
 import { isAdminLevel } from '../middleware/permissions'
 import type { AuthContext } from '../types'
+import type { AgentDirectory } from './agents/definition'
 import { homeAgents } from './agents/home'
 import { homeKnowledge } from './ai/home-knowledge'
 import { readiness } from './ai/resolve'
@@ -39,7 +40,7 @@ export interface HomeContext {
   env: AiEnv
   auth: TenantAuth
   /** The app's agents (`registry.ts` `agentDirectory`): the titles the agents part shows. */
-  agents: Parameters<typeof homeAgents>[1]
+  agents: AgentDirectory
   now?: Date
 }
 
