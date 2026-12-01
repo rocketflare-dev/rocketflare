@@ -16,7 +16,7 @@ import type {
 } from '@rocketflare/shared/groups'
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { groupMembers, groups, groupTypes, tenantUsers, users } from '../../db/schema'
+import { groupMembers, groups, groupTypes, tenantUsers, users } from '../../db/schema/pkg/core'
 import {
   BadRequestError,
   ConflictError,

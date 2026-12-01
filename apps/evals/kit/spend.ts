@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { and, eq, ne, sql } from 'drizzle-orm'
 import type { UsageSummary } from 'vitest-evals'
 import type { Database } from '@/db/client'
-import { aiUsage } from '@/db/schema'
+import { aiUsage } from '@/db/schema/pkg/ai'
 
 export const JUDGE_FEATURE = 'evals.judge'
 

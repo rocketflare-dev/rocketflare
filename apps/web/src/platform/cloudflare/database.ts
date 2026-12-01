@@ -6,14 +6,21 @@
  * message, a job) and never sees the binding.
  */
 import type { AppConfig } from '../../config'
-import { type DatabaseHandle, openDatabase } from '../../db/client'
+import { type DatabaseHandle, type DatabaseSchema, openDatabase } from '../../db/client'
 
 /** The binding this file reads. */
 export interface DatabaseBindings {
   HYPERDRIVE?: Hyperdrive
 }
 
-/** A handle for one invocation: one client, ended by the handle's `close()`. */
-export function cloudflareDatabase(env: DatabaseBindings, config: AppConfig): DatabaseHandle {
-  return openDatabase({ ...config, HYPERDRIVE: env.HYPERDRIVE })
+/**
+ * A handle for one invocation over `schema` (the app's barrel, which the app's `kit.database`
+ * hands in): one client, ended by the handle's `close()`.
+ */
+export function cloudflareDatabase<S extends DatabaseSchema>(
+  env: DatabaseBindings,
+  config: AppConfig,
+  schema: S
+): DatabaseHandle<S> {
+  return openDatabase({ ...config, HYPERDRIVE: env.HYPERDRIVE }, schema)
 }

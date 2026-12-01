@@ -19,7 +19,7 @@ import {
   tenants,
   tenantUsers,
   users,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/core'
 import { recordActivity } from '../../services/activity'
 import { newTenantFeatures } from '../../services/features'
 import type { AppBindings } from '../../types'

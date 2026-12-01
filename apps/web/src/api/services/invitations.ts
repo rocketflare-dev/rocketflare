@@ -26,7 +26,7 @@ import {
   type User,
   userSessions,
   users,
-} from '../../db/schema'
+} from '../../db/schema/pkg/core'
 import { isOwnerLevel, type RoleView } from '../middleware/permissions'
 import {
   ApiError,

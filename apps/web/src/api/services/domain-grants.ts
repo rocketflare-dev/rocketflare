@@ -12,7 +12,7 @@
 import type { DomainGrant, DomainGrantRole, DomainUnit } from '@rocketflare/shared/domain-grants'
 import { and, asc, eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { domainGrants, groupMembers, groups, groupTypes } from '../../db/schema'
+import { domainGrants, groupMembers, groups, groupTypes } from '../../db/schema/pkg/core'
 import type { HeldDomainGrant } from '../../permissions/domains'
 import { type CoreUnit, isGovernedUnit } from '../units'
 import { NotFoundError } from '../utils/core/errors'

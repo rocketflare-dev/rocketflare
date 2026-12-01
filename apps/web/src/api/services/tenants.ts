@@ -16,7 +16,7 @@ import type {
 import { and, eq } from 'drizzle-orm'
 import { type AppConfig, isIdpManaged } from '../../config'
 import type { Database } from '../../db/client'
-import { tenantSettings, tenants, tenantUserSettings } from '../../db/schema'
+import { tenantSettings, tenants, tenantUserSettings } from '../../db/schema/pkg/core'
 import type { AuthContext } from '../types'
 import { ConflictError, ForbiddenError, NotFoundError } from '../utils/core/errors'
 import { enqueueJob, type JobsQueue, requireJobsQueue } from './jobs'

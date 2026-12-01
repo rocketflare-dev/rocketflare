@@ -31,13 +31,13 @@
  * step excludes I/O and goes to 300 s via `[limits] cpu_ms`, and a retry resumes from the run's
  * records instead of redoing work: the checkpoint, and the turn journal (`agent_run_turns` — each
  * model turn and tool result, so a retry neither re-bills a turn nor re-runs a finished tool).
- * Each step opens its OWN DB client (`openDatabase`, either driver) and closes it in `finally`;
+ * Each step opens its OWN DB client (`deps.openDatabase`, either driver) and closes it in `finally`;
  * Hyperdrive or Neon is the pool.
  */
 
 import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
 import type { AppConfig } from '../../config'
-import { type Database, openDatabase } from '../../db/client'
+import type { Database, DatabaseHandle } from '../../db/client'
 import type { Duration, Step } from '../../platform/types'
 import type { AgentDirectory, AnyAgentDefinition } from '../services/agents/definition'
 // The one import of the app's agent list left in the run body: the host has no agent directory
@@ -59,11 +59,10 @@ import { loggerFor } from '../utils/core/logger'
 
 /** One DB client per step, closed whatever happens (rule: `.claude/rules/cloudflare.md`). */
 export async function withStepDatabase<T>(
-  env: AppBindings,
-  cfg: AppConfig,
+  open: () => DatabaseHandle,
   fn: (db: Database) => Promise<T>
 ): Promise<T> {
-  const handle = openDatabase({ ...cfg, HYPERDRIVE: env.HYPERDRIVE })
+  const handle = open()
   try {
     return await fn(handle.db)
   } finally {
@@ -73,10 +72,15 @@ export async function withStepDatabase<T>(
 
 export interface AgentRunDeps {
   /**
-   * The invocation's bindings: the database binding (`withStepDatabase`) and what the agent is
-   * handed as `ctx.env`. Never read for a capability — those come from `platform`.
+   * The invocation's bindings: what the agent is handed as `ctx.env`. Never read for a capability
+   * — those come from `platform`.
    */
   env: AppBindings
+  /**
+   * Opens one database handle (the app's `kit.database` over this invocation's bindings and
+   * config); each step opens its own and closes it (`withStepDatabase`).
+   */
+  openDatabase: () => DatabaseHandle
   /** The invocation's validated config, built once per `run()` by the engine's adapter. */
   config: AppConfig
   /** The app's agents. Default: the app's registry (`agentDirectory`). */
@@ -105,6 +109,7 @@ export async function runAgentRun(
   step: Step,
   {
     env,
+    openDatabase,
     config: cfg,
     agents = agentDirectory,
     platform,
@@ -116,7 +121,7 @@ export async function runAgentRun(
   const settled = { jobs: platform.jobs, units, logger }
 
   const claimed = await step.do('claim', () =>
-    withStepDatabase(env, cfg, async db => {
+    withStepDatabase(openDatabase, async db => {
       const ok = await claimStep(db, platform, logger, params, { cfg })
       // Not claimable: settled before it ran (a cancel while queued) — or gone, which announces
       // nothing. Inside the step, so a replayed claim does not announce again.
@@ -140,7 +145,7 @@ export async function runAgentRun(
           timeout: '10 minutes',
         },
         () =>
-          withStepDatabase(env, cfg, db =>
+          withStepDatabase(openDatabase, db =>
             executeRun(db, cfg, env, logger, params, { agents, platform, round })
           )
       )
@@ -184,7 +189,7 @@ export async function runAgentRun(
         // resolve route flips the row `awaiting_input → running` BEFORE it sends, so a row that
         // has already left `awaiting_input` means the answer landed while we were getting here.
         arrived: () =>
-          withStepDatabase(env, cfg, async db => {
+          withStepDatabase(openDatabase, async db => {
             const row = await getRun(db, params.tenantId, params.runId)
             return row?.status !== 'awaiting_input'
           }),
@@ -196,14 +201,14 @@ export async function runAgentRun(
       // parked row `cancelled` with `error` NULL — a cancel is a status, not a message.
       logger.info({ err, round }, 'agent-run: nobody answered, expiring the park')
       outcome = await step.do(`expire#${round}`, () =>
-        withStepDatabase(env, cfg, db => finishStep(db, platform, logger, params, outcome))
+        withStepDatabase(openDatabase, db => finishStep(db, platform, logger, params, outcome))
       )
       break
     }
   }
 
   return step.do('finish', () =>
-    withStepDatabase(env, cfg, async db => {
+    withStepDatabase(openDatabase, async db => {
       const finished = await finishStep(db, platform, logger, params, outcome, { cfg })
       await announceRunSettled(db, settled, params)
       return finished

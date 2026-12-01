@@ -32,7 +32,7 @@ import {
 } from '@/api/services/agents/runtime'
 import { getPrompt } from '@/api/services/prompts'
 import { loggerFor } from '@/api/utils/core/logger'
-import { agentRunEvents } from '@/db/schema'
+import { agentRunEvents } from '@/db/schema/pkg/agents'
 import { testPlatform } from '../../web/tests/mocks/bindings'
 import { caseWorld } from './fixtures'
 import type { RecordedDecisions } from './scoring'

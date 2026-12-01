@@ -34,6 +34,7 @@ import {
   pgErrorCode,
   rows,
 } from '@/db/client'
+import * as appSchema from '@/db/schema'
 import { agentRuns, aiSpans, aiUsage, featureFlags, pluginEvents, tenants } from '@/db/schema'
 import { withTenantScope } from '@/db/tenant-scope'
 import { runMigrations } from '../../scripts/migrate'
@@ -51,7 +52,7 @@ const fixtures = setupTestDatabase()
 
 const handles: DatabaseHandle[] = []
 function open(): DatabaseHandle {
-  const handle = openDatabase(env)
+  const handle = openDatabase(env, appSchema)
   handles.push(handle)
   return handle
 }
@@ -339,7 +340,7 @@ describe(`database driver: ${driver}`, () => {
   })
 
   it('a handle that never queried closes cleanly, twice', async () => {
-    const handle = openDatabase(env)
+    const handle = openDatabase(env, appSchema)
     await handle.close()
     await handle.close()
   })

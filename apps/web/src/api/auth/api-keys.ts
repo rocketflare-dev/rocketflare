@@ -7,7 +7,14 @@
 import type { MembershipRole, TenantStatus } from '@rocketflare/shared/tenants'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { type ApiKey, apiKeys, tenants, tenantUsers, type User, users } from '../../db/schema'
+import {
+  type ApiKey,
+  apiKeys,
+  tenants,
+  tenantUsers,
+  type User,
+  users,
+} from '../../db/schema/pkg/core'
 import { generateApiKey, hashToken } from '../utils/core/hash'
 
 export type ApiKeyValidation =

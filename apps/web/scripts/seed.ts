@@ -49,25 +49,28 @@ import { hashToken } from '../src/api/utils/core/hash'
 import { randomToken } from '../src/api/utils/core/ids'
 import { createTenantForUser, getSingleTenant } from '../src/api/utils/db/tenant-helpers'
 import { closeAllDatabases, type Database, getScriptDatabase } from '../src/db/client'
+// The app's whole schema: the seed runs every unit's seed, domains' and plugins' included.
+import * as appSchema from '../src/db/schema'
+import { agentRunEvents, agentRuns } from '../src/db/schema/pkg/agents'
 import {
-  activityEvents,
-  agentRunEvents,
-  agentRuns,
   aiUsage,
-  apiKeys,
   chunks,
   conversations,
   documentGroups,
   documents,
+  messages,
+} from '../src/db/schema/pkg/ai'
+import {
+  activityEvents,
+  apiKeys,
   groupMembers,
   groups,
   groupTypes,
-  messages,
   teamInvitations,
   tenants,
   tenantUsers,
   users,
-} from '../src/db/schema'
+} from '../src/db/schema/pkg/core'
 import { DEV_ACCOUNTS } from '../src/ui/lib/dev-accounts'
 import { serverUnits } from '../src/units/server'
 import {
@@ -152,7 +155,7 @@ async function main() {
   if (!/localhost|127\.0\.0\.1/.test(DATABASE_URL) && !process.env.SEED_ALLOW_REMOTE) {
     throw new Error('Refusing to seed a non-local database (set SEED_ALLOW_REMOTE=1 to override)')
   }
-  const db = getScriptDatabase(DATABASE_URL, process.env)
+  const db = getScriptDatabase(DATABASE_URL, process.env, appSchema)
   const log = (s: string) => console.log(s)
 
   log(`Seeding (${TENANCY_MODE}-tenant mode)…`)

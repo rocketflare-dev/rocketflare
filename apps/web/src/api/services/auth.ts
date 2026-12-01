@@ -17,7 +17,7 @@ import {
   tenantUsers,
   type User,
   users,
-} from '../../db/schema'
+} from '../../db/schema/pkg/core'
 import { packRules } from '../../permissions'
 import { assertAccountSession } from '../auth/api-key-session'
 import type { AuthContext } from '../types'
