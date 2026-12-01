@@ -693,12 +693,15 @@ function walk(root, prefix = '') {
  *
  * A local path is read directly and never mirrored — that is the authoring loop
  * (`pnpm plugin add ../rocketflare-plugin-approvals --local`, edit in place, `plugin export`), and
- * a mirror there would serve the last commit rather than the edit being tested.
+ * a mirror there would serve the last commit rather than the edit being tested. A local path with
+ * `@ref` is the exception: the ref is what was asked for, so it is mirrored and read at that ref.
  */
 function openSource(spec, args) {
   const { target, ref } = splitRef(spec)
   const subdir = (args.subdir ?? '').replace(/^\/|\/$/g, '')
-  if (existsSync(target) && statSync(target).isDirectory()) {
+  // Its working tree holds whatever is checked out: read there, a ref would be ignored and the
+  // plan would name a release it never read.
+  if (existsSync(target) && statSync(target).isDirectory() && !ref) {
     const root = path.resolve(target, subdir)
     if (!existsSync(root)) stop(1, `error: ${root} does not exist`)
     const { quiet } = makeGit(path.resolve(target))
@@ -708,14 +711,17 @@ function openSource(spec, args) {
       origin: path.resolve(target),
       remote: quiet(['remote', 'get-url', 'origin']).out.trim() || null,
       subdir,
-      ref: ref ?? null,
+      ref: null,
       commit: head.ok ? head.out.trim() : null,
       files: () => walk(root),
       read: rel => readFileSync(path.join(root, rel)),
       has: rel => existsSync(path.join(root, rel)),
     }
   }
-  const m = ensureMirror(target, pluginMirrorDir(target), {
+  // A local repository is mirrored by its absolute path: the mirror's `origin` is resolved from
+  // inside the mirror, where a relative path would name something else.
+  const repo = existsSync(target) ? path.resolve(target) : target
+  const m = ensureMirror(repo, pluginMirrorDir(repo), {
     fetch: args.fetch,
     cwd: REPO_ROOT,
     warn,
