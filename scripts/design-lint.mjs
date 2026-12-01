@@ -1,21 +1,19 @@
 #!/usr/bin/env node
 /**
  * `pnpm design:lint [path…] [--json]` — the UI lint (`lib/ui-lint.mjs`) over the UI tree:
- * `apps/web/src/ui/**`, every plugin's `apps/web/src/plugins/<id>/ui/**` and every app domain's
- * `apps/web/src/<id>/ui/**`, or only the paths
- * given. Bans are failures (exit 1); reflexes print as notes and never fail.
+ * `apps/web/src/ui/**`, every plugin's `apps/web/src/plugins/<id>/ui/**`, every app domain's
+ * `apps/web/src/<id>/ui/**`, and the UI of every workspace package (`packages/kit-ui/src/**`, a
+ * plugin package's `src/ui/**`; `lib/source-roots.mjs`), or only the paths given. Bans are failures (exit 1); reflexes print as notes and never fail.
  *
  * The rules and their reasons are `.claude/rules/ui.md` "Visual quality". Silence one finding with
  * `// ui-allow <rule>: <reason>` on the line above it.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { formatFinding, isUiPath, lintSource, splitFindings } from './lib/ui-lint.mjs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { formatFinding, isUiPath, lintSource, splitFindings, UI_ROOTS } from './lib/ui-lint.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-// Everything under src, filtered by `isUiPath`: the kit's UI, the plugins' and the app domains'.
-const DEFAULT_DIRS = ['apps/web/src']
 
 function walk(dir, out) {
   if (!existsSync(dir)) return out
@@ -28,6 +26,30 @@ function walk(dir, out) {
   return out
 }
 
+/**
+ * The files the lint reads under `root`: every UI path under `UI_ROOTS` (`isUiPath`), or, when
+ * paths are given, every TSX/TS/JSX/CSS file under them. Repo-relative and sorted.
+ */
+export function lintedFiles(root, args = []) {
+  const roots = (args.length > 0 ? args : UI_ROOTS).map(p => path.resolve(root, p))
+  return roots
+    .flatMap(p => (existsSync(p) && statSync(p).isDirectory() ? walk(p, []) : [p]))
+    .map(p => path.relative(root, p).replaceAll('\\', '/'))
+    .filter(rel => (args.length > 0 ? /\.(tsx|ts|jsx|css)$/.test(rel) : isUiPath(rel)))
+    .sort()
+}
+
+/** Every ban and reflex in `files` (repo-relative, under `root`). */
+export function lintFiles(root, files) {
+  return splitFindings(
+    files.flatMap(rel =>
+      existsSync(path.join(root, rel))
+        ? lintSource(readFileSync(path.join(root, rel), 'utf8'), rel)
+        : []
+    )
+  )
+}
+
 function main(argv) {
   const json = argv.includes('--json')
   const args = argv.filter(a => a !== '--json')
@@ -35,18 +57,8 @@ function main(argv) {
     process.stdout.write('usage: pnpm design:lint [path…] [--json]\n')
     return 0
   }
-  const roots = (args.length > 0 ? args : DEFAULT_DIRS).map(p => path.resolve(ROOT, p))
-  const files = roots
-    .flatMap(p => (existsSync(p) && statSync(p).isDirectory() ? walk(p, []) : [p]))
-    .map(p => path.relative(ROOT, p).replaceAll('\\', '/'))
-    .filter(rel => (args.length > 0 ? /\.(tsx|ts|jsx|css)$/.test(rel) : isUiPath(rel)))
-    .sort()
-  const findings = files.flatMap(rel =>
-    existsSync(path.join(ROOT, rel))
-      ? lintSource(readFileSync(path.join(ROOT, rel), 'utf8'), rel)
-      : []
-  )
-  const { bans, reflexes } = splitFindings(findings)
+  const files = lintedFiles(ROOT, args)
+  const { bans, reflexes } = lintFiles(ROOT, files)
   if (json) {
     process.stdout.write(`${JSON.stringify({ files: files.length, bans, reflexes }, null, 2)}\n`)
     return bans.length > 0 ? 1 : 0
@@ -63,4 +75,7 @@ function main(argv) {
   return bans.length > 0 ? 1 : 0
 }
 
-process.exitCode = main(process.argv.slice(2))
+// Run as a command; imported (by its test), it only exports.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = main(process.argv.slice(2))
+}
