@@ -717,6 +717,8 @@ where it waited for S5. **U8** last.
   contrast floors is a requirement, not a result.
 - The 114-entry count includes test-kit-facing and SDK re-export targets; how many are pages'
   deep imports of block internals (as against intended entries) was not reviewed file by file.
+  **Settled by U8 (§11): reviewed file by file; 119 targets, 118 public, one internal (the test
+  kit's), fixed.**
 
 ---
 
@@ -1291,3 +1293,103 @@ composer, a re-export, the contracts object, a unit list or the plugins barrel. 
 - **Published plugins: nothing changes.** `@/plugins/api/ui` re-exports nothing that reads the
   contracts; `useContracts` is not published (step 11). `node scripts/plugin-api-doc.mjs`: up to
   date, 850 members, none added or removed.
+
+### U8. kit-ui's entries, one copy, the start-up set (`kit/s7-u8-entries`)
+
+Built as §5 says, with a start-up rule and bundle ceilings the design did not have. Where it
+differed, and what was measured:
+
+- **The entries, reviewed file by file.** On the merged base (U1 to U7) 119 kit-ui modules were
+  imported from outside kit-ui, by 378 imports (§5 counted 114 before U1 to U7 moved files). 118
+  are public: a page, the shell, the test kit, kit-sdk's published UI entries or the vendored
+  plugin composes with each as a whole. `KIT_UI_ENTRIES` (`scripts/lib/kit-packages.mjs`) lists
+  them in ten groups, one comment line each: assembly and nav; the frame `App.tsx` mounts;
+  primitives; signing in; the organisation; form plumbing; agents; AI; knowledge (with
+  `KIT_UI_STYLESHEET`, `styles/kit.css`). One was internal: the test kit's `tests/helpers/kit-ui.ts`
+  imported `AppQueryKeys` / `MergedQueryKeys` from `lib/query-key-merge`; `lib/kit-ui.tsx` now
+  re-exports both types and the helper imports them there. Kept public after a second look:
+  `components/agents/timeline/toolResults` (the artifact view and the run output tab render a
+  tool's answer with its `pretty`, `truncate` and `JsonDisclosure`, which is what the module is
+  for), `timeline/timelineModel` (its selectors are documented for callers), `lib/nav-config`
+  (`SideNav` re-exports it too). No domain and no vendored plugin imports kit-ui directly; kit-ui's
+  own tests (`tests/ui/`, 23 more modules, outside the lint's scope) reach parts and move with the
+  package.
+- **The `internal` kind.** `analyse()` takes `options.entries` (default `PACKAGE_ENTRIES`, only
+  kit-ui): an import from another group into a listed package, to a file that is not an entry
+  (`isPackageEntry`: extension and a trailing `/index` stripped), is an `internal` crossing, type
+  imports included. Its baseline, `scripts/kit-boundaries-internal-baseline.txt`, is empty;
+  `--update` writes it, `--json` lists `internalLines`, `--report` prints them, the ok line counts
+  them. Proven on a fixture map (`kit-boundaries-lib.test.ts`: allowed edges, a page, a package, a
+  plugin and a type-only import flagged, the ratchet, an unlisted package unchecked), and on the
+  kit by mutation: `pages/Activity.tsx` importing `components/shared/Modal` failed, `--update`
+  wrote the line, and the fix reported it as removed. `kit-boundaries.test.ts` holds each entry to
+  one kit-ui file and the published `@/plugins/api/{ui,ui-kit,ui-wiring}` to listed modules only
+  (a mutation re-exporting the internal `Modal` from `ui-kit.ts` failed both it and the lint).
+  `plugin check` refuses a plugin's deep `@/ui` import as before (it allows only the declared
+  entries).
+- **One copy.** `UI_SHARED_LIBRARIES` (`scripts/lib/source-roots.mjs`): react, react-dom,
+  react-router, @tanstack/react-query, zustand, zod, and three more kit-ui imports the app also
+  uses (@heroicons/react, @casl/ability, @ag-ui/core). Checked against kit-ui's bare imports:
+  those plus `@rocketflare/shared` and its own `react-markdown`, `remark-gfm`, `date-fns`.
+  `ui-single-copy.test.ts` resolves each, through the pnpm store's realpaths, from `apps/web` and
+  from every `packages/*` that declares it (today `packages/shared`: zod, @casl/ability,
+  @ag-ui/core), and refuses a UI package that takes one as a `dependency`. Its fixtures: a
+  pnpm-like store with a folder per version, a linked peer that holds, a package with its own
+  React 18.3.1 that fails by name, and a Vite `build()` (`write: false`) on that fixture: with
+  `resolve.dedupe: ['react']` the bundle holds one copy, without it two, and the check reports the
+  problem either way, so the bundle alone cannot be the proof. `check-ui-bundle` counts copies
+  too, as the second net.
+- **The start-up set.** Measured from the built `index.html` (`theme-init.js`, the entry, its
+  modulepreloads, the stylesheet), gzip level 9 per file:
+
+  | Tree | Chunks | Files at start | JS at start (bytes / gzip) | Start incl. CSS, gzip |
+  |---|---|---|---|---|
+  | before step 7 (`5f8485bd`) | 77 | 7 JS + CSS | 638,358 / 193,953 | |
+  | before U2 (`670aaa21`) | 77 | 7 JS + CSS | 644,354 / 196,341 | 233.8 kB |
+  | U2 (`64206884`) | 91 | 21 JS + CSS | 646,986 / 201,447 | |
+  | U7, this slice's base | 81 | 11 JS + CSS (13 with `theme-init`) | 645,503 / 198,114 | 235.7 kB |
+  | U8 | 73 | 3 JS + CSS (5 with `theme-init`) | 643,614 / 191,549 | 229.0 kB |
+
+  The 303 modules loaded at start are the same with and without the rule. Against before U2 the
+  set differs only by files moved or renamed (the brand files, `dev-account-label`,
+  `query-key-merge` and `contracts.ts` in; `LoginArt`, `login-panel`, `ai/agents`,
+  `agent-timeline` and realtime out). Page code at start: Home, Login, NotFound and Home's eager
+  sections (`HomeActivity`, `HomeSpend`, `HomeTeam`, `home-sections`, `home-links`,
+  `settings/tabs`), all eager before step 7 too: nothing a signed-out visitor did not already
+  load. So the slice adds a rule rather than moving code.
+- **The rule.** `vite.config.ts`, `build.rolldownOptions.output.codeSplitting.groups`: `vendor`
+  (JavaScript under `node_modules`, `tags: ['$initial']`, priority 2) and `index` (the rest of
+  `$initial`, priority 1). `$initial` is what the entry imports statically, so no lazy page's code
+  can join either. Tried and rejected: one group for all JavaScript and CSS (the CSS split into a
+  vendor stylesheet; §3 wants one file); a single `start` group (one JS file, the same 191.5 kB
+  gzip, but a kit or app change re-downloads the libraries). Rolldown adds a `rolldown-runtime`
+  chunk no group can capture, hence three JS files. Total JavaScript 1,254,401 bytes against
+  1,258,043.
+- **The ceilings** (new `scripts/lib/ui-build-report.mjs`, a build plugin writing
+  `dist/ui-build.json` beside `dist/ui`, not served): `uiBuildReport({ startUp: { files: 5,
+  gzipBytes: 232_000 }, views: { home: { modules: ['src/ui/pages/home-sections.ts'], files: 12,
+  gzipBytes: 24_000 } } })`. `check-ui-bundle` measures the start-up set and each view (the view
+  modules' dynamic imports and their closure beyond the start-up set, CSS included) and fails
+  above a ceiling; it refuses a missing or stale report. Measured: start 5 files, 229.0 kB (229.6
+  kB with the vendored plugin); Home beyond start 12 files, 22.4 kB. Mutations: the rule removed,
+  "loads 13 files, above its ceiling of 5"; `SettingsLayout` imported eagerly, "263034 gzip
+  bytes, above its ceiling of 232000".
+- **Made about the kit, not its plugins.** A module under `src/plugins/<id>/` (not `api/`) or
+  `packages/plugin-*/`, and a library only such modules import (a fixpoint over importers), is
+  the plugin's: its share of a chunk is taken out of the gzip bytes in proportion to rendered
+  size, a chunk holding only plugin code does not count as a file, and a plugin's lazy facade is
+  never part of a view. The success line prints both figures.
+- **Route chunks.** The 34 lazy route chunk names are the same before and after (AccessRequests …
+  UserList, with ExampleFeaturePage, LeadsPage, LeavePage, HomeComposer, HomeDocuments,
+  HomeRuns). Ten shared chunks folded into the entry or `vendor` (LoadingIndicator,
+  LockClosedIcon, LogoMark, domain-grants, format, groups, shared, tenants, useAuth,
+  useMutation); `vendor` and `rolldown-runtime` are new. The stylesheet is byte-identical
+  (`index-tfsoF9AL.css`, `cmp`).
+- **In a browser** (headless Chrome over CDP, `wrangler dev` serving each built bundle on its own
+  port against one seeded pgvector database, `DEV_WORKERS_AI=off`, cache disabled): cold `/login`
+  signed out, base 20 requests and 290,200 bytes (14 asset files), U8 12 requests and 281,582
+  bytes (6 asset files, of them one font); cold Home as owner, base 37 requests and 360,743 bytes,
+  U8 29 and 351,989. Every top-level nav item (Home, Chat, Agents, Knowledge, Search, the example
+  feature, leave, leads, Settings, Activity), two settings tabs and All runs, on both: the same
+  page chunks load, 32 each, none failed, no console error after sign-in (the one before it is the
+  signed-out `/auth/session` 401, on both).

@@ -1031,6 +1031,29 @@ On a short-lived branch, re-runnable against current `main`.
   - `UI_PACKAGES` (`kit-ui`) and `CONTRACT_PACKAGES` (`kit-contracts`) in `source-roots.mjs` name
     the packages the design lint and `shared-imports` treat specially; change them there if the
     split differs.
+  - kit-ui's `package.json` (step 7 U8): `exports` generated from `KIT_UI_ENTRIES`
+    (`scripts/lib/kit-packages.mjs`), one key each, `"./<entry>": "./src/<entry>.ts(x)"` or
+    `"./src/<entry>/index.ts"` for an area barrel (`./components/shared`), plus
+    `"./styles.css": "./src/styles/kit.css"` (`KIT_UI_STYLESHEET`); no `./*` wildcard, and an entry
+    whose file is missing stops the codemod. `"sideEffects": ["**/*.css"]` (`false` would let a
+    bundler drop the stylesheet import). `peerDependencies` for every `UI_SHARED_LIBRARIES` name
+    kit-ui imports (today `react`, `react-dom`, `react-router`, `@tanstack/react-query`, `zustand`,
+    `zod`, `@heroicons/react`, `@casl/ability`), each also a `devDependency` on the catalog
+    version; its own libraries (`react-markdown`, `remark-gfm`, `date-fns`) are plain
+    `dependencies`. `ui-single-copy.test.ts` then checks it live.
+  - Imports of kit-ui: every `@/ui/<entry>` outside kit-ui becomes `@rocketflare/kit-ui/<entry>`,
+    and `./styles/kit.css` in `index.css` becomes `@rocketflare/kit-ui/styles.css`. An import of a
+    kit-ui file that is NOT an entry is an `internal` baseline line
+    (`scripts/kit-boundaries-internal-baseline.txt`, empty at U8): the codemod refuses to run
+    while it has one, since no rewrite of it resolves; the fix is by hand (import the module that
+    offers it, or list the module). The same rule rewrites a replanted copy's pages: a copy page
+    importing a part gets a TODO and the replant's inventory lists it. kit-ui's own tests
+    (`tests/ui/`) are out of the lint's scope and may import any kit-ui file: they move with the
+    package and import it relatively.
+  - `apps/web/vite.config.ts`'s start-up rule (U8) names no path, so it survives the move; the
+    `vendor` group's `node_modules` test still matches once kit-ui is a workspace link resolved
+    to `packages/kit-ui/src` (it is NOT under `node_modules`, so kit-ui's eager code stays in the
+    entry). Check the printed start-up set after the move: `check-ui-bundle` holds the ceilings.
   - B3: a plugin package's anchor (`packages/plugin-<id>/plugin.json`) — the plugin tooling still
     writes `apps/web/src/plugins/<id>/plugin.json`; the installed-plugin check, the surface parser
     and the units check already read `packages/plugin-*`.
@@ -1299,8 +1322,8 @@ up. It is rewritten, not appended to, when it goes stale.
 
 ### The measures
 
-`pnpm kit:boundaries` holds three baselines that may only shrink, and `pnpm kit:thin-pages` a
-fourth. Since step 6 S9a `pnpm kit:boundaries` also reports two measures with per-package
+`pnpm kit:boundaries` holds four baselines that may only shrink, and `pnpm kit:thin-pages` a
+fifth. Since step 6 S9a `pnpm kit:boundaries` also reports two measures with per-package
 ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
 
 | Baseline | First measured | Now |
@@ -1308,6 +1331,7 @@ ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
 | Imports that cross a future package boundary | 645 | 10: 2 Cloudflare type names in `kit-mcp`; the 5 contracts composers and 2 plugin-barrel imports (step 6 S6); the SSO policy line (step 12). None upward, none in the UI |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
+| Imports from outside kit-ui of a file that is not one of its public modules (`KIT_UI_ENTRIES`, step 7 U8) | 1 (119 kit-ui modules imported from outside, 118 public) | 0 |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
 | Kit functions whose parameters name the app's whole `Database` (step 6 §6; a ceiling per package, `pnpm kit:boundaries`) | 535 (kit-core 190) | 201: kit-core 0 since step 6 S9a, kit-ai 0 since S9b; kit-agents 129, kit-mcp 36, kit-testkit 22, kit-tools 10, kit-evals 4 |
 | Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 62: kit-core 0 since S9a, kit-ai 0 since S9b; kit-agents 26, kit-mcp 25, kit-platform-cloudflare 6, kit-evals 3, kit-tools 1, kit-testkit 1 |
@@ -1323,7 +1347,7 @@ ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
 | 4 Shared inversion | Done. |
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. Designed in `hybrid-kit-1-0-step-6.md` (slices S1 to S9d). Kit-core retyped to its view in S9a (built, awaiting merge); kit-ai, agents, mcp and the rest are S9b to S9d. |
-| 7 UI assembly and the CSS split | Designed in `hybrid-kit-1-0-step-7.md` (slices U1 to U8; U7 folds step 6 S5). U5 (the CSS split) built and gated on `kit/s7-u5-css-split`, awaiting merge; its as-built note is the step 7 doc's §11. |
+| 7 UI assembly and the CSS split | Done once U8 merges: U1 to U7 merged, U8 built and gated on `kit/s7-u8-entries` (as built: the step 7 doc's §11). Left to later steps: step 8 narrows the 118 kit-ui entries; the copy count and the single-copy test go live when `packages/kit-ui` exists (Phase B). |
 | 8 Ledger, deprecation rule, the actor rule | Not started. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
@@ -1367,6 +1391,15 @@ slice (kit-ai has a view per context: spend, inference, knowledge, then `AiDatab
 left: `runSpend` in kit-ai's `usage.ts` reads `agent_runs`, a kit-agents table, by raw SQL to
 find a run's descendants; no type or lint sees it. It is an upward dependency to remove before
 the packages are cut (step 8, with the ledger, or sooner).
+
+Step 7 U8 is built on `kit/s7-u8-entries`, awaiting merge (as built: step 7 §11). kit-ui's
+public modules are listed (`KIT_UI_ENTRIES`, 118, grouped), and a fourth baseline, `internal`, is
+empty. The start-up set is pinned by a grouping rule in `vite.config.ts` (the entry and a `vendor`
+chunk, `$initial` modules only): 5 files at start where U7 left 13 and U2 21, the same 303
+modules, 229.0 kB gzip against 235.7 kB; 73 chunks; the same 34 route chunks; the CSS
+byte-identical. `check-ui-bundle` holds ceilings on the files and gzip bytes at start and for
+Home's lazy sections (from `vite.config.ts`), and counts copies of each shared library;
+`ui-single-copy.test.ts` holds resolution to one copy.
 
 Step 7 U3 and U7 are merged. The UI has no boundary line left. With U7 the build is 82 chunks
 and the start loads 13 files: the agents composer left the eager set, so the bundler folded ten
