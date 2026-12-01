@@ -73,7 +73,9 @@ export class NeonClient {
   constructor(
     private readonly apiKey: string,
     private readonly fetchImpl: Fetch = fetch,
-    private readonly debug = false
+    private readonly debug = false,
+    /** `NEON_ORG_ID`: the organisation to work in when the key sees more than one. */
+    private readonly preferredOrgId?: string
   ) {}
 
   async request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -122,21 +124,54 @@ export class NeonClient {
     }
   }
 
-  async findProject(name: string) {
-    const { projects } = await this.request<{ projects: any[] }>(
-      'GET',
-      `/projects?search=${encodeURIComponent(name)}&limit=400`
+  private organisation?: Promise<string | undefined>
+
+  /**
+   * The organisation the project calls are scoped to, resolved once: `NEON_ORG_ID` when set, else
+   * the one organisation `GET /users/me/organizations` lists (an org key's own; a personal key's
+   * only one), else none (a personal account outside any organisation). A personal key whose
+   * account is in an organisation gets 400 "org_id is required" from `GET`/`POST /projects`
+   * without it; several organisations and no `NEON_ORG_ID` is an error, never a guess.
+   */
+  orgId(): Promise<string | undefined> {
+    this.organisation ??= this.resolveOrgId()
+    return this.organisation
+  }
+
+  private async resolveOrgId(): Promise<string | undefined> {
+    if (this.preferredOrgId) return this.preferredOrgId
+    const { organizations = [] } = await this.request<{
+      organizations?: Array<{ id: string; name?: string }>
+    }>('GET', '/users/me/organizations')
+    if (organizations.length <= 1) return organizations[0]?.id
+    const named = organizations.map(o => `${o.name ?? '?'} (${o.id})`).join(', ')
+    throw new ProvisionError(
+      `the Neon key belongs to ${organizations.length} organisations: ${named} — set NEON_ORG_ID in apps/web/.provision.env to the one this app's project belongs to`
     )
+  }
+
+  async findProject(name: string) {
+    const org = await this.orgId()
+    const query = `search=${encodeURIComponent(name)}&limit=400${org ? `&org_id=${encodeURIComponent(org)}` : ''}`
+    const { projects } = await this.request<{ projects: any[] }>('GET', `/projects?${query}`)
     return projects.find(p => p.name === name) as
       | { id: string; name: string; region_id: string; pg_version: number }
       | undefined
   }
 
   async createProject(name: string, regionId: string) {
+    const org = await this.orgId()
     const res = await this.request<{ project: any; branch: any; operations: NeonOperation[] }>(
       'POST',
       '/projects',
-      { project: { name, region_id: regionId, pg_version: NEON_PG_VERSION } }
+      {
+        project: {
+          name,
+          region_id: regionId,
+          pg_version: NEON_PG_VERSION,
+          ...(org ? { org_id: org } : {}),
+        },
+      }
     )
     await this.waitForOperations(res.project.id, res.operations)
     return res.project as { id: string; name: string; region_id: string }
