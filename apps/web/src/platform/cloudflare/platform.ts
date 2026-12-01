@@ -10,15 +10,21 @@ import { type AiBindings, cloudflareAi, cloudflareConverter } from './ai'
 import { cloudflareJobs, type JobsBindings } from './jobs'
 import { cloudflareLocks, cloudflareRateLimiter, type RateLimitBindings } from './rate-limits'
 import { cloudflareRealtime, type HubBindings } from './realtime'
+import { cloudflareBucket, cloudflareStorage, type StorageBindings } from './storage'
 
 /** The bindings this builder reads. Grows a member as each capability moves onto the platform. */
-export type CloudflareBindings = AiBindings & HubBindings & JobsBindings & RateLimitBindings
+export type CloudflareBindings = AiBindings &
+  HubBindings &
+  JobsBindings &
+  RateLimitBindings &
+  StorageBindings
 
-export function cloudflarePlatform(env: CloudflareBindings, _config: AppConfig): Platform {
+export function cloudflarePlatform(env: CloudflareBindings, config: AppConfig): Platform {
   return {
     ...EMPTY_PLATFORM,
     jobs: cloudflareJobs(env),
-    // storage, bucket() ← FILES and named R2 buckets, presigning from config: the storage change.
+    storage: cloudflareStorage(env, config),
+    bucket: (binding, s3Name) => cloudflareBucket(env, config, binding, s3Name),
     realtime: cloudflareRealtime(env),
     // runs ← AGENT_RUN_WORKFLOW, versionId ← CF_VERSION_METADATA: the run-engine change.
     rateLimiter: cloudflareRateLimiter(env),

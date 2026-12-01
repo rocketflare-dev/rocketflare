@@ -31,9 +31,10 @@ import {
   UPLOAD_URL_TTL_SECONDS,
 } from '@rocketflare/shared/uploads'
 import { and, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm'
-import { r2SigningCredentials } from '../../../config'
 import type { Database } from '../../../db/client'
 import { files, type PendingUploadRow, pendingUploads } from '../../../db/schema'
+import { type Platform, StorageObjectExistsError } from '../../../platform/types'
+import { platformOf } from '../../middleware/platform'
 import type { AppContext } from '../../types'
 import {
   ApiError,
@@ -45,13 +46,11 @@ import { hashToken, safeEqual } from '../../utils/core/hash'
 import { newId, randomToken } from '../../utils/core/ids'
 import { withAuthAndDb } from '../../utils/routes/route-helpers'
 import {
-  createR2Storage,
   PURGE_PAGE_SIZE,
   type StorageService,
   sanitizeFilename,
   tenantStoragePrefix,
 } from '../storage'
-import { presignUrl } from './sigv4'
 import { type UploadTarget, uploadTargets } from './targets'
 
 /**
@@ -81,12 +80,20 @@ export function normaliseContentType(value: string | null | undefined): string {
   return (value ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
 }
 
-function bucketOf(c: AppContext, target: Pick<UploadTarget, 'binding'>): R2Bucket {
-  const bucket = (c.env as unknown as Record<string, R2Bucket | undefined>)[target.binding]
-  if (!bucket) {
+/**
+ * The store bound as `binding` (with `s3Name`, one that presigns when the deployment can), or a
+ * 503 when nothing is bound there.
+ */
+function storeOf(
+  platform: Pick<Platform, 'bucket'>,
+  binding: string,
+  s3Name?: string
+): StorageService {
+  const storage = platform.bucket(binding, s3Name)
+  if (!storage) {
     throw new ServiceUnavailableError('File storage is not configured', STORAGE_NOT_CONFIGURED)
   }
-  return bucket
+  return storage
 }
 
 function lookupTarget(id: string): UploadTarget {
@@ -106,11 +113,12 @@ export async function createUpload(
   const body = createUploadRequestSchema.parse(request)
   const { db, tenantId, user, cfg } = withAuthAndDb(c)
   const target = lookupTarget(body.target)
-  const bucket = bucketOf(c, target)
-
-  const credentials = r2SigningCredentials(cfg)
-  const bucketName = target.bucketName(c)
-  const direct = Boolean(credentials && bucketName)
+  const platform = platformOf(c)
+  // Nothing bound is a 503 before the target is asked for its bucket's S3 name.
+  storeOf(platform, target.binding)
+  const storage = storeOf(platform, target.binding, target.bucketName(c))
+  // The store presigns only with the R2 key pair AND the bucket's S3 name; else the Worker's URL.
+  const direct = Boolean(storage.presignPut)
   const maxBytes =
     direct || cfg.APP_ENV === 'development'
       ? target.maxBytes
@@ -148,7 +156,7 @@ export async function createUpload(
   }
   // The failed confirm, the expiry and the prune delete this key: never sign one that holds an
   // object already. (Every key names a fresh upload id, so this is the backstop, not the rule.)
-  if (await bucket.head(prepared.key)) {
+  if (await storage.head(prepared.key)) {
     throw new ApiError(
       409,
       'A file is already stored under this upload key; start a new upload',
@@ -157,20 +165,21 @@ export async function createUpload(
   }
 
   const expiresAt = new Date(Date.now() + UPLOAD_URL_TTL_SECONDS * 1000)
-  const headers = { 'Content-Type': prepared.contentType, 'If-None-Match': '*' }
+  let headers: Record<string, string> = {
+    'Content-Type': prepared.contentType,
+    'If-None-Match': '*',
+  }
   let url: string
   let tokenHash: string | null = null
-  if (credentials && bucketName) {
-    url = await presignUrl({
-      method: 'PUT',
-      origin: `https://${credentials.accountId}.r2.cloudflarestorage.com`,
-      path: `/${bucketName}/${prepared.key}`,
-      region: 'auto',
-      accessKeyId: credentials.accessKeyId,
-      secretAccessKey: credentials.secretAccessKey,
-      expiresIn: UPLOAD_URL_TTL_SECONDS,
-      headers: { ...headers, 'Content-Length': String(body.size) },
+  if (storage.presignPut) {
+    // The row and the answer keep THIS expiry; the store's is the same TTL from a moment later.
+    const signed = await storage.presignPut(prepared.key, {
+      contentType: prepared.contentType,
+      contentLength: body.size,
+      expiresInSeconds: UPLOAD_URL_TTL_SECONDS,
     })
+    url = signed.url
+    headers = signed.headers
   } else {
     const token = randomToken()
     tokenHash = await hashToken(token)
@@ -226,8 +235,7 @@ export async function confirmUpload(
   // Everything that can refuse before the target runs is resolved BEFORE the claim: a target since
   // uninstalled or a bucket since unbound leaves the row unclaimed, for a retry or the prune.
   const target = lookupTarget(pending.target)
-  const bucket = bucketOf(c, { binding: pending.bucket })
-  const storage = createR2Storage(bucket)
+  const storage = storeOf(platformOf(c), pending.bucket)
 
   const [row] = await db
     .update(pendingUploads)
@@ -271,7 +279,7 @@ export async function confirmUpload(
       contentType: row.contentType,
       size: row.sizeBytes,
       state: row.state,
-      bucket,
+      binding: row.bucket,
       storage,
     })
   } catch (err) {
@@ -328,18 +336,21 @@ export async function receiveLocalUpload(c: AppContext, uploadId: string): Promi
   if (c.req.header('If-None-Match') !== '*') {
     throw new ApiError(403, 'The request does not match the signed upload', 'forbidden')
   }
-  const bucket = bucketOf(c, { binding: row.bucket })
+  const storage = storeOf(platformOf(c), row.bucket)
   const bytes = await c.req.arrayBuffer()
   if (bytes.byteLength !== row.sizeBytes) {
     throw new ApiError(400, 'The body is not the declared length', ERROR_CODES.uploadMismatch)
   }
   // ONE conditional write, as `If-None-Match: *` is on R2's own URL: a check-then-write would let
-  // two concurrent PUTs both pass the check. R2 answers `null` when an object is there.
-  const written = await bucket.put(row.key, bytes, {
-    httpMetadata: { contentType: row.contentType },
-    onlyIf: { etagDoesNotMatch: '*' },
-  })
-  if (!written) throw new ApiError(412, 'The object already exists', 'precondition_failed')
+  // two concurrent PUTs both pass the check.
+  try {
+    await storage.put(row.key, bytes, { contentType: row.contentType, ifAbsent: true })
+  } catch (err) {
+    if (err instanceof StorageObjectExistsError) {
+      throw new ApiError(412, 'The object already exists', 'precondition_failed')
+    }
+    throw err
+  }
 }
 
 // ---- nightly prune --------------------------------------------------------------------------------
@@ -404,11 +415,12 @@ export async function prunePendingUploads(
     byBucket.set(bucket, [...(byBucket.get(bucket) ?? []), key])
   }
   for (const [binding, keys] of byBucket) {
+    // The one bucket read left off the platform: a cron task is handed bindings, not a platform,
+    // until the scheduled entry point builds one. Each page is non-empty, as `deleteMany` needs.
     const bucket = (env as unknown as Record<string, R2Bucket | undefined>)[binding]
     if (!bucket) continue
-    const storage: StorageService = createR2Storage(bucket)
     for (let i = 0; i < keys.length; i += PURGE_PAGE_SIZE) {
-      await storage.deleteMany(keys.slice(i, i + PURGE_PAGE_SIZE))
+      await bucket.delete(keys.slice(i, i + PURGE_PAGE_SIZE))
     }
   }
   return { objects: stale.length + unrecorded.length, rows: stale.length + confirmed.length }

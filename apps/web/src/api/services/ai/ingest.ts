@@ -828,7 +828,7 @@ const isStoredOriginal = (file: Blob | StoredOriginal): file is StoredOriginal =
   !(file instanceof Blob) && 'key' in file
 
 export interface IngestFileDeps extends IngestDeps {
-  /** `createR2Storage(env.FILES)` — the route answers 503 `storage_not_configured` without it. */
+  /** `platform.storage` — the route answers 503 `storage_not_configured` without it. */
   storage: StorageService
 }
 

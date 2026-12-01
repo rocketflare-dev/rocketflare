@@ -54,7 +54,7 @@ import { appAgents } from './app-agents'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
 import { modelsOf } from './models'
-import { filesStorage } from './storage'
+import { filesStorage, storageOf } from './storage'
 import type { Database, PluginBindings, PluginConfig, PluginContext } from './types'
 
 export type {
@@ -174,7 +174,7 @@ export function toolCtx(ctx: AgentToolContext): ToolCtx {
     can: ctx.can ?? (() => false),
     ...(ctx.maxDocumentChars !== undefined && { maxDocumentChars: ctx.maxDocumentChars }),
     requesterUrls: ctx.requesterUrls ?? noRequesterUrls(),
-    storage: () => filesStorage(ctx.env as PluginBindings),
+    storage: () => filesStorage(storageOf({ env: ctx.env as PluginBindings, config: ctx.cfg })),
     // The caller's resolved flags when it has them (chat, MCP); otherwise the tenant's, read once.
     features: ctx.features
       ? async () => ctx.features as readonly string[]
@@ -359,7 +359,7 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
     userId: ctx.userId,
     input: ctx.input,
     tools: ctx.tools,
-    storage: () => filesStorage(ctx.env as PluginBindings),
+    storage: () => filesStorage(storageOf({ env: ctx.env as PluginBindings, config: ctx.cfg })),
     emit: tenantEmitter(
       { db: ctx.db, config: ctx.cfg, logger: ctx.logger, env: ctx.env as PluginBindings },
       ctx.tenantId

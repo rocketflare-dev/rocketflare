@@ -39,7 +39,6 @@ import {
   searchDocuments,
   setDocumentVisibility,
 } from '../services/ai/documents'
-import { createR2Storage } from '../services/storage'
 import { paginated } from '../utils/routes/pagination'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
@@ -162,8 +161,8 @@ aiDocumentsRouter.get('/:id/card', async c => {
 /** Owner or `delete Document`; its facts, chunks and uploaded original go with it. */
 aiDocumentsRouter.delete('/:id', async c => {
   const { db, tenantId, auth, defer, logger } = withAuthAndDb(c)
-  // The binding may be absent: the delete still succeeds, and the object is logged as left behind.
-  const storage = c.env.FILES ? createR2Storage(c.env.FILES) : null
+  // The store may be absent: the delete still succeeds, and the object is logged as left behind.
+  const storage = platformOf(c).storage
   await deleteDocument({ db, tenantId, auth, defer, logger, storage }, c.req.param('id'))
   return c.body(null, 204)
 })

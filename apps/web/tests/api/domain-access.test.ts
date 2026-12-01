@@ -73,6 +73,9 @@ import {
   waitOnExecutionContext,
 } from '../mocks/bindings'
 
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
+
 /** "HR": the unit others read from. "Sales": reads A through A's public function. */
 const A = 'access-fixture-a'
 const B = 'access-fixture-b'

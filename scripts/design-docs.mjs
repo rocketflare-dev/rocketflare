@@ -232,7 +232,7 @@ function contrast(root) {
       failures++
       continue
     }
-    const result = checkTheme(theme.tokens)
+    const result = checkTheme(theme.tokens, theme.root)
     failures += result.failures
     if (!result.failures) {
       console.log(`${kind} (${theme.name}): all ${result.pairs.length} pairs pass`)

@@ -37,7 +37,8 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   OTLP export without a configured backend (the local `ai_spans` store still records, D32), email without `RESEND_API_KEY`, realtime nudges without
   `NOTIFICATIONS_HUB`. Check presence, don't crash — **except where silence would lose data**: a
   missing `JOBS_QUEUE` throws `JobsQueueNotConfiguredError` (no inline fallback) and a missing
-  `FILES` is a 503 `storage_not_configured`, a missing `AGENT_RUN_WORKFLOW` is a 503
+  `FILES` is a 503 `storage_not_configured` (`platform.storage` / `platform.bucket(binding)` are
+  `null`; a bucket is read, and an upload presigned, only in `src/platform/cloudflare/storage.ts`), a missing `AGENT_RUN_WORKFLOW` is a 503
   `agent_runs_not_configured` (before any row is written), and a missing `AI` binding is merely the next
   step in both AI chains (`services/ai/resolve.ts`: chat → 503 `ai_not_configured` unless a key or tenant
   row exists; embeddings → `EMBEDDINGS_API_KEY` → 503). With the binding present, Workers AI is the
@@ -194,8 +195,8 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
 - `NotificationsHub` DO (`createNotificationsHub()` in `apps/web/src/platform/cloudflare/notifications-hub.ts`;
   `worker.ts` exports `class NotificationsHub extends createNotificationsHub<AppBindings>() {}` — a
   CLASS, never `export const`, which types the generated binding `any`): one per tenant
-  (`idFromName(tenantId)`), **stateless** (no `ctx.storage` → `[[migrations]]` stays `new_classes`
-  only), hibernation API (`acceptWebSocket` with tags `tenant:<id>`/`user:<id>`, attachment `{
+  (`idFromName(tenantId)`), **stateless** (no `ctx.storage`; its `[[migrations]]` is `new_sqlite_classes`, as Cloudflare
+  no longer creates key-value namespaces), hibernation API (`acceptWebSocket` with tags `tenant:<id>`/`user:<id>`, attachment `{
   userId, sessionId, connectedAt }`), `setWebSocketAutoResponse(ping → pong)` instead of any
   `setInterval`. Publish via RPC — `broadcast(event)`, `broadcastToUser(userId, event)`,
   `broadcastToUsers(userIds, event)` → `{ delivered }`, `connectionCount()` → `{ count }` — never

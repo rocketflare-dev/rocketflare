@@ -69,6 +69,8 @@ export function unreleasedVerdict(
 export function findPluginManifests(root?: string, options?: { maxDepth?: number }): string[]
 
 export function deployable(root?: string): Deployability
+/** One warning per deploy toml without a live `[ai]` binding. */
+export function deployWarnings(root?: string): string[]
 
 /** The five facts `versionOnlyProblems` decides on — see `versionOnly` for how each is read. */
 export interface VersionOnlyFacts {

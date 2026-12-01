@@ -29,6 +29,9 @@ import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
+
 const db = setupTestDatabase()
 
 function stubLogger() {

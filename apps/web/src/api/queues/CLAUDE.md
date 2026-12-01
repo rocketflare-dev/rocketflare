@@ -46,7 +46,8 @@ job.
   tenant first (`docs/CONCEPTS.md` §1)
 - A permanent failure is acked, a transient one thrown: `document.convert` acks
   `ConversionFailedError` (row `failed`) but THROWS on a missing `FILES` binding (the bytes exist
-  and are unreachable); `tenant.purge` ACKS a missing `FILES` (no binding, no objects written)
+  and are unreachable); `tenant.purge` ACKS a missing `FILES` (no binding, no objects written).
+  Both read the store as `ctx.platform.storage` (`null` = no `FILES`), never the binding
 
 ## The kit's jobs
 

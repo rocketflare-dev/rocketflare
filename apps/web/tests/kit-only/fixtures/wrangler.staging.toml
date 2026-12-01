@@ -193,9 +193,11 @@ dead_letter_queue = "rocketflare-jobs-dlq-staging"
 name = "NOTIFICATIONS_HUB"
 class_name = "NotificationsHub"
 
+# SQLite-backed: Cloudflare no longer creates key-value namespaces. An environment that already
+# applied `v1` is untouched: wrangler sends only the migrations after the deployed tag.
 [[migrations]]
 tag = "v1"
-new_classes = ["NotificationsHub"]
+new_sqlite_classes = ["NotificationsHub"]
 
 # File storage (D23): R2 behind `services/storage.ts`. Create: wrangler r2 bucket create rocketflare-files-staging
 [[r2_buckets]]

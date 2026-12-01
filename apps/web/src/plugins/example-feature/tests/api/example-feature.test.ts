@@ -50,13 +50,16 @@ import {
 } from '@testkit/integration'
 import { makeCronCtx, makeJobCtx, makeToolCtx } from '@testkit/unit'
 import { and, eq, inArray } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { listBindableAgents } from '@/plugins/api'
 import { allTables } from '@/plugins/api/peers'
 import { onTenantCreated } from '../../api/hooks'
 import { exampleNotes } from '../../db/schema'
 import { EXAMPLE_NOTE_CREATED_ACTIVITY } from '../../events/note-created'
 import { exampleAgentTools, listExampleNotesTool } from '../../tools/list-example-notes'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 

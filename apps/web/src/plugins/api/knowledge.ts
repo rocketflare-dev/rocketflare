@@ -49,13 +49,13 @@ import {
   PlatformEmbeddingsError,
   prunePlatformText,
 } from '../../api/services/ai/platform-documents'
-import { createR2Storage, type StorageService } from '../../api/services/storage'
 import { ApiError, BadRequestError, ServiceUnavailableError } from '../../api/utils/core/errors'
 import { groups } from '../../db/schema/groups'
 import type { AccessScope } from './access'
 import type { CronCtx, JobCtx } from './jobs'
 import { jobsOf } from './jobs-queue'
 import { modelsOf } from './models'
+import { storageOf } from './storage'
 import type { PluginContext } from './types'
 
 interface IngestCommon {
@@ -149,10 +149,6 @@ async function checkGroups(ctx: PluginContext, input: IngestCommon): Promise<voi
   }
 }
 
-function optionalStorage(ctx: PluginContext): StorageService | null {
-  return ctx.env.FILES ? createR2Storage(ctx.env.FILES) : null
-}
-
 /**
  * Index text. Small texts are indexed before this returns; larger ones return `queued`. No
  * embeddings provider → 503 `ai_not_configured`, checked before anything is written.
@@ -181,7 +177,7 @@ export async function ingestDocument(
       origin: 'integration',
       reviewerUserId: input.reviewerUserId ?? null,
     },
-    { jobs: jobsOf(ctx.env), storage: optionalStorage(ctx) }
+    { jobs: jobsOf(ctx.env), storage: storageOf(ctx) }
   )
   return toResult(result)
 }
@@ -207,7 +203,7 @@ export async function ingestDocumentFile(
       }
     )
   }
-  const storage = optionalStorage(ctx)
+  const storage = storageOf(ctx)
   if (!storage) {
     throw new ServiceUnavailableError('File storage is not configured', 'storage_not_configured')
   }
@@ -249,7 +245,7 @@ export async function deleteIngestedDocument(
   ctx: PluginContext,
   input: { tenantId: string; source: string; externalId: string }
 ): Promise<boolean> {
-  return deleteExternalDocument(ctx.db, input, { storage: optionalStorage(ctx) })
+  return deleteExternalDocument(ctx.db, input, { storage: storageOf(ctx) })
 }
 
 // ---- Platform documents ----------------------------------------------------------------------

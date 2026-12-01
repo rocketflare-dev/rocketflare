@@ -55,7 +55,8 @@ describe('cloudflarePlatform', () => {
     const platform = cloudflarePlatform(env, loadConfig(env))
     expect(platform.realtime).not.toBeNull()
     // `jobs` (`platform-jobs.test.ts`), `rateLimiter` and `locks` (`platform-rate-limits.test.ts`),
-    // `ai` and `converter` (`platform-ai.test.ts`) are filled too.
+    // `storage` and `bucket()` (`platform-storage.test.ts`), `ai` and `converter`
+    // (`platform-ai.test.ts`) are filled too.
     const {
       realtime: _realtime,
       jobs: _jobs,
@@ -63,7 +64,8 @@ describe('cloudflarePlatform', () => {
       locks: _locks,
       ai: _ai,
       converter: _converter,
-      bucket,
+      storage: _storage,
+      bucket: _bucket,
       ...rest
     } = platform
     const {
@@ -73,11 +75,11 @@ describe('cloudflarePlatform', () => {
       locks: _emptyLocks,
       ai: _emptyAi,
       converter: _emptyConverter,
+      storage: _emptyStorage,
       bucket: _emptyBucket,
       ...empty
     } = EMPTY_PLATFORM
     expect(rest).toEqual(empty)
-    expect(bucket('FILES')).toBeNull()
   })
 
   it('has no hub without the binding, and nudging through it is a no-op that never throws', () => {

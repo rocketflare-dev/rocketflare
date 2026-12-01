@@ -30,7 +30,8 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
   repo and DaisyUI emits a component per stray class-like word. Never `@source` node_modules without
   measuring. Safelist (`@source inline(...)`) only prop-built classes, never data or a dependency
 - Heroicons only (`components/icons` marks use `currentColor`); `<details>/<summary>` dropdowns;
-  `<dialog>` `Modal` capped at `max-h-[85vh]` — the BODY scrolls, title and actions stay. No new
+  `<dialog>` `Modal` capped at `max-h-[85vh]` — the BODY scrolls, title and actions stay; a child's
+  `autoFocus` gets focus when it opens (React sets no attribute, so `showModal()` alone would not). No new
   UI library without a stated reason in the PR
 
 ## Visual quality

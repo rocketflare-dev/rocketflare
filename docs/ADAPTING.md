@@ -489,6 +489,6 @@ required: an `apps/web/src/server.ts` using `@hono/node-server` + `serve-static`
 `apps/web/dist/ui`, a WebSocket
 server replacing the Durable Object behind the `Broadcaster` seam in
 `apps/web/src/api/services/realtime.ts`, pg-boss or similar behind the `JobsQueue` interface in
-`services/jobs.ts` (and a Workflow substitute), a filesystem or S3 `StorageService` in
-`services/storage.ts`, and a multi-stage Dockerfile running `db:migrate` then the server. Every seam
+`services/jobs.ts` (and a Workflow substitute), a filesystem or S3 `StorageService` beside
+`platform/cloudflare/storage.ts` (returned as `platform.storage` / `bucket()`), and a multi-stage Dockerfile running `db:migrate` then the server. Every seam
 named there already exists for that reason.

@@ -1,15 +1,16 @@
 /**
- * Storage seam: key building and filename sanitising are pure; `createR2Storage` is exercised
- * over the in-memory R2 bucket the whole api suite uses, so the adapter and the mock agree.
+ * Storage seam: key building and filename sanitising are pure; the R2 adapter (`createR2Storage`,
+ * `platform/cloudflare/storage.ts`) is exercised over the in-memory R2 bucket the whole api suite
+ * uses, so the adapter and the mock agree.
  */
 import { describe, expect, it } from 'vitest'
 import {
   buildStorageKey,
-  createR2Storage,
   MAX_FILENAME_LENGTH,
   sanitizeFilename,
   tenantStoragePrefix,
 } from '@/api/services/storage'
+import { createR2Storage } from '@/platform/cloudflare/storage'
 import { MemoryR2Bucket } from '../mocks/bindings'
 
 const TENANT = '11111111-1111-4111-8111-111111111111'

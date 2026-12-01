@@ -33,6 +33,9 @@ import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { createTestEnv } from '../mocks/bindings'
 
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
+
 /**
  * A fixture SSO policy (`ServerPlugin.ssoPolicy`): plugin `acme` claims `@acme-sso.test` and
  * routes it to its `sso` method. Every other address is unclaimed, so the rest of the file runs

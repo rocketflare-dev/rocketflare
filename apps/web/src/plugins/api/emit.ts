@@ -130,7 +130,7 @@ export function eventCtx(ctx: EventContext): EventCtx {
     },
     emit: tenantEmitter(base, tenantId),
     features: () => tenantFeatures(ctx.db, ctx.config, tenantId),
-    storage: () => filesStorage(ctx.env),
+    storage: () => filesStorage(ctx.platform.storage),
     durableObject: (namespace, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),
     startAgentRun: input => start({ ...input, tenantId }),

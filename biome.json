@@ -26,7 +26,8 @@
       },
       "complexity": {
         "noForEach": "warn",
-        "noStaticOnlyClass": "warn"
+        "noStaticOnlyClass": "warn",
+        "useMathMinMax": "off"
       },
       "suspicious": {
         "noExplicitAny": "warn",

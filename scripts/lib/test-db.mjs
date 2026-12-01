@@ -90,6 +90,7 @@ export function rewriteDatabaseUrl(url, base, name) {
 /**
  * Point `env`'s test URLs at this checkout's database, in place. Returns the database chosen, or
  * null when nothing was rewritten (a remote target, no `.env.test`, a URL naming another database).
+ * A local or remote URL naming another database also sets `TEST_DATABASE_GIVEN` to its name.
  * @param {Record<string, string | undefined>} env
  * @param {{ root?: string, envTestText?: string }} [options]
  */
@@ -113,7 +114,13 @@ export function applyCheckoutDatabase(env, options = {}) {
   // Idempotent: a URL already naming this checkout's database (a child process of a run that
   // rewrote it) counts as chosen.
   const url = rewriteDatabaseUrl(env.DATABASE_URL, base, name)
-  if (databaseOf(url) !== name) return null
+  if (databaseOf(url) !== name) {
+    // Supplied from outside (another database, another host): said so, for the test that checks
+    // the choice (`tests/api/test-database.test.ts`), which has nothing to check then.
+    if (env.DATABASE_URL) env.TEST_DATABASE_GIVEN = databaseOf(env.DATABASE_URL) ?? 'unreadable'
+    return null
+  }
+  delete env.TEST_DATABASE_GIVEN
   env.DATABASE_URL = url
   if (env.APP_DATABASE_URL) {
     env.APP_DATABASE_URL = rewriteDatabaseUrl(env.APP_DATABASE_URL, base, name)

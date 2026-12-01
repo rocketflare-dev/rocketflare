@@ -17,8 +17,10 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
   `JobsQueueNotConfiguredError`). A service that **nudges** takes `realtime?: Realtime` trailing
   (`updateTenant(db, tenantId, patch, realtime?)`, `notify(db, input, realtime?)`) or inside its
   `input` (`changeMemberRole`, `removeMember`, `acceptInvitation`)
-- Storage routes build the seam themselves: `createR2Storage(c.env.FILES)` → `StorageService`, 503
-  `storage_not_configured` without the binding
+- Storage routes pass the seam in: `platformOf(c).storage` → `StorageService | null`, 503
+  `storage_not_configured` without the binding; an upload resolves its target's bucket with
+  `platform.bucket(binding, s3Name)` and signs through the store's `presignPut` — never a bucket
+  binding, `createR2Storage` or `presignUrl` here (those are `platform/cloudflare/storage.ts`)
 - The only paths to a binding: `jobs.ts` (`enqueueJob`) → the platform's queue (`platform.jobs`,
   never the binding), `realtime.ts` (`nudge*`) →
   the platform's hub (`platform.realtime`, never the binding), `ai/resolve.ts` → `ai_configs` / `agent_models` / `AI`, `agents/runs.ts` →

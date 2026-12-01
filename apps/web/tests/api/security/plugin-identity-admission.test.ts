@@ -4,7 +4,7 @@
  * organisation; it never gets a platform role and never holds an address it has not proved.
  */
 import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { admitUser } from '@/api/services/auth'
 import { createRouter } from '@/api/utils/routes/router'
 import { loadConfig } from '@/config'
@@ -14,6 +14,9 @@ import { createTestTenant, createTestUser, uniqueId } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { request } from '../../helpers/request'
 import { createTestEnv } from '../../mocks/bindings'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 const PLUGIN = 'acme-sso'

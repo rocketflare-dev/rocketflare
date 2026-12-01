@@ -4,7 +4,8 @@
  *
  *   node scripts/release-check.mjs --tag <X.Y.Z>      the hard stop, run by deploy.yml at the tag
  *   node scripts/release-check.mjs --unreleased       the PR gate, run by ci.yml
- *   node scripts/release-check.mjs --deployable       "is there anything here to deploy?" (deploy.yml)
+ *   node scripts/release-check.mjs --deployable       "is there anything here to deploy?" (deploy.yml);
+ *                                                     also warns when a deploy toml has no live [ai]
  *   node scripts/release-check.mjs --version-only <parent>   is HEAD only a root-version bump over it?
  *   node scripts/release-check.mjs --gated <sha>      "has CI already passed this?" (deploy.yml `gated`)
  *
@@ -27,6 +28,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { aiBindingWarnings } from './lib/bootstrap-lib.mjs'
 import { MANIFEST_FILE } from './lib/manifest.mjs'
 import { PLUGIN_MANIFEST_FILE } from './lib/plugin-lib.mjs'
 import {
@@ -375,16 +377,23 @@ function checkPluginTag(root, tag, manifests, problems) {
   }
 }
 
-/** The I/O half of `isDeployable`: read the manifest and both tomls, then ask the pure function. */
-export function deployable(root = SCRIPT_ROOT) {
-  const manifestPath = path.join(root, MANIFEST_FILE)
-  const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null
-  const tomls = Object.fromEntries(
+const deployTomls = root =>
+  Object.fromEntries(
     ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
       .filter(f => existsSync(path.join(root, f)))
       .map(f => [f, read(root, f)])
   )
-  return isDeployable(manifest, tomls)
+
+/** The I/O half of `isDeployable`: read the manifest and both tomls, then ask the pure function. */
+export function deployable(root = SCRIPT_ROOT) {
+  const manifestPath = path.join(root, MANIFEST_FILE)
+  const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null
+  return isDeployable(manifest, deployTomls(root))
+}
+
+/** The deploy tomls without a live `[ai]` binding, one warning each (`aiBindingWarnings`). */
+export function deployWarnings(root = SCRIPT_ROOT) {
+  return aiBindingWarnings(deployTomls(root))
 }
 
 /**
@@ -721,6 +730,8 @@ function main(argv) {
     }
     out(ok ? `deployable=true — ${reason}` : `::notice::Deploy skipped: ${reason}.`)
     if (!ok) out('deployable=false')
+    // A warning, never a failure: the deploy goes ahead, and the run page shows what it lacks.
+    for (const w of deployWarnings(root)) out(`::warning::${w}`)
     return 0
   }
   if (mode === 'version-only') {
