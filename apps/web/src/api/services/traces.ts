@@ -21,16 +21,17 @@ import {
 } from '@rocketflare/shared/ai/traces'
 import { paginationMeta } from '@rocketflare/shared/pagination'
 import { and, asc, eq, type SQL, sql } from 'drizzle-orm'
-import { type Database, rows } from '../../db/client'
+import { rows } from '../../db/client'
 import { agentRuns } from '../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../db/schema/pkg/agents-database'
 import { messages } from '../../db/schema/pkg/ai'
 import { aiSpans } from '../../db/schema/pkg/core'
-import type { AppConfig } from '../../kit-config/registry'
 import { isTraceId, traceIdForRun } from '../observability/trace-ids'
 import { traceUrlFor } from '../observability/tracing'
 import type { AuthContext } from '../types'
 import { assertCan } from '../utils/core/ability'
 import { NotFoundError } from '../utils/core/errors'
+import type { AgentsConfig } from './agents/config'
 
 interface TraceAggregateRow extends Record<string, unknown> {
   trace_id: string
@@ -52,7 +53,7 @@ interface TraceAggregateRow extends Record<string, unknown> {
 
 const asDate = (value: string | Date) => (value instanceof Date ? value : new Date(value))
 
-function toSummary(cfg: AppConfig, row: TraceAggregateRow): TraceSummary {
+function toSummary(cfg: AgentsConfig, row: TraceAggregateRow): TraceSummary {
   const startedAt = asDate(row.started_at)
   const endedAt = asDate(row.ended_at)
   const errorCount = Number(row.error_count)
@@ -121,8 +122,8 @@ function aggregateQuery(
 }
 
 export async function listTraces(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   tenantId: string,
   query: TraceListQuery
 ): Promise<TraceListResponse> {
@@ -157,7 +158,11 @@ export async function listTraces(
  * trace id) or an assistant message (the turn that wrote it). Both lookups carry the tenant, so
  * another tenant's run id is exactly as unknown as a made-up one.
  */
-export async function resolveTraceId(db: Database, tenantId: string, id: string): Promise<string> {
+export async function resolveTraceId(
+  db: AgentsDatabase,
+  tenantId: string,
+  id: string
+): Promise<string> {
   if (isTraceId(id)) return id
   const [run] = await db
     .select({ id: agentRuns.id, traceId: agentRuns.traceId })
@@ -175,8 +180,8 @@ export async function resolveTraceId(db: Database, tenantId: string, id: string)
 }
 
 export async function getTrace(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   tenantId: string,
   id: string
 ): Promise<TraceDetail> {
@@ -216,8 +221,8 @@ export async function getTrace(
 
 /** Who reads, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface TraceReader {
-  db: Database
-  cfg: AppConfig
+  db: AgentsDatabase
+  cfg: AgentsConfig
   tenantId: string
   auth: Pick<AuthContext, 'ability'>
 }
