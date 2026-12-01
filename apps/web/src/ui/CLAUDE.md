@@ -35,7 +35,8 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   `['knowledge-review-count']`, nudged to the affected reviewers only.
 - `components/agents/` — the agent blocks pages compose (`RunTimeline` and its model, the
   action panel and interrupts, `SchemaForm` / `JsonForm` / `FieldSet`, `RunsTable`,
-  `RunStatusBadge`, `RunInputSummary`); lazy pages only (the timeline renders `Markdown`).
+  `RunStatusBadge`, `RunInputSummary`, `RunAgentModal` and `createFormFor` — the caller passes the
+  app's `formFor` from `pages/agents/forms`); lazy pages only (the timeline renders `Markdown`).
   `components/documents/` — Knowledge's add forms (`IngestTextForm`, `UploadDocumentForm`).
 - `components/` — the shell: `Layout` (slots `headerStart` = `OrgSwitcher`, `headerCenter` =
   the `center` plugin header items, `headerEnd` = the `end` plugin header items +

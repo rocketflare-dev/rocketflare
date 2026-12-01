@@ -15,6 +15,7 @@ import type { AgentInfo } from '@rocketflare/shared/ai/agents'
 import type { HomeAgentLine, HomeRun } from '@rocketflare/shared/home'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { RunAgentModal } from '@/ui/components/agents/RunAgentModal'
 import { RunStatusBadge } from '@/ui/components/agents/RunStatusBadge'
 import {
   Avatar,
@@ -41,7 +42,7 @@ import {
   runSummary,
   statusOf,
 } from '@/ui/lib/home-runs'
-import { RunAgentModal } from './RunAgentModal'
+import { formFor } from './forms'
 
 /**
  * Bottom of the stack first. Success is a calm neutral (the muted text grey), never a brand step:
@@ -324,6 +325,7 @@ function StartFirstRun() {
       </div>
       <RunAgentModal
         agent={running}
+        formFor={formFor}
         onClose={() => setRunning(null)}
         onStarted={run => {
           setRunning(null)
