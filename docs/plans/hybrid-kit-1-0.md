@@ -674,6 +674,59 @@ Accepted costs:
 - Tooling can no longer be patched in place by a copy. That needs a fast kit patch-release path,
   or `kit:patch` on `kit-tools`.
 
+### Issue #290: every item, and where it is answered
+
+#290 is the running field report from seven upgraded copies. Each of its items is listed here
+once, so none is lost between "the design removes it" and "someone still has to do it".
+
+**Removed by the design.** Nothing more to build than this plan already holds; each becomes an
+acceptance check on the new upgrader (§19).
+
+| #290 item | Why it cannot recur |
+|---|---|
+| A rejected hunk leaves a file half patched | No hunks: a file is swapped whole or left alone. |
+| A merge duplicates content (`LogoMark`, CONCEPTS sections, font imports in `main.tsx`); the README block returns | No three-way merge. |
+| `--decide tool-egress` exists only after the target upgrader is applied; the old upgrader writes files under a deleted plugin | `kit-tools` is swapped to the target first. |
+| The drift checker fails on an older Biome, or on its fallback config | No drift check after the replant. `/rf-replant` runs it once, from the 1.0 tree, with the kit's Biome. |
+| `--continue` writes absent surfaces into `.rocketflare.json` | Surfaces are gone: what an app has is what `host.ts` lists. |
+| A kept test loses fixtures the delete took; the report lists only some deletes | Tests and fixtures live in the package or beside the example. The upgrader deletes nothing the app owns. |
+| `theme-init.js` is never ported but the ported `index.html` loads it | Both are shell files, shipped together as examples. |
+| The merge treats look as code | `theme.css` is the app's and is never touched; `kit-ui/styles.css` holds no look (§8.7). |
+| A plugin upgrade reverts a core edit, drops the app's edit to a plugin file, or rejects on the manifest header | The engine is swapped whole; screens are the app's; install state (`uses`) lives in `.rocketflare.json`, not in the plugin's manifest (§15). |
+| No path for a public route outside `/api/hooks/<id>` | `api/index.ts` is the app's: it mounts what it likes. |
+| The new home page arrives unannounced | The home page is an example; a changed example is reported, never applied. |
+| `--decide tool-egress` misses tools | Nothing to decide: `egress` is required by the type. |
+
+**Answered only if a step does the work.** Each is now a requirement on the step named.
+
+| #290 item | Requirement | Step |
+|---|---|---|
+| Import order: a core file importing a plugin entry before the barrel leaves it `undefined` | No package module reads the units list at import. Units arrive as `host.units`, a value. A unit that is `undefined` in the list fails at startup with its position named. | 5, S9a |
+| A unit cron must be per-tenant or `allTenants`; app plugins find out from a failing test, and the scheduler refuses the task everywhere | The cron type makes the choice required, so it fails to compile. The scheduler skips the task for a tenant that turned the unit off; it does not refuse it for all. | 5, S9a |
+| The `definePublic` rule is checked only at the next plugin upgrade | The unit boundary check runs in every gate (§12, "always"). | 5, S12 |
+| An agent that builds its own tool loop without the journal is never admitted, so trifecta and autonomy checks never run | The loop moves into `kit-ai` sealed. Admission is not optional: a loop cannot be built without it. A security requirement, with a test. | 5, S11 |
+| A connection leaks when deferred work outlives the request (postgres.js 3.x); `scheduled` and `email` close directly | `host.database` closes a handle only after every deferred promise of that context has settled, at all three entry points. | 5, S8 |
+| Kit tests assume `TENANCY_MODE=multi` | A test that runs in an app (conformance, composition smoke, example tests) states the modes it needs; none reads the app's `.env.test` for them. A kit-only check runs those tests under `single`. | 12 tests; S15 |
+| Kit tests encode the kit's permission model | Package tests never run in an app. Conformance tests take actors and roles from the app's own role matrix through the testkit. Example tests are the app's. | 12 tests; S15 |
+| `test-database.test.ts` fails when `DATABASE_URL` is supplied from outside | A kit-only test, or it says why. | S15 |
+| New prompts, flags and job types break an app's hand-written lists | The upgrade report lists every registry key added or removed, per kind. | Phase B, upgrader |
+| Kit components depend on `--rail-*`, `--flare` and bubble tokens no note names; `--add-missing-tokens` invents values, overrides a name the app already uses, and repeats a series colour | `kit-ui` declares the tokens it reads in one typed list, each with a fallback built from older tokens, so a missing one degrades and never breaks. The check reports a missing token and writes nothing over a name the app declares. Series must be distinct. | 7 |
+| Contrast checks cannot read a palette of `var()` aliases | The resolver follows aliases, per theme. Fixed now (below). | 7 |
+| Date formats and relative times break tests that hard-code them; `--error-on-warnings` fails an app's own code at the release that adds it | The report has a class for "changes what your tests may assert". Lint settings are the app's and are never swapped; sealed packages are not linted (§16). | Phase B, upgrader |
+| The domain backfill misses agent keys with no `<plugin>.` prefix | `/rf-replant` checks `SELECT DISTINCT agent_key` against the registry before `db:generate` and writes the per-unit UPDATE as a supplement. | Replant |
+
+**Fixed now, on the integration branch**, as separate commits so each can also go to the 0.51
+line. None waits for the packages.
+
+- The `NotificationsHub` migration becomes `new_sqlite_classes`: Cloudflare refuses a new
+  key-value namespace (errors 10099, 10097), so no copy can make a first deploy today.
+- `provision` accepts a Neon organisation API key.
+- `Modal` no longer takes focus from a child's `autoFocus`.
+- The contrast test and `design:docs --contrast` resolve `var()` aliases.
+- `useMathMinMax` is off: its fix turns a string comparison into `NaN`.
+- Preflight and the release check warn when a deploy toml has no `[ai]` binding.
+- Kit tests of multi-tenant behaviour pin `multi` themselves.
+
 ## 17. Decisions taken, and what was rejected
 
 | # | Question | Decision | Rejected, and why |
@@ -961,7 +1014,7 @@ each merge. No per-slice pull requests.
 
 **The two measures.** `pnpm kit:boundaries` holds two baselines that may only shrink: imports that
 cross a future package boundary (645 when first measured, 374 now) and reads of a binding off an
-env object in kit code (53 when first measured, 37 now).
+env object in kit code (53 when first measured, 34 now).
 
 ### Done on the integration branch
 
@@ -971,7 +1024,7 @@ env object in kit code (53 when first measured, 37 now).
 | 2 | The boundary lint, twelve packages, the binding-read ratchet. |
 | 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
 | 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
-| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S10 (agents registry split). |
+| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S5 (rate limits and locks), S10 (agents registry split). |
 | 10 | The Launch contract removed. |
 | Fixes found on the way | Domain UI Tailwind and hot reload (#295, on `main`); the db-roles deadlock; the suspended-tenant session wedge; logout of a blocked user; base test time limits raised to 20 s. |
 
@@ -979,7 +1032,7 @@ env object in kit code (53 when first measured, 37 now).
 
 | Slice | Local branch |
 |---|---|
-| S5, rate limits and locks | `kit/s5-platform-rate-limits` |
+| Fixes from #290 (§16) | `kit/fixes-290` |
 
 ### Next, in order
 
@@ -996,6 +1049,7 @@ env object in kit code (53 when first measured, 37 now).
 
 ### Working rules learned
 
+- Every slice named in the #290 table (§16) carries that row as an acceptance check.
 - A platform slice must do a real local run under plain Node (`pnpm seed`) and under wrangler dev:
   vitest aliases `cloudflare:workers`, so an import mistake passes every test.
 - A refactor of access-control code proves its new tests with mutations and reports the table.
@@ -1009,7 +1063,8 @@ env object in kit code (53 when first measured, 37 now).
   which run only in CI. Pushing it with one draft pull request would run them; not yet agreed.
 - No plugin from either plugin repository has been installed and compiled against the branch.
 - Gaps recorded and left: the domain-grant audit writer is passed in by the route (goes with S9);
-  the rate limit on `POST /api/ai/config/test` is route middleware (S5 may close it); a support
+  the public-site kill switch still reads `RATE_LIMIT_KV` directly (goes with S12); `.claude/rules/testing.md`
+  is 96 characters under the agent-docs size cap, so the next addition must trim it; a support
   admin can enter a suspended tenant; a plain member cannot leave an organisation; an admin can
   revoke but not resend a pending owner invitation; revoking a revoked key re-stamps it.
 
