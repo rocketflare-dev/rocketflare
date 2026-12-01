@@ -10,7 +10,9 @@ import { defineDomainUi } from '@/plugins/api/ui-wiring'
 import { kitUi } from '@/ui/kit'
 import { KIT_NAV, SETTINGS_GUARD } from '@/ui/lib/kit-nav'
 import { createKitUi, type KitUiUnit } from '@/ui/lib/kit-ui'
+import type { UnitQueryKeys } from '@/ui/lib/query-key-merge'
 import { type KitQueryKeys, queryKeys } from '@/ui/lib/query-keys'
+import { type AppUiUnit, uiUnits } from '@/units/ui'
 
 const assembly = {
   nav: [{ items: [KIT_NAV.home] }],
@@ -50,6 +52,13 @@ describe('the merged query keys, typed', () => {
     expectTypeOf(kitUi.queryKeys.members.list).returns.toEqualTypeOf<
       readonly ['members', 'list', object]
     >()
+  })
+
+  it('carries every installed unit’s family type in the app’s merge', () => {
+    // Each installed unit's declared families, as the units list types them (unknown when none).
+    type Installed = UnitQueryKeys<readonly AppUiUnit[]>
+    expectTypeOf(uiUnits).toEqualTypeOf<readonly AppUiUnit[]>()
+    expectTypeOf<typeof kitUi.queryKeys extends Installed ? true : false>().toEqualTypeOf<true>()
   })
 
   it('keeps a unit’s family exactly as the unit declared it, a plugin’s and a domain’s', () => {
