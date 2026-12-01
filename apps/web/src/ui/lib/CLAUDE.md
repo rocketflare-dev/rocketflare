@@ -8,8 +8,12 @@ The rules every UI edit follows (cache-only server data, realtime roots, SSE via
   for a direct upload (presign → `PUT` to storage, `credentials: 'omit'` → confirm), and the DEPRECATED `api.postForm(url, formData)` (also
   `api.upload(url, formData)`, an overload) for a plugin's own `uploadPaths` route — `request()`
   drops the JSON `Content-Type` for a `FormData` body. `queryClient.ts` routes `QueryCache` and `MutationCache` 401s into it.
-- `query-keys.ts` — `queryKeys` = `CORE_QUERY_KEYS` spread with every plugin's families, plus
-  `cleanFilters` / `toSearchParams`. The family roots are what `REALTIME_INVALIDATIONS` names;
+- `query-keys.ts` — `queryKeys`, the kit's families only (a plain frozen object), plus
+  `cleanFilters` / `toSearchParams`. `query-key-merge.ts` — `mergeQueryKeys`, which `createKitUi`
+  calls once: the kit's, the app's own (`createKitUi({ queryKeys })`, unprefixed roots allowed, a
+  kit root a compile error) and every unit's, any root declared twice refused
+  (`QueryKeyRootCollisionError`, naming both); typed with `DeclaredBy`, so `kitUi.queryKeys` carries
+  each family's own type and an undeclared root does not compile. The family roots are what `REALTIME_INVALIDATIONS` names;
   `agentRuns.all` is `['agent-run']` because that is the nudge's `entity`.
 - `websocketClient.ts` — singleton outside React: `/ws?tenantId=` (same origin; Vite proxies it in
   dev), backoff `min(1 s · 2^attempt, 30 s)` jittered in `[base/2, base]`; a close 1001/1012 or a
@@ -35,7 +39,8 @@ The rules every UI edit follows (cache-only server data, realtime roots, SSE via
   `hooks/useRunStream.ts`, not here (`pages/agents/CLAUDE.md`).
 - `navigation.ts` — `NavigationBridge`, `navigateTo`, `hardNavigate` (full-page: OAuth,
   dev-login, logout), `loginUrl`, `safeReturnUrl`.
-- `kit-ui.tsx` — `createKitUi` (gates each unit's doors by its `{ domain }`, composes the nav),
+- `kit-ui.tsx` — `createKitUi` (gates each unit's doors by its `{ domain }`, composes the nav,
+  merges the query families into `queryKeys`),
   `KitUiProvider`, `useKitUi` (throws `KitUiMissingError` with no provider), `useBrand` (neutral
   fallback), `useContracts` (the app's agent, flag and realtime contracts, `UiContracts`; throws
   the same error with no provider). `kit-nav.ts` — `KIT_NAV` and the guard consts the kit's

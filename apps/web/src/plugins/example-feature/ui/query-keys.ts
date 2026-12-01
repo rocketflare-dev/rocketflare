@@ -1,7 +1,7 @@
 /**
  * The plugin's TanStack query families, declared once here and handed to the host twice: to
- * `UiPlugin.queryKeys`, which merges them into the app-wide `queryKeys` so anything may reach them,
- * and to this plugin's own hooks, which read them directly.
+ * `UiPlugin.queryKeys`, which the app's UI assembly merges into `kitUi.queryKeys` (refusing a root
+ * another source already declares), and to this plugin's own hooks, which read them directly.
  *
  * Reading them directly rather than through the merged object is deliberate: a plugin must work the
  * same whether it is the only one installed or the fifth, and a hyphenated root

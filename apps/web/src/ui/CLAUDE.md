@@ -19,9 +19,10 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
 ## Shell
 
 - `kit.ts` — the app's UI assembly (`kitUi = createKitUi({ units, nav, quickLinks, settings,
-  contracts })`), read through `useKitUi()`, its contracts through `useContracts()`; `nav.ts` —
-  the app's side nav, groups of `KIT_NAV` items by id. A copy edits its nav there, never in
-  `SideNav` (`docs/CONCEPTS.md` §7).
+  contracts })`, plus `queryKeys` for the app's own query families beside the kit's), read through
+  `useKitUi()`, its contracts through `useContracts()`; `kitUi.queryKeys` is every family merged, a
+  root declared twice refused at start; `nav.ts` — the app's side nav, groups of `KIT_NAV` items by
+  id. A copy edits its nav there, never in `SideNav` (`docs/CONCEPTS.md` §7).
 - `App.tsx` — providers `KitUiProvider` → `ErrorBoundary` → `QueryClientProvider` → `AuthProvider` →
   `AbilityProvider` → `WebSocketProvider` → `BrowserRouter`; dev-only `ReactQueryDevtools` in a
   `Suspense`. Route table in three tiers: public (`/login`, `/magic-link/sent`,

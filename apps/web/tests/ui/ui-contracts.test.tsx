@@ -201,7 +201,7 @@ const runRow = (agentKey: string) => ({
 describe('the agents list and a run, parsed with the app’s agent keys', () => {
   it('parses every agent the app’s units declare, the fixture plugin’s included', async () => {
     const declared = contracts.units.flatMap(unit =>
-      (unit.agentKeys ?? []).map(key => agent(key, unit.id))
+      ('agentKeys' in unit ? unit.agentKeys : []).map((key: string) => agent(key, unit.id))
     )
     expect(declared.map(a => a.key)).toContain('pin.agent')
     stubFetch({ '/api/agents': { items: declared } })
