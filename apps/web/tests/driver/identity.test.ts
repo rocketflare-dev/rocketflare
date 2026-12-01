@@ -58,6 +58,7 @@ async function signIn(db: DatabaseHandle['db'], input: PluginSignInInput) {
     c.set('config', config)
     c.set('logger', new PinoLogger(logger))
     c.set('units', testHost.units)
+    c.set('contracts', testHost.contracts)
     return identityFor(c, PLUGIN).signIn(input)
   })
   return app.request('/sign-in', {}, workerEnv)
