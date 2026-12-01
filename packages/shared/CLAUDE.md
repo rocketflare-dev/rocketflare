@@ -54,6 +54,14 @@ keys and the `access.changed` realtime roots. They are built in two halves.
   schema they destructured), so `JobType` here and `JobType` in `kit/jobs.ts` are one type.
   `ai/agent-timeline.ts` and the two barrels only re-export; they are app-side for that reason, and
   `shared-imports.test.ts` checks that nothing else in `src/` reaches the unit lists.
+- **So the composers are the app's files, not the kit's.** The five, `ai/agent-timeline.ts` and the
+  two barrels hold no logic of their own: every builder, generic schema and registered type is in
+  `kit/<module>`, and the composers only publish the app's contracts object under the names they
+  always had. They sit with `units.ts`, `app.ts`, `contracts.ts` and `ai/example-agents.ts` on the
+  app side; every other file in `src/` outside a unit's tree is the kit's and imports none of
+  them, type-only included. Published plugins still import them at the same paths; new plugin
+  code takes a type from `@rocketflare/shared/plugins/api` or `kit/<module>` and a value from its
+  context (`ctx.contracts`).
 - **One contracts object.** `kit/contracts.ts` has `buildKitContracts(units)` →
   `{ units, jobs, agents, features, realtime }` (the four builders' outputs, one object),
   `KitContractsFrom<U>`, the registered `KitContracts`, and `KitContractsSlice<K>` (the members a
@@ -266,8 +274,9 @@ unit's `visibilityResources` (documents: `api/services/ai/document-visibility.ts
   `access.changed` roots), so a plugin module importing one back closes a cycle through
   `plugins/index.ts` — and two zod modules in a cycle crash at module evaluation, not at compile
   time. **A whole-declaration `import type { X } from` is fine**: it is erased before anything
-  evaluates, and it is how `SharedPlugin.features` is typed against the one `FeatureDefinition`
-  rather than a restatement that drifts. **`import { type X } from` is not** — eliding every
+  evaluates. A plugin's contract module needs neither: `plugins/api.ts` (published as
+  `@rocketflare/shared/plugins/api`) re-exports the one `FeatureDefinition`, `SharedPlugin` and the
+  pagination helpers, and reaches no app-side file. **`import { type X } from` is not** — eliding every
   specifier leaves an empty import clause, and whether that survives as a bare side-effect import is
   the bundler's decision rather than ours. `apps/web/tests/config/shared-imports.test.ts` checks all
   three spellings

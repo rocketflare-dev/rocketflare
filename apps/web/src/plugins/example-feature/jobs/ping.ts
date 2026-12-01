@@ -16,7 +16,7 @@
  * `tenantId`. A job's tenant comes from its PAYLOAD, which is exactly the mistake the missing field
  * prevents.
  */
-import type { JobOf } from '@rocketflare/shared/jobs'
+import type { JobOf } from '@rocketflare/shared/plugins/api'
 import { EXAMPLE_PING_JOB } from '@rocketflare/shared/plugins/example-feature/index'
 import type { JobCtx, JobHandler } from '@/plugins/api'
 import { jobCtx } from '@/plugins/api'
