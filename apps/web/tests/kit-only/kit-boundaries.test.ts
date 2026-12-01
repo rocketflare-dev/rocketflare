@@ -155,11 +155,11 @@ describe('the app’s contracts reach a kit package only as a value handed in', 
     expect(offenders(g => g === 'kit-cli', APP_SIDE)).toEqual([])
   })
 
-  it('no server-side kit file imports a composer or the contracts object', () => {
-    // `kit.contracts` rides on the request, the job, task, agent and plugin contexts. kit-ui is
-    // left to the UI's slice; kit-contracts holds the composers until they move to the shell.
-    const server = (g: string) => g.startsWith('kit-') && g !== 'kit-ui' && g !== 'kit-contracts'
-    expect(offenders(server, COMPOSED)).toEqual([])
+  it('no kit file but the UI’s imports a composer or the contracts object', () => {
+    // `kit.contracts` rides on the request, the job, task, agent, plugin and command contexts.
+    // kit-ui is left to the UI's slice; kit-contracts holds the composers until they move.
+    const kit = (g: string) => g.startsWith('kit-') && g !== 'kit-ui' && g !== 'kit-contracts'
+    expect(offenders(kit, COMPOSED)).toEqual([])
   })
 })
 
