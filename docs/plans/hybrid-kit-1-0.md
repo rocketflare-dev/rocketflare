@@ -1146,7 +1146,7 @@ env object in kit code (53 when first measured, 11 now).
 |---|---|
 | Spikes | Both passed (§18). |
 | 2 | The boundary lint, twelve packages, the binding-read ratchet. |
-| 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
+| 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests, AI usage, traces, evals, feedback, prompts, agent models, budget overrides, knowledge facts, MCP settings and connections, chat conversations (the stream itself stays in the route: it is transport, shared with the AG-UI endpoint). Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
 | 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
 | 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S9a (kit units; job, cron and email dispatch over `host.units`), S9b (grants, features, home and upload targets over `host.units`), S9c (hooks and event subscribers over `host.units`), S10 (agents registry split), S11 (tools, the tool loop and the budget engine under AI; admission required by the loop), S12 in part (plugin contexts carry the platform; the plugin API barrel is a shell file; slot types moved down; the kill switch and the email type are left), S13 in part (the agents, MCP and AI schema slices; 45 importers left for core, sdk, testkit, evals and tools), S14 (the `ai_usage` key as a SQL supplement). |
 | 10 | The Launch contract removed. |
@@ -1157,7 +1157,8 @@ env object in kit code (53 when first measured, 11 now).
 
 | Slice | Local branch |
 |---|---|
-| Step 3, the remaining AI, budget and MCP routes | `kit/thin-ai-routes` |
+| The `kit.ts` rename; the last two routes (`agents-audit`, `agents-autonomy`) | `kit/rename-kit-ts` |
+| Spike 3, members end to end as real packages (throwaway) | `spike/members-vertical` |
 
 ### Next, in order
 
@@ -1257,6 +1258,9 @@ env object in kit code (53 when first measured, 11 now).
   cannot declare one. An app's own event handlers change subscriber id from `app:<name>` to
   `handler:<domain>:<name>`, and a delivery queued under the old id at deploy time is acked, not
   run: `/rf-replant` must say so.
+- Left by the last route slice: the prompt-visibility rule is proved only by a test in the
+  example-sales domain, which a copy deletes, so it needs a kit-owned test; malformed or absent
+  ids on knowledge actions answer 404 to every role, where a member would otherwise get 403.
 - Gaps recorded and left: the domain-grant audit writer is passed in by the route (goes with S9);
   the public-site kill switch still reads `RATE_LIMIT_KV` directly (goes with S12); `.claude/rules/testing.md`
   is 96 characters under the agent-docs size cap, so the next addition must trim it; a support
