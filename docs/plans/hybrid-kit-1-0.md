@@ -924,8 +924,8 @@ the documents service; who may read AI readiness; the default model; the kit's d
 prompt; which roster fields a member sees; the security header set; kit cron cadences; brand
 rendering in the sign-in card and the nav; the nav badge guard.
 
-**Kit bugs the copy had fixed for itself, unfixed in the kit** (to verify and fix on the 0.51
-line): session cookie scoping when two apps share a host; platform features always empty at
+**Kit bugs the copy had fixed for itself, unfixed in the kit** (decided 2026-12-01: no 0.51.5;
+each is reproduced and fixed on this branch and ships in 1.0.0): session cookie scoping when two apps share a host; platform features always empty at
 tenant creation; the feature middleware answering 404 where `no_tenant` is 403; unescaped LIKE
 wildcards in admin search; hosted-model "capacity" errors treated as terminal; a missing
 organisation id in Neon provisioning; doubled DNS record names for a mail subdomain; the UI
@@ -1214,6 +1214,7 @@ env object in kit code (53 when first measured, 11 now).
 |---|---|
 | The `kit.ts` rename; the last two routes (`agents-audit`, `agents-autonomy`) | `kit/rename-kit-ts` |
 | A run-settled hook and a run subject (decision 26) | `kit/run-hook-subject` |
+| The kit bugs from spike 4, reproduced then fixed | `kit/bugs-from-inventory` |
 | Design: narrowing a built-in role, extensible roles (decision 26) | `kit/roles-design` |
 
 ### Next, in order
