@@ -1230,8 +1230,8 @@ up. It is rewritten, not appended to, when it goes stale.
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 30 after S16 (2 Cloudflare imports awaiting the move, 28 reach the shell), none upward (S16 moved the documents' visibility resource and Home's spend part onto the kit AI unit) |
-| Reads of a binding off an env object in kit code | 53 | 0 after S16 |
+| Imports that cross a future package boundary | 645 | 30: 2 Cloudflare type names in `kit-mcp`, 28 that reach the shell; none upward |
+| Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 
 ### Phase A, step by step (§18)
@@ -1243,7 +1243,7 @@ up. It is rewritten, not appended to, when it goes stale.
 | 2 Boundary lint | Done: twelve packages, the binding-read ratchet, context groups inside `kit-ai`. |
 | 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). **Thin pages (§8.2) have not started.** |
 | 4 Shared inversion | Done. |
-| 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16 in part (step-5 doc, "As built (S16)"). |
+| 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. |
 | 7 UI assembly and the CSS split | Not started. |
 | 8 Ledger, deprecation rule, the actor rule | Not started. |
@@ -1258,43 +1258,45 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 ### In flight
 
-| Slice | Local branch |
+Nothing.
+
+### Left by step 5, and where each goes
+
+The 28 shell crossings:
+
+| Crossings | Goes to |
 |---|---|
-| S16: cleanup (below) | `kit/s16-cleanup` |
+| 12 in `kit-ui` (navigation, query keys, the logo mark, plugin extensions) and 3 sdk type imports of `ui/pages/*` | Step 7 |
+| 5 contracts composers in `packages/shared` reading `units.ts` (about 130 consumers), and `config.ts` | Step 6 |
+| `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Needs a design that keeps the agent-key enum's typing |
+| `knowledge/registry.ts` reading the app's bare entity types | A decision: hand them in, or retire them for domain-prefixed types |
+| `plugins/api/identity.ts` reading `units/sso.ts`; sign-in methods | Plugin-only slots a `CoreUnit` does not carry; with step 12 |
+| 3 type imports of the shared plugins barrel (cli, sdk, the example plugin's test) | With the contracts composers |
 
-When each reports: merge `--no-ff`, run `pnpm kit:boundaries` and
-`node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
-gated, update this section, remove its worktree and branches. S16 merges the integration branch
-(now holding S15) in before its final gate.
+Also left:
 
-S15 left: the three test rows the step 5 gaps table lists against it (tenancy-mode tests, the
-kit's permission model in tests, `test-database.test.ts`), and the neutral `@testkit/unit` entry,
-which still builds its platform through the Cloudflare package. Package database tests stay in
-the app's `api` projects, because a package's tables exist only in the app's migrated database;
-revisit when a package is extracted.
-
-S9d left, on purpose: `services/agents/registry.ts` (the agent-key enum is frozen at import),
-`plugins/api/peers.ts`, and the sign-in methods and SSO policy (`routes/auth/session.ts`,
-`units/sso.ts`), which are plugin-only slots a `CoreUnit` does not carry. A plugin context built
-without units is filled from `appUnits()` (`src/units/app-units.ts`), which throws only when read
-before the app is assembled. A forced cancel still announces no settled event.
+- The two Cloudflare lines are `mcp/{authorization,tools}.ts` naming `Cloudflare.Env`: plugin
+  `ToolCtx.env` is published, so chat stats and MCP consent keep `env`.
+- Three test rows the step 5 gaps table lists against S15: tenancy-mode tests, the kit's
+  permission model in tests, `test-database.test.ts`.
+- `@testkit/unit` builds its platform with `cloudflarePlatform` at six call sites.
+- Package database tests stay in the app's `api` projects, because a package's tables exist only
+  in the app's migrated database; revisit when a package is extracted.
+- `SPLIT` still lists `abilities.ts`, `prompts.ts`, `config.ts`, the shared composers, and the
+  fat routes and pages.
+- The event registry is built from the server units' `shared` half: a plugin with contracts and
+  no server half would have no events. The plugin tooling writes every barrel, so none exists.
+- A forced cancel announces no settled event.
+- A plugin context built without units is filled from `appUnits()`, which throws only when read
+  before the app is assembled.
+- The demo seed says it restricts one document to Finance but restricts a conversation's key;
+  no document is ever restricted. A kit bug, to fix before 1.0.
+- S15 and S16 each passed the published plugins alone; the two together have passed only the
+  kit's gate. The guard-widening slice starts by running the plugins on the merged head.
 
 ### Next, in order
 
-1. **Finish step 5.**
-   - **S15, testkit, evals and tooling** (built on its branch; as built in the step-5 doc §6):
-     binding fakes in the Cloudflare testing entry; the test kit reads the app through
-     `tests/test-app.ts`; the seed, replay and egress report split into kit-tools libraries and shell
-     entries; `runCron` with `dispatchScheduled` as its deprecated alias; `makeAgentToolContext`;
-     package database tests stay in the app's `api` projects. Left for later: the three S15 rows in
-     the gaps table above (tenancy modes, the kit's permission model, `test-database.test.ts`).
-   - **S16, cleanup:** the public-site kill switch off `RATE_LIMIT_KV`; the sdk `EmailHandler`
-     type; the Workflow step and plugin `workflowCtx` open their database through `kit.database`;
-     delete the deprecated `AppBindings` alias; the binding-read baseline to zero outside test
-     fakes; drop the SPLIT entries; chat stats and MCP consent stop taking `env` if plugin tools
-     can; the two upward imports S13 uncovered (`services/access.ts` for the documents
-     visibility resource, `services/home.ts` for the spend chart) become something `kit-ai`
-     registers with core.
+1. ~~Finish step 5.~~ Done.
 2. **Widen every guard to `packages/kit-*`** and ban the app alias in packages (spike 3): the
    boundary lint's scope, the source scans in `tests/config`, the design lint, the manifest,
    `shared-imports`, the schema slices, the plugin-surface parser; each package's own typecheck
