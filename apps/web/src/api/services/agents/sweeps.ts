@@ -11,11 +11,10 @@ import { agentRunInterrupts } from '../../../db/schema/agent-run-interrupts'
 import { agentRunTurns } from '../../../db/schema/agent-run-turns'
 import { agentRuns } from '../../../db/schema/agent-runs'
 import { auditEvents } from '../../../db/schema/audit-events'
-import type { AppBindings } from '../../types'
 import type { Logger } from '../../utils/core/logger'
 import type { AgentDirectory } from './definition'
 import { claimReminder, notifyApprovers } from './hitl'
-import { sweepRun } from './runs'
+import { type AgentRunEngine, sweepRun } from './runs'
 
 /**
  * Drop the tool-loop journal (`agent_run_turns`) of runs that settled more than
@@ -71,7 +70,7 @@ export const SWEEP_BATCH = 100
  */
 export async function runSweepLostRuns(
   db: Database,
-  env: AppBindings,
+  runs: AgentRunEngine | null,
   agents: AgentDirectory,
   logger: Logger,
   now = new Date()
@@ -93,7 +92,7 @@ export async function runSweepLostRuns(
   for (const { run, lastEventAt } of candidates) {
     try {
       const at = lastEventAt ? new Date(lastEventAt) : null
-      const { action } = await sweepRun(db, env, run, { agents, lastEventAt: at })
+      const { action } = await sweepRun(db, runs, run, { agents, lastEventAt: at })
       if (action !== 'none') counts[action]++
     } catch (err) {
       counts.failed++

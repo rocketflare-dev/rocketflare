@@ -157,7 +157,8 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
     ],
     [
       'setTenantSuspendedAs',
-      auth => setTenantSuspendedAs({ db, auth, env, logger, realtime: rt() }, 'x', true),
+      auth =>
+        setTenantSuspendedAs({ db, auth, env, runs: null, logger, realtime: rt() }, 'x', true),
     ],
     ['enterSupportAs', auth => enterSupportAs({ db, cfg, auth }, 'x', refresh)],
     ['leaveSupportAs', auth => leaveSupportAs({ db, cfg, auth, realtime: rt() }, 'x', refresh)],

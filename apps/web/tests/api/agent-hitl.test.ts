@@ -41,7 +41,7 @@ import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { itSweeps } from '../helpers/sweeps'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 // The two timeout cases backdate a park and sweep: one sweep at a time across files.
@@ -80,7 +80,7 @@ async function parkedOn(
     user,
     cookie: sessionCookieHeader(await createTestSession(db, user.id, tenant.id)),
   }
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
@@ -241,7 +241,7 @@ describe("onTimeout: 'reject'", () => {
       .set({ updatedAt: new Date(Date.now() - SWEEP_STALE_MS - 60_000) })
       .where(eq(agentRuns.id, run.id))
 
-    await runSweepLostRuns(db, env, agentDirectory, fakeLogger())
+    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger())
 
     const [settled] = await listInterrupts(db, tenant.id, run.id)
     expect(settled).toMatchObject({ id: ask.id, status: 'cancelled', resolvedByUserId: null })
@@ -266,7 +266,7 @@ describe("onTimeout: 'reject'", () => {
       .update(agentRuns)
       .set({ updatedAt: new Date(Date.now() - SWEEP_STALE_MS - 60_000) })
       .where(eq(agentRuns.id, run.id))
-    await runSweepLostRuns(db, env, agentDirectory, fakeLogger())
+    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger())
     expect((await getRun(db, tenant.id, run.id))?.status).toBe('cancelled')
   })
 })

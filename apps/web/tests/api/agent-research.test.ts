@@ -37,7 +37,7 @@ import { agentRunEffects, agentRuns, aiUsage, documents } from '@/db/schema'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -75,7 +75,7 @@ async function tenantWithDocument(env: TestEnv) {
 
 /** Enqueue and run the agent through claim → execute (the workflow steps' bodies). */
 async function runResearch(env: TestEnv, tenantId: string, userId: string, topic: string) {
-  const params = await enqueueRun(db, loadConfig(env), env, {
+  const params = await enqueueRun(db, loadConfig(env), testRuns(env), {
     agents: agentDirectory,
     tenantId,
     agentKey: 'research-topic',
@@ -83,7 +83,7 @@ async function runResearch(env: TestEnv, tenantId: string, userId: string, topic
     userId,
   }).then(r => ({ runId: r.run.id, tenantId }))
   const logger = fakeLogger()
-  expect(await claimStep(db, env, logger, params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
     platform: testPlatform(env),
     agents: agentDirectory,
@@ -296,7 +296,7 @@ describe('research-topic agent', () => {
       },
       { error: new AiError('unavailable', 'anthropic_compatible', 'provider overloaded') },
     ])
-    const { run } = await enqueueRun(db, loadConfig(env), env, {
+    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: 'research-topic',
@@ -304,7 +304,7 @@ describe('research-topic agent', () => {
       userId: user.id,
     })
     const params = { runId: run.id, tenantId: tenant.id }
-    expect(await claimStep(db, env, logger, params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
     await expect(
       executeRun(db, loadConfig(env), env, logger, params, {
         platform: testPlatform(env),
@@ -388,7 +388,7 @@ describe('research-topic agent', () => {
         ],
       },
     ])
-    const { run } = await enqueueRun(db, loadConfig(env), env, {
+    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: 'research-topic',
@@ -396,7 +396,7 @@ describe('research-topic agent', () => {
       userId: user.id,
     })
     const params = { runId: run.id, tenantId: tenant.id }
-    expect(await claimStep(db, env, logger, params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
     // A shape an older build might have written, or a corrupted value.
     await db
       .update(agentRuns)

@@ -32,6 +32,7 @@ import {
   userSessions,
   users,
 } from '../../db/schema'
+import type { RunEngine } from '../../platform/types'
 import { deleteUserSessions, updateSelectedTenant, userTenantIds } from '../auth/sessions'
 import type { AppBindings } from '../types'
 import { ConflictError, isUniqueViolation, NotFoundError } from '../utils/core/errors'
@@ -358,6 +359,8 @@ export interface SetTenantSuspendedInput {
   suspended: boolean
   admin: User
   env: AppBindings
+  /** The run engine a cancelled run's instance is woken or terminated on (`platform.runs`). */
+  runs: RunEngine | null
   logger: AdminLogger
   realtime?: Realtime
 }
@@ -395,7 +398,7 @@ export async function setTenantSuspended(db: Database, input: SetTenantSuspended
 async function cancelIdleRuns(
   db: Database,
   tenantId: string,
-  input: Pick<SetTenantSuspendedInput, 'env' | 'logger' | 'realtime'>
+  input: Pick<SetTenantSuspendedInput, 'runs' | 'logger' | 'realtime'>
 ) {
   const idle = await db
     .select({ id: agentRuns.id })
@@ -405,7 +408,7 @@ async function cancelIdleRuns(
     )
   for (const run of idle) {
     try {
-      await requestCancel(db, tenantId, run.id, input.realtime, input.env)
+      await requestCancel(db, tenantId, run.id, input.realtime, input.runs)
     } catch (err) {
       input.logger.warn({ err, tenantId, runId: run.id }, 'suspend: could not cancel a run')
     }

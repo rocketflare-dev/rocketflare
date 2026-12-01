@@ -35,9 +35,10 @@ import { enqueueRun, getRun, listEvents, parkRun } from '@/api/services/agents/r
 import { AiError } from '@/api/services/ai/errors'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import type { ChatClient } from '@/api/services/ai/types'
-import { AgentRunWorkflow } from '@/api/workflows/agent-run'
+import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRunInterrupts, agentRuns } from '@/db/schema'
+import { host } from '@/host'
 import { FakeChatClient } from '../helpers/ai'
 import {
   createTestSession,
@@ -49,8 +50,17 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createExecutionContext, createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import {
+  createExecutionContext,
+  createTestEnv,
+  stubs,
+  type TestEnv,
+  testRuns,
+} from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
+
+/** The app's Workflow class, declared as `worker.ts` declares it. */
+class AgentRunWorkflow extends createAgentRunWorkflow(host) {}
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -117,7 +127,7 @@ async function parked(
   specs: Array<{ key: string; spec: AgentInterruptSpec }> = [{ key: 'send-it', spec: APPROVAL }],
   agentKey: AgentKey = FIXTURE_AGENT
 ) {
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
     agents: agentDirectory,
     tenantId: owner.tenant.id,
     agentKey,

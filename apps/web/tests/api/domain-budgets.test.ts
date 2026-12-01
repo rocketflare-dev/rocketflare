@@ -43,7 +43,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const FIXTURE_UNIT = 'fixture'
@@ -139,7 +139,7 @@ const spend = (
   })
 
 const enqueue = (env: TestEnv, tenantId: string, agentKey = FIXTURE_AGENT) =>
-  enqueueRun(db, loadConfig(env), env, {
+  enqueueRun(db, loadConfig(env), testRuns(env), {
     agents: agentDirectory,
     tenantId,
     agentKey,

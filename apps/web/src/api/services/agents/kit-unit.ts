@@ -38,8 +38,8 @@ export function sweepLostRunsTask(agents: AgentDirectory): ScheduledTask {
   return {
     name: 'sweepLostRuns',
     allTenants: true,
-    async run({ db, env, logger }) {
-      const result = await runSweepLostRuns(db, env, agents, logger)
+    async run({ db, platform, logger }) {
+      const result = await runSweepLostRuns(db, platform.runs, agents, logger)
       if (result.checked > 0) logger.info(result, 'sweepLostRuns: checked stale active runs')
     },
   }

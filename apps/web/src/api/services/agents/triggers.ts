@@ -19,7 +19,6 @@ import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import type { Platform } from '../../../platform/types'
 import type { JobContext } from '../../queues/jobs'
-import type { AppBindings } from '../../types'
 import { ForbiddenError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import { recordActivity } from '../activity'
@@ -39,12 +38,14 @@ export interface EventRunResult {
 interface StartContext {
   db: Database
   config: AppConfig
-  env: AppBindings
   logger: Pick<Logger, 'warn'>
   /** The app's agents (`registry.ts` `agentDirectory`). */
   agents: AgentDirectory
-  /** The delivery's platform: where the run's first nudge goes (no hub = no nudge). */
-  platform: Pick<Platform, 'realtime'>
+  /**
+   * The delivery's platform: the engine the run starts on (none = 503) and where its first nudge
+   * goes (no hub = no nudge).
+   */
+  platform: Pick<Platform, 'realtime' | 'runs'>
 }
 
 /** The idempotency key an event's runs share: one run per (tenant, agent, event). */
@@ -64,7 +65,7 @@ async function startForEvent(
     defer: fn => void pending.push(fn().catch(() => {})),
     hub: ctx.platform.realtime,
   }
-  const { run, deduplicated } = await enqueueRun(ctx.db, ctx.config, ctx.env, {
+  const { run, deduplicated } = await enqueueRun(ctx.db, ctx.config, ctx.platform.runs, {
     agents: ctx.agents,
     tenantId: event.tenantId,
     agentKey,

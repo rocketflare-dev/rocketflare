@@ -22,10 +22,11 @@ import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { type AgentRunRow, agentRuns } from '../../../db/schema'
+import type { Platform } from '../../../platform/types'
 import type { Logger } from '../../utils/core/logger'
 import type { AgentDirectory } from './definition'
 import { expireInterrupts } from './interrupts'
-import { type AgentRunsEnv, agentVersionOf, cancelRun, enqueueRun, failRun } from './runs'
+import { agentVersionOf, cancelRun, enqueueRun, failRun } from './runs'
 
 /** The policy a run of this agent meets on a version change; `pinned` always fails. */
 export function versionPolicyOf(meta: Pick<AgentMeta, 'pinned' | 'onVersionChange'>) {
@@ -64,14 +65,15 @@ export interface VersionCheck {
 export async function checkRunVersion(
   db: Database,
   cfg: AppConfig,
-  env: AgentRunsEnv & { CF_VERSION_METADATA?: { id: string } },
+  /** The run's platform: the engine a `rerun` starts on, and the deployment's version id. */
+  platform: Pick<Platform, 'runs' | 'versionId'>,
   logger: Logger,
   agents: AgentDirectory,
   run: AgentRunRow,
   meta: AgentMeta,
   emit: Emit
 ): Promise<VersionCheck> {
-  const workerVersionId = env.CF_VERSION_METADATA?.id ?? null
+  const workerVersionId = platform.versionId
   const current = agentVersionOf(meta)
   if (run.agentVersion === current) {
     if (workerVersionId && workerVersionId !== run.workerVersionId) {
@@ -106,7 +108,7 @@ export async function checkRunVersion(
   await expireInterrupts(db, run.tenantId, run.id)
   let rerunRunId: string | undefined
   try {
-    const { run: next } = await enqueueRun(db, cfg, env, {
+    const { run: next } = await enqueueRun(db, cfg, platform.runs, {
       agents,
       tenantId: run.tenantId,
       agentKey: meta.key,

@@ -35,7 +35,7 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
 import { request } from '../../helpers/request'
-import { createTestEnv, type TestEnv, testPlatform } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 function fakeLogger() {
@@ -221,7 +221,7 @@ describe("ctx.decide's chat fallback under the run meter", () => {
         .values({ tenantId: tenant.id, promptKey: 'agent-decide', model: pinDecideModel })
     }
     const cfg = loadConfig(testEnv)
-    const { run } = await enqueueRun(db, cfg, testEnv, {
+    const { run } = await enqueueRun(db, cfg, testRuns(testEnv), {
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
@@ -229,7 +229,7 @@ describe("ctx.decide's chat fallback under the run meter", () => {
       userId: user.id,
     })
     const params = { runId: run.id, tenantId: tenant.id }
-    expect(await claimStep(db, testEnv, logger, params)).toBe(true)
+    expect(await claimStep(db, testPlatform(testEnv), logger, params)).toBe(true)
     const outcome = await executeRun(db, cfg, testEnv, logger, params, {
       platform: testPlatform(testEnv),
       agents: agentDirectory,

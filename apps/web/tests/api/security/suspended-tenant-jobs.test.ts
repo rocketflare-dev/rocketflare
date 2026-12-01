@@ -20,7 +20,7 @@ import { activityEvents, chunks, documents } from '@/db/schema'
 import { host } from '@/host'
 import { createTestTenantWithUser, createTestUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
-import { createTestEnv, stubs, testPlatform } from '../../mocks/bindings'
+import { createTestEnv, stubs, testPlatform, testRuns } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const STALE = 'an-earlier-embeddings-model'
@@ -80,6 +80,7 @@ async function suspendedTenantWithDocument(env: ReturnType<typeof createTestEnv>
       suspended,
       admin,
       env,
+      runs: testRuns(env),
       logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     })
   await suspend(true)

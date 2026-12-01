@@ -1,6 +1,6 @@
 /**
- * The agent runtime — the bodies of the three Workflow steps, kept as plain functions
- * over `(db, cfg, env, logger, params)` so tests drive them against Postgres with no platform:
+ * The agent runtime — the bodies of the three Workflow steps, kept as plain functions over
+ * `(db, platform | cfg, …, logger, params)` so tests drive them against Postgres with a fake one:
  *   claimStep   — `claimRun` (row is the gate) + a `status: running` event. `false` = nothing to do.
  *   executeRun  — resolve the client for `meta.promptKey` (per-agent model assignment applies),
  *                 `withAgentTrace` + `traceChatClient`, build the `AgentContext`, run the agent,
@@ -109,18 +109,19 @@ import { checkRunVersion } from './versions'
 export const EXECUTE_RETRIES = 2
 
 /**
- * What the runtime reads from the Worker env: the queue, the run engine, the version. The hosted
- * models come from the run's platform (`executeRun`'s `options.platform`); nudges go to a hub.
+ * What the runtime hands the agent as `ctx.env` (and its tools): the bindings an agent may read.
+ * Everything the runtime itself needs comes from the run's platform ({@link RunPlatform}).
  */
 export type RuntimeEnv = AgentRunEnv
 
 /**
- * Where a step's nudges go: the run's platform hub, handed in by the run's body
- * (`workflows/agent-run-body.ts`). Absent or `null` = no nudges (a test, an eval, replay).
+ * The run's capabilities: the platform its engine built once for this `run()` and handed to every
+ * step (`workflows/agent-run-body.ts`). `realtime` takes the step's nudges, `ai` answers the
+ * agent's models when no keyed provider does, `runs` starts and wakes other runs (`ctx.spawn`, a
+ * version `rerun`, a parent woken by its child), `versionId` is recorded on the row. Each is
+ * required and may be `null`: no nudges, keyed providers only, no engine (a spawn is a 503).
  */
-export interface StepHub {
-  hub?: RealtimeHub | null
-}
+export type RunPlatform = Pick<Platform, 'ai' | 'realtime' | 'runs' | 'versionId'>
 
 export interface ExecuteOutcome {
   runId: string
@@ -171,11 +172,11 @@ export async function createEmitter(
 /** Step 1: claim the row. `false` when the run was cancelled while queued (or already settled). */
 export async function claimStep(
   db: Database,
-  /** Unread since nudges go to `options.hub`; kept so every step takes the same arguments. */
-  _env: RuntimeEnv,
+  /** Where the claim's `status: running` nudge goes. */
+  platform: Pick<Platform, 'realtime'>,
   logger: Logger,
   params: AgentRunParams,
-  options: StepHub & {
+  options: {
     /** Given by the workflow's claim step: the FIRST claim records the run's `run started` span. */
     cfg?: AppConfig
   } = {}
@@ -185,7 +186,7 @@ export async function claimStep(
     logger.info(params, 'agent-run: nothing to claim (settled before start)')
     return false
   }
-  const { realtime, settle } = createStepRealtime(options.hub, logger)
+  const { realtime, settle } = createStepRealtime(platform.realtime, logger)
   const emit = await createEmitter(db, params, realtime, logger)
   await emit({ type: 'status', data: { status: 'running', attempt: row.attempt } })
   await settle()
@@ -314,14 +315,11 @@ export async function executeRun(
   env: RuntimeEnv,
   logger: Logger,
   params: AgentRunParams,
-  options: StepHub & {
+  options: {
     /** The app's agents (`registry.ts` `agentDirectory`): the run's definition, its children's. */
     agents: AgentDirectory<AnyAgentDefinition>
-    /**
-     * The run's platform: its hosted models answer the agent's chat, decisions and knowledge
-     * tools when no keyed provider does. Required; `{ ai: null }` = keyed providers only.
-     */
-    platform: Pick<Platform, 'ai'>
+    /** The run's platform ({@link RunPlatform}). Required; each member may be `null`. */
+    platform: RunPlatform
     /** The Workflow round (`execute#N`) — names this step's span. */
     round?: number
     /** How often the attempt reads its row for a cancel; `CANCEL_POLL_MS` unless a test lowers it. */
@@ -338,7 +336,7 @@ export async function executeRun(
   // A key no installed unit declares (a removed plugin's run) fails the run inside the `try`
   // below, on its first read of `agent.meta`, as it always has.
   const agent = agents.get(run.agentKey) as AnyAgentDefinition
-  const { realtime, settle } = createStepRealtime(options.hub, logger)
+  const { realtime, settle } = createStepRealtime(options.platform.realtime, logger)
   const emit = await createEmitter(db, params, realtime, logger)
   // Flushed in `finally`, while this step's client is still open — no `waitUntil` in a step.
   const tracer = tracerFor(cfg, { logger, store: databaseSpanStore(db) })
@@ -377,7 +375,16 @@ export async function executeRun(
     await checkCancelled()
     // Before anything is asked: a run that recorded another `meta.version` meets the agent's
     // `onVersionChange` here, and `fail` / `rerun` settle it without running the agent.
-    const version = await checkRunVersion(db, cfg, env, logger, agents, run, agent.meta, emit)
+    const version = await checkRunVersion(
+      db,
+      cfg,
+      options.platform,
+      logger,
+      agents,
+      run,
+      agent.meta,
+      emit
+    )
     if (version.settled) return { runId, ...version.settled }
     const input = agent.meta.inputSchema.parse(run.input)
     const resolved = await resolveChat(db, cfg, options.platform, tenantId, {
@@ -409,7 +416,7 @@ export async function executeRun(
       billedToPlatform: resolved.billedToPlatform,
       logger,
     })
-    spawner = createSpawn({ db, cfg, env, agents, run, meter, logger })
+    spawner = createSpawn({ db, cfg, runs: options.platform.runs, agents, run, meter, logger })
     const output = await withAgentTrace(
       agent.meta.key,
       {
@@ -651,7 +658,7 @@ export async function executeRun(
         data: { status: 'awaiting_input', reason: 'child', childRunId: err.childRunId },
       })
       // A child that settled before the park could not wake us; do it now, as an answer would.
-      await wakeParent(db, env, tenantId, runId, realtime)
+      await wakeParent(db, options.platform.runs, tenantId, runId, realtime)
       return { runId, status: 'awaiting_input' }
     }
     if (err instanceof ChildRunFailedError) {
@@ -886,7 +893,8 @@ export async function executeRun(
  */
 export async function finishStep(
   db: Database,
-  env: RuntimeEnv,
+  /** Where the last nudges go, and the engine that wakes a parent this run's settle releases. */
+  platform: Pick<Platform, 'realtime' | 'runs'>,
   logger: Logger,
   params: AgentRunParams,
   outcome?: ExecuteOutcome,
@@ -894,10 +902,10 @@ export async function finishStep(
    * Given ONLY by the workflow's final `finish` step, which records the run's root span
    * (`invoke_agent <key>`) — the expiry arm calls this too, and one root per run is the point.
    */
-  options: StepHub & { cfg?: AppConfig } = {}
+  options: { cfg?: AppConfig } = {}
 ): Promise<ExecuteOutcome> {
   const { tenantId, runId } = params
-  const { realtime, settle } = createStepRealtime(options.hub, logger)
+  const { realtime, settle } = createStepRealtime(platform.realtime, logger)
   let row = await getRun(db, tenantId, runId)
   // The workflow is ENDING. A row still parked at this point can never be woken — the instance
   // that would have heard the answer is finishing — so the open asks go either way.
@@ -922,9 +930,10 @@ export async function finishStep(
   nudgeRun(realtime, tenantId, runId)
   if (row && !isRunActive(row.status)) {
     // A run that did not succeed takes its active children with it; one that did has none left.
-    if (row.status !== 'succeeded') await cancelChildren(db, env, tenantId, runId, realtime)
+    if (row.status !== 'succeeded')
+      await cancelChildren(db, platform.runs, tenantId, runId, realtime)
     // A child's settle is what wakes the parent parked on it.
-    if (row.parentRunId) await wakeParent(db, env, tenantId, row.parentRunId, realtime)
+    if (row.parentRunId) await wakeParent(db, platform.runs, tenantId, row.parentRunId, realtime)
   }
   await settle()
   if (options.cfg && row) await recordRunRoot(db, options.cfg, logger, row)

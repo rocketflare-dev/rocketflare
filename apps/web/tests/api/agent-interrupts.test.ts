@@ -60,7 +60,7 @@ import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createTestEnv, stubs, type TestEnv, testHub, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -132,7 +132,7 @@ const CHECKPOINT = {
 
 async function claimedRun(env: TestEnv, role: 'owner' | 'member' = 'member') {
   const { user, tenant } = await createTestTenantWithUser(db, role)
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
@@ -150,7 +150,7 @@ function execute(env: TestEnv, runId: string, tenantId: string) {
     env,
     fakeLogger(),
     { runId, tenantId },
-    { platform: testPlatform(env), agents: agentDirectory, hub: testHub(env) }
+    { platform: testPlatform(env), agents: agentDirectory }
   )
 }
 
@@ -506,7 +506,7 @@ describe('the lifecycle around a park', () => {
     const env = createTestEnv()
     const { run, tenant, user } = await claimedRun(env)
     await parkRun(db, tenant.id, run.id)
-    const second = await enqueueRun(db, loadConfig(env), env, {
+    const second = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
@@ -528,7 +528,7 @@ describe('the lifecycle around a park', () => {
     })
     await parkRun(db, tenant.id, run.id)
 
-    const settled = await requestCancel(db, tenant.id, run.id, undefined, env)
+    const settled = await requestCancel(db, tenant.id, run.id, undefined, testRuns(env))
 
     expect(settled).toMatchObject({ status: 'cancelled', error: null })
     expect((await listInterrupts(db, tenant.id, run.id))[0]?.status).toBe('expired')
@@ -594,12 +594,12 @@ describe('the lifecycle around a park', () => {
     workflowStub(env).setStatus(run.id, { status: 'waiting' })
     const row = await getRun(db, tenant.id, run.id)
     if (!row) throw new Error('expected a row')
-    expect((await reconcileRun(db, env, row)).status).toBe('running')
+    expect((await reconcileRun(db, testRuns(env), row)).status).toBe('running')
     // And a parked row is not the runtime's to reconcile at all.
     const parked = await parkRun(db, tenant.id, run.id)
     if (!parked) throw new Error('expected a parked row')
     workflowStub(env).setStatus(run.id, { status: 'errored' })
-    expect((await reconcileRun(db, env, parked)).status).toBe('awaiting_input')
+    expect((await reconcileRun(db, testRuns(env), parked)).status).toBe('awaiting_input')
   })
 })
 
@@ -610,7 +610,7 @@ describe('waking a parked instance', () => {
     const row = await getRun(db, tenant.id, run.id)
     if (!row) throw new Error('expected a row')
 
-    const after = await nudgeOrRestartInstance(db, env, row, { interruptId: 'int-1' })
+    const after = await nudgeOrRestartInstance(db, testRuns(env), row, { interruptId: 'int-1' })
 
     expect(after.instanceId).toBe(run.id)
     expect(workflowStub(env).events).toEqual([
@@ -626,7 +626,7 @@ describe('waking a parked instance', () => {
     const row = await getRun(db, tenant.id, run.id)
     if (!row) throw new Error('expected a row')
 
-    const after = await nudgeOrRestartInstance(db, env, row, { interruptId: 'int-1' })
+    const after = await nudgeOrRestartInstance(db, testRuns(env), row, { interruptId: 'int-1' })
 
     expect(after.instanceId).toBe(`${run.id}-r1`)
     expect(workflowStub(env).created.map(c => c.id)).toEqual([run.id, `${run.id}-r1`])

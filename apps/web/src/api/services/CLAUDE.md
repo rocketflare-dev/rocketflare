@@ -24,7 +24,7 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 - The only paths to a binding: `jobs.ts` (`enqueueJob`) → the platform's queue (`platform.jobs`,
   never the binding), `realtime.ts` (`nudge*`) →
   the platform's hub (`platform.realtime`, never the binding), `ai/resolve.ts` → `ai_configs` / `agent_models` / `AI`, `agents/runs.ts` →
-  `AGENT_RUN_WORKFLOW`
+  the platform's run engine (`platform.runs`, never the binding)
 - **Deleting a tenant**: `deleteTenant` proves the queue binding (`requireJobsQueue`) BEFORE the
   `DELETE` — a deployment that cannot purge must fail while the tenant still exists — then enqueues
   `tenant.purge` with the id and slug (`../queues/CLAUDE.md`)

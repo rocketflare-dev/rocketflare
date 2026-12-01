@@ -50,36 +50,13 @@ function hubWithForwarding() {
 }
 
 describe('cloudflarePlatform', () => {
-  it('builds the hub over NOTIFICATIONS_HUB and leaves every unmoved member empty', () => {
+  it('builds the hub over NOTIFICATIONS_HUB, beside every other member', () => {
     const env = createTestEnv()
     const platform = cloudflarePlatform(env, loadConfig(env))
     expect(platform.realtime).not.toBeNull()
-    // `jobs` (`platform-jobs.test.ts`), `rateLimiter` and `locks` (`platform-rate-limits.test.ts`),
-    // `storage` and `bucket()` (`platform-storage.test.ts`), `ai` and `converter`
-    // (`platform-ai.test.ts`) are filled too.
-    const {
-      realtime: _realtime,
-      jobs: _jobs,
-      rateLimiter: _rl,
-      locks: _locks,
-      ai: _ai,
-      converter: _converter,
-      storage: _storage,
-      bucket: _bucket,
-      ...rest
-    } = platform
-    const {
-      realtime: _empty,
-      jobs: _emptyJobs,
-      rateLimiter: _emptyRl,
-      locks: _emptyLocks,
-      ai: _emptyAi,
-      converter: _emptyConverter,
-      storage: _emptyStorage,
-      bucket: _emptyBucket,
-      ...empty
-    } = EMPTY_PLATFORM
-    expect(rest).toEqual(empty)
+    // Every member is built by the Cloudflare platform now (each file `platform-<member>.test.ts`
+    // pins its own); none is left to `EMPTY_PLATFORM`.
+    expect(Object.keys(platform).sort()).toEqual(Object.keys(EMPTY_PLATFORM).sort())
   })
 
   it('has no hub without the binding, and nudging through it is a no-op that never throws', () => {

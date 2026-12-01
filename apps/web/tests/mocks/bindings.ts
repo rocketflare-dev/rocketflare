@@ -15,8 +15,17 @@ import { loadConfig } from '@/config'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
+import { cloudflareRuns } from '@/platform/cloudflare/runs'
 import { cloudflareStorage } from '@/platform/cloudflare/storage'
-import type { Locks, Platform, RateLimiter, RealtimeHub, StorageService } from '@/platform/types'
+import type {
+  Locks,
+  Platform,
+  RateLimiter,
+  RealtimeHub,
+  RunEngine,
+  StorageService,
+} from '@/platform/types'
+import { RecordingRunEngine } from './runs'
 
 // ---- KV -----------------------------------------------------------------------------------
 
@@ -379,138 +388,14 @@ export class RecordingAi {
 
 // ---- Workflow --------------------------------------------------------------------------------
 
-export interface RecordedWorkflowInstance {
-  id: string
-  params: unknown
-}
-
-/** What `instance.status()` answers — the shape of the platform's `InstanceStatus`. */
-export interface FakeInstanceStatus {
-  status:
-    | 'queued'
-    | 'running'
-    | 'paused'
-    | 'errored'
-    | 'terminated'
-    | 'complete'
-    | 'waiting'
-    | 'waitingForPause'
-    | 'unknown'
-  error?: { name: string; message: string }
-  output?: unknown
-}
-
-/** What `instance.sendEvent()` was called with — the resume nudge of a parked run. */
-export interface RecordedWorkflowEvent {
-  instanceId: string
-  type: string
-  payload: unknown
-}
-
-/**
- * Stub `AGENT_RUN_WORKFLOW` binding: `create()` records `{ id, params }` and
- * answers an instance whose `status()` is whatever `setStatus(id, …)` said (default `running`);
- * a second `create` with the same id throws like the platform; `get()` throws `instance.not_found`
- * for an id never created unless a status was pre-seeded for it. Nothing runs — tests drive the
- * `AgentRunWorkflow` class directly with a fake step.
- *
- * `sendEvent` RECORDS rather than no-ops, because the resume path is a behaviour worth asserting
- * ("the parked instance was woken, with this interrupt id"), and `notFoundOnSendEvent` makes it
- * throw the platform's own error so a test can drive the restart fallback — the branch that stops
- * an answered run hanging forever when its instance is gone (T4/T5).
- */
-export class RecordingWorkflow {
-  readonly created: RecordedWorkflowInstance[] = []
-  readonly statuses = new Map<string, FakeInstanceStatus>()
-  /** Instance ids a forced cancel terminated, in order. */
-  readonly terminated: string[] = []
-  /** Every `sendEvent` that was delivered, in order. */
-  readonly events: RecordedWorkflowEvent[] = []
-  /** Instance ids `status()` was asked about, in order — the spy for "reconcile ran exactly once". */
-  readonly statusCalls: string[] = []
-  /** Make `sendEvent` fail the way a retention-expired or dev-restarted instance does. */
-  notFoundOnSendEvent = false
-  defaultStatus: FakeInstanceStatus = { status: 'running' }
-  /** The size of every `createBatch()` call that landed, in order. */
-  readonly batches: number[] = []
-  /**
-   * Fail one instance's creation — consulted by `create()` AND, for every member, by
-   * `createBatch()`, which then fails WHOLE like the platform's (one bad id, nothing created).
-   */
-  failCreate: ((options: { id: string; params?: unknown }) => boolean) | null = null
-
-  async create(options: { id?: string; params?: unknown } = {}) {
-    const id = options.id ?? crypto.randomUUID()
-    if (this.created.some(c => c.id === id)) {
-      throw new Error(`instance.already_exists: an instance with id ${id} already exists`)
-    }
-    if (this.failCreate?.({ id, params: options.params })) {
-      throw new Error(`workflow.internal_error: could not create ${id}`)
-    }
-    this.created.push({ id, params: options.params })
-    return this.instance(id)
-  }
-
-  async createBatch(batch: { id: string; params?: unknown }[]) {
-    for (const options of batch) {
-      if (this.created.some(c => c.id === options.id)) {
-        throw new Error(`instance.already_exists: an instance with id ${options.id} already exists`)
-      }
-      if (this.failCreate?.(options)) {
-        throw new Error(`workflow.internal_error: could not create ${options.id}`)
-      }
-    }
-    for (const options of batch) this.created.push({ id: options.id, params: options.params })
-    this.batches.push(batch.length)
-    return batch.map(options => this.instance(options.id))
-  }
-
-  async get(id: string) {
-    if (!this.created.some(c => c.id === id) && !this.statuses.has(id)) {
-      throw new Error(`instance.not_found: no instance with id ${id}`)
-    }
-    return this.instance(id)
-  }
-
-  /** Make `status()` for `id` answer this (also makes `get(id)` resolve). */
-  setStatus(id: string, status: FakeInstanceStatus): void {
-    this.statuses.set(id, status)
-  }
-
-  private instance(id: string) {
-    return {
-      id,
-      status: async (): Promise<FakeInstanceStatus> => {
-        this.statusCalls.push(id)
-        return this.statuses.get(id) ?? this.defaultStatus
-      },
-      pause: async () => {},
-      resume: async () => {},
-      terminate: async () => {
-        this.terminated.push(id)
-        this.statuses.set(id, { status: 'terminated' })
-      },
-      restart: async () => {},
-      sendEvent: async (event: { type: string; payload?: unknown }) => {
-        if (this.notFoundOnSendEvent) {
-          throw new Error(`instance.not_found: no instance with id ${id}`)
-        }
-        this.events.push({ instanceId: id, type: event.type, payload: event.payload ?? null })
-      },
-    }
-  }
-
-  clear(): void {
-    this.created.length = 0
-    this.batches.length = 0
-    this.failCreate = null
-    this.terminated.length = 0
-    this.events.length = 0
-    this.statusCalls.length = 0
-    this.notFoundOnSendEvent = false
-    this.statuses.clear()
-  }
-}
+// The `AGENT_RUN_WORKFLOW` fake is the neutral recording run engine: the binding already has the
+// `RunEngine` shape, so `testRuns(env)` / `testPlatform(env).runs` IS `stubs(env).workflow`.
+export {
+  type FakeInstanceStatus,
+  type RecordedWorkflowEvent,
+  type RecordedWorkflowInstance,
+  RecordingRunEngine as RecordingWorkflow,
+} from './runs'
 
 // ---- Env -----------------------------------------------------------------------------------
 
@@ -591,7 +476,7 @@ export function createTestEnv(overrides: Partial<TestEnv> = {}): TestEnv {
     FILES: new MemoryR2Bucket() as unknown as R2Bucket,
     NOTIFICATIONS_HUB: new RecordingDurableObjectNamespace() as unknown as DurableObjectNamespace,
     AI: new RecordingAi() as unknown as Ai,
-    AGENT_RUN_WORKFLOW: new RecordingWorkflow() as unknown as Workflow,
+    AGENT_RUN_WORKFLOW: new RecordingRunEngine() as unknown as Workflow,
     APP_ENV: process.env.APP_ENV ?? 'development',
     APP_URL: process.env.APP_URL ?? 'http://localhost:3001',
     APP_NAME: process.env.APP_NAME ?? 'Rocketflare Test',
@@ -621,10 +506,19 @@ export function testHub(env: TestEnv): RealtimeHub | null {
 }
 
 /**
+ * The run engine the app builds over this env's `AGENT_RUN_WORKFLOW` (`null` without it): what a
+ * test hands a run service that takes `platform.runs`, reading the calls back from
+ * `stubs(env).workflow`.
+ */
+export function testRuns(env: TestEnv): RunEngine | null {
+  return cloudflareRuns(env)
+}
+
+/**
  * The platform the app builds over this env (`host.platform`): what a test hands a hand-built
  * `JobContext` or the jobs consumer. Its `jobs` IS `stubs(env).queue` (`null` without
  * `JOBS_QUEUE`), its `realtime` sends to `stubs(env).hub`, its `rateLimiter` and `locks` write
- * `stubs(env).kv` (`null` without `RATE_LIMIT_KV`).
+ * `stubs(env).kv` (`null` without `RATE_LIMIT_KV`), its `runs` is `stubs(env).workflow`.
  */
 export function testPlatform(env: TestEnv): Platform {
   return cloudflarePlatform(env, loadConfig(env))
@@ -659,7 +553,7 @@ export function stubs(env: TestEnv) {
     files: env.FILES as unknown as MemoryR2Bucket,
     hub: env.NOTIFICATIONS_HUB as unknown as RecordingDurableObjectNamespace,
     ai: env.AI as unknown as RecordingAi | undefined,
-    workflow: env.AGENT_RUN_WORKFLOW as unknown as RecordingWorkflow | undefined,
+    workflow: env.AGENT_RUN_WORKFLOW as unknown as RecordingRunEngine | undefined,
   }
 }
 

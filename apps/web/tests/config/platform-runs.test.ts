@@ -1,0 +1,189 @@
+/**
+ * The run-engine members of the platform seam (`platform.runs`, `platform.versionId`), without a
+ * database:
+ *
+ * - the Cloudflare builder (and the app's `host.platform`) yields `runs` from the
+ *   `AGENT_RUN_WORKFLOW` binding — `runs` IS the binding, so the binding fake records every call —
+ *   and `versionId` from `CF_VERSION_METADATA`; neither without its binding;
+ * - the generated binding type stays the typed Workflow (the class `worker.ts` declares from the
+ *   factory), never `any`; the run body's platform is required;
+ * - a guard, over the AST, that the neutral run-engine files name no Workflow type, read no
+ *   `AGENT_RUN_WORKFLOW` / `CF_VERSION_METADATA`, and import nothing from `platform/cloudflare/` or
+ *   `cloudflare:` — and that the Cloudflare side does, so the guard can see what it looks for.
+ */
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import ts from 'typescript6'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { AgentRunParams } from '@/api/services/agents/runs'
+import type { AgentRunDeps } from '@/api/workflows/agent-run-body'
+import { loadConfig } from '@/config'
+import { host } from '@/host'
+import { cloudflarePlatform } from '@/platform/cloudflare/platform'
+import { cloudflareRuns, cloudflareVersionId } from '@/platform/cloudflare/runs'
+import { EMPTY_PLATFORM, type RunEngine } from '@/platform/types'
+import { createTestEnv, stubs } from '../mocks/bindings'
+import type { RecordingRunEngine } from '../mocks/runs'
+
+describe('the platform builder: runs and versionId', () => {
+  it('yields runs from the Workflow binding, and runs is the binding itself', async () => {
+    const env = createTestEnv({ CF_VERSION_METADATA: { id: 'v-123', tag: '', timestamp: '' } })
+    for (const platform of [
+      cloudflarePlatform(env, loadConfig(env)),
+      host.platform(env, loadConfig(env)),
+    ]) {
+      expect(platform.runs).toBe(env.AGENT_RUN_WORKFLOW)
+      expect(platform.versionId).toBe('v-123')
+    }
+    const runs = cloudflarePlatform(env, loadConfig(env)).runs
+    await runs?.create({ id: 'r1', params: { runId: 'r1', tenantId: 't1' } })
+    expect(stubs(env).workflow?.created).toEqual([
+      { id: 'r1', params: { runId: 'r1', tenantId: 't1' } },
+    ])
+  })
+
+  it('yields neither without its binding', () => {
+    const env = createTestEnv({ AGENT_RUN_WORKFLOW: undefined, CF_VERSION_METADATA: undefined })
+    for (const platform of [
+      cloudflarePlatform(env, loadConfig(env)),
+      host.platform(env, loadConfig(env)),
+    ]) {
+      expect(platform.runs).toBeNull()
+      expect(platform.versionId).toBeNull()
+    }
+    expect(cloudflareRuns({})).toBeNull()
+    expect(cloudflareVersionId({})).toBeNull()
+    expect(EMPTY_PLATFORM.runs).toBeNull()
+    expect(EMPTY_PLATFORM.versionId).toBeNull()
+  })
+
+  it('every other member is built as before, beside them', () => {
+    const env = createTestEnv()
+    const platform = cloudflarePlatform(env, loadConfig(env))
+    expect(platform.jobs).toBe(env.JOBS_QUEUE)
+    expect(platform.ai).toBe(env.AI)
+    expect(platform.realtime).not.toBeNull()
+    expect(platform.storage).not.toBeNull()
+    expect(platform.rateLimiter).not.toBeNull()
+    expect(platform.locks).not.toBeNull()
+  })
+
+  it('the neutral recording engine is a RunEngine', () => {
+    expectTypeOf<RecordingRunEngine>().toMatchTypeOf<RunEngine<AgentRunParams>>()
+  })
+})
+
+describe('the types', () => {
+  it('the generated AGENT_RUN_WORKFLOW binding is the typed Workflow, not any', () => {
+    // `wrangler types` writes `Workflow<Parameters<AgentRunWorkflow['run']>[0]['payload']>` from
+    // the class `worker.ts` declares; a `const` export (or a circular host) would make it `any`.
+    expectTypeOf<Cloudflare.Env['AGENT_RUN_WORKFLOW']>().not.toBeAny()
+    expectTypeOf<Cloudflare.Env['AGENT_RUN_WORKFLOW']>().toEqualTypeOf<
+      Workflow<Readonly<AgentRunParams>>
+    >()
+  })
+
+  it('the run body takes its platform as a required dependency', () => {
+    expectTypeOf<AgentRunDeps['platform']>().not.toBeNullable()
+    // @ts-expect-error — `platform` is required: a caller without one passes nulls explicitly.
+    const deps: AgentRunDeps = { env: {} as never, config: {} as never }
+    expect(deps).toBeDefined()
+  })
+})
+
+// ---- The neutral side never names the engine's binding -----------------------------------------
+
+const SRC = path.resolve(__dirname, '../../src')
+
+/** Every kit file that starts, wakes, cancels or reads a run, or drives the run body. */
+const NEUTRAL_FILES = [
+  'platform/types.ts',
+  'platform/host.ts',
+  'api/workflows/agent-run-body.ts',
+  'api/services/agents/runs.ts',
+  'api/services/agents/runtime.ts',
+  'api/services/agents/children.ts',
+  'api/services/agents/versions.ts',
+  'api/services/agents/definition.ts',
+  'api/services/agents/asks.ts',
+  'api/services/agents/run-reads.ts',
+  'api/services/agents/run-actions.ts',
+  'api/services/agents/triggers.ts',
+  'api/services/admin.ts',
+  'api/services/admin-console.ts',
+  'api/routes/agents.ts',
+  'api/routes/admin.ts',
+]
+
+const BINDINGS = new Set(['AGENT_RUN_WORKFLOW', 'CF_VERSION_METADATA'])
+const WORKFLOW_TYPES = new Set([
+  'Workflow',
+  'WorkflowStep',
+  'WorkflowEvent',
+  'WorkflowEntrypoint',
+  'WorkflowInstance',
+  'WorkerVersionMetadata',
+])
+
+/** Module specifiers, type names, and binding reads in a file — from its AST, so prose never counts. */
+function referencesOf(file: string) {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(path.join(SRC, file), 'utf8'),
+    ts.ScriptTarget.Latest,
+    true
+  )
+  const modules: string[] = []
+  const types: string[] = []
+  const reads: string[] = []
+  const visit = (node: ts.Node) => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      modules.push(node.moduleSpecifier.text)
+    }
+    if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) {
+      types.push(node.typeName.text)
+    }
+    if (ts.isExpressionWithTypeArguments(node) && ts.isIdentifier(node.expression)) {
+      types.push(node.expression.text)
+    }
+    if (ts.isPropertyAccessExpression(node) && BINDINGS.has(node.name.text)) {
+      reads.push(node.getText(source))
+    }
+    if (
+      ts.isPropertySignature(node) &&
+      ts.isIdentifier(node.name) &&
+      BINDINGS.has(node.name.text)
+    ) {
+      reads.push(`${node.name.text}?:`)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return { modules, types, reads }
+}
+
+describe('the run engine is platform-neutral', () => {
+  it('the guard sees the binding and the Workflow types where they are', () => {
+    const cf = referencesOf('platform/cloudflare/runs.ts')
+    expect(cf.types).toContain('Workflow')
+    expect(cf.reads.length).toBeGreaterThan(0)
+    const adapter = referencesOf('api/workflows/agent-run.ts')
+    expect(adapter.modules).toContain('cloudflare:workers')
+    expect(adapter.types).toContain('WorkflowStep')
+  })
+
+  it.each(NEUTRAL_FILES)(
+    '%s names no Workflow type, reads no run binding, imports no Cloudflare module',
+    file => {
+      const { modules, types, reads } = referencesOf(file)
+      expect(modules.filter(m => m.startsWith('cloudflare:'))).toEqual([])
+      expect(modules.filter(m => m.includes('platform/cloudflare'))).toEqual([])
+      expect(types.filter(t => WORKFLOW_TYPES.has(t))).toEqual([])
+      expect(reads).toEqual([])
+    }
+  )
+})

@@ -1014,7 +1014,7 @@ each merge. No per-slice pull requests.
 
 **The two measures.** `pnpm kit:boundaries` holds two baselines that may only shrink: imports that
 cross a future package boundary (645 when first measured, 313 now) and reads of a binding off an
-env object in kit code (53 when first measured, 15 now).
+env object in kit code (53 when first measured, 12 now).
 
 ### Done on the integration branch
 
@@ -1024,7 +1024,7 @@ env object in kit code (53 when first measured, 15 now).
 | 2 | The boundary lint, twelve packages, the binding-read ratchet. |
 | 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
 | 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
-| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S10 (agents registry split). |
+| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S10 (agents registry split). |
 | 10 | The Launch contract removed. |
 | Fixes from #290 | The seven listed in §16. The two first-deploy fixes also go to `main` as 0.51.3. |
 | Fixes found on the way | Domain UI Tailwind and hot reload (#295, on `main`); the db-roles deadlock; the suspended-tenant session wedge; logout of a blocked user; base test time limits raised to 20 s. |
@@ -1033,7 +1033,7 @@ env object in kit code (53 when first measured, 15 now).
 
 | Slice | Local branch |
 |---|---|
-| S7, the run engine and the Workflow factory | `kit/s7-run-engine` |
+| S11, the AI and agents boundary | `kit/s11-ai-agents-boundary` |
 | S9a, kit units and job and cron dispatch | `kit/s9a-units-dispatch` |
 
 ### Next, in order
@@ -1060,6 +1060,15 @@ env object in kit code (53 when first measured, 15 now).
 
 ### Open
 
+- **Phase A text must not reach copies.** 0.51.3 was cut from `main` and carried the boundary
+  lint's prose in `CLAUDE.md` and CONCEPTS §13 into copies, where it rejected: a kit-only tool
+  described in files every copy receives. Two consequences. Text about kit-only tooling lives in
+  kit-only files, with a test (being fixed on `main`, with two more upgrader bugs from the same
+  upgrades: `--continue` restoring removed example surfaces, and `--apply` writing the version
+  stamp early). And once this branch merges, `main` can no longer cut a 0.51 release: the first
+  step of that merge is a `0.51` maintenance branch from the last 0.51 tag, and every later 0.51
+  fix is cut from it (§18 says copies stay on one; it does not exist yet).
+
 - The integration branch has not been through the "Gate on a renamed copy" or "CI plugins" jobs,
   which run only in CI. Pushing it with one draft pull request would run them; not yet agreed.
 - No plugin from either plugin repository has been installed and compiled against the branch.
@@ -1071,6 +1080,13 @@ env object in kit code (53 when first measured, 15 now).
 - The step 5 porting notes say `breaking: false`, yet a copy that calls a changed service with
   `env` would not compile. Copies take none of Phase A (they replant), so the notes are input to
   `/rf-replant`, not to `kit:upgrade`; settle their final form before Phase B.
+- Left by S7: the Workflow still opens its database per step from `env`, not through
+  `host.database` (a small follow-up, with S16); `agent-run.ts` stays where it is because it is the
+  anchor of the `feature-agents` surface, and moves in Phase B with the manifest; `runAgentRun`
+  still defaults `agents` to the app registry (S9).
+- S7 found that current wrangler dev KEEPS a parked Workflow instance across a restart; the rule
+  in `.claude/rules/cloudflare.md` and `SETUP.md` §2.5 says it loses them. Re-check on a second
+  machine, then correct both.
 - Gaps recorded and left: the domain-grant audit writer is passed in by the route (goes with S9);
   the public-site kill switch still reads `RATE_LIMIT_KV` directly (goes with S12); `.claude/rules/testing.md`
   is 96 characters under the agent-docs size cap, so the next addition must trim it; a support

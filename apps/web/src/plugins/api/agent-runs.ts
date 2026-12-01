@@ -6,8 +6,8 @@
  * everything the route enforces applies here too: the input is validated against the agent's
  * `inputSchema` (400), an exclusive agent answers its active run, the tenant's active-run cap is a
  * 429 `agent_runs_limit` and its daily spend a 429 `ai_budget_exceeded`, a missing
- * `AGENT_RUN_WORKFLOW` binding is a 503 `agent_runs_not_configured` before any write, and the run
- * goes onto the Workflow. The caller never runs the agent. In a job those errors are throws, which
+ * run engine (`platform.runs`, the `AGENT_RUN_WORKFLOW` binding on Cloudflare) is a 503
+ * `agent_runs_not_configured` before any write, and the run goes onto the engine. The caller never runs the agent. In a job those errors are throws, which
  * means retry with backoff — usually what a cap or a budget wants.
  *
  * **Pass an `idempotencyKey` from a job.** A queue delivers at least once, so the same message can
@@ -32,9 +32,20 @@ import { recordActivity } from '../../api/services/activity'
 import type { EventName } from '../../api/services/events/registry'
 import type { AgentEventBinding, AgentEventTrigger } from '../../api/services/events/types'
 import { BadRequestError } from '../../api/utils/core/errors'
+import { cloudflareRuns } from '../../platform/cloudflare/runs'
+import type { RunEngine } from '../../platform/types'
 import { appAgents } from './app-agents'
 import { createStepRealtimeFor } from './realtime-step'
-import type { PluginContext } from './types'
+import type { PluginBindings, PluginContext } from './types'
+
+/**
+ * The run engine for a plugin context's bindings; `null` without one. Plugin contexts do not carry
+ * the platform yet, so it is built from the bindings here — the same object a request's or a
+ * batch's `platform.runs` is. When the contexts carry the platform, this reads `ctx.platform.runs`.
+ */
+export function runsOf(env: PluginBindings): RunEngine | null {
+  return cloudflareRuns(env)
+}
 
 export interface StartAgentRunInput {
   /** A core agent's key or one an installed plugin declared in its `SharedPlugin.agentKeys`. */
@@ -95,7 +106,7 @@ export function agentRunStarter({ db, config, env, logger }: PluginContext): Sta
     }
     const step = createStepRealtimeFor(env)
     const userId = input.triggeredBy ?? null
-    const { run, deduplicated } = await enqueueRun(db, config, env, {
+    const { run, deduplicated } = await enqueueRun(db, config, runsOf(env), {
       agents,
       tenantId: input.tenantId,
       agentKey: input.agentKey,

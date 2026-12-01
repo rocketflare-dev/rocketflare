@@ -227,11 +227,11 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   platform takes the neutral `RecordingRealtimeHub` (`mocks/realtime-hub.ts`, also `@testkit/unit`:
   `sends`, `closes`, `accepted`) and needs no Durable Object fake (`config/platform-realtime.test.ts`)
 - Workflow (`agent-run-workflow.test.ts`, a fake chat client through `overrideResolveChatForTests`):
-  the step bodies are plain functions in `services/agents/runtime.ts` — `claimStep(db, env,
-  logger, params, { cfg?, hub? })`, `executeRun(db, cfg, env, logger, params, { agents, platform,
-  round?, hub? })`, `finishStep(db, env, logger, params, outcome?, { cfg?, hub? })` — pass
-  `hub: testHub(env)` to see their nudges — call them against Postgres, or instantiate `new AgentRunWorkflow(ctx, env)`
-  with `createTestEnv()` and drive `run({ payload: { runId, tenantId } }, createFakeWorkflowStep().step)`;
+  the step bodies are plain functions in `services/agents/runtime.ts` — `claimStep(db, platform,
+  logger, params)`, `executeRun(db, cfg, env, logger, params, { agents, platform })`,
+  `finishStep(db, platform, logger, params, outcome?)`, `platform: testPlatform(env)` (its `runs`
+  IS `stubs(env).workflow`; a neutral `RecordingRunEngine` is `@testkit/unit`'s) — call them against
+  Postgres, or declare `class AgentRunWorkflow extends createAgentRunWorkflow(host) {}` and drive `run({ payload: { runId, tenantId } }, createFakeWorkflowStep().step)`;
   assert on `calls` (`claim`, `execute#0` with its `retries`/`timeout` config, then `resume#0` /
   `expire#0` / `execute#1` for a parked run, `finish`) and on the `agent_runs` / `agent_run_events`
   rows. **Assert the step NAMES are distinct** — the platform replays a repeated name's recorded
