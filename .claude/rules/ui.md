@@ -17,18 +17,26 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
 
 - Themes are two `@plugin "daisyui/theme"` blocks in `apps/web/src/shared/theme-tokens.css`
   (`rocketflare-light` default, `rocketflare-dark` prefersdark), imported by `ui/index.css` and by
-  any public-site stylesheet; its brand variables are the ONLY place a hex appears (rebrand steps:
-  the header comment in `ui/index.css`). Use DaisyUI semantic classes
+  any public-site stylesheet; the semantic tokens are the two `[data-theme]` blocks of
+  `ui/theme.css`. Those two files are the look and the only place a colour literal appears
+  (rebrand steps: the header comment in `ui/theme.css`). Use DaisyUI semantic classes
   (`bg-base-200`, `badge-warning`) or the kit's tokens (`--surface-*`, `--border-*`, `--text-*`,
   `--tone-*`; `.surface-panel`, `.data-table`, `.status-badge`, `.text-muted`); **never
   `bg-blue-50`-style palette utilities**
 - `apps/web/tests/ui/contrast.test.ts` gates the emitted tokens (WCAG); if you change a colour, run it
+- The stylesheet: `ui/index.css` is the app's entry — it imports `theme-tokens.css`, `theme.css`,
+  then the kit's `ui/styles/kit.css`, in that order (the tokens before the kit's rules; an
+  `@import` after a rule is refused) — and an app's own rule goes at its end. `kit.css` holds the
+  structure and primitives and no colour: never edit it to rebrand. A token the kit reads is in
+  `KIT_TOKENS` (`ui/lib/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
+  blocks of `theme.css`; `tests/ui/kit-tokens.test.ts` fails when the three drift
 - Theme state is `data-theme` on `<html>` (`ThemeToggle`), mirrored to `localStorage['theme']`
 - Tailwind scanning is scoped (`source(none)` + explicit `@source` lines in `index.css`, including
   `../plugins/**/ui/**` and `../*/ui/**` for every app domain, without which a plugin or domain page
-  renders unstyled); unscoped, v4 scans the whole
+  renders unstyled; the kit's stylesheet scans the kit's own folders itself, relative to
+  `kit.css`, and `tests/config/ui-sources.test.ts` holds both); unscoped, v4 scans the whole
   repo and DaisyUI emits a component per stray class-like word. Never `@source` node_modules without
-  measuring. Safelist (`@source inline(...)`) only prop-built classes, never data or a dependency
+  measuring. Safelist (`@source inline(...)`, in `kit.css`) only prop-built classes, never data or a dependency
 - Heroicons only (`components/icons` marks use `currentColor`); `<details>/<summary>` dropdowns;
   `<dialog>` `Modal` capped at `max-h-[85vh]` — the BODY scrolls, title and actions stay; a child's
   `autoFocus` gets focus when it opens (React sets no attribute, so `showModal()` alone would not). No new
@@ -71,7 +79,7 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
   and the brand step. Tokens (`--surface-*`, `--text-*`, `--border-*`, `--tone-*`) or DaisyUI
   semantic classes; raw values live only in custom-property definitions and `theme-tokens.css`
 - `tiny-type` — under 12px is unreadable for many people. `text-xs` (12px) is the floor; quieten
-  with `.text-muted`, not size. DaisyUI's `-xs` controls are lifted to it in `ui/index.css`
+  with `.text-muted`, not size. DaisyUI's `-xs` controls are lifted to it in `ui/styles/kit.css`
 - `hard-shadow` — an offset shadow with no blur is a print costume, not depth
 - `nested-card` — a card inside a card doubles every edge and wastes the padding. Inside a
   `SectionPanel`, group with space, a `--border-subtle` divider or `.surface-inset`

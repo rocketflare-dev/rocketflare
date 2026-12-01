@@ -33,8 +33,10 @@ import { formatText } from '../../../../scripts/lib/biome-run.mjs'
 import { KIT } from '../../../../scripts/lib/rename-lib.mjs'
 import {
   keepOwnLookTokens,
+  lookOf,
   manifestDefaults,
   matchingRelease,
+  ownLookForAddedFile,
   stopBefore,
   withOwnLook,
 } from '../../../../scripts/lib/upgrade-lib.mjs'
@@ -48,7 +50,7 @@ const JOURNAL = 'apps/web/migrations/meta/_journal.json'
 const MOVED_FROM = 'apps/web/tests/api/moved.test.ts'
 const MOVED_TO = 'apps/web/tests/kit-only/moved.test.ts'
 const TOKENS = 'apps/web/src/shared/theme-tokens.css'
-const INDEX = 'apps/web/src/ui/index.css'
+const THEME = 'apps/web/src/ui/theme.css'
 
 const note = (version: string, previous: string) => `---
 version: ${version}
@@ -398,21 +400,37 @@ describe('matchingRelease', () => {
 
 describe("an app's own look through a merge", () => {
   const kitTokens = readFileSync(path.join(REPO, TOKENS), 'utf8')
-  const kitIndex = readFileSync(path.join(REPO, INDEX), 'utf8')
+  const kitTheme = readFileSync(path.join(REPO, THEME), 'utf8')
   // The app's look: the kit's with every `--rail-active` moved to its own value.
-  const ownIndex = kitIndex.replace(/(--rail-active:\s*)[^;]+;/g, '$1oklch(50% 0.2 250);')
+  const ownTheme = kitTheme.replace(/(--rail-active:\s*)[^;]+;/g, '$1oklch(50% 0.2 250);')
   // The release: a restyled primary, a component rule outside the look, and one new token.
-  const nextIndex = kitIndex
+  const nextTheme = kitTheme
     .replace(/(--rail-active:\s*)[^;]+;/g, '$1oklch(55% 0.1 35);')
     .replace(/(\[data-theme="[\w-]+-light"\]\s*\{)/, '$1\n  --color-brand-new: oklch(60% 0.1 35);')
     .concat('\n.release-rule {\n  display: block;\n}\n')
 
   it('replaces the kit look with the app look on a kit side, and leaves the rest', () => {
-    const t = withOwnLook(INDEX, nextIndex, ownIndex)
+    const t = withOwnLook(THEME, nextTheme, ownTheme)
     expect(t).toContain('oklch(50% 0.2 250)')
     expect(t).not.toContain('oklch(55% 0.1 35)')
     expect(t).toContain('.release-rule')
     expect(withOwnLook(TOKENS, 'anything', kitTokens)).toBe(kitTokens)
+  })
+
+  it("moves the app's token blocks out of its index.css into the theme.css a release adds", () => {
+    // Before the split, index.css held the token blocks theme.css holds now.
+    const legacyIndex = `@import "tailwindcss";\n${ownTheme}\n.app-rule {\n  color: red;\n}\n`
+    const moved = ownLookForAddedFile(THEME, kitTheme, { 'apps/web/src/ui/index.css': legacyIndex })
+    expect(moved).toContain('oklch(50% 0.2 250)')
+    expect(moved).not.toContain('.app-rule')
+    expect(lookOf(THEME, moved)).toBe(lookOf(THEME, ownTheme))
+    // Nothing to move: a copy whose index.css holds no token blocks, or another file.
+    expect(
+      ownLookForAddedFile(THEME, kitTheme, { 'apps/web/src/ui/index.css': '.x { margin: 0; }' })
+    ).toBeNull()
+    expect(
+      ownLookForAddedFile(TOKENS, kitTokens, { 'apps/web/src/ui/index.css': legacyIndex })
+    ).toBeNull()
   })
 
   it('keeps the theme-color and font imports the app chose', () => {
@@ -432,13 +450,13 @@ describe("an app's own look through a merge", () => {
 
   it("adds only the release's new token, from the app's palette", () => {
     const r = keepOwnLookTokens(
-      { tokensCss: kitTokens, indexCss: ownIndex },
-      { tokensCss: kitTokens, indexCss: nextIndex }
+      { tokensCss: kitTokens, themeCss: ownTheme },
+      { tokensCss: kitTokens, themeCss: nextTheme }
     )
     expect(r.failing).toEqual([])
     expect(r.added.map(a => a.prop)).toContain('--color-brand-new')
-    expect(r.indexCss).toContain('--color-brand-new')
-    expect(r.indexCss).toContain('oklch(50% 0.2 250)')
-    expect(r.indexCss).not.toContain('oklch(55% 0.1 35)')
+    expect(r.themeCss).toContain('--color-brand-new')
+    expect(r.themeCss).toContain('oklch(50% 0.2 250)')
+    expect(r.themeCss).not.toContain('oklch(55% 0.1 35)')
   })
 })

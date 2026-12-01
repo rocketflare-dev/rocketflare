@@ -105,6 +105,7 @@ import {
   NOTES_SUBDIR,
   notePath,
   noteReportLines,
+  ownLookForAddedFile,
   parseNote,
   retiredManual,
   splitDiff,
@@ -794,8 +795,26 @@ function main(argv) {
   })
   if (lookDiverged.length > 0) {
     for (const f of files) {
-      if (!LOOK_FILES.includes(f.path) || (f.class !== 'modified' && f.class !== 'added-collides'))
+      if (!LOOK_FILES.includes(f.path)) continue
+      if (f.class === 'added') {
+        // A look file the release adds (`theme.css`, when the stylesheet is split): the kit's
+        // file would bring the kit's palette into an app with its own. The app's look is moved
+        // into it instead, as a merged copy to start from (`ownLookForAddedFile`).
+        const own = ownLookForAddedFile(f.path, applyNames(kit.show(to, f.path), names), {
+          [LOOK_FILES[4]]: localSet.has(LOOK_FILES[4])
+            ? readFileSync(path.join(REPO_ROOT, LOOK_FILES[4]), 'utf8')
+            : null,
+        })
+        if (own === null) continue
+        f.class = 'manual'
+        f.reason =
+          `${lookManualReason(lookDiverged)}. This release adds ${f.path.split('/').pop()}: the ` +
+          "merged copy is the kit's file holding your token blocks, moved out of your index.css"
+        f.look = true
+        f.ownLook = own
         continue
+      }
+      if (f.class !== 'modified' && f.class !== 'added-collides') continue
       f.class = 'manual'
       f.reason = lookManualReason(lookDiverged)
       f.look = true
@@ -877,6 +896,10 @@ function main(argv) {
         f.class === 'binary'
       ) {
         if (f.change !== 'deleted') write(path.join('reference', f.path), kit.show(to, f.path))
+        if (typeof f.ownLook === 'string') {
+          write(path.join('merged', f.path), f.ownLook)
+          f.merge = { path: `${workDir}/merged/${f.path}`, conflicts: 0 }
+        }
         // A file that is yours to decide (package.json, the tomls, .dev.vars.example) still gets a
         // 3-way merge to start from: most of what changed in it is the kit's, and the merge
         // places it beside your own lines instead of leaving you to diff two versions by eye.
@@ -1509,12 +1532,12 @@ function addOwnLookTokens({ kit, to, names, files, workRoot, workDir, write }) {
     const r = kit.tryShow(to, rel)
     return r.ok ? applyNames(r.out, names) : null
   }
-  const files0 = { tokensCss: current(TOKENS), indexCss: current(INDEX) }
-  const r = keepOwnLookTokens(files0, { tokensCss: kitAt(TOKENS), indexCss: kitAt(INDEX) })
+  const files0 = { tokensCss: current(TOKENS), themeCss: current(INDEX) }
+  const r = keepOwnLookTokens(files0, { tokensCss: kitAt(TOKENS), themeCss: kitAt(INDEX) })
   if (r.added.length === 0 && r.failing.length === 0) return null
   for (const [rel, key] of [
     [TOKENS, 'tokensCss'],
-    [INDEX, 'indexCss'],
+    [INDEX, 'themeCss'],
   ]) {
     if (r[key] === files0[key] || typeof r[key] !== 'string') continue
     write(path.join('merged', rel), r[key])

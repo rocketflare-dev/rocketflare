@@ -421,12 +421,17 @@ export function matchingRelease(
   options?: { normalise?: ((text: string) => string) | null }
 ): string | null
 export function withOwnLook(relPath: string, text: string, ours: string): string
+export function ownLookForAddedFile(
+  relPath: string,
+  kitText: string | null,
+  local: Readonly<Record<string, string | null>> | null
+): string | null
 export function keepOwnLookTokens(
-  files: { tokensCss: string | null; indexCss: string | null },
-  defaults: { tokensCss: string | null; indexCss: string | null }
+  files: { tokensCss: string | null; themeCss: string | null },
+  defaults: { tokensCss: string | null; themeCss: string | null }
 ): {
   tokensCss: string | null
-  indexCss: string | null
+  themeCss: string | null
   added: { file: string; kind: string; prop: string; value: string }[]
   failing: string[]
 }

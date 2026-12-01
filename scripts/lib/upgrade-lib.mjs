@@ -1406,17 +1406,23 @@ export function kitSiteRepairs(copyText, kitText, names) {
 
 /**
  * The files that carry the app's LOOK (`docs/CONCEPTS.md` §7), and the part of each that is the
- * look: `theme-tokens.css` whole, the token blocks of `index.css`, the `theme-color` of
+ * look: `theme-tokens.css` whole, the token blocks of `theme.css`, the `theme-color` of
  * `index.html`, the font imports of `main.tsx`. A copy that changed any of it has a look of its
  * own, which an upgrade must never restyle hunk by hunk — the 0.45.0 note said to decline the new
  * look, and the hunks that merged cleanly landed anyway: half a palette, and a font import whose
  * package was never added. The look changes only through `pnpm design:docs --adopt-default-look`.
+ *
+ * `index.css` is last: before the stylesheet was split it held the token blocks `theme.css` holds
+ * now, so the release that splits it still sees a copy's own look there (`ownLookForAddedFile`
+ * moves it). After the split its look part is empty on both sides, which says nothing.
+ * `LOOK_FILES[0]` and `[1]` are the two token files `keepOwnLookTokens` reads.
  */
 export const LOOK_FILES = Object.freeze([
   'apps/web/src/shared/theme-tokens.css',
-  'apps/web/src/ui/index.css',
+  'apps/web/src/ui/theme.css',
   'apps/web/src/ui/index.html',
   'apps/web/src/ui/main.tsx',
+  'apps/web/src/ui/index.css',
 ])
 
 /** The look part of one of `LOOK_FILES`, normalised; null for any other path or no text. */
@@ -1426,6 +1432,7 @@ export function lookOf(relPath, text) {
   switch (relPath) {
     case 'apps/web/src/shared/theme-tokens.css':
       return tidy(text)
+    case 'apps/web/src/ui/theme.css':
     case 'apps/web/src/ui/index.css':
       return tokenBlocks(text)
         .map(b => `${b.kind} ${b.name ?? ''}{${tidy(text.slice(b.start, b.end))}}`)
@@ -1488,6 +1495,7 @@ export function withOwnLook(relPath, text, ours) {
   switch (relPath) {
     case 'apps/web/src/shared/theme-tokens.css':
       return ours
+    case 'apps/web/src/ui/theme.css':
     case 'apps/web/src/ui/index.css': {
       const own = tokenBlocks(ours)
       let out = text
@@ -1521,19 +1529,34 @@ export function withOwnLook(relPath, text, ours) {
 }
 
 /**
+ * A look file the release ADDS, in an app with its own look: the kit's new file with the app's
+ * look written into it, or null when the app has no look of its own to move there. Today one
+ * case: the release that splits the stylesheet adds `theme.css`, and a copy's own token blocks
+ * are still in its `index.css` (`local` maps each look file to the copy's text). The kit's
+ * `theme.css` keeps its header and takes the copy's blocks, matched by kind (`@theme`, light,
+ * dark) as `withOwnLook` matches them.
+ */
+export function ownLookForAddedFile(relPath, kitText, local) {
+  if (relPath !== 'apps/web/src/ui/theme.css' || typeof kitText !== 'string') return null
+  const legacy = local?.['apps/web/src/ui/index.css']
+  if (typeof legacy !== 'string' || tokenBlocks(legacy).length === 0) return null
+  return withOwnLook(relPath, kitText, legacy)
+}
+
+/**
  * The tokens a release added, in an app with its own look: `addMissingTokens` over the merged
  * look files, with the target release's as the defaults. `files` and `defaults` are
- * `{ tokensCss, indexCss }`. Returns `{ tokensCss, indexCss, added, failing }`; a non-empty
+ * `{ tokensCss, themeCss }`. Returns `{ tokensCss, themeCss, added, failing }`; a non-empty
  * `failing` leaves both files as they were (the app's own contrast has to be fixed first).
  */
 export function keepOwnLookTokens(files, defaults) {
   if (
-    [files, defaults].some(x => typeof x?.tokensCss !== 'string' || typeof x?.indexCss !== 'string')
+    [files, defaults].some(x => typeof x?.tokensCss !== 'string' || typeof x?.themeCss !== 'string')
   )
     return { ...files, added: [], failing: [] }
   const r = addMissingTokens({ current: files, defaults })
   if (r.failing.length > 0) return { ...files, added: [], failing: r.failing }
-  return { tokensCss: r.tokensCss, indexCss: r.indexCss, added: r.added, failing: [] }
+  return { tokensCss: r.tokensCss, themeCss: r.themeCss, added: r.added, failing: [] }
 }
 
 /**

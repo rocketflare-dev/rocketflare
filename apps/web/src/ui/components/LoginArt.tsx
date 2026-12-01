@@ -1,7 +1,7 @@
 /**
  * The sign-in panel's drawing: the rocket from `shared/LogoMark` redrawn as tonal linework, large,
  * climbing out of the panel's top edge with its launch cloud cropped off the bottom. Every colour
- * comes from the panel's tokens (`.login-art*` in index.css: the rail tones for the lines and
+ * comes from the panel's tokens (`.login-art*` in styles/kit.css: the rail tones for the lines and
  * the body, `--flare` for the flame), so a new brand recolours it. Replace it with your own
  * imagery, or set `LOGIN_PANEL_ART` in `[vars]`: `"type"` for a type-only panel, `"none"` for no
  * panel at all (the form alone, centred).

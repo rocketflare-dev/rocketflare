@@ -88,12 +88,15 @@ export const GUARD_RULES = [
       'apps/web/src/ui/pages/home-links.ts',
       'apps/web/src/ui/pages/home-sections.ts',
       'apps/web/src/shared/theme-tokens.css',
+      // The app's stylesheet entry and its theme tokens; the kit's stylesheet is `ui-primitives`.
+      'apps/web/src/ui/index.css',
+      'apps/web/src/ui/theme.css',
       'apps/web/src/ui/components/shared/LogoMark.tsx',
       'apps/web/src/ui/public/**',
       'docs/design/**',
       '.rocketflare.json',
     ],
-    why: 'Made to be replaced: the examples, Home, the theme tokens, the logo, the design docs.',
+    why: 'Made to be replaced: the examples, Home, the theme tokens and the stylesheet entry, the logo, the design docs.',
   },
   {
     id: 'app-domains',
@@ -279,10 +282,10 @@ export const GUARD_RULES = [
   {
     id: 'ui-primitives',
     tier: 'steer',
-    paths: ['apps/web/src/ui/index.css'],
-    why: 'The shared primitives (`.surface-panel`, `.data-table`, `.status-badge`, the shell).',
+    paths: ['apps/web/src/ui/styles/**'],
+    why: "The kit's stylesheet: the shared primitives (`.surface-panel`, `.data-table`, `.status-badge`, the shell).",
     instead:
-      "Colours, type, radius and depth: `apps/web/src/shared/theme-tokens.css` (open), or `docs/design/brand.css` applied with `pnpm design:docs --apply-brand`. A component's own styling stays in the component.",
+      "Colours, type, radius and depth: `apps/web/src/ui/theme.css` and `apps/web/src/shared/theme-tokens.css` (open), or `docs/design/brand.css` applied with `pnpm design:docs --apply-brand`. A rule of the app's own goes at the end of `apps/web/src/ui/index.css` (open), after the kit's; a component's own styling stays in the component.",
   },
 ]
 

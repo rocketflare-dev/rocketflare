@@ -109,7 +109,8 @@ Four more things can appear, and each is the upgrader doing its job:
   this app's domain, put back;
 - **`formatted`** after `--apply` — the copy's Biome over what the run wrote, because the app's
   names change line lengths and import order;
-- **a look file as `manual`** (`theme-tokens.css`, `index.css`, `index.html`, `main.tsx`, reason
+- **a look file as `manual`** (`theme-tokens.css`, `theme.css`, `index.html`, `main.tsx`, and
+  `index.css` on the release that split the stylesheet, reason
   "this app has its own look") — the copy's look differs from the kit's, so nothing restyles it hunk
   by hunk. Its `merged/` copy already keeps the tokens, `[data-theme]` blocks, `theme-color` and
   font imports as the app has them and takes only the non-look hunks; the `own-look` lines in the

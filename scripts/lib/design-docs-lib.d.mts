@@ -10,7 +10,7 @@ export function webFont(stack: string | undefined): string | null
 export function googleFontsHref(fonts: Array<string | null>): string | null
 export function designTokens(inputs: {
   tokensCss: string
-  indexCss: string
+  themeCss: string
   brandCss?: string | null
 }): { themes: Record<ThemeKind, Theme>; fonts: Record<string, string>; brand: BrandResult | null }
 export function stylesheet(tokens: {
@@ -21,7 +21,7 @@ export interface PageInputs {
   pages: Array<{ file: string; source: string }>
   diagrams: Map<string, string>
   tokensCss: string
-  indexCss: string
+  themeCss: string
   brandCss?: string | null
   logo: string
   appName?: string

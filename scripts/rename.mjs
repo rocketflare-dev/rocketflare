@@ -82,7 +82,7 @@ import {
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const HASH_TS = 'apps/web/src/api/utils/core/hash.ts'
 const CLI_CONFIG_TS = 'apps/cli/src/config.ts'
-const INDEX_CSS = 'apps/web/src/ui/index.css'
+const THEME_CSS = 'apps/web/src/ui/theme.css'
 const THEME_TOKENS_CSS = 'apps/web/src/shared/theme-tokens.css'
 const INDEX_HTML = 'apps/web/src/ui/index.html'
 const WRANGLER_TOMLS = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
@@ -433,18 +433,18 @@ function main(argv) {
     const r = applyColour(
       {
         tokensCss: current(THEME_TOKENS_CSS),
-        indexCss: current(INDEX_CSS),
+        themeCss: current(THEME_CSS),
         html: current(INDEX_HTML),
       },
       names.colour
     )
     edits.set(THEME_TOKENS_CSS, r.tokensCss)
-    edits.set(INDEX_CSS, r.indexCss)
+    edits.set(THEME_CSS, r.themeCss)
     edits.set(INDEX_HTML, r.html)
     report.push(
       [
         `(e) Colour: the palette turned from hue ${r.from} to ${r.to} (${names.colour}) in ${THEME_TOKENS_CSS} + ` +
-          `${INDEX_CSS} (${r.cssReplacements} oklch() literals, each keeping its lightness and chroma; ` +
+          `${THEME_CSS} (${r.cssReplacements} oklch() literals, each keeping its lightness and chroma; ` +
           'the flare and the state colours keep their own hue)' +
           `${r.htmlReplaced ? `, and <meta name="theme-color"> in ${INDEX_HTML} is now ${r.primary}` : ''}. Left for you:`,
         ...r.manual.map(m => `      - ${m}`),
@@ -454,7 +454,7 @@ function main(argv) {
   } else {
     report.push(
       `(e) Colour: unchanged (no --colour). The palette is oklch() on one hue in ${THEME_TOKENS_CSS} + ` +
-        `${INDEX_CSS}; \`--colour <#hex|hue>\` turns it, docs/design/brand.css (\`/rf-design\`) sets the rest. ` +
+        `${THEME_CSS}; \`--colour <#hex|hue>\` turns it, docs/design/brand.css (\`/rf-design\`) sets the rest. ` +
         'After any change run `pnpm web test:ui` (contrast gate).'
     )
   }
