@@ -31,6 +31,7 @@ import {
   interruptInboxQuerySchema,
   resolveInterruptRequestSchema,
 } from '@rocketflare/shared/ai/interrupts'
+import { platformOf } from '../middleware/platform'
 import { answerInterrupt, listInterruptInbox } from '../services/agents/asks'
 import { tenantInventory } from '../services/agents/inventory'
 import { agentDirectory, listAgentInfo } from '../services/agents/registry'
@@ -87,6 +88,7 @@ agentsRouter.get('/inventory', async c => {
       db,
       cfg,
       env: c.env,
+      platform: platformOf(c),
       tenantId,
       userId: user.id,
       ability: auth.ability,

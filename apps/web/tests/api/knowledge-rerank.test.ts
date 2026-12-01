@@ -34,7 +34,7 @@ import { searchKnowledge } from '@/plugins/api'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { makeRequestCtx } from '../kit/unit'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -90,7 +90,7 @@ async function world(e: TestEnv) {
     const { document } = await ingestText(
       db,
       cfg,
-      e,
+      testPlatform(e),
       { tenantId: tenant.id, userId: user.id, title, text },
       { jobs: e.JOBS_QUEUE }
     )
@@ -143,7 +143,7 @@ describe('reranking', () => {
       await ingestText(
         db,
         w.cfg,
-        e,
+        testPlatform(e),
         {
           tenantId: w.tenantId,
           userId: w.userId,
@@ -154,7 +154,7 @@ describe('reranking', () => {
       )
     }
     stubs(e).ai?.clear()
-    await searchKnowledgeChunks(db, w.cfg, e, fullAccessScope(w.tenantId), {
+    await searchKnowledgeChunks(db, w.cfg, testPlatform(e), fullAccessScope(w.tenantId), {
       query: QUERY,
       limit: 3,
     })
@@ -171,7 +171,7 @@ describe('reranking', () => {
     const { hits, rerank } = await searchKnowledgeChunks(
       db,
       w.cfg,
-      e,
+      testPlatform(e),
       fullAccessScope(w.tenantId),
       { query: QUERY, limit: 3 }
     )
@@ -207,7 +207,7 @@ describe('reranking', () => {
     const { hits, rerank } = await searchKnowledgeChunks(
       db,
       w.cfg,
-      e,
+      testPlatform(e),
       fullAccessScope(w.tenantId),
       { query: QUERY, limit: 3 }
     )
@@ -220,7 +220,7 @@ describe('reranking', () => {
     const w = await world(e)
     const scope = fullAccessScope(w.tenantId)
     stubs(e).ai?.clear()
-    const off = await searchKnowledgeChunks(db, w.cfg, e, scope, {
+    const off = await searchKnowledgeChunks(db, w.cfg, testPlatform(e), scope, {
       query: QUERY,
       limit: 3,
       rerank: false,
@@ -230,10 +230,16 @@ describe('reranking', () => {
     expect(stubs(e).ai?.runs.some(r => r.model === RERANK_MODEL)).toBe(false)
 
     const failing = env('fail')
-    const failed = await searchKnowledgeChunks(db, loadConfig(failing), failing, scope, {
-      query: QUERY,
-      limit: 3,
-    })
+    const failed = await searchKnowledgeChunks(
+      db,
+      loadConfig(failing),
+      testPlatform(failing),
+      scope,
+      {
+        query: QUERY,
+        limit: 3,
+      }
+    )
     expect(failed.rerank).toMatchObject({ applied: false, reason: 'error', model: RERANK_MODEL })
     expect(failed.hits.map(h => h.title)).toEqual(off.hits.map(h => h.title))
     expect(failed.hits.every(h => h.rerankScore === null)).toBe(true)
@@ -247,7 +253,7 @@ describe('reranking', () => {
         usage: { prompt_tokens: 7, total_tokens: 7 },
       })
     })
-    const none = await searchKnowledgeChunks(db, loadConfig(bare), bare, scope, {
+    const none = await searchKnowledgeChunks(db, loadConfig(bare), testPlatform(bare), scope, {
       query: QUERY,
       limit: 3,
     })
@@ -274,7 +280,7 @@ describe('reranking', () => {
       await ingestText(
         db,
         w.cfg,
-        e,
+        testPlatform(e),
         {
           tenantId: w.tenantId,
           userId: w.userId,
@@ -285,7 +291,7 @@ describe('reranking', () => {
       )
     }
     const search = () =>
-      searchKnowledgeChunks(db, w.cfg, e, fullAccessScope(w.tenantId), {
+      searchKnowledgeChunks(db, w.cfg, testPlatform(e), fullAccessScope(w.tenantId), {
         query: 'granite quarry',
         limit: 8,
         rerank: false,
@@ -327,7 +333,7 @@ describe('reranking', () => {
     const { hits, rerank } = await searchKnowledgeChunks(
       db,
       w.cfg,
-      e,
+      testPlatform(e),
       fullAccessScope(w.tenantId),
       { query: QUERY, limit: 3 }
     )
@@ -353,7 +359,9 @@ describe('reranking', () => {
       where: and(eq(aiConfigs.tenantId, w.tenantId), eq(aiConfigs.scope, 'rerank')),
     })
     calls.length = 0
-    const verdict = await testConfig(db, w.cfg, e, w.tenantId, { configId: row?.id as string })
+    const verdict = await testConfig(db, w.cfg, testPlatform(e), w.tenantId, {
+      configId: row?.id as string,
+    })
     expect(verdict).toMatchObject({ ok: true, provider: 'openai_compatible' })
     expect(calls[0]?.body.documents).toHaveLength(2)
 
@@ -361,12 +369,14 @@ describe('reranking', () => {
       'fetch',
       async () => new Response('{"error":"bad key fw-test-key"}', { status: 401 })
     )
-    const refused = await testConfig(db, w.cfg, e, w.tenantId, { configId: row?.id as string })
+    const refused = await testConfig(db, w.cfg, testPlatform(e), w.tenantId, {
+      configId: row?.id as string,
+    })
     expect(refused).toMatchObject({ ok: false, code: 'auth' })
     expect(JSON.stringify(refused)).not.toContain('fw-test-key')
 
     // An unsaved Workers AI rerank candidate probes through the binding.
-    const binding = await testConfig(db, w.cfg, e, w.tenantId, {
+    const binding = await testConfig(db, w.cfg, testPlatform(e), w.tenantId, {
       scope: 'rerank',
       provider: 'workers_ai',
       model: RERANK_MODEL,

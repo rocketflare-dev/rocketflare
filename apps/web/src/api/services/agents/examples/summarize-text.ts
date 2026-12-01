@@ -182,7 +182,7 @@ export const summarizeTextAgent: AgentDefinition<SummarizeTextInput, SummarizeTe
         const { document: row } = await ingestText(
           ctx.db,
           ctx.cfg,
-          ctx.env,
+          ctx.platform,
           {
             tenantId: ctx.tenantId,
             userId: ctx.userId,

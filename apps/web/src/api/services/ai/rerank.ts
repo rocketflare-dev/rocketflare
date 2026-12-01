@@ -10,9 +10,9 @@
  * Two clients:
  *
  * - **Workers AI** (`createWorkersAiRerankClient`): `@cf/baai/bge-reranker-base` through
- *   `env.AI.run({ query, contexts: [{ text }] })` → `{ response: [{ id, score }] }`. The model's
+ *   `platform.ai.run({ query, contexts: [{ text }] })` → `{ response: [{ id, score }] }`. The model's
  *   scores are logits ("mapped to [0, 1] by a sigmoid", its catalog entry says), so a batch with
- *   any score outside [0, 1] is sigmoided whole. `env.AI.run` cannot be aborted, so the call is
+ *   any score outside [0, 1] is sigmoided whole. `ai.run` cannot be aborted, so the call is
  *   raced against a deadline like every other Workers AI call.
  * - **Cohere-style HTTP** (`createRerankClient`): `POST {base}/rerank` behind a bearer key, the
  *   dialect from the base URL's HOST (`rerankDialect`):
@@ -31,10 +31,10 @@
  * Lifted from the global-search plugin, which will call this seam instead of its own copy.
  */
 import { WORKERS_AI_RERANK_MODEL } from '@rocketflare/shared/ai/config'
+import type { ModelRuntime } from '../../../platform/types'
 import { traceStep } from '../../observability/context'
 import { rerankAttributes } from '../../observability/genai-attributes'
 import { withDeadline } from './client'
-import type { AiEnv } from './types'
 
 /** How many fused candidates a search hands the reranker. */
 export const RERANK_CANDIDATES = 20
@@ -235,10 +235,6 @@ export function createRerankClient(opts: RerankClientOptions): RerankClient {
   }
 }
 
-interface WorkersAiRerankBinding {
-  run(model: string, inputs: Record<string, unknown>): Promise<unknown>
-}
-
 /** Workers AI answers `{ response: [{ id, score }] }`; read into the shared shape. */
 export function parseWorkersAiRerank(out: unknown, count: number): RerankResult {
   const response = (out as { response?: unknown } | null)?.response
@@ -257,16 +253,16 @@ export function parseWorkersAiRerank(out: unknown, count: number): RerankResult 
 }
 
 /**
- * Workers AI's reranker through the binding. `env.AI.run` takes no signal, so the call is raced
+ * Workers AI's reranker through the binding. `ai.run` takes no signal, so the call is raced
  * against `timeoutMs` (and the caller's signal) — waiting stops, the call itself runs on.
  * Workers AI reports no tokens: `inputTokens` is null and the meter estimates from the text.
  */
 export function createWorkersAiRerankClient(opts: {
-  ai: AiEnv['AI']
+  ai: ModelRuntime | null
   model?: string
   timeoutMs?: number
 }): RerankClient {
-  const ai = opts.ai as WorkersAiRerankBinding | undefined
+  const ai = opts.ai
   if (!ai) throw new RerankError('unavailable', 'The AI binding is not configured')
   const model = opts.model || WORKERS_AI_RERANK_MODEL
   const timeoutMs = opts.timeoutMs ?? RERANK_TIMEOUT_MS

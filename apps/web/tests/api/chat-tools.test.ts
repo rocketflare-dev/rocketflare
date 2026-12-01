@@ -24,7 +24,7 @@ import { aguiFrames, aguiTypes, customEvent, FakeChatClient, type FakeScript } f
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const state: {
   client: FakeChatClient | null
@@ -104,7 +104,7 @@ describe('chat with the knowledge tools', () => {
   it('runs a tool call inside the stream against the stream’s own database client', async () => {
     const a = await actor()
     const env = embeddingEnv()
-    await ingestText(db, loadConfig(env), env, {
+    await ingestText(db, loadConfig(env), testPlatform(env), {
       tenantId: a.tenant.id,
       userId: a.user.id,
       title: 'Volcanoes',

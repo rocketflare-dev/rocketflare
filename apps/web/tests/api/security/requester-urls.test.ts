@@ -30,7 +30,7 @@ import { setupTestDatabase } from '../../helpers/db'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
 import { json, request } from '../../helpers/request'
 import { withServerPlugins } from '../../helpers/server-plugins'
-import { createTestEnv, type TestEnv } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../../mocks/bindings'
 
 const state: { client: FakeChatClient | null; built: AgentToolContext[] } = {
   client: null,
@@ -136,7 +136,7 @@ describe('agent runs: only input a person submitted counts', () => {
       env,
       logger(),
       { runId, tenantId },
-      { agents: agentDirectory }
+      { platform: testPlatform(env), agents: agentDirectory }
     )
     return lastUrls()
   }

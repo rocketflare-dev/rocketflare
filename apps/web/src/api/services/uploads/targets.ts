@@ -193,8 +193,8 @@ const documentsTarget: UploadTarget = {
     if (!fields.success) throw new ValidationError(fields.error.issues, 'Invalid fields')
     const access = await resolveRequestedVisibility(db, accessScopeOf(auth), fields.data)
     // Everything that can 503 is checked HERE, before the client is handed a URL.
-    await resolveEmbeddings(db, cfg, c.env, input.tenantId)
-    if (type.kind === 'convert' && !canConvert(c.env)) throw conversionNotConfigured()
+    await resolveEmbeddings(db, cfg, platformOf(c), input.tenantId)
+    if (type.kind === 'convert' && !canConvert(platformOf(c))) throw conversionNotConfigured()
     const key = buildStorageKey({
       tenantId: input.tenantId,
       scope: 'documents',
@@ -218,7 +218,7 @@ const documentsTarget: UploadTarget = {
       result = await ingestFile(
         db,
         cfg,
-        c.env,
+        platformOf(c),
         {
           tenantId,
           userId: user.id,

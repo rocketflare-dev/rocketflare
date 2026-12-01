@@ -59,6 +59,7 @@ import {
   knowledgeFacts,
   tenants,
 } from '../../../db/schema'
+import type { Platform } from '../../../platform/types'
 import { activeSpan, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
 import { traceChatClient, withAgentTrace } from '../../observability/tracing'
@@ -68,7 +69,6 @@ import { type AccessScope, visibleDocuments } from '../access'
 import { callStructuredTool, StructuredOutputError } from '../ai/agent-loop'
 import { AiNotConfiguredError } from '../ai/errors'
 import { type ResolvedChat, resolveChat, resolveEmbeddings } from '../ai/resolve'
-import type { AiEnv } from '../ai/types'
 import { addUsage, ZERO_USAGE } from '../ai/types'
 import {
   embedCounted,
@@ -650,11 +650,11 @@ const emptyReport = (status: ExtractionReport['status'], reason?: ExtractionRepo
 export async function extractDocumentFacts(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   input: ExtractInput,
   deps: ExtractDeps = {}
 ): Promise<ExtractionReport> {
-  const run = () => runExtraction(db, cfg, env, input, deps)
+  const run = () => runExtraction(db, cfg, platform, input, deps)
   const describe = (r: ExtractionReport) => ({
     output: {
       status: r.status,
@@ -690,7 +690,7 @@ export async function extractDocumentFacts(
 async function runExtraction(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   input: ExtractInput,
   deps: ExtractDeps
 ): Promise<ExtractionReport> {
@@ -728,7 +728,7 @@ async function runExtraction(
 
   let chat: ResolvedChat
   try {
-    chat = await resolveChat(db, cfg, env, tenantId, { promptKey: 'knowledge-extract' })
+    chat = await resolveChat(db, cfg, platform, tenantId, { promptKey: 'knowledge-extract' })
   } catch (err) {
     if (err instanceof AiNotConfiguredError) return emptyReport('skipped', 'no_chat_model')
     throw err
@@ -798,11 +798,11 @@ async function runExtraction(
     tenantId,
     documentVisibility: visibility,
     reviewerUserId,
-    embedName: await nameEmbedder(db, cfg, env, tenantId, doc.ownerUserId),
+    embedName: await nameEmbedder(db, cfg, platform, tenantId, doc.ownerUserId),
   }
   const judge =
     deps.judge ??
-    knowledgeJudgeFor(db, cfg, env, tenantId, doc.ownerUserId, tenant?.name ?? '', deps.logger)
+    knowledgeJudgeFor(db, cfg, platform, tenantId, doc.ownerUserId, tenant?.name ?? '', deps.logger)
   const entityCache = new Map<string, ResolvedEntity>()
   const written = new Set<string>()
   const created = new Set<string>()
@@ -1454,13 +1454,13 @@ async function recordExtractionUsage(
 async function nameEmbedder(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   userId: string | null
 ): Promise<ResolveContext['embedName']> {
   let embeddings: Awaited<ReturnType<typeof resolveEmbeddings>>
   try {
-    embeddings = await resolveEmbeddings(db, cfg, env, tenantId)
+    embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)
   } catch (err) {
     if (err instanceof AiNotConfiguredError) return null
     throw err

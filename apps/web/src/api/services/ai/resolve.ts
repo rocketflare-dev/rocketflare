@@ -1,15 +1,15 @@
 /**
  * The single read seam for "which AI client does this tenant get". Resolution order:
  *   chat:       tenant default `ai_configs(scope='chat')` → platform `ANTHROPIC_API_KEY` →
- *               `workers_ai` (`WORKERS_AI_CHAT_MODEL`) if `env.AI` → 503
- *   embeddings: tenant default `ai_configs(scope='embeddings')` → `workers_ai` if `env.AI` →
+ *               `workers_ai` (`WORKERS_AI_CHAT_MODEL`) if `platform.ai` → 503
+ *   embeddings: tenant default `ai_configs(scope='embeddings')` → `workers_ai` if `platform.ai` →
  *               `EMBEDDINGS_API_KEY` (OpenAI) → 503
  *   decisions:  tenant default `ai_configs(scope='decisions')` (TypeSafe) → platform
  *               `TYPESAFE_API_KEY` → the chat model on prompt key `agent-decide` (the
  *               uncalibrated `llm_self_report` fallback) → 503 from `resolveChat`
  *   rerank:     tenant default `ai_configs(scope='rerank')` (a Cohere-style `/rerank` endpoint
  *               as `openai_compatible`, or `workers_ai`) → `workers_ai` bge-reranker-base if
- *               `env.AI` → null = no reranking (never a 503: search answers in fused order)
+ *               `platform.ai` → null = no reranking (never a 503: search answers in fused order)
  * Credentials are decrypted here and nowhere else. `readiness()` mirrors both orders WITHOUT
  * building a client or throwing (the Home checklist must not turn a page load into a 503).
  * Feature code never queries `ai_configs`; the chat route, connection test and agents
@@ -37,6 +37,7 @@ import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { type AgentModelRow, type AiConfigRow, agentModels, aiConfigs } from '../../../db/schema'
+import type { Platform } from '../../../platform/types'
 import { decrypt, requireEncryptionKey } from '../../auth/oauth-encryption'
 import { createChatClient, createEmbeddingsClient, type FetchLike } from './client'
 import { createLlmDecisionClient } from './decisions/llm'
@@ -44,7 +45,7 @@ import type { DecisionClient } from './decisions/types'
 import { createTypesafeClient } from './decisions/typesafe'
 import { AiNotConfiguredError } from './errors'
 import { createRerankClient, createWorkersAiRerankClient, type RerankClient } from './rerank'
-import type { AiEnv, ChatClient, EmbeddingsClient, SystemPrompt } from './types'
+import type { ChatClient, EmbeddingsClient, SystemPrompt } from './types'
 
 export interface ResolvedChat {
   client: ChatClient
@@ -164,7 +165,7 @@ export async function credentialOf(
 export async function chatClientFromRow(
   row: AiConfigRow,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   fetchImpl?: FetchLike
 ): Promise<ChatClient> {
   return createChatClient({
@@ -172,7 +173,7 @@ export async function chatClientFromRow(
     apiKey: await credentialOf(row, cfg),
     baseUrl: row.baseUrl,
     defaults: { serviceTier: row.serviceTier, thinking: row.thinking },
-    ai: env.AI,
+    ai: platform.ai,
     fetch: fetchImpl,
   })
 }
@@ -185,11 +186,11 @@ export interface PlatformChat {
 }
 
 /**
- * Platform order: the operator's `ANTHROPIC_API_KEY` (a deliberate choice) → the `AI` binding
+ * Platform order: the operator's `ANTHROPIC_API_KEY` (a deliberate choice) → `platform.ai`
  * (zero key, billed to the Cloudflare account) → nothing. The ONE definition `resolveChat`,
  * `readiness` and the agent-models list all read, so the three can never disagree.
  */
-export function platformChat(cfg: AppConfig, env: AiEnv): PlatformChat | null {
+export function platformChat(cfg: AppConfig, platform: Pick<Platform, 'ai'>): PlatformChat | null {
   if (cfg.ANTHROPIC_API_KEY) {
     const apiKey = cfg.ANTHROPIC_API_KEY
     return {
@@ -198,8 +199,8 @@ export function platformChat(cfg: AppConfig, env: AiEnv): PlatformChat | null {
       build: fetchImpl => createChatClient({ provider: 'anthropic', apiKey, fetch: fetchImpl }),
     }
   }
-  if (env.AI) {
-    const ai = env.AI
+  if (platform.ai) {
+    const ai = platform.ai
     return {
       provider: 'workers_ai',
       model: WORKERS_AI_CHAT_MODEL,
@@ -212,7 +213,7 @@ export function platformChat(cfg: AppConfig, env: AiEnv): PlatformChat | null {
 export async function embeddingsClientFromRow(
   row: AiConfigRow,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   fetchImpl?: FetchLike
 ): Promise<EmbeddingsClient> {
   return createEmbeddingsClient({
@@ -220,7 +221,7 @@ export async function embeddingsClientFromRow(
     model: row.model,
     apiKey: await credentialOf(row, cfg),
     baseUrl: row.baseUrl,
-    ai: env.AI,
+    ai: platform.ai,
     fetch: fetchImpl,
   })
 }
@@ -233,11 +234,11 @@ export async function embeddingsClientFromRow(
 export async function rerankClientFromRow(
   row: AiConfigRow,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   fetchImpl?: FetchLike
 ): Promise<RerankClient> {
   if (row.provider === 'workers_ai') {
-    return createWorkersAiRerankClient({ ai: env.AI, model: row.model })
+    return createWorkersAiRerankClient({ ai: platform.ai, model: row.model })
   }
   return createRerankClient({
     baseUrl: row.baseUrl,
@@ -251,28 +252,28 @@ export async function rerankClientFromRow(
  * The reranker knowledge search uses, or null — no reranking, the fused order stands, exactly as
  * before rerank existed. Never throws for "not configured": reranking is an improvement, never a
  * requirement. Order: the tenant's default `rerank` row → Workers AI's bge-reranker-base when the
- * `AI` binding exists → null.
+ * the platform has hosted models (`platform.ai`) → null.
  */
 export async function resolveRerank(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: Pick<ResolveOptions, 'fetch'> = {}
 ): Promise<ResolvedRerank | null> {
   const row = await findDefaultConfig(db, tenantId, 'rerank')
   if (row) {
     return {
-      client: await rerankClientFromRow(row, cfg, env, options.fetch),
+      client: await rerankClientFromRow(row, cfg, platform, options.fetch),
       provider: row.provider,
       model: row.model,
       source: 'tenant',
       configId: row.id,
     }
   }
-  if (env.AI) {
+  if (platform.ai) {
     return {
-      client: createWorkersAiRerankClient({ ai: env.AI }),
+      client: createWorkersAiRerankClient({ ai: platform.ai }),
       provider: 'workers_ai',
       model: WORKERS_AI_RERANK_MODEL,
       source: 'platform',
@@ -302,12 +303,12 @@ export async function decisionsClientFromRow(
 export async function resolveDecisions(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: ResolveDecisionsOptions
 ): Promise<ResolvedDecisions> {
   if (decisionsOverride) return decisionsOverride(tenantId, options)
-  return resolveDecisionsFromConfig(db, cfg, env, tenantId, options)
+  return resolveDecisionsFromConfig(db, cfg, platform, tenantId, options)
 }
 
 /** What a test answers `resolveDecisions` with (`overrideResolveDecisionsForTests`). */
@@ -348,7 +349,7 @@ export type ResolveDecisionsOptions = ResolveOptions & {
 async function resolveDecisionsFromConfig(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: ResolveDecisionsOptions
 ): Promise<ResolvedDecisions> {
@@ -372,7 +373,7 @@ async function resolveDecisionsFromConfig(
       source: 'platform',
     }
   }
-  const chat = await resolveChatFromConfig(db, cfg, env, tenantId, {
+  const chat = await resolveChatFromConfig(db, cfg, platform, tenantId, {
     promptKey: options.fallbackPromptKey ?? DECISIONS_FALLBACK_PROMPT_KEY,
     fetch: options.fetch,
   })
@@ -416,18 +417,18 @@ export function overrideResolveChatForTests(fn: ResolveChatOverride | null): voi
 export async function resolveChat(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: ResolveOptions = {}
 ): Promise<ResolvedChat> {
   if (chatOverride) return chatOverride(tenantId, options)
-  return resolveChatFromConfig(db, cfg, env, tenantId, options)
+  return resolveChatFromConfig(db, cfg, platform, tenantId, options)
 }
 
 async function resolveChatFromConfig(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: ResolveOptions
 ): Promise<ResolvedChat> {
@@ -439,7 +440,7 @@ async function resolveChatFromConfig(
   const source = assignment ? 'agent' : 'tenant'
   if (row) {
     return {
-      client: await chatClientFromRow(row, cfg, env, options.fetch),
+      client: await chatClientFromRow(row, cfg, platform, options.fetch),
       provider: row.provider,
       model: override ?? row.model,
       source,
@@ -448,12 +449,12 @@ async function resolveChatFromConfig(
       configId: row.id,
     }
   }
-  const platform = platformChat(cfg, env)
-  if (platform) {
+  const fallback = platformChat(cfg, platform)
+  if (fallback) {
     return {
-      client: platform.build(options.fetch),
-      provider: platform.provider,
-      model: override ?? platform.model,
+      client: fallback.build(options.fetch),
+      provider: fallback.provider,
+      model: override ?? fallback.model,
       source: assignment ? 'agent' : 'platform',
       billedToPlatform: true,
       maxOutputTokens: cfg.AGENT_MAX_OUTPUT_TOKENS,
@@ -465,24 +466,24 @@ async function resolveChatFromConfig(
 export async function resolveEmbeddings(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: ResolveOptions = {}
 ): Promise<ResolvedEmbeddings> {
   const row = await findDefaultConfig(db, tenantId, 'embeddings')
   if (row) {
     return {
-      client: await embeddingsClientFromRow(row, cfg, env, options.fetch),
+      client: await embeddingsClientFromRow(row, cfg, platform, options.fetch),
       provider: row.provider,
       model: row.model,
       source: 'tenant',
       configId: row.id,
     }
   }
-  if (env.AI) {
+  if (platform.ai) {
     const model = DEFAULT_MODELS.workers_ai
     return {
-      client: createEmbeddingsClient({ provider: 'workers_ai', model, ai: env.AI }),
+      client: createEmbeddingsClient({ provider: 'workers_ai', model, ai: platform.ai }),
       provider: 'workers_ai',
       model,
       source: 'platform',
@@ -515,7 +516,7 @@ export interface ResolvedPlatformEmbeddings extends ResolvedEmbeddings {
  * (`documents.tenant_id` null: a plugin's user guide), whose vectors must come from ONE model
  * whichever tenant writes or asks, or a query embedded by tenant A's provider is compared with
  * passages embedded by another. Order: the operator's `EMBEDDINGS_API_KEY` (a deliberate choice)
- * → the `AI` binding (Workers AI, zero key) → null. Null means platform documents can be neither
+ * → `platform.ai` (Workers AI, zero key) → null. Null means platform documents can be neither
  * written (`ingestPlatformDocument` refuses) nor searched semantically (`semantic: 'unavailable'`).
  *
  * The order is the reverse of `resolveEmbeddings`' platform fallback (binding first) on purpose:
@@ -524,7 +525,7 @@ export interface ResolvedPlatformEmbeddings extends ResolvedEmbeddings {
  */
 export function resolvePlatformEmbeddings(
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   options: Pick<ResolveOptions, 'fetch'> = {}
 ): ResolvedPlatformEmbeddings | null {
   if (cfg.EMBEDDINGS_API_KEY) {
@@ -541,10 +542,10 @@ export function resolvePlatformEmbeddings(
       source: 'platform',
     }
   }
-  if (env.AI) {
+  if (platform.ai) {
     const model = DEFAULT_MODELS.workers_ai
     return {
-      client: createEmbeddingsClient({ provider: 'workers_ai', model, ai: env.AI }),
+      client: createEmbeddingsClient({ provider: 'workers_ai', model, ai: platform.ai }),
       provider: 'workers_ai',
       model,
       source: 'platform',
@@ -557,10 +558,10 @@ export function resolvePlatformEmbeddings(
 function embeddingsReadiness(
   row: AiConfigRow | undefined,
   cfg: AppConfig,
-  env: AiEnv
+  platform: Pick<Platform, 'ai'>
 ): AiScopeReadiness {
   if (row) return { ready: true, source: 'tenant', provider: row.provider, model: row.model }
-  if (env.AI) {
+  if (platform.ai) {
     return {
       ready: true,
       source: 'platform',
@@ -582,18 +583,18 @@ function embeddingsReadiness(
 export async function resolveEmbeddingsModel(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string
 ): Promise<string | null> {
   const row = await findDefaultConfig(db, tenantId, 'embeddings')
-  return embeddingsReadiness(row, cfg, env).model ?? null
+  return embeddingsReadiness(row, cfg, platform).model ?? null
 }
 
 /** What the four resolvers WOULD pick — no client is built, no credential decrypted, nothing thrown. */
 export async function readiness(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string
 ): Promise<AiReadiness> {
   const [chatRow, embRow, decisionsRow, rerankRow] = await Promise.all([
@@ -603,13 +604,13 @@ export async function readiness(
     findDefaultConfig(db, tenantId, 'rerank'),
   ])
   const none: AiScopeReadiness = { ready: false, source: 'none' }
-  const platform = platformChat(cfg, env)
+  const fallback = platformChat(cfg, platform)
   const chat: AiScopeReadiness = chatRow
     ? { ready: true, source: 'tenant', provider: chatRow.provider, model: chatRow.model }
-    : platform
-      ? { ready: true, source: 'platform', provider: platform.provider, model: platform.model }
+    : fallback
+      ? { ready: true, source: 'platform', provider: fallback.provider, model: fallback.model }
       : none
-  const embeddings = embeddingsReadiness(embRow, cfg, env)
+  const embeddings = embeddingsReadiness(embRow, cfg, platform)
   const decisions: AiScopeReadiness = decisionsRow
     ? { ready: true, source: 'tenant', provider: decisionsRow.provider, model: decisionsRow.model }
     : cfg.TYPESAFE_API_KEY
@@ -619,7 +620,7 @@ export async function readiness(
         : none
   const rerank: AiScopeReadiness = rerankRow
     ? { ready: true, source: 'tenant', provider: rerankRow.provider, model: rerankRow.model }
-    : env.AI
+    : platform.ai
       ? { ready: true, source: 'platform', provider: 'workers_ai', model: WORKERS_AI_RERANK_MODEL }
       : none
   return { chat, embeddings, decisions, rerank }

@@ -23,7 +23,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -194,7 +194,7 @@ describe('POST /api/ai/documents/ingest + /search', () => {
       ingestText(
         db,
         loadConfig(env),
-        env,
+        testPlatform(env),
         { tenantId: a.tenant.id, userId: a.user.id, title: 'Big 2', text: big },
         { jobs: null }
       )

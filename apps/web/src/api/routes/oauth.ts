@@ -160,11 +160,16 @@ oauthRouter.get('/consent/:request', async c => {
   }
   c.header('Cache-Control', 'no-store')
   return c.json(
-    await consentDetails(db, c.get('config'), c.env, {
-      userId: auth.user.id,
-      request: pending.request,
-      client: pending.client,
-    })
+    await consentDetails(
+      db,
+      c.get('config'),
+      { env: c.env, platform: platformOf(c) },
+      {
+        userId: auth.user.id,
+        request: pending.request,
+        client: pending.client,
+      }
+    )
   )
 })
 

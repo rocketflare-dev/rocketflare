@@ -33,7 +33,7 @@ import type { MembershipRole } from '@/db/schema/tenant-users'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -87,7 +87,7 @@ const deps = (
 ) => ({
   db,
   cfg,
-  env,
+  platform: testPlatform(env),
   tenantId,
   auth,
   defer,

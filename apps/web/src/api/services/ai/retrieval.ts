@@ -54,7 +54,6 @@ import {
   resolvePlatformEmbeddings,
   resolveRerank,
 } from './resolve'
-import type { AiEnv } from './types'
 import { embedCounted, type KnowledgeUsageInput, recordKnowledgeUsage } from './usage'
 
 export {
@@ -66,6 +65,8 @@ export {
   LEXICAL_MAX_TERMS,
   RRF_K,
 } from './fusion'
+
+import type { Platform } from '../../../platform/types'
 
 /**
  * Text-search configuration the lexical half indexes and queries with. The generated
@@ -188,11 +189,11 @@ export interface SearchRerankOutcome
 export async function searchChunks(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   access: AccessScope,
   request: SearchChunksRequest
 ): Promise<SearchHit[]> {
-  const { hits } = await searchKnowledgeChunks(db, cfg, env, access, request)
+  const { hits } = await searchKnowledgeChunks(db, cfg, platform, access, request)
   return hits.map(({ source: _s, externalId: _e, platform: _p, ...hit }) => hit)
 }
 
@@ -205,7 +206,7 @@ export async function searchChunks(
 export function searchKnowledgeChunks(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   access: AccessScope,
   request: SearchChunksRequest,
   options: { lexicalFallback?: boolean } = {}
@@ -225,7 +226,7 @@ export function searchKnowledgeChunks(
         ...(request.platformSources?.length ? { platformSources: request.platformSources } : {}),
       },
     },
-    () => runSearch(db, cfg, env, access, request, options),
+    () => runSearch(db, cfg, platform, access, request, options),
     result => ({
       output: result.hits.map(h => ({
         documentId: h.documentId,
@@ -288,7 +289,7 @@ function rerankText(c: Candidate): string {
 async function rerankFused(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   access: AccessScope,
   request: SearchChunksRequest,
   fused: FusedItem<Candidate>[],
@@ -307,7 +308,7 @@ async function rerankFused(
   }
   let reranker: ResolvedRerank | null
   try {
-    reranker = await resolveRerank(db, cfg, env, access.tenantId)
+    reranker = await resolveRerank(db, cfg, platform, access.tenantId)
   } catch {
     // A row that cannot build a client (no key, a bad URL) must not cost the reader the search.
     return { ordered: fused, scores, outcome: { applied: false, reason: 'error' } }
@@ -387,7 +388,7 @@ export function documentFilterPredicate(filters: SearchFilters | undefined): SQL
 async function runSearch(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   access: AccessScope,
   request: SearchChunksRequest,
   options: { lexicalFallback?: boolean }
@@ -427,7 +428,7 @@ async function runSearch(
   if (searchTenant) {
     let embeddings: ResolvedEmbeddings | null = null
     try {
-      embeddings = await resolveEmbeddings(db, cfg, env, tenantId)
+      embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)
     } catch (err) {
       if (!(options.lexicalFallback && err instanceof AiNotConfiguredError)) throw err
       semantic = 'unavailable'
@@ -450,16 +451,16 @@ async function runSearch(
   // is the same one (the common case: both are Workers AI bge-m3).
   let platformVector: QueryVector | null = null
   if (searchPlatform) {
-    const platform = resolvePlatformEmbeddings(cfg, env)
-    if (!platform) semantic = 'unavailable'
+    const platformEmbedder = resolvePlatformEmbeddings(cfg, platform)
+    if (!platformEmbedder) semantic = 'unavailable'
     else if (
       tenantVector &&
-      tenantVector.model === platform.model &&
-      tenantVector.provider === platform.provider
+      tenantVector.model === platformEmbedder.model &&
+      tenantVector.provider === platformEmbedder.provider
     )
       platformVector = tenantVector
-    else platformVector = await embedQuery(platform, request.query, usage, access)
-    if (platform && !platformVector) semantic = 'unavailable'
+    else platformVector = await embedQuery(platformEmbedder, request.query, usage, access)
+    if (platformEmbedder && !platformVector) semantic = 'unavailable'
   }
   request.signal?.throwIfAborted()
 
@@ -569,7 +570,7 @@ async function runSearch(
   request.signal?.throwIfAborted()
 
   const fusedAll = fuseDenseLegs<Candidate>(dense, lexical, c => c.id)
-  const reranked = await rerankFused(db, cfg, env, access, request, fusedAll, usage)
+  const reranked = await rerankFused(db, cfg, platform, access, request, fusedAll, usage)
   request.signal?.throwIfAborted()
   const fused = reranked.ordered.slice(0, limit)
   const [located] = await Promise.all([

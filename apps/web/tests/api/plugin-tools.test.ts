@@ -14,7 +14,7 @@ import type { Database } from '@/db/client'
 import { defineTool, openSecret, sealSecret } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const ENABLED_TENANT = '00000000-0000-4000-8000-00000000000a'
 
@@ -79,6 +79,7 @@ const ctxFor = (tenantId: string) => ({
   db,
   cfg,
   env,
+  platform: testPlatform(env),
   scope: fullAccessScope(tenantId),
   features: [],
 })

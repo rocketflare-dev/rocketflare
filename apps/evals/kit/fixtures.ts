@@ -62,7 +62,7 @@ export async function caseWorld(
     await ingestText(
       db,
       cfg,
-      env,
+      testPlatform(env),
       { tenantId: tenant.id, userId: user.id, title: doc.title, text: doc.text },
       { jobs: testPlatform(env).jobs }
     )
@@ -141,7 +141,7 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
       const { document } = await ingestText(
         db,
         cfg,
-        env,
+        testPlatform(env),
         {
           tenantId: tenant.id,
           userId: user.id,
@@ -171,7 +171,7 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
     // `--context`: the queued `document.contextualize` jobs run here, before any case reads.
     if (EVAL_CONTEXT) {
       for (const [documentId, docId] of docIdOf) {
-        const report = await contextualizeDocument(db, cfg, env, {
+        const report = await contextualizeDocument(db, cfg, testPlatform(env), {
           tenantId: tenant.id,
           documentId,
         })

@@ -14,7 +14,7 @@
  *
  * Effects are capabilities the caller passes: `defer` (activity rows, after the response),
  * `realtime` (the visibility nudge), the `JOBS_QUEUE` binding, R2 as a `StorageService` (or null
- * when the Worker has none), and the AI bindings for the embedder. The raw text and the vectors
+ * when the Worker has none), and the platform's hosted models (`platform.ai`) for the embedder. The raw text and the vectors
  * never leave through here: a read is one character window, a passage page or a card.
  */
 import {
@@ -44,6 +44,7 @@ import type { Database } from '../../../db/client'
 import { type DocumentRow, documents } from '../../../db/schema/documents'
 import { files } from '../../../db/schema/files'
 import { hasFeature } from '../../../permissions/features'
+import type { Platform } from '../../../platform/types'
 import type { Tracer } from '../../observability/tracer'
 import type { AuthContext } from '../../types'
 import { assertCan, requireUuid } from '../../utils/core/ability'
@@ -80,7 +81,6 @@ import {
 } from './reindex'
 import { resolveEmbeddingsModel } from './resolve'
 import { searchKnowledgeChunks } from './retrieval'
-import type { AiEnv } from './types'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface DocumentScope {
@@ -90,10 +90,10 @@ export interface DocumentScope {
   auth: AuthContext
 }
 
-/** A read or write that also resolves the tenant's embedder (config and the AI bindings). */
+/** A read or write that also resolves the tenant's embedder (config and `platform.ai`). */
 export interface DocumentAiDeps extends DocumentScope {
   cfg: AppConfig
-  env: AiEnv
+  platform: Pick<Platform, 'ai'>
 }
 
 /** The binding a job-enqueueing entry point is handed (`c.env.JOBS_QUEUE`); absent → its error. */
@@ -135,13 +135,13 @@ export async function ingestDocumentText(
   deps: DocumentAiDeps & { defer: Defer; jobs: DocumentJobs; tracer?: Tracer },
   body: IngestTextRequest
 ): Promise<IngestDocumentResponse> {
-  const { db, cfg, env, tenantId, auth, defer, jobs, tracer } = deps
+  const { db, cfg, platform, tenantId, auth, defer, jobs, tracer } = deps
   assertCan(auth.ability, 'create', 'Document')
   const access = await resolveRequestedVisibility(db, accessScopeOf(auth), body)
   const { document, mode, deduplicated } = await ingestText(
     db,
     cfg,
-    env,
+    platform,
     {
       tenantId,
       userId: auth.user.id,
@@ -228,9 +228,9 @@ export async function searchDocuments(
   deps: Omit<DocumentAiDeps, 'tenantId'> & { defer: Defer },
   request: SearchRequest
 ): Promise<SearchResponse> {
-  const { db, cfg, env, auth, defer } = deps
+  const { db, cfg, platform, auth, defer } = deps
   assertCan(auth.ability, 'read', 'Document')
-  const { hits, lexical } = await searchKnowledgeChunks(db, cfg, env, accessScopeOf(auth), {
+  const { hits, lexical } = await searchKnowledgeChunks(db, cfg, platform, accessScopeOf(auth), {
     ...request,
     defer,
   })
@@ -249,7 +249,7 @@ export async function searchDocuments(
  * value only an invisible document carries. `read Document`.
  */
 export async function documentFacets(scope: DocumentAiDeps): Promise<DocumentFacets> {
-  const { db, cfg, env, tenantId, auth } = scope
+  const { db, cfg, platform, tenantId, auth } = scope
   assertCan(auth.ability, 'read', 'Document')
   const access = accessScopeOf(auth)
   const where = and(
@@ -259,7 +259,7 @@ export async function documentFacets(scope: DocumentAiDeps): Promise<DocumentFac
   )
   const n = count()
   const staleCount = async () => {
-    const model = await resolveEmbeddingsModel(db, cfg, env, tenantId)
+    const model = await resolveEmbeddingsModel(db, cfg, platform, tenantId)
     return model ? countVisibleStaleDocuments(db, access, model) : 0
   }
   const withoutContext = () =>
@@ -376,9 +376,9 @@ export async function getDocumentCard(
 
 /** Documents by status, today's embeddings model and what is stale (`GET /health`). `manage`. */
 export async function documentsHealthFor(deps: DocumentAiDeps): Promise<DocumentsHealth> {
-  const { db, cfg, env, tenantId, auth } = deps
+  const { db, cfg, platform, tenantId, auth } = deps
   assertCan(auth.ability, 'manage', 'Document')
-  return documentsHealth(db, cfg, env, tenantId)
+  return documentsHealth(db, cfg, platform, tenantId)
 }
 
 /**
@@ -390,11 +390,11 @@ export async function documentsHealthFor(deps: DocumentAiDeps): Promise<Document
 export async function requestReembed(
   deps: DocumentAiDeps & { defer: Defer; jobs: DocumentJobs }
 ): Promise<ReembedResponse> {
-  const { db, cfg, env, tenantId, auth, defer, jobs } = deps
+  const { db, cfg, platform, tenantId, auth, defer, jobs } = deps
   assertCan(auth.ability, 'manage', 'Document')
-  const model = await resolveEmbeddingsModel(db, cfg, env, tenantId)
+  const model = await resolveEmbeddingsModel(db, cfg, platform, tenantId)
   if (!model) throw new AiNotConfiguredError('embeddings')
-  const health = await documentsHealth(db, cfg, env, tenantId)
+  const health = await documentsHealth(db, cfg, platform, tenantId)
   const enqueued = health.staleEmbeddings > 0
   if (enqueued) await enqueueReembed(jobs, tenantId, model)
   if (enqueued)

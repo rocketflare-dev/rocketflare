@@ -38,7 +38,7 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { makeCronCtx, makeEmailCtx, makeJobCtx, makeRequestCtx } from '../kit/unit'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -96,13 +96,13 @@ describe('RLS on platform documents (scoped app-role connection)', () => {
     })
     const cfg = loadConfig(createTestEnv())
     const env = createTestEnv()
-    const docA = await ingestText(db, cfg, env, {
+    const docA = await ingestText(db, cfg, testPlatform(env), {
       tenantId: a.tenant.id,
       userId: a.user.id,
       title: 'A only',
       text: 'Tenant A private notes.',
     })
-    const docB = await ingestText(db, cfg, env, {
+    const docB = await ingestText(db, cfg, testPlatform(env), {
       tenantId: b.tenant.id,
       userId: b.user.id,
       title: 'B only',
@@ -318,7 +318,7 @@ describe('searching platform documents', () => {
     const { tenant, user } = await createTestTenantWithUser(db, 'member')
     const env = createTestEnv()
     const cfg = loadConfig(env)
-    await ingestText(db, cfg, env, {
+    await ingestText(db, cfg, testPlatform(env), {
       tenantId: tenant.id,
       userId: user.id,
       title: 'Our onboarding',
@@ -331,7 +331,10 @@ describe('searching platform documents', () => {
   it('finds platform passages only when the source is named, beside the tenant’s own', async () => {
     const { source, tenant, env, cfg } = await seeded()
     const scope = fullAccessScope(tenant.id)
-    const without = await searchChunks(db, cfg, env, scope, { query: 'invite teammate', limit: 10 })
+    const without = await searchChunks(db, cfg, testPlatform(env), scope, {
+      query: 'invite teammate',
+      limit: 10,
+    })
     expect(without.map(h => h.title)).toEqual(['Our onboarding'])
 
     const ctx = makeRequestCtx({ db, env, tenantId: tenant.id, role: 'member' })
@@ -461,7 +464,7 @@ describe('tenant document views never show a platform document', () => {
     expect(del.status).toBe(404)
     expect(await platformRows(source)).toHaveLength(1)
 
-    const tool = { db, cfg, env, scope: fullAccessScope(tenant.id) }
+    const tool = { db, cfg, env, platform: testPlatform(env), scope: fullAccessScope(tenant.id) }
     const listed = JSON.parse((await listDocumentsTool(tool).handler?.({})) ?? '{}') as {
       documents: { documentId: string }[]
     }

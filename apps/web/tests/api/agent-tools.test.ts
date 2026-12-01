@@ -33,7 +33,7 @@ import { loadConfig } from '@/config'
 import { documents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -67,7 +67,7 @@ async function seeded() {
   const env = keywordEnv()
   const cfg = loadConfig(env)
   const ingest = (title: string, text: string) =>
-    ingestText(db, cfg, env, { tenantId: tenant.id, userId: user.id, title, text })
+    ingestText(db, cfg, testPlatform(env), { tenantId: tenant.id, userId: user.id, title, text })
   const volcano = (
     await ingest('Volcanoes', 'A volcano is a rupture in the crust. Volcano eruptions eject lava.')
   ).document
@@ -88,7 +88,13 @@ function handlerOf<T>(tool: { name: string; handler?: (input: T) => Promise<stri
 describe('search_knowledge tool', () => {
   it('is on ctx.tools and finds the indexed document for the run tenant only', async () => {
     const { tenant, env, cfg, volcano } = await seeded()
-    const tools = await buildAgentTools({ db, cfg, env, scope: fullAccessScope(tenant.id) })
+    const tools = await buildAgentTools({
+      db,
+      cfg,
+      env,
+      platform: testPlatform(env),
+      scope: fullAccessScope(tenant.id),
+    })
     // The three built-in tools LEAD, in this order; an installed plugin's tools are appended after
     // them — which is why this is a prefix assertion rather than an equality one.
     expect(tools.map(t => t.name).slice(0, 3)).toEqual([
@@ -97,7 +103,13 @@ describe('search_knowledge tool', () => {
       LIST_DOCUMENTS_TOOL,
     ])
     const search = handlerOf(
-      searchKnowledgeTool({ db, cfg, env, scope: fullAccessScope(tenant.id) })
+      searchKnowledgeTool({
+        db,
+        cfg,
+        env,
+        platform: testPlatform(env),
+        scope: fullAccessScope(tenant.id),
+      })
     )
     const out = parse(await search({ query: 'how does a volcano erupt', limit: 5 }))
     expect(out.query).toBe('how does a volcano erupt')
@@ -118,7 +130,13 @@ describe('search_knowledge tool', () => {
     // Another tenant with the same query sees nothing — and is told what it DOES have.
     const other = await createTestTenantWithUser(db, 'owner')
     const theirs = handlerOf(
-      searchKnowledgeTool({ db, cfg, env, scope: fullAccessScope(other.tenant.id) })
+      searchKnowledgeTool({
+        db,
+        cfg,
+        env,
+        platform: testPlatform(env),
+        scope: fullAccessScope(other.tenant.id),
+      })
     )
     const empty = parse(await theirs({ query: 'volcano', limit: 5 }))
     expect(empty.documents).toEqual([])
@@ -131,7 +149,13 @@ describe('search_knowledge tool', () => {
     // answer must tell the model to judge them rather than trust the ranking.
     const { tenant, env, cfg } = await seeded()
     const search = handlerOf(
-      searchKnowledgeTool({ db, cfg, env, scope: fullAccessScope(tenant.id) })
+      searchKnowledgeTool({
+        db,
+        cfg,
+        env,
+        platform: testPlatform(env),
+        scope: fullAccessScope(tenant.id),
+      })
     )
     const out = parse(await search({ query: 'quarterly revenue in singapore' }))
     expect(out.passagesReturned).toBeGreaterThan(0)
@@ -148,7 +172,13 @@ describe('search_knowledge tool', () => {
       .insert(documents)
       .values({ tenantId: tenant.id, title: 'Slides', contentType: 'application/pdf' })
     const search = handlerOf(
-      searchKnowledgeTool({ db, cfg, env, scope: fullAccessScope(tenant.id) })
+      searchKnowledgeTool({
+        db,
+        cfg,
+        env,
+        platform: testPlatform(env),
+        scope: fullAccessScope(tenant.id),
+      })
     )
     const empty = parse(await search({ query: 'anything' }))
     expect(empty.passagesReturned).toBe(0)
@@ -156,13 +186,21 @@ describe('search_knowledge tool', () => {
     expect(empty.hint).toMatch(/knowledge base is empty/i)
 
     // Once something IS indexed, the same dead end names it.
-    const { document } = await ingestText(db, cfg, env, {
+    const { document } = await ingestText(db, cfg, testPlatform(env), {
       tenantId: tenant.id,
       userId: user.id,
       title: 'Handbook',
       text: 'Access requests are reviewed by a global admin.',
     })
-    const read = handlerOf(getDocumentTool({ db, cfg, env, scope: fullAccessScope(tenant.id) }))
+    const read = handlerOf(
+      getDocumentTool({
+        db,
+        cfg,
+        env,
+        platform: testPlatform(env),
+        scope: fullAccessScope(tenant.id),
+      })
+    )
     const unknown = JSON.parse(await read({ documentId: crypto.randomUUID() })) as {
       knowledgeBase?: { documentId: string; title: string }[]
     }
@@ -173,13 +211,19 @@ describe('search_knowledge tool', () => {
 
   it('narrows with documentId, and caps a very long passage at the per-passage budget', async () => {
     const { tenant, env, cfg, banana } = await seeded()
-    const tool = searchKnowledgeTool({ db, cfg, env, scope: fullAccessScope(tenant.id) })
+    const tool = searchKnowledgeTool({
+      db,
+      cfg,
+      env,
+      platform: testPlatform(env),
+      scope: fullAccessScope(tenant.id),
+    })
     const search = handlerOf(tool)
     const narrowed = parse(await search({ query: 'banana', limit: 5, documentId: banana.id }))
     expect(narrowed.documents.every(d => d.documentId === banana.id)).toBe(true)
 
     const { user } = await createTestTenantWithUser(db, 'owner')
-    await ingestText(db, cfg, env, {
+    await ingestText(db, cfg, testPlatform(env), {
       tenantId: tenant.id,
       userId: user.id,
       title: 'Long',
@@ -203,6 +247,7 @@ describe('search_knowledge tool', () => {
       db,
       cfg: loadConfig(env),
       env,
+      platform: testPlatform(env),
       scope: fullAccessScope(tenant.id),
     })
     const search = handlerOf(tool)
@@ -233,6 +278,7 @@ describe('get_document tool', () => {
       db,
       cfg,
       env,
+      platform: testPlatform(env),
       scope: fullAccessScope(tenant.id),
       maxDocumentChars: cap,
     })
@@ -253,7 +299,15 @@ describe('get_document tool', () => {
     expect(parseDoc(await read({ documentId: volcano.id, maxChars: 8 })).returnedChars).toBe(8)
 
     // Paging still reaches the end, one capped window at a time.
-    const agent = handlerOf(getDocumentTool({ db, cfg, env, scope: fullAccessScope(tenant.id) }))
+    const agent = handlerOf(
+      getDocumentTool({
+        db,
+        cfg,
+        env,
+        platform: testPlatform(env),
+        scope: fullAccessScope(tenant.id),
+      })
+    )
     const whole = parseDoc(await agent({ documentId: volcano.id }))
     let offset = 0
     let seen = ''
@@ -268,7 +322,13 @@ describe('get_document tool', () => {
 
   it('reads a document in full, or a window with paging hints', async () => {
     const { tenant, env, cfg, volcano } = await seeded()
-    const tool = getDocumentTool({ db, cfg, env, scope: fullAccessScope(tenant.id) })
+    const tool = getDocumentTool({
+      db,
+      cfg,
+      env,
+      platform: testPlatform(env),
+      scope: fullAccessScope(tenant.id),
+    })
     const read = handlerOf(tool)
     expect(tool.schema.parse({ documentId: volcano.id })).toEqual({ documentId: volcano.id })
     // Small models send numbers as strings ("offset": "120"); coerce rather than fail the call.
@@ -326,13 +386,27 @@ describe('get_document tool', () => {
     // Another tenant's id does not exist HERE, and the answer offers this tenant's own documents.
     const other = await createTestTenantWithUser(db, 'owner')
     const theirs = handlerOf(
-      getDocumentTool({ db, cfg, env, scope: fullAccessScope(other.tenant.id) })
+      getDocumentTool({
+        db,
+        cfg,
+        env,
+        platform: testPlatform(env),
+        scope: fullAccessScope(other.tenant.id),
+      })
     )
     const crossTenant = problem(await theirs({ documentId: volcano.id, maxChars: 100 }))
     expect(crossTenant.error).toBe('document_not_found')
     expect(crossTenant.knowledgeBase).toEqual([])
 
-    const mine = handlerOf(getDocumentTool({ db, cfg, env, scope: fullAccessScope(tenant.id) }))
+    const mine = handlerOf(
+      getDocumentTool({
+        db,
+        cfg,
+        env,
+        platform: testPlatform(env),
+        scope: fullAccessScope(tenant.id),
+      })
+    )
     const unknown = problem(await mine({ documentId: crypto.randomUUID(), maxChars: 100 }))
     expect(unknown.error).toBe('document_not_found')
     expect(unknown.knowledgeBase?.map(d => d.documentId)).toContain(volcano.id)
@@ -357,7 +431,15 @@ describe('get_document tool', () => {
     // one implementation. The model sees this JSON, so its shape is a contract, not an internal:
     // a reordered or renamed key is a prompt change nobody wrote.
     const { tenant, env, cfg, volcano } = await seeded()
-    const read = handlerOf(getDocumentTool({ db, cfg, env, scope: fullAccessScope(tenant.id) }))
+    const read = handlerOf(
+      getDocumentTool({
+        db,
+        cfg,
+        env,
+        platform: testPlatform(env),
+        scope: fullAccessScope(tenant.id),
+      })
+    )
     const window = JSON.parse(await read({ documentId: volcano.id, maxChars: 20 })) as object
     expect(Object.keys(window)).toEqual([
       'documentId',
@@ -396,7 +478,13 @@ describe('summariseToolResult (the tool.end audit trail)', () => {
   it('keeps every hit identifiable and previews only the prose', async () => {
     const { tenant, env, cfg, volcano } = await seeded()
     const search = handlerOf(
-      searchKnowledgeTool({ db, cfg, env, scope: fullAccessScope(tenant.id) })
+      searchKnowledgeTool({
+        db,
+        cfg,
+        env,
+        platform: testPlatform(env),
+        scope: fullAccessScope(tenant.id),
+      })
     )
     const raw = await search({ query: 'volcano' })
     const summary = summariseToolResult(SEARCH_KNOWLEDGE_TOOL, raw) as SearchKnowledgeResult
@@ -466,7 +554,13 @@ describe('list_documents tool', () => {
 
   it('lists indexed documents newest first, with sizes and paging', async () => {
     const { tenant, env, cfg, volcano, banana } = await seeded()
-    const tool = listDocumentsTool({ db, cfg, env, scope: fullAccessScope(tenant.id) })
+    const tool = listDocumentsTool({
+      db,
+      cfg,
+      env,
+      platform: testPlatform(env),
+      scope: fullAccessScope(tenant.id),
+    })
     const list = handlerOf(tool)
 
     const all = parseList(await list({}))
@@ -495,7 +589,13 @@ describe('list_documents tool', () => {
   it('omits documents that are not indexed yet, and says so when there are none', async () => {
     const { tenant } = await createTestTenantWithUser(db, 'owner')
     const env = keywordEnv()
-    const ctx = { db, cfg: loadConfig(env), env, scope: fullAccessScope(tenant.id) }
+    const ctx = {
+      db,
+      cfg: loadConfig(env),
+      env,
+      platform: testPlatform(env),
+      scope: fullAccessScope(tenant.id),
+    }
     await db
       .insert(documents)
       .values({ tenantId: tenant.id, title: 'Converting', contentType: 'application/pdf' })

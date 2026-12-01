@@ -33,6 +33,7 @@ import {
 import { getPrompt } from '@/api/services/prompts'
 import { loggerFor } from '@/api/utils/core/logger'
 import { agentRunEvents } from '@/db/schema'
+import { testPlatform } from '../../web/tests/mocks/bindings'
 import { caseWorld } from './fixtures'
 import type { RecordedDecisions } from './scoring'
 import { promptHash, tenantSpend } from './spend'
@@ -64,6 +65,7 @@ export function agentHarness(
           for (let attempt = 0; attempt <= EXECUTE_RETRIES && !outcome; attempt++) {
             try {
               outcome = await executeRun(world.db, world.cfg, world.env, logger, params, {
+                platform: testPlatform(world.env),
                 agents,
                 round: 0,
               })

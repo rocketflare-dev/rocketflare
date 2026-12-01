@@ -24,13 +24,13 @@ import { and, eq, isNull, notInArray, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { chunks, documents } from '../../../db/schema'
+import type { Platform } from '../../../platform/types'
 import { traceEmbed } from '../../observability/context'
 import { BadRequestError, ServiceUnavailableError } from '../../utils/core/errors'
 import { chunkText, embeddingInput, headingPathLabel } from './chunking'
 import type { FetchLike } from './client'
 import { contentHash, embedInBatches, normalizeDocumentText } from './ingest'
 import { resolvePlatformEmbeddings } from './resolve'
-import type { AiEnv } from './types'
 
 /** 503 `platform_embeddings_not_configured`: no `EMBEDDINGS_API_KEY` and no `[ai]` binding. */
 export class PlatformEmbeddingsError extends ServiceUnavailableError {
@@ -61,7 +61,7 @@ export interface PlatformDocumentResult {
 export async function ingestPlatformText(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   input: PlatformDocumentInput,
   options: { fetch?: FetchLike } = {}
 ): Promise<PlatformDocumentResult> {
@@ -77,7 +77,7 @@ export async function ingestPlatformText(
       'document_too_large'
     )
   }
-  const embeddings = resolvePlatformEmbeddings(cfg, env, options)
+  const embeddings = resolvePlatformEmbeddings(cfg, platform, options)
   if (!embeddings) throw new PlatformEmbeddingsError()
 
   const [existing] = await db

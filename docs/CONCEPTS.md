@@ -873,16 +873,21 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `enforceRateLimit`, `operationLock`); a service that limits or locks takes the one capability it
   uses as a REQUIRED `RateLimiter | null` / `Locks | null` field, so leaving it out is a type error,
   never a silent "no limit".
+  Hosted models and document conversion are the third: `platform.ai` (`ModelRuntime`, `run(model,
+  inputs)` — on Cloudflare the `AI` binding itself) and `platform.converter` (`DocumentConverter`,
+  Workers AI `toMarkdown`), both `null` without the binding (§9), from
+  `src/platform/cloudflare/ai.ts`, the one file that reads `AI`.
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
 `activity.record` has no producer; the DO 101 upgrade is untestable under Node; nothing reads or
 replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-pool-workers smoke
-project. Only `realtime`, `jobs`, `rateLimiter` and `locks` are on the platform yet: storage, AI,
-the run engine and the version id are declared there but still read from the bindings (and the
+project. Only `realtime`, `jobs`, `rateLimiter`, `locks`, `ai` and `converter` are on the
+platform yet: storage, the run engine and the version id are declared there but still read from the bindings (and the
 public-site cache's kill-switch value, `services/public-site-switch.ts`, still reads
 `RATE_LIMIT_KV` itself: it is neither a limit nor a lock), and plugin contexts carry no
 `platform`, so the plugin API's helpers build the member from `env` themselves (the hub in
-`createStepRealtimeFor(env)` / `provisionFor`, the queue behind `ctx.enqueue` in `jobsOf(env)`);
+`createStepRealtimeFor(env)` / `provisionFor`, the queue behind `ctx.enqueue` in `jobsOf(env)`,
+the models behind the knowledge and chat helpers in `modelsOf(env)`);
 cron tasks and inbound email get no platform. An agent's `ctx.env.JOBS_QUEUE` (the example agents)
 is still the binding.
 
@@ -1165,7 +1170,10 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   `EMBEDDINGS_API_KEY` → 503. Rerank order (`resolveRerank`, never a 503): tenant `rerank` row
   (a Cohere-style `/rerank` as `openai_compatible`, or `workers_ai`) → Workers AI
   `bge-reranker-base` via `[ai]` → none (search keeps its fused order). Workers AI calls are **billed** to the account; removing `[ai]` from
-  both tomls makes the kit zero-spend. Credentials never leave the server (`hasCredential`), and a
+  both tomls makes the kit zero-spend. The resolver never reads the binding: it takes the
+  platform's hosted models (`platform: Pick<Platform, 'ai'>`, REQUIRED, `ai` null without `[ai]`
+  or under `DEV_WORKERS_AI=off`), so the Workers AI steps are "when `platform.ai`" (§5).
+  Credentials never leave the server (`hasCredential`), and a
   stored key stays with the provider and normalised base URL it was entered for: changing either
   needs the key again. A save decides that on the row it overwrites, read `FOR UPDATE` inside its
   transaction, so of two concurrent saves the second decides on what the first wrote; every
@@ -1724,7 +1732,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   scoped connection reads platform rows and can never insert, update or delete one; they are
   written only on the owner connection by `ingestPlatformDocument` from a job or cron (§16). A CHECK
   requires `source` + `externalId`, unique among platform rows. They are always embedded, by
-  `resolvePlatformEmbeddings(cfg, env)` (`EMBEDDINGS_API_KEY`, else Workers AI via `[ai]`, else
+  `resolvePlatformEmbeddings(cfg, platform)` (`EMBEDDINGS_API_KEY`, else Workers AI via `[ai]`, else
   none, and then nothing is written), so every tenant's query meets vectors of one model.
   `searchChunks` reaches them only when a caller names their sources (`platformSources`, never
   from a request body). The query is embedded once per model when the tenant's embedder differs,
@@ -2506,7 +2514,7 @@ moving `src/kit/` into a package also re-points those imports.
   domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first), parses every
   import with `oxc-parser`, and fails a package importing the shell, a package listed after it, a
   plugin, or a Cloudflare module or global type outside `kit-platform-cloudflare` — directly, or
-  by importing a type that carries one (`AiEnv`; `cloudflare-alias`). `kit-platform-cloudflare`
+  by importing a type that carries one (`cloudflare-alias`). `kit-platform-cloudflare`
   is `src/platform/cloudflare/**` (carved out of kit-core's `platform/**`) and the Workflow class. Type-only
   imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
   fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries

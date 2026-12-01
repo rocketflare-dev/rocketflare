@@ -6,6 +6,7 @@
 import type { McpSettings } from '@rocketflare/shared/mcp'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
+import type { Platform } from '../../../platform/types'
 import type { AuthContext } from '../../types'
 import { accessScopeOf } from '../access'
 import { toolsFor } from '../agents/tools'
@@ -19,6 +20,8 @@ export async function mcpToolsFor(input: {
   db: Database
   cfg: AppConfig
   env: Cloudflare.Env
+  /** The request's hosted models, for the knowledge tools' search. */
+  platform: Pick<Platform, 'ai'>
   auth: AuthContext & { tenantId: string }
   settings: Pick<McpSettings, 'exposure' | 'exposedTools'>
 }): Promise<Tool[]> {
@@ -27,6 +30,7 @@ export async function mcpToolsFor(input: {
     db: input.db,
     cfg: input.cfg,
     env: input.env,
+    platform: input.platform,
     scope: accessScopeOf(auth),
     can: (action, subject) => auth.ability.can(action, subject),
     features: auth.features,

@@ -26,7 +26,7 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -102,6 +102,7 @@ async function runIn(
   const params = { runId: run.id, tenantId }
   expect(await claimStep(db, env, logger, params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+    platform: testPlatform(env),
     agents: agentDirectory,
   })
   return { outcome, events: await listEvents(db, tenantId, run.id) }

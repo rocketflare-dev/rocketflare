@@ -14,6 +14,7 @@ import {
 import { withEvalScope } from '@/api/observability/context'
 import { accessScopeForUser } from '@/api/services/access'
 import { searchKnowledgeChunks } from '@/api/services/ai/retrieval'
+import { testPlatform } from '../../web/tests/mocks/bindings'
 import type { Corpus, RetrievalCase } from './corpus'
 import { EVAL_RERANK } from './env'
 import { corpusWorld } from './fixtures'
@@ -43,7 +44,7 @@ export function retrievalHarness(corpus: Corpus): Harness<RetrievalCase, JsonVal
       const access = await accessScopeForUser(world.db, world.tenantId, world.userId)
       const started = Date.now()
       const { hits, semantic, rerank } = await withEvalScope(() =>
-        searchKnowledgeChunks(world.db, world.cfg, world.env, access, {
+        searchKnowledgeChunks(world.db, world.cfg, testPlatform(world.env), access, {
           query: input.query,
           limit: RETRIEVAL_LIMIT,
           // `--rerank none` measures the fused order; the stub binding's reranker is no reranker.

@@ -12,7 +12,7 @@ import { loadConfig } from '@/config'
 import { chunks } from '@/db/schema'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
-import { createTestEnv, stubs } from '../../mocks/bindings'
+import { createTestEnv, stubs, testPlatform } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -39,7 +39,7 @@ beforeAll(async () => {
 })
 
 async function restrictedItem(externalId: string) {
-  const { document } = await ingestText(db, cfg, env, {
+  const { document } = await ingestText(db, cfg, testPlatform(env), {
     tenantId,
     userId: ownerId,
     title: 'Restricted',
@@ -55,7 +55,7 @@ async function restrictedItem(externalId: string) {
 
 async function otherMemberSees(documentId: string): Promise<string> {
   const scope = await accessScopeForUser(db, tenantId, otherId)
-  const hits = await searchChunks(db, cfg, env, scope, {
+  const hits = await searchChunks(db, cfg, testPlatform(env), scope, {
     query: 'bonus pool allocation',
     limit: 10,
     documentId,
@@ -80,7 +80,7 @@ describe('an external-id re-ingest', () => {
       return previous(model, inputs)
     }
     try {
-      const { document } = await ingestText(db, cfg, env, {
+      const { document } = await ingestText(db, cfg, testPlatform(env), {
         tenantId,
         userId: ownerId,
         title: 'Lunch',
@@ -104,7 +104,7 @@ describe('an external-id re-ingest', () => {
     const { document, mode } = await ingestText(
       db,
       cfg,
-      env,
+      testPlatform(env),
       {
         tenantId,
         userId: ownerId,
@@ -124,7 +124,7 @@ describe('an external-id re-ingest', () => {
 
   it('replaces the chunks when the re-index succeeds', async () => {
     const id = await restrictedItem('indexed')
-    const { document } = await ingestText(db, cfg, env, {
+    const { document } = await ingestText(db, cfg, testPlatform(env), {
       tenantId,
       userId: ownerId,
       title: 'Lunch',

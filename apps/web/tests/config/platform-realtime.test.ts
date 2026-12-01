@@ -54,13 +54,15 @@ describe('cloudflarePlatform', () => {
     const env = createTestEnv()
     const platform = cloudflarePlatform(env, loadConfig(env))
     expect(platform.realtime).not.toBeNull()
-    // `jobs` (`platform-jobs.test.ts`), `rateLimiter` and `locks` (`platform-rate-limits.test.ts`)
-    // are filled too.
+    // `jobs` (`platform-jobs.test.ts`), `rateLimiter` and `locks` (`platform-rate-limits.test.ts`),
+    // `ai` and `converter` (`platform-ai.test.ts`) are filled too.
     const {
       realtime: _realtime,
       jobs: _jobs,
       rateLimiter: _rl,
       locks: _locks,
+      ai: _ai,
+      converter: _converter,
       bucket,
       ...rest
     } = platform
@@ -69,6 +71,8 @@ describe('cloudflarePlatform', () => {
       jobs: _emptyJobs,
       rateLimiter: _emptyRl,
       locks: _emptyLocks,
+      ai: _emptyAi,
+      converter: _emptyConverter,
       bucket: _emptyBucket,
       ...empty
     } = EMPTY_PLATFORM

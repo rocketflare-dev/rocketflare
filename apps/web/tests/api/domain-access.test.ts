@@ -66,7 +66,12 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
+import {
+  createExecutionContext,
+  createTestEnv,
+  testPlatform,
+  waitOnExecutionContext,
+} from '../mocks/bindings'
 
 /** "HR": the unit others read from. "Sales": reads A through A's public function. */
 const A = 'access-fixture-a'
@@ -228,6 +233,7 @@ const toolNames = async (tenantId: string, userId: string) => {
     db,
     cfg,
     env,
+    platform: testPlatform(env),
     scope: run.scope,
     can: run.can,
     features: [],
@@ -341,6 +347,7 @@ describe('the kill switch', () => {
       db,
       cfg,
       env,
+      platform: testPlatform(env),
       scope: { tenantId: o.tenantId, userId: null, groupIds: [], bypass: false },
       can: () => false,
       features: [],

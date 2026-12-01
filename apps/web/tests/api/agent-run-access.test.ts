@@ -38,7 +38,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const FIXTURE_UNIT = 'fixture'
@@ -190,6 +190,7 @@ describe('a unit turned off', () => {
     expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
     await o.set({ enabled: false })
     const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+      platform: testPlatform(env),
       agents: agentDirectory,
     })
     expect(outcome).toMatchObject({ status: 'cancelled' })

@@ -23,13 +23,13 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, type SQL, sql } from 'driz
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import { activityEvents, aiUsage, tenantUsers, users } from '../../db/schema'
+import type { Platform } from '../../platform/types'
 import { isAdminLevel } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 import type { AgentDirectory } from './agents/definition'
 import { homeAgents } from './agents/home'
 import { homeKnowledge } from './ai/home-knowledge'
 import { readiness } from './ai/resolve'
-import type { AiEnv } from './ai/types'
 import { listInvitations } from './invitations'
 
 type TenantAuth = AuthContext & { tenantId: string }
@@ -37,7 +37,7 @@ type TenantAuth = AuthContext & { tenantId: string }
 export interface HomeContext {
   db: Database
   cfg: AppConfig
-  env: AiEnv
+  platform: Pick<Platform, 'ai'>
   auth: TenantAuth
   /** The app's agents (`registry.ts` `agentDirectory`): the titles the agents part shows. */
   agents: AgentDirectory
@@ -79,9 +79,9 @@ export async function homeSummary(ctx: HomeContext): Promise<HomeSummary> {
   }
 }
 
-async function homeChat({ db, cfg, env, auth }: HomeContext): Promise<HomeSummary['chat']> {
+async function homeChat({ db, cfg, platform, auth }: HomeContext): Promise<HomeSummary['chat']> {
   if (!auth.ability.can('read', 'Conversation')) return null
-  const ready = await readiness(db, cfg, env, auth.tenantId)
+  const ready = await readiness(db, cfg, platform, auth.tenantId)
   return { ready: ready.chat.ready }
 }
 

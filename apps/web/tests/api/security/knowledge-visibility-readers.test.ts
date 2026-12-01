@@ -32,7 +32,7 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { json, request } from '../../helpers/request'
-import { createTestEnv } from '../../mocks/bindings'
+import { createTestEnv, testPlatform } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -68,6 +68,7 @@ async function lookup(who: Reader, input: unknown): Promise<LookupFactsResult> {
     db,
     cfg,
     env,
+    platform: testPlatform(env),
     scope: who.scope,
     features: ['knowledge-facts'],
   })

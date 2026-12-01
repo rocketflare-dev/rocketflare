@@ -16,10 +16,11 @@ import type { AgentInterruptSpec, AgentSteeringNote } from '@rocketflare/shared/
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
+import type { Platform } from '../../../platform/types'
 import type { Tracer } from '../../observability/tracer'
 import type { Logger } from '../../utils/core/logger'
 import type { Tool, ToolApproval, ToolLoopCheckpoint, ToolLoopJournal } from '../ai/agent-loop'
-import type { AiEnv, ChatClient } from '../ai/types'
+import type { ChatClient } from '../ai/types'
 import type { EventName } from '../events/registry'
 import type { AgentEventBinding, AgentEventTrigger } from '../events/types'
 import type { JobsQueue } from '../jobs'
@@ -37,7 +38,6 @@ export interface AgentEvent {
 
 /** The bindings a run may touch — structural slices, so tests hand in stubs. */
 export interface AgentRunEnv {
-  AI?: AiEnv['AI']
   JOBS_QUEUE?: JobsQueue | null
   /** For `ctx.spawn` and a version `rerun`: a run starting another run. */
   AGENT_RUN_WORKFLOW?: AgentRunsEnv['AGENT_RUN_WORKFLOW']
@@ -98,6 +98,8 @@ export interface AgentContext<Input = unknown> {
   db: Database
   cfg: AppConfig
   env: AgentRunEnv
+  /** The run's hosted models (`platform.ai`): what kit services the agent calls resolve through. */
+  platform: Pick<Platform, 'ai'>
   logger: Logger
   tracer: Tracer
   tenantId: string

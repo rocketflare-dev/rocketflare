@@ -73,6 +73,8 @@ import { assertRealDatabase } from './real-db'
 export { type RecordedJob, RecordingJobsQueue } from '../mocks/jobs-queue'
 /** A neutral `RateLimiter` and `Locks` in memory; for code handed `platform.rateLimiter` / `locks`. */
 export { MemoryLocks, MemoryRateLimiter } from '../mocks/limits'
+/** A neutral `ModelRuntime` and `DocumentConverter` that record; for code handed `platform.ai` / `converter`. */
+export { RecordingConverter, RecordingModelRuntime } from '../mocks/models'
 /** A neutral `RealtimeHub` that records; for code written against the platform, not a binding. */
 export { type RecordedSend, RecordingRealtimeHub } from '../mocks/realtime-hub'
 
@@ -561,6 +563,7 @@ export function makeToolCtx(options: ToolCtxOptions): ToolCtx {
     db,
     cfg: config,
     env,
+    platform: cloudflarePlatform(env, config),
     scope: {
       tenantId: options.tenantId,
       userId: options.userId ?? null,

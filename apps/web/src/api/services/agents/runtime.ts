@@ -34,7 +34,7 @@ import { and, asc, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { agentRunEvents, tenants } from '../../../db/schema'
-import type { RealtimeHub } from '../../../platform/types'
+import type { Platform, RealtimeHub } from '../../../platform/types'
 import { ATTR, rootAttributes } from '../../observability/genai-attributes'
 import { databaseSpanStore } from '../../observability/span-store'
 import { rootSpanIdForRun, traceIdForRun } from '../../observability/trace-ids'
@@ -50,7 +50,6 @@ import {
 } from '../ai/agent-loop'
 import { AiError, describeAiError, redactSecrets } from '../ai/errors'
 import { DECISIONS_FALLBACK_PROMPT_KEY, resolveChat, resolveDecisions } from '../ai/resolve'
-import type { AiEnv } from '../ai/types'
 import { chainRunBudget, resolveBudgetChain } from '../budgets'
 import { isUnitOff, unitsOff } from '../domain-switch'
 import { runRequester } from '../member-ability'
@@ -109,8 +108,11 @@ import { checkRunVersion } from './versions'
 /** `step.do('execute', { retries: { limit } })` — the runtime counts attempts against the same number. */
 export const EXECUTE_RETRIES = 2
 
-/** What the runtime reads from the Worker env: the AI binding, queue (ingest). Nudges go to a hub. */
-export type RuntimeEnv = AiEnv & AgentRunEnv
+/**
+ * What the runtime reads from the Worker env: the queue, the run engine, the version. The hosted
+ * models come from the run's platform (`executeRun`'s `options.platform`); nudges go to a hub.
+ */
+export type RuntimeEnv = AgentRunEnv
 
 /**
  * Where a step's nudges go: the run's platform hub, handed in by the run's body
@@ -315,6 +317,11 @@ export async function executeRun(
   options: StepHub & {
     /** The app's agents (`registry.ts` `agentDirectory`): the run's definition, its children's. */
     agents: AgentDirectory<AnyAgentDefinition>
+    /**
+     * The run's platform: its hosted models answer the agent's chat, decisions and knowledge
+     * tools when no keyed provider does. Required; `{ ai: null }` = keyed providers only.
+     */
+    platform: Pick<Platform, 'ai'>
     /** The Workflow round (`execute#N`) — names this step's span. */
     round?: number
     /** How often the attempt reads its row for a cancel; `CANCEL_POLL_MS` unless a test lowers it. */
@@ -373,7 +380,9 @@ export async function executeRun(
     const version = await checkRunVersion(db, cfg, env, logger, agents, run, agent.meta, emit)
     if (version.settled) return { runId, ...version.settled }
     const input = agent.meta.inputSchema.parse(run.input)
-    const resolved = await resolveChat(db, cfg, env, tenantId, { promptKey: agent.meta.promptKey })
+    const resolved = await resolveChat(db, cfg, options.platform, tenantId, {
+      promptKey: agent.meta.promptKey,
+    })
     const requester = await runRequester(db, cfg, tenantId, run.requestedByUserId)
     const toolScope = requester.scope
     // Answers to this run's gated tool calls, read ONCE per attempt and handed to the agent as
@@ -459,6 +468,7 @@ export async function executeRun(
           db,
           cfg,
           env,
+          platform: options.platform,
           logger: logger.child({ runId, agentKey: agent.meta.key }),
           tracer,
           tenantId,
@@ -478,6 +488,7 @@ export async function executeRun(
               db,
               cfg,
               env,
+              platform: options.platform,
               scope: toolScope,
               can: requester.can,
               ...(requester.requester
@@ -563,7 +574,7 @@ export async function executeRun(
             userId: run.requestedByUserId,
             agentKey: agent.meta.key,
             resolve: async () =>
-              resolveDecisions(db, cfg, env, tenantId, {
+              resolveDecisions(db, cfg, options.platform, tenantId, {
                 fallbackSystem: await resolvePrompt(db, tenantId, DECISIONS_FALLBACK_PROMPT_KEY, {
                   appName: cfg.APP_NAME,
                   tenantName: tenant?.name ?? '',

@@ -108,7 +108,7 @@ async function addDoc(w: { tenantId: string; userId: string }, text = CONTRACT) 
   const { document } = await ingestText(
     db,
     cfg,
-    env,
+    testPlatform(env),
     { tenantId: w.tenantId, userId: w.userId, title: 'Gritting contract', text },
     { jobs: env.JOBS_QUEUE }
   )
@@ -134,7 +134,7 @@ const run = (w: { tenantId: string }, documentId: string, extra = {}) =>
   contextualizeDocument(
     db,
     cfg,
-    env,
+    testPlatform(env),
     { tenantId: w.tenantId, documentId },
     { jobs: env.JOBS_QUEUE, ...extra }
   )
@@ -237,7 +237,7 @@ describe('contextualizeDocument', () => {
     const w = await world()
     const doc = await addDoc(w)
     situating()
-    const report = await contextualizeDocument(db, cfg, env, {
+    const report = await contextualizeDocument(db, cfg, testPlatform(env), {
       tenantId: w.tenantId,
       documentId: doc.id,
       contentHash: 'not-the-current-hash',
@@ -280,7 +280,7 @@ describe('contextualizeDocument', () => {
     const report = await contextualizeDocument(
       db,
       cappedCfg,
-      capped,
+      testPlatform(capped),
       { tenantId: w.tenantId, documentId: doc.id },
       { jobs: capped.JOBS_QUEUE, now: () => new Date('2026-05-18T23:00:00Z') }
     )
@@ -302,7 +302,7 @@ describe('re-indexing', () => {
 
     // A re-embed (same text): contexts survive and are embedded again with the passage.
     stubs(env).ai?.runs.splice(0)
-    await indexDocument(db, cfg, env, w.tenantId, doc.id)
+    await indexDocument(db, cfg, testPlatform(env), w.tenantId, doc.id)
     expect((await chunksOf(w.tenantId, doc.id)).map(c => c.context)).toEqual(contexts)
     const reembedded = (stubs(env).ai?.runs ?? []).flatMap(r =>
       Array.isArray(r.inputs.text) ? (r.inputs.text as string[]) : []
@@ -315,7 +315,7 @@ describe('re-indexing', () => {
       .update(documents)
       .set({ content: edited, contentHash: 'edited' })
       .where(and(eq(documents.id, doc.id), eq(documents.tenantId, w.tenantId)))
-    await indexDocument(db, cfg, env, w.tenantId, doc.id)
+    await indexDocument(db, cfg, testPlatform(env), w.tenantId, doc.id)
     expect((await chunksOf(w.tenantId, doc.id)).every(c => c.context === null)).toBe(true)
   })
 })

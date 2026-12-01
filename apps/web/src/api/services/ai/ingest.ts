@@ -48,6 +48,7 @@ import {
   documents,
   files,
 } from '../../../db/schema'
+import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
 import { withAgentTrace } from '../../observability/tracing'
@@ -71,7 +72,6 @@ import {
 import { ConversionFailedError, canConvert, convertToText, decodeText } from './convert'
 import { normalizeAiError, redactSecrets } from './errors'
 import { type ResolvedEmbeddings, resolveEmbeddings } from './resolve'
-import type { AiEnv } from './types'
 import { embedCounted, recordKnowledgeUsage } from './usage'
 
 /** Documents with more chunks than this are indexed by the `document.index` job. */
@@ -126,7 +126,7 @@ export interface IngestDeps {
   tracer?: Tracer
 }
 
-/** Thrown by `ingestFile` for a binary upload on a Worker whose `AI` binding cannot convert. */
+/** Thrown by `ingestFile` for a binary upload on a platform with no `converter`. */
 export class ConversionNotConfiguredError extends Error {
   constructor() {
     super(
@@ -228,7 +228,7 @@ export async function markDocumentFailed(
 export async function indexDocument(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   documentId: string,
   options: {
@@ -253,7 +253,7 @@ export async function indexDocument(
   let embedder: ResolvedEmbeddings | undefined
   try {
     const hash = await contentHash(row.content ?? '')
-    const embeddings = options.embeddings ?? (await resolveEmbeddings(db, cfg, env, tenantId))
+    const embeddings = options.embeddings ?? (await resolveEmbeddings(db, cfg, platform, tenantId))
     embedder = embeddings
     const vectors = await embedInBatches(
       // One `embeddings <model>` span per batch, under the active span (an agent run, the
@@ -412,7 +412,7 @@ export interface IngestResult {
 async function indexOrEnqueue(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   row: DocumentRow,
   pieces: TextChunk[],
@@ -433,7 +433,7 @@ async function indexOrEnqueue(
   }
   try {
     const document = await traceInlineIndex(deps.tracer, tenantId, row, pieces.length, () =>
-      indexDocument(db, cfg, env, tenantId, row.id, { chunks: pieces, embeddings })
+      indexDocument(db, cfg, platform, tenantId, row.id, { chunks: pieces, embeddings })
     )
     if (textChanged) await afterTextIndexed(db, cfg, deps.jobs, document)
     return { document, mode: 'inline', deduplicated: false }
@@ -615,12 +615,12 @@ async function touchUnchanged(
 export async function ingestText(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   input: IngestTextInput,
   deps: IngestDeps = {}
 ): Promise<IngestResult> {
   const text = normalizeDocumentText(input.text)
-  const embeddings = await resolveEmbeddings(db, cfg, env, input.tenantId)
+  const embeddings = await resolveEmbeddings(db, cfg, platform, input.tenantId)
   const hash = await contentHash(text)
   const values = {
     tenantId: input.tenantId,
@@ -676,7 +676,17 @@ export async function ingestText(
     await dropStoredFile(db, deps.storage, input.tenantId, previous.fileId)
   // Same text, re-indexed only because its chunks are another model's: no new facts to read.
   const textChanged = previous?.contentHash !== hash
-  return indexOrEnqueue(db, cfg, env, input.tenantId, row, pieces, embeddings, deps, textChanged)
+  return indexOrEnqueue(
+    db,
+    cfg,
+    platform,
+    input.tenantId,
+    row,
+    pieces,
+    embeddings,
+    deps,
+    textChanged
+  )
 }
 
 // ---- External ids ----------------------------------------------------------------------
@@ -848,12 +858,13 @@ function tooLong(chars: number): ConversionFailedError {
 export async function ingestFile(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai' | 'converter'>,
   input: IngestFileInput,
   deps: IngestFileDeps
 ): Promise<IngestResult> {
-  const embeddings = await resolveEmbeddings(db, cfg, env, input.tenantId)
-  if (input.type.kind === 'convert' && !canConvert(env)) throw new ConversionNotConfiguredError()
+  const embeddings = await resolveEmbeddings(db, cfg, platform, input.tenantId)
+  if (input.type.kind === 'convert' && !canConvert(platform))
+    throw new ConversionNotConfiguredError()
 
   // A text-like upload is decoded BEFORE anything is stored, so an unchanged re-sync or a
   // duplicate answers the existing document without an R2 object or `files` row to clean up.
@@ -987,7 +998,7 @@ export async function ingestFile(
   return indexOrEnqueue(
     db,
     cfg,
-    env,
+    platform,
     input.tenantId,
     row,
     pieces,
@@ -1007,7 +1018,7 @@ export async function ingestFile(
 export async function convertAndIndexDocument(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai' | 'converter'>,
   storage: StorageService,
   tenantId: string,
   documentId: string
@@ -1031,7 +1042,7 @@ export async function convertAndIndexDocument(
     const blob = new Blob([await new Response(object.body).arrayBuffer()], {
       type: type.contentType,
     })
-    const converted = await convertToText(env, {
+    const converted = await convertToText(platform, {
       name: file.filename,
       blob,
       contentType: type.contentType,
@@ -1049,5 +1060,5 @@ export async function convertAndIndexDocument(
     await markDocumentFailed(db, tenantId, documentId, err)
     throw err
   }
-  return indexDocument(db, cfg, env, tenantId, documentId)
+  return indexDocument(db, cfg, platform, tenantId, documentId)
 }

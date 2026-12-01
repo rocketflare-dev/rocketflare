@@ -41,7 +41,7 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { json, request } from '../../helpers/request'
-import { createTestEnv, type TestEnv } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../../mocks/bindings'
 
 const state: { client: FakeChatClient | null; types: EntityTypeRegistration[] } = {
   client: null,
@@ -116,7 +116,7 @@ async function addDoc(
   const { document } = await ingestText(
     db,
     cfg,
-    env,
+    testPlatform(env),
     {
       tenantId: w.tenantId,
       userId,
@@ -150,7 +150,7 @@ const extract = (w: World, documentId: string, extra = {}) =>
   extractDocumentFacts(
     db,
     cfg,
-    env,
+    testPlatform(env),
     { tenantId: w.tenantId, documentId },
     { jobs: env.JOBS_QUEUE, ...extra }
   )
@@ -268,6 +268,7 @@ describe('the extraction prompt is built from documents every reader of the new 
       db,
       cfg,
       env,
+      platform: testPlatform(env),
       scope: { tenantId: w.tenantId, userId: w.outsiderId, groupIds: [], bypass: false },
       features: ['knowledge-facts'],
     })

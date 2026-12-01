@@ -48,7 +48,7 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const state: { client: ChatClient | null; asks: number } = { client: null, asks: 0 }
 
@@ -153,7 +153,10 @@ function recorder(env: TestEnv) {
 }
 
 const execute = (env: TestEnv, params: { runId: string; tenantId: string }) =>
-  executeRun(db, loadConfig(env), env, fakeLogger(), params, { agents: agentDirectory })
+  executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    platform: testPlatform(env),
+    agents: agentDirectory,
+  })
 
 const ask = (client: ChatClient) =>
   client.complete({
@@ -583,7 +586,10 @@ describe('ctx.map / ctx.scope', () => {
 
     const row = await getRun(db, tenant.id, params.runId)
     if (!row) throw new Error('run vanished')
-    const same = await replayRun(db, loadConfig(env), env, row, agent, { logger: fakeLogger() })
+    const same = await replayRun(db, loadConfig(env), env, row, agent, {
+      platform: testPlatform(env),
+      logger: fakeLogger(),
+    })
     expect(same.verdict).toBe('match')
     expect(same.decisions.map(d => [d.key, d.status]).sort()).toEqual([
       ['screen[0]/relevant', 'served'],
@@ -596,6 +602,7 @@ describe('ctx.map / ctx.scope', () => {
     // are only a cache), so the change shows up as a different output.
     const stricter = { ...agent, run: screen(0.9) } as AnyAgentDefinition
     const changed = await replayRun(db, loadConfig(env), env, row, stricter, {
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(changed.verdict).toBe('differs')

@@ -35,7 +35,7 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 
@@ -140,6 +140,7 @@ async function startFor(
   const params = { runId: run.id, tenantId }
   expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    platform: testPlatform(env),
     agents: agentDirectory,
   })
   return { outcome, runId: run.id, tenantId, userId }
@@ -197,7 +198,7 @@ describe('ctx.decide', () => {
           env,
           fakeLogger(),
           { runId, tenantId },
-          { agents: agentDirectory }
+          { platform: testPlatform(env), agents: agentDirectory }
         )
       ).status
     ).toBe('succeeded')
@@ -260,7 +261,7 @@ describe('ctx.decide', () => {
       env,
       fakeLogger(),
       { runId, tenantId },
-      { agents: agentDirectory }
+      { platform: testPlatform(env), agents: agentDirectory }
     )
     expect(second.status).toBe('failed')
     expect((await getRun(db, tenantId, runId))?.error).toContain('different questions')
