@@ -30,6 +30,7 @@ export function ConfirmModal({
     <Modal
       open={isOpen}
       onClose={onCancel}
+      dismissable={!isLoading}
       title={title}
       closeButton={false}
       actions={

@@ -12,6 +12,11 @@ export interface ModalProps {
   closeButton?: boolean
   /** Extra classes on `.modal-box` (e.g. `max-w-2xl`) */
   className?: string
+  /**
+   * When false (work in flight), Escape, the backdrop and the close button do nothing: only the
+   * modal's own actions close it. Default true.
+   */
+  dismissable?: boolean
 }
 
 /**
@@ -43,6 +48,7 @@ export function Modal({
   actions,
   closeButton = true,
   className = '',
+  dismissable = true,
 }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
 
@@ -63,12 +69,18 @@ export function Modal({
     <dialog
       ref={ref}
       className="modal"
+      // The browser fires `cancel` (Escape) and `close` at one dialog and neither bubbles, but React
+      // dispatches both up the component tree: a modal opened inside this one would close it too.
+      // So each handler answers its own dialog's events only.
       onCancel={e => {
+        if (e.target !== e.currentTarget) return
         // Escape: keep React in charge of `open`
         e.preventDefault()
-        onClose()
+        if (dismissable) onClose()
       }}
-      onClose={onClose}
+      onClose={e => {
+        if (e.target === e.currentTarget) onClose()
+      }}
     >
       {/* Column layout with a bounded height: the BODY scrolls, the title and actions stay put —
           otherwise a long run timeline or a big output grows the box past the viewport. */}
@@ -81,6 +93,7 @@ export function Modal({
                 type="button"
                 className="btn btn-ghost btn-xs btn-circle -mr-1 -mt-1"
                 onClick={onClose}
+                disabled={!dismissable}
                 aria-label="Close"
               >
                 <XMarkIcon className="w-4 h-4" />
@@ -94,9 +107,11 @@ export function Modal({
         {actions && <div className="modal-action mt-0 px-5 pb-5 gap-2 shrink-0">{actions}</div>}
       </div>
       {/* Backdrop click closes: a native <form method="dialog"> submit fires `close` */}
-      <form method="dialog" className="modal-backdrop">
-        <button type="submit" aria-label="Close" tabIndex={-1} />
-      </form>
+      {dismissable && (
+        <form method="dialog" className="modal-backdrop">
+          <button type="submit" aria-label="Close" tabIndex={-1} />
+        </form>
+      )}
     </dialog>
   )
 }
