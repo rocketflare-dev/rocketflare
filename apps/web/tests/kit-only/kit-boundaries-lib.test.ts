@@ -35,6 +35,7 @@ import {
   vendoredPlugins,
   violationLine,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
+import { PLUGIN_HOST_DIR } from '../../../../scripts/lib/kit-packages.mjs'
 
 const roots: string[] = []
 afterEach(() => {
@@ -470,6 +471,47 @@ describe('plugins installed on top of the kit', () => {
       ],
       fixed: [],
     })
+  })
+
+  it('places a seeded host directory in the shell: its own plugin imports it, nobody else', () => {
+    // The real map's rule (`PLUGIN_HOST_DIR`), spelled into the fixture's shell as the map does.
+    const hostMap = compileMap({
+      packages: PACKAGES,
+      shell: {
+        id: 'shell',
+        files: [`${SRC}/app.ts`, `${SRC}/plugins/server.ts`, `${PLUGIN_HOST_DIR}**`],
+      },
+    })
+    const result = analyse(
+      repo({
+        ...installed,
+        [`${SRC}/host/extra/content.generated.ts`]:
+          "import { contract } from '@rocketflare/shared/plugins/extra/index'\nexport const c = contract",
+        [`${SRC}/host/demo/seeded.ts`]: 'export const s = 1',
+        [`${SRC}/plugins/extra/index.ts`]: [
+          "import { c } from '@/host/extra/content.generated'",
+          "import { s } from '@/host/demo/seeded'",
+          'export const extra = [c, s]',
+        ].join('\n'),
+        [`${SRC}/plugins/demo/index.ts`]:
+          "import { s } from '@/host/demo/seeded'\nexport const demo = s",
+        [`${SRC}/low/a.ts`]: "import { s } from '@/host/demo/seeded'\nexport const a = s",
+      }),
+      { ...opts, map: hostMap }
+    )
+    expect(result.problems).toEqual([])
+    for (const file of [`${SRC}/host/extra/content.generated.ts`, `${SRC}/host/demo/seeded.ts`]) {
+      expect(result.files.find(f => f.file === file)?.group, file).toBe('shell')
+    }
+    expect(lines(result.violations)).toEqual([
+      `${SRC}/low/a.ts -> ${SRC}/host/demo/seeded.ts [shell: low -> shell]`,
+      `${SRC}/low/uses-barrel.ts -> ${SRC}/plugins/server.ts [shell: low -> shell]`,
+      `${SRC}/plugins/extra/index.ts -> ${SRC}/host/demo/seeded.ts [shell: plugin:extra -> shell]`,
+    ])
+    // The real map classifies the directory the same way.
+    expect(
+      classifyFile(`${SRC}/host/guide/content.generated.ts`, { map: compileMap(), domains: [] })
+    ).toMatchObject({ group: 'shell' })
   })
 })
 

@@ -23,7 +23,12 @@ import type { DomainAccess } from '@rocketflare/shared/domain-grants'
 import type { JobType } from '@rocketflare/shared/kit/jobs'
 import type { EffectiveRole } from '@rocketflare/shared/kit/permissions'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
-import type { AgentKeyOf, JobTypeOf, PromptKeyOf, SharedPlugin } from '@rocketflare/shared/plugins'
+import type {
+  AgentKeyOf,
+  JobTypeOf,
+  PromptKeyOf,
+  SharedPlugin,
+} from '@rocketflare/shared/plugins/types'
 import type { Hono, MiddlewareHandler } from 'hono'
 import type { ComponentType, LazyExoticComponent } from 'react'
 import type { PluginLoginMethodDeclaration } from '../api/auth/plugin-login-methods'
@@ -443,7 +448,7 @@ export type AnyUiPlugin = UiPlugin<SharedPlugin>
 
 // ---- App domains: the other kind of unit ---------------------------------------------------------
 
-export type { UnitKind } from '@rocketflare/shared/plugins'
+export type { UnitKind } from '@rocketflare/shared/plugins/types'
 
 /**
  * The `ServerPlugin` slots an app domain may fill. The same shapes, so every registry reads a domain

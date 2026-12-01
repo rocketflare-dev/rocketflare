@@ -867,6 +867,7 @@
     { "entry": "@testkit/unit", "kind": "class", "name": "RecordingRunEngine" },
     { "entry": "@testkit/unit", "kind": "interface", "name": "RecordsAgentRuns" },
     { "entry": "@testkit/unit", "kind": "interface", "name": "RequestCtxOptions" },
+    { "entry": "@testkit/unit", "kind": "function", "name": "testContracts" },
     { "entry": "@testkit/unit", "kind": "interface", "name": "ToolCtxOptions" },
     { "entry": "@testkit/unit", "kind": "interface", "name": "WorkflowCtxOptions" }
   ],
@@ -1509,6 +1510,7 @@
     "tenantRef": ["@/db/schema/kit"],
     "tenants": ["@/db/schema/kit"],
     "tenantUsers": ["@/db/schema/kit"],
+    "testContracts": ["@testkit/unit"],
     "testDatabaseUrl": ["@testkit/integration"],
     "TestEnv": ["@testkit/integration"],
     "testKitUi": ["@testkit/integration"],

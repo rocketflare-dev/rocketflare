@@ -69,6 +69,26 @@ const SHARED = 'packages/shared/src'
 const files = (dir, names, ext = '.ts') => names.map(n => `${dir}/${n}${ext}`)
 
 /**
+ * The app's side of `packages/shared/src` beyond its unit lists (plan step 6, §1): the five
+ * composers, which publish the names they always did from the app's contracts object
+ * (`units.ts`), the timeline file and the two barrels, which only re-export them. None holds kit
+ * logic: the builders, the generic schemas and the registered types are `kit/<module>`, which is
+ * what kit code imports. Shell, and published plugins keep importing them at these paths.
+ */
+export const APP_CONTRACT_FILES = Object.freeze(
+  files(SHARED, [
+    'ai/agents',
+    'jobs',
+    'permissions',
+    'features',
+    'realtime',
+    'ai/agent-timeline',
+    'index',
+    'ai/index',
+  ])
+)
+
+/**
  * The routers an outside specification fixes (plan §8.12). They sit in `routes/` but are package
  * code, and the shell's `routes/**` glob excludes them by name.
  */
@@ -113,6 +133,8 @@ export const KIT_PACKAGES = Object.freeze([
       `!${SHARED}/contracts.ts`,
       // The example agents' keys are a unit the app owns, like a domain's contracts.
       `!${SHARED}/ai/example-agents.ts`,
+      // The app's composers and what only re-exports them: see `APP_CONTRACT_FILES`.
+      ...APP_CONTRACT_FILES.map(f => `!${f}`),
     ],
   },
   {
@@ -549,6 +571,18 @@ export const PLUGIN_SHELL_ENTRIES = Object.freeze([
   'apps/web/src/plugins/api/ui.ts',
 ])
 
+/**
+ * Where a plugin's seeded host files live (`hostFiles`, imported as `@/host/<id>/…`;
+ * `docs/plugin-api.md`). The developer owns them from the moment they are seeded: an upgrade never
+ * touches them and a remove leaves them, so they are the app's (shell), not the plugin's tree. The
+ * plugin that seeded a directory may import it, as it imports a declared entry; any other plugin,
+ * and every kit package, crosses into the shell.
+ */
+export const PLUGIN_HOST_DIR = `${W}/host/`
+
+/** True when `file` is in plugin `pluginId`'s own seeded host directory. */
+export const isOwnHostFile = (pluginId, file) => file.startsWith(`${PLUGIN_HOST_DIR}${pluginId}/`)
+
 /** What stays the app's own (plan §7). App domains and plugin trees are discovered, not listed. */
 export const SHELL = Object.freeze({
   id: 'shell',
@@ -578,6 +612,8 @@ export const SHELL = Object.freeze({
     `${W}/plugins/api/ui.ts`,
     `${W}/units/**`,
     `${W}/shared/**`,
+    // A plugin's seeded host files (`PLUGIN_HOST_DIR`): the developer's from the day they land.
+    `${PLUGIN_HOST_DIR}**`,
     `${W}/ui/App.tsx`,
     `${W}/ui/main.tsx`,
     // The app's UI assembly (`createKitUi`, the UI twin of `kit.ts`) and its nav (step 7 §1).
@@ -594,6 +630,8 @@ export const SHELL = Object.freeze({
     ...files(SHARED, ['app', 'units', 'contracts']),
     `${SHARED}/ai/example-agents.ts`,
     `${SHARED}/plugins/index.ts`,
+    // The composers, the timeline and the barrels: the app's contracts object, published.
+    ...APP_CONTRACT_FILES,
     // The test kit's side of the app (plan step 5, S15). `tests/test-app.ts` hands the app to the
     // test kit, as `kit.ts` hands it to the entry points: its kit, schema, Hono app and barrels.
     // `api-fixtures-setup.ts` installs the test kit's fixture agents into the app's barrels for the
@@ -625,26 +663,6 @@ export const SPLIT = Object.freeze([
     plan: '§7',
     reason: '`CORE_PROMPT_REGISTRY` holds the example agents’ three prompts, which are the app’s',
   },
-  // ---- the contracts built from the app's unit list (plan §8.4)
-  // The builders are split out (`packages/shared/src/kit/`), the schemas embedding a composed one
-  // included; each composer is left holding the app's builder call and re-exports, which go to
-  // the shell once consumers import the generic names from kit/. The re-export files and the two
-  // barrels go with them.
-  ...[
-    ['jobs', 'only the builder call and re-exports remain; consumers re-point to kit/jobs'],
-    ['realtime', 'only the builder call and re-exports remain; consumers re-point to kit/realtime'],
-    ['permissions', 'only `FEATURES`, the closed type aliases and re-exports remain'],
-    ['features', 'only the builder call and re-exports remain; consumers re-point to kit/features'],
-    ['ai/agents', 'the builder call, re-exports, and the example agents’ schemas via units.ts'],
-    ['ai/agent-timeline', 're-exports only: the composed timeline and kit/agent-timeline'],
-    ['index', 'the barrel: kit/ gets its own, the composers’ names stay in the app’s'],
-    ['ai/index', 'the barrel: kit/ gets its own, the composers’ names stay in the app’s'],
-  ].map(([m, reason]) => ({
-    file: `${SHARED}/${m}.ts`,
-    into: ['kit-contracts', 'shell'],
-    plan: '§8.4',
-    reason,
-  })),
   // ---- fat routes (plan §8.1): the logic moves down, the route stays an example
   ...[['chat', 'kit-ai', 'list and count queries']].map(([route, pkg, what]) => ({
     file: `${API}/routes/${route}.ts`,

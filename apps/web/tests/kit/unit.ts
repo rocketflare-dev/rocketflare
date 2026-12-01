@@ -25,6 +25,7 @@
 
 import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/shared/files'
 import type { GroupRef } from '@rocketflare/shared/groups'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
@@ -81,6 +82,16 @@ export { type RecordedSend, RecordingRealtimeHub } from '../mocks/realtime-hub'
 export { RecordingRunEngine } from '../mocks/runs'
 /** A neutral `StorageService` in memory; for code handed `platform.storage` / `bucket()`. */
 export { MemoryStorage } from '../mocks/storage'
+
+/**
+ * The app's contracts, as every context these builders make carries them (`ctx.contracts`): the
+ * closed job, agent, feature and realtime sets with every installed unit's members merged in. A
+ * plugin's test reads its contributions here (`testContracts().jobs.JOB_TYPES`) instead of
+ * importing the app's composers. Read it inside a test or a hook: the app loads before them.
+ */
+export function testContracts(): KitContracts {
+  return testHost.contracts
+}
 
 /** Everything every builder needs: a real handle, and optionally the env and config around it. */
 interface BaseOptions {

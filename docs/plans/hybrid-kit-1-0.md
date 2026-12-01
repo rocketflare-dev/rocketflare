@@ -1305,7 +1305,7 @@ ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 10: 2 Cloudflare type names in `kit-mcp`; the 5 contracts composers and 2 plugin-barrel imports (step 6 S6); the SSO policy line (step 12). None upward, none in the UI |
+| Imports that cross a future package boundary | 645 | 3 once step 6 S6 merges (10 before it): 2 Cloudflare type names in `kit-mcp`; the SSO policy line (step 12). None upward, none in the UI |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
@@ -1340,7 +1340,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 |---|---|
 | Step 6 S9c: kit-agents and kit-mcp retyped (`hybrid-kit-1-0-step-6.md` §6, §11 "S9a", "S9b") | `kit/s6-9c-agents-mcp-retyped` |
 | Step 6 S8: runtime names, `APP_SLUG`, the server name from `src/brand.ts` (`hybrid-kit-1-0-step-6.md` §5) | `kit/s6-8-runtime-names` |
-| Step 6 S6: the composers to the shell; the last contracts and plugin-barrel lines (`hybrid-kit-1-0-step-6.md` §8) | `kit/s6-6-composers-shell` |
+| Step 6 S6: the composers to the shell (built and gated on the merge of S9b, awaiting merge; as built: `hybrid-kit-1-0-step-6.md` §11) | `kit/s6-6-composers-shell` |
 | Step 7 U8: kit-ui entries, the `internal` lint, one copy of each shared library, the start-up file count (`hybrid-kit-1-0-step-7.md` §5) | `kit/s7-u8-entries` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
@@ -1361,6 +1361,19 @@ The step 7 design's open questions are settled as it recommends: the forms regis
 a copy's own unprefixed query families are allowed, checked for collisions; one kit-ui entry per
 public module; `config.ts` reads the app's name and slug from `src/brand.ts`; the kit exports
 its nav items by id.
+
+Step 6 S6 (composers to the shell) is built on `kit/s6-6-composers-shell`, awaiting merge (as
+built: `hybrid-kit-1-0-step-6.md` §11). The five composers, `ai/agent-timeline.ts` and the two
+barrels are shell files in the map (`APP_CONTRACT_FILES`); no kit file imported one, and none had
+logic to move. The boundary baseline is 3. `kit-contracts` is now 51 files and a kit-only test
+holds it off every app-side and unit file of `packages/shared`. `src/plugins/types.ts` had kept
+its line because `@rocketflare/shared/plugins` IS the app's barrel; it imports `plugins/types`. The
+reference plugin imports only `plugins/api` and `kit/jobs`, and reads merged values from
+`testContracts()`, new on `@testkit/unit`. A plugin's seeded `src/host/<id>/**` is the shell's, its
+own plugin's edge into it declared, so guide's generated file classifies. Bundles: one module's
+init order (the example's shared module imports `../api`); otherwise identical. For U8: with the
+sites plugin installed and `dist/ui` built, `sites-bundles.test.ts` fails on `kit/1.0-phase-a`
+itself (the admin entry chunk holds `sites.unknown`); earlier plugin runs skipped that block.
 
 Step 6 S9a and S9b are merged: kit-core and kit-ai take their own database view and config
 slice (kit-ai has a view per context: spend, inference, knowledge, then `AiDatabase`). Found and
