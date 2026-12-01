@@ -19,6 +19,7 @@ import {
 } from '@/kit-config/build'
 import type { CoreConfig } from '@/kit-config/core'
 import type { AppConfig as RegisteredAppConfig } from '@/kit-config/registry'
+import { testHost } from '../helpers/entry-points'
 
 const low = configSlice(
   { LOW_NAME: z.string().default('low'), LOW_ON: z.enum(['yes', 'no']).default('no') },
@@ -95,6 +96,13 @@ describe('buildConfig', () => {
 })
 
 describe('the app’s composition', () => {
+  it('is the loader the app hands the kit: kit.config, and the test kit’s through it', async () => {
+    const { kit } = await import('@/kit')
+    expect(kit.config).toBe(loadConfig)
+    const env = { APP_URL: 'http://localhost:3001' }
+    expect(testHost.config(env)).toBe(loadConfig(env))
+  })
+
   it('registers its type: kit code’s AppConfig is exactly the slices intersected', () => {
     expectTypeOf<RegisteredAppConfig>().toEqualTypeOf<ComposedConfig>()
     expectTypeOf<AppConfig>().toEqualTypeOf<ComposedConfig>()
