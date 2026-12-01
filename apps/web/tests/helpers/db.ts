@@ -9,6 +9,9 @@
 import { readFileSync } from 'node:fs'
 import { sql } from 'drizzle-orm'
 import { closeAllDatabases, type Database, getScriptDatabase, rows } from '@/db/client'
+// The app's whole schema: the harness opens the database the app runs, its domains' and installed
+// plugins' tables included, as `kit.database` does.
+import * as appSchema from '@/db/schema'
 import {
   checkoutComment,
   checkoutDatabaseName,
@@ -45,7 +48,7 @@ export function safetyCheck(): void {
  * and the same answer.
  */
 export function setupTestDatabase(): Database {
-  return rememberRealDatabase(getScriptDatabase(testDatabaseUrl(), process.env))
+  return rememberRealDatabase(getScriptDatabase(testDatabaseUrl(), process.env, appSchema))
 }
 
 /**

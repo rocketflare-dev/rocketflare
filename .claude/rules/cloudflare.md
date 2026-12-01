@@ -172,7 +172,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   `run()`): `run(event, step)` → `step.do('claim')` →
   `step.do('execute#N', { retries, timeout })` → `step.do('finish')`, with a round loop in between
   (below); each step wraps its body in
-  `withStepDatabase(env, cfg, db => …)` — ONE DB client per step, `close()` awaited in `finally`
+  `withStepDatabase(openDatabase, db => …)` (the app's `kit.database`) — ONE DB client per step, `close()` awaited in `finally`
   (Hyperdrive or Neon is the pool). Bodies are plain functions in `services/agents/runtime.ts`; step return
   values are small serialisable objects (`{ runId, status }`), never rows. Steps are idempotent because
   the `agent_runs` row is the claim (`UPDATE … WHERE status IN (queued,running) RETURNING`; a retry

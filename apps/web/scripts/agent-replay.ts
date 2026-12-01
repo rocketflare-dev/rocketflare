@@ -48,6 +48,8 @@ import type { RuntimeEnv } from '../src/api/services/agents/runtime'
 import { loggerFor } from '../src/api/utils/core/logger'
 import { loadConfig } from '../src/config'
 import { closeAllDatabases, getScriptDatabase } from '../src/db/client'
+// The app's whole schema: a replay runs the app's agents, plugins' included, over its database.
+import * as appSchema from '../src/db/schema'
 import { agentRuns } from '../src/db/schema/pkg/agents'
 import { tenants } from '../src/db/schema/pkg/core'
 import type { ModelRuntime, Platform } from '../src/platform/types'
@@ -187,7 +189,7 @@ async function main() {
 
   const url = typeof flags['db-url'] === 'string' ? flags['db-url'] : process.env.DATABASE_URL
   if (!url) usage('No DATABASE_URL (apps/web/.dev.vars) and no --db-url')
-  const db = getScriptDatabase(url, process.env)
+  const db = getScriptDatabase(url, process.env, appSchema)
   // The agents' own logs are noise beside the report unless asked for (`LOG_LEVEL=info`).
   const env = {
     ...process.env,

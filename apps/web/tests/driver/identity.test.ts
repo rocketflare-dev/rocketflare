@@ -19,6 +19,7 @@ import { createLogger } from '@/api/utils/core/logger'
 import { getSingleTenant } from '@/api/utils/db/tenant-helpers'
 import { loadConfig } from '@/config'
 import { type DatabaseEnv, type DatabaseHandle, databaseDriver, openDatabase } from '@/db/client'
+import * as appSchema from '@/db/schema'
 import { oauthProviders, tenantUsers, userSessions, users } from '@/db/schema'
 import { identityFor, type PluginSignInInput, provisionFor } from '@/plugins/api/identity'
 import { createTestSession, createTestTenant, uniqueId } from '../helpers/auth'
@@ -39,7 +40,7 @@ const PLUGIN = 'driver-probe'
 
 const handles: DatabaseHandle[] = []
 function open(): DatabaseHandle {
-  const handle = openDatabase(env)
+  const handle = openDatabase(env, appSchema)
   handles.push(handle)
   return handle
 }

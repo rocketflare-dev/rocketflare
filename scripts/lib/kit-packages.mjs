@@ -245,8 +245,8 @@ export const KIT_PACKAGES = Object.freeze([
         'messages',
         'prompt-overrides',
       ]),
-      // The slice, and the fields kit-ai adds to the shell's `relations()` calls.
-      ...files(`${SCHEMA}/pkg`, ['ai', 'ai-relations']),
+      // The slice, its database type, and the fields kit-ai adds to the shell's `relations()` calls.
+      ...files(`${SCHEMA}/pkg`, ['ai', 'ai-database', 'ai-relations']),
 
       // knowledge: facts and entities (retrieval, chunking, rerank, fusion and the knowledge part of
       // Home live in `services/ai/` today and are matched above)
@@ -365,7 +365,7 @@ export const KIT_PACKAGES = Object.freeze([
           ]),
           `${API}/queues/handlers/chat-compact.ts`,
           ...files(SCHEMA, ['conversations', 'messages']),
-          ...files(`${SCHEMA}/pkg`, ['ai', 'ai-relations']),
+          ...files(`${SCHEMA}/pkg`, ['ai', 'ai-database', 'ai-relations']),
           ...routersOf('kit-ai'),
         ],
       },
@@ -388,7 +388,7 @@ export const KIT_PACKAGES = Object.freeze([
       `${API}/workflows/agent-run-body.ts`,
       `${SCHEMA}/agent-run-*.ts`,
       ...files(SCHEMA, ['agent-runs', 'ai-feedback', 'audit-events', 'budget-overrides']),
-      ...files(`${SCHEMA}/pkg`, ['agents', 'agents-relations', 'agents-supplements']),
+      ...files(`${SCHEMA}/pkg`, ['agents', 'agents-database', 'agents-relations', 'agents-supplements']),
     ],
   },
   {
@@ -396,7 +396,7 @@ export const KIT_PACKAGES = Object.freeze([
     files: [
       `${SVC}/mcp/**`,
       ...files(SCHEMA, ['mcp', 'oauth']),
-      `${SCHEMA}/pkg/mcp.ts`,
+      ...files(`${SCHEMA}/pkg`, ['mcp', 'mcp-database']),
       ...routersOf('kit-mcp'),
     ],
   },

@@ -18,6 +18,7 @@ import { dispatchScheduled } from '@/api/scheduled'
 import type { AppEnv } from '@/api/types'
 import { loadConfig } from '@/config'
 import type { Database, DatabaseHandle } from '@/db/client'
+import * as appSchema from '@/db/schema'
 import { cloudflareDatabase } from '@/platform/cloudflare/database'
 import { invocationOf } from '@/platform/cloudflare/invocation'
 import type { CoreHost, EnvHost } from '@/platform/host'
@@ -60,7 +61,7 @@ function hostOver(rec: ReturnType<typeof recorder>): EnvHost<TestEnv> {
   return {
     config: env => loadConfig(env),
     platform: env => testPlatform(env),
-    database: (env, config) => rec.wrap(cloudflareDatabase(env, config)),
+    database: (env, config) => rec.wrap(cloudflareDatabase(env, config, appSchema)),
   }
 }
 
@@ -74,7 +75,7 @@ describe('a request', () => {
       requestIdMiddleware,
       requestLogger,
       configMiddleware,
-      databaseMiddleware(c => rec.wrap(cloudflareDatabase(c.env, c.get('config'))))
+      databaseMiddleware(c => rec.wrap(cloudflareDatabase(c.env, c.get('config'), appSchema)))
     )
     app.get('/defer', c => {
       const db = c.get('db')
@@ -96,7 +97,7 @@ describe('a request', () => {
       requestIdMiddleware,
       requestLogger,
       configMiddleware,
-      databaseMiddleware(c => rec.wrap(cloudflareDatabase(c.env, c.get('config'))))
+      databaseMiddleware(c => rec.wrap(cloudflareDatabase(c.env, c.get('config'), appSchema)))
     )
     app.get('/fail', c => {
       const db = c.get('db')

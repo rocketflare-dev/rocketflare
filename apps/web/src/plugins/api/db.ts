@@ -27,7 +27,7 @@ import type { PluginContext } from './types'
  * session advisory locks) outside `transaction()`.
  */
 export { affected, isUniqueViolation, pgErrorCode, rows } from '../../db/client'
-export type { Tenant } from '../../db/schema'
+export type { Tenant } from '../../db/schema/pkg/core'
 export type { Database, DatabaseHandle } from './types'
 
 /**

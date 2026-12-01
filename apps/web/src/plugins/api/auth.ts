@@ -40,7 +40,7 @@ export {
   type PublicCaller,
   requireUnitOn,
 } from '../../api/services/domain-switch'
-export type { User } from '../../db/schema'
+export type { User } from '../../db/schema/pkg/core'
 /**
  * The gate a plugin puts on its MOUNT, never on each route.
  *

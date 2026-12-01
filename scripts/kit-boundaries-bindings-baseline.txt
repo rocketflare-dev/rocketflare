@@ -4,7 +4,6 @@
 # run --update so this file shrinks. Rule: scripts/lib/kit-boundaries.mjs ("Binding reads").
 apps/web/scripts/agent-replay.ts -> AI [binding-read: kit-tools]
 apps/web/src/api/services/public-site-switch.ts -> RATE_LIMIT_KV [binding-read: kit-core]
-apps/web/src/api/workflows/agent-run-body.ts -> HYPERDRIVE [binding-read: kit-agents]
 apps/web/src/db/client.ts -> HYPERDRIVE [binding-read: kit-core]
 apps/web/tests/helpers/ai.ts -> AI [binding-read: kit-testkit]
 apps/web/tests/mocks/bindings.ts -> AGENT_RUN_WORKFLOW [binding-read: kit-testkit]

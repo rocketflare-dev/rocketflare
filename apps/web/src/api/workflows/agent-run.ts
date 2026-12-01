@@ -42,6 +42,7 @@ export function createAgentRunWorkflow<E extends RegisteredBindings>(host: EnvHo
       const config = host.config(this.env)
       return runAgentRun(event.payload, cloudflareStep(step), {
         env: this.env,
+        openDatabase: () => host.database(this.env, config),
         config,
         platform: host.platform(this.env, config),
         units: host.units,

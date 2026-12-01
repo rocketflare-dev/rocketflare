@@ -404,14 +404,14 @@ describe('AgentRunWorkflow', () => {
   })
 
   it('withStepDatabase closes the client even when the step body throws', async () => {
-    const env = createTestEnv()
-    const cfg = loadConfig(env)
     const close = vi.fn(async () => {})
-    vi.spyOn(dbClient, 'openDatabase').mockReturnValueOnce({ db, close })
     await expect(
-      workflowModule.withStepDatabase(env, cfg, async () => {
-        throw new Error('boom')
-      })
+      workflowModule.withStepDatabase(
+        () => ({ db, close }),
+        async () => {
+          throw new Error('boom')
+        }
+      )
     ).rejects.toThrow('boom')
     expect(close).toHaveBeenCalledTimes(1)
   })

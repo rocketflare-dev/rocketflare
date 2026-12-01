@@ -17,7 +17,7 @@ import {
 } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
-import { classifyFile, compileMap } from '../../../../scripts/lib/kit-boundaries.mjs'
+import { analyse, classifyFile, compileMap } from '../../../../scripts/lib/kit-boundaries.mjs'
 import { createExportReader } from '../../../../scripts/lib/module-exports.mjs'
 import { resolveSpecifier } from '../../../../scripts/lib/surface.mjs'
 
@@ -121,6 +121,27 @@ describe('the schema barrel across its split into package slices', () => {
       'aiUsageOwnRelations',
       'agentsAiUsageRelations',
     ])
+  })
+
+  it('is imported by no kit package file but the four that open the app database', () => {
+    // A kit file takes its tables from its package's slice. The app's barrel also holds the app's
+    // domains and its plugins, so only the shell imports it, and the four composition roots in the
+    // test kit and the tools that open the database the app runs (its schema is what they hand to
+    // `getScriptDatabase` / `cloudflareDatabase`, as `kit.database` does for the Worker).
+    const OPENERS = [
+      'apps/web/scripts/agent-replay.ts',
+      'apps/web/scripts/seed.ts',
+      'apps/web/tests/helpers/db.ts',
+      'apps/web/tests/kit/unit.ts',
+    ]
+    const importers = analyse(REPO_ROOT)
+      .edges.filter(
+        (e: { to: string; fromGroup?: string }) =>
+          e.to === `${SCHEMA_DIR}/index.ts` && e.fromGroup?.startsWith('kit-')
+      )
+      .map((e: { from: string }) => e.from)
+      .sort()
+    expect(importers).toEqual(OPENERS)
   })
 
   it('reaches no table file directly from the barrel: it composes the slices', () => {

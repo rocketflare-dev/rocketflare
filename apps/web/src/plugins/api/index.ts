@@ -287,6 +287,7 @@ export { DuplicateStepNameError } from './workflow'
 import type { WorkflowStep } from 'cloudflare:workers'
 import type { AgentContext } from '../../api/services/agents/definition'
 import type { AppConfig } from '../../config'
+import * as schema from '../../db/schema'
 import { cloudflareDatabase } from '../../platform/cloudflare/database'
 import { cloudflarePlatform } from '../../platform/cloudflare/platform'
 import { cloudflareRealtime } from '../../platform/cloudflare/realtime'
@@ -481,6 +482,6 @@ export function workflowCtx(
     config,
     logger,
     platform: cloudflarePlatform(env, config),
-    openDatabase: () => cloudflareDatabase(env, config),
+    openDatabase: () => cloudflareDatabase(env, config, schema),
   })
 }

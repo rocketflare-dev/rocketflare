@@ -19,6 +19,7 @@ import { kitAiUnit } from './api/services/ai/kit-unit'
 import { kitMcpUnit } from './api/services/mcp/kit-unit'
 import { type CoreUnit, checkedUnits } from './api/units'
 import { type AppConfig, loadConfig } from './config'
+import * as schema from './db/schema'
 import type { AppBindings } from './env'
 import { cloudflareDatabase } from './platform/cloudflare/database'
 import { cloudflarePlatform } from './platform/cloudflare/platform'
@@ -49,6 +50,9 @@ export const kit = {
    * `AppBindings`' own type (`AGENT_RUN_WORKFLOW`): inferred, it would be circular.
    */
   platform: (env: AppBindings, config: AppConfig): Platform => cloudflarePlatform(env, config),
-  /** A database handle for one invocation: the driver `DATABASE_DRIVER` picks, over Hyperdrive. */
-  database: (env: AppBindings, config: AppConfig) => cloudflareDatabase(env, config),
+  /**
+   * A database handle for one invocation over the app's whole schema (`db/schema`): the driver
+   * `DATABASE_DRIVER` picks, over Hyperdrive.
+   */
+  database: (env: AppBindings, config: AppConfig) => cloudflareDatabase(env, config, schema),
 } satisfies CoreHost & EnvHost<AppBindings>

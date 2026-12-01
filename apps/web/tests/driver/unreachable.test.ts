@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { classifyInfrastructureError } from '@/api/utils/core/errors'
 import { databaseDriver, openDatabase } from '@/db/client'
+import * as appSchema from '@/db/schema'
 
 const DEAD = 'postgresql://nobody:nothing@127.0.0.1:1/nowhere'
 const driver = databaseDriver({ DATABASE_DRIVER: process.env.DATABASE_DRIVER })
@@ -29,14 +30,14 @@ async function failure(fn: () => Promise<unknown>): Promise<unknown> {
 
 describe(`an unreachable database under ${driver}`, () => {
   it('a query is classified database_unavailable', async () => {
-    const { db, close } = openDatabase(env)
+    const { db, close } = openDatabase(env, appSchema)
     const error = await failure(() => db.execute(sql`select 1`))
     await close()
     expect(classifyInfrastructureError(error)).toBe('database_unavailable')
   })
 
   it('a transaction is classified database_unavailable', async () => {
-    const { db, close } = openDatabase(env)
+    const { db, close } = openDatabase(env, appSchema)
     const error = await failure(() => db.transaction(async tx => tx.execute(sql`select 1`)))
     await close()
     expect(classifyInfrastructureError(error)).toBe('database_unavailable')

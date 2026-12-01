@@ -1,6 +1,7 @@
 # Database access
 
-`client.ts` opens a database (`openDatabase(env)`, one client per request), `tenant-scope.ts` wraps
+`client.ts` opens a database (`openDatabase(env, schema)`, one client per request; the app's
+`kit.database` hands in the schema, so the client imports no table), `tenant-scope.ts` wraps
 tenant-scoped work (`withTenantScope`, `docs/RLS.md`), `schema/` holds the tables (its own
 CLAUDE.md). Rules for queries: `.claude/rules/database.md`.
 
