@@ -1064,12 +1064,13 @@ function main(argv) {
             // Prose only: in code, a line the kit removes and the copy has edited stays a reject,
             // because the edited line is still there and someone has to decide about it.
             const rej = path.join(REPO_ROOT, `${f.path}.rej`)
-            const left = f.path.endsWith('.md') && existsSync(rej)
-              ? dropAppliedRemovals(
-                  readFileSync(rej, 'utf8'),
-                  readFileSync(path.join(REPO_ROOT, f.path), 'utf8')
-                )
-              : { text: '', dropped: 0 }
+            const left =
+              f.path.endsWith('.md') && existsSync(rej)
+                ? dropAppliedRemovals(
+                    readFileSync(rej, 'utf8'),
+                    readFileSync(path.join(REPO_ROOT, f.path), 'utf8')
+                  )
+                : { text: '', dropped: 0 }
             if (left.dropped > 0) alreadyRemoved.push(f.path)
             if (left.text === null) {
               rmSync(rej)
