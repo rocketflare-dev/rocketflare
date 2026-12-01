@@ -102,9 +102,10 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
   A resource's predicate is **ANDed with the tenant predicate and never replaces it**; a hidden row
   is the SAME 404 as an absent one. `fullAccessScope(tenantId)` is for maintenance paths only
 - A restrictable resource is a `VisibilityResource` (`{ key, noun, usageKey, predicate, setGroups,
-  grantRows, countGrants }`): `CORE_VISIBILITY_RESOURCES` (documents) plus each plugin's
+  grantRows, countGrants }`) on a unit's `visibilityResources`: documents are the kit AI unit's
+  (`ai/document-visibility.ts`: `documentVisibility`, `visibleDocuments`), then each plugin's
   `ServerPlugin.visibilityResources`, composed by `visibilityResources(units)` over the list the
-  caller holds (`visibilityResourceFor(units, kind)` for one).
+  caller holds (`visibilityResourceFor(units, kind)` for one; no units, no resource).
   `setResourceGroups` / `grantsForResources` / `countGroupGrants` dispatch through it — never an
   `if (kind === …)` branch; an unknown kind throws. The 409 `group_in_use` count includes every one
 - Drizzle: the EXISTS subquery uses a LITERAL alias (a column object renders with whatever table

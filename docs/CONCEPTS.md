@@ -235,8 +235,10 @@ suites on vitest 4, §9 — never part of the gate).
   `TENANCY_MODE=single` `/auth/methods` leaves out the plugin's login method while it is off for
   the one tenant. **A switch tells the unit**: when `enabled` moves, `PATCH
   /api/domain-grants/:domain` runs `runUnitToggledHooks` in `waitUntil` after the commit — for a
-  unit that declares `publicSites.cache` it writes a new value under `public-site-switch:<id>` in
-  `RATE_LIMIT_KV`, which the kit's public-site cache key carries, so no page stored before the
+  unit that declares `publicSites.cache` it writes a new value to the unit's switch
+  (`platform.publicSiteSwitches`, `PublicSiteSwitches`: on Cloudflare the key
+  `public-site-switch:<id>` in `RATE_LIMIT_KV`, `platform/cloudflare/public-site-switches.ts`;
+  `null` without the binding, and then nothing is written), which the kit's public-site cache key carries, so no page stored before the
   switch is served after it (per unit, not per organisation: every site of that unit renders once
   more; KV propagation and the site's `generationMaxAgeSeconds` bound the delay, about a minute),
   then the unit's optional `hooks.onUnitToggled(db, tenantId, enabled, env)`, best-effort, for the
@@ -663,11 +665,14 @@ path); no per-PR previews.
   `.dev.vars` and `.env.test` say `postgres`, so local work and the suite run postgres.js; the seam
   below is what makes that a safe stand-in for the deployed driver.
   `openDatabase(env, schema)` (`db/client.ts`) is the one resolver — URL `PREVIEW_DATABASE_URL ??
-  DATABASE_URL` under `neon`, `?? HYPERDRIVE.connectionString ??` in between under `postgres` — and
+  DATABASE_URL` under `neon`, `?? poolerUrl ??` in between under `postgres` (`poolerUrl`: a
+  platform's pooled connection string, which the Cloudflare opener fills from
+  `HYPERDRIVE.connectionString`; the driver seam names no binding) — and
   the client is built per request / consumer message / step / cron run and closed in `waitUntil` or
   `finally`. The entry points open it through the app's `kit.database(env, config)`
   (`src/kit.ts` → `cloudflareDatabase`, `src/platform/cloudflare/database.ts`, the one reader of
-  `HYPERDRIVE` outside `db/client.ts`), and a request, cron tick or inbound message closes it only
+  `HYPERDRIVE`: `cloudflareDatabaseEnv` turns it into `poolerUrl`), the Workflow step and a
+  plugin's `workflowCtx` included, and a request, cron tick or inbound message closes it only
   after every promise it deferred has SETTLED (`platform/deferred.ts`, `closeWhenSettled`): a
   deferred write never runs on a closed handle, which postgres.js 3.x would answer by reconnecting
   and leaking that connection. No LISTEN/NOTIFY, advisory lock or PREPARE on the request path under either.
@@ -900,6 +905,11 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `enforceRateLimit`, `operationLock`); a service that limits or locks takes the one capability it
   uses as a REQUIRED `RateLimiter | null` / `Locks | null` field, so leaving it out is a type error,
   never a silent "no limit".
+  The public-site kill switch is the same KV's third use, and a capability of its own:
+  `platform.publicSiteSwitches` (`PublicSiteSwitches`, `read(unitId)` / `write(unitId, value)`;
+  `src/platform/cloudflare/public-site-switches.ts`, `public-site-switch:<id>` in `RATE_LIMIT_KV`;
+  `null` without the binding). `services/public-site-switch.ts` keeps the policy (the value, when
+  to bump it) and takes the capability as a required argument.
   Storage is the third: `platform.storage` (the kit's store, `FILES`) and `platform.bucket(binding,
   s3Name?)` (an upload target's or a plugin's own bucket, by binding name), both `StorageService |
   null` (`src/platform/cloudflare/storage.ts`, the R2 adapter and the SigV4 presigner beside it).
@@ -924,9 +934,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
 `activity.record` has no producer; the DO 101 upgrade is untestable under Node; nothing reads or
 replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-pool-workers smoke
 project. Every member is on the platform, but the run body still defaults its agents to the app's
-registry (the host has no agent directory yet), the public-site cache's kill-switch value
-(`services/public-site-switch.ts`) still reads `RATE_LIMIT_KV` itself (it is neither a limit nor a
-lock). Plugin contexts carry the platform their invocation holds (`PluginContext.platform`, §16);
+registry (the host has no agent directory yet). Plugin contexts carry the platform their invocation holds (`PluginContext.platform`, §16);
 only a context a plugin assembled by hand has none, and the shell barrel fills it from `env` for the
 declared functions that take one (`searchKnowledge`, `chatModelAvailable`, `provisionFor`, the
 ingest helpers), as it does for `createStepRealtimeFor(env)` and `workflowCtx(step, env, …)`, which
