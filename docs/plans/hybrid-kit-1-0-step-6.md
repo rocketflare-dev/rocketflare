@@ -1390,6 +1390,134 @@ database was dropped. Not run there: the whole web suite with them installed.
   the egress proxy. Not verified: a `wrangler dev` run of the branch (a type-only change; the
   bundle comparison stands in for it).
 
+### S9b. AI retyped (`kit/s6-9b-ai-retyped`)
+
+**The measure**, kit-ai: **`Database` 144 → 0, `AppConfig` 48 → 0**; every other package
+unchanged (after the slice: `Database` 201, `AppConfig` 62). Per commit the kit-ai ceilings went
+144/48 → 132/46 (spend) → 111/27 (inference) → 5/4 (knowledge) → 0/0 (conversation), and the
+kit-ai lines left `CEILINGS`.
+
+Built as S9a, with these differences:
+
+- **One view per kit-ai context, not one `AiDatabase`.** kit-ai is held in four contexts (spend <
+  inference < knowledge < conversation) and a file may not import a later one; `ai-database.ts`
+  sits in the top context (it reads the whole slice, `pkg/ai.ts`), so naming `AiDatabase` from
+  `usage.ts`, `resolve.ts` or `retrieval.ts` would have added a `context` line to a baseline that
+  may only shrink. Three views were added, stacked, each in its own context
+  (`scripts/lib/kit-packages.mjs`): `AiSpendDatabase` (core + `ai-usage`), `AiInferenceDatabase`
+  (+ `agent-models`, `ai-configs`, `autonomy-limits`, `prompt-overrides`),
+  `AiKnowledgeDatabase` (+ `chunks`, `document-groups`, `documents`, the three knowledge tables);
+  `AiDatabase` is unchanged and is the conversation context's (and kit-agents' base). Each is the
+  view below it plus `typeof import` of its context's table files, so a table added to a context
+  but not to its view shows as a missing `db.query` member in that context.
+- **The narrowest view, by rule.** A function takes its context's view; seven read less and take
+  less: `findTenantFile`, `dropStoredFile` and `lexicalHasTerms` take `KitDatabase` (`files`, or no
+  table), the three usage writers (`writeUsage`, `recordContextUsage`, `recordExtractionUsage`)
+  `AiSpendDatabase`, and the unit's `documentJobDropped` `AiKnowledgeDatabase`. Found by a scan for
+  functions whose body names no kit-ai table, then read. `domainLabel` reads a registered DOMAIN
+  table by its table object; no view describes that, and it keeps the knowledge view.
+- **The one context crossing.** `configs.ts` (inference) saves and then re-embeds through
+  `reindex.ts` (knowledge), the crossing the contexts baseline already holds. Its write deps
+  (`AiConfigWriteDeps.db`) carry `AiKnowledgeDatabase`, which `reindex.ts` re-exports so the type
+  arrives through that same edge; the read deps keep the inference view.
+- **Config:** `AiConfig` (`services/ai/config.ts`, the spend context, below them all) everywhere;
+  `configs.ts` imports it as `KitAiConfig` because the shared contract type `AiConfig` (an
+  `ai_configs` row as the API answers it) is already named there.
+- **Input objects narrowed too:** `AiConfigScope` and its deps, `AgentModelScope`,
+  `PromptAdminScope`, `ConversationScope`, the facts admin scope, `IngestDeps`, the extraction and
+  resolve contexts, the document deps.
+- **The casts.** kit-ai had none in its services; the one assertion is the egress check's stub
+  database (`tools/egress.ts`, `new Proxy({} as Database, …)`), and it stays. It is not a narrow
+  handle widened: it stands in for a handle in `AgentToolContext`, whose `db` is the app's type
+  because every unit's tool builder receives it; no schema describes "every member throws", so
+  any honest typing needs one assertion, and `Object.create(null)` (typed `any`) would only hide
+  it. The widening scan allows it by name.
+- **The hand-outward sites, found by the compiler** (each an `asAppDatabase`, one also
+  `asAppConfig`): `knowledge/entities.ts` `planMention` (an entity type's resolver),
+  `findEntitiesByName` (the resolver), `entitiesMentionedIn` (the mention finder);
+  `knowledge/review.ts` `domainRowExists` (the resolver) and `promoteCandidates` (the row search);
+  `ai/chat-stats.ts` `buildConversationStats` (the tool context `toolsFor` hands every unit's tool
+  builder: `db` and `cfg`). Each callee is app or plugin code (`EntityResolveScope` in
+  `knowledge/types.ts`, `AgentToolContext`), so the types stay wide. kit-ai makes no call UP into
+  kit-agents or kit-mcp: it imports neither, and the compiler found no registered function or
+  unit hook of theirs reached with a view.
+- **`HomeContext` stays wide, for good, not until S9c.** Narrowed to `KitDatabase`/`CoreConfig` it
+  breaks kit-ai's sections (`home-sections.ts` hands its `db` to the inference and knowledge
+  readers, `home-spend.ts` its `cfg` to `AiConfig` readers) and kit-agents' (`agents/kit-unit.ts`
+  87, still `Database` today but needing `AgentsDatabase` after S9c). kit-core cannot name a
+  higher view, and the context is built by kit-core and handed to whichever unit declares a
+  section: a carrier, like `JobContext`.
+- **Left wide in kit-ai, by design:** `AgentToolContext` (`tools/context.ts`),
+  `EntityResolveScope` and the registration types (`knowledge/types.ts`), `chat-turn.ts`'s
+  `buildTools: (db: Database) => …` (a caller's callback handed the stream's handle).
+- **Found, not changed:** `runSpend` (`usage.ts`, spend) reads `agent_runs` by raw SQL for a run's
+  descendants. A kit-agents table read by name from kit-ai's lowest context; no type sees it.
+
+**Bundles**, base `kit/1.0-phase-a` against the branch merged to the same commit, measured at
+7024b8f9 and again on the final merge (fe672709 against 75dc3257), with the same result: the UI
+(every file) and `dist/cli.js` byte-identical; `worker.js` 346 bytes larger in both configs, and
+identical once the seven identity calls (`asAppDatabase` ×6, `asAppConfig` ×1), the three
+`init_client()` and one `init_registry2()` calls they add, one comment and whitespace are
+normalised away. No renumbering and no other difference (S9a's alias removals have no kind here).
+
+**Type proofs** (`tests/config/kit-database.test.ts`): kit-ai functions (`reviewersOfFacts`,
+`recordUsage`, `getPromptOverride`) take the app's `Database`, an `AgentsDatabase`, an
+`AiDatabase` and a transaction on each; the context views stack (`AiDatabase` ⊂
+`AiKnowledgeDatabase` ⊂ … ⊂ `KitDatabase`) and a transaction keeps its view; kit-core's view into
+a kit-ai function, and a lower context's view into a higher context's function, are
+`@ts-expect-error`; a kit-ai view or a transaction on one into a function still typed `Database`
+is `@ts-expect-error`, and `asAppDatabase` makes it compile. The widening scan
+(`tests/kit-only/kit-widening.test.ts`) covers kit-core and kit-ai, proven on a fixture (a cast
+in a kit-ai file fails; only `noDatabase` in `egress.ts` passes).
+
+**Mutations**, each reverted:
+
+| Mutation | tsc | Caught by |
+|---|---|---|
+| `recordUsage` back to `Database` | 8 errors (4 in the type proofs) | tsc |
+| `reviewersOfFacts` back to `Database` | 4 errors (3 in the type proofs) | tsc |
+| `findEntitiesByName` hands the resolver `db as unknown as Database` | clean | kit-only widening scan |
+| a new `function wideAgain(db: Database)` in `knowledge/notify.ts` | clean | `kit:boundaries` (above its ceiling) |
+| `resolve.ts` (inference) names `AiKnowledgeDatabase` | clean | `kit:boundaries` (a new context crossing) |
+
+**Plugins**, unmodified, from their tags into a scratch clone of the branch after merging
+`kit/1.0-phase-a` (5152f1e7, then fast-forwarded to the final merge 75dc3257, which adds one UI
+test line and the plan), installed as `kit.yml`'s plugins job does (`plugin add … --subdir
+plugins/<id> --apply --allow-dirty`, then `db:generate --name plugin-<id>-<version>`): the plan
+lines `Plugin analytics@3.17.0`, `Plugin web-knowledge@3.17.0`, `Plugin inbox@3.16.0`, `Plugin
+connectors@3.16.0`, `Plugin guide@3.16.0` (public), `Plugin sites@0.13.1`, `Plugin sso@0.11.0`
+(commercial, the local checkout at its tags). Every migration applied to the scratch check (54).
+`plugin check`: 8 plugins check out (the same web-knowledge note as S7 and S9a). **Typecheck
+passes on the final code** (on 5152f1e7 it failed only in `tests/ui/dev-accounts.test.ts`, the
+U3/U7 conflict `kit/1.0-phase-a` fixed in fe672709; no plugin file). web-knowledge, the
+knowledge-source and tool consumer, compiles against the unchanged `AgentToolContext` and
+`EntityResolveScope`. Every plugin's own config (710 passed, 8 skipped), ui (355) and api (875)
+tests pass; the driver suite passes under `postgres` there (20). The scratch's test database
+was dropped.
+
+**Local run** (`pgvector/pgvector:pg17` on :25790, `db:migrate`, `seed --demo`,
+`node scripts/wrangler-dev.mjs --port 25791` with `DEV_WORKERS_AI=off`): dev sign-in as the seeded
+owner; `GET /api/ai/documents` 200 (5 documents); an upload to the kit-core `uploads` target
+(presign 201, the Worker's own PUT 200, confirm 201) read back through `GET /api/files/:id` (200,
+the bytes); `GET /api/budget-overrides` (the budgets overview) 200; `GET /api/ai/prompts` 200;
+`GET /api/ai/usage/summary` 200; `GET /api/ai/documents/health` 200; the conversation stats panel
+(`GET /api/chat/conversations/:id/stats`, the `toolsFor` widening) 200, listing every unit's
+tools; a new conversation and a chat turn 503 `ai_not_configured`, as documented; an
+`example-sales.qualify-lead` run 202, then `succeeded` (score 80, the HR tool read the owner on
+leave). The log's only ERROR lines are the error handler's records of those two 503s. The
+container was removed.
+
+- The plugin surface is unchanged (`plugin-api-doc.mjs`: up to date, 850 members).
+- `kit:boundaries` ok (10 crossings after merging `kit/1.0-phase-a`, whose U3 took it from 13;
+  this slice moves none; 0 binding reads; 1 context crossing, unchanged), `kit:thin-pages` 0 of 78,
+  `release-check --unreleased` ok. Porting note: a new fragment, `ai-retyped.md` (the context views
+  are a different story from core's one view, so it reads better apart from `core-retyped.md`).
+- **Left for S9c–S9d:** kit-agents (129/26), kit-mcp (36/25), kit-tools, kit-testkit, kit-evals,
+  kit-platform-cloudflare; the casts in `agents/replay.ts` and `mcp/authorization.ts`.
+  `AgentsDatabase` builds on `AiDatabase` unchanged. Not verified: the whole web suite with the
+  plugins installed (their own suites and the driver suite ran); a chat turn against a real
+  provider.
+
 ### S5. UI contracts: done as step 7 U7 (`kit/s7-u7-ui-contracts`)
 
 Folded into step 7 as §8 said; the as-built note is `hybrid-kit-1-0-step-7.md` §11, U7. The

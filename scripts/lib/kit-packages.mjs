@@ -285,8 +285,16 @@ export const KIT_PACKAGES = Object.freeze([
         'messages',
         'prompt-overrides',
       ]),
-      // The slice, its database type, and the fields kit-ai adds to the shell's `relations()` calls.
-      ...files(`${SCHEMA}/pkg`, ['ai', 'ai-database', 'ai-relations']),
+      // The slice, its database views (the package's and one per context below the top one), and
+      // the fields kit-ai adds to the shell's `relations()` calls.
+      ...files(`${SCHEMA}/pkg`, [
+        'ai',
+        'ai-database',
+        'ai-inference-database',
+        'ai-knowledge-database',
+        'ai-relations',
+        'ai-spend-database',
+      ]),
 
       // knowledge: facts and entities (retrieval, chunking, rerank, fusion and the knowledge part of
       // Home live in `services/ai/` today and are matched above)
@@ -313,6 +321,8 @@ export const KIT_PACKAGES = Object.freeze([
           `${SVC}/ai/tokens.ts`,
           `${SVC}/ai/usage.ts`,
           `${SCHEMA}/ai-usage.ts`,
+          // The context's database view: kit-core's tables and the ledger.
+          `${SCHEMA}/pkg/ai-spend-database.ts`,
         ],
       },
       {
@@ -350,6 +360,7 @@ export const KIT_PACKAGES = Object.freeze([
           ]),
           ...files(SVC, ['prompts', 'prompt-visibility']),
           ...files(SCHEMA, ['agent-models', 'ai-configs', 'autonomy-limits', 'prompt-overrides']),
+          `${SCHEMA}/pkg/ai-inference-database.ts`,
         ],
       },
       {
@@ -398,6 +409,7 @@ export const KIT_PACKAGES = Object.freeze([
             'knowledge-facts',
             'knowledge-value-judgements',
           ]),
+          `${SCHEMA}/pkg/ai-knowledge-database.ts`,
         ],
       },
       {

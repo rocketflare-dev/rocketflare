@@ -16,8 +16,8 @@ import { CORE_UNIT_ID, type RowVisibility } from '@rocketflare/shared/domain-gra
 import type { RegisteredUnits } from '@rocketflare/shared/kit/registry'
 import type { DeclaredBy } from '@rocketflare/shared/kit/units'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
 import { type PromptOverrideRow, promptOverrides } from '../../db/schema/pkg/ai'
+import type { AiInferenceDatabase } from '../../db/schema/pkg/ai-inference-database'
 import { type CoreUnit, isGovernedUnit } from '../units'
 
 const CHAT_DEFAULT = `You are the assistant built into {{appName}}, helping {{userName}} at {{tenantName}}.
@@ -360,7 +360,7 @@ export function promptDefinition(
 }
 
 export async function getPromptOverride(
-  db: Database,
+  db: AiInferenceDatabase,
   tenantId: string,
   key: PromptKey
 ): Promise<PromptOverrideRow | null> {
@@ -372,7 +372,7 @@ export async function getPromptOverride(
 
 /** The text an agent runs with: override or default, `{{vars}}` interpolated. */
 export async function resolvePrompt(
-  db: Database,
+  db: AiInferenceDatabase,
   units: readonly PromptUnit[],
   tenantId: string,
   key: RegistryPromptKey,
@@ -419,7 +419,7 @@ function toResolved(
  * it to what the reader may see (`canSeePrompt`, `./prompt-visibility.ts`).
  */
 export async function listPrompts(
-  db: Database,
+  db: AiInferenceDatabase,
   units: readonly PromptUnit[],
   tenantId: string
 ): Promise<ResolvedPrompt[]> {
@@ -434,7 +434,7 @@ export async function listPrompts(
 }
 
 export async function getPrompt(
-  db: Database,
+  db: AiInferenceDatabase,
   units: readonly PromptUnit[],
   tenantId: string,
   key: RegistryPromptKey
@@ -443,7 +443,7 @@ export async function getPrompt(
 }
 
 export async function setPromptOverride(
-  db: Database,
+  db: AiInferenceDatabase,
   units: readonly PromptUnit[],
   tenantId: string,
   key: RegistryPromptKey,
@@ -483,7 +483,7 @@ export async function setPromptOverride(
 
 /** Revert to the default. Idempotent. */
 export async function clearPromptOverride(
-  db: Database,
+  db: AiInferenceDatabase,
   units: readonly PromptUnit[],
   tenantId: string,
   key: RegistryPromptKey

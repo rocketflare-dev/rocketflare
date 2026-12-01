@@ -46,7 +46,6 @@ import {
 } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { unionAll } from 'drizzle-orm/pg-core'
-import type { Database } from '../../../db/client'
 import {
   documents,
   type KnowledgeEntityRow,
@@ -54,6 +53,7 @@ import {
   knowledgeEntities,
   knowledgeFacts,
 } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { NotFoundError } from '../../utils/core/errors'
 import { containsPattern } from '../../utils/db/like'
 import type { AccessScope } from '../access'
@@ -87,7 +87,7 @@ export function visibleFactsWhere(scope: AccessScope): SQL | undefined {
 
 /** The facts matching `where` that the reader may see, with what `toFact` needs. */
 export async function selectFacts(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   where: SQL | undefined,
   options: { orderBy?: SQL[]; limit?: number } = {}
@@ -169,7 +169,7 @@ export function toFact(fact: ReadFact): Fact {
 
 /** One visible fact by id, or the 404 an invisible one and an absent one share. */
 export async function readVisibleFact(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   id: string
 ): Promise<ReadFact> {
@@ -204,7 +204,7 @@ export function toKnowledgeEntity(row: KnowledgeEntityRow): KnowledgeEntity {
 
 /** A staging entity of the tenant the reader may see, or null. */
 export async function readVisibleEntity(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   id: string
 ): Promise<KnowledgeEntityRow | null> {
@@ -227,7 +227,7 @@ export async function readVisibleEntity(
  * the type has no table (or no such row).
  */
 export async function domainLabel(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   tenantId: string,
   type: string,
@@ -252,7 +252,7 @@ export async function domainLabel(
  * of a staging entity promoted to it, else its id.
  */
 export async function entityNames(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   tenantId: string,
   refs: readonly EntityRef[]
@@ -325,7 +325,7 @@ function factsAbout(ref: EntityRef): SQL | undefined {
  * about (admins: a row that does not exist in its table and has no fact).
  */
 export async function getEntityCard(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   scope: AccessScope,
   type: string,
@@ -443,7 +443,7 @@ export interface ReviewReader {
  *   out of `candidates`, and an item with none left is neither listed nor counted.
  */
 export async function listReviewItems(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   reader: ReviewReader,
   query: KnowledgeReviewQuery
@@ -596,7 +596,7 @@ export async function listReviewItems(
 
 /** Which of these staging entity ids the reader may see. */
 export async function visibleStagingIds(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   ids: readonly string[]
 ): Promise<Set<string>> {
@@ -630,7 +630,7 @@ const typeLabelOf = (units: readonly EntityTypeUnit[], type: string) =>
  * so its conflicts are narrowed to the visible ones like everywhere else.
  */
 export async function readDocumentFacts(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   scope: AccessScope,
   documentId: string
@@ -692,7 +692,7 @@ function entityNamedSql(scope: AccessScope, q: string): SQL {
  * fact, unfiltered, so a filter never hides its own alternatives.
  */
 export async function listKnowledgeEntities(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   scope: AccessScope,
   query: KnowledgeEntityListQuery,

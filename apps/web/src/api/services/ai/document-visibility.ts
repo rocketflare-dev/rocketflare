@@ -9,9 +9,9 @@
  * drops the visibility half but never the unit-collection half.
  */
 import { and, count, eq, inArray, type SQL, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { documentGroups } from '../../../db/schema/document-groups'
 import { documents } from '../../../db/schema/documents'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { groups, groupTypes } from '../../../db/schema/pkg/core'
 import type { VisibilityResource } from '../access'
 import { type AccessScope, sharedWithMyGroups } from '../access-sql'
@@ -78,7 +78,7 @@ export const documentVisibility: VisibilityResource = {
       .where(
         and(eq(documentGroups.tenantId, tenantId), inArray(documentGroups.documentId, resourceIds))
       ),
-  countGrants: async (db: Database, tenantId, groupIds) => {
+  countGrants: async (db: AiKnowledgeDatabase, tenantId, groupIds) => {
     const [row] = await db
       .select({ n: count() })
       .from(documentGroups)

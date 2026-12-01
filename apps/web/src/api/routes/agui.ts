@@ -45,13 +45,13 @@ import {
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, desc, eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
 import {
   type ConversationRow,
   conversations,
   type MessageRow,
   messages,
 } from '../../db/schema/pkg/ai'
+import type { AiDatabase } from '../../db/schema/pkg/ai-database'
 import { guardPermission } from '../middleware/permissions'
 import { platformOf } from '../middleware/platform'
 import { assertChatBudget } from '../services/ai/budgets'
@@ -76,7 +76,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** The thread, adopting the id when it is free in this tenant. */
 async function resolveThread(
-  db: Database,
+  db: AiDatabase,
   tenantId: string,
   userId: string,
   threadId: string,

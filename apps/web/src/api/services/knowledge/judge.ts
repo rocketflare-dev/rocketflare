@@ -28,11 +28,11 @@ import {
   type DecisionQuestion,
 } from '@rocketflare/shared/ai/decisions'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
-import type { Database } from '../../../db/client'
 import type { ValueVerdict } from '../../../db/schema/pkg/ai'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import type { Platform } from '../../../platform/types'
 import { traceStep } from '../../observability/context'
+import type { AiConfig } from '../ai/config'
 import { AiNotConfiguredError } from '../ai/errors'
 import { type ResolvedDecisions, resolveDecisions } from '../ai/resolve'
 import { recordUsage } from '../ai/usage'
@@ -119,7 +119,7 @@ const VALUE_OPTIONS = {
 
 /** The pieces `createKnowledgeJudge` needs; a test passes its own `resolve`. */
 export interface JudgeDeps {
-  db: Database
+  db: AiKnowledgeDatabase
   tenantId: string
   userId: string | null
   resolve: () => Promise<ResolvedDecisions | null>
@@ -285,8 +285,8 @@ export function createKnowledgeJudge(deps: JudgeDeps): KnowledgeJudge {
 
 /** The judge extraction uses: TypeSafe when configured, else the chat model on `knowledge-decide`. */
 export function knowledgeJudgeFor(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   units: readonly PromptUnit[],
   tenantId: string,

@@ -24,9 +24,8 @@
  */
 import type { DocumentsHealth } from '@rocketflare/shared/ai/embeddings'
 import { and, asc, count, eq, exists, isNotNull, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { chunks, type DocumentRow, documents } from '../../../db/schema/pkg/ai'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import type { Platform } from '../../../platform/types'
 import type { Logger } from '../../utils/core/logger'
 import type { AccessScope } from '../access'
@@ -36,10 +35,18 @@ import {
   requireJobsQueue,
   type ValidatedJobs,
 } from '../jobs'
+import type { AiConfig } from './config'
 import { visibleDocuments } from './document-visibility'
 import { normalizeAiError } from './errors'
 import { indexDocument, markDocumentFailed } from './ingest'
 import { resolveEmbeddings, resolveEmbeddingsModel } from './resolve'
+
+/**
+ * The view a caller hands `reembedAfterEmbeddingsChange`: this context's. Re-exported for
+ * `configs.ts` (inference), whose save re-embeds before it answers: its one import of this file is
+ * the crossing the contexts baseline already records, and naming the view here adds no second one.
+ */
+export type { AiKnowledgeDatabase }
 
 /** All this module logs: a warning. Both the job's logger and a route's satisfy it. */
 type WarnLogger = Pick<Logger, 'warn'>
@@ -65,7 +72,7 @@ function staleChunk(tenantId: string, model: string) {
 }
 
 /** The documents a re-embed rebuilds: indexed, with text, holding at least one stale chunk. */
-function staleDocument(db: Database, tenantId: string, model: string) {
+function staleDocument(db: AiKnowledgeDatabase, tenantId: string, model: string) {
   return and(
     eq(documents.tenantId, tenantId),
     eq(documents.status, 'indexed'),
@@ -84,7 +91,7 @@ function staleDocument(db: Database, tenantId: string, model: string) {
  * every read; an admin's scope bypasses visibility, so for them it equals `staleEmbeddings`.
  */
 export async function countVisibleStaleDocuments(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   model: string
 ): Promise<number> {
@@ -102,7 +109,7 @@ export interface StaleCounts {
 
 /** How many documents (and their chunks) are not embedded by `model`. */
 export async function countStaleEmbeddings(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   model: string
 ): Promise<StaleCounts> {
@@ -129,8 +136,8 @@ export async function countStaleEmbeddings(
 
 /** `GET /api/ai/documents/health`: documents by status, today's model and what is stale. */
 export async function documentsHealth(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string
 ): Promise<DocumentsHealth> {
@@ -171,8 +178,8 @@ export interface ReembedBatchResult {
 
 /** One `document.reembed` message's worth of work. Throws on a transient failure (retry). */
 export async function reembedBatch(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   logger: WarnLogger,
   tenantId: string,
@@ -221,8 +228,8 @@ export async function reembedBatch(
  * `JOBS_QUEUE` (or a failed send) is logged and `POST /api/ai/documents/reembed` is the way back.
  */
 export async function reembedAfterEmbeddingsChange(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   logger: WarnLogger,
   jobs: ValidatedJobs | undefined | null,
@@ -262,7 +269,7 @@ export interface RetryResult {
  * proved BEFORE the write, and a send that throws puts the row back as it was.
  */
 export async function retryFailedDocument(
-  db: Database,
+  db: AiKnowledgeDatabase,
   jobs: ValidatedJobs | undefined | null,
   row: DocumentRow
 ): Promise<RetryResult | null> {

@@ -19,8 +19,8 @@ import {
   preferredFact,
 } from '@rocketflare/shared/ai/knowledge-facts'
 import { and, asc, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { knowledgeFacts } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import type { AccessScope } from '../access'
 import { entitiesMentionedIn, type FoundEntity, findEntitiesByName } from './entities'
 import {
@@ -87,7 +87,7 @@ function namedBy(
 
 /** Group read facts by entity (in first-seen order) as `factHitSchema`s. */
 async function toGroups(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   scope: AccessScope,
   facts: readonly ReadFact[],
@@ -149,7 +149,7 @@ async function toGroups(
 
 /** Read the facts for these entities (and filters), capped, oldest first per entity and key. */
 async function readFor(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   where: SQL | undefined,
   asOf: Date | null,
@@ -177,7 +177,7 @@ const unknownEntityHint = (name: string) =>
 
 /** `lookup_facts`. */
 export async function lookupFacts(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   scope: AccessScope,
   input: LookupFactsInput
@@ -227,7 +227,7 @@ export async function lookupFacts(
  * nothing to say for this reader never crowds out one that has.
  */
 export async function factsForQuery(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   scope: AccessScope,
   query: string
