@@ -11,21 +11,7 @@
  *
  * Every array read works — iteration, spread, `length`, index access and the methods — because the
  * proxy forwards to the joined array. Nothing may write to it. The join is a handful of objects;
- * `build` keeps each unit's identity stable (`units/server.ts`).
+ * `build` keeps each unit's identity stable (`units/server.ts`). The implementation is kit-core's
+ * (`api/utils/core/live-record.ts`), which kit modules use for the registries they still export.
  */
-export function liveList<T>(build: () => readonly T[]): readonly T[] {
-  const real = () => build() as T[]
-  return new Proxy([] as T[], {
-    get(_target, key) {
-      const list = real()
-      const value = Reflect.get(list, key, list)
-      return typeof value === 'function' ? value.bind(list) : value
-    },
-    has: (_target, key) => Reflect.has(real(), key),
-    ownKeys: () => Reflect.ownKeys(real()),
-    getOwnPropertyDescriptor: (_target, key) => Reflect.getOwnPropertyDescriptor(real(), key),
-    set: () => false,
-    deleteProperty: () => false,
-    defineProperty: () => false,
-  })
-}
+export { liveList } from '../api/utils/core/live-record'

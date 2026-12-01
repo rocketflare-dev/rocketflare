@@ -6,38 +6,51 @@
  *
  * `dispatchScheduled(cron, env, ctx)` keeps the signature `@testkit/integration` has always
  * published: a plugin's test passes the expression its manifest declares and reads the report.
+ * The units are the app's own (`host.units`), read when the test dispatches, so a fixture spliced
+ * in with `withServerPlugins` is dispatched — and governed by its kill switch — as a real one is.
  */
 import { dispatchEmail as dispatchEmailFor, type EmailHandler } from '@/api/email'
 import { databaseMiddleware } from '@/api/middleware/database'
 import {
   dispatchScheduled as dispatchScheduledFor,
-  SCHEDULED_TASKS,
   type ScheduledTask,
+  scheduledTasksOf,
   type TaskReport,
 } from '@/api/scheduled'
+import { liveRecord } from '@/api/utils/core/live-record'
 import { loadConfig } from '@/config'
+import { host } from '@/host'
 import { cloudflareDatabase } from '@/platform/cloudflare/database'
 import { invocationOf } from '@/platform/cloudflare/invocation'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import type { EnvHost } from '@/platform/host'
+import type { CoreHost, EnvHost } from '@/platform/host'
 import type { InboundEmail, WaitUntil } from '@/platform/types'
 import type { TestEnv } from '../mocks/bindings'
 
 /** The app's host, as far as an entry point reads it, over a test env's fakes. */
-export const testHost: EnvHost<TestEnv> = {
+export const testHost: CoreHost & EnvHost<TestEnv> = {
+  units: host.units,
   config: env => loadConfig(env),
   platform: (env, config) => cloudflarePlatform(env, config),
   database: (env, config) => cloudflareDatabase(env, config),
 }
+
+/**
+ * The merged cron table — the kit's tasks, then every installed plugin's and domain's — derived
+ * from the app's units on every read, as the dispatcher derives it on every tick. Read-only.
+ */
+export const SCHEDULED_TASKS: Readonly<Record<string, readonly ScheduledTask[]>> = liveRecord(() =>
+  scheduledTasksOf(host.units)
+)
 
 /** One cron tick through the real dispatcher; a report per task registered for `cron`. */
 export function dispatchScheduled(
   cron: string,
   env: TestEnv,
   ctx: WaitUntil,
-  registry: Record<string, ScheduledTask[]> = SCHEDULED_TASKS
+  registry?: Readonly<Record<string, readonly ScheduledTask[]>>
 ): Promise<TaskReport[]> {
-  return dispatchScheduledFor(invocationOf(testHost, env, ctx), cron, registry)
+  return dispatchScheduledFor(testHost, invocationOf(testHost, env, ctx), cron, registry)
 }
 
 /** One inbound message through the real dispatcher. */
@@ -47,7 +60,7 @@ export function dispatchEmail(
   ctx: WaitUntil,
   registry?: readonly EmailHandler[]
 ): Promise<void> {
-  return dispatchEmailFor(invocationOf(testHost, env, ctx), message, registry)
+  return dispatchEmailFor(testHost, invocationOf(testHost, env, ctx), message, registry)
 }
 
 /**

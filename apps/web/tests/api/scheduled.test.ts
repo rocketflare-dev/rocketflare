@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { SCHEDULED_TASKS, type ScheduledTask } from '@/api/scheduled'
+import type { ScheduledTask } from '@/api/scheduled'
 import { host } from '@/host'
 import { scheduledHandler } from '@/platform/cloudflare/scheduled'
-import { dispatchScheduled } from '../helpers/entry-points'
+import { dispatchScheduled, SCHEDULED_TASKS } from '../helpers/entry-points'
 import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
 
 describe('scheduled dispatcher', () => {
@@ -28,6 +28,7 @@ describe('scheduled dispatcher', () => {
   it('isolates a failing task from the others', async () => {
     const boom: ScheduledTask = {
       name: 'boom',
+      allTenants: true,
       run: async () => {
         throw new Error('nope')
       },
@@ -35,6 +36,7 @@ describe('scheduled dispatcher', () => {
     const ran: string[] = []
     const after: ScheduledTask = {
       name: 'after',
+      allTenants: true,
       run: async ({ db, logger, platform }) => {
         expect(db).toBeDefined()
         expect(logger).toBeDefined()

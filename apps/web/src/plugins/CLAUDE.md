@@ -269,9 +269,10 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   person — your mounts, UI doors, agents, tools on every surface, queued jobs and event handlers.
   **A cron task is `perTenantTask(name, ctx => …)`**: the kit calls it once per organisation and
   never where you are off; a task that must span every organisation (a cleanup) is a plain
-  `{ name, run, allTenants: true }` and skips `ctx.tenantsOff` itself — the only opt-out. A task
-  that is neither fails the config test, and the scheduler refuses it outright whenever you are
-  off for any organisation (`UnitTaskUndeclaredError`). **A public mount** has no
+  `{ name, run, allTenants: true }` and skips what it does for each organisation in
+  `ctx.tenantsOff` itself — the only opt-out. A task that is neither does not compile
+  (`ScheduledTask` requires the choice); one cast past the type is refused whenever you are off
+  for any organisation (`UnitTaskUndeclaredError`). **A public mount** has no
   organisation at its door, so once the handler has proved one it calls
   `await ctx.requireOn(tenantId)`; `memberCan` and `provisionFor(…)`'s tenant methods already do
   (`docs/CONCEPTS.md` §1, "Domain access and the kill switch").

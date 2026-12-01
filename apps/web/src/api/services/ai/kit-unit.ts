@@ -1,0 +1,65 @@
+/**
+ * kit-ai as a unit of the app's `host.units` (`api/units.ts`): the document, chat and knowledge
+ * job handlers, and what happens to a document whose job is dropped.
+ */
+import type { CoreJobType, JobEnvelope } from '@rocketflare/shared/jobs'
+import { and, eq } from 'drizzle-orm'
+import type { Database } from '../../../db/client'
+import { documents } from '../../../db/schema/documents'
+import { handleChatCompact } from '../../queues/handlers/chat-compact'
+import { handleDocumentContextualize } from '../../queues/handlers/document-contextualize'
+import { handleDocumentConvert } from '../../queues/handlers/document-convert'
+import { handleDocumentIndex } from '../../queues/handlers/document-index'
+import { handleDocumentReembed } from '../../queues/handlers/document-reembed'
+import { handleKnowledgeExtract } from '../../queues/handlers/knowledge-extract'
+import type { JobHandler } from '../../queues/jobs'
+import { type CoreUnit, KIT_UNIT_IDS } from '../../units'
+
+/** The core job types kit-ai handles. */
+export type KitAiJobType = Extract<
+  CoreJobType,
+  | 'document.index'
+  | 'document.convert'
+  | 'document.reembed'
+  | 'document.contextualize'
+  | 'chat.compact'
+  | 'knowledge.extract'
+>
+
+const jobHandlers: { [T in KitAiJobType]: JobHandler<T> } = {
+  'document.index': handleDocumentIndex,
+  'document.convert': handleDocumentConvert,
+  'document.reembed': handleDocumentReembed,
+  'chat.compact': handleChatCompact,
+  'knowledge.extract': handleKnowledgeExtract,
+  'document.contextualize': handleDocumentContextualize,
+}
+
+/**
+ * A dropped index or conversion leaves its document `failed` rather than `pending` for ever, so
+ * the document's Retry picks it up once the tenant is active again. Only a `pending` row moves.
+ */
+export async function documentJobDropped(db: Database, job: JobEnvelope): Promise<void> {
+  if (job.type !== 'document.index' && job.type !== 'document.convert') return
+  const { tenantId, documentId } = job.payload
+  await db
+    .update(documents)
+    .set({
+      status: 'failed',
+      error: 'The organisation was suspended before this document was processed',
+    })
+    .where(
+      and(
+        eq(documents.id, documentId),
+        eq(documents.tenantId, tenantId),
+        eq(documents.status, 'pending')
+      )
+    )
+}
+
+export const kitAiUnit = {
+  id: KIT_UNIT_IDS.ai,
+  kind: 'kit',
+  jobHandlers,
+  onJobDropped: documentJobDropped,
+} as const satisfies CoreUnit

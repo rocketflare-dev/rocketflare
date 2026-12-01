@@ -214,10 +214,15 @@ suites on vitest 4, §9 — never part of the gate).
   both; **its cron tasks skip those organisations** — `perTenantTask(name, fn)` is called once per
   organisation and never where the unit is off, and a task that must span every organisation (a
   cleanup that also clears where the unit is off, one statement over every tenant) is a plain
-  `run` marked `allTenants: true` — the one explicit opt-out — which receives `ctx.tenantsOff` to
-  skip by hand; a unit's task that is neither fails the config test, domain or plugin, and the
-  scheduler refuses it (`UnitTaskUndeclaredError`, reported as the task's failure) whenever its
-  unit is off for any organisation, since one run cannot be split by organisation; and **its
+  `run` marked `allTenants: true` — the one explicit opt-out — which receives `ctx.tenantsOff` and
+  must honour it: whatever it does FOR an organisation (enqueue its work, start a run, write its
+  rows) it skips for one in that set, and only work that is nobody's behaviour (a retention prune of
+  expired rows) may still cover it. One organisation turning a unit off therefore skips its tasks
+  for that organisation alone; the others still run. The choice is REQUIRED by the type
+  (`ScheduledTask` is `PerTenantScheduledTask | AllTenantsScheduledTask`), so a task with neither
+  does not compile; only an untyped or cast task can lack it, and the scheduler still refuses such
+  a task (`UnitTaskUndeclaredError`, the task's failure) wherever its unit is off for some
+  organisation, since one run cannot be split by organisation; and **its
   public mounts refuse once a
   tenant is proved** — the host stamps the unit on `/api/hooks/<id>` and on its public site, and
   `publicCtx(c).requireOn(tenantId)`, `memberCan` and every `provisionFor(…)` method that takes a
@@ -3593,7 +3598,15 @@ across domains and across apps.** A second process is another domain, not a new 
 recipe below ("Adopting an app-owned plugin as a domain"). Both are UNITS ("unit" means a plugin or a domain): an id, a
 tree, the same slots (`ServerPlugin` minus the plugin-only ones), the same namespaces, read by every
 registry through one list (`units/server.ts`, `units/ui.ts`, `@rocketflare/shared/units` — plugins
-first, then domains). A domain is simpler than a plugin: no
+first, then domains). The server list reaches job, cron and email dispatch as `host.units`
+(`src/host.ts`): the kit's own units first (`kind: 'kit'` — `kit:core`, `kit:ai`, `kit:agents`,
+`kit:mcp`, each carrying its package's job handlers and cron tasks, `api/units.ts`), then the
+plugins and domains, so a unit's tasks on a cron the kit runs are appended after the kit's. A kit
+unit is never governed: the kill switch, grants and Settings → Domains never see one. Dispatch
+derives its tables from the list on every batch, tick or message, never at import, and an entry
+still `undefined` when the list is read (an import cycle: a module imported a plugin or domain
+entry before its barrel) fails there with the list and position named (`UnitListError`). A
+domain is simpler than a plugin: no
 manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by hand.
 
 - **Layout**: `apps/web/src/<id>/` — `index.ts` (`defineDomain` from `@/plugins/api`), `server/`,
@@ -3640,8 +3653,8 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   `public.ts` exports is `definePublic('<id>', fn)`, so it refuses while the domain is off (the
   boundary check fails one that is not); a domain's cron task is `perTenantTask(name, fn)`, never
   called where the domain is off, or a plain task marked `allTenants: true` that skips
-  `ctx.tenantsOff` itself (the config test fails one that is neither, and the scheduler refuses
-  it while the domain is off anywhere); a public mount's handler
+  `ctx.tenantsOff` itself (a task that is neither does not compile; §1 says what an all-tenants
+  task must skip); a public mount's handler
   calls `ctx.requireOn(tenantId)` once it has proved the organisation, and the optional
   `hooks.onUnitToggled` drops what the unit serves outside the doors when its switch moves (what
   stays ungated, having no organisation yet, is listed in §1). With a plugin off, a
@@ -3780,4 +3793,7 @@ read for shape (a module-state export is caught only in review), and `definePubl
 its call, not by the id it is handed (the config test compares that at runtime); the table-use warning sees table
 OBJECTS imported across units, not raw SQL naming another unit's table; a domain's own migration
 is generated with the kit's (`pnpm db:generate`), so removing a domain leaves a drop migration to
-write by hand.
+write by hand. Only job, cron and email dispatch read `host.units`; grants, features, Home, upload
+targets, the tenant hooks, event subscribers and the other registries still read `serverUnits`
+themselves (several at module load: the route mounts and `API_PREFIXES`), and the agent registry
+memoises its first read, so a fixture spliced in later is not seen there.

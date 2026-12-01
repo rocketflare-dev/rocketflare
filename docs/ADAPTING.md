@@ -204,10 +204,10 @@ first and lives in the shared package, so the API, the UI and the CLI parse one 
 | realtime roots | `REALTIME_INVALIDATIONS` (`shared/src/realtime.ts`) | `SharedPlugin.realtimeRoots` (what `access.changed` invalidates) |
 | table | `apps/web/src/db/schema/<feature>.ts` + the barrel | `<id>/db/schema/*` + one `export *` in `plugins/schema.ts` |
 | route | `api/routes/<feature>.ts` + the mount table | `ServerPlugin.mounts` (+ `apiPrefixes` for a prefix outside `/api`) |
-| job handler | `coreHandlers` (`api/queues/jobs.ts`) | `ServerPlugin.jobHandlers` |
+| job handler | the kit units' `jobHandlers` (`api/kit-unit.ts`, `services/ai/kit-unit.ts`) | `ServerPlugin.jobHandlers` |
 | agent | `CORE_AGENT_KEYS` / `CORE_AGENTS` / `CORE_PROMPT_REGISTRY` | `SharedPlugin.agentKeys` + `ServerPlugin.agents` / `prompts` |
 | agent tool | `buildAgentTools` (`services/agents/tools/index.ts`) | `ServerPlugin.tools(ctx)` |
-| cron | `CORE_SCHEDULED_TASKS` (`api/scheduled.ts`) | `ServerPlugin.scheduledTasks` |
+| cron | the kit units' `scheduledTasks` (`api/kit-unit.ts`, `services/{agents,mcp}/kit-unit.ts`) | `ServerPlugin.scheduledTasks` (each task `perTenant` or `allTenants`) |
 | RLS exclusion / allow-list | `RLS_EXCLUDED_TABLES` / `CORE_UNSCOPED_ALLOWLIST` | `ServerPlugin.rlsExcludedTables` / `unscopedAllowlist` |
 | D29 visibility | `VISIBILITY_RESOURCES` (`services/access.ts`) | `ServerPlugin.visibilityResources` |
 | knowledge entity type (facts read from documents attach to its rows) | `APP_ENTITY_TYPES` (`api/services/knowledge/entity-types.ts`) | `ServerPlugin.knowledgeEntityTypes` (type `<id>.<name>`) |
@@ -400,8 +400,8 @@ expectations. Do it before the first production migration if you can.
 by id, or `src/plugins/example-feature/jobs/ping.ts` for the shortest one there is; signature
 `(job: JobOf<'x'>,
 ctx: { env, config, logger, db, platform })`, throw to retry, return to ack, await everything) → one entry in
-`coreHandlers` in `apps/web/src/api/queues/jobs.ts` (its mapped type is the completeness check;
-there is no `runHandler` switch to update) →
+`jobHandlers` of the kit unit in `apps/web/src/api/kit-unit.ts` (its mapped type is the completeness
+check; there is no `runHandler` switch to update) →
 callers use `enqueueJob(platformOf(c).jobs, { type: 'x', payload })` (a handler: `ctx.platform.jobs`) → a case in
 `tests/api/jobs-consumer.test.ts`. A breaking payload change is a NEW type (`x.v2`), never an edited
 schema — in-flight messages of the old type must still parse. In a plugin it is `SharedPlugin.jobs`

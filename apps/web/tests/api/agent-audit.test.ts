@@ -17,7 +17,6 @@ import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { runPruneAgentTurns, runPruneAuditEvents } from '@/api/scheduled'
 import {
   auditedTools,
   recordAudit,
@@ -34,6 +33,7 @@ import {
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
+import { runPruneAgentTurns, runPruneAuditEvents } from '@/api/services/agents/sweeps'
 import { runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import type { ChatClient } from '@/api/services/ai/types'

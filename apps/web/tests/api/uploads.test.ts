@@ -22,7 +22,7 @@ import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { prunePendingUploadsTask, SCHEDULED_TASKS } from '@/api/scheduled'
+import { prunePendingUploadsTask } from '@/api/scheduled'
 import {
   MAX_WORKER_UPLOAD_BYTES,
   prunePendingUploads,
@@ -40,6 +40,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { SCHEDULED_TASKS } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import {

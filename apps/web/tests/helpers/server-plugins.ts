@@ -7,8 +7,8 @@
  * `{ replace: true }` the installed plugins are taken out for the file, which is what a mock that
  * returned only the fixtures did. It works only for code that reads `serverPlugins` at CALL time:
  * the tool builder (`buildAgentTools`), the MCP listing, the tenant status hooks. A consumer that
- * reads the barrel at module load — the route mounts, `API_PREFIXES`, the agent and prompt
- * registries, `EMAIL_HANDLERS`, the job handler table — has already read the installed plugins and
+ * reads the barrel at module load — the route mounts, `API_PREFIXES` — or memoises its first read
+ * (the agent registry) has already read the installed plugins and
  * never sees a fixture, so a file testing one of those still mocks the barrel (and is
  * `// @vitest-isolate`).
  *

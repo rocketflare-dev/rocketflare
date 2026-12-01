@@ -67,6 +67,16 @@ describe('queue() dispatcher', () => {
     })
   }
 
+  it('runs a kit job through the handler its kit unit declares in host.units', async () => {
+    // No tenant, so nothing drops it: only the handler can ack it. Without the kit units the
+    // type has no handler, the call throws, and the message is retried instead.
+    const message = pingMessage(1, pingEnvelope())
+    const { batch } = batchFor('rocketflare-jobs', [message])
+    await queue(batch, createTestEnv(), createExecutionContext())
+    expect(message.retry).not.toHaveBeenCalled()
+    expect(message.ack).toHaveBeenCalledTimes(1)
+  })
+
   it('acks an unknown queue wholesale without touching the messages', async () => {
     const { batch, spies } = batchFor('some-other-queue')
     await queue(batch, createTestEnv(), createExecutionContext())
