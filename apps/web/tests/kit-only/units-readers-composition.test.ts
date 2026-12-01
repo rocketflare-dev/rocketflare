@@ -54,6 +54,7 @@ const agentDirectory = createAgentDirectory(
   appAgents.unitOf
 )
 const SHIPPED_FEATURE_KEYS = FEATURE_KEYS.filter(key => !ADDED_FEATURE_KEYS.has(key))
+const shipped = (keys: readonly string[]) => keys.filter(key => !ADDED_FEATURE_KEYS.has(key))
 
 async function compose() {
   const units = shippedUnits(kit.units)
@@ -146,13 +147,16 @@ async function compose() {
     placement: Object.fromEntries(
       await Promise.all(ids.map(async id => [id, await unitPlacement(db, units, 't', id)]))
     ),
+    // An added plugin's flag on by default resolves from the flag registry, not the list.
     tenantFeatures: {
-      none: await tenantFeatures(db, { ...cfg, FEATURES_ENABLED: [] }, units, 't'),
-      all: await tenantFeatures(
-        db,
-        { ...cfg, FEATURES_ENABLED: [...SHIPPED_FEATURE_KEYS] },
-        units,
-        't'
+      none: shipped(await tenantFeatures(db, { ...cfg, FEATURES_ENABLED: [] }, units, 't')),
+      all: shipped(
+        await tenantFeatures(
+          db,
+          { ...cfg, FEATURES_ENABLED: [...SHIPPED_FEATURE_KEYS] },
+          units,
+          't'
+        )
       ),
     },
   }
