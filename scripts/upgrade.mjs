@@ -156,7 +156,8 @@ export const USAGE = `usage: node scripts/upgrade.mjs [--to <ref>] [--from <ref>
   --from <ref>           override the adopted ref (default: kit.commit, else the kit.version tag)
   --no-fetch             use the cached mirror as-is (offline)
   --apply                write the added files, apply the patch and stage what it wrote (needs a
-                         clean tree); without it the run is a plan, which a dirty tree allows
+                         clean tree; never records the version — --continue does); without it
+                         the run is a plan, which a dirty tree allows
   --apply-deletes        with --apply, also \`git rm\` the files the kit deleted (off by default
                          — you may have built on one)
   --include-kit-tooling  port scripts/rename.mjs and its lib, untranslated
@@ -169,9 +170,9 @@ export const USAGE = `usage: node scripts/upgrade.mjs [--to <ref>] [--from <ref>
   --3way                 with --apply, a file whose patch does not apply and whose 3-way merge
                          conflicts gets conflict markers in place instead of a *.rej (a clean
                          3-way merge is always taken, with or without this flag)
-  --continue             after an --apply that left rejects or conflicts: once every *.rej is
-                         resolved and deleted and no conflict marker remains, record the upgrade
-                         (version, commit, history) that apply held back
+  --continue             the last step of every --apply: once every *.rej is resolved and
+                         deleted, no conflict marker remains and the manual files are done,
+                         record the upgrade (version, commit, history)
   --decide <id>          walk a manual decision a release names (\`tool-egress\`): on a terminal
                          it asks one question per item, then writes every answer on one
                          confirmation; otherwise it writes the proposals to .upgrade/decisions/
@@ -245,8 +246,11 @@ function writeManifest(manifest) {
   writeFileSync(path.join(REPO_ROOT, MANIFEST), formatJson(manifest))
 }
 
-/** What a finished upgrade records — the clean `--apply` and `--continue` write the same. */
-function stampUpgrade(manifest, plan) {
+/**
+ * What a finished upgrade records — written by `--continue` only. `history: false` when an older
+ * upgrader's `--apply` already pushed this hop's entry, so it is not recorded twice.
+ */
+function stampUpgrade(manifest, plan, { history = true } = {}) {
   manifest.kit.version = plan.to.version ?? manifest.kit.version
   manifest.kit.commit = plan.to.commit
   // Keys a later release's manifest carries and this one has never had (`guard`, `localEdits`):
@@ -259,12 +263,30 @@ function stampUpgrade(manifest, plan) {
   for (const a of plan.surfaces?.available ?? []) {
     if (!manifest.surfaces.some(s => s.id === a.id)) manifest.surfaces.push(a.surface)
   }
-  manifest.history.push({
-    from: plan.from.commit,
-    to: plan.to.commit,
-    at: new Date().toISOString().slice(0, 10),
-  })
+  if (history) {
+    manifest.history.push({
+      from: plan.from.commit,
+      to: plan.to.commit,
+      at: new Date().toISOString().slice(0, 10),
+    })
+  }
   writeManifest(manifest)
+}
+
+/**
+ * Did an `--apply` stamp this plan, and its `--continue` never run? An upgrader up to 0.51.3
+ * stamped on an apply that left no reject or conflict, so the `--continue` its manual steps end
+ * with found the copy already on the target. The stamp equals the plan's target, the last history
+ * entry is exactly this hop, and the plan carries no `continued` mark (`--continue` writes one).
+ */
+export function stampedByApply(manifest, plan, recorded) {
+  const last = Array.isArray(manifest?.history) ? manifest.history.at(-1) : null
+  return (
+    !plan?.continued &&
+    recorded === plan?.to?.commit &&
+    last?.from === plan?.from?.commit &&
+    last?.to === plan?.to?.commit
+  )
 }
 
 /**
@@ -333,10 +355,12 @@ function pendingRejects() {
 }
 
 /**
- * `--continue`: the apply that left rejects deliberately did not stamp, and re-running it cannot
+ * `--continue`: the one step that stamps. An apply never does, and re-running it cannot finish
  * (the tree is dirty, and the patch no longer applies to files already patched). This records the
  * plan that apply wrote, once the rejects are gone — and only if that plan started from the commit
- * this copy still records, so a stale plan never stamps a version the tree does not have.
+ * this copy still records, so a stale plan never stamps a version the tree does not have. The one
+ * exception is a stamp an older upgrader's apply wrote for this very plan (`stampedByApply`): that
+ * hop is finished here, its history entry kept, rather than refused.
  */
 function continueUpgrade(manifest, args) {
   const workRoot = path.join(REPO_ROOT, WORK_DIR, 'work')
@@ -359,7 +383,15 @@ function continueUpgrade(manifest, args) {
   // copy made before the installer stamped one) or an adopted tag, what the mirror resolves it to,
   // exactly as the plan run resolved it. Comparing the raw null refused every such copy.
   const recorded = recordedCommit(manifest)
-  if (recorded !== plan.from.commit) {
+  const applyStamped = stampedByApply(manifest, plan, recorded)
+  if (recorded !== plan.from.commit && !applyStamped) {
+    if (plan.continued && recorded === plan.to.commit) {
+      warn(
+        `error: ${plan.to.version ?? plan.to.ref} is already stamped: \`--continue\` recorded this plan on`,
+        `${plan.continued}. Nothing written — commit the upgrade.`
+      )
+      return 1
+    }
     warn(
       `error: ${path.relative(REPO_ROOT, planFile)} upgrades from ${plan.from.commit.slice(0, 12)},`,
       `but ${MANIFEST} records ${manifest.kit.commit ? manifest.kit.commit.slice(0, 12) : manifest.kit.version}: it is`,
@@ -387,9 +419,18 @@ function continueUpgrade(manifest, args) {
     return 4
   }
   const regenerated = regenerate()
-  stampUpgrade(manifest, plan)
+  stampUpgrade(manifest, plan, { history: !applyStamped })
+  plan.continued = new Date().toISOString().slice(0, 10)
+  writeFileSync(planFile, `${JSON.stringify(plan, null, 2)}\n`)
   gitQuiet(['add', '--', MANIFEST, ...regenerated.written])
   out(
+    ...(applyStamped
+      ? [
+          `note: the --apply had already written ${plan.to.version ?? plan.to.ref} into ${MANIFEST} (an upgrader up to`,
+          '0.51.3 did on an apply with no reject); this finishes what it left: the generated files and',
+          'the keys and examples the release adds. History keeps the one entry for this hop.',
+        ]
+      : []),
     `✔ kit ${plan.to.version ?? plan.to.ref} recorded in ${MANIFEST} (${plan.to.commit.slice(0, 12)})`,
     ...regenerated.written.map(f => `  regenerated ${f}`),
     '',
@@ -543,6 +584,7 @@ function main(argv) {
       `error: a copy on ${fromVersion} goes to ${stop.at} first — ${stop.why}`,
       '',
       `  pnpm kit:upgrade --to ${stop.at} --apply`,
+      `  pnpm kit:upgrade --to ${stop.at} --continue`,
       '',
       `Finish and commit that release, then run \`pnpm kit:upgrade\` again for ${to}.`,
       '(--force plans the jump anyway.)'
@@ -1065,11 +1107,13 @@ function main(argv) {
     plan.applied = { merged: mergedFiles, conflicted: conflictedFiles, rejected: rejectedFiles }
     write('plan.json', `${JSON.stringify(plan, null, 2)}\n`)
     const outstanding = rejected + conflictedFiles.length
+    // `--apply` never stamps — `--continue` always does. A clean patch is not a finished upgrade:
+    // the `manual` files (package.json, the tomls) and the notes' decisions are still to do, and an
+    // apply that stamped left the `--continue` those steps end with refusing a plan that no longer
+    // started from what the copy recorded.
     if (outstanding === 0) {
       regenerated = regenerate()
       toStage.push(...regenerated.written)
-      stampUpgrade(manifest, plan)
-      toStage.push(MANIFEST)
     }
     if (toStage.length > 0) git(['add', '--', ...toStage])
     out(
@@ -1114,13 +1158,18 @@ function main(argv) {
     }
     if (outstanding > 0) {
       warn(
-        `note: ${MANIFEST} is not stamped while rejects or conflicts remain. Resolve each *.rej by`,
-        'hand and delete it, resolve each conflict block, then run',
+        `note: ${MANIFEST} is not stamped yet. Resolve each *.rej by hand and delete it, resolve`,
+        'each conflict block and the manual files below, then run',
         `\`pnpm kit:upgrade --to ${plan.to.ref} --continue\`.`
       )
       if (rejected > 0 && !args.threeWay) {
         warn('A rejected file can also be retried as a 3-way merge with conflict markers: --3way.')
       }
+    } else {
+      out(
+        `  not stamped ${MANIFEST} still records the old version: once the manual files and decisions`,
+        `              below are done, \`pnpm kit:upgrade --to ${plan.to.ref} --continue\` records ${plan.to.ref}`
+      )
     }
   } else {
     out(`✔ 6/6 apply     not applied (re-run with --apply)`)
@@ -1147,6 +1196,9 @@ function main(argv) {
   }
 
   out(
+    ...(args.apply && !args.dryRun
+      ? ['Finish (records the version):', `  pnpm kit:upgrade --to ${plan.to.ref} --continue`, '']
+      : []),
     'Verify (the gate):',
     ...(rejected + conflictedFiles.length > 0 ? ['  git add <each file you resolved>'] : []),
     verifyLine(regenerated.failed),

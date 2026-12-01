@@ -143,24 +143,27 @@ release at a time, committing each, is easier to review and easier to abandon.
 pnpm kit:upgrade --to <version> --apply
 ```
 
-Exit 0 means everything landed, **staged**: `--apply` `git add`s every file it wrote (and
-`.rocketflare.json`), so `git diff --cached` is the upgrade and the gate's `git ls-files` scanners
+Exit 0 means everything landed, **staged**: `--apply` `git add`s every file it wrote, so `git diff --cached` is the upgrade and the gate's `git ls-files` scanners
 see the new files. Add `--apply-deletes` only when the user agrees to drop the files the kit
 deleted (listed in the plan) — it `git rm`s them; without it they stay and the report says so.
 A file whose patch no longer applies is merged 3-way first (the old and new kit versions into
 the copy's file); a clean merge is applied and staged, and the report lists it as `merged`. Most
 rejects were only import order a formatter moved, and never reach you now.
+`--apply` never records the new version in `.rocketflare.json`, exit 0 or not: the manual files
+and the notes' steps below come first, and **`pnpm kit:upgrade --to <version> --continue`** is
+always the last step of a release.
 **Exit 4 means some hunks rejected or conflicted** — that is work remaining, not
-a failure, and the script deliberately does NOT stamp the new version until it is finished. For each
+a failure. For each
 `*.rej` beside a file: read the reject, read the file, apply the intent by hand, delete the `.rej`.
 With `--3way` a conflicting file gets `<<<<<<<` / `>>>>>>>` blocks in place instead of a `.rej`:
 resolve each block. For a `manual` file (`package.json`, the tomls, `.dev.vars.example`) the
 plan's `merged/<path>` is a 3-way merge to start from — read it, never copy it over blind.
 A reject means the adopter's copy has diverged there; their version usually wins on anything they
-changed on purpose. When the last one is gone, **`pnpm kit:upgrade --to <version> --continue`**
-records the version, commit and history the apply held back (it refuses while a `*.rej` or a
-conflict marker remains,
-and refuses a plan that no longer starts from what `.rocketflare.json` records). A file with
+changed on purpose. When the last one is gone and the manual rows and decisions are done,
+**`pnpm kit:upgrade --to <version> --continue`** records the version, commit and history (it
+refuses while a `*.rej` or a conflict marker remains, and refuses a plan that no longer starts
+from what `.rocketflare.json` records — except a stamp an older upgrader's apply already wrote for
+this same plan, which it finishes instead). A file with
 rejects is left unstaged: `git add` each one you resolve. Never re-run
 `--apply` to finish: the tree is dirty, and the patch no longer applies to files it already patched.
 
@@ -172,7 +175,8 @@ do`, and `## Verify` is what you run at the end.
 
 **Crossing 0.45.0 with a look of their own** (its note's step 25: keep your token values, add the
 new token names). Do not write the ~17 tokens per theme by hand. Once the release that carries
-`--add-missing-tokens` is applied, run `pnpm design:docs --add-missing-tokens`: it writes every
+`--add-missing-tokens` is applied, run `pnpm design:docs --add-missing-tokens --kit-ref <version>`
+(the release just applied: before `--continue`, `.rocketflare.json` still records the old one): it writes every
 token of the look their blocks lack, derived from their palette and held to the contrast floors,
 changes none they have, and prints an `added …` line per token — show them those lines. Before
 that release is applied, their own `scripts/design-docs.mjs` is the older one; run the kit's
@@ -293,7 +297,7 @@ after an upgrade are: **run it** (`pnpm dev`), **upgrade the plugins** (step 6, 
 - **Never squash the releases into one commit.** The per-release commit is what makes the next
   upgrade legible.
 - **Never edit `kit` or `history` in `.rocketflare.json` by hand.** The script writes them, last —
-  on a clean apply, or on `--continue` once the rejects are resolved — and they are what the next
+  on `--continue`, once the rejects are resolved — and they are what the next
   upgrade starts from (a version is changed by hand only through `--adopt`). The rest of the file
   is this app's own configuration, which `kit:upgrade` never ports, so edit it by hand exactly when
   a porting note's step says to: `surfaces` (a new surface, or new paths on one), `manual`,

@@ -231,9 +231,13 @@ describe('upgrade.mjs --apply --apply-deletes', () => {
     expect(existsSync(path.join(app, ADDED))).toBe(true)
     expect(r.stdout).not.toMatch(/pass --apply-deletes/)
     expect(r.stdout).toContain(DELETED)
+  })
+
+  it('never stamps: a clean apply still leaves the manual steps, and names the --continue', () => {
     expect(JSON.parse(readFileSync(path.join(app, MANIFEST ?? ''), 'utf8')).kit.version).toBe(
-      '0.2.0'
+      '0.1.0'
     )
+    expect(r.stdout).toContain('pnpm kit:upgrade --to 0.2.0 --continue')
   })
 
   it('ports the vendored plugin like core, translated into the app names', () => {
@@ -266,6 +270,15 @@ describe('upgrade.mjs --apply --apply-deletes', () => {
     )
     expect(r.stdout).toContain(`regenerated ${API_DOC}`)
     expect(git(app, ['diff', '--cached', '--name-only'])).toContain(API_DOC)
+  })
+
+  it('--continue records the version, once, and stages the manifest', () => {
+    const c = run(app, ['--continue'])
+    expect(c.status, c.stderr).toBe(0)
+    const m = JSON.parse(readFileSync(path.join(app, MANIFEST ?? ''), 'utf8'))
+    expect(m.kit.version).toBe('0.2.0')
+    expect(m.history).toHaveLength(1)
+    expect(git(app, ['diff', '--cached', '--name-only'])).toContain(MANIFEST)
   })
 })
 

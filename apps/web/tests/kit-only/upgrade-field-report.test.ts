@@ -211,6 +211,7 @@ afterAll(() => {
 describe('an upgrade of a copy the rename formatted', () => {
   let app = ''
   let r: ReturnType<typeof run>
+  let continued: ReturnType<typeof run>
 
   beforeAll(() => {
     const nudge = {
@@ -250,15 +251,17 @@ describe('an upgrade of a copy the rename formatted', () => {
       { biome: true, drop: ['$guard', 'guard', '$localEdits', 'localEdits'] }
     )
     r = run(app, ['--apply'])
+    continued = run(app, ['--continue'])
   })
 
   it('starts from a copy whose file is NOT the translated kit file byte for byte', () => {
     expect(read(app, FILE)).not.toBe(translated(kitSource('1')))
   })
 
-  it('lands the change with no reject, and stamps', () => {
+  it('lands the change with no reject, and stamps on --continue', () => {
     expect(r.stderr).not.toContain('.rej')
     expect(r.status).toBe(0)
+    expect(continued.status, continued.stderr).toBe(0)
     expect(existsSync(path.join(app, `${FILE}.rej`))).toBe(false)
     expect(read(app, FILE)).toContain('export const v = 2')
     expect(read(app, FILE)).toContain("} from '@acme/shared/somemodule'")

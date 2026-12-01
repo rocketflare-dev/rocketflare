@@ -2281,8 +2281,12 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   and `git add`s exactly what it wrote (rejected and conflicted files stay unstaged), so the
   gate's `git ls-files` scanners see the new files. It **never** applies kit migrations (snapshots are
   cumulative), writes resource ids into tomls, applies deletions unasked, or ports the root
-  version. The version stamp is written last, only on a clean apply — or by `--continue`, once
-  every `*.rej` an apply left is resolved and deleted and no conflict marker remains; `pnpm plugin upgrade <id> --continue` is the
+  version. The version stamp is written last and only by `--continue` — never by `--apply`, clean
+  or not, because the `manual` files and the notes' decisions come after it — once every `*.rej`
+  an apply left is resolved and deleted and no conflict marker remains; it marks the plan
+  `continued`, and over a stamp an upgrader up to 0.51.3 wrote on a clean apply (the target
+  recorded, the hop last in `history`, the plan not `continued` — `stampedByApply`) it finishes the
+  hop instead of refusing. `pnpm plugin upgrade <id> --continue` is the
   same finish for a plugin. Every release path is checked
   before anything is written, a plan run included: one that is not a plain path inside the
   repository (`scripts/lib/repo-paths.mjs`), is under `.git/`, or reaches an added file through a

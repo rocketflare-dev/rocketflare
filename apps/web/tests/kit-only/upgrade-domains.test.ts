@@ -129,6 +129,16 @@ const run = (app: string, to: string, args: string[] = []) =>
     encoding: 'utf8',
   })
 
+/** `--apply`, then the `--continue` that stamps: an apply never does. The apply's result. */
+const upgrade = (app: string, to: string) => {
+  const applied = run(app, to, ['--apply'])
+  if (applied.status === 0) {
+    const c = run(app, to, ['--continue'])
+    if (c.status !== 0) throw new Error(`--continue exit ${c.status}: ${c.stderr}`)
+  }
+  return applied
+}
+
 beforeAll(() => {
   if (!MANIFEST) throw new Error('no provenance manifest at the repo root')
   tmp = mkdtempSync(path.join(tmpdir(), 'upgrade-domains-'))
@@ -182,7 +192,7 @@ describe('a copy older than domains, upgraded to the release that adds them', ()
   let r: ReturnType<typeof run>
   beforeAll(() => {
     app = makeApp('old')
-    r = run(app, '0.2.0', ['--apply'])
+    r = upgrade(app, '0.2.0')
   })
 
   it('ports core, and never the example domains', () => {
@@ -216,7 +226,7 @@ describe('a copy older than domains, upgraded to the release that adds them', ()
 
   it('skips the examples again on the next upgrade, and leaves the app list alone', () => {
     git(app, ['commit', '-q', '-m', 'Upgrade to 0.2.0'])
-    const next = run(app, '0.3.0', ['--apply'])
+    const next = upgrade(app, '0.3.0')
     expect(next.status, next.stderr + next.stdout).toBe(0)
     expect(existsSync(path.join(app, HR))).toBe(false)
     expect(next.stdout).not.toContain('Available, not applied')
@@ -232,7 +242,7 @@ describe('a copy with domains of its own', () => {
   let r: ReturnType<typeof run>
   beforeAll(() => {
     app = makeApp('own', { [APP]: ownApp, 'apps/web/src/orders/index.ts': ownDomain })
-    r = run(app, '0.2.0', ['--apply'])
+    r = upgrade(app, '0.2.0')
   })
 
   it('leaves its app.ts and its domain byte for byte, and creates only the missing lists', () => {
@@ -303,7 +313,7 @@ describe('a copy without the example entries the kit already had', () => {
       `${JSON.stringify({ ...recorded(app), surfaces: withoutExamples() }, null, 2)}\n`
     )
     git(app, ['commit', '-q', '-am', 'Remove the example domains'])
-    const r = run(app, '0.3.0', ['--apply'])
+    const r = upgrade(app, '0.3.0')
     expect(r.status, r.stderr + r.stdout).toBe(0)
     expect(r.stdout).not.toContain('Available, not applied')
     expect(existsSync(path.join(app, HR))).toBe(false)
@@ -313,7 +323,7 @@ describe('a copy without the example entries the kit already had', () => {
 
   it('adds nothing to a copy that never had the entries', () => {
     const app = makeCopyAt020('never', withoutExamples())
-    const r = run(app, '0.3.0', ['--apply'])
+    const r = upgrade(app, '0.3.0')
     expect(r.status, r.stderr + r.stdout).toBe(0)
     expect(recorded(app).kit.version).toBe('0.3.0')
     expect(exampleIds(app)).toEqual([])
@@ -321,7 +331,7 @@ describe('a copy without the example entries the kit already had', () => {
 
   it('leaves entries a copy kept, absent, as they are', () => {
     const app = makeCopyAt020('kept', newManifest.surfaces)
-    const r = run(app, '0.3.0', ['--apply'])
+    const r = upgrade(app, '0.3.0')
     expect(r.status, r.stderr + r.stdout).toBe(0)
     expect(exampleIds(app)).toEqual(['example-hr', 'example-sales'])
   })

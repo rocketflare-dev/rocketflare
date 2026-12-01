@@ -192,3 +192,76 @@ describe('upgrade.mjs --continue', () => {
     expect(recorded().history).toHaveLength(1)
   })
 })
+
+/**
+ * An upgrader up to 0.51.3 stamped on any `--apply` that left no reject or conflict — while the
+ * manual files and the notes' decisions were still to do — so the `--continue` those steps end
+ * with refused: the copy already recorded the target. `--apply` now never stamps; and a
+ * `--continue` over such a stamp finishes the hop instead of refusing.
+ */
+describe('upgrade.mjs --apply never stamps; --continue finishes an apply that did', () => {
+  let clean = ''
+  const runIn = (cwd: string, args: string[]) =>
+    spawnSync(process.execPath, ['scripts/upgrade.mjs', '--no-fetch', ...args], {
+      cwd,
+      encoding: 'utf8',
+    })
+  const manifestOf = (cwd: string) =>
+    JSON.parse(readFileSync(path.join(cwd, MANIFEST ?? ''), 'utf8'))
+
+  beforeAll(() => {
+    // A second copy from 0.1.0 with no edit of its own: 0.2.0 applies with no reject.
+    clean = path.join(tmp, 'clean')
+    mkdirSync(clean)
+    for (const f of ['scripts/upgrade.mjs', 'scripts/lib']) {
+      cpSync(path.join(REPO, f), path.join(clean, f), { recursive: true })
+    }
+    const m = recorded()
+    m.kit = {
+      ...m.kit,
+      version: '0.1.0',
+      commit: git(path.join(tmp, 'kit'), ['rev-parse', '0.1.0']),
+    }
+    m.history = []
+    writeAt(clean, MANIFEST ?? '', `${JSON.stringify(m, null, 2)}\n`)
+    writeAt(clean, FILE, "export const greeting = 'hello'\n")
+    writeAt(clean, 'docs/upgrades/0.1.0.md', note('0.1.0', 'null'))
+    writeAt(clean, '.gitignore', '.upgrade/\n')
+    git(clean, ['init', '-q', '-b', 'main'])
+    git(clean, ['add', '-A'])
+    git(clean, ['commit', '-q', '-m', 'Start'])
+    cpSync(path.join(app, '.upgrade/kit.git'), path.join(clean, '.upgrade/kit.git'), {
+      recursive: true,
+    })
+  })
+
+  it('a clean apply exits 0 and leaves the old version recorded', () => {
+    const r = runIn(clean, ['--to', '0.2.0', '--apply'])
+    expect(r.status, r.stderr).toBe(0)
+    expect(manifestOf(clean).kit.version).toBe('0.1.0')
+    expect(r.stdout).toContain('pnpm kit:upgrade --to 0.2.0 --continue')
+  })
+
+  it('--continue over a stamp an older apply wrote finishes the hop, with one history entry', () => {
+    // What an upgrader up to 0.51.3 wrote on that apply: the target, and the hop in history.
+    const m = manifestOf(clean)
+    const from = m.kit.commit
+    m.kit = { ...m.kit, version: '0.2.0', commit: toCommit }
+    m.history = [{ from, to: toCommit, at: '2026-12-01' }]
+    writeAt(clean, MANIFEST ?? '', `${JSON.stringify(m, null, 2)}\n`)
+    const r = runIn(clean, ['--to', '0.2.0', '--continue'])
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.stdout).toContain('had already written 0.2.0')
+    expect(manifestOf(clean).history).toHaveLength(1)
+    expect(readFileSync(path.join(clean, DOORS_FILE), 'utf8')).toBe('regenerated\n')
+    const plan = JSON.parse(readFileSync(path.join(clean, '.upgrade/work/0.2.0/plan.json'), 'utf8'))
+    expect(plan.continued).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('a second --continue says the plan is already recorded, and writes nothing', () => {
+    const r = runIn(clean, ['--to', '0.2.0', '--continue'])
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/already stamped: `--continue` recorded this plan/)
+    expect(manifestOf(clean).history).toHaveLength(1)
+  })
+})
