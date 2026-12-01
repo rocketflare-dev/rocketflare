@@ -1013,7 +1013,7 @@ with `pnpm gate`, and merged in one at a time; the gate is re-run on the integra
 each merge. No per-slice pull requests.
 
 **The two measures.** `pnpm kit:boundaries` holds two baselines that may only shrink: imports that
-cross a future package boundary (645 when first measured, 299 now) and reads of a binding off an
+cross a future package boundary (645 when first measured, 290 now) and reads of a binding off an
 env object in kit code (53 when first measured, 12 now).
 
 ### Done on the integration branch
@@ -1024,7 +1024,7 @@ env object in kit code (53 when first measured, 12 now).
 | 2 | The boundary lint, twelve packages, the binding-read ratchet. |
 | 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
 | 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
-| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S9a (kit units; job, cron and email dispatch over `host.units`), S10 (agents registry split). |
+| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S9a (kit units; job, cron and email dispatch over `host.units`), S10 (agents registry split), S11 (tools, the tool loop and the budget engine under AI; admission required by the loop). |
 | 10 | The Launch contract removed. |
 | Fixes from #290 | The seven listed in §16. The two first-deploy fixes also go to `main` as 0.51.3. |
 | Fixes found on the way | Domain UI Tailwind and hot reload (#295, on `main`); the db-roles deadlock; the suspended-tenant session wedge; logout of a blocked user; base test time limits raised to 20 s. |
@@ -1033,7 +1033,7 @@ env object in kit code (53 when first measured, 12 now).
 
 | Slice | Local branch |
 |---|---|
-| S11, the AI and agents boundary | `kit/s11-ai-agents-boundary` |
+| S13, the schema barrel: the agents, MCP and AI slices | `kit/s13-schema-slices` |
 | S9b, grants, features, home and upload targets over `host.units` | `kit/s9b-units-grants` |
 
 ### Next, in order
@@ -1091,6 +1091,13 @@ env object in kit code (53 when first measured, 12 now).
   that would need one still reads `serverUnits`, which holds no kit unit; S9d adds each as it
   moves the site. `host.ts` still imports `serverUnits`; `api/index.ts` and `API_PREFIXES` still
   read it at import. The nightly upload prune now runs fourth, not seventh (accepted).
+- Left by S11: chat stats and the MCP consent screen still take `env`, because plugin tools
+  receive it (S12); `ai/tools/index.ts` reads the unit list itself and is a SPLIT entry (S9d);
+  replay runs with a no-op admission, as its journal did; the tools left the `feature-agents`
+  surface and are core now. The 23 upward edges left: S12 ten, S9b seven, S9c five, S14 one.
+- Before 1.0 an agent could build its own tool loop without the journal and run an egress tool
+  unchecked. S11 closes it here; whether the 0.51 line gets the fix is open (it stops such a
+  loop compiling, so it is breaking for an app that has one).
 - Gaps recorded and left: the domain-grant audit writer is passed in by the route (goes with S9);
   the public-site kill switch still reads `RATE_LIMIT_KV` directly (goes with S12); `.claude/rules/testing.md`
   is 96 characters under the agent-docs size cap, so the next addition must trim it; a support

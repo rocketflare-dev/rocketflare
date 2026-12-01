@@ -35,8 +35,6 @@ import {
   type AgentInterruptAsk,
   agentDefinitions,
 } from '../../api/services/agents/definition'
-import type { AgentToolContext, ToolRequester } from '../../api/services/agents/tools'
-import { noRequesterUrls } from '../../api/services/agents/tools/requester-urls'
 import type {
   CallStructuredToolOptions,
   RunToolLoopOptions,
@@ -45,9 +43,12 @@ import type {
 } from '../../api/services/ai/agent-loop'
 import { callStructuredTool, runToolLoop, toolInputSchema } from '../../api/services/ai/agent-loop'
 import { AiNotConfiguredError } from '../../api/services/ai/errors'
+import type { AgentToolContext } from '../../api/services/ai/tools'
+import { noRequesterUrls } from '../../api/services/ai/tools/requester-urls'
 import { recordUsage } from '../../api/services/ai/usage'
 import type { TenantEmit } from '../../api/services/events/types'
 import { tenantFeatures } from '../../api/services/features'
+import type { ToolRequester } from '../../api/services/member-ability'
 import type { StorageService } from '../../api/services/storage'
 import { unitRoleOf } from '../../permissions/domains'
 import { appAgents } from './app-agents'
@@ -71,7 +72,6 @@ export type {
   AgentInterruptAnswer,
   AgentInterruptAsk,
 } from '../../api/services/agents/definition'
-export type { AgentToolContext, ToolRequester } from '../../api/services/agents/tools'
 export type {
   McpToolAnnotations,
   McpToolScope,
@@ -89,6 +89,8 @@ export type {
  */
 export type { FusedItem } from '../../api/services/ai/fusion'
 export { anyTermTsquery, candidatePoolSize, fuseByRank } from '../../api/services/ai/fusion'
+export type { AgentToolContext } from '../../api/services/ai/tools'
+export type { ToolRequester } from '../../api/services/member-ability'
 /** A tool whose input schema failed to convert is a tool the model cannot see — fail loudly. */
 /** Ledger one model call (`ai_usage`). `feature` is `<plugin id>:<what>` or `agent:<key>`. */
 /** 503 `ai_not_configured` — throw it BEFORE any row is written or any stream opens. */
@@ -330,7 +332,7 @@ export interface AgentCtx<Input = unknown> {
 /** `runToolLoop` minus what the runtime supplies. */
 export type PluginToolLoopOptions = Omit<
   RunToolLoopOptions,
-  'model' | 'maxTokens' | 'approvals' | 'runApproved' | 'journal'
+  'model' | 'maxTokens' | 'approvals' | 'runApproved' | 'journal' | 'admission'
 > & { maxTokens?: number }
 
 /** `callStructuredTool` minus what the runtime supplies. */
@@ -382,6 +384,7 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
         approvals: ctx.approvals,
         runApproved: ctx.once,
         journal: ctx.journal,
+        admission: ctx.admission,
         signal: options.signal ?? ctx.signal,
       }),
     structured: options =>

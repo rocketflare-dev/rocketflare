@@ -17,13 +17,9 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fullAccessScope } from '@/api/services/access'
-import {
-  getDocumentTool,
-  listDocumentsTool,
-  searchKnowledgeTool,
-} from '@/api/services/agents/tools'
 import { ingestText } from '@/api/services/ai/ingest'
 import { searchChunks } from '@/api/services/ai/retrieval'
+import { getDocumentTool, listDocumentsTool, searchKnowledgeTool } from '@/api/services/ai/tools'
 import { loadConfig } from '@/config'
 import { affected, rows } from '@/db/client'
 import { chunks, documents } from '@/db/schema'

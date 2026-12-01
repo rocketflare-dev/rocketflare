@@ -26,7 +26,7 @@ import {
   UNKNOWN_OUTCOME_RESULT,
 } from '@/api/services/ai/agent-loop'
 import type { ChatMessage } from '@/api/services/ai/types'
-import { FakeChatClient } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 /** One store across attempts; `attempt()` is a fresh journal over it, as `executeRun` builds one. */
 function memoryStore() {
@@ -117,6 +117,7 @@ describe('runToolLoop with a journal', () => {
     const first = new FakeChatClient(script)
     await expect(
       runToolLoop(first, {
+        admission: ADMIT_ALL,
         model: 'm',
         system: 's',
         messages: seed,
@@ -133,6 +134,7 @@ describe('runToolLoop with a journal', () => {
 
     const second = new FakeChatClient(script.slice(1))
     const result = await runToolLoop(second, {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: seed,
@@ -158,6 +160,7 @@ describe('runToolLoop with a journal', () => {
     ]
     await expect(
       runToolLoop(new FakeChatClient(script), {
+        admission: ADMIT_ALL,
         model: 'm',
         system: 's',
         messages: seed,
@@ -172,6 +175,7 @@ describe('runToolLoop with a journal', () => {
     ])
     const events: ToolLoopEvent[] = []
     const result = await runToolLoop(second, {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: seed,
@@ -216,6 +220,7 @@ describe('runToolLoop with a journal', () => {
     store.failSettleOf('mail-1')
     await expect(
       runToolLoop(new FakeChatClient(script), {
+        admission: ADMIT_ALL,
         model: 'm',
         system: 's',
         messages: seed,
@@ -228,6 +233,7 @@ describe('runToolLoop with a journal', () => {
 
     const second = new FakeChatClient(script.slice(1))
     await runToolLoop(second, {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: seed,
@@ -263,6 +269,7 @@ describe('runToolLoop with a journal', () => {
     const tools = [chargeTool as Tool, answer as Tool]
     await expect(
       runToolLoop(new FakeChatClient(script), {
+        admission: ADMIT_ALL,
         model: 'm',
         system: 's',
         messages: seed,
@@ -271,6 +278,7 @@ describe('runToolLoop with a journal', () => {
       })
     ).rejects.toThrow()
     await runToolLoop(new FakeChatClient(script.slice(1)), {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: seed,
@@ -309,6 +317,7 @@ describe('runToolLoop with a journal', () => {
     ]
     await expect(
       runToolLoop(new FakeChatClient(script), {
+        admission: ADMIT_ALL,
         model: 'm',
         system: 's',
         messages: seed,
@@ -320,6 +329,7 @@ describe('runToolLoop with a journal', () => {
 
     answered = true
     await runToolLoop(new FakeChatClient(script.slice(1)), {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: seed,
@@ -350,7 +360,14 @@ describe('runToolLoop with a journal', () => {
     await expect(
       runToolLoop(
         new FakeChatClient([{ toolUses: [{ id: 's1', name: 'search', input: { q: 'x' } }] }]),
-        { model: 'm', system: 's', messages: seed, tools, journal: store.attempt() }
+        {
+          admission: ADMIT_ALL,
+          model: 'm',
+          system: 's',
+          messages: seed,
+          tools,
+          journal: store.attempt(),
+        }
       )
     ).rejects.toThrow()
     // Attempt 2: turn 1 is served, the unrecorded read runs again — and answers differently — so
@@ -362,7 +379,14 @@ describe('runToolLoop with a journal', () => {
           { toolUses: [{ id: 's2', name: 'search', input: { q: 'y' } }] },
           { error: new Error('evicted') },
         ]),
-        { model: 'm', system: 's', messages: seed, tools, journal: store.attempt() }
+        {
+          admission: ADMIT_ALL,
+          model: 'm',
+          system: 's',
+          messages: seed,
+          tools,
+          journal: store.attempt(),
+        }
       )
     ).rejects.toThrow(/evicted/)
     const turn2 = store.models.get('tool-loop')?.get(2)
@@ -375,6 +399,7 @@ describe('runToolLoop with a journal', () => {
       { toolUses: [{ id: 'z', name: 'answer', input: { answer: 'ok' } }] },
     ])
     await runToolLoop(third, {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: seed,
@@ -399,6 +424,7 @@ describe('runToolLoop with a journal', () => {
           { error: new Error('evicted') },
         ]),
         {
+          admission: ADMIT_ALL,
           model: 'm',
           system: 's',
           messages: seed,
@@ -414,6 +440,7 @@ describe('runToolLoop with a journal', () => {
       { toolUses: [{ id: 'z', name: 'answer', input: { answer: 'ok' } }] },
     ])
     await runToolLoop(second, {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: seed,
@@ -440,11 +467,19 @@ describe('runToolLoop with a journal', () => {
       { text: 'prose, no tool call' },
       { toolUses: [{ id: 'f', name: 'answer', input: { answer: 'salvaged' } }] },
     ])
-    const one = await runToolLoop(first, { ...options, journal: store.attempt() })
+    const one = await runToolLoop(first, {
+      admission: ADMIT_ALL,
+      ...options,
+      journal: store.attempt(),
+    })
     expect(one).toMatchObject({ terminalInput: { answer: 'salvaged' }, salvaged: true })
 
     const second = new FakeChatClient([])
-    const two = await runToolLoop(second, { ...options, journal: store.attempt() })
+    const two = await runToolLoop(second, {
+      admission: ADMIT_ALL,
+      ...options,
+      journal: store.attempt(),
+    })
     expect(two).toMatchObject({ terminalInput: { answer: 'salvaged' }, salvaged: true })
     expect(second.calls).toHaveLength(0)
   })
@@ -454,7 +489,14 @@ describe('runToolLoop with a journal', () => {
     const journal = store.attempt()
     const client = () =>
       new FakeChatClient([{ toolUses: [{ id: 'z', name: 'answer', input: { answer: 'ok' } }] }])
-    const options = { model: 'm', system: 's', messages: seed, tools: [answer as Tool], journal }
+    const options = {
+      admission: ADMIT_ALL,
+      model: 'm',
+      system: 's',
+      messages: seed,
+      tools: [answer as Tool],
+      journal,
+    }
     await runToolLoop(client(), options)
     await expect(runToolLoop(client(), options)).rejects.toBeInstanceOf(EffectKeyConflictError)
     await runToolLoop(client(), { ...options, key: 'second-pass' })

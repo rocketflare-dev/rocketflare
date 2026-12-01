@@ -46,9 +46,9 @@ import { choicePayloadSchema } from '@rocketflare/shared/ai/interrupts'
 import { z } from 'zod'
 import { runToolLoop, type Tool } from '../../ai/agent-loop'
 import { ingestText } from '../../ai/ingest'
+import { summariseToolResult } from '../../ai/tools'
 import type { ChatMessage } from '../../ai/types'
 import type { AgentContext, AgentDefinition } from '../definition'
-import { summariseToolResult } from '../tools'
 
 export const SUBMIT_ANSWER_TOOL = 'submit_answer'
 /** Asks a person to settle an ambiguity — a `choice` interrupt raised from inside the handler. */
@@ -361,6 +361,7 @@ export const researchTopicAgent: AgentDefinition<ResearchTopicInput, ResearchTop
       // through a turn is served what already finished instead of paying for it again, and the
       // run stays strictly replayable after it settles (the checkpoint does not survive that).
       journal: ctx.journal,
+      admission: ctx.admission,
       // Reaches the model call in flight: a cancel no longer waits for the turn to finish.
       signal: ctx.signal,
       // The loop takes no AbortSignal, so these two callbacks ARE the cancellation poll: once per

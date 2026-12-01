@@ -21,13 +21,13 @@ import { noopTracer } from '@/api/observability/tracer'
 import {
   exporterSettings,
   parseOtlpHeaders,
-  traceChatClient,
   tracerFor,
   withAgentTrace,
 } from '@/api/observability/tracing'
 import { runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
+import { traceChatClient } from '@/api/services/ai/tracing'
 import { loadConfig } from '@/config'
-import { FakeChatClient } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 import { FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { createTestEnv } from '../mocks/bindings'
 
@@ -263,6 +263,7 @@ describe('nesting', () => {
     ])
     await withAgentTrace(FIXTURE_AGENT_B, { tracer, tenantId: 't', runId: 'r' }, trace =>
       runToolLoop(traceChatClient(fake, trace, { provider: 'anthropic' }, tracer), {
+        admission: ADMIT_ALL,
         model: 'm',
         system: 's',
         messages: [{ role: 'user', content: 'go' }],
@@ -309,6 +310,7 @@ describe('nesting', () => {
     await expect(
       withAgentTrace('a', { tracer, tenantId: 't' }, trace =>
         runToolLoop(traceChatClient(fake, trace, { provider: 'anthropic' }, tracer), {
+          admission: ADMIT_ALL,
           model: 'm',
           system: 's',
           messages: [{ role: 'user', content: 'go' }],

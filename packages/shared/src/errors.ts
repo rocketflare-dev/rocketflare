@@ -87,6 +87,8 @@ export const ERROR_CODES = {
   trifectaRefused: 'trifecta_refused',
   /** Event code, not a status: a tool handed to a loop had no `egress` answer, so nothing ran. */
   toolEgressUnanswered: 'tool_egress_unanswered',
+  /** Event code, not a status: a tool loop was handed no admission, so nothing ran. */
+  toolLoopUnadmitted: 'tool_loop_unadmitted',
   /** Two keyed calls of one agent run shared a key in one attempt (`ctx.once`, a tool loop). */
   agentEffectKeyConflict: 'agent_effect_key_conflict',
   agentVersionChanged: 'agent_version_changed',

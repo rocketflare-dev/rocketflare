@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { fullAccessScope } from '@/api/services/access'
-import { pluginKnowledgeSources } from '@/api/services/agents/tools'
+import { pluginKnowledgeSources } from '@/api/services/ai/tools'
 import type { AnyServerPlugin } from '@/plugins/types'
 
 type Fixture = Pick<AnyServerPlugin, 'shared' | 'knowledgeSources'>

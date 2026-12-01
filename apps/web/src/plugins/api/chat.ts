@@ -53,9 +53,8 @@ import {
 } from '@rocketflare/shared/ai/chat'
 import { stream } from 'hono/streaming'
 import { platformOf } from '../../api/middleware/platform'
-import { traceChatClient, withAgentTrace } from '../../api/observability/tracing'
+import { withAgentTrace } from '../../api/observability/tracing'
 import { accessScopeOf } from '../../api/services/access-sql'
-import { requesterUrlsFromTexts } from '../../api/services/agents/tools/requester-urls'
 import {
   runStreamingChat,
   type StreamingToolCall,
@@ -70,6 +69,8 @@ import {
 import { workersAiStreamsTools } from '../../api/services/ai/client'
 import { AiError, describeAiError, normalizeAiError } from '../../api/services/ai/errors'
 import { resolveChat } from '../../api/services/ai/resolve'
+import { requesterUrlsFromTexts } from '../../api/services/ai/tools/requester-urls'
+import { traceChatClient } from '../../api/services/ai/tracing'
 import type { StopReason } from '../../api/services/ai/types'
 import { recordUsage } from '../../api/services/ai/usage'
 import type { RegistryPromptKey } from '../../api/services/prompts'

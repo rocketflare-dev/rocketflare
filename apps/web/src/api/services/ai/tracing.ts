@@ -1,0 +1,73 @@
+/**
+ * `traceChatClient(client, trace, meta)` wraps a `ChatClient` so every `complete`/`stream` is one
+ * `chat <model>` child of `trace` with usage: the model half of the tracing seam, beside the
+ * client it wraps. The span machinery itself (`withAgentTrace`, `tracerFor`, the recorder) is
+ * observability's (`api/observability/tracing.ts`).
+ */
+import type { TraceHandle, Tracer } from '../../observability/tracer'
+import type { ChatClient, ChatParams, ChatResult } from './types'
+
+export interface TraceClientMeta {
+  provider: string
+  /** Kept as `rocketflare.generation.name`; the span itself is `chat <model>` per semconv. */
+  name?: string
+}
+
+function generationInput(params: ChatParams) {
+  return { system: params.system, messages: params.messages, tools: params.tools?.map(t => t.name) }
+}
+
+/** Wrap a client so each call emits a `chat <model>` child of `trace`. Unchanged when tracing is off. */
+export function traceChatClient(
+  client: ChatClient,
+  trace: TraceHandle,
+  meta: TraceClientMeta,
+  tracer?: Tracer
+): ChatClient {
+  if (tracer && !tracer.enabled) return client
+  const name = meta.name ?? `${meta.provider}.messages`
+  const record = (params: ChatParams, startTime: Date, result?: ChatResult, error?: unknown) => {
+    trace.generation({
+      name,
+      model: result?.model ?? params.model,
+      provider: meta.provider,
+      input: generationInput(params),
+      output: result?.content,
+      usage: result?.usage,
+      startTime,
+      endTime: new Date(),
+      level: error ? 'ERROR' : 'DEFAULT',
+      statusMessage: error ? (error instanceof Error ? error.message : String(error)) : undefined,
+      metadata: { maxTokens: params.maxTokens, stopReason: result?.stopReason },
+    })
+  }
+  return {
+    provider: client.provider,
+    countTokens: client.countTokens?.bind(client),
+    async complete(params) {
+      const startTime = new Date()
+      try {
+        const result = await client.complete(params)
+        record(params, startTime, result)
+        return result
+      } catch (err) {
+        record(params, startTime, undefined, err)
+        throw err
+      }
+    },
+    async *stream(params) {
+      const startTime = new Date()
+      let result: ChatResult | undefined
+      try {
+        for await (const delta of client.stream(params)) {
+          if (delta.type === 'end') result = delta.result
+          yield delta
+        }
+        record(params, startTime, result)
+      } catch (err) {
+        record(params, startTime, result, err)
+        throw err
+      }
+    },
+  }
+}

@@ -19,7 +19,13 @@ import type { Database } from '../../../db/client'
 import type { Platform } from '../../../platform/types'
 import type { Tracer } from '../../observability/tracer'
 import type { Logger } from '../../utils/core/logger'
-import type { Tool, ToolApproval, ToolLoopCheckpoint, ToolLoopJournal } from '../ai/agent-loop'
+import type {
+  Tool,
+  ToolApproval,
+  ToolLoopAdmission,
+  ToolLoopCheckpoint,
+  ToolLoopJournal,
+} from '../ai/agent-loop'
 import type { ChatClient } from '../ai/types'
 import type { EventName } from '../events/registry'
 import type { AgentEventBinding, AgentEventTrigger } from '../events/types'
@@ -145,6 +151,14 @@ export interface AgentContext<Input = unknown> {
    * primitive, so a loop inside `ctx.map` has a journal of its own.
    */
   journal: ToolLoopJournal
+  /**
+   * The run's judgement of a tool loop — hand it to `runToolLoop` as `admission`, which REQUIRES
+   * it. Before the loop's first turn it computes the tools' autonomy tier and the trifecta and
+   * refuses a set above the agent's `maxAutonomy` (or the organisation's limit) or one holding
+   * organisation content beside unanswered egress; every tool the loop runs is recorded in the
+   * audit record and, under a limit, asks a person first. A loop with no journal is judged too.
+   */
+  admission: ToolLoopAdmission
   /**
    * Run `fn` at most once per `key` across every attempt of this run, replaying its recorded result
    * afterwards. **Anything with a side effect the run must not repeat goes through here** — an

@@ -13,7 +13,8 @@
 
 import type { Tracer } from '../../api/observability/tracer'
 import { noopTracer } from '../../api/observability/tracer'
-import { traceChatClient, withAgentTrace } from '../../api/observability/tracing'
+import { withAgentTrace } from '../../api/observability/tracing'
+import { traceChatClient } from '../../api/services/ai/tracing'
 
 export { traceStep } from '../../api/observability/context'
 export type {

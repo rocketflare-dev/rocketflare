@@ -17,7 +17,7 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { buildAgentTools } from '@/api/services/agents/tools'
+import { buildAgentTools } from '@/api/services/ai/tools'
 import { setTenantOverride } from '@/api/services/features'
 import { overrideKnowledgeEntityTypesForTests } from '@/api/services/knowledge/registry'
 import type { EntityTypeRegistration } from '@/api/services/knowledge/types'

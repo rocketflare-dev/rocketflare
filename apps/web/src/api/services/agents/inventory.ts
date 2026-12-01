@@ -32,12 +32,12 @@ import { serverUnits } from '../../../units/server'
 import { assertCan } from '../../utils/core/ability'
 import { TOOL_SURFACES, type Tool } from '../ai/agent-loop'
 import { egressAcceptedReason } from '../ai/egress-guard'
+import type { AgentToolContext } from '../ai/tools'
+import { buildUnitTools, installedToolUnits, stubToolContext } from '../ai/tools/egress'
+import { approvedAlways, assessToolSet, surfaceToolSet } from '../ai/tools/governance'
+import { hasApprovalGate } from '../ai/tools/surfaces'
 import { listAutonomyLimits } from './autonomy-limits'
 import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from './definition'
-import type { AgentToolContext } from './tools'
-import { buildUnitTools, installedToolUnits, stubToolContext } from './tools/egress'
-import { approvedAlways, assessToolSet, surfaceToolSet } from './tools/governance'
-import { hasApprovalGate } from './tools/surfaces'
 
 /** One tool's facts as the inventory lists them. */
 export function inventoryTool(tool: Tool): InventoryTool {

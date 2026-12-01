@@ -38,7 +38,7 @@ import { chunks, documents } from '../../../db/schema'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
-import { traceChatClient, withAgentTrace } from '../../observability/tracing'
+import { withAgentTrace } from '../../observability/tracing'
 import type { Logger } from '../../utils/core/logger'
 import { stripControlChars } from '../../utils/core/text'
 import { type AccessScope, visibleDocuments } from '../access'
@@ -54,6 +54,7 @@ import {
   resolveChat,
   resolveEmbeddings,
 } from './resolve'
+import { traceChatClient } from './tracing'
 import type { ChatClient } from './types'
 import {
   embedCounted,

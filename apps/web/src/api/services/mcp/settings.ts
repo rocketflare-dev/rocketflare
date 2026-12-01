@@ -15,8 +15,8 @@ import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { eq } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { type McpSettingsRow, mcpSettings } from '../../../db/schema'
-import { mcpToolProfile, mcpUnavailableReason } from '../agents/tools/surfaces'
 import type { Tool } from '../ai/agent-loop'
+import { mcpToolProfile, mcpUnavailableReason } from '../ai/tools/surfaces'
 
 export const DEFAULT_MCP_SETTINGS: McpSettings = {
   enabled: false,

@@ -7,7 +7,7 @@ import {
   type ToolLoopEvent,
   ToolLoopExhaustedError,
 } from '@/api/services/ai/agent-loop'
-import { FakeChatClient } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -69,6 +69,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const runPromise = runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -121,6 +122,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const res = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -168,6 +170,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const runPromise = runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -231,6 +234,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
 
     // No policy provided
     const res = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -274,6 +278,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const res = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -319,6 +324,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const runPromise = runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -387,6 +393,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const res = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -445,6 +452,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const runPromise = runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -493,6 +501,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const runPromise = runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -549,6 +558,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const err = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -591,6 +601,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const res = await runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -658,6 +669,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const runPromise = runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -733,6 +745,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const runPromise = runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],
@@ -795,6 +808,7 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     ])
 
     const runPromise = runToolLoop(client, {
+      admission: ADMIT_ALL,
       model: 'test-model',
       system: 'test',
       messages: [{ role: 'user', content: 'run' }],

@@ -11,6 +11,7 @@ import {
 } from '@rocketflare/shared/ai/agui'
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import type { AiProvider } from '@rocketflare/shared/ai/config'
+import { ToolLoopAdmission } from '@/api/services/ai/agent-loop'
 import type {
   ChatClient,
   ChatDelta,
@@ -19,6 +20,12 @@ import type {
   ContentBlock,
   StopReason,
 } from '@/api/services/ai/types'
+
+/**
+ * For a test of the tool loop ITSELF, run outside an agent: an admission that judges nothing and
+ * wraps nothing. An agent's loop under test passes `ctx.admission`, which judges.
+ */
+export const ADMIT_ALL = new ToolLoopAdmission({ admit: () => {} })
 
 export interface FakeTurn {
   text?: string

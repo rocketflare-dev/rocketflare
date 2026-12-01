@@ -114,7 +114,7 @@ export const UNRECORDED_TOOL_CALL =
 
 /**
  * The tools this module already wrapped. A run's `ctx.tools` are wrapped when the run is built,
- * and the tool loop wraps its whole list again through `ctx.journal.auditTools` (to reach the
+ * and the tool loop wraps its whole list again through `ctx.admission` (to reach the
  * agent's own tools): a tool in here is passed through, so no call is recorded twice.
  */
 const AUDITED = new WeakSet<Tool>()

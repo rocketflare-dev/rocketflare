@@ -83,6 +83,7 @@ import {
   InterruptRequested,
   type RecordedModelTurn,
   type Tool,
+  ToolLoopAdmission,
   type ToolLoopJournal,
   type TurnHashes,
 } from '../ai/agent-loop'
@@ -93,6 +94,8 @@ import {
   resolveDecisions,
   resolveEmbeddings,
 } from '../ai/resolve'
+import { toolsFor } from '../ai/tools'
+import { requesterUrlsForRun } from '../ai/tools/requester-urls'
 import { addUsage, type ChatClient, ZERO_USAGE } from '../ai/types'
 import { runRequester } from '../member-ability'
 import { type RegistryPromptKey, resolvePrompt } from '../prompts'
@@ -110,8 +113,6 @@ import { attemptKeys, effectKey } from './keys'
 import { loopEventSink } from './recording'
 import { AgentCancelledError, errorMessage } from './runs'
 import type { RuntimeEnv } from './runtime'
-import { toolsFor } from './tools'
-import { requesterUrlsForRun } from './tools/requester-urls'
 import { groupRunTurns, type LoopRows } from './turns'
 
 /** `strict`: the record or nothing. `live`: what the record cannot answer is asked for real. */
@@ -485,6 +486,9 @@ async function replayInside(
       // As the run had them, so a source rule gates the same calls it gated then.
       requesterUrls: requesterUrlsForRun(run, run.input),
     },
+    // Judged when it ran; a replay is read-only and runs no tool for real in `strict`, so it
+    // judges nothing again and records nothing in the audit record, as before.
+    admission: REPLAY_ADMISSION,
     once: async (label, fn, onceOptions) => {
       // The runtime's own key and its own guard: a key reused in one attempt fails here too.
       const key = onceKeys.claim(await effectKey(label, onceOptions?.inputs))
@@ -622,6 +626,9 @@ export function orderDriftOf(
  * events so the replay's timeline is whole. `pending()` names the turn being asked for, so a
  * strict miss says which turn the record could not answer.
  */
+/** A replay's admission: no check and no audit wrapping, as a replay's journal had before. */
+const REPLAY_ADMISSION = new ToolLoopAdmission({ admit: () => {} })
+
 function replayJournal(
   loops: ReadonlyMap<string, LoopRows>,
   mode: ReplayMode,

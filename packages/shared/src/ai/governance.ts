@@ -6,7 +6,7 @@
  *
  * Nothing here is declared by hand except `maxAutonomy`: the tier and the trifecta result are
  * COMPUTED from each tool's own facts (`sideEffects`, `egress`, `readsContent`, `requiresApproval`)
- * on the server (`apps/web/src/api/services/agents/tools/governance.ts`).
+ * on the server (`apps/web/src/api/services/ai/tools/governance.ts`).
  */
 import { z } from 'zod'
 

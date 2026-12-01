@@ -25,12 +25,11 @@ import type { AgentBudget } from '@rocketflare/shared/ai/agents'
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import type { AiProvider } from '@rocketflare/shared/ai/config'
 import { MICROCENTS_PER_USD, priceFor } from '@rocketflare/shared/ai/pricing'
-import type { BudgetScope } from '@rocketflare/shared/budgets'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
-import { ApiError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
+import { BudgetExceededError, microcentsOf, moneyOf, spendCapMessage } from '../ai/budgets'
 import type { ChatClient } from '../ai/types'
 import {
   agentSpendToday,
@@ -81,62 +80,11 @@ export class AgentBudgetExceededError extends Error {
   }
 }
 
-/**
- * 429 `ai_budget_exceeded`: a daily spend cap has been reached. `details` names it —
- * `{ scope, key, limit, spent }` in USD — plus the older `usedUsd` / `maxUsd`.
- */
-export class BudgetExceededError extends ApiError {
-  constructor(
-    readonly scope: BudgetScope,
-    readonly key: string,
-    usedMicrocents: number,
-    maxMicrocents: number
-  ) {
-    super(
-      429,
-      spendCapMessage(scope, key, usedMicrocents, maxMicrocents),
-      ERROR_CODES.aiBudgetExceeded,
-      {
-        scope,
-        key,
-        limit: usdOf(maxMicrocents),
-        spent: usdOf(usedMicrocents),
-        usedUsd: usdOf(usedMicrocents),
-        maxUsd: usdOf(maxMicrocents),
-      }
-    )
-    this.name = 'BudgetExceededError'
-  }
-}
-
 /** 429 `ai_budget_exceeded`: the tenant's agent spend today has reached its cap. */
 export class TenantBudgetExceededError extends BudgetExceededError {
   constructor(usedMicrocents: number, maxMicrocents: number, tenantId = '') {
     super('tenant', tenantId, usedMicrocents, maxMicrocents)
     this.name = 'TenantBudgetExceededError'
-  }
-}
-
-const usdOf = (microcents: number) => microcents / MICROCENTS_PER_USD
-export const microcentsOf = (usd: number | undefined) =>
-  usd === undefined ? undefined : Math.round(usd * MICROCENTS_PER_USD)
-
-const moneyOf = (used: number, max: number) =>
-  `$${usdOf(used).toFixed(4)} of $${usdOf(max).toFixed(4)}`
-
-function spendCapMessage(scope: BudgetScope, key: string, used: number, max: number): string {
-  const money = moneyOf(used, max)
-  switch (scope) {
-    case 'agent':
-      return `The agent ${key} has reached its daily spend cap (${money})`
-    case 'domain':
-      return `The ${key} domain has reached its daily spend cap (${money})`
-    case 'chat':
-      return `This organisation's chat spend today has reached its cap (${money})`
-    case 'chat_user':
-      return `Your chat spend today has reached its cap (${money})`
-    default:
-      return `This organisation's agent spend today has reached its cap (${money})`
   }
 }
 

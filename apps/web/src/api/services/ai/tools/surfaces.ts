@@ -9,7 +9,7 @@ import {
   TOOL_SURFACES,
   type Tool,
   type ToolSurface,
-} from '../../ai/agent-loop'
+} from '../agent-loop'
 
 /** The surfaces a tool declares, or all of them. */
 export function toolSurfaces(tool: Pick<Tool, 'surfaces'>): readonly ToolSurface[] {

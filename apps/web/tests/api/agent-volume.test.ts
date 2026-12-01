@@ -761,6 +761,7 @@ describe('policy and per-turn usage', () => {
       async ctx => {
         const loop = await runToolLoop(ctx.chat.client, {
           model: ctx.chat.model,
+          admission: ctx.admission,
           system: 'sys',
           messages: [{ role: 'user', content: 'go' }],
           tools: [lookup as Tool, submit as Tool],
@@ -826,6 +827,7 @@ describe('policy and per-turn usage', () => {
     installAgent(async ctx => {
       await runToolLoop(ctx.chat.client, {
         model: ctx.chat.model,
+        admission: ctx.admission,
         system: 'sys',
         messages: [{ role: 'user', content: 'go' }],
         tools: [lookup as Tool, submit as Tool],

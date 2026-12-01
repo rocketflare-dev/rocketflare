@@ -90,6 +90,7 @@ function loopAgent(tools: Tool[], meta: Partial<AnyAgentDefinition['meta']> = {}
         messages: [{ role: 'user', content: 'go' }],
         tools: [...tools, submit],
         journal: ctx.journal,
+        admission: ctx.admission,
       })
       return loop.terminalInput
     },

@@ -1,6 +1,6 @@
 ---
 paths:
-  - apps/web/src/api/services/agents/tools/**
+  - apps/web/src/api/services/ai/tools/**
   - apps/web/src/plugins/**/tools/**
   - apps/web/src/plugins/**/index.ts
   - apps/web/src/api/services/mcp/**
@@ -11,7 +11,7 @@ paths:
 One `Tool` serves three surfaces: chat, agent runs and the MCP server. An MCP client is a model
 outside the app, acting as one person, so write every tool for it. In a plugin, `ServerPlugin.tools`
 (`apps/web/src/plugins/CLAUDE.md`, `tools(ctx)`). In the app, append it in `buildAgentTools`
-(`apps/web/src/api/services/agents/tools/index.ts`). How the server lists and runs it:
+(`apps/web/src/api/services/ai/tools/index.ts`). How the server lists and runs it:
 `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `/rf-mcp`.
 
 ## Checklist
@@ -49,7 +49,7 @@ outside the app, acting as one person, so write every tool for it. In a plugin, 
   tool (no handler) answers `false`. A copy that jumped releases answers its own tools
   through `pnpm kit:upgrade --decide tool-egress` (`--plugin <id>` for a plugin of its own repository).
 - **The trifecta: a `readsContent` tool and an egress tool nothing answers, in one set — REFUSED.**
-  Chat's set, an agent loop's and each unit's own are judged (`services/agents/tools/governance.ts`):
+  Chat's set, an agent loop's and each unit's own are judged (`services/ai/tools/governance.ts`):
   the model reads a planted instruction in a document and sends the document out. A tool that
   fetches a page both reads and egresses. `pnpm gate` and `pnpm plugin check` fail it
   (`<unit>:trifecta`, judged from the `defineTool` calls too when a builder cannot be called with
@@ -74,8 +74,9 @@ outside the app, acting as one person, so write every tool for it. In a plugin, 
 - **The autonomy tier is computed, never declared**: all read-only → `suggest`; every write
   (`sideEffects`) or egress tool approved → `approve`; else `act`. An agent may assert
   `meta.maxAutonomy: 'suggest' | 'approve'`; a loop whose real tools compute above it is refused
-  before its first turn (`agent_autonomy_exceeded`). It is judged only in a loop handed
-  `ctx.journal` (`ctx.toolLoop` in a plugin does that), so never build an agent's loop without it.
+  before its first turn (`agent_autonomy_exceeded`). Every loop is judged: `runToolLoop` requires
+  `admission: ctx.admission` (`ctx.toolLoop` in a plugin passes it), and one without it does not
+  compile and is refused at run time (`tool_loop_unadmitted`). Pass `journal: ctx.journal` too.
 - **An organisation's autonomy limit reaches chat and MCP** for the tools of the limited unit:
   under `approve` or `suggest`, a tool with a handler that writes (`sideEffects`) or may egress is
   refused there (chat: an `autonomy_limited` result; MCP: a 403 `autonomy_limited` tool error),
@@ -89,7 +90,7 @@ outside the app, acting as one person, so write every tool for it. In a plugin, 
   your `defineTool({ … })` calls statically, so write `egress:` in the call itself.
 - **Tools that never reach MCP.** A terminal tool (no handler) and an approval-gated one
   (`requiresApproval[When]`) are never offered there (`offeredOn` in
-  `apps/web/src/api/services/agents/tools/surfaces.ts`). Do not work around this. A write that
+  `apps/web/src/api/services/ai/tools/surfaces.ts`). Do not work around this. A write that
   needs a person's yes stays off MCP.
 - **`surfaces`** keeps a tool off a surface (absent = all three). Use `['mcp', 'agents']` for a
   tool that chat should not pay prompt tokens for.

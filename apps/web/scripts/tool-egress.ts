@@ -1,7 +1,7 @@
 /**
  * `pnpm web tool:egress` — call every unit's `tools(ctx)` with the stub context and print, as ONE
  * JSON document on stdout, each tool's `egress` / `readsContent`, every unit that could not be
- * read (`src/api/services/agents/tools/egress.ts`) and the governance findings — the trifecta and
+ * read (`src/api/services/ai/tools/egress.ts`) and the governance findings — the trifecta and
  * each agent's `maxAutonomy` (`src/api/services/agents/inventory.ts`). `pnpm plugin check` runs
  * this, fails each tool without `egress` and warns on each governance finding.
  *
@@ -13,9 +13,7 @@ for (const level of ['log', 'info', 'warn', 'debug'] as const) {
 }
 
 try {
-  const { installedToolUnits, readToolEgress } = await import(
-    '../src/api/services/agents/tools/egress'
-  )
+  const { installedToolUnits, readToolEgress } = await import('../src/api/services/ai/tools/egress')
   const { buildInventory, governanceFindings } = await import(
     '../src/api/services/agents/inventory'
   )

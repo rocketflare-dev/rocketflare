@@ -412,6 +412,7 @@ describe('T3: an interrupt raised inside a tool handler parks the run', () => {
       const { runToolLoop } = await import('@/api/services/ai/agent-loop')
       await runToolLoop(ctx.chat.client, {
         model: ctx.chat.model,
+        admission: ctx.admission,
         system: 'pick one',
         messages: [{ role: 'user', content: 'go' }],
         tools: [asking],
