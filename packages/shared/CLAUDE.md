@@ -62,8 +62,10 @@ keys and the `access.changed` realtime roots. They are built in two halves.
   the five composers DESTRUCTURE from it, so a composer's runtime name is the object's member.
   `@rocketflare/shared/contracts` is its public path, app-side, not in the `index.ts` barrel. The
   server hands it to kit code as `kit.contracts` (a request's `contractsOf(c)`, a job, task or
-  agent context's `ctx.contracts`); kit code never imports a composer for a VALUE, and a type it
-  names comes from `kit/<module>`, which is the same type.
+  agent context's `ctx.contracts`), and to the kit's UI through its assembly
+  (`createKitUi({ contracts })` in `apps/web/src/ui/kit.ts`, read with `useContracts()`); kit code
+  never imports a composer for a VALUE, and a type it names comes from `kit/<module>`, which is
+  the same type.
 - **The registry's second key, `bindings`, is filled from the web app**, never from this package
   (which names no platform type): `apps/web/src/env.ts` declares
   `declare module '@rocketflare/shared/kit/registry' { interface KitRegistry { bindings: AppBindings } }`.

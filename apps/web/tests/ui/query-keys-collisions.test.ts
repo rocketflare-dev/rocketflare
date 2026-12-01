@@ -6,6 +6,7 @@
  * now — kit and app, kit and unit, app and unit, unit and unit — naming both sources, when the
  * assembly is built (the app's start). A distinct root from each source merges, in source order.
  */
+import { testKitUi } from '@testkit/integration'
 import { describe, expect, it } from 'vitest'
 import { KIT_NAV, SETTINGS_GUARD } from '@/ui/lib/kit-nav'
 import { createKitUi, type KitUiUnit } from '@/ui/lib/kit-ui'
@@ -25,6 +26,7 @@ function assemble(units: readonly KitUiUnit[], app?: QueryFamilies) {
     nav: [{ items: [KIT_NAV.home] }],
     quickLinks: [],
     settings: { guard: SETTINGS_GUARD, tabs: [] },
+    contracts: testKitUi().contracts,
     // A kit root here is a compile error (`AppQueryKeys`); the runtime check is what is under test.
     ...(app ? { queryKeys: app as never } : {}),
   })

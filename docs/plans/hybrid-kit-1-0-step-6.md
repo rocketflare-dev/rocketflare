@@ -1389,3 +1389,13 @@ database was dropped. Not run there: the whole web suite with them installed.
   kit-agents take their views; the 5 casts in `agents/replay.ts` and `mcp/authorization.ts` and
   the egress proxy. Not verified: a `wrangler dev` run of the branch (a type-only change; the
   bundle comparison stands in for it).
+
+### S5. UI contracts: done as step 7 U7 (`kit/s7-u7-ui-contracts`)
+
+Folded into step 7 as §8 said; the as-built note is `hybrid-kit-1-0-step-7.md` §11, U7. The
+carrier is the UI assembly (`createKitUi({ contracts })`, `useContracts()`), not a separate
+`ContractsProvider`. The census was 20 kit-ui files, not 17 or 14: a fourth runtime reader,
+`RunsTable.tsx` (`AGENT_KEYS`), and the type import of `DeclaredBy` in `query-keys.ts` from the
+plugins barrel, which §1's table did not count. After it no kit file imports a composer
+(`tests/kit-only/kit-boundaries.test.ts` now holds kit-ui to it too), so S6 can reclassify the
+composers without adding a line.

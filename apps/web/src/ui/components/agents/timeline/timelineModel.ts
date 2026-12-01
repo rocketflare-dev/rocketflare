@@ -22,18 +22,6 @@
  * - **A closed step that opens again is a new row.** A resumed run re-enters `run()` from the top
  *   and repeats its early stages; merging them into the first would stretch a stage across the park.
  */
-import {
-  type AgentRunEventType,
-  type AgentRunStatus,
-  type AgentStepEventData,
-  agentErrorEventDataSchema,
-  agentStatusEventDataSchema,
-  agentStepEventDataSchema,
-  agentTextEventDataSchema,
-  agentToolEndEventDataSchema,
-  agentToolStartEventDataSchema,
-  isRunActive,
-} from '@rocketflare/shared/ai/agents'
 import type { AgentArtifact } from '@rocketflare/shared/ai/artifacts'
 import { agentArtifactEventDataSchema } from '@rocketflare/shared/ai/artifacts'
 import {
@@ -46,6 +34,18 @@ import {
   agentInterruptResolvedEventDataSchema,
   steeringNoteDataSchema,
 } from '@rocketflare/shared/ai/interrupts'
+import {
+  type AgentRunEventType,
+  type AgentRunStatus,
+  type AgentStepEventData,
+  agentErrorEventDataSchema,
+  agentStatusEventDataSchema,
+  agentStepEventDataSchema,
+  agentTextEventDataSchema,
+  agentToolEndEventDataSchema,
+  agentToolStartEventDataSchema,
+  isRunActive,
+} from '@rocketflare/shared/kit/agents'
 
 /**
  * What the timeline needs from one durable row. `AgentRunEvent` satisfies it structurally; the

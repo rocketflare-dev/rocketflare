@@ -5,6 +5,7 @@
  * a family nobody declares is a compile error rather than `unknown`; and the app's own families
  * are typed, a kit root among them refused. A unit's own test pins its family in the app's merge.
  */
+import { testKitUi } from '@testkit/integration'
 import { describe, expectTypeOf, it } from 'vitest'
 import { defineDomainUi } from '@/plugins/api/ui-wiring'
 import { kitUi } from '@/ui/kit'
@@ -18,6 +19,7 @@ const assembly = {
   nav: [{ items: [KIT_NAV.home] }],
   quickLinks: [],
   settings: { guard: SETTINGS_GUARD, tabs: [] },
+  contracts: testKitUi().contracts,
 }
 
 const orderKeys = { all: ['orders:order'] as const, detail: (id: string) => ['orders:order', id] }
