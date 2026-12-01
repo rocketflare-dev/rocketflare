@@ -17,7 +17,7 @@ File storage now goes through the platform's `storage` and `bucket()`, so only `
 - Upload targets: the core `ConfirmedUpload` carries `binding` instead of the raw `bucket`. A plugin target's `confirm` still gets `bucket` (its `R2Bucket`), and `PluginUploadTarget.bucket.name` takes `PluginBindings` (the same type in the app).
 - Plugin contexts: `ctx.storage()` answers the request's or event's `platform.storage`, else a store built from the context's bindings (`storageOf(ctx)` in `plugins/api/storage.ts`); `filesStorage` now takes a store, not an env. Nothing a plugin imports was removed or renamed.
 - The nightly `prunePendingUploads` still looks buckets up on `env`: a cron task is handed no platform yet.
-- Tests: `@testkit/unit` adds `MemoryStorage`; `tests/mocks/bindings.ts` adds `testStorage(env)`.
+- Tests: `@testkit/unit` adds `MemoryStorage`; `tests/helpers/platform.ts` adds `testStorage(env)` (call it in a hook or a test: it reads the app's config).
 
 ## How to apply
 

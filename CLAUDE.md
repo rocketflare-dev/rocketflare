@@ -107,7 +107,8 @@ apps/web/          @rocketflare/web — wrangler*.toml, worker-configuration.d.t
 │  src/worker.ts   export default { fetch, queue, scheduled }; class NotificationsHub extends createNotificationsHub(), AgentRunWorkflow
 │  src/kit.ts     the app's assembly: kit.config(env), kit.platform(env, config) → the per-invocation Platform
 │  src/platform/   types.ts (the neutral Platform: realtime, jobs, storage, runs…) · cloudflare/ (cloudflarePlatform, the hub DO)
-│  src/config.ts   loadConfig(env): zod over Cloudflare.Env; routes read c.get('config')
+│  src/config.ts   the app's config: kit-config/ + services/{ai,agents,mcp}/config.ts slices,
+│                  its own appConfig, units' vars → loadConfig(env) (kit.config); c.get('config')
 │  src/env.ts      AppBindings (Cloudflare.Env + HYPERDRIVE?), registered as the kit's RegisteredBindings
 │  src/permissions/  CASL owner/admin/member/support + isGlobalAdmin   src/db/  client, tenant-scope, schema/
 │  src/api/        index.ts (Hono app, middleware order, ASSETS catch-all) · queue.ts · scheduled.ts ·
@@ -153,7 +154,8 @@ mints a tenant API key `cli:<host>` → `?key=&tenant_id=&tenant_name=`; stored 
 
 ## Config model
 
-`[vars]` in both tomls, read via `loadConfig(env)`: `APP_ENV` (`development|staging|production`) ·
+`[vars]` in both tomls, read via `loadConfig(env)` — each kit package's slice (`kit-config/core.ts`,
+`services/{ai,agents,mcp}/config.ts`) composed in `src/config.ts`, where an app's own typed vars go (`appConfig`): `APP_ENV` (`development|staging|production`) ·
 `APP_NAME` / `APP_TAGLINE` / `LOGIN_PANEL_ART` (`rocket|type|none`) / `APP_LOGO_URL` / `APP_FAVICON_URL`
 (branding, served by `GET /api/health`; unset = the bundled fallback, CONCEPTS §7) ·
 `TENANCY_MODE` (`multi|single` — same schema; single auto-joins the one tenant) ·
