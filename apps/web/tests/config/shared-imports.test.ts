@@ -68,6 +68,12 @@ const COMPOSERS = ['ai/agents.ts', 'jobs.ts', 'permissions.ts', 'features.ts', '
  */
 const COMPOSED_REEXPORTS = ['index.ts', 'ai/index.ts', 'ai/agent-timeline.ts']
 
+/**
+ * The app's contracts object (`contracts.ts`), which every composer destructures: built from the
+ * unit lists, so it is app-owned and held to the composers' two rules.
+ */
+const APP_CONTRACTS = ['contracts.ts']
+
 function sharedSources(root: string = SHARED_ROOT): string[] {
   // `--others --exclude-standard` too, so a file is scanned the moment it is written rather
   // than only once it is staged.
@@ -236,7 +242,7 @@ function relativeImports(file: string, text: string): RelativeImport[] {
 function composerOf(target: string): string | null {
   const bare = (c: string) => `src/${c.replace(/\.ts$/, '')}`
   return (
-    [...COMPOSERS, ...COMPOSED_REEXPORTS].find(
+    [...COMPOSERS, ...COMPOSED_REEXPORTS, ...APP_CONTRACTS].find(
       c =>
         target === `src/${c}` ||
         target === bare(c) ||
@@ -271,6 +277,8 @@ describe('packages/shared/src/plugins never imports a composer at runtime', () =
     expect(composerOf('src/ai')).toBe('ai/index.ts')
     expect(composerOf('src')).toBe('index.ts')
     expect(composerOf('src/plugins')).toBeNull()
+    expect(composerOf('src/contracts')).toBe('contracts.ts')
+    expect(composerOf('src/kit/contracts')).toBeNull()
   })
 
   it('names five composers that all exist', () => {
@@ -362,7 +370,8 @@ function isAppOwned(file: string): boolean {
     )
   )
     return true
-  if ([...COMPOSERS, ...COMPOSED_REEXPORTS].some(c => file === `src/${c}`)) return true
+  if ([...COMPOSERS, ...COMPOSED_REEXPORTS, ...APP_CONTRACTS].some(c => file === `src/${c}`))
+    return true
   if (/^src\/plugins\/[^/]+\//.test(file)) return true
   const top = /^src\/([^/]+)\//.exec(file)?.[1]
   return top !== undefined && !KIT_DIRS.has(top)
@@ -574,6 +583,7 @@ describe('src/kit — the generic contracts never reach the app', () => {
     const kit = [...sources.keys()].filter(f => f.startsWith('src/kit/'))
     expect(kit).toContain('src/kit/registry.ts')
     expect(kit).toContain('src/kit/jobs.ts')
+    expect(kit).toContain('src/kit/contracts.ts')
     // `jobs.ts` reaches a leaf sibling: the walk really leaves the folder.
     expect(closureOf(sources, ['src/kit/jobs.ts'])).toContain('src/activity.ts')
   })
@@ -587,7 +597,13 @@ describe('src/kit — the generic contracts never reach the app', () => {
   })
 
   it('classifies the app-owned files', () => {
-    for (const f of ['src/units.ts', 'src/app.ts', 'src/plugins/index.ts', 'src/jobs.ts'])
+    for (const f of [
+      'src/units.ts',
+      'src/app.ts',
+      'src/plugins/index.ts',
+      'src/jobs.ts',
+      'src/contracts.ts',
+    ])
       expect(isAppOwned(f), f).toBe(true)
     expect(isAppOwned('src/plugins/orders/index.ts')).toBe(true)
     expect(isAppOwned('src/expenses/index.ts')).toBe(true)
@@ -658,7 +674,7 @@ describe('packages/shared — everything but the app side could move into src/ki
     ).toEqual([])
   })
 
-  it('leaves exactly the unit lists, the composers and their re-exports app-side', () => {
+  it('leaves exactly the unit lists, the contracts object, the composers and their re-exports app-side', () => {
     const appSide = [...realSources().keys()].filter(isAppOwned).filter(f => !isUnitContract(f))
     expect(appSide.sort()).toEqual(
       [
@@ -667,6 +683,7 @@ describe('packages/shared — everything but the app side could move into src/ki
         'src/plugins/index.ts',
         ...COMPOSERS.map(c => `src/${c}`),
         ...COMPOSED_REEXPORTS.map(c => `src/${c}`),
+        ...APP_CONTRACTS.map(c => `src/${c}`),
       ].sort()
     )
   })

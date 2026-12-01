@@ -6,12 +6,13 @@
  * cannot loop).
  *
  * The payload schemas, the kit's variants and the builder are generic (`./kit/jobs.ts`); this
- * module calls `buildJobSchemas` with the app's unit tuple, so `jobInputSchema`,
+ * module publishes `contracts.jobs`, which `buildJobSchemas` built from the app's unit tuple
+ * (`./units.ts`), so `jobInputSchema`,
  * `jobEnvelopeSchema`, `JobType` and `JOB_TYPES` are all DERIVED from one list (core + every
  * plugin's and domain's variants) rather than four hand-kept ones that can disagree.
  */
-import { buildJobSchemas, type JobEnvelopeFrom, type JobInputFrom } from './kit/jobs'
-import { CONTRACT_UNITS } from './units'
+import type { JobEnvelopeFrom, JobInputFrom } from './kit/jobs'
+import { type CONTRACT_UNITS, contracts } from './units'
 
 export {
   type ActivityRecordPayload,
@@ -44,8 +45,7 @@ export {
  * body (the same discriminant plus `id`, `enqueuedAt`, `attempt?`), `JOB_TYPES` every type in
  * declaration order.
  */
-export const { JOB_VARIANTS, jobInputSchema, jobEnvelopeSchema, JOB_TYPES } =
-  buildJobSchemas(CONTRACT_UNITS)
+export const { JOB_VARIANTS, jobInputSchema, jobEnvelopeSchema, JOB_TYPES } = contracts.jobs
 
 export type JobInput = JobInputFrom<typeof CONTRACT_UNITS>
 export type JobEnvelope = JobEnvelopeFrom<typeof CONTRACT_UNITS>

@@ -1,0 +1,28 @@
+/**
+ * The contracts object with NOTHING registered (`tsconfig.kit.json`): built over the empty tuple it
+ * is exactly `KitContracts`, and a package function typed by a slice compiles alone.
+ */
+import type { AgentKey } from '../../src/kit/agents'
+import {
+  buildKitContracts,
+  type KitContracts,
+  type KitContractsSlice,
+} from '../../src/kit/contracts'
+import type { CoreJobType } from '../../src/kit/jobs'
+import type { Assert, Equal } from '../equal'
+
+const empty = buildKitContracts([] as const)
+
+/** A package function as kit code writes one: it takes a slice, never the app's object. */
+export function agentKeysOf(contracts: KitContractsSlice<'agents'>): readonly AgentKey[] {
+  return contracts.agents.AGENT_KEYS
+}
+
+export type ContractsChecks = [
+  Assert<Equal<typeof empty, KitContracts>>,
+  Assert<Equal<KitContracts['units'], readonly []>>,
+  Assert<Equal<(typeof empty.jobs.JOB_TYPES)[number], CoreJobType>>,
+  Assert<Equal<(typeof empty.agents.AGENT_KEYS)[number], never>>,
+]
+
+export const keys = agentKeysOf(empty)
