@@ -4,8 +4,9 @@
  * owner is on leave, both from the SAME `ctx.tools`: the registry builds one tool list from every
  * unit, bound to the run's requester. Neither domain imports the other's tool.
  *
- * It scores with plain rules and calls no model, so it runs anywhere — swap the scoring for
- * `ctx.toolLoop(...)` or `ctx.decide(...)` and the tools stay exactly where they are.
+ * It scores with plain rules and calls no model, so it runs anywhere, with no AI provider at all —
+ * swap the scoring for `ctx.toolLoop(...)` or `ctx.decide(...)` and the tools stay exactly where
+ * they are (and the run then needs a provider).
  *
  * Start it with the lead as its SUBJECT (`{ type: EXAMPLE_SALES_LEADS_ENTITY, id: leadId }`) and
  * the kit nudges the lead's screens on each state change of the run, to the people who may see
