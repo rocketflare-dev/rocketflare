@@ -1161,3 +1161,113 @@ which imports `contracts` from `@rocketflare/shared/contracts` and passes it to 
   pass with all of them installed. Every plugin's own config, api and ui tests pass (connectors
   has no config tests, inbox no ui tests). Not run there: the whole web suite with them
   installed.
+
+### S7. The config builder (`kit/s6-7-config-builder`)
+
+Built as §4 says: `kit-config/{build,core,registry,vars}.ts`, the `aiConfig` (13 keys),
+`agentsConfig` (7) and `mcpConfig` (6) slices in `services/{ai,agents,mcp}/config.ts`, kit-core's
+60 keys and its four refinements in `coreConfig({ APP_NAME, EMAIL_FROM })`, and `src/config.ts`
+(now shell) as the composition `buildConfig({ slices: [core, ai, agents, mcp, appConfig], units:
+sharedUnits })`, re-exporting every name it exported before, so the tests and scripts keep
+`@/config`. Measured before: 239 files imported `config.ts` (kit packages 103: kit-core 45, kit-ai
+20, kit-agents 16, kit-mcp 7, kit-testkit 6, platform-cloudflare 3, kit-sdk 3, kit-evals 2,
+kit-tools 1; shell 3; tests 132). After (and after merging `kit/1.0-phase-a`): 145, none of them a
+kit package file (shell 4: `env.ts`, `kit.ts`, `plugins/api/index.ts`, `units/sso.ts`; tests 141).
+Where it differed:
+
+- **`ConfigRegistry` is filled in `src/env.ts`, not `config.ts`.** Every program loads `env.ts`
+  (the Worker, the scripts, the test kit, the evals), so a kit file typed against `AppConfig`
+  sees the app's type whatever it imports first; declared in `config.ts` it held only where
+  `config.ts` was in the program.
+- **`requestLogger` takes the loader** (`requestLogger(kit.config)`), as `configMiddleware` does:
+  it runs before the config middleware (a config failure must be logged with a request id), so
+  `c.get('config')` is not there yet. `ConfigLoader = (env: unknown) => AppConfig` is new in
+  `platform/host.ts`.
+- **Two loader threads the design did not list.** `stubToolContext(units, contracts, loadConfig)`
+  (the tool gate's stub context built its config from the app's) and so `buildInventory` takes
+  `ctx` or `loadConfig` (a union type: one of the two). `ToolEgressApp.config` and
+  `ReplayApp.config` are new; their entries pass `kit.config`. `kit.config` is `loadConfig` itself
+  (pinned in `config-builder.test.ts`).
+- **The test kit reads the loader through the lazy test app** (`testApp().kit.config(env)`), and
+  `testStorage` moved from `tests/mocks/bindings.ts` to `tests/helpers/platform.ts` with it: a file
+  calling it while it loads now fails ("read before it loaded"), so two api tests build storage in
+  `beforeAll`. The eval kit's `evalConfig` does the same.
+- **Kit files re-pointed: 104** (the design said 107; three had gone by the time S7 started, one
+  was added by the `testStorage` move). `AppConfig` from `kit-config/registry`, the helpers from
+  `kit-config/core`, `ConfigError` from `kit-config/build`. No file under `apps/web/src/ui/**` was
+  touched.
+- **Helpers are typed `CoreConfig`** (they read only core keys), so a narrower config fits them
+  already; they return what they did.
+- **Two slices declaring one key is an error** (`ConfigSliceCollisionError`, at load). A unit's
+  key replacing a slice key is kept, as the single schema allowed it (pinned).
+- **Order.** An env invalid in several slices' keys lists its issues slice by slice, and the
+  parsed object's keys come core first, then ai, agents, mcp, the units'. Same issues, same
+  messages, same values; the golden compares cross-slice issue order sorted and says why.
+- **`APP_SLUG` is not added**: it is S8's (§5), which adds it to `coreConfig`'s defaults.
+- **An empty slice** (`appConfig = configSlice({})`) infers as `object`, not zod's
+  `{ [k: string]: never }`, which would have put an index signature on `AppConfig`.
+
+**The golden** (`tests/kit-only/config-golden.test.ts`, its fixture recorded on the base with
+`RECORD_CONFIG_GOLDEN=1` before any change and unchanged after): the 90 keys of the schema (86
+core plus the fixture units'), each key valid, blank, invalid (exact path and message) and alone;
+the tomls' `[vars]` (both, with and without `DATABASE_URL`), `.env.test`, an empty env, a
+non-object, APP_ENV variants, the four refinements, the derived helpers, unknown vars (stripped),
+a fixture plugin's and a fixture domain's `config` (required, defaulted, refined), several invalid
+keys at once, and the memo. It also fails if a key named in CLAUDE.md's "Config model" is not
+covered. **Type pins**: `tests/kit-only/config-type.test.ts` holds `AppConfig` equal, member for
+member (86, no index signature), to the type the compiler printed on the base;
+`tests/kit-only/config-slices.test.ts` holds each slice's exact key union, by type and at run
+time, and the slices disjoint; `tests/config/config-builder.test.ts` holds the builder over
+fixture slices, `AppConfig` = the registered type = `ComposedConfig` = the slices intersected, and
+that `AiConfig`, `AgentsConfig` and `McpConfig` refuse a lower config. A kit-only test in
+`kit-boundaries.test.ts` fails a kit package file importing the shell `config.ts`.
+
+**Mutations**, each reverted (typecheck; the golden, slices and boundary kit-only tests; the
+builder and env-schema config tests):
+
+| Mutation | tsc | Caught by |
+|---|---|---|
+| M1 the ai slice dropped from the composition | 65 errors | golden, builder |
+| M2 a slice default changed (`AGENT_MAX_TURNS` 30 → 31) | clean | golden, builder |
+| M3 the app default changed (`APP_NAME`) | clean | golden, env-schema |
+| M4 the builder skips refinements | clean | golden, builder, env-schema |
+| M5 one core refinement skipped (`neon` needs `DATABASE_URL`) | clean | golden |
+| M6 the units' config not merged | clean | golden, builder |
+| M7 the units merged before the slices | clean | golden, builder |
+| M8 the slices in reverse order | clean | builder (refinement order); the golden passes, by design (no cross-slice refinement; cross-slice order compared sorted) |
+| M9 no memo | 1 error | golden, builder, env-schema |
+| M10 the `ConfigError` message format | clean | golden |
+| M11 a blank var no longer trimmed | clean | golden, env-schema |
+| M12 the type built from merged shapes | 151 errors | the compiler only |
+| M13 a kit file imports the shell `config.ts` again | clean | kit-only boundary (2) |
+| M14 an AI key moved to the core slice | 2 errors | kit-only slices |
+| M15 `kit.config` wrapping `loadConfig` | 1 error | builder (the pin added for it) |
+
+- **Baseline 25 → 24 at the slice** (the `config.ts -> units.ts` line; the `config.ts` `SPLIT`
+  entry removed; `kit-config/**` is kit-core, `services/ai/config.ts` is kit-ai's `spend`
+  context). `kit/1.0-phase-a` has since gone to 18 (its other slices' removals); merged, this
+  branch has 17, and the diff against it is exactly that one line. `kit:thin-pages` ok.
+- **Left for S9:** every package function still takes the whole `AppConfig`. Each is retyped to
+  its package's slice type (`CoreConfig`, `AiConfig`, `AgentsConfig`, `McpConfig`) with the
+  database retyping, file by file; the carriers (`c.get('config')`, job and task contexts,
+  `PluginContext.config`, `ConfigLoader`) stay `AppConfig`.
+- **Real run:** its own `pgvector/pgvector:pg17` on 55871, `db:migrate`, `pnpm seed --demo`,
+  `node scripts/wrangler-dev.mjs --port 38871` (`DEV_WORKERS_AI=off`): `/api/health` gives the
+  name, tagline and login art from config; dev sign-in; `/api/features` lists the core flags, the
+  example plugin's and both domains'; `example-sales.qualify-lead` ran to `succeeded` (score 80);
+  two cron ticks ran every task ok (`16 * * * *`: `sweepLostRuns`, `sendReminders`; `0 4 * * *`:
+  the seven prunes). With `LOG_LEVEL=loud` in `.dev.vars` the branch and the base (a clone of
+  `kit/1.0-phase-a` with the same `.dev.vars`) answer 500 with the same logged message, byte for
+  byte. Both `wrangler deploy --dry-run` configs bundle (5525.50 KiB).
+- The plugin surface is unchanged (`plugin-api-doc.mjs`: up to date, 848 members); plugins never
+  import `config.ts`.
+- **Plugins**, unmodified, from their tags into a scratch clone of the branch after merging
+  `kit/1.0-phase-a`, installed as `kit.yml`'s plugins job does (`plugin add … --subdir
+  plugins/<id> --apply --allow-dirty`, then `db:generate --name plugin-<id>-<version>`): the
+  lines `analytics@3.17.0`, `web-knowledge@3.17.0`, `inbox@3.16.0`, `connectors@3.16.0`,
+  `guide@3.16.0` (public), `sites@0.13.1`, `sso@0.11.0` (commercial, the local checkout at its
+  tags). `plugin check`: 8 plugins check out (with a note that web-knowledge's tools are read
+  statically because its builder reads the database, which the stub context refuses; that code
+  path is unchanged by this slice). Typecheck passes; every plugin's own config, api and ui tests
+  pass (connectors has no config tests, inbox no ui tests; sites 8 skipped, as on the base); the
+  driver suite passes (20). Not run there: the whole web suite with them installed.
