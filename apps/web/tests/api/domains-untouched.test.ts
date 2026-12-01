@@ -61,7 +61,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import {
-  dispatchScheduled,
+  runCron,
   testDatabaseMiddleware,
   testHost,
   testUnitsMiddleware,
@@ -254,7 +254,7 @@ describe('with every domain table empty', () => {
     eachRan.length = 0
     spanSkipped.length = 0
     const exec = createExecutionContext()
-    const reports = await dispatchScheduled('* * * * *', env, exec, { '* * * * *': [EACH, SPAN] })
+    const reports = await runCron('* * * * *', env, exec, { '* * * * *': [EACH, SPAN] })
     await waitOnExecutionContext(exec)
     expect(reports.map(r => r.status)).toEqual(['ok', 'ok'])
     expect(eachRan).toContain(tenantId)

@@ -4,8 +4,10 @@
  * the same Cloudflare builders the app's `src/kit.ts` uses, so the dispatch, its database handle and
  * the close-after-deferred rule run exactly as deployed.
  *
- * `dispatchScheduled(cron, env, ctx)` keeps the signature `@testkit/integration` has always
- * published: a plugin's test passes the expression its manifest declares and reads the report.
+ * `runCron(cron, env, ctx)` is the signature `@testkit/integration` has always published under
+ * `dispatchScheduled` (still exported there, deprecated): a plugin's test passes the expression its
+ * manifest declares and reads the report. Named apart from the kit's own `dispatchScheduled(host,
+ * inv, cron)` in `@/api/scheduled`, which takes a host and an invocation rather than a test env.
  * The units are the app's own (`kit.units`), read when the test dispatches, so a fixture spliced
  * in with `withServerPlugins` is dispatched — and governed by its kill switch — as a real one is.
  *
@@ -51,7 +53,7 @@ export const SCHEDULED_TASKS: Readonly<Record<string, readonly ScheduledTask[]>>
 )
 
 /** One cron tick through the real dispatcher; a report per task registered for `cron`. */
-export async function dispatchScheduled(
+export async function runCron(
   cron: string,
   env: TestEnv,
   ctx: WaitUntil,
@@ -61,8 +63,8 @@ export async function dispatchScheduled(
   return dispatchScheduledFor(testHost, invocationOf(testHost, env, ctx), cron, registry)
 }
 
-/** One inbound message through the real dispatcher. */
-export async function dispatchEmail(
+/** One inbound message through the real dispatcher (the kit's is `dispatchEmail`, `@/api/email`). */
+export async function receiveEmail(
   message: InboundEmail,
   env: TestEnv,
   ctx: WaitUntil,

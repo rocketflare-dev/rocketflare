@@ -79,7 +79,7 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Add a CLI command | `CliPlugin` | `'./types' (apps/cli/src/plugins/types.ts)` |
 | Call the API from a command | `requireClient` | `'../api' (apps/cli/src/plugins/api.ts)` |
 | Prove tenant isolation | `request` | `@testkit/integration` |
-| Prove a cron task is dispatched | `dispatchScheduled` | `@testkit/integration` |
+| Prove a cron task is dispatched | `runCron` (was `dispatchScheduled`, kept as a deprecated alias) | `@testkit/integration` |
 | Build a fake request context | `makeRequestCtx` | `@testkit/unit` |
 | Assert only your own entries in a shared registry | `expectOwnContributions` | `@testkit/unit` |
 
