@@ -37,9 +37,13 @@ declare global {
 export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive }
 
 // Augment the module that DECLARES `KitRegistry`: augmenting one that re-exports it is TS2664.
+// `emailMessage` is what a plugin's email handler receives: the runtime's message as it arrived;
+// `objectBucket` the raw bucket a plugin upload target's deprecated `bucket` still hands over.
 declare module '@rocketflare/shared/kit/registry' {
   interface KitRegistry {
     bindings: AppBindings
+    emailMessage: ForwardableEmailMessage
+    objectBucket: R2Bucket
   }
 }
 

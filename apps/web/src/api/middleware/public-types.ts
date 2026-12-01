@@ -5,9 +5,10 @@
  * SDK, so serving them names no plugin type; `@/plugins/types` re-exports every one under the same
  * name, which is where a plugin imports them from.
  */
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { Hono } from 'hono'
 import type { AppConfig } from '../../config'
-import type { AppBindings, AppEnv } from '../types'
+import type { AppEnv } from '../types'
 
 /**
  * How the host guards one public mount before its router runs. Both are applied by the HOST
@@ -82,7 +83,7 @@ export interface PublicSitesDeclaration {
   forms?: readonly PublicSiteFormPath[]
   /** Omitted = no caching. `generation` must not touch Postgres; null = do not cache this request. */
   cache?: {
-    generation: (env: AppBindings, config: AppConfig) => Promise<string | null>
+    generation: (env: RegisteredBindings, config: AppConfig) => Promise<string | null>
     /** A function receives the request's pathname, for a path that may live longer than a page. */
     ttlSeconds: number | ((pathname: string) => number)
     /**

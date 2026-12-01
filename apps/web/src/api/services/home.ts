@@ -5,26 +5,16 @@
  * activity log admin-level only (as `GET /api/activity`), spend admin-level and only against a
  * configured daily budget.
  *
- * The chat, agents and knowledge parts are the kit packages' own, carried on their units as
+ * The chat, agents, knowledge and spend parts are the kit packages' own, carried on their units as
  * `homeSections` (`services/ai/home-sections.ts`, `services/agents/kit-unit.ts`) and read from the
- * unit list the route hands in; a part no unit answers is `null`. Team, spend and activity are
- * kit-core's, below.
+ * unit list the route hands in; a part no unit answers is `null`. Team and activity are kit-core's,
+ * below.
  */
-import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
-import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
-import {
-  HOME_SPEND_DAYS,
-  type HomeSpendLine,
-  type HomeSpendScope,
-  type HomeSummary,
-  type HomeTeam,
-  lastUtcDays,
-} from '@rocketflare/shared/home'
+import type { HomeSummary, HomeTeam } from '@rocketflare/shared/home'
 import type { TenantRole } from '@rocketflare/shared/tenants'
-import { and, asc, desc, eq, gte, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
-import { aiUsage } from '../../db/schema/pkg/ai'
 import { activityEvents, tenantUsers, users } from '../../db/schema/pkg/core'
 import type { Platform } from '../../platform/types'
 import { isAdminLevel } from '../middleware/permissions'
@@ -43,7 +33,7 @@ export interface HomeContext {
 }
 
 /** The parts of Home a unit answers; the rest are kit-core's own. */
-export type HomeUnitSection = keyof Pick<HomeSummary, 'chat' | 'agents' | 'knowledge'>
+export type HomeUnitSection = keyof Pick<HomeSummary, 'chat' | 'agents' | 'knowledge' | 'spend'>
 
 /** A unit's Home parts: each loads its part for the reader, or `null` when they may not see it. */
 export type HomeSections = {
@@ -80,7 +70,7 @@ export async function homeSummary(
     sections.agents?.(ctx) ?? null,
     sections.knowledge?.(ctx) ?? null,
     homeTeam(ctx),
-    homeSpend(ctx),
+    sections.spend?.(ctx) ?? null,
     homeActivity(ctx),
   ])
   return { chat, agents, knowledge, team, spend, activity }
@@ -135,55 +125,6 @@ async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {
         }
       : null,
   }
-}
-
-const KNOWLEDGE_FEATURE_NAMES = Object.values(KNOWLEDGE_USAGE_FEATURES)
-
-/** What each budget counts: the agents' rows carry a run id, the knowledge base's a feature name. */
-const SPEND_SCOPES: Record<
-  HomeSpendScope,
-  { budget: (cfg: AppConfig) => number | undefined; where: SQL }
-> = {
-  agents: { budget: cfg => cfg.AGENT_TENANT_DAILY_COST_USD, where: isNotNull(aiUsage.agentRunId) },
-  knowledge: {
-    budget: cfg => cfg.KNOWLEDGE_TENANT_DAILY_COST_USD,
-    where: inArray(aiUsage.feature, KNOWLEDGE_FEATURE_NAMES),
-  },
-}
-
-async function homeSpend({ db, cfg, auth, now }: HomeContext): Promise<HomeSummary['spend']> {
-  if (!isAdminLevel(auth)) return null
-  const scopes = (Object.keys(SPEND_SCOPES) as HomeSpendScope[]).filter(
-    s => SPEND_SCOPES[s].budget(cfg) !== undefined
-  )
-  if (scopes.length === 0) return null
-  const keys = lastUtcDays(HOME_SPEND_DAYS, now)
-  const since = new Date(`${keys[0]}T00:00:00.000Z`)
-  const day = sql<string>`to_char(${aiUsage.at} at time zone 'UTC', 'YYYY-MM-DD')`
-  const lines = await Promise.all(
-    scopes.map(async (scope): Promise<HomeSpendLine> => {
-      const rows = await db
-        .select({ day, cost: sql<number>`coalesce(sum(${aiUsage.costMicrocents}), 0)::bigint` })
-        .from(aiUsage)
-        .where(
-          and(
-            eq(aiUsage.tenantId, auth.tenantId),
-            gte(aiUsage.at, since),
-            SPEND_SCOPES[scope].where
-          )
-        )
-        .groupBy(day)
-      const byDay = new Map(rows.map(r => [r.day, Number(r.cost) / MICROCENTS_PER_USD]))
-      const days = keys.map(date => ({ date, costUsd: byDay.get(date) ?? 0 }))
-      return {
-        scope,
-        dailyBudgetUsd: SPEND_SCOPES[scope].budget(cfg) ?? 0,
-        todayUsd: days.at(-1)?.costUsd ?? 0,
-        days,
-      }
-    })
-  )
-  return { lines }
 }
 
 async function homeActivity({ db, auth }: HomeContext): Promise<HomeSummary['activity']> {

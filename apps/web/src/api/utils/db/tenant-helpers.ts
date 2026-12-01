@@ -6,7 +6,9 @@
  * anchor: the first tenant row. `resolveOwnerTenant` picks the tenant that owns content served
  * without a signed-in member, in either tenancy mode.
  */
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { MembershipRole, MembershipSource } from '@rocketflare/shared/tenants'
 import { slugify } from '@rocketflare/shared/tenants'
 import { and, asc, eq, like, sql } from 'drizzle-orm'
@@ -22,7 +24,6 @@ import {
 } from '../../../db/schema/pkg/core'
 import { recordActivity } from '../../services/activity'
 import { newTenantFeatures } from '../../services/features'
-import type { AppBindings } from '../../types'
 import type { CoreUnit } from '../../units'
 import { ConflictError, ForbiddenError } from '../core/errors'
 import { randomToken } from '../core/ids'
@@ -232,7 +233,7 @@ export async function runTenantDeletedHooks(
   db: Database,
   tenantId: string,
   units: readonly CoreUnit[],
-  env: AppBindings,
+  env: RegisteredBindings,
   logger?: Logger
 ): Promise<void> {
   for (const unit of units) {
@@ -257,7 +258,7 @@ export async function runTenantStatusChangedHooks(
   tenantId: string,
   status: 'active' | 'suspended',
   units: readonly CoreUnit[],
-  env: AppBindings,
+  env: RegisteredBindings,
   logger?: Pick<Logger, 'warn'>
 ): Promise<void> {
   for (const unit of units) {

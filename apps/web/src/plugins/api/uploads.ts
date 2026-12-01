@@ -18,6 +18,7 @@
  * (400), the key rule above and that nothing is stored at the key yet (409 `upload_key_exists`);
  * the store enforces the signed type, length and single write.
  */
+import type { RegisteredObjectBucket } from '@rocketflare/shared/kit/registry'
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { z } from 'zod'
 import type { RequestCtx } from './http'
@@ -61,10 +62,11 @@ export interface PluginConfirmedUpload {
   storage: StorageService
   /**
    * @deprecated Read the object through `storage`. The same bucket as the runtime's raw binding (a
-   * Cloudflare `R2Bucket`), kept so a `confirm` written against it keeps compiling and working; a
-   * host on another runtime has no such object.
+   * Cloudflare `R2Bucket`, as the app registers it: `KitRegistry['objectBucket']`, `src/env.ts`),
+   * kept so a `confirm` written against it keeps compiling and working; a host on another runtime
+   * has no such object.
    */
-  bucket: R2Bucket
+  bucket: RegisteredObjectBucket
 }
 
 export interface PluginUploadTarget<F = unknown> {

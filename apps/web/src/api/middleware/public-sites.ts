@@ -22,7 +22,7 @@
  * generation for a few seconds (`generationMaxAgeSeconds`), which takes the counter's read off
  * the hot path.
  */
-import type { Hono, MiddlewareHandler } from 'hono'
+import type { Hono, MiddlewareHandler, ExecutionContext as RequestExecution } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppConfig } from '../../config'
 import { readPublicSiteSwitch } from '../services/public-site-switch'
@@ -31,6 +31,7 @@ import { createRouter } from '../utils/routes/router'
 import { MAX_PUBLIC_MOUNT_BODY_BYTES } from './body-limit'
 import { deferOrAwait } from './database'
 import { errorHandler, notFoundHandler } from './error-handler'
+import { platformOf } from './platform'
 import { PUBLIC_MOUNT_RATE_LIMIT } from './public-mounts'
 import type {
   PublicSiteCsp,
@@ -147,9 +148,9 @@ function declaredCsp(
 
 function runRouter(c: AppContext, site: Site, request: Request): Promise<Response> {
   parentContexts.set(request, c)
-  let ctx: ExecutionContext | undefined
+  let ctx: RequestExecution | undefined
   try {
-    ctx = c.executionCtx as ExecutionContext
+    ctx = c.executionCtx
   } catch {
     ctx = undefined
   }
@@ -333,7 +334,7 @@ async function readGeneration(
     // (or on) for any organisation is never served after it (`services/public-site-switch.ts`).
     const [generation, switched] = await Promise.all([
       cache.generation(c.env, config),
-      readPublicSiteSwitch(c.env, site.id),
+      readPublicSiteSwitch(platformOf(c).publicSiteSwitches, site.id),
     ])
     if (generation === null) return null
     return switched === null ? generation : `${generation}.${switched}`

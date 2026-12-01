@@ -56,7 +56,8 @@ import {
 } from '../../../db/schema/pkg/ai'
 import { NotFoundError } from '../../utils/core/errors'
 import { containsPattern } from '../../utils/db/like'
-import { type AccessScope, visibleDocuments } from '../access'
+import type { AccessScope } from '../access'
+import { visibleDocuments } from '../ai/document-visibility'
 import {
   entityVisibleSql,
   restoredState,

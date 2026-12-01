@@ -1,7 +1,7 @@
 /**
  * kit-ai as a unit of the app's `kit.units` (`api/units.ts`): the document, chat and knowledge
- * job handlers, what happens to a document whose job is dropped, the `documents` upload target and
- * the chat and knowledge parts of Home.
+ * job handlers, what happens to a document whose job is dropped, the `documents` upload target,
+ * the documents as a restrictable resource, and the chat, knowledge and spend parts of Home.
  */
 import type { CoreJobType, JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, eq } from 'drizzle-orm'
@@ -15,6 +15,7 @@ import { handleDocumentReembed } from '../../queues/handlers/document-reembed'
 import { handleKnowledgeExtract } from '../../queues/handlers/knowledge-extract'
 import type { JobHandler } from '../../queues/jobs'
 import { type CoreUnit, KIT_UNIT_IDS } from '../../units'
+import { documentVisibility } from './document-visibility'
 import { aiHomeSections } from './home-sections'
 import { documentsUploadTarget } from './upload-target'
 
@@ -67,4 +68,5 @@ export const kitAiUnit = {
   onJobDropped: documentJobDropped,
   homeSections: aiHomeSections,
   uploadTargetHandlers: [documentsUploadTarget],
+  visibilityResources: [documentVisibility],
 } as const satisfies CoreUnit

@@ -112,9 +112,9 @@ describe('Home parts over the units', () => {
     )
   })
 
-  it('wires the app’s chat, agents and knowledge parts to the kit units', () => {
+  it('wires the app’s chat, agents, knowledge and spend parts to the kit units', () => {
     const owners = Object.fromEntries(
-      (['chat', 'agents', 'knowledge'] as const).map(part => [
+      (['chat', 'agents', 'knowledge', 'spend'] as const).map(part => [
         part,
         kit.units.filter(u => u.homeSections?.[part]).map(u => u.id),
       ])
@@ -123,6 +123,7 @@ describe('Home parts over the units', () => {
       chat: [KIT_UNIT_IDS.ai],
       agents: [KIT_UNIT_IDS.agents],
       knowledge: [KIT_UNIT_IDS.ai],
+      spend: [KIT_UNIT_IDS.ai],
     })
   })
 })

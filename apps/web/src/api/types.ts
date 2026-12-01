@@ -71,15 +71,6 @@ export interface AuthContext {
   grantedDomains: string[]
 }
 
-/**
- * The app's bindings as the kit sees them: `RegisteredBindings`, which in the app IS `src/env.ts`'s
- * `AppBindings` (the identical type). Kept so existing importers and plugins compile unchanged.
- *
- * @deprecated Name `RegisteredBindings` (`@rocketflare/shared/kit/registry`) in kit code, and
- * `AppBindings` from `src/env.ts` in the app's own files.
- */
-export type AppBindings = RegisteredBindings
-
 export interface AppVariables {
   /** Validated config — routes read this, never `c.env`. */
   config: AppConfig

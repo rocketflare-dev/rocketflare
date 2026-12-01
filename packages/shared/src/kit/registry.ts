@@ -14,11 +14,16 @@
  *         interface KitRegistry { units: typeof CONTRACT_UNITS }
  *       }
  *
- * - `bindings`, the app's runtime bindings, from the web app's own `src/env.ts` (this package never
- *   names a platform type, so the app's side supplies it):
+ * - `bindings`, the app's runtime bindings; `emailMessage`, the runtime's inbound email message;
+ *   and `objectBucket`, its raw object-store bucket — all from the web app's own `src/env.ts`
+ *   (this package never names a platform type, so the app's side supplies them):
  *
  *       declare module '@rocketflare/shared/kit/registry' {
- *         interface KitRegistry { bindings: AppBindings }
+ *         interface KitRegistry {
+ *           bindings: AppBindings
+ *           emailMessage: ForwardableEmailMessage
+ *           objectBucket: R2Bucket
+ *         }
  *       }
  *
  * Augment THIS module, the one that declares the interface: augmenting a module that only
@@ -55,3 +60,23 @@ export type RegisteredUnits = KitRegistry extends { units: infer U extends reado
 export type RegisteredBindings = KitRegistry extends { bindings: infer B extends object }
   ? B
   : Readonly<Record<string, unknown>>
+
+/**
+ * The runtime's inbound email message as a plugin's email handler receives it (on Cloudflare,
+ * `ForwardableEmailMessage`, handed over as it arrived), or `Fallback` — the kit's neutral message
+ * type, which the caller names because this package cannot — when nothing is registered.
+ */
+export type RegisteredEmailMessage<Fallback> = KitRegistry extends {
+  emailMessage: infer M extends object
+}
+  ? M
+  : Fallback
+
+/**
+ * The runtime's raw object-store bucket (on Cloudflare, `R2Bucket`), for the one plugin-facing
+ * member that still hands it over (a plugin upload target's deprecated `bucket`); `unknown` when
+ * nothing is registered.
+ */
+export type RegisteredObjectBucket = KitRegistry extends { objectBucket: infer B extends object }
+  ? B
+  : unknown

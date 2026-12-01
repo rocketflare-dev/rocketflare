@@ -35,6 +35,7 @@ import { listPrompts, promptDomain, promptKeys, promptOwner } from '@/api/servic
 import { apiPrefixes, workerFirstPatternsOf } from '@/api/utils/routes/api-prefixes'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
+import doors from '@/units/public-functions.json'
 import { createTestEnv } from '../mocks/bindings'
 import { ADDED_FEATURE_KEYS, ADDED_PLUGINS, shippedUnits } from './added-plugins'
 import { emptyDatabase } from './fixtures/empty-database'
@@ -136,7 +137,11 @@ async function compose() {
       targets: known(id => assertBudgetTarget(agentDirectory, units, 'domain', id)),
     },
     autonomyTargets: known(id => assertAutonomyTarget(agentDirectory, units, 'domain', id)),
-    inventory: await buildInventory({ agents: agentDirectory, units }),
+    inventory: await buildInventory({
+      agents: agentDirectory,
+      units,
+      publicFunctions: doors.units,
+    }),
     egress: await readToolEgress(installedToolUnits(units), stubToolContext(units)),
     requester: {
       system: (await runRequester(db, cfg, units, 't', null)).scope,

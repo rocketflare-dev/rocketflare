@@ -28,7 +28,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../utils/core/
 import type { Defer } from '../../utils/routes/route-helpers'
 import { recordActivity } from '../activity'
 import { DomainUnavailableError, mayOpenUnit } from '../domain-settings'
-import { isEventName } from '../events/registry'
+import { type EventSourceUnit, isEventName } from '../events/registry'
 import type { RunRealtime } from './run-reads'
 import {
   type AgentRunEngine,
@@ -111,10 +111,12 @@ export function agentsOpenTo<T extends { key: string }>(
 export function bindableAgentsOpenTo(
   auth: Pick<RunActor, 'domains' | 'ability'>,
   agents: AgentDirectory,
+  /** Every unit (`unitsOf(c)`): the declared events are theirs. */
+  units: readonly EventSourceUnit[],
   event: string
 ): BindableAgent[] {
   assertCan(auth.ability, 'read', 'AgentRun')
-  if (!isEventName(event)) {
+  if (!isEventName(units, event)) {
     throw new BadRequestError(`Unknown event: ${event}`, ERROR_CODES.eventUnknown, { event })
   }
   return agentsOpenTo(auth, agents, bindableAgents(event, agents))

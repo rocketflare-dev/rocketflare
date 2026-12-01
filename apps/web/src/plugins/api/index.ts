@@ -289,12 +289,10 @@ import type { WorkflowStep } from 'cloudflare:workers'
 import type { AgentContext } from '../../api/services/agents/definition'
 import type { AppContext } from '../../api/types'
 import type { AppConfig } from '../../config'
-import * as schema from '../../db/schema'
-import { cloudflareDatabase } from '../../platform/cloudflare/database'
 import { cloudflarePlatform } from '../../platform/cloudflare/platform'
 import { cloudflareRealtime } from '../../platform/cloudflare/realtime'
 import { cloudflareStep } from '../../platform/cloudflare/step'
-import { appUnits } from '../../units/app-units'
+import { appEnvHost, appUnits } from '../../units/app-units'
 import {
   type AgentCtx,
   type AgentSummary,
@@ -517,7 +515,8 @@ export function createStepRealtimeFor(env: PluginBindings): StepRealtime {
 /**
  * A plugin's half of a durable multi-step run (`./workflow`), from its Workflow class's `run()`:
  * the Cloudflare `WorkflowStep` adapted to the neutral `Step`, and the run's platform and database
- * opener built once from its bindings, as the app's host builds the agent run's.
+ * opener built once from its bindings by the app's own `kit.platform` and `kit.database`, exactly
+ * as the agent run's Workflow builds its own.
  */
 export function workflowCtx(
   step: WorkflowStep,
@@ -525,12 +524,13 @@ export function workflowCtx(
   config: AppConfig,
   logger: Logger
 ): WorkflowCtx {
+  const host = appEnvHost()
   return workflowCtxOn(cloudflareStep(step), {
     env,
     config,
     logger,
-    platform: cloudflarePlatform(env, config),
+    platform: host.platform(env, config),
     units: appUnits(),
-    openDatabase: () => cloudflareDatabase(env, config, schema),
+    openDatabase: () => host.database(env, config),
   })
 }

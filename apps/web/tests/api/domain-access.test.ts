@@ -75,6 +75,7 @@ import { withServerPlugins } from '../helpers/server-plugins'
 import {
   createExecutionContext,
   createTestEnv,
+  stubs,
   testPlatform,
   waitOnExecutionContext,
 } from '../mocks/bindings'
@@ -153,6 +154,12 @@ function fixtureUnit(id: string, subject: string, dependsOn: string[] = []) {
       }),
     ],
     ...(id === A && {
+      // A serves a cached public site (on no host), so switching it moves the kit's kill switch.
+      publicSites: {
+        hosts: () => [],
+        router: createRouter(),
+        cache: { generation: async () => 'g', ttlSeconds: 60 },
+      },
       hooks: {
         onUnitToggled: async (_db: unknown, tenantId: string, enabled: boolean) => {
           toggled.push({ tenantId, enabled })
@@ -594,16 +601,23 @@ describe('/api/domain-grants settings', () => {
       enabled: true,
     })
     expect((await get('/a/ping', member.cookie)).status).toBe(404)
+    const switchOf = () => stubs(env).kv.get(`public-site-switch:${A}`)
+    const before = await switchOf()
     expect(await json(await patch({ enabled: false }))).toMatchObject({
       access: 'groups',
       enabled: false,
     })
+    // The switch moved: the kit's public-site cache for A is passed over from now on.
+    const afterOff = await switchOf()
+    expect(afterOff).not.toBeNull()
+    expect(afterOff).not.toBe(before)
     expect((await get('/a/ping', admin.cookie)).status).toBe(404)
     expect(await json(await patch({ access: 'tenant', enabled: true }))).toMatchObject({
       access: 'tenant',
       enabled: true,
     })
     expect((await get('/a/ping', member.cookie)).status).toBe(200)
+    expect(await switchOf()).not.toBe(afterOff)
     // The unit heard each time its switch moved here, and only then (not the mode-only change).
     expect(toggled.filter(t => t.tenantId === o.tenantId)).toEqual([
       { tenantId: o.tenantId, enabled: false },
@@ -639,6 +653,7 @@ describe('runUnitToggledHooks', () => {
   it('invalidates the kit’s public-site cache for a unit that declares one, then runs its hook, swallowing a failure', async () => {
     const o = await org()
     const kvEnv = createTestEnv()
+    const kvPlatform = testPlatform(kvEnv)
     const heard: boolean[] = []
     const site = {
       id: 'toggle-site',
@@ -660,15 +675,16 @@ describe('runUnitToggledHooks', () => {
     const units = [site, plain]
     const warn = vi.fn()
 
-    expect(await readPublicSiteSwitch(kvEnv, 'toggle-site')).toBeNull()
+    expect(await readPublicSiteSwitch(kvPlatform.publicSiteSwitches, 'toggle-site')).toBeNull()
     await runUnitToggledHooks(
       db,
       { tenantId: o.tenantId, unitId: 'toggle-site', enabled: false },
       units,
+      kvPlatform,
       kvEnv,
       { warn }
     )
-    const first = await readPublicSiteSwitch(kvEnv, 'toggle-site')
+    const first = await readPublicSiteSwitch(kvPlatform.publicSiteSwitches, 'toggle-site')
     expect(first).not.toBeNull()
     expect(heard).toEqual([false])
     expect(warn).toHaveBeenCalledWith(
@@ -680,10 +696,11 @@ describe('runUnitToggledHooks', () => {
       db,
       { tenantId: o.tenantId, unitId: 'toggle-site', enabled: true },
       units,
+      kvPlatform,
       kvEnv,
       { warn }
     )
-    expect(await readPublicSiteSwitch(kvEnv, 'toggle-site')).not.toBe(first)
+    expect(await readPublicSiteSwitch(kvPlatform.publicSiteSwitches, 'toggle-site')).not.toBe(first)
     expect(heard).toEqual([false, true])
 
     // A unit with no public-site cache writes nothing; an unknown unit is a no-op.
@@ -691,15 +708,17 @@ describe('runUnitToggledHooks', () => {
       db,
       { tenantId: o.tenantId, unitId: 'toggle-plain', enabled: false },
       units,
+      kvPlatform,
       kvEnv,
       { warn }
     )
-    expect(await readPublicSiteSwitch(kvEnv, 'toggle-plain')).toBeNull()
+    expect(await readPublicSiteSwitch(kvPlatform.publicSiteSwitches, 'toggle-plain')).toBeNull()
     await expect(
       runUnitToggledHooks(
         db,
         { tenantId: o.tenantId, unitId: 'nobody', enabled: false },
         units,
+        kvPlatform,
         kvEnv,
         { warn }
       )

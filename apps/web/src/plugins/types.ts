@@ -21,6 +21,7 @@ import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
 import type { UnitBudget } from '@rocketflare/shared/budgets'
 import type { DomainAccess } from '@rocketflare/shared/domain-grants'
 import type { JobType } from '@rocketflare/shared/jobs'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { EffectiveRole } from '@rocketflare/shared/permissions'
 import type { AgentKeyOf, JobTypeOf, PromptKeyOf, SharedPlugin } from '@rocketflare/shared/plugins'
 import type { Hono, MiddlewareHandler } from 'hono'
@@ -36,7 +37,7 @@ import type { AnyAgentDefinition } from '../api/services/agents/definition'
 import type { Tool } from '../api/services/ai/agent-loop'
 import type { EventHandler } from '../api/services/events/types'
 import type { EntityTypeRegistration } from '../api/services/knowledge/types'
-import type { AppBindings, AppEnv } from '../api/types'
+import type { AppEnv } from '../api/types'
 import type { AppConfig } from '../config'
 import type { Database } from '../db/client'
 import type { Tenant } from '../db/schema/pkg/core'
@@ -309,7 +310,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
      * `env` is here for exactly those bindings; a plugin reaches its own KV or DO namespace
      * through it, never through a module-level global.
      */
-    onTenantDeleted?: (db: Database, tenantId: string, env: AppBindings) => Promise<void>
+    onTenantDeleted?: (db: Database, tenantId: string, env: RegisteredBindings) => Promise<void>
     /**
      * A global admin suspended (`'suspended'`) or reactivated (`'active'`) a tenant. Run after the
      * status update has committed, per plugin, each in its own try/catch — best-effort like the
@@ -323,7 +324,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
       db: Database,
       tenantId: string,
       status: 'active' | 'suspended',
-      env: AppBindings
+      env: RegisteredBindings
     ) => Promise<void>
     /**
      * THIS unit was switched off (`enabled: false`) or back on (`true`) for one organisation in
@@ -341,7 +342,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
       db: Database,
       tenantId: string,
       enabled: boolean,
-      env: AppBindings
+      env: RegisteredBindings
     ) => Promise<void>
     /**
      * Every `pnpm seed` (with or without `--demo`), after the core accounts and before any demo

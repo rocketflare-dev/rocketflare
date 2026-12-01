@@ -16,6 +16,7 @@
  * `env` for the suspension hooks, and `refreshAuth` — the caller's re-resolved session after
  * support enter/leave changed it.
  */
+
 import type {
   AccessRequest,
   AccessRequestListQuery,
@@ -36,11 +37,12 @@ import {
   type TenantFeatureOverride,
   type UpdateFeatureFlagRequest,
 } from '@rocketflare/shared/features'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { FeatureName } from '@rocketflare/shared/permissions'
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import type { Locks, Platform } from '../../platform/types'
-import type { AppBindings, AuthContext } from '../types'
+import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import { requireUuid } from '../utils/core/ability'
 import {
@@ -215,7 +217,7 @@ export async function deleteTenantAsAdmin(
 /** Suspend or reactivate an organisation (`POST /tenants/:id/suspend`). */
 export async function setTenantSuspendedAs(
   deps: AdminConsoleScope & {
-    env: AppBindings
+    env: RegisteredBindings
     /** The request's platform and units: each unit's suspension and status hooks. */
     platform: Platform
     units: readonly CoreUnit[]

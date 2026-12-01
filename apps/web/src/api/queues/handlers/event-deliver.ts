@@ -47,7 +47,7 @@ export async function handleEventDeliver(
     ctx.logger.warn(log, 'event.deliver: the event is gone (pruned or purged); acknowledging')
     return
   }
-  const definition = eventDefinition(row.name)
+  const definition = eventDefinition(ctx.units, row.name)
   const target = eventSubscribersOf(ctx.units).find(
     s => s.id === subscriber && s.event === row.name
   )

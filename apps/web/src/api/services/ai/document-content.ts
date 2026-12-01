@@ -28,7 +28,8 @@ import { and, asc, count, eq, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { chunks, documents } from '../../../db/schema/pkg/ai'
 import { pageWindow } from '../../utils/routes/pagination'
-import { type AccessScope, visibleDocuments } from '../access'
+import type { AccessScope } from '../access'
+import { visibleDocuments } from './document-visibility'
 import { chunkCharOffsetSql } from './retrieval'
 
 export interface ReadDocumentWindowInput {

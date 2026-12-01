@@ -301,6 +301,20 @@ export interface Locks {
   release(key: string): Promise<void>
 }
 
+// ---- Public-site switches ------------------------------------------------------------------
+
+/**
+ * Kit-only: the value each public-site unit's kill switch last took, kept where a cached page can
+ * be answered without a database (`services/public-site-switch.ts`). Read on every cacheable public
+ * request and written when the unit is switched off or on for any organisation; eventually
+ * consistent is enough, since the value only has to change, not to be the same everywhere at once.
+ */
+export interface PublicSiteSwitches {
+  /** The unit's current value, or null when it was never switched. */
+  read(unitId: string): Promise<string | null>
+  write(unitId: string, value: string): Promise<void>
+}
+
 // ---- AI -------------------------------------------------------------------------------------
 
 /**
@@ -384,6 +398,8 @@ export interface Platform {
   readonly rateLimiter: RateLimiter | null
   /** Per-operation mutex; absent = the operation simply runs. */
   readonly locks: Locks | null
+  /** Kit-only: the public-site kill switches; absent = the cache key is the generation alone. */
+  readonly publicSiteSwitches: PublicSiteSwitches | null
   /** Kit-only: the platform's hosted models; absent = keyed providers only. */
   readonly ai: ModelRuntime | null
   /** Document → markdown; absent = only text-like uploads are indexable. */
@@ -401,6 +417,7 @@ export const EMPTY_PLATFORM: Platform = Object.freeze({
   runs: null,
   rateLimiter: null,
   locks: null,
+  publicSiteSwitches: null,
   ai: null,
   converter: null,
   versionId: null,

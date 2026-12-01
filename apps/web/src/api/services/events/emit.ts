@@ -54,7 +54,7 @@ export async function emitEvent(
       event: input.name,
     })
   }
-  return record(db, jobs, subscribersFor(units, input.name), input, logger)
+  return record(db, jobs, units, subscribersFor(units, input.name), input, logger)
 }
 
 /**
@@ -72,17 +72,18 @@ export async function emitKitEvent(
   if (!isKitEventName(input.name)) throw new Error(`emitKitEvent: ${input.name} is not a kit event`)
   const hearers = subscribersFor(units, input.name).filter(accepts)
   if (hearers.length === 0) return null
-  return record(db, jobs, hearers, input, logger)
+  return record(db, jobs, units, hearers, input, logger)
 }
 
 async function record(
   db: Database,
   jobs: JobsQueue | null | undefined,
+  units: readonly CoreUnit[],
   subscribers: readonly EventSubscriber[],
   input: EmitEventInput,
   logger?: Pick<Logger, 'info'>
 ): Promise<EmittedEvent> {
-  const definition = eventDefinition(input.name)
+  const definition = eventDefinition(units, input.name)
   if (!definition) {
     throw new BadRequestError(`Unknown event: ${input.name}`, ERROR_CODES.eventUnknown, {
       event: input.name,

@@ -31,6 +31,7 @@ import {
   interruptInboxQuerySchema,
   resolveInterruptRequestSchema,
 } from '@rocketflare/shared/ai/interrupts'
+import unitDoors from '../../units/public-functions.json'
 import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'
 import { answerInterrupt, listInterruptInbox } from '../services/agents/asks'
@@ -96,6 +97,7 @@ agentsRouter.get('/inventory', async c => {
       userId: user.id,
       ability: auth.ability,
       agents: agentDirectory,
+      publicFunctions: unitDoors.units,
     })
   )
 })
@@ -109,7 +111,7 @@ agentsRouter.get('/inventory', async c => {
 agentsRouter.get('/bindable', validate('query', bindableAgentListQuerySchema), async c => {
   const { auth } = withAuthAndDb(c)
   const { event } = c.req.valid('query')
-  return c.json({ items: bindableAgentsOpenTo(auth, agentDirectory, event) })
+  return c.json({ items: bindableAgentsOpenTo(auth, agentDirectory, unitsOf(c), event) })
 })
 
 // ---- GET /api/agents/stats -----------------------------------------------------------------------
