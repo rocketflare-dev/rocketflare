@@ -1245,7 +1245,8 @@ up. It is rewritten, not appended to, when it goes stale.
   (three upgrader fixes). Both are merged back into the integration branch.
 - **Documents in this folder:** this plan; `hybrid-kit-1-0-step-5.md` (the platform and units
   design, with an "as built" note per slice; its older notes say `host.ts` for what is now
-  `kit.ts`); `hybrid-kit-1-0-roles.md` (step 12's design); the two reviews,
+  `kit.ts`); `hybrid-kit-1-0-step-6.md` (step 6's design: contracts, config, database typing,
+  runtime names, and its slices); `hybrid-kit-1-0-roles.md` (step 12's design); the two reviews,
   `hybrid-kit-1-0-review.md` and `hybrid-kit-1-0-review-ddd.md`.
 - **Kit-only guidance** an agent loads in this repository: `.claude/rules/kit-maintainer.md`.
 - **Throwaway branches kept as evidence, never merged:** `spike/shared-inversion`,
@@ -1272,7 +1273,7 @@ up. It is rewritten, not appended to, when it goes stale.
 | 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). **Thin pages (§8.2) have not started.** |
 | 4 Shared inversion | Done. |
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
-| 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. |
+| 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. Designed in `hybrid-kit-1-0-step-6.md` (slices S1 to S9d); not started. |
 | 7 UI assembly and the CSS split | Not started. |
 | 8 Ledger, deprecation rule, the actor rule | Not started. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
