@@ -18,7 +18,7 @@ import type {
 import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
-import { type AgentModelRow, agentModels } from '../../../db/schema'
+import { type AgentModelRow, agentModels } from '../../../db/schema/pkg/ai'
 import type { Platform } from '../../../platform/types'
 import type { AuthContext } from '../../types'
 import { assertCan } from '../../utils/core/ability'
