@@ -42,7 +42,14 @@ import { loadConfig } from '@/config'
 import { featureFlags, tenantFeatureOverrides, tenants, type User, users } from '@/db/schema'
 import { createTestGlobalAdmin, createTestTenant, createTestUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, MemoryKV, RecordingQueue, stubs, testHub } from '../mocks/bindings'
+import {
+  createTestEnv,
+  MemoryKV,
+  RecordingQueue,
+  stubs,
+  testHub,
+  testLocks,
+} from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -132,7 +139,15 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
       'deleteTenantAsAdmin',
       auth =>
         deleteTenantAsAdmin(
-          { db, cfg, logger, auth, jobs: new RecordingQueue(), kv: new MemoryKV(), realtime: rt() },
+          {
+            db,
+            cfg,
+            logger,
+            auth,
+            jobs: new RecordingQueue(),
+            locks: testLocks(new MemoryKV()),
+            realtime: rt(),
+          },
           'x',
           'x'
         ),
@@ -183,7 +198,15 @@ describe('the tenancy mode', () => {
     ).rejects.toMatchObject(tenancySingle)
     await expect(
       deleteTenantAsAdmin(
-        { db, cfg: single, logger, auth: admin, jobs: null, kv: new MemoryKV(), realtime: rt },
+        {
+          db,
+          cfg: single,
+          logger,
+          auth: admin,
+          jobs: null,
+          locks: testLocks(new MemoryKV()),
+          realtime: rt,
+        },
         tenant.id,
         tenant.slug
       )
@@ -300,7 +323,7 @@ describe('deleting an organisation', () => {
     auth: admin,
     realtime: collectingRealtime().realtime,
     jobs: over.jobs === undefined ? new RecordingQueue() : over.jobs,
-    kv: over.kv ?? new MemoryKV(),
+    locks: testLocks(over.kv ?? new MemoryKV()),
   })
   const exists = async (id: string) =>
     (await db.select().from(tenants).where(eq(tenants.id, id))).length === 1

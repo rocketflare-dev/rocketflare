@@ -62,7 +62,14 @@ import type { MembershipRole } from '@/db/schema/tenant-users'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, MemoryKV, RecordingQueue, stubs, testHub } from '../mocks/bindings'
+import {
+  createTestEnv,
+  MemoryKV,
+  RecordingQueue,
+  stubs,
+  testHub,
+  testLocks,
+} from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())
@@ -578,7 +585,7 @@ describe('the current tenant', () => {
       auth,
       realtime: collectingRealtime().realtime,
       jobs: over.jobs === undefined ? new RecordingQueue() : over.jobs,
-      kv: over.kv ?? new MemoryKV(),
+      locks: testLocks(over.kv ?? new MemoryKV()),
     })
     const exists = async (id: string) =>
       (await db.select().from(tenants).where(eq(tenants.id, id))).length === 1
@@ -645,6 +652,17 @@ describe('the current tenant', () => {
       expect(await exists(tenantA.id)).toBe(true)
       expect(jobs.messages).toHaveLength(1)
     })
+
+    it('with no lock store (none bound) still checks everything, then just deletes', async () => {
+      const { t, owner, admin } = await victim()
+      await expect(
+        deleteCurrentTenant({ ...deps(t, admin), locks: null }, t.slug)
+      ).rejects.toMatchObject({ statusCode: 403 })
+      const jobs = new RecordingQueue()
+      await deleteCurrentTenant({ ...deps(t, owner, { jobs }), locks: null }, t.slug)
+      expect(await exists(t.id)).toBe(false)
+      expect(jobs.messages).toHaveLength(1)
+    })
   })
 })
 
@@ -677,16 +695,20 @@ describe('my tenants', () => {
       const auth = await person({ accessRequestStatus: 'pending' })
       const kv = new MemoryKV()
       await expect(
-        createTenantAs({ db, cfg: single, auth: apiKey(auth), kv }, input())
+        createTenantAs({ db, cfg: single, auth: apiKey(auth), locks: testLocks(kv) }, input())
       ).rejects.toMatchObject({ statusCode: 403, code: 'insufficient_scope' })
-      await expect(createTenantAs({ db, cfg: single, auth, kv }, input())).rejects.toMatchObject({
+      await expect(
+        createTenantAs({ db, cfg: single, auth, locks: testLocks(kv) }, input())
+      ).rejects.toMatchObject({
         statusCode: 404,
         code: 'tenancy_mode_single',
       })
       await expect(
-        createTenantAs({ db, cfg: idpManaged, auth, kv }, input())
+        createTenantAs({ db, cfg: idpManaged, auth, locks: testLocks(kv) }, input())
       ).rejects.toMatchObject({ statusCode: 409, code: 'idp_managed' })
-      await expect(createTenantAs({ db, cfg, auth, kv }, input())).rejects.toMatchObject({
+      await expect(
+        createTenantAs({ db, cfg, auth, locks: testLocks(kv) }, input())
+      ).rejects.toMatchObject({
         statusCode: 403,
         code: 'pending_approval',
       })
@@ -697,7 +719,9 @@ describe('my tenants', () => {
       const kv = new MemoryKV()
       await kv.put(`op_lock:tenant:create:${auth.user.id}`, '{}')
       const body = input()
-      await expect(createTenantAs({ db, cfg, auth, kv }, body)).rejects.toMatchObject({
+      await expect(
+        createTenantAs({ db, cfg, auth, locks: testLocks(kv) }, body)
+      ).rejects.toMatchObject({
         statusCode: 409,
         code: 'operation_in_progress',
       })
@@ -707,7 +731,7 @@ describe('my tenants', () => {
     it('creates the organisation owned by the caller, selects it, and releases the lock', async () => {
       const auth = await person()
       const kv = new MemoryKV()
-      const created = await createTenantAs({ db, cfg, auth, kv }, input())
+      const created = await createTenantAs({ db, cfg, auth, locks: testLocks(kv) }, input())
       const [membership] = await db
         .select()
         .from(tenantUsers)
@@ -719,6 +743,15 @@ describe('my tenants', () => {
         .where(eq(userSessions.id, auth.session.id))
       expect(session?.selectedTenantId).toBe(created.id)
       expect(kv.store.size).toBe(0)
+    })
+
+    it('with no lock store (none bound) still refuses an API key, then just creates', async () => {
+      const auth = await person()
+      await expect(
+        createTenantAs({ db, cfg, auth: apiKey(auth), locks: null }, input())
+      ).rejects.toMatchObject({ statusCode: 403, code: 'insufficient_scope' })
+      const created = await createTenantAs({ db, cfg, auth, locks: null }, input())
+      expect(await db.select().from(tenants).where(eq(tenants.id, created.id))).toHaveLength(1)
     })
   })
 })

@@ -21,8 +21,8 @@
  */
 import { type AppConfig, isOidcOnly } from '../../config'
 import type { Database } from '../../db/client'
+import type { RateLimiter } from '../../platform/types'
 import { assertSameOrigin } from '../middleware/csrf'
-import { checkRateLimit, type RateLimitKv } from '../middleware/rate-limit'
 import { admitUser } from '../services/auth'
 import { magicLinkEmail, sendEmail, ssoRequiredEmail } from '../services/email'
 import { hashToken } from '../utils/core/hash'
@@ -101,15 +101,16 @@ export const RECIPIENT_MAIL_WINDOW_SECONDS = 15 * 60
 
 /**
  * Whether this address's MAILBOX has mail budget left (`canonicalMailbox`: `a+1@x` and `a+2@x` are
- * one window); the bucket key holds a hash, never the address. No KV: no limit.
+ * one window); the bucket key holds a hash, never the address. `limiter` is required; `null` (none
+ * bound) = no limit.
  */
 export async function recipientMailAllowed(
-  kv: RateLimitKv | undefined,
+  limiter: RateLimiter | null,
   email: string
 ): Promise<boolean> {
-  if (!kv) return true
+  if (!limiter) return true
   const bucket = await hashToken(canonicalMailbox(email))
-  const decision = await checkRateLimit(kv, `rl:auth-email:${bucket}`, {
+  const decision = await limiter.check(`rl:auth-email:${bucket}`, {
     max: RECIPIENT_MAIL_MAX,
     windowSeconds: RECIPIENT_MAIL_WINDOW_SECONDS,
   })
@@ -122,11 +123,11 @@ export async function recipientMailAllowed(
  * must not depend on what happened.
  */
 export async function requestEmailSignIn(
-  deps: MagicLinkDeps & { rateLimitKv: RateLimitKv | undefined },
+  deps: MagicLinkDeps & { rateLimiter: RateLimiter | null },
   input: { email: string; redirectTo?: string | null }
 ): Promise<void> {
   if (isOidcOnly(deps.config)) return
-  if (!(await recipientMailAllowed(deps.rateLimitKv, input.email))) return
+  if (!(await recipientMailAllowed(deps.rateLimiter, input.email))) return
   await requestSignInEmail(deps, input)
 }
 

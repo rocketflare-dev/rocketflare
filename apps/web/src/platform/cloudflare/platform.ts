@@ -7,10 +7,11 @@
 import type { AppConfig } from '../../config'
 import { EMPTY_PLATFORM, type Platform } from '../types'
 import { cloudflareJobs, type JobsBindings } from './jobs'
+import { cloudflareLocks, cloudflareRateLimiter, type RateLimitBindings } from './rate-limits'
 import { cloudflareRealtime, type HubBindings } from './realtime'
 
 /** The bindings this builder reads. Grows a member as each capability moves onto the platform. */
-export type CloudflareBindings = HubBindings & JobsBindings
+export type CloudflareBindings = HubBindings & JobsBindings & RateLimitBindings
 
 export function cloudflarePlatform(env: CloudflareBindings, _config: AppConfig): Platform {
   return {
@@ -19,7 +20,8 @@ export function cloudflarePlatform(env: CloudflareBindings, _config: AppConfig):
     // storage, bucket() ← FILES and named R2 buckets, presigning from config: the storage change.
     realtime: cloudflareRealtime(env),
     // runs ← AGENT_RUN_WORKFLOW, versionId ← CF_VERSION_METADATA: the run-engine change.
-    // rateLimiter, locks ← RATE_LIMIT_KV: the rate-limit change.
+    rateLimiter: cloudflareRateLimiter(env),
+    locks: cloudflareLocks(env),
     // ai, converter ← AI: the AI change.
   }
 }

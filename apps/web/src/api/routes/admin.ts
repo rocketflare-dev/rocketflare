@@ -100,8 +100,8 @@ adminRouter.put(
 
 adminRouter.delete('/tenants/:id', validate('json', deleteTenantRequestSchema), async c => {
   const { db, cfg, logger, auth, realtime } = withAuth(c)
-  const { jobs } = platformOf(c)
-  const deps = { db, cfg, logger, auth, realtime, jobs, kv: c.env.RATE_LIMIT_KV }
+  const { jobs, locks } = platformOf(c)
+  const deps = { db, cfg, logger, auth, realtime, jobs, locks }
   await deleteTenantAsAdmin(deps, c.req.param('id'), c.req.valid('json').confirm)
   return c.body(null, 204)
 })

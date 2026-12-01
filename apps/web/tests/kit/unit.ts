@@ -71,6 +71,8 @@ import { assertRealDatabase } from './real-db'
 
 /** A neutral `JobsQueue` that records; for code written against `platform.jobs`, not a binding. */
 export { type RecordedJob, RecordingJobsQueue } from '../mocks/jobs-queue'
+/** A neutral `RateLimiter` and `Locks` in memory; for code handed `platform.rateLimiter` / `locks`. */
+export { MemoryLocks, MemoryRateLimiter } from '../mocks/limits'
 /** A neutral `RealtimeHub` that records; for code written against the platform, not a binding. */
 export { type RecordedSend, RecordingRealtimeHub } from '../mocks/realtime-hub'
 

@@ -22,6 +22,7 @@ import {
   pluginUploadLimits,
 } from '@/api/middleware/body-limit'
 import { errorHandler } from '@/api/middleware/error-handler'
+import { platformMiddleware } from '@/api/middleware/platform'
 import {
   mountPublicRoutes,
   PUBLIC_MOUNT_RATE_LIMIT,
@@ -29,6 +30,8 @@ import {
 } from '@/api/middleware/public-mounts'
 import type { AppEnv } from '@/api/types'
 import { createRouter } from '@/api/utils/routes/router'
+import { cloudflareRateLimiter } from '@/platform/cloudflare/rate-limits'
+import { EMPTY_PLATFORM } from '@/platform/types'
 import type { PluginPublicMount } from '@/plugins/types'
 import { MemoryKV } from '../mocks/bindings'
 
@@ -47,6 +50,11 @@ function echoRouter(): Hono<AppEnv> {
 function hostApp(mounts: readonly PluginPublicMount[]): Hono<AppEnv> {
   const app = createRouter()
   app.onError(errorHandler)
+  // The request's platform, as `api/index.ts` builds it: here only its limiter, over the env's KV.
+  app.use(
+    '*',
+    platformMiddleware(c => ({ ...EMPTY_PLATFORM, rateLimiter: cloudflareRateLimiter(c.env) }))
+  )
   app.use('/api/*', apiBodyLimit({ overrides: publicBodyLimitOverrides(mounts) }))
   mountPublicRoutes(app, mounts)
   app.route('/api/other', echoRouter())

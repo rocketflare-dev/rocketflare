@@ -31,7 +31,9 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   its cubes read through the request's database handle, its fact tables rebuild on a cron, and the optional `ANALYTICS_ENGINE`
   dataset is deliberately NOT wired (the toml comment is the only trace). Optional: `ANALYTICS_ENGINE`,
   `HYPERDRIVE_APP`
-- Optional bindings are optional in code too: the rate limiter no-ops without `RATE_LIMIT_KV`,
+- Optional bindings are optional in code too: the rate limiter no-ops without `RATE_LIMIT_KV`
+  (`platform.rateLimiter` / `platform.locks` are `null`; the KV is read only in
+  `src/platform/cloudflare/rate-limits.ts`),
   OTLP export without a configured backend (the local `ai_spans` store still records, D32), email without `RESEND_API_KEY`, realtime nudges without
   `NOTIFICATIONS_HUB`. Check presence, don't crash — **except where silence would lose data**: a
   missing `JOBS_QUEUE` throws `JobsQueueNotConfiguredError` (no inline fallback) and a missing

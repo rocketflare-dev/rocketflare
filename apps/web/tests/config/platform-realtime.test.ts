@@ -54,9 +54,24 @@ describe('cloudflarePlatform', () => {
     const env = createTestEnv()
     const platform = cloudflarePlatform(env, loadConfig(env))
     expect(platform.realtime).not.toBeNull()
-    // `jobs` is filled too (`platform-jobs.test.ts`).
-    const { realtime: _realtime, jobs: _jobs, bucket, ...rest } = platform
-    const { realtime: _empty, jobs: _emptyJobs, bucket: _emptyBucket, ...empty } = EMPTY_PLATFORM
+    // `jobs` (`platform-jobs.test.ts`), `rateLimiter` and `locks` (`platform-rate-limits.test.ts`)
+    // are filled too.
+    const {
+      realtime: _realtime,
+      jobs: _jobs,
+      rateLimiter: _rl,
+      locks: _locks,
+      bucket,
+      ...rest
+    } = platform
+    const {
+      realtime: _empty,
+      jobs: _emptyJobs,
+      rateLimiter: _emptyRl,
+      locks: _emptyLocks,
+      bucket: _emptyBucket,
+      ...empty
+    } = EMPTY_PLATFORM
     expect(rest).toEqual(empty)
     expect(bucket('FILES')).toBeNull()
   })
@@ -183,7 +198,14 @@ describe('the platform builder outside the Workers runtime', () => {
   // plugin API and the scripts (`pnpm seed`) reach `cloudflarePlatform` under plain Node, which
   // cannot load that module. Only `worker.ts` may load the hub class itself.
   it('names the hub class as a type only', () => {
-    for (const file of ['realtime.ts', 'platform.ts', 'hub-headers.ts', 'jobs.ts', 'queue.ts']) {
+    for (const file of [
+      'realtime.ts',
+      'platform.ts',
+      'hub-headers.ts',
+      'jobs.ts',
+      'queue.ts',
+      'rate-limits.ts',
+    ]) {
       const source = readFileSync(
         fileURLToPath(new URL(`../../src/platform/cloudflare/${file}`, import.meta.url)),
         'utf8'

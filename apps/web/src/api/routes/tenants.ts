@@ -10,6 +10,7 @@
  * Thin: every rule above is `services/tenant-admin.ts` (`listMyTenants`, `createTenantAs`).
  */
 import { createTenantRequestSchema } from '@rocketflare/shared/tenants'
+import { platformOf } from '../middleware/platform'
 import { createTenantAs, listMyTenants } from '../services/tenant-admin'
 import { withAccountAuth, withAuth } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
@@ -25,6 +26,6 @@ tenantsRouter.get('/', async c => {
 
 tenantsRouter.post('/', validate('json', createTenantRequestSchema), async c => {
   const { db, cfg, auth } = withAccountAuth(c)
-  const deps = { db, cfg, auth, kv: c.env.RATE_LIMIT_KV }
+  const deps = { db, cfg, auth, locks: platformOf(c).locks }
   return c.json(await createTenantAs(deps, c.req.valid('json')), 201)
 })

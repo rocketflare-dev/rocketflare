@@ -16,7 +16,7 @@
  *
  * "Owner" is an explicit `role === 'owner'` (or a global admin) — `isOwnerLevel`, never `manage
  * Tenant`, which `support` holds too. Effects arrive as arguments: `defer` for the activity rows,
- * `realtime` for the nudges, `jobs` for `tenant.purge`, `kv` for the operation lock.
+ * `realtime` for the nudges, `jobs` for `tenant.purge`, `locks` for the operation lock.
  */
 
 import type { TenantSummary } from '@rocketflare/shared/auth'
@@ -32,10 +32,11 @@ import type {
 } from '@rocketflare/shared/tenants'
 import { type AppConfig, isIdpManaged } from '../../config'
 import type { Database } from '../../db/client'
+import type { Locks } from '../../platform/types'
 import { assertAccountSession, isApiKeySession } from '../auth/api-key-session'
 import { updateSelectedTenant } from '../auth/sessions'
 import { isAdminLevel, isOwnerLevel } from '../middleware/permissions'
-import { operationLock, type RateLimitKv } from '../middleware/rate-limit'
+import { operationLock } from '../middleware/rate-limit'
 import type { AuthContext } from '../types'
 import { assertCan } from '../utils/core/ability'
 import { BadRequestError, ConflictError, ForbiddenError } from '../utils/core/errors'
@@ -73,9 +74,6 @@ export interface TenantAdminScope {
 export interface TenantWriteDeps extends TenantAdminScope {
   defer: Defer
 }
-
-/** The per-tenant / per-person mutex's KV (`RATE_LIMIT_KV`); without it the work simply runs. */
-export type OperationLockKv = RateLimitKv | undefined
 
 /** 403 for every role below admin, on the tenant role (a domain grant never raises it). */
 function assertTenantAdmin(auth: TenantActor, message: string): void {
@@ -131,7 +129,8 @@ export async function updateCurrentTenant(
 export interface TenantDeleteEffects {
   /** `JOBS_QUEUE`, proved before the delete (`deleteTenant`). */
   jobs: JobsQueue | undefined | null
-  kv: OperationLockKv
+  /** `platform.locks`; `null` (no lock store bound) = the delete simply runs. */
+  locks: Locks | null
   realtime: Realtime
 }
 
@@ -154,7 +153,7 @@ export async function deleteTenantConfirmed(
       'confirmation_mismatch'
     )
   }
-  await operationLock(effects.kv, `tenant:delete:${tenantId}`, () =>
+  await operationLock(effects.locks, `tenant:delete:${tenantId}`, () =>
     deleteTenant(db, tenantId, effects.jobs, effects.realtime)
   )
   return tenant
@@ -229,17 +228,18 @@ export async function createTenantAs(
       AuthContext,
       'session' | 'isGlobalAdmin' | 'tenantId' | 'accessRequestStatus' | 'features'
     > & { user: { id: string } }
-    kv: OperationLockKv
+    /** `platform.locks`; `null` (no lock store bound) = the create simply runs. */
+    locks: Locks | null
   },
   input: CreateTenantRequest
 ): Promise<TenantDto> {
-  const { db, cfg, auth, kv } = deps
+  const { db, cfg, auth, locks } = deps
   assertAccountSession(auth)
   requireMultiTenant(cfg)
   const refusal = tenantCreationRefusal(cfg, auth)
   if (refusal) throw refusal
   const { name, slug } = input
-  const tenant = await operationLock(kv, `tenant:create:${auth.user.id}`, () =>
+  const tenant = await operationLock(locks, `tenant:create:${auth.user.id}`, () =>
     createTenantForUser(db, {
       name,
       slug,
