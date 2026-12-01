@@ -1219,7 +1219,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   values (`owner`/`admin`/`member`/`support`) never change; an app whose people say "Manager"
   edits the labels there.
 - **Data**: `api-client.ts` parses with shared schemas, there is one hook file per resource, and
-  keys come from `queryKeys`. zustand holds only websocket state. Detail: `.claude/rules/ui.md`,
+  keys come from `queryKeys` (the kit's) or the unit's own; the app's UI assembly merges the kit's,
+  the app's own (`createKitUi({ queryKeys })`) and every unit's into `kitUi.queryKeys` and refuses a
+  root two of them declare, at start. zustand holds only websocket state. Detail: `.claude/rules/ui.md`,
   `apps/web/src/ui/CLAUDE.md`.
 
 **Known gaps:** no route preloading; no "system" theme or cross-tab sync; every dev account is

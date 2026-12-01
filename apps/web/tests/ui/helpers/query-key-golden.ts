@@ -42,20 +42,23 @@ export const SAMPLE_ARGS: Readonly<Record<string, readonly unknown[]>> = {
   'admin.featureFlags.overrides': ['flag-1'],
   'admin.users.list': [{ q: 'ann' }],
   'admin.users.detail': ['usr-1'],
-  'example-feature:notes.list': [2],
-  'example-hr:leave-requests.list': [2],
-  'example-sales:leads.list': [2],
 }
 
-/** `path → key` for every array and every function (`path()` and `path(sample)`) under `node`. */
-export function flattenFamilies(node: unknown): Record<string, unknown> {
+/**
+ * `path → key` for every array and every function (`path()` and `path(sample)`) under `node`. A
+ * unit's own golden passes the sample arguments for its functions as `samples`.
+ */
+export function flattenFamilies(
+  node: unknown,
+  samples: Readonly<Record<string, readonly unknown[]>> = SAMPLE_ARGS
+): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   const walk = (value: unknown, path: string) => {
     if (Array.isArray(value)) {
       out[path] = value
     } else if (typeof value === 'function') {
       const fn = value as (...args: unknown[]) => unknown
-      const sample = SAMPLE_ARGS[path]
+      const sample = samples[path]
       if (!sample) throw new Error(`no SAMPLE_ARGS entry for the key function ${path}`)
       out[`${path}()`] = fn()
       out[`${path}(sample)`] = fn(...sample)

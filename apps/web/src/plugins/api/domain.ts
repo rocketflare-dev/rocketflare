@@ -37,11 +37,21 @@ export function defineDomain<const S extends SharedPlugin>(
   }) as ServerDomain<S>
 }
 
-/** The UI half. Types only at runtime besides the id check, because it ships in the main bundle. */
-export function defineDomainUi<const S extends SharedPlugin>(
-  definition: DomainUiDefinition<S>
-): UiDomain<S> {
+/**
+ * The UI half. Types only at runtime besides the id check, because it ships in the main bundle.
+ * Its query families keep the type the domain gave them (`Q`), so the app's merged `queryKeys`
+ * carries them exactly.
+ */
+export function defineDomainUi<
+  const S extends SharedPlugin,
+  const Q extends Readonly<Record<string, unknown>> | undefined = undefined,
+>(definition: DomainUiDefinition<S> & { readonly queryKeys?: Q }): DefinedUiDomain<S, Q> {
   const problem = domainIdProblem(definition.id, definition.shared.id)
   if (problem) throw new Error(`defineDomainUi: ${problem}`)
-  return Object.freeze({ ...definition, kind: 'domain' }) as UiDomain<S>
+  return Object.freeze({ ...definition, kind: 'domain' }) as UiDomain<S> as DefinedUiDomain<S, Q>
 }
+
+/** What `defineDomainUi` answers: a `UiDomain`, with its query families as the domain typed them. */
+type DefinedUiDomain<S extends SharedPlugin, Q> = Q extends undefined
+  ? UiDomain<S>
+  : Omit<UiDomain<S>, 'queryKeys'> & { readonly queryKeys: Q }

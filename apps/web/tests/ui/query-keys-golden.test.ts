@@ -1,24 +1,29 @@
 /**
- * The golden for every query key: the kit's families and the example plugin's and both example
- * domains', byte for byte. Cache invalidation depends on these arrays and nothing else: a root that
- * changes, a segment renamed or an argument moved silently stops a refetch (the realtime nudge, a
- * mutation's invalidation, a prefix like `agentRuns.all` covering `agentRuns.list()`). A change
- * here is deliberate, and changes the server's nudge entity with it when it is a root.
+ * The golden for every key in the kit's query families, byte for byte. Cache invalidation depends
+ * on these arrays and nothing else: a root that changes, a segment renamed or an argument moved
+ * silently stops a refetch (the realtime nudge, a mutation's invalidation, a prefix like
+ * `agentRuns.all` covering `agentRuns.list()`). A change here is deliberate, and changes the
+ * server's nudge entity with it when it is a root.
  *
- * The kit's families are `queryKeys` from `@/ui/lib/query-keys`; a unit's are read through the
- * merge the app's UI side builds.
+ * The kit's families are `queryKeys` from `@/ui/lib/query-keys`, and nothing else; the app's
+ * merge (`kitUi.queryKeys`, built by `createKitUi`) holds them and every installed unit's, each
+ * the unit's own object. A unit's own golden lives with the unit (its own `query-keys` test), so
+ * removing a unit never fails this file.
  */
 import { describe, expect, it } from 'vitest'
-import { exampleHrQueryKeys } from '@/example-hr/ui/query-keys'
-import { exampleSalesQueryKeys } from '@/example-sales/ui/query-keys'
-import { exampleFeatureQueryKeys } from '@/plugins/example-feature/ui/query-keys'
+import { kitUi } from '@/ui/kit'
 import { queryKeys } from '@/ui/lib/query-keys'
 import { flattenFamilies } from './helpers/query-key-golden'
 
-const merged = queryKeys as unknown as Record<string, unknown>
-const isUnitRoot = (root: string) => root.includes(':')
+const merged = kitUi.queryKeys as unknown as Record<string, unknown>
+const kitRoots = Object.keys(queryKeys)
+const isKitRoot = (root: string) => kitRoots.includes(root)
 const pick = (node: Record<string, unknown>, keep: (root: string) => boolean) =>
   Object.fromEntries(Object.entries(node).filter(([root]) => keep(root)))
+/** Every installed unit's families, as the unit itself declared them, in unit order. */
+const unitFamilies = kitUi.units.flatMap(unit =>
+  Object.entries((unit.queryKeys ?? {}) as Record<string, unknown>)
+)
 
 const KIT_GOLDEN = {
   'appInfo.all': ['app-info'],
@@ -153,67 +158,23 @@ const KIT_GOLDEN = {
   'admin.users.detail(sample)': ['admin', 'users', 'detail', 'usr-1'],
 }
 
-const UNIT_GOLDEN = {
-  'example-feature:notes.all': ['example-feature:notes'],
-  'example-feature:notes.list()': ['example-feature:notes', 'list', undefined],
-  'example-feature:notes.list(sample)': ['example-feature:notes', 'list', 2],
-  'example-hr:leave-requests.all': ['example-hr:leave-requests'],
-  'example-hr:leave-requests.list()': ['example-hr:leave-requests', 'list', undefined],
-  'example-hr:leave-requests.list(sample)': ['example-hr:leave-requests', 'list', 2],
-  'example-sales:leads.all': ['example-sales:leads'],
-  'example-sales:leads.list()': ['example-sales:leads', 'list', undefined],
-  'example-sales:leads.list(sample)': ['example-sales:leads', 'list', 2],
-}
-
 describe('the query-key golden', () => {
   it('pins every kit family, byte for byte', () => {
-    const kit = flattenFamilies(pick(merged, root => !isUnitRoot(root)))
+    const kit = flattenFamilies(queryKeys)
     expect(kit).toStrictEqual(KIT_GOLDEN)
     expect(JSON.stringify(kit)).toBe(JSON.stringify(KIT_GOLDEN))
   })
 
-  it('pins the example plugin’s and both example domains’ families through the merge', () => {
-    const units = flattenFamilies(pick(merged, isUnitRoot))
-    expect(units).toStrictEqual(UNIT_GOLDEN)
-    expect(JSON.stringify(units)).toBe(JSON.stringify(UNIT_GOLDEN))
+  it('merges the kit’s families unchanged, the same objects', () => {
+    expect(flattenFamilies(pick(merged, isKitRoot))).toStrictEqual(KIT_GOLDEN)
+    for (const [root, family] of Object.entries(queryKeys)) expect(merged[root]).toBe(family)
   })
 
-  it('merges each unit’s own family object, the one its hooks read', () => {
-    for (const own of [exampleFeatureQueryKeys, exampleHrQueryKeys, exampleSalesQueryKeys]) {
-      for (const [root, family] of Object.entries(own)) expect(merged[root]).toBe(family)
-    }
+  it('merges each installed unit’s families as the unit’s own objects', () => {
+    for (const [root, family] of unitFamilies) expect(merged[root]).toBe(family)
   })
 
-  it('holds exactly the kit’s roots and the installed units’', () => {
-    expect(Object.keys(merged)).toEqual([
-      'appInfo',
-      'auth',
-      'oauthConsent',
-      'me',
-      'tenant',
-      'tenants',
-      'members',
-      'invitations',
-      'pendingInvitations',
-      'keys',
-      'notifications',
-      'activity',
-      'home',
-      'mcp',
-      'ai',
-      'agents',
-      'agentRuns',
-      'agentRunAgui',
-      'documents',
-      'knowledge',
-      'knowledgeReviewCount',
-      'chat',
-      'groups',
-      'features',
-      'admin',
-      'example-feature:notes',
-      'example-hr:leave-requests',
-      'example-sales:leads',
-    ])
+  it('holds exactly the kit’s roots, then each unit’s, in unit order', () => {
+    expect(Object.keys(merged)).toEqual([...kitRoots, ...unitFamilies.map(([root]) => root)])
   })
 })
