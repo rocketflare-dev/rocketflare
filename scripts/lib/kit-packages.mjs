@@ -302,6 +302,11 @@ export const KIT_PACKAGES = Object.freeze([
     id: 'kit-sdk',
     files: [
       `${W}/plugins/api/**`,
+      // The two declared entries that read the app's assembled lists or its choice of runtime are
+      // the app's (plan step 5, H5): `@/plugins/api` re-exports the SDK's `sdk.ts` and adds
+      // `listAgents`, the Cloudflare `workflowCtx` and friends; `peers` reads the unit list.
+      `!${W}/plugins/api/index.ts`,
+      `!${W}/plugins/api/peers.ts`,
       `${W}/plugins/types.ts`,
       // The declared entry `@/db/schema/kit`: build-time table symbols for a plugin's schema. Only
       // plugins import it, and it re-exports core and org tables, so it is facade, not core.
@@ -341,6 +346,16 @@ export const KIT_PACKAGES = Object.freeze([
   },
 ])
 
+/**
+ * The declared plugin API entries that are the app's (shell) files over the SDK: a plugin imports
+ * them by design (`docs/plugin-api.md`), so a plugin's edge into one is not a shell crossing. Any
+ * other kit package reaching them still is: kit code imports the SDK file itself.
+ */
+export const PLUGIN_SHELL_ENTRIES = Object.freeze([
+  'apps/web/src/plugins/api/index.ts',
+  'apps/web/src/plugins/api/peers.ts',
+])
+
 /** What stays the app's own (plan §7). App domains and plugin trees are discovered, not listed. */
 export const SHELL = Object.freeze({
   id: 'shell',
@@ -361,6 +376,9 @@ export const SHELL = Object.freeze({
     `${SCHEMA}/index.ts`,
     `${SCHEMA}/relations.ts`,
     ...files(`${W}/plugins`, ['server', 'ui', 'schema', 'worker-exports']),
+    // The plugin API's barrel and its peers entry, over the SDK (H5; see kit-sdk above).
+    `${W}/plugins/api/index.ts`,
+    `${W}/plugins/api/peers.ts`,
     `${W}/units/**`,
     `${W}/shared/**`,
     `${W}/ui/App.tsx`,
@@ -402,13 +420,6 @@ export const SPLIT = Object.freeze([
     into: ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'],
     plan: '§6',
     reason: 'the CASL builder hardcodes ten feature subjects; each package unit carries its grants',
-  },
-  {
-    file: `${W}/plugins/api/peers.ts`,
-    into: ['kit-sdk', 'shell'],
-    plan: '§6',
-    reason:
-      'imports the whole schema barrel and serverUnits; `allTables()`/`extensions()` via host',
   },
   {
     file: `${SVC}/prompts.ts`,

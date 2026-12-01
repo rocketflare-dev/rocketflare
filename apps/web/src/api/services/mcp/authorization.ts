@@ -308,7 +308,7 @@ async function candidateTenants(db: Database, userId: string, fixedTenantId?: st
 /** What the tools an organisation would expose are built with: the request's bindings and models. */
 export interface McpToolsInvocation {
   env: Cloudflare.Env
-  platform: Pick<Platform, 'ai'>
+  platform: Pick<Platform, 'ai' | 'storage'>
   /** The app's units (`unitsOf(c)`): who is admitted, with which grants and features. */
   units: readonly CoreUnit[]
 }

@@ -103,8 +103,12 @@ export interface AgentContext<Input = unknown> {
   db: Database
   cfg: AppConfig
   env: AgentRunEnv
-  /** The run's hosted models (`platform.ai`): what kit services the agent calls resolve through. */
-  platform: Pick<Platform, 'ai'>
+  /**
+   * The run's capabilities an agent reaches: its hosted models (`platform.ai`, what the kit services
+   * it calls resolve through), and the store and queue its plugin context answers `storage()` and
+   * `emit` with (`agentCtx`).
+   */
+  platform: Pick<Platform, 'ai' | 'storage' | 'jobs'>
   logger: Logger
   tracer: Tracer
   tenantId: string

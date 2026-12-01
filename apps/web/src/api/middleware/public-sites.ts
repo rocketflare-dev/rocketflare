@@ -25,12 +25,6 @@
 import type { Hono, MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppConfig } from '../../config'
-import type {
-  AnyServerPlugin,
-  PublicSiteCsp,
-  PublicSiteFormPath,
-  PublicSitesDeclaration,
-} from '../../plugins/types'
 import { readPublicSiteSwitch } from '../services/public-site-switch'
 import type { AppContext, AppEnv, AppVariables } from '../types'
 import { createRouter } from '../utils/routes/router'
@@ -38,6 +32,12 @@ import { MAX_PUBLIC_MOUNT_BODY_BYTES } from './body-limit'
 import { deferOrAwait } from './database'
 import { errorHandler, notFoundHandler } from './error-handler'
 import { PUBLIC_MOUNT_RATE_LIMIT } from './public-mounts'
+import type {
+  PublicSiteCsp,
+  PublicSiteFormPath,
+  PublicSitesDeclaration,
+  PublicSiteUnit,
+} from './public-types'
 import { rateLimit } from './rate-limit'
 import { publicSiteCsp } from './security-headers'
 
@@ -428,7 +428,7 @@ async function answerPage(
 }
 
 export function publicSitesMiddleware(
-  plugins: readonly AnyServerPlugin[]
+  plugins: readonly PublicSiteUnit[]
 ): MiddlewareHandler<AppEnv> {
   const sites: Site[] = plugins.flatMap(plugin =>
     plugin.publicSites

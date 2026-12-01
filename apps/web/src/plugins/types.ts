@@ -27,6 +27,7 @@ import type { Hono, MiddlewareHandler } from 'hono'
 import type { ComponentType, LazyExoticComponent } from 'react'
 import type { PluginLoginMethodDeclaration } from '../api/auth/plugin-login-methods'
 import type { SsoPolicy } from '../api/auth/sso-policy'
+import type { PluginPublicMount, PublicSitesDeclaration } from '../api/middleware/public-types'
 import type { JobHandler } from '../api/queues/jobs'
 import type { ScheduledTask } from '../api/scheduled'
 import type { VisibilityResource } from '../api/services/access'
@@ -41,113 +42,37 @@ import type { AppConfig } from '../config'
 import type { Database } from '../db/client'
 import type { Tenant } from '../db/schema'
 import type { RoleGrant } from '../permissions/abilities'
-import type { NavItem } from '../ui/components/SideNav'
-import type { TabConfig } from '../ui/components/shared'
+import type { PluginHeaderItem, PluginHomeCard } from '../ui/components/plugin-slots'
+import type { PluginNavGroup } from '../ui/components/SideNav'
 import type { NavGuard } from '../ui/hooks/useNavGuard'
+import type { PluginSettingsTab } from '../ui/hooks/useNavigationEntries'
 import type { AgentForm } from '../ui/pages/agents/forms'
 import type { QuickLink } from '../ui/pages/home-links'
 import type { EmailHandler } from './api/email'
 import type { PluginUploadTarget } from './api/uploads'
 
+// The public-surface slot types are kit-core's (`api/middleware/public-types.ts`), so the
+// middleware that serves them names no plugin type; a plugin imports them from here, as ever.
+export type {
+  PluginPublicMount,
+  PluginPublicMountOptions,
+  PublicSiteCsp,
+  PublicSiteFormPath,
+  PublicSitesDeclaration,
+} from '../api/middleware/public-types'
+// The UI slot types are kit-ui's, declared where the code that renders them reads them (the header
+// slot and Home cards' `plugin-slots.ts`, the side nav, the navigation list), so rendering them
+// names no plugin type.
+export type {
+  PluginHeaderItem,
+  PluginHeaderPlacement,
+  PluginHomeCard,
+} from '../ui/components/plugin-slots'
+export type { PluginNavGroup } from '../ui/components/SideNav'
+export type { PluginSettingsTab } from '../ui/hooks/useNavigationEntries'
+
 /** One entry of the mount table in `api/index.ts`: prefix, router, optional gate. */
 export type PluginMount = readonly [string, Hono<AppEnv>, MiddlewareHandler?]
-
-/**
- * How the host guards one public mount before its router runs. Both are applied by the HOST
- * (`api/index.ts`), never by the plugin's handlers, so every unauthenticated prefix is throttled
- * and size-capped by default.
- */
-export interface PluginPublicMountOptions {
-  /**
-   * Per-IP KV sliding window, its bucket named after the prefix (no two mounts share one).
-   * Omitted → `PUBLIC_MOUNT_RATE_LIMIT` (120 / 60 s / IP). `false` turns it off — for a webhook
-   * sender with fixed IPs that batches, where the handler's proof of the caller is the gate.
-   * A no-op without the `RATE_LIMIT_KV` binding, like every kit rate limit.
-   */
-  rateLimit?: { max: number; windowSeconds: number } | false
-  /**
-   * Replaces the global 1 MB body cap for everything beneath this prefix, whatever the content
-   * type (JSON, `application/x-www-form-urlencoded`, `application/scim+json`…). At most
-   * `MAX_PUBLIC_MOUNT_BODY_BYTES` (10 MB) — the config test refuses more, the host clamps.
-   */
-  bodyLimitBytes?: number
-}
-
-/**
- * One UNAUTHENTICATED mount: prefix, router and optional guards — no gate, because a feature gate
- * reads `auth.features` and there is no auth here. The prefix must be `/api/hooks/<plugin id>` or
- * beneath it; handlers build `publicCtx(c)` and prove who is calling before they touch a row.
- */
-export type PluginPublicMount = readonly [string, Hono<AppEnv>, PluginPublicMountOptions?]
-
-export interface PublicSiteFormPath {
-  /** Exact path, e.g. `/forms/contact`. POST only. */
-  path: string
-  /** Own body cap. At most `MAX_PUBLIC_MOUNT_BODY_BYTES`; default 64 KiB. */
-  bodyLimitBytes?: number
-  /** Per-IP window; own bucket. Default `PUBLIC_MOUNT_RATE_LIMIT`. */
-  rateLimit?: { max: number; windowSeconds: number }
-}
-
-/** Developer-declared additions to the strict public CSP. Inline script stays banned. */
-export interface PublicSiteCsp {
-  scriptSrc?: readonly string[]
-  frameSrc?: readonly string[]
-  imgSrc?: readonly string[]
-  connectSrc?: readonly string[]
-  /** An origin, or a path of this site (`/submit`), which is pinned to the request's origin. */
-  formAction?: readonly string[]
-}
-
-/**
- * A public website answered from the Worker on its own hostnames (`api/middleware/public-sites.ts`).
- * The host owns the request's order: cache lookup, rate limit (misses only), router, cache put. It
- * does NOT resolve a tenant, render anything or know what a page is: all of that is the router's.
- */
-export interface PublicSitesDeclaration {
-  /**
-   * Hosts this plugin answers (lowercase, no port). `null` means DORMANT: the plugin's config is
-   * bad, so every host other than APP_URL's and loopback gets a plain, uncached 503.
-   */
-  hosts: (config: AppConfig) => readonly string[] | null
-  /**
-   * Answers everything on a matching host, so `/api/*`, `/auth/*` and `/ws` never reach core
-   * there. On a cacheable request it receives the URL WITHOUT its query string: what is stored is
-   * shared by every visitor to that path, so it must not depend on anything one of them sent.
-   */
-  router: Hono<AppEnv>
-  /**
-   * CSP additions for a host. Synchronous: it runs on cache hits too. A single page that needs
-   * more sets `PUBLIC_SITE_PAGE_CSP_HEADER` on its own response instead; `pathname` is for a path
-   * that must get less than the rest of the host, which a per-page addition cannot do.
-   */
-  csp?: (host: string, config: AppConfig, pathname: string) => PublicSiteCsp
-  forms?: readonly PublicSiteFormPath[]
-  /** Omitted = no caching. `generation` must not touch Postgres; null = do not cache this request. */
-  cache?: {
-    generation: (env: AppBindings, config: AppConfig) => Promise<string | null>
-    /** A function receives the request's pathname, for a path that may live longer than a page. */
-    ttlSeconds: number | ((pathname: string) => number)
-    /**
-     * Stored separately for each value: a format negotiated from `Accept`, for example. Return
-     * `null` for no variant. Keep the set of values small and fixed, because each is its own entry.
-     */
-    variant?: (request: Request) => string | null
-    /**
-     * The request headers `variant` reads. A response whose `Vary` names anything else is not
-     * stored, nor is any `Vary` on a request with no variant; `Accept-Encoding` is always allowed.
-     */
-    variantHeaders?: readonly string[]
-    /**
-     * How long one isolate may reuse the last `generation` it read, in seconds; omitted or 0 = read
-     * it on every request. Past that age the memo is still served once more while a fresh read
-     * runs in the background (up to `GENERATION_STALE_FACTOR` times the age; older is awaited), so
-     * a publish shows within roughly this window. A function receives the config, for a window
-     * that only production uses.
-     */
-    generationMaxAgeSeconds?: number | ((config: AppConfig) => number)
-  }
-}
 
 /** What `pnpm plugin check` verifies before an install, mirrored from the plugin's manifest. */
 export interface PluginRequires {
@@ -455,66 +380,6 @@ export interface PluginRoute {
    * and the page fills the viewport under the header (`h-full`), scrolling only its own panes.
    */
   tier?: PluginRouteTier
-}
-
-/** Where in the top bar a plugin header item sits. */
-export type PluginHeaderPlacement = 'center' | 'end'
-
-/**
- * One item in the app's top bar — a search box, a help button. Rendered by the shell inside
- * `Layout` for every signed-in page with a tenant, behind `guard`, inside its OWN `Suspense`
- * (fallback: nothing) and error boundary (fallback: nothing, logged), so a slow or crashing item
- * never takes the header down with it.
- *
- * The host does NOT reserve space, de-duplicate or collapse items on a narrow screen: the header is
- * one row at every width, so an item is a compact control (an icon button below `sm`, say) and
- * anything big it opens — a palette, a drawer — is its own lazy chunk loaded on first use.
- */
-export interface PluginHeaderItem {
-  /** Unique within the plugin; the React key is `<plugin id>:<id>`. */
-  id: string
-  /** `lazy(() => import('./ui/header/X'))` and nothing else, exactly like a route's `Component`. */
-  Component: LazyExoticComponent<ComponentType>
-  /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
-  guard?: NavGuard
-  /** Ascending, default 0; ties break on plugin id, then item id — so the order never depends on install order. */
-  order?: number
-  /**
-   * Default `end`: the right-hand cluster, before the kit's own widgets (status, bell, user
-   * menu). `center`: the flexible middle of the bar, where a search box goes.
-   */
-  placement?: PluginHeaderPlacement
-}
-
-/**
- * One card in Home's "what needs doing" section (`UiPlugin.homeCards`): something the reader is
- * asked to act on — approvals waiting, an inbox to triage. The host sorts, guards and isolates
- * each card (`PluginHomeCards`: its own `Suspense` and error boundary); a card with nothing to ask
- * renders `null`. Lazy, like a header item, so Home's eager chunk carries none of its code.
- */
-export interface PluginHomeCard {
-  /** Unique within the plugin; the React key is `<plugin id>:<id>`. */
-  id: string
-  /** `lazy(() => import('./ui/home/X'))` and nothing else, exactly like a route's `Component`. */
-  Component: LazyExoticComponent<ComponentType>
-  /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
-  guard?: NavGuard
-  /** Ascending, default 0; ties break on plugin id, then card id — never on install order. */
-  order?: number
-}
-
-/** One plugin settings tab: a `TabConfig`, plus the guard the host checks before showing it. */
-export interface PluginSettingsTab extends TabConfig {
-  /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
-  guard?: NavGuard
-}
-
-/** A nav group, placed relative to a named core group ("Organisation" by default). */
-export interface PluginNavGroup {
-  label?: string
-  /** Insert before the core group with this label; appended when the label is not found. */
-  before?: string
-  items: NavItem[]
 }
 
 export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {

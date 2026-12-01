@@ -227,8 +227,12 @@ export interface ReplayResult {
 export interface ReplayOptions {
   /** Default `strict`: never resolves a model, never calls one. */
   mode?: ReplayMode
-  /** The hosted models a live replay resolves through, as the Worker would; `{ ai: null }` = none. */
-  platform: Pick<Platform, 'ai'>
+  /**
+   * The hosted models a live replay resolves through, as the Worker would (`ai: null` = none), and
+   * the store and queue the agent's plugin context hands its tools (`storage()`, `emit`): a replay
+   * run from a script has neither (`null`).
+   */
+  platform: Pick<Platform, 'ai' | 'storage' | 'jobs'>
   /** Replay these rows (a recording's) instead of reading the run's from the database. */
   rows?: RecordRows
   logger: Logger

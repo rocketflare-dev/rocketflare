@@ -22,20 +22,23 @@
  * 3. **Everything is awaited.** A step has no `waitUntil`, so nudges are collected and settled
  *    before the step returns.
  *
- * `T extends Rpc.Serializable<T>` is the platform's own constraint, repeated rather than widened:
- * a step's return value is CHECKPOINTED, so it has to survive a round trip. Keep it a small object
- * (`{ id, status }`) — a row with a `Date` on it comes back as a string.
+ * A step's return value is CHECKPOINTED, so it has to survive a round trip: keep it a small plain
+ * object (`{ id, status }`) — a row with a `Date` on it comes back as a string.
  *
- * `withStepDatabase` is deliberately re-implemented here rather than imported: the core copy lives
- * in `api/workflows/agent-run.ts`, which is inside the deletable `feature-agents` surface, and this
- * surface must not disappear with the example agents.
+ * This file is the neutral half: `workflowCtxOn(step, invocation)` over the platform's `Step`
+ * (`src/platform/types.ts`), with the invocation's config, platform and database opener handed
+ * in. The published `workflowCtx(step, env, config, logger)` — a Cloudflare `WorkflowStep` — is the
+ * shell barrel's (`./index.ts`): it adapts the step and builds the invocation the way the app's
+ * host builds the agent run's, once per `run()`.
  */
 
-import type { WorkflowSleepDuration, WorkflowStep } from 'cloudflare:workers'
 import type { AppConfig } from '../../config'
-import { type Database, openDatabase } from '../../db/client'
-import { createStepRealtimeFor, type StepRealtime } from './realtime-step'
-import type { Logger, PluginBindings, PluginContext } from './types'
+import type { DatabaseHandle } from '../../db/client'
+import type { Duration, Step, StepOptions } from '../../platform/types'
+import { type StepRealtime, stepRealtime } from './realtime-step'
+import type { Logger, PluginBindings, PluginContext, PluginPlatform } from './types'
+
+export type { StepOptions } from '../../platform/types'
 
 /** What a step body is handed: the base context, with a client that belongs to THIS step. */
 export interface StepCtx extends PluginContext {
@@ -45,35 +48,18 @@ export interface StepCtx extends PluginContext {
   realtime: StepRealtime
 }
 
-/**
- * `step.do`'s options, narrowed to what the core workflow uses.
- *
- * The durations are the platform's template-literal type rather than `string`, so `'10 secnods'` is
- * a compile error instead of a deploy-time one on the first retry.
- */
-export interface StepOptions {
-  retries?: {
-    limit: number
-    delay: WorkflowSleepDuration | number
-    backoff?: 'constant' | 'linear' | 'exponential'
-  }
-  timeout?: WorkflowSleepDuration | number
-}
-
 export interface WorkflowCtx {
   config: AppConfig
   env: PluginBindings
   logger: Logger
+  /** The run's capabilities, built once for this `run()` and shared by its steps. */
+  platform: PluginPlatform
   /**
    * Run one durable step. The name must be unique within the run — see rule 1 above; a repeat
    * throws here rather than silently replaying.
    */
-  step<T extends Rpc.Serializable<T>>(
-    name: string,
-    options: StepOptions,
-    fn: (ctx: StepCtx) => Promise<T>
-  ): Promise<T>
-  step<T extends Rpc.Serializable<T>>(name: string, fn: (ctx: StepCtx) => Promise<T>): Promise<T>
+  step<T>(name: string, options: StepOptions, fn: (ctx: StepCtx) => Promise<T>): Promise<T>
+  step<T>(name: string, fn: (ctx: StepCtx) => Promise<T>): Promise<T>
   /**
    * Park the instance until somebody sends this event, or the timeout expires.
    *
@@ -87,24 +73,20 @@ export interface WorkflowCtx {
    * written before the instance was woken. A payload on the wire is a second source of truth that
    * can disagree with the audit row.
    */
-  waitForEvent(
-    name: string,
-    options: { type: string; timeout?: WorkflowSleepDuration | number }
-  ): Promise<unknown>
+  waitForEvent(name: string, options: { type: string; timeout?: Duration }): Promise<unknown>
 }
 
-/** One database client for one step, closed whatever happens. */
-async function withStepDatabase<T>(
-  env: PluginBindings,
-  config: AppConfig,
-  fn: (db: Database) => Promise<T>
-): Promise<T> {
-  const handle = openDatabase({ ...config, HYPERDRIVE: env.HYPERDRIVE })
-  try {
-    return await fn(handle.db)
-  } finally {
-    await handle.close()
-  }
+/**
+ * One run's invocation, as the engine's adapter builds it once per `run()`: the bindings handed
+ * through to the plugin, the validated config, the platform, and how to open a database.
+ */
+export interface WorkflowInvocation {
+  env: PluginBindings
+  config: AppConfig
+  logger: Logger
+  platform: PluginPlatform
+  /** A fresh handle; each step opens its own and closes it when the step ends. */
+  openDatabase(): DatabaseHandle
 }
 
 /** Thrown when a run reuses a step name — see rule 1. */
@@ -120,40 +102,46 @@ export class DuplicateStepNameError extends Error {
 }
 
 /**
- * Adapt a Cloudflare `WorkflowStep` into the plugin surface.
+ * Adapt a run's `Step` into the plugin surface.
  *
  * The name set lives in this closure rather than anywhere durable, on purpose: it catches a reused
  * name within ONE execution, which is where the mistake is written. A replay legitimately re-runs
  * the same names, and the platform's own cache is what answers those.
  */
-export function workflowCtx(
-  step: WorkflowStep,
-  env: PluginBindings,
-  config: AppConfig,
-  logger: Logger
-): WorkflowCtx {
+export function workflowCtxOn(step: Step, invocation: WorkflowInvocation): WorkflowCtx {
+  const { env, config, logger, platform } = invocation
   const seen = new Set<string>()
 
-  function run<T extends Rpc.Serializable<T>>(
+  function run<T>(
     name: string,
     options: StepOptions | undefined,
     fn: (ctx: StepCtx) => Promise<T>
   ): Promise<T> {
     if (seen.has(name)) throw new DuplicateStepNameError(name)
     seen.add(name)
-    const body = () =>
-      withStepDatabase(env, config, async db => {
-        const realtime = createStepRealtimeFor(env)
-        try {
-          return await fn({ db, config, logger: logger.child({ step: name }), env, name, realtime })
-        } finally {
-          await realtime.settle()
-        }
-      })
+    const body = async () => {
+      // One database client for one step, closed whatever happens.
+      const handle = invocation.openDatabase()
+      const realtime = stepRealtime(platform.realtime)
+      try {
+        return await fn({
+          db: handle.db,
+          config,
+          logger: logger.child({ step: name }),
+          env,
+          platform,
+          name,
+          realtime,
+        })
+      } finally {
+        await realtime.settle()
+        await handle.close()
+      }
+    }
     return options ? step.do(name, options, body) : step.do(name, body)
   }
 
-  function stepFn<T extends Rpc.Serializable<T>>(
+  function stepFn<T>(
     name: string,
     a: StepOptions | ((ctx: StepCtx) => Promise<T>),
     b?: (ctx: StepCtx) => Promise<T>
@@ -167,6 +155,7 @@ export function workflowCtx(
     config,
     env,
     logger,
+    platform,
     step: stepFn,
     waitForEvent: (name, options) => step.waitForEvent(name, options),
   }

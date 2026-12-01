@@ -919,17 +919,14 @@ replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-
 project. Every member is on the platform, but the run body still defaults its agents to the app's
 registry (the host has no agent directory yet), the public-site cache's kill-switch value
 (`services/public-site-switch.ts`) still reads `RATE_LIMIT_KV` itself (it is neither a limit nor a
-lock), and plugin contexts carry no
-`platform`, so the plugin API's helpers build the member from `env` themselves (the hub in
-`createStepRealtimeFor(env)` / `provisionFor`, the queue behind `ctx.enqueue` in `jobsOf(env)`,
-the store behind `ctx.storage()` in `storageOf(ctx)` outside a request or event, the models
-behind the knowledge and chat helpers in `modelsOf(env)`, the run engine behind `ctx.startAgentRun`
-in `runsOf(env)`);
-a cron or email PLUGIN context still builds its members from `env` although its core context now
-carries the platform. The Workflow step and the plugin `workflowCtx` still open their database
-from `env` (`withStepDatabase`, the run-engine change). A plugin upload target's `confirm` is still handed the
-raw `R2Bucket` (`PluginConfirmedUpload.bucket`, the plugin API's type). An agent's `ctx.env.JOBS_QUEUE` (the example agents)
-is still the binding.
+lock). Plugin contexts carry the platform their invocation holds (`PluginContext.platform`, §16);
+only a context a plugin assembled by hand has none, and the shell barrel fills it from `env` for the
+declared functions that take one (`searchKnowledge`, `chatModelAvailable`, `provisionFor`, the
+ingest helpers), as it does for `createStepRealtimeFor(env)` and `workflowCtx(step, env, …)`, which
+take Cloudflare's objects by their published signatures. A plugin upload target's `confirm` is
+still handed the raw `R2Bucket` beside `storage` (`PluginConfirmedUpload.bucket`, deprecated). An
+inbound email handler is still typed against Cloudflare's `ForwardableEmailMessage`. An agent's
+`ctx.env.JOBS_QUEUE` (the example agents) is still the binding.
 
 ## 6. Email and storage
 
@@ -2707,6 +2704,18 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   pages). Tests use `@testkit/{integration,unit}`, whose builders refuse a database handle not
   created by `setupTestDatabase`. `tests/helpers/plugins.ts` enforces all of this, and every
   diagnostic names the replacement import.
+- **Every context carries the platform** (`PluginContext.platform: PluginPlatform`, the neutral
+  `Platform` of `src/platform/types.ts`): the one its entry point holds — the request's, the queue
+  batch's, the cron tick's, the run's. `ctx.enqueue`, `ctx.nudge`, `ctx.storage()`,
+  `ctx.startAgentRun` and the knowledge, identity and chat helpers reach the runtime through it,
+  never through `env`; `ctx.env` stays, typed as before, for a plugin's own bindings. The SDK files
+  (`plugins/api/*`, `plugins/types.ts`) import nothing from `platform/cloudflare/`
+  (`tests/config/plugin-context-platform.test.ts`); the barrel itself, `plugins/api/index.ts`, and
+  `peers.ts` are the APP's files over them, where the runtime is chosen: they add `listAgents`,
+  the env-taking `createStepRealtimeFor(env)` and `workflowCtx(step, env, config, logger)`, and give
+  a context a plugin assembled by hand (no `platform`) the app's. `durableObject` is structural
+  (`DurableObjectNamespaceLike`), and an upload target's `confirm` gets `storage` beside the
+  deprecated raw `bucket`.
 - **Six barrels**, one line per plugin each, written by `pnpm plugin add|remove`: shared, server,
   schema, ui, worker-exports (DO/Workflow classes reach `worker.ts`), cli. Each exports an `as const`
   tuple plus a widened list, so an empty kit still typechecks. **Opening a closed set** always

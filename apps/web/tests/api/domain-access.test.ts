@@ -485,7 +485,13 @@ describe('the kill switch', () => {
     expect(consentOff.status).toBe(404)
 
     // And so does every identity provisioning method that takes the organisation.
-    const plugin = { db, config: cfg, env, logger: loggerFor(cfg, { test: 'domain-access' }) }
+    const plugin = {
+      db,
+      config: cfg,
+      env,
+      logger: loggerFor(cfg, { test: 'domain-access' }),
+      platform: testPlatform(env),
+    }
     await expect(
       provisionFor(plugin, A).setMembership({
         tenantId: off.tenantId,

@@ -38,6 +38,7 @@ export function emailCtx(ctx: EmailContext): EmailCtx {
     config: ctx.config,
     logger: ctx.logger,
     env: ctx.env,
+    platform: ctx.platform,
     waitUntil: ctx.waitUntil,
     ...backgroundMethods(ctx),
   }

@@ -112,10 +112,11 @@ const occupied: PluginUploadTarget = {
   },
 }
 /**
- * A bucket of the plugin's own: confirm is handed the raw binding as `bucket` (the plugin API's
- * type), and must see the object in it.
+ * A bucket of the plugin's own: confirm is handed the neutral store as `storage` and, still, the
+ * raw binding as the deprecated `bucket` (a plugin written against it keeps working), and must
+ * see the object through both.
  */
-const mediaConfirms: { bucketHas: boolean; bodyHas: boolean }[] = []
+const mediaConfirms: { bucketHas: boolean; bodyHas: boolean; storageHas: boolean }[] = []
 const media: PluginUploadTarget = {
   id: 'uptest.media',
   permission: { action: 'create', subject: 'File' },
@@ -128,6 +129,7 @@ const media: PluginUploadTarget = {
     mediaConfirms.push({
       bucketHas: (await upload.bucket.head(upload.key)) !== null,
       bodyHas: (await upload.bucket.get(upload.key)) !== null,
+      storageHas: (await upload.storage.head(upload.key)) !== null,
     })
     return { body: { ok: true } }
   },
@@ -292,7 +294,7 @@ describe('POST /api/uploads', () => {
     expect(media.objects.has(key)).toBe(true)
     expect(stubs(env).files.objects.has(key)).toBe(false)
     expect((await confirmUploadRequest(env, cookie, local.uploadId)).status).toBe(201)
-    expect(mediaConfirms.at(-1)).toEqual({ bucketHas: true, bodyHas: true })
+    expect(mediaConfirms.at(-1)).toEqual({ bucketHas: true, bodyHas: true, storageHas: true })
   })
 
   it('a deployed Worker without the R2 keys takes the upload itself, the same three steps', async () => {

@@ -138,6 +138,18 @@ export function r2BucketOf(env: object, binding: string): R2Bucket | undefined {
 }
 
 /**
+ * The raw bucket a plugin upload target's `confirm` is handed (`PluginConfirmedUpload.bucket`,
+ * deprecated): the plugin API names the binding's own type there. Only called after the upload
+ * service found a store under the same binding, so a missing one is a bug, not a configuration
+ * state. The app hands it to the SDK's adapter where it builds its units (`src/units/server.ts`).
+ */
+export function r2UploadBucket(env: object, binding: string): R2Bucket {
+  const bucket = r2BucketOf(env, binding)
+  if (!bucket) throw new Error(`uploads: no bucket bound as ${binding}`)
+  return bucket
+}
+
+/**
  * The store over the bucket bound as `binding`, or `null` when none is: each caller does what it
  * did without the binding (503 `storage_not_configured`, an ack, an object left behind). It
  * presigns when `s3Name` is given and the R2 key pair is set.

@@ -159,7 +159,13 @@ describe('agent runs: only input a person submitted counts', () => {
   it('a run a plugin started on someone’s behalf has none, whatever its input says', async () => {
     const env = createTestEnv()
     const { user, tenant } = await actor()
-    const start = agentRunStarter({ db, config: loadConfig(env), env, logger: logger() } as never)
+    const start = agentRunStarter({
+      db,
+      config: loadConfig(env),
+      env,
+      logger: logger(),
+      platform: testPlatform(env),
+    })
     const { runId } = await start({
       agentKey: FIXTURE_AGENT,
       tenantId: tenant.id,

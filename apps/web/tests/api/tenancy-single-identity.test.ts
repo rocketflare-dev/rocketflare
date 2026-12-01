@@ -42,7 +42,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { testDatabaseMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
 
 vi.mock('@/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import('@/api/auth/sso-policy')
@@ -83,7 +83,13 @@ beforeAll(async () => {
 })
 
 const newEmail = (domain = 'example.test') => `single_${uniqueId().toLowerCase()}@${domain}`
-const ctxFor = (env: TestEnv) => ({ db, config: loadConfig(env), logger, env })
+const ctxFor = (env: TestEnv) => ({
+  db,
+  config: loadConfig(env),
+  logger,
+  env,
+  platform: testPlatform(env),
+})
 const provision = (pluginId = 'scim', env: TestEnv = singleEnv) =>
   provisionFor(ctxFor(env), pluginId)
 

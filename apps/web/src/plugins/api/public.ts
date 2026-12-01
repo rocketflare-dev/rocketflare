@@ -31,6 +31,7 @@
  */
 
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { platformOf } from '../../api/middleware/platform'
 import { DomainUnavailableError, isUnitOff } from '../../api/services/domain-switch'
 import type { AppContext } from '../../api/types'
 import {
@@ -110,6 +111,7 @@ export function publicCtx(c: AppContext): PublicCtx {
     config: c.get('config'),
     logger: c.get('logger'),
     env: c.env,
+    platform: platformOf(c),
   }
   const unitId = publicUnitOf(c)
   return {

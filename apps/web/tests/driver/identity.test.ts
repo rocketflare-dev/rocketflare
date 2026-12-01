@@ -23,7 +23,7 @@ import { oauthProviders, tenantUsers, userSessions, users } from '@/db/schema'
 import { identityFor, type PluginSignInInput, provisionFor } from '@/plugins/api/identity'
 import { createTestSession, createTestTenant, uniqueId } from '../helpers/auth'
 import { setupTestDatabase, testDatabaseUrl } from '../helpers/db'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const env: DatabaseEnv = {
   DATABASE_DRIVER: process.env.DATABASE_DRIVER,
@@ -81,7 +81,10 @@ describe(`identity seam: ${driver}`, () => {
     expect(res.headers.get('location')).toBe('/settings')
     expect(res.headers.get('set-cookie') ?? '').toMatch(/__Host-session=[^;]+;/)
 
-    const found = await provisionFor({ db, config, logger, env: workerEnv }, PLUGIN).findUser({
+    const found = await provisionFor(
+      { db, config, logger, env: workerEnv, platform: testPlatform(workerEnv) },
+      PLUGIN
+    ).findUser({
       subject: `probe|${address}`,
     })
     expect(found).toMatchObject({ email: address, emailVerified: true, blocked: false })
@@ -108,7 +111,10 @@ describe(`identity seam: ${driver}`, () => {
 
   it('provision: upsertUser → setMembership → deprovision, and a repeat changes nothing', async () => {
     const { db } = open()
-    const provision = provisionFor({ db, config, logger, env: workerEnv }, PLUGIN)
+    const provision = provisionFor(
+      { db, config, logger, env: workerEnv, platform: testPlatform(workerEnv) },
+      PLUGIN
+    )
     const [here, there] = await Promise.all([
       createTestTenant(fixtures),
       createTestTenant(fixtures),
@@ -161,7 +167,10 @@ describe(`identity seam: ${driver}`, () => {
     const { db } = open()
     const single = (await getSingleTenant(fixtures)) ?? (await createTestTenant(fixtures))
     const singleConfig = loadConfig(createTestEnv({ TENANCY_MODE: 'single' }))
-    const provision = provisionFor({ db, config: singleConfig, logger, env: workerEnv }, PLUGIN)
+    const provision = provisionFor(
+      { db, config: singleConfig, logger, env: workerEnv, platform: testPlatform(workerEnv) },
+      PLUGIN
+    )
     const address = email()
     const person = await provision.upsertUser({
       subject: `probe|${address}`,

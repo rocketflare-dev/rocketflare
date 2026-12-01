@@ -14,15 +14,16 @@
  */
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import { type ComponentType, useMemo } from 'react'
-import type { AnyUiPlugin } from '@/plugins/types'
 import {
   CORE_NAVIGATION,
   composeNav,
   filterNavConfig,
   isNavGroup,
   type NavItem,
+  type PluginNavGroup,
 } from '@/ui/components/SideNav'
-import { CORE_QUICK_LINKS } from '@/ui/pages/home-links'
+import type { TabConfig } from '@/ui/components/shared/URLTabs'
+import { CORE_QUICK_LINKS, type QuickLink } from '@/ui/pages/home-links'
 import { CORE_SETTINGS_TABS, SETTINGS_PAGE_GUARD, settingsTabPath } from '@/ui/pages/settings/tabs'
 import { uiUnits } from '@/units/ui'
 import { type NavGuard, useNavGuard } from './useNavGuard'
@@ -52,9 +53,25 @@ export interface NavigationChecks {
   can: (action: string, subject: string) => boolean
 }
 
+/** One plugin settings tab: a `TabConfig`, plus the guard the host checks before showing it. */
+export interface PluginSettingsTab extends TabConfig {
+  /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
+  guard?: NavGuard
+}
+
+/** What the list reads of a unit (`UiPlugin`): its id, nav groups, settings tabs and Home links. */
+export interface NavigationUnit {
+  readonly shared: { readonly id: string }
+  readonly nav?: readonly PluginNavGroup[]
+  readonly settingsTabs?: (ctx: {
+    can: (action: string, subject: string) => boolean
+  }) => PluginSettingsTab[]
+  readonly homeLinks?: readonly QuickLink[]
+}
+
 /** The list, pure: the plugins and the checks are passed in, so it is unit-tested directly. */
 export function navigationEntries(
-  plugins: readonly AnyUiPlugin[],
+  plugins: readonly NavigationUnit[],
   { canAccess, can }: NavigationChecks
 ): NavigationEntry[] {
   const out: NavigationEntry[] = []

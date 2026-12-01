@@ -57,7 +57,7 @@ import { validate } from '../../api/utils/routes/validate'
 import { unitRoleOf } from '../../permissions/domains'
 import { isAdminLevel, isGlobalAdmin, isOwnerLevel, type PluginAuth } from './auth'
 import { tenantEmitter } from './emit'
-import { durableObject, nudgeEntity } from './events'
+import { type DurableObjectNamespaceLike, durableObject, nudgeEntity } from './events'
 import { filesStorage } from './storage'
 import type { PluginContext } from './types'
 
@@ -70,8 +70,6 @@ export type {
   PublicSiteFormPath,
   PublicSitesDeclaration,
 } from '../types'
-// For the upload-target adapter, which reaches this module (and no other here) lazily.
-export { pluginUploadBucket } from './storage'
 /**
  * The three things a plugin builds a router out of. They are functions rather than context methods
  * because they run at MODULE scope, when the router is defined and no request exists yet.
@@ -216,10 +214,7 @@ export interface RequestCtx extends PluginContext, PluginAuth {
    */
   emit: TenantEmit
   /** A per-tenant Durable Object stub. The plugin never spells the name; the prefix is structural. */
-  durableObject<T extends Rpc.DurableObjectBranded | undefined = undefined>(
-    namespace: DurableObjectNamespace<T>,
-    key?: string
-  ): DurableObjectStub<T>
+  durableObject<Id, Stub>(namespace: DurableObjectNamespaceLike<Id, Stub>, key?: string): Stub
 
   // ---- failing -----------------------------------------------------------------------------
 
@@ -286,12 +281,14 @@ export function requestCtx(c: AppContext): RequestCtx {
   const role = auth.tenantUser?.role ?? null
   const unitRole = unitRoleOf(role, auth.domainRoles, unitId)
   const isUnitAdmin = isAdminLevel(auth, unitId)
+  const platform = platformOf(c)
 
   const ctx: RequestCtx = {
     db: route.db,
     config: route.cfg,
     logger: route.logger,
     env: c.env,
+    platform,
 
     user: route.user,
     userId: route.user.id,
@@ -366,16 +363,13 @@ export function requestCtx(c: AppContext): RequestCtx {
     },
 
     defer: route.defer,
-    enqueue: (input, options) => enqueueJob(platformOf(c).jobs, input, options),
+    enqueue: (input, options) => enqueueJob(platform.jobs, input, options),
     enqueueMany: async (inputs, options) => {
-      await enqueueJobs(platformOf(c).jobs, inputs, options)
+      await enqueueJobs(platform.jobs, inputs, options)
     },
     nudge: (entity, id) => nudgeEntity(route.realtime, route.tenantId, entity, id),
-    storage: () => filesStorage(platformOf(c).storage),
-    emit: tenantEmitter(
-      { db: route.db, config: route.cfg, logger: route.logger, env: c.env },
-      route.tenantId
-    ),
+    storage: () => filesStorage(platform.storage),
+    emit: tenantEmitter({ db: route.db, logger: route.logger, platform }, route.tenantId),
     durableObject: (namespace, key) => durableObject(namespace, route.tenantId, key),
 
     notFound: (message = 'Not found', code = ERROR_CODES.notFound) => {
@@ -402,6 +396,7 @@ export function requestCtx(c: AppContext): RequestCtx {
       config: route.cfg,
       logger: route.logger,
       env: c.env,
+      platform,
       tenantId: route.tenantId,
       userId: route.user.id,
       role,

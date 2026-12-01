@@ -22,3 +22,5 @@ export const PROTOCOL_ROUTERS: Readonly<Record<string, string>>
 export const KIT_PACKAGES: readonly MapGroup[]
 export const SHELL: MapGroup
 export const SPLIT: readonly SplitEntry[]
+/** The declared plugin API entries that are shell files over the SDK; a plugin may import them. */
+export const PLUGIN_SHELL_ENTRIES: readonly string[]
