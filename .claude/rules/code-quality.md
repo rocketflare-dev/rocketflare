@@ -30,6 +30,8 @@ the full gate. Run the full `pnpm gate` before you push (docs/CONCEPTS.md §4).
 
 - Single quotes, `asNeeded` semicolons, 100 columns, 2-space indent, trailing commas `es5`
 - `import type` / `export type` are errors when violated; unused variables and imports are errors
+- `useMathMinMax` is off: its fix rewrites `a < b ? a : b` over strings (ISO dates) into
+  `Math.min`, which is `NaN`
 - `pnpm lint:fix` before manual fixes; `pnpm lint` (a warning fails it, as an error does) is the gate's `lint` step
 - `apps/*/tests/**` and `apps/*/scripts/**` may use `any`; `src/**` in any package may not without a
   `// biome-ignore` line that states why
