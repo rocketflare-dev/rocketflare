@@ -118,6 +118,51 @@ describe('the plugin API barrel is the app’s', () => {
   })
 })
 
+describe('the app’s contracts reach a kit package only as a value handed in', () => {
+  const shared = (f: string) => `packages/shared/src/${f}.ts`
+  // The five composers, the files that only re-export what they built, and the app's object.
+  const COMPOSED = [
+    'ai/agents',
+    'jobs',
+    'permissions',
+    'features',
+    'realtime',
+    'ai/agent-timeline',
+    'index',
+    'ai/index',
+    'contracts',
+  ].map(shared)
+  // ...and what they are built from: the unit lists, the barrels, the example agents.
+  const APP_SIDE = [
+    ...COMPOSED,
+    ...['units', 'app', 'plugins/index', 'ai/example-agents'].map(shared),
+  ]
+  const offenders = (groups: (g: string) => boolean, targets: string[]) =>
+    result.edges
+      .filter(e => groups(e.fromGroup) && targets.includes(e.to))
+      .map(e => `${e.from} -> ${e.to}`)
+
+  it('names files that exist', () => {
+    for (const file of APP_SIDE) expect(existsSync(path.join(REPO_ROOT, file)), file).toBe(true)
+  })
+
+  it('no kit-cli file imports a composer, the contracts object, a unit list or a barrel', () => {
+    // The entry (`apps/cli/src/cli.ts`, the shell) hands `contracts` to `createContext`; a
+    // command reads its slice from `ctx.contracts`. The plugin types read `plugins/types`.
+    expect(
+      result.edges.some(e => e.fromGroup === 'kit-cli' && e.to === shared('kit/contracts'))
+    ).toBe(true)
+    expect(offenders(g => g === 'kit-cli', APP_SIDE)).toEqual([])
+  })
+
+  it('no server-side kit file imports a composer or the contracts object', () => {
+    // `kit.contracts` rides on the request, the job, task, agent and plugin contexts. kit-ui is
+    // left to the UI's slice; kit-contracts holds the composers until they move to the shell.
+    const server = (g: string) => g.startsWith('kit-') && g !== 'kit-ui' && g !== 'kit-contracts'
+    expect(offenders(server, COMPOSED)).toEqual([])
+  })
+})
+
 describe('the ratchet', () => {
   it('covers the vendored reference plugin and no plugin installed on top', () => {
     // True in the kit and in CI's plugin gate alike: a published plugin added there comes from
