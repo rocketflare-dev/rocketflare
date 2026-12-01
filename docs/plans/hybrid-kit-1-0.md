@@ -126,7 +126,7 @@ acme-ops/
 │  └─ shared/                                           the app's contracts
 ├─ apps/web/
 │  ├─ src/
-│  │  ├─ host.ts                where the app assembles the blocks
+│  │  ├─ kit.ts                 where the app assembles the blocks
 │  │  ├─ app.ts                 the app's list of domains
 │  │  ├─ config.ts  worker.ts
 │  │  ├─ api/index.ts           middleware order and every mount, written out
