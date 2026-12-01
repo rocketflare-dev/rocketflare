@@ -14,16 +14,16 @@
  * `rocketflare example-feature`. The flag key is the bare `example-feature` because the flag IS the
  * plugin — there is nothing to distinguish it from.
  *
- * **This module never imports a composer at runtime** (`permissions.ts`, `features.ts`, `jobs.ts`,
- * `ai/agents.ts`, `realtime.ts`): those five read the plugin barrel, so importing one back closes a
- * cycle that crashes at module evaluation rather than failing to compile. The whole-declaration
- * `import type` below is erased, which is how `features` is typed against the ONE
- * `FeatureDefinition` rather than a restatement that drifts.
+ * **It imports the host only through the plugin contract entry** (`../api`, published as
+ * `@rocketflare/shared/plugins/api`), never one of the app's composers (`permissions.ts`,
+ * `features.ts`, `jobs.ts`, `ai/agents.ts`, `realtime.ts`): those five read the plugin barrel, so
+ * importing one back at runtime closes a cycle that crashes at module evaluation rather than
+ * failing to compile. `features` is typed against the ONE `FeatureDefinition` that entry re-exports
+ * rather than a restatement that drifts.
  */
 import { z } from 'zod'
-import type { FeatureDefinition } from '../../features'
-import { paginatedResponse, paginationQuerySchema } from '../../pagination'
-import type { SharedPlugin } from '../types'
+import type { FeatureDefinition, SharedPlugin } from '../api'
+import { paginatedResponse, paginationQuerySchema } from '../api'
 
 /** The plugin's id — and the namespace for every key below. */
 export const EXAMPLE_FEATURE_ID = 'example-feature'

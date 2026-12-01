@@ -19,8 +19,10 @@
  * written.
  *
  * A whole-declaration `import type { X } from '../features'` is erased before anything evaluates,
- * so it cannot close that cycle and is allowed — it is how `SharedPlugin.features` is typed against
- * the one `FeatureDefinition` instead of a restatement that drifts. `import { type X } from` is
+ * so it cannot close that cycle and is allowed: a published plugin written that way keeps working.
+ * The reference plugin needs no composer at all — its contract module imports the plugin contract
+ * entry (`plugins/api.ts`), which re-exports the one `FeatureDefinition` from `kit/features.ts` and
+ * reaches no app-side file (the closure rule below). `import { type X } from` is
  * NOT: eliding every specifier leaves an empty import clause, and whether that is dropped or kept
  * as a bare side-effect import is the toolchain's decision, not ours. (`tsconfig.base.json` sets
  * `isolatedModules: true` and does NOT set `verbatimModuleSyntax`, under which `tsc` drops it —
@@ -286,7 +288,7 @@ describe('packages/shared/src/plugins never imports a composer at runtime', () =
     for (const composer of COMPOSERS) expect(files.has(`src/${composer}`), composer).toBe(true)
   })
 
-  it('allows a whole-declaration type-only import — that is how a plugin is typed', () => {
+  it('allows a whole-declaration type-only import, which is erased before anything evaluates', () => {
     expect(
       composerOffenders(FIXTURE, "import type { FeatureDefinition } from '../../features'")
     ).toEqual([])

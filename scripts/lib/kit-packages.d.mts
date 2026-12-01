@@ -26,3 +26,9 @@ export const SHELL: MapGroup
 export const SPLIT: readonly SplitEntry[]
 /** The declared plugin API entries that are shell files over the SDK; a plugin may import them. */
 export const PLUGIN_SHELL_ENTRIES: readonly string[]
+/** The app's composers, the timeline file and the two barrels of `packages/shared/src`: shell. */
+export const APP_CONTRACT_FILES: readonly string[]
+/** Where a plugin's seeded host files live (`@/host/<id>/…`): shell, importable by that plugin. */
+export const PLUGIN_HOST_DIR: string
+/** True when `file` is in plugin `pluginId`'s own seeded host directory. */
+export function isOwnHostFile(pluginId: string, file: string): boolean

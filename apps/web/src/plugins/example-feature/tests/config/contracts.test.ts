@@ -8,11 +8,9 @@
  * proves this one's.
  */
 
-import { FEATURE_FLAGS, FEATURE_KEYS } from '@rocketflare/shared/features'
-import type { CoreJobType, JobOf, JobType } from '@rocketflare/shared/jobs'
-import { JOB_TYPES, jobInputSchema } from '@rocketflare/shared/jobs'
-import type { Subjects } from '@rocketflare/shared/permissions'
-import { pluginNamespace } from '@rocketflare/shared/plugins'
+import type { CoreJobType } from '@rocketflare/shared/kit/jobs'
+import type { JobOf, JobType, Subjects } from '@rocketflare/shared/plugins/api'
+import { pluginNamespace } from '@rocketflare/shared/plugins/api'
 import {
   createExampleNoteRequestSchema,
   EXAMPLE_FEATURE_FLAG,
@@ -25,6 +23,7 @@ import {
   exampleFeatureShared,
   updateExampleNoteRequestSchema,
 } from '@rocketflare/shared/plugins/example-feature/index'
+import { testContracts } from '@testkit/unit'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { EventName, EventPayload } from '@/plugins/api'
 import { exampleFeatureServer } from '../..'
@@ -48,6 +47,8 @@ describe('the plugin namespaces everything it keys', () => {
 
 describe('it reaches the core merged registries', () => {
   it('contributes its job variant to the one the consumer parses', () => {
+    // The app's merged sets, as every context carries them (`ctx.contracts`).
+    const { JOB_TYPES, jobInputSchema } = testContracts().jobs
     expect(JOB_TYPES).toContain(EXAMPLE_PING_JOB)
     const parsed = jobInputSchema.safeParse({
       type: EXAMPLE_PING_JOB,
@@ -59,6 +60,7 @@ describe('it reaches the core merged registries', () => {
   })
 
   it('contributes its flag to the registry the admin surface and the session read', () => {
+    const { FEATURE_FLAGS, FEATURE_KEYS } = testContracts().features
     expect(FEATURE_KEYS).toContain(EXAMPLE_FEATURE_FLAG)
     expect(FEATURE_FLAGS[EXAMPLE_FEATURE_FLAG]).toMatchObject({
       defaultState: 'off',
