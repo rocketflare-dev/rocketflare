@@ -67,22 +67,21 @@ import {
 } from '../../api/auth/oauth-providers'
 import { ssoAllows, ssoRequiredLoginPath } from '../../api/auth/sso-policy'
 import { platformOf } from '../../api/middleware/platform'
+import { unitsOf } from '../../api/middleware/units'
+import { admitUser, findUserByEmail, isBootstrapAdmin } from '../../api/services/auth'
 import { isUnitOff, requireUnitOn } from '../../api/services/domain-switch'
+import {
+  blockDeprovisioned,
+  deprovisionIdpMember,
+  liftIdpBlock,
+  removeIdpMembership,
+  upsertIdpMembership,
+} from '../../api/services/idp-tenancy'
 import { collectingRealtime } from '../../api/services/realtime'
 import type { AppContext } from '../../api/types'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../api/utils/core/errors'
 import { getSingleTenant } from '../../api/utils/db/tenant-helpers'
 import { oauthProviders, tenants, tenantUsers, type User, users } from '../../db/schema'
-import {
-  admitUser,
-  blockDeprovisioned,
-  deprovisionIdpMember,
-  findUserByEmail,
-  isBootstrapAdmin,
-  liftIdpBlock,
-  removeIdpMembership,
-  upsertIdpMembership,
-} from '../../units/plugin-doors'
 import type { MembershipRole } from './auth'
 import type { PluginContext } from './types'
 
@@ -361,7 +360,7 @@ async function userBySubject(
 /** The cookie-free half: usable from any `PluginContext` — a public handler, a job, a cron. */
 export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvision {
   const provider = providerKeyOf(pluginId)
-  const { db } = ctx
+  const { db, units } = ctx
   // No `waitUntil` on this surface (a queue consumer can call it): the socket closes are awaited.
   const realtime = collectingRealtime(ctx.platform.realtime)
   return {
@@ -403,7 +402,8 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
           db,
           ctx.config,
           { email, name, verified: input.emailVerified, admittedBy: 'idp', proof: 'plugin' },
-          ctx.logger
+          ctx.logger,
+          units
         )
         // An IdP admission is refused only for a blocked existing row, which was looked up above.
         if (!admitted.ok) throw new ConflictError('The person cannot be admitted', admitted.reason)
@@ -443,7 +443,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
     async removeMembership({ tenantId, userId }) {
       await requireTenant(ctx, tenantId, pluginId)
       if (!z.string().uuid().safeParse(userId).success) return false
-      const removed = await removeIdpMembership(db, { tenantId, userId }, realtime)
+      const removed = await removeIdpMembership(db, { tenantId, userId, units }, realtime)
       await realtime.flush()
       return removed
     },
@@ -452,7 +452,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
       await requireTenant(ctx, tenantId, pluginId)
       const user = await userById(db, userId)
       if (!user) return { removed: false, sessionsEnded: 0, retained: null, blocked: false }
-      const result = await deprovisionIdpMember(db, { tenantId, userId }, realtime)
+      const result = await deprovisionIdpMember(db, { tenantId, userId, units }, realtime)
       await realtime.flush()
       const blocked = user.blockedAt !== null
       // Multi mode: one tenant's IdP never speaks for the person's others — nothing global.
@@ -468,7 +468,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
         )
         return { ...result, blocked }
       }
-      const ended = await blockDeprovisioned(db, { userId, source: provider }, realtime)
+      const ended = await blockDeprovisioned(db, { userId, source: provider, units }, realtime)
       await realtime.flush()
       if (!blocked) {
         ctx.logger.info({ plugin: pluginId, userId }, 'identity.deprovision: blocked (single)')
@@ -503,8 +503,9 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
   const config = c.get('config')
   const logger = c.get('logger')
   const provider = providerKeyOf(pluginId)
+  const units = unitsOf(c)
   const provision = provisionFor(
-    { db, config, logger, env: c.env, platform: platformOf(c) },
+    { db, config, logger, env: c.env, platform: platformOf(c), units },
     pluginId
   )
   const refuse = (code: LoginErrorCode) => c.redirect(loginErrorPath(code), 302)
@@ -572,7 +573,8 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
             admittedBy: grants ? 'idp' : undefined,
             proof: 'plugin',
           },
-          logger
+          logger,
+          units
         )
         if (!admitted.ok) return refuse(admitted.reason)
         user = admitted.user

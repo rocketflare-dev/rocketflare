@@ -10,6 +10,7 @@ import {
   coreToolUnit,
   pluginToolUnits,
   readToolEgress,
+  stubToolContext,
   type ToolUnit,
 } from '@/api/services/ai/tools/egress'
 import {
@@ -18,6 +19,7 @@ import {
   egressProblems,
   stringConstants,
 } from '../../../../scripts/lib/plugin-lib.mjs'
+import { testHost } from '../helpers/entry-points'
 
 /**
  * The plugins and example domains the kit itself ships. CI also installs published plugins, which
@@ -27,11 +29,11 @@ const KIT_PLUGINS = new Set(['example-feature', 'example-hr', 'example-sales'])
 
 describe("the kit's own tools", () => {
   it('every one answers egress and readsContent', async () => {
-    const plugins = pluginToolUnits()
-    const report = await readToolEgress([
-      coreToolUnit(plugins),
-      ...plugins.filter(u => KIT_PLUGINS.has(u.id)),
-    ])
+    const plugins = pluginToolUnits(testHost.units)
+    const report = await readToolEgress(
+      [coreToolUnit(plugins), ...plugins.filter(u => KIT_PLUGINS.has(u.id))],
+      stubToolContext(testHost.units)
+    )
     expect(report.unreadable).toEqual([])
     expect(report.tools.length).toBeGreaterThanOrEqual(5)
     for (const t of report.tools) {
@@ -137,7 +139,7 @@ describe('plugin check — egress', () => {
   }
 
   it('counts every statically defined tool a gated builder did not return', async () => {
-    const report = await readToolEgress([gated])
+    const report = await readToolEgress([gated], stubToolContext(testHost.units))
     expect(report.tools).toEqual([])
     expect(report.unreadable).toEqual([])
     expect(report.units).toEqual([{ kind: 'plugin', unit: 'gated', builder: true, returned: 0 }])

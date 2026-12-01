@@ -63,6 +63,7 @@ import { setupTestDatabase } from '../helpers/db'
 import {
   dispatchScheduled,
   testDatabaseMiddleware,
+  testHost,
   testUnitsMiddleware,
 } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
@@ -218,9 +219,10 @@ describe('with every domain table empty', () => {
     expect(await listed(other.cookie)).toEqual([])
 
     // Every unit's tools, and a requester with no unit list.
-    const requester = await runRequester(db, cfg, tenantId, member.userId)
+    const requester = await runRequester(db, cfg, testHost.units, tenantId, member.userId)
     expect(requester.requester).not.toHaveProperty('domains')
     const tools = await buildAgentTools({
+      units: testHost.units,
       db,
       cfg,
       env,
@@ -233,7 +235,14 @@ describe('with every domain table empty', () => {
     expect(tools.map(t => t.name)).toContain('untouched_fixture_lookup')
 
     // No agent or domain cap in the chain: a run's budget is the tenant's, as it was.
-    const chain = await resolveBudgetChain(db, cfg, agentDirectory, tenantId, FIXTURE_AGENT)
+    const chain = await resolveBudgetChain(
+      db,
+      cfg,
+      agentDirectory,
+      testHost.units,
+      tenantId,
+      FIXTURE_AGENT
+    )
     expect(chain.agent.dailyMicrocents).toBeUndefined()
     expect(chain.domain?.dailyMicrocents).toBeUndefined()
     expect(chainRunBudget(budgetFor(cfg), chain)).toEqual(budgetFor(cfg))

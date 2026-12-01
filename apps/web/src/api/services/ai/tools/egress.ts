@@ -25,12 +25,11 @@ import { FEATURE_KEYS } from '@rocketflare/shared/features'
 import { loadConfig } from '../../../../config'
 import type { Database } from '../../../../db/client'
 import { EMPTY_PLATFORM } from '../../../../platform/types'
-import type { AnyServerPlugin } from '../../../../plugins/server'
-import { type ServerUnit, serverUnits } from '../../../../units/server'
+import { isGovernedUnit } from '../../../units'
 import type { Tool } from '../agent-loop'
 import { answersTrifecta } from '../egress-guard'
 import { assembleAgentTools, pluginTools } from './index'
-import type { AgentToolContext } from './search-knowledge'
+import type { AgentToolContext, ToolSourceUnit } from './search-knowledge'
 
 /** Something that contributes tools: the kit's own list, a plugin, or any later kind of unit. */
 export interface ToolUnit {
@@ -98,9 +97,10 @@ function noDatabase(): Database {
 
 /**
  * The context every builder is called with: an owner who may do anything, every feature flag on
- * and no database, so each builder returns the most it ever would without reading a row.
+ * and no database, so each builder returns the most it ever would without reading a row. `units`
+ * is the app's list, which a builder's context carries like any other.
  */
-export function stubToolContext(): AgentToolContext {
+export function stubToolContext(units: readonly ToolSourceUnit[]): AgentToolContext {
   // Only what the config schema requires; no binding, so a builder reaching for one gets nothing.
   const env = {
     APP_ENV: 'development',
@@ -118,21 +118,18 @@ export function stubToolContext(): AgentToolContext {
     features: [...FEATURE_KEYS],
     requesterUrls: new Set<string>(),
     requester: { userId: STUB_USER, role: 'owner', isAdmin: true, groups: [] },
+    units,
   }
 }
 
 /**
  * One unit per installed plugin and per app domain (plugins first), read through the same `tools`
- * / `agentTools` the host calls. A unit without a `kind` is a plugin.
+ * / `agentTools` the host calls. The kit's own units contribute through the core list, never here.
  */
-export function pluginToolUnits(
-  plugins: readonly (Pick<AnyServerPlugin, 'shared' | 'tools' | 'agentTools'> & {
-    kind?: string
-  })[] = serverUnits
-): ToolUnit[] {
-  return plugins.map(p => ({
-    kind: p.kind ?? 'plugin',
-    id: p.shared.id,
+export function pluginToolUnits(units: readonly ToolSourceUnit[]): ToolUnit[] {
+  return units.filter(isGovernedUnit).map(p => ({
+    kind: p.kind,
+    id: p.id,
     builder: Boolean(p.tools ?? p.agentTools),
     tools: ctx => pluginTools(p, ctx),
   }))
@@ -163,7 +160,7 @@ export function coreToolUnit(others: readonly ToolUnit[]): ToolUnit {
 }
 
 /** Every unit here: the kit's own list, then each plugin, then each app domain. */
-export function installedToolUnits(units: readonly ServerUnit[] = serverUnits): ToolUnit[] {
+export function installedToolUnits(units: readonly ToolSourceUnit[]): ToolUnit[] {
   const plugins = pluginToolUnits(units)
   return [coreToolUnit(plugins), ...plugins]
 }
@@ -178,7 +175,7 @@ export interface BuiltUnitTools {
 /** Call each unit's builder with `ctx`, keeping the VALUES — what every check here reads. */
 export async function buildUnitTools(
   units: readonly ToolUnit[],
-  ctx: AgentToolContext = stubToolContext()
+  ctx: AgentToolContext
 ): Promise<BuiltUnitTools[]> {
   const out: BuiltUnitTools[] = []
   for (const unit of units) {
@@ -194,7 +191,7 @@ export async function buildUnitTools(
 /** Call each unit's builder with `ctx` and read `egress` / `readsContent` off what it returns. */
 export async function readToolEgress(
   units: readonly ToolUnit[],
-  ctx: AgentToolContext = stubToolContext()
+  ctx: AgentToolContext
 ): Promise<ToolEgressReport> {
   return egressReportOf(await buildUnitTools(units, ctx))
 }

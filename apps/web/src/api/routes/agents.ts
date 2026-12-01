@@ -32,6 +32,7 @@ import {
   resolveInterruptRequestSchema,
 } from '@rocketflare/shared/ai/interrupts'
 import { platformOf } from '../middleware/platform'
+import { unitsOf } from '../middleware/units'
 import { answerInterrupt, listInterruptInbox } from '../services/agents/asks'
 import { tenantInventory } from '../services/agents/inventory'
 import { agentDirectory, listAgentInfo } from '../services/agents/registry'
@@ -89,6 +90,7 @@ agentsRouter.get('/inventory', async c => {
       cfg,
       env: c.env,
       platform: platformOf(c),
+      units: unitsOf(c),
       tenantId,
       userId: user.id,
       ability: auth.ability,
@@ -136,7 +138,17 @@ agentsRouter.post('/runs', validate('json', createAgentRunRequestSchema), async 
   const { db, cfg, tenantId, auth, defer, realtime } = withAuthAndDb(c)
   const { agentKey, input, subject } = c.req.valid('json')
   const body = await startRun(
-    { db, cfg, runs: platformOf(c).runs, tenantId, auth, realtime, defer, agents: agentDirectory },
+    {
+      db,
+      cfg,
+      runs: platformOf(c).runs,
+      tenantId,
+      auth,
+      realtime,
+      defer,
+      agents: agentDirectory,
+      units: unitsOf(c),
+    },
     { agentKey, input, subject: subject ?? null, strict: c.req.query('strict') === '1' }
   )
   return c.json(body, 202)
@@ -152,7 +164,17 @@ agentsRouter.post('/runs/batch', validate('json', createAgentRunBatchRequestSche
   const { db, cfg, tenantId, auth, defer, realtime } = withAuthAndDb(c)
   const { agentKey, inputs } = c.req.valid('json')
   const body = await startRunBatch(
-    { db, cfg, runs: platformOf(c).runs, tenantId, auth, realtime, defer, agents: agentDirectory },
+    {
+      db,
+      cfg,
+      runs: platformOf(c).runs,
+      tenantId,
+      auth,
+      realtime,
+      defer,
+      agents: agentDirectory,
+      units: unitsOf(c),
+    },
     { agentKey, inputs }
   )
   return c.json(body, 202)

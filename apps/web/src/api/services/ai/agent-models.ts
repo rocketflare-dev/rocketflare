@@ -25,13 +25,15 @@ import { assertCan } from '../../utils/core/ability'
 import { NotFoundError } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
 import { recordActivity } from '../activity'
-import { PROMPT_KEYS, PROMPT_REGISTRY } from '../prompts'
+import { type PromptUnit, promptRegistry, type RegistryPromptKey } from '../prompts'
 import { requirePromptKey } from './prompt-admin'
 import { findChatConfigById, planChat, platformChat } from './resolve'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface AgentModelScope {
   db: Database
+  /** The app's units (`unitsOf(c)`): whose prompt keys the registry holds. */
+  units: readonly PromptUnit[]
   tenantId: string
   /** Only its `ability` (asserted) and, for a write's activity row, `user.id` are read. */
   auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
@@ -50,15 +52,16 @@ export function toAssignment(row: AgentModelRow): AgentModelAssignment {
 export async function listAgentModelsAs(
   deps: AgentModelScope & { cfg: AppConfig; platform: Pick<Platform, 'ai'> }
 ): Promise<{ items: AgentModelEntry[] }> {
-  const { db, tenantId, auth, cfg } = deps
+  const { db, units, tenantId, auth, cfg } = deps
   assertCan(auth.ability, 'read', 'AiConfig')
   const platform = platformChat(cfg, deps.platform)
   const items: AgentModelEntry[] = []
-  for (const key of PROMPT_KEYS) {
+  const registry = promptRegistry(units)
+  for (const key of Object.keys(registry) as RegistryPromptKey[]) {
     const { assignment, config, model } = await planChat(db, tenantId, key)
     items.push({
       promptKey: key,
-      title: PROMPT_REGISTRY[key].title,
+      title: registry[key].title,
       assignment: assignment ? toAssignment(assignment) : null,
       effective: config
         ? {
@@ -88,9 +91,9 @@ export async function assignAgentModelAs(
   rawKey: string | undefined,
   request: UpsertAgentModelRequest
 ): Promise<AgentModelAssignment> {
-  const { db, tenantId, auth, defer } = deps
+  const { db, units, tenantId, auth, defer } = deps
   assertCan(auth.ability, 'manage', 'AiConfig')
-  const promptKey = requirePromptKey(rawKey)
+  const promptKey = requirePromptKey(units, rawKey)
   const aiConfigId = request.aiConfigId ?? null
   const model = request.model ?? null
   if (aiConfigId && !(await findChatConfigById(db, tenantId, aiConfigId))) {
@@ -123,9 +126,9 @@ export async function revertAgentModelAs(
   deps: AgentModelScope & { defer: Defer },
   rawKey: string | undefined
 ): Promise<void> {
-  const { db, tenantId, auth, defer } = deps
+  const { db, units, tenantId, auth, defer } = deps
   assertCan(auth.ability, 'manage', 'AiConfig')
-  const promptKey = requirePromptKey(rawKey)
+  const promptKey = requirePromptKey(units, rawKey)
   const deleted = await db
     .delete(agentModels)
     .where(and(eq(agentModels.tenantId, tenantId), eq(agentModels.promptKey, promptKey)))

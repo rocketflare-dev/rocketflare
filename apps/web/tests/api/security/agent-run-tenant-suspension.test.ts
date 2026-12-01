@@ -21,6 +21,7 @@ import {
   sessionCookieHeader,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../../helpers/fixture-agents'
 import { json, request } from '../../helpers/request'
 import { createExecutionContext, createTestEnv, type TestEnv, testRuns } from '../../mocks/bindings'
@@ -88,6 +89,7 @@ describe('starting a run for a suspended organisation', () => {
     await suspend(tenant.id)
     await expect(
       enqueueRun(db, cfg, testRuns(env), {
+        units: testHost.units,
         agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT,
@@ -99,6 +101,7 @@ describe('starting a run for a suspended organisation', () => {
     AGENTS[FIXTURE_AGENT_B] = { ...originalB, meta: { ...originalB.meta, exclusive: false } }
     await expect(
       enqueueRunBatch(db, cfg, testRuns(env), {
+        units: testHost.units,
         agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT_B,
@@ -115,6 +118,7 @@ describe('a run queued before the suspension', () => {
     const env = createTestEnv()
     const { user, tenant } = await createTestTenantWithUser(db, 'owner')
     const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
@@ -142,6 +146,7 @@ describe('a run queued before the suspension', () => {
     const env = createTestEnv()
     const { user, tenant } = await createTestTenantWithUser(db, 'owner')
     const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
@@ -161,6 +166,7 @@ describe('a run queued before the suspension', () => {
 
     expect((await suspendRoute(false)).status).toBe(200)
     const again = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,

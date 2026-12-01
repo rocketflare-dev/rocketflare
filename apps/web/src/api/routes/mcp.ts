@@ -171,6 +171,7 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
       cfg,
       env: c.env,
       platform: platformOf(c),
+      units: unitsOf(c),
       auth,
       settings: caller.settings,
     })

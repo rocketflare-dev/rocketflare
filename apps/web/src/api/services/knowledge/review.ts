@@ -77,7 +77,7 @@ import {
 import { restoredStateSql } from './facts-sql'
 import { loadJudged, moveJudgements } from './judgements'
 import { nudgeKnowledgeChange, reviewersOfEntity, reviewersOfFacts } from './notify'
-import { knowledgeEntityType } from './registry'
+import { type EntityTypeUnit, knowledgeEntityType } from './registry'
 import { resolverFor, rowSearchFor } from './resolve'
 import { decideFactState, type HeldFact } from './state'
 import { factCompareKey } from './values'
@@ -434,11 +434,12 @@ const targetNotFound = () =>
  */
 async function domainRowExists(
   db: Database,
+  units: readonly EntityTypeUnit[],
   scope: AccessScope,
   entity: KnowledgeEntityRow,
   id: string
 ): Promise<boolean> {
-  const reg = knowledgeEntityType(entity.type)
+  const reg = knowledgeEntityType(units, entity.type)
   if (reg?.table) {
     const columns = getTableColumns(reg.table)
     const idColumn = (reg.idColumn ?? columns.id) as AnyPgColumn
@@ -472,12 +473,13 @@ async function domainRowExists(
  */
 export async function promoteCandidates(
   db: Database,
+  units: readonly EntityTypeUnit[],
   reader: ReviewReader,
   entityId: string,
   q: string | undefined
 ): Promise<PromoteCandidatesResponse> {
   const entity = await settleableEntity(db, reader, entityId)
-  const reg = knowledgeEntityType(entity.type)
+  const reg = knowledgeEntityType(units, entity.type)
   const search = reg ? rowSearchFor(reg) : null
   if (!search) {
     throw new BadRequestError(
@@ -497,19 +499,20 @@ export async function promoteCandidates(
 /** `POST /api/knowledge/entities/:id/promote`. */
 export async function promoteEntity(
   db: Database,
+  units: readonly EntityTypeUnit[],
   reader: ReviewReader,
   entityId: string,
   domainId: string,
   realtime?: Realtime
 ): Promise<EntityActionResponse> {
   const entity = await settleableEntity(db, reader, entityId)
-  if (!knowledgeEntityType(entity.type)) {
+  if (!knowledgeEntityType(units, entity.type)) {
     throw new BadRequestError(
       `Entity type ${entity.type} is not registered`,
       ERROR_CODES.entityTypeNotPromotable
     )
   }
-  if (!(await domainRowExists(db, reader.scope, entity, domainId))) throw targetNotFound()
+  if (!(await domainRowExists(db, units, reader.scope, entity, domainId))) throw targetNotFound()
   const tenantId = reader.scope.tenantId
   const to: EntityRef = { kind: 'domain', type: entity.type, id: domainId }
   const result = await db.transaction(async tx => {
@@ -558,12 +561,13 @@ export async function promoteEntity(
  */
 export async function mergeEntity(
   db: Database,
+  units: readonly EntityTypeUnit[],
   reader: ReviewReader,
   entityId: string,
   into: EntityTarget,
   realtime?: Realtime
 ): Promise<EntityActionResponse> {
-  if (into.kind === 'domain') return promoteEntity(db, reader, entityId, into.id, realtime)
+  if (into.kind === 'domain') return promoteEntity(db, units, reader, entityId, into.id, realtime)
   const entity = await settleableEntity(db, reader, entityId)
   if (into.id === entity.id) {
     throw new BadRequestError(

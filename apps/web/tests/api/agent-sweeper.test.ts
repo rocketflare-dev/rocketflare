@@ -26,6 +26,7 @@ import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { itSweeps } from '../helpers/sweeps'
 import { createTestEnv, stubs, type TestEnv, testRuns } from '../mocks/bindings'
@@ -48,6 +49,7 @@ function workflowStub(env: TestEnv) {
 async function staleRun(env: TestEnv, options: { claim?: boolean } = { claim: true }) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,

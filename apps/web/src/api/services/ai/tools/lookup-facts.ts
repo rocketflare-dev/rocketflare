@@ -60,7 +60,7 @@ export function lookupFactsTool(ctx: AgentToolContext): Tool<LookupFactsInput> {
     egress: false,
     readsContent: true,
     async handler(input) {
-      return JSON.stringify(await lookupFacts(ctx.db, ctx.scope, input))
+      return JSON.stringify(await lookupFacts(ctx.db, ctx.units, ctx.scope, input))
     },
   }
 }

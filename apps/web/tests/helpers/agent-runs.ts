@@ -16,6 +16,7 @@ import type { Database } from '@/db/client'
 import { appAgents } from '@/plugins/api/app-agents'
 import type { TestEnv } from '../mocks/bindings'
 import { testPlatform, testRuns } from '../mocks/bindings'
+import { testHost } from './entry-points'
 
 export interface RunAgentOptions {
   /** The agents to run against. Default: the app's (`registry.ts` `agentDirectory`). */
@@ -41,6 +42,7 @@ export async function runAgent(env: TestEnv, db: Database, options: RunAgentOpti
   const agents = (options.agents ?? (await appAgents())) as AgentDirectory<AnyAgentDefinition>
   const { run } = await enqueueRun(db, cfg, testRuns(env), {
     agents,
+    units: testHost.units,
     tenantId: options.tenantId,
     agentKey: options.agentKey as never,
     input: options.input,
@@ -52,10 +54,10 @@ export async function runAgent(env: TestEnv, db: Database, options: RunAgentOpti
   const outcome = await executeRun(db, cfg, env, logger, params, {
     platform: testPlatform(env),
     agents,
+    units: testHost.units,
   })
   if (options.announce) {
     const platform = testPlatform(env)
-    const { testHost } = await import('./entry-points')
     await announceRunSettled(db, { jobs: platform.jobs, units: testHost.units, logger }, params)
   }
   const row = await getRun(db, options.tenantId, run.id)

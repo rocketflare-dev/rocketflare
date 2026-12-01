@@ -33,6 +33,7 @@ import {
   sessionCookieHeader,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
 import { request } from '../../helpers/request'
 import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../../mocks/bindings'
@@ -222,6 +223,7 @@ describe("ctx.decide's chat fallback under the run meter", () => {
     }
     const cfg = loadConfig(testEnv)
     const { run } = await enqueueRun(db, cfg, testRuns(testEnv), {
+      units: testHost.units,
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
@@ -231,6 +233,7 @@ describe("ctx.decide's chat fallback under the run meter", () => {
     const params = { runId: run.id, tenantId: tenant.id }
     expect(await claimStep(db, testPlatform(testEnv), logger, params)).toBe(true)
     const outcome = await executeRun(db, cfg, testEnv, logger, params, {
+      units: testHost.units,
       platform: testPlatform(testEnv),
       agents: agentDirectory,
     })

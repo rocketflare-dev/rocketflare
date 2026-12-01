@@ -9,9 +9,9 @@ import { fullAccessScope } from '@/api/services/access'
 import { pluginKnowledgeSources } from '@/api/services/ai/tools'
 import type { AnyServerPlugin } from '@/plugins/types'
 
-type Fixture = Pick<AnyServerPlugin, 'shared' | 'knowledgeSources'>
+type Fixture = Pick<AnyServerPlugin, 'shared' | 'knowledgeSources'> & { id: string }
 const plugin = (id: string, knowledgeSources?: Fixture['knowledgeSources']): Fixture =>
-  ({ shared: { id }, knowledgeSources }) as Fixture
+  ({ id, shared: { id }, knowledgeSources }) as Fixture
 
 describe('pluginKnowledgeSources', () => {
   it('unions, dedupes, skips a throw and drops an unnamespaced source', async () => {

@@ -52,6 +52,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import {
@@ -132,6 +133,7 @@ async function enqueue(
 ) {
   const realtime = collectingRealtime(testPlatform(env).realtime)
   const result = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId,
     agentKey: FIXTURE_AGENT,
@@ -358,6 +360,7 @@ describe('inside a run', () => {
     const params = { runId: run.id, tenantId }
     await claimStep(db, testPlatform(env), fakeLogger(), params)
     const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+      units: testHost.units,
       agents: agentDirectory,
       platform: testPlatform(env),
     })

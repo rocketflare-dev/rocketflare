@@ -33,6 +33,7 @@ import { loadConfig } from '@/config'
 import { documents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -67,7 +68,13 @@ async function seeded() {
   const env = keywordEnv()
   const cfg = loadConfig(env)
   const ingest = (title: string, text: string) =>
-    ingestText(db, cfg, testPlatform(env), { tenantId: tenant.id, userId: user.id, title, text })
+    ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      { tenantId: tenant.id, userId: user.id, title, text },
+      { units: testHost.units }
+    )
   const volcano = (
     await ingest('Volcanoes', 'A volcano is a rupture in the crust. Volcano eruptions eject lava.')
   ).document
@@ -89,6 +96,7 @@ describe('search_knowledge tool', () => {
   it('is on ctx.tools and finds the indexed document for the run tenant only', async () => {
     const { tenant, env, cfg, volcano } = await seeded()
     const tools = await buildAgentTools({
+      units: testHost.units,
       db,
       cfg,
       env,
@@ -104,6 +112,7 @@ describe('search_knowledge tool', () => {
     ])
     const search = handlerOf(
       searchKnowledgeTool({
+        units: testHost.units,
         db,
         cfg,
         env,
@@ -131,6 +140,7 @@ describe('search_knowledge tool', () => {
     const other = await createTestTenantWithUser(db, 'owner')
     const theirs = handlerOf(
       searchKnowledgeTool({
+        units: testHost.units,
         db,
         cfg,
         env,
@@ -150,6 +160,7 @@ describe('search_knowledge tool', () => {
     const { tenant, env, cfg } = await seeded()
     const search = handlerOf(
       searchKnowledgeTool({
+        units: testHost.units,
         db,
         cfg,
         env,
@@ -173,6 +184,7 @@ describe('search_knowledge tool', () => {
       .values({ tenantId: tenant.id, title: 'Slides', contentType: 'application/pdf' })
     const search = handlerOf(
       searchKnowledgeTool({
+        units: testHost.units,
         db,
         cfg,
         env,
@@ -186,14 +198,21 @@ describe('search_knowledge tool', () => {
     expect(empty.hint).toMatch(/knowledge base is empty/i)
 
     // Once something IS indexed, the same dead end names it.
-    const { document } = await ingestText(db, cfg, testPlatform(env), {
-      tenantId: tenant.id,
-      userId: user.id,
-      title: 'Handbook',
-      text: 'Access requests are reviewed by a global admin.',
-    })
+    const { document } = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId: tenant.id,
+        userId: user.id,
+        title: 'Handbook',
+        text: 'Access requests are reviewed by a global admin.',
+      },
+      { units: testHost.units }
+    )
     const read = handlerOf(
       getDocumentTool({
+        units: testHost.units,
         db,
         cfg,
         env,
@@ -212,6 +231,7 @@ describe('search_knowledge tool', () => {
   it('narrows with documentId, and caps a very long passage at the per-passage budget', async () => {
     const { tenant, env, cfg, banana } = await seeded()
     const tool = searchKnowledgeTool({
+      units: testHost.units,
       db,
       cfg,
       env,
@@ -223,12 +243,18 @@ describe('search_knowledge tool', () => {
     expect(narrowed.documents.every(d => d.documentId === banana.id)).toBe(true)
 
     const { user } = await createTestTenantWithUser(db, 'owner')
-    await ingestText(db, cfg, testPlatform(env), {
-      tenantId: tenant.id,
-      userId: user.id,
-      title: 'Long',
-      text: 'banana '.repeat(1200),
-    })
+    await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId: tenant.id,
+        userId: user.id,
+        title: 'Long',
+        text: 'banana '.repeat(1200),
+      },
+      { units: testHost.units }
+    )
     const long = parse(await search({ query: 'banana', limit: 3 })).documents.find(
       d => d.title === 'Long'
     )
@@ -244,6 +270,7 @@ describe('search_knowledge tool', () => {
     const { tenant } = await createTestTenantWithUser(db, 'owner')
     const env = createTestEnv({ AI: undefined, EMBEDDINGS_API_KEY: undefined })
     const tool = searchKnowledgeTool({
+      units: testHost.units,
       db,
       cfg: loadConfig(env),
       env,
@@ -275,6 +302,7 @@ describe('get_document tool', () => {
     // Below the seeded document's length, so the clamp and the paging are both observable.
     const cap = 20
     const chat = getDocumentTool({
+      units: testHost.units,
       db,
       cfg,
       env,
@@ -301,6 +329,7 @@ describe('get_document tool', () => {
     // Paging still reaches the end, one capped window at a time.
     const agent = handlerOf(
       getDocumentTool({
+        units: testHost.units,
         db,
         cfg,
         env,
@@ -323,6 +352,7 @@ describe('get_document tool', () => {
   it('reads a document in full, or a window with paging hints', async () => {
     const { tenant, env, cfg, volcano } = await seeded()
     const tool = getDocumentTool({
+      units: testHost.units,
       db,
       cfg,
       env,
@@ -387,6 +417,7 @@ describe('get_document tool', () => {
     const other = await createTestTenantWithUser(db, 'owner')
     const theirs = handlerOf(
       getDocumentTool({
+        units: testHost.units,
         db,
         cfg,
         env,
@@ -400,6 +431,7 @@ describe('get_document tool', () => {
 
     const mine = handlerOf(
       getDocumentTool({
+        units: testHost.units,
         db,
         cfg,
         env,
@@ -433,6 +465,7 @@ describe('get_document tool', () => {
     const { tenant, env, cfg, volcano } = await seeded()
     const read = handlerOf(
       getDocumentTool({
+        units: testHost.units,
         db,
         cfg,
         env,
@@ -479,6 +512,7 @@ describe('summariseToolResult (the tool.end audit trail)', () => {
     const { tenant, env, cfg, volcano } = await seeded()
     const search = handlerOf(
       searchKnowledgeTool({
+        units: testHost.units,
         db,
         cfg,
         env,
@@ -555,6 +589,7 @@ describe('list_documents tool', () => {
   it('lists indexed documents newest first, with sizes and paging', async () => {
     const { tenant, env, cfg, volcano, banana } = await seeded()
     const tool = listDocumentsTool({
+      units: testHost.units,
       db,
       cfg,
       env,
@@ -594,6 +629,7 @@ describe('list_documents tool', () => {
       cfg: loadConfig(env),
       env,
       platform: testPlatform(env),
+      units: testHost.units,
       scope: fullAccessScope(tenant.id),
     }
     await db

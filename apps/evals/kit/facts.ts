@@ -46,6 +46,7 @@ import { type ExtractionReport, extractDocumentFacts } from '@/api/services/know
 import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
 import { getPrompt } from '@/api/services/prompts'
 import { knowledgeEntities, knowledgeFacts, tenants } from '@/db/schema'
+import { testHost } from '../../web/tests/helpers/entry-points'
 import { testPlatform } from '../../web/tests/mocks/bindings'
 import type { Corpus } from './corpus'
 import { EVAL_PROVIDER } from './env'
@@ -227,6 +228,7 @@ export function factsRun(corpus: Corpus): Promise<FactsRun> {
           world.db,
           world.cfg,
           testPlatform(world.env),
+          testHost.units,
           { tenantId: world.tenantId, documentId },
           { types }
         )
@@ -305,7 +307,8 @@ export function factsRun(corpus: Corpus): Promise<FactsRun> {
         sourceKind: r.sourceKind,
       })
     )
-    const prompt = (await getPrompt(world.db, world.tenantId, 'knowledge-extract')).effectiveText
+    const prompt = (await getPrompt(world.db, testHost.units, world.tenantId, 'knowledge-extract'))
+      .effectiveText
     return { corpus, facts, reports, model, promptHash: promptHash(prompt) }
   })()
   runs.set(corpus.name, run)

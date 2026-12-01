@@ -30,7 +30,6 @@ import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { AgentToolContext } from '@/api/services/ai/tools'
 import { requesterUrlsFromTexts } from '@/api/services/ai/tools/requester-urls'
-import { installedUnits } from '@/api/services/domain-settings'
 import {
   BadRequestError,
   ConflictError,
@@ -67,6 +66,7 @@ import { cronCtx, jobCtx } from '@/plugins/api/jobs'
 import type { PluginLogger } from '@/plugins/api/types'
 import type { WorkflowCtx } from '@/plugins/api/workflow'
 import { workflowCtxOn } from '@/plugins/api/workflow'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 import { assertRealDatabase } from './real-db'
@@ -204,8 +204,9 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   const role = options.role === undefined ? 'owner' : options.role
   const features = options.features ?? []
   const domainRoles = options.domainRoles ?? {}
-  // The installed plugins and domains: a kit unit declares no grants (`installedUnits`).
-  const ability = buildAbility({ role, isGlobalAdmin, features, domainRoles }, installedUnits())
+  // The app's units, as the request's `unitsOf(c)` holds them (the test host's `kit.units`).
+  const units = testHost.units
+  const ability = buildAbility({ role, isGlobalAdmin, features, domainRoles }, units)
   const isAdminRole = (r: MembershipRole | null) =>
     isGlobalAdmin || r === 'owner' || r === 'admin' || r === 'support'
   const isAdmin = isAdminRole(role)
@@ -237,6 +238,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     logger,
     env,
     platform,
+    units,
 
     user,
     userId,
@@ -263,11 +265,11 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
       },
       set: async (kind, resourceId, input) => {
         const { setResourceGroups } = await import('@/api/services/access')
-        return setResourceGroups(db, scope, kind, resourceId, input)
+        return setResourceGroups(db, units, scope, kind, resourceId, input)
       },
       grantsFor: async (kind, resourceIds) => {
         const { grantsForResources } = await import('@/api/services/access')
-        return grantsForResources(db, options.tenantId, kind, [...resourceIds])
+        return grantsForResources(db, units, options.tenantId, kind, [...resourceIds])
       },
     },
 
@@ -328,7 +330,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     durableObject: (namespace, key) => durableObject(namespace, options.tenantId, key),
     // The REAL emitter over the real handle: a test of a route that emits proves the row and the
     // queued deliveries (`stubs(env).queue.messages`), not a recording.
-    emit: tenantEmitter({ db, logger, platform }, options.tenantId),
+    emit: tenantEmitter({ db, logger, platform, units }, options.tenantId),
 
     notFound: (message = 'Not found', code?: string) => {
       throw new NotFoundError(message, code)
@@ -355,6 +357,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
       logger,
       env,
       platform,
+      units,
       tenantId: options.tenantId,
       userId,
       role,
@@ -449,8 +452,8 @@ export function makeJobCtx(options: BackgroundCtxOptions): FakeJobCtx {
       config,
       logger: logger as Logger,
       platform: cloudflarePlatform(env, config),
-      // The installed plugins and domains (`installedUnits`): the plugin's job context reads none.
-      units: installedUnits(),
+      // The app's units, as a job's invocation holds them (the test host's `kit.units`).
+      units: testHost.units,
     }),
     options.startAgentRun
   )
@@ -471,6 +474,7 @@ export function makeCronCtx(options: CronCtxOptions): FakeCronCtx {
       config,
       logger: logger as Logger,
       platform: cloudflarePlatform(env, config),
+      units: testHost.units,
       waitUntil: options.waitUntil ?? (p => pending.push(p)),
     }),
     options.startAgentRun
@@ -488,6 +492,7 @@ export function makeEmailCtx(options: CronCtxOptions): FakeEmailCtx {
       config,
       logger: logger as Logger,
       platform: cloudflarePlatform(env, config),
+      units: testHost.units,
       waitUntil: options.waitUntil ?? (p => pending.push(p)),
     }),
     options.startAgentRun
@@ -544,6 +549,7 @@ export function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx {
     config,
     logger: logger as Logger,
     platform: cloudflarePlatform(env, config),
+    units: testHost.units,
     openDatabase: () => cloudflareDatabase(env, config),
   })
   return Object.assign(ctx, { recorded })
@@ -583,6 +589,7 @@ export function makeToolCtx(options: ToolCtxOptions): ToolCtx {
     cfg: config,
     env,
     platform: cloudflarePlatform(env, config),
+    units: testHost.units,
     scope: {
       tenantId: options.tenantId,
       userId: options.userId ?? null,

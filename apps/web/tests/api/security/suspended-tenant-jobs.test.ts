@@ -20,6 +20,7 @@ import { activityEvents, chunks, documents } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenantWithUser, createTestUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { createTestEnv, stubs, testPlatform } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -67,12 +68,18 @@ const skipped = (logger: ReturnType<typeof fakeLogger>) =>
 async function suspendedTenantWithDocument(env: ReturnType<typeof createTestEnv>) {
   const { user, tenant } = await createTestTenantWithUser(db, 'owner')
   const cfg = loadConfig(env)
-  const { document } = await ingestText(db, cfg, testPlatform(env), {
-    tenantId: tenant.id,
-    userId: user.id,
-    title: 'Handbook',
-    text: `Handbook. ${'Plain words for a small document. '.repeat(10)}`,
-  })
+  const { document } = await ingestText(
+    db,
+    cfg,
+    testPlatform(env),
+    {
+      tenantId: tenant.id,
+      userId: user.id,
+      title: 'Handbook',
+      text: `Handbook. ${'Plain words for a small document. '.repeat(10)}`,
+    },
+    { units: testHost.units }
+  )
   const admin = await createTestUser(db)
   const suspend = (suspended: boolean) =>
     setTenantSuspended(db, {

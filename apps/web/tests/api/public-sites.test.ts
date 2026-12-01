@@ -8,6 +8,7 @@ import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { configMiddleware } from '@/api/middleware/config'
 import { publicSitesMiddleware } from '@/api/middleware/public-sites'
+import type { PublicSiteUnit } from '@/api/middleware/public-types'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
 import { publicSiteCsp } from '@/api/middleware/security-headers'
 import { bumpPublicSiteSwitch } from '@/api/services/public-site-switch'
@@ -618,9 +619,9 @@ describe('claims', () => {
       const router = new Hono<AppEnv>()
       router.get('/', c => c.text(id))
       return {
-        shared: { id },
+        id,
         publicSites: { hosts: () => [], router, ...declaration },
-      } as unknown as AnyServerPlugin
+      } as unknown as PublicSiteUnit
     })
     const app = new Hono<AppEnv>()
     app.use('*', requestIdMiddleware, requestLogger, configMiddleware)
@@ -632,7 +633,7 @@ describe('claims', () => {
   it('is a pass-through when no plugin declares publicSites', async () => {
     const app = new Hono<AppEnv>()
     app.use('*', requestIdMiddleware, requestLogger, configMiddleware)
-    app.use('*', publicSitesMiddleware([{ shared: { id: 'plain' } } as unknown as AnyServerPlugin]))
+    app.use('*', publicSitesMiddleware([{ id: 'plain' }]))
     app.get('*', c => c.text('core'))
     const res = await request(`${SITE}/about`, {}, { app })
     expect(await res.text()).toBe('core')

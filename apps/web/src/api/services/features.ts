@@ -81,14 +81,13 @@ export async function listFeatureFlagRows(
 export async function tenantFeatures(
   db: Database,
   cfg: AppConfig,
+  units: readonly CoreUnit[],
   tenantId: string
 ): Promise<FeatureName[]> {
   const rows = await listFeatureFlagRows(db, tenantId)
-  // Called from jobs, events, tools and plugin contexts that hold no unit list yet. Loaded at call
-  // time: `@/plugins/api` imports this file before the server barrel has finished loading
-  // (`tests/config/plugin-api-load-order.test.ts`), and `domain-settings` reads that barrel.
-  const { installedUnits } = await import('./domain-settings')
-  return resolveFeatures(cfg, installedUnits(), rows, { tenantId, userId: null })
+  // `units` is the list the job, the event, the tool or the plugin context was handed, so a
+  // unit's own `deploymentFeatures` counts here as it does on a request.
+  return resolveFeatures(cfg, units, rows, { tenantId, userId: null })
 }
 
 /**

@@ -99,7 +99,7 @@ export { anyTermTsquery, candidatePoolSize, fuseByRank } from '../../api/service
  * hand (a test calling its own builder) may leave it out, and `toolCtx` from `@/plugins/api` then
  * supplies the app's.
  */
-export type AgentToolContext = Omit<CoreAgentToolContext, 'platform'> & {
+export type AgentToolContext = Omit<CoreAgentToolContext, 'platform' | 'units'> & {
   /**
    * What the kit's tools run on. Always present on a context the kit built.
    *
@@ -107,6 +107,13 @@ export type AgentToolContext = Omit<CoreAgentToolContext, 'platform'> & {
    * testkit's `makeToolCtx` does). It becomes required at 1.0.
    */
   platform?: CoreAgentToolContext['platform']
+  /**
+   * The app's units. Always present on a context the kit built.
+   *
+   * @deprecated Optional only so a hand-built context without it still compiles; `toolCtx` from
+   * `@/plugins/api` then supplies the app's. It becomes required at 1.0.
+   */
+  units?: CoreAgentToolContext['units']
 }
 export type { ToolRequester } from '../../api/services/member-ability'
 /** A tool whose input schema failed to convert is a tool the model cannot see — fail loudly. */
@@ -201,7 +208,7 @@ export function toolCtx(ctx: CoreAgentToolContext): ToolCtx {
     // The caller's resolved flags when it has them (chat, MCP); otherwise the tenant's, read once.
     features: ctx.features
       ? async () => ctx.features as readonly string[]
-      : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx.scope.tenantId)),
+      : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx.units, ctx.scope.tenantId)),
     requester: ctx.requester ?? null,
     ...unitRoleFor(ctx),
   }
@@ -416,7 +423,10 @@ export function agentCtx<Input>(
     nudge: (entity, id) => ctx.nudge(entity, id),
     tools: ctx.tools,
     storage: () => filesStorage(ctx.platform.storage),
-    emit: tenantEmitter({ db: ctx.db, logger: ctx.logger, platform: ctx.platform }, ctx.tenantId),
+    emit: tenantEmitter(
+      { db: ctx.db, logger: ctx.logger, platform: ctx.platform, units: ctx.units },
+      ctx.tenantId
+    ),
     prompt: vars => ctx.prompt(vars),
     step: (key, label, status, detail) => ctx.step(key, label, status, detail),
     checkCancelled: () => ctx.checkCancelled(),

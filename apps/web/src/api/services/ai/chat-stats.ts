@@ -93,8 +93,11 @@ export interface ConversationStatsInput {
 export async function buildConversationStats(
   db: Database,
   cfg: AppConfig,
-  /** What the next turn's tools are built with: the request's bindings and its platform. */
-  invocation: Pick<AgentToolContext, 'env' | 'platform'>,
+  /**
+   * What the next turn's tools and prompt are built with: the request's bindings, its platform and
+   * the app's units.
+   */
+  invocation: Pick<AgentToolContext, 'env' | 'platform' | 'units'>,
   tenantId: string,
   input: ConversationStatsInput
 ): Promise<ConversationStats> {
@@ -105,7 +108,7 @@ export async function buildConversationStats(
   // The same pure window the route and the compaction job use, so the panel cannot claim a
   // different history from the one the next turn will actually send.
   const { window, dropped } = selectHistoryWindow(rows, { maxChars: cfg.CHAT_HISTORY_MAX_CHARS })
-  const prompt = await resolvePrompt(db, tenantId, 'chat', {
+  const prompt = await resolvePrompt(db, invocation.units, tenantId, 'chat', {
     appName: cfg.APP_NAME,
     tenantName: input.tenantName,
     userName: input.userName,

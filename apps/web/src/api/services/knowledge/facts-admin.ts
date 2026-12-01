@@ -48,6 +48,7 @@ import {
   readDocumentFacts,
 } from './facts-read'
 import { factsForQuery } from './lookup'
+import type { EntityTypeUnit } from './registry'
 import {
   keepEntitySeparate,
   mergeEntity,
@@ -62,6 +63,8 @@ export const KNOWLEDGE_FACTS_FEATURE = 'knowledge-facts'
 /** Who reads, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface KnowledgeFactsScope {
   db: Database
+  /** The app's units (`unitsOf(c)`): whose entity types are registered. */
+  units: readonly EntityTypeUnit[]
   tenantId: string
   auth: AuthContext
 }
@@ -95,7 +98,7 @@ export async function listReviewItemsAs(
   query: KnowledgeReviewQuery
 ): Promise<{ items: KnowledgeReviewItem[]; total: number }> {
   admit(deps.auth, 'read')
-  return listReviewItems(deps.db, reviewReaderOf(deps.auth), query)
+  return listReviewItems(deps.db, deps.units, reviewReaderOf(deps.auth), query)
 }
 
 /** `GET /api/knowledge/mentioned?q=`: the facts about the entities a search query names. */
@@ -104,7 +107,7 @@ export async function mentionedFactsAs(
   q: string
 ): Promise<{ entities: FactHitGroup[] }> {
   admit(deps.auth, 'read')
-  return { entities: await factsForQuery(deps.db, accessScopeOf(deps.auth), q) }
+  return { entities: await factsForQuery(deps.db, deps.units, accessScopeOf(deps.auth), q) }
 }
 
 /** `GET /api/knowledge/documents/:id/facts`: a hidden or absent document is the same 404. */
@@ -113,7 +116,7 @@ export async function documentFactsAs(
   rawId: string | undefined
 ): Promise<DocumentFactsResponse> {
   admit(deps.auth, 'read')
-  return readDocumentFacts(deps.db, accessScopeOf(deps.auth), requireUuid(rawId, 'id'))
+  return readDocumentFacts(deps.db, deps.units, accessScopeOf(deps.auth), requireUuid(rawId, 'id'))
 }
 
 /** `GET /api/knowledge/entities`: entities with current visible facts, counts and facets. */
@@ -122,7 +125,13 @@ export async function listKnowledgeEntitiesAs(
   query: KnowledgeEntityListQuery
 ): Promise<Awaited<ReturnType<typeof listKnowledgeEntities>>> {
   admit(deps.auth, 'read')
-  return listKnowledgeEntities(deps.db, accessScopeOf(deps.auth), query, pageWindow(query))
+  return listKnowledgeEntities(
+    deps.db,
+    deps.units,
+    accessScopeOf(deps.auth),
+    query,
+    pageWindow(query)
+  )
 }
 
 /** `GET /api/knowledge/entities/:type/:id`: the card; hidden, unknown type or row = 404. */
@@ -132,7 +141,7 @@ export async function entityCardAs(
   id: string
 ): Promise<EntityCard> {
   admit(deps.auth, 'read')
-  return getEntityCard(deps.db, accessScopeOf(deps.auth), type, id)
+  return getEntityCard(deps.db, deps.units, accessScopeOf(deps.auth), type, id)
 }
 
 /** `GET /api/knowledge/entities/:id/promote-candidates`: the same gate as a promote. */
@@ -142,7 +151,13 @@ export async function promoteCandidatesAs(
   q: string | undefined
 ): Promise<PromoteCandidatesResponse> {
   admit(deps.auth, 'update')
-  return promoteCandidates(deps.db, reviewReaderOf(deps.auth), requireUuid(rawId, 'id'), q)
+  return promoteCandidates(
+    deps.db,
+    deps.units,
+    reviewReaderOf(deps.auth),
+    requireUuid(rawId, 'id'),
+    q
+  )
 }
 
 /** `POST /api/knowledge/facts/:id/review`: confirm, reject or prefer one fact. */
@@ -174,10 +189,10 @@ export async function mergeEntityAs(
   rawId: string | undefined,
   into: EntityTarget
 ): Promise<EntityActionResponse> {
-  const { db, tenantId, auth, defer, realtime } = deps
+  const { db, units, tenantId, auth, defer, realtime } = deps
   admit(auth, 'update')
   const id = requireUuid(rawId, 'id')
-  const result = await mergeEntity(db, reviewReaderOf(auth), id, into, realtime)
+  const result = await mergeEntity(db, units, reviewReaderOf(auth), id, into, realtime)
   defer(() =>
     recordActivity(db, {
       tenantId,
@@ -197,10 +212,10 @@ export async function promoteEntityAs(
   rawId: string | undefined,
   domainId: string
 ): Promise<EntityActionResponse> {
-  const { db, tenantId, auth, defer, realtime } = deps
+  const { db, units, tenantId, auth, defer, realtime } = deps
   admit(auth, 'update')
   const id = requireUuid(rawId, 'id')
-  const result = await promoteEntity(db, reviewReaderOf(auth), id, domainId, realtime)
+  const result = await promoteEntity(db, units, reviewReaderOf(auth), id, domainId, realtime)
   defer(() =>
     recordActivity(db, {
       tenantId,

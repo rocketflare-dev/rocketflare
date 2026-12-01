@@ -19,6 +19,7 @@ import {
   budgetOverrideParamsSchema,
   setBudgetOverrideRequestSchema,
 } from '@rocketflare/shared/budgets'
+import { unitsOf } from '../middleware/units'
 import { agentDirectory } from '../services/agents/registry'
 import { budgetOverviewAs, removeBudgetOverrideAs, setBudgetOverrideAs } from '../services/budgets'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
@@ -29,7 +30,16 @@ export const budgetOverridesRouter = createRouter()
 
 budgetOverridesRouter.get('/', async c => {
   const { db, cfg, tenantId, auth } = withAuthAndDb(c)
-  return c.json(await budgetOverviewAs({ db, cfg, tenantId, auth, agents: agentDirectory }))
+  return c.json(
+    await budgetOverviewAs({
+      db,
+      cfg,
+      tenantId,
+      auth,
+      agents: agentDirectory,
+      units: unitsOf(c),
+    })
+  )
 })
 
 budgetOverridesRouter.put(
@@ -39,7 +49,7 @@ budgetOverridesRouter.put(
   async c => {
     const { db, cfg, tenantId, auth, defer } = withAuthAndDb(c)
     const row = await setBudgetOverrideAs(
-      { db, cfg, tenantId, auth, defer, agents: agentDirectory },
+      { db, cfg, tenantId, auth, defer, agents: agentDirectory, units: unitsOf(c) },
       c.req.valid('param'),
       c.req.valid('json')
     )

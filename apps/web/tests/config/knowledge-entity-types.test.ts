@@ -25,6 +25,7 @@ import {
 import { registrationTableIssues, resolverFor } from '@/api/services/knowledge/resolve'
 import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
 import { serverUnits } from '@/units/server'
+import { testHost } from '../helpers/entry-points'
 
 const widgets = pgTable('fixture_widgets', {
   id: uuid('id').primaryKey(),
@@ -166,7 +167,7 @@ describe('the table half', () => {
 
 describe('the installed set', () => {
   it('composes: the app types plus every unit type (plugins, then domains), each under its id', () => {
-    const all = knowledgeEntityTypes()
+    const all = knowledgeEntityTypes(testHost.units)
     const expected = [
       ...APP_ENTITY_TYPES,
       ...serverUnits.flatMap(u => u.knowledgeEntityTypes ?? []),

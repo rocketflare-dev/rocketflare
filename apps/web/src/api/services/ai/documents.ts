@@ -47,6 +47,7 @@ import { hasFeature } from '../../../permissions/features'
 import type { Platform } from '../../../platform/types'
 import type { Tracer } from '../../observability/tracer'
 import type { AuthContext } from '../../types'
+import type { CoreUnit } from '../../units'
 import { assertCan, requireUuid } from '../../utils/core/ability'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
@@ -55,9 +56,10 @@ import type { Defer } from '../../utils/routes/route-helpers'
 import {
   type AccessScope,
   accessScopeOf,
-  grantsForResources,
+  documentVisibility,
+  grantsOn,
   resolveRequestedVisibility,
-  setResourceGroups,
+  setGroupsOn,
   visibleDocuments,
 } from '../access'
 import { recordActivity } from '../activity'
@@ -118,7 +120,7 @@ export async function findVisibleDocument(
 
 /** The groups one document is shared with — the list batches this instead. */
 async function groupsOf(db: Database, tenantId: string, documentId: string) {
-  return (await grantsForResources(db, tenantId, 'document', [documentId])).get(documentId) ?? []
+  return (await grantsOn(db, documentVisibility, tenantId, [documentId])).get(documentId) ?? []
 }
 
 // ---- ingest ---------------------------------------------------------------------------------------
@@ -132,10 +134,16 @@ async function groupsOf(db: Database, tenantId: string, documentId: string) {
  * a new one records `document.ingested` through `defer`.
  */
 export async function ingestDocumentText(
-  deps: DocumentAiDeps & { defer: Defer; jobs: DocumentJobs; tracer?: Tracer },
+  deps: DocumentAiDeps & {
+    defer: Defer
+    jobs: DocumentJobs
+    tracer?: Tracer
+    /** The app's units (`unitsOf(c)`): what the index enqueues next (facts, a context). */
+    units: readonly CoreUnit[]
+  },
   body: IngestTextRequest
 ): Promise<IngestDocumentResponse> {
-  const { db, cfg, platform, tenantId, auth, defer, jobs, tracer } = deps
+  const { db, cfg, platform, units, tenantId, auth, defer, jobs, tracer } = deps
   assertCan(auth.ability, 'create', 'Document')
   const access = await resolveRequestedVisibility(db, accessScopeOf(auth), body)
   const { document, mode, deduplicated } = await ingestText(
@@ -151,7 +159,7 @@ export async function ingestDocumentText(
       visibility: access.visibility,
       groupIds: access.groupIds,
     },
-    { jobs, tracer }
+    { units, jobs, tracer }
   )
   // A duplicate wrote nothing, so there is nothing to record: the document's own ingest was.
   if (!deduplicated) {
@@ -206,10 +214,10 @@ export async function listDocuments(
     db.select({ n: count() }).from(documents).where(where),
   ])
   // One extra round trip for the whole page, not one per row.
-  const grants = await grantsForResources(
+  const grants = await grantsOn(
     db,
+    documentVisibility,
     tenantId,
-    'document',
     rows.map(r => r.id)
   )
   return {
@@ -554,7 +562,7 @@ export async function setDocumentVisibility(
     throw new ForbiddenError('You can only change the visibility of documents you added')
   }
   const requested = await resolveRequestedVisibility(db, scope, request)
-  await setResourceGroups(db, scope, 'document', id, requested)
+  await setGroupsOn(db, documentVisibility, scope, id, requested)
   defer(() =>
     recordActivity(db, {
       tenantId,

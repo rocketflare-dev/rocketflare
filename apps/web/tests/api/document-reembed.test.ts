@@ -36,6 +36,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
@@ -71,12 +72,18 @@ async function indexedDoc(
   title: string,
   model: string | null = TODAY
 ) {
-  const { document } = await ingestText(db, loadConfig(env), testPlatform(env), {
-    tenantId,
-    userId,
-    title,
-    text: `${title}. ${'Some words about the subject. '.repeat(10)}`,
-  })
+  const { document } = await ingestText(
+    db,
+    loadConfig(env),
+    testPlatform(env),
+    {
+      tenantId,
+      userId,
+      title,
+      text: `${title}. ${'Some words about the subject. '.repeat(10)}`,
+    },
+    { units: testHost.units }
+  )
   if (model !== TODAY) {
     await db
       .update(chunks)
@@ -537,7 +544,7 @@ describe('inline ingest is traced', () => {
       loadConfig(env),
       testPlatform(env),
       { tenantId: a.tenant.id, userId: a.user.id, title: 'Traced', text: 'A short traced text.' },
-      { tracer }
+      { units: testHost.units, tracer }
     )
     expect(mode).toBe('inline')
     await tracer.flush()
@@ -557,12 +564,18 @@ describe('inline ingest is traced', () => {
     const env = createTestEnv()
     const { tracer, spans } = collectingTracer()
     await withAgentTrace('fixture', { tracer, tenantId: a.tenant.id }, () =>
-      ingestText(db, loadConfig(env), testPlatform(env), {
-        tenantId: a.tenant.id,
-        userId: a.user.id,
-        title: 'Nested',
-        text: 'Nested traced text.',
-      })
+      ingestText(
+        db,
+        loadConfig(env),
+        testPlatform(env),
+        {
+          tenantId: a.tenant.id,
+          userId: a.user.id,
+          title: 'Nested',
+          text: 'Nested traced text.',
+        },
+        { units: testHost.units }
+      )
     )
     await tracer.flush()
     const agent = spans.find(s => s.name === 'invoke_agent fixture')

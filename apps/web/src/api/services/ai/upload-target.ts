@@ -13,9 +13,10 @@ import {
 import { MAX_UPLOAD_BYTES } from '@rocketflare/shared/files'
 import { guardPermission } from '../../middleware/permissions'
 import { platformOf } from '../../middleware/platform'
+import { unitsOf } from '../../middleware/units'
 import { ApiError, ServiceUnavailableError, ValidationError } from '../../utils/core/errors'
 import { withAuthAndDb } from '../../utils/routes/route-helpers'
-import { accessScopeOf, grantsForResources, resolveRequestedVisibility } from '../access'
+import { accessScopeOf, documentVisibility, grantsOn, resolveRequestedVisibility } from '../access'
 import { recordActivity } from '../activity'
 import { buildStorageKey } from '../storage'
 import { FILES_BINDING, filesBucketName, type UploadTarget } from '../uploads/targets'
@@ -98,7 +99,7 @@ export const documentsUploadTarget: UploadTarget = {
           visibility: state.visibility,
           groupIds: state.groupIds,
         },
-        { jobs: platformOf(c).jobs, storage: upload.storage, tracer }
+        { units: unitsOf(c), jobs: platformOf(c).jobs, storage: upload.storage, tracer }
       )
     } catch (err) {
       if (err instanceof ConversionNotConfiguredError) throw conversionNotConfigured()
@@ -126,7 +127,7 @@ export const documentsUploadTarget: UploadTarget = {
       )
     }
     const groups =
-      (await grantsForResources(db, tenantId, 'document', [document.id])).get(document.id) ?? []
+      (await grantsOn(db, documentVisibility, tenantId, [document.id])).get(document.id) ?? []
     const body: IngestDocumentResponse = { ...toDocument(document, groups), deduplicated }
     return { status: deduplicated ? 200 : 201, body }
   },

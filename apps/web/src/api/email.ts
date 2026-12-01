@@ -92,6 +92,7 @@ export async function dispatchEmail(
       db: handle.db,
       logger: handlerLogger,
       platform,
+      units: host.units,
       waitUntil: p => inv.waitUntil(p),
     })
   } catch (error) {

@@ -108,6 +108,6 @@ export interface PublicSitesDeclaration {
 
 /** What the public-sites middleware reads of a unit: its id and its declaration, if any. */
 export interface PublicSiteUnit {
-  readonly shared: { readonly id: string }
+  readonly id: string
   readonly publicSites?: PublicSitesDeclaration
 }

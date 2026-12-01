@@ -16,11 +16,12 @@
  * documents are its authorization server (the consent PAGE is the SPA's `/consent`, outside them). The analytics plugin adds `/cubejs-api`.
  *
  * A plugin may own a prefix OUTSIDE `/api` — a protocol endpoint, say. Those are unioned in
- * from the server barrel, which means installing such a plugin also means adding its patterns to
- * `run_worker_first` in BOTH tomls by hand: the parity test reads this list, so a forgotten one
- * fails the gate rather than silently serving the app shell.
+ * from the unit list the caller holds (`apiPrefixes(units)`, never read at import), which means
+ * installing such a plugin also means adding its patterns to `run_worker_first` in BOTH tomls by
+ * hand: the parity test reads this list, so a forgotten one fails the gate rather than silently
+ * serving the app shell.
  */
-import { serverUnits } from '../../../units/server'
+import type { CoreUnit } from '../../units'
 
 const CORE_API_PREFIXES = [
   '/api',
@@ -55,7 +56,7 @@ export function isReservedPath(path: string): boolean {
 }
 
 interface PluginPaths {
-  shared: { id: string }
+  id: string
   mounts?: readonly (readonly [string, ...unknown[]])[]
   apiPrefixes?: readonly string[]
   publicMounts?: readonly (readonly [string, ...unknown[]])[]
@@ -72,20 +73,21 @@ export function assertNoReservedPluginPaths(plugins: readonly PluginPaths[]): vo
     const reserved = claimed.find(isReservedPath)
     if (reserved) {
       throw new Error(
-        `plugin "${plugin.shared.id}" claims ${reserved}, which core reserves for the MCP server ` +
+        `plugin "${plugin.id}" claims ${reserved}, which core reserves for the MCP server ` +
           'and its authorization server — move it under /api/<plugin id>'
       )
     }
   }
 }
 
-export const API_PREFIXES: readonly string[] = [
-  ...CORE_API_PREFIXES,
-  ...serverUnits.flatMap(p => p.apiPrefixes ?? []),
-]
+/** The kit's prefixes, then every unit's `apiPrefixes`, in list order. */
+export function apiPrefixes(units: readonly CoreUnit[]): readonly string[] {
+  return [...CORE_API_PREFIXES, ...units.flatMap(p => p.apiPrefixes ?? [])]
+}
 
-export function isApiPath(pathname: string): boolean {
-  return API_PREFIXES.some(p => pathname === p || pathname.startsWith(`${p}/`))
+/** Is `pathname` one of `prefixes` or beneath one ({@link apiPrefixes}). */
+export function isApiPath(prefixes: readonly string[], pathname: string): boolean {
+  return prefixes.some(p => pathname === p || pathname.startsWith(`${p}/`))
 }
 
 /**
@@ -105,7 +107,10 @@ export function workerFirstPatterns(
   return hasPublicSites ? [...PUBLIC_SITES_WORKER_FIRST] : prefixes.flatMap(p => [p, `${p}/*`])
 }
 
-export const WORKER_FIRST_PATTERNS: string[] = workerFirstPatterns(
-  API_PREFIXES,
-  serverUnits.some(p => p.publicSites)
-)
+/** `run_worker_first` for this unit list: its prefixes, or every path when one serves sites. */
+export function workerFirstPatternsOf(units: readonly CoreUnit[]): string[] {
+  return workerFirstPatterns(
+    apiPrefixes(units),
+    units.some(p => p.publicSites)
+  )
+}

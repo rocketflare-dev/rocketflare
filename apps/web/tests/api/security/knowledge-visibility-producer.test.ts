@@ -39,6 +39,7 @@ import {
   sessionCookieHeader,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { json, request } from '../../helpers/request'
 import { createTestEnv, type TestEnv, testPlatform } from '../../mocks/bindings'
@@ -124,7 +125,7 @@ async function addDoc(
       text,
       ...(restricted ? { visibility: 'groups' as const, groupIds: [w.groupId] } : {}),
     },
-    { jobs: env.JOBS_QUEUE }
+    { units: testHost.units, jobs: env.JOBS_QUEUE }
   )
   return document.id
 }
@@ -151,6 +152,7 @@ const extract = (w: World, documentId: string, extra = {}) =>
     db,
     cfg,
     testPlatform(env),
+    testHost.units,
     { tenantId: w.tenantId, documentId },
     { jobs: env.JOBS_QUEUE, ...extra }
   )
@@ -265,6 +267,7 @@ describe('the extraction prompt is built from documents every reader of the new 
     })
     await extract(w, note)
     const tools = await buildAgentTools({
+      units: testHost.units,
       db,
       cfg,
       env,

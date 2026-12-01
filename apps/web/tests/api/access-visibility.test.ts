@@ -32,6 +32,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
 
@@ -100,22 +101,34 @@ beforeAll(async () => {
   groupId = group?.id ?? ''
   await db.insert(groupMembers).values({ tenantId, groupId, userId: inGroup.userId })
 
-  const restricted = await ingestText(db, cfg, testPlatform(env), {
-    tenantId,
-    userId: owner.userId,
-    title: 'Payroll handbook',
-    text: 'The payroll run closes on the 25th. Payroll queries go to Finance.',
-    visibility: 'groups',
-    groupIds: [groupId],
-  })
+  const restricted = await ingestText(
+    db,
+    cfg,
+    testPlatform(env),
+    {
+      tenantId,
+      userId: owner.userId,
+      title: 'Payroll handbook',
+      text: 'The payroll run closes on the 25th. Payroll queries go to Finance.',
+      visibility: 'groups',
+      groupIds: [groupId],
+    },
+    { units: testHost.units }
+  )
   restrictedId = restricted.document.id
 
-  const open = await ingestText(db, cfg, testPlatform(env), {
-    tenantId,
-    userId: owner.userId,
-    title: 'Office handbook',
-    text: 'The office opens at eight. Payroll is not discussed here.',
-  })
+  const open = await ingestText(
+    db,
+    cfg,
+    testPlatform(env),
+    {
+      tenantId,
+      userId: owner.userId,
+      title: 'Office handbook',
+      text: 'The office opens at eight. Payroll is not discussed here.',
+    },
+    { units: testHost.units }
+  )
   openId = open.document.id
 })
 
@@ -225,6 +238,7 @@ describe('the knowledge tools see exactly what their requester sees', () => {
   async function toolsFor(userId: string | null) {
     const scope = await accessScopeForUser(db, tenantId, userId)
     const [search, get, list] = await buildAgentTools({
+      units: testHost.units,
       db,
       cfg,
       env,
@@ -289,14 +303,20 @@ describe('the knowledge tools see exactly what their requester sees', () => {
 
 describe('an EMPTY grant list is private, not public', () => {
   it('hides the document from everyone but its owner and admins', async () => {
-    const { document } = await ingestText(db, cfg, testPlatform(env), {
-      tenantId,
-      userId: owner.userId,
-      title: 'Orphaned',
-      text: 'Payroll numbers nobody is meant to read.',
-      visibility: 'groups',
-      groupIds: [groupId],
-    })
+    const { document } = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId,
+        userId: owner.userId,
+        title: 'Orphaned',
+        text: 'Payroll numbers nobody is meant to read.',
+        visibility: 'groups',
+        groupIds: [groupId],
+      },
+      { units: testHost.units }
+    )
     // What deleting the last group leaves behind: the column stays `groups`, the grants are gone.
     await db.delete(documentGroups).where(eq(documentGroups.documentId, document.id))
 
@@ -311,12 +331,18 @@ describe('an EMPTY grant list is private, not public', () => {
 
 describe('who may restrict what', () => {
   it('a member may only share with groups they belong to; an admin with any', async () => {
-    const { document } = await ingestText(db, cfg, testPlatform(env), {
-      tenantId,
-      userId: outsider.userId,
-      title: 'Mine',
-      text: 'A document the outsider owns.',
-    })
+    const { document } = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId,
+        userId: outsider.userId,
+        title: 'Mine',
+        text: 'A document the outsider owns.',
+      },
+      { units: testHost.units }
+    )
     const refused = await request(
       `/api/ai/documents/${document.id}/visibility`,
       { method: 'PUT', headers: outsider.cookie },
@@ -366,23 +392,35 @@ describe('retrieval recall under a restrictive scope', () => {
     for (let batch = 0; batch < 6; batch++) {
       await Promise.all(
         Array.from({ length: 10 }, (_, j) =>
-          ingestText(db, cfg, testPlatform(env), {
-            tenantId: tenant.id,
-            userId: null,
-            title: `Hidden payroll ${batch * 10 + j}`,
-            text: 'Payroll payroll payroll — the hidden corpus.',
-            visibility: 'groups',
-            groupIds: [group?.id ?? ''],
-          })
+          ingestText(
+            db,
+            cfg,
+            testPlatform(env),
+            {
+              tenantId: tenant.id,
+              userId: null,
+              title: `Hidden payroll ${batch * 10 + j}`,
+              text: 'Payroll payroll payroll — the hidden corpus.',
+              visibility: 'groups',
+              groupIds: [group?.id ?? ''],
+            },
+            { units: testHost.units }
+          )
         )
       )
     }
-    const { document } = await ingestText(db, cfg, testPlatform(env), {
-      tenantId: tenant.id,
-      userId: null,
-      title: 'The one visible payroll note',
-      text: 'Payroll closes on the 25th, and this note is open to the organisation.',
-    })
+    const { document } = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId: tenant.id,
+        userId: null,
+        title: 'The one visible payroll note',
+        text: 'Payroll closes on the 25th, and this note is open to the organisation.',
+      },
+      { units: testHost.units }
+    )
 
     const scope = await accessScopeForUser(db, tenant.id, user.id)
     const hits = await searchChunks(db, cfg, testPlatform(env), scope, {
@@ -452,12 +490,18 @@ describe('ctx.visibility: the published helpers', () => {
 
   it('writes grants through the registry, and clears them when it goes back to tenant', async () => {
     // Its own document, so the matrix above cannot depend on the order this file runs in.
-    const { document } = await ingestText(db, cfg, testPlatform(env), {
-      tenantId,
-      userId: owner.userId,
-      title: 'Shift rota',
-      text: 'The rota is published on Fridays.',
-    })
+    const { document } = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId,
+        userId: owner.userId,
+        title: 'Shift rota',
+        text: 'The rota is published on Fridays.',
+      },
+      { units: testHost.units }
+    )
     const ctx = ctxFor(admin, 'admin')
 
     expect(

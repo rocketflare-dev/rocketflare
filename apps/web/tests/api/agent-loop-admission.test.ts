@@ -26,6 +26,7 @@ import { auditEvents } from '@/db/schema'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
@@ -92,6 +93,7 @@ function ownLoopAgent(build: (ctx: AgentContext) => Promise<unknown>) {
 async function runOnce(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
@@ -102,6 +104,7 @@ async function runOnce(env: TestEnv) {
   const logger = fakeLogger()
   expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+    units: testHost.units,
     platform: testPlatform(env),
     agents: agentDirectory,
   })

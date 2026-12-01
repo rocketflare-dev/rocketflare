@@ -24,6 +24,7 @@ import {
   uniqueId,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { createTestEnv } from '../../mocks/bindings'
 import { RecordingJobsQueue } from '../../mocks/jobs-queue'
 
@@ -53,7 +54,7 @@ function recordingUnits() {
 }
 
 async function expectNewTenantFeatures(seen: Map<string, readonly string[]>, tenantId: string) {
-  const expected = await tenantFeatures(db, cfg(), tenantId)
+  const expected = await tenantFeatures(db, cfg(), testHost.units, tenantId)
   expect(expected).toContain('mcp')
   expect(seen.get(tenantId)).toEqual(expected)
 }

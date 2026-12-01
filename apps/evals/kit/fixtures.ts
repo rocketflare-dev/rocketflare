@@ -19,6 +19,7 @@ import {
   sessionCookieHeader,
 } from '../../web/tests/helpers/auth'
 import { setupTestDatabase } from '../../web/tests/helpers/db'
+import { testHost } from '../../web/tests/helpers/entry-points'
 import { type TestEnv, testPlatform } from '../../web/tests/mocks/bindings'
 import type { Corpus } from './corpus'
 import {
@@ -64,7 +65,7 @@ export async function caseWorld(
       cfg,
       testPlatform(env),
       { tenantId: tenant.id, userId: user.id, title: doc.title, text: doc.text },
-      { jobs: testPlatform(env).jobs }
+      { jobs: testPlatform(env).jobs, units: testHost.units }
     )
   }
   return {
@@ -153,7 +154,7 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
           // `integration` document carry that (weaker) trust (D43).
           origin: doc.origin,
         },
-        { jobs: testPlatform(env).jobs }
+        { jobs: testPlatform(env).jobs, units: testHost.units }
       )
       if (document.status !== 'indexed') {
         throw new Error(
@@ -171,7 +172,7 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
     // `--context`: the queued `document.contextualize` jobs run here, before any case reads.
     if (EVAL_CONTEXT) {
       for (const [documentId, docId] of docIdOf) {
-        const report = await contextualizeDocument(db, cfg, testPlatform(env), {
+        const report = await contextualizeDocument(db, cfg, testPlatform(env), testHost.units, {
           tenantId: tenant.id,
           documentId,
         })

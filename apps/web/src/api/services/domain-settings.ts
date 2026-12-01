@@ -34,7 +34,6 @@ import {
   type StoredDomainSetting,
   type UnitAccessDefault,
 } from '../../permissions/domains'
-import { serverUnits } from '../../units/server'
 import type { AppBindings } from '../types'
 import { type CoreUnit, isGovernedUnit } from '../units'
 import type { Logger } from '../utils/core/logger'
@@ -58,18 +57,6 @@ export function unitAccessDefaults(units: readonly CoreUnit[]): UnitAccessDefaul
   return units
     .filter(isGovernedUnit)
     .map(unit => ({ id: unit.id, ...(unit.access && { access: unit.access }) }))
-}
-
-/**
- * The installed plugins and domains, for the few paths that do not yet hold the app's unit list:
- * an agent run's requester and step, a plugin context's `memberCan` and `features`, a kit job's
- * feature check, a run's placement. Each still reads the plugin and domain barrels here, at call
- * time, until its context carries `kit.units`. Holds no kit unit, which none of those reads
- * needs: a kit unit declares no grants, access mode or deployment features. Never call it where a
- * request, an entry point or a caller hands the list in.
- */
-export function installedUnits(): readonly CoreUnit[] {
-  return serverUnits
 }
 
 /** One organisation's stored rows. Empty for an organisation that never changed one. */
@@ -106,6 +93,7 @@ export function openDomainsFor(
  */
 export async function unitPlacement(
   db: Database,
+  units: readonly CoreUnit[],
   tenantId: string,
   unitId: string
 ): Promise<{ enabled: boolean; visibility: RowVisibility }> {
@@ -114,7 +102,7 @@ export async function unitPlacement(
     .select({ access: domainSettings.access, enabled: domainSettings.enabled })
     .from(domainSettings)
     .where(and(eq(domainSettings.tenantId, tenantId), eq(domainSettings.domain, unitId)))
-  const unit = unitAccessDefaults(installedUnits()).find(u => u.id === unitId) ?? { id: unitId }
+  const unit = unitAccessDefaults(units).find(u => u.id === unitId) ?? { id: unitId }
   const mode = accessModeOf(unit, row ? { domain: unitId, ...row } : undefined)
   return { enabled: row?.enabled !== false, visibility: mode }
 }

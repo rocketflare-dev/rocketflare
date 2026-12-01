@@ -22,7 +22,7 @@ async function pluginOfTool(ctx: AgentToolContext): Promise<Map<string, string>>
   const units = openUnits(ctx)
   const built = await Promise.allSettled(units.map(async p => (await pluginTools(p, ctx)) ?? []))
   built.forEach((result, i) => {
-    const id = units[i]?.shared.id
+    const id = units[i]?.id
     if (result.status !== 'fulfilled' || !id) return
     // First come, and never a core name — the same rule the tool builder admits by, so a plugin
     // shadowing a name is not credited with the tool that actually answers to it.

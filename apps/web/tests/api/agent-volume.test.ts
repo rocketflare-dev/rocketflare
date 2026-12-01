@@ -46,6 +46,7 @@ import { agentRunEffects, agentRuns, aiUsage } from '@/db/schema'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { createTestEnv, stubs, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
@@ -134,6 +135,7 @@ async function enqueueAndClaim(
   input: unknown = {}
 ) {
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId,
     agentKey: FIXTURE_AGENT,
@@ -154,6 +156,7 @@ function recorder(env: TestEnv) {
 
 const execute = (env: TestEnv, params: { runId: string; tenantId: string }) =>
   executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -185,11 +188,13 @@ describe('exclusive vs non-exclusive', () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const input = { tenantId: tenant.id, agentKey: FIXTURE_AGENT, userId: user.id }
     const first = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       ...input,
       input: { text: 'one' },
     })
     const second = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       ...input,
       input: { text: 'two' },
@@ -204,11 +209,13 @@ describe('exclusive vs non-exclusive', () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const base = { tenantId: tenant.id, agentKey: FIXTURE_AGENT, userId: user.id }
     const a = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       ...base,
       input: { n: 1 },
     })
     const b = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       ...base,
       input: { n: 2 },
@@ -284,6 +291,7 @@ describe('enqueue gates', () => {
     installBatchable()
     const a = await actor()
     const first = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       tenantId: a.tenant.id,
       agentKey: FIXTURE_AGENT,
@@ -587,6 +595,7 @@ describe('ctx.map / ctx.scope', () => {
     const row = await getRun(db, tenant.id, params.runId)
     if (!row) throw new Error('run vanished')
     const same = await replayRun(db, loadConfig(env), env, row, agent, {
+      units: testHost.units,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -602,6 +611,7 @@ describe('ctx.map / ctx.scope', () => {
     // are only a cache), so the change shows up as a different output.
     const stricter = { ...agent, run: screen(0.9) } as AnyAgentDefinition
     const changed = await replayRun(db, loadConfig(env), env, row, stricter, {
+      units: testHost.units,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })

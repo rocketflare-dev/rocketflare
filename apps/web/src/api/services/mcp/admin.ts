@@ -42,6 +42,7 @@ import { NotFoundError } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
 import { accessScopeOf } from '../access'
 import { recordActivity } from '../activity'
+import type { ToolSourceUnit } from '../ai/tools'
 import { assertGroupsInTenant } from '../groups'
 import {
   type ConnectionStatusFilter,
@@ -176,9 +177,15 @@ export async function updateMcpSettingsAs(
 
 /** `GET /api/mcp/tools`: every tool, whether it can reach a client and whether it is exposed. */
 export async function listMcpToolsAs(
-  deps: McpAdminScope & { cfg: AppConfig; env: object; platform: Pick<Platform, 'ai' | 'storage'> }
+  deps: McpAdminScope & {
+    cfg: AppConfig
+    env: object
+    platform: Pick<Platform, 'ai' | 'storage'>
+    /** The app's units (`unitsOf(c)`): whose tools are listed. */
+    units: readonly ToolSourceUnit[]
+  }
 ): Promise<McpToolListResponse> {
-  const { db, tenantId, auth, cfg, env, platform } = deps
+  const { db, tenantId, auth, cfg, env, platform, units } = deps
   admitAdmin(auth)
   const settings = await getMcpSettings(db, tenantId)
   const tools = await listMcpTools(
@@ -188,6 +195,7 @@ export async function listMcpToolsAs(
       cfg,
       env,
       platform,
+      units,
       scope: accessScopeOf(auth),
       can: (action, subject) => auth.ability.can(action, subject),
       features: auth.features,

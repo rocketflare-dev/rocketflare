@@ -23,6 +23,7 @@ import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import type { Platform } from '../../../platform/types'
 import type { Tracer } from '../../observability/tracer'
+import type { CoreUnit } from '../../units'
 import type { Logger } from '../../utils/core/logger'
 import type {
   Tool,
@@ -114,6 +115,8 @@ export interface AgentContext<Input = unknown> {
    * `emit` with (`agentCtx`).
    */
   platform: Pick<Platform, 'ai' | 'storage' | 'jobs'>
+  /** The app's units (`kit.units`): whose subscribers hear what the agent emits (`agentCtx`). */
+  units: readonly CoreUnit[]
   logger: Logger
   tracer: Tracer
   tenantId: string

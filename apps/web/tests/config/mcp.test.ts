@@ -44,7 +44,7 @@ describe('reserved paths', () => {
   })
 
   it('refuses a plugin claiming one as a mount, a prefix or a public mount, by name', () => {
-    const plugin = (extra: object) => ({ shared: { id: 'greedy' }, ...extra })
+    const plugin = (extra: object) => ({ id: 'greedy', ...extra })
     expect(() =>
       assertNoReservedPluginPaths([plugin({ apiPrefixes: ['/cubejs-api', '/mcp'] })])
     ).toThrow(/greedy.*\/mcp/)

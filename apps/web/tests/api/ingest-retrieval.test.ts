@@ -22,6 +22,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
@@ -196,7 +197,7 @@ describe('POST /api/ai/documents/ingest + /search', () => {
         loadConfig(env),
         testPlatform(env),
         { tenantId: a.tenant.id, userId: a.user.id, title: 'Big 2', text: big },
-        { jobs: null }
+        { units: testHost.units, jobs: null }
       )
     ).rejects.toBeInstanceOf(JobsQueueNotConfiguredError)
   })

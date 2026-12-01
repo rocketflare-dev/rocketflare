@@ -29,6 +29,7 @@ import { buildAbility } from '@/permissions/abilities'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { createTestTenantWithUser, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv, testPlatform, testRuns } from '../mocks/bindings'
@@ -139,6 +140,7 @@ function suspend(
 async function tenantWithQueuedRun() {
   const { user, tenant } = await createTestTenantWithUser(db, 'owner')
   const { run } = await enqueueRun(db, cfg, testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,

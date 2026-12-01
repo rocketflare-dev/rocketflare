@@ -126,7 +126,7 @@ export function backgroundMethods(ctx: PluginContext): BackgroundMethods {
     },
     durableObject: (namespace, tenantId, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),
-    features: tenantId => tenantFeatures(db, config, tenantId),
+    features: tenantId => tenantFeatures(db, config, ctx.units, tenantId),
     storage: () => filesStorage(platform.storage),
     startAgentRun: agentRunStarter(ctx),
     emit: eventEmitter(ctx),
@@ -142,6 +142,7 @@ export function jobCtx(ctx: JobContext): JobCtx {
     logger: ctx.logger,
     env: ctx.env,
     platform: ctx.platform,
+    units: ctx.units,
     ...backgroundMethods(ctx),
   }
 }
@@ -176,6 +177,7 @@ export function cronCtx(ctx: TaskContext): CronCtx {
     logger: ctx.logger,
     env: ctx.env,
     platform: ctx.platform,
+    units: ctx.units,
     waitUntil: ctx.waitUntil,
     ...backgroundMethods(ctx),
   }

@@ -16,11 +16,18 @@ export async function handleDocumentContextualize(
   job: JobOf<'document.contextualize'>,
   ctx: JobContext
 ): Promise<void> {
-  const report = await contextualizeDocument(ctx.db, ctx.config, ctx.platform, job.payload, {
-    jobs: ctx.platform.jobs,
-    tracer: ctx.tracer ?? noopTracer,
-    logger: ctx.logger,
-  })
+  const report = await contextualizeDocument(
+    ctx.db,
+    ctx.config,
+    ctx.platform,
+    ctx.units,
+    job.payload,
+    {
+      jobs: ctx.platform.jobs,
+      tracer: ctx.tracer ?? noopTracer,
+      logger: ctx.logger,
+    }
+  )
   ctx.logger.info(
     {
       ...job.payload,

@@ -47,6 +47,7 @@ import type { Database } from '../../../db/client'
 import type { ConversationRow, MessageRow } from '../../../db/schema/pkg/ai'
 import { conversations, messages } from '../../../db/schema/pkg/ai'
 import { platformOf } from '../../middleware/platform'
+import { unitsOf } from '../../middleware/units'
 import { withAgentTrace } from '../../observability/tracing'
 import type { AppContext } from '../../types'
 import { ConflictError, isUniqueViolation } from '../../utils/core/errors'
@@ -330,11 +331,12 @@ export async function prepareChatTurn(
   options: PrepareChatTurnOptions = {}
 ): Promise<ChatTurnParams> {
   const { db, tenantId, user, cfg, auth, defer } = withAuthAndDb(c)
+  const units = unitsOf(c)
   const scope = accessScopeOf(auth)
   if (!options.budgetChecked) await assertChatBudget(db, cfg, tenantId, user.id)
   const resolved =
     options.resolved ?? (await resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' }))
-  const system = await resolvePrompt(db, tenantId, 'chat', {
+  const system = await resolvePrompt(db, units, tenantId, 'chat', {
     appName: cfg.APP_NAME,
     tenantName: auth.tenant?.name ?? '',
     userName: user.name,
@@ -430,13 +432,14 @@ export async function prepareChatTurn(
             cfg,
             env: c.env,
             platform: platformOf(c),
+            units,
             // The chatting person's own visibility — chat cannot surface a document its
             // reader could not open on the Knowledge page.
             scope,
             can: (action, subject) => auth.ability.can(action, subject),
             // The request's own flags — `lookup_facts` rides on `knowledge-facts`.
             features: auth.features,
-            requester: authRequester(auth),
+            requester: authRequester(auth, units),
             // An agent run may read 50 000 characters of a document because that is the job; a chat
             // turn may not, because the result sits in the same window as the history and every
             // turn after it. The prompt already discourages it — this is the limit.

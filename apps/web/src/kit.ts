@@ -17,15 +17,16 @@ import { createKitAgentsUnit } from './api/services/agents/kit-unit'
 import { agentDirectory } from './api/services/agents/registry'
 import { kitAiUnit } from './api/services/ai/kit-unit'
 import { kitMcpUnit } from './api/services/mcp/kit-unit'
-import { type CoreUnit, checkedUnits } from './api/units'
+import { checkedUnits } from './api/units'
 import { type AppConfig, loadConfig } from './config'
 import type { AppBindings } from './env'
 import { cloudflareDatabase } from './platform/cloudflare/database'
 import { cloudflarePlatform } from './platform/cloudflare/platform'
 import type { CoreHost, EnvHost } from './platform/host'
 import type { Platform } from './platform/types'
+import { provideAppUnits } from './units/app-units'
 import { liveList } from './units/live-list'
-import { serverUnits } from './units/server'
+import { type AppUnit, serverUnits } from './units/server'
 
 /** The kit's own units, lowest package first. Their tasks run before any plugin's or domain's. */
 const kitUnits = [kitCoreUnit, kitAiUnit, createKitAgentsUnit(agentDirectory), kitMcpUnit] as const
@@ -37,8 +38,8 @@ export const kit = {
    * every read, never at import (`units/live-list.ts` says why); an entry still `undefined` when
    * read fails with its list and position named (`UnitListError`).
    */
-  units: liveList<CoreUnit>(() => [
-    ...checkedUnits<CoreUnit>('kitUnits (src/kit.ts)', kitUnits),
+  units: liveList<AppUnit>(() => [
+    ...checkedUnits<AppUnit>('kitUnits (src/kit.ts)', kitUnits),
     ...serverUnits,
   ]),
   /** Validated config for one invocation (memoised per isolate by `loadConfig`). */
@@ -52,3 +53,6 @@ export const kit = {
   /** A database handle for one invocation: the driver `DATABASE_DRIVER` picks, over Hyperdrive. */
   database: (env: AppBindings, config: AppConfig) => cloudflareDatabase(env, config),
 } satisfies CoreHost & EnvHost<AppBindings>
+
+// A plugin context assembled by hand (a plugin's test) is filled with these (`units/app-units.ts`).
+provideAppUnits(kit.units)

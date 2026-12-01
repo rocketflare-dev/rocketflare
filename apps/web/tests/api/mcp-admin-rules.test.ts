@@ -36,6 +36,7 @@ import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { connectMcp, mcpTestEnv } from '../helpers/mcp'
 import { createTestEnv, testPlatform } from '../mocks/bindings'
 
@@ -101,7 +102,7 @@ const adminCalls = (auth: AuthContext, id = ABSENT) => {
   return [
     () => getMcpSettingsAs({ ...deps, cfg }),
     () => updateMcpSettingsAs({ ...deps, defer: noDefer }, { enabled: true }),
-    () => listMcpToolsAs({ ...deps, cfg, env, platform: testPlatform(env) }),
+    () => listMcpToolsAs({ ...deps, cfg, env, platform: testPlatform(env), units: testHost.units }),
     () => listMcpToolCallsAs(deps, { limit: 10 }),
     () => listTenantMcpConnectionsAs({ ...deps, cfg }, 'live'),
     () => revokeTenantMcpConnectionAs(deps, id),

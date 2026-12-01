@@ -30,6 +30,7 @@ import {
   sessionCookieHeader,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { json, request } from '../../helpers/request'
 import { createTestEnv, testPlatform } from '../../mocks/bindings'
@@ -65,6 +66,7 @@ const get = (path: string, who: Reader) => request(path, { headers: who.cookie }
 
 async function lookup(who: Reader, input: unknown): Promise<LookupFactsResult> {
   const tools = await buildAgentTools({
+    units: testHost.units,
     db,
     cfg,
     env,

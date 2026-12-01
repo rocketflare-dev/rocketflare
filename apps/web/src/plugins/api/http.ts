@@ -34,6 +34,7 @@ import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import { apiKeyIdOf } from '../../api/auth/api-key-session'
 import { can as canDo, guardPermission } from '../../api/middleware/permissions'
 import { platformOf } from '../../api/middleware/platform'
+import { unitsOf } from '../../api/middleware/units'
 import type { SetResourceGroupsInput } from '../../api/services/access'
 import type { AccessScope } from '../../api/services/access-sql'
 import { accessScopeOf } from '../../api/services/access-sql'
@@ -282,6 +283,7 @@ export function requestCtx(c: AppContext): RequestCtx {
   const unitRole = unitRoleOf(role, auth.domainRoles, unitId)
   const isUnitAdmin = isAdminLevel(auth, unitId)
   const platform = platformOf(c)
+  const units = unitsOf(c)
 
   const ctx: RequestCtx = {
     db: route.db,
@@ -289,6 +291,7 @@ export function requestCtx(c: AppContext): RequestCtx {
     logger: route.logger,
     env: c.env,
     platform,
+    units,
 
     user: route.user,
     userId: route.user.id,
@@ -334,11 +337,11 @@ export function requestCtx(c: AppContext): RequestCtx {
       },
       set: async (kind, resourceId, input) => {
         const { setResourceGroups } = await import('../../api/services/access')
-        return setResourceGroups(route.db, ctx.scope, kind, resourceId, input)
+        return setResourceGroups(route.db, units, ctx.scope, kind, resourceId, input)
       },
       grantsFor: async (kind, resourceIds) => {
         const { grantsForResources } = await import('../../api/services/access')
-        return grantsForResources(route.db, route.tenantId, kind, [...resourceIds])
+        return grantsForResources(route.db, units, route.tenantId, kind, [...resourceIds])
       },
     },
 
@@ -369,7 +372,7 @@ export function requestCtx(c: AppContext): RequestCtx {
     },
     nudge: (entity, id) => nudgeEntity(route.realtime, route.tenantId, entity, id),
     storage: () => filesStorage(platform.storage),
-    emit: tenantEmitter({ db: route.db, logger: route.logger, platform }, route.tenantId),
+    emit: tenantEmitter({ db: route.db, logger: route.logger, platform, units }, route.tenantId),
     durableObject: (namespace, key) => durableObject(namespace, route.tenantId, key),
 
     notFound: (message = 'Not found', code = ERROR_CODES.notFound) => {
@@ -397,6 +400,7 @@ export function requestCtx(c: AppContext): RequestCtx {
       logger: route.logger,
       env: c.env,
       platform,
+      units,
       tenantId: route.tenantId,
       userId: route.user.id,
       role,

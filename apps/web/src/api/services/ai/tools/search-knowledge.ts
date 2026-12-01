@@ -34,6 +34,7 @@ import { z } from 'zod'
 import type { AppConfig } from '../../../../config'
 import type { Database } from '../../../../db/client'
 import type { Platform } from '../../../../platform/types'
+import type { CoreUnit } from '../../../units'
 import type { AccessScope } from '../../access'
 import { FACTS_NOTE, factsForQuery } from '../../knowledge/lookup'
 import type { ToolRequester } from '../../member-ability'
@@ -196,6 +197,19 @@ export interface AgentToolContext {
    * `toolCtx(ctx).unitRole` is the requester's role in THAT unit. Absent for core tools.
    */
   unitId?: string
+  /**
+   * The app's units (`kit.units`), as the caller holds them: whose tools and knowledge sources join
+   * (`buildAgentTools`), whose deployment features count, and what a plugin's tool context reads.
+   */
+  units: readonly ToolSourceUnit[]
+}
+
+/** What the tool list reads from a unit: its builders and the platform sources it adds. */
+export interface ToolSourceUnit extends CoreUnit {
+  readonly tools?: (ctx: AgentToolContext) => Tool[] | Promise<Tool[]>
+  /** The deprecated name of `tools`, read when `tools` is absent. */
+  readonly agentTools?: (ctx: AgentToolContext) => Tool[] | Promise<Tool[]>
+  readonly knowledgeSources?: (scope: AccessScope) => readonly string[] | Promise<readonly string[]>
 }
 
 export interface SearchKnowledgeToolOptions {
@@ -302,7 +316,7 @@ export function searchKnowledgeTool(
           'A passage was longer than the budget and was cut — read the rest with get_document at its charOffset.'
       }
       if (options.facts) {
-        const facts = await factsForQuery(ctx.db, ctx.scope, input.query)
+        const facts = await factsForQuery(ctx.db, ctx.units, ctx.scope, input.query)
         if (facts.length > 0) {
           result.facts = facts
           result.factsNote = FACTS_NOTE

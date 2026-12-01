@@ -193,8 +193,8 @@ export async function getConversationAs(
 export async function conversationStatsAs(
   deps: ConversationScope & {
     cfg: AppConfig
-    /** What the next turn's tools are built with: the request's bindings and its platform. */
-    invocation: Pick<AgentToolContext, 'env' | 'platform'>
+    /** What the next turn's tools are built with: the request's bindings, platform and units. */
+    invocation: Pick<AgentToolContext, 'env' | 'platform' | 'units'>
     auth: { tenant?: { name: string } | null; user: { name: string } }
   },
   rawId: string | undefined

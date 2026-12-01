@@ -27,6 +27,7 @@ import {
   updateGroupRequestSchema,
   updateGroupTypeRequestSchema,
 } from '@rocketflare/shared/groups'
+import { unitsOf } from '../middleware/units'
 import {
   addGroupMembersAs,
   createGroupAs,
@@ -81,9 +82,13 @@ groupsRouter.patch('/types/:id', validate('json', updateGroupTypeRequestSchema),
 
 groupsRouter.delete('/types/:id', async c => {
   const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
-  await deleteGroupTypeAs({ db, tenantId, auth, defer, realtime }, c.req.param('id'), {
-    force: c.req.query('force') === '1',
-  })
+  await deleteGroupTypeAs(
+    { db, units: unitsOf(c), tenantId, auth, defer, realtime },
+    c.req.param('id'),
+    {
+      force: c.req.query('force') === '1',
+    }
+  )
   return c.body(null, 204)
 })
 
@@ -118,9 +123,13 @@ groupsRouter.patch('/:id', validate('json', updateGroupRequestSchema), async c =
 
 groupsRouter.delete('/:id', async c => {
   const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
-  await deleteGroupAs({ db, tenantId, auth, defer, realtime }, c.req.param('id'), {
-    force: c.req.query('force') === '1',
-  })
+  await deleteGroupAs(
+    { db, units: unitsOf(c), tenantId, auth, defer, realtime },
+    c.req.param('id'),
+    {
+      force: c.req.query('force') === '1',
+    }
+  )
   return c.body(null, 204)
 })
 

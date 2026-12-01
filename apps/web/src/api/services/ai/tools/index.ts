@@ -17,8 +17,7 @@
  */
 import { KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
 import { MCP_TOOL_NAME_PATTERN } from '@rocketflare/shared/mcp'
-import type { AnyServerPlugin } from '../../../../plugins/server'
-import { type ServerUnit, serverUnits } from '../../../../units/server'
+import { isGovernedUnit } from '../../../units'
 import { loggerFor } from '../../../utils/core/logger'
 import type { AccessScope } from '../../access-sql'
 import { tenantFeatures } from '../../features'
@@ -28,7 +27,7 @@ import { getDocumentTool } from './get-document'
 import { acts, refuseChatTrifecta } from './governance'
 import { listDocumentsTool } from './list-documents'
 import { lookupFactsTool } from './lookup-facts'
-import { type AgentToolContext, searchKnowledgeTool } from './search-knowledge'
+import { type AgentToolContext, searchKnowledgeTool, type ToolSourceUnit } from './search-knowledge'
 import { guardMcpEgress, limitSurfaceTools, unitAutonomyLimits } from './surface-limits'
 import { hasApprovalGate, offeredOn } from './surfaces'
 
@@ -84,7 +83,7 @@ export async function assembleAgentTools(
   const owners = new Map<string, string>()
   const fromPlugins = admittedPluginTools(
     contributed.map((result, i) => {
-      const pluginId = units[i]?.shared.id ?? 'unknown'
+      const pluginId = units[i]?.id ?? 'unknown'
       if (result.status === 'fulfilled') {
         for (const tool of result.value) if (!owners.has(tool.name)) owners.set(tool.name, pluginId)
         return { pluginId, tools: result.value }
@@ -99,7 +98,8 @@ export async function assembleAgentTools(
       loggerFor(ctx.cfg, { pluginId }).warn({ tool }, `plugin tool left out: ${problem}`)
   )
   // Knowledge facts (D43) ride on the tenant's flag: `lookup_facts` and search's facts block.
-  const features = ctx.features ?? (await tenantFeatures(ctx.db, ctx.cfg, ctx.scope.tenantId))
+  const features =
+    ctx.features ?? (await tenantFeatures(ctx.db, ctx.cfg, ctx.units, ctx.scope.tenantId))
   const facts = features.includes('knowledge-facts')
   const tools = [
     searchKnowledgeTool(ctx, { platformSources, facts }) as Tool,
@@ -128,16 +128,18 @@ export function unitOfTool(tool: Tool): string {
 }
 
 /**
- * The units whose tools and knowledge sources this context may see: the requester's `domains`
- * when some unit is closed to them, every unit when none is, and — for work nobody requested —
- * every unit not in `ctx.unitsOff`. A unit closed here contributes nothing, on chat, agents and
- * MCP alike, so the model never sees a tool whose door is shut.
+ * The units whose tools and knowledge sources this context may see, from the governed units of
+ * `ctx.units` (a kit unit's tools are the core list above, never governed): the requester's
+ * `domains` when some unit is closed to them, every unit when none is, and — for work nobody
+ * requested — every unit not in `ctx.unitsOff`. A unit closed here contributes nothing, on chat,
+ * agents and MCP alike, so the model never sees a tool whose door is shut.
  */
-export function openUnits(ctx: AgentToolContext): readonly ServerUnit[] {
+export function openUnits(ctx: AgentToolContext): readonly ToolSourceUnit[] {
+  const governed = ctx.units.filter(isGovernedUnit)
   const open = ctx.requester?.domains
-  if (open) return serverUnits.filter(unit => open.includes(unit.id))
+  if (open) return governed.filter(unit => open.includes(unit.id))
   const off = ctx.requester ? undefined : ctx.unitsOff
-  return off?.size ? serverUnits.filter(unit => !off.has(unit.id)) : serverUnits
+  return off?.size ? governed.filter(unit => !off.has(unit.id)) : governed
 }
 
 /** Every name a core tool answers to, whether or not this tenant is offered it right now. */
@@ -217,11 +219,11 @@ export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Pro
 
 /** A plugin's tools: `tools`, or the deprecated `agentTools` it replaces when `tools` is absent. */
 export function pluginTools(
-  plugin: Pick<AnyServerPlugin, 'tools' | 'agentTools' | 'shared'>,
+  plugin: Pick<ToolSourceUnit, 'id' | 'tools' | 'agentTools'>,
   ctx: AgentToolContext
 ): Tool[] | Promise<Tool[]> | undefined {
   // Each unit's builder sees its OWN id, so `toolCtx(ctx).unitRole` answers for that unit.
-  const own: AgentToolContext = { ...ctx, unitId: plugin.shared.id }
+  const own: AgentToolContext = { ...ctx, unitId: plugin.id }
   return plugin.tools ? plugin.tools(own) : plugin.agentTools?.(own)
 }
 
@@ -235,7 +237,7 @@ const PLATFORM_SOURCE = /^([a-z][a-z0-9-]*):\S/
  * `kit:`) is reported and dropped — a plugin can widen the search only onto namespaced sources.
  */
 export async function pluginKnowledgeSources(
-  plugins: readonly Pick<AnyServerPlugin, 'shared' | 'knowledgeSources'>[],
+  plugins: readonly Pick<ToolSourceUnit, 'id' | 'knowledgeSources'>[],
   scope: AccessScope,
   onError: (pluginId: string, err: unknown) => void
 ): Promise<string[]> {
@@ -244,7 +246,7 @@ export async function pluginKnowledgeSources(
   )
   const out = new Set<string>()
   answers.forEach((answer, i) => {
-    const pluginId = plugins[i]?.shared.id ?? 'unknown'
+    const pluginId = plugins[i]?.id ?? 'unknown'
     if (answer.status === 'rejected') {
       onError(pluginId, answer.reason)
       return

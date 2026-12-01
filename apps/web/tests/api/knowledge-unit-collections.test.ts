@@ -34,6 +34,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
@@ -120,12 +121,18 @@ async function org() {
     text: 'Annual leave is 25 days a year.',
   })
   // A core document beside it, which everyone reads: proof the paths below do return rows.
-  const core = await ingestText(db, cfg, testPlatform(env), {
-    tenantId,
-    userId: owner.userId,
-    title: 'Leave the office tidy',
-    text: 'Please leave the office tidy.',
-  })
+  const core = await ingestText(
+    db,
+    cfg,
+    testPlatform(env),
+    {
+      tenantId,
+      userId: owner.userId,
+      title: 'Leave the office tidy',
+      text: 'Please leave the office tidy.',
+    },
+    { units: testHost.units }
+  )
   return { tenantId, owner, hr, outsider, hrDocId, coreDocId: core.document.id }
 }
 
@@ -149,8 +156,9 @@ async function searched(who: Who): Promise<string> {
 }
 
 async function agentTools(o: Org, who: Who) {
-  const requester = await runRequester(db, cfg, o.tenantId, who.userId)
+  const requester = await runRequester(db, cfg, testHost.units, o.tenantId, who.userId)
   const tools = await toolsFor('agents', {
+    units: testHost.units,
     db,
     cfg,
     env,

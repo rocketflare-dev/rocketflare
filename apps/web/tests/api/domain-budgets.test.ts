@@ -37,6 +37,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
@@ -136,6 +137,7 @@ const spend = (
 
 const enqueue = (env: TestEnv, tenantId: string, agentKey = FIXTURE_AGENT) =>
   enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId,
     agentKey,
@@ -158,7 +160,14 @@ describe('with no ceilings and no overrides', () => {
     const a = await actor()
     const env = createTestEnv()
     const cfg = loadConfig(env)
-    const chain = await resolveBudgetChain(db, cfg, agentDirectory, a.tenant.id, FIXTURE_AGENT)
+    const chain = await resolveBudgetChain(
+      db,
+      cfg,
+      agentDirectory,
+      testHost.units,
+      a.tenant.id,
+      FIXTURE_AGENT
+    )
     expect(chain.agent).toEqual({
       key: FIXTURE_AGENT,
       dailyMicrocents: undefined,
@@ -182,6 +191,7 @@ describe('with no ceilings and no overrides', () => {
       db,
       cfg,
       agentDirectory,
+      testHost.units,
       a.tenant.id,
       FIXTURE_AGENT,
       'core'
@@ -198,7 +208,14 @@ describe('the chain: the lower of code and override, tightest first', () => {
     const a = await actor()
     const cfg = loadConfig(createTestEnv())
     await override(a.tenant.id, 'agent', FIXTURE_AGENT, { dailyUsd: 2, maxActiveRuns: 10 })
-    const chain = await resolveBudgetChain(db, cfg, agentDirectory, a.tenant.id, FIXTURE_AGENT)
+    const chain = await resolveBudgetChain(
+      db,
+      cfg,
+      agentDirectory,
+      testHost.units,
+      a.tenant.id,
+      FIXTURE_AGENT
+    )
     expect(chain.agent).toMatchObject({ dailyMicrocents: usd(2), maxActiveRuns: 3 })
   })
 
@@ -206,7 +223,14 @@ describe('the chain: the lower of code and override, tightest first', () => {
     const a = await actor()
     const cfg = loadConfig(createTestEnv())
     await override(a.tenant.id, 'domain', FIXTURE_UNIT, { maxActiveRuns: 4 })
-    const chain = await resolveBudgetChain(db, cfg, agentDirectory, a.tenant.id, FIXTURE_AGENT)
+    const chain = await resolveBudgetChain(
+      db,
+      cfg,
+      agentDirectory,
+      testHost.units,
+      a.tenant.id,
+      FIXTURE_AGENT
+    )
     expect(chain.domain).toMatchObject({ maxActiveRuns: 4, dailyMicrocents: undefined })
   })
 
@@ -252,7 +276,15 @@ describe('the chain: the lower of code and override, tightest first', () => {
       domain: run.domain,
       budget: chainRunBudget(
         budgetFor(cfg),
-        await resolveBudgetChain(db, cfg, agentDirectory, a.tenant.id, FIXTURE_AGENT, run.domain)
+        await resolveBudgetChain(
+          db,
+          cfg,
+          agentDirectory,
+          testHost.units,
+          a.tenant.id,
+          FIXTURE_AGENT,
+          run.domain
+        )
       ),
       billedToPlatform: false,
       logger,
@@ -309,7 +341,15 @@ describe("a domain's cap stops that domain only", () => {
         domain,
         budget: chainRunBudget(
           budgetFor(cfg),
-          await resolveBudgetChain(db, cfg, agentDirectory, a.tenant.id, FIXTURE_AGENT, domain)
+          await resolveBudgetChain(
+            db,
+            cfg,
+            agentDirectory,
+            testHost.units,
+            a.tenant.id,
+            FIXTURE_AGENT,
+            domain
+          )
         ),
         billedToPlatform: false,
         logger,
@@ -323,10 +363,14 @@ describe("a domain's cap stops that domain only", () => {
     const a = await actor()
     await override(a.tenant.id, 'domain', FIXTURE_UNIT, { dailyUsd: 1 })
     await spend(a.tenant.id, 5, { domain: OTHER_UNIT, feature: 'other-unit:ask' })
-    await expect(assertDomainSpend(db, a.tenant.id, FIXTURE_UNIT)).resolves.toBeUndefined()
-    await expect(assertDomainSpend(db, a.tenant.id, OTHER_UNIT)).resolves.toBeUndefined()
+    await expect(
+      assertDomainSpend(db, testHost.units, a.tenant.id, FIXTURE_UNIT)
+    ).resolves.toBeUndefined()
+    await expect(
+      assertDomainSpend(db, testHost.units, a.tenant.id, OTHER_UNIT)
+    ).resolves.toBeUndefined()
     await spend(a.tenant.id, 1, { domain: FIXTURE_UNIT, feature: 'fixture:ask' })
-    const err = await assertDomainSpend(db, a.tenant.id, FIXTURE_UNIT).catch(
+    const err = await assertDomainSpend(db, testHost.units, a.tenant.id, FIXTURE_UNIT).catch(
       e => e as BudgetExceededError
     )
     expect(err).toBeInstanceOf(BudgetExceededError)

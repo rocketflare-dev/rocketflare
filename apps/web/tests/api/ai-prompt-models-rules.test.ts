@@ -32,6 +32,7 @@ import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -110,6 +111,7 @@ beforeAll(async () => {
 describe('every entry point asserts its action before it reads', () => {
   const scope = (who: Actor) => ({
     db: untouchable,
+    units: testHost.units,
     tenantId: tenantA,
     auth: powerless(who),
     defer: noDefer,
@@ -129,7 +131,13 @@ describe('every entry point asserts its action before it reads', () => {
 
 describe('who passes, and in which order', () => {
   it('refuses a member every write, before the key or the database', async () => {
-    const deps = { db: untouchable, tenantId: tenantA, auth: memberA, defer: noDefer }
+    const deps = {
+      db: untouchable,
+      units: testHost.units,
+      tenantId: tenantA,
+      auth: memberA,
+      defer: noDefer,
+    }
     for (const call of [
       () => overridePromptAs(deps, 'chat', { text: 'x' }),
       () => revertPromptAs(deps, 'chat'),
@@ -141,7 +149,7 @@ describe('who passes, and in which order', () => {
   })
 
   it('lets a member read the prompts and the assignments', async () => {
-    const deps = { db, tenantId: tenantA, auth: memberA }
+    const deps = { db, units: testHost.units, tenantId: tenantA, auth: memberA }
     expect((await listPromptsAs(deps)).items.map(p => p.definition.key)).toContain('chat')
     expect((await getPromptAs(deps, 'chat')).definition.key).toBe('chat')
     const models = await listAgentModelsAs({ ...deps, cfg, platform })
@@ -149,7 +157,13 @@ describe('who passes, and in which order', () => {
   })
 
   it('answers an unknown key with the 404 after the ability, before the database', async () => {
-    const deps = { db: untouchable, tenantId: tenantA, auth: adminA, defer: noDefer }
+    const deps = {
+      db: untouchable,
+      units: testHost.units,
+      tenantId: tenantA,
+      auth: adminA,
+      defer: noDefer,
+    }
     for (const call of [
       () => getPromptAs(deps, 'no-such-prompt'),
       () => overridePromptAs(deps, 'no-such-prompt', { text: 'x' }),
@@ -170,7 +184,7 @@ describe('the tenant is the auth context', () => {
   it("keeps an override inside its tenant, and records it through the caller's defer", async () => {
     const work = collectingDefer()
     const saved = await overridePromptAs(
-      { db, tenantId: tenantA, auth: adminA, defer: work.defer },
+      { units: testHost.units, db, tenantId: tenantA, auth: adminA, defer: work.defer },
       'chat',
       { text: 'Rules prompt.' }
     )
@@ -185,22 +199,33 @@ describe('the tenant is the auth context', () => {
       )
     expect(row?.userId).toBe(adminA.user.id)
 
-    const inB = await getPromptAs({ db, tenantId: tenantB, auth: adminB }, 'chat')
+    const inB = await getPromptAs(
+      { units: testHost.units, db, tenantId: tenantB, auth: adminB },
+      'chat'
+    )
     expect(inB.isOverridden).toBe(false)
     // Reverting in B leaves A's override.
-    await revertPromptAs({ db, tenantId: tenantB, auth: adminB, defer: noDefer }, 'chat')
-    expect((await getPromptAs({ db, tenantId: tenantA, auth: adminA }, 'chat')).isOverridden).toBe(
-      true
+    await revertPromptAs(
+      { units: testHost.units, db, tenantId: tenantB, auth: adminB, defer: noDefer },
+      'chat'
     )
-    await revertPromptAs({ db, tenantId: tenantA, auth: adminA, defer: work.defer }, 'chat')
-    expect((await getPromptAs({ db, tenantId: tenantA, auth: adminA }, 'chat')).isOverridden).toBe(
-      false
+    expect(
+      (await getPromptAs({ units: testHost.units, db, tenantId: tenantA, auth: adminA }, 'chat'))
+        .isOverridden
+    ).toBe(true)
+    await revertPromptAs(
+      { units: testHost.units, db, tenantId: tenantA, auth: adminA, defer: work.defer },
+      'chat'
     )
+    expect(
+      (await getPromptAs({ units: testHost.units, db, tenantId: tenantA, auth: adminA }, 'chat'))
+        .isOverridden
+    ).toBe(false)
     expect(work.pending()).toBe(1)
   })
 
   it("refuses another tenant's chat config, and reverts only in its own tenant", async () => {
-    const inA = { db, tenantId: tenantA, auth: adminA, defer: noDefer }
+    const inA = { db, units: testHost.units, tenantId: tenantA, auth: adminA, defer: noDefer }
     await expect(assignAgentModelAs(inA, 'chat', { aiConfigId: configB })).rejects.toMatchObject({
       statusCode: 404,
       code: 'ai_config_not_found',
@@ -211,15 +236,32 @@ describe('the tenant is the auth context', () => {
     })
     expect(pinned).toMatchObject({ promptKey: 'chat', model: 'rules-model' })
     expect(work.pending()).toBe(1)
-    await revertAgentModelAs({ db, tenantId: tenantB, auth: adminB, defer: noDefer }, 'chat')
+    await revertAgentModelAs(
+      { db, units: testHost.units, tenantId: tenantB, auth: adminB, defer: noDefer },
+      'chat'
+    )
     const still = await db
       .select()
       .from(agentModels)
       .where(and(eq(agentModels.tenantId, tenantA), eq(agentModels.promptKey, 'chat')))
     expect(still).toHaveLength(1)
-    const listed = await listAgentModelsAs({ db, tenantId: tenantA, auth: memberA, cfg, platform })
+    const listed = await listAgentModelsAs({
+      db,
+      units: testHost.units,
+      tenantId: tenantA,
+      auth: memberA,
+      cfg,
+      platform,
+    })
     expect(listed.items.find(i => i.promptKey === 'chat')?.assignment?.model).toBe('rules-model')
-    const inBList = await listAgentModelsAs({ db, tenantId: tenantB, auth: adminB, cfg, platform })
+    const inBList = await listAgentModelsAs({
+      db,
+      units: testHost.units,
+      tenantId: tenantB,
+      auth: adminB,
+      cfg,
+      platform,
+    })
     expect(inBList.items.find(i => i.promptKey === 'chat')?.assignment).toBeNull()
 
     await revertAgentModelAs({ ...inA, defer: work.defer }, 'chat')

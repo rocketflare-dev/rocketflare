@@ -30,6 +30,7 @@ import { buildAbility } from '@/permissions/abilities'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { createTestEnv, testHub, testRuns } from '../mocks/bindings'
 
@@ -80,6 +81,7 @@ async function member() {
   const realtime: Realtime = { defer, hub: testHub(env) }
   const deps = {
     db,
+    units: testHost.units,
     cfg: loadConfig(env),
     runs: testRuns(env),
     tenantId: tenant.id,

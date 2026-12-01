@@ -55,6 +55,7 @@ import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, stubs, testHub, testPlatform, testStorage } from '../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -244,18 +245,29 @@ beforeAll(async () => {
   // Tenant B: a tenant-wide document of the dual member's own.
   // Indexed for real, so search has its passages to find (in B, and never in A).
   bDoc = (
-    await ingestText(db, cfg, testPlatform(env), {
-      tenantId: tenantB.id,
-      userId: dualUser.id,
-      title: 'Other organisation notes',
-      text: 'Zanzibar quarterly figures belong to the other organisation.',
-      source: 'rules-b-only-source',
-      contentType: 'text/x-b-only',
-    })
+    await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId: tenantB.id,
+        userId: dualUser.id,
+        title: 'Other organisation notes',
+        text: 'Zanzibar quarterly figures belong to the other organisation.',
+        source: 'rules-b-only-source',
+        contentType: 'text/x-b-only',
+      },
+      { units: testHost.units }
+    )
   ).document
 })
 
-const scopeOf = (auth: AuthContext) => ({ db, tenantId: auth.tenantId ?? '', auth })
+const scopeOf = (auth: AuthContext) => ({
+  db,
+  units: testHost.units,
+  tenantId: auth.tenantId ?? '',
+  auth,
+})
 
 // ---- the CASL action, per entry point -------------------------------------------------------------
 
@@ -599,12 +611,18 @@ describe('activity rows go through the caller defer', () => {
     const user = await createTestUser(db)
     await linkUserToTenant(db, user.id, tenant.id, 'admin')
     const plain = authFor(user, tenant, 'admin')
-    const { document } = await ingestText(db, cfg, testPlatform(env), {
-      tenantId: tenant.id,
-      userId: user.id,
-      title: 'Indexed',
-      text: 'Something worth embedding.',
-    })
+    const { document } = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId: tenant.id,
+        userId: user.id,
+        title: 'Indexed',
+        text: 'Something worth embedding.',
+      },
+      { units: testHost.units }
+    )
     const deps = (auth: AuthContext, defer: (fn: () => Promise<unknown>) => void) => ({
       ...scopeOf(auth),
       cfg,

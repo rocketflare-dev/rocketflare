@@ -39,6 +39,7 @@ import { withTenantScope } from '@/db/tenant-scope'
 import { runMigrations } from '../../scripts/migrate'
 import { createTestSession, createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase, testDatabaseUrl } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const env: DatabaseEnv = {
@@ -295,7 +296,7 @@ describe(`database driver: ${driver}`, () => {
     const { user, tenant } = await createTestTenantWithUser(fixtures, 'admin')
     const agentKey = Object.keys(AGENTS)[0] as AgentKey
     const set = (values: { dailyCostUsd?: number; maxActiveRuns?: number }) =>
-      setBudgetOverride(db, cfg, agentDirectory, tenant.id, {
+      setBudgetOverride(db, cfg, agentDirectory, testHost.units, tenant.id, {
         scope: 'agent',
         key: agentKey,
         values,
@@ -309,7 +310,15 @@ describe(`database driver: ${driver}`, () => {
       dailyCostUsd: 1.25,
       maxActiveRuns: null,
     })
-    const chain = await resolveBudgetChain(db, cfg, agentDirectory, tenant.id, agentKey, 'core')
+    const chain = await resolveBudgetChain(
+      db,
+      cfg,
+      agentDirectory,
+      testHost.units,
+      tenant.id,
+      agentKey,
+      'core'
+    )
     expect(chain.agent).toEqual({
       key: agentKey,
       dailyMicrocents: 125_000_000,
@@ -329,7 +338,7 @@ describe(`database driver: ${driver}`, () => {
     })
     // Sums are bigints on the wire: both drivers hand them back as the same number.
     expect(await agentSpendToday(db, tenant.id, agentKey)).toBe(9_007_199_254)
-    const overview = await budgetOverview(db, cfg, agentDirectory, tenant.id)
+    const overview = await budgetOverview(db, cfg, agentDirectory, testHost.units, tenant.id)
     expect(overview.targets.find(t => t.scope === 'agent' && t.key === agentKey)).toMatchObject({
       effective: { dailyCostUsd: 1.25, maxActiveRuns: cfg.AGENT_MAX_ACTIVE_RUNS_PER_TENANT },
       spentTodayUsd: 9_007_199_254 / MICROCENTS_PER_USD,
@@ -367,12 +376,18 @@ describe(`database driver: ${driver}`, () => {
         })
       ).status
     ).toBe('unchanged')
-    await ingestText(db, cfg, testPlatform(testEnv), {
-      tenantId: tenant.id,
-      userId: user.id,
-      title: 'Our onboarding',
-      text: 'Invite new hires on their first day.',
-    })
+    await ingestText(
+      db,
+      cfg,
+      testPlatform(testEnv),
+      {
+        tenantId: tenant.id,
+        userId: user.id,
+        title: 'Our onboarding',
+        text: 'Invite new hires on their first day.',
+      },
+      { units: testHost.units }
+    )
     const scope = fullAccessScope(tenant.id)
     const query = { query: 'invite teammate', limit: 5 }
     const titles = (r: { hits: { title: string; platform: boolean }[] }) =>

@@ -32,6 +32,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { linkConflict, seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
 import { json, request } from '../helpers/request'
 import { createTestEnv, testPlatform } from '../mocks/bindings'
@@ -70,6 +71,7 @@ const get = (path: string, who: Reader) => request(path, { headers: who.cookie }
 
 async function tool(who: Reader, name: string, input: unknown, features = ['knowledge-facts']) {
   const tools = await buildAgentTools({
+    units: testHost.units,
     db,
     cfg,
     env,
@@ -249,6 +251,7 @@ describe('the entity card', () => {
 describe('lookup_facts', () => {
   it('is offered only with the flag', async () => {
     const off = await buildAgentTools({
+      units: testHost.units,
       db,
       cfg,
       env,
@@ -258,6 +261,7 @@ describe('lookup_facts', () => {
     })
     expect(off.map(t => t.name)).not.toContain('lookup_facts')
     const on = await buildAgentTools({
+      units: testHost.units,
       db,
       cfg,
       env,

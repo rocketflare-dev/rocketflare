@@ -141,7 +141,7 @@ export async function runAgentRun(
         },
         () =>
           withStepDatabase(env, cfg, db =>
-            executeRun(db, cfg, env, logger, params, { agents, platform, round })
+            executeRun(db, cfg, env, logger, params, { agents, platform, units, round })
           )
       )
     } catch (err) {

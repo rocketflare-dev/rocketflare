@@ -24,6 +24,7 @@ import {
 import { agentTriggerSubscribers, bindableAgents } from '@/api/services/agents/triggers'
 import { approversFor } from '@/api/services/agents/visibility'
 import { assertBudgetTarget } from '@/api/services/budgets'
+import { testHost } from '../helpers/entry-points'
 
 const SUBMITTED = 'handmade.form.submitted'
 
@@ -84,14 +85,20 @@ describe('a hand-built AgentDirectory', () => {
     expect(approversFor(agents, 'handmade.auto')).toBe('admin')
     expect(approversFor(agents, 'handmade.picker')).toBe('requester')
     expect(approversFor(agents, 'other.not-installed')).toBe('requester')
-    expect(() => assertAutonomyTarget(agents, 'agent', 'handmade.auto')).not.toThrow()
-    expect(() => assertAutonomyTarget(agents, 'agent', 'other.not-installed')).toThrow(
+    expect(() =>
+      assertAutonomyTarget(agents, testHost.units, 'agent', 'handmade.auto')
+    ).not.toThrow()
+    expect(() =>
+      assertAutonomyTarget(agents, testHost.units, 'agent', 'other.not-installed')
+    ).toThrow(
       expect.objectContaining({ statusCode: 404, code: ERROR_CODES.autonomyTargetNotFound })
     )
-    expect(() => assertBudgetTarget(agents, 'agent', 'handmade.picker')).not.toThrow()
-    expect(() => assertBudgetTarget(agents, 'agent', 'other.not-installed')).toThrow(
-      expect.objectContaining({ statusCode: 404, code: 'budget_target_not_found' })
-    )
+    expect(() =>
+      assertBudgetTarget(agents, testHost.units, 'agent', 'handmade.picker')
+    ).not.toThrow()
+    expect(() =>
+      assertBudgetTarget(agents, testHost.units, 'agent', 'other.not-installed')
+    ).toThrow(expect.objectContaining({ statusCode: 404, code: 'budget_target_not_found' }))
   })
 })
 

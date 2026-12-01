@@ -39,6 +39,7 @@ import { agentRunEffects, agentRuns, agentRunTurns, aiUsage } from '@/db/schema'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
@@ -80,6 +81,7 @@ function script(turns: FakeScript) {
 async function enqueueAndClaim(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
@@ -94,6 +96,7 @@ async function enqueueAndClaim(env: TestEnv) {
 /** A retried `execute` step: claimed again through the row, then run. */
 async function attempt(env: TestEnv, params: { runId: string; tenantId: string }) {
   return executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -206,6 +209,7 @@ describe('the durable tool loop', () => {
     const replayClient = script([])
     if (!row) throw new Error('run vanished')
     const replay = await replayRun(db, loadConfig(env), env, row, AGENTS[FIXTURE_AGENT], {
+      units: testHost.units,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -229,6 +233,7 @@ describe('the durable tool loop', () => {
       return loop.terminalInput
     })
     const drift = await replayRun(db, loadConfig(env), env, row, reworded, {
+      units: testHost.units,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -432,6 +437,7 @@ describe('cancel reaches the call in flight', () => {
     })
     const params = await enqueueAndClaim(env)
     const running = executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+      units: testHost.units,
       platform: testPlatform(env),
       agents: agentDirectory,
       cancelPollMs: 20,

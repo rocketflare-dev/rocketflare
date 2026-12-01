@@ -11,7 +11,7 @@ import { type RenderOptions, render } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
-import { installedUnits } from '@/api/services/domain-settings'
+import { kit } from '@/kit'
 import { buildAbility, packRules } from '@/permissions'
 import { AbilityProvider } from '@/ui/components/permissions/AbilityContext'
 import { AuthProvider } from '@/ui/hooks/useAuth'
@@ -211,7 +211,7 @@ export function rulesFor(
   isGlobalAdmin = false,
   features: string[] = []
 ) {
-  return packRules(buildAbility({ role, isGlobalAdmin, features }, installedUnits()))
+  return packRules(buildAbility({ role, isGlobalAdmin, features }, kit.units))
 }
 
 /**

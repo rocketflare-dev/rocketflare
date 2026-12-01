@@ -32,6 +32,7 @@ import {
 } from '@/plugins/api'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { makeCronCtx, makeEmailCtx, makeJobCtx, makeRequestCtx } from '../kit/unit'
 import { createTestEnv, stubs, testPlatform } from '../mocks/bindings'
@@ -92,18 +93,30 @@ describe('RLS on platform documents (scoped app-role connection)', () => {
     })
     const cfg = loadConfig(createTestEnv())
     const env = createTestEnv()
-    const docA = await ingestText(db, cfg, testPlatform(env), {
-      tenantId: a.tenant.id,
-      userId: a.user.id,
-      title: 'A only',
-      text: 'Tenant A private notes.',
-    })
-    const docB = await ingestText(db, cfg, testPlatform(env), {
-      tenantId: b.tenant.id,
-      userId: b.user.id,
-      title: 'B only',
-      text: 'Tenant B private notes.',
-    })
+    const docA = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId: a.tenant.id,
+        userId: a.user.id,
+        title: 'A only',
+        text: 'Tenant A private notes.',
+      },
+      { units: testHost.units }
+    )
+    const docB = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId: b.tenant.id,
+        userId: b.user.id,
+        title: 'B only',
+        text: 'Tenant B private notes.',
+      },
+      { units: testHost.units }
+    )
 
     for (const [self, other] of [
       [a.tenant.id, docB.document.id],
@@ -314,13 +327,19 @@ describe('searching platform documents', () => {
     const { tenant, user } = await createTestTenantWithUser(db, 'member')
     const env = createTestEnv()
     const cfg = loadConfig(env)
-    await ingestText(db, cfg, testPlatform(env), {
-      tenantId: tenant.id,
-      userId: user.id,
-      title: 'Our onboarding',
-      text: 'Our own onboarding: invite new hires on their first day.',
-      source: 'upload',
-    })
+    await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId: tenant.id,
+        userId: user.id,
+        title: 'Our onboarding',
+        text: 'Our own onboarding: invite new hires on their first day.',
+        source: 'upload',
+      },
+      { units: testHost.units }
+    )
     return { source, tenant, user, env, cfg }
   }
 
@@ -460,7 +479,14 @@ describe('tenant document views never show a platform document', () => {
     expect(del.status).toBe(404)
     expect(await platformRows(source)).toHaveLength(1)
 
-    const tool = { db, cfg, env, platform: testPlatform(env), scope: fullAccessScope(tenant.id) }
+    const tool = {
+      db,
+      cfg,
+      env,
+      platform: testPlatform(env),
+      units: testHost.units,
+      scope: fullAccessScope(tenant.id),
+    }
     const listed = JSON.parse((await listDocumentsTool(tool).handler?.({})) ?? '{}') as {
       documents: { documentId: string }[]
     }

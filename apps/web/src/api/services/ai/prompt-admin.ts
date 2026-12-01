@@ -26,6 +26,7 @@ import {
   getPrompt,
   isPromptKey,
   listPrompts,
+  type PromptUnit,
   promptDomain,
   type RegistryPromptKey,
   setPromptOverride,
@@ -34,6 +35,8 @@ import {
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface PromptAdminScope {
   db: Database
+  /** The app's units (`unitsOf(c)`): whose prompts join the registry, and who owns each. */
+  units: readonly PromptUnit[]
   tenantId: string
   /** Its `ability` (asserted), the role views `canSeePrompt` reads, and `user.id` for a write. */
   auth: Pick<AuthContext, 'ability'> & PromptViewer & { user: { id: string } }
@@ -45,9 +48,13 @@ export interface PromptAdminDeps extends PromptAdminScope {
 }
 
 /** The registry key, or 404 `prompt_not_found` — called AFTER the ability, so a 403 comes first. */
-export function requirePromptKey(key: string | undefined): RegistryPromptKey {
+export function requirePromptKey(
+  units: readonly PromptUnit[],
+  key: string | undefined
+): RegistryPromptKey {
   const value = key ?? ''
-  if (!isPromptKey(value)) throw new NotFoundError(`Unknown prompt: ${value}`, 'prompt_not_found')
+  if (!isPromptKey(units, value))
+    throw new NotFoundError(`Unknown prompt: ${value}`, 'prompt_not_found')
   return value
 }
 
@@ -56,7 +63,9 @@ export async function listPromptsAs(
   deps: PromptAdminScope
 ): Promise<{ items: Awaited<ReturnType<typeof listPrompts>> }> {
   assertCan(deps.auth.ability, 'read', 'Prompt')
-  const items = (await listPrompts(deps.db, deps.tenantId)).filter(p => canSeePrompt(deps.auth, p))
+  const items = (await listPrompts(deps.db, deps.units, deps.tenantId)).filter(p =>
+    canSeePrompt(deps.auth, p)
+  )
   return { items }
 }
 
@@ -66,8 +75,8 @@ export async function getPromptAs(
   rawKey: string | undefined
 ): Promise<Awaited<ReturnType<typeof getPrompt>>> {
   assertCan(deps.auth.ability, 'read', 'Prompt')
-  const key = requirePromptKey(rawKey)
-  const prompt = await getPrompt(deps.db, deps.tenantId, key)
+  const key = requirePromptKey(deps.units, rawKey)
+  const prompt = await getPrompt(deps.db, deps.units, deps.tenantId, key)
   if (!canSeePrompt(deps.auth, prompt)) {
     throw new NotFoundError(`Unknown prompt: ${key}`, 'prompt_not_found')
   }
@@ -80,19 +89,19 @@ export async function overridePromptAs(
   rawKey: string | undefined,
   request: UpdatePromptRequest
 ): Promise<PromptWithResolved> {
-  const { db, tenantId, auth, defer } = deps
+  const { db, units, tenantId, auth, defer } = deps
   assertCan(auth.ability, 'manage', 'Prompt')
-  const key = requirePromptKey(rawKey)
+  const key = requirePromptKey(units, rawKey)
   const { text, visibility } = request
-  const domain = promptDomain(key)
+  const domain = promptDomain(units, key)
   if (domain === CORE_UNIT_ID && visibility === 'groups') {
     throw new BadRequestError(
       'A core prompt is read by every member; only the prompt of a unit can be limited to its groups',
       'invalid_visibility'
     )
   }
-  const initialVisibility = (await unitPlacement(db, tenantId, domain)).visibility
-  const result = await setPromptOverride(db, tenantId, key, text, auth.user.id, {
+  const initialVisibility = (await unitPlacement(db, units, tenantId, domain)).visibility
+  const result = await setPromptOverride(db, units, tenantId, key, text, auth.user.id, {
     ...(visibility && { visibility }),
     initialVisibility,
   })
@@ -113,10 +122,10 @@ export async function revertPromptAs(
   deps: PromptAdminDeps,
   rawKey: string | undefined
 ): Promise<PromptWithResolved> {
-  const { db, tenantId, auth, defer } = deps
+  const { db, units, tenantId, auth, defer } = deps
   assertCan(auth.ability, 'manage', 'Prompt')
-  const key = requirePromptKey(rawKey)
-  const result = await clearPromptOverride(db, tenantId, key)
+  const key = requirePromptKey(units, rawKey)
+  const result = await clearPromptOverride(db, units, tenantId, key)
   defer(() =>
     recordActivity(db, {
       tenantId,

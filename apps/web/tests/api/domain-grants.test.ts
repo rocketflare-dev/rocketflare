@@ -37,7 +37,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { testDatabaseMiddleware, testUnitsMiddleware } from '../helpers/entry-points'
+import { testDatabaseMiddleware, testHost, testUnitsMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv } from '../mocks/bindings'
@@ -264,14 +264,14 @@ describe('a grant', () => {
     const o = await org()
     const hr = await o.person('member')
     await grant(o.tenantId, A, await o.group('HR', [hr.userId]), 'admin')
-    const run = await runRequester(db, cfg, o.tenantId, hr.userId)
+    const run = await runRequester(db, cfg, testHost.units, o.tenantId, hr.userId)
     expect(run.can('manage', A_SUBJECT as never)).toBe(true)
     expect(run.can('manage', B_SUBJECT as never)).toBe(false)
     expect(run.requester?.isAdmin).toBe(false)
 
     const base = { db, cfg, env, scope: run.scope, can: run.can, requester: run.requester }
     for (const unit of [A, B]) {
-      await pluginTools({ shared: { id: unit }, tools: fixtureTools(unit) } as never, base as never)
+      await pluginTools({ id: unit, tools: fixtureTools(unit) } as never, base as never)
     }
     expect(seenTools.get(A)).toEqual({ unitRole: 'admin', isUnitAdmin: true })
     expect(seenTools.get(B)).toEqual({ unitRole: 'member', isUnitAdmin: false })
@@ -319,13 +319,16 @@ describe('isAdminLevel', () => {
     const o = await org()
     const hr = await o.person('member')
     await grant(o.tenantId, A, await o.group('HR', [hr.userId]), 'admin')
-    const requester = authRequester({
-      user: { id: hr.userId },
-      tenantUser: { role: 'member' },
-      isGlobalAdmin: false,
-      groups: [],
-      domainRoles: { [A]: 'admin' },
-    } as never)
+    const requester = authRequester(
+      {
+        user: { id: hr.userId },
+        tenantUser: { role: 'member' },
+        isGlobalAdmin: false,
+        groups: [],
+        domainRoles: { [A]: 'admin' },
+      } as never,
+      testHost.units
+    )
     expect(requester).toMatchObject({ isAdmin: false, domainRoles: { [A]: 'admin' } })
   })
 })

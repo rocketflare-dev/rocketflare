@@ -41,6 +41,7 @@ import { ATTR, rootAttributes } from '../../observability/genai-attributes'
 import { databaseSpanStore } from '../../observability/span-store'
 import { rootSpanIdForRun, traceIdForRun } from '../../observability/trace-ids'
 import { tracerFor, withAgentTrace } from '../../observability/tracing'
+import type { CoreUnit } from '../../units'
 import { classifyInfrastructureError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import {
@@ -328,6 +329,11 @@ export async function executeRun(
     agents: AgentDirectory<AnyAgentDefinition>
     /** The run's platform ({@link RunPlatform}). Required; each member may be `null`. */
     platform: RunPlatform
+    /**
+     * The app's units (`kit.units`): the requester's doors, the tools and knowledge sources the run
+     * may see, its prompts and its unit's spend caps — read from this list, never a barrel.
+     */
+    units: readonly CoreUnit[]
     /** The Workflow round (`execute#N`) — names this step's span. */
     round?: number
     /** How often the attempt reads its row for a cancel; `CANCEL_POLL_MS` unless a test lowers it. */
@@ -340,7 +346,7 @@ export async function executeRun(
   if (run.status !== 'running') {
     return { runId, status: run.status === 'queued' ? 'skipped' : run.status }
   }
-  const { agents } = options
+  const { agents, units } = options
   // A key no installed unit declares (a removed plugin's run) fails the run inside the `try`
   // below, on its first read of `agent.meta`, as it always has.
   const agent = agents.get(run.agentKey) as AnyAgentDefinition
@@ -389,6 +395,7 @@ export async function executeRun(
       options.platform,
       logger,
       agents,
+      units,
       run,
       agent.meta,
       emit
@@ -398,7 +405,7 @@ export async function executeRun(
     const resolved = await resolveChat(db, cfg, options.platform, tenantId, {
       promptKey: agent.meta.promptKey,
     })
-    const requester = await runRequester(db, cfg, tenantId, run.requestedByUserId)
+    const requester = await runRequester(db, cfg, units, tenantId, run.requestedByUserId)
     const toolScope = requester.scope
     // Answers to this run's gated tool calls, read ONCE per attempt and handed to the agent as
     // `ctx.approvals`. The agent never queries for them, so there is one set of approval rules.
@@ -419,12 +426,21 @@ export async function executeRun(
       // the run, the agent's and its domain's daily caps (overrides included) join the chain.
       budget: chainRunBudget(
         budgetFor(cfg, agent.meta.budget, run.budget),
-        await resolveBudgetChain(db, cfg, agents, tenantId, agent.meta.key, run.domain)
+        await resolveBudgetChain(db, cfg, agents, units, tenantId, agent.meta.key, run.domain)
       ),
       billedToPlatform: resolved.billedToPlatform,
       logger,
     })
-    spawner = createSpawn({ db, cfg, runs: options.platform.runs, agents, run, meter, logger })
+    spawner = createSpawn({
+      db,
+      cfg,
+      runs: options.platform.runs,
+      agents,
+      units,
+      run,
+      meter,
+      logger,
+    })
     const output = await withAgentTrace(
       agent.meta.key,
       {
@@ -484,6 +500,7 @@ export async function executeRun(
           cfg,
           env,
           platform: options.platform,
+          units,
           logger: logger.child({ runId, agentKey: agent.meta.key }),
           tracer,
           tenantId,
@@ -514,6 +531,7 @@ export async function executeRun(
               cfg,
               env,
               platform: options.platform,
+              units,
               scope: toolScope,
               can: requester.can,
               ...(requester.requester
@@ -598,10 +616,16 @@ export async function executeRun(
             agentKey: agent.meta.key,
             resolve: async () =>
               resolveDecisions(db, cfg, options.platform, tenantId, {
-                fallbackSystem: await resolvePrompt(db, tenantId, DECISIONS_FALLBACK_PROMPT_KEY, {
-                  appName: cfg.APP_NAME,
-                  tenantName: tenant?.name ?? '',
-                }),
+                fallbackSystem: await resolvePrompt(
+                  db,
+                  units,
+                  tenantId,
+                  DECISIONS_FALLBACK_PROMPT_KEY,
+                  {
+                    appName: cfg.APP_NAME,
+                    tenantName: tenant?.name ?? '',
+                  }
+                ),
                 // Metered like `ctx.chat.client`, but on who pays for the `agent-decide` model.
                 wrapChat: (chatClient, chat) =>
                   abortableChatClient(
@@ -633,11 +657,17 @@ export async function executeRun(
             return toAgentArtifact(row)
           },
           prompt: (vars, promptKey) =>
-            resolvePrompt(db, tenantId, promptKey ?? (agent.meta.promptKey as RegistryPromptKey), {
-              appName: cfg.APP_NAME,
-              tenantName: tenant?.name ?? '',
-              ...vars,
-            }),
+            resolvePrompt(
+              db,
+              units,
+              tenantId,
+              promptKey ?? (agent.meta.promptKey as RegistryPromptKey),
+              {
+                appName: cfg.APP_NAME,
+                tenantName: tenant?.name ?? '',
+                ...vars,
+              }
+            ),
           step: (key, label, status, detail) =>
             emit({ type: 'step', data: { key, label, status, ...(detail ? { detail } : {}) } }),
           recordUsage: call => meter.record(call),

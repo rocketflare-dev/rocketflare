@@ -9,6 +9,7 @@
  */
 import { upsertAgentModelRequestSchema } from '@rocketflare/shared/ai/agent-models'
 import { platformOf } from '../middleware/platform'
+import { unitsOf } from '../middleware/units'
 import {
   assignAgentModelAs,
   listAgentModelsAs,
@@ -22,14 +23,16 @@ export const aiAgentModelsRouter = createRouter()
 
 aiAgentModelsRouter.get('/', async c => {
   const { db, tenantId, cfg, auth } = withAuthAndDb(c)
-  return c.json(await listAgentModelsAs({ db, tenantId, auth, cfg, platform: platformOf(c) }))
+  return c.json(
+    await listAgentModelsAs({ db, units: unitsOf(c), tenantId, auth, cfg, platform: platformOf(c) })
+  )
 })
 
 aiAgentModelsRouter.put('/:promptKey', validate('json', upsertAgentModelRequestSchema), async c => {
   const { db, tenantId, auth, defer } = withAuthAndDb(c)
   return c.json(
     await assignAgentModelAs(
-      { db, tenantId, auth, defer },
+      { db, units: unitsOf(c), tenantId, auth, defer },
       c.req.param('promptKey'),
       c.req.valid('json')
     )
@@ -38,6 +41,9 @@ aiAgentModelsRouter.put('/:promptKey', validate('json', upsertAgentModelRequestS
 
 aiAgentModelsRouter.delete('/:promptKey', async c => {
   const { db, tenantId, auth, defer } = withAuthAndDb(c)
-  await revertAgentModelAs({ db, tenantId, auth, defer }, c.req.param('promptKey'))
+  await revertAgentModelAs(
+    { db, units: unitsOf(c), tenantId, auth, defer },
+    c.req.param('promptKey')
+  )
   return c.body(null, 204)
 })

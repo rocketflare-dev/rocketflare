@@ -24,6 +24,7 @@
  */
 
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
+import type { CoreUnit } from '../../api/units'
 import type { Logger } from '../../api/utils/core/logger'
 import type { AppConfig } from '../../config'
 import type { Database, DatabaseHandle } from '../../db/client'
@@ -58,6 +59,13 @@ export interface PluginContext {
    * (`enqueue`, `nudge`, `storage()`) where one exists.
    */
   platform: PluginPlatform
+  /**
+   * The app's units — the kit's own, the installed plugins and the app's domains — as the
+   * invocation that built this context was handed them (`kit.units`). The context's own methods
+   * read it (`emit`, `features`, `memberCan`, the identity and knowledge helpers); a plugin rarely
+   * needs it itself. Never a value to store.
+   */
+  units: PluginUnits
 }
 
 // ---- Bare types a plugin NAMES rather than receives ----------------------------------------------
@@ -106,3 +114,6 @@ export type PluginBindings = RegisteredBindings
 
 /** What `ctx.platform` is, named for the same reason. */
 export type PluginPlatform = Platform
+
+/** What `ctx.units` is, named for the same reason. */
+export type PluginUnits = readonly CoreUnit[]

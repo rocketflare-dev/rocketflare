@@ -21,6 +21,7 @@
 
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import type { JobEnvelope, JobInput } from '@rocketflare/shared/jobs'
+import { emitEvent } from '../../api/services/events/emit'
 import type {
   DeliveredEvent,
   Emit,
@@ -30,7 +31,6 @@ import type {
 import { tenantFeatures } from '../../api/services/features'
 import { enqueueJob, enqueueJobs } from '../../api/services/jobs'
 import type { StorageService } from '../../api/services/storage'
-import { emitEvent } from '../../units/plugin-doors'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
 import { appAgents } from './app-agents'
 import type { DurableObjectNamespaceLike } from './events'
@@ -56,16 +56,17 @@ export type {
  * What an emitter needs: the unit of work's database and logger, and its platform's queue (the
  * deliveries are jobs).
  */
-export type EmitterContext = Pick<PluginContext, 'db' | 'logger'> & {
+export type EmitterContext = Pick<PluginContext, 'db' | 'logger' | 'units'> & {
   platform: Pick<PluginContext['platform'], 'jobs'>
 }
 
 /** The background `emit` — the tenant named per call. Shared by every background context. */
-export function eventEmitter({ db, logger, platform }: EmitterContext): Emit {
+export function eventEmitter({ db, logger, platform, units }: EmitterContext): Emit {
   return (event, input) =>
     emitEvent(
       db,
       platform.jobs,
+      units,
       {
         name: event,
         tenantId: input.tenantId,
@@ -125,6 +126,7 @@ export function eventCtx(ctx: EventContext): EventCtx {
     logger: ctx.logger,
     env: ctx.env,
     platform: ctx.platform,
+    units: ctx.units,
   }
   const event: DeliveredEvent = ctx.event
   const tenantId = event.tenantId
@@ -140,7 +142,7 @@ export function eventCtx(ctx: EventContext): EventCtx {
       await stepRealtime(ctx.platform.realtime).nudgeEntity(tenantId, entity, id)
     },
     emit: tenantEmitter(base, tenantId),
-    features: () => tenantFeatures(ctx.db, ctx.config, tenantId),
+    features: () => tenantFeatures(ctx.db, ctx.config, ctx.units, tenantId),
     storage: () => filesStorage(ctx.platform.storage),
     durableObject: (namespace, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),

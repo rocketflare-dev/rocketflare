@@ -33,6 +33,7 @@ import {
 import { getPrompt } from '@/api/services/prompts'
 import { loggerFor } from '@/api/utils/core/logger'
 import { agentRunEvents } from '@/db/schema'
+import { testHost } from '../../web/tests/helpers/entry-points'
 import { testPlatform } from '../../web/tests/mocks/bindings'
 import { caseWorld } from './fixtures'
 import type { RecordedDecisions } from './scoring'
@@ -56,6 +57,7 @@ export function agentHarness(
       const runId = await withEvalScope(async () => {
         const { run } = await enqueueRun(world.db, world.cfg, platform.runs, {
           agents,
+          units: testHost.units,
           tenantId: world.tenantId,
           agentKey,
           input: evalCase.input,
@@ -69,6 +71,7 @@ export function agentHarness(
               outcome = await executeRun(world.db, world.cfg, world.env, logger, params, {
                 platform,
                 agents,
+                units: testHost.units,
                 round: 0,
               })
             } catch (err) {
@@ -109,8 +112,9 @@ export function agentHarness(
           ])
         )
       }
-      const prompt = (await getPrompt(world.db, world.tenantId, agent.meta.promptKey as 'chat'))
-        .effectiveText
+      const prompt = (
+        await getPrompt(world.db, testHost.units, world.tenantId, agent.meta.promptKey as 'chat')
+      ).effectiveText
       return {
         output,
         events: transcript.events,

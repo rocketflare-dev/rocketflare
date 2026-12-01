@@ -29,6 +29,7 @@ import type { AnyServerPlugin } from '@/plugins/server'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { createTestEnv, stubs, testRuns } from '../mocks/bindings'
 
@@ -166,6 +167,7 @@ describe('a hand-built agent context, through the plugin API', () => {
     const env = createTestEnv()
     const { tenant, user } = await createTestTenantWithUser(db, 'member')
     const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,

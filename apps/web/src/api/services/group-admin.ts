@@ -32,7 +32,7 @@ import type { AuthContext } from '../types'
 import { assertCan, requireUuid } from '../utils/core/ability'
 import { ConflictError } from '../utils/core/errors'
 import type { Defer } from '../utils/routes/route-helpers'
-import { countGroupGrants, visibilityResources } from './access'
+import { countGroupGrants, type VisibilityUnit, visibilityResources } from './access'
 import { recordActivity } from './activity'
 import {
   addGroupMembers,
@@ -69,6 +69,11 @@ export interface GroupAdminDeps extends GroupAdminScope {
   realtime: Realtime
 }
 
+/** A delete: the app's units, whose restrictable resources a group may still grant access to. */
+export interface GroupDeleteDeps extends GroupAdminDeps {
+  units: readonly VisibilityUnit[]
+}
+
 /** `?force=1`: delete even though the group still grants access — narrowing, never opening. */
 export interface GroupDeleteOptions {
   force?: boolean
@@ -99,18 +104,19 @@ function nudgeAccessChanged(realtime: Realtime, tenantId: string, userIds: strin
  */
 export async function refuseWhileInUse(
   db: Database,
+  units: readonly VisibilityUnit[],
   tenantId: string,
   groupIds: string[],
   what: string,
   force: boolean
 ): Promise<void> {
   if (force) return
-  const usage = await countGroupGrants(db, tenantId, groupIds)
+  const usage = await countGroupGrants(db, units, tenantId, groupIds)
   const total = Object.values(usage).reduce((sum, n) => sum + n, 0)
   if (total === 0) return
   // One clause per registered visibility resource, zeroes included — the sentence says what the
   // whole organisation would lose, not only the parts that happen to be non-empty.
-  const held = visibilityResources()
+  const held = visibilityResources(units)
     .map(r => `${usage[r.usageKey] ?? 0} ${r.noun}(s)`)
     .join(' and ')
   throw new ConflictError(
@@ -195,15 +201,15 @@ export async function updateGroupTypeAs(
  * the type's groups go with it, and every member of them gets `access.changed`.
  */
 export async function deleteGroupTypeAs(
-  deps: GroupAdminDeps,
+  deps: GroupDeleteDeps,
   typeId: string | undefined,
   options: GroupDeleteOptions = {}
 ): Promise<void> {
-  const { db, tenantId, auth, defer, realtime } = deps
+  const { db, units, tenantId, auth, defer, realtime } = deps
   assertCan(auth.ability, 'manage', 'Group')
   const id = requireUuid(typeId, 'id')
   const groupIds = await groupIdsOfType(db, tenantId, id)
-  await refuseWhileInUse(db, tenantId, groupIds, 'group type', options.force === true)
+  await refuseWhileInUse(db, units, tenantId, groupIds, 'group type', options.force === true)
   const affected = await membersOfGroups(db, tenantId, groupIds)
   await deleteGroupType(db, tenantId, id)
   defer(() =>
@@ -294,15 +300,15 @@ export async function updateGroupAs(
  * still grants access; its members get `access.changed`.
  */
 export async function deleteGroupAs(
-  deps: GroupAdminDeps,
+  deps: GroupDeleteDeps,
   groupId: string | undefined,
   options: GroupDeleteOptions = {}
 ): Promise<void> {
-  const { db, tenantId, auth, defer, realtime } = deps
+  const { db, units, tenantId, auth, defer, realtime } = deps
   assertCan(auth.ability, 'manage', 'Group')
   const id = requireUuid(groupId, 'id')
   const group = await getGroup(db, tenantId, id)
-  await refuseWhileInUse(db, tenantId, [id], 'group', options.force === true)
+  await refuseWhileInUse(db, units, tenantId, [id], 'group', options.force === true)
   const affected = group.members.map(m => m.userId)
   await deleteGroup(db, tenantId, id)
   defer(() =>

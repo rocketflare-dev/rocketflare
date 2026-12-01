@@ -40,6 +40,11 @@ export interface TaskContext {
    */
   platform: Platform
   /**
+   * The app's units (`kit.units`), as the tick's host holds them: what a task hands the kit
+   * services that read the list (a prompt, the features, an emitted event's subscribers).
+   */
+  units: readonly CoreUnit[]
+  /**
    * `ctx.waitUntil` — for fire-and-forget side effects that must outlive the task. Recorded: the
    * tick's database handle closes only after every promise handed here has settled.
    */
@@ -288,6 +293,7 @@ export async function dispatchScheduled(
           db: handle.db,
           logger: taskLogger,
           platform,
+          units: host.units,
           waitUntil: p => inv.waitUntil(p),
           ...(tenantsOff && { tenantsOff }),
         })

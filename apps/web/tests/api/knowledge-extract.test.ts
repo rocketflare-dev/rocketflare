@@ -51,6 +51,7 @@ import { EMPTY_PLATFORM } from '@/platform/types'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, stubs, type TestEnv, testHub, testPlatform } from '../mocks/bindings'
 
 const state: {
@@ -166,7 +167,7 @@ async function addDoc(
       text,
       origin: options.origin,
     },
-    { jobs: env.JOBS_QUEUE }
+    { units: testHost.units, jobs: env.JOBS_QUEUE }
   )
   if (options.date) {
     const at = new Date(`${options.date}T09:00:00Z`)
@@ -183,6 +184,7 @@ const extract = (w: { tenantId: string }, documentId: string, extra = {}) =>
     db,
     cfg,
     testPlatform(env),
+    testHost.units,
     { tenantId: w.tenantId, documentId },
     { jobs: env.JOBS_QUEUE, ...extra }
   )
@@ -238,7 +240,7 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
         cfg,
         testPlatform(env),
         { tenantId: w.tenantId, userId: w.userId, title: 't', text, source, externalId },
-        { jobs: env.JOBS_QUEUE }
+        { units: testHost.units, jobs: env.JOBS_QUEUE }
       )
     await ingest(HVD, 'crm', 'item-1')
     expect(extractMessages(env)).toHaveLength(1)
@@ -293,7 +295,7 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
     state.types = []
     expect(await extract(w, id)).toMatchObject({ status: 'skipped', reason: 'no_entity_types' })
     state.types = [customer]
-    const report = await extractDocumentFacts(db, cfg, testPlatform(env), {
+    const report = await extractDocumentFacts(db, cfg, testPlatform(env), testHost.units, {
       tenantId: w.tenantId,
       documentId: id,
       contentHash: 'not-the-current-hash',
@@ -389,7 +391,7 @@ describe('the pass: prompt, verifier, values, dates, provenance', () => {
         origin: 'integration',
         reviewerUserId: connector.id,
       },
-      { jobs: env.JOBS_QUEUE }
+      { units: testHost.units, jobs: env.JOBS_QUEUE }
     )
     model([
       { key: 'monthly_fee_gbp', value: 285, confidence: 0.4, quote: 'Monthly Fee: £285 per month' },
