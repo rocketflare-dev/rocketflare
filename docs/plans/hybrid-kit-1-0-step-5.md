@@ -1,0 +1,505 @@
+# Rocketflare 1.0, Phase A step 5: platform, host, units dispatch and the schema barrel
+
+The working design for step 5 of `hybrid-kit-1-0.md` (§18), written 2026-12-01 from a read of the code at `87440ef2`. Section 8 lists the decisions it rests on; each records what was chosen.
+
+All checked against `kit/1.0-phase-a` at `87440ef2`. The lint reports 574 violating edges: shell 198, upward 43, cloudflare 61, cloudflare-alias 272. Edge counts come from `scripts/kit-boundaries-baseline.txt`. Counts marked "est." are my estimates: I cannot run `--update` in read-only mode, so each PR records the exact number.
+
+**Paths:** server paths are relative to `/Users/clifton/work/rf-phase-a/apps/web/src`. Paths starting `packages/`, `scripts/` or `apps/` are relative to `/Users/clifton/work/rf-phase-a`. The Rocketpod reference is `/Users/clifton/work/rocketpod/apps/web/src/platform/types.ts` (commit `0081e0f`).
+
+### 0. What the design rests on (new findings that change the shape)
+
+1. **Rocketpod already has the whole `Platform`.**
+   - `rocketpod/apps/web/src/platform/types.ts:490-511` defines `jobs`, `storage`, `realtime`, `runs`, `rateLimiter`, `locks`, `converter`, `guide`, `publicFetch`, `mailer`, plus `EMPTY_PLATFORM`.
+   - The kit's `platform/types.ts:8-12` says to keep names identical to it.
+   - So the kit adopts Rocketpod's names and shapes and does not invent new ones.
+2. **The plugins read `ctx.env` as the app's `Cloudflare.Env`, so `env` must stay on plugin contexts.**
+   - guide: `Pick<PluginBindings,'AI'>` in `guide/services/sync.ts:66`.
+   - sites: its own `SITES_MEDIA`, `SITES_KV` and `IMAGES` through `sitesBindings(env: object)` (`sites/bindings.ts`).
+   - global-search: passes `ctx.env` through (`global-search/api/router.ts:52`).
+   - web-knowledge: `converterOf(env: unknown)`.
+   - The fix: the app's binding type reaches packages through the existing `KitRegistry` (`packages/shared/src/kit/registry.ts:32`), as a second key `bindings`. In the app the type is identical to today's; a package compiled alone sees `Readonly<Record<string, unknown>>`.
+3. **Most of the 272 alias edges are a handful of root declarations.** Once `AppBindings` (`api/types.ts:91`) stops naming `Cloudflare.Env`, every alias that only carried it stops carrying. That includes `AppEnv`, `AppContext`, `JobContext`, `TaskContext`, `PluginContext`, `PluginBindings`, `HubEnv` and `Realtime`.
+   - Because a pure type move would then hide the real work, slice 1 adds a `binding-read` ratchet: no `env.<BINDING>` member read in package files. It has its own baseline file, so the boundary baseline still only shrinks.
+4. **Some declared plugin functions take no arguments but need the app's assembled lists:** `allTables()`, `extensions()`, `extensionSources()` (`plugins/api/peers.ts:33-60`) and `listAgents()` (`plugins/api/ai.ts:428`).
+   - guide, global-search, analytics, connectors, inbox, freeagent and sites call them.
+   - A sealed package cannot hold them without a module singleton, so they stay in the shell. `@/plugins/api` becomes a shell barrel over a kit-sdk file (decision H5).
+5. **The baseline hides upward table edges behind the schema barrel.** Removing the barrel import exposes them:
+   - `scheduled.ts` (agent and audit tables)
+   - `queues/jobs.ts:28` (`documents`)
+   - `services/access.ts` (`documents`, `documentGroups`)
+   - `services/home.ts` (`aiUsage`)
+   - `services/admin.ts:27` (`agentRuns`)
+   - `services/storage.ts:22` and `uploads/service.ts` (`files`, which `kit-packages.mjs` places in kit-ai although core's avatars and uploads own it)
+   
+   The order of work in §6 accounts for these.
+
+### 1. The `Platform` interface (kit-core, grows `platform/types.ts`)
+
+**How each binding is used today**
+
+| Binding | What is called | Where | Becomes |
+|---|---|---|---|
+| `JOBS_QUEUE` | `send`, `sendBatch` (`services/jobs.ts:34-40,80,95`) | ~25 package reads (handlers `document-*`, `knowledge-extract`, `ai/chat-turn.ts:362`, `events/emit.ts:51`, `uploads/targets.ts:240`, `plugins/api/{jobs,http,emit,knowledge}.ts`) and ~12 route reads (`routes/{admin,tenant,invitations,chat,ai-config,ai-documents}.ts`) | `jobs` |
+| `FILES` and named buckets | `put`, `get`, `head`, `delete`, `delete([])`, `list` (`services/storage.ts:92-125`); `head` (`uploads/service.ts:144`); by binding name (`uploads/service.ts:85,407`); R2 S3 presign via `uploads/sigv4.ts` (`service.ts:164`) | handlers `tenant-purge`, `document-convert`; `plugins/api/{storage,knowledge}.ts`; `routes/{files,ai-documents}.ts` | `storage`, `bucket(name)`, optional `presignPut` |
+| `RATE_LIMIT_KV` | `get(k,'json')`, `put(k,v,{expirationTtl})`, `delete` (`middleware/rate-limit.ts:20-24`), behind `checkRateLimit` (`:33`) and `operationLock` (`:89`) | `rate-limit.ts:66`, `routes/oauth.ts:241`, `routes/mcp.ts:182`, `routes/auth/magic-link.ts:34`, `routes/{admin:136,tenant:70,tenants:36}.ts` | `rateLimiter`, `locks` |
+| `NOTIFICATIONS_HUB` | `idFromName`, `get`, then RPC `broadcast*`, `closeUser`, `closeSession`, `closeAll` (`services/realtime.ts:38-113`); `stub.fetch` upgrade with `HUB_HEADERS` (`routes/ws.ts:56-67`) | also `knowledge/extract.ts:741`, `knowledge/review.ts:95` | `realtime` |
+| `AGENT_RUN_WORKFLOW` | `create`, `createBatch?`, `get(id)` then `status`, `terminate`, `sendEvent` (already narrow: `AgentRunWorkflowBinding`, `services/agents/runs.ts:81-99`) | `runs.ts:376,551,936-1266` | `runs` |
+| `AI` | `run(model, inputs)` (workers_ai adapters, `ai/resolve.ts:175-622`, `ai/rerank.ts`, `ai/connection-test.ts:131-166`); `toMarkdown` (`ai/types.ts:145`) | `agents/replay.ts:257`, `AgentRunEnv.AI` (`agents/registry.ts:53`) | `ai`, `converter` |
+| `CF_VERSION_METADATA` | `.id` | `agents/versions.ts:72` | `versionId` |
+| `HYPERDRIVE` | `.connectionString` (`db/client.ts:85`) | 10 `openDatabase({...cfg, HYPERDRIVE})` sites: `middleware/database.ts:33`, `utils/routes/route-helpers.ts:142`, `queues/jobs.ts:189`, `scheduled.ts:420`, `email.ts:78`, `workflows/agent-run-body.ts:55`, `observability/span-store.ts:95-98`, `plugins/api/workflow.ts:102` | not on Platform: `host.database` |
+| `ASSETS` | `fetch` | `api/index.ts:268-271` (shell) | not on Platform: stays in the shell |
+| `ForwardableEmailMessage` | `to`, `from`, `setReject` (`api/email.ts:70-74`); inbox also reads `headers` and `raw` | `api/email.ts:42,62,99` | neutral `InboundEmail` type in core; the Worker entry is in the CF package |
+| `ExecutionContext` | `waitUntil` only | `middleware/database.ts:8`, `scheduled.ts`, `email.ts`, `queue.ts`, `middleware/public-sites.ts` | `WaitUntil` (not on Platform) |
+| `MessageBatch`, `Message`, `ScheduledController`, `WorkflowStep` | batch `queue`/`messages`/`ackAll`; message `ack`/`retry`/`attempts`; `.cron`; `do`/`waitForEvent` | `api/queue.ts`, `queues/jobs.ts:185,197,282`, `scheduled.ts:463`, `workflows/agent-run.ts:32` | `JobBatch`/`JobMessage` in core (`QueueMessage` at `jobs.ts:197` already is one); `Step` exists; Cloudflare adapters do the rest |
+
+**The interface** (Rocketpod names; members marked *kit-only* are the ones Rocketpod lacks)
+
+```ts
+// platform/types.ts — kit-core. No Cloudflare type anywhere.
+export interface JobSendOptions { delaySeconds?: number }
+export interface JobSendRequest { body: JobEnvelope; delaySeconds?: number }
+export interface JobsQueue {
+  send(body: JobEnvelope, options?: JobSendOptions): Promise<unknown>
+  sendBatch(messages: Iterable<JobSendRequest>, options?: JobSendOptions): Promise<unknown>
+}
+export interface JobMessage<B = unknown> { readonly id: string; readonly body: B; readonly attempts: number
+  ack(): void; retry(o?: { delaySeconds?: number }): void }
+export interface JobBatch<B = unknown> { readonly queue: string; readonly messages: readonly JobMessage<B>[]; ackAll(): void }
+
+// storage: today's StorageService (services/storage.ts:27-76) moved here, plus optional presignPut
+export interface PresignPutOptions { contentType: string; contentLength: number; expiresInSeconds: number; headers?: Record<string, string> }
+export interface PresignedPut { url: string; headers: Record<string, string>; expiresAt: Date }
+export interface StorageService { put…; get…; head…; delete…; deleteMany…; listPage…; list…
+  /** Absent when the deployment cannot sign (no R2 key pair): callers use the Worker fallback. */
+  presignPut?(key: string, o: PresignPutOptions): Promise<PresignedPut> }
+
+export interface BroadcastResult { delivered: number }           // moved from durable-objects/notifications-hub.ts:27
+export interface Broadcaster { toTenant(t: string, e: RealtimeEvent): Promise<BroadcastResult>
+  toUser(t: string, u: string, e: RealtimeEvent): Promise<BroadcastResult>
+  toUsers(t: string, us: string[], e: RealtimeEvent): Promise<BroadcastResult> }
+export interface SocketCloseTarget { tenantId: string; userId?: string; sessionId?: string }
+export interface RealtimeMember { tenantId: string; userId: string; sessionId: string }
+export interface RealtimeHub extends Broadcaster {
+  closeSockets(target: SocketCloseTarget): Promise<void>         // replaces closeUser/closeSession/closeAll
+  accept(request: Request, member: RealtimeMember): Promise<Response>  // replaces HUB_HEADERS forwarding in ws.ts
+}
+
+// Step, StepOptions, Duration, WaitForEventOptions: unchanged (platform/types.ts:15-70)
+export interface RunStatus { status: string; error?: { name: string; message: string } }
+export interface RunInstance { status(): Promise<RunStatus>; terminate(): Promise<void>
+  sendEvent(e: { type: string; payload?: unknown }): Promise<void> }
+export interface RunEngine<P = unknown> { create(o: { id: string; params: P }): Promise<{ id: string }>
+  createBatch?(b: readonly { id: string; params: P }[]): Promise<{ id: string }[]>   // kit-only, optional
+  get(id: string): Promise<RunInstance> }
+
+export interface RateLimitDecision { allowed: boolean; remaining: number; retryAfterSeconds: number }  // moved from rate-limit.ts:26
+export interface RateLimiter { check(key: string, o: { max: number; windowSeconds: number }): Promise<RateLimitDecision> }
+export interface Locks { acquire(key: string, ttlSeconds: number): Promise<boolean>; release(key: string): Promise<void> }
+
+export interface ModelRuntime { run(model: string, inputs: Record<string, unknown>): Promise<unknown> }  // kit-only (H3); = WorkersAiBinding minus toMarkdown (ai/types.ts:134)
+export interface MarkdownDocumentInput …; export type MarkdownConversion …                          // moved from ai/types.ts:120-128
+export interface DocumentConverter { readonly contentTypes: ReadonlySet<string>; convert(d: MarkdownDocumentInput): Promise<MarkdownConversion> }
+
+export type Defer = (fn: () => Promise<unknown>) => void                  // moved from utils/routes/route-helpers.ts:33
+export interface WaitUntil { waitUntil(p: Promise<unknown>): void }
+export interface InboundEmail { readonly from: string; readonly to: string; readonly headers: Headers
+  readonly raw: ReadableStream<Uint8Array>; readonly rawSize: number; setReject(reason: string): void
+  forward(rcptTo: string, headers?: Headers): Promise<unknown> }
+
+export interface Platform {
+  readonly jobs: JobsQueue | null
+  readonly storage: StorageService | null                   // FILES
+  bucket(binding: string, s3Name?: string): StorageService | null   // kit-only: upload targets / plugin buckets
+  readonly realtime: RealtimeHub | null
+  readonly runs: RunEngine | null
+  readonly rateLimiter: RateLimiter | null
+  readonly locks: Locks | null
+  readonly ai: ModelRuntime | null                          // kit-only (H3)
+  readonly converter: DocumentConverter | null
+  readonly versionId: string | null                         // kit-only
+}
+export const EMPTY_PLATFORM: Platform
+```
+
+**Not on the interface**
+
+| Capability | Where it lives |
+|---|---|
+| `ASSETS` | the shell's `api/index.ts` catch-all |
+| Hyperdrive | `cloudflareDatabase(env, config, schema)` in kit-platform-cloudflare, reached through `host.database` |
+| The Durable Object class | `createNotificationsHub()` factory |
+| The Workflow class | `createAgentRunWorkflow(host)` |
+| R2 S3 signing (`uploads/sigv4.ts`) | the R2 `StorageService.presignPut` implementation |
+| `durableObject()` for a plugin's own DOs | structural helper in kit-sdk (§2) |
+| Email Routing transport | Worker `email` adapter in the CF package |
+| Images binding | plugin-owned, read through `ctx.env` |
+| `defer` / `waitUntil` | per-invocation, never on Platform (Rocketpod agrees) |
+| Outbound email | stays kit-core over `fetch` (Resend); it has no Cloudflare dependency (§7.12) |
+
+**kit-platform-cloudflare in Phase A** is the new folder `platform/cloudflare/**`, claimed in `scripts/lib/kit-packages.mjs` with a `!platform/cloudflare/**` carve-out in kit-core's `platform/**`. It also holds the existing `api/durable-objects/**` and `api/workflows/agent-run.ts`, and slice S15 reclassifies `tests/mocks/bindings.ts` into it.
+
+```ts
+// platform/cloudflare/platform.ts
+export interface CloudflareBindings { JOBS_QUEUE?: Queue; FILES?: R2Bucket; RATE_LIMIT_KV?: KVNamespace
+  NOTIFICATIONS_HUB?: DurableObjectNamespace<HubRpc>; AGENT_RUN_WORKFLOW?: Workflow; AI?: Ai
+  CF_VERSION_METADATA?: WorkerVersionMetadata; HYPERDRIVE?: Hyperdrive }
+export function cloudflarePlatform(env: CloudflareBindings, config: R2SigningConfig): Platform
+//  jobs ← env.JOBS_QUEUE; storage/bucket ← createR2Storage (from services/storage.ts:92) + presign (uploads/sigv4.ts)
+//  realtime ← hub over the namespace (realtime.ts:38-113 moved; accept() = ws.ts:56-67 with HUB_HEADERS now private)
+//  runs ← env.AGENT_RUN_WORKFLOW; rateLimiter/locks ← the KV algorithm from rate-limit.ts:33,89
+//  ai ← env.AI as unknown as ModelRuntime (the ONE cast); converter ← AI.toMarkdown + the content types from ai/convert.ts
+export function cloudflareDatabase(env: CloudflareBindings, config: DatabaseEnv, schema: object): DatabaseHandle
+export function invocationOf<E extends CloudflareBindings>(host: EnvHost<E>, env: E, ctx: WaitUntil): Invocation
+```
+
+When the platform object is built: it is cheap closures with no I/O state, so it is never cached across invocations.
+
+| Entry point | Built |
+|---|---|
+| `fetch` | per request, by `platformMiddleware` |
+| `queue` | once per batch |
+| `scheduled` | once per tick |
+| `email` | once per message |
+| Workflow | once per `run()` call, shared by its steps |
+| Durable Object | needs none: it *is* the hub (the spike's `hubHost = {}`) |
+
+### 2. Replacing the carrier types
+
+| Carrier (today) | Becomes | How its alias edges go |
+|---|---|---|
+| `AppBindings` (`api/types.ts:91`) plus the `declare global Cloudflare.Env {AI}` block (`:17-32`) | Both move to a new **shell** file `src/env.ts`, which also writes `declare module '@rocketflare/shared/kit/registry' { interface KitRegistry { bindings: AppBindings } }`. kit-core keeps `export type AppBindings = RegisteredBindings` as a deprecated alias until S16. | 14 direct importers stop carrying in S1 |
+| `AppEnv` / `AppContext` (`:124-125`) | Kept in kit-core under the same names: `{ Bindings: RegisteredBindings; Variables: AppVariables }`. `AppVariables` gains `platform: Platform`. | 36 edges, S1, no file touched |
+| `AiEnv` (`ai/types.ts:140`) | Deleted. kit-ai functions take `platform: Pick<Platform,'ai'\|'converter'>` in the same position; `markdownConverterOf` goes. | 17 edges plus `AgentRunEnv`/`RuntimeEnv`/`AgentContext`/`AnyAgentDefinition` chains, S6 |
+| `Realtime` (`services/realtime.ts:24`), `HubEnv` (`:21`), `RunRealtime` | `Realtime = { defer: Defer; hub: RealtimeHub \| null }`; `HubEnv` deleted. `withAuth` builds it at `route-helpers.ts:74`. | 27 edges: S1 removes the carrying, S2 removes the env reads |
+| `JobContext` (`queues/jobs.ts:48`) | `{ config, logger, db, tracer?, platform: Platform, env: RegisteredBindings }`. `env` stays for plugin handlers, `platform` is added. | 14 edges, S1 + S3 |
+| `JobsQueue` (`services/jobs.ts:34`) | Rocketpod shape (above); moves to `platform/types.ts`, re-exported from `services/jobs.ts`. | 9 edges plus 3 direct globals, S3 |
+| `TaskContext` / `ScheduledTask` / `EmailContext` (`scheduled.ts:37`, `email.ts:31`) | Same treatment as `JobContext`. `waitUntil` stays. | S1 + S8 |
+| `EmailHandler.handle(message: ForwardableEmailMessage)` (`email.ts:42`) | `handle(message: InboundEmail, ctx)`. Method syntax, so inbox's `ForwardableEmailMessage`-typed handler still assigns (method parameter bivariance; `ForwardableEmailMessage` is assignable to `InboundEmail`). | S8 |
+| `PluginBindings` (`plugins/api/types.ts:94`) | `= RegisteredBindings`: the identical type in the app. `Pick<PluginBindings,'AI'>` in guide still typechecks as `Ai`. | S1 |
+| `PluginContext` (`plugins/api/types.ts:38`) | Gains `platform: Platform` (additive). | S1 |
+| `RequestCtx`/`JobCtx`/`CronCtx`/`EmailCtx`/`BackgroundMethods`/`PublicCtx` | Carry today only through `durableObject<T extends Rpc.DurableObjectBranded>(ns: DurableObjectNamespace<T>…)` (`http.ts:216`, `jobs.ts:54`, `emit.ts:93`, `events.ts:64`). That becomes structural: `durableObject<S>(ns: { idFromName(n: string): unknown; get(id: never): S }, tenantId, key?): S` (no known plugin calls it with an explicit type argument). `enqueue` and `storage()` read `c.get('platform')`. | S12 |
+| `PluginUploadTarget.bucket.name(env: Cloudflare.Env)` (`plugins/api/uploads.ts:70`) | `name(env: PluginBindings)`: identical in the app. | S4 |
+| `AnyServerPlugin` / `ServerUnit` | Stop carrying once `EmailHandler`, `PluginUploadTarget`, `AgentToolContext` and `PluginMount` stop. `ServerUnit.kind` widens to include `'kit'`. Hooks (`plugins/types.ts:349-371`) keep `env` and gain a trailing `platform: Platform` (additive). | S8/S9 |
+| `AgentToolContext` (`agents/tools/search-knowledge.ts:168`, `env: AiEnv`) | `{ …, env: RegisteredBindings; platform: Platform }`. Plugin tools still get `toolCtx(ctx).env` (`plugins/api/ai.ts:168`). | S6 |
+| `workflowCtx(step: WorkflowStep, env, …)` (`plugins/api/workflow.ts:34,129`) | kit-sdk's version takes the neutral `Step`. The shell barrel `@/plugins/api` re-exports a Cloudflare overload from `platform/cloudflare/plugin.ts` that wraps `cloudflareStep(step)`, so the source stays compatible. No known plugin calls it. | S12 |
+| `TestEnv` (`tests/mocks/bindings.ts:516`) | `= RegisteredBindings & { DATABASE_URL: string; [k: string]: unknown }`. The binding fakes move to kit-platform-cloudflare (testing). `@testkit/integration` re-exports `createTestEnv`/`stubs`, which are functions, so nothing carries. | S15 |
+
+**Hono typing.**
+- The app's concrete `AppBindings` lives only in the shell (`src/env.ts`), used by `worker.ts` (`satisfies ExportedHandler<AppBindings>`) and `api/index.ts` (`ASSETS`).
+- Package middleware and helpers keep typing against kit-core's `AppEnv`/`AppContext`. Their bindings come from the registry, so `Context<AppEnv>` is the same type in shell and packages: no assignability risk and no churn.
+- A package may *pass* `c.env` into a plugin context, but never read a binding from it. The `binding-read` ratchet enforces that (S1, ~95 lines est. in its own baseline file, shrinking to 0 by S16).
+- New middleware exports, each its own: `platformMiddleware(build: (c: AppContext) => Platform)`, and `databaseMiddleware(open: (c: AppContext) => DatabaseHandle)` replacing the zero-argument `middleware/database.ts:20`.
+
+**Why existing plugins keep compiling**
+- Every plugin-facing type is either identical in the app (registry-typed `env`) or gains a member: `platform`, or a trailing hook parameter.
+- The exceptions are `Realtime`'s `env` → `hub` (H9) and `durableObject`'s type parameter. No plugin in either repository constructs a `Realtime`; the only reads are `ctx.realtime` and `step.realtime`, passed through in sites. No plugin calls `durableObject`.
+- Gates: `docs/plugin-surface.json` member names unchanged except additions, `pnpm plugin check`, and `plugin-matrix.yml` in both repositories.
+- A plugin that reads a raw binding keeps working: `sitesBindings(ctx.env).SITES_MEDIA`, `env.AI`, and `c.env` in a public router all see the same type and value as today.
+
+### 3. `src/host.ts`
+
+```ts
+// src/host.ts — shell, copied; the app's assembly of the kit. Imports kit packages, never the reverse.
+import { cloudflareDatabase, cloudflarePlatform } from './platform/cloudflare/platform'
+import { kitCoreUnit } from './api/kit-unit'                    // kit-core
+import { kitAiUnit } from './api/services/ai/kit-unit'           // kit-ai
+import { createKitAgentsUnit } from './api/services/agents/kit-unit'  // kit-agents (needs the directory)
+import { kitMcpUnit } from './api/services/mcp/kit-unit'         // kit-mcp
+import { jobEnvelopeSchema } from '@rocketflare/shared/jobs'     // the app's composed contract
+import { agentDirectory } from './api/services/agents/registry'  // shell: examples + units' agents
+import { loadConfig } from './config'
+import * as schema from './db/schema'                            // the full barrel, with relations
+import type { AppBindings } from './env'
+import { liveList } from './units/live-list'
+import { serverUnits } from './units/server'
+
+const kitUnits = [kitCoreUnit, kitAiUnit, createKitAgentsUnit(agentDirectory), kitMcpUnit] as const
+
+export const host = {
+  /** Every unit, kit first: what dispatch iterates. Joined on read (live-list.ts says why). */
+  units: liveList(() => [...kitUnits, ...serverUnits]),
+  /** Composed contracts the packages may not build themselves (plan §8.4). */
+  contracts: { jobEnvelope: jobEnvelopeSchema },
+  agents: agentDirectory,
+  config: (env: AppBindings) => loadConfig(env),
+  platform: (env: AppBindings, config: AppConfig) => cloudflarePlatform(env, config),
+  database: (env: AppBindings, config: AppConfig) => cloudflareDatabase(env, config, schema),
+} satisfies AgentsHost & EnvHost<AppBindings>
+```
+
+**Static fields:** `units`, `contracts`, `agents`. **Per-invocation factories:** `config`, `platform`, `database`. Per-invocation *values* never live on host:
+- request: Hono variables `config`, `db`, `platform`, `logger`, `tracer`, `auth`, plus `defer` from `makeDefer(c)`;
+- job, cron and email: `Invocation` / `JobContext` / `TaskContext`.
+
+**Host types, one per package; the app's `host` satisfies all of them:**
+- kit-core: `CoreHost = { units: readonly CoreUnit[]; contracts: { jobEnvelope: JobEnvelopeSchema } }`
+- kit-core: `EnvHost<E> = { config(env: E): AppConfig; platform(env: E, c: AppConfig): Platform; database(env: E, c: AppConfig): DatabaseHandle }`
+- kit-ai: `AiHost = CoreHost & { units: readonly AiUnit[] }`
+- kit-agents: `AgentsHost = AiHost & { units: readonly AgentsUnit[]; agents: AgentDirectory }`
+- kit-core also has `Invocation = { config; platform; env: RegisteredBindings; openDatabase(): DatabaseHandle; waitUntil(p): void }`.
+
+**Rule for adding a host field** (written as a comment in host.ts). A field must be all of these:
+1. a choice only the app makes: its unit list, a contract composed from it, an implementation of a kit interface, or the env → config/platform/db mapping;
+2. read by more than one package or entry point;
+3. not per-invocation;
+4. not derivable from `units`: a dispatch table is derived from `units` inside the package that uses it.
+
+There are six fields today. A seventh needs a reason written beside it.
+
+**How the host reaches each entry point** (`worker.ts` and `api/index.ts` stay shell and spell it out):
+
+```ts
+// api/index.ts (replacing :104 configMiddleware and :142 databaseMiddleware)
+app.use('*', configMiddleware(c => host.config(c.env)))
+app.use('*', platformMiddleware(c => host.platform(c.env, c.get('config'))))
+app.use('*', databaseMiddleware(c => host.database(c.env, c.get('config'))))
+app.use('*', publicSitesMiddleware(host.units))            // already a slice today (:146)
+// worker.ts
+export class NotificationsHub extends createNotificationsHub() {}
+export class AgentRunWorkflow extends createAgentRunWorkflow(host) {}
+export * from './plugins/worker-exports'
+export default { fetch: app.fetch, queue: queueHandler(host), scheduled: scheduledHandler(host),
+  email: emailHandler(host) } satisfies ExportedHandler<AppBindings>
+```
+
+`queueHandler`, `scheduledHandler`, `emailHandler` and `createAgentRunWorkflow` live in `platform/cloudflare/`. Each calls `invocationOf(host, env, ctx)` and then the neutral kit-core function:
+- `processJobsBatch(host, inv, batch)` (from `queues/jobs.ts:184`, using `dispatchJobMessage` at `:241` unchanged);
+- `dispatchScheduled(host, inv, cron)`;
+- `dispatchEmail(host, inv, message)`;
+- `runAgentRun(params, step, { ...inv, agents: host.agents, units: host.units, maxInterruptRounds })`.
+
+`runAgentRun`'s deps today are `{ env: AppBindings; maxInterruptRounds }` (`agent-run-body.ts:63-75`). `withStepDatabase(env, cfg, fn)` (`:50`) becomes `withStepDatabase(inv.openDatabase, fn)`.
+
+**Before and after, from different packages**
+
+| Package | Before | After |
+|---|---|---|
+| kit-core (org) | `createInvitation(db, cfg, _logger, jobs: JobsQueue, input)` (`invitations.ts:247`); route passes `c.env.JOBS_QUEUE` (`routes/invitations.ts:43`) | `createInvitation(deps: { db: KitDatabase<CoreSchema>; config: AppConfig; jobs: JobsQueue \| null }, input)`; route passes `c.get('platform').jobs` |
+| kit-core (dispatch) | `dispatchScheduled(cron, env: AppBindings, ctx: Pick<ExecutionContext,'waitUntil'>, registry = SCHEDULED_TASKS)` (`scheduled.ts`) | `dispatchScheduled(host: Pick<CoreHost,'units'>, inv: Invocation, cron: string): Promise<TaskReport[]>` |
+| kit-core (realtime) | `nudge(rt: Realtime \| undefined, e)`, early return on `!rt?.env.NOTIFICATIONS_HUB` (`realtime.ts:51-54`) | same signature; `if (!rt?.hub) return; rt.defer(() => rt.hub.toTenant(e.tenantId, e))` |
+| kit-ai | `resolveEmbeddings(db, cfg, env: AiEnv, tenantId, options)` (`ai/resolve.ts:465`) | `resolveEmbeddings(db: KitDatabase<AiSchema>, cfg, platform: Pick<Platform,'ai'>, tenantId, options)`: only the third parameter's type changes; callers pass `platform` where they passed `env` |
+| kit-agents | `enqueueRun(db, cfg, env: AgentRunsEnv, input)` with module-level `getAgent` (`runs.ts:370-378`); `RunStartDeps { cfg; env: AgentRunsEnv; agents: AgentDirectory }` (`run-actions.ts:63`) | `enqueueRun(deps: { db; config; runs: RunEngine<AgentRunParams> \| null; agents: AgentDirectory }, input)`; `RunStartDeps { cfg; runs; agents }` |
+| kit-mcp | `eligibleOrganisations(db, cfg, env: Cloudflare.Env, input)` (`mcp/authorization.ts:311`); `mcpToolsFor({ db, cfg, env: Cloudflare.Env, … })` (`mcp/tools.ts:17-21`) | `eligibleOrganisations(db, cfg, inv: Pick<Invocation,'env'\|'platform'>, input)`; `mcpToolsFor({ db, cfg, env: RegisteredBindings, platform, … })` (`env` only passes through to plugin tools) |
+| kit-sdk | `requestCtx(c: AppContext)` builds `enqueue` from `c.env.JOBS_QUEUE` and `storage` from `filesStorage(c.env)` (`http.ts:277-371`) | same signature; `enqueue` uses `c.get('platform').jobs`, `storage` uses `c.get('platform').storage`; adds `platform` |
+
+### 4. Units dispatch
+
+**Unit view types, each layer adding its slots** (the shell's `ServerUnit` must be structurally assignable to `AgentsUnit`):
+
+```ts
+// kit-core api/units.ts
+export interface CoreUnit { readonly id: string; readonly kind: 'kit' | 'plugin' | 'domain'
+  jobHandlers?; onJobDropped?(db, job: JobEnvelope): Promise<void>        // NEW: replaces afterDropped (queues/jobs.ts:166)
+  scheduledTasks?; emailHandlers?; eventHandlers?; grants?; deploymentFeatures?
+  uploadTargets?: readonly UploadTarget[]   // CORE shape; kit-sdk adapts a plugin's PluginUploadTarget (targets.ts:309 moves to sdk)
+  visibilityResources?; apiPrefixes?; ssoPolicy?; loginMethods?; rlsExcludedTables?; unscopedAllowlist?
+  homeSections?: Readonly<Record<string, (ctx: HomeContext) => Promise<unknown>>>   // NEW: replaces FEATURE_PARTS (home.ts:45)
+  rlsRevokedTables?: readonly string[]                                              // NEW: replaces RLS_REVOKED_TABLES (rls.ts:106)
+  hooks?: { onTenantCreated?; onTenantDeleted?; onTenantStatusChanged?; onUnitToggled?
+    onMembershipEnded?(tx, e: { userId: string; tenantId?: string; reason: string }): Promise<void> } }  // NEW
+// kit-ai:    AiUnit = CoreUnit & { prompts?; knowledgeSources?; knowledgeEntityTypes?; tools? }
+// kit-agents: AgentsUnit = AiUnit & { agents? }
+```
+
+**Rules for the `'kit'` units**
+- Their ids are `kit:core`, `kit:ai`, `kit:agents`, `kit:mcp`. "Who owns this" lookups (`unitOfJob` at `jobs.ts:108`, `unitOfTask` at `scheduled.ts`, `unitOfAgent`) map them to `CORE_UNIT_ID`.
+- `buildAbility` (`abilities.ts:163-171`) runs their grants on the tenant role, never on `domainRoles`.
+- Governance lists must filter `kind !== 'kit'`: `domain-grants.ts:40,49`, `domain-settings.ts:52,146`, `budgets.ts:97,310,480`, `agents/autonomy-limits.ts:42`, `agents/inventory.ts:116`, `agents/tools/egress.ts:130,165`, `agents/tools/index.ts:138-140`. Add a test that no kit unit appears in a domain list.
+- The completeness check that `coreHandlers`' mapped type gives today (`jobs.ts:80`) becomes a config test: every variant of `host.contracts.jobEnvelope` has exactly one handler across `host.units`.
+
+| Kit unit | Carries (moved from) |
+|---|---|
+| `kitCoreUnit` (`api/kit-unit.ts`) | jobHandlers `email.send`, `activity.record`, `tenant.purge`, `event.deliver` (`jobs.ts:80-91`); scheduledTasks `'0 4 * * *'`: `pruneExpired`, `pruneAiSpans`, `pruneEvents`, `prunePendingUploads` (`scheduled.ts` CORE_SCHEDULED_TASKS); uploadTargets `avatars`, `uploads`; rlsRevokedTables `user_sessions`, `magic_link_tokens`, `oauth_providers`, `access_requests`. Core-subject grants stay in `rolePermissions` (`abilities.ts:94`). |
+| `kitAiUnit` | jobHandlers `document.{index,convert,reembed,contextualize}`, `chat.compact`, `knowledge.extract`; `onJobDropped` (the `documents` update in `jobs.ts:166-182`); prompts: `chat` only (`prompts.ts:221-228`; the example agents' prompts move to the shell's examples unit); grants on Conversation, Document, Feedback, KnowledgeFact, Prompt, AiConfig (cut from `abilities.ts:94-134`); uploadTargets `documents` (`uploads/targets.ts:176`, using `ai/convert`, `ai/ingest`, `ai/resolve`); visibilityResources `documentVisibility` (`access.ts:127,170`); homeSections `knowledge` (`home.ts:47`) and the AI readiness read (`home.ts:81`); tools: the knowledge tools (H7). |
+| `createKitAgentsUnit(agents)` | scheduledTasks `'0 4 * * *'`: `pruneAgentTurns`, `pruneAuditEvents`; `'16 * * * *'`: `sweepLostRuns`, `sendReminders` (`scheduled.ts`); grants on AgentRun; homeSections `agents` (`home.ts:46`); eventHandlers from `agentTriggerSubscribers` (`events/subscribers.ts:15`); `hooks.onTenantStatusChanged` (suspend cancels idle runs, `admin.ts:395-413`, using `platform.runs`). |
+| `kitMcpUnit` | scheduledTasks `pruneMcp`; `hooks.onMembershipEnded` → `revokeMcpGrantsOf` (`members.ts:233`, `idp-tenancy.ts:444,514`, `admin.ts:620`, all inside the caller's `tx`); rlsRevokedTables `oauth_clients`, `oauth_requests`; feature `mcp` (contracts side unchanged in Phase A). |
+
+**The 43 upward edges**
+
+| # | From → to | Fix | Slice |
+|---|---|---|---|
+| 1 | `middleware/public-mounts.ts` → `plugins/types` (`PluginPublicMount`) | declare `PublicMount` in kit-core; sdk aliases it | S12 |
+| 2 | `middleware/public-sites.ts` → `plugins/types` | same, for the `PublicSitesDeclaration` types | S12 |
+| 3 | `middleware/security-headers.ts` → `plugins/types` (`PublicSiteCsp`) | same | S12 |
+| 4–5 | `uploads/targets.ts` → `plugins/api/http` (dynamic `requestCtx`, `:342,374`) and `plugins/api/uploads` | `adaptPluginUploadTarget` (`targets.ts:309`) moves to kit-sdk, applied by sdk's `pluginUnit`/`defineDomain`; core sees `UploadTarget` only | S12 |
+| 6 | `observability/tracing.ts:11` → `ai/types` | move the ChatClient span wrapper into kit-ai | S11 |
+| 7–12 | `queues/jobs.ts:37-44` → six ai handlers | `kitAiUnit.jobHandlers` | S9a |
+| 13–15 | `home.ts:29-31` → `ai/home-knowledge`, `ai/resolve`, `ai/types` | `kitAiUnit.homeSections` | S9b |
+| 16–18 | `uploads/targets.ts:35-37` → `ai/convert`, `ai/ingest`, `ai/resolve` | the `documents` target moves to `kitAiUnit.uploadTargets` | S9b |
+| 19–20 | `scheduled.ts` → `agents/hitl`, `agents/runs` | kit-agents scheduledTasks | S9a |
+| 21 | `admin.ts:42` → `agents/runs` | kit-agents `onTenantStatusChanged` | S9c |
+| 22 | `events/subscribers.ts:15` → `agents/triggers` | kit-agents eventHandlers | S9c |
+| 23 | `home.ts:28` → `agents/home` | kit-agents homeSections | S9b |
+| 24 | `member-ability.ts:24` → `search-knowledge` (type `ToolRequester`) | move `ToolRequester` into kit-core `member-ability.ts` | S11 |
+| 25 | `scheduled.ts` → `mcp/retention` | kit-mcp scheduledTasks | S9a |
+| 26–28 | `admin.ts:48`, `members.ts:22`, `idp-tenancy.ts:66` → `mcp/connections` | `hooks.onMembershipEnded` | S9c |
+| 29 | `routes/ws.ts:17` → `notifications-hub` (`HUB_HEADERS`) | `platform.realtime.accept(req, member)`; the headers become private to the CF package | S2 |
+| 30 | `realtime.ts:11` → `notifications-hub` (types) | `BroadcastResult`/`RealtimeHub` in `platform/types.ts`; the DO imports them | S2 |
+| 31–32 | `routes/agui.ts:53`, `ai/chat-turn.ts:56` → `budgets` | split `budgets.ts`: engine plus chat and knowledge scopes to kit-ai (`ai/budgets.ts`), run/agent/domain scopes stay kit-agents | S11 |
+| 33–34 | `ai/chat-stats.ts:28`, `ai/chat-turn.ts:54` → `agents/tools` | move `agents/tools/{index,search-knowledge,requester-urls,egress}.ts` to `ai/tools/` (kit-ai; one concept: chat, agents and MCP share the tool loop, H7) | S11 |
+| 35–36 | `ai/chat-turn.ts:55`, `ai/egress-guard.ts:31` → `requester-urls` | same move | S11 |
+| 37 | `evals.ts:31` → `search-knowledge` | `evals.ts` and `feedback.ts` move to kit-agents (they query `agentRuns`); the tools move also covers it | S11 |
+| 38 | `db/schema/ai-usage.ts:12,29,59` → `agent-runs` (FK and `one()`) | H4: drop `.references()`; `aiUsageRelations`' `agentRun` moves to kit-agents; the FK comes back as a kit-agents SQL supplement | S14 |
+| 39 | `agents/inventory.ts:29` → `plugins/types` (`ServerUnit`) | use `AgentsUnit` | S12 |
+| 40–43 | `ui/components/{PluginHeaderSlot,PluginHomeCards,SideNav}.tsx`, `ui/hooks/useNavigationEntries.ts` → `plugins/types` | the UI slot types move to kit-ui; sdk re-exports them (§8.6) | S12 |
+
+**`units/server.ts` importers (22)**
+
+| Importer | Change |
+|---|---|
+| `queues/jobs.ts` | `processJobsBatch(host, inv, batch)`; handlers from units (S9a) |
+| `scheduled.ts` | `dispatchScheduled(host, …)` (S9a) |
+| `email.ts:57` | `EMAIL_HANDLERS` const becomes `emailHandlersOf(host.units)` (S8) |
+| `permissions/abilities.ts:163` | `buildAbility(ctx, units)`, five callers (S9b) |
+| `permissions/features.ts:48` | `deploymentFeatures(cfg, units)` (S9b) |
+| `access.ts:189` | `visibilityResources(units)` (S9d) |
+| `prompts.ts:316,334` | `promptRegistry(units)` (S9d) |
+| `domain-grants.ts`, `domain-settings.ts`, `budgets.ts`, `agents/autonomy-limits.ts`, `agents/inventory.ts`, `agents/tools/{egress,index}.ts`, `knowledge/registry.ts`, `uploads/targets.ts`, `utils/db/tenant-helpers.ts`, `utils/routes/api-prefixes.ts` | take `units` from their callers. They already have a defaulted `units` parameter (`domain-settings.ts:146`, `inventory.ts:116`, `egress.ts:165`, `tenant-helpers.ts:227,252`): delete the default (S9d) |
+| `plugins/api/knowledge.ts:123,279` | read `host.units` through the shell barrel's binding (S12) |
+| `plugins/api/peers.ts` | becomes shell (S12) |
+| `scripts/seed.ts` | split into a shell entry and the kit-tools library (S15) |
+
+Also in S9c/S9d:
+- `events/app-handlers.ts` and `knowledge/entity-types.ts` are deleted; an app puts its handlers and entity types on a domain in `app.ts`, whose slots already exist (`plugins/types.ts:275,303`).
+- `plugins/api/identity.ts` → `units/sso.ts` becomes a kit-core `ssoPolicyFor(units, email)`.
+
+**`agents/registry.ts` importers (20).** `registry.ts:47-298` (`AgentEvent`, `AgentRunEnv`, `AgentInterruptAsk/Answer`, `AgentContext`, `AgentDefinition`, `AnyAgentDefinition`) moves to a new kit-agents file `services/agents/definition.ts`. `registry.ts` (shell) keeps `CORE_AGENTS` (examples) plus the units' agents, and exports `agentDirectory`.
+
+`AgentDirectory` (`services/agents/visibility.ts`) grows to replace every value import:
+
+```ts
+{ keys(); has(key): key is AgentKey; get(key): AnyAgentDefinition | undefined; unitOf(key); approversOf(key); info(): AgentInfo[] }
+```
+
+| Importer | Used today | After |
+|---|---|---|
+| `scheduled.ts:28` | `getAgent`, `isAgentKey` | the kit-agents task gets `agents` from `createKitAgentsUnit(agents)` |
+| `agents/autonomy-limits.ts`, `runs.ts`, `timeline.ts`, `stats.ts`, `home.ts`, `triggers.ts`, `inventory.ts`, `budgets.ts` | `getAgent`, `isAgentKey`, `unitOfAgent`, `AGENTS`, `listAgentInfo` | an `agents: AgentDirectory` parameter (run-actions already does: `run-actions.ts:63-75`) |
+| `fanout.ts`, `recording.ts`, `replay.ts`, `runtime.ts`, `plugins/types.ts`, `plugins/api/ai.ts:36,70` | types only | import from `definition.ts` |
+| `plugins/api/ai.ts:428` `listAgents()` | the zero-argument declared member | moves to the shell barrel (H5) |
+| `plugins/api/agent-runs.ts` | `EventName` (type) | `definition.ts` |
+| `apps/web/scripts/agent-replay.ts`, `apps/evals/kit/agent-target.ts`, `tests/helpers/fixture-{agents,events}.ts` | the registry | take a host/`AgentDirectory` argument from a shell entry (S15) |
+
+### 5. The schema barrel
+
+**Mechanical rule for Phase A (a codemod).** A package file imports each table and row type from the file that defines it (`db/schema/<file>.ts`). That file is in its own package or a lower one. Never `db/schema` (the barrel) and never `db/schema/kit` (the sdk facade). Phase B's codemod later rewrites deep imports to package entries.
+
+Importers by package: kit-core 30, kit-ai 31, kit-agents 21, kit-mcp 9, kit-sdk 5, kit-testkit 5, kit-evals 7, kit-tools 3 (= 111).
+
+**Before running it for a package**, fix that package's hidden upward table imports (§0.5):
+- reclassify `db/schema/files.ts` (and `FileRow`) to kit-core;
+- the kit-core files wait on S9a–c;
+- kit-ai waits on S11 (evals and feedback leave).
+- kit-agents and kit-mcp have none (checked), so they can run right after S1.
+
+**Schema types per package.** One module per package re-exports its table files, e.g. `db/schema/pkg/core.ts`. Then:
+
+```ts
+CoreSchema = typeof import('./pkg/core')
+AiSchema = CoreSchema & typeof import('./pkg/ai')
+AgentsSchema = AiSchema & typeof import('./pkg/agents')
+McpSchema = AgentsSchema & typeof import('./pkg/mcp')
+```
+
+- Type aliases, not interfaces.
+- `KitDatabase<S>` is declared once in kit-core, in the spike's shape (`kit-core-spike/src/database.ts`: omit `_`/`query`/`transaction`, pick `query`, redeclare `transaction`).
+- A function takes the narrowest schema it reads.
+- The app passes its full client; the spike showed this needs no cast.
+- The `tx as unknown as Database` casts (`admin.ts:620`, `idp-tenancy.ts:444,514`, `members.ts:233`) go away.
+
+**`db/client.ts` → barrel.** `client.ts:32-34` imports `* as schema from './schema'` and types `Database` over it. It becomes `openDatabase(env, schema, options)`, generic over `S`. The full schema comes from the shell through `host.database`. The full `Database` type moves to a shell file.
+
+**`relations.ts`.** `one()` relations already live with their tables: `ai-usage.ts:56`, `agent-runs.ts:172`, `mcp.ts:155` and others. The shell's `relations.ts` keeps one `relations()` call per table, spreading parts each package exports:
+
+```ts
+coreUserRelations(h)        // memberships, sessions, oauthProviders, apiKeys, notifications, accessRequests, tenantUserSettings, files
+aiUserRelations(h)          // conversations, documents
+agentsUserRelations(h)      // agentRuns
+// …and the tenants equivalents
+```
+
+**`db.query.*` uses: 80 `findFirst`/`findMany`, and zero `with:` anywhere** (kit, the example plugin, and both plugin repositories):
+
+| Package | Uses | Where |
+|---|---|---|
+| kit-core | 34 | `admin` 9, `idp-tenancy` 6, `tenants` 4, `invitations` 4, `auth` 3, `uploads/service` 2, `members`, `groups`, `features`, `tenant-helpers`, `auth/oauth-sign-in`, `auth/oauth-providers` 1 each |
+| kit-ai | 26 | `ai/ingest` 7, `ai/resolve` 3, `prompts` 2, `knowledge/extract` 2, `evals` 2, `ai/contextualize` 2, `routes/agui` 2, five singles |
+| kit-agents | 8 | `runs` 3, `replay` 2, `interrupts` 2, `runtime` 1 |
+| kit-sdk | 5 | `plugins/api/identity` |
+| shell routes | 7 | |
+
+Each only needs its table under `query` in its package's schema, which composition gives. Add the test §8.5 asks for anyway: a `with:` over a shell-only relation must fail.
+
+**`plugins/api/peers.ts`.** `allTables()` returns the shell barrel and `extensions()` reads `serverUnits`. Nothing in it is kit logic, so it is reclassified to shell (H5). It needs nothing from the host.
+
+### 6. Order of work
+
+Every slice passes the full `pnpm gate` and the plugin matrix, and strictly shrinks `scripts/kit-boundaries-baseline.txt`. The `binding-read` baseline is a separate file that also only shrinks.
+
+| Slice | Content | Depends on | Files | Edges removed (est.) | Risk |
+|---|---|---|---|---|---|
+| **S1. Bindings through the registry, plus the ratchet** | `RegisteredBindings` in `packages/shared/src/kit/registry.ts`; new shell `src/env.ts` (concrete `AppBindings`, the AI augmentation, the registry augmentation); `api/types.ts`; `binding-read` kind in `scripts/lib/kit-boundaries.mjs` with its own baseline (~95 lines); `kit-packages.mjs` (`env.ts` → shell) | — | ~8 | 120–140 alias, 2 direct | low: types are identical in the app |
+| **S2. Pattern slice: Platform plus realtime end to end** | Platform types; `platform/cloudflare/{platform,realtime}.ts`; `createNotificationsHub()` factory; `host.ts` (`config`, `platform` fields); `platformMiddleware`; `Realtime = {defer, hub}`; `ws.ts` uses `accept`; `knowledge/{extract,review}.ts`; `plugins/api/realtime-step.ts`; testkit helpers; package map | S1 | ~18 | 2 upward, 1 direct, ~4 alias; 11 binding reads | medium (websocket path) |
+| S3. Jobs | `platform.jobs`; Rocketpod `JobsQueue`; `queueHandler(host)` (from `api/queue.ts`); `processJobsBatch(host, inv, batch)`; `JobContext.platform`; ~37 `JOBS_QUEUE` reads | S2 | ~40 | ~16; 39 reads | medium-low |
+| S4. Storage and uploads | `platform.storage`, `bucket()`, `presignPut`; `createR2Storage` and `sigv4` → CF; `uploads/service.ts:85,361,407`; `plugins/api/{storage,uploads}.ts`; handlers; routes | S2 | ~15 | ~10; ~16 reads | **high** (presign security) |
+| S5. Rate limits and locks | `rateLimiter`/`locks`; KV algorithm → CF; 7 call sites | S2 | ~10 | 7 reads | low |
+| S6. AI | `platform.ai`, `converter`; delete `AiEnv`; `resolve`, `rerank`, `connection-test`, `convert`, `ingest`, `replay`; `AgentRunEnv`; `AgentToolContext` | S2 | ~30 | ~35; ~20 reads | medium (zero-key path, `DEV_WORKERS_AI=off`) |
+| S7. Run engine and Workflow factory | `platform.runs` (from `runs.ts:81-99`); `runAgentRun` deps; `createAgentRunWorkflow(host)`; `versionId` | S6 | ~15 | ~5; 13 reads | **high** (needs the Miniflare run test) |
+| S8. Remaining entry points and database opening | `host.database`; the 10 `openDatabase` sites; `scheduledHandler`, `emailHandler`; `InboundEmail` | S3 | ~14 | ~9; 10 reads | medium |
+| S9a. Kit units and job/cron dispatch | unit types; four kit unit files; `host.units`; `onJobDropped`; governance filters | S3, S8 | ~20 | 9 upward, ~3 shell | **high** (behaviour) |
+| S9b. Grants, features, home, upload targets | | S9a | ~12 | 7 upward, 2 shell | **high** (permissions) |
+| S9c. Hooks, subscribers, app registries | | S9a, S7 | ~12 | 6 upward, ~3 shell | medium |
+| S9d. Remaining units-list readers take `units` | | S9a, S10 | ~18 | ~15 shell | low |
+| S10. Agents registry split | | S1 (parallel with S2–S8) | ~25 | ~30 shell/alias | medium |
+| S11. AI/agents boundary | tools and loop → kit-ai; budgets split; evals and feedback → kit-agents; `ToolRequester`; tracing wrapper | S10, S6 | ~25 (moves) | 9 upward | medium |
+| S12. Plugin facade | shell barrel for `@/plugins/api`; `peers` → shell; `durableObject`; `workflowCtx`; sdk adapts upload targets; core and UI slot types | S3, S4, S10 | ~15 | ~60 (`plugins/api/index.ts` alone has 41) and 11 upward | **high** (plugin API) |
+| S13. Schema barrel, four parallel PRs | agents and mcp right after S1; ai after S11; core after S9c plus the `files.ts` reclassification; sdk/testkit/evals/tools last; `client.ts` takes schema; relation parts; `KitDatabase` | see left | 111 importers | 111 shell | low (mechanical); `KitDatabase` medium |
+| S14. `ai_usage` FK | | H4 | ~3 | 1 upward | medium (migration) |
+| S15. testkit, evals, tools | binding fakes → CF testing; `TestEnv`; split replay and seed entries | S2–S8 | ~12 | ~45 | low |
+| S16. Cleanup | delete the `AppBindings` alias; `binding-read` baseline empty; drop `SPLIT` entries | all | ~5 | rest | low |
+
+**What can run in parallel:**
+- after S1: S2 and S10 and S13-agents/mcp;
+- after S2: S3, S4, S5, S6 (each touches disjoint call sites; merge one at a time because `host.ts`, `api/index.ts` and `platform/types.ts` are shared);
+- S9b and S9c after S9a;
+- S12 and S15 at the end.
+
+S1 is the smallest precondition. S2 is the smallest slice that shows every pattern at once: a Platform member, the CF builder, `host.ts`, a middleware export, a factory-made class, a carrier reshaped, and a protocol router thinned.
+
+### 7. Where the code contradicts the plan
+
+1. **§6 "header names declared in core"**: Rocketpod's `RealtimeHub.accept(request, member)` removes them entirely. That is better.
+2. **§8.13's member list** differs from Rocketpod's actual `Platform`: it has `rateLimiter` + `locks`, `converter`, `mailer`, `publicFetch`, `guide`, and storage as `TenantStorageFactory` with a required `presignPut`.
+3. **§8.5's "74 relational uses"**: the count is 80, with zero `with:`. The `never` hazard is latent, and kit code uses none of `relations.ts`' `many()` relations.
+4. **The baseline undercounts upward edges** hidden behind the barrel (§0.5). `files.ts` is in kit-ai but core-owned.
+5. **`peers.ts`** is listed as a split into kit-sdk + shell; it is wholly shell. The zero-argument declared members cannot "come from the host" without breaking the plugin API.
+6. **§18 plugin prep step 3** ("replace any direct Cloudflare API use"): sites' own R2, KV and Images bindings have no neutral counterpart, so `ctx.env` must stay on plugin contexts.
+7. **§8.3 "five modules read units at module load"**: `access.ts` reads at call time and memoises (`:178-195`). Load-time reads are `jobs.ts:99`, `scheduled.ts` `SCHEDULED_TASKS`, `email.ts:57`, `agents/registry.ts:312`, `prompts.ts:316`.
+8. **`CORE_PROMPT_REGISTRY`** (`prompts.ts:221-233`) includes example-agent prompts, which are app-owned.
+9. **`ai_usage.agent_run_id` FK** (`ai-usage.ts:29`) is the one upward edge that is a schema constraint.
+10. **§6/SPLIT puts the agent loop in kit-agents**, but chat (kit-ai) runs the same tool loop and tools.
+11. **`JobsQueue` (`services/jobs.ts:34-40`) names Cloudflare option types**; Rocketpod already has the neutral `JobSendOptions`/`JobSendRequest`.
+12. **Outbound email** has no Cloudflare dependency. Listing it on the Platform only serves convergence with Rocketpod's `mailer`.
+
+### 8. Decisions a human should take before work starts
+
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| H1 | How plugin-facing `env` is typed | Registry key `bindings`, the same type as today; or `Readonly<Record<string, unknown>>`, which breaks `sites-publishing.test.ts:757` | Registry. It extends §8.4's single entry to a second augmentation site in the app. |
+| H2 | Platform names | Adopt Rocketpod's verbatim | Yes. The kit keeps `StorageService` + `bucket()` + optional `presignPut` in Phase A and converges on `TenantStorageFactory` later. |
+| H3 | Workers AI | `ai: ModelRuntime \| null` with the workers_ai adapters staying in kit-ai; or a `models` member with the adapters moved into the CF package | The first, for Phase A |
+| H4 | `ai_usage` → `agent_runs` FK | Drop `.references()` and restore it with a kit-agents SQL supplement; or drop the FK (loses `ON DELETE SET NULL`); or a link table | The supplement |
+| H5 | `@/plugins/api/index.ts` and `peers.ts` | Make both shell files: index re-exports a kit-sdk `sdk.ts` plus `listAgents` and the CF `workflowCtx` overload | Yes. The plugin surface is unchanged, and only shell files are allowed to depend on the app's assembled lists. |
+| H6 | Where kit units sit | One `host.units` list with `kind: 'kit'` and a filter at the named governance sites; or a separate `host.kit` | One list |
+| H7 | Tools, the tool loop and the budget engine | kit-ai (merge the concept); or kit-agents, as the plan says | kit-ai |
+| H8 | kit-testkit `integration` entry | Accept that it depends on kit-platform-cloudflare | Accept for 1.0; the `unit` entry stays neutral |
+| H9 | `Realtime` shape change, and `workflowCtx`'s neutral `Step` | Change, given zero known constructors or callers; or keep the old fields deprecated | Change, with the shell-barrel overload for `workflowCtx` |
+
+### Critical Files for Implementation
+- /Users/clifton/work/rf-phase-a/apps/web/src/platform/types.ts
+- /Users/clifton/work/rf-phase-a/apps/web/src/api/types.ts
+- /Users/clifton/work/rf-phase-a/packages/shared/src/kit/registry.ts
+- /Users/clifton/work/rf-phase-a/apps/web/src/api/queues/jobs.ts
+- /Users/clifton/work/rf-phase-a/apps/web/src/plugins/api/types.ts
+- /Users/clifton/work/rf-phase-a/scripts/lib/kit-packages.mjs
+- /Users/clifton/work/rocketpod/apps/web/src/platform/types.ts (the names to match)
