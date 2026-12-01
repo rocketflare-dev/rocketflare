@@ -106,6 +106,35 @@ describe('Login', () => {
     expect(screen.getByText('someone@example.test')).toBeInTheDocument()
   })
 
+  it('magic link refused: says why beside the form, sends no one to "check your email", and re-enables', async () => {
+    render('/login', ALL_METHODS, {
+      'POST /auth/magic-link/request': () =>
+        new Response(JSON.stringify({ error: 'Too many requests', statusCode: 429 }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    })
+    const input = await screen.findByLabelText('Email address')
+    fireEvent.change(input, { target: { value: 'someone@example.test' } })
+    fireEvent.submit(input.closest('form') as HTMLFormElement)
+    expect(await screen.findByText('Too many requests')).toBeInTheDocument()
+    expect(screen.queryByText('Check your email')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled()
+  })
+
+  it('dev quick login refused for another reason stays on the page with its buttons enabled', async () => {
+    render('/login', ALL_METHODS, {
+      'POST /auth/dev-login': () =>
+        new Response(JSON.stringify({ error: 'Nope', statusCode: 500 }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Global admin' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Global admin' })).toBeEnabled())
+    expect(hardNavigate).not.toHaveBeenCalled()
+  })
+
   it('dev quick login posts the seeded email and hard-navigates to returnUrl', async () => {
     const { fetchMock } = render('/login?returnUrl=%2Fadmin', ALL_METHODS, {
       'POST /auth/dev-login': makeSession(),
