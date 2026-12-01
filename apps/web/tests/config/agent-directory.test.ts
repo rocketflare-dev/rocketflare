@@ -4,9 +4,12 @@
  *
  * - a directory built BY HAND over two definitions drives the services, so the kit's agent code
  *   needs no app registry to answer;
+ * - the agents unit carries the app's directory, and `agentDirectoryOf(units)` reads it back —
+ *   or throws `AgentDirectoryMissingError` for a list with no agents unit;
  * - a source scan: no file under `services/agents/` but `registry.ts` (and the app-owned
- *   `examples/`), and none under `plugins/api/` but the one door (`app-agents.ts`, for the
- *   zero-argument plugin API members), imports the registry — statically, by type or at call time.
+ *   `examples/`), none under `workflows/`, and none under `plugins/api/` but the shell barrel
+ *   (`index.ts`, for the zero-context plugin API members) imports the registry — statically, by
+ *   type or at call time.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
@@ -21,9 +24,16 @@ import {
   createAgentDirectory,
   isInstalledAgent,
 } from '@/api/services/agents/definition'
+import {
+  AgentDirectoryMissingError,
+  agentDirectoryOf,
+  createKitAgentsUnit,
+} from '@/api/services/agents/kit-unit'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { agentTriggerSubscribers, bindableAgents } from '@/api/services/agents/triggers'
 import { approversFor } from '@/api/services/agents/visibility'
 import { assertBudgetTarget } from '@/api/services/budgets'
+import { KIT_UNIT_IDS } from '@/api/units'
 import { testHost } from '../helpers/entry-points'
 
 const SUBMITTED = 'handmade.form.submitted'
@@ -102,6 +112,32 @@ describe('a hand-built AgentDirectory', () => {
   })
 })
 
+describe('agentDirectoryOf', () => {
+  it('reads back the directory the agents unit was built over, wherever it sits in the list', () => {
+    const unit = createKitAgentsUnit(agents as never)
+    expect(agentDirectoryOf([unit])).toBe(agents)
+    const other = { id: 'other', kind: 'domain' } as const
+    expect(agentDirectoryOf([other, unit, other])).toBe(agents)
+  })
+
+  it('reads the app’s directory off the app’s units', () => {
+    expect(agentDirectoryOf(testHost.units)).toBe(agentDirectory)
+  })
+
+  it('throws a named error for a list with no agents unit — never an empty directory', () => {
+    const cases = [
+      [],
+      [{ id: 'fixture', kind: 'plugin' } as const],
+      // The agents unit's id without the directory: a hand-built stand-in carries no agents.
+      [{ id: KIT_UNIT_IDS.agents, kind: 'kit' } as const],
+    ]
+    for (const units of cases) {
+      expect(() => agentDirectoryOf(units)).toThrow(AgentDirectoryMissingError)
+      expect(() => agentDirectoryOf(units)).toThrow(/No agents unit \(kit:agents\)/)
+    }
+  })
+})
+
 // ---- the source guard ----------------------------------------------------------------------------
 
 const SRC = path.resolve(__dirname, '../../src')
@@ -110,7 +146,7 @@ const REGISTRY = path.join(AGENTS_DIR, 'registry.ts')
 
 /** Each allowed importer of the registry, with why. Nothing else under the two trees may. */
 const ALLOWED = new Map([
-  [path.join(SRC, 'plugins/api/app-agents.ts'), 'the zero-argument plugin API members'],
+  [path.join(SRC, 'plugins/api/index.ts'), 'the shell barrel: the zero-context plugin API members'],
 ])
 
 /** Every module specifier in a file: static, type-only, re-export and `import()`. */
@@ -143,15 +179,17 @@ describe('the agent registry stays the app’s', () => {
       f => f !== REGISTRY && !f.startsWith(path.join(AGENTS_DIR, 'examples') + path.sep)
     ),
     ...filesUnder(path.join(SRC, 'plugins/api')),
+    ...filesUnder(path.join(SRC, 'api/workflows')),
   ]
 
   it('scans the files it means to', () => {
     expect(scanned).toContain(path.join(AGENTS_DIR, 'runs.ts'))
     expect(scanned).toContain(path.join(SRC, 'plugins/api/agent-runs.ts'))
-    expect(importsRegistry(path.join(SRC, 'plugins/api/app-agents.ts'))).toBe(true)
+    expect(scanned).toContain(path.join(SRC, 'api/workflows/agent-run-body.ts'))
+    expect(importsRegistry(path.join(SRC, 'plugins/api/index.ts'))).toBe(true)
   })
 
-  it('is imported by no agent service and no plugin API module but the door', () => {
+  it('is imported by no agent service, no Workflow module and no plugin API module but the barrel', () => {
     const offenders = scanned
       .filter(f => !ALLOWED.has(f) && importsRegistry(f))
       .map(f => path.relative(SRC, f))

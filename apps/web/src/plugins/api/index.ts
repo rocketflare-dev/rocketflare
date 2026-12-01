@@ -74,7 +74,7 @@ export type {
   VisibilityResource,
 } from './access'
 export { sharedWithMyGroups } from './access'
-export { eventBinding, eventTrigger, listBindableAgents } from './agent-runs'
+export { eventBinding, eventTrigger } from './agent-runs'
 export type {
   AgentCtx,
   AgentDecide,
@@ -286,7 +286,13 @@ export { DuplicateStepNameError } from './workflow'
 // so it is requested only once `./http` and `./ai` have loaded.
 
 import type { WorkflowStep } from 'cloudflare:workers'
-import type { AgentContext } from '../../api/services/agents/definition'
+import type { BindableAgent } from '@rocketflare/shared/ai/agents'
+import type {
+  AgentContext,
+  AgentDirectory,
+  AnyAgentDefinition,
+} from '../../api/services/agents/definition'
+import type { EventName } from '../../api/services/events/registry'
 import type { AppContext } from '../../api/types'
 import type { AppConfig } from '../../config'
 import { cloudflarePlatform } from '../../platform/cloudflare/platform'
@@ -304,7 +310,6 @@ import {
   type ToolCtx,
   toolCtx as toolCtxIn,
 } from './ai'
-import { appAgents } from './app-agents'
 import type { Actions, Subjects } from './auth'
 import type { PluginIdentity, PluginProvision } from './identity'
 import { identityFor as identityForIn, provisionFor as provisionForCtx } from './identity'
@@ -329,6 +334,17 @@ import { memberCan as memberCanIn, type PublicCtx, publicCtx as publicCtxIn } fr
 import { type StepRealtime, stepRealtime } from './realtime-step'
 import type { Logger, PluginBindings, PluginConfig, PluginContext, PluginPlatform } from './types'
 import { type WorkflowCtx, workflowCtxOn } from './workflow'
+
+/**
+ * The app's agents, for the members below that are called with no context — and so no unit list
+ * to read them from (`agentDirectoryOf(ctx.units)` is how every context-carrying member reads
+ * them). This module is the app's own, so it reads the app's registry; at CALL time, because the
+ * registry reads the server barrel, which must stay off this module's load path
+ * (`tests/config/plugin-api-load-order.test.ts`).
+ */
+async function appAgentDirectory(): Promise<AgentDirectory<AnyAgentDefinition>> {
+  return (await import('../../api/services/agents/registry')).agentDirectory
+}
 
 /**
  * The context's own platform, or — for one a plugin assembled by hand, which has none — the app's,
@@ -388,7 +404,7 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
   return agentCtxIn(own, {
     admitOutsideRuntime: async () => {
       const { admissionOutsideRuntime } = await import('../../api/services/agents/loop-admission')
-      return admissionOutsideRuntime(own, await appAgents())
+      return admissionOutsideRuntime(own, await appAgentDirectory())
     },
   })
 }
@@ -473,7 +489,20 @@ export function prunePlatformDocuments(
  * AgentRun` yourself.
  */
 export async function listAgents(): Promise<readonly AgentSummary[]> {
-  return listAgentsIn(await appAgents())
+  return listAgentsIn(await appAgentDirectory())
+}
+
+/**
+ * The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker
+ * lists. The same list for every tenant: agents are code. A browser reads it through
+ * `GET /api/agents/bindable?event=` (`read AgentRun`), which answers this.
+ */
+export async function listBindableAgents(event: EventName | string): Promise<BindableAgent[]> {
+  const [agents, { bindableAgents }] = await Promise.all([
+    appAgentDirectory(),
+    import('../../api/services/agents/triggers'),
+  ])
+  return bindableAgents(event, agents)
 }
 
 /**

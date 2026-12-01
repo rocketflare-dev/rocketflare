@@ -1277,7 +1277,7 @@ fourth.
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 28: 2 Cloudflare type names in `kit-mcp`, 26 that reach the shell; none upward |
+| Imports that cross a future package boundary | 645 | 26: 2 Cloudflare type names in `kit-mcp`, 24 that reach the shell; none upward |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 1: `RunAgentModal` [widget], awaiting a decision (below) |
@@ -1308,12 +1308,18 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 6 S2: the agent directory read back from the units (decision 29) | `kit/s6-2-agent-directory` |
+| Step 6 S3: the contracts object, server side (`hybrid-kit-1-0-step-6.md` §1, §8) | `kit/s6-3-contracts-server` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
 gated, update this section, remove its worktree and branches. Then step 6's S3 onward, in the
 order of `hybrid-kit-1-0-step-6.md` §8.
+
+Step 6 S2 is merged. A context built by hand over its own unit list with no agents unit (say
+`units: []`) that then starts a run now throws `AgentDirectoryMissingError`; it used to find
+the app's agents through the registry. No published plugin does this; step 11's guidance says
+so. To check: the example qualify agent calls no model, yet a run of it fails with "No AI chat
+provider" when no provider is configured, because every run goes through the model resolver.
 
 Step 6 S1 is merged. Owed from it: a real facts-eval re-baseline, three runs per side (the
 extraction prompt and the `lookup_facts` tool description now show prefixed type names); the
@@ -1342,7 +1348,7 @@ The 28 shell crossings:
 |---|---|
 | 12 in `kit-ui` (navigation, query keys, the logo mark, plugin extensions) and 2 sdk type imports of `ui/pages/*` (`home-links`; the agent-form type now comes from `components/agents/forms/types`) | Step 7 |
 | 5 contracts composers in `packages/shared` reading `units.ts` (about 130 consumers), and `config.ts` | Step 6 |
-| `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Step 6, with the contracts composers (decision 29) |
+| `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Done by step 6 S2: the agents unit carries the directory (`agentDirectoryOf(units)`) |
 | ~~`knowledge/registry.ts` reading the app's bare entity types~~ | Done in step 6 S1 (decision 28); the replant renames a copy's rows (§18 "Replant") |
 | `plugins/api/identity.ts` reading `units/sso.ts`; sign-in methods | Plugin-only slots a `CoreUnit` does not carry; with step 12 |
 | 3 type imports of the shared plugins barrel (cli, sdk, the example plugin's test) | With the contracts composers |
@@ -1368,6 +1374,9 @@ Also left:
 - A forced cancel announces no settled event.
 - A plugin context built without units is filled from `appUnits()`, which throws only when read
   before the app is assembled.
+- A plugin context built over a unit list of its own (`units: []`) that starts a run throws
+  `AgentDirectoryMissingError` since step 6 S2; before, it found the app's agents through the
+  registry. No published plugin's tests do it; step 11 should say so in the plugin guidance.
 - The demo seed says it restricts one document to Finance but restricts a conversation's key;
   no document is ever restricted. A kit bug, to fix before 1.0.
 - S15 and S16 each passed the published plugins alone; the two together have passed only the

@@ -1454,14 +1454,18 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   agents**: `services/agents/definition.ts` says what an agent is (`AgentDefinition`,
   `AgentContext`, and `AgentDirectory` — `keys()`, `get(key)`, `unitOf(key)`), and
   `services/agents/registry.ts` (the app's, like the examples it lists) builds `agentDirectory`
-  from `CORE_AGENTS` and every unit's agents. A route, the cron, the Workflow body and a script hand
-  it to the services they call (`enqueueRun({ agents, … })`, `executeRun(…, { agents })`, a deps
-  object's `agents`, or an `agents` argument after `db`/`cfg`); a test builds its own with
-  `createAgentDirectory` (`tests/helpers/agent-directory.ts`). Known gap: four modules still read
-  the registry themselves until the host hands it in — `scheduled.ts`, `events/subscribers.ts`,
-  the Workflow body (`agents` defaults there) and `plugins/api/app-agents.ts`, the door behind the
-  zero-argument plugin API members (`listAgents()`, `listBindableAgents()`, and the
-  `startAgentRun` / `startBoundAgent` a background context carries). Each service entry point asserts its own CASL
+  from `CORE_AGENTS` and every unit's agents. A route and a script hand it to the services they
+  call (`enqueueRun({ agents, … })`, `executeRun(…, { agents })`, a deps object's `agents`, or an
+  `agents` argument after `db`/`cfg`); `src/kit.ts` hands it to the agents unit
+  (`createKitAgentsUnit(agentDirectory)`), which uses it for its cron tasks, Home and trigger
+  subscribers and CARRIES it, so kit code holding only the unit list reads it back with
+  `agentDirectoryOf(units)` (`services/agents/kit-unit.ts`): the Workflow body's `agents` default
+  and the `startAgentRun` / `startBoundAgent` a background or event context carries. A list with
+  no agents unit throws `AgentDirectoryMissingError` there rather than refusing every key as
+  unknown: a test passes the app's (`testHost.units`, what every `@testkit` builder uses). The
+  zero-context plugin API members (`listAgents()`, `listBindableAgents()`) have no unit list and
+  read the registry from the app's own `plugins/api/index.ts`. A test builds its own directory
+  with `createAgentDirectory` (`tests/helpers/agent-directory.ts`). Each service entry point asserts its own CASL
   action first (`assertCan`, `api/utils/core/ability.ts` — the same 403 `guardPermission` throws),
   then a path id's shape (`requireUuid`), so the 403-before-404 order holds. Who sees a run, who may
   start, cancel, steer or answer, answer validation, the list queries and the stream cursor live in

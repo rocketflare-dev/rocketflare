@@ -20,25 +20,18 @@
  * surface's `registries[]`, so an app that deletes the agent runtime deletes `startAgentRun` with it.
  *
  * The runtime is reached through a FUNCTION-SCOPE `await import(...)`, for the reason `./http`'s
- * visibility methods give, and the app's agents through `./app-agents` (the same, once): the
- * registry composes the agent table by reading the plugin barrel, every plugin imports this module
- * through `@/plugins/api`, and a static import here would close that cycle — `serverUnits` read
- * before the barrel has finished evaluating.
+ * visibility methods give, and the app's agents are read off the context's own unit list
+ * (`agentDirectoryOf(units)`, the directory the agents unit carries) — never from the app's
+ * registry, which composes the agent table by reading the plugin barrel.
  */
 
-import type {
-  AgentKey,
-  AgentRunStatus,
-  BindableAgent,
-  RunSubject,
-} from '@rocketflare/shared/ai/agents'
+import type { AgentKey, AgentRunStatus, RunSubject } from '@rocketflare/shared/ai/agents'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { runSubjectSchema } from '@rocketflare/shared/kit/agents'
 import { recordActivity } from '../../api/services/activity'
 import type { EventName } from '../../api/services/events/registry'
 import type { AgentEventBinding, AgentEventTrigger } from '../../api/services/events/types'
 import { BadRequestError, ValidationError } from '../../api/utils/core/errors'
-import { appAgents } from './app-agents'
 import { stepRealtime } from './realtime-step'
 import type { PluginContext } from './types'
 
@@ -108,10 +101,11 @@ export function agentRunStarter({
   units,
 }: PluginContext): StartAgentRun {
   return async input => {
-    const [agents, { enqueueRun }] = await Promise.all([
-      appAgents(),
+    const [{ agentDirectoryOf }, { enqueueRun }] = await Promise.all([
+      import('../../api/services/agents/kit-unit'),
       import('../../api/services/agents/runs'),
     ])
+    const agents = agentDirectoryOf(units)
     if (!agents.get(input.agentKey)) {
       throw new BadRequestError(
         `Unknown agent: ${String(input.agentKey)}`,
@@ -178,17 +172,4 @@ export function eventBinding<E extends EventName, Input = unknown>(
   spec: Omit<AgentEventBinding<E, Input>, 'event'>
 ): AgentEventBinding<E, Input> {
   return { ...spec, event }
-}
-
-/**
- * The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker
- * lists. The same list for every tenant: agents are code. A browser reads it through
- * `GET /api/agents/bindable?event=` (`read AgentRun`), which answers this.
- */
-export async function listBindableAgents(event: EventName | string): Promise<BindableAgent[]> {
-  const [agents, { bindableAgents }] = await Promise.all([
-    appAgents(),
-    import('../../api/services/agents/triggers'),
-  ])
-  return bindableAgents(event, agents)
 }

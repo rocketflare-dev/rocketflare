@@ -5,8 +5,9 @@ platform, units, agents?, maxInterruptRounds })` (`openDatabase` REQUIRED — th
 `database(env, config)`, called once per step; `units` REQUIRED — `host.units`, who hears the run's
 settle: `finish`, and `claim` for a run already settled, call `announceRunSettled` inside the
 step, so a replay announces nothing new; `platform` REQUIRED: `realtime` takes the nudges, `ai` the hosted
-models, `runs` starts and wakes other runs, `versionId` is recorded; `agents` defaults to the app's
-`agentDirectory`, the body's one import of `services/agents/registry.ts` until the host hands it in),
+models, `runs` starts and wakes other runs, `versionId` is recorded; `agents` defaults to the directory the
+agents unit in `units` carries — `agentDirectoryOf(units)`, which throws `AgentDirectoryMissingError`
+for a list without it; nothing here imports `services/agents/registry.ts`),
 the run's durable body, written against the neutral `Step` in `src/platform/types.ts` (Rocketpod's
 types, kept identical so the body ports to its OpenWorkflow adapter unchanged). `agent-run.ts` —
 the Cloudflare adapter: `cloudflareStep(step)` (a `WorkflowStep` as a `Step`, `src/platform/cloudflare/step.ts`) and the class factory

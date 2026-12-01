@@ -7,19 +7,19 @@
  */
 import type { RunSubject } from '@rocketflare/shared/ai/agents'
 import type { AgentDirectory, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { agentDirectoryOf } from '@/api/services/agents/kit-unit'
 import { enqueueRun, getRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { announceRunSettled } from '@/api/services/agents/settled'
 import { loggerFor } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
-import { appAgents } from '@/plugins/api/app-agents'
 import type { TestEnv } from '../mocks/bindings'
 import { testPlatform, testRuns } from '../mocks/bindings'
 import { testHost } from './entry-points'
 
 export interface RunAgentOptions {
-  /** The agents to run against. Default: the app's (`registry.ts` `agentDirectory`). */
+  /** The agents to run against. Default: the app's, as its agents unit carries them. */
   agents?: AgentDirectory
   tenantId: string
   agentKey: string
@@ -39,7 +39,8 @@ export async function runAgent(env: TestEnv, db: Database, options: RunAgentOpti
   const cfg = loadConfig(env)
   const logger = loggerFor(cfg, { test: 'runAgent' })
   // The app's directory (or a test's own) holds full definitions: the runtime calls `run`.
-  const agents = (options.agents ?? (await appAgents())) as AgentDirectory<AnyAgentDefinition>
+  const agents = (options.agents ??
+    agentDirectoryOf(testHost.units)) as AgentDirectory<AnyAgentDefinition>
   const { run } = await enqueueRun(db, cfg, testRuns(env), {
     agents,
     units: testHost.units,

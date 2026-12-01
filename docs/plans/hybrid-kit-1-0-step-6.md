@@ -894,3 +894,70 @@ Built as §3 says, with these differences:
   `knowledge_entities`, `knowledge_facts` and `knowledge_value_judgements`, and no tool call or
   run event names an entity type. The kit ships no bare-type data.
 - Baseline 29 → 28 (the integration branch had already lost one line to thin pages).
+
+### S2. Agent directory from the units (`kit/s6-2-agent-directory`)
+
+Built as §2 says: `createKitAgentsUnit(agents)` stores the directory on the unit, and
+`agentDirectoryOf(units)` (in `services/agents/kit-unit.ts`) finds the `kit:agents` unit and
+returns it, or throws `AgentDirectoryMissingError`. `runAgentRun`'s default uses it,
+`app-agents.ts` is deleted, `kit.ts` passes nothing new, and every `@/plugins/api` export keeps
+its name and signature (`node scripts/plugin-api-doc.mjs`: up to date). Where it differed:
+
+- **One of the three callers had no unit list.** `agent-runs.ts:190` is `listBindableAgents(event)`,
+  a zero-context member, not a context method. It moved into the shell barrel
+  (`plugins/api/index.ts`) with the same name and signature, beside `listAgents()`.
+- **The shell barrel reads the registry at call time, not "directly".** A static import of
+  `registry.ts` from `plugins/api/index.ts` puts the server barrel on `@/plugins/api`'s load path
+  (`plugin-api-load-order.test.ts`). `appAgentDirectory()` there does the dynamic import
+  `app-agents.ts` did. It serves `listAgents()`, `listBindableAgents()` and a hand-built agent
+  context's loop admission. `agentDirectoryOf(appUnits())` was rejected: it throws before the app
+  is assembled, where the registry read does not.
+- **`agent-runs.ts` and `emit.ts` import `kit-unit.ts` at call time**, as they already import
+  `runs.ts` and `triggers.ts`: `kit-unit.ts` imports both statically.
+- **The unit's field is `agentDirectory`, not `agents`.** A plugin's or domain's unit has an
+  `agents` record of definitions. `agentDirectoryOf` matches the id and the field, so a stand-in
+  with the agents unit's id and no directory also throws. The unit is typed `KitAgentsUnit`
+  (`CoreUnit` plus the field); `CoreUnit` is unchanged.
+- **The default's position matters.** In `runAgentRun`'s destructuring, `agents` moved after
+  `units`: a default may only read the bindings to its left (a TDZ error otherwise).
+- **A fourth caller:** `@testkit/integration` `runAgent` (`tests/helpers/agent-runs.ts`) defaulted
+  through `app-agents.ts`. It now reads `agentDirectoryOf(testHost.units)`.
+- **The follow-up trigger is not on this path.** Its subscribers close over the directory the
+  unit was built with (`agentTriggerSubscribers(agents)`), as before.
+- **The risk did not occur.** With the change, the api suite hit `AgentDirectoryMissingError`
+  nowhere. Every `@testkit/unit` builder, `deliverEvents` and `runCron` already pass
+  `testHost.units` (= `kit.units`). The one kit test that builds contexts over `units: []`
+  (`plugin-context-platform.test.ts`) starts no run. Behaviour that changed: a context built by hand
+  over a unit list of its own that then starts a run now throws; before, it found the app's agents
+  through the registry.
+- **`AgentKey`:** the change does not touch it (`AgentDirectory.get` took `string` before and
+  after). `tests/config/agent-key-typing.test.ts` pins it: it fails to compile when `AgentKey` is
+  `string` (tried).
+- **Pins, written and passing on the base first:** `tests/api/agent-directory-paths.test.ts` (the
+  route, a job's and an event context's `startAgentRun`, `startBoundAgent`, the follow-up trigger,
+  the Workflow class handed no agents, `listAgents`, `listBindableAgents`, the test kit's
+  `runAgent`, for a fixture plugin agent) and one case in `tests/example-sales/api/` (the domain's
+  agents from the catalogue and a job). The domain test cannot reach the Workflow class: the
+  boundary check allows a domain's tests only the declared entries. The real run covered that
+  path.
+- **Mutations** (three files: the pins, the example-sales test, `agent-directory.test.ts`). Each
+  was caught: `agentDirectoryOf` answers an empty directory (13 tests fail); reads `units[0]` (14);
+  drops plugin and domain agents (13); answers an empty directory for a list without the unit (1:
+  the named-error case); matches the id only (1); the unit carries another directory (13);
+  `runAgentRun`'s default is empty (1: the Workflow pin); a context's `startAgentRun` reads an
+  empty directory (4); `startBoundAgent` does (1); the barrel's registry read is empty (3); the
+  test kit's `runAgent` default is empty (7).
+- **Real run:** `wrangler dev` with `DEV_WORKERS_AI=off` on its own database, `pnpm seed --demo`.
+  The qualify agent runs through the resolver, so it needs a configured chat model even though it
+  calls none. A tenant `openai_compatible` row pointing at a closed local port was enough (it
+  needs `OAUTH_ENCRYPTION_KEY`). `POST /api/agents/runs` started the run (`domain: example-sales`);
+  it settled `succeeded` through the Workflow, and its follow-up started from
+  `kit.agent-run.settled` and settled `succeeded`. The log names no `AgentDirectoryMissingError`.
+  Not run under wrangler: a plugin's `ctx.startAgentRun` (no example calls it). `build:api`
+  bundles its dynamic import.
+- **Plugins**, from their tags into a scratch clone of the branch: analytics 3.17.0,
+  web-knowledge 3.17.0, inbox, connectors and guide 3.16.0, and the two commercial plugins.
+  `plugin check`, typecheck and every plugin's api, ui and config tests pass. The full web suite
+  fails only the six known kit-only tests. Only the commercial sites plugin's tests start or list
+  agents.
+- Baseline 29 → 27 on the branch (26 with S1 merged in).
