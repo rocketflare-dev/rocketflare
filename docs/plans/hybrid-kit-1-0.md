@@ -1034,10 +1034,11 @@ env object in kit code (53 when first measured, 15 now).
 | Slice | Local branch |
 |---|---|
 | S7, the run engine and the Workflow factory | `kit/s7-run-engine` |
+| S9a, kit units and job and cron dispatch | `kit/s9a-units-dispatch` |
 
 ### Next, in order
 
-1. Step 5: S9a–d units dispatch, S11 the ai/agents boundary, S12 the
+1. Step 5: S9b–d units dispatch, S11 the ai/agents boundary, S12 the
    plugin facade, S13 the schema barrel, S14 the `ai_usage` foreign key, S15 testkit and tools,
    S16 cleanup. S3–S8 share `host.ts` and `platform/types.ts`: at most two at a time, on disjoint
    call sites.
