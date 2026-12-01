@@ -262,6 +262,29 @@ describe('wrangler parity: database driver', () => {
   })
 })
 
+// ---- the email sender -------------------------------------------------------------------
+
+describe('wrangler parity: email sender', () => {
+  const senderOf = (config: Record<string, unknown>) =>
+    (get(config, 'vars.EMAIL_SENDER') as string | undefined) ?? 'resend'
+
+  it('EMAIL_SENDER is resend or cloudflare in each file (they may differ: staging switches first)', () => {
+    for (const config of [prod, staging])
+      expect(['resend', 'cloudflare']).toContain(senderOf(config))
+  })
+
+  it('[[send_email]] is identical in both files, or in neither', () => {
+    expect(staging.send_email).toEqual(prod.send_email)
+  })
+
+  it('a cloudflare file declares the EMAIL send_email binding it sends through', () => {
+    for (const config of [prod, staging]) {
+      if (senderOf(config) === 'cloudflare')
+        expect(names(config, 'send_email', 'name')).toContain('EMAIL')
+    }
+  })
+})
+
 // ---- must differ ------------------------------------------------------------------------
 
 describe('wrangler parity: must differ', () => {

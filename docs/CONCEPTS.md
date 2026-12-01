@@ -345,7 +345,7 @@ the operator's record of what it spent is lost with the organisation.
   `POST /api/tenants`, `GET /api/invitations/pending`, `POST /api/access-requests` — answer 403
   `insufficient_scope` to a key (`withAccountAuth`).
 - **Magic link** is the zero-credential path: a 256-bit, 15-minute, single-use, SHA-256-hashed
-  token. With no `RESEND_API_KEY` the URL is logged, except when `APP_ENV=production`, where it is
+  token. With no email sender configured (§6) the URL is logged, except when `APP_ENV=production`, where it is
   never written to the logs. Past five sign-in mails to one mailbox in 15 minutes the route still
   answers 202 but mints nothing and sends nothing (KV, keyed by a hash of the canonical mailbox —
   lower-cased, a `+tag` dropped, and for `gmail.com` / `googlemail.com` the local part's dots
@@ -781,9 +781,16 @@ project.
 
 ## 6. Email and storage
 
-- **Email**: Resend over `fetch`, `sendEmail(...)`, neutral templates. With no key, messages are
-  logged (`[email:dev]`, without the link when `APP_ENV=production`), never errors. The magic link is sent inline; other email is `email.send`
-  jobs.
+- **Email**: `sendEmail(...)`, neutral templates, through the ONE sender `EMAIL_SENDER` names:
+  `resend` (the default: Resend over `fetch`, the `RESEND_API_KEY` secret) or `cloudflare`
+  (Cloudflare Email Sending through the `EMAIL` `[[send_email]]` binding, no key). There is no
+  fallback: the other sender is never tried, so a failed send is reported as one. When the named
+  sender is not configured (`hasEmail`: no key, or no binding), messages are logged (`[email:dev]`,
+  without the link when `APP_ENV=production`, which also warns), never errors. The magic link is
+  sent inline; other email is `email.send` jobs. `docs/DEPLOY.md` § Email sender. Known gaps:
+  `pnpm provision` does not onboard a Cloudflare sending domain (by hand; `email verify` only checks
+  the binding), and `wrangler dev` simulates the binding, so under `cloudflare` the link is not
+  logged locally.
 - **Storage (D23)**: the `StorageService` seam over the `FILES` R2 binding. Keys are
   `tenants/<tenantId>/<scope>/<uuid>-<name>`. The `files` table is the immutable index and the only
   thing the browser can name. Writes go object first, then row, and a failed insert deletes the

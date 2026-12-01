@@ -84,11 +84,11 @@ export interface AuthContext {
 }
 
 /**
- * The generated `Cloudflare.Env` plus the one binding that exists only under
- * `DATABASE_DRIVER = "postgres"`: the tomls ship without `[[hyperdrive]]`, so
- * `wrangler types` omits it, while a copy on postgres has it. Optional either way.
+ * The generated `Cloudflare.Env` plus the two bindings the tomls ship without, so `wrangler
+ * types` omits them: `HYPERDRIVE` (`DATABASE_DRIVER = "postgres"`) and the `send_email` binding
+ * `EMAIL` (`EMAIL_SENDER = "cloudflare"`). A copy on either has it. Optional either way.
  */
-export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive }
+export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive; EMAIL?: SendEmail }
 
 export interface AppVariables {
   /** Validated config — routes read this, never `c.env`. */

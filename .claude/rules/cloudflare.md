@@ -32,7 +32,7 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   dataset is deliberately NOT wired (the toml comment is the only trace). Optional: `ANALYTICS_ENGINE`,
   `HYPERDRIVE_APP`
 - Optional bindings are optional in code too: the rate limiter no-ops without `RATE_LIMIT_KV`,
-  OTLP export without a configured backend (the local `ai_spans` store still records, D32), email without `RESEND_API_KEY`, realtime nudges without
+  OTLP export without a configured backend (the local `ai_spans` store still records, D32), email without its sender configured (`RESEND_API_KEY`, or the `EMAIL` `[[send_email]]` binding under `EMAIL_SENDER=cloudflare` — in neither shipped toml, optional on `AppBindings` like `HYPERDRIVE`, both tomls or neither), realtime nudges without
   `NOTIFICATIONS_HUB`. Check presence, don't crash — **except where silence would lose data**: a
   missing `JOBS_QUEUE` throws `JobsQueueNotConfiguredError` (no inline fallback) and a missing
   `FILES` is a 503 `storage_not_configured`, a missing `AGENT_RUN_WORKFLOW` is a 503

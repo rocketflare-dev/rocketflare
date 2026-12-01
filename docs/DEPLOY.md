@@ -315,6 +315,40 @@ tenant API key, so there is no path here that wants a production `DATABASE_URL` 
 laptop. Cron runs share the Worker's CPU budget: past a few hundred tenants, fan the per-tenant
 rebuilds out through `JOBS_QUEUE`.
 
+## Email sender
+
+`[vars] EMAIL_SENDER` in each toml names the one service that sends the app's email. **A toml with
+no `EMAIL_SENDER` means `resend`** — every copy from before this setting — and so do the kit's own
+tomls. Locally `apps/web/.dev.vars` overrides it (`EMAIL_SENDER=resend`, blank key: links are logged).
+
+| | `resend` | `cloudflare` |
+|---|---|---|
+| Sends through | Resend's REST API | Cloudflare Email Sending, the `EMAIL` `[[send_email]]` binding |
+| Worker holds | the `RESEND_API_KEY` secret | no key: the binding, in BOTH tomls |
+| Sending domain | verified at Resend (any DNS) | onboarded in the Worker's own Cloudflare account, on Cloudflare DNS |
+| Set up by | `pnpm provision email create`, then `email verify <env>` | by hand in the dashboard; `email verify <env>` checks the toml declares the binding, not that it is deployed or the domain onboarded |
+| "Not configured" means | no `RESEND_API_KEY` | no `EMAIL` binding |
+
+**No fallback.** The Worker uses the named sender and never the other: a failed send is logged and
+reported (an `email.send` job retries with backoff), and a `RESEND_API_KEY` left on a `cloudflare`
+Worker is ignored. Not configured, mail is logged instead of sent, and `APP_ENV=production` warns
+with the missing piece. Moving between senders is a toml change and a deploy.
+
+**Choosing.** Cloudflare Email Sending is in public beta and a new account's daily quota is
+unpublished; Workers Paid includes 3,000 emails a month, then $0.35 per 1,000, and Workers Free
+sends only to verified addresses. Resend stays one setting away, so keep its domain verified while
+you try Cloudflare.
+
+**Switching `resend` → `cloudflare`**, staging first (the values may differ between the tomls):
+
+1. Onboard the sending domain for Email Sending in the Cloudflare dashboard.
+2. Add `[[send_email]]` / `name = "EMAIL"` to BOTH tomls — the parity test wants the block identical
+   in both or in neither. A `resend` Worker ignores the binding, so this is safe first.
+3. Set `EMAIL_SENDER = "cloudflare"` in the staging toml, deploy, run `pnpm provision email verify
+   staging`, request a magic link. Then production.
+
+Switching back is `EMAIL_SENDER = "resend"` and a deploy; the `RESEND_API_KEY` secret is still there.
+
 ## Inbound email
 
 The Worker exports `email` (`apps/web/src/api/email.ts`), which hands each message to the installed
@@ -363,7 +397,7 @@ in **both** files, and split a heavy phase into its own step to draw a fresh bud
 
 | Kind | Where | Examples |
 |---|---|---|
-| Non-secret config | `[vars]` in each toml (committed) | `APP_ENV`, `APP_URL`, `APP_NAME`, the branding `APP_TAGLINE` / `LOGIN_PANEL_ART` (`rocket\|type\|none`) / `APP_LOGO_URL` / `APP_FAVICON_URL` (optional; unset = the bundled fallback, `docs/CONCEPTS.md` §7; the page's `<title>` and meta description are the exception — `pnpm build:ui` writes them from `APP_NAME` / `APP_TAGLINE` in `wrangler.toml`, so a `--var` or dashboard change to either does not reach them), `RELEASE_VERSION`, `LOG_LEVEL`, `EMAIL_FROM`, `TENANCY_MODE`, `SIGNUP_MODE`, `TENANT_SCOPE_MODE`, `AGENT_MAX_OUTPUT_TOKENS` (16384), `AGENT_MAX_TURNS` (30), `CHAT_KNOWLEDGE_TOOLS` (`true`), `CHAT_HISTORY_MAX_CHARS` (24000), `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` (50), the optional budgets `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD` / `AGENT_TENANT_DAILY_COST_USD` (unset = no cap, D39) and `CHAT_TENANT_DAILY_COST_USD` / `CHAT_USER_DAILY_COST_USD` (the kit chat, unset = no cap), the optional knowledge vars `RERANK_MIN_SCORE` (unset = off) / `RERANK_CANDIDATES` (unset = 20) / `KNOWLEDGE_TENANT_DAILY_COST_USD` (unset = no cap), `AGENT_INTERRUPT_TIMEOUT`
+| Non-secret config | `[vars]` in each toml (committed) | `APP_ENV`, `APP_URL`, `APP_NAME`, the branding `APP_TAGLINE` / `LOGIN_PANEL_ART` (`rocket\|type\|none`) / `APP_LOGO_URL` / `APP_FAVICON_URL` (optional; unset = the bundled fallback, `docs/CONCEPTS.md` §7; the page's `<title>` and meta description are the exception — `pnpm build:ui` writes them from `APP_NAME` / `APP_TAGLINE` in `wrangler.toml`, so a `--var` or dashboard change to either does not reach them), `RELEASE_VERSION`, `LOG_LEVEL`, `EMAIL_FROM`, `EMAIL_SENDER` (`resend\|cloudflare`, § Email sender), `TENANCY_MODE`, `SIGNUP_MODE`, `TENANT_SCOPE_MODE`, `AGENT_MAX_OUTPUT_TOKENS` (16384), `AGENT_MAX_TURNS` (30), `CHAT_KNOWLEDGE_TOOLS` (`true`), `CHAT_HISTORY_MAX_CHARS` (24000), `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` (50), the optional budgets `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD` / `AGENT_TENANT_DAILY_COST_USD` (unset = no cap, D39) and `CHAT_TENANT_DAILY_COST_USD` / `CHAT_USER_DAILY_COST_USD` (the kit chat, unset = no cap), the optional knowledge vars `RERANK_MIN_SCORE` (unset = off) / `RERANK_CANDIDATES` (unset = 20) / `KNOWLEDGE_TENANT_DAILY_COST_USD` (unset = no cap), `AGENT_INTERRUPT_TIMEOUT`
 (`168 hours` — how long an agent run parked on a human question waits before it expires; it is
 passed verbatim to `step.waitForEvent`, so it must be a duration the platform accepts, between
 1 second and 365 days. **Instance retention is the real bound, not this**: 30 days on Paid, 3 on

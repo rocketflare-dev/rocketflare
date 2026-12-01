@@ -18,7 +18,7 @@ import { loadConfig } from '@/config'
 import { activityEvents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, RecordingSendEmail } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -105,6 +105,37 @@ describe('processJobsBatch', () => {
       '[email:dev] To: a@example.test Subject: Hello Link: http://localhost:3001/invite/tok'
     )
     expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('email.send under EMAIL_SENDER=cloudflare: sent through the EMAIL binding and acked', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const binding = new RecordingSendEmail()
+    const { deps: d } = deps({ EMAIL_SENDER: 'cloudflare', EMAIL: binding as unknown as SendEmail })
+    const job = buildJobEnvelope({
+      type: 'email.send',
+      payload: { to: 'cf@example.test', subject: 'Hello', html: '<p>hi</p>', reason: 'test' },
+    })
+    const message = fakeMessage(job)
+    await processJobsBatch(fakeBatch([message]), d)
+
+    expect(message.ack).toHaveBeenCalledTimes(1)
+    expect(binding.sent).toMatchObject([{ to: 'cf@example.test', subject: 'Hello' }])
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('email.send under EMAIL_SENDER=cloudflare: a rejected send retries, as a Resend failure does', async () => {
+    const binding = new RecordingSendEmail()
+    binding.failWith = new Error('E_RATE_LIMIT_EXCEEDED')
+    const { deps: d } = deps({ EMAIL_SENDER: 'cloudflare', EMAIL: binding as unknown as SendEmail })
+    const job = buildJobEnvelope({
+      type: 'email.send',
+      payload: { to: 'cf@example.test', subject: 'Hello', html: '<p>hi</p>', reason: 'test' },
+    })
+    const message = fakeMessage(job)
+    await processJobsBatch(fakeBatch([message]), d)
+
+    expect(message.ack).not.toHaveBeenCalled()
+    expect(message.retry).toHaveBeenCalledWith({ delaySeconds: backoffSeconds(1) })
   })
 
   it('an invalid envelope is acked (never retried) and logged at error', async () => {

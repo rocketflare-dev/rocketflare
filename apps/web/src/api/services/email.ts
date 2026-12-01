@@ -1,11 +1,12 @@
 /**
- * Transactional email over Resend's REST API via `fetch` (no SDK) — the zero-creds rule: when
- * `RESEND_API_KEY` is absent nothing is sent, the message (and, except when `APP_ENV` is
- * `production`, its link) is logged at `info` so every flow still works locally, and the result
- * says `delivered: false`. Templates share one
- * plain, brandable shell driven by `APP_NAME`.
+ * Transactional email through the sender `EMAIL_SENDER` names — Resend's REST API via `fetch`, or
+ * Cloudflare Email Sending via the `EMAIL` binding — and never the other one: a failed send is
+ * reported, not retried elsewhere. The zero-creds rule: when that sender is not configured
+ * (`hasEmail`) nothing is sent, the message (and, except when `APP_ENV` is `production`, its link)
+ * is logged at `info` so every flow still works locally, and the result says `delivered: false`.
+ * Templates share one plain, brandable shell driven by `APP_NAME`.
  */
-import type { AppConfig } from '../../config'
+import { type AppConfig, type EmailBinding, hasEmail } from '../../config'
 import type { Logger } from '../utils/core/logger'
 
 export interface EmailMessage {
@@ -27,54 +28,96 @@ type EmailLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 
 const RESEND_URL = 'https://api.resend.com/emails'
 
+const NOT_CONFIGURED: Record<AppConfig['EMAIL_SENDER'], string> = {
+  resend: 'RESEND_API_KEY is not set — emails are not delivered',
+  cloudflare:
+    'EMAIL_SENDER is cloudflare but sendEmail got no EMAIL send_email binding — emails are not delivered',
+}
+
+/** `binding` is `env.EMAIL`, which exists only where the toml declares `[[send_email]]`. */
 export async function sendEmail(
   cfg: AppConfig,
   logger: EmailLogger,
-  message: EmailMessage
+  message: EmailMessage,
+  binding?: EmailBinding
 ): Promise<EmailResult> {
-  if (!cfg.RESEND_API_KEY) {
-    const link = cfg.APP_ENV === 'production' ? undefined : message.link
-    logger.info(
-      { to: message.to, subject: message.subject, link },
-      `[email:dev] To: ${message.to} Subject: ${message.subject}${link ? ` Link: ${link}` : ''}`
-    )
-    if (link) {
-      // Deliberately loud: this is how a developer without an email provider signs in.
-      logger.info(
-        `\n==================== [email:dev] ${message.subject} ====================\n${link}\n=========================================================================\n`
-      )
-    }
-    if (cfg.APP_ENV === 'production') {
-      logger.warn('RESEND_API_KEY is not set — emails are not delivered')
-    }
-    return { delivered: false }
-  }
+  if (!hasEmail(cfg, binding)) return logUndelivered(cfg, logger, message)
   try {
-    const res = await fetch(RESEND_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${cfg.RESEND_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: cfg.EMAIL_FROM,
-        to: message.to,
-        subject: message.subject,
-        html: message.html,
-        text: message.text,
-      }),
-    })
-    if (!res.ok) {
-      const body = await res.text()
-      logger.error({ status: res.status, body }, 'Resend rejected the email')
-      return { delivered: false, error: `Resend ${res.status}` }
+    if (cfg.EMAIL_SENDER === 'cloudflare' && binding) {
+      return await sendViaCloudflare(cfg, binding, message)
     }
-    const data = (await res.json().catch(() => ({}))) as { id?: string }
-    return { delivered: true, id: data.id }
+    return await sendViaResend(cfg, logger, message)
   } catch (err) {
     logger.error({ err }, 'Email delivery failed')
     return { delivered: false, error: err instanceof Error ? err.message : String(err) }
   }
+}
+
+function logUndelivered(cfg: AppConfig, logger: EmailLogger, message: EmailMessage): EmailResult {
+  const link = cfg.APP_ENV === 'production' ? undefined : message.link
+  logger.info(
+    { to: message.to, subject: message.subject, link },
+    `[email:dev] To: ${message.to} Subject: ${message.subject}${link ? ` Link: ${link}` : ''}`
+  )
+  if (link) {
+    // Deliberately loud: this is how a developer without an email provider signs in.
+    logger.info(
+      `\n==================== [email:dev] ${message.subject} ====================\n${link}\n=========================================================================\n`
+    )
+  }
+  if (cfg.APP_ENV === 'production') logger.warn(NOT_CONFIGURED[cfg.EMAIL_SENDER])
+  return { delivered: false }
+}
+
+async function sendViaResend(
+  cfg: AppConfig,
+  logger: EmailLogger,
+  message: EmailMessage
+): Promise<EmailResult> {
+  const res = await fetch(RESEND_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${cfg.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: cfg.EMAIL_FROM,
+      to: message.to,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+    }),
+  })
+  if (!res.ok) {
+    const body = await res.text()
+    logger.error({ status: res.status, body }, 'Resend rejected the email')
+    return { delivered: false, error: `Resend ${res.status}` }
+  }
+  const data = (await res.json().catch(() => ({}))) as { id?: string }
+  return { delivered: true, id: data.id }
+}
+
+async function sendViaCloudflare(
+  cfg: AppConfig,
+  binding: EmailBinding,
+  message: EmailMessage
+): Promise<EmailResult> {
+  const { messageId } = await binding.send({
+    from: cloudflareFrom(cfg.EMAIL_FROM),
+    to: message.to,
+    subject: message.subject,
+    html: message.html,
+    text: message.text,
+  })
+  return { delivered: true, id: messageId }
+}
+
+/** `Name <address>` as the binding's `{ name, email }`; a bare address stays a string. */
+function cloudflareFrom(from: string): string | { name: string; email: string } {
+  const named = /^\s*"?([^"<]*?)"?\s*<([^<>]+)>\s*$/.exec(from)
+  if (!named) return from.trim()
+  const [, name = '', email = ''] = named
+  return name ? { name, email: email.trim() } : email.trim()
 }
 
 // ---- Templates ---------------------------------------------------------------------------

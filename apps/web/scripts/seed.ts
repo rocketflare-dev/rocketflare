@@ -250,7 +250,7 @@ async function main() {
   log(
     `  or open ${APP_URL}/login and use the dev-login form with any *@example.test address above.`
   )
-  log(`  Magic links are logged by wrangler dev when RESEND_API_KEY is unset.`)
+  log(`  Magic links are logged by wrangler dev when no email sender is configured.`)
 
   // Installed plugins' `hooks.seed` (every run, demo or not), then the demo, then the command
   // line's `--feature` overrides — last, so `--feature x=off` beats any hook that turned x on.

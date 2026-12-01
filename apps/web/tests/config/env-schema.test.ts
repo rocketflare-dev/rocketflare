@@ -66,6 +66,23 @@ describe('loadConfig', () => {
     )
   })
 
+  it('EMAIL_SENDER names the sender: resend when missing or blank, else resend or cloudflare', () => {
+    expect(loadConfig(base).EMAIL_SENDER).toBe('resend')
+    expect(loadConfig({ ...base, EMAIL_SENDER: ' ' }).EMAIL_SENDER).toBe('resend')
+    expect(loadConfig({ ...base, EMAIL_SENDER: 'cloudflare' }).EMAIL_SENDER).toBe('cloudflare')
+    expect(() => loadConfig({ ...base, EMAIL_SENDER: 'sendgrid' })).toThrow(/EMAIL_SENDER/)
+  })
+
+  it('hasEmail follows EMAIL_SENDER: the Resend key under resend, the binding under cloudflare', () => {
+    const binding = { send: async () => ({ messageId: 'm' }) }
+    const resend = loadConfig({ ...base, RESEND_API_KEY: 're_test_123' })
+    expect(hasEmail(resend)).toBe(true)
+    expect(hasEmail(loadConfig(base), binding)).toBe(false)
+    const cloudflare = loadConfig({ ...base, EMAIL_SENDER: 'cloudflare', RESEND_API_KEY: 're_x' })
+    expect(hasEmail(cloudflare)).toBe(false)
+    expect(hasEmail(cloudflare, binding)).toBe(true)
+  })
+
   it('leaves the branding unset unless a deployment declares it', () => {
     const cfg = loadConfig({ ...base, APP_TAGLINE: '  ', LOGIN_PANEL_ART: '', APP_LOGO_URL: '' })
     expect(cfg.APP_TAGLINE).toBeUndefined()

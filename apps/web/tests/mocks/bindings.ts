@@ -506,6 +506,20 @@ export class RecordingWorkflow {
   }
 }
 
+// ---- Email sending ------------------------------------------------------------------------
+
+/** The `EMAIL` `send_email` binding: records each message, or rejects with `failWith`. */
+export class RecordingSendEmail {
+  readonly sent: EmailMessageBuilder[] = []
+  failWith: Error | undefined
+
+  async send(message: EmailMessageBuilder): Promise<EmailSendResult> {
+    if (this.failWith) throw this.failWith
+    this.sent.push(message)
+    return { messageId: `cf_msg_${this.sent.length}` }
+  }
+}
+
 // ---- Env -----------------------------------------------------------------------------------
 
 /**
