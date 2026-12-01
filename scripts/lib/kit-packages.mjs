@@ -157,6 +157,7 @@ export const KIT_PACKAGES = Object.freeze([
         'access-sql',
         'activity',
         'admin',
+        'admin-console',
         'domain-grant-admin',
         'domain-grants',
         'domain-settings',
@@ -164,10 +165,12 @@ export const KIT_PACKAGES = Object.freeze([
         'group-admin',
         'groups',
         'home',
+        'invitation-admin',
         'invitations',
         'member-ability',
         'members',
         'notifications',
+        'tenant-admin',
         'tenant-tasks',
         'tenants',
       ]),
@@ -189,7 +192,7 @@ export const KIT_PACKAGES = Object.freeze([
 
       // identity: sessions, API keys, magic links, OIDC, IdP-managed tenancy
       `${API}/auth/**`,
-      ...files(SVC, ['api-keys', 'auth', 'idp-tenancy']),
+      ...files(SVC, ['api-keys', 'auth', 'idp-tenancy', 'profile']),
       ...files(SCHEMA, ['api-keys', 'user-sessions', 'magic-link-tokens', 'oauth-providers']),
 
       // uploads: presign, confirm, the upload targets

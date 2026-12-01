@@ -67,7 +67,7 @@ suites on vitest 4, §9 — never part of the gate).
   Inside one unit a domain grant may raise a member to admin ("Domain grants" below); the tenant
   role, and every core check, is unchanged by it.
 - **Admin area.** `/admin` + `/api/admin/*` behind `globalAdminMiddleware` is the only cross-tenant
-  surface. A global admin with no membership can still reach it, so there is always someone to
+  surface, and every service it calls (`services/admin-console.ts`) asserts the flag again. A global admin with no membership can still reach it, so there is always someone to
   approve the first request. Entering a tenant creates a real `support` membership; it lasts only
   as long as the role: when `is_global_admin` clears, by demotion, a claim going or a suspension,
   every `support` row of that person goes in the same transaction.
@@ -327,12 +327,34 @@ suites on vitest 4, §9 — never part of the gate).
   admin-level on the tenant role). Lists return `{ items, total }`. They are pinned without HTTP by
   `tests/api/group-admin-rules.test.ts`, `domain-grant-admin-rules.test.ts` and
   `keys-inbox-activity-rules.test.ts`.
+- **The member, invitation, tenant, profile, access-request and admin routes are thin too.**
+  `routes/members.ts`, `invitations.ts`, `tenant.ts`, `tenants.ts`, `me.ts`, `access-requests.ts`
+  and `admin.ts` hold no permission check, query or transaction. `services/members.ts`
+  (`listMembers`, `changeMemberRole`, `removeMember`) asserts `read` / `manage TenantMember`, then
+  the raw `:userId`; `services/invitation-admin.ts` asserts `read` / `manage Invitation` and records
+  the four activity rows through `defer`; `services/tenant-admin.ts` owns the admin-level rename and
+  settings checks, the owner-only slug change and delete, the 409 `idp_managed` slug, the slug
+  confirmation, the `tenant:delete:<id>` and `tenant:create:<userId>` locks, an API key's
+  one-organisation list and the selection after a create; `services/profile.ts` is `/api/me`
+  (every query names the caller). What is about the whole account (create an organisation, my
+  pending invitations, an access request) asserts a signed-in session in the service as well as in
+  `withAccountAuth` (`assertAccountSession`, 403 `insufficient_scope`). **`services/admin-console.ts`
+  asserts the global-admin flag in every entry point** (`assertGlobalAdmin`, the middleware's
+  403), so an app that remounts the admin router without `globalAdminMiddleware` exposes nothing;
+  it also owns `requireMultiTenant` (now `utils/core/tenancy.ts`), the feature-key registry
+  check, the self-block refusal, the single-mode rollout refusal and the `features.changed`
+  nudges. Pinned without HTTP by `tests/api/org-admin-rules.test.ts` and
+  `admin-console-rules.test.ts`.
 - **Isolation = predicates + inert RLS (D1)** — §4, `docs/RLS.md`.
 
 **Known gaps:** a domain grant or settings change takes its audit writer as an argument (the audit
 record belongs to the agents layer, above the org services), so a rewritten
 `routes/domain-grants.ts` could hand in a writer that records nothing — the `manage Group` check
-and the transaction stay in the service; the activity feed is refused to members although the
+and the transaction stay in the service; the same holds for the effects the org services take as
+arguments — `defer` (activity rows), `realtime` (nudges), `jobs` (invitation email, `tenant.purge`,
+which fails closed without it), `kv` (the operation locks: without one the work simply runs, as in
+local dev) and, for support enter/leave, `refreshAuth` (the session re-read): a rewritten route
+can starve them, never widen a check; the activity feed is refused to members although the
 role matrix lists `read ActivityEvent` for them (the service decides on `isAdminLevel`); no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
 inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility
 (`scope.bypass`) stay on the tenant role, and per-row or per-person app roles are the app's own
@@ -387,7 +409,7 @@ the operator's record of what it spent is lost with the organisation.
   within its organisation, plus its creator's own profile (`GET`/`PATCH /api/me`): `GET
   /api/tenants` lists that one organisation, and the routes about the person's whole account —
   `POST /api/tenants`, `GET /api/invitations/pending`, `POST /api/access-requests` — answer 403
-  `insufficient_scope` to a key (`withAccountAuth`).
+  `insufficient_scope` to a key (`withAccountAuth`, and `assertAccountSession` in the service).
 - **Magic link** is the zero-credential path: a 256-bit, 15-minute, single-use, SHA-256-hashed
   token. With no `RESEND_API_KEY` the URL is logged, except when `APP_ENV=production`, where it is
   never written to the logs. Past five sign-in mails to one mailbox in 15 minutes the route still
