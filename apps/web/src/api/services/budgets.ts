@@ -52,13 +52,9 @@ import { recordActivity } from './activity'
 import { recordAudit } from './agents/audit'
 import type { RunBudget } from './agents/budget'
 import type { AgentDirectory } from './agents/definition'
+import { agentSpendToday } from './agents/run-spend'
 import { BudgetExceededError, microcentsOf } from './ai/budgets'
-import {
-  agentSpendToday,
-  chatSpendToday,
-  domainSpendToday,
-  tenantAgentSpendToday,
-} from './ai/usage'
+import { chatSpendToday, domainSpendToday, tenantAgentSpendToday } from './ai/usage'
 
 /** One level's caps in the units the checks use. Absent = no cap on that axis. */
 export interface LevelCaps {

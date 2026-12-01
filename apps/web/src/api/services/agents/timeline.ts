@@ -25,6 +25,7 @@ import { budgetFor } from './budget'
 import { listDecisions } from './decisions'
 import type { AgentDirectory } from './definition'
 import { listInterrupts } from './interrupts'
+import { runTreeSpend } from './run-spend'
 import { agentVersionOf, listEvents, toAgentRun } from './runs'
 
 /** Runtime bookkeeping effects are shown as what they are, not as an agent's `once`. */
@@ -65,7 +66,7 @@ export async function runTimeline(
       .where(and(eq(agentRuns.tenantId, tenantId), eq(agentRuns.parentRunId, runId)))
       .orderBy(asc(agentRuns.createdAt)),
     runSpend(db, tenantId, runId),
-    runSpend(db, tenantId, runId, { descendants: true }),
+    runTreeSpend(db, tenantId, runId),
   ])
 
   const entries: AgentTimelineEntry[] = []

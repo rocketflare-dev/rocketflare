@@ -13,8 +13,9 @@
  *   record  after the call — one `ai_usage` row carrying the run id and the run's domain, AWAITED
  *           (the next check must see it), and added to the meter's running total.
  *
- * The meter starts from `runSpend` — every attempt's rows — so a retried or resumed `execute` step
- * carries the budget across attempts rather than starting it again.
+ * The meter starts from `runTreeSpend` (`./run-spend.ts`) — every attempt's rows, and every run the
+ * run spawned — so a retried or resumed `execute` step carries the budget across attempts rather
+ * than starting it again.
  *
  * A budget is checked BEFORE a call, so a run can overshoot by what its last call cost — and, under
  * `ctx.map`, by the calls already in flight. It is a brake, not an invoice. TypeSafe decisions are
@@ -32,14 +33,8 @@ import type { AppConfig } from '../../../kit-config/registry'
 import type { Logger } from '../../utils/core/logger'
 import { BudgetExceededError, microcentsOf, moneyOf, spendCapMessage } from '../ai/budgets'
 import type { ChatClient } from '../ai/types'
-import {
-  agentSpendToday,
-  domainSpendToday,
-  type RunSpend,
-  recordUsage,
-  runSpend,
-  tenantAgentSpendToday,
-} from '../ai/usage'
+import { domainSpendToday, type RunSpend, recordUsage, tenantAgentSpendToday } from '../ai/usage'
+import { agentSpendToday, runTreeSpend } from './run-spend'
 
 /** A daily cap above the run: which agent or domain it belongs to, and the cap. */
 export interface DailyCap {
@@ -191,7 +186,7 @@ export interface RunMeterDeps {
 export async function createRunMeter(deps: RunMeterDeps): Promise<RunMeter> {
   const { db, tenantId, runId, budget } = deps
   // The run's own calls AND its children's: a child's budget is carved from this one.
-  const spend = await runSpend(db, tenantId, runId, { descendants: true })
+  const spend = await runTreeSpend(db, tenantId, runId)
   return {
     async check() {
       // Every token the provider processed: the four usage counters are disjoint.
