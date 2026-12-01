@@ -19,8 +19,7 @@ helpers, the driver guards `driver-results.test.ts` and `driver-conformance.test
 installed plugin's own `src/plugins/*/tests/config/**`), and `kit-only` (Node, no database:
 `tests/kit-only/**`, the KIT's own tests — see below), and `config-isolated` beside `config`. Each
 shared-registry project sets `isolate: false` in `vitest.config.ts`, so no command line carries
-`--no-isolate`. The full web suite is two `vitest run` invocations (`api`, then the rest), which
-measured faster than one.
+`--no-isolate`. The full web suite is two `vitest run` invocations (`api`, then the rest).
 
 **`pnpm test` is the one full test run** (`scripts/test.mjs`, the plan in
 `scripts/lib/test-plan.mjs`, unit-tested in `tests/kit-only/gate.test.ts`), and the `test` step of
@@ -96,8 +95,7 @@ behaviour rather than the attack.
   `createTestSession` → cookie value, `createTestApiKey` → plaintext) use `uniqueId()` suffixes —
   slug-safe (`[a-z0-9]+-[a-z0-9]+`), so a factory tenant's slug passes `SLUG_RE` in a request;
   `inject('seed')` gives the run's seeded owner/tenant/API key/session (`TestSeed`)
-- No `@cloudflare/vitest-pool-workers` in the default suite (D15). It cannot reach a real Postgres
-  through Hyperdrive locally; the value here is integration tests against real Postgres
+- No `@cloudflare/vitest-pool-workers` (D15): it cannot reach a real Postgres through Hyperdrive
 
 ## Database discipline
 
@@ -163,7 +161,8 @@ the reason goes on line 2:
 A file that runs the fixture agents (`tests/helpers/fixture-agents.ts`) carries
 `// @vitest-fixture-agents` on its first line instead, and mocks nothing: it runs in
 `api-fixtures`, a shared registry whose setup (`tests/api-fixtures-setup.ts`) installs the fixture
-plugin into the real barrels once per worker, before the app is first imported — `agentKeySchema` accepts the
+plugin into the real barrels once per worker, before `tests/test-app.ts` (first in every project's
+setup, as the shell's: the test kit imports nothing of the app's, `provideTestApp` hands it in) — `agentKeySchema` accepts the
 keys `AGENT_KEYS` held at import, so the fixture must be there first.
 
 Spies and stubs need no marker. Vitest restores every `vi.spyOn` spy (on `globalThis.fetch`
@@ -238,7 +237,7 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   result, which reads as "the agent ignored my approval", and only `names` can catch it. Test the claim-row gate: `claimRun` on a settled row returns
   `null` and `claimStep` returns `false`; a cancel while `queued` never reaches `execute`
 - A route that resolves chat through the REAL seam (a plugin's `streamChat`): `scriptPlatformChat(env,
-  turns)` (`tests/helpers/ai.ts`, re-exported by `@testkit/integration`) scripts the `AI` binding
+  turns)` (`tests/mocks/bindings.ts`, re-exported by `@testkit/integration`) scripts the `AI` binding
   stub's chat answers — `{ text?, toolCalls?: [{ name, input }], usage? }` per turn — and returns
   the recorded calls; `createTestEnv({ AI: undefined })` is the 503 (`plugin-stream-chat.test.ts`)
 - AI seam: `overrideResolveChatForTests(async () => ({ client: new FakeChatClient(script), provider,
@@ -290,7 +289,7 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   (one trace per run, `execute#0` under the derived root) and `chat-tools.test.ts` (chat → tool →
   retrieval → embeddings, `messages.trace_id`). `JobContext.tracer` is OPTIONAL, so a hand-built job
   context needs none
-- Cron: `dispatchScheduled('0 4 * * *', env, ctx)` (`@testkit/integration`), assert each task's report; unknown cron → `[]`.
+- Cron: `runCron('0 4 * * *', env, ctx)` (`@testkit/integration`; `dispatchScheduled` there is its deprecated alias), assert each task's report; unknown cron → `[]`.
   A PLUGIN's cron task is tested the same way and the test belongs to the plugin (the analytics
   plugin's `scheduled-facts.test.ts` asserts `SCHEDULED_TASKS` registers `analytics.refreshFactTables`
   under `'15 * * * *'`, then dispatches it and reads the fact rows) — which is the one thing that
@@ -394,7 +393,9 @@ the whole rule, and it is why neither half duplicates the other.
   entries, split by what a test needs: `@testkit/integration` is the harness (`setupTestDatabase`,
   `request` / `json`, `createTestEnv` / `stubs`, the auth factories, `renderWithProviders`) and
   `@testkit/unit` the context builders (`makeRequestCtx`, `makeJobCtx`, `makeCronCtx`,
-  `makeEmailCtx`, `makeWorkflowCtx`, `makeToolCtx`). The three background builders record every
+  `makeEmailCtx`, `makeWorkflowCtx`, `makeToolCtx`; `makeAgentToolContext` is `makeToolCtx`'s context
+  before the adapter, what `tools(ctx)` and `buildAgentTools` take, with `overrides` for any field —
+  never a hand-written literal). The three background builders record every
   `ctx.startAgentRun` call in `startedRuns` (`{ input, result?, error? }`), run the REAL starter
   by default (a row on the test database, an instance on `stubs(env).workflow`) and take a
   `startAgentRun` option to answer without one. Both are re-exports, so a plugin and a kit test run the same
@@ -415,14 +416,11 @@ the whole rule, and it is why neither half duplicates the other.
   tenant. Accepted cost, stated rather than discovered: there is no fast, database-free test of a
   data-touching handler
 - **A structural check must read comment-free code, or it validates prose.** The rule is for anyone
-  writing one, because the failure mode is invisible — a green check that proves nothing. Three in
-  `scripts/lib/plugin-lib.mjs` were silently substring-matching: `workerExports` over raw source,
-  satisfied by a class named only in a comment; `onTenantDeleted` through `.includes(...)`, which
-  passed on a fixture that plainly broke the rule; `isolationEvidence` through regexes a header
-  paragraph or a commented-out `createTestTenant(db)` satisfied. All three parse
-  with the TypeScript AST now (`typescript6`, never `typescript`), so neither a comment nor a
-  string satisfies them, and each requires a real DECLARATION (`declaresProperty`) rather than a
-  mention. The newer regex checks still run `stripComments` first; a new check should parse
+  writing one, because the failure mode is invisible — a green check that proves nothing (a class
+  named only in a comment once satisfied `workerExports`). `scripts/lib/plugin-lib.mjs`'s checks
+  parse with the TypeScript AST (`typescript6`, never `typescript`) and require a real DECLARATION
+  (`declaresProperty`) rather than a mention; the regex checks run `stripComments` first; a new
+  check should parse
 - **A plugin's api test MUST carry a tenant-isolation case.** Its tables are tenant-scoped like any
   other and the kit's own suites cannot see them:
   `src/plugins/example-feature/tests/api/example-feature.test.ts` is the template — tenant B can

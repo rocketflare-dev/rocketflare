@@ -1,6 +1,7 @@
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup } from '@testing-library/react'
-import { afterAll, afterEach, expect, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest'
+import { preloadTestApp } from '../helpers/test-app'
 
 // Not `import '@testing-library/jest-dom/vitest'`: that entry extends whichever `vitest` pnpm's
 // hidden hoist resolves from jest-dom's directory — vitest 4 (apps/evals) as often as vitest 5
@@ -10,6 +11,9 @@ expect.extend(jestDomMatchers)
 
 // jsdom has no layout, so it does not implement scrolling; `ScrollToTop` scrolls on navigation.
 window.scrollTo = () => {}
+
+// The app the test kit drives (`tests/test-app.ts`), when a test kit module the file imported reads it.
+beforeAll(preloadTestApp)
 
 // The `ui` project shares one module registry per worker (vitest.config.ts), so the app's
 // module-level state outlives a file: reset each singleton, or the next file sees this one's

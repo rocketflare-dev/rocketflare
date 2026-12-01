@@ -14,7 +14,7 @@ import {
 import { kit } from '@/kit'
 import { emailHandler } from '@/platform/cloudflare/email'
 import type { EmailHandler as PluginEmailHandler } from '@/plugins/api'
-import { dispatchEmail } from '../helpers/entry-points'
+import { receiveEmail } from '../helpers/entry-points'
 import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
 
 /** The slice of `ForwardableEmailMessage` the dispatcher touches, plus spies. */
@@ -74,7 +74,7 @@ describe('email dispatcher', () => {
     const receipts = handler('receipts')
     const message = fakeMessage('receipts+gmail@example.com')
     const ctx = createExecutionContext()
-    await dispatchEmail(message, createTestEnv(), ctx, [receipts])
+    await receiveEmail(message, createTestEnv(), ctx, [receipts])
     await waitOnExecutionContext(ctx)
     expect(receipts.seen).toEqual(['receipts+gmail@example.com'])
     expect(message.setReject).not.toHaveBeenCalled()
@@ -83,7 +83,7 @@ describe('email dispatcher', () => {
   it('rejects a message no handler claims', async () => {
     const message = fakeMessage('nobody@example.com')
     const ctx = createExecutionContext()
-    await dispatchEmail(message, createTestEnv(), ctx, [handler('receipts')])
+    await receiveEmail(message, createTestEnv(), ctx, [handler('receipts')])
     await waitOnExecutionContext(ctx)
     expect(message.setReject).toHaveBeenCalledWith('Unknown recipient')
   })
@@ -98,7 +98,7 @@ describe('email dispatcher', () => {
     }
     const message = fakeMessage('receipts@example.com')
     const ctx = createExecutionContext()
-    await expect(dispatchEmail(message, createTestEnv(), ctx, [boom])).rejects.toThrow(
+    await expect(receiveEmail(message, createTestEnv(), ctx, [boom])).rejects.toThrow(
       'database down'
     )
     await waitOnExecutionContext(ctx)
@@ -128,7 +128,7 @@ describe('email dispatcher', () => {
     const asCore: EmailHandler = plugin
     const message = fakeMessage('receipts@example.com')
     const ctx = createExecutionContext()
-    await dispatchEmail(message, createTestEnv(), ctx, [asCore])
+    await receiveEmail(message, createTestEnv(), ctx, [asCore])
     await waitOnExecutionContext(ctx)
     expect(received).toBe(message)
   })

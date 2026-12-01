@@ -65,7 +65,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import {
-  dispatchScheduled,
+  runCron,
   testDatabaseMiddleware,
   testHost,
   testUnitsMiddleware,
@@ -402,7 +402,7 @@ describe('the kill switch', () => {
     cronRan.length = 0
     perTenantRan.length = 0
     const ctx = createExecutionContext()
-    const reports = await dispatchScheduled('* * * * *', env, ctx, {
+    const reports = await runCron('* * * * *', env, ctx, {
       '* * * * *': [A_TASK, A_PER_TENANT],
     })
     await waitOnExecutionContext(ctx)
@@ -426,7 +426,7 @@ describe('the kill switch', () => {
     cronRan.length = 0
     perTenantRan.length = 0
     const ctx = createExecutionContext()
-    const reports = await dispatchScheduled('* * * * *', env, ctx)
+    const reports = await runCron('* * * * *', env, ctx)
     await waitOnExecutionContext(ctx)
     const status = Object.fromEntries(reports.map(r => [r.task, r.status]))
     // The per-tenant task and the all-tenants one both run: one organisation's switch refuses
@@ -442,7 +442,7 @@ describe('the kill switch', () => {
     const run = async () => {
       plainRan.length = 0
       const ctx = createExecutionContext()
-      const reports = await dispatchScheduled('* * * * *', env, ctx, {
+      const reports = await runCron('* * * * *', env, ctx, {
         '* * * * *': [A_PLAIN],
       })
       await waitOnExecutionContext(ctx)

@@ -42,11 +42,8 @@ import { createLogger, type Logger } from '@/api/utils/core/logger'
 import { paginated } from '@/api/utils/routes/pagination'
 import { type AppConfig, loadConfig } from '@/config'
 import type { Database } from '@/db/client'
-// The app's whole schema, for the workflow context's database opener (as `kit.database` passes it).
-import * as appSchema from '@/db/schema'
 import type { User } from '@/db/schema/pkg/core'
 import { buildAbility, type DomainRoles, unitRoleOf } from '@/permissions'
-import { cloudflareDatabase } from '@/platform/cloudflare/database'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import type { Step } from '@/platform/types'
 import type { AccessScope } from '@/plugins/api/access'
@@ -552,7 +549,8 @@ export function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx {
     logger: logger as Logger,
     platform: cloudflarePlatform(env, config),
     units: testHost.units,
-    openDatabase: () => cloudflareDatabase(env, config, appSchema),
+    // The app's own opener (`kit.database`): its whole schema, the driver it picks.
+    openDatabase: () => testHost.database(env, config),
   })
   return Object.assign(ctx, { recorded })
 }
@@ -577,16 +575,27 @@ export interface ToolCtxOptions extends BaseOptions {
   requesterUrls?: readonly string[]
 }
 
+export interface AgentToolContextOptions extends ToolCtxOptions {
+  /**
+   * Any field of the context over the one built from the options above: `features`, `requester`,
+   * `unitsOff`, `unitId`, `units`, a `platform` of the test's own. Applied last, as given.
+   */
+  overrides?: Partial<AgentToolContext>
+}
+
 /**
- * What `ServerPlugin.tools(ctx)` is handed, through the kit's own `toolCtx` adapter.
- *
- * The tenant arrives as part of a `scope`, not as a bare id, and that is the whole safety property:
- * a tool bound to a scope answers what the person who STARTED the run may read. A `tenantId` on a
- * tool's own input schema would be the model choosing its own tenant.
+ * The context a unit's `tools(ctx)` builder (and the kit's `buildAgentTools`) is handed, before
+ * the `toolCtx` adapter: the database, the config, the env's fakes, the platform over them, the
+ * app's units and a scope built from `tenantId` / `userId` / `groupIds` / `bypass`. A test that
+ * calls a builder with a hand-written literal names every field and drifts when one is added.
  */
-export function makeToolCtx(options: ToolCtxOptions): ToolCtx {
-  const { db, env, config } = baseParts(options, 'makeToolCtx')
-  const agentToolContext: AgentToolContext = {
+export function makeAgentToolContext(options: AgentToolContextOptions): AgentToolContext {
+  return agentToolContextOf(options, 'makeAgentToolContext')
+}
+
+function agentToolContextOf(options: AgentToolContextOptions, builder: string): AgentToolContext {
+  const { db, env, config } = baseParts(options, builder)
+  return {
     db,
     cfg: config,
     env,
@@ -603,8 +612,19 @@ export function makeToolCtx(options: ToolCtxOptions): ToolCtx {
     ...(options.requesterUrls && {
       requesterUrls: requesterUrlsFromTexts(options.requesterUrls),
     }),
+    ...options.overrides,
   }
-  return toolCtx(agentToolContext)
+}
+
+/**
+ * What `ServerPlugin.tools(ctx)` is handed, through the kit's own `toolCtx` adapter.
+ *
+ * The tenant arrives as part of a `scope`, not as a bare id, and that is the whole safety property:
+ * a tool bound to a scope answers what the person who STARTED the run may read. A `tenantId` on a
+ * tool's own input schema would be the model choosing its own tenant.
+ */
+export function makeToolCtx(options: ToolCtxOptions): ToolCtx {
+  return toolCtx(agentToolContextOf(options, 'makeToolCtx'))
 }
 
 // ---------------------------------------------------------------- a plugin's own contributions

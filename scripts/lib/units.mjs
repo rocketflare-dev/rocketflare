@@ -136,6 +136,7 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'kit-only',
   'mocks',
   'setup',
+  'test-app',
 ])
 
 // The parser is loaded at the point of use, as `surface.mjs` loads its own: `pnpm plugin list`
