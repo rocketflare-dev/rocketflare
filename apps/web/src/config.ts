@@ -105,6 +105,11 @@ const coreConfigSchema = z.object({
   DEPLOYMENT_ID: z.string().min(1).optional(),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   EMAIL_FROM: z.string().min(1).default('Rocketflare <noreply@example.com>'),
+  /** Who sends email: `resend` (the `RESEND_API_KEY` secret) or `cloudflare` (the `EMAIL` binding). */
+  EMAIL_SENDER: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.enum(['resend', 'cloudflare']).default('resend')
+  ),
   /** Schema is identical in both modes; `single` disables the multi-org surface. */
   TENANCY_MODE: z.enum(['multi', 'single']).default('multi'),
   /** Who may create an account. */
@@ -535,8 +540,14 @@ export function oauthRedirectUri(cfg: AppConfig, provider: OAuthProviderName): s
   return new URL(`/auth/${provider}/callback`, cfg.APP_URL).toString()
 }
 
-/** Without a Resend key, magic links are logged instead of sent (zero-creds first run). */
-export const hasEmail = (cfg: AppConfig): boolean => Boolean(cfg.RESEND_API_KEY)
+/** The slice of the `EMAIL` `send_email` binding the app calls, so a test can pass a recorder. */
+export interface EmailBinding {
+  send(message: EmailMessageBuilder): Promise<EmailSendResult>
+}
+
+/** Is the sender `EMAIL_SENDER` names usable? If not, mail is logged instead of sent. */
+export const hasEmail = (cfg: AppConfig, binding?: EmailBinding): boolean =>
+  cfg.EMAIL_SENDER === 'cloudflare' ? Boolean(binding) : Boolean(cfg.RESEND_API_KEY)
 
 /** The R2 S3 API key pair and account, when all are set — what presigning an upload needs. */
 export function r2SigningCredentials(

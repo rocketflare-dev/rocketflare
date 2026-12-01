@@ -17,7 +17,10 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
   `storage_not_configured` without the binding
 - The only paths to a binding: `jobs.ts` (`enqueueJob`) → `JOBS_QUEUE`, `realtime.ts` (`nudge*`) →
   `NOTIFICATIONS_HUB`, `ai/resolve.ts` → `ai_configs` / `agent_models` / `AI`, `agents/runs.ts` →
-  `AGENT_RUN_WORKFLOW`
+  `AGENT_RUN_WORKFLOW`, `email.ts` (`sendEmail(cfg, logger, message, binding?)`) → `EMAIL` (the
+  `send_email` binding under `EMAIL_SENDER=cloudflare`; `EmailBinding` is a structural slice, so
+  tests pass a `RecordingSendEmail`). A caller with `c.env` / `ctx.env` in reach always passes it:
+  without it a `cloudflare` deployment logs the mail instead of sending it
 - **Deleting a tenant**: `deleteTenant` proves the queue binding (`requireJobsQueue`) BEFORE the
   `DELETE` — a deployment that cannot purge must fail while the tenant still exists — then enqueues
   `tenant.purge` with the id and slug (`../queues/CLAUDE.md`)

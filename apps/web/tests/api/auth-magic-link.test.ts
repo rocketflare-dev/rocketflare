@@ -27,7 +27,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, RecordingSendEmail, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -101,6 +101,24 @@ describe('POST /auth/magic-link/request', () => {
     )
     expect(res.status).toBe(400)
     expect(await json(res)).toMatchObject({ statusCode: 400, code: 'validation_failed' })
+  })
+
+  it('EMAIL_SENDER=cloudflare: the request sends the link through the EMAIL binding', async () => {
+    const binding = new RecordingSendEmail()
+    const env = createTestEnv({
+      EMAIL_SENDER: 'cloudflare',
+      EMAIL: binding as unknown as SendEmail,
+    })
+    const email = `cf_${uniqueId().toLowerCase()}@example.test`
+    const res = await request(
+      '/auth/magic-link/request',
+      { method: 'POST' },
+      { json: { email }, env }
+    )
+    expect(res.status).toBe(202)
+    expect(binding.sent).toHaveLength(1)
+    expect(binding.sent[0]).toMatchObject({ to: email })
+    expect(binding.sent[0]?.text).toContain('/auth/magic-link/verify?token=')
   })
 
   it('logs the verify URL when RESEND_API_KEY is absent', async () => {

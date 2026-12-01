@@ -1,6 +1,6 @@
 /**
  * Magic-link login. `POST /request` always answers 202 (anti-enumeration) and is
- * rate-limited at the mount; the email — or, with no `RESEND_API_KEY`, the log line — carries
+ * rate-limited at the mount; the email — or, with no email sender configured, the log line — carries
  * `${APP_URL}/auth/magic-link/verify?token=…`.
  *
  * Scanner-safe verify: `GET /verify` consumes NOTHING — it 302s to the SPA's
@@ -28,7 +28,7 @@
  * check as the CSRF middleware, which skips a request with no session cookie.
  */
 import { magicLinkRequestSchema } from '@rocketflare/shared/auth'
-import { type AppConfig, isOidcOnly } from '../../../config'
+import { type AppConfig, type EmailBinding, isOidcOnly } from '../../../config'
 import type { Database } from '../../../db/client'
 import { consumeMagicLinkToken, issueMagicLinkToken } from '../../auth/magic-link'
 import { ssoAllows, ssoRequiredLoginPath } from '../../auth/sso-policy'
@@ -62,12 +62,13 @@ export async function requestMagicLink(
   db: Database,
   cfg: AppConfig,
   logger: Pick<Logger, 'info' | 'warn' | 'error'>,
-  input: { email: string; redirectTo?: string | null }
+  input: { email: string; redirectTo?: string | null },
+  binding?: EmailBinding
 ): Promise<{ verifyUrl: string; expiresAt: Date }> {
   const redirectTo = input.redirectTo ? safeRedirectPath(input.redirectTo) : null
   const { token, expiresAt } = await issueMagicLinkToken(db, input.email, redirectTo)
   const url = verifyUrl(cfg, token)
-  await sendEmail(cfg, logger, magicLinkEmail(cfg, input.email.toLowerCase(), url))
+  await sendEmail(cfg, logger, magicLinkEmail(cfg, input.email.toLowerCase(), url), binding)
   return { verifyUrl: url, expiresAt }
 }
 
@@ -84,18 +85,20 @@ export async function requestSignInEmail(
   db: Database,
   cfg: AppConfig,
   logger: Pick<Logger, 'info' | 'warn' | 'error'>,
-  input: { email: string; redirectTo?: string | null }
+  input: { email: string; redirectTo?: string | null },
+  binding?: EmailBinding
 ): Promise<SignInEmailResult> {
   const email = input.email.toLowerCase()
   const decision = await ssoDecisionFor(db, cfg, [email], logger)
   if (ssoAllows(decision, 'core')) {
-    return { kind: 'magic_link', ...(await requestMagicLink(db, cfg, logger, input)) }
+    return { kind: 'magic_link', ...(await requestMagicLink(db, cfg, logger, input, binding)) }
   }
   const returnUrl = input.redirectTo ? safeRedirectPath(input.redirectTo) : null
   // The mail goes only to the address itself, so prefilling it on the login page is no leak.
   const loginUrl = new URL(ssoRequiredLoginPath(decision, { returnUrl, email }), cfg.APP_URL)
   const label = decision.required ? decision.label : undefined
-  await sendEmail(cfg, logger, ssoRequiredEmail(cfg, email, loginUrl.toString(), label))
+  const message = ssoRequiredEmail(cfg, email, loginUrl.toString(), label)
+  await sendEmail(cfg, logger, message, binding)
   return { kind: 'sso_required', loginUrl: loginUrl.toString() }
 }
 
@@ -123,7 +126,7 @@ magicLinkRouter.post('/request', validate('json', magicLinkRequestSchema), async
     !isOidcOnly(cfg) &&
     (await recipientMailAllowed(c.env.RATE_LIMIT_KV as RateLimitKv | undefined, email))
   ) {
-    await requestSignInEmail(c.get('db'), cfg, c.get('logger'), { email, redirectTo })
+    await requestSignInEmail(c.get('db'), cfg, c.get('logger'), { email, redirectTo }, c.env.EMAIL)
   }
   return c.json({ ok: true }, 202)
 })

@@ -119,7 +119,9 @@ pnpm provision all $ARGUMENTS [--driver neon|postgres] --region … --domain …
 ```
 
 `$ARGUMENTS` may carry `--driver` (above), `--deploy both` (deploy production too; default staging only),
-`--skip-email` (no Resend: magic links are logged in `wrangler tail` instead of sent) and
+`--skip-email` (no Resend: magic links are logged in `wrangler tail` instead of sent; implied when
+the tomls set `EMAIL_SENDER = "cloudflare"`, where `email create|status` exit 2 and `email verify`
+checks the `EMAIL` binding without proving the deploy or the domain — docs/DEPLOY.md § Email sender) and
 `--rotate` (regenerate keys/passwords — read the warning it prints first).
 
 ## How to read the output
@@ -140,7 +142,7 @@ re-running `all` afterwards is safe.
 | `urls` | `APP_URL` + `routes` (custom host) or `workers.dev` in both tomls; the site hosts var; with site hosts, every host as a zone route plus its proxied `AAAA 100::` record (never several custom domains: a browser reusing one host's connection for another gets a bare 403 — `docs/DEPLOY.md` § Zone, DNS and multiple hosts); parity test | "no workers.dev subdomain" → pick one in the Cloudflare dashboard once |
 | `deploy <env>` | `pnpm run deploy[:staging]` (under `neon` it puts the Worker's `DATABASE_URL` right after the first deploy), then `/api/health` and `/api/ready` | `/api/ready` 503 → the Worker cannot reach Neon: under `neon` re-run `secrets <env>` (the `DATABASE_URL` secret); under `postgres` Hyperdrive has the wrong host / SSL — re-run `cloudflare <env> --force` after checking |
 | `secrets <env>` | `OAUTH_ENCRYPTION_KEY` (generated), `DATABASE_URL` under `neon` (the pooled Neon URI; `--rotate` re-puts it), + every optional secret in the environment or `apps/web/.provision.env` — **including every installed plugin's `vars` marked `secret`**, from the same two places | nothing to fix; unset ones are listed as skipped. A plugin secret that is skipped means the plugin 503s at runtime rather than reading a blank string as configured — add it to `apps/web/.provision.env` and re-run this phase |
-| `email verify <env>` | Resend verification (polls ≤ 10 min), mints a sending key into `RESEND_API_KEY` | "DNS still propagating" → wait and re-run `pnpm provision email verify <env>` later |
+| `email verify <env>` | Resend verification (polls ≤ 10 min), mints a sending key into `RESEND_API_KEY`. Under `EMAIL_SENDER = "cloudflare"` the Resend phases are skipped and this only checks the `EMAIL` binding (docs/DEPLOY.md § Email sender) | "DNS still propagating" → wait and re-run `pnpm provision email verify <env>` later |
 
 `pnpm provision email status` shows each DNS record's presence when verification stalls.
 

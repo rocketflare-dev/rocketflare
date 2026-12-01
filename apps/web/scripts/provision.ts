@@ -96,9 +96,12 @@ import {
 import {
   type DatabaseDriver,
   DEFAULT_LOCAL_CONNECTION_STRING,
+  type EmailSender,
+  hasSendEmailBlock,
   hyperdrivePlaceholder,
   patchTomlFile,
   readDatabaseDriver,
+  readEmailSender,
   readTomlString,
   tomlPlaceholders,
 } from './provision/patch-toml'
@@ -165,7 +168,8 @@ flags
   --envs staging|production|both     which environments \`all\` and \`urls\` provision (default both);
                                      \`--envs production\` is a production-only app: no staging Worker,
                                      resources, GitHub Environment or deploy (both tomls keep one shape)
-  --skip-email                       no Resend: skip email create/verify (magic links are logged); tokens skips the Resend prompt
+  --skip-email                       no Resend: skip email create/verify (magic links are logged); tokens skips the Resend prompt.
+                                     Implied when the tomls set EMAIL_SENDER = "cloudflare" (email verify then checks the binding)
   --driver neon|postgres             database driver (D35): neon = Neon over HTTPS, no Hyperdrive (the
                                      DATABASE_URL Worker secret); postgres = Hyperdrive, any Postgres.
                                      Default: the toml's DATABASE_DRIVER (missing = postgres). On
@@ -336,7 +340,7 @@ async function collectAnswers(flags: Flags): Promise<Answers> {
   const prodUrl = readTomlString(fs.readFileSync(tomlFor('production'), 'utf8'), 'APP_URL') ?? ''
   const defaultDomain = `mail.${apexOf(prodUrl || 'example.com')}`
   let domain: string | undefined = flags.domain ?? cache.sendingDomain
-  if (!domain && !flags.skipEmail) {
+  if (!domain && !skipResend(flags)) {
     if (tty) domain = await ask('Sending domain for Resend', defaultDomain)
     else missing.push(`--domain <sending domain>   (e.g. ${defaultDomain})`)
   }
@@ -405,7 +409,7 @@ async function collectAnswers(flags: Flags): Promise<Answers> {
  * terminal), the example file, or an export — so `all` never tells the user to "re-run preflight".
  */
 function requireTokens(flags: Flags, phase: string): void {
-  const required = REQUIRED_TOKENS.filter(t => !(flags.skipEmail && t === 'RESEND_API_KEY'))
+  const required = REQUIRED_TOKENS.filter(t => !(skipResend(flags) && t === 'RESEND_API_KEY'))
   const missing = required.filter(t => !token(t))
   if (!missing.length) return
   console.error(
@@ -478,7 +482,7 @@ async function preflight(flags: Flags): Promise<void> {
   log(`neon: ${neonIdentity}`)
 
   let resendSummary = 'skipped'
-  if (!flags.skipEmail) {
+  if (!skipResend(flags)) {
     const resend = new ResendClient(token('RESEND_API_KEY') as string)
     const domains = await resend.listDomains()
     resendSummary = `${domains.length} domain(s)`
@@ -492,7 +496,7 @@ async function preflight(flags: Flags): Promise<void> {
 
   // Every custom host and the sending domain must be a zone in THIS account, and the token must be
   // able to read its DNS — otherwise `email create` / `urls` / the first deploy fail much later.
-  const needed = hostsNeedingZone(answers, flags.skipEmail)
+  const needed = hostsNeedingZone(answers, skipResend(flags))
   let zoneSummary = `none (${WORKERS_DEV} hosts, email skipped)`
   if (needed.length) {
     const cf = cfClient()
@@ -559,6 +563,30 @@ async function requireZone(cf: CloudflareClient, name: string): Promise<Zone> {
       'the token sees no zones at all — if the domain IS on this account, CLOUDFLARE_API_TOKEN is missing its Zone scope (Zone: DNS — Edit)'
     )
   throw new ProvisionError(missingZoneHint(apexOf(name)))
+}
+
+/** The environment's toml (`[vars] EMAIL_SENDER`, missing = resend). */
+function senderFor(env: EnvName): EmailSender {
+  return readEmailSender(fs.readFileSync(tomlFor(env), 'utf8'))
+}
+
+/** No Resend setup: `--skip-email`, or every environment in scope sends through Cloudflare. */
+function skipResend(flags: Flags): boolean {
+  return flags.skipEmail || flags.envs.every(env => senderFor(env) === 'cloudflare')
+}
+
+/** Under `cloudflare` the check is the binding, so it runs even with `--skip-email`. */
+function runsEmailVerify(env: EnvName, flags: Flags): boolean {
+  return senderFor(env) === 'cloudflare' || !flags.skipEmail
+}
+
+/** `email create|status` set up a Resend domain: refused when no environment in scope uses it. */
+function requireResendSender(phase: string, flags: Flags): void {
+  if (flags.envs.some(env => senderFor(env) === 'resend')) return
+  throw new ProvisionError(
+    `${phase}: EMAIL_SENDER = "cloudflare" in ${flags.envs.map(tomlBasename).join(' and ')}, and this phase sets up Resend. Onboard the sending domain in the Cloudflare dashboard instead (docs/DEPLOY.md § Email sender), then \`pnpm provision email verify <env>\``,
+    2
+  )
 }
 
 async function findOrCreateDomain(flags: Flags) {
@@ -631,8 +659,32 @@ async function emailStatus(flags: Flags): Promise<void> {
   )
 }
 
+/** The deployed Worker offers the magic link; returns its `APP_URL`. */
+async function requireMagicLinkMethod(env: EnvName): Promise<string> {
+  const appUrl = readTomlString(fs.readFileSync(tomlFor(env), 'utf8'), 'APP_URL') ?? ''
+  const methods = await fetchJson(`${appUrl}/auth/methods`)
+  if (methods?.magicLink !== true)
+    throw new ProvisionError(
+      `${appUrl}/auth/methods does not report magicLink — is the Worker deployed?`
+    )
+  return appUrl
+}
+
+/** Under `cloudflare` there is no key to mint: the check is the binding the Worker sends through. */
+async function emailVerifyCloudflare(env: EnvName): Promise<void> {
+  if (!hasSendEmailBlock(fs.readFileSync(tomlFor(env), 'utf8')))
+    throw new ProvisionError(
+      `${tomlBasename(env)} sets EMAIL_SENDER = "cloudflare" but declares no [[send_email]] block named EMAIL — add it to BOTH tomls (docs/DEPLOY.md § Email sender) and redeploy`
+    )
+  const appUrl = await requireMagicLinkMethod(env)
+  verifyLine(
+    `email verify ${env} ok — EMAIL_SENDER=cloudflare, ${tomlBasename(env)} declares the EMAIL send_email binding, ${appUrl}/auth/methods reports magic link. NOT checked: that this toml is deployed and the sending domain is onboarded — request a magic link to prove delivery (docs/DEPLOY.md § Email sender)`
+  )
+}
+
 async function emailVerify(env: EnvName, flags: Flags): Promise<void> {
   heading(`email verify ${env}`)
+  if (senderFor(env) === 'cloudflare') return emailVerifyCloudflare(env)
   const { domain } = await findOrCreateDomain(flags)
   const resend = resendClient()
   let status = domain.status
@@ -667,13 +719,7 @@ async function emailVerify(env: EnvName, flags: Flags): Promise<void> {
     )
   }
 
-  const appUrl = readTomlString(fs.readFileSync(tomlFor(env), 'utf8'), 'APP_URL') ?? ''
-  const methods = await fetchJson(`${appUrl}/auth/methods`)
-  const magic = methods?.magicLink === true
-  if (!magic)
-    throw new ProvisionError(
-      `${appUrl}/auth/methods does not report magicLink — is the Worker deployed?`
-    )
+  const appUrl = await requireMagicLinkMethod(env)
   verifyLine(
     `email verify ${env} ok — domain=${domain.name} verified, RESEND_API_KEY set, ${appUrl}/auth/methods reports magic link`
   )
@@ -1415,6 +1461,15 @@ async function secretsPhase(env: EnvName, flags: Flags): Promise<void> {
 
 // ---- 10. all ------------------------------------------------------------------------------
 
+/** Where the first sign-in link turns up, for the close-out checklist. */
+function signInDelivery(env: EnvName, flags: Flags): string {
+  if (senderFor(env) === 'cloudflare')
+    return 'It arrives through Cloudflare Email Sending, from the domain onboarded in this account.'
+  if (!flags.skipEmail) return 'It arrives from the verified Resend domain.'
+  const config = env === 'staging' ? ' -c wrangler.staging.toml' : ''
+  return `Email is skipped: copy the link from \`pnpm web exec wrangler tail${config}\`.`
+}
+
 function closeOut(flags: Flags, deployed: EnvName[]): void {
   const cache = readCache()
   const urls = Object.fromEntries(
@@ -1423,7 +1478,7 @@ function closeOut(flags: Flags, deployed: EnvName[]): void {
   console.log(`
 == close-out checklist ==
 1. Sign in: open ${urls[deployed[0]]}/login and request a magic link for ${cache.adminEmails ?? 'your admin email'}.
-   ${flags.skipEmail ? `Email is skipped: copy the link from \`pnpm web exec wrangler tail${deployed[0] === 'staging' ? ' -c wrangler.staging.toml' : ''}\`.` : 'It arrives from the verified Resend domain.'}
+   ${signInDelivery(deployed[0], flags)}
    With SIGNUP_MODE=invite_only the first login lands on /pending — you are the global admin: create the
    first organisation at ${urls[deployed[0]]}/admin.
 2. OAuth (optional): add these redirect URIs to each provider, then \`pnpm provision secrets <env>\` with
@@ -1433,7 +1488,7 @@ function closeOut(flags: Flags, deployed: EnvName[]): void {
 4. CI deploys from now on: tag X.Y.Z → staging, publish the Release → production (docs/DEPLOY.md), or
    right away: gh workflow run deploy.yml -f environment=staging
 5. CLI: pnpm cli login --server ${urls[deployed[0]]}
-${!deployed.includes('production') ? `6. Production is provisioned and migrated but NOT deployed: \`pnpm provision deploy production\` then\n   \`pnpm provision secrets production\`${flags.skipEmail ? '' : ' and `pnpm provision email verify production`'}, or publish a Release.\n` : ''}`)
+${!deployed.includes('production') ? `6. Production is provisioned and migrated but NOT deployed: \`pnpm provision deploy production\` then\n   \`pnpm provision secrets production\`${runsEmailVerify('production', flags) ? ' and `pnpm provision email verify production`' : ''}, or publish a Release.\n` : ''}`)
 }
 
 async function allPhase(flags: Flags): Promise<void> {
@@ -1443,7 +1498,7 @@ async function allPhase(flags: Flags): Promise<void> {
     envs.length === 1 ? envs : flags.deploy === 'both' ? ['staging', 'production'] : ['staging']
   const steps: Array<[string, () => Promise<void>]> = [
     ['preflight', () => preflight(flags)],
-    ...(flags.skipEmail
+    ...(skipResend(flags)
       ? []
       : [['email create', () => emailCreate(flags)] as [string, () => Promise<void>]]),
     ['neon', () => neonPhase(flags)],
@@ -1464,12 +1519,12 @@ async function allPhase(flags: Flags): Promise<void> {
     ...deployed.map(
       env => [`secrets ${env}`, () => secretsPhase(env, flags)] as [string, () => Promise<void>]
     ),
-    ...(flags.skipEmail
-      ? []
-      : deployed.map(
-          env =>
-            [`email verify ${env}`, () => emailVerify(env, flags)] as [string, () => Promise<void>]
-        )),
+    ...deployed
+      .filter(env => runsEmailVerify(env, flags))
+      .map(
+        env =>
+          [`email verify ${env}`, () => emailVerify(env, flags)] as [string, () => Promise<void>]
+      ),
   ]
   for (const [name, fn] of steps) {
     try {
@@ -1498,10 +1553,11 @@ async function main(argv: string[]): Promise<void> {
   }
   switch (phase) {
     case 'tokens':
-      return tokensPhase(flags)
+      return tokensPhase({ ...flags, skipEmail: skipResend(flags) })
     case 'preflight':
       return preflight(flags)
     case 'email': {
+      if (a === 'create' || a === 'status') requireResendSender(`email ${a}`, flags)
       if (a === 'create') return emailCreate(flags)
       if (a === 'status') return emailStatus(flags)
       if (a === 'verify') return emailVerify(parseEnv(b, 'email verify'), flags)

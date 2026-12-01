@@ -27,6 +27,9 @@ LOGIN_PANEL_ART = "rocket"             # rocket | type | none   (the drawing, th
 RELEASE_VERSION = "dev"
 LOG_LEVEL = "info"
 EMAIL_FROM = "Rocketflare <noreply@rocketflare.dev>"
+EMAIL_SENDER = "resend"                # resend | cloudflare (docs/DEPLOY.md § Email sender). Missing = resend.
+                                       # resend: the RESEND_API_KEY Worker secret.
+                                       # cloudflare: the [[send_email]] block below, no key. Never both: no fallback.
 TENANCY_MODE = "multi"                 # multi | single   (docs/CONCEPTS.md → Tenancy)
 SIGNUP_MODE = "invite_only"            # open | invite_only | approval
 TENANT_SCOPE_MODE = "off"              # off | enforce    (docs/RLS.md — enforce needs an app-role connection)
@@ -141,6 +144,12 @@ run_worker_first = [
 #   binding = "HYPERDRIVE"
 #   id = "<id>"
 #   localConnectionString = "<.dev.vars DATABASE_URL>"
+
+# Email (docs/DEPLOY.md § Email sender). Under EMAIL_SENDER = "resend" there is no [[send_email]]
+# block. Cloudflare Email Sending needs the sending domain onboarded in THIS account, then the block
+# below in BOTH files (the parity test wants both or neither) and EMAIL_SENDER = "cloudflare":
+#   [[send_email]]
+#   name = "EMAIL"
 
 # KV for auth rate limiting + per-tenant operation locks. Create: wrangler kv namespace create RATE_LIMIT
 [[kv_namespaces]]
