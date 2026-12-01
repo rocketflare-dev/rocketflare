@@ -1277,7 +1277,7 @@ fourth.
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 30: 2 Cloudflare type names in `kit-mcp`, 28 that reach the shell; none upward |
+| Imports that cross a future package boundary | 645 | 28: 2 Cloudflare type names in `kit-mcp`, 26 that reach the shell; none upward |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 1: `RunAgentModal` [widget], awaiting a decision (below) |
@@ -1308,13 +1308,18 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 6 S1: bare knowledge entity types retired (decision 28). Built and gated, awaiting merge; boundary baseline 29 → 28; owes a real facts-eval re-baseline (three runs per side). As built: `hybrid-kit-1-0-step-6.md` §11 | `kit/s6-1-entity-types` |
 | Step 6 S2: the agent directory read back from the units (decision 29) | `kit/s6-2-agent-directory` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
 gated, update this section, remove its worktree and branches. Then step 6's S3 onward, in the
 order of `hybrid-kit-1-0-step-6.md` §8.
+
+Step 6 S1 is merged. Owed from it: a real facts-eval re-baseline, three runs per side (the
+extraction prompt and the `lookup_facts` tool description now show prefixed type names); the
+replant supplement (`scripts/lib/replant-entity-types.mjs`) is proven on Postgres 17, not on Neon.
+Old chat transcripts, run events and spans keep a bare type in their stored JSON, so an entity
+link in one answers 400 after a copy is renamed; nothing rewrites them.
 
 Thin pages is merged: 78 of 79 page files are thin by the measure (`pnpm kit:thin-pages`, a
 baseline that may only shrink). The one left is `pages/agents/RunAgentModal.tsx`: it picks an
