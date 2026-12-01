@@ -71,13 +71,14 @@ export interface ConfirmedUpload {
   contentType: string
   size: number
   state: Record<string, unknown>
-  bucket: R2Bucket
+  /** The binding the object is in — the row's, which `storage` was opened over. */
+  binding: string
   storage: StorageService
 }
 
 export interface UploadTarget {
   id: string
-  /** The R2 binding the bytes go to. */
+  /** The binding the bytes go to — `platform.bucket(binding, …)`. */
   binding: string
   /** The bucket's S3 name, for the presigned URL; undefined = not configured. */
   bucketName(c: AppContext): string | undefined
@@ -372,7 +373,7 @@ export function adaptPluginUploadTarget(
       }
     },
     async confirm(c, upload) {
-      const { requestCtx } = await import('../../../plugins/api/http')
+      const { pluginUploadBucket, requestCtx } = await import('../../../plugins/api/http')
       const answer = await declared.confirm(requestCtx(c), {
         uploadId: upload.uploadId,
         key: upload.key,
@@ -380,7 +381,7 @@ export function adaptPluginUploadTarget(
         contentType: upload.contentType,
         size: upload.size,
         state: upload.state,
-        bucket: upload.bucket,
+        bucket: pluginUploadBucket(c.env, upload.binding),
       })
       return { status: answer.status ?? 201, body: answer.body }
     },

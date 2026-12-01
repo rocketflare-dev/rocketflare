@@ -873,17 +873,29 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `enforceRateLimit`, `operationLock`); a service that limits or locks takes the one capability it
   uses as a REQUIRED `RateLimiter | null` / `Locks | null` field, so leaving it out is a type error,
   never a silent "no limit".
+  Storage is the third: `platform.storage` (the kit's store, `FILES`) and `platform.bucket(binding,
+  s3Name?)` (an upload target's or a plugin's own bucket, by binding name), both `StorageService |
+  null` (`src/platform/cloudflare/storage.ts`, the R2 adapter and the SigV4 presigner beside it).
+  `presignPut` is present only with the R2 key pair AND the bucket's S3 name; without it the
+  upload service hands out the Worker's own URL, which writes with `put(…, { ifAbsent: true })`
+  (`StorageObjectExistsError` when an object is there). A route passes `platformOf(c).storage`
+  into the service (still `null` → 503 `storage_not_configured`), a job reads
+  `ctx.platform.storage`.
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
 `activity.record` has no producer; the DO 101 upgrade is untestable under Node; nothing reads or
 replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-pool-workers smoke
-project. Only `realtime`, `jobs`, `rateLimiter` and `locks` are on the platform yet: storage, AI,
-the run engine and the version id are declared there but still read from the bindings (and the
+project. Only `realtime`, `jobs`, `rateLimiter`, `locks`, `storage` and `bucket()` are on the
+platform yet: AI, the run engine and the version id are declared there but still read from the
+bindings (and the
 public-site cache's kill-switch value, `services/public-site-switch.ts`, still reads
 `RATE_LIMIT_KV` itself: it is neither a limit nor a lock), and plugin contexts carry no
 `platform`, so the plugin API's helpers build the member from `env` themselves (the hub in
-`createStepRealtimeFor(env)` / `provisionFor`, the queue behind `ctx.enqueue` in `jobsOf(env)`);
-cron tasks and inbound email get no platform. An agent's `ctx.env.JOBS_QUEUE` (the example agents)
+`createStepRealtimeFor(env)` / `provisionFor`, the queue behind `ctx.enqueue` in `jobsOf(env)`,
+the store behind `ctx.storage()` in `storageOf(ctx)` outside a request or event);
+cron tasks and inbound email get no platform, so the nightly `prunePendingUploads` still looks
+its buckets up on `env` by binding name. A plugin upload target's `confirm` is still handed the
+raw `R2Bucket` (`PluginConfirmedUpload.bucket`, the plugin API's type). An agent's `ctx.env.JOBS_QUEUE` (the example agents)
 is still the binding.
 
 ## 6. Email and storage
@@ -891,7 +903,8 @@ is still the binding.
 - **Email**: Resend over `fetch`, `sendEmail(...)`, neutral templates. With no key, messages are
   logged (`[email:dev]`, without the link when `APP_ENV=production`), never errors. The magic link is sent inline; other email is `email.send`
   jobs.
-- **Storage (D23)**: the `StorageService` seam over the `FILES` R2 binding. Keys are
+- **Storage (D23)**: the `StorageService` seam, `platform.storage` (the `FILES` R2 binding on
+  Cloudflare; §5 "The platform seam"). Keys are
   `tenants/<tenantId>/<scope>/<uuid>-<name>`. The `files` table is the immutable index and the only
   thing the browser can name. Writes go object first, then row, and a failed insert deletes the
   object. Downloads still stream through the Worker, which is what applies the tenant and
@@ -904,8 +917,9 @@ is still the binding.
      503. The key must be under the tenant's prefix (a plugin's under its own, naming the upload;
      500 `upload_key_invalid`), and nothing may be stored there yet (409 `upload_key_exists`). It
      records a `pending_uploads` row and answers a `PUT` URL valid for 10 minutes: a
-     presigned R2 URL (SigV4 over the S3 API, `services/uploads/sigv4.ts`) when the key pair is
-     set, else the Worker's own `/api/upload-content/:id?token=`.
+     presigned R2 URL (the store's `presignPut`: SigV4 over the S3 API,
+     `platform/cloudflare/sigv4.ts`) when the key pair and the bucket's S3 name are set, else the
+     Worker's own `/api/upload-content/:id?token=`.
   2. The `PUT` must carry the declared `Content-Type` and `Content-Length` and `If-None-Match: *`.
      R2 holds them because the URL signs them; the Worker URL holds the same rules itself (token
      hash, type, length, expiry, and write-once as ONE conditional put, so two concurrent `PUT`s
@@ -3116,7 +3130,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 - **Background feature checks (D34)**: `JobCtx`, `CronCtx`, `PublicCtx` and `EmailCtx` carry
   `storage()` (R2 under `tenants/<id>/<plugin id>/…`, purged with the tenant) and `features(tenantId)` — the same resolution as `auth.features`, with no user, so a cron that fans
   out across tenants can skip the ones whose flag is off. `AgentCtx` and `ToolCtx` carry the same
-  `storage()` (one `filesStorage(env)` behind every context's), keyed under the run's tenant.
+  `storage()` (one `filesStorage(store)` behind every context's: the request's or event's
+  `platform.storage`, else `storageOf(ctx)` over the context's bindings), keyed under the run's
+  tenant.
 - **Starting agent runs from the background**: the same four contexts carry
   `startAgentRun({ agentKey, tenantId, input, idempotencyKey?, concurrencyKey?, triggeredBy? })`
   → `{ runId, status, deduplicated }` — `POST /api/agents/runs` without a request, through the

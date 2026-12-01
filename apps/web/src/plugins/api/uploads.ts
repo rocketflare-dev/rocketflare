@@ -21,6 +21,7 @@
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { z } from 'zod'
 import type { RequestCtx } from './http'
+import type { PluginBindings } from './types'
 
 export interface PluginUploadPrepareInput<F = unknown> {
   /** The upload's id — unique, so a key built from it never collides. */
@@ -67,7 +68,7 @@ export interface PluginUploadTarget<F = unknown> {
    */
   bucket?: {
     binding: string
-    name: (env: Cloudflare.Env) => string | undefined
+    name: (env: PluginBindings) => string | undefined
   }
   /**
    * What the caller must be allowed to do to upload here, checked by the host before `prepare` —

@@ -29,6 +29,7 @@ import {
   UPLOAD_CONFIRM_GRACE_SECONDS,
 } from '@/api/services/uploads/service'
 import { pendingUploads, users } from '@/db/schema'
+import { presignUrl } from '@/platform/cloudflare/sigv4'
 import type { PluginUploadTarget } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import {
@@ -48,7 +49,7 @@ import {
   putUpload,
   ticketOf,
 } from '../helpers/uploads'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, MemoryR2Bucket, stubs, type TestEnv } from '../mocks/bindings'
 
 const confirmed: { key: string; state: Record<string, unknown>; size: number }[] = []
 const receipts: PluginUploadTarget<{ note: string }> = {
@@ -109,6 +110,27 @@ const occupied: PluginUploadTarget = {
     return { body: {} }
   },
 }
+/**
+ * A bucket of the plugin's own: confirm is handed the raw binding as `bucket` (the plugin API's
+ * type), and must see the object in it.
+ */
+const mediaConfirms: { bucketHas: boolean; bodyHas: boolean }[] = []
+const media: PluginUploadTarget = {
+  id: 'uptest.media',
+  permission: { action: 'create', subject: 'File' },
+  maxBytes: 64,
+  bucket: {
+    binding: 'UPTEST_MEDIA',
+    name: env => (env as unknown as Record<string, string | undefined>).UPTEST_MEDIA_NAME,
+  },
+  async confirm(_ctx, upload) {
+    mediaConfirms.push({
+      bucketHas: (await upload.bucket.head(upload.key)) !== null,
+      bodyHas: (await upload.bucket.get(upload.key)) !== null,
+    })
+    return { body: { ok: true } }
+  },
+}
 /** No `prepare`: the declared permission is the only gate — one a member does not hold. */
 const adminsOnly: PluginUploadTarget = {
   id: 'uptest.admins',
@@ -121,7 +143,7 @@ const adminsOnly: PluginUploadTarget = {
 withServerPlugins([
   {
     shared: { id: 'uptest' },
-    uploadTargets: [receipts, plain, big, keyed, occupied, adminsOnly],
+    uploadTargets: [receipts, plain, big, keyed, occupied, adminsOnly, media],
   },
 ] as unknown as AnyServerPlugin[])
 
@@ -192,6 +214,84 @@ describe('POST /api/uploads', () => {
     expect(url.search).not.toContain('secret')
     expect(t.headers).toEqual({ 'Content-Type': 'text/plain', 'If-None-Match': '*' })
     expect((await pendingRow(t.uploadId))?.tokenHash).toBeNull()
+  })
+
+  it('signs exactly the request it always has: method, path, headers, expiry, key — byte for byte', async () => {
+    const { cookie } = await actor()
+    const env = createTestEnv({
+      R2_ACCOUNT_ID: 'acct123',
+      R2_ACCESS_KEY_ID: 'AKIDEXAMPLE',
+      R2_SECRET_ACCESS_KEY: 'secret',
+      FILES_BUCKET_NAME: 'rf-files',
+    })
+    const before = Date.now()
+    const t = await ticket(env, cookie, text('hello world!', 'Q3 report.txt'))
+    const row = await pendingRow(t.uploadId)
+    const amzDate = new URL(t.url).searchParams.get('X-Amz-Date') ?? ''
+    const signedAt = new Date(
+      amzDate.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, '$1-$2-$3T$4:$5:$6Z')
+    )
+    // The whole URL, recomputed from the inputs the upload has always signed: any drift in the
+    // method, origin, path, region, key pair, expiry or signed headers changes the signature.
+    expect(t.url).toBe(
+      await presignUrl({
+        method: 'PUT',
+        origin: 'https://acct123.r2.cloudflarestorage.com',
+        path: `/rf-files/${row?.key}`,
+        region: 'auto',
+        accessKeyId: 'AKIDEXAMPLE',
+        secretAccessKey: 'secret',
+        expiresIn: 600,
+        headers: { 'Content-Type': 'text/plain', 'If-None-Match': '*', 'Content-Length': '12' },
+        date: signedAt,
+      })
+    )
+    expect(row?.key).toBe(`tenants/${row?.tenantId}/uploads/${t.uploadId}-Q3_report.txt`)
+    expect(row?.bucket).toBe('FILES')
+    expect(t.method).toBe('PUT')
+    expect(t.headers).toEqual({ 'Content-Type': 'text/plain', 'If-None-Match': '*' })
+    // One expiry: the URL's, the answer's and the row's, ten minutes from the request.
+    expect(row?.expiresAt.getTime()).toBe(new Date(t.expiresAt).getTime())
+    const ttl = new Date(t.expiresAt).getTime() - before
+    expect(ttl).toBeGreaterThanOrEqual(600_000)
+    expect(ttl).toBeLessThan(605_000)
+  })
+
+  it('a plugin target with a bucket of its own signs that bucket and writes and confirms in it', async () => {
+    const { cookie } = await actor()
+    const media = new MemoryR2Bucket()
+    const keys = {
+      R2_ACCOUNT_ID: 'acct123',
+      R2_ACCESS_KEY_ID: 'AKIDEXAMPLE',
+      R2_SECRET_ACCESS_KEY: 'secret',
+      FILES_BUCKET_NAME: 'rf-files',
+    }
+    const bound = { UPTEST_MEDIA: media as unknown as R2Bucket, UPTEST_MEDIA_NAME: 'uptest-media' }
+    const signed = await ticketOf(
+      await createUploadRequest(
+        createTestEnv({ ...keys, ...bound }),
+        cookie,
+        'uptest.media',
+        text('x', 'a.txt')
+      )
+    )
+    const signedRow = await pendingRow(signed.uploadId)
+    expect(signedRow?.bucket).toBe('UPTEST_MEDIA')
+    expect(new URL(signed.url).pathname).toBe(`/uptest-media/${signedRow?.key}`)
+
+    // No S3 name for the bucket: the Worker takes the upload, into that binding, and confirm hands
+    // the plugin the raw binding the object is in.
+    const env = createTestEnv({ ...keys, UPTEST_MEDIA: bound.UPTEST_MEDIA })
+    const local = await ticketOf(
+      await createUploadRequest(env, cookie, 'uptest.media', text('x', 'a.txt'))
+    )
+    expect(new URL(local.url).pathname).toBe(`/api/upload-content/${local.uploadId}`)
+    expect((await putUpload(env, local, 'x')).status).toBe(200)
+    const key = (await pendingRow(local.uploadId))?.key ?? ''
+    expect(media.objects.has(key)).toBe(true)
+    expect(stubs(env).files.objects.has(key)).toBe(false)
+    expect((await confirmUploadRequest(env, cookie, local.uploadId)).status).toBe(201)
+    expect(mediaConfirms.at(-1)).toEqual({ bucketHas: true, bodyHas: true })
   })
 
   it('a deployed Worker without the R2 keys takes the upload itself, the same three steps', async () => {

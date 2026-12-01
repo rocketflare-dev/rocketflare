@@ -27,7 +27,7 @@ import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from '
 import { type Emit, eventEmitter } from './emit'
 import { jobsOf } from './jobs-queue'
 import { createStepRealtimeFor } from './realtime-step'
-import { filesStorage } from './storage'
+import { filesStorage, storageOf } from './storage'
 import type { PluginContext } from './types'
 
 export type { JobEnvelope, JobInput, JobOf, JobType } from '@rocketflare/shared/jobs'
@@ -124,7 +124,7 @@ export function backgroundMethods(ctx: PluginContext): BackgroundMethods {
     durableObject: (namespace, tenantId, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),
     features: tenantId => tenantFeatures(db, config, tenantId),
-    storage: () => filesStorage(env),
+    storage: () => filesStorage(storageOf(ctx)),
     startAgentRun: agentRunStarter(ctx),
     emit: eventEmitter(ctx),
   }

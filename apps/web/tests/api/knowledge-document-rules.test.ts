@@ -36,7 +36,7 @@ import {
 } from '@/api/services/ai/documents'
 import { ingestText } from '@/api/services/ai/ingest'
 import type { Realtime } from '@/api/services/realtime'
-import { createR2Storage } from '@/api/services/storage'
+import type { StorageService } from '@/api/services/storage'
 import type { AuthContext } from '@/api/types'
 import { loadConfig } from '@/config'
 import {
@@ -53,12 +53,12 @@ import type { MembershipRole } from '@/db/schema/tenant-users'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs, testHub } from '../mocks/bindings'
+import { createTestEnv, stubs, testHub, testStorage } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
 const cfg = loadConfig(env)
-const storage = createR2Storage(env.FILES as NonNullable<typeof env.FILES>)
+const storage = testStorage(env) as StorageService
 const ABSENT = '00000000-0000-4000-8000-000000000000'
 const noDefer = () => {}
 const NO_WINDOW = documentContentQuerySchema.parse({})

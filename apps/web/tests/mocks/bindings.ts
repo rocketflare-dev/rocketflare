@@ -15,7 +15,8 @@ import { loadConfig } from '@/config'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
-import type { Locks, Platform, RateLimiter, RealtimeHub } from '@/platform/types'
+import { cloudflareStorage } from '@/platform/cloudflare/storage'
+import type { Locks, Platform, RateLimiter, RealtimeHub, StorageService } from '@/platform/types'
 
 // ---- KV -----------------------------------------------------------------------------------
 
@@ -135,7 +136,7 @@ function onlyIfAbsent(cond: R2Conditional | Headers): boolean {
   return keys.length === 1 && cond.etagDoesNotMatch === '*'
 }
 
-/** Enough of R2Bucket for `services/storage.ts`: put/get/head/delete/list. */
+/** Enough of R2Bucket for `platform/cloudflare/storage.ts`: put/get/head/delete/list. */
 export class MemoryR2Bucket {
   readonly objects = new Map<string, R2Entry>()
 
@@ -627,6 +628,14 @@ export function testHub(env: TestEnv): RealtimeHub | null {
  */
 export function testPlatform(env: TestEnv): Platform {
   return cloudflarePlatform(env, loadConfig(env))
+}
+
+/**
+ * The file store the app builds over this env's `FILES` (`null` without it): what a test hands a
+ * service that takes `platform.storage`, reading the objects back from `stubs(env).files`.
+ */
+export function testStorage(env: TestEnv): StorageService | null {
+  return cloudflareStorage(env, loadConfig(env))
 }
 
 /**

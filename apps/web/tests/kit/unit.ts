@@ -30,7 +30,6 @@ import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { AgentToolContext } from '@/api/services/agents/tools'
 import { requesterUrlsFromTexts } from '@/api/services/agents/tools/requester-urls'
-import { createR2Storage } from '@/api/services/storage'
 import {
   BadRequestError,
   ConflictError,
@@ -75,6 +74,8 @@ export { type RecordedJob, RecordingJobsQueue } from '../mocks/jobs-queue'
 export { MemoryLocks, MemoryRateLimiter } from '../mocks/limits'
 /** A neutral `RealtimeHub` that records; for code written against the platform, not a binding. */
 export { type RecordedSend, RecordingRealtimeHub } from '../mocks/realtime-hub'
+/** A neutral `StorageService` in memory; for code handed `platform.storage` / `bucket()`. */
+export { MemoryStorage } from '../mocks/storage'
 
 /** Everything every builder needs: a real handle, and optionally the env and config around it. */
 interface BaseOptions {
@@ -209,8 +210,8 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   const defer = (fn: () => Promise<unknown>) => {
     deferred.push(fn)
   }
-  // The hub the app would build from these bindings (`host.platform`): a test reading
-  // `stubs(env).hub` sees the nudges a handler sent.
+  // The platform the app would build from these bindings (`host.platform`): a test reading
+  // `stubs(env).hub` sees the nudges a handler sent, `stubs(env).files` what it stored.
   const platform = cloudflarePlatform(env, config)
   const realtime = { defer, hub: platform.realtime }
 
@@ -307,13 +308,13 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     },
     nudge: (entity, id) => nudgeEntity(realtime, options.tenantId, entity, id),
     storage: () => {
-      if (!env.FILES) {
+      if (!platform.storage) {
         throw new ServiceUnavailableError(
           'File storage is not configured',
           'storage_not_configured'
         )
       }
-      return createR2Storage(env.FILES)
+      return platform.storage
     },
     durableObject: (namespace, key) => durableObject(namespace, options.tenantId, key),
     // The REAL emitter over the real handle: a test of a route that emits proves the row and the
