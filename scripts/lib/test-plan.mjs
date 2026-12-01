@@ -10,7 +10,7 @@
  *   the `driver` project again under `neon` through the proxy — the conformance pass that proves
  *   the driver seam (apps/web/src/db/CLAUDE.md).
  * - **remote**: `TEST_DATABASE_BRANCH` is set — a coding sandbox's throwaway Neon gate branch
- *   (Launch's ship gate), 443 only, no Docker. The whole web suite under `neon` straight to the
+ *   (`docs/CONCEPTS.md` §4), 443 only, no Docker. The whole web suite under `neon` straight to the
  *   branch; there is no TCP for `postgres`, so the conformance pass is skipped and says so.
  *   tests/helpers/db-safety.ts still refuses unless the branch name and the endpoint id match.
  *

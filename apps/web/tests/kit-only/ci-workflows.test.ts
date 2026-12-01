@@ -3,10 +3,8 @@
  *
  * Promises that live only in YAML, where nothing else would notice them regress:
  *   - `ci.yml`'s gate job runs `pnpm gate` and adds nothing of its own but the secrets scan — so
- *     what passes in CI is what passes on a laptop and in Launch's ship gate (docs/CONCEPTS.md §4).
- *     No `test-neon`, no `services:` database beside the compose file, no `--skip`. The one
- *     narrowing is `pnpm gate build` on a tree Launch already gated, opt-in through
- *     LAUNCH_GATE_APP_ID (the lookup's rules: `gate-verified.test.ts`);
+ *     what passes in CI is what passes on a laptop (docs/CONCEPTS.md §4). No `test-neon`, no
+ *     `services:` database beside the compose file, no `--skip`, no narrowing;
  *   - nothing is deployed, or gated, when there is nothing to deploy (`guard`);
  *   - a commit is gated ONCE: `deploy.yml` skips `ci` when the commit already has a green CI run,
  *     or is a version-only bump over a parent that has one, and `staging` deploys only after a
@@ -18,8 +16,8 @@
  * and a scratch git repository, because its failure mode is the security property: any doubt must
  * mean "gate here". `--version-only` itself is `tests/kit-only/release-version-only.test.ts`.
  * The kit's OWN workflow (kit.yml) is pinned by `tests/kit-only/kit-workflow.test.ts`: a copy has
- * none. Kit-only: a copy owns its workflows (Launch's contract for them is `scripts/kit-check.mjs`),
- * and these pin the kit's shape and test its vendored scripts.
+ * none. Kit-only: a copy owns its workflows, and these pin the kit's shape and test its vendored
+ * scripts.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -89,56 +87,24 @@ describe('ci.yml', () => {
     expect(key(job(CI, 'gate'), 'needs')).toBeUndefined()
   })
 
-  it('adds nothing of substance to the gate but the secrets scan (and the scope it decides)', () => {
+  it('adds nothing of substance to the gate but the secrets scan', () => {
     const substantive = commands(job(CI, 'gate')).filter(
       c =>
         c !== 'pnpm gate' &&
-        c !== 'pnpm gate build' &&
         c !== 'pnpm install --frozen-lockfile' &&
         !c.startsWith('nohup docker compose -f apps/web/docker-compose.test.yml') &&
         !c.startsWith('> "$RUNNER_TEMP/pull.log"') &&
-        !/gitleaks/.test(c) &&
-        // the attestation lookup
-        c !== 'node scripts/gate-verified.mjs'
+        !/gitleaks/.test(c)
     )
     expect(substantive).toEqual([])
   })
 
-  it('runs the full gate unless the lookup step proved this tree was gated by Launch', () => {
-    const text = job(CI, 'gate').join('\n')
-    // The full gate is the fallback: any output but `true` (empty, `false`, a skipped step) runs it.
-    expect(text).toMatch(/- if: steps\.verified\.outputs\.verified != 'true'\n\s+run: pnpm gate\n/)
-    expect(text).toMatch(
-      /if: steps\.verified\.outputs\.verified == 'true'\n\s+run: pnpm gate build\n/
-    )
-    // gitleaks is never conditional.
-    const gitleaks = text.indexOf('- name: gitleaks')
-    expect(text.slice(gitleaks, text.indexOf('run:', gitleaks))).not.toMatch(/if:/)
-    // Same job, same checkout: the old cross-job `scope` re-read of the tree has nothing to guard.
-    expect(text).not.toContain('needs.verified')
-    expect(text).not.toContain('steps.scope')
-  })
-
-  it('looks up a Launch attestation FIRST, in Gate, only when LAUNCH_GATE_APP_ID is set', () => {
+  it('runs every step unconditionally, with read-only permissions, in one job', () => {
     const gate = job(CI, 'gate')
     const text = gate.join('\n')
-    // Gate holds the lookup's read scopes — and deploy.yml's `ci` job grants exactly these.
-    expect(text).toMatch(
-      /permissions:\n\s+contents: read\n\s+checks: read\n\s+pull-requests: read\n/
-    )
+    expect(text).not.toMatch(/^\s+(?:- )?if:/m)
+    expect(text).toMatch(/permissions:\n\s+contents: read\n\s+steps:/)
     expect(text).not.toMatch(/: write/)
-    // The first step after the checkout, before any install.
-    const steps = gate.filter(l => /^ {6}- /.test(l)).map(l => l.trim())
-    expect(steps[0]).toMatch(/checkout@/)
-    expect(steps[1]).toBe('- name: Verified by Launch?')
-    const at = text.indexOf('- name: Verified by Launch?')
-    const step = text.slice(at, text.indexOf('\n      - ', at + 1))
-    expect(step).toContain('id: verified')
-    expect(step).toContain("if: vars.LAUNCH_GATE_APP_ID != ''")
-    expect(step).toContain('run: node scripts/gate-verified.mjs')
-    expect(step).toContain(`LAUNCH_GATE_APP_ID: ${expr('vars.LAUNCH_GATE_APP_ID')}`)
-    expect(step).toContain(`GITHUB_TOKEN: ${expr('github.token')}`)
-    expect(step).toContain(`PR_HEAD_SHA: ${expr('github.event.pull_request.head.sha')}`)
     // One job: no second runner to queue for before the gate can start.
     const jobs = CI.slice(CI.indexOf('\njobs:\n'))
       .split('\n')
@@ -190,10 +156,8 @@ describe('deploy.yml', () => {
     expect(key(ci, 'needs')).toBe('[guard, gated]')
     expect(key(ci, 'uses')).toBe('./.github/workflows/ci.yml')
     expect(ci.join('\n')).not.toMatch(/with:/)
-    // ci.yml's `Gate` job asks for these; a called workflow cannot exceed its caller's grant.
-    expect(ci.join('\n')).toMatch(
-      /permissions:\n\s+contents: read\n\s+checks: read\n\s+pull-requests: read\n/
-    )
+    // ci.yml's `Gate` job asks for this; a called workflow cannot exceed its caller's grant.
+    expect(ci.join('\n')).toMatch(/permissions:\n\s+contents: read\n\s+uses:/)
     expect(key(ci, 'if')).toBe(
       "!cancelled() && needs.guard.outputs.deployable == 'true' && " +
         `needs.gated.outputs.gated != 'true' && ( ${TRIGGER} )`

@@ -83,7 +83,7 @@ describe.skipIf(EPHEMERAL)(`db-roles as a non-superuser owner (Neon)${SKIPPED}`,
 })
 
 /**
- * A LEAST-privilege migration owner: CREATEROLE but no CREATEDB (Launch's `migrator`). On
+ * A LEAST-privilege migration owner: CREATEROLE but no CREATEDB (a managed platform's `migrator`). On
  * Postgres 16+ only a role that has CREATEDB may change CREATEDB at all — even to NOCREATEDB — so
  * an unconditional `ALTER ROLE … NOCREATEDB NOCREATEROLE` failed the role phase for this owner
  * ("permission denied to alter role"), on the first real app deploy.

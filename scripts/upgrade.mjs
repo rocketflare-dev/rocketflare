@@ -81,13 +81,7 @@ import {
 import { formatJson } from './lib/json-format.mjs'
 import { MANIFEST_FILE, pluginSurfaces, readManifest } from './lib/manifest.mjs'
 import { isVendored, unsupportedForKit } from './lib/plugin-lib.mjs'
-import {
-  applyReplacements,
-  deriveNames,
-  isExcluded,
-  KIT_MANIFEST_FILE,
-  renameKitManifest,
-} from './lib/rename-lib.mjs'
+import { applyReplacements, deriveNames, isExcluded } from './lib/rename-lib.mjs'
 import { containedPath, repoPathProblem, writePathProblem } from './lib/repo-paths.mjs'
 import {
   absentSurfaces,
@@ -111,6 +105,7 @@ import {
   notePath,
   noteReportLines,
   parseNote,
+  retiredManual,
   splitDiff,
   stopBefore,
   stripIndexLines,
@@ -653,7 +648,23 @@ function main(argv) {
   // reported as available, recorded absent at the stamp — because an example is for a fresh copy.
   const arriving = arrivingExamples(manifest, target)
   const classifyAbsent = [...absent, ...arriving.map(s => s.id)]
-  const classifyManifest = { ...manifest, surfaces: [...manifest.surfaces, ...arriving] }
+  // And a `manual` entry the kit dropped in the range (`retiredManual`): the copy's own list still
+  // names it, but the kit no longer treats the path as yours to decide — when it deleted the file
+  // too, that is a deletion like any other.
+  const fromManifest = kit.tryShow(from, MANIFEST)
+  let retired = []
+  if (fromManifest.ok) {
+    try {
+      retired = retiredManual(JSON.parse(fromManifest.out), target)
+    } catch {
+      retired = []
+    }
+  }
+  const classifyManifest = {
+    ...manifest,
+    surfaces: [...manifest.surfaces, ...arriving],
+    manual: (manifest.manual ?? []).filter(g => !retired.includes(g)),
+  }
   // The app's unit lists, which the core this run ports imports: created empty where missing.
   const appLists = missingAppLists(p => localSet.has(p) || existsSync(path.join(REPO_ROOT, p)))
   const changes = collectChanges(kit, from, to)
@@ -801,7 +812,7 @@ function main(argv) {
         patches.push(translated)
       } else if (f.class === 'added' || f.class === 'added-collides') {
         const body = kit.show(to, f.path)
-        const text = f.translate ? applyNames(body, names, f.path) : body
+        const text = f.translate ? applyNames(body, names) : body
         write(path.join('added', f.path), text)
         if (f.class === 'added') addedFiles.push(f.path)
       } else if (
@@ -1219,7 +1230,7 @@ function vendoredDrift({ kit, from, to, fromVersion, names, files, tracked, vend
   const kitText = (ref, rel, translate) => {
     const r = kit.tryShow(ref, rel)
     if (!r.ok) return null
-    return translate ? applyNames(r.out, names, rel) : r.out
+    return translate ? applyNames(r.out, names) : r.out
   }
   const everTracked = rel => git(['log', '--format=%H', '-1', '--', rel]).trim() !== ''
   for (const p of vendoredPlugins) {
@@ -1326,7 +1337,7 @@ function mergeKitChange(
   // them (`siteRepairs`), so the starting point never carries a link the apply just repaired.
   const ours = readFileSync(path.join(REPO_ROOT, f.path), 'utf8')
   const kitSide = text => {
-    let t = translate ? applyNames(text, names, f.path) : text
+    let t = translate ? applyNames(text, names) : text
     // The kit's maintainer wiring, gone from both kit sides, so the merge never brings it in: a
     // hook or script naming a kit-only file — the rename removed the same from this copy.
     t = withoutKitOnly(f.path, t, kitOnly)
@@ -1368,13 +1379,8 @@ function mergeKitChange(
   return { text: r.stdout, conflicts: r.status }
 }
 
-/**
- * The token map applied to a whole file — only for files whose body is translated. `launch.kit.json`
- * goes through `renameKitManifest`, as the rename sends it: its `kit` block names the kit, not the
- * app, so it is left byte for byte.
- */
-function applyNames(text, names, relPath) {
-  if (relPath === KIT_MANIFEST_FILE) return renameKitManifest(text, names).text
+/** The token map applied to a whole file — only for files whose body is translated. */
+function applyNames(text, names) {
   return applyReplacements(text, names).text
 }
 
@@ -1414,7 +1420,7 @@ function addOwnLookTokens({ kit, to, names, files, workRoot, workDir, write }) {
   }
   const kitAt = rel => {
     const r = kit.tryShow(to, rel)
-    return r.ok ? applyNames(r.out, names, rel) : null
+    return r.ok ? applyNames(r.out, names) : null
   }
   const files0 = { tokensCss: current(TOKENS), indexCss: current(INDEX) }
   const r = keepOwnLookTokens(files0, { tokensCss: kitAt(TOKENS), indexCss: kitAt(INDEX) })

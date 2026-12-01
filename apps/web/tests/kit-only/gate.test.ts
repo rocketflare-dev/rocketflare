@@ -1,5 +1,5 @@
 /**
- * `pnpm gate` and `pnpm test` (docs/CONCEPTS.md §4): the step list is the contract Launch reads,
+ * `pnpm gate` and `pnpm test` (docs/CONCEPTS.md §4): the step list is the contract a runner reads,
  * and the test plan is what makes the driver seam hold in every copy — the `driver` project runs
  * under BOTH drivers on a local target, and the remote target is decided by an explicit variable,
  * never by the shape of a URL.

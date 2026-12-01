@@ -4,7 +4,7 @@
  * chomping indicators), quoted and plain scalars, flow sequences and simple flow mappings, and
  * comments. Anchors, tags and multi-document streams are not supported (workflows do not use
  * them). Scalars stay strings — `on`, `true` and `5` included — which is what a structural check
- * wants. Dependency-free so `kit-check.mjs` runs before `pnpm install`. Throws `YamlError`.
+ * wants. Dependency-free, so a script can read YAML before `pnpm install`. Throws `YamlError`.
  */
 
 export class YamlError extends Error {}

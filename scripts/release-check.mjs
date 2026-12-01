@@ -388,7 +388,7 @@ export function deployable(root = SCRIPT_ROOT) {
 }
 
 /**
- * Is HEAD a version-only bump over `parent` — the shape of Launch's `release: X.Y.Z` commit?
+ * Is HEAD a version-only bump over `parent` — the shape of a `release: X.Y.Z` commit?
  * Pure: every fact is read by `versionOnly` below, so each refusal is testable without git.
  *
  *   parents     HEAD's parent shas (`git rev-list --parents -n 1 HEAD`, minus HEAD itself)
@@ -401,7 +401,7 @@ export function deployable(root = SCRIPT_ROOT) {
  * `package.json`, and within it only the top-level `"version"` value — byte for byte, so a
  * reformat, a reordered key or a nested `version` fails too. A diff that changes NOTHING fails:
  * an empty commit is not a version bump, and the rule this serves (deploy.yml `gated`) only has
- * to recognise the one shape Launch writes. Returns the problems, empty when it passes.
+ * to recognise that one shape. Returns the problems, empty when it passes.
  */
 export function versionOnlyProblems({ parents, parentSha, changed, before, after }) {
   if (parents.length !== 1) {
@@ -549,8 +549,8 @@ export function successfulCiRuns(repo, sha, { exec = execFileSync } = {}) {
  *   (a) `sha` itself has a successful CI run, or
  *   (b) `sha` is a version-only bump over its one parent (`versionOnly`), and THAT parent has one.
  *
- * (b) is Launch's release: it commits `release: X.Y.Z` (the root version, nothing else) over a
- * commit its ship gate and CI already passed, then tags it — and the bump's own CI is still
+ * (b) is a release commit: `release: X.Y.Z` (the root version, nothing else) over a commit CI
+ * already passed, then a tag on it — and the bump's own CI is still
  * running, or skipped, when the tag's deploy asks. A version bump changes no code the gate tests,
  * so the parent's verdict is the bump's. A run in progress never counts, for either commit; any
  * doubt answers `gated: false`, so the fallback is always the gate. `runs(sha)` → a count or null,

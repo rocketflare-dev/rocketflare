@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * `pnpm gate` — lint, typecheck, test, build: an app's checks, defined once. The pre-commit gate,
- * a copy's one CI job, and Launch's ship gate all run this. Steps and flags: `lib/gate-lib.mjs`.
+ * a copy's one CI job and a sandboxed agent's gate all run this. Steps and flags:
+ * `lib/gate-lib.mjs`.
  *
  * `--changed` runs each step over what the branch changed (`lib/gate-changed.mjs` decides) — the
  * fast loop for local commits. A push still gets the full gate; CI never runs `--changed`.

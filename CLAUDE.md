@@ -81,7 +81,7 @@ pnpm dev:db:up && pnpm db:migrate  # Postgres on the first free port from :5432 
 pnpm seed [--demo] && pnpm dev  # tenant/users/key (+ populated workspace); wrangler :3001 + vite :3000 (strict ports)
 pnpm dev:stop · pnpm dev:status · pnpm dev:db:status  # kill this repo's dev tree / port holders / every dev database
 pnpm cli login --server http://localhost:3001  # browser → ~/.rocketflare/config.json, then whoami
-pnpm gate [step…] · pnpm gate --list [--json]  # THE gate: lint → typecheck → test → build (CI's one job, Launch's ship gate)
+pnpm gate [step…] · pnpm gate --list [--json]  # THE gate: lint → typecheck → test → build (CI's one job)
 pnpm gate --changed[=<ref>]  # local commits: each step over what the branch changed; full gate before a push
 pnpm test  # every package; starts the test DB + Neon proxy; suite under postgres, then driver under neon
 pnpm test api|ui|config|driver [file…]  # the inner loop: one suite (shared + isolated projects), DB expected up
@@ -129,13 +129,10 @@ packages/shared/   @rocketflare/shared — src/*.ts zod contracts, errors, pagin
                    app.ts + <domain>/ (each domain's contracts), units.ts (both lists) (CLAUDE.md)
 scripts/           bootstrap.sh → bootstrap.mjs (10 steps), rename.mjs, upgrade.mjs (port a kit
                    release into a copy), release-check.mjs (deploy gates),
-                   kit-update-check.mjs (SessionStart: tells a copy about a newer kit release),
-                   kit-check.mjs (the Launch kit conformance check, shared with the meta-kit), lib/;
+                   kit-update-check.mjs (SessionStart: tells a copy about a newer kit release), lib/;
                    kit repo only (`kitOnly`, deleted by the rename): install.sh, release.mjs,
                    changelog-nudge.mjs + release-site-nudge.mjs (maintainer PreToolUse hooks)
 .rocketflare.json  kit version + commit, the app's names, the replaceable-surface manifest
-launch.kit.json    the Launch kit contract (D36): how Launch scaffolds, gates, ships and upgrades a
-                   copy — kept by every copy; `node scripts/kit-check.mjs` checks it (CONCEPTS §13)
 docs/upgrades/     one porting note per kit release (+ unreleased/ fragments and unreleased.md, kit repo only) — CHANGELOG.md is the index
 .claude/skills/    the rf-* skills named at the top: SKILL.md + any reference/checklist files; rf-agent-docs
                    ships check.mjs, rf-security tools/ (runner, guard hook)
@@ -198,7 +195,7 @@ Generated files are refused: run the command named. UI work passes `pnpm design:
 ## Non-Negotiables
 
 - **Gate**: `pnpm gate` (lint → typecheck → test → build) passes before every commit — the same
-  command a copy's CI job and Launch's ship gate run
+  command a copy's CI job runs
 - **Driver seam**: app code is driver-agnostic; `apps/web/src/db/client.ts` is the only place
   `postgres` and `neon` differ, the guard in `driver-results.test.ts` bans the rest, and
   `tests/driver/` proves it under both drivers and is never skipped per driver

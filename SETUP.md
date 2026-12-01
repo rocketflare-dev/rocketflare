@@ -1028,8 +1028,8 @@ Verify: the host serves the app over HTTPS; the parity test still passes (`route
 > the draft in GitHub's UI), and production deploys that bundle with no build. `gh release create`
 > beside the draft deploys too, but from a fresh build of the tag — so Live no longer runs what
 > Staging validated — and leaves the draft behind. No draft (an older tag, or the attach warned in
-> the staging run): create the release as above; production builds. Launch's Promote already
-> publishes the draft. `docs/DEPLOYER.md` → Build once.
+> the staging run): create the release as above; production builds. `docs/DEPLOYER.md` → Build
+> once.
 
 Verify: production `/auth/session` reports `releaseVersion: "X.Y.Z"`; `pnpm cli status` against it
 prints the same version.

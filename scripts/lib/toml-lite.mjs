@@ -1,8 +1,8 @@
 /**
  * A small TOML reader for wrangler configs — enough of TOML 1.0 for what a wrangler toml uses:
  * tables, arrays of tables, dotted keys, basic/literal (and multi-line) strings, numbers, booleans,
- * dates (kept as strings), arrays and inline tables. Dependency-free so `kit-check.mjs` runs before
- * `pnpm install` (and so Launch can port it). Throws `TomlError` with a line number.
+ * dates (kept as strings), arrays and inline tables. Dependency-free, so a script can read a toml
+ * before `pnpm install`. Throws `TomlError` with a line number.
  */
 
 export class TomlError extends Error {}

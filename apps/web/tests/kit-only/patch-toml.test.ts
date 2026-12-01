@@ -1,8 +1,7 @@
 /**
  * `scripts/provision/patch-toml.ts` — string-level patching of the wrangler tomls (config project,
  * no database). Runs against a SNAPSHOT of the kit's shipped tomls (./fixtures/), never the files on
- * disk: this test travels into every copy, whose tomls Launch's write_config or `pnpm provision`
- * has already patched. It re-checks the parity test's own invariants on the patched pair. That the
+ * disk: this test travels into every copy, whose tomls `pnpm provision` has already patched. It re-checks the parity test's own invariants on the patched pair. That the
  * patcher still finds its targets in THIS kit's shipped tomls is kit-only
  * (`tests/kit-only/patch-toml-shipped.test.ts`).
  */

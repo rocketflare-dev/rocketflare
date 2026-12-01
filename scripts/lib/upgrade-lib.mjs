@@ -412,6 +412,19 @@ export function arrivingExamples(localManifest, targetManifest) {
   return (targetManifest?.surfaces ?? []).filter(s => s.kind === 'example' && !known.has(s.id))
 }
 
+/**
+ * The `manual` globs the kit itself stopped declaring between `from` and the target release: listed
+ * in the `from` kit's manifest, gone from the target's. `.rocketflare.json` is never ported, so a
+ * copy's own list still names them; a file the kit deleted along with its entry must classify as
+ * the deletion it is, not as a manual diff left for someone to notice. A glob the copy added
+ * itself is never in the `from` kit's list, so it is kept. Either manifest unreadable = none.
+ */
+export function retiredManual(fromManifest, targetManifest) {
+  if (!Array.isArray(fromManifest?.manual) || !Array.isArray(targetManifest?.manual)) return []
+  const kept = new Set(targetManifest.manual)
+  return fromManifest.manual.filter(g => !kept.has(g))
+}
+
 const TOML_PATHS = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
 const ENV_PATHS = ['apps/web/.dev.vars.example', 'apps/web/.env.test']
 
