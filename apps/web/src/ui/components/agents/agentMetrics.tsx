@@ -2,7 +2,7 @@
  * How the agents pages print a metric. One place, so the list's columns and an agent's cards
  * agree on what "1.2k tokens" and "$0.0031" mean.
  */
-import type { AgentStats } from '@rocketflare/shared/ai/agents'
+import type { AgentStats } from '@rocketflare/shared/kit/agents'
 import { formatDuration } from '@/ui/lib/format'
 
 const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })

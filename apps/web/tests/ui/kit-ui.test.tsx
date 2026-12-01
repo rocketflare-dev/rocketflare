@@ -4,6 +4,7 @@
  * (`SideNav`, the extension hook) over a fixture assembly from `testKitUi()`.
  */
 import { CubeIcon } from '@heroicons/react/24/outline'
+import { CORE_FEATURES } from '@rocketflare/shared/kit/features'
 import { render, screen, within } from '@testing-library/react'
 import { testKitUi } from '@testkit/integration'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -16,6 +17,7 @@ import {
   type KitUiUnit,
   NEUTRAL_BRAND,
   useBrand,
+  useContracts,
   useKitUi,
 } from '@/ui/lib/kit-ui'
 import { useUiExtensions } from '@/ui/lib/plugin-extensions'
@@ -48,6 +50,7 @@ const base = {
   nav: [{ items: [KIT_NAV.home] }],
   quickLinks: [],
   settings: { guard: 'admin' as const, tabs: [] },
+  contracts: testKitUi().contracts,
 }
 
 describe('createKitUi', () => {
@@ -83,6 +86,7 @@ describe('createKitUi', () => {
       nav: [{ items: [KIT_NAV.home] }, { label: 'Organisation', items: [KIT_NAV.settings] }],
       quickLinks: [],
       settings: { guard: 'admin', tabs: [] },
+      contracts: base.contracts,
     })
     expect(
       kitUi.nav.map(g => ('items' in g ? `${g.label ?? '—'}:${g.items.map(i => i.label)}` : ''))
@@ -104,10 +108,17 @@ describe('createKitUi', () => {
   it('falls back to the neutral brand', () => {
     expect(createKitUi({ ...base, units: [] }).brand).toBe(NEUTRAL_BRAND)
   })
+
+  it('carries the contracts it is handed, unchanged', () => {
+    expect(createKitUi({ ...base, units: [] }).contracts).toBe(base.contracts)
+  })
 })
 
 function AssemblyProbe() {
   return <output>{useKitUi().units.length}</output>
+}
+function ContractsProbe() {
+  return <output data-testid="agents">{useContracts().agents.AGENT_KEYS.length}</output>
 }
 function BrandProbe() {
   return <output data-testid="brand">{useBrand().name}</output>
@@ -121,6 +132,21 @@ describe('the provider', () => {
     expect(() => render(<AssemblyProbe />)).toThrow(KitUiMissingError)
     expect(() => render(<AssemblyProbe />)).toThrow(/KitUiProvider.*renderWithProviders/)
     quiet.mockRestore()
+  })
+
+  it('useContracts without one throws the same named error', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(() => render(<ContractsProbe />)).toThrow(KitUiMissingError)
+    quiet.mockRestore()
+  })
+
+  it('useContracts reads the mounted assembly’s contracts; testKitUi’s are the kit’s own', () => {
+    stubFetch()
+    const kitUi = testKitUi()
+    renderWithProviders(<ContractsProbe />, { kitUi })
+    expect(screen.getByTestId('agents')).toHaveTextContent('0')
+    expect(kitUi.contracts.units).toEqual([])
+    expect([...kitUi.contracts.features.FEATURE_KEYS].sort()).toEqual([...CORE_FEATURES].sort())
   })
 
   it('useBrand without one answers the neutral brand', () => {

@@ -6,7 +6,7 @@
  * Families are deliberately independent (`members` is NOT under `tenant`) so a tenant rename does
  * not refetch the member list; switching tenant clears the whole client instead (useAuth).
  */
-import type { DeclaredBy } from '@rocketflare/shared/plugins'
+import type { DeclaredBy } from '@rocketflare/shared/kit/units'
 import type { APP_DOMAIN_UIS } from '@/app-ui'
 import type { UI_PLUGINS } from '@/plugins/ui'
 import { uiUnits } from '@/units/ui'

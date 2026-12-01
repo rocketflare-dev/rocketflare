@@ -37,8 +37,9 @@ The rules every UI edit follows (cache-only server data, realtime roots, SSE via
   dev-login, logout), `loginUrl`, `safeReturnUrl`.
 - `kit-ui.tsx` — `createKitUi` (gates each unit's doors by its `{ domain }`, composes the nav),
   `KitUiProvider`, `useKitUi` (throws `KitUiMissingError` with no provider), `useBrand` (neutral
-  fallback). `kit-nav.ts` — `KIT_NAV` and the guard consts the kit's routes share with their nav
-  items; `nav-config.ts` — the nav model (`composeNav`, `filterNavConfig`, `activeNavTarget`);
+  fallback), `useContracts` (the app's agent, flag and realtime contracts, `UiContracts`; throws
+  the same error with no provider). `kit-nav.ts` — `KIT_NAV` and the guard consts the kit's
+  routes share with their nav items; `nav-config.ts` — the nav model (`composeNav`, `filterNavConfig`, `activeNavTarget`);
   `plugin-extensions.ts` — `uiExtensionsOf(units, key)` and `useUiExtensions(key)`;
   `settings-path.ts` — `settingsTabPath(id)`.
 - `feature-guards.ts` exports only `featureGuard`; core declares no flag consts here.

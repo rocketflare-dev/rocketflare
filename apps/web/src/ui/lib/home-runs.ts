@@ -3,8 +3,8 @@
  * days, the fortnight's headline against the one before, one run's meta line, and the day a bar
  * click narrows the list to.
  */
-import { type AgentRunStatus, agentRunStatusSchema } from '@rocketflare/shared/ai/agents'
 import type { HomeAgents, HomeRun } from '@rocketflare/shared/home'
+import { type AgentRunStatus, agentRunStatusSchema } from '@rocketflare/shared/kit/agents'
 import type { ChartDay } from '@/ui/components/shared'
 import { runDuration } from '@/ui/lib/format'
 

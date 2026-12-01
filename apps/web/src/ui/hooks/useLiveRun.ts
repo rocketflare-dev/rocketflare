@@ -1,7 +1,7 @@
 /**
  * A run page's live cadence: the run stream's cursor drives a re-read of the run row.
  */
-import type { AgentRunWithEvents } from '@rocketflare/shared/ai/agents'
+import type { AgentRunWithEvents } from '@rocketflare/shared/kit/agents'
 import { useEffect, useRef } from 'react'
 import { useAgentRun } from '@/ui/hooks/useAgents'
 import { streamEnabled, useRunStream } from '@/ui/hooks/useRunStream'

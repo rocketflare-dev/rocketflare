@@ -1,14 +1,16 @@
 /**
  * Realtime bridge: connects the singleton `websocketClient` once `useAuth()` is
  * authenticated AND has a tenant, reconnects when the tenant changes, disconnects on sign-out.
- * Every event becomes query invalidations through `invalidationsFor` (`@rocketflare/shared/realtime`) —
- * the client re-queries, it never applies a payload as state — and a `notification.created` shows
- * a toast. Components subscribe to query state, never to the socket.
+ * Every event becomes query invalidations through the app's `invalidationsFor` (`useContracts()`,
+ * which adds every unit's `access.changed` roots to the kit's) — the client re-queries, it never
+ * applies a payload as state — and a `notification.created` shows a toast. Components subscribe
+ * to query state, never to the socket.
  */
-import { invalidationsFor, type RealtimeEvent } from '@rocketflare/shared/realtime'
+import type { RealtimeEvent } from '@rocketflare/shared/kit/realtime'
 import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useEffect } from 'react'
 import { useAuth } from '@/ui/hooks/useAuth'
+import { useContracts } from '@/ui/lib/kit-ui'
 import { websocketClient } from '@/ui/lib/websocketClient'
 import { showToast } from './shared/Toast'
 
@@ -20,6 +22,7 @@ function notificationTitle(event: RealtimeEvent): string {
 export function WebSocketProvider({ children }: { children: ReactNode }) {
   const { status, tenant } = useAuth()
   const queryClient = useQueryClient()
+  const { invalidationsFor } = useContracts().realtime
   const tenantId = status === 'authenticated' ? (tenant?.id ?? null) : null
 
   useEffect(() => {
@@ -39,7 +42,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         }
         if (event.type === 'notification.created') showToast(notificationTitle(event), 'info')
       }),
-    [queryClient]
+    [queryClient, invalidationsFor]
   )
 
   return <>{children}</>
