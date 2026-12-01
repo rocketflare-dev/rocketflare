@@ -19,6 +19,7 @@ import type {
   AdminUserListQuery,
 } from '@rocketflare/shared/admin'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { NON_MEMBER_ROLES } from '@rocketflare/shared/tenants'
 import { and, asc, desc, eq, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm'
@@ -45,7 +46,7 @@ import { recordActivity } from './activity'
 import { nameFromEmail } from './auth'
 import { accessRequestDecidedEmail } from './email'
 import { revokeEveryInvitationIssuedBy } from './invitations'
-import { enqueueJob, type JobsQueue } from './jobs'
+import { enqueueJob, type ValidatedJobs } from './jobs'
 import { endSupportMemberships } from './members'
 import { notify } from './notifications'
 import {
@@ -106,13 +107,14 @@ export async function decideAccessRequest(
   db: Database,
   cfg: AppConfig,
   logger: AdminLogger,
-  jobs: JobsQueue | null,
+  jobs: ValidatedJobs | null,
   input: {
     id: string
     decision: DecideAccessRequest
     admin: User
     /** Every unit (`kit.units`): a new organisation's `onTenantCreated` hooks. */
     units: readonly CoreUnit[]
+    contracts: KitContracts
   }
 ): Promise<AccessRequest> {
   const request = await db.query.accessRequests.findFirst({
@@ -166,6 +168,7 @@ export async function decideAccessRequest(
         role: 'owner',
         config: cfg,
         units: input.units,
+        contracts: input.contracts,
       })
       tenantId = tenant.id
       tenantName = tenant.name

@@ -7,6 +7,7 @@
  * `knowledge-facts-visibility.test.ts`. Every action nudges `entity.changed { entity: 'knowledge' }` (and `knowledge-review-count` to the reviewers)
  * after it commits; a refused one sends nothing.
  */
+
 import type {
   EntityActionResponse,
   EntityCard,
@@ -19,6 +20,7 @@ import {
   factReviewResponseSchema,
   knowledgeReviewListSchema,
 } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { setTenantOverride } from '@/api/services/features'
@@ -85,9 +87,9 @@ beforeAll(async () => {
   bystander = await person(tenantId, 'member')
   admin = await person(tenantId, 'admin')
   outsiderTenantMember = await person(otherTenantId, 'member')
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, admin.userId)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, admin.userId)
   // The other tenant has the flag too, so its 404s are about tenancy, not the gate.
-  await setTenantOverride(db, 'knowledge-facts', otherTenantId, true, admin.userId)
+  await setTenantOverride(db, contracts, 'knowledge-facts', otherTenantId, true, admin.userId)
   docId = (
     await seedDocument(db, {
       tenantId,

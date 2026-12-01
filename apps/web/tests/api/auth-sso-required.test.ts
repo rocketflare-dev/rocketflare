@@ -77,7 +77,10 @@ function requestSignInEmail(
 ) {
   const sso = (emails: readonly (string | null | undefined)[]) =>
     ssoDecisionFor(db, cfg, emails, logger)
-  return sendSignInEmail({ db, config: cfg, logger, sso, units: kit.units }, input)
+  return sendSignInEmail(
+    { db, config: cfg, logger, sso, units: kit.units, contracts: kit.contracts },
+    input
+  )
 }
 
 const stubLogger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })

@@ -15,13 +15,13 @@
  *    saying yes while the array said no — is a real incident, recorded in `docs/CONCEPTS.md` §15.
  */
 
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { requireFeature } from '../../api/middleware/feature'
 import { isAdminLevel, isGlobalAdmin, isOwnerLevel } from '../../api/middleware/permissions'
 import type { User } from '../../db/schema/pkg/core'
 
-export type { Actions, Subjects } from '@rocketflare/shared/permissions'
+export type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 export type { MembershipRole } from '@rocketflare/shared/tenants'
 /**
  * The kill switch on a function a unit publishes to OTHER units. `definePublic(MY_ID, fn)` wraps

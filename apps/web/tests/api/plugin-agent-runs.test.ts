@@ -28,7 +28,8 @@ import type { JobCtx } from '@/plugins/api/jobs'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 

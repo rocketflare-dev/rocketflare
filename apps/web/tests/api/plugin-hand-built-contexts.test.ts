@@ -9,8 +9,10 @@
  *   limit, the run's agent's `maxAutonomy` when the context names a real run, every call audited).
  *   It is never refused as `tool_loop_unadmitted`, and never run open.
  * - A hand-written tool context with no `platform` compiles against the published slot type, and
- *   `toolCtx` from `@/plugins/api` gives it the app's.
+ *   `toolCtx` from `@/plugins/api` gives it the app's; one with no `contracts` reads the app's
+ *   flags, in `toolCtx` and in `memberCan`.
  */
+import { featureSubject } from '@rocketflare/shared/kit/permissions'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -20,10 +22,11 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun } from '@/api/services/agents/runs'
 import type { Tool } from '@/api/services/ai/agent-loop'
 import type { AgentToolContext as CoreAgentToolContext } from '@/api/services/ai/tools'
+import { setTenantOverride } from '@/api/services/features'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { auditEvents, autonomyLimits } from '@/db/schema'
-import { agentCtx, toolCtx } from '@/plugins/api'
+import { agentCtx, memberCan, type PluginContext, toolCtx } from '@/plugins/api'
 import { agentCtx as sdkAgentCtx } from '@/plugins/api/ai'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { FakeChatClient } from '../helpers/ai'
@@ -257,5 +260,39 @@ describe('a hand-written tool context with no platform', () => {
     expect([...(stubs(env).files?.objects.keys() ?? [])]).toContain(
       `tenants/${tenantId}/notes/a.txt`
     )
+  })
+})
+
+describe('a hand-built context with no contracts', () => {
+  // `example-hr` is declared by an app domain, so only the app's contracts know the flag: a
+  // fallback to anything narrower would answer it off.
+  async function tenantWithHrOn() {
+    const { tenant, user } = await createTestTenantWithUser(db, 'member')
+    await setTenantOverride(db, testHost.contracts, 'example-hr', tenant.id, true, user.id)
+    return { tenantId: tenant.id, userId: user.id }
+  }
+
+  it("reads the tenant's flags through the app's contracts in `toolCtx`", async () => {
+    const env = createTestEnv()
+    const { tenantId } = await tenantWithHrOn()
+    const literal: PluginToolContext = {
+      db,
+      cfg: loadConfig(env),
+      env,
+      scope: { tenantId, userId: null, groupIds: [], bypass: true },
+    }
+    expect(await toolCtx(literal).features()).toContain('example-hr')
+  })
+
+  it("answers `memberCan` through the app's contracts", async () => {
+    const env = createTestEnv()
+    const who = await tenantWithHrOn()
+    const ctx = {
+      db,
+      config: loadConfig(env),
+      env,
+      logger: quietLogger(),
+    } as unknown as PluginContext
+    expect(await memberCan(ctx, who, 'access', featureSubject('example-hr'))).toBe(true)
   })
 })

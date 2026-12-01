@@ -4,7 +4,7 @@
  * the shared envelope; nothing here builds a Response. Owner-only decisions use `isOwnerLevel`
  * (explicit role), never `can('manage', 'Tenant')`, which `support` and global admins also hold.
  */
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { type DomainRoles, unitRoleOf } from '../../permissions/domains'
 import type { AppContext, AuthContext } from '../types'

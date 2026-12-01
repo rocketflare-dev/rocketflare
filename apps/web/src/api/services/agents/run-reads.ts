@@ -8,14 +8,15 @@
  * read the log, settle (`settleOnRead`), THEN read the asks. Reading the asks before the settle
  * returns a `pending` ask beside a `cancelled` run, which is a screen nobody can act on.
  */
-import type { AgentRunTimeline } from '@rocketflare/shared/ai/agent-timeline'
+
+import type { AgentRunAguiResponse } from '@rocketflare/shared/ai/agui'
 import type {
   AgentRun,
   AgentRunListItem,
   AgentRunListQuery,
+  AgentRunTimeline,
   AgentRunWithEvents,
-} from '@rocketflare/shared/ai/agents'
-import type { AgentRunAguiResponse } from '@rocketflare/shared/ai/agui'
+} from '@rocketflare/shared/kit/agents'
 import { isRunActive } from '@rocketflare/shared/kit/agents'
 import { and, count, desc, eq, gte, isNull, lt } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'

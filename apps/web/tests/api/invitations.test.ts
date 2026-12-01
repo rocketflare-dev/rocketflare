@@ -19,13 +19,14 @@ import {
   uniqueId,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { RecordingJobsQueue } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, RecordingQueue } from '../mocks/bindings'
+import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
-const jobs = new RecordingQueue()
+const jobs = new RecordingJobsQueue()
 
 async function tenantWithOwner() {
   const { user, tenant } = await createTestTenantWithUser(db, 'owner')

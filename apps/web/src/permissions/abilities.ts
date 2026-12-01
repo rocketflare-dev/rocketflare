@@ -15,7 +15,7 @@ import {
   type PackedRules,
   type Role,
   type Subjects,
-} from '@rocketflare/shared/permissions'
+} from '@rocketflare/shared/kit/permissions'
 import { type CoreUnit, ownerUnitId } from '../api/units'
 import { type DomainRoles, unitRoleOf } from './domains'
 

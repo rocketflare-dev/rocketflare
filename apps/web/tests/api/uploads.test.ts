@@ -41,6 +41,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { SCHEDULED_TASKS } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import {
@@ -50,7 +51,7 @@ import {
   putUpload,
   ticketOf,
 } from '../helpers/uploads'
-import { createTestEnv, MemoryR2Bucket, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, MemoryR2Bucket, stubs, type TestEnv } from '../mocks/bindings'
 
 const confirmed: { key: string; state: Record<string, unknown>; size: number }[] = []
 const receipts: PluginUploadTarget<{ note: string }> = {

@@ -15,8 +15,9 @@
  * settle, a park, a retry), the Workflow's `finish` (and its `expire#N`), a cancel (queued or
  * parked, a cancel requested, a forced one), and a settle by the read path or the sweeper.
  */
-import type { RunSubject } from '@rocketflare/shared/ai/agents'
+
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
+import type { RunSubject } from '@rocketflare/shared/kit/agents'
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { domainGrants, groupMembers, tenantUsers } from '../../../db/schema/pkg/core'

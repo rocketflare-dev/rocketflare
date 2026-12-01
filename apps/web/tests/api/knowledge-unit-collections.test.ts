@@ -35,9 +35,10 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 overrideResolveChatForTests(async () => {
@@ -131,7 +132,7 @@ async function org() {
       title: 'Leave the office tidy',
       text: 'Please leave the office tidy.',
     },
-    { units: testHost.units }
+    { units: testHost.units, contracts: testHost.contracts }
   )
   return { tenantId, owner, hr, outsider, hrDocId, coreDocId: core.document.id }
 }
@@ -156,9 +157,17 @@ async function searched(who: Who): Promise<string> {
 }
 
 async function agentTools(o: Org, who: Who) {
-  const requester = await runRequester(db, cfg, testHost.units, o.tenantId, who.userId)
+  const requester = await runRequester(
+    db,
+    cfg,
+    testHost.units,
+    testHost.contracts,
+    o.tenantId,
+    who.userId
+  )
   const tools = await toolsFor('agents', {
     units: testHost.units,
+    contracts: testHost.contracts,
     db,
     cfg,
     env,

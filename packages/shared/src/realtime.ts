@@ -1,11 +1,10 @@
 /**
  * Realtime event contracts, composed for THIS app. "DB is the truth, WebSocket is a nudge": an
  * event names WHAT changed and the client re-queries. The event types and schemas are generic
- * (`./kit/realtime.ts`); this module calls `buildRealtime` with the app's unit tuple, which adds
+ * (`./kit/realtime.ts`); this module publishes `contracts.realtime` (`./units.ts`), whose `buildRealtime` adds
  * every unit's `realtimeRoots` to what `access.changed` invalidates.
  */
-import { buildRealtime } from './kit/realtime'
-import { CONTRACT_UNITS } from './units'
+import { contracts } from './units'
 
 export {
   type EntityChangedPayload,
@@ -25,4 +24,4 @@ export {
  * `access.changed`), and `invalidationsFor(event)` — the roots one event should invalidate,
  * including the `entity.changed` payload root. A ui test asserts every root is a `queryKeys` family.
  */
-export const { REALTIME_INVALIDATIONS, invalidationsFor } = buildRealtime(CONTRACT_UNITS)
+export const { REALTIME_INVALIDATIONS, invalidationsFor } = contracts.realtime

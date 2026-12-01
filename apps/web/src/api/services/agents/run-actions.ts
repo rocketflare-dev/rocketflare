@@ -9,6 +9,8 @@
  * Starting enqueues and never runs (`enqueueRun` → the Workflow). Activity rows are written
  * through the caller's `defer`, after the response; realtime nudges go through `realtime`.
  */
+
+import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type {
   AgentKey,
   AgentRun,
@@ -17,9 +19,8 @@ import type {
   CreateAgentRunBatchResponse,
   CreateAgentRunResponse,
   RunSubject,
-} from '@rocketflare/shared/ai/agents'
-import { isRunActive } from '@rocketflare/shared/ai/agents'
-import { ERROR_CODES } from '@rocketflare/shared/errors'
+} from '@rocketflare/shared/kit/agents'
+import { isRunActive } from '@rocketflare/shared/kit/agents'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import type { CoreUnit } from '../../units'

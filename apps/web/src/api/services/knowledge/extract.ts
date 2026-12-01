@@ -37,6 +37,7 @@
  * Trust comes from the document (`documentSourceKind`); the reviewer is the person an integration
  * named, else the owner, else null (admins see every item). Nothing here writes a domain column.
  */
+
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import {
   ANSWERABLE_FACT_STATES,
@@ -47,6 +48,7 @@ import {
   type SourceKind,
 } from '@rocketflare/shared/ai/knowledge-facts'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { AppConfig } from '../../../config'
@@ -80,7 +82,7 @@ import {
   secondsUntilNextUtcDay,
 } from '../ai/usage'
 import { tenantFeatures } from '../features'
-import { enqueueJob, type JobsQueue } from '../jobs'
+import { enqueueJob, type ValidatedJobs } from '../jobs'
 import { resolvePrompt } from '../prompts'
 import type { Realtime } from '../realtime'
 import { resolveDatePhrase } from './dates'
@@ -600,7 +602,7 @@ export interface ExtractionReport {
 
 export interface ExtractDeps {
   /** `env.JOBS_QUEUE` — for the next-day re-enqueue when the cap is reached. */
-  jobs?: JobsQueue | null
+  jobs?: ValidatedJobs | null
   /** A trace of its own on this tracer when no span is active (a job passes `ctx.tracer`). */
   tracer?: Tracer
   logger?: Pick<Logger, 'info' | 'warn'>
@@ -654,10 +656,11 @@ export async function extractDocumentFacts(
   cfg: AppConfig,
   platform: Pick<Platform, 'ai'>,
   units: readonly EntityTypeUnit[],
+  contracts: KitContractsSlice<'features'>,
   input: ExtractInput,
   deps: ExtractDeps = {}
 ): Promise<ExtractionReport> {
-  const run = () => runExtraction(db, cfg, platform, units, input, deps)
+  const run = () => runExtraction(db, cfg, platform, units, contracts, input, deps)
   const describe = (r: ExtractionReport) => ({
     output: {
       status: r.status,
@@ -695,6 +698,7 @@ async function runExtraction(
   cfg: AppConfig,
   platform: Pick<Platform, 'ai'>,
   units: readonly EntityTypeUnit[],
+  contracts: KitContractsSlice<'features'>,
   input: ExtractInput,
   deps: ExtractDeps
 ): Promise<ExtractionReport> {
@@ -710,7 +714,9 @@ async function runExtraction(
   }
   const types = deps.types ?? knowledgeEntityTypes(units)
   if (types.length === 0) return emptyReport('skipped', 'no_entity_types')
-  if (!(await tenantFeatures(db, cfg, units, tenantId)).includes(KNOWLEDGE_FACTS_FEATURE)) {
+  if (
+    !(await tenantFeatures(db, cfg, units, contracts, tenantId)).includes(KNOWLEDGE_FACTS_FEATURE)
+  ) {
     return emptyReport('skipped', 'feature_off')
   }
   if (!(await knowledgeExtractionAllowed(db, cfg, tenantId, now))) {

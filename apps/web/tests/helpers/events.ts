@@ -12,7 +12,8 @@ import { processJobsBatch } from '@/api/queues/jobs'
 import { createLogger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
-import { stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { stubs, type TestEnv } from '../mocks/bindings'
 import { testHost } from './entry-points'
 
 export interface EventDelivery {
@@ -53,6 +54,7 @@ export async function deliverEvents(env: TestEnv, db: Database): Promise<EventDe
         logger: createLogger({ level: 'silent' }),
         platform: testPlatform(env),
         units: testHost.units,
+        contracts: testHost.contracts,
         createDb: () => ({ db, close: async () => {} }),
       }
     )

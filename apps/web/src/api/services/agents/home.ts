@@ -4,7 +4,7 @@
  * them, what they were about and what they used. Scoped exactly like the runs list: a member sees
  * the runs they started, admin-level readers every run. Four queries, whatever the volume.
  */
-import { ACTIVE_RUN_STATUSES } from '@rocketflare/shared/ai/agents'
+
 import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
 import {
   HOME_RUN_DAYS,
@@ -13,6 +13,7 @@ import {
   lastUtcDays,
   runSubject,
 } from '@rocketflare/shared/home'
+import { ACTIVE_RUN_STATUSES } from '@rocketflare/shared/kit/agents'
 import { and, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { agentRuns } from '../../../db/schema/pkg/agents'

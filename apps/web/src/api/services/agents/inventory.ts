@@ -24,8 +24,8 @@ import type {
   UnitInventoryResponse,
 } from '@rocketflare/shared/ai/governance'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
-import { FEATURE_KEYS } from '@rocketflare/shared/features'
-import type { AppAbility } from '@rocketflare/shared/permissions'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { AppAbility } from '@rocketflare/shared/kit/permissions'
 import { isGovernedUnit } from '../../units'
 import { assertCan } from '../../utils/core/ability'
 import { TOOL_SURFACES, type Tool } from '../ai/agent-loop'
@@ -121,6 +121,7 @@ export interface InventoryOptions {
    * returns; the kit's own appear only as `core`, whose tools are the kit's list.
    */
   units: readonly InventorySourceUnit[]
+  contracts: KitContracts
   /** The app's agents (`registry.ts` `agentDirectory`), each listed under the unit that owns it. */
   agents: AgentDirectory
   /** This organisation's autonomy limits (`autonomy_limits`). Default: none (the gate). */
@@ -138,7 +139,7 @@ export async function buildInventory(options: InventoryOptions): Promise<UnitInv
   const agents = options.agents
   const built = await buildUnitTools(
     installedToolUnits(units),
-    options.ctx ?? stubToolContext(options.units)
+    options.ctx ?? stubToolContext(options.units, options.contracts)
   )
   const byUnit = new Map(built.map(b => [b.unit.id, b]))
   const all = built.flatMap(b => b.tools ?? [])
@@ -200,7 +201,7 @@ export async function buildInventory(options: InventoryOptions): Promise<UnitInv
  * permission granted, so each returns the most it ever would. The tools are built, never run.
  */
 export interface InventoryContextBase
-  extends Pick<AgentToolContext, 'db' | 'cfg' | 'env' | 'platform' | 'units'> {
+  extends Pick<AgentToolContext, 'db' | 'cfg' | 'env' | 'platform' | 'units' | 'contracts'> {
   tenantId: string
   userId: string
 }
@@ -213,10 +214,11 @@ export function inventoryToolContext(base: InventoryContextBase): AgentToolConte
     platform: base.platform,
     scope: { tenantId: base.tenantId, userId: base.userId, groupIds: [], bypass: true },
     can: () => true,
-    features: [...FEATURE_KEYS],
+    features: [...base.contracts.features.FEATURE_KEYS],
     requesterUrls: new Set<string>(),
     requester: { userId: base.userId, role: 'owner', isAdmin: true, groups: [] },
     units: base.units,
+    contracts: base.contracts,
   }
 }
 
@@ -231,6 +233,7 @@ export async function tenantInventory(
     ability: Pick<AppAbility, 'can'>
     agents: AgentDirectory
     units: readonly InventorySourceUnit[]
+    contracts: KitContracts
     /** The app's public functions (`units/public-functions.json` `units`): required here. */
     publicFunctions: readonly UnitPublicFunctions[]
   }
@@ -239,6 +242,7 @@ export async function tenantInventory(
   return buildInventory({
     agents: base.agents,
     units: base.units,
+    contracts: base.contracts,
     publicFunctions: base.publicFunctions,
     ctx: inventoryToolContext(base),
     limits: await listAutonomyLimits(base.db, base.tenantId),

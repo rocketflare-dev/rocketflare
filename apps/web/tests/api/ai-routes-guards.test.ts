@@ -15,6 +15,7 @@
  * Probe ids are absent (a fresh UUID, an unknown key), so a write that is admitted answers its
  * not-found and changes nothing; the few writes that do succeed are idempotent per role.
  */
+import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { setTenantOverride } from '@/api/services/features'
@@ -208,7 +209,7 @@ beforeAll(async () => {
   for (const role of ROLES) cookies[role] = await person(tenantId, role)
   const owner = await createTestUser(db)
   await linkUserToTenant(db, owner.id, tenantId, 'owner')
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, owner.id)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, owner.id)
 
   // A tenant with the knowledge flag off: every role gets the dark 404.
   const dark = await createTestTenant(db)

@@ -15,13 +15,8 @@
  * here reads a unit list at import.
  */
 
-import { type JobEnvelope, type JobType, jobEnvelopeSchema } from '@rocketflare/shared/jobs'
-import type {
-  JobEnvelopeSchema,
-  JobOf,
-  JobEnvelope as RegisteredJobEnvelope,
-  JobType as RegisteredJobType,
-} from '@rocketflare/shared/kit/jobs'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { JobEnvelope, JobEnvelopeSchema, JobOf, JobType } from '@rocketflare/shared/kit/jobs'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { eq } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
@@ -60,6 +55,11 @@ export interface JobContext {
    * its own.
    */
   units: readonly CoreUnit[]
+  /**
+   * The app's contracts (`kit.contracts`, the consumer's `deps.contracts`): the closed sets a
+   * handler that checks a key against the app's reads, never a composer of its own.
+   */
+  contracts: KitContracts
 }
 
 export type JobHandler<T extends JobType> = (
@@ -75,6 +75,8 @@ export interface JobsConsumerDeps {
   platform: Platform
   /** Every unit, the kit's own first (`kit.units`): the handler table is derived from them. */
   units: readonly CoreUnit[]
+  /** The app's contracts (`kit.contracts`): the envelope schema every message is parsed with. */
+  contracts: KitContracts
   /**
    * Opens one message's database handle: the app's `kit.database` over the batch's bindings and
    * config (`platform/cloudflare/queue.ts`), or a test's own handle. Each message's is closed in
@@ -187,7 +189,7 @@ export type QueueMessage = JobMessage
  * dispatch below never switches over types it cannot know.
  */
 export type JobHandlers<Ctx> = {
-  [T in RegisteredJobType]: (job: JobOf<T>, ctx: Ctx) => Promise<void>
+  [T in JobType]: (job: JobOf<T>, ctx: Ctx) => Promise<void>
 }
 
 /** What one message's run needs from the host, opened after a successful parse. */
@@ -208,7 +210,7 @@ export interface JobsDispatchHost<Ctx> {
   readonly jobEnvelopeSchema: JobEnvelopeSchema
   readonly handlers: JobHandlers<Ctx>
   readonly logger: Logger
-  openSession(job: RegisteredJobEnvelope, logger: Logger): JobSession<Ctx>
+  openSession(job: JobEnvelope, logger: Logger): JobSession<Ctx>
 }
 
 /**
@@ -256,14 +258,17 @@ export async function dispatchJobMessage<Ctx>(
   }
 }
 
-/** This app's host: its composed schema, its handler table, a database and a tracer per message. */
+/**
+ * This app's host: its composed schema (`deps.contracts`), its handler table, a database and a
+ * tracer per message.
+ */
 async function processMessage(
   message: JobMessage,
   deps: JobsConsumerDeps,
   dispatch: JobDispatchTable
 ): Promise<void> {
   await dispatchJobMessage<JobContext>(message, {
-    jobEnvelopeSchema,
+    jobEnvelopeSchema: deps.contracts.jobs.jobEnvelopeSchema,
     // Keyed by every type the units declare; the config test proves it covers the envelope.
     handlers: dispatch.handlers as unknown as JobHandlers<JobContext>,
     logger: deps.logger,
@@ -279,6 +284,7 @@ async function processMessage(
           tracer,
           platform: deps.platform,
           units: deps.units,
+          contracts: deps.contracts,
         },
         async dropReason() {
           if (!(await tenantMayRun(handle.db, job))) {

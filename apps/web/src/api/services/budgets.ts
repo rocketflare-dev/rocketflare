@@ -25,7 +25,7 @@
  * spending caps are AI settings) from the `auth.ability` it is handed, first; a change and its
  * audit row commit in one transaction, and the activity row follows through the caller's `defer`.
  */
-import { ACTIVE_RUN_STATUSES, type AgentKey } from '@rocketflare/shared/ai/agents'
+
 import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
 import type {
   BudgetCaps,
@@ -37,6 +37,7 @@ import type {
 } from '@rocketflare/shared/budgets'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { ACTIVE_RUN_STATUSES, type AgentKey } from '@rocketflare/shared/kit/agents'
 import { and, count, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'

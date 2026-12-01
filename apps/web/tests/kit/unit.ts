@@ -25,8 +25,8 @@
 
 import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/shared/files'
 import type { GroupRef } from '@rocketflare/shared/groups'
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { AgentToolContext } from '@/api/services/ai/tools'
 import { requesterUrlsFromTexts } from '@/api/services/ai/tools/requester-urls'
@@ -44,7 +44,6 @@ import { type AppConfig, loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import type { User } from '@/db/schema/pkg/core'
 import { buildAbility, type DomainRoles, unitRoleOf } from '@/permissions'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import type { Step } from '@/platform/types'
 import type { AccessScope } from '@/plugins/api/access'
 import type { ToolCtx } from '@/plugins/api/ai'
@@ -71,7 +70,7 @@ import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 import { assertRealDatabase } from './real-db'
 
 /** A neutral `JobsQueue` that records; for code written against `platform.jobs`, not a binding. */
-export { type RecordedJob, RecordingJobsQueue } from '../mocks/jobs-queue'
+export { type RecordedJob, RecordingJobsQueue } from '../helpers/platform'
 /** A neutral `RateLimiter` and `Locks` in memory; for code handed `platform.rateLimiter` / `locks`. */
 export { MemoryLocks, MemoryRateLimiter } from '../mocks/limits'
 /** A neutral `ModelRuntime` and `DocumentConverter` that record; for code handed `platform.ai` / `converter`. */
@@ -205,6 +204,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   const domainRoles = options.domainRoles ?? {}
   // The app's units, as the request's `unitsOf(c)` holds them (the test host's `kit.units`).
   const units = testHost.units
+  const contracts = testHost.contracts
   const ability = buildAbility({ role, isGlobalAdmin, features, domainRoles }, units)
   const isAdminRole = (r: MembershipRole | null) =>
     isGlobalAdmin || r === 'owner' || r === 'admin' || r === 'support'
@@ -220,7 +220,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   }
   // The platform the app would build from these bindings (`kit.platform`): a test reading
   // `stubs(env).hub` sees the nudges a handler sent, `stubs(env).files` what it stored.
-  const platform = cloudflarePlatform(env, config)
+  const platform = testHost.platform(env, config)
   const realtime = { defer, hub: platform.realtime }
 
   const groups = options.groups ?? []
@@ -238,7 +238,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     env,
     platform,
     units,
-
+    contracts,
     user,
     userId,
     apiKeyId: options.apiKeyId ?? null,
@@ -357,6 +357,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
       env,
       platform,
       units,
+      contracts,
       tenantId: options.tenantId,
       userId,
       role,
@@ -450,9 +451,10 @@ export function makeJobCtx(options: BackgroundCtxOptions): FakeJobCtx {
       env,
       config,
       logger: logger as Logger,
-      platform: cloudflarePlatform(env, config),
+      platform: testHost.platform(env, config),
       // The app's units, as a job's invocation holds them (the test host's `kit.units`).
       units: testHost.units,
+      contracts: testHost.contracts,
     }),
     options.startAgentRun
   )
@@ -472,8 +474,9 @@ export function makeCronCtx(options: CronCtxOptions): FakeCronCtx {
       env,
       config,
       logger: logger as Logger,
-      platform: cloudflarePlatform(env, config),
+      platform: testHost.platform(env, config),
       units: testHost.units,
+      contracts: testHost.contracts,
       waitUntil: options.waitUntil ?? (p => pending.push(p)),
     }),
     options.startAgentRun
@@ -490,8 +493,9 @@ export function makeEmailCtx(options: CronCtxOptions): FakeEmailCtx {
       env,
       config,
       logger: logger as Logger,
-      platform: cloudflarePlatform(env, config),
+      platform: testHost.platform(env, config),
       units: testHost.units,
+      contracts: testHost.contracts,
       waitUntil: options.waitUntil ?? (p => pending.push(p)),
     }),
     options.startAgentRun
@@ -547,8 +551,9 @@ export function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx {
     env,
     config,
     logger: logger as Logger,
-    platform: cloudflarePlatform(env, config),
+    platform: testHost.platform(env, config),
     units: testHost.units,
+    contracts: testHost.contracts,
     // The app's own opener (`kit.database`): its whole schema, the driver it picks.
     openDatabase: () => testHost.database(env, config),
   })
@@ -599,8 +604,9 @@ function agentToolContextOf(options: AgentToolContextOptions, builder: string): 
     db,
     cfg: config,
     env,
-    platform: cloudflarePlatform(env, config),
+    platform: testHost.platform(env, config),
     units: testHost.units,
+    contracts: testHost.contracts,
     scope: {
       tenantId: options.tenantId,
       userId: options.userId ?? null,

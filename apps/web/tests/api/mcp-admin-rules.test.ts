@@ -38,7 +38,8 @@ import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/a
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { connectMcp, mcpTestEnv } from '../helpers/mcp'
-import { createTestEnv, testPlatform } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()
@@ -102,7 +103,15 @@ const adminCalls = (auth: AuthContext, id = ABSENT) => {
   return [
     () => getMcpSettingsAs({ ...deps, cfg }),
     () => updateMcpSettingsAs({ ...deps, defer: noDefer }, { enabled: true }),
-    () => listMcpToolsAs({ ...deps, cfg, env, platform: testPlatform(env), units: testHost.units }),
+    () =>
+      listMcpToolsAs({
+        ...deps,
+        cfg,
+        env,
+        platform: testPlatform(env),
+        units: testHost.units,
+        contracts: testHost.contracts,
+      }),
     () => listMcpToolCallsAs(deps, { limit: 10 }),
     () => listTenantMcpConnectionsAs({ ...deps, cfg }, 'live'),
     () => revokeTenantMcpConnectionAs(deps, id),

@@ -17,6 +17,7 @@
  * when the Worker has none), and the platform's hosted models (`platform.ai`) for the embedder. The raw text and the vectors
  * never leave through here: a read is one character window, a passage page or a card.
  */
+
 import {
   CONTEXTUALIZE_BACKFILL_MAX,
   type ContextualizeBackfillResponse,
@@ -37,6 +38,7 @@ import {
 } from '@rocketflare/shared/ai/embeddings'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { SetVisibilityRequest } from '@rocketflare/shared/groups'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import { and, count, desc, eq, isNotNull, max, min } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
@@ -61,7 +63,7 @@ import {
   setGroupsOn,
 } from '../access'
 import { recordActivity } from '../activity'
-import { type JobsQueue, requireJobsQueue } from '../jobs'
+import { requireJobsQueue, type ValidatedJobs } from '../jobs'
 import { deleteDocumentsWithFacts } from '../knowledge/remove'
 import { nudge, type Realtime, realtimeEvent } from '../realtime'
 import { deleteStoredFile, type StorageService } from '../storage'
@@ -98,7 +100,7 @@ export interface DocumentAiDeps extends DocumentScope {
 }
 
 /** The binding a job-enqueueing entry point is handed (`c.env.JOBS_QUEUE`); absent → its error. */
-export type DocumentJobs = JobsQueue | undefined | null
+export type DocumentJobs = ValidatedJobs | undefined | null
 
 /** The document, or the 404 that an invisible one and an absent one share. */
 export async function findVisibleDocument(
@@ -139,10 +141,12 @@ export async function ingestDocumentText(
     tracer?: Tracer
     /** The app's units (`unitsOf(c)`): what the index enqueues next (facts, a context). */
     units: readonly CoreUnit[]
+    /** The app's contracts (`contractsOf(c)`): the flags that decide what is enqueued. */
+    contracts: KitContracts
   },
   body: IngestTextRequest
 ): Promise<IngestDocumentResponse> {
-  const { db, cfg, platform, units, tenantId, auth, defer, jobs, tracer } = deps
+  const { db, cfg, platform, units, contracts, tenantId, auth, defer, jobs, tracer } = deps
   assertCan(auth.ability, 'create', 'Document')
   const access = await resolveRequestedVisibility(db, accessScopeOf(auth), body)
   const { document, mode, deduplicated } = await ingestText(
@@ -158,7 +162,7 @@ export async function ingestDocumentText(
       visibility: access.visibility,
       groupIds: access.groupIds,
     },
-    { units, jobs, tracer }
+    { units, contracts, jobs, tracer }
   )
   // A duplicate wrote nothing, so there is nothing to record: the document's own ingest was.
   if (!deduplicated) {

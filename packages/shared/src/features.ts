@@ -4,15 +4,15 @@
  * on for this request" (the precedence is explained at `evaluateFlagIn`, `./kit/features.ts`).
  *
  * What a flag is, the kit's own flags, the bucket, the evaluator and the builders are generic
- * (`./kit/features.ts`); this module calls `buildFeatureContracts` with the app's unit tuple.
+ * (`./kit/features.ts`); this module publishes `contracts.features`, which `buildFeatureContracts` built from the
+ * app's unit tuple (`./units.ts`).
  *
  * **A flag is configuration, not a permission.** Nothing here touches CASL, and no gate may ask the
  * ability: `manage all` and `access all` are wildcards that cover every `Feature:` subject, so an
  * ability check hands platform staff a surface the deployment does not ship. See `permissions.ts`.
  */
 import type { z } from 'zod'
-import { buildFeatureContracts } from './kit/features'
-import { CONTRACT_UNITS } from './units'
+import { contracts } from './units'
 
 export {
   CORE_FEATURE_FLAGS,
@@ -51,7 +51,7 @@ export const {
   tenantFeatureOverrideListResponseSchema,
   effectiveFeatureSchema,
   effectiveFeaturesResponseSchema,
-} = buildFeatureContracts(CONTRACT_UNITS)
+} = contracts.features
 
 export type FeatureFlagEvaluation = z.infer<typeof featureFlagEvaluationSchema>
 export type FeatureFlag = z.infer<typeof featureFlagSchema>

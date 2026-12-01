@@ -41,7 +41,8 @@ import { runMigrations } from '../../scripts/migrate'
 import { createTestSession, createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase, testDatabaseUrl } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv, testPlatform } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv } from '../mocks/bindings'
 
 const env: DatabaseEnv = {
   DATABASE_DRIVER: process.env.DATABASE_DRIVER,
@@ -387,7 +388,7 @@ describe(`database driver: ${driver}`, () => {
         title: 'Our onboarding',
         text: 'Invite new hires on their first day.',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     const scope = fullAccessScope(tenant.id)
     const query = { query: 'invite teammate', limit: 5 }

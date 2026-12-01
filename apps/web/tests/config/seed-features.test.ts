@@ -2,6 +2,7 @@
  * `pnpm seed --feature <key>[=on|off][@<tenant-slug>]`: the parse, and the refusal of a key the
  * registry does not know. The writes are proven on Postgres in `tests/api/seed-features.test.ts`.
  */
+import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import { featureKey, parseSeedFeatureArgs } from '../../scripts/lib/seed-features'
 
@@ -38,8 +39,8 @@ describe('parseSeedFeatureArgs', () => {
 
 describe('featureKey', () => {
   it('accepts a registered key and names the known ones for any other', () => {
-    expect(featureKey('knowledge-facts')).toBe('knowledge-facts')
-    expect(() => featureKey('no-such-flag')).toThrow(
+    expect(featureKey(contracts, 'knowledge-facts')).toBe('knowledge-facts')
+    expect(() => featureKey(contracts, 'no-such-flag')).toThrow(
       /unknown feature flag "no-such-flag" \(known: .*knowledge-facts/
     )
   })

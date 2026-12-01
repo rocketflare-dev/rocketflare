@@ -9,6 +9,9 @@
  *   - `listFeatureFlags(db, cfg)` is the ADMIN view: the code registry joined to whatever has been
  *     saved, plus how many tenants override each flag.
  *
+ * The flag registry is the app's: every function that reads it takes `contracts` (`kit.contracts`,
+ * `contractsOf(c)` on a request, `ctx.contracts` in a job), as it takes `units`.
+ *
  * Writes are global-admin only (`globalAdminMiddleware` in `api/index.ts` is the gate; there is no
  * CASL condition here, as everywhere in the app). Flag KEYS are never written — they come from the
  * shared registry, so these functions upsert state onto a known key and nothing can invent one.
@@ -17,15 +20,14 @@
  * the question the admin detail page asks, and it is reachable only behind `globalAdminMiddleware`.
  * It is the one query in this file that does not name a tenant.
  */
-import {
-  FEATURE_FLAGS,
-  FEATURE_KEYS,
-  type FeatureFlag,
-  type FeatureFlagEvaluation,
-  type TenantFeatureOverride,
-  type UpdateFeatureFlagRequest,
-} from '@rocketflare/shared/features'
-import type { FeatureName } from '@rocketflare/shared/permissions'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import type {
+  FeatureFlag,
+  FeatureFlagEvaluationBase,
+  FeatureName,
+  TenantFeatureOverride,
+  UpdateFeatureFlagRequest,
+} from '@rocketflare/shared/kit/features'
 import { and, eq, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
@@ -34,19 +36,24 @@ import { deploymentFeatures, resolveFeatures } from '../../permissions/features'
 import type { CoreUnit } from '../units'
 
 /** Is this key permitted in this deployment at all? */
-export function availableInEnvironment(deployed: readonly string[], key: FeatureName): boolean {
-  return !FEATURE_FLAGS[key].environmentGated || deployed.includes(key)
+export function availableInEnvironment(
+  contracts: KitContractsSlice<'features'>,
+  deployed: readonly string[],
+  key: FeatureName
+): boolean {
+  return !contracts.features.FEATURE_FLAGS[key].environmentGated || deployed.includes(key)
 }
 
 /**
  * The rollout state for one tenant, in the shape `resolveFeatures` evaluates. Mirrors the LATERAL
  * in `auth/sessions.ts` — if you change one, change both; `feature-flags.test.ts` asserts the two
- * paths agree for the same tenant.
+ * paths agree for the same tenant. Every stored row: one whose key has left the registry is inert,
+ * because evaluation iterates the registry, not the rows.
  */
 export async function listFeatureFlagRows(
   db: Database,
   tenantId: string | null
-): Promise<FeatureFlagEvaluation[]> {
+): Promise<FeatureFlagEvaluationBase[]> {
   const rows = await db
     .select({
       key: featureFlags.key,
@@ -65,11 +72,7 @@ export async function listFeatureFlagRows(
       )
     )
     .orderBy(featureFlags.key)
-  // A row whose key has left the registry is inert — evaluation iterates the registry, not the rows
-  // — but filtering here keeps the typed contract honest for everything downstream.
-  return rows.filter((row): row is FeatureFlagEvaluation =>
-    (FEATURE_KEYS as string[]).includes(row.key)
-  )
+  return rows
 }
 
 /**
@@ -82,12 +85,13 @@ export async function tenantFeatures(
   db: Database,
   cfg: AppConfig,
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   tenantId: string
 ): Promise<FeatureName[]> {
   const rows = await listFeatureFlagRows(db, tenantId)
   // `units` is the list the job, the event, the tool or the plugin context was handed, so a
   // unit's own `deploymentFeatures` counts here as it does on a request.
-  return resolveFeatures(cfg, units, rows, { tenantId, userId: null })
+  return resolveFeatures(cfg, units, contracts, rows, { tenantId, userId: null })
 }
 
 /**
@@ -104,18 +108,21 @@ export async function newTenantFeatures(
   db: Database,
   cfg: AppConfig,
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   tenantId: string
 ): Promise<FeatureName[]> {
   const rows = await listFeatureFlagRows(db, tenantId)
-  return resolveFeatures(cfg, units, rows, { tenantId, userId: null })
+  return resolveFeatures(cfg, units, contracts, rows, { tenantId, userId: null })
 }
 
 /** The admin list: every registry entry, its saved state (if any) and its override count. */
 export async function listFeatureFlags(
   db: Database,
   cfg: AppConfig,
-  units: readonly CoreUnit[]
+  units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>
 ): Promise<FeatureFlag[]> {
+  const { FEATURE_FLAGS, FEATURE_KEYS } = contracts.features
   const saved = await db
     .select({
       key: featureFlags.key,
@@ -142,7 +149,7 @@ export async function listFeatureFlags(
       rolloutPercent: row?.rolloutPercent ?? 0,
       rolloutUnit: row?.rolloutUnit ?? definition.defaultRolloutUnit,
       environmentGated: definition.environmentGated,
-      availableInEnvironment: availableInEnvironment(deployed, key),
+      availableInEnvironment: availableInEnvironment(contracts, deployed, key),
       overrideCount: Number(row?.overrideCount ?? 0),
       updatedAt: row?.updatedAt ?? null,
     }
@@ -157,11 +164,12 @@ export async function updateFeatureFlag(
   db: Database,
   cfg: AppConfig,
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   key: FeatureName,
   patch: UpdateFeatureFlagRequest,
   updatedByUserId: string
 ): Promise<FeatureFlag> {
-  const definition = FEATURE_FLAGS[key]
+  const definition = contracts.features.FEATURE_FLAGS[key]
   const current = await db.query.featureFlags.findFirst({ where: eq(featureFlags.key, key) })
   const next = {
     state: patch.state ?? current?.state ?? definition.defaultState,
@@ -175,7 +183,7 @@ export async function updateFeatureFlag(
       target: featureFlags.key,
       set: { ...next, updatedByUserId, updatedAt: new Date() },
     })
-  const [flag] = (await listFeatureFlags(db, cfg, units)).filter(f => f.key === key)
+  const [flag] = (await listFeatureFlags(db, cfg, units, contracts)).filter(f => f.key === key)
   if (!flag) throw new Error(`updateFeatureFlag: ${key} vanished from the registry`)
   return flag
 }
@@ -207,12 +215,13 @@ export async function listFlagOverrides(
  */
 export async function setTenantOverride(
   db: Database,
+  contracts: KitContractsSlice<'features'>,
   key: FeatureName,
   tenantId: string,
   enabled: boolean,
   setByUserId: string
 ): Promise<void> {
-  const definition = FEATURE_FLAGS[key]
+  const definition = contracts.features.FEATURE_FLAGS[key]
   await db
     .insert(featureFlags)
     .values({

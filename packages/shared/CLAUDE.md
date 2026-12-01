@@ -54,6 +54,16 @@ keys and the `access.changed` realtime roots. They are built in two halves.
   schema they destructured), so `JobType` here and `JobType` in `kit/jobs.ts` are one type.
   `ai/agent-timeline.ts` and the two barrels only re-export; they are app-side for that reason, and
   `shared-imports.test.ts` checks that nothing else in `src/` reaches the unit lists.
+- **One contracts object.** `kit/contracts.ts` has `buildKitContracts(units)` →
+  `{ units, jobs, agents, features, realtime }` (the four builders' outputs, one object),
+  `KitContractsFrom<U>`, the registered `KitContracts`, and `KitContractsSlice<K>` (the members a
+  consumer reads, `units` always included). `units.ts` builds it ONCE as `contracts` (beside the
+  tuple: `contracts.ts` importing `units.ts` while `units.ts` imported it would be a cycle) and
+  the five composers DESTRUCTURE from it, so a composer's runtime name is the object's member.
+  `@rocketflare/shared/contracts` is its public path, app-side, not in the `index.ts` barrel. The
+  server hands it to kit code as `kit.contracts` (a request's `contractsOf(c)`, a job, task or
+  agent context's `ctx.contracts`); kit code never imports a composer for a VALUE, and a type it
+  names comes from `kit/<module>`, which is the same type.
 - **The registry's second key, `bindings`, is filled from the web app**, never from this package
   (which names no platform type): `apps/web/src/env.ts` declares
   `declare module '@rocketflare/shared/kit/registry' { interface KitRegistry { bindings: AppBindings } }`.

@@ -6,8 +6,10 @@
  * `null` for no membership, a blocked account or a suspended tenant — the cases the auth middleware
  * answers 401/403 for on a session, which these paths never go through.
  */
+
 import type { GroupRef } from '@rocketflare/shared/groups'
-import type { Actions, AppAbility, Subjects } from '@rocketflare/shared/permissions'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import type { Actions, AppAbility, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
@@ -57,10 +59,11 @@ export async function memberAbility(
   db: Database,
   cfg: AppConfig,
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   tenantId: string,
   userId: string
 ): Promise<AppAbility | null> {
-  return (await memberGrant(db, cfg, units, tenantId, userId))?.ability ?? null
+  return (await memberGrant(db, cfg, units, contracts, tenantId, userId))?.ability ?? null
 }
 
 async function memberGrant(
@@ -68,6 +71,7 @@ async function memberGrant(
   cfg: AppConfig,
   /** The app's units (`kit.units`): their grants, deployment features and access modes. */
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   tenantId: string,
   userId: string
 ): Promise<{
@@ -95,7 +99,7 @@ async function memberGrant(
     listUserDomainGrants(db, tenantId, userId),
     listDomainSettings(db, tenantId),
   ])
-  const features = await resolveFeatures(cfg, units, flagRows, { tenantId, userId })
+  const features = await resolveFeatures(cfg, units, contracts, flagRows, { tenantId, userId })
   const domainRoles = resolveDomainRoles(row.role, grants)
   const { domains } = openDomainsFor(units, {
     tenantRole: row.role,
@@ -120,10 +124,11 @@ export async function requesterCan(
   db: Database,
   cfg: AppConfig,
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   tenantId: string,
   userId: string | null
 ): Promise<AbilityCheck> {
-  const ability = userId ? await memberAbility(db, cfg, units, tenantId, userId) : null
+  const ability = userId ? await memberAbility(db, cfg, units, contracts, tenantId, userId) : null
   return (action, subject) => ability?.can(action, subject) ?? false
 }
 
@@ -137,6 +142,7 @@ export async function runRequester(
   db: Database,
   cfg: AppConfig,
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   tenantId: string,
   userId: string | null
 ): Promise<{ scope: AccessScope; can: AbilityCheck; requester?: ToolRequester }> {
@@ -152,7 +158,7 @@ export async function runRequester(
     }
   }
   const [grant, groups] = await Promise.all([
-    memberGrant(db, cfg, units, tenantId, userId),
+    memberGrant(db, cfg, units, contracts, tenantId, userId),
     listUserGroups(db, tenantId, userId),
   ])
   const scope: AccessScope = {

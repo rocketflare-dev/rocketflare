@@ -33,7 +33,8 @@ import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv, stubs, testPlatform } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, stubs } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv({ CHAT_HISTORY_MAX_CHARS: '1000' })
@@ -127,7 +128,12 @@ function calls(who: Actor, database: Database, id: string) {
         {
           ...deps,
           cfg,
-          invocation: { env, platform: unreachable as never, units: testHost.units },
+          invocation: {
+            env,
+            platform: unreachable as never,
+            units: testHost.units,
+            contracts: testHost.contracts,
+          },
         },
         id
       ),
@@ -263,7 +269,7 @@ describe('create, stats and compaction', () => {
         tenantId: tenantA,
         auth: adminA,
         cfg,
-        invocation: { env, platform, units: testHost.units },
+        invocation: { env, platform, units: testHost.units, contracts: testHost.contracts },
       },
       adminsA
     )

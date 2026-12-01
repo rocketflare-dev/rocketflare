@@ -41,7 +41,7 @@ import type { Logger } from '../../utils/core/logger'
 import { pageWindow } from '../../utils/routes/pagination'
 import type { Defer } from '../../utils/routes/route-helpers'
 import { recordActivity } from '../activity'
-import { enqueueJob, type JobsQueue } from '../jobs'
+import { enqueueJob, type ValidatedJobs } from '../jobs'
 import { pendingCompaction, selectHistoryWindow } from './chat-history'
 import { buildConversationStats } from './chat-stats'
 import { resolveChat } from './resolve'
@@ -194,7 +194,7 @@ export async function conversationStatsAs(
   deps: ConversationScope & {
     cfg: AppConfig
     /** What the next turn's tools are built with: the request's bindings, platform and units. */
-    invocation: Pick<AgentToolContext, 'env' | 'platform' | 'units'>
+    invocation: Pick<AgentToolContext, 'env' | 'platform' | 'units' | 'contracts'>
     auth: { tenant?: { name: string } | null; user: { name: string } }
   },
   rawId: string | undefined
@@ -220,7 +220,7 @@ export async function conversationStatsAs(
 export async function compactConversationAs(
   deps: ConversationScope & {
     cfg: AppConfig
-    jobs: JobsQueue | null
+    jobs: ValidatedJobs | null
     logger: Pick<Logger, 'info'>
   },
   rawId: string | undefined

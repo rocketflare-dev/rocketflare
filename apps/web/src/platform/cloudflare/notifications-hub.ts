@@ -17,7 +17,7 @@
  */
 
 import { DurableObject } from 'cloudflare:workers'
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
+import type { RealtimeEvent } from '@rocketflare/shared/kit/realtime'
 import type { BroadcastResult } from '../types'
 import { HUB_HEADERS } from './hub-headers'
 

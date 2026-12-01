@@ -1,0 +1,135 @@
+{
+  "units": [
+    {
+      "id": "app",
+      "agentKeys": ["summarize-text", "research-topic", "triage-research"],
+      "jobs": [],
+      "subjects": [],
+      "features": [],
+      "realtimeRoots": []
+    },
+    {
+      "id": "example-feature",
+      "agentKeys": ["example-feature.note-stats"],
+      "jobs": ["example-feature.ping"],
+      "subjects": ["ExampleNote"],
+      "features": ["example-feature"],
+      "realtimeRoots": []
+    },
+    {
+      "id": "example-hr",
+      "agentKeys": [],
+      "jobs": [],
+      "subjects": ["ExampleLeaveRequest"],
+      "features": ["example-hr"],
+      "realtimeRoots": []
+    },
+    {
+      "id": "example-sales",
+      "agentKeys": ["example-sales.qualify-lead", "example-sales.lead-follow-up"],
+      "jobs": [],
+      "subjects": ["ExampleLead"],
+      "features": ["example-sales"],
+      "realtimeRoots": []
+    }
+  ],
+  "agentKeys": [
+    "summarize-text",
+    "research-topic",
+    "triage-research",
+    "example-feature.note-stats",
+    "example-sales.qualify-lead",
+    "example-sales.lead-follow-up"
+  ],
+  "jobTypes": [
+    "email.send",
+    "activity.record",
+    "document.index",
+    "document.convert",
+    "document.reembed",
+    "chat.compact",
+    "tenant.purge",
+    "event.deliver",
+    "knowledge.extract",
+    "document.contextualize",
+    "example-feature.ping"
+  ],
+  "features": [
+    "knowledge-facts",
+    "mcp",
+    "knowledge-context",
+    "example-feature",
+    "example-hr",
+    "example-sales"
+  ],
+  "featureKeys": [
+    "knowledge-facts",
+    "knowledge-context",
+    "mcp",
+    "example-feature",
+    "example-hr",
+    "example-sales"
+  ],
+  "flags": {
+    "knowledge-facts": {
+      "label": "Knowledge facts",
+      "description": "Extract typed facts about the registered entity types (customers, suppliers, …) from every new or changed document, with conflicts and doubtful facts flagged for review. Costs one model call per document section, metered as knowledge.extraction.",
+      "defaultState": "off",
+      "defaultRolloutUnit": "tenant",
+      "environmentGated": false
+    },
+    "knowledge-context": {
+      "label": "Contextual search",
+      "description": "After a document is indexed, a model writes a short line placing each passage in its document (whose contract, which section), so search finds passages that never name what they are about. Costs one model call per passage, metered as knowledge.context.",
+      "defaultState": "off",
+      "defaultRolloutUnit": "tenant",
+      "environmentGated": false
+    },
+    "mcp": {
+      "label": "MCP server",
+      "description": "Lets members connect AI clients (Claude, ChatGPT) to the workspace at /mcp, with the tools the organisation's admins expose, acting with each member's own permissions.",
+      "defaultState": "on",
+      "defaultRolloutUnit": "tenant",
+      "environmentGated": true
+    },
+    "example-feature": {
+      "label": "Example feature",
+      "description": "A demonstration flag, shipped as a plugin. Gates one nav item, one page and the /api/example-feature mount, so the whole path — environment, rollout, override, session, nav, server — can be seen working. Safe to delete.",
+      "defaultState": "off",
+      "defaultRolloutUnit": "tenant",
+      "environmentGated": false
+    },
+    "example-hr": {
+      "label": "HR (example domain)",
+      "description": "The example HR domain: leave requests, their approval and an HR-only policy collection. Gates its nav item, page, /api/example-hr mount and tool. Safe to delete.",
+      "defaultState": "off",
+      "defaultRolloutUnit": "tenant",
+      "environmentGated": false
+    },
+    "example-sales": {
+      "label": "Sales (example domain)",
+      "description": "The example sales domain: leads, assignment that asks HR who is on leave, and a lead-qualify agent. Gates its nav item, page, /api/example-sales mount, tool and agent. Safe to delete.",
+      "defaultState": "off",
+      "defaultRolloutUnit": "tenant",
+      "environmentGated": false
+    }
+  },
+  "invalidations": {
+    "notification.created": [["notifications"]],
+    "notification.read": [["notifications"]],
+    "member.changed": [["members"], ["home"]],
+    "invitation.changed": [["invitations"], ["pending-invitations"], ["home"]],
+    "tenant.changed": [["tenant"], ["tenants"], ["auth"], ["home"]],
+    "access.changed": [
+      ["auth"],
+      ["documents"],
+      ["groups"],
+      ["knowledge"],
+      ["knowledge-review-count"],
+      ["home"]
+    ],
+    "features.changed": [["auth"], ["features"]],
+    "entity.changed": [],
+    "ping": []
+  }
+}

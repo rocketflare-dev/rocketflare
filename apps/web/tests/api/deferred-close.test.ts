@@ -6,6 +6,7 @@
  * Before the fix the close came first: the query then ran on a closed handle, which postgres.js 3.x
  * answers by reconnecting — one connection leaked per request.
  */
+import { contracts } from '@rocketflare/shared/contracts'
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
@@ -23,13 +24,9 @@ import { cloudflareDatabase } from '@/platform/cloudflare/database'
 import { invocationOf } from '@/platform/cloudflare/invocation'
 import type { CoreHost, EnvHost } from '@/platform/host'
 import { setupTestDatabase } from '../helpers/db'
+import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import {
-  createExecutionContext,
-  createTestEnv,
-  type TestEnv,
-  testPlatform,
-} from '../mocks/bindings'
+import { createExecutionContext, createTestEnv, type TestEnv } from '../mocks/bindings'
 
 setupTestDatabase()
 
@@ -117,7 +114,7 @@ describe('a request', () => {
 })
 
 /** The tick's and the message's own tasks are handed in; no unit owns them. */
-const NO_UNITS: CoreHost = { units: [] }
+const NO_UNITS: CoreHost = { units: [], contracts }
 
 describe('a cron tick', () => {
   it('closes its handle after what a task handed to waitUntil', async () => {

@@ -5,7 +5,7 @@
  * (`middleware/permissions.ts`) throws through {@link assertCan}, so the 403 is the same text
  * wherever it is raised.
  */
-import type { Actions, AppAbility, Subjects } from '@rocketflare/shared/permissions'
+import type { Actions, AppAbility, Subjects } from '@rocketflare/shared/kit/permissions'
 import { ForbiddenError, NotFoundError } from './errors'
 
 /** 403 `forbidden` unless `ability` allows `action` on `subject`. */

@@ -14,8 +14,9 @@ import { publicSiteCsp } from '@/api/middleware/security-headers'
 import { bumpPublicSiteSwitch } from '@/api/services/public-site-switch'
 import type { AppEnv } from '@/api/types'
 import type { AnyServerPlugin, PublicSitesDeclaration } from '@/plugins/types'
+import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs } from '../mocks/bindings'
 
 const state = vi.hoisted(() => ({
   hosts: ['www.example.test'] as readonly string[] | null,

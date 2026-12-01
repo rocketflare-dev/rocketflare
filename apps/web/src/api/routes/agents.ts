@@ -19,6 +19,7 @@
  * Members see, cancel and steer their OWN runs; admin+ every run in the tenant, and an admin of one
  * unit through a domain grant every run of that unit's agents (`services/agents/visibility.ts`).
  */
+
 import {
   agentRunListQuerySchema,
   agentStatsQuerySchema,
@@ -32,6 +33,7 @@ import {
   resolveInterruptRequestSchema,
 } from '@rocketflare/shared/ai/interrupts'
 import unitDoors from '../../units/public-functions.json'
+import { contractsOf } from '../middleware/contracts'
 import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'
 import { answerInterrupt, listInterruptInbox } from '../services/agents/asks'
@@ -93,6 +95,7 @@ agentsRouter.get('/inventory', async c => {
       env: c.env,
       platform: platformOf(c),
       units: unitsOf(c),
+      contracts: contractsOf(c),
       tenantId,
       userId: user.id,
       ability: auth.ability,
@@ -123,7 +126,13 @@ agentsRouter.get('/bindable', validate('query', bindableAgentListQuerySchema), a
 agentsRouter.get('/stats', validate('query', agentStatsQuerySchema), async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
   const { days } = c.req.valid('query')
-  return c.json(await agentStats(db, { tenantId, auth, agents: agentDirectory }, days))
+  return c.json(
+    await agentStats(
+      db,
+      { tenantId, auth, agents: agentDirectory, contracts: contractsOf(c) },
+      days
+    )
+  )
 })
 
 // ---- GET /api/agents/runs -------------------------------------------------------------------------

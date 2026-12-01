@@ -4,9 +4,11 @@
  * — so this file names no platform type. Variables are declared once here, and every `Hono`
  * instance is `Hono<AppEnv>` via `utils/routes/router.ts`. No `declare module 'hono'` augmentation.
  */
+
 import type { GroupRef } from '@rocketflare/shared/groups'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { AppAbility } from '@rocketflare/shared/kit/permissions'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
-import type { AppAbility } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { Context } from 'hono'
 import type { PinoLogger } from 'hono-pino'
@@ -102,6 +104,11 @@ export interface AppVariables {
    * `unitsOf(c)` (`middleware/units.ts`).
    */
   units?: readonly CoreUnit[]
+  /**
+   * The app's contracts object (`kit.contracts`), set by `contractsMiddleware`. Read through
+   * `contractsOf(c)` (`middleware/contracts.ts`).
+   */
+  contracts?: KitContracts
   /** Set by `authMiddleware`; absent on public routes. */
   auth?: AuthContext
   /**

@@ -22,8 +22,9 @@ import { kit } from '@/kit'
 import { aguiFrames, customEvent, FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 
@@ -104,6 +105,7 @@ function jobContext(env: TestEnv): JobContext {
     db,
     platform: testPlatform(env),
     units: kit.units,
+    contracts: kit.contracts,
   }
 }
 

@@ -30,7 +30,9 @@
  * `admitUser`. A new person the claims admit is created whatever `SIGNUP_MODE` says. A reconcile
  * that fails signs nobody in (`oauth_failed`).
  */
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { randomNonce, randomPKCECodeVerifier, randomState } from 'openid-client'
 import { type AppConfig, isIdpManaged, isOidcOnly, oauthRedirectUri } from '../../config'
 import type { Database } from '../../db/client'
@@ -182,6 +184,7 @@ export interface OAuthCallbackDeps {
   realtime: Realtime
   /** Every unit (`kit.units`): an organisation created or a membership ended runs their hooks. */
   units: readonly CoreUnit[]
+  contracts: KitContracts
 }
 
 /**
@@ -289,7 +292,8 @@ export async function finishOAuthSignIn(
         proof: 'kit',
       },
       logger,
-      deps.units
+      deps.units,
+      deps.contracts
     )
     if (!admitted.ok) return loginError(admitted.reason as LoginErrorCode)
     user = admitted.user
@@ -312,6 +316,7 @@ export async function finishOAuthSignIn(
         claims,
         logger,
         deps.units,
+        deps.contracts,
         cfg,
         deps.realtime
       )

@@ -19,6 +19,7 @@
  * Scanner-safe: `GET /verify` consumes NOTHING (`magicLinkConfirmPath`) — mail scanners GET every
  * link on delivery, so the person's own click on the confirm page is what posts the token back.
  */
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { type AppConfig, isOidcOnly } from '../../config'
 import type { Database } from '../../db/client'
 import type { RateLimiter } from '../../platform/types'
@@ -45,6 +46,7 @@ export interface MagicLinkDeps {
   sso: SsoCheck
   /** Every unit (`kit.units`): a sign-in that creates an organisation runs their hooks. */
   units: readonly CoreUnit[]
+  contracts: KitContracts
 }
 
 export function verifyUrl(cfg: AppConfig, token: string): string {
@@ -179,7 +181,8 @@ export async function verifyMagicLinkSignIn(
     cfg,
     { email: consumed.email, verified: true, proof: 'kit' },
     logger,
-    deps.units
+    deps.units,
+    deps.contracts
   )
   if (!admitted.ok) return loginError(admitted.reason)
 

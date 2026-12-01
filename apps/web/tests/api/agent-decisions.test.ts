@@ -35,8 +35,9 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 
@@ -143,6 +144,7 @@ async function startFor(
   expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
     units: testHost.units,
+    contracts: testHost.contracts,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -201,7 +203,12 @@ describe('ctx.decide', () => {
           env,
           fakeLogger(),
           { runId, tenantId },
-          { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
+          {
+            units: testHost.units,
+            contracts: testHost.contracts,
+            platform: testPlatform(env),
+            agents: agentDirectory,
+          }
         )
       ).status
     ).toBe('succeeded')
@@ -264,7 +271,12 @@ describe('ctx.decide', () => {
       env,
       fakeLogger(),
       { runId, tenantId },
-      { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
+      {
+        units: testHost.units,
+        contracts: testHost.contracts,
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      }
     )
     expect(second.status).toBe('failed')
     expect((await getRun(db, tenantId, runId))?.error).toContain('different questions')

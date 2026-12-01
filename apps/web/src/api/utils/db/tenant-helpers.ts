@@ -8,6 +8,7 @@
  */
 
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { MembershipRole, MembershipSource } from '@rocketflare/shared/tenants'
 import { slugify } from '@rocketflare/shared/tenants'
@@ -82,6 +83,8 @@ export interface CreateTenantForUserInput {
   maxOwnedTenants?: number
   /** Every unit (`kit.units`): their `onTenantCreated` hooks run once the tenant has committed. */
   units: readonly CoreUnit[]
+  /** The app's contracts (`kit.contracts`): the new tenant's features resolve over their registry. */
+  contracts: KitContractsSlice<'features'>
 }
 
 function tenantLimitReached(): ForbiddenError {
@@ -183,7 +186,7 @@ export async function createTenantForUser(
     })
     return tenant
   })
-  await onTenantCreated(db, input.config, input.units, tenant, input.userId)
+  await onTenantCreated(db, input.config, input.units, input.contracts, tenant, input.userId)
   return tenant
 }
 
@@ -202,12 +205,13 @@ async function onTenantCreated(
   db: Database,
   cfg: AppConfig | null,
   units: readonly CoreUnit[],
+  contracts: KitContractsSlice<'features'>,
   tenant: Tenant,
   userId: string
 ): Promise<void> {
   let features: readonly string[] = []
   try {
-    if (cfg) features = await newTenantFeatures(db, cfg, units, tenant.id)
+    if (cfg) features = await newTenantFeatures(db, cfg, units, contracts, tenant.id)
   } catch {
     // Best-effort like the hooks: a hook seeded with no features is repaired lazily, as ever.
   }

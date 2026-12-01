@@ -13,7 +13,7 @@
  * `manage all` would hand the dark surface to every global admin. See `permissions/features.ts`.
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import type { FeatureName } from '@rocketflare/shared/permissions'
+import type { FeatureName } from '@rocketflare/shared/kit/features'
 import { createMiddleware } from 'hono/factory'
 import { hasFeature } from '../../permissions/features'
 import type { AppEnv } from '../types'

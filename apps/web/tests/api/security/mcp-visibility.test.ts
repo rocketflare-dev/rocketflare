@@ -7,6 +7,7 @@
  * The case table is keyed by tool name and checked against what the server actually lists: a new
  * core tool that reaches MCP without a visibility case here fails this file.
  */
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { accessScopeForUser } from '@/api/services/access'
@@ -26,8 +27,9 @@ import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
 import { seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { connectMcp, enableMcp, mcpClient, mcpTestEnv, toolJson } from '../../helpers/mcp'
+import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
-import { stubs, testPlatform } from '../../mocks/bindings'
+import { stubs } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -99,6 +101,7 @@ async function ingest(
 async function inChat(who: Reader, name: string, args: unknown): Promise<unknown> {
   const tools = await toolsFor('chat', {
     units: testHost.units,
+    contracts: testHost.contracts,
     db,
     cfg,
     env,
@@ -126,7 +129,7 @@ beforeAll(async () => {
   const owner = await createTestUser(db)
   await linkUserToTenant(db, owner.id, tenantId, 'owner')
   await enableMcp(db, tenantId, owner.id)
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, owner.id)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, owner.id)
   const ownerCookie = sessionCookieHeader(await createTestSession(db, owner.id, tenantId))
 
   const [type] = await db.insert(groupTypes).values({ tenantId, name: 'Dept' }).returning()

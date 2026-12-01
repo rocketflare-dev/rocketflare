@@ -45,13 +45,9 @@ import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { RecordingRunEngine } from '../kit/unit'
-import {
-  createExecutionContext,
-  createTestEnv,
-  type TestEnv,
-  testPlatform,
-} from '../mocks/bindings'
+import { createExecutionContext, createTestEnv, type TestEnv } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 
 const db = setupTestDatabase()
@@ -177,6 +173,7 @@ describe('the run engine seam: start → park → resume → finish', () => {
       config,
       platform: platformWith(env, engine),
       units: kit.units,
+      contracts: kit.contracts,
     })
 
     expect(parkedAs).toBe('awaiting_input')
@@ -306,6 +303,7 @@ describe('createAgentRunWorkflow(kit)', () => {
       platform,
       database: kit.database,
       units: kit.units,
+      contracts: kit.contracts,
     }
     class Workflow extends createAgentRunWorkflow(testHost) {}
 

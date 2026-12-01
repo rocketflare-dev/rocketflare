@@ -27,7 +27,7 @@ describe("the kit's own tools", () => {
     const plugins = pluginToolUnits(testHost.units)
     const report = await readToolEgress(
       [coreToolUnit(plugins), ...plugins.filter(u => KIT_PLUGINS.has(u.id))],
-      stubToolContext(testHost.units)
+      stubToolContext(testHost.units, testHost.contracts)
     )
     expect(report.unreadable).toEqual([])
     expect(report.tools.length).toBeGreaterThanOrEqual(5)
@@ -134,7 +134,10 @@ describe('plugin check — egress', () => {
   }
 
   it('counts every statically defined tool a gated builder did not return', async () => {
-    const report = await readToolEgress([gated], stubToolContext(testHost.units))
+    const report = await readToolEgress(
+      [gated],
+      stubToolContext(testHost.units, testHost.contracts)
+    )
     expect(report.tools).toEqual([])
     expect(report.unreadable).toEqual([])
     expect(report.units).toEqual([{ kind: 'plugin', unit: 'gated', builder: true, returned: 0 }])

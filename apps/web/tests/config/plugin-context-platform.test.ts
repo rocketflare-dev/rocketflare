@@ -9,9 +9,11 @@
  * from `platform/cloudflare/` and nothing from `cloudflare:workers`. The two entries that do are
  * the app's (`index.ts`, `peers.ts`), which is where a runtime is chosen.
  */
+
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import { createLogger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
@@ -20,8 +22,8 @@ import { EMPTY_PLATFORM, type Platform } from '@/platform/types'
 import { emailCtx } from '@/plugins/api/email'
 import { eventCtx } from '@/plugins/api/emit'
 import { cronCtx, jobCtx } from '@/plugins/api/jobs'
+import { RecordingJobsQueue } from '../helpers/platform'
 import { createTestEnv, stubs } from '../mocks/bindings'
-import { RecordingJobsQueue } from '../mocks/jobs-queue'
 import { RecordingRealtimeHub } from '../mocks/realtime-hub'
 import { MemoryStorage } from '../mocks/storage'
 
@@ -43,6 +45,7 @@ function parts() {
     logger: createLogger({ level: 'silent' }),
     platform,
     units: [],
+    contracts,
   }
   return { env, jobs, realtime, storage, platform, base }
 }

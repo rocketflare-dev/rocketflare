@@ -48,8 +48,9 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null; asks: number } = { client: null, asks: 0 }
 
@@ -157,6 +158,7 @@ function recorder(env: TestEnv) {
 const execute = (env: TestEnv, params: { runId: string; tenantId: string }) =>
   executeRun(db, loadConfig(env), env, fakeLogger(), params, {
     units: testHost.units,
+    contracts: testHost.contracts,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -596,6 +598,7 @@ describe('ctx.map / ctx.scope', () => {
     if (!row) throw new Error('run vanished')
     const same = await replayRun(db, loadConfig(env), env, row, agent, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -612,6 +615,7 @@ describe('ctx.map / ctx.scope', () => {
     const stricter = { ...agent, run: screen(0.9) } as AnyAgentDefinition
     const changed = await replayRun(db, loadConfig(env), env, row, stricter, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })

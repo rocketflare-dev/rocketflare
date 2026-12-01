@@ -7,7 +7,7 @@
  * The hub is the platform's (`platform.realtime`, a `RealtimeHub` from `src/platform/types.ts`);
  * `null` without one, and then every function here is a no-op.
  */
-import type { RealtimeEvent, RealtimeEventType } from '@rocketflare/shared/realtime'
+import type { RealtimeEvent, RealtimeEventType } from '@rocketflare/shared/kit/realtime'
 import type { Defer, RealtimeHub } from '../../platform/types'
 
 export type { Broadcaster, BroadcastResult, RealtimeHub } from '../../platform/types'

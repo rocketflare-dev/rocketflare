@@ -41,8 +41,9 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testDatabaseMiddleware, testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, type TestEnv } from '../mocks/bindings'
 
 vi.mock('@/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import('@/api/auth/sso-policy')
@@ -90,6 +91,7 @@ const ctxFor = (env: TestEnv) => ({
   env,
   platform: testPlatform(env),
   units: testHost.units,
+  contracts: testHost.contracts,
 })
 const provision = (pluginId = 'scim', env: TestEnv = singleEnv) =>
   provisionFor(ctxFor(env), pluginId)

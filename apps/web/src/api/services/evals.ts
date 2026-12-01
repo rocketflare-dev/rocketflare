@@ -16,7 +16,7 @@
  * asserts `read Feedback` (admin-level) first, because the result is another member's
  * conversation, and says so in the answer (`containsTenantData: true`).
  */
-import type { AgentToolEndEventData, AgentToolStartEventData } from '@rocketflare/shared/ai/agents'
+
 import type { ToolCallRecord } from '@rocketflare/shared/ai/chat'
 import type {
   EvalCase,
@@ -29,6 +29,7 @@ import {
   evalCaseSchema,
   evalExportResponseSchema,
 } from '@rocketflare/shared/ai/evals'
+import type { AgentToolEndEventData, AgentToolStartEventData } from '@rocketflare/shared/kit/agents'
 import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { agentRunEvents, agentRuns, aiFeedback } from '../../db/schema/pkg/agents'

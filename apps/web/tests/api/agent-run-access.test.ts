@@ -38,8 +38,9 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, testPlatform, testRuns } from '../mocks/bindings'
+import { createTestEnv, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const FIXTURE_UNIT = 'fixture'
@@ -194,6 +195,7 @@ describe('a unit turned off', () => {
     await o.set({ enabled: false })
     const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(env),
       agents: agentDirectory,
     })

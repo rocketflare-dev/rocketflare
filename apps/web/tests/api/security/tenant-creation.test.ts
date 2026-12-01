@@ -179,6 +179,7 @@ describe('the ceiling on owned organisations', () => {
           userId: user.id,
           maxOwnedTenants: 2,
           units: kit.units,
+          contracts: kit.contracts,
           config: loadConfig(createTestEnv()),
         })
       )

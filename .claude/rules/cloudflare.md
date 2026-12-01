@@ -343,7 +343,7 @@ curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=15+*+*+*+*"    # the an
 # call from the running worker is delivered locally: invite someone (POST /api/invitations from the
 # People page) and watch the same terminal print `queue: processing jobs batch` → `[email:dev] …
 # Link: <accept url>` → `jobs: done`. For deterministic runs call `processJobsBatch` from a test with
-# a hand-built batch and `platform: testPlatform(env)` (tests/api/jobs-consumer.test.ts).
+# a hand-built batch, `platform: testPlatform(env)` and `contracts` (tests/api/jobs-consumer.test.ts).
 # Durable Object: the /ws upgrade (101) only works under wrangler dev / deployed — Node's fetch
 # rejects status 101, so tests/api/notifications-hub.test.ts covers the RPC methods and the 400
 # guards with a fake DurableObjectState, and tests/api/ws.test.ts stops at the forwarded request

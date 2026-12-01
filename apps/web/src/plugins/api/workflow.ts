@@ -32,6 +32,7 @@
  * host builds the agent run's, once per `run()`.
  */
 
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { AppConfig } from '../../config'
 import type { DatabaseHandle } from '../../db/client'
 import type { Duration, Step, StepOptions } from '../../platform/types'
@@ -87,6 +88,8 @@ export interface WorkflowInvocation {
   platform: PluginPlatform
   /** The app's units, as the run's host holds them (`kit.units`). */
   units: PluginUnits
+  /** The app's contracts, as the run's host holds them (`kit.contracts`). */
+  contracts: KitContracts
   /** A fresh handle; each step opens its own and closes it when the step ends. */
   openDatabase(): DatabaseHandle
 }
@@ -111,7 +114,7 @@ export class DuplicateStepNameError extends Error {
  * the same names, and the platform's own cache is what answers those.
  */
 export function workflowCtxOn(step: Step, invocation: WorkflowInvocation): WorkflowCtx {
-  const { env, config, logger, platform, units } = invocation
+  const { env, config, logger, platform, units, contracts } = invocation
   const seen = new Set<string>()
 
   function run<T>(
@@ -133,6 +136,7 @@ export function workflowCtxOn(step: Step, invocation: WorkflowInvocation): Workf
           env,
           platform,
           units,
+          contracts,
           name,
           realtime,
         })

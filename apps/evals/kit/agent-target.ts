@@ -10,9 +10,10 @@
  * is. The transcript is built from `agent_run_events`, the same rows the run page and the AG-UI
  * projection read.
  */
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
+
 import { decisionAnswerLabel } from '@rocketflare/shared/ai/decisions'
 import type { EvalCase } from '@rocketflare/shared/ai/evals'
+import type { AgentKey } from '@rocketflare/shared/kit/agents'
 import { and, asc, eq } from 'drizzle-orm'
 import { createHarness, type Harness, type JsonValue } from 'vitest-evals'
 import { withEvalScope } from '@/api/observability/context'
@@ -34,7 +35,7 @@ import { getPrompt } from '@/api/services/prompts'
 import { loggerFor } from '@/api/utils/core/logger'
 import { agentRunEvents } from '@/db/schema/pkg/agents'
 import { testHost } from '../../web/tests/helpers/entry-points'
-import { testPlatform } from '../../web/tests/mocks/bindings'
+import { testPlatform } from '../../web/tests/helpers/platform'
 import { caseWorld } from './fixtures'
 import type { RecordedDecisions } from './scoring'
 import { promptHash, tenantSpend } from './spend'
@@ -72,6 +73,7 @@ export function agentHarness(
                 platform,
                 agents,
                 units: testHost.units,
+                contracts: testHost.contracts,
                 round: 0,
               })
             } catch (err) {
