@@ -2,7 +2,8 @@
 
 Status: **proposal, for consideration.** Nothing here is built. Written 2026-12-01 against `main`
 at `636d5d4e` (0.51.2), after a round of upgrades across real copies and a design interview that
-settled eleven decisions (§17).
+settled eleven decisions. Revised the same day after an outside review
+(`hybrid-kit-1-0-review.md`), which added four decisions and several corrections (§17).
 
 ## 1. Summary
 
@@ -69,8 +70,9 @@ edit is where kit lines and app lines share a file.
 
 ## 3. Principles
 
-1. **Sealed packages hold building blocks only.** A package never exports a route, a page, a
-   mount table, a fixed middleware stack or an assembled app.
+1. **Sealed packages hold building blocks only.** A package never exports a page, a mount table,
+   a fixed middleware stack or an assembled app, and never a route, with one narrow exception:
+   protocol endpoints whose paths and behaviour an external specification defines (§8.12).
 2. **Every route and page is a copied, editable example.** That includes chat, agents, settings,
    members, the auth screens and the MCP wiring. No default page is expected to survive in a real
    app. The copied `api/index.ts`, `App.tsx`, `worker.ts` and `cli.ts` do the assembling, in plain
@@ -88,6 +90,8 @@ edit is where kit lines and app lines share a file.
 9. **Kit names inside packages.** A package keeps the kit's names (`@rocketflare/kit-*`) and is
    byte-identical in every app. The rename touches only the app's own code. Brand and app names
    are read at runtime.
+10. **Packages are platform-neutral.** Cloudflare APIs live in one platform package, so Rocketpod
+    can share every other block (§8.13).
 
 ## 4. Vocabulary
 
@@ -144,15 +148,16 @@ cycles. All share the kit's version; there is no per-package version.
 
 | Package | Holds | Comes from |
 |---|---|---|
+| `kit-platform-cloudflare` | the Cloudflare implementation of the platform interface: Queues, R2, KV, the Durable Object class, the Workflow class factory, Workers AI | `durable-objects/`, `workflows/agent-run.ts`, binding access now spread across services |
 | `kit-observability` | tracer, OTLP export, the `ai_spans` table | `api/observability` (1.7k lines) |
 | `kit-contracts` | the kit's zod contracts; generic builders for permissions, jobs, features, realtime, agents | about 6.9k lines of `packages/shared/src` |
-| `kit-core` | host types, `KitDatabase`, db client, RLS and tenant scope, config schema builder, errors, router and validation helpers, each middleware as its own export, CASL builder, flags resolver, realtime hub and its Durable Object class, job and cron dispatch, email transport, storage, events, core tables | middleware (1.7k), utils (1.0k), db (3.9k), permissions (0.4k), platform services (1.2k), `config.ts` |
+| `kit-core` | host types, the `Platform` interface, `KitDatabase`, db client, RLS and tenant scope, config schema builder, errors, router and validation helpers, each middleware as its own export, CASL builder, flags resolver, realtime hub, job and cron dispatch, email transport, storage, events, core tables | middleware (1.7k), utils (1.0k), db (3.9k), permissions (0.4k), platform services (1.2k), `config.ts` |
 | `kit-identity` | session and API-key engines, OAuth/OIDC providers, magic-link issuing, SSO policy, IdP-managed tenancy | `api/auth` (1.9k) and logic now in `routes/auth` |
 | `kit-org` | services for members, invitations, tenants, groups, domain grants and settings, access, activity, notifications, access requests, admin queries | about 4.3k lines of services |
 | `kit-uploads` | presigning, Worker fallback, upload targets | `services/uploads` |
 | `kit-ai` | model resolution, egress guard, contextualising, AG-UI streaming, documents and files, AI configs, prompt engines, feedback, evals | `services/ai` (11.2k) and others |
 | `kit-knowledge` | retrieval, chunking, rerank, facts | `services/knowledge` (6.0k) |
-| `kit-agents` | runtime, agent loop, decisions, run access and queries, budgets, audit, the AgentRun workflow class | `services/agents` (11.5k), without `registry.ts` and the examples |
+| `kit-agents` | runtime, agent loop, decisions, run access and queries, budgets, audit, the engine-neutral run body | `services/agents` (11.5k), without `registry.ts` and the examples |
 | `kit-mcp` | MCP request handling, the OAuth authorization server, CIMD | `services/mcp` (2.5k) |
 | `kit-sdk` | the plugin facade over everything above | `plugins/api` and `plugins/types.ts` (5.2k) |
 | `kit-ui` | primitives, shell renderers (layout, guards, the nav renderer, user and org menus), hooks, API client, SSE, AG-UI and websocket clients, stores, feature components (chat thread, run timeline, form builders, knowledge and MCP widgets), `styles.css` | about 9k lines of `ui/` plus components pulled out of pages |
@@ -169,6 +174,18 @@ naming handlers from ai, agents, mcp and uploads directly.
 
 **Granularity.** Because versions are in lockstep, having many packages costs little, and finer
 packages make an eject smaller.
+
+**The order is a target, not yet a fact.** The review found imports that cross it today. Each needs
+its fix before the boundary lint (§18, step 2) can pass, and the lint is what proves the order:
+
+| Crossing today | Where | Intended fix |
+|---|---|---|
+| core → ai | `queues/jobs.ts` `afterDropped` updates the `documents` table when a tenant is suspended | an `onDropped` hook on the job handler, owned by `kit-ai` |
+| ai → agents | `services/evals.ts` and `feedback.ts` query `agentRuns` | move both to `kit-agents`, or to a small package above it |
+| ai ↔ knowledge | `ai/ingest.ts` enqueues `knowledge.extract`; `chat-turn.ts` calls knowledge tools; knowledge uses `documents`, `chunks` and the model resolver | enqueue by job name and take tools from units, so `kit-ai` never imports knowledge; if that fails, merge the two packages |
+| budgets | `services/budgets.ts` spans chat, knowledge extraction and agents | a neutral budget engine low in the stack, with each feature contributing its scope |
+| core registries | `abilities.ts` hardcodes ten feature subjects; likewise `CORE_SUBJECTS`, `CORE_FEATURES`, `CORE_JOB_VARIANTS`, `CORE_REALTIME_INVALIDATIONS`, `CORE_QUERY_KEYS`, `RLS_REVOKED_TABLES` | each feature package's `kind: 'kit'` unit carries its own entries |
+| sdk → app | `plugins/api/peers.ts` imports the whole schema barrel and `serverUnits` | `allTables()` and `extensions()` come from the host |
 
 ## 7. What stays in the shell
 
@@ -241,19 +258,43 @@ or a slice of it. There is no `configureKit()` and no module-level singleton. Ho
 sets `db` and `config` on the request context; each middleware is its own export and the app
 chooses which to apply.
 
-### 8.4 Type inversion in shared (the critical path)
+**Classes the platform constructs.** Cloudflare builds `AgentRunWorkflow` and the Durable Object
+with `(ctx, env)` only, so there is no place to pass a host. The platform package therefore exports
+a class factory, and the app's `worker.ts` calls it:
+`export class AgentRunWorkflow extends createAgentRunWorkflow(host) {}`. Whether Cloudflare's
+export analysis accepts a factory-made `WorkflowEntrypoint` subclass must be checked early under
+`wrangler deploy --dry-run` and Miniflare.
 
-Kit contracts currently import the app's composed unions: `auth.ts` imports `packedRulesSchema`
-from `permissions`, `ai/agent-timeline.ts` imports `agentKeySchema` from `ai/agents`, and both
-derive from a units tuple that includes `app.ts`. A sealed package cannot import the app.
+**Bindings.** 18 files import `AppBindings`, which is the app's generated `Cloudflare.Env`. A
+package cannot import a file `wrangler types` generates per app. Each package declares the narrow
+structural bindings it needs, as `AiEnv`, `HubEnv` and `AgentRunEnv` already do. Still to settle:
+where the ambient Workers types (`R2Bucket`, `KVNamespace`, `Queue`, `DurableObjectState` and the
+rest) come from when a package typechecks alone, without colliding with the app's generated ones.
+Confining Cloudflare types to the platform package (§8.13) shrinks this to one package.
 
-Proposed: generic builders in `kit-contracts` (`buildPermissions<Units>()` and similar), plus a
-registry interface the app fills by module augmentation, so packages see the app's closed unions
-(job types, agent keys, CASL subjects) at compile time without importing the app. This is the only
-shared registry, and it holds no runtime state.
+### 8.4 Inverting shared (the critical path)
 
-**Unproven.** Module augmentation may sit badly with zod schemas built from those unions. Prototype
-this before fixing the order of the rest.
+Kit contracts are built from the app's composed lists, which derive from a units tuple that
+includes `app.ts`. A sealed package cannot import the app.
+
+This is a runtime problem as well as a typing one. Type augmentation is erased at runtime and
+cannot fill a zod schema. The schemas that block are:
+
+- `agentKeySchema` (`shared/ai/agents.ts:41`, `z.enum(AGENT_KEYS)`);
+- `jobEnvelopeSchema` (`shared/jobs.ts:218`, a discriminated union over the job variants);
+- `featureNameSchema` (`shared/features.ts:53`).
+
+`packedRulesSchema` does not block: it is a tuple of strings and holds no app data.
+
+Proposed: `kit-contracts` exports base schemas (plain strings where a package only needs to carry
+a key) and schema-builder factories. The app's `packages/shared` calls the builders with its
+units, and the composed schemas reach packages through the host. A registry interface filled by
+module augmentation gives packages the closed union types at compile time; it holds no runtime
+state.
+
+Each package must also pass `tsc --noEmit` alone, with the augmentation empty.
+
+**Unproven.** This is the first spike (§18).
 
 ### 8.5 Database typing
 
@@ -288,9 +329,9 @@ Only 11 of about 225 UI code files import app-owned code, all through `@/units/u
   writes here.
 - A generated `@source` list covers kit packages, plugins and domain `ui/` folders.
 
-**To check now, independent of this plan:** domain UI folders (`src/example-hr/ui`,
-`src/example-sales/ui`) appear not to be scanned by Tailwind today. This was inferred from the
-`@source` lines and has not been checked against the built CSS.
+**A bug today, independent of this plan:** domain UI folders (`src/example-hr/ui`,
+`src/example-sales/ui`) are not scanned by Tailwind, and Vite does not watch them (open question
+10).
 
 ### 8.8 Runtime names
 
@@ -317,7 +358,7 @@ generic commands.
 - A plugin's engine exports its command factories; the barrel registers them.
 - The brand and binary names are read at runtime.
 
-### 8.11 Sealed callers and example routes (proposed, not yet decided)
+### 8.11 Sealed callers and example routes
 
 A sealed command (`members list`) or hook (`useMembers()`) calls an example route the app is free
 to rewrite. If the app changes that route's path or response shape, the sealed caller breaks.
@@ -330,6 +371,48 @@ Proposed rule:
   matching hook and command.
 - A conformance test per kit contract ("this app's `/api/members` still answers with the kit's
   shape") catches accidental divergence. An app deletes it when it diverges on purpose.
+
+### 8.12 Protocol routers: the one exception to "no sealed routes"
+
+Some routes are not product surfaces. An outside specification fixes their paths and behaviour, an
+app has no business reason to reshape them, and a stale copy is a security risk.
+
+**Test:** a router may live in a package only if an external specification defines its paths and
+behaviour. By that test:
+
+- the MCP endpoint;
+- the OAuth authorization server and its discovery documents;
+- the AG-UI protocol endpoint;
+- the identity webhook;
+- the websocket upgrade.
+
+Each is mounted by a visible line in the app's `api/index.ts`. The app may leave it unmounted, and
+may copy it out. No page is sealed. Anything whose shape is a product choice stays a copied
+example: every `/api/...` resource route, the login flows, traces, uploads.
+
+For the routes that stay copied, the review's two costs are answered differently:
+
+- **Noise for agents** (about 80 example files beside the app's domains): examples live in folders
+  clearly separate from domains, and the kit's guidance says which is which.
+- **The cliff** (one edit opts a file out of future improvements): accepted as the price of
+  ownership. Thinning keeps it small, because improvements land in the block a thin route calls.
+
+### 8.13 The platform seam
+
+Rocketpod is the Cloudflare-free fork (Node, pg-boss, OpenWorkflow, S3), ported from Rocketflare
+by hand. `apps/web/src/platform/types.ts` already carries the run-engine slice of its `Platform`
+type, with identical names, so changes above it port without edits.
+
+1.0 extends that seam so both kits can share the same sealed blocks:
+
+- `kit-*` packages are written against a `Platform` interface in `kit-core`: jobs, storage,
+  realtime, the run engine, rate limiting, email.
+- `kit-platform-cloudflare` implements it. The boundary lint forbids `cloudflare:workers` and
+  Cloudflare binding types anywhere else. Five files import `cloudflare:workers` today.
+- Rocketpod becomes the same blocks, a `kit-platform-node`, and its own shell. The Node platform
+  package is not a 1.0 deliverable; not blocking it is.
+- The interface covers only what Rocketpod already has an equivalent for. A Cloudflare-only
+  capability stays in the Cloudflare package and does not pretend to be neutral.
 
 ## 9. Ownership: four levels
 
@@ -383,6 +466,18 @@ must be kept deliberately small (§14).
   files in the right order. This replaces hand-porting from a reference folder.
 - No second journal, no baseline step for existing databases. Patch and eject work normally,
   because the history has one owner.
+- **One fixed role name, `rocketflare_app`, in every app.** Each tenant table's policy names the
+  role when the table definition loads (`rls.ts:15`), and table definitions must be identical in
+  every app. Today the rename makes it `<slug>_app`. A replanting copy runs one supplement,
+  `ALTER ROLE <slug>_app RENAME TO rocketflare_app`; policies follow a role by id, so the
+  `ALTER POLICY` lines `db:generate` then emits change nothing. A copy in enforce mode updates the
+  username in its `APP_DATABASE_URL`.
+- **Limit, to state in `docs/RLS.md`:** Postgres roles belong to the server, so two apps on one
+  Postgres server would share the role. One app per server. If that proves too tight, an opt-in
+  override can be added later with the fixed name as the default.
+- `kit:upgrade` warns when a supplement touches a table in a patched package.
+- **To check in the second spike:** that `drizzle-kit` resolves workspace packages whose `exports`
+  point at raw `.ts`, across several packages.
 
 Accepted cost: each app's migration files differ from the kit's, and generated DDL can differ in
 detail between apps (column order, for example). Both are already true.
@@ -393,7 +488,8 @@ What an app's gate runs follows ownership:
 
 | Situation | What runs |
 |---|---|
-| Sealed, hash-verified package | `kit:verify` only. The kit tested that exact tree. |
+| Sealed, hash-verified package, on the kit's dependency versions | `kit:verify` only. The kit tested that exact tree with those versions. |
+| Sealed package using a library the app has overridden (§16) | its full test suite |
 | Patched or ejected package | its full test suite |
 | Always | conformance over the composed app: tenant isolation and RLS coverage, unit boundaries, wrangler parity, driver conformance, shared imports |
 | Always | a short composition smoke each package exports, run against the app's own host and database |
@@ -484,6 +580,24 @@ The upgrader never merges.
   `/rf-upgrade` reads it and walks the person through the decisions.
 - Security fixes never depend on reaching a file the app changed.
 
+**Dependencies.** Blocks and the app share `drizzle-orm`, `zod`, `hono`, `react` and
+`@casl/ability`. Two installed copies of any of them break types, React context and `instanceof`
+checks.
+
+- The kit ships a pnpm `catalog:` of shared versions, synced on upgrade. `pnpm install` is an
+  explicit step of `kit:upgrade` and `plugin add`.
+- An app may override an entry. The override is recorded in `.rocketflare.json`, like a patch.
+- `kit:verify` checks resolved dependency versions as well as source hashes. A package using an
+  overridden library counts as untested with the app's versions, and its full suite runs in the
+  app's gate (§12).
+- The upgrade report lists each override and whether the kit has caught up.
+- `kit-tools` has no external dependencies, or installs before it re-runs, so a release that adds
+  one cannot break the swap-first step.
+
+**Lint.** Biome skips sealed packages and lints the shell and ejected packages only, so an app's
+lint settings cannot fail files it may not edit. `kit:patch` must not let `lint:fix` reformat a
+sealed file.
+
 Accepted costs:
 - An example the app has changed never receives improvements automatically. Porting notes become
   the only channel for shell changes, so they must be good.
@@ -508,8 +622,26 @@ Accepted costs:
 | 9 | Tests in an app | Tiered by ownership | Run everything: slow and re-proves identical code. Run nothing: misses composition. |
 | 10 | Admission to a package | Incubate in the shell, promote when stable | Package-first: freezes APIs nobody has used yet. Judgment alone: drifts. |
 | 11 | Merging on upgrade | Never | Keeping the three-way merge: keeps the machinery behind the field reports. |
+| 12 | Rocketpod | Platform-neutral packages and a separate Cloudflare platform package | Ignoring it: hand-porting becomes permanent. Merging the kits now: doubles the scope. |
+| 13 | Database role name | One fixed name, a rename supplement on replant | Reading it from the environment: a hidden global that can re-point every policy. Table factories: breaks static table exports. |
+| 14 | Sealed routes | Only specification-defined protocol endpoints | No exception: stale security-critical copies. "Plumbing" in general: a matter of opinion, so the boundary erodes. |
+| 15 | Shared library versions | Kit catalog by default; a recorded override turns on the affected packages' tests | Kit-owned only: the app waits on the kit. App-owned peer ranges: untested combinations fail in the app first. |
+| 16 | Launch | Deprecated for 1.0; re-add later | Carrying a contract for a product that is not live. |
+| 17 | Plugin versions | Each plugin versioned on its own, checked against the ledger | Lockstep with the kit: ties every plugin release to a kit release (#176). |
+| 18 | Plugin dashboards and similar content | Examples, so scaffolded and app-owned | Sealing them in the engine: they are app content. |
+| 19 | Plugin package scope | The author's scope; an app is the author of a plugin it builds | The installing app's scope: the name would differ per app and need translating. |
 
 ## 18. Getting there
+
+### Before Phase A: two spikes
+
+Either could change the plan, so both run first, in worktrees.
+
+1. **Shared.** Schema-builder factories in a prototype `kit-contracts`, the type registry, and a
+   package that typechecks alone (§8.4).
+2. **Tooling.** `drizzle-kit generate` loading tables from workspace packages that export raw
+   `.ts`; and a factory-made `AgentRunWorkflow` under `wrangler deploy --dry-run` and Miniflare
+   (§8.3).
 
 ### Phase A: prepare in place on `main`
 
@@ -521,11 +653,14 @@ Ordinary PRs through the ordinary gate, released as 0.52 onward, with feature wo
    shell. From then on every PR respects the 1.0 boundaries.
 3. Thin the routes (§8.1) and pages (§8.2).
 4. The type inversion in shared (§8.4).
-5. Narrow dependencies, `host.ts`, dispatch over units (§8.3).
+5. Narrow dependencies, `host.ts`, dispatch over units, narrow bindings, the platform interface
+   and the Cloudflare-only folder group (§8.3, §8.13). Fix the crossings listed in §6.
 6. Database typing, the config builder, spreadable relations, runtime names (§8.5, §8.8).
 7. UI assembly and the CSS split (§8.6, §8.7).
 8. The ledger with signature hashes and the deprecation rule in kit CI (§10).
 9. The guidance split (§13).
+10. Remove the Launch contract (see Launch, below).
+11. Plugin preparation in both plugin repositories, on their current majors (see below).
 
 Existing copies take none of this. They stay on a `0.51` maintenance branch that receives security
 and serious fixes only.
@@ -534,14 +669,14 @@ and serious fixes only.
 
 On a short-lived branch, re-runnable against current `main`.
 
-10. A scripted codemod moves the folders into `packages/kit-*`, rewrites imports, and generates
+12. A scripted codemod moves the folders into `packages/kit-*`, rewrites imports, and generates
     each `package.json` and hash record. The same codemod is the core of the replant's import
     rewriting, so the kit tests it on itself first.
-11. `kit:verify`, `kit:copy-out`, `kit:patch`, `kit:eject`; the guard's sealed tier; the new
+13. `kit:verify`, `kit:copy-out`, `kit:patch`, `kit:eject`; the guard's sealed tier; the new
     upgrader (§16); SQL supplements.
-12. Restructure every plugin into engine and examples (§15).
-13. `/rf-replant`, piloted on the lightest copy.
-14. Release 1.0.
+14. Move the plugins in both repositories ("Plugins: moving the two repositories", below).
+15. `/rf-replant`, piloted on the lightest copy.
+16. Release 1.0.
 
 Afterwards: npm publishing as an option (see #201).
 
@@ -560,11 +695,119 @@ There is no in-place upgrader for the hop to 1.0.
    - a kit file the app edited: listed with its diff, to re-apply against the new shell or turn
      into a copy-out, patch or eject.
 4. Tomls, bindings and `.rocketflare.json` names carry over mechanically.
+   - Before `db:generate`, the skill reads the old copy's `surfaces`. A feature the copy deleted
+     (agents, knowledge, chat) is left out of `host.ts` and the schema barrel, or the migration
+     would recreate tables the copy dropped.
+   - The role-rename supplement (§11) is added.
 5. Acceptance is the app's own tests and a deployed staging check, before the branch replaces main.
 6. The lightest copy goes first; the most-edited goes last.
 
 The replant is also the design's test: if an app's functionality cannot be lifted onto the blocks
 cleanly, the blocks are wrong, and the first copy will show it.
+
+### Launch
+
+Launch is not live, so 1.0 does not carry its contract. `launch.kit.json` and
+`scripts/kit-check.mjs` are deprecated and removed during Phase A, with the references to them in
+`CLAUDE.md` and `docs/CONCEPTS.md` §13. Launch can be re-added later against the 1.0 shape.
+
+For whoever re-adds it, the fields that no longer fit: `scaffold.init` (the rename moves into
+`kit-tools`), `declaredConfig.pluginManifests` (engines move to `packages/plugin-<id>/`),
+`database.rlsRole` (now a fixed name), `plugins.add` (changes the lockfile, against a frozen
+install), and `upgrade` (must tell a pre-1.0 copy from a 1.0 one).
+
+### Plugins: moving the two repositories
+
+Eleven plugins move: nine in the public repository (analytics, connectors, freeagent,
+global-search, guide, inbox, issue-reports, m365, web-knowledge; versions 3.14 to 3.17) and two in
+the commercial one (sites 0.11, sso 0.12). The kit's own reference plugin, `example-feature`, is a
+twelfth and goes first.
+
+**During Phase A the plugins must keep working, untouched.** The kit's in-place refactors keep the
+declared plugin entries (`@/plugins/api` and its siblings) stable. `plugin-matrix.yml` in both
+repositories runs against kit `main` and is the alarm if a refactor breaks one. A kit PR that
+would change a declared entry waits for Phase B.
+
+**Preparation each plugin can ship early, on its current major, against the 0.5x kit:**
+
+1. Thin its routes: logic and access checks move into its services.
+2. Thin its pages: reusable parts become components that import only declared entries.
+3. Replace any direct Cloudflare API use with the kit's context.
+4. Sort every file into engine or example, recorded in the manifest, so the Phase B move is
+   mechanical. Dashboard definitions are examples.
+5. Split its tests the same way.
+
+`plugin check` gains these as warnings during Phase A and as failures in Phase B.
+
+**Phase B, per plugin, in both repositories:**
+
+1. Run the kit's codemod: three mirrored trees become one `packages/plugin-<id>` with a
+   `package.json`, subpath exports (server, ui, contracts, cli) and a `scaffold/` folder; imports
+   are rewritten to the kit's packages.
+2. Third-party dependencies move into the plugin's `package.json`, on the kit's catalog.
+3. The manifest changes: package and scaffold in place of `paths`, `anchor` and `registries`;
+   `uses` checked by signature hash; the plugin's own public surface declared and ledgered;
+   `minKit` kept only as a readable floor.
+4. Release a new major. Plugins keep their own versions, independent of the kit and of each other.
+
+**Order:**
+
+1. `example-feature`, in the kit repository, proves the codemod and the scaffold-as-domain step.
+2. `sso`: nearly all engine, and the real consumer of the identity seam.
+3. `analytics`: the largest mixed plugin (cubes, tools, jobs, dashboards, 13 UI files).
+4. The other eight public plugins.
+5. `sites` last: it has separate admin and site bundles and the most page-like content.
+
+**Tooling that changes in both plugin repositories:**
+
+- `plugin-matrix.yml` tests against the kit's ledger, not a `minKit` floor plus the newest kit.
+- `release-plugin.mjs` writes two kinds of note: an export change in the engine, and a change to
+  the scaffold, which an app applies by choice.
+- `pnpm plugin list --available` reads the new manifest shape.
+- The translator that rewrites `@rocketflare` to `@rocketpod` is retired; packages keep one name.
+
+**The old majors stay** for apps on the 0.51 kit and take security fixes only, on the same terms
+as the kit's maintenance branch.
+
+**Replant and plugins.** For each plugin a copy has installed, `/rf-replant`:
+
+1. removes the old plugin trees and runs `plugin add` at the new major;
+2. keeps the plugin's tables: prefixes don't change, so `db:generate` emits nothing for them;
+3. takes the copy's edits to plugin files, found by the same inventory, and re-applies them in the
+   scaffolded domain, which the copy now owns;
+4. turns an app-owned plugin (one the copy wrote, with no upstream) into a plain domain.
+
+**Scope names.** A plugin's package takes its author's scope. Kit plugins are
+`@rocketflare/plugin-*`; a vendor's are `@vendor/plugin-*`. The name is the same in every app that
+installs it, so the package stays byte-identical.
+
+### A plugin that starts life inside an app
+
+An app builder will often build a capability in their own app first and only later take it out for
+use elsewhere. The model has to make that a small step, not a rewrite.
+
+- **In the app,** the capability is an app-owned package, `packages/plugin-<id>`, named in the
+  app's scope (`@acme/plugin-quoting`), plus a domain under `apps/web/src/<id>/` for its routes and
+  pages. The app is the author, so the app's scope is the author's scope. The package is not
+  sealed: the app edits it freely.
+- **It follows the plugin rules from the start,** checked by `plugin check` and the boundary lint
+  even though it has no upstream: it imports the kit's packages and never the app's shell, its
+  pages are thin, its components import only public exports, and its tables, job types and routes
+  carry its id.
+- **Taking it out** is `plugin export <id>` (the command exists today; it no longer needs to
+  reverse the rename, because names are not translated). The package becomes the engine as it
+  stands, and the domain becomes its `scaffold/`. The result goes to a plugin repository under the
+  same name.
+- **Other apps** install it sealed, as `@acme/plugin-quoting`, with the scaffold written as their
+  own domain.
+- **The original app** can re-seal its copy once the published version matches, and from then on
+  takes upgrades like any other installer. Its domain stays its own.
+- **A plain domain can be promoted** the same way: its services, tables and components move into a
+  new `packages/plugin-<id>`, and its routes and pages stay behind as the domain. This is the move
+  CONCEPTS §20 describes.
+
+Two words to keep apart: *eject* in this plan means unsealing a block in place (§9); taking a
+plugin out of an app for reuse is *export*.
 
 ## 19. How we will know it works
 
@@ -585,28 +828,39 @@ cleanly, the blocks are wrong, and the first copy will show it.
 
 | Risk | Note |
 |---|---|
-| Type inversion in shared | The critical path, untried. Prototype first (§8.4). |
+| Inverting shared | The critical path, untried; runtime zod as well as types. First spike. |
+| Factory-made workflow class | Cloudflare's export analysis may reject it. Second spike. |
+| Package order | Six known crossings (§6). The lint proves the order, or packages merge. |
+| Platform interface leaks | Kept to what Rocketpod already matches (§8.13). |
 | Database typing across packages | 74 relational queries; may need a cast (§8.5). |
 | The surface grows or freezes too early | The admission rule (§14) and the ledger are the controls. |
 | Routes get fat again | Needs a lint or review rule, not yet designed. |
 | An app deletes a test for a route it kept | Accepted; the invariants are in the blocks (§12). |
 | Replant effort on a heavily edited copy | Unknown until the pilot. Likely a day or more of agent-driven work. |
-| Plugin restructuring | Every plugin, including commercial ones, before 1.0. |
 | Phase A length | Many PRs across the whole tree while features continue. The boundary lint keeps new work from adding to it. |
 | Copies parked on 0.51 | They miss features until they replant. A maintenance branch must be kept alive. |
-| Launch contract | `launch.kit.json` and `scripts/kit-check.mjs` must learn about sealed packages. |
+| Plugins break during Phase A | The declared entries stay stable; both plugin matrices run against kit `main`. |
+| Eleven plugins to restructure | Preparation ships early on current majors; `sites` is the hardest. |
+| Shared Postgres server | The fixed role name allows one app per server (§11). |
 
 ## 21. Open questions
 
-1. Does the type inversion work with zod? (Prototype.)
+1. Does the shared inversion work, at runtime and in types? (First spike.)
 2. How is "routes stay thin" enforced after 1.0, in the kit and in apps?
 3. Does copy-out make sense for any server export, or is it UI only?
 4. What exactly does a package's composition smoke contain, and how long may it take?
-5. How does `kit:patch` handle a patch that touches a table definition?
+5. ~~`kit:patch` on a table definition~~ Answered: `db:generate` diffs against the patched
+   schema; the upgrader warns when a supplement touches a patched package's table (§11).
 6. Should a copied-out file be offered a refresh when the app has not changed it since copying?
 7. What is the maintenance policy for the 0.51 line, and for how long?
 8. How do apps the maintainers cannot see report which exports they patch or copy out, so the
    demotion signal in §14 works?
 9. Positioning: how is "copy, don't import" restated publicly?
-10. Is the Tailwind scanning gap for domain UI real today? (Check the built CSS.)
-11. Is §8.11 the right rule for sealed hooks and commands that call example routes?
+10. ~~Tailwind scanning of domain UI~~ Confirmed by the review as a bug today:
+    `ui/index.css:12-18` has no `@source` for domain UI, and `vite.config.ts:81-87` leaves
+    `src/<domain>/ui` out of the watch list, so domain UI edits don't hot-reload either. Fix now,
+    independent of this plan.
+11. ~~§8.11~~ The review supports it. The conformance tests are opt-out per route and live beside
+    the example route's tests.
+12. Where do ambient Workers types come from when a package typechecks alone (§8.3)?
+13. Which of ai, knowledge and budgets merge if the crossings in §6 can't be inverted?
