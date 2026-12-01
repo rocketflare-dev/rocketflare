@@ -43,6 +43,7 @@ import {
   requestCancel,
   runOnce,
 } from './runs'
+import { subjectOf } from './subject'
 
 export { wakeParent } from './runs'
 
@@ -114,6 +115,8 @@ export function createSpawn(deps: SpawnDeps) {
             idempotencyKey: `spawn:${run.id}:${key}`,
             parentRunId: run.id,
             budget: remainingBudget(meter.budget, meter.spent()),
+            // A child is about what its parent is about: its state changes nudge the same record.
+            subject: subjectOf(run),
           })
         ).run
       }

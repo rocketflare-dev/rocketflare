@@ -134,10 +134,10 @@ agentsRouter.get('/runs', validate('query', agentRunListQuerySchema), async c =>
 
 agentsRouter.post('/runs', validate('json', createAgentRunRequestSchema), async c => {
   const { db, cfg, tenantId, auth, defer, realtime } = withAuthAndDb(c)
-  const { agentKey, input } = c.req.valid('json')
+  const { agentKey, input, subject } = c.req.valid('json')
   const body = await startRun(
     { db, cfg, runs: platformOf(c).runs, tenantId, auth, realtime, defer, agents: agentDirectory },
-    { agentKey, input, strict: c.req.query('strict') === '1' }
+    { agentKey, input, subject: subject ?? null, strict: c.req.query('strict') === '1' }
   )
   return c.json(body, 202)
 })

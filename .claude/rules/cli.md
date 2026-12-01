@@ -58,9 +58,12 @@ confirmed TTY prompt (tests inject `confirm`), and refuses a duplicate case id.
 Agents (D39): `agents list` (which agents can batch), `agents run <key> --input x.json` (one run)
 or `--batch x.jsonl` (one run per line, sent to `POST /api/agents/runs/batch` in chunks of
 `AGENT_RUN_BATCH_MAX`; every line that did not start is reported by number and the command exits 1
-AFTER the rest have started), and `agents runs list [--batch <id>] [--parent <runId>] [--since <date>]
-[--agent-version <n>] [--domain <id>]` (children are left out unless `--parent`; `--domain` is the
-unit that owns the agent). `agents list` also shows each agent's unit and `maxAutonomy`;
+AFTER the rest have started; `--subject <unit id>:<name>:<id>` names the record one run is about,
+refused with `--batch`), and `agents runs list [--batch <id>] [--parent <runId>] [--since <date>]
+[--agent-version <n>] [--domain <id>] [--subject <type>[:<id>]]` (children are left out unless
+`--parent`; `--domain` is the unit that owns the agent; `--subject` lists the runs about a record,
+or about every record of a type). `agents inspect` prints the subject as `about <type> <id>`.
+`agents list` also shows each agent's unit and `maxAutonomy`;
 `agents inventory` (admin+) prints `GET /api/agents/inventory` (`unitInventoryResponseSchema`):
 a row per agent and tool with its tier (and the organisation's autonomy limit), a row per public
 function with the units that call it, then chat's and the agents' sets with the trifecta.

@@ -52,6 +52,7 @@ export {
   CLAIMABLE_RUN_STATUSES,
   isRunActive,
   MAX_INTERRUPT_ROUNDS,
+  parseRunSubject,
   RUN_STREAM_FALLBACK_ATTEMPTS,
   RUN_STREAM_HEARTBEAT_MS,
   RUN_STREAM_IDLE_AFTER_TICKS,
@@ -62,6 +63,11 @@ export {
   RUN_STREAM_SLOW_AFTER_TICKS,
   RUN_STREAM_SLOW_MS,
   RUN_STREAM_TAIL_LIMIT,
+  RUN_SUBJECT_ID_MAX,
+  type RunSubject,
+  runSubjectIdSchema,
+  runSubjectSchema,
+  runSubjectTypeSchema,
   WORKFLOW_EVENT_TYPE_PATTERN,
 } from '../kit/agents'
 

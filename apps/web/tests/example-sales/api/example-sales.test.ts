@@ -8,6 +8,7 @@ import { EXAMPLE_HR_FLAG, EXAMPLE_LEAVE_APPROVED_EVENT } from '@rocketflare/shar
 import {
   EXAMPLE_QUALIFY_LEAD_AGENT,
   EXAMPLE_SALES_FLAG,
+  EXAMPLE_SALES_LEADS_ENTITY,
 } from '@rocketflare/shared/example-sales/index'
 import {
   createTestEnv,
@@ -21,6 +22,7 @@ import {
   runAgent,
   sessionCookieHeader,
   setupTestDatabase,
+  stubs,
 } from '@testkit/integration'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -174,6 +176,32 @@ describe('the qualify agent', () => {
       status: 'qualified',
       score: 80,
     })
+  })
+
+  it('runs about its lead: the run carries it, and the lead’s screens are nudged', async () => {
+    const o = await org()
+    const lead = await newLead(o, { name: 'Grace', company: 'Navy', notes: 'Needs a compiler' })
+    const env = createTestEnv()
+    const subject = { type: EXAMPLE_SALES_LEADS_ENTITY, id: lead.id }
+    const { outcome, run } = await runAgent(env, db, {
+      tenantId: o.tenantId,
+      agentKey: EXAMPLE_QUALIFY_LEAD_AGENT,
+      input: { leadId: lead.id },
+      userId: o.memberId,
+      subject,
+    })
+    expect(outcome.status).toBe('succeeded')
+    expect(run).toMatchObject({ subjectType: subject.type, subjectId: subject.id })
+    const leadNudges = stubs(env)
+      .hub.broadcasts.filter(b => b.tenantId === o.tenantId)
+      .filter(b => {
+        const event = b.args.at(-1) as { payload?: { entity?: string; id?: string } }
+        return event.payload?.entity === EXAMPLE_SALES_LEADS_ENTITY && event.payload.id === lead.id
+      })
+      .map(b => b.args[0])
+    // The kit's, to the run's audience (claim, execute's exit), and the agent's own, tenant-wide.
+    expect(leadNudges.filter(m => m === 'broadcastToUsers')).toHaveLength(2)
+    expect(leadNudges.filter(m => m === 'broadcast')).toHaveLength(1)
   })
 
   it('fails rather than guessing for a system run, which may read neither domain', async () => {

@@ -6,12 +6,18 @@
  *
  * It scores with plain rules and calls no model, so it runs anywhere — swap the scoring for
  * `ctx.toolLoop(...)` or `ctx.decide(...)` and the tools stay exactly where they are.
+ *
+ * Start it with the lead as its SUBJECT (`{ type: EXAMPLE_SALES_LEADS_ENTITY, id: leadId }`) and
+ * the kit nudges the lead's screens on each state change of the run, to the people who may see
+ * it; the score it writes is this agent's own change, so it nudges that itself (`ctx.nudge`,
+ * held to this domain's `example-sales:` names).
  */
 import { EXAMPLE_HR_AVAILABILITY_TOOL } from '@rocketflare/shared/example-hr/index'
 import {
   EXAMPLE_LEAD_QUALIFIED_EVENT,
   EXAMPLE_QUALIFY_LEAD_AGENT,
   EXAMPLE_QUALIFY_LEAD_PROMPT,
+  EXAMPLE_SALES_LEADS_ENTITY,
   EXAMPLE_SALES_LEADS_TOOL,
   type Lead,
   type QualifyLeadOutput,
@@ -95,6 +101,7 @@ export const qualifyLeadAgent: PluginAgent<Input, QualifyLeadOutput> = {
     )
     const { score, status, reasons } = scoreOf(lead, ownerOnLeave)
     await scoreLead(ctx.db, ctx.tenantId, lead.id, score, status)
+    ctx.nudge(EXAMPLE_SALES_LEADS_ENTITY, lead.id)
     await ctx.emit(EXAMPLE_LEAD_QUALIFIED_EVENT, {
       payload: { leadId: lead.id, score, status },
       idempotencyKey: `qualified:${ctx.runId}`,

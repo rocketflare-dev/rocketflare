@@ -58,6 +58,8 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Read what the run’s requester may read | `ToolCtx` | `@/plugins/api` |
 | Write an agent | `AgentCtx` | `@/plugins/api` |
 | Make a side effect happen once per run | `AgentCtx.once` | `@/plugins/api` |
+| Tell open tabs a record an agent changed | `AgentCtx.nudge` | `@/plugins/api` |
+| Say which record a run is about (nudged on each state change, listed by) | `StartAgentRunInput.subject` | `@/plugins/api` |
 | Ledger a model call | `recordUsage` | `@/plugins/api` |
 | Trace a model call | `withAgentTrace` | `@/plugins/api` |
 | Restrict a row to groups | `sharedWithMyGroups` | `@/plugins/api` |

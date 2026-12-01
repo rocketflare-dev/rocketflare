@@ -5,6 +5,7 @@
  * agent needs nothing else; an agent that calls a model needs a scripted client
  * (`scriptPlatformChat`).
  */
+import type { RunSubject } from '@rocketflare/shared/ai/agents'
 import type { AgentDirectory, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { enqueueRun, getRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
@@ -23,6 +24,8 @@ export interface RunAgentOptions {
   input: unknown
   /** Who the run is for; its tools answer what this person may read. Null = a system run. */
   userId?: string | null
+  /** The record the run is about (`{ type: '<unit id>:<name>', id }`); none by default. */
+  subject?: RunSubject | null
 }
 
 export async function runAgent(env: TestEnv, db: Database, options: RunAgentOptions) {
@@ -36,6 +39,7 @@ export async function runAgent(env: TestEnv, db: Database, options: RunAgentOpti
     agentKey: options.agentKey as never,
     input: options.input,
     userId: options.userId ?? null,
+    subject: options.subject ?? null,
   })
   const params = { runId: run.id, tenantId: options.tenantId }
   await claimStep(db, testPlatform(env), logger, params)

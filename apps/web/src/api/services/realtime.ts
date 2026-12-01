@@ -40,6 +40,23 @@ export function nudgeUser(rt: Realtime | undefined, userId: string, event: Realt
   rt.defer(() => hub.toUser(event.tenantId, userId, event))
 }
 
+/**
+ * The listed people's sockets in the tenant, where WHO is a query: `audience` runs inside the
+ * deferred send, so the response (or the step) never waits on it. Nobody listed → nothing sent.
+ */
+export function nudgeAudience(
+  rt: Realtime | undefined,
+  audience: () => Promise<readonly string[]>,
+  event: RealtimeEvent
+): void {
+  const hub = rt?.hub
+  if (!rt || !hub) return
+  rt.defer(async () => {
+    const userIds = await audience()
+    if (userIds.length > 0) await hub.toUsers(event.tenantId, [...userIds], event)
+  })
+}
+
 /** Where a closing RPC cannot wait for `waitUntil`: run it and let the caller await `flush`. */
 export function collectingRealtime(hub: RealtimeHub | null): Realtime & { flush(): Promise<void> } {
   const pending: Promise<unknown>[] = []

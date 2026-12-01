@@ -1386,6 +1386,21 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   body reaches the engine only as `platform.runs`). A retry resumes:
   `ctx.checkpoint` keeps the tool-loop transcript and `ctx.once(key, fn)` gives once-per-run
   effects (a DB unique index; at-least-once with a recorded result).
+- **A run's subject**: a run may name the record it is about, `subject: { type, id }` — `type` a
+  unit entity name `<unit id>:<name>` (`unitEntityProblem`, the rule a unit's query-key roots
+  follow), `id` opaque (≤ `RUN_SUBJECT_ID_MAX`). Set by `POST /api/agents/runs`, `rocketflare
+  agents run --subject <type>:<id>` and `startAgentRun({ subject })`; a child run (`ctx.spawn`) inherits its parent's. Stored on `agent_runs`
+  (`subject_type`, `subject_id`, indexed per tenant), returned on every run read, listed by
+  `?subjectType=&subjectId=` THROUGH the run visibility rule (a filter never reveals a run its
+  caller cannot see), shown in the timeline's run. Each state change of such a run — enqueue,
+  claim, each exit of `execute`, `finish` / `expire#N`, every cancel, a settle on read or by the
+  sweeper — sends ONE `entity.changed { entity: type, id }` to the run's audience (its admins,
+  and its requester while they may see it), never the tenant, so a page keyed on that record's
+  query-key root refreshes with no socket code. A subject is a label, not a grant and not a lock:
+  one active run per record is `concurrencyKey: \`${type}:${id}\`` (the exclusive slot, above).
+  The agent reads it as `ctx.subject`. Inside a run, `ctx.nudge(entity, id?)` sends the agent's
+  own unit's entity tenant-wide, as a plugin route's `ctx.nudge` does; an entity outside the
+  agent's unit's `<unit id>:` names throws. The example: `example-sales`' qualify agent.
 - **The agents routes are thin; the rules are services.** `routes/agents.ts` only validates and
   calls one service with the caller's `auth` (its CASL `ability` included), handing in the
   registry as `agentDirectory`; it guards nothing. **No agent service imports the app's list of
@@ -2137,7 +2152,9 @@ not derived from the model; sliding window defeats prompt caching on long thread
 a builder the stub context cannot call is judged for the trifecta only from its literal
 `defineTool` facts; a source rule sees only the chat window's stored tool calls (a search that
 fell out of the window, or another loop of the same run, is no source) and a guarded call in the
-same turn as the search that returned its URL asks (or, in chat, is refused); a guarded tool is
+same turn as the search that returned its URL asks (or, in chat, is refused); a batch of runs
+carries no subject (`--subject` is refused with `--batch`), and a subject's `type` is checked for
+its form, not that the unit holds such a record; a guarded tool is
 refused on MCP whatever the URL; there is no tenant domain allowlist for a source rule; a tool loop NOT handed `ctx.journal` is not
 judged at all (no `maxAutonomy` refusal); an agent's own tools are invisible to the gate and the
 inventory, whose agent tier is the tier of what it is OFFERED (`ctx.tools`), so an agent that
@@ -3161,7 +3178,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `platform.storage`, else `storageOf(ctx)` over the context's bindings), keyed under the run's
   tenant.
 - **Starting agent runs from the background**: the same four contexts carry
-  `startAgentRun({ agentKey, tenantId, input, idempotencyKey?, concurrencyKey?, triggeredBy? })`
+  `startAgentRun({ agentKey, tenantId, input, idempotencyKey?, concurrencyKey?, triggeredBy?, subject? })`
   → `{ runId, status, deduplicated }` — `POST /api/agents/runs` without a request, through the
   same `enqueueRun` (validation, exclusive slot, active-run cap, daily budget, the Workflow start;
   each refusal a throw, so a job retries). A job passes an `idempotencyKey` naming the WORK

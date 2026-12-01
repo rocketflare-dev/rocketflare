@@ -31,10 +31,13 @@ export type { GroupRef, ResourceVisibility } from '../groups'
 // The kit's modules import no composer, so these could be runtime imports; they stay type-only
 // because a plugin's contract module needs nothing else from them. `JobType` / `Subjects` here are
 // the REGISTERED unions (the app's, through `KitRegistry`) — the same types the composers export.
+export type { RunSubject } from '../kit/agents'
 export type { FeatureDefinition, FeatureFlagState, FeatureRolloutUnit } from '../kit/features'
 export type { JobInput, JobOf, JobType } from '../kit/jobs'
 export type { Actions, Subjects } from '../kit/permissions'
 export type { RealtimeEvent, RealtimeEventType } from '../kit/realtime'
+/** The rule a unit's entity names follow: its query-key roots, nudges and run subject types. */
+export { UNIT_ENTITY_RE, unitEntityProblem } from '../kit/realtime'
 export type { PaginationMeta, PaginationQuery } from '../pagination'
 // ---- contracts a plugin builds its own schemas out of -------------------------------------------
 //

@@ -26,12 +26,18 @@
  * before the barrel has finished evaluating.
  */
 
-import type { AgentKey, AgentRunStatus, BindableAgent } from '@rocketflare/shared/ai/agents'
+import type {
+  AgentKey,
+  AgentRunStatus,
+  BindableAgent,
+  RunSubject,
+} from '@rocketflare/shared/ai/agents'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { runSubjectSchema } from '@rocketflare/shared/kit/agents'
 import { recordActivity } from '../../api/services/activity'
 import type { EventName } from '../../api/services/events/registry'
 import type { AgentEventBinding, AgentEventTrigger } from '../../api/services/events/types'
-import { BadRequestError } from '../../api/utils/core/errors'
+import { BadRequestError, ValidationError } from '../../api/utils/core/errors'
 import { appAgents } from './app-agents'
 import { stepRealtime } from './realtime-step'
 import type { PluginContext } from './types'
@@ -59,6 +65,13 @@ export interface StartAgentRunInput {
    * and the built-in knowledge tools read tenant-visible documents only.
    */
   triggeredBy?: string | null
+  /**
+   * The record the run is about (`{ type: '<unit id>:<name>', id }`) — stored on the run, listed by
+   * (`?subjectType=&subjectId=`) and nudged on each state change to the people who may see the
+   * run. A label: it grants nothing. For one active run per record, also pass
+   * `concurrencyKey: \`${type}:${id}\``.
+   */
+  subject?: RunSubject | null
 }
 
 export interface StartedAgentRun {
@@ -70,6 +83,13 @@ export interface StartedAgentRun {
    * slot — and `runId` is THAT run. Nothing new was started.
    */
   deduplicated: boolean
+}
+
+/** A subject from trusted code, still held to the contract: a malformed one is a 400. */
+function checkedSubject(subject: RunSubject): RunSubject {
+  const parsed = runSubjectSchema.safeParse(subject)
+  if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid run subject')
+  return parsed.data
 }
 
 export type StartAgentRun = (input: StartAgentRunInput) => Promise<StartedAgentRun>
@@ -104,6 +124,7 @@ export function agentRunStarter({ db, config, logger, platform }: PluginContext)
       realtime: step.realtime,
       ...(input.concurrencyKey !== undefined && { concurrencyKey: input.concurrencyKey }),
       ...(input.idempotencyKey !== undefined && { idempotencyKey: input.idempotencyKey }),
+      ...(input.subject && { subject: checkedSubject(input.subject) }),
     })
     await step.settle()
     if (!deduplicated) {

@@ -9,6 +9,7 @@
  */
 
 import { eventNameProblem } from '@rocketflare/shared/plugins'
+import { unitEntityProblem } from '@rocketflare/shared/realtime'
 import { UPLOAD_TARGET_PATTERN } from '@rocketflare/shared/uploads'
 import {
   MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
@@ -152,7 +153,9 @@ export function uiEntryIssues(file: string, source: string): string[] {
 
 /** Roots a plugin declares that do not carry its namespace. */
 export function queryKeyRootIssues(id: string, roots: readonly string[]): string[] {
-  return roots.filter(r => !r.startsWith(`${id}:`)).map(r => `${id}: query-key root '${r}'`)
+  return roots
+    .filter(r => unitEntityProblem(id, r) !== null)
+    .map(r => `${id}: query-key root '${r}'`)
 }
 
 /**

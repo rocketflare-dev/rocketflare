@@ -87,7 +87,7 @@ async function tenantAdmins(db: Database, tenantId: string): Promise<string[]> {
  * groups granted `admin` of that unit, who may answer its asks and see its runs. With no domain
  * grants this is exactly `tenantAdmins`.
  */
-async function runAdmins(
+export async function runAdmins(
   db: Database,
   run: { tenantId: string; domain?: string }
 ): Promise<string[]> {
