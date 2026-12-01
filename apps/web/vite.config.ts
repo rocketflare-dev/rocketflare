@@ -17,6 +17,34 @@ function pageIdentityPlugin(): Plugin {
   }
 }
 
+/**
+ * What the dev server's watcher skips. The UI only depends on src/ui, src/shared, the plugins' UI
+ * halves (src/plugins/<id>/ui, reached through the src/plugins/ui.ts barrel), the app's domains'
+ * UI halves (src/<domain>/ui, reached through src/app-ui.ts and src/units/ui.ts) and those two
+ * lists — allowlist exactly that so API/migration/doc edits don't churn the Vite watcher;
+ * wrangler dev watches the API side. Vite adds a file outside its root (src/ui) to the watcher
+ * when it first serves it, and this predicate decides whether it stays: a UI folder left out
+ * never hot-reloads, the browser keeps the module it had. `src/<any>/ui` covers every domain,
+ * including one added later, and never its `server/` or `db/`.
+ * `tests/config/ui-sources.test.ts` holds this.
+ */
+export function uiWatchIgnored(filePath: string): boolean {
+  const rel = path
+    .relative(import.meta.dirname, filePath)
+    .split(path.sep)
+    .join('/')
+  if (rel.startsWith('..')) return false
+  if (rel === '' || rel === 'src') return false
+  if (rel.startsWith('node_modules')) return false
+  return !(
+    rel === 'vite.config.ts' ||
+    rel === 'postcss.config.js' ||
+    rel === 'src/app-ui.ts' ||
+    /^src\/(ui|shared|plugins|units)(\/|$)/.test(rel) ||
+    /^src\/[^/]+\/ui(\/|$)/.test(rel)
+  )
+}
+
 /** Prevent proxy errors from crashing Vite when the API (wrangler dev) is restarting */
 function onProxyError(proxy: HttpProxy.ProxyServer) {
   proxy.on('error', (err: Error, _req: http.IncomingMessage, res: unknown) => {
@@ -69,23 +97,7 @@ export default defineConfig({
     ...(allowedHosts.length > 0 ? { allowedHosts } : {}),
     ...(tunnelHost ? { hmr: { protocol: 'wss', host: tunnelHost, clientPort: 443 } } : {}),
     watch: {
-      // The UI only depends on src/ui, src/shared and the plugins' UI halves (src/plugins/*/ui,
-      // reached through the src/plugins/ui.ts barrel) — allowlist those so API/migration/doc edits
-      // don't churn the Vite watcher. wrangler dev watches the API side. Leaving src/plugins out
-      // meant a plugin's UI edits never hot-reloaded: the browser kept the module it had.
-      ignored: (filePath: string) => {
-        const rel = path.relative(import.meta.dirname, filePath)
-        if (rel.startsWith('..')) return false
-        if (rel === '' || rel === 'src') return false
-        if (rel.startsWith('node_modules')) return false
-        return !(
-          rel === 'vite.config.ts' ||
-          rel === 'postcss.config.js' ||
-          rel.startsWith('src/ui') ||
-          rel.startsWith('src/shared') ||
-          rel.startsWith('src/plugins')
-        )
-      },
+      ignored: uiWatchIgnored,
     },
     // Everything the Worker serves in production is proxied to `wrangler dev` here. An installed
     // plugin's prefixes (its `apiPrefixes` and `dev.proxy`) follow the kit's, and the `*.localhost`
