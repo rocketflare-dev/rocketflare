@@ -1527,3 +1527,128 @@ carrier is the UI assembly (`createKitUi({ contracts })`, `useContracts()`), not
 plugins barrel, which §1's table did not count. After it no kit file imports a composer
 (`tests/kit-only/kit-boundaries.test.ts` now holds kit-ui to it too), so S6 can reclassify the
 composers without adding a line.
+
+### S6. Composers to the shell (`kit/s6-6-composers-shell`)
+
+Built as §1 and §8 say: the five composers, `ai/agent-timeline.ts` and the two barrels are the
+shell's in `scripts/lib/kit-packages.mjs` (one list, `APP_CONTRACT_FILES`, excluded from
+kit-contracts and added to the shell), and their eight `SPLIT` entries are gone. Where it
+differed:
+
+- **The reclassification is a relabel, and it is true.** Read file by file, each composer holds
+  re-exports of `kit/<module>`, one destructure of `contracts.<set>` and type aliases over
+  `typeof CONTRACT_UNITS` (`JobInput`, `JobEnvelope`, `FeatureName`, `Subjects`, `AppAbility`,
+  `PluginSubject`, `PackedRule`, `AgentKey` and the `z.infer` of the schemas it destructured). No
+  builder, schema or function body is left in one, so there was no logic to move to
+  `kit/<module>`. `ai/agent-timeline.ts` re-exports; the barrels re-export.
+- **The survey first** (`analyse()` over the checkout, every edge into the composers, the
+  re-exports, `contracts.ts`, the unit lists and the barrels): no kit package file imported any of
+  them, at run time or for a type. The only non-shell importers were the composers themselves
+  and the barrels (kit-contracts, about to move), `src/plugins/types.ts` (kit-sdk, the plugins
+  barrel) and **three** example-plugin files, not two: `jobs/ping.ts`, `tests/config/contracts.test.ts`
+  and its shared module, `packages/shared/src/plugins/example-feature/index.ts`
+  (`import type { FeatureDefinition } from '../../features'`), which §1's count missed and which
+  would have become a new `plugin:example-feature -> shell` line.
+- **Why `plugins/types.ts`'s line outlived S3.** S3 re-pointed its composer imports (`JobType`,
+  `EffectiveRole`) to `kit/*`, but its plugin types came from `@rocketflare/shared/plugins`, and the
+  package's `./plugins` export is `src/plugins/index.ts`: the app's barrel, which re-exports the
+  types from `./types` beside `SHARED_PLUGINS`. The specifier reads like the types module and is
+  the app's list. It imports `@rocketflare/shared/plugins/types` now (both the import and the
+  `UnitKind` re-export). The kit-only placement test already lists `plugins/index` among the
+  app-side targets for kit-cli and kit-ui; the lint catches it everywhere else.
+- **The reference plugin imports only what a published plugin may.** Types from
+  `@rocketflare/shared/plugins/api` (its declared contract entry: `JobOf`, `JobType`, `Subjects`,
+  `pluginNamespace`, and in the shared module `FeatureDefinition`, `SharedPlugin`, the pagination
+  helpers through `../api`), `CoreJobType` from `kit/jobs`. Its config test asserts the plugin
+  reaches the app's MERGED job types and flags, which are values of the app's contracts object,
+  not of any kit file; §7 did not say where they come from. They come from a new `@testkit/unit`
+  export, `testContracts()`, the test host's `kit.contracts` (the object every context carries as
+  `ctx.contracts`), read inside the test. The ledger grew by that one member (850 → 851, nothing
+  removed). The plugin's `plugin.json` `uses` is re-derived (`usesOf`); it was also stale by
+  U7's `testKitUi`.
+- **`docs/plugin-api.md`** gains the paragraph §1 asked for, from the generator's source
+  (`scripts/plugin-api-doc.mjs`): the registered types live in `kit/<module>`, the composers keep
+  their paths and names but are the app's, a merged value comes from `ctx.contracts` (in a test,
+  `testContracts()`).
+- **Plugin host directories** (`apps/web/src/host/<id>/**`, seeded through `hostFiles`): the shell.
+  `docs/plugin-api.md` says the developer owns them from the day they are seeded, an upgrade never
+  touches them and a remove leaves them, and a plugin may import its OWN id's directory and no
+  other. So they are the app's, not the plugin's tree, and the edge from `plugin:<id>` into its own
+  directory is declared, as the three `PLUGIN_SHELL_ENTRIES` are (`isOwnHostFile`); another
+  plugin's edge into it, or a kit package's, is a shell crossing. With guide installed, its
+  `src/host/guide/content.generated.ts` classifies and `pnpm kit:boundaries` is ok.
+- **Tests.** `tests/kit-only/kit-boundaries.test.ts`: every `packages/shared/src` file is
+  kit-contracts, shell or a plugin's tree; the app side is exactly the unit lists, `contracts.ts`,
+  `ai/example-agents.ts`, the plugins barrel and `APP_CONTRACT_FILES` (domain trees discovered);
+  no kit-contracts file has an edge to a `packages/shared` file outside kit-contracts, type-only
+  included; and "no kit file imports a composer" now covers kit-contracts too.
+  `kit-boundaries-lib.test.ts`: a fixture with two plugins and two host directories (own edge
+  allowed, another plugin's and a package's flagged) and the real map classifying guide's file.
+  `shared-imports.test.ts` and `packages/shared/CLAUDE.md` say the composers are app-side files
+  that only publish the app's object, and that a plugin's contract module needs no composer.
+  The S3 pins (`contracts-composition`, `contract-builders`, `contracts-object`, the type tests)
+  passed unchanged on the base and on the branch.
+- **Mutations**, each reverted:
+
+  | Mutation | Caught by |
+  |---|---|
+  | `pagination.ts` (kit-contracts) imports `type { JobType } from './jobs'` | `kit:boundaries` (+1 line, `kit-contracts -> shell`); kit-only: no-kit-imports-a-composer, no-kit-contracts-edge, baseline (3). On the base the lint said ok |
+  | The kit-contracts exclusion of `APP_CONTRACT_FILES` dropped | kit-only: claimed twice, the by-package classification (3) |
+  | The own-host-directory edge not declared | kit-boundaries-lib host fixture |
+  | The `host/**` shell glob dropped | kit-boundaries-lib (the real map leaves guide's file unclassified) |
+  | `ping.ts` takes `JobOf` from `@rocketflare/shared/jobs` again | `kit:boundaries` (+1 line, `plugin:example-feature -> shell`) |
+  | `testContracts()` answers core-only contracts | the example plugin's contracts test (2) |
+
+- **Baseline 10 → 3** (`kit:boundaries --update`, removals only):
+  - the five `packages/shared/src/{ai/agents,features,jobs,permissions,realtime}.ts ->
+    packages/shared/src/units.ts [shell: kit-contracts -> shell]`: the importer is the shell now,
+    and the shell may import anything; true because the files only publish the app's object.
+  - `apps/web/src/plugins/types.ts -> packages/shared/src/plugins/index.ts [shell, type-only:
+    kit-sdk -> shell]`: the import is re-pointed to `plugins/types.ts` (kit-contracts).
+  - `apps/web/src/plugins/example-feature/tests/config/contracts.test.ts ->
+    packages/shared/src/plugins/index.ts [shell: plugin:example-feature -> shell]`: re-pointed to
+    `plugins/api`.
+  Left: the two `kit-mcp` Cloudflare type lines and the SSO policy line (step 12).
+  `kit:thin-pages` 0 of 78. Wide-parameter measure unchanged (no Database or AppConfig parameter in
+  any moved file): `Database` 345, `AppConfig` 110, per package as before; no ceiling moved.
+- **`packages/shared/src` by package after S6.** kit-contracts (51): `access-requests`, `activity`,
+  `admin`, `api-keys`, `auth`, `branding`, `budgets`, `domain-grants`, `errors`, `files`, `gate`,
+  `groups`, `home`, `idp`, `mcp`, `notifications`, `oauth`, `pagination`, `paths`,
+  `tenant-settings`, `tenants`, `uploads`, `user-settings`; `ai/{agent-models, agui, artifacts,
+  audit, chat, config, decisions, embeddings, evals, governance, interrupts, knowledge-facts,
+  models, pricing, prompts, traces, usage}`; `kit/{agent-timeline, agents, contracts, features,
+  jobs, permissions, realtime, registry, units}`; `plugins/{api, types}`. Shell (13, plus each
+  domain's tree): `app`, `units`, `contracts`, `index`, `jobs`, `features`, `permissions`,
+  `realtime`, `ai/{agents, agent-timeline, index, example-agents}`, `plugins/index`; domains
+  `example-hr/index`, `example-sales/index`. Plugin: `plugins/example-feature/index`.
+- **Bundles**, the base against the branch (`wrangler deploy --dry-run --outdir` with both
+  configs, `pnpm web build:ui`, the CLI build), measured twice with the same result: `fe672709`
+  against the slice's commit, and `kit/1.0-phase-a` at d0fee5fb against the merge. Not byte-identical, for one cause: the example
+  plugin's shared module now imports its runtime helpers from `../api` (`plugins/api.ts`) instead
+  of `../../pagination`. The Worker (both configs): the same 1069 modules, every module's text
+  identical once esbuild's numbered names are normalised, except that one module, whose init calls
+  `init_api()` where it called `init_pagination()`; the order of 592 modules shifts with it (all
+  pure contract modules, already in the bundle). The UI: 98 files, every chunk identical with
+  hashes normalised except `index-*.js`, one byte shorter (the same reordering, minified names).
+  The CLI: the same 69 modules, identical text, 39 in a different order. Rebuilt with only that
+  module's base imports restored, the UI (all 98 files), both `worker.js` and `cli.js` are
+  byte-identical to the base; the source maps differ by the embedded sources of the edited files
+  and `README.md` by its timestamp.
+- **Plugins**, unmodified, from their tags into a scratch clone of the branch after merging
+  `kit/1.0-phase-a` (d0fee5fb, S9b), installed as `kit.yml`'s plugins job does (`plugin add …
+  --subdir plugins/<id> --apply --allow-dirty`, then `db:generate --name plugin-<id>-<version>`,
+  then the tree staged): the plan lines `Plugin analytics@3.17.0`, `Plugin web-knowledge@3.17.0`,
+  `Plugin inbox@3.16.0`, `Plugin connectors@3.16.0`, `Plugin guide@3.16.0` (public), `Plugin
+  sites@0.13.1`, `Plugin sso@0.11.0` (commercial, the local checkout at its tags); every migration
+  applied to the scratch check (54). `plugin check`: 8 plugins check out (the same web-knowledge
+  note as S7). `pnpm kit:boundaries` ok with all of them installed (1741 files, 3 lines): guide's
+  host file classifies. Typecheck, the CLI suite (124), `pnpm web build:ui` (243 chunks), every
+  plugin's ui and api tests pass. Config: 717 of 718; the one failure,
+  `sites-bundles.test.ts` "the admin entry chunk carries no Puck, Tiptap or blocks" (the entry
+  chunk contains `sites.unknown`), **is the base's**: it fails the same way on a scratch of
+  `kit/1.0-phase-a` at d0fee5fb with only the sites plugin installed, and on this branch with S6's
+  one runtime-affecting edit reverted. Earlier slices' runs skipped that block (it runs only when
+  `dist/ui` exists). For step 7 U8, whose grouping rule owns the main chunk. Not run there: the
+  whole web suite with the plugins installed.
+- Not verified: a `wrangler dev` run (no runtime change beyond one module's init order, which the
+  bundle comparison shows); a copy upgrading over the porting note.
