@@ -793,6 +793,8 @@ line. None waits for the packages.
 | 25 | The composition file | `src/kit.ts`, exporting `kit` | `host.ts`, its first name: collides with the declared plugin entry `@/host/<id>/*`. |
 | 26 | Extension points before 1.0 | Four, from the busiest copy (§18, spike 4): narrowing a built-in role, extensible tenant roles, a run-settled hook, a run subject | All seven rows: role-aware feature evaluation and a feature gate on a unit's agents wait until after 1.0. None: the busiest copy would carry standing patches on `kit-core` and `kit-agents`. |
 | 27 | Roles | The role matrix is app data, passed in `src/kit.ts` and compiled by the one function that builds every ability; narrowing replaces a cell; CASL conditions are allowed; a plugin grants only on its own subjects and never changes a built-in role; a role the app changed is denied a permission a later release adds until the app reviews it (design: `hybrid-kit-1-0-roles.md`) | Units subtracting with `cannot`: measured not to work in CASL (`manage` still passes, and a later `can` undoes it). Per-tenant roles edited at run time: after 1.0. A recorded patch on `kit-core`: what the design exists to avoid. |
+| 28 | Knowledge entity types | The app's bare entity types are retired; every type is prefixed by the domain or plugin that owns it. The replant renames a copy's bare types and their rows. | Keeping them: `kit-ai` would import app code, or need a global filled at load. |
+| 29 | Agent registry | The two package files that read the agent registry are fixed in step 6, by the same design as the contracts composers, keeping the agent-key typing. | Leaving the crossing for the codemod. |
 
 ## 18. Getting there
 
@@ -967,7 +969,9 @@ Ordinary PRs through the ordinary gate, released as 0.52 onward, with feature wo
    per-package typecheck, alone and against a fixture registry.
 5. Narrow dependencies, `kit.ts`, dispatch over units, narrow bindings, the platform interface
    and the Cloudflare-only folder group (§8.3, §8.13). Fix the crossings listed in §6.
-6. Database typing, the config builder, spreadable relations, runtime names (§8.5, §8.8).
+6. Database typing, the config builder, spreadable relations, runtime names (§8.5, §8.8). Also
+   here: the contracts composers and the agent registry stop reading the composed unit list
+   (decision 29), and bare knowledge entity types are retired (decision 28).
 7. UI assembly and the CSS split (§8.6, §8.7).
 8. The ledger with signature hashes and the deprecation rule in kit CI (§10).
 9. The guidance split (§13).
@@ -1258,7 +1262,15 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 ### In flight
 
-Nothing.
+| Slice | Local branch |
+|---|---|
+| Widen every guard to `packages/kit-*`, the app alias ban, each package's typecheck as a gate step; it starts by running the published plugins on the merged head | `kit/guards-packages` |
+| Thin pages (§8.2): a measure that may only shrink, then the pages by family | `kit/thin-pages` |
+
+When each reports: merge `--no-ff`, run `pnpm kit:boundaries` and
+`node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
+gated, update this section, remove its worktree and branches. The second to land merges the
+integration branch in before its final gate.
 
 ### Left by step 5, and where each goes
 
@@ -1268,8 +1280,8 @@ The 28 shell crossings:
 |---|---|
 | 12 in `kit-ui` (navigation, query keys, the logo mark, plugin extensions) and 3 sdk type imports of `ui/pages/*` | Step 7 |
 | 5 contracts composers in `packages/shared` reading `units.ts` (about 130 consumers), and `config.ts` | Step 6 |
-| `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Needs a design that keeps the agent-key enum's typing |
-| `knowledge/registry.ts` reading the app's bare entity types | A decision: hand them in, or retire them for domain-prefixed types |
+| `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Step 6, with the contracts composers (decision 29) |
+| `knowledge/registry.ts` reading the app's bare entity types | Retire the bare types (decision 28); built in step 6, renamed by the replant |
 | `plugins/api/identity.ts` reading `units/sso.ts`; sign-in methods | Plugin-only slots a `CoreUnit` does not carry; with step 12 |
 | 3 type imports of the shared plugins barrel (cli, sdk, the example plugin's test) | With the contracts composers |
 
