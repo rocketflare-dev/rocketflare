@@ -48,7 +48,7 @@
         "apps/web/src/api/services/prompts.ts#CORE_PROMPT_REGISTRY",
         "apps/web/src/ui/pages/agents/forms/index.ts#CORE_AGENT_FORMS",
         "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS",
-        "apps/web/scripts/seed.ts#seedDemo"
+        "apps/web/scripts/lib/seed.ts#seedDemo"
       ]
     },
     {
@@ -73,7 +73,7 @@
         "apps/web/src/api/services/prompts.ts#CORE_PROMPT_REGISTRY",
         "apps/web/src/ui/pages/agents/forms/index.ts#CORE_AGENT_FORMS",
         "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS",
-        "apps/web/scripts/seed.ts#seedDemo"
+        "apps/web/scripts/lib/seed.ts#seedDemo"
       ]
     },
     {
@@ -225,6 +225,7 @@
         "apps/web/tests/api/agui-projection.test.ts",
         "apps/web/tests/api/agent-volume.test.ts",
         "apps/web/scripts/agent-replay.ts",
+        "apps/web/scripts/lib/agent-replay.ts",
         "apps/web/tests/config/agent-replay-script.test.ts",
         ".claude/skills/rf-agent-replay/**",
         "packages/shared/src/ai/agents.ts",
@@ -292,7 +293,7 @@
       "label": "The --demo block of the seed script",
       "anchor": "apps/web/src/api/services/ai/deterministic-embedding.ts",
       "paths": ["apps/web/src/api/services/ai/deterministic-embedding.ts"],
-      "registries": ["apps/web/scripts/seed.ts#seedDemo"]
+      "registries": ["apps/web/scripts/lib/seed.ts#seedDemo"]
     },
     {
       "id": "threat-model",

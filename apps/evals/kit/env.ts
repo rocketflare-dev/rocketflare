@@ -12,7 +12,8 @@
  * (`providers.ts`); `--judge-provider` does the same for the judge.
  */
 import { loadConfig } from '@/config'
-import { createTestEnv, type TestEnv } from '../../web/tests/mocks/bindings'
+import type { ModelRuntime } from '@/platform/types'
+import { createTestEnv, type TestEnv, withWorkersAi } from '../../web/tests/mocks/bindings'
 import { evalProvider, evalReranker } from './providers'
 
 export const EVAL_MODEL = process.env.EVAL_MODEL || undefined
@@ -68,16 +69,19 @@ export function evalWorkerEnv(): TestEnv {
   const tuning = process.env.RERANK_CANDIDATES
     ? { RERANK_CANDIDATES: process.env.RERANK_CANDIDATES }
     : {}
-  if (EVAL_RERANK === 'workers-ai') return createTestEnv({ ...tuning, AI: workersAiRestBinding() })
+  if (EVAL_RERANK === 'workers-ai') {
+    return createTestEnv({ ...tuning, ...withWorkersAi(workersAiRestBinding()) })
+  }
   return createTestEnv({ ...tuning, ...(process.env.EMBEDDINGS_API_KEY ? { AI: undefined } : {}) })
 }
 
 /**
- * `--rerank workers-ai`: an `AI` binding whose `run` is Workers AI's REST API — the same models,
- * reached from Node. Needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (a token with Workers
- * AI access; `docs/EVALS.md`). Only `run` exists: the eval needs nothing else from the binding.
+ * `--rerank workers-ai`: a model runtime whose `run` is Workers AI's REST API — the same models,
+ * reached from Node, and put in the env where the `AI` binding goes (`withWorkersAi`). Needs
+ * CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (a token with Workers AI access;
+ * `docs/EVALS.md`). Only `run` exists: the eval needs nothing else from the binding.
  */
-export function workersAiRestBinding(): Ai {
+export function workersAiRestBinding(): ModelRuntime {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID
   const token = process.env.CLOUDFLARE_API_TOKEN
   if (!account || !token) {
@@ -98,7 +102,7 @@ export function workersAiRestBinding(): Ai {
     }
     return body.result
   }
-  return { run } as unknown as Ai
+  return { run }
 }
 
 export function evalConfig(env: TestEnv = evalWorkerEnv()) {

@@ -130,17 +130,12 @@ describe('the schema barrel across its split into package slices', () => {
     ])
   })
 
-  it('is imported by no kit package file but the four that open the app database', () => {
+  it('is imported by no kit package file: the app hands its schema in', () => {
     // A kit file takes its tables from its package's slice. The app's barrel also holds the app's
-    // domains and its plugins, so only the shell imports it, and the four composition roots in the
-    // test kit and the tools that open the database the app runs (its schema is what they hand to
-    // `getScriptDatabase` / `cloudflareDatabase`, as `kit.database` does for the Worker).
-    const OPENERS = [
-      'apps/web/scripts/agent-replay.ts',
-      'apps/web/scripts/seed.ts',
-      'apps/web/tests/helpers/db.ts',
-      'apps/web/tests/kit/unit.ts',
-    ]
+    // domains and its plugins, so only the shell imports it. The four files that open the database
+    // the app runs take its schema from the app: the test kit's harness and its workflow context
+    // from `tests/test-app.ts` (as `kit.database` does for the Worker), the seed and the agent
+    // replay from their entries (`scripts/seed.ts`, `scripts/agent-replay.ts`), which are the app's.
     const importers = analyse(REPO_ROOT)
       .edges.filter(
         (e: { to: string; fromGroup?: string }) =>
@@ -148,7 +143,7 @@ describe('the schema barrel across its split into package slices', () => {
       )
       .map((e: { from: string }) => e.from)
       .sort()
-    expect(importers).toEqual(OPENERS)
+    expect(importers).toEqual([])
   })
 
   it('reaches no table file directly from the barrel: it composes the slices', () => {

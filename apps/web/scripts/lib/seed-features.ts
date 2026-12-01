@@ -17,7 +17,7 @@ import { eq } from 'drizzle-orm'
 import { setTenantOverride } from '../../src/api/services/features'
 import type { Database } from '../../src/db/client'
 import { tenants } from '../../src/db/schema/pkg/core'
-import type { AnyServerPlugin, PluginSeedContext } from '../../src/plugins/types'
+import type { PluginSeedContext } from '../../src/plugins/types'
 
 export interface SeedFeatureRequest {
   key: string
@@ -100,15 +100,24 @@ export async function applySeedFeatures(
   return lines
 }
 
+/** A unit as the seed reads it: its id, and the two seed hooks a plugin or a domain may declare. */
+export interface SeedUnit {
+  readonly shared: { readonly id: string }
+  readonly hooks?: {
+    readonly seed?: (db: Database, ctx: PluginSeedContext) => Promise<void>
+    readonly seedDemo?: (db: Database, ctx: PluginSeedContext) => Promise<void>
+  }
+}
+
 /**
  * Run one seed hook across the installed plugins, in barrel order. One plugin's failure is
  * reported and the rest still run — a half-seeded workspace beats none.
  */
 export async function runPluginSeedHooks(
-  plugins: readonly AnyServerPlugin[],
+  plugins: readonly SeedUnit[],
   hook: 'seed' | 'seedDemo',
   db: Database,
-  context: (plugin: AnyServerPlugin) => PluginSeedContext,
+  context: (plugin: SeedUnit) => PluginSeedContext,
   log: (line: string) => void
 ): Promise<void> {
   for (const plugin of plugins) {

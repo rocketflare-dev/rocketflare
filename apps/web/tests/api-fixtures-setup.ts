@@ -26,4 +26,5 @@ if (!shared.includes(fixtureShared)) shared.push(fixtureShared)
 
 const { serverPlugins } = await import('@/plugins/server')
 const server = serverPlugins as AnyServerPlugin[]
-if (!server.includes(fixtureServer)) server.push(fixtureServer)
+const fixture = fixtureServer as unknown as AnyServerPlugin
+if (!server.includes(fixture)) server.push(fixture)

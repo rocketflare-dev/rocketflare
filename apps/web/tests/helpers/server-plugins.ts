@@ -19,22 +19,27 @@
  */
 import { afterAll, beforeAll } from 'vitest'
 import { knowledgeEntityTypes } from '@/api/services/knowledge/registry'
-import { APP_DOMAINS } from '@/app'
-import { type AnyServerPlugin, serverPlugins } from '@/plugins/server'
 import { testHost } from './entry-points'
-import { buildAppNow } from './request'
+import { loadTestApp } from './test-app'
 
-export function withServerPlugins(
-  fixtures: readonly AnyServerPlugin[],
+/**
+ * The barrels are the app's (`plugins/server.ts`, `app.ts`), handed to the test kit by the app's
+ * `tests/test-app.ts`; a fixture is any server plugin object.
+ */
+export function withServerPlugins<P extends object>(
+  fixtures: readonly P[],
   options: { replace?: boolean } = {}
 ): void {
-  const plugins = serverPlugins as AnyServerPlugin[]
+  let plugins: unknown[] = []
   // `replace` swaps the whole unit set, so the app's own domains step aside too.
-  const domains = APP_DOMAINS as unknown as unknown[]
-  let installed: AnyServerPlugin[] = []
+  let domains: unknown[] = []
+  let installed: unknown[] = []
   let appDomains: unknown[] = []
-  beforeAll(() => {
-    buildAppNow()
+  beforeAll(async () => {
+    const app = await loadTestApp()
+    plugins = app.plugins
+    domains = app.domains
+    await app.buildApp()
     knowledgeEntityTypes(testHost.units)
     installed = [...plugins]
     appDomains = [...domains]

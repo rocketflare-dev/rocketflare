@@ -26,10 +26,9 @@
  */
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
-import type { SharedPlugin } from '@rocketflare/shared/plugins'
+import type { SharedPlugin } from '@rocketflare/shared/plugins/types'
 import { z } from 'zod'
 import type { AnyAgentDefinition } from '@/api/services/agents/definition'
-import type { AnyServerPlugin } from '@/plugins/server'
 
 const KEY_A = 'fixture-agent'
 const KEY_B = 'fixture-agent-b'
@@ -74,8 +73,11 @@ const fixtureAgent = (
   run: async () => ({}),
 })
 
-/** The server half: the definitions and their prompts. */
-export const fixtureServer = {
+/**
+ * The server half: the definitions and their prompts. Typed by what it carries, not as the app's
+ * plugin type: the app's setup (`tests/api-fixtures-setup.ts`) puts it in the app's barrel.
+ */
+export const fixtureServer: FixtureServerPlugin = {
   shared: fixtureShared,
   // Keyed by the plain strings: `AgentKey` may be a single literal (an app with one agent), and
   // two computed keys of one literal type are a duplicate property to the compiler.
@@ -95,12 +97,22 @@ export const fixtureServer = {
     [KEY_A]: prompt(KEY_A, 'Fixture agent'),
     [KEY_B]: prompt(KEY_B, 'Fixture agent B'),
   },
-} as unknown as AnyServerPlugin
+}
 
-type SharedBarrel = typeof import('@rocketflare/shared/plugins')
+/** A fixture server plugin as these fixtures build one: its shared half, agents and prompts. */
+export interface FixtureServerPlugin {
+  readonly shared: SharedPlugin
+  readonly agents: Readonly<Record<string, AnyAgentDefinition>>
+  readonly prompts: Readonly<Record<string, PromptDefinition>>
+}
+
+/** The shared plugin barrel as a `vi.mock` factory receives it: what is appended to. */
+export interface SharedBarrelLike {
+  readonly sharedPlugins: readonly SharedPlugin[]
+}
 
 /** `@rocketflare/shared/plugins` with the fixture plugin appended. */
-export function withFixtureShared(actual: SharedBarrel): SharedBarrel {
+export function withFixtureShared<B extends SharedBarrelLike>(actual: B): B {
   const plugins = [...actual.sharedPlugins, fixtureShared]
-  return { ...actual, SHARED_PLUGINS: plugins, sharedPlugins: plugins } as unknown as SharedBarrel
+  return { ...actual, SHARED_PLUGINS: plugins, sharedPlugins: plugins }
 }

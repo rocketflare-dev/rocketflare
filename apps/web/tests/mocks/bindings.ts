@@ -8,9 +8,14 @@
  *
  * Also `createExecutionContext()` — `waitUntil` collects promises so `waitOnExecutionContext`
  * can drain them; this is how the per-request DB close (middleware/database.ts) is awaited.
+ *
+ * This file is the Cloudflare platform's testing entry, not the test kit's: every binding a test
+ * env carries is faked and read HERE (`stubs(env)`, the platform built over the fakes, and
+ * `scriptPlatformChat`, which scripts the Workers AI fake). The test kit hands these on and reads
+ * no binding itself; the neutral fakes it builds on are kit-core's (`./runs`, `./storage`, …).
  */
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { deterministicEmbedding } from '@/api/services/ai/deterministic-embedding'
-import type { AppBindings } from '@/api/types'
 import { loadConfig } from '@/config'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
@@ -19,6 +24,7 @@ import { cloudflareRuns } from '@/platform/cloudflare/runs'
 import { cloudflareStorage } from '@/platform/cloudflare/storage'
 import type {
   Locks,
+  ModelRuntime,
   Platform,
   RateLimiter,
   RealtimeHub,
@@ -386,6 +392,71 @@ export class RecordingAi {
   }
 }
 
+/** One model turn of {@link scriptPlatformChat}: what the platform model answers. */
+export interface PlatformChatTurn {
+  text?: string
+  toolCalls?: Array<{ id?: string; name: string; input: unknown }>
+  usage?: { inputTokens: number; outputTokens: number }
+}
+
+/** What the platform model was asked, one entry per chat call. */
+export interface PlatformChatCall {
+  model: string
+  messages: unknown[]
+  tools: unknown[]
+}
+
+/**
+ * Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat
+ * client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no
+ * module needs `vi.mock`. The way a plugin's test drives `streamChat` (or anything else that
+ * resolves chat) with a deterministic model. Turns are answered in order and the last one repeats;
+ * embeddings calls keep the stub's deterministic vectors. Returns the recorded chat calls.
+ *
+ * Needs `env.AI` (the default `createTestEnv()` has it) and no `ANTHROPIC_API_KEY` (the platform
+ * prefers that key); a tenant `ai_configs` row would answer instead of the platform.
+ */
+export function scriptPlatformChat(
+  env: { AI?: unknown },
+  script: PlatformChatTurn[] | ((call: PlatformChatCall, index: number) => PlatformChatTurn)
+): PlatformChatCall[] {
+  const ai = env.AI as
+    | { respond: (model: string, inputs: Record<string, unknown>) => unknown }
+    | undefined
+  if (!ai) throw new Error('scriptPlatformChat: the env has no AI binding')
+  const calls: PlatformChatCall[] = []
+  const fallback = ai.respond.bind(ai)
+  ai.respond = (model, inputs) => {
+    if (!Array.isArray(inputs.messages)) return fallback(model, inputs)
+    const call: PlatformChatCall = {
+      model,
+      messages: inputs.messages,
+      tools: Array.isArray(inputs.tools) ? inputs.tools : [],
+    }
+    const index = calls.length
+    calls.push(call)
+    const turn =
+      typeof script === 'function'
+        ? script(call, index)
+        : (script[index] ?? script[script.length - 1] ?? {})
+    const usage = turn.usage ?? { inputTokens: 10, outputTokens: 5 }
+    return {
+      response: turn.text ?? '',
+      tool_calls: (turn.toolCalls ?? []).map((t, i) => ({
+        id: t.id ?? `call_${index}_${i}`,
+        name: t.name,
+        arguments: t.input,
+      })),
+      usage: {
+        prompt_tokens: usage.inputTokens,
+        completion_tokens: usage.outputTokens,
+        total_tokens: usage.inputTokens + usage.outputTokens,
+      },
+    }
+  }
+  return calls
+}
+
 // ---- Workflow --------------------------------------------------------------------------------
 
 // The `AGENT_RUN_WORKFLOW` fake is the neutral recording run engine: the binding already has the
@@ -404,7 +475,7 @@ export {
  * `scheduled()`. The bindings are in-memory stubs cast to the platform types; reach the stubs'
  * inspection surface (recorded messages, stored objects, KV store) through `stubs(env)`.
  */
-export type TestEnv = AppBindings & {
+export type TestEnv = RegisteredBindings & {
   DATABASE_URL: string
   [secret: string]: unknown
 }
@@ -546,6 +617,15 @@ export function testLocks(kv: MemoryKV): Locks {
 /** The rate limiter the app builds over a `MemoryKV`: for a test that ages hits in the KV. */
 export function testRateLimiter(kv: MemoryKV): RateLimiter {
   return kvRateLimiter(kv)
+}
+
+/**
+ * The env overrides that put a neutral model runtime where the `AI` binding goes, for a test (or an
+ * eval) that answers model calls with something other than the recording fake. `platform.ai` is
+ * the binding itself (`platform/cloudflare/ai.ts`), so it is exactly this runtime.
+ */
+export function withWorkersAi(runtime: ModelRuntime): Partial<TestEnv> {
+  return { AI: runtime as unknown as Ai }
 }
 
 /** Typed access to the in-memory stubs behind a `createTestEnv()` env. */

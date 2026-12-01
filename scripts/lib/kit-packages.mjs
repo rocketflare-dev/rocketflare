@@ -43,6 +43,8 @@ export const SCOPE = Object.freeze([
   'apps/web/tests/setup.ts',
   'apps/web/tests/api-setup.ts',
   'apps/web/tests/api-fixtures-setup.ts',
+  // The app's hand-in to the test kit (shell): in scope, so an import of it from the kit is seen.
+  'apps/web/tests/test-app.ts',
   'scripts/',
   'apps/web/scripts/',
 ])
@@ -215,6 +217,19 @@ export const KIT_PACKAGES = Object.freeze([
       ...files(SCHEMA, ['files', 'pending-uploads']),
 
       ...routersOf('kit-core'),
+
+      // testing: the neutral fakes of the `Platform` interface kit-core declares (a recording jobs
+      // queue, hub and run engine; memory storage, rate limiter and locks; a recording model
+      // runtime). A fake ships with the interface it fakes, so the Cloudflare binding fakes above
+      // kit-core and the test kit can both build on them (Phase B: kit-core's testing entry).
+      ...files('apps/web/tests/mocks', [
+        'jobs-queue',
+        'limits',
+        'models',
+        'realtime-hub',
+        'runs',
+        'storage',
+      ]),
     ],
   },
   {
@@ -418,7 +433,15 @@ export const KIT_PACKAGES = Object.freeze([
     // and wraps their engines (the run body, the hub), and only the shell (`worker.ts`, `kit.ts`)
     // imports it, so the `upward` rule keeps every neutral package off it.
     id: 'kit-platform-cloudflare',
-    files: [`${W}/platform/cloudflare/**`, `${API}/workflows/agent-run.ts`],
+    files: [
+      `${W}/platform/cloudflare/**`,
+      `${API}/workflows/agent-run.ts`,
+      // Its testing entry (plan step 5, §1): the fakes of the Cloudflare bindings a test env carries
+      // (`createTestEnv`, `stubs`, the platform built over them), and the `cloudflare:workers`
+      // module the test runner aliases. The test kit's integration entry re-exports them (H8).
+      'apps/web/tests/mocks/bindings.ts',
+      'apps/web/tests/mocks/cloudflare-workers.ts',
+    ],
   },
   {
     id: 'kit-ui',
@@ -460,7 +483,13 @@ export const KIT_PACKAGES = Object.freeze([
   },
   {
     id: 'kit-tools',
-    files: ['scripts/**', 'apps/web/scripts/**'],
+    files: [
+      'scripts/**',
+      'apps/web/scripts/**',
+      // The app's entries to three of its tools: each wires the app in and calls the library half
+      // (`apps/web/scripts/lib/{seed,agent-replay,tool-egress}.ts`), which is kit-tools.
+      ...files('apps/web/scripts', ['seed', 'agent-replay', 'tool-egress']).map(f => `!${f}`),
+    ],
   },
   {
     id: 'kit-testkit',
@@ -468,9 +497,19 @@ export const KIT_PACKAGES = Object.freeze([
       'apps/web/tests/kit/**',
       'apps/web/tests/helpers/**',
       'apps/web/tests/mocks/**',
+      // The binding fakes are the Cloudflare package's testing entry, the neutral fakes kit-core's.
+      '!apps/web/tests/mocks/bindings.ts',
+      '!apps/web/tests/mocks/cloudflare-workers.ts',
+      ...files('apps/web/tests/mocks', [
+        'jobs-queue',
+        'limits',
+        'models',
+        'realtime-hub',
+        'runs',
+        'storage',
+      ]).map(f => `!${f}`),
       'apps/web/tests/setup.ts',
       'apps/web/tests/api-setup.ts',
-      'apps/web/tests/api-fixtures-setup.ts',
     ],
   },
   {
@@ -525,6 +564,15 @@ export const SHELL = Object.freeze({
     ...files(SHARED, ['app', 'units']),
     `${SHARED}/ai/example-agents.ts`,
     `${SHARED}/plugins/index.ts`,
+    // The test kit's side of the app (plan step 5, S15). `tests/test-app.ts` hands the app to the
+    // test kit, as `kit.ts` hands it to the entry points: its kit, schema, Hono app and barrels.
+    // `api-fixtures-setup.ts` installs the test kit's fixture agents into the app's barrels for the
+    // `api-fixtures` project, before the app is first imported: both are the app's setup files.
+    'apps/web/tests/test-app.ts',
+    'apps/web/tests/api-fixtures-setup.ts',
+    // The app's entries to the seed, the agent replay and the tool egress report (plan step 5,
+    // S15): each hands the app's database, units, agents or platform to its kit-tools library.
+    ...files('apps/web/scripts', ['seed', 'agent-replay', 'tool-egress']),
   ],
 })
 
@@ -665,12 +713,5 @@ export const SPLIT = Object.freeze([
     into: ['shell', 'kit-ui'],
     plan: '§8.7',
     reason: 'primitives become `kit-ui/styles.css`; tokens, themes and fonts the app’s `theme.css`',
-  },
-  // ---- tooling: the app's half stays (plan §7)
-  {
-    file: 'apps/web/scripts/seed.ts',
-    into: ['kit-tools', 'shell'],
-    plan: '§7',
-    reason: 'the seed library is kit-tools; the app’s seed entry stays in the shell',
   },
 ])

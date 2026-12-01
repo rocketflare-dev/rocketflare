@@ -1,8 +1,9 @@
+import * as integration from '@testkit/integration'
 import { describe, expect, it } from 'vitest'
 import type { ScheduledTask } from '@/api/scheduled'
 import { kit } from '@/kit'
 import { scheduledHandler } from '@/platform/cloudflare/scheduled'
-import { dispatchScheduled, SCHEDULED_TASKS } from '../helpers/entry-points'
+import { runCron, SCHEDULED_TASKS } from '../helpers/entry-points'
 import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
 
 describe('scheduled dispatcher', () => {
@@ -17,7 +18,7 @@ describe('scheduled dispatcher', () => {
   it('runs the tasks registered for event.cron and reports each', async () => {
     const env = createTestEnv()
     const ctx = createExecutionContext()
-    const reports = await dispatchScheduled('0 4 * * *', env, ctx)
+    const reports = await runCron('0 4 * * *', env, ctx)
     await waitOnExecutionContext(ctx)
     expect(reports.slice(0, 2)).toEqual([
       expect.objectContaining({ cron: '0 4 * * *', task: 'pruneExpired', status: 'ok' }),
@@ -45,7 +46,7 @@ describe('scheduled dispatcher', () => {
       },
     }
     const ctx = createExecutionContext()
-    const reports = await dispatchScheduled('* * * * *', createTestEnv(), ctx, {
+    const reports = await runCron('* * * * *', createTestEnv(), ctx, {
       '* * * * *': [boom, after],
     })
     await waitOnExecutionContext(ctx)
@@ -53,9 +54,14 @@ describe('scheduled dispatcher', () => {
     expect(ran).toEqual(['after'])
   })
 
+  it('the test kit publishes the runner as runCron, and still as the deprecated dispatchScheduled', () => {
+    expect(integration.runCron).toBe(runCron)
+    expect(integration.dispatchScheduled).toBe(runCron)
+  })
+
   it('an unknown cron runs nothing', async () => {
     const ctx = createExecutionContext()
-    expect(await dispatchScheduled('59 23 31 12 *', createTestEnv(), ctx)).toEqual([])
+    expect(await runCron('59 23 31 12 *', createTestEnv(), ctx)).toEqual([])
   })
 
   it('the Worker handler accepts a ScheduledController', async () => {

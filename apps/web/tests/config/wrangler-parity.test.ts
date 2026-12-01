@@ -69,8 +69,9 @@ const installed = readPluginResources(
 )
 
 /** The app's prefixes and `run_worker_first` patterns, built from its units as the app builds them. */
-const API_PREFIXES = apiPrefixes(testHost.units)
-const WORKER_FIRST_PATTERNS = workerFirstPatternsOf(testHost.units)
+// Read when a test runs: the app the test kit drives is loaded before the first hook, not at import.
+const API_PREFIXES = () => apiPrefixes(testHost.units)
+const WORKER_FIRST_PATTERNS = () => workerFirstPatternsOf(testHost.units)
 
 /** The run_worker_first patterns an installed plugin contributes, rather than the kit itself. */
 const PLUGIN_WORKER_FIRST = new Set(
@@ -212,7 +213,7 @@ describe('wrangler parity: must match', () => {
       expect(
         workerFirst.filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern)),
         label
-      ).toEqual(WORKER_FIRST_PATTERNS.filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern)))
+      ).toEqual(WORKER_FIRST_PATTERNS().filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern)))
     }
   })
 
@@ -522,7 +523,7 @@ describe('wrangler parity: plugin resources', () => {
     // agree about which prefixes the plugin owns.
     for (const plugin of installed)
       for (const prefix of plugin.apiPrefixes)
-        expect(API_PREFIXES, `${plugin.id} declares ${prefix}`).toContain(prefix)
+        expect(API_PREFIXES(), `${plugin.id} declares ${prefix}`).toContain(prefix)
   })
 })
 
@@ -576,7 +577,7 @@ describe('wrangler parity: public sites', () => {
   it('this checkout: the tomls hold the value its installed plugins call for', () => {
     const expected = installed.some(p => p.publicSites)
       ? ['/*', '!/assets/*', '!/site-assets/*']
-      : WORKER_FIRST_PATTERNS.filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern))
+      : WORKER_FIRST_PATTERNS().filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern))
     for (const config of [prod, staging]) {
       const workerFirst = (get(config, 'assets.run_worker_first') ?? []) as string[]
       expect(workerFirst.filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern))).toEqual(expected)

@@ -21,4 +21,22 @@ describe('agent:replay script', () => {
     expect(run.stderr).not.toMatch(/cloudflare:workers|ERR_/)
     expect(run.status).toBe(2)
   })
+
+  // The usage errors come from the app's agents and the environment, before any database opens.
+  it('refuses an agent the app does not install, and a missing database, with exit 2', () => {
+    const replay = (args: string[], env: Record<string, string>) =>
+      spawnSync('pnpm', ['exec', 'tsx', 'scripts/agent-replay.ts', ...args], {
+        cwd: WEB,
+        encoding: 'utf8',
+        env: { ...process.env, ...env },
+      })
+    const unknown = replay(['no-such-agent'], { DATABASE_URL: '' })
+    expect(unknown.stderr).toContain('Unknown agent "no-such-agent"')
+    expect(unknown.status).toBe(2)
+    const keys = /^agents: (.+)$/m.exec(unknown.stderr)?.[1]?.split(', ') ?? []
+    expect(keys.length).toBeGreaterThan(0)
+    const noDatabase = replay([keys[0] as string], { DATABASE_URL: '' })
+    expect(noDatabase.stderr).toContain('No DATABASE_URL')
+    expect(noDatabase.status).toBe(2)
+  })
 })

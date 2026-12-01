@@ -10,7 +10,6 @@
  */
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { fullAccessScope } from '@/api/services/access'
 import { ingestText } from '@/api/services/ai/ingest'
 import {
   buildAgentTools,
@@ -34,6 +33,7 @@ import { documents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
+import { makeAgentToolContext } from '../kit/unit'
 import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -94,15 +94,8 @@ function handlerOf<T>(tool: { name: string; handler?: (input: T) => Promise<stri
 
 describe('search_knowledge tool', () => {
   it('is on ctx.tools and finds the indexed document for the run tenant only', async () => {
-    const { tenant, env, cfg, volcano } = await seeded()
-    const tools = await buildAgentTools({
-      units: testHost.units,
-      db,
-      cfg,
-      env,
-      platform: testPlatform(env),
-      scope: fullAccessScope(tenant.id),
-    })
+    const { tenant, env, volcano } = await seeded()
+    const tools = await buildAgentTools(makeAgentToolContext({ db, env, tenantId: tenant.id }))
     // The three built-in tools LEAD, in this order; an installed plugin's tools are appended after
     // them — which is why this is a prefix assertion rather than an equality one.
     expect(tools.map(t => t.name).slice(0, 3)).toEqual([
@@ -111,14 +104,7 @@ describe('search_knowledge tool', () => {
       LIST_DOCUMENTS_TOOL,
     ])
     const search = handlerOf(
-      searchKnowledgeTool({
-        units: testHost.units,
-        db,
-        cfg,
-        env,
-        platform: testPlatform(env),
-        scope: fullAccessScope(tenant.id),
-      })
+      searchKnowledgeTool(makeAgentToolContext({ db, env, tenantId: tenant.id }))
     )
     const out = parse(await search({ query: 'how does a volcano erupt', limit: 5 }))
     expect(out.query).toBe('how does a volcano erupt')
@@ -139,14 +125,7 @@ describe('search_knowledge tool', () => {
     // Another tenant with the same query sees nothing — and is told what it DOES have.
     const other = await createTestTenantWithUser(db, 'owner')
     const theirs = handlerOf(
-      searchKnowledgeTool({
-        units: testHost.units,
-        db,
-        cfg,
-        env,
-        platform: testPlatform(env),
-        scope: fullAccessScope(other.tenant.id),
-      })
+      searchKnowledgeTool(makeAgentToolContext({ db, env, tenantId: other.tenant.id }))
     )
     const empty = parse(await theirs({ query: 'volcano', limit: 5 }))
     expect(empty.documents).toEqual([])
@@ -157,16 +136,9 @@ describe('search_knowledge tool', () => {
   it('returns the nearest passages for an off-topic query, and says relevance is the reader’s call', async () => {
     // Dense retrieval has no threshold: an unrelated query still gets the closest passages, so the
     // answer must tell the model to judge them rather than trust the ranking.
-    const { tenant, env, cfg } = await seeded()
+    const { tenant, env } = await seeded()
     const search = handlerOf(
-      searchKnowledgeTool({
-        units: testHost.units,
-        db,
-        cfg,
-        env,
-        platform: testPlatform(env),
-        scope: fullAccessScope(tenant.id),
-      })
+      searchKnowledgeTool(makeAgentToolContext({ db, env, tenantId: tenant.id }))
     )
     const out = parse(await search({ query: 'quarterly revenue in singapore' }))
     expect(out.passagesReturned).toBeGreaterThan(0)
@@ -183,14 +155,7 @@ describe('search_knowledge tool', () => {
       .insert(documents)
       .values({ tenantId: tenant.id, title: 'Slides', contentType: 'application/pdf' })
     const search = handlerOf(
-      searchKnowledgeTool({
-        units: testHost.units,
-        db,
-        cfg,
-        env,
-        platform: testPlatform(env),
-        scope: fullAccessScope(tenant.id),
-      })
+      searchKnowledgeTool(makeAgentToolContext({ db, env, tenantId: tenant.id }))
     )
     const empty = parse(await search({ query: 'anything' }))
     expect(empty.passagesReturned).toBe(0)
@@ -210,16 +175,7 @@ describe('search_knowledge tool', () => {
       },
       { units: testHost.units }
     )
-    const read = handlerOf(
-      getDocumentTool({
-        units: testHost.units,
-        db,
-        cfg,
-        env,
-        platform: testPlatform(env),
-        scope: fullAccessScope(tenant.id),
-      })
-    )
+    const read = handlerOf(getDocumentTool(makeAgentToolContext({ db, env, tenantId: tenant.id })))
     const unknown = JSON.parse(await read({ documentId: crypto.randomUUID() })) as {
       knowledgeBase?: { documentId: string; title: string }[]
     }
@@ -230,14 +186,7 @@ describe('search_knowledge tool', () => {
 
   it('narrows with documentId, and caps a very long passage at the per-passage budget', async () => {
     const { tenant, env, cfg, banana } = await seeded()
-    const tool = searchKnowledgeTool({
-      units: testHost.units,
-      db,
-      cfg,
-      env,
-      platform: testPlatform(env),
-      scope: fullAccessScope(tenant.id),
-    })
+    const tool = searchKnowledgeTool(makeAgentToolContext({ db, env, tenantId: tenant.id }))
     const search = handlerOf(tool)
     const narrowed = parse(await search({ query: 'banana', limit: 5, documentId: banana.id }))
     expect(narrowed.documents.every(d => d.documentId === banana.id)).toBe(true)
@@ -269,14 +218,7 @@ describe('search_knowledge tool', () => {
   it('validates its input with the shared limits and explains itself without a provider', async () => {
     const { tenant } = await createTestTenantWithUser(db, 'owner')
     const env = createTestEnv({ AI: undefined, EMBEDDINGS_API_KEY: undefined })
-    const tool = searchKnowledgeTool({
-      units: testHost.units,
-      db,
-      cfg: loadConfig(env),
-      env,
-      platform: testPlatform(env),
-      scope: fullAccessScope(tenant.id),
-    })
+    const tool = searchKnowledgeTool(makeAgentToolContext({ db, env, tenantId: tenant.id }))
     const search = handlerOf(tool)
     expect(tool.schema.safeParse({ query: '' }).success).toBe(false)
     expect(tool.schema.safeParse({ query: 'x', limit: 99 }).success).toBe(false)
@@ -296,20 +238,19 @@ describe('get_document tool', () => {
   const parseDoc = (s: string) => JSON.parse(s) as GetDocumentResult
 
   it('caps a window by the CALLER, not the tool, and clamps rather than refusing', async () => {
-    const { tenant, env, cfg, volcano } = await seeded()
+    const { tenant, env, volcano } = await seeded()
     // What the chat path passes: a tool result there shares one context window with the whole
     // thread, so it may read far less than an agent run, whose job IS reading the document.
     // Below the seeded document's length, so the clamp and the paging are both observable.
     const cap = 20
-    const chat = getDocumentTool({
-      units: testHost.units,
-      db,
-      cfg,
-      env,
-      platform: testPlatform(env),
-      scope: fullAccessScope(tenant.id),
-      maxDocumentChars: cap,
-    })
+    const chat = getDocumentTool(
+      makeAgentToolContext({
+        db,
+        env,
+        tenantId: tenant.id,
+        maxDocumentChars: cap,
+      })
+    )
     const read = handlerOf(chat)
 
     // The bound is DECLARED, so the model is told rather than left to discover it.
@@ -327,16 +268,7 @@ describe('get_document tool', () => {
     expect(parseDoc(await read({ documentId: volcano.id, maxChars: 8 })).returnedChars).toBe(8)
 
     // Paging still reaches the end, one capped window at a time.
-    const agent = handlerOf(
-      getDocumentTool({
-        units: testHost.units,
-        db,
-        cfg,
-        env,
-        platform: testPlatform(env),
-        scope: fullAccessScope(tenant.id),
-      })
-    )
+    const agent = handlerOf(getDocumentTool(makeAgentToolContext({ db, env, tenantId: tenant.id })))
     const whole = parseDoc(await agent({ documentId: volcano.id }))
     let offset = 0
     let seen = ''
@@ -350,15 +282,8 @@ describe('get_document tool', () => {
   })
 
   it('reads a document in full, or a window with paging hints', async () => {
-    const { tenant, env, cfg, volcano } = await seeded()
-    const tool = getDocumentTool({
-      units: testHost.units,
-      db,
-      cfg,
-      env,
-      platform: testPlatform(env),
-      scope: fullAccessScope(tenant.id),
-    })
+    const { tenant, env, volcano } = await seeded()
+    const tool = getDocumentTool(makeAgentToolContext({ db, env, tenantId: tenant.id }))
     const read = handlerOf(tool)
     expect(tool.schema.parse({ documentId: volcano.id })).toEqual({ documentId: volcano.id })
     // Small models send numbers as strings ("offset": "120"); coerce rather than fail the call.
@@ -405,7 +330,7 @@ describe('get_document tool', () => {
   })
 
   it('turns every dead end into an error + hint, with the real documents for an unknown id', async () => {
-    const { tenant, env, cfg, volcano } = await seeded()
+    const { tenant, env, volcano } = await seeded()
     const problem = (s: string) =>
       JSON.parse(s) as {
         error: string
@@ -416,29 +341,13 @@ describe('get_document tool', () => {
     // Another tenant's id does not exist HERE, and the answer offers this tenant's own documents.
     const other = await createTestTenantWithUser(db, 'owner')
     const theirs = handlerOf(
-      getDocumentTool({
-        units: testHost.units,
-        db,
-        cfg,
-        env,
-        platform: testPlatform(env),
-        scope: fullAccessScope(other.tenant.id),
-      })
+      getDocumentTool(makeAgentToolContext({ db, env, tenantId: other.tenant.id }))
     )
     const crossTenant = problem(await theirs({ documentId: volcano.id, maxChars: 100 }))
     expect(crossTenant.error).toBe('document_not_found')
     expect(crossTenant.knowledgeBase).toEqual([])
 
-    const mine = handlerOf(
-      getDocumentTool({
-        units: testHost.units,
-        db,
-        cfg,
-        env,
-        platform: testPlatform(env),
-        scope: fullAccessScope(tenant.id),
-      })
-    )
+    const mine = handlerOf(getDocumentTool(makeAgentToolContext({ db, env, tenantId: tenant.id })))
     const unknown = problem(await mine({ documentId: crypto.randomUUID(), maxChars: 100 }))
     expect(unknown.error).toBe('document_not_found')
     expect(unknown.knowledgeBase?.map(d => d.documentId)).toContain(volcano.id)
@@ -462,17 +371,8 @@ describe('get_document tool', () => {
     // The windowing moved to `services/ai/document-content.ts` so the viewer and the tool share
     // one implementation. The model sees this JSON, so its shape is a contract, not an internal:
     // a reordered or renamed key is a prompt change nobody wrote.
-    const { tenant, env, cfg, volcano } = await seeded()
-    const read = handlerOf(
-      getDocumentTool({
-        units: testHost.units,
-        db,
-        cfg,
-        env,
-        platform: testPlatform(env),
-        scope: fullAccessScope(tenant.id),
-      })
-    )
+    const { tenant, env, volcano } = await seeded()
+    const read = handlerOf(getDocumentTool(makeAgentToolContext({ db, env, tenantId: tenant.id })))
     const window = JSON.parse(await read({ documentId: volcano.id, maxChars: 20 })) as object
     expect(Object.keys(window)).toEqual([
       'documentId',
@@ -509,16 +409,9 @@ describe('get_document tool', () => {
 
 describe('summariseToolResult (the tool.end audit trail)', () => {
   it('keeps every hit identifiable and previews only the prose', async () => {
-    const { tenant, env, cfg, volcano } = await seeded()
+    const { tenant, env, volcano } = await seeded()
     const search = handlerOf(
-      searchKnowledgeTool({
-        units: testHost.units,
-        db,
-        cfg,
-        env,
-        platform: testPlatform(env),
-        scope: fullAccessScope(tenant.id),
-      })
+      searchKnowledgeTool(makeAgentToolContext({ db, env, tenantId: tenant.id }))
     )
     const raw = await search({ query: 'volcano' })
     const summary = summariseToolResult(SEARCH_KNOWLEDGE_TOOL, raw) as SearchKnowledgeResult
@@ -587,15 +480,8 @@ describe('list_documents tool', () => {
   const parseList = (s: string) => JSON.parse(s) as ListDocumentsResult
 
   it('lists indexed documents newest first, with sizes and paging', async () => {
-    const { tenant, env, cfg, volcano, banana } = await seeded()
-    const tool = listDocumentsTool({
-      units: testHost.units,
-      db,
-      cfg,
-      env,
-      platform: testPlatform(env),
-      scope: fullAccessScope(tenant.id),
-    })
+    const { tenant, env, volcano, banana } = await seeded()
+    const tool = listDocumentsTool(makeAgentToolContext({ db, env, tenantId: tenant.id }))
     const list = handlerOf(tool)
 
     const all = parseList(await list({}))
@@ -624,14 +510,7 @@ describe('list_documents tool', () => {
   it('omits documents that are not indexed yet, and says so when there are none', async () => {
     const { tenant } = await createTestTenantWithUser(db, 'owner')
     const env = keywordEnv()
-    const ctx = {
-      db,
-      cfg: loadConfig(env),
-      env,
-      platform: testPlatform(env),
-      units: testHost.units,
-      scope: fullAccessScope(tenant.id),
-    }
+    const ctx = makeAgentToolContext({ db, env, tenantId: tenant.id })
     await db
       .insert(documents)
       .values({ tenantId: tenant.id, title: 'Converting', contentType: 'application/pdf' })

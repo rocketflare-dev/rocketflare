@@ -9,7 +9,7 @@
  */
 
 import { KIT_EVENTS } from '@rocketflare/shared/kit/agents'
-import { eventNameProblem } from '@rocketflare/shared/plugins'
+import { eventNameProblem } from '@rocketflare/shared/plugins/types'
 import { unitEntityProblem } from '@rocketflare/shared/realtime'
 import { UPLOAD_TARGET_PATTERN } from '@rocketflare/shared/uploads'
 import {
