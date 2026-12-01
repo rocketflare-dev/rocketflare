@@ -15,7 +15,7 @@ import { bumpPublicSiteSwitch } from '@/api/services/public-site-switch'
 import type { AppEnv } from '@/api/types'
 import type { AnyServerPlugin, PublicSitesDeclaration } from '@/plugins/types'
 import { request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs } from '../mocks/bindings'
 
 const state = vi.hoisted(() => ({
   hosts: ['www.example.test'] as readonly string[] | null,
@@ -428,6 +428,27 @@ describe('the cache', () => {
     expect(state.routerCalls).toBe(2)
     expect([...cache.store.keys()].at(-1)).toMatch(/\/g1\.[a-z0-9-]+\/about$/)
     expect(state.dbTouches).toBe(0)
+  })
+
+  it('keys the cache by the switch value stored under public-site-switch:<unit id>', async () => {
+    const env = createTestEnv()
+    // A value an earlier deployment wrote: the key and its reading are a stored format.
+    await stubs(env).kv.put('public-site-switch:site-fixture', 'earlier1')
+    await request(`${SITE}/about`, {}, { env })
+    expect([...cache.store.keys()].at(-1)).toMatch(/\/g1\.earlier1\/about$/)
+    await bumpPublicSiteSwitch(env, 'site-fixture')
+    const value = await stubs(env).kv.get('public-site-switch:site-fixture')
+    expect(value).toMatch(/^[0-9a-z]+[0-9a-f]{8}$/)
+    expect(value).not.toBe('earlier1')
+    await request(`${SITE}/about`, {}, { env })
+    expect([...cache.store.keys()].at(-1)).toMatch(new RegExp(`/g1\\.${value}/about$`))
+  })
+
+  it('keys by the generation alone, and writes nothing, without the store', async () => {
+    const env = createTestEnv({ RATE_LIMIT_KV: undefined })
+    await bumpPublicSiteSwitch(env, 'site-fixture')
+    await request(`${SITE}/about`, {}, { env })
+    expect([...cache.store.keys()].at(-1)).toMatch(/\/g1\/about$/)
   })
 
   it('moves to a new entry when the deployment changes, so new code is never hidden', async () => {
