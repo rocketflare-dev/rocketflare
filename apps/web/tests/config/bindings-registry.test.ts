@@ -27,6 +27,7 @@ import type {
   CronCtx,
   DetachedCtx,
   EmailCtx,
+  EmailHandler,
   EventCtx,
   JobCtx,
   PluginBindings,
@@ -92,6 +93,21 @@ describe('the registered bindings', () => {
     expectTypeOf<Parameters<NonNullable<Hooks['onUnitToggled']>>[3]>().toEqualTypeOf<Before>()
     // What a plugin narrows with still narrows to the platform type.
     expectTypeOf<Pick<PluginBindings, 'AI'>>().toEqualTypeOf<{ AI: Ai }>()
+  })
+
+  it('hand a plugin’s email handler the runtime’s own message', () => {
+    // The slot's message is the registered `emailMessage` (`src/env.ts`), as it was when the
+    // plugin API named `ForwardableEmailMessage` itself: a handler passing it on still compiles.
+    expectTypeOf<Parameters<EmailHandler['handle']>[0]>().toEqualTypeOf<ForwardableEmailMessage>()
+    const passOn = (_message: ForwardableEmailMessage) => Promise.resolve()
+    const handler: EmailHandler = {
+      localPart: 'receipts',
+      name: 'receipts',
+      handle: async message => passOn(message),
+    }
+    type Slot = NonNullable<AnyServerPlugin['emailHandlers']>[number]
+    expectTypeOf(handler).toExtend<Slot>()
+    expectTypeOf<Parameters<Slot['handle']>[0]>().toEqualTypeOf<ForwardableEmailMessage>()
   })
 
   it('are registered in every program that compiles the app’s code', () => {

@@ -14,11 +14,12 @@
  *         interface KitRegistry { units: typeof CONTRACT_UNITS }
  *       }
  *
- * - `bindings`, the app's runtime bindings, from the web app's own `src/env.ts` (this package never
- *   names a platform type, so the app's side supplies it):
+ * - `bindings`, the app's runtime bindings, and `emailMessage`, the runtime's inbound email
+ *   message, both from the web app's own `src/env.ts` (this package never names a platform type,
+ *   so the app's side supplies them):
  *
  *       declare module '@rocketflare/shared/kit/registry' {
- *         interface KitRegistry { bindings: AppBindings }
+ *         interface KitRegistry { bindings: AppBindings; emailMessage: ForwardableEmailMessage }
  *       }
  *
  * Augment THIS module, the one that declares the interface: augmenting a module that only
@@ -55,3 +56,14 @@ export type RegisteredUnits = KitRegistry extends { units: infer U extends reado
 export type RegisteredBindings = KitRegistry extends { bindings: infer B extends object }
   ? B
   : Readonly<Record<string, unknown>>
+
+/**
+ * The runtime's inbound email message as a plugin's email handler receives it (on Cloudflare,
+ * `ForwardableEmailMessage`, handed over as it arrived), or `Fallback` — the kit's neutral message
+ * type, which the caller names because this package cannot — when nothing is registered.
+ */
+export type RegisteredEmailMessage<Fallback> = KitRegistry extends {
+  emailMessage: infer M extends object
+}
+  ? M
+  : Fallback
