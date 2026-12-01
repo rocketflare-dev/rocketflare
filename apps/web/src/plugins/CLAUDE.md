@@ -174,7 +174,10 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
 - **`ctx.startAgentRun`** (`JobCtx`, `CronCtx`, `EmailCtx`, `PublicCtx`) starts a run from the
   background through the route's own gates; each refusal throws. **A job always passes an
   `idempotencyKey` naming the work** (`receipt:<documentId>`, never the message id). Never insert
-  into `agent_runs` or call `AGENT_RUN_WORKFLOW`. A run about one of your records passes
+  into `agent_runs` or call `AGENT_RUN_WORKFLOW`. It finds the agent in the app's agents as the
+  context's `units` carry them (the agents unit's directory): a context a test assembles with a
+  list of its own (`units: []`) throws `AgentDirectoryMissingError` when it starts a run, so build
+  it with the `@testkit/unit` builders, which pass the app's. A run about one of your records passes
   `subject: { type: '<id>:<name>', id }` (the type your query-key root uses): the kit then nudges
   that root on each of the run's state changes, to the people who may see the run. One active
   run per record is `concurrencyKey: '<type>:<id>'` — a subject alone locks nothing.

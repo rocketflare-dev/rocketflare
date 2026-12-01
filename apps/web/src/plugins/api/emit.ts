@@ -32,7 +32,6 @@ import { tenantFeatures } from '../../api/services/features'
 import { enqueueJob, enqueueJobs } from '../../api/services/jobs'
 import type { StorageService } from '../../api/services/storage'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
-import { appAgents } from './app-agents'
 import type { DurableObjectNamespaceLike } from './events'
 import { stepRealtime } from './realtime-step'
 import { filesStorage } from './storage'
@@ -148,11 +147,13 @@ export function eventCtx(ctx: EventContext): EventCtx {
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),
     startAgentRun: input => start({ ...input, tenantId }),
     startBoundAgent: async agentKey => {
-      // Function-scope, for the reason `./agent-runs` gives: the agent registry reads the barrel.
-      const [agents, { startBoundAgent }] = await Promise.all([
-        appAgents(),
+      // Function-scope, for the reason `./agent-runs` gives; the app's agents are the ones the
+      // agents unit in this context's unit list carries.
+      const [{ agentDirectoryOf }, { startBoundAgent }] = await Promise.all([
+        import('../../api/services/agents/kit-unit'),
         import('../../api/services/agents/triggers'),
       ])
+      const agents = agentDirectoryOf(ctx.units)
       return startBoundAgent({ ...base, agents, platform: ctx.platform }, event, agentKey)
     },
   }

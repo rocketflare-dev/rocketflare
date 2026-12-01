@@ -4,10 +4,14 @@
  * does to its runs. A factory, because the sweep, the reminders, Home and the triggers read the
  * app's agents, which only the app assembles (`services/agents/registry.ts`'s `agentDirectory`);
  * `src/kit.ts` calls it once.
+ *
+ * The unit also CARRIES that directory (`agentDirectory`), so kit code that has the unit list and
+ * no directory of its own — the Workflow body, a plugin context's `startAgentRun` — reads the
+ * app's agents back with `agentDirectoryOf(units)` instead of importing the app's registry.
  */
 import type { ScheduledTask } from '../../scheduled'
 import { type CoreUnit, KIT_UNIT_IDS } from '../../units'
-import type { AgentDirectory } from './definition'
+import type { AgentDirectory, AnyAgentDefinition } from './definition'
 import { homeAgents } from './home'
 import { cancelIdleRuns } from './runs'
 import {
@@ -63,11 +67,18 @@ export function sendRemindersTask(agents: AgentDirectory): ScheduledTask {
   }
 }
 
+/** The agents unit: a kit unit that also carries the app's agent directory. */
+export interface KitAgentsUnit extends CoreUnit {
+  /** The app's agents, as `src/kit.ts` handed them to {@link createKitAgentsUnit}. */
+  readonly agentDirectory: AgentDirectory<AnyAgentDefinition>
+}
+
 /** The unit over the app's agents. */
-export function createKitAgentsUnit(agents: AgentDirectory) {
+export function createKitAgentsUnit(agents: AgentDirectory<AnyAgentDefinition>) {
   return {
     id: KIT_UNIT_IDS.agents,
     kind: 'kit',
+    agentDirectory: agents,
     scheduledTasks: {
       '0 4 * * *': [pruneAgentTurns, pruneAuditEvents],
       '16 * * * *': [sweepLostRunsTask(agents), sendRemindersTask(agents)],
@@ -81,5 +92,39 @@ export function createKitAgentsUnit(agents: AgentDirectory) {
       onTenantSuspended: (db, tenantId, { platform, realtime, logger }) =>
         cancelIdleRuns(db, tenantId, { runs: platform.runs, realtime, logger }),
     },
-  } as const satisfies CoreUnit
+  } as const satisfies KitAgentsUnit
+}
+
+/**
+ * A unit list with no agents unit in it was asked for the app's agents: a context or a host built
+ * with a list of its own (a test's `[]`, or only its fixture units) and then used to start or run
+ * an agent. Pass the app's list (`kit.units`; in a test, `testHost.units`, which the `@testkit`
+ * builders use), or hand the agents in directly where the function takes them.
+ */
+export class AgentDirectoryMissingError extends Error {
+  override readonly name = 'AgentDirectoryMissingError'
+  constructor() {
+    super(
+      `No agents unit (${KIT_UNIT_IDS.agents}) in this unit list, so it has no agents to start or ` +
+        'run: pass the app’s units (`kit.units`; in a test, `testHost.units`).'
+    )
+  }
+}
+
+/** Is this the agents unit, carrying its directory. */
+function isKitAgentsUnit(unit: CoreUnit): unit is KitAgentsUnit {
+  return (
+    unit.id === KIT_UNIT_IDS.agents && (unit as Partial<KitAgentsUnit>).agentDirectory !== undefined
+  )
+}
+
+/**
+ * The app's agents, read back from the agents unit in `units` — the directory `src/kit.ts` handed
+ * to {@link createKitAgentsUnit}. Throws {@link AgentDirectoryMissingError} when the list has no
+ * agents unit, rather than answering an empty directory that would refuse every key as unknown.
+ */
+export function agentDirectoryOf(units: readonly CoreUnit[]): AgentDirectory<AnyAgentDefinition> {
+  const unit = units.find(isKitAgentsUnit)
+  if (!unit) throw new AgentDirectoryMissingError()
+  return unit.agentDirectory
 }

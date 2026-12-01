@@ -41,9 +41,7 @@ import type { AppConfig } from '../../config'
 import type { Database, DatabaseHandle } from '../../db/client'
 import type { Duration, Step } from '../../platform/types'
 import type { AgentDirectory, AnyAgentDefinition } from '../services/agents/definition'
-// The one import of the app's agent list left in the run body: the host has no agent directory
-// yet, so the directory defaults here until it hands one in.
-import { agentDirectory } from '../services/agents/registry'
+import { agentDirectoryOf } from '../services/agents/kit-unit'
 import { type AgentRunParams, getRun } from '../services/agents/runs'
 import {
   claimStep,
@@ -83,7 +81,10 @@ export interface AgentRunDeps {
   openDatabase: () => DatabaseHandle
   /** The invocation's validated config, built once per `run()` by the engine's adapter. */
   config: AppConfig
-  /** The app's agents. Default: the app's registry (`agentDirectory`). */
+  /**
+   * The app's agents. Default: the directory the agents unit in `units` carries
+   * (`agentDirectoryOf`); a list with no agents unit throws `AgentDirectoryMissingError`.
+   */
   agents?: AgentDirectory<AnyAgentDefinition>
   /**
    * The run's platform, built once per `run()` call by the engine's adapter (the app's host) and
@@ -111,9 +112,10 @@ export async function runAgentRun(
     env,
     openDatabase,
     config: cfg,
-    agents = agentDirectory,
     platform,
     units,
+    // After `units`: a default reads the bindings to its left, and only those.
+    agents = agentDirectoryOf(units),
     maxInterruptRounds = MAX_INTERRUPT_ROUNDS,
   }: AgentRunDeps
 ): Promise<ExecuteOutcome> {
