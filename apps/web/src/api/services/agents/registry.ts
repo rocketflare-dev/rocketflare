@@ -41,6 +41,7 @@ import { summarizeTextAgent } from './examples/summarize-text'
 import { triageResearchAgent } from './examples/triage-research'
 import type { MapOptions } from './fanout'
 import type { AgentRunsEnv } from './runs'
+import type { AgentDirectory } from './visibility'
 
 /** Emitted by the run into `agent_run_events` (and nudged to viewers). */
 export interface AgentEvent {
@@ -335,6 +336,16 @@ export function getAgent(key: AgentKey): AnyAgentDefinition {
 
 export function isAgentKey(key: string): key is AgentKey {
   return Object.hasOwn(AGENTS, key)
+}
+
+/**
+ * This registry as the run rules read it (`visibility.ts` `AgentDirectory`): a route hands it to
+ * the run services, which never import the registry themselves.
+ */
+export const agentDirectory: AgentDirectory = {
+  keys: () => Object.keys(AGENTS),
+  approversOf: key => (isAgentKey(key) ? AGENTS[key].meta.approvers : undefined),
+  unitOf: unitOfAgent,
 }
 
 /**

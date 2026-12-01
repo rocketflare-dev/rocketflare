@@ -1,0 +1,231 @@
+/**
+ * Reading runs as a person: the runs list, one run (bare, whole, as AG-UI, as a timeline) and the
+ * read path every one of them shares. Each function takes the reader's scope — `db`, `tenantId`
+ * from the auth context, and the viewer — and applies the one visibility rule (`visibility.ts`), so
+ * a route that lists or reads runs cannot widen what a person sees.
+ *
+ * **The read path's order is the contract**: look the run up (tenant + visibility, `requireRun`),
+ * read the log, settle (`settleOnRead`), THEN read the asks. Reading the asks before the settle
+ * returns a `pending` ask beside a `cancelled` run, which is a screen nobody can act on.
+ */
+import type { AgentRunTimeline } from '@rocketflare/shared/ai/agent-timeline'
+import type {
+  AgentRun,
+  AgentRunListItem,
+  AgentRunListQuery,
+  AgentRunWithEvents,
+} from '@rocketflare/shared/ai/agents'
+import type { AgentRunAguiResponse } from '@rocketflare/shared/ai/agui'
+import { and, count, desc, eq, gte, isNull, lt } from 'drizzle-orm'
+import type { AppConfig } from '../../../config'
+import type { Database } from '../../../db/client'
+import { type AgentRunRow, agentRuns, users } from '../../../db/schema'
+import { NotFoundError } from '../../utils/core/errors'
+import { pageWindow } from '../../utils/routes/pagination'
+import { runSpend } from '../ai/usage'
+import type { Realtime } from '../realtime'
+import { projectRunToAgui } from './agui-projection'
+import { listArtifacts, toAgentArtifact } from './artifacts'
+import { listDecisions } from './decisions'
+import { runAssignedTo } from './hitl'
+import { listInterrupts, toAgentRunInterrupt } from './interrupts'
+import {
+  type AgentRunsEnv,
+  expireParkedRun,
+  getRun,
+  listEvents,
+  reconcileRun,
+  toAgentRun,
+  toAgentRunEvent,
+} from './runs'
+import { runTimeline } from './timeline'
+import { canSeeRun, type RunViewer, visibleRunsSql } from './visibility'
+
+/** Who is reading, in which tenant. `tenantId` is the auth context's, never the request's. */
+export interface RunReadScope {
+  db: Database
+  tenantId: string
+  auth: RunViewer
+}
+
+/** What settling a stale run needs: the Workflow binding, and `realtime` for its nudges. */
+export interface RunSettleDeps {
+  db: Database
+  env: AgentRunsEnv
+  realtime?: Realtime
+}
+
+/** A read that may settle the run it reads. */
+export type RunReadDeps = RunReadScope & RunSettleDeps
+
+/**
+ * Tenant-scoped lookup plus the ownership check: another member's run is the same 404 as none.
+ * READ access also reaches an assignee of one of the run's asks — they were asked to decide, and
+ * the run's timeline is what explains the question. Cancel and steer stay with `canSeeRun`.
+ */
+export async function requireRun(scope: RunReadScope, runId: string): Promise<AgentRunRow> {
+  const { db, tenantId, auth } = scope
+  const row = await getRun(db, tenantId, runId)
+  if (!row) throw new NotFoundError('Agent run not found')
+  if (!canSeeRun(auth, row) && !(await runAssignedTo(db, tenantId, row.id, auth.user.id))) {
+    throw new NotFoundError('Agent run not found')
+  }
+  return row
+}
+
+/**
+ * The second half of the read path: settle a stale active row against the runtime.
+ * `expireParkedRun` sits beside `reconcileRun` because they answer the same question for the two
+ * halves of "active" — `reconcileRun` settles a `queued`/`running` row whose instance is gone, and
+ * `expireParkedRun` settles an `awaiting_input` row whose asks have all passed their deadline.
+ * Without it a park whose instance died holds the exclusive slot forever.
+ *
+ * `lastEventAt` is passed by every caller that has the run's events in hand, and it is why this is
+ * split out of {@link loadRun} at all. `reconcileRun` costs a Workflow `instance.status()`
+ * subrequest per call, and the run page re-reads a run on EVERY new `seq` the live stream reports
+ * — several a second on a bursty run, per viewer. A run that wrote a durable event two seconds ago
+ * is alive by definition, so the newest event's timestamp answers the question for free and the
+ * binding is never touched. A caller with no events passes nothing and reconciles as it always did.
+ */
+export async function settleOnRead(
+  deps: RunSettleDeps,
+  row: AgentRunRow,
+  options?: { lastEventAt?: Date | null }
+): Promise<AgentRunRow> {
+  const { db, env, realtime } = deps
+  return expireParkedRun(db, await reconcileRun(db, env, row, options), realtime, new Date(), env)
+}
+
+/**
+ * The read path for one run in one call: tenant-scoped, ownership-checked, then reconciled — for a
+ * caller with no events in hand to prove the run is alive (the live stream's open, `?events=0`).
+ */
+export async function loadRun(deps: RunReadDeps, runId: string): Promise<AgentRunRow> {
+  return settleOnRead(deps, await requireRun(deps, runId))
+}
+
+/**
+ * The runs list: the tenant's runs this viewer may see, newest first, filtered by the query. A
+ * child is reached through its parent, so top-level runs only unless `parentRunId` asks for one
+ * run's children. Each item names its requester, joined through a row already filtered to this
+ * tenant, so it names only people who started a run here.
+ */
+export async function listRuns(
+  scope: RunReadScope,
+  query: AgentRunListQuery
+): Promise<{ items: AgentRunListItem[]; total: number }> {
+  const { db, tenantId, auth } = scope
+  const { limit, offset } = pageWindow(query)
+  const where = and(
+    eq(agentRuns.tenantId, tenantId),
+    visibleRunsSql(auth),
+    query.agentKey ? eq(agentRuns.agentKey, query.agentKey) : undefined,
+    query.domain ? eq(agentRuns.domain, query.domain) : undefined,
+    query.status ? eq(agentRuns.status, query.status) : undefined,
+    query.batchId ? eq(agentRuns.batchId, query.batchId) : undefined,
+    query.parentRunId
+      ? eq(agentRuns.parentRunId, query.parentRunId)
+      : isNull(agentRuns.parentRunId),
+    query.since ? gte(agentRuns.createdAt, query.since) : undefined,
+    query.until ? lt(agentRuns.createdAt, query.until) : undefined,
+    query.agentVersion ? eq(agentRuns.agentVersion, query.agentVersion) : undefined
+  )
+  const [rows, [total]] = await Promise.all([
+    db
+      .select({ run: agentRuns, requesterName: users.name })
+      .from(agentRuns)
+      .leftJoin(users, eq(users.id, agentRuns.requestedByUserId))
+      .where(where)
+      .orderBy(desc(agentRuns.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ n: count() }).from(agentRuns).where(where),
+  ])
+  const items: AgentRunListItem[] = rows.map(({ run, requesterName }) => ({
+    ...toAgentRun(run),
+    requestedBy:
+      run.requestedByUserId && requesterName !== null
+        ? { id: run.requestedByUserId, name: requesterName }
+        : null,
+  }))
+  return { items, total: total?.n ?? 0 }
+}
+
+/**
+ * The bare row (`GET /runs/:id?events=0`): one indexed read instead of the whole log, for a client
+ * tailing the events over the stream that only wants the row the nudge refreshes. It has no events
+ * to prove liveness with, so it reconciles unconditionally.
+ */
+export async function getRunRow(deps: RunReadDeps, runId: string): Promise<AgentRun> {
+  return toAgentRun(await loadRun(deps, runId))
+}
+
+/**
+ * The whole run (`GET /runs/:id`): the row, its events, asks, artifacts, decisions, spend and
+ * requester. The log is read BEFORE the settle, because its newest row's timestamp is what buys
+ * the Workflow subrequest away; nothing is lost by that, since settling a run writes no event. The
+ * asks are read AFTER it, because `expireParkedRun` is exactly the thing that rewrites them.
+ */
+export async function getRunDetail(deps: RunReadDeps, runId: string): Promise<AgentRunWithEvents> {
+  const { db, tenantId } = deps
+  const row = await requireRun(deps, runId)
+  const events = await listEvents(db, tenantId, row.id)
+  const run = await settleOnRead(deps, row, { lastEventAt: events.at(-1)?.at ?? null })
+  const [interrupts, artifacts, decisions, usage, requester] = await Promise.all([
+    listInterrupts(db, tenantId, run.id),
+    listArtifacts(db, tenantId, run.id),
+    listDecisions(db, tenantId, run.id),
+    runSpend(db, tenantId, run.id),
+    // Named through the run, which is already this tenant's and visible to the caller.
+    run.requestedByUserId
+      ? db
+          .select({ id: users.id, name: users.name })
+          .from(users)
+          .where(eq(users.id, run.requestedByUserId))
+          .then(found => found[0] ?? null)
+      : Promise.resolve(null),
+  ])
+  return {
+    ...toAgentRun(run),
+    requestedBy: requester,
+    events: events.map(toAgentRunEvent),
+    interrupts: interrupts.map(toAgentRunInterrupt),
+    artifacts: artifacts.map(toAgentArtifact),
+    decisions,
+    usage,
+  }
+}
+
+/**
+ * The same run projected into AG-UI (`GET /runs/:id/agui`), with `lastSeq` — the cursor a client
+ * hands `?afterSeq=` to tail from here (AG-UI events carry no sequence of their own, so without it
+ * every reconnect replays the whole run). Log first (it proves liveness), settle, then the asks.
+ */
+export async function getRunAgui(deps: RunReadDeps, runId: string): Promise<AgentRunAguiResponse> {
+  const { db, tenantId } = deps
+  const row = await requireRun(deps, runId)
+  const events = await listEvents(db, tenantId, row.id)
+  const run = await settleOnRead(deps, row, { lastEventAt: events.at(-1)?.at ?? null })
+  const [interrupts, artifacts] = await Promise.all([
+    listInterrupts(db, tenantId, run.id),
+    listArtifacts(db, tenantId, run.id),
+  ])
+  return {
+    events: projectRunToAgui(toAgentRun(run), events.map(toAgentRunEvent), {
+      interrupts: interrupts.map(toAgentRunInterrupt),
+      artifacts: artifacts.map(toAgentArtifact),
+    }),
+    lastSeq: events.at(-1)?.seq ?? 0,
+  }
+}
+
+/**
+ * The inspector (`GET /runs/:id/timeline`, `runTimeline`). Read-only — it does not settle a lost
+ * run, so it shows the row as it is.
+ */
+export async function getRunTimeline(
+  scope: RunReadScope & { cfg: AppConfig },
+  runId: string
+): Promise<AgentRunTimeline> {
+  return runTimeline(scope.db, scope.cfg, await requireRun(scope, runId))
+}

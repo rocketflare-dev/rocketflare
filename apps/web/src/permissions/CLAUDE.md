@@ -15,7 +15,7 @@ vocabulary in `packages/shared/src/permissions.ts`). Built once per request by t
 | `File` | manage | manage | manage | manage | create + read (own-file delete is `routes/files.ts`'s `ownerUserId` check, not CASL) |
 | `AiConfig`, `Prompt` | manage | manage | manage | manage | read (Settings → AI / Prompts are read-only for members; `/api/ai/usage` and `/api/ai/agent-models` writes need `manage AiConfig`) |
 | `Conversation` | manage | manage | manage | manage | manage (own only — `routes/chat.ts` filters every query by `userId`; another member's thread is 404, admins included) |
-| `AgentRun` (#17) | manage | manage | manage | manage | manage (own runs — `routes/agents.ts` filters by `requestedByUserId` unless `isAdminLevel(auth)`, which sees and cancels every run) |
+| `AgentRun` (#17) | manage | manage | manage | manage | manage (own runs — the run services (`services/agents/visibility.ts`, applied by `run-reads.ts` / `run-actions.ts` / `asks.ts`) filter by `requestedByUserId` unless `isAdminLevel(auth, run.domain)`, which sees and cancels every run of the unit) |
 | `Group` | manage | manage | manage | manage | read (administering groups is `manage Group`; a member's only read is `GET /api/groups/mine`. Which ROWS a group lets you see is a SQL predicate in `services/access.ts`, never a CASL condition) |
 | `Document` | manage | manage | manage | manage | create + read (anyone ingests and searches; own-document delete is `routes/ai-documents.ts`'s `ownerUserId` check, others' need `delete Document`) |
 | `AccessRequest`, `User` (platform) | manage | – | – | – | – |
@@ -78,8 +78,9 @@ bypass set) open every `groups` unit; nobody opens one that is off.
 
 **Answering an agent's question is `update AgentRun` PLUS a policy the ABILITY cannot express**.
 `AgentMeta.approvers` is `'requester'` (the default — anyone who can see the run) or
-`'admin'`, and `canAnswer` in `routes/agents.ts` is `approversFor(agentKey) === 'admin' ?
-isAdminLevel(auth) : <the run is visible to you>`. It is a route check rather than a CASL condition
+`'admin'`, and `canAnswerRun` in `services/agents/visibility.ts` is `approversFor(agents, agentKey)
+=== 'admin' ? isRunAdmin(auth, run) : canSeeRun(auth, run)` — a service check, applied by
+`answerInterrupt` and the inbox (`asks.ts`), so a rewritten route cannot skip it, rather than a CASL condition
 for the reason every "is this row yours" check in this app is: an ability answers "may this role do
 this KIND of thing", and the rest is a predicate where the query is. The inbox
 (`GET /api/agents/interrupts`) returns `canAnswer` **per item instead of filtering**, so somebody
