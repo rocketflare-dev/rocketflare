@@ -436,7 +436,10 @@ export function agentCtx<Input>(
     decide: ctx.decide,
     spawn: (key, agentKey, input) => ctx.spawn(key, agentKey, input),
     interrupt: ask => ctx.interrupt(ask),
-    chatModel: { provider: ctx.chat.client.provider, model: ctx.chat.model },
+    // Read when asked, never here: an agent that calls no model runs with no provider at all.
+    get chatModel() {
+      return { provider: ctx.chat.client.provider, model: ctx.chat.model }
+    },
     toolLoop: async loop =>
       runToolLoop(ctx.chat.client, {
         ...loop,

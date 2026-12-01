@@ -181,6 +181,24 @@ describe('the qualify agent', () => {
     })
   })
 
+  it('runs with no AI provider at all: it calls no model', async () => {
+    const o = await org()
+    const lead = await newLead(o, { name: 'Ada', company: 'Analytical', notes: 'Short' })
+    const { outcome, run } = await runAgent(
+      createTestEnv({ AI: undefined, ANTHROPIC_API_KEY: '' }),
+      db,
+      {
+        tenantId: o.tenantId,
+        agentKey: EXAMPLE_QUALIFY_LEAD_AGENT,
+        input: { leadId: lead.id },
+        userId: o.ownerId,
+      }
+    )
+    expect(run.error).toBeNull()
+    expect(outcome.status).toBe('succeeded')
+    expect(run.output).toMatchObject({ leadId: lead.id, score: 60, status: 'qualified' })
+  })
+
   it('runs about its lead: the run carries it, and the lead’s screens are nudged', async () => {
     const o = await org()
     const lead = await newLead(o, { name: 'Grace', company: 'Navy', notes: 'Needs a compiler' })
