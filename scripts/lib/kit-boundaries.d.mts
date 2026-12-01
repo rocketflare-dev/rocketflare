@@ -15,16 +15,22 @@ export const BINDING_BASELINE_HEADER: readonly string[]
 export const PLATFORM_PACKAGE: string
 export const KINDS: readonly ViolationKind[]
 export const BASELINE_HEADER: readonly string[]
+export const CONTEXT_BASELINE_FILE: string
+export const CONTEXT_BASELINE_HEADER: readonly string[]
+/** An import to a later context of the same package: its own baseline, never in `violations`. */
+export const CONTEXT: 'context'
 
 export type ViolationKind = 'shell' | 'upward' | 'plugin' | 'cloudflare' | 'cloudflare-alias'
 export type GroupKind = 'package' | 'shell' | 'plugin'
 
 export interface CompiledGroup {
   id: string
-  kind: 'package' | 'shell'
+  kind: 'package' | 'shell' | 'context'
   rank: number | null
   include: RegExp[]
   exclude: RegExp[]
+  /** A package's contexts, lowest first (`rank` is the index). */
+  contexts?: CompiledGroup[]
 }
 
 export interface Placement {
@@ -32,22 +38,36 @@ export interface Placement {
   kind: GroupKind
   rank: number | null
   unit?: string
+  /** The file's context, when its package has contexts. */
+  context?: string
+  contextRank?: number
 }
 
-export type Classification = Placement | { error: 'unclassified' | 'claimed twice'; claims: Placement[] }
+export type Classification =
+  | Placement
+  | { error: string; claims: Pick<Placement, 'group'>[] }
 
 export interface Edge {
   from: string
   to: string
   fromGroup: string
   toGroup: string
-  kind: ViolationKind | null
+  kind: ViolationKind | typeof CONTEXT | null
   typeOnly: boolean
   line: number
+  fromContext?: string
+  toContext?: string
 }
 
 export interface Violation extends Edge {
   kind: ViolationKind
+}
+
+/** An import from a context of a package to a later context of the same package. */
+export interface ContextViolation extends Edge {
+  kind: typeof CONTEXT
+  fromContext: string
+  toContext: string
 }
 
 /** A package file reading a binding off a bindings object (one per file and binding). */
@@ -62,7 +82,13 @@ export interface BindingRead {
 }
 
 export interface Analysis {
-  files: { file: string; group: string | null; kind: GroupKind | null; lines: number }[]
+  files: {
+    file: string
+    group: string | null
+    kind: GroupKind | null
+    lines: number
+    context?: string
+  }[]
   problems: { file: string; error: string; claims: string[] }[]
   violations: Violation[]
   /** The violations the baseline holds: all but those FROM a non-vendored plugin tree. */
@@ -71,6 +97,10 @@ export interface Analysis {
   bindingReads: BindingRead[]
   /** The binding reads the second baseline holds: all but those in a non-vendored plugin tree. */
   bindingRatcheted: BindingRead[]
+  /** Imports to a later context of the same package: the third baseline holds all of them. */
+  contextViolations: ContextViolation[]
+  /** Imports between the contexts of a package (`<barrel>#<name>` through an `export *` barrel). */
+  contextEdges: Edge[]
   edges: Edge[]
   unresolved: { file: string; specifier: string }[]
   computed: { file: string; line: number }[]
@@ -103,7 +133,9 @@ export interface TypeFacts {
   direct: Set<string>
   exported: Map<string, string>
   reexports: { specifier: string; imported: string; exported: string }[]
-  named: { specifier: string; imported: string; local: string; line: number }[]
+  named: { specifier: string; imported: string; local: string; line: number; typeOnly: boolean }[]
+  /** `export * from` specifiers. */
+  stars: string[]
 }
 
 export type Resolution =
@@ -138,6 +170,7 @@ export interface Report {
   unresolved: Analysis['unresolved']
   computed: Analysis['computed']
   matrix: Matrix
+  contexts: ContextReport[]
   bindingReads: {
     total: number
     outsideRatchet: number
@@ -145,6 +178,15 @@ export interface Report {
     byBinding: BindingReadCount[]
     byFile: BindingReadCount[]
   }
+}
+
+/** One package's contexts: sizes, crossings, and the matrix between them. */
+export interface ContextReport {
+  package: string
+  contexts: { id: string; files: number; lines: number }[]
+  crossings: number
+  typeOnly: number
+  matrix: Matrix
 }
 
 export interface BindingReadCount {
@@ -186,12 +228,13 @@ export function carriers(
 ): Map<string, Set<string>>
 export function createResolver(repoRoot: string): (importer: string, specifier: string) => Resolution
 export function edgeKind(
-  from: Pick<Placement, 'group' | 'kind' | 'rank'>,
-  to: Pick<Placement, 'group' | 'kind' | 'rank'>
-): ViolationKind | null
+  from: Pick<Placement, 'group' | 'kind' | 'rank' | 'contextRank'>,
+  to: Pick<Placement, 'group' | 'kind' | 'rank' | 'contextRank'>
+): ViolationKind | typeof CONTEXT | null
 export function vendoredPlugins(repoRoot: string): string[]
 export function analyse(repoRoot: string, options?: AnalyseOptions): Analysis
-export function violationLine(v: Violation): string
+export function violationLine(v: Violation | ContextViolation): string
+export function formatContextBaseline(violations: readonly ContextViolation[]): string
 export function formatBaseline(violations: readonly Violation[]): string
 export function parseBaseline(text: string): string[]
 export function compareBaseline<T = Violation>(
@@ -206,5 +249,10 @@ export function buildReport(
   options?: { packages?: readonly MapGroup[]; split?: readonly SplitEntry[] }
 ): Report
 export function buildMatrix(result: Analysis, packages?: readonly MapGroup[]): Matrix
-export function formatMatrix(matrix: Matrix): string
+export function buildContextReport(
+  result: Analysis,
+  packages?: readonly MapGroup[]
+): ContextReport[]
+export function formatMatrix(matrix: Matrix, title?: string): string
+export function formatContexts(contexts: readonly ContextReport[]): string
 export function formatReport(report: Report, options?: { top?: number }): string
