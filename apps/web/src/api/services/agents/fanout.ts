@@ -25,7 +25,7 @@
  */
 import { InterruptRequested } from '../ai/agent-loop'
 import { decideWithShapes } from './decisions'
-import type { AgentContext } from './registry'
+import type { AgentContext } from './definition'
 
 export const AGENT_MAP_DEFAULT_CONCURRENCY = 4
 export const AGENT_MAP_MAX_CONCURRENCY = 6

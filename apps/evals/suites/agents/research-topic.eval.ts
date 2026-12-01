@@ -5,7 +5,9 @@
  * 600-character preview per passage, which is what the judge sees), and meet the case's rubric.
  * A run that parks on `ask_human` scores as a miss: an eval cannot answer it.
  */
+
 import { researchTopicOutputSchema } from '@rocketflare/shared/ai/agents'
+import { agentDirectory } from '@/api/services/agents/registry'
 import {
   agentHarness,
   ContainsJudge,
@@ -18,7 +20,7 @@ import {
 } from '../../kit'
 
 describeCases('agent · research-topic', {
-  harness: agentHarness('research-topic'),
+  harness: agentHarness('research-topic', agentDirectory),
   judges: [
     TrajectoryJudge('superset'),
     SchemaJudge(researchTopicOutputSchema),

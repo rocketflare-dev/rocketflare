@@ -20,12 +20,12 @@ import { and, desc, eq, gte, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { agentRuns, aiUsage } from '../../../db/schema'
 import { assertCan } from '../../utils/core/ability'
-import { isAgentKey } from './registry'
+import type { AgentDirectory } from './definition'
 import { type RunCaller, visibleRunsSql } from './visibility'
 
 export async function agentStats(
   db: Database,
-  scope: { tenantId: string; auth: RunCaller },
+  scope: { tenantId: string; auth: RunCaller; agents: AgentDirectory },
   days: number,
   now: Date = new Date()
 ): Promise<AgentStatsResponse> {
@@ -92,7 +92,7 @@ export async function agentStats(
     ])
   )
   // A row of an agent this deployment no longer registers has nowhere to show.
-  const entry = (key: string) => (isAgentKey(key) ? byKey.get(key) : undefined)
+  const entry = (key: string) => (scope.agents.get(key) ? byKey.get(key as AgentKey) : undefined)
   for (const row of counts) {
     const stats = entry(row.agentKey)
     if (!stats) continue

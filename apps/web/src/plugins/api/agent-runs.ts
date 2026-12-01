@@ -20,9 +20,10 @@
  * surface's `registries[]`, so an app that deletes the agent runtime deletes `startAgentRun` with it.
  *
  * The runtime is reached through a FUNCTION-SCOPE `await import(...)`, for the reason `./http`'s
- * visibility methods give: `services/agents/registry` composes the agent table by reading the
- * plugin barrel, every plugin imports this module through `@/plugins/api`, and a static import
- * here would close that cycle — `serverUnits` read before the barrel has finished evaluating.
+ * visibility methods give, and the app's agents through `./app-agents` (the same, once): the
+ * registry composes the agent table by reading the plugin barrel, every plugin imports this module
+ * through `@/plugins/api`, and a static import here would close that cycle — `serverUnits` read
+ * before the barrel has finished evaluating.
  */
 
 import type { AgentKey, AgentRunStatus, BindableAgent } from '@rocketflare/shared/ai/agents'
@@ -31,6 +32,7 @@ import { recordActivity } from '../../api/services/activity'
 import type { EventName } from '../../api/services/events/registry'
 import type { AgentEventBinding, AgentEventTrigger } from '../../api/services/events/types'
 import { BadRequestError } from '../../api/utils/core/errors'
+import { appAgents } from './app-agents'
 import { createStepRealtimeFor } from './realtime-step'
 import type { PluginContext } from './types'
 
@@ -80,11 +82,11 @@ export type StartAgentRun = (input: StartAgentRunInput) => Promise<StartedAgentR
  */
 export function agentRunStarter({ db, config, env, logger }: PluginContext): StartAgentRun {
   return async input => {
-    const [{ isAgentKey }, { enqueueRun }] = await Promise.all([
-      import('../../api/services/agents/registry'),
+    const [agents, { enqueueRun }] = await Promise.all([
+      appAgents(),
       import('../../api/services/agents/runs'),
     ])
-    if (!isAgentKey(input.agentKey)) {
+    if (!agents.get(input.agentKey)) {
       throw new BadRequestError(
         `Unknown agent: ${String(input.agentKey)}`,
         ERROR_CODES.validationFailed,
@@ -94,6 +96,7 @@ export function agentRunStarter({ db, config, env, logger }: PluginContext): Sta
     const step = createStepRealtimeFor(env)
     const userId = input.triggeredBy ?? null
     const { run, deduplicated } = await enqueueRun(db, config, env, {
+      agents,
       tenantId: input.tenantId,
       agentKey: input.agentKey,
       input: input.input,
@@ -155,6 +158,9 @@ export function eventBinding<E extends EventName, Input = unknown>(
  * `GET /api/agents/bindable?event=` (`read AgentRun`), which answers this.
  */
 export async function listBindableAgents(event: EventName | string): Promise<BindableAgent[]> {
-  const { bindableAgents } = await import('../../api/services/agents/triggers')
-  return bindableAgents(event)
+  const [agents, { bindableAgents }] = await Promise.all([
+    appAgents(),
+    import('../../api/services/agents/triggers'),
+  ])
+  return bindableAgents(event, agents)
 }

@@ -23,6 +23,7 @@ import { and, eq, inArray, or, type SQL } from 'drizzle-orm'
 import { agentRuns } from '../../../db/schema'
 import { isAdminLevel } from '../../middleware/permissions'
 import type { AuthContext } from '../../types'
+import type { AgentDirectory } from './definition'
 
 /**
  * A caller of the run services a route calls: the viewer plus the request's CASL ability, which
@@ -76,22 +77,11 @@ export function visibleRunsSql(auth: RunViewer): SQL | undefined {
   return units.length ? or(own, inArray(agentRuns.domain, units)) : own
 }
 
-/**
- * What the run rules read from the app's agent registry, handed in by the caller (`registry.ts`
- * exports `agentDirectory`) so this module never imports the registry itself.
- */
-export interface AgentDirectory {
-  /** Every installed agent key. */
-  keys(): readonly string[]
-  /** The approver policy an agent declares; `undefined` when it declares none or is not installed. */
-  approversOf(agentKey: string): AgentApprovers | undefined
-  /** The unit that owns an agent: a plugin's or domain's id, else `core`. */
-  unitOf(agentKey: string): string
-}
+export type { AgentDirectory } from './definition'
 
 /** The agent's approver policy, `'requester'` when it declares none or is no longer registered. */
 export function approversFor(agents: AgentDirectory, agentKey: string): AgentApprovers {
-  return agents.approversOf(agentKey) ?? 'requester'
+  return agents.get(agentKey)?.meta.approvers ?? 'requester'
 }
 
 /**

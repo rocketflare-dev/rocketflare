@@ -11,6 +11,7 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, vi } from 'vitest'
 import { runSweepLostRuns, SWEEP_STALE_MS } from '@/api/scheduled'
 import { requestInterrupt } from '@/api/services/agents/interrupts'
+import { agentDirectory } from '@/api/services/agents/registry'
 import {
   ATTEMPT_DEAD_MS,
   claimRun,
@@ -47,6 +48,7 @@ function workflowStub(env: TestEnv) {
 async function staleRun(env: TestEnv, options: { claim?: boolean } = { claim: true }) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: { text: 'anything' },

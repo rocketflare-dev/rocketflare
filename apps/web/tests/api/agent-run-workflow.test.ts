@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fullAccessScope } from '@/api/services/access'
 import { listArtifacts } from '@/api/services/agents/artifacts'
 import { listInterrupts, resolveInterrupt } from '@/api/services/agents/interrupts'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, listEvents, resumeRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { AiError } from '@/api/services/ai/errors'
@@ -62,6 +63,7 @@ async function queuedRun(
 ) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: 'summarize-text',
     input,
@@ -320,10 +322,17 @@ describe('AgentRunWorkflow', () => {
       .set({ status: 'running', output: null, finishedAt: null })
       .where(eq(agentRuns.id, run.id))
 
-    const second = await executeRun(db, loadConfig(env), env, fakeLogger(), {
-      runId: run.id,
-      tenantId: tenant.id,
-    })
+    const second = await executeRun(
+      db,
+      loadConfig(env),
+      env,
+      fakeLogger(),
+      {
+        runId: run.id,
+        tenantId: tenant.id,
+      },
+      { agents: agentDirectory }
+    )
     expect(second.status).toBe('succeeded')
 
     // Same document id replayed from the ledger, and exactly one document in the tenant.
@@ -358,8 +367,12 @@ describe('AgentRunWorkflow', () => {
     const params = { runId: run.id, tenantId: tenant.id }
     await claimStep(db, env, fakeLogger(), params)
     // The step retry, as Workflows runs it: the same round again, `run.attempt` unchanged.
-    await expect(executeRun(db, cfg, env, fakeLogger(), params)).rejects.toThrow('overloaded')
-    expect((await executeRun(db, cfg, env, fakeLogger(), params)).status).toBe('succeeded')
+    await expect(
+      executeRun(db, cfg, env, fakeLogger(), params, { agents: agentDirectory })
+    ).rejects.toThrow('overloaded')
+    expect(
+      (await executeRun(db, cfg, env, fakeLogger(), params, { agents: agentDirectory })).status
+    ).toBe('succeeded')
 
     const rows = (await listEvents(db, tenant.id, run.id))
       .filter(

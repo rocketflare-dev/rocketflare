@@ -11,9 +11,10 @@ import type { DecisionAnswers, DecisionRequest } from '@rocketflare/shared/ai/de
 import { count, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { decideWithShapes } from '@/api/services/agents/decisions'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { triageResearchAgent } from '@/api/services/agents/examples/triage-research'
 import { effectKey } from '@/api/services/agents/keys'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/registry'
+import { agentDirectory } from '@/api/services/agents/registry'
 import {
   diffJson,
   listReplayableRuns,
@@ -132,6 +133,7 @@ async function recordedRun(env: TestEnv) {
     },
   ])
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: 'triage-research',
     input: { question: QUESTION },
@@ -139,7 +141,9 @@ async function recordedRun(env: TestEnv) {
   })
   const params = { runId: run.id, tenantId: tenant.id }
   expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
-  const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    agents: agentDirectory,
+  })
   expect(outcome.status).toBe('succeeded')
   const row = await getRun(db, tenant.id, run.id)
   if (!row) throw new Error('run vanished')

@@ -13,7 +13,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { getAgent, isAgentKey } from '@/api/services/agents/registry'
+import { agentDirectory, getAgent, isAgentKey } from '@/api/services/agents/registry'
 import {
   parseRunRecording,
   type ReplayResult,
@@ -57,7 +57,12 @@ describe('recorded runs still replay under their meta.version', () => {
         db,
         loadConfig(env),
         env as unknown as RuntimeEnv,
-        recordingRunRow(recording, tenant.id, recording.run.requesterRole ? user.id : null),
+        recordingRunRow(
+          agentDirectory,
+          recording,
+          tenant.id,
+          recording.run.requesterRole ? user.id : null
+        ),
         agent,
         { logger, rows: recording.rows }
       )

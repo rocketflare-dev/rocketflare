@@ -28,8 +28,9 @@ import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { upsertArtifact } from '@/api/services/agents/artifacts'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { listInterrupts, requestInterrupt } from '@/api/services/agents/interrupts'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, listEvents, parkRun } from '@/api/services/agents/runs'
 import { AiError } from '@/api/services/ai/errors'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
@@ -117,6 +118,7 @@ async function parked(
   agentKey: AgentKey = FIXTURE_AGENT
 ) {
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId: owner.tenant.id,
     agentKey,
     input:

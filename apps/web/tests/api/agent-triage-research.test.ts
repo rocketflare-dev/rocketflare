@@ -10,6 +10,7 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { listArtifacts } from '@/api/services/agents/artifacts'
 import { listDecisions } from '@/api/services/agents/decisions'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { AiError } from '@/api/services/ai/errors'
@@ -113,10 +114,18 @@ async function startFor(
   agentKey: 'triage-research',
   input: unknown
 ) {
-  const { run } = await enqueueRun(db, loadConfig(env), env, { tenantId, agentKey, input, userId })
+  const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
+    tenantId,
+    agentKey,
+    input,
+    userId,
+  })
   const params = { runId: run.id, tenantId }
   expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
-  const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    agents: agentDirectory,
+  })
   return { outcome, runId: run.id, tenantId, userId }
 }
 

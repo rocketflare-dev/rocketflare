@@ -67,9 +67,9 @@ import { DomainUnavailableError, unitPlacement } from '../domain-settings'
 import { nudge, type Realtime, realtimeEvent } from '../realtime'
 import { recordRunSettled } from './audit'
 import { assertTenantDailyBudget } from './budget'
+import { type AgentDirectory, agentOf } from './definition'
 import { TIMEOUT_REJECTION_NOTE } from './hitl'
 import { expireInterrupts, listInterrupts, resolveInterrupt } from './interrupts'
-import { getAgent, isAgentKey, unitOfAgent } from './registry'
 
 /** `{ runId, tenantId }` — everything else is re-read from the row (a retry must not trust a message). */
 export interface AgentRunParams {
@@ -200,6 +200,8 @@ export async function findActiveRun(
 }
 
 export interface EnqueueRunInput {
+  /** The app's agents (`registry.ts` `agentDirectory`): the definition, and the unit it is stamped with. */
+  agents: AgentDirectory
   tenantId: string
   agentKey: AgentKey
   input: unknown
@@ -322,8 +324,13 @@ export async function assertTenantActive(db: Database, tenantId: string): Promis
  * person, a trigger, a cron, a parent run. Answers where the run lands: the `visibility` its row is
  * stamped with, from the unit's access mode now.
  */
-async function assertUnitOn(db: Database, tenantId: string, agentKey: string) {
-  const unitId = unitOfAgent(agentKey)
+async function assertUnitOn(
+  db: Database,
+  agents: AgentDirectory,
+  tenantId: string,
+  agentKey: string
+) {
+  const unitId = agents.unitOf(agentKey)
   const placement = await unitPlacement(db, tenantId, unitId)
   if (!placement.enabled) throw new DomainUnavailableError(unitId)
   return placement
@@ -339,11 +346,12 @@ async function assertUnitOn(db: Database, tenantId: string, agentKey: string) {
 async function assertCapacity(
   db: Database,
   cfg: AppConfig,
+  agents: AgentDirectory,
   tenantId: string,
   agentKey: AgentKey,
   adding: number
 ) {
-  const chain = await resolveBudgetChain(db, cfg, tenantId, agentKey)
+  const chain = await resolveBudgetChain(db, cfg, agents, tenantId, agentKey)
   await assertChainCapacity(db, chain, tenantId, adding, async () => {
     const active = await countActiveRuns(db, tenantId)
     if (active + adding > cfg.AGENT_MAX_ACTIVE_RUNS_PER_TENANT) {
@@ -375,11 +383,11 @@ export async function enqueueRun(
 ): Promise<EnqueueRunResult> {
   const workflow = env.AGENT_RUN_WORKFLOW
   if (!workflow) throw new AgentRunsNotConfiguredError()
-  const agent = getAgent(input.agentKey)
+  const agent = agentOf(input.agents, input.agentKey)
   const parsed = agent.meta.inputSchema.safeParse(input.input)
   if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid agent input')
   await assertTenantActive(db, input.tenantId)
-  const placement = await assertUnitOn(db, input.tenantId, input.agentKey)
+  const placement = await assertUnitOn(db, input.agents, input.tenantId, input.agentKey)
   const concurrencyKey = input.parentRunId
     ? (input.concurrencyKey ?? null)
     : (input.concurrencyKey ?? (agent.meta.exclusive ? '' : null))
@@ -400,7 +408,7 @@ export async function enqueueRun(
     const existing = await findActiveRun(db, input.tenantId, input.agentKey, concurrencyKey)
     if (existing) return { run: existing, deduplicated: true }
   }
-  await assertCapacity(db, cfg, input.tenantId, input.agentKey, 1)
+  await assertCapacity(db, cfg, input.agents, input.tenantId, input.agentKey, 1)
 
   let row: AgentRunRow | undefined
   try {
@@ -421,7 +429,7 @@ export async function enqueueRun(
         requestedByUserId: input.userId,
         inputFromRequester: input.inputFromRequester === true && input.userId !== null,
         agentVersion: agentVersionOf(agent.meta),
-        domain: unitOfAgent(input.agentKey),
+        domain: input.agents.unitOf(input.agentKey),
         visibility: placement.visibility,
         parentRunId: input.parentRunId ?? null,
         budget: input.budget ?? null,
@@ -509,6 +517,8 @@ async function storeInstanceId(
 }
 
 export interface EnqueueBatchInput {
+  /** As `EnqueueRunInput.agents`. */
+  agents: AgentDirectory
   tenantId: string
   agentKey: AgentKey
   inputs: unknown[]
@@ -550,7 +560,7 @@ export async function enqueueRunBatch(
 ): Promise<EnqueueBatchResult> {
   const workflow = env.AGENT_RUN_WORKFLOW
   if (!workflow) throw new AgentRunsNotConfiguredError()
-  const agent = getAgent(input.agentKey)
+  const agent = agentOf(input.agents, input.agentKey)
   if (agent.meta.exclusive) throw new AgentExclusiveError(input.agentKey)
 
   const batchId = crypto.randomUUID()
@@ -573,8 +583,8 @@ export async function enqueueRunBatch(
   })
   if (valid.length === 0) return { batchId, items }
   await assertTenantActive(db, input.tenantId)
-  const placement = await assertUnitOn(db, input.tenantId, input.agentKey)
-  await assertCapacity(db, cfg, input.tenantId, input.agentKey, valid.length)
+  const placement = await assertUnitOn(db, input.agents, input.tenantId, input.agentKey)
+  await assertCapacity(db, cfg, input.agents, input.tenantId, input.agentKey, valid.length)
 
   const ids = valid.map(() => crypto.randomUUID())
   const inserted = await db
@@ -590,7 +600,7 @@ export async function enqueueRunBatch(
         requestedByUserId: input.userId,
         inputFromRequester: input.inputFromRequester === true && input.userId !== null,
         agentVersion: agentVersionOf(agent.meta),
-        domain: unitOfAgent(input.agentKey),
+        domain: input.agents.unitOf(input.agentKey),
         visibility: placement.visibility,
         batchId,
       }))
@@ -1039,16 +1049,19 @@ export async function expireParkedRun(
   run: AgentRunRow,
   realtime?: Realtime,
   now: Date = new Date(),
-  /** The Workflow binding, which `onTimeout: 'reject'` needs to wake the run it answered. */
-  env?: AgentRunsEnv
+  /**
+   * The Workflow binding, which `onTimeout: 'reject'` needs to wake the run it answered, and the
+   * app's agents, where that policy is declared. Without it the asks expire and the run cancels.
+   */
+  wake?: { env: AgentRunsEnv; agents: AgentDirectory }
 ): Promise<AgentRunRow> {
   if (run.status !== 'awaiting_input') return run
   const pending = await listInterrupts(db, run.tenantId, run.id, 'pending')
   if (pending.length === 0) return run
   // One ask without a deadline, or one still in date, is a run that is legitimately waiting.
   if (pending.some(row => !row.expiresAt || row.expiresAt.getTime() > now.getTime())) return run
-  if (isAgentKey(run.agentKey) && getAgent(run.agentKey).meta.hitl?.onTimeout === 'reject' && env) {
-    return rejectExpiredAsks(db, env, run, pending, realtime)
+  if (wake && wake.agents.get(run.agentKey)?.meta.hitl?.onTimeout === 'reject') {
+    return rejectExpiredAsks(db, wake.env, run, pending, realtime)
   }
   await expireInterrupts(db, run.tenantId, run.id, realtime)
   const settled = (await cancelRun(db, run.tenantId, run.id)) ?? run
@@ -1260,14 +1273,17 @@ export async function sweepRun(
   db: Database,
   env: AgentRunsEnv,
   run: AgentRunRow,
-  options: { lastEventAt?: Date | null; realtime?: Realtime } = {}
+  options: { agents: AgentDirectory; lastEventAt?: Date | null; realtime?: Realtime }
 ): Promise<{ run: AgentRunRow; action: 'none' | 'dispatched' | 'settled' }> {
   if (run.status === 'queued' && !run.instanceId && env.AGENT_RUN_WORKFLOW) {
     const row = await ensureInstance(db, env.AGENT_RUN_WORKFLOW, run, run.tenantId)
     return { run: row, action: row.instanceId ? 'dispatched' : 'none' }
   }
   const reconciled = await reconcileRun(db, env, run, { lastEventAt: options.lastEventAt })
-  const settled = await expireParkedRun(db, reconciled, options.realtime, new Date(), env)
+  const settled = await expireParkedRun(db, reconciled, options.realtime, new Date(), {
+    env,
+    agents: options.agents,
+  })
   if (settled.status === run.status) return { run: settled, action: 'none' }
   nudgeRun(options.realtime, run.tenantId, run.id)
   return { run: settled, action: 'settled' }

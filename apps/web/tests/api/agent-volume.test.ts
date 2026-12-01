@@ -26,8 +26,9 @@ import { paginatedResponse } from '@rocketflare/shared/pagination'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { listInterrupts } from '@/api/services/agents/interrupts'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { replayRun } from '@/api/services/agents/replay'
 import { enqueueRun, getRun, listEvents, requestCancel } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
@@ -133,6 +134,7 @@ async function enqueueAndClaim(
   input: unknown = {}
 ) {
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId,
     agentKey: FIXTURE_AGENT,
     input,
@@ -151,7 +153,7 @@ function recorder(env: TestEnv) {
 }
 
 const execute = (env: TestEnv, params: { runId: string; tenantId: string }) =>
-  executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  executeRun(db, loadConfig(env), env, fakeLogger(), params, { agents: agentDirectory })
 
 const ask = (client: ChatClient) =>
   client.complete({
@@ -179,8 +181,16 @@ describe('exclusive vs non-exclusive', () => {
     const env = createTestEnv()
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const input = { tenantId: tenant.id, agentKey: FIXTURE_AGENT, userId: user.id }
-    const first = await enqueueRun(db, loadConfig(env), env, { ...input, input: { text: 'one' } })
-    const second = await enqueueRun(db, loadConfig(env), env, { ...input, input: { text: 'two' } })
+    const first = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
+      ...input,
+      input: { text: 'one' },
+    })
+    const second = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
+      ...input,
+      input: { text: 'two' },
+    })
     expect(first.run.concurrencyKey).toBe('')
     expect(second).toMatchObject({ deduplicated: true, run: { id: first.run.id } })
   })
@@ -190,8 +200,16 @@ describe('exclusive vs non-exclusive', () => {
     installAgent(async () => ({}), { exclusive: false })
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const base = { tenantId: tenant.id, agentKey: FIXTURE_AGENT, userId: user.id }
-    const a = await enqueueRun(db, loadConfig(env), env, { ...base, input: { n: 1 } })
-    const b = await enqueueRun(db, loadConfig(env), env, { ...base, input: { n: 2 } })
+    const a = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
+      ...base,
+      input: { n: 1 },
+    })
+    const b = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
+      ...base,
+      input: { n: 2 },
+    })
     expect(a.deduplicated).toBe(false)
     expect(b.deduplicated).toBe(false)
     expect(a.run.id).not.toBe(b.run.id)
@@ -263,6 +281,7 @@ describe('enqueue gates', () => {
     installBatchable()
     const a = await actor()
     const first = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
       tenantId: a.tenant.id,
       agentKey: FIXTURE_AGENT,
       input: { question: 'one' },

@@ -12,8 +12,9 @@ import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { ChildRunFailedError } from '@/api/services/agents/children'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { listInterrupts } from '@/api/services/agents/interrupts'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, requestCancel } from '@/api/services/agents/runs'
 import { claimStep, executeRun, finishStep } from '@/api/services/agents/runtime'
 import { AiError } from '@/api/services/ai/errors'
@@ -69,6 +70,7 @@ function install(
 async function startParent(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: { n: 2 },
@@ -80,7 +82,7 @@ async function startParent(env: TestEnv) {
 }
 
 const attempt = (env: TestEnv, params: { runId: string; tenantId: string }) =>
-  executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  executeRun(db, loadConfig(env), env, fakeLogger(), params, { agents: agentDirectory })
 
 /** What the child's Workflow does: claim, execute, finish. */
 async function runChildToEnd(env: TestEnv, tenantId: string, runId: string) {

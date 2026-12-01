@@ -25,6 +25,7 @@ import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { processJobsBatch } from '@/api/queues/jobs'
 import { runPruneEvents } from '@/api/scheduled'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { bindableAgents } from '@/api/services/agents/triggers'
 import { emitEvent } from '@/api/services/events/emit'
 import type { Logger } from '@/api/utils/core/logger'
@@ -335,8 +336,8 @@ describe('agent triggers and a suspended organisation', () => {
 
 describe('bindable agents', () => {
   it('lists only the agents that opt in to the event — through the function and the route', async () => {
-    expect(bindableAgents(THING_HAPPENED).map(a => a.key)).toEqual([BINDABLE_AGENT])
-    expect(bindableAgents(OTHER_EVENT)).toEqual([])
+    expect(bindableAgents(THING_HAPPENED, agentDirectory).map(a => a.key)).toEqual([BINDABLE_AGENT])
+    expect(bindableAgents(OTHER_EVENT, agentDirectory)).toEqual([])
 
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const cookie = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))

@@ -35,6 +35,9 @@ import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai
 import { type AppConfig, loadConfig } from '../../config'
 import { type Database, openDatabase } from '../../db/client'
 import type { Duration, Step } from '../../platform/types'
+// The one import of the app's agent list left in the run body: the Workflow class constructs it
+// with its bindings only, so the directory defaults here until the host hands it in.
+import { agentDirectory } from '../services/agents/registry'
 import { type AgentRunParams, getRun } from '../services/agents/runs'
 import {
   claimStep,
@@ -63,6 +66,8 @@ export async function withStepDatabase<T>(
 export interface AgentRunDeps {
   /** Vars (for `loadConfig`), the database binding and what the run touches: realtime, AI, jobs. */
   env: AppBindings
+  /** The app's agents. Default: the app's registry (`agentDirectory`). */
+  agents?: Parameters<typeof executeRun>[5]['agents']
   /**
    * The runaway guard's round count. Overridable so a test can lower it: the behaviour under test
    * is what happens AT the cap, and 32 rounds of real queries is latency-bound on a slow link.
@@ -73,7 +78,7 @@ export interface AgentRunDeps {
 export async function runAgentRun(
   params: AgentRunParams,
   step: Step,
-  { env, maxInterruptRounds = MAX_INTERRUPT_ROUNDS }: AgentRunDeps
+  { env, agents = agentDirectory, maxInterruptRounds = MAX_INTERRUPT_ROUNDS }: AgentRunDeps
 ): Promise<ExecuteOutcome> {
   const cfg = loadConfig(env)
   const logger = loggerFor(cfg, { handler: 'workflow', workflow: 'agent-run', ...params })
@@ -96,7 +101,10 @@ export async function runAgentRun(
           retries: { limit: EXECUTE_RETRIES, delay: '10 seconds', backoff: 'exponential' },
           timeout: '10 minutes',
         },
-        () => withStepDatabase(env, cfg, db => executeRun(db, cfg, env, logger, params, { round }))
+        () =>
+          withStepDatabase(env, cfg, db =>
+            executeRun(db, cfg, env, logger, params, { agents, round })
+          )
       )
     } catch (err) {
       if (step.isControlFlow?.(err)) throw err

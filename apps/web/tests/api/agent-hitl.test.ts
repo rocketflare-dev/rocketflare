@@ -15,9 +15,10 @@ import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { runSendReminders, runSweepLostRuns, SWEEP_STALE_MS } from '@/api/scheduled'
+import type { AnyAgentDefinition } from '@/api/services/agents/definition'
 import { askTiming, TIMEOUT_REJECTION_NOTE } from '@/api/services/agents/hitl'
 import { listInterrupts, requestInterrupt } from '@/api/services/agents/interrupts'
-import { AGENTS, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, parkRun } from '@/api/services/agents/runs'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
@@ -80,6 +81,7 @@ async function parkedOn(
     cookie: sessionCookieHeader(await createTestSession(db, user.id, tenant.id)),
   }
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: { text: 'x' },

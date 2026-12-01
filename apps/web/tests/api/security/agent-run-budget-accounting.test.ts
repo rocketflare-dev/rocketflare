@@ -16,7 +16,8 @@ import {
   createRunMeter,
   meterChatClient,
 } from '@/api/services/agents/budget'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { DECIDE_TOOL } from '@/api/services/ai/decisions/llm'
@@ -219,6 +220,7 @@ describe("ctx.decide's chat fallback under the run meter", () => {
     }
     const cfg = loadConfig(testEnv)
     const { run } = await enqueueRun(db, cfg, testEnv, {
+      agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
       input: { text: 'x' },
@@ -226,7 +228,7 @@ describe("ctx.decide's chat fallback under the run meter", () => {
     })
     const params = { runId: run.id, tenantId: tenant.id }
     expect(await claimStep(db, testEnv, logger, params)).toBe(true)
-    const outcome = await executeRun(db, cfg, testEnv, logger, params)
+    const outcome = await executeRun(db, cfg, testEnv, logger, params, { agents: agentDirectory })
     const usage = await db
       .select()
       .from(aiUsage)

@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import type { AgentEvent } from '@/api/services/agents/definition'
 import { attemptKeys } from '@/api/services/agents/keys'
 import {
   answerShape,
@@ -15,7 +16,6 @@ import {
   RECORDED_INPUT_CHARS,
   recordingChatClient,
 } from '@/api/services/agents/recording'
-import type { AgentEvent } from '@/api/services/agents/registry'
 import {
   runToolLoop,
   type Tool,

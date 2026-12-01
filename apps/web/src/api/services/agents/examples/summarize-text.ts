@@ -32,7 +32,7 @@ import { approvalPayloadSchema } from '@rocketflare/shared/ai/interrupts'
 import { z } from 'zod'
 import { callStructuredTool } from '../../ai/agent-loop'
 import { ingestText } from '../../ai/ingest'
-import type { AgentDefinition } from '../registry'
+import type { AgentDefinition } from '../definition'
 
 export const SUBMIT_SUMMARY_TOOL = 'submit_summary'
 
