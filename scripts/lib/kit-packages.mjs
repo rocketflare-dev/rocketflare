@@ -1,0 +1,512 @@
+/**
+ * The package map: which of today's files each future `packages/kit-*` package will hold, and
+ * which stay in the app's shell (docs/plans/hybrid-kit-1-0.md §6, §7). Data only; the checker that
+ * enforces it is `./kit-boundaries.mjs`, driven by `pnpm kit:boundaries`.
+ *
+ * **Order is the rule.** `KIT_PACKAGES` is listed lowest first. A package may import itself and
+ * any package EARLIER in the list; importing a later one is an upward dependency, and importing
+ * the shell is never allowed. Nothing has moved yet: this map describes where each file is going,
+ * so the lint can hold every new import to the boundaries the move will need.
+ *
+ * **Every file classifies exactly once.** A file in scope (`SCOPE`) is in one package, in the
+ * shell, or in an installed plugin's tree or an app domain's tree (both discovered, not listed —
+ * see `../kit-boundaries.mjs`). A file no glob claims, or two groups claim, is an error, so a new
+ * file is placed on purpose. Globs are anchored repo paths: `*` stays inside one segment, `**`
+ * spans any depth (`globToRegExp` in `./gate-changed.mjs`). A `!glob` in a group's list removes
+ * what that group's own positive globs matched; it never hands the file to another group, so the
+ * file still has to be claimed by exactly one other entry.
+ *
+ * **Placement follows the plan's "Comes from" column**, then the code. Where the plan is silent or
+ * ambiguous the choice is commented at the glob. A file that must be SPLIT before the move — part
+ * of it belongs to another package or to the shell — is classified by where it sits today and
+ * listed in `SPLIT` with the reason, so the report can show the work.
+ *
+ * Kit repository only (`kitOnly` in `.rocketflare.json`): a copy is not restructured by this map.
+ */
+
+/** The folders whose files must all classify. Anything else is out of scope. */
+export const SCOPE = Object.freeze([
+  'apps/web/src/',
+  'apps/cli/src/',
+  'packages/shared/src/',
+  'apps/evals/kit/',
+  // The test support that becomes `kit-testkit`: `@testkit/*`, helpers, mocks, setup files.
+  'apps/web/tests/kit/',
+  'apps/web/tests/helpers/',
+  'apps/web/tests/mocks/',
+  'apps/web/tests/setup.ts',
+  'apps/web/tests/api-setup.ts',
+  'apps/web/tests/api-fixtures-setup.ts',
+  'scripts/',
+  'apps/web/scripts/',
+])
+
+/** Never classified: guidance travels separately (plan §13), and build output is not source. */
+export const IGNORED = Object.freeze([
+  '**/*.md',
+  '**/node_modules/**',
+  '**/dist/**',
+  '**/.wrangler/**',
+  '**/.DS_Store',
+])
+
+const W = 'apps/web/src'
+const API = `${W}/api`
+const SVC = `${API}/services`
+const SCHEMA = `${W}/db/schema`
+const CLI = 'apps/cli/src'
+const SHARED = 'packages/shared/src'
+
+/** `<dir>/<name>.ts` for each name: a package's tables are listed by file. */
+const files = (dir, names, ext = '.ts') => names.map(n => `${dir}/${n}${ext}`)
+
+/**
+ * The routers an outside specification fixes (plan §8.12). They sit in `routes/` but are package
+ * code, and the shell's `routes/**` glob excludes them by name.
+ */
+export const PROTOCOL_ROUTERS = Object.freeze({
+  [`${API}/routes/mcp.ts`]: 'kit-mcp',
+  [`${API}/routes/oauth.ts`]: 'kit-mcp',
+  [`${API}/routes/agui.ts`]: 'kit-ai',
+  [`${API}/routes/identity-events.ts`]: 'kit-core',
+  [`${API}/routes/ws.ts`]: 'kit-core',
+})
+
+const routersOf = id =>
+  Object.entries(PROTOCOL_ROUTERS)
+    .filter(([, pkg]) => pkg === id)
+    .map(([file]) => file)
+
+/**
+ * The packages, lowest first; `files` claims today's paths. Twelve, deliberately coarse: every
+ * import that crosses a package line becomes a public export someone has to keep, so a package is
+ * as large as the code that is always used together. `kit-core` therefore holds what no app runs
+ * without (observability, identity, org, uploads beside the core proper), `kit-ai` holds chat and
+ * knowledge (they import each other), and `kit-agents` stays separate because it is the block a
+ * copy edits, so a patch or eject of it stays small. Inside the merged packages the globs stay
+ * grouped under the sub-area they came from, so a later re-split is a cut along those comments.
+ * `pnpm kit:boundaries --matrix` shows the import counts the order rests on.
+ */
+export const KIT_PACKAGES = Object.freeze([
+  {
+    id: 'kit-contracts',
+    // Not `**`: an app domain's contracts (`packages/shared/src/<domain>/`) and a plugin's must
+    // stay unclaimed here, so they fall to their own groups.
+    files: [
+      `${SHARED}/*.ts`,
+      `${SHARED}/ai/**`,
+      `${SHARED}/plugins/api.ts`,
+      `${SHARED}/plugins/types.ts`,
+      `!${SHARED}/app.ts`,
+      `!${SHARED}/units.ts`,
+    ],
+  },
+  {
+    id: 'kit-core',
+    files: [
+      // core: config, the platform interface, permissions, the database, middleware, dispatch
+      `${W}/config.ts`,
+      `${W}/platform/**`,
+      `${W}/permissions/**`,
+      `${W}/db/client.ts`,
+      `${W}/db/tenant-scope.ts`,
+      ...files(SCHEMA, [
+        '_helpers',
+        'rls',
+        'users',
+        'tenants',
+        'tenant-users',
+        'feature-flags',
+        'plugin-events',
+      ]),
+      `${API}/middleware/**`,
+      `${API}/utils/**`,
+      `${API}/types.ts`,
+      `${API}/queue.ts`,
+      `${API}/scheduled.ts`,
+      // Inbound email dispatch, the `email` handler: dispatch like cron's, so core. It is a
+      // Cloudflare-only capability (Email Routing) and the platform rule shows where it touches it.
+      `${API}/email.ts`,
+      `${API}/email-address.ts`,
+      `${API}/queues/jobs.ts`,
+      `${API}/queues/handlers/email-send.ts`,
+      `${API}/queues/handlers/event-deliver.ts`,
+      ...files(SVC, [
+        'email',
+        'features',
+        'jobs',
+        'realtime',
+        'storage',
+        // The public-site cache's kill switch, read by `middleware/public-sites.ts`.
+        'public-site-switch',
+      ]),
+      `${SVC}/events/*.ts`,
+      `!${SVC}/events/app-handlers.ts`,
+
+      // observability: tracing and the span store
+      `${API}/observability/**`,
+      `${SCHEMA}/ai-spans.ts`,
+
+      // org: tenants, members, groups, invitations, grants, activity, notifications
+      ...files(SVC, [
+        'access',
+        'access-sql',
+        'activity',
+        'admin',
+        'domain-grants',
+        'domain-settings',
+        'domain-switch',
+        'groups',
+        'home',
+        'invitations',
+        'member-ability',
+        'members',
+        'notifications',
+        'tenant-tasks',
+        'tenants',
+      ]),
+      `${API}/queues/handlers/activity-record.ts`,
+      `${API}/queues/handlers/tenant-purge.ts`,
+      ...files(SCHEMA, [
+        'access-requests',
+        'activity-events',
+        'domain-grants',
+        'domain-settings',
+        'groups',
+        'invitation-send-counters',
+        'notifications',
+        'team-invitations',
+        'tenant-creation-counters',
+        'tenant-settings',
+        'tenant-user-settings',
+      ]),
+
+      // identity: sessions, API keys, magic links, OIDC, IdP-managed tenancy
+      `${API}/auth/**`,
+      ...files(SVC, ['auth', 'idp-tenancy']),
+      ...files(SCHEMA, ['api-keys', 'user-sessions', 'magic-link-tokens', 'oauth-providers']),
+
+      // uploads: presign, confirm, the upload targets
+      `${SVC}/uploads/**`,
+      `${SCHEMA}/pending-uploads.ts`,
+
+      ...routersOf('kit-core'),
+    ],
+  },
+  {
+    id: 'kit-ai',
+    files: [
+      // ai: model resolution, chat, prompts, evals and feedback
+      `${SVC}/ai/**`,
+      ...files(SVC, ['prompts', 'prompt-visibility', 'evals', 'feedback']),
+      ...files(`${API}/queues/handlers`, [
+        'chat-compact',
+        'document-contextualize',
+        'document-convert',
+        'document-index',
+        'document-reembed',
+      ]),
+      ...files(SCHEMA, [
+        'agent-models',
+        'ai-configs',
+        'ai-feedback',
+        'ai-usage',
+        'chunks',
+        'conversations',
+        'document-groups',
+        'documents',
+        'files',
+        'messages',
+        'prompt-overrides',
+      ]),
+
+      // knowledge: facts and entities (retrieval, chunking, rerank, fusion and the knowledge part of
+      // Home live in `services/ai/` today and are matched above)
+      `${SVC}/knowledge/**`,
+      `!${SVC}/knowledge/entity-types.ts`,
+      `${API}/queues/handlers/knowledge-extract.ts`,
+      ...files(SCHEMA, ['knowledge-entities', 'knowledge-facts', 'knowledge-value-judgements']),
+
+      ...routersOf('kit-ai'),
+    ],
+  },
+  {
+    id: 'kit-agents',
+    files: [
+      `${SVC}/agents/**`,
+      `!${SVC}/agents/registry.ts`,
+      `!${SVC}/agents/examples/**`,
+      `${SVC}/budgets.ts`,
+      // The trace reader joins spans to runs and chat messages: the highest package it reads.
+      `${SVC}/traces.ts`,
+      `${API}/workflows/agent-run-body.ts`,
+      `${SCHEMA}/agent-run-*.ts`,
+      ...files(SCHEMA, ['agent-runs', 'audit-events', 'autonomy-limits', 'budget-overrides']),
+    ],
+  },
+  {
+    id: 'kit-mcp',
+    files: [`${SVC}/mcp/**`, ...files(SCHEMA, ['mcp', 'oauth']), ...routersOf('kit-mcp')],
+  },
+  {
+    // Above every platform-neutral server package: it IMPLEMENTS kit-core's `Platform` interface
+    // and wraps their engines (the run body, the hub), and only the shell (`worker.ts`, `host.ts`)
+    // imports it, so the `upward` rule keeps every neutral package off it.
+    id: 'kit-platform-cloudflare',
+    files: [`${API}/durable-objects/**`, `${API}/workflows/agent-run.ts`],
+  },
+  {
+    id: 'kit-ui',
+    files: [
+      `${W}/ui/components/**`,
+      // The default mark is the app's own (`manual` in `.rocketflare.json`).
+      `!${W}/ui/components/shared/LogoMark.tsx`,
+      `${W}/ui/hooks/**`,
+      `${W}/ui/lib/**`,
+      `${W}/ui/stores/**`,
+    ],
+  },
+  {
+    id: 'kit-sdk',
+    files: [
+      `${W}/plugins/api/**`,
+      `${W}/plugins/types.ts`,
+      // The declared entry `@/db/schema/kit`: build-time table symbols for a plugin's schema. Only
+      // plugins import it, and it re-exports core and org tables, so it is facade, not core.
+      `${SCHEMA}/kit.ts`,
+    ],
+  },
+  {
+    id: 'kit-cli',
+    files: [
+      `${CLI}/*.ts`,
+      `!${CLI}/cli.ts`,
+      `!${CLI}/app.ts`,
+      `${CLI}/commands/**`,
+      `${CLI}/utils/**`,
+      `${CLI}/plugins/api.ts`,
+      `${CLI}/plugins/types.ts`,
+    ],
+  },
+  {
+    id: 'kit-tools',
+    files: ['scripts/**', 'apps/web/scripts/**'],
+  },
+  {
+    id: 'kit-testkit',
+    files: [
+      'apps/web/tests/kit/**',
+      'apps/web/tests/helpers/**',
+      'apps/web/tests/mocks/**',
+      'apps/web/tests/setup.ts',
+      'apps/web/tests/api-setup.ts',
+      'apps/web/tests/api-fixtures-setup.ts',
+    ],
+  },
+  {
+    id: 'kit-evals',
+    files: ['apps/evals/kit/**'],
+  },
+])
+
+/** What stays the app's own (plan §7). App domains and plugin trees are discovered, not listed. */
+export const SHELL = Object.freeze({
+  id: 'shell',
+  files: [
+    ...files(W, ['app', 'app-ui', 'app-schema', 'worker']),
+    `${API}/index.ts`,
+    `${API}/routes/**`,
+    ...Object.keys(PROTOCOL_ROUTERS).map(f => `!${f}`),
+    `${SVC}/agents/registry.ts`,
+    `${SVC}/agents/examples/**`,
+    // Both ship empty and are `manual` in `.rocketflare.json`: the app's own registries.
+    `${SVC}/events/app-handlers.ts`,
+    `${SVC}/knowledge/entity-types.ts`,
+    `${SCHEMA}/index.ts`,
+    `${SCHEMA}/relations.ts`,
+    ...files(`${W}/plugins`, ['server', 'ui', 'schema', 'worker-exports']),
+    `${W}/units/**`,
+    `${W}/shared/**`,
+    `${W}/ui/App.tsx`,
+    `${W}/ui/main.tsx`,
+    `${W}/ui/index.html`,
+    `${W}/ui/index.css`,
+    `${W}/ui/pages/**`,
+    `${W}/ui/public/**`,
+    `${W}/ui/components/shared/LogoMark.tsx`,
+    ...files(CLI, ['cli', 'app']),
+    `${CLI}/plugins/index.ts`,
+    ...files(SHARED, ['app', 'units']),
+    `${SHARED}/plugins/index.ts`,
+  ],
+})
+
+/**
+ * Files that must be split before the move: each is classified by where it sits today. `into`
+ * names where the parts go; `plan` the section that asks for it.
+ */
+export const SPLIT = Object.freeze([
+  // ---- registries that name feature packages from below them (plan §6, §8.3)
+  {
+    file: `${API}/scheduled.ts`,
+    into: ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'],
+    plan: '§6',
+    reason: 'cron dispatch names ai, agents, mcp and uploads tasks; each comes from its unit',
+  },
+  {
+    file: `${API}/queues/jobs.ts`,
+    into: ['kit-core', 'kit-ai', 'kit-agents'],
+    plan: '§6',
+    reason:
+      'job dispatch names feature handlers; `afterDropped` updates `documents` (an `onDropped` hook)',
+  },
+  {
+    file: `${W}/permissions/abilities.ts`,
+    into: ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'],
+    plan: '§6',
+    reason: 'the CASL builder hardcodes ten feature subjects; each package unit carries its grants',
+  },
+  {
+    file: `${SVC}/budgets.ts`,
+    into: ['kit-core', 'kit-ai', 'kit-agents'],
+    plan: '§6',
+    reason: 'spans chat, knowledge extraction and agents; a neutral engine low, scopes per feature',
+  },
+  {
+    file: `${W}/plugins/api/peers.ts`,
+    into: ['kit-sdk', 'shell'],
+    plan: '§6',
+    reason:
+      'imports the whole schema barrel and serverUnits; `allTables()`/`extensions()` via host',
+  },
+  {
+    file: `${SVC}/prompts.ts`,
+    into: ['kit-ai', 'shell'],
+    plan: '§8.3',
+    reason: 'the prompt registry reads the unit list at module load',
+  },
+  {
+    file: `${SVC}/access.ts`,
+    into: ['kit-core', 'shell'],
+    plan: '§8.3',
+    reason: 'reads the unit list at module load',
+  },
+  {
+    file: `${API}/email.ts`,
+    into: ['kit-core', 'shell'],
+    plan: '§8.3',
+    reason: 'reads the unit list at module load',
+  },
+  {
+    file: `${SVC}/home.ts`,
+    into: ['kit-core', 'kit-ai', 'kit-agents'],
+    plan: '§8.6',
+    reason: '`FEATURE_PARTS` names agents and knowledge; each becomes a Home slot on its unit',
+  },
+  {
+    file: `${SVC}/agents/tools/index.ts`,
+    into: ['kit-agents', 'kit-ai', 'shell'],
+    plan: '§6',
+    reason: 'assembles built-in knowledge tools and every unit’s tools; chat and MCP call it',
+  },
+  {
+    file: `${SVC}/ai/agent-loop.ts`,
+    into: ['kit-ai', 'kit-agents'],
+    plan: '§6',
+    reason:
+      'the plan puts the agent loop in kit-agents, but chat and knowledge run the same tool loop',
+  },
+  {
+    file: `${W}/config.ts`,
+    into: ['kit-core', 'shell'],
+    plan: '§7',
+    reason: 'the schema becomes a builder in kit-core; the app’s `config.ts` calls it',
+  },
+  // ---- the contracts built from the app's unit list (plan §8.4)
+  ...['permissions', 'jobs', 'features', 'realtime', 'ai/agents'].map(m => ({
+    file: `${SHARED}/${m}.ts`,
+    into: ['kit-contracts', 'shell'],
+    plan: '§8.4',
+    reason: 'composes its closed set from the units tuple; builders in kit-contracts, call in app',
+  })),
+  // ---- fat routes (plan §8.1): the logic moves down, the route stays an example
+  ...[
+    ['agents', 'kit-agents', 'visibility, approvers, assertMayStart, validateAnswer, list queries'],
+    ['ai-documents', 'kit-ai', 'findVisibleDocument, list query, ingest response'],
+    ['ai-config', 'kit-ai', 'upsert transaction, stored-key retention, default handling'],
+    ['groups', 'kit-core', 'transactions, in-use refusal, realtime nudges'],
+    ['domain-grants', 'kit-core', 'transactions, in-use refusal, realtime nudges'],
+    ['auth/oauth', 'kit-core', 'state cookie, account linking'],
+    ['auth/session', 'kit-core', 'account linking, session response'],
+    ['auth/magic-link', 'kit-core', 'magic-link issuing'],
+    ['auth/cli', 'kit-core', 'CLI redirect validation'],
+    ['auth/helpers', 'kit-core', 'login helpers the plugin API imports'],
+    ['files', 'kit-ai', 'file access'],
+    ['keys', 'kit-core', 'list and count queries'],
+    ['notifications', 'kit-core', 'list and count queries'],
+    ['activity', 'kit-core', 'list and count queries'],
+    ['chat', 'kit-ai', 'list and count queries'],
+  ].map(([route, pkg, what]) => ({
+    file: `${API}/routes/${route}.ts`,
+    into: ['shell', pkg],
+    plan: '§8.1',
+    reason: `fat route: ${what}`,
+  })),
+  {
+    file: `${API}/routes/agui.ts`,
+    into: ['kit-ai'],
+    plan: '§8.1',
+    reason: 'protocol router (package code) that also carries thread resolution to move down',
+  },
+  {
+    file: `${API}/routes/mcp.ts`,
+    into: ['kit-mcp'],
+    plan: '§8.1',
+    reason: 'protocol router; request handling and the deployment gate move into services',
+  },
+  {
+    file: `${API}/routes/oauth.ts`,
+    into: ['kit-mcp'],
+    plan: '§8.1',
+    reason: 'protocol router; authorize, token, discovery and error mapping move into services',
+  },
+  // ---- pages holding reusable components (plan §8.2)
+  ...[
+    ['agents/run/timeline/RunTimeline.tsx', 'the run timeline'],
+    ['agents/fields/FieldSet.tsx', 'the schema form builders (fields/ and forms/)'],
+    ['agents/forms/SchemaForm.tsx', 'the schema form builders'],
+    ['chat/ChatPage.tsx', 'the chat thread'],
+    ['agents/RunsTable.tsx', 'the runs table'],
+    ['documents/FactsBrowser.tsx', 'the knowledge widgets'],
+  ].map(([page, what]) => ({
+    file: `${W}/ui/pages/${page}`,
+    into: ['shell', 'kit-ui'],
+    plan: '§8.2',
+    reason: `page holds a reusable component: ${what}`,
+  })),
+  {
+    file: `${W}/ui/lib/query-keys.ts`,
+    into: ['kit-ui', 'shell'],
+    plan: '§8.6',
+    reason: 'the kit’s families plus every unit’s; reads `@/app-ui` and the plugin barrel',
+  },
+  {
+    file: `${W}/ui/components/SideNav.tsx`,
+    into: ['kit-ui', 'shell'],
+    plan: '§8.6',
+    reason: 'the nav renderer stays sealed; the items become the app’s `nav.ts`',
+  },
+  {
+    file: `${W}/ui/index.css`,
+    into: ['shell', 'kit-ui'],
+    plan: '§8.7',
+    reason: 'primitives become `kit-ui/styles.css`; tokens, themes and fonts the app’s `theme.css`',
+  },
+  // ---- tooling: the app's half stays (plan §7)
+  {
+    file: 'apps/web/scripts/seed.ts',
+    into: ['kit-tools', 'shell'],
+    plan: '§7',
+    reason: 'the seed library is kit-tools; the app’s seed entry stays in the shell',
+  },
+])

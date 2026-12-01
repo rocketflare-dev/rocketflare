@@ -1,0 +1,462 @@
+/**
+ * `scripts/lib/kit-boundaries.mjs` — the boundary lint over the future kit packages — against
+ * fixture trees: each alias kind resolves, an upward edge and a package → shell edge are flagged
+ * while the edges the order allows are not, a plugin tree is its own group, type-only imports are
+ * recorded as such, `cloudflare:*` and Cloudflare global types are confined to the platform
+ * package, a file claimed by no group or by two is a problem, and the ratchet fails in both
+ * directions. The check over THIS checkout is `kit-boundaries.test.ts`.
+ */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  type AnalyseOptions,
+  analyse,
+  buildMatrix,
+  classifyFile,
+  compareBaseline,
+  compileMap,
+  createResolver,
+  formatBaseline,
+  parseBaseline,
+  readDependencies,
+  type Violation,
+  vendoredPlugins,
+  violationLine,
+} from '../../../../scripts/lib/kit-boundaries.mjs'
+
+const roots: string[] = []
+afterEach(() => {
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true })
+})
+
+/** A repository with `files` (repo-relative path → text). */
+function repo(files: Record<string, string>): string {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'kit-boundaries-'))
+  roots.push(root)
+  for (const [rel, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+    writeFileSync(path.join(root, rel), text)
+  }
+  return root
+}
+
+const SRC = 'apps/web/src'
+
+/**
+ * Three packages, lowest first, and a shell. As in the real map, the platform package sits above the
+ * platform-neutral `low` it implements, so `low` importing it is upward.
+ */
+const PACKAGES = [
+  {
+    id: 'low',
+    files: [`${SRC}/low/**`, 'packages/shared/src/*.ts', '!packages/shared/src/app.ts'],
+  },
+  { id: 'kit-platform-cloudflare', files: [`${SRC}/platform/**`] },
+  { id: 'high', files: [`${SRC}/high/**`, `!${SRC}/high/ours.ts`, 'apps/web/tests/kit/**'] },
+]
+const map = compileMap({
+  packages: PACKAGES,
+  shell: {
+    id: 'shell',
+    files: [
+      `${SRC}/app.ts`,
+      `${SRC}/high/ours.ts`,
+      'packages/shared/src/app.ts',
+      `${SRC}/plugins/server.ts`,
+    ],
+  },
+})
+
+const options = (extra: Partial<AnalyseOptions> = {}): AnalyseOptions => ({
+  map,
+  domains: [],
+  cfNames: new Set(['R2Bucket', 'Cloudflare', 'Tool']),
+  scope: [`${SRC}/`, 'packages/shared/src/', 'apps/web/tests/kit/'],
+  ...extra,
+})
+
+const SHARED_PKG = JSON.stringify({
+  exports: {
+    '.': { types: './src/index.ts', default: './src/index.ts' },
+    './plugin-api': { default: './src/plugins/api.ts' },
+    './*': { types: './src/*.ts', default: './src/*.ts' },
+  },
+})
+
+const lines = (vs: Violation[]) => vs.map(violationLine).sort()
+
+describe('resolving a specifier', () => {
+  const root = () =>
+    repo({
+      'packages/shared/package.json': SHARED_PKG,
+      'packages/shared/src/index.ts': '',
+      'packages/shared/src/jobs.ts': '',
+      'packages/shared/src/plugins/api.ts': '',
+      [`${SRC}/low/a.ts`]: '',
+      [`${SRC}/low/dir/index.ts`]: '',
+      [`${SRC}/high/b.tsx`]: '',
+      [`${SRC}/plugins/api/peers.ts`]: '',
+      'apps/web/tests/kit/unit.ts': '',
+      'scripts/lib/tool.mjs': '',
+    })
+
+  it('maps every alias the workspace configures to the file it names', () => {
+    const resolve = createResolver(root())
+    const from = `${SRC}/high/x.ts`
+    expect(resolve(from, '@/low/a')).toEqual({ file: `${SRC}/low/a.ts` })
+    expect(resolve(from, '@/low/dir')).toEqual({ file: `${SRC}/low/dir/index.ts` })
+    expect(resolve(from, '@rf/peers')).toEqual({ file: `${SRC}/plugins/api/peers.ts` })
+    expect(resolve(from, '@testkit/unit')).toEqual({ file: 'apps/web/tests/kit/unit.ts' })
+    expect(resolve(from, '@rocketflare/shared')).toEqual({ file: 'packages/shared/src/index.ts' })
+    expect(resolve(from, '@rocketflare/shared/jobs')).toEqual({
+      file: 'packages/shared/src/jobs.ts',
+    })
+    // Through the package's `exports`, not the path: `plugin-api` is `src/plugins/api.ts`.
+    expect(resolve(from, '@rocketflare/shared/plugin-api')).toEqual({
+      file: 'packages/shared/src/plugins/api.ts',
+    })
+    expect(resolve(from, './b')).toEqual({ file: `${SRC}/high/b.tsx` })
+    expect(resolve(from, '../low/a.js')).toEqual({ file: `${SRC}/low/a.ts` })
+    expect(resolve(from, '../low/a?raw')).toEqual({ file: `${SRC}/low/a.ts` })
+    expect(resolve('scripts/x.mjs', './lib/tool.mjs')).toEqual({ file: 'scripts/lib/tool.mjs' })
+  })
+
+  it('tells a platform module, a package and a broken path apart', () => {
+    const resolve = createResolver(root())
+    expect(resolve(`${SRC}/low/a.ts`, 'cloudflare:workers')).toEqual({
+      platform: 'cloudflare:workers',
+    })
+    expect(resolve(`${SRC}/low/a.ts`, 'drizzle-orm')).toEqual({ external: 'drizzle-orm' })
+    expect(resolve(`${SRC}/low/a.ts`, 'node:fs')).toEqual({ external: 'node:fs' })
+    expect(resolve(`${SRC}/low/a.ts`, './nope')).toEqual({ missing: './nope' })
+  })
+})
+
+describe('reading a file', () => {
+  it('records static, re-export, dynamic and type-position imports, and which are type-only', () => {
+    const deps = readDependencies(
+      'x.ts',
+      [
+        "import type { A } from './a'",
+        "import { type B, C } from './b'",
+        "import { type D } from './d'",
+        "import './side-effect'",
+        "export * from './star'",
+        "export type { E } from './e'",
+        "const lazy = () => import('./lazy')",
+        'const computed = (n: string) => import(n)',
+        "type F = typeof import('./f')",
+      ].join('\n')
+    )
+    const by = Object.fromEntries(deps.imports.map(i => [i.specifier, i.typeOnly]))
+    expect(by).toEqual({
+      './a': true,
+      './b': false,
+      './d': true,
+      './side-effect': false,
+      './star': false,
+      './e': true,
+      './lazy': false,
+      './f': true,
+    })
+    expect(deps.computed).toEqual([8])
+  })
+
+  it('finds a Cloudflare global only where the file neither imports nor declares the name', () => {
+    const cf = new Set(['R2Bucket', 'Cloudflare', 'Tool', 'HTMLRewriter'])
+    const deps = readDependencies(
+      'x.ts',
+      [
+        "import type { Tool } from './tools'",
+        'interface Local { b: R2Bucket; env: Cloudflare.Env; t: Tool }',
+        'const r = new HTMLRewriter()',
+      ].join('\n'),
+      cf
+    )
+    expect(deps.globals.map(g => [g.name, g.typeOnly, g.line])).toEqual([
+      ['R2Bucket', true, 2],
+      ['Cloudflare', true, 2],
+      ['HTMLRewriter', false, 3],
+    ])
+    const shadowed = readDependencies('y.ts', 'interface R2Bucket { x: 1 }\nlet b: R2Bucket', cf)
+    expect(shadowed.globals).toEqual([])
+  })
+})
+
+describe('classifying a file', () => {
+  it('places a file in exactly one group, honouring a group’s own exclusions', () => {
+    expect(classifyFile(`${SRC}/low/a.ts`, { map, domains: [] })).toMatchObject({ group: 'low' })
+    expect(classifyFile(`${SRC}/high/ours.ts`, { map, domains: [] })).toMatchObject({
+      group: 'shell',
+    })
+  })
+
+  it('makes a plugin tree its own group and an app domain shell', () => {
+    expect(classifyFile(`${SRC}/plugins/demo/index.ts`, { map, domains: [] })).toMatchObject({
+      group: 'plugin:demo',
+      kind: 'plugin',
+    })
+    expect(classifyFile('apps/cli/src/plugins/demo/index.ts', { map, domains: [] })).toMatchObject({
+      group: 'plugin:demo',
+    })
+    expect(classifyFile(`${SRC}/sales/index.ts`, { map, domains: ['sales'] })).toMatchObject({
+      group: 'shell',
+      unit: 'domain:sales',
+    })
+  })
+
+  it('reports a file no group claims, and a file two groups claim', () => {
+    expect(classifyFile(`${SRC}/stray.ts`, { map, domains: [] })).toEqual({
+      error: 'unclassified',
+      claims: [],
+    })
+    const twice = classifyFile(`${SRC}/low/a.ts`, {
+      map: compileMap({
+        packages: [
+          { id: 'one', files: [`${SRC}/low/**`] },
+          { id: 'two', files: [`${SRC}/low/a.ts`] },
+        ],
+        shell: { id: 'shell', files: [] },
+      }),
+      domains: [],
+    })
+    expect(twice).toMatchObject({ error: 'claimed twice' })
+  })
+
+  it('fails the analysis on an unclassified file rather than skipping it', () => {
+    const root = repo({ [`${SRC}/low/a.ts`]: '', [`${SRC}/stray.ts`]: "import '@/low/a'" })
+    const result = analyse(root, options())
+    expect(result.problems).toEqual([
+      { file: `${SRC}/stray.ts`, error: 'unclassified', claims: [] },
+    ])
+  })
+})
+
+describe('the edges', () => {
+  const tree = {
+    'packages/shared/package.json': SHARED_PKG,
+    'packages/shared/src/jobs.ts': "import { list } from './app'\nexport const jobs = list",
+    'packages/shared/src/app.ts': 'export const list = []',
+    [`${SRC}/app.ts`]: "import { high } from '@/high/b'\nexport const app = high",
+    [`${SRC}/low/a.ts`]: [
+      "import { high } from '../high/b'",
+      "import type { App } from '@/app'",
+      "import { jobs } from '@rocketflare/shared/jobs'",
+      'export const a = [high, jobs]',
+      'export type X = App',
+    ].join('\n'),
+    [`${SRC}/high/b.ts`]: "import { a } from '../low/a'\nexport const high = a",
+    [`${SRC}/high/ours.ts`]: "import { a } from '../low/a'\nexport const ours = a",
+    [`${SRC}/high/uses-plugin.ts`]: "import { demo } from '@/plugins/demo'\nexport const x = demo",
+    [`${SRC}/plugins/demo/index.ts`]: "import { app } from '@/app'\nexport const demo = app",
+    [`${SRC}/platform/hub.ts`]:
+      "import { DurableObject } from 'cloudflare:workers'\nlet b: R2Bucket\nexport const hub = 1",
+    [`${SRC}/low/uses-platform.ts`]: "import { hub } from '@/platform/hub'\nexport const u = hub",
+    [`${SRC}/low/edge.ts`]:
+      "import type { WorkflowStep } from 'cloudflare:workers'\nlet b: R2Bucket",
+    'apps/web/tests/kit/unit.ts': "import { a } from '@/low/a'\nexport const unit = a",
+  }
+
+  it('flags package → later package, package → shell, the plugin rules and the platform rule', () => {
+    const result = analyse(repo(tree), options())
+    expect(result.problems).toEqual([])
+    expect(lines(result.violations)).toEqual([
+      `${SRC}/high/uses-plugin.ts -> ${SRC}/plugins/demo/index.ts [plugin: high -> plugin:demo]`,
+      `${SRC}/low/a.ts -> ${SRC}/app.ts [shell, type-only: low -> shell]`,
+      `${SRC}/low/a.ts -> ${SRC}/high/b.ts [upward: low -> high]`,
+      `${SRC}/low/edge.ts -> cloudflare:workers [cloudflare, type-only: low]`,
+      `${SRC}/low/edge.ts -> global R2Bucket [cloudflare, type-only: low]`,
+      `${SRC}/low/uses-platform.ts -> ${SRC}/platform/hub.ts [upward: low -> kit-platform-cloudflare]`,
+      `${SRC}/plugins/demo/index.ts -> ${SRC}/app.ts [shell: plugin:demo -> shell]`,
+      'packages/shared/src/jobs.ts -> packages/shared/src/app.ts [shell: low -> shell]',
+    ])
+  })
+
+  it('allows the order’s own edges: down the list, within a package, and anything from the shell', () => {
+    const result = analyse(repo(tree), options())
+    const allowed = result.edges.filter(e => e.kind === null).map(e => `${e.from} -> ${e.to}`)
+    expect(allowed).toEqual(
+      expect.arrayContaining([
+        `${SRC}/high/b.ts -> ${SRC}/low/a.ts`,
+        `${SRC}/high/ours.ts -> ${SRC}/low/a.ts`,
+        `${SRC}/app.ts -> ${SRC}/high/b.ts`,
+        `${SRC}/low/a.ts -> packages/shared/src/jobs.ts`,
+        'apps/web/tests/kit/unit.ts -> apps/web/src/low/a.ts',
+      ])
+    )
+  })
+
+  it('counts every edge between groups, rows importing columns, and marks the illegal cells', () => {
+    const result = analyse(repo(tree), options())
+    const { groups, cells } = buildMatrix(result, PACKAGES)
+    expect(groups).toEqual(['low', 'kit-platform-cloudflare', 'high', 'shell', 'plugin:demo'])
+    const cell = (from: string, to: string) => cells[groups.indexOf(from)][groups.indexOf(to)]
+    expect(cell('high', 'low')).toEqual({ count: 2, typeOnly: 0, illegal: false })
+    expect(cell('low', 'high')).toEqual({ count: 1, typeOnly: 0, illegal: true })
+    expect(cell('low', 'shell')).toEqual({ count: 2, typeOnly: 1, illegal: true })
+    expect(cell('low', 'kit-platform-cloudflare').illegal).toBe(true)
+    expect(cell('shell', 'high')).toEqual({ count: 1, typeOnly: 0, illegal: false })
+    expect(cell('high', 'high').count).toBe(0)
+  })
+})
+
+describe('a Cloudflare type reached through an alias', () => {
+  it('follows aliases, re-exports and interfaces to a fixpoint, and nothing that does not carry', () => {
+    const root = repo({
+      [`${SRC}/low/types.ts`]: [
+        'type Base = Cloudflare.Env',
+        'export type AppBindings = Base & { EXTRA?: string }',
+        'export type Plain = { a: string }',
+      ].join('\n'),
+      [`${SRC}/low/env.ts`]: "export type { AppBindings as Bindings } from './types'",
+      [`${SRC}/high/ctx.ts`]:
+        "import type { Bindings } from '@/low/env'\nexport interface Ctx { env: Bindings }",
+      [`${SRC}/high/uses-ctx.ts`]:
+        "import type { Ctx } from './ctx'\nexport const f = (c: Ctx) => c",
+      [`${SRC}/high/plain.ts`]:
+        "import type { Plain } from '@/low/types'\nexport const p = (x: Plain) => x",
+      [`${SRC}/platform/hub.ts`]:
+        "import type { AppBindings } from '@/low/types'\nlet e: AppBindings",
+    })
+    const result = analyse(root, options())
+    expect(lines(result.violations.filter(v => v.kind !== 'upward'))).toEqual([
+      `${SRC}/high/ctx.ts -> ${SRC}/low/env.ts#Bindings [cloudflare-alias, type-only: high]`,
+      `${SRC}/high/uses-ctx.ts -> ${SRC}/high/ctx.ts#Ctx [cloudflare-alias, type-only: high]`,
+      `${SRC}/low/env.ts -> ${SRC}/low/types.ts#AppBindings [cloudflare-alias, type-only: low]`,
+      `${SRC}/low/types.ts -> global Cloudflare [cloudflare, type-only: low]`,
+    ])
+  })
+})
+
+describe('the ratchet', () => {
+  const v = (from: string, to: string, typeOnly = false): Violation => ({
+    from,
+    to,
+    fromGroup: 'low',
+    toGroup: 'high',
+    kind: 'upward',
+    typeOnly,
+    line: 1,
+  })
+
+  it('writes a sorted, de-duplicated baseline that reads back to the same lines', () => {
+    const text = formatBaseline([v('b.ts', 'c.ts'), v('a.ts', 'c.ts', true), v('b.ts', 'c.ts')])
+    expect(parseBaseline(text)).toEqual([
+      'a.ts -> c.ts [upward, type-only: low -> high]',
+      'b.ts -> c.ts [upward: low -> high]',
+    ])
+    expect(text.startsWith('# ')).toBe(true)
+  })
+
+  it('fails a new violation and a fixed one still recorded, so the baseline only shrinks', () => {
+    const baseline = parseBaseline(formatBaseline([v('a.ts', 'c.ts'), v('b.ts', 'c.ts')]))
+    expect(compareBaseline([v('a.ts', 'c.ts'), v('b.ts', 'c.ts')], baseline)).toEqual({
+      added: [],
+      fixed: [],
+    })
+    expect(
+      compareBaseline([v('a.ts', 'c.ts'), v('b.ts', 'c.ts'), v('d.ts', 'c.ts')], baseline)
+    ).toEqual({ added: ['d.ts -> c.ts [upward: low -> high]'], fixed: [] })
+    expect(compareBaseline([v('a.ts', 'c.ts')], baseline)).toEqual({
+      added: [],
+      fixed: ['b.ts -> c.ts [upward: low -> high]'],
+    })
+    // A value import turned type-only is a changed edge: the old line is fixed, the new one added.
+    expect(compareBaseline([v('a.ts', 'c.ts', true), v('b.ts', 'c.ts')], baseline)).toEqual({
+      added: ['a.ts -> c.ts [upward, type-only: low -> high]'],
+      fixed: ['a.ts -> c.ts [upward: low -> high]'],
+    })
+  })
+})
+
+describe('plugins installed on top of the kit', () => {
+  // `demo` is vendored (its source is the kit repository itself, so its tree is kit code); `extra`
+  // is installed the way CI's plugin gate installs the published plugins: a surface from another
+  // repository, a tree in each of the three packages, and a barrel line.
+  const KIT_REPO = 'https://github.com/example/kit.git'
+  const surface = (id: string, repo: string, subdir: string) => ({
+    id,
+    kind: 'plugin',
+    source: { repo, subdir },
+  })
+  const manifest = (surfaces: object[]) => JSON.stringify({ kit: { repo: KIT_REPO }, surfaces })
+  const kit = {
+    '.rocketflare.json': manifest([surface('demo', `${KIT_REPO}/`, '')]),
+    'packages/shared/package.json': SHARED_PKG,
+    [`${SRC}/app.ts`]: 'export const app = 1',
+    [`${SRC}/low/a.ts`]: 'export const a = 1',
+    [`${SRC}/low/uses-barrel.ts`]: "import { all } from '@/plugins/server'\nexport const u = all",
+    [`${SRC}/plugins/demo/index.ts`]: "import { app } from '@/app'\nexport const demo = app",
+    [`${SRC}/plugins/server.ts`]: "import { demo } from './demo'\nexport const all = [demo]",
+  }
+  const installed = {
+    ...kit,
+    '.rocketflare.json': manifest([
+      surface('demo', `${KIT_REPO}/`, ''),
+      surface('extra', 'https://github.com/example/plugins.git', 'plugins/extra'),
+    ]),
+    [`${SRC}/plugins/extra/index.ts`]: [
+      "import { app } from '@/app'",
+      "import { demo } from '@/plugins/demo'",
+      'let b: R2Bucket',
+      'export const extra = [app, demo]',
+    ].join('\n'),
+    'packages/shared/src/plugins/extra/index.ts': 'export const contract = 1',
+    'apps/cli/src/plugins/extra/index.ts': 'export const command = 1',
+    [`${SRC}/plugins/server.ts`]: [
+      "import { demo } from './demo'",
+      "import { extra } from './extra'",
+      'export const all = [demo, extra]',
+    ].join('\n'),
+  }
+  // No `vendored` option: the analysis reads the fixture's manifest, as it does in the kit.
+  const opts = options({ scope: [`${SRC}/`, 'packages/shared/src/', 'apps/cli/src/'] })
+  const baselineOf = (files: Record<string, string>) =>
+    parseBaseline(formatBaseline(analyse(repo(files), opts).ratcheted))
+
+  it('takes the vendored plugins from the manifest by source, not by being present', () => {
+    expect(vendoredPlugins(repo(installed))).toEqual(['demo'])
+    // The same repository with a subdirectory is a plugin repository, not the kit vendoring it.
+    const sub = manifest([surface('demo', KIT_REPO, 'plugins/demo')])
+    expect(vendoredPlugins(repo({ '.rocketflare.json': sub }))).toEqual([])
+  })
+
+  it('classifies every tree of an installed plugin and reports its crossings, but never ratchets them', () => {
+    const baseline = baselineOf(kit)
+    const result = analyse(repo(installed), opts)
+    expect(result.problems).toEqual([])
+    expect(result.files.find(f => f.file === 'apps/cli/src/plugins/extra/index.ts')?.group).toBe(
+      'plugin:extra'
+    )
+    expect(lines(result.violations.filter(v => v.fromGroup === 'plugin:extra'))).toEqual([
+      `${SRC}/plugins/extra/index.ts -> ${SRC}/app.ts [shell: plugin:extra -> shell]`,
+      `${SRC}/plugins/extra/index.ts -> ${SRC}/plugins/demo/index.ts [plugin: plugin:extra -> plugin:demo]`,
+      `${SRC}/plugins/extra/index.ts -> global R2Bucket [cloudflare, type-only: plugin:extra]`,
+    ])
+    // The barrel line the install adds changes no edge FROM a kit file: the barrel is shell, and
+    // a kit file's edge to it is one line whatever the barrel imports.
+    expect(compareBaseline(result.ratcheted, baseline)).toEqual({ added: [], fixed: [] })
+  })
+
+  it('still ratchets a vendored plugin, and a kit file reaching into an installed one', () => {
+    const baseline = baselineOf(kit)
+    const result = analyse(
+      repo({
+        ...installed,
+        [`${SRC}/plugins/demo/index.ts`]:
+          "import { app } from '@/app'\nimport { a } from '@/low/a'\nlet b: R2Bucket\nexport const demo = [app, a]",
+        [`${SRC}/low/a.ts`]: "import { extra } from '@/plugins/extra'\nexport const a = extra",
+      }),
+      opts
+    )
+    expect(compareBaseline(result.ratcheted, baseline)).toEqual({
+      added: [
+        `${SRC}/low/a.ts -> ${SRC}/plugins/extra/index.ts [plugin: low -> plugin:extra]`,
+        `${SRC}/plugins/demo/index.ts -> global R2Bucket [cloudflare, type-only: plugin:demo]`,
+      ],
+      fixed: [],
+    })
+  })
+})
