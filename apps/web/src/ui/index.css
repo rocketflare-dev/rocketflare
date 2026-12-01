@@ -16,6 +16,10 @@
    page renders unstyled with nothing in the console to say why. Scoped to `ui/` so a plugin's
    server code is no more scanned than core's is. */
 @source "../plugins/**/ui/**/*.{ts,tsx}";
+/* The app's own domains keep their pages under `src/<domain>/ui/`, also outside this directory.
+   One glob covers every domain, so adding one needs no edit here; only the `ui/` folder is
+   scanned, never the domain's `server/` or `db/`. `tests/config/ui-sources.test.ts` holds both. */
+@source "../*/ui/**/*.{ts,tsx}";
 
 /* Do not `@source` node_modules. A dependency that ships PRE-COMPILED CSS (drizzle-cube's
    `dc:`-prefixed stylesheet, which the analytics plugin imports in its own lazy chunk, is the

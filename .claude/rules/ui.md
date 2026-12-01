@@ -25,7 +25,8 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
 - `apps/web/tests/ui/contrast.test.ts` gates the emitted tokens (WCAG); if you change a colour, run it
 - Theme state is `data-theme` on `<html>` (`ThemeToggle`), mirrored to `localStorage['theme']`
 - Tailwind scanning is scoped (`source(none)` + explicit `@source` lines in `index.css`, including
-  `../plugins/**/ui/**`, without which a plugin page renders unstyled); unscoped, v4 scans the whole
+  `../plugins/**/ui/**` and `../*/ui/**` for every app domain, without which a plugin or domain page
+  renders unstyled); unscoped, v4 scans the whole
   repo and DaisyUI emits a component per stray class-like word. Never `@source` node_modules without
   measuring. Safelist (`@source inline(...)`) only prop-built classes, never data or a dependency
 - Heroicons only (`components/icons` marks use `currentColor`); `<details>/<summary>` dropdowns;

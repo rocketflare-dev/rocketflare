@@ -880,7 +880,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   heading — so a brand can set a heading serif without touching the body. Density is
   comfortable; `data-density="compact"` on the root tightens it. Tailwind scanning is
   `source(none)` + explicit `@source` lines. A plugin's pages get the `../plugins/**/ui/**` line,
-  and precompiled dependency CSS gets none. The floors and pairs live in
+  every app domain's the `../*/ui/**` line (so a new domain needs no edit), and precompiled
+  dependency CSS gets none; the dev server watches the same UI folders
+  (`uiWatchIgnored` in `vite.config.ts`), and `tests/config/ui-sources.test.ts` holds both. The floors and pairs live in
   `scripts/lib/contrast.mjs` — text on every surface, the semantic fills, and the shell's
   `SHELL_PAIRS` (rail text on the rail and its hover and active fills, the rail focus ring, each
   series ≥3:1 on a panel, ink on the selection and the active row, the flare on the rail) —
@@ -3355,7 +3357,9 @@ first, then domains). A domain is simpler than a plugin: no
 manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by hand.
 
 - **Layout**: `apps/web/src/<id>/` — `index.ts` (`defineDomain` from `@/plugins/api`), `server/`,
-  `ui/` (`defineDomainUi`), `db/schema.ts`, and at most one `public.ts`; contracts in
+  `ui/` (`defineDomainUi`; Tailwind scans it and Vite hot-reloads it by a glob over
+  `src/*/ui/`, so neither `index.css` nor `vite.config.ts` is edited per domain), `db/schema.ts`,
+  and at most one `public.ts`; contracts in
   `packages/shared/src/<id>/index.ts` (a `SharedDomain`, the `SharedPlugin` shape); CLI commands in
   `apps/cli/src/<id>/`; tests in `apps/web/tests/<id>/{api,ui,config}`, which join the existing
   vitest projects. Five app-owned lists wire them, one line per domain: `apps/web/src/app.ts`
