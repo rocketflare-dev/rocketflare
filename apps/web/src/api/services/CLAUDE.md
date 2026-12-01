@@ -47,6 +47,10 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
   imports `agents/`; the route hands the writer in
 - `group-admin.ts` imports `access.ts` (`countGroupGrants`) and so lives apart from `groups.ts`,
   which `access.ts` imports: putting the refusal in `groups.ts` would close a module cycle
+- The AI, agents and MCP layers follow the same shape: `ai/{usage,prompt-admin,agent-models,conversations}.ts`,
+  `knowledge/facts-admin.ts`, `traces.ts`, `evals.ts`, `feedback.ts`, `budgets.ts`, `mcp/admin.ts`
+  (each listed in its directory's CLAUDE.md). A tenant flag the mount gates on is checked again
+  BEFORE the action (`knowledge-facts`, `mcp`: 404 `feature_disabled`, as the mount answers)
 - The inbox (`notifications.ts` `listMyNotifications` / `countMyUnread` /
   `markMyNotificationsRead`) and the feed (`activity.ts` `listActivity`, `isAdminLevel` on the
   tenant role) follow the same shape
