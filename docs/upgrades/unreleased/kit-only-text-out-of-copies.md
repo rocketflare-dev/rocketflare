@@ -12,7 +12,7 @@ manual: false
 The `pnpm kit:boundaries` text 0.51.3 added to `CLAUDE.md` and `docs/CONCEPTS.md` §13 is gone from both: the tool is kit-only, so its description moved to the kit's own `CONTRIBUTING.md`.
 
 - 0.51.3's hunks about it reached copies as `CLAUDE.md.rej` and `docs/CONCEPTS.md.rej`, or landed as text about a tool a copy does not have. This release removes the commands-block line and the "The kit holds itself to its future package boundaries" bullet.
-- `kit:upgrade` drops a rejected hunk that only removes lines the copy's file no longer has (`dropAppliedRemovals`), and reports the file as `already`: removing text a copy never took is not work for a person.
+- In a markdown file, `kit:upgrade` drops a rejected hunk that only removes lines the copy's file no longer has (`dropAppliedRemovals`), and reports the file as `already`: removing text a copy never took is not work for a person.
 - The kit now fails its own gate when a doc a copy receives names a kit-only script or `scripts/` path it has not allowed, so the next such text stays in a kit-only file.
 
 ## How to apply

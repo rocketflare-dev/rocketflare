@@ -2260,7 +2260,7 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   `formatText` — so a line a shorter name let Biome join, or an import it re-sorted, is not a
   conflict; a copy file equal to the formatted base simply takes the formatted target); a clean
   merge is taken and staged, a conflicting one becomes a `*.rej`, or conflict markers in place
-  under `--3way`. A rejected hunk that only removes lines, none of them still in the copy's file,
+  under `--3way`. In a markdown file, a rejected hunk that only removes lines, none of them still in the copy's file,
   is dropped from the reject as already applied (`dropAppliedRemovals`): the copy never took that
   text, so there is nothing to remove. A `manual` file the kit changed gets the same merge as a starting point under
   `.upgrade/work/<v>/merged/`, never written into the tree; its kit-website links are repaired

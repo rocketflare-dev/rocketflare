@@ -1061,8 +1061,10 @@ function main(argv) {
           else {
             // A hunk removing only text this copy never took (it rejected the release that added
             // it) is already applied: dropped from the reject, and a reject left with none goes.
+            // Prose only: in code, a line the kit removes and the copy has edited stays a reject,
+            // because the edited line is still there and someone has to decide about it.
             const rej = path.join(REPO_ROOT, `${f.path}.rej`)
-            const left = existsSync(rej)
+            const left = f.path.endsWith('.md') && existsSync(rej)
               ? dropAppliedRemovals(
                   readFileSync(rej, 'utf8'),
                   readFileSync(path.join(REPO_ROOT, f.path), 'utf8')
