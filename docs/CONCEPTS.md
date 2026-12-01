@@ -1224,6 +1224,13 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   adapter drives the same body; `AgentRunWorkflow` is the Cloudflare adapter. A retry resumes:
   `ctx.checkpoint` keeps the tool-loop transcript and `ctx.once(key, fn)` gives once-per-run
   effects (a DB unique index; at-least-once with a recorded result).
+- **The agents routes are thin; the rules are services.** `routes/agents.ts` only validates,
+  guards the CASL action and calls one service, handing in the registry as `agentDirectory`. Who
+  sees a run, who may start, cancel, steer or answer, answer validation, the list queries and the
+  stream cursor live in `services/agents/` — `visibility.ts` (`canSeeRun`, `canAnswerRun`),
+  `run-reads.ts`, `run-actions.ts`, `asks.ts`, `interrupts.ts` (`validateAnswer`),
+  `run-stream.ts` (`resolveStreamCursor`) — and are tested there, so an app that rewrites the route
+  keeps them. Known gap: the CASL guard (`guardPermission`) is still the route's to call.
 - **Durable loop (D44)**: `runToolLoop({ journal: ctx.journal })` records every model turn and
   every tool result in `agent_run_turns` AS IT SETTLES, and checkpoints the assistant turn BEFORE
   its tools run. A retry — the 10-minute step timeout, an evicted isolate, a database blip — is

@@ -174,7 +174,7 @@ export async function notifyApprovers(
 
 /**
  * May this caller answer this ask? An assigned ask: an assignee, or an owner/admin. Otherwise the
- * agent's own rule (`fallback`, the route's `canAnswer`).
+ * agent's own rule (`fallback`: `canAnswerRun` in `visibility.ts`).
  */
 export async function canAnswerAsk(
   db: Database,

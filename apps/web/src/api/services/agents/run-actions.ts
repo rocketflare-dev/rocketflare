@@ -1,0 +1,273 @@
+/**
+ * Acting on runs as a person: which agents they may start, starting one or a batch, cancelling
+ * and steering. Each function applies the access rules itself — the unit must be open to the
+ * person (`assertMayStart`), a cancel or a note needs a run they can see (`canSeeRun`), and a
+ * deduplicated start never reveals another member's run — so a route that calls it cannot skip
+ * them. A route still guards the CASL action (`create` / `update AgentRun`) before calling.
+ *
+ * Starting enqueues and never runs (`enqueueRun` → the Workflow). Activity rows are written
+ * through the caller's `defer`, after the response; realtime nudges go through `realtime`.
+ */
+import type {
+  AgentKey,
+  AgentRun,
+  AgentRunEvent,
+  BindableAgent,
+  CreateAgentRunBatchResponse,
+  CreateAgentRunResponse,
+} from '@rocketflare/shared/ai/agents'
+import { isRunActive } from '@rocketflare/shared/ai/agents'
+import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { AppConfig } from '../../../config'
+import type { Database } from '../../../db/client'
+import { BadRequestError, ConflictError, NotFoundError } from '../../utils/core/errors'
+import type { Defer } from '../../utils/routes/route-helpers'
+import { recordActivity } from '../activity'
+import { DomainUnavailableError, mayOpenUnit } from '../domain-settings'
+import { isEventName } from '../events/registry'
+import type { Realtime } from '../realtime'
+import {
+  type AgentRunsEnv,
+  appendEventAtomic,
+  enqueueRun,
+  enqueueRunBatch,
+  getRun,
+  requestCancel,
+  toAgentRun,
+  toAgentRunEvent,
+} from './runs'
+import { bindableAgents } from './triggers'
+import { type AgentDirectory, canSeeRun, type RunViewer } from './visibility'
+
+/** The person acting: the run viewer plus the units open to them and their name. */
+export type RunActor = RunViewer & {
+  user: { id: string; name: string | null }
+  /** `AuthContext.domains`: the installed units this person may open here. */
+  domains: readonly string[]
+}
+
+/** Who acts, in which tenant, and the request's effect capabilities. */
+export interface RunActionDeps {
+  db: Database
+  /** The auth context's tenant, never the request's. */
+  tenantId: string
+  auth: RunActor
+  realtime: Realtime
+  /** Runs a side effect after the response (`waitUntil`); activity rows go through it. */
+  defer: Defer
+}
+
+/** What a start needs on top: config, the Workflow binding and the agent registry. */
+export interface RunStartDeps extends RunActionDeps {
+  cfg: AppConfig
+  env: AgentRunsEnv
+  agents: AgentDirectory
+}
+
+/** May this person start this agent here: its unit is open to them (core always is). */
+export function mayStartAgent(
+  auth: { domains: readonly string[] },
+  agents: AgentDirectory,
+  agentKey: string
+): boolean {
+  return mayOpenUnit(auth, agents.unitOf(agentKey))
+}
+
+/** 404 `domain_unavailable` when the agent's unit is closed to this person, or turned off. */
+export function assertMayStart(
+  auth: { domains: readonly string[] },
+  agents: AgentDirectory,
+  agentKey: string
+): void {
+  const unitId = agents.unitOf(agentKey)
+  if (!mayOpenUnit(auth, unitId)) throw new DomainUnavailableError(unitId)
+}
+
+/** The agents of `list` this person may start: a unit closed to them lists none of its agents. */
+export function agentsOpenTo<T extends { key: string }>(
+  auth: { domains: readonly string[] },
+  agents: AgentDirectory,
+  list: readonly T[]
+): T[] {
+  return list.filter(a => mayStartAgent(auth, agents, a.key))
+}
+
+/**
+ * The agents that opt in (`bindable`) to being started by one plugin event, narrowed to those this
+ * person may start — the list behind an editor's "On submit, start" picker. An undeclared event is
+ * 400 `event_unknown`, so a typo in a plugin's UI is loud rather than an empty picker. Listing an
+ * agent here grants nothing: the start re-checks it.
+ */
+export function bindableAgentsOpenTo(
+  auth: { domains: readonly string[] },
+  agents: AgentDirectory,
+  event: string
+): BindableAgent[] {
+  if (!isEventName(event)) {
+    throw new BadRequestError(`Unknown event: ${event}`, ERROR_CODES.eventUnknown, { event })
+  }
+  return agentsOpenTo(auth, agents, bindableAgents(event))
+}
+
+/**
+ * Start one run (`POST /runs`): the unit check, then `enqueueRun` (validate → tenant active →
+ * exclusive slot → caps → insert `queued` → Workflow). An exclusive agent with an active run
+ * answers THAT run with `deduplicated: true` — unless another member holds it, which is a bare 409
+ * `agent_run_active` (it is busy, and which run that is stays theirs), or `strict` asks for the 409
+ * with the run's id. One `agent_run.requested` activity row for a new run.
+ */
+export async function startRun(
+  deps: RunStartDeps,
+  request: { agentKey: AgentKey; input: unknown; strict: boolean }
+): Promise<CreateAgentRunResponse> {
+  const { db, cfg, env, tenantId, auth, realtime, defer, agents } = deps
+  const { agentKey, input, strict } = request
+  assertMayStart(auth, agents, agentKey)
+  const { run, deduplicated } = await enqueueRun(db, cfg, env, {
+    tenantId,
+    agentKey,
+    input,
+    userId: auth.user.id,
+    inputFromRequester: true,
+    realtime,
+  })
+  if (deduplicated && !canSeeRun(auth, run)) {
+    // Another member holds the exclusive slot: it is busy, and which run that is stays theirs.
+    throw new ConflictError(
+      `A ${agentKey} run is already queued or running for this organisation`,
+      ERROR_CODES.agentRunActive
+    )
+  }
+  if (deduplicated && strict) {
+    throw new ConflictError(
+      `A ${agentKey} run is already queued or running for this organisation`,
+      ERROR_CODES.agentRunActive,
+      { runId: run.id }
+    )
+  }
+  if (!deduplicated) {
+    defer(() =>
+      recordActivity(db, {
+        tenantId,
+        userId: auth.user.id,
+        type: 'agent_run.requested',
+        subjectType: 'AgentRun',
+        subjectId: run.id,
+        metadata: { agentKey },
+      })
+    )
+  }
+  return { ...toAgentRun(run), deduplicated }
+}
+
+/**
+ * Start up to `AGENT_RUN_BATCH_MAX` runs of one non-exclusive agent (`POST /runs/batch`). Every
+ * input has an item, by index, even when some failed — the rest are already running. A
+ * whole-batch refusal (exclusive agent, cap, budget) throws and writes nothing. One activity row
+ * for the batch, not one per run, and none when nothing started.
+ */
+export async function startRunBatch(
+  deps: RunStartDeps,
+  request: { agentKey: AgentKey; inputs: unknown[] }
+): Promise<CreateAgentRunBatchResponse> {
+  const { db, cfg, env, tenantId, auth, realtime, defer, agents } = deps
+  const { agentKey, inputs } = request
+  assertMayStart(auth, agents, agentKey)
+  const { batchId, items } = await enqueueRunBatch(db, cfg, env, {
+    tenantId,
+    agentKey,
+    inputs,
+    userId: auth.user.id,
+    inputFromRequester: true,
+    realtime,
+  })
+  const created = items.filter(item => item.error === null).length
+  if (created > 0) {
+    defer(() =>
+      recordActivity(db, {
+        tenantId,
+        userId: auth.user.id,
+        type: 'agent_run.batch_requested',
+        subjectType: 'AgentRun',
+        subjectId: batchId,
+        metadata: { agentKey, batchId, created, failed: items.length - created },
+      })
+    )
+  }
+  return {
+    batchId,
+    agentKey,
+    created,
+    failed: items.length - created,
+    items: items.map(item => ({
+      index: item.index,
+      run: item.row ? toAgentRun(item.row) : null,
+      error: item.error,
+    })),
+  }
+}
+
+/**
+ * Cancel a run this person can see (404 otherwise, the same as none): `requestCancel` — queued →
+ * cancelled, running → cancel requested, a second cancel forces it — then an
+ * `agent_run.cancelled` / `agent_run.cancel_requested` activity row.
+ */
+export async function cancelRunAs(
+  deps: RunActionDeps & { env: AgentRunsEnv },
+  runId: string
+): Promise<AgentRun> {
+  const { db, env, tenantId, auth, realtime, defer } = deps
+  const row = await getRun(db, tenantId, runId)
+  if (!row || !canSeeRun(auth, row)) throw new NotFoundError('Agent run not found')
+  const run = (await requestCancel(db, tenantId, runId, realtime, env)) ?? row
+  defer(() =>
+    recordActivity(db, {
+      tenantId,
+      userId: auth.user.id,
+      type: run.status === 'cancelled' ? 'agent_run.cancelled' : 'agent_run.cancel_requested',
+      subjectType: 'AgentRun',
+      subjectId: run.id,
+      metadata: { agentKey: run.agentKey, status: run.status },
+    })
+  )
+  return toAgentRun(run)
+}
+
+/**
+ * Send a note to a run in flight that this person can see (404 otherwise). It is an
+ * `agent_run_events` row rather than a table because a note is immutable, positional and per-run —
+ * exactly what an append-only log is for — and the runtime's once-only delivery cursor is the
+ * existing `agent_run_effects` ledger, so there is nothing else to store.
+ *
+ * `appendEventAtomic` rather than `appendEvent`: this is the ONE writer that races a Workflow
+ * step's in-memory `seq` counter, and the loser of that race would be a silently dropped row.
+ *
+ * Allowed while `queued` (the note lands before turn one) and while `awaiting_input` (a note plus
+ * an answer is a normal pair); a settled run is 409 — there is nobody left to read it.
+ */
+export async function steerRun(
+  deps: Omit<RunActionDeps, 'defer'>,
+  runId: string,
+  note: { text: string }
+): Promise<AgentRunEvent> {
+  const { db, tenantId, auth, realtime } = deps
+  const run = await getRun(db, tenantId, runId)
+  if (!run || !canSeeRun(auth, run)) throw new NotFoundError('Agent run not found')
+  if (!isRunActive(run.status)) {
+    throw new ConflictError('That run has finished, so it cannot be steered', undefined, {
+      status: run.status,
+    })
+  }
+  const row = await appendEventAtomic(db, {
+    tenantId,
+    runId,
+    type: 'steering',
+    data: {
+      text: note.text,
+      authorUserId: auth.user.id,
+      ...(auth.user.name ? { authorName: auth.user.name } : {}),
+    },
+    realtime,
+  })
+  return toAgentRunEvent(row)
+}

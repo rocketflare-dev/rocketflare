@@ -25,11 +25,13 @@ import {
   type AgentRunInterrupt,
   aguiReasonFor,
   interruptPayloadSchema,
+  interruptRejectionPayloadSchema,
   rejectionFor,
 } from '@rocketflare/shared/ai/interrupts'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { type AgentRunInterruptRow, agentRunInterrupts } from '../../../db/schema'
+import { ValidationError } from '../../utils/core/errors'
 import { type ToolApproval, toolInputSchema } from '../ai/agent-loop'
 import { markNotificationsReadByData } from '../notifications'
 import type { Realtime } from '../realtime'
@@ -433,4 +435,36 @@ export function checkEditedToolInput(spec: AgentInterruptSpec, value: unknown): 
     }
   }
   return issues
+}
+
+// ---- Validating an answer ------------------------------------------------------------------------
+
+/**
+ * Validate a person's answer to an ask before it is stored; returns the parsed payload. A
+ * `resolved` answer validates against `interruptPayloadSchema(spec)` — the SAME function the UI
+ * validates its draft with, so a 400 here is never a surprise — and a `cancelled` one carries a
+ * note and nothing else (400 `validation_failed`, `Invalid answer`).
+ *
+ * The `editedInput` branch is the sharp one: `interruptPayloadSchema` already refuses an edit the
+ * ask did not offer (`tool.allowEdits`), and this then re-checks the edited arguments against the
+ * tool's STORED schema ({@link checkEditedToolInput}, 400 `Invalid edited tool input`). *A client
+ * that can edit tool arguments is a client that can call anything*, so the check is not optional —
+ * and `runHandler` validates once more with the tool's real zod schema before the handler runs,
+ * which is the layer this one is defence in depth for.
+ */
+export function validateAnswer(
+  spec: AgentInterruptSpec,
+  status: 'resolved' | 'cancelled',
+  raw: unknown
+): unknown {
+  const schema =
+    status === 'resolved' ? interruptPayloadSchema(spec) : interruptRejectionPayloadSchema
+  const parsed = schema.safeParse(raw ?? {})
+  if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid answer')
+  const payload = parsed.data as { editedInput?: unknown }
+  if (status === 'resolved' && payload.editedInput !== undefined) {
+    const issues = checkEditedToolInput(spec, payload.editedInput)
+    if (issues.length > 0) throw new ValidationError(issues, 'Invalid edited tool input')
+  }
+  return parsed.data
 }

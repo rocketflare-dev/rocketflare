@@ -1,0 +1,318 @@
+/**
+ * A person's side of a run's asks: the inbox, and answering one. Both apply the run rules
+ * themselves (`visibility.ts` + `hitl.ts`), so a route that calls them cannot widen who sees an
+ * ask or who may answer it.
+ *
+ * Separate from `interrupts.ts` (the ask rows) and `hitl.ts` (timing and routing) because
+ * answering settles the run's park (`resumeRun`, `nudgeOrRestartInstance`), and `runs.ts` already
+ * imports both of those: putting this there would close an import cycle.
+ */
+import type {
+  AgentRunInterrupt,
+  InterruptInboxItem,
+  InterruptInboxQuery,
+} from '@rocketflare/shared/ai/interrupts'
+import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { and, count, desc, eq, inArray, isNull, notInArray, or, type SQL, sql } from 'drizzle-orm'
+import type { Database } from '../../../db/client'
+import { agentRunInterrupts, agentRuns } from '../../../db/schema'
+import { isAdminLevel } from '../../middleware/permissions'
+import { ConflictError, ForbiddenError, NotFoundError } from '../../utils/core/errors'
+import { pageWindow } from '../../utils/routes/pagination'
+import type { Defer } from '../../utils/routes/route-helpers'
+import { recordActivity } from '../activity'
+import type { Realtime } from '../realtime'
+import { assignedToSql, canAnswerAsk, runAssignedTo } from './hitl'
+import {
+  getInterrupt,
+  listInterrupts,
+  resolveInterrupt,
+  toAgentRunInterrupt,
+  validateAnswer,
+} from './interrupts'
+import {
+  type AgentRunsEnv,
+  appendEventAtomic,
+  getRun,
+  nudgeInterrupts,
+  nudgeOrRestartInstance,
+  nudgeRun,
+  resumeRun,
+} from './runs'
+import {
+  type AgentDirectory,
+  adminUnitsOf,
+  approversFor,
+  canAnswerRun,
+  canSeeRun,
+  isRunAdmin,
+  type RunViewer,
+  visibleRunsSql,
+} from './visibility'
+
+/** Who reads or answers, in which tenant, and the agent registry the approver rules read. */
+export interface AskScope {
+  db: Database
+  /** The auth context's tenant, never the request's. */
+  tenantId: string
+  auth: RunViewer
+  agents: AgentDirectory
+}
+
+/** What answering needs on top: the Workflow binding, nudges, and `defer` for the activity row. */
+export interface AnswerDeps extends AskScope {
+  env: AgentRunsEnv
+  realtime: Realtime
+  defer: Defer
+}
+
+/**
+ * Answer one of a run's asks. **Eight steps, and each is a precondition for the next** — the
+ * order is the design, not an accident of writing:
+ *
+ *  1. the run must exist and be visible → 404 (another tenant's, or another member's, never
+ *     exists); an assignee of one of its asks may see it though it is not theirs
+ *  2. the ask must exist on that run → 404 `Interrupt not found`
+ *  3. the caller must be allowed to answer → 403: an assigned ask, an assignee or the run's admin;
+ *     otherwise the agent's `approvers` rule (`canAnswerRun`)
+ *  4. the answer must validate against the ask's own schema → 400 with the zod issues
+ *     (`validateAnswer`)
+ *  5. `resolveInterrupt` is ONE compare-and-set on `pending` → null is 409 `interrupt_not_pending`,
+ *     which is what makes "two people answer at once" one 200, one 409 and ONE side effect
+ *  6. the timeline gets an `interrupt.resolved` row (`appendEventAtomic`: a steering note may be
+ *     racing a step's emitter for `seq`)
+ *  7. **only when nothing is still pending**, `resumeRun` and then wake the instance. A turn with
+ *     three gated calls parks ONCE and needs all three answers; resuming early re-enters the loop
+ *     with unanswered asks
+ *  8. activity + nudges, and the answered ask back
+ *
+ * Step 7 is also where **the answer IS the transition** lives: `resumeRun` flips
+ * `awaiting_input → running` BEFORE `nudgeOrRestartInstance`, which is the only reason a restarted
+ * instance's `claim` step — whose predicate is the narrow `queued|running` — finds anything at all.
+ *
+ * This never runs an agent: it is a row write and a nudge to a Workflow.
+ */
+export async function answerInterrupt(
+  deps: AnswerDeps,
+  answer: {
+    runId: string
+    interruptId: string
+    status: 'resolved' | 'cancelled'
+    payload?: unknown
+  }
+): Promise<AgentRunInterrupt> {
+  const { db, env, tenantId, auth, agents, realtime, defer } = deps
+  const { runId, interruptId } = answer
+  const userId = auth.user.id
+
+  const run = await getRun(db, tenantId, runId)
+  const interrupt = run ? await getInterrupt(db, tenantId, runId, interruptId) : null
+  // An assignee of THIS ask may see the run though it is not theirs; anyone else needs the run.
+  const assigned = interrupt !== null && (await runAssignedTo(db, tenantId, runId, userId))
+  if (!run || (!canSeeRun(auth, run) && !assigned)) throw new NotFoundError('Agent run not found')
+  if (!interrupt) throw new NotFoundError('Interrupt not found')
+  const may = await canAnswerAsk(
+    db,
+    { id: userId, isAdminLevel: isRunAdmin(auth, run) },
+    interrupt,
+    () => canAnswerRun(auth, agents, run)
+  )
+  if (!may) {
+    throw new ForbiddenError(
+      interrupt.assigneeUserIds.length || interrupt.assigneeGroupIds.length
+        ? 'This question is assigned to somebody else'
+        : 'Only an administrator may answer this agent'
+    )
+  }
+
+  const payload = validateAnswer(interrupt.spec, answer.status, answer.payload)
+
+  const resolved = await resolveInterrupt(db, {
+    tenantId,
+    runId,
+    interruptId,
+    status: answer.status,
+    payload,
+    resolvedByUserId: userId,
+    realtime,
+  })
+  if (!resolved) {
+    throw new ConflictError(
+      'That question has already been answered',
+      ERROR_CODES.interruptNotPending,
+      { interruptId }
+    )
+  }
+
+  await appendEventAtomic(db, {
+    tenantId,
+    runId,
+    type: 'interrupt.resolved',
+    data: {
+      interruptId: resolved.id,
+      key: resolved.key,
+      kind: resolved.kind,
+      status: resolved.status,
+      resolvedByUserId: userId,
+    },
+    realtime,
+  })
+
+  const stillPending = await listInterrupts(db, tenantId, runId, 'pending')
+  if (stillPending.length === 0) {
+    const resumedRow = await resumeRun(db, tenantId, runId)
+    // Null means the row was not parked — the answer beat the park, or the run was cancelled
+    // underneath it. Either way there is no instance of ours to wake: the execute step that is
+    // still running will read this answer as a row, which is the whole point.
+    if (resumedRow) await nudgeOrRestartInstance(db, env, resumedRow, { interruptId })
+  }
+
+  defer(() =>
+    recordActivity(db, {
+      tenantId,
+      userId,
+      type: 'agent_run.interrupt_resolved',
+      subjectType: 'AgentRun',
+      subjectId: runId,
+      metadata: { agentKey: run.agentKey, kind: resolved.kind, status: resolved.status },
+    })
+  )
+  nudgeRun(realtime, tenantId, runId)
+  nudgeInterrupts(realtime, tenantId, runId)
+  return toAgentRunInterrupt(resolved)
+}
+
+/**
+ * SQL: the ask is ADDRESSED to this reader — the same people `recipientsFor` notifies. Assigned:
+ * the reader is an assignee. Otherwise the agent's `approvers`: `'admin'` (and a run nobody
+ * requested) → the organisation's owners and admins by MEMBERSHIP role, so a support visitor or a
+ * platform admin is not counted as asked; `'requester'` → whoever started the run. An admin of a
+ * unit through a domain grant is one of its runs' admins.
+ */
+export function addressedToSql(scope: AskScope): SQL {
+  const { db, auth, tenantId, agents } = scope
+  const userId = auth.user.id
+  const isTenantAdmin = auth.tenantUser?.role === 'owner' || auth.tenantUser?.role === 'admin'
+  const units = isTenantAdmin ? [] : adminUnitsOf(auth)
+  // Plain strings: the column's type is the registry's key union, and the filter narrows nothing.
+  const adminKeys: string[] = agents.keys().filter(key => approversFor(agents, key) === 'admin')
+  const agentKey = sql<string>`${agentRuns.agentKey}`
+  const unassigned = sql`cardinality(${agentRunInterrupts.assigneeUserIds}) = 0 AND cardinality(${agentRunInterrupts.assigneeGroupIds}) = 0`
+  const byAgentRule = and(
+    eq(agentRuns.tenantId, tenantId),
+    isTenantAdmin
+      ? or(
+          adminKeys.length ? inArray(agentKey, adminKeys) : undefined,
+          isNull(agentRuns.requestedByUserId),
+          eq(agentRuns.requestedByUserId, userId)
+        )
+      : or(
+          and(
+            eq(agentRuns.requestedByUserId, userId),
+            adminKeys.length ? notInArray(agentKey, adminKeys) : undefined
+          ),
+          // An admin of a unit through a domain grant is one of its runs' admins
+          // (`recipientsFor`): its `approvers: 'admin'` asks and its system runs' asks.
+          units.length
+            ? and(
+                inArray(agentRuns.domain, units),
+                or(
+                  adminKeys.length ? inArray(agentKey, adminKeys) : undefined,
+                  isNull(agentRuns.requestedByUserId)
+                )
+              )
+            : undefined
+        )
+  )
+  return or(
+    assignedToSql(tenantId, userId),
+    and(
+      unassigned,
+      inArray(
+        agentRunInterrupts.runId,
+        db.select({ id: agentRuns.id }).from(agentRuns).where(byAgentRule)
+      )
+    )
+  ) as SQL
+}
+
+/**
+ * The inbox: every ask in this tenant the reader can SEE, newest first. A member sees the asks of
+ * runs they may see (the same predicate as the runs list, because "can I see this run" and "can I
+ * see its questions" must never be two rules) and every ask assigned to them; admin+ every run's.
+ * `mine` narrows it to the asks addressed to the reader ({@link addressedToSql}).
+ *
+ * `canAnswer` travels per item rather than filtering the list: a member under `approvers: 'admin'`
+ * is supposed to see that their run is waiting on somebody, and the UI renders it read-only.
+ */
+export async function listInterruptInbox(
+  scope: AskScope,
+  query: InterruptInboxQuery
+): Promise<{ items: InterruptInboxItem[]; total: number }> {
+  const { db, tenantId, auth, agents } = scope
+  const userId = auth.user.id
+  const { limit, offset } = pageWindow(query)
+  const runsWhere = and(eq(agentRuns.tenantId, tenantId), visibleRunsSql(auth))
+  const where = and(
+    eq(agentRunInterrupts.tenantId, tenantId),
+    eq(agentRunInterrupts.status, query.status),
+    // The asks of runs the caller may see, and — for a member — every ask assigned to them.
+    or(
+      inArray(
+        agentRunInterrupts.runId,
+        db.select({ id: agentRuns.id }).from(agentRuns).where(runsWhere)
+      ),
+      isAdminLevel(auth) ? undefined : assignedToSql(tenantId, userId)
+    ),
+    query.mine ? addressedToSql(scope) : undefined
+  )
+  const [rows, [total]] = await Promise.all([
+    db
+      .select({ interrupt: agentRunInterrupts, run: agentRuns })
+      .from(agentRunInterrupts)
+      .innerJoin(agentRuns, eq(agentRuns.id, agentRunInterrupts.runId))
+      .where(where)
+      .orderBy(desc(agentRunInterrupts.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ n: count() }).from(agentRunInterrupts).where(where),
+  ])
+  // Which of these assigned asks are the caller's: one query, not one per row.
+  const assignedRows = rows.filter(
+    ({ interrupt }) => interrupt.assigneeUserIds.length || interrupt.assigneeGroupIds.length
+  )
+  const assignedIds = new Set(
+    assignedRows.length
+      ? (
+          await db
+            .select({ id: agentRunInterrupts.id })
+            .from(agentRunInterrupts)
+            .where(
+              and(
+                eq(agentRunInterrupts.tenantId, tenantId),
+                inArray(
+                  agentRunInterrupts.id,
+                  assignedRows.map(r => r.interrupt.id)
+                ),
+                assignedToSql(tenantId, userId)
+              )
+            )
+        ).map(r => r.id)
+      : []
+  )
+  const items: InterruptInboxItem[] = rows.map(({ interrupt, run }) => ({
+    ...toAgentRunInterrupt(interrupt),
+    run: {
+      id: run.id,
+      agentKey: run.agentKey,
+      status: run.status,
+      requestedByUserId: run.requestedByUserId,
+      createdAt: run.createdAt,
+    },
+    canAnswer:
+      interrupt.assigneeUserIds.length || interrupt.assigneeGroupIds.length
+        ? isRunAdmin(auth, run) || assignedIds.has(interrupt.id)
+        : canAnswerRun(auth, agents, run),
+  }))
+  return { items, total: total?.n ?? 0 }
+}
