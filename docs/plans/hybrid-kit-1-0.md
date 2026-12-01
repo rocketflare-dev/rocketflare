@@ -1305,7 +1305,7 @@ ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 3 once step 6 S6 merges (10 before it): 2 Cloudflare type names in `kit-mcp`; the SSO policy line (step 12). None upward, none in the UI |
+| Imports that cross a future package boundary | 645 | 3: 2 Cloudflare type names in `kit-mcp` (kept by design) and the SSO policy line (step 12). None upward, none in the UI |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
@@ -1340,7 +1340,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 |---|---|
 | Step 6 S9c: kit-agents and kit-mcp retyped (`hybrid-kit-1-0-step-6.md` §6, §11 "S9a", "S9b") | `kit/s6-9c-agents-mcp-retyped` |
 | Step 6 S8: runtime names, `APP_SLUG`, the server name from `src/brand.ts` (`hybrid-kit-1-0-step-6.md` §5) | `kit/s6-8-runtime-names` |
-| Step 6 S6: the composers to the shell (built and gated on the merge of S9b, awaiting merge; as built: `hybrid-kit-1-0-step-6.md` §11) | `kit/s6-6-composers-shell` |
 | Step 7 U8: kit-ui entries, the `internal` lint, one copy of each shared library, the start-up file count (`hybrid-kit-1-0-step-7.md` §5) | `kit/s7-u8-entries` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
@@ -1374,6 +1373,17 @@ own plugin's edge into it declared, so guide's generated file classifies. Bundle
 init order (the example's shared module imports `../api`); otherwise identical. For U8: with the
 sites plugin installed and `dist/ui` built, `sites-bundles.test.ts` fails on `kit/1.0-phase-a`
 itself (the admin entry chunk holds `sites.unknown`); earlier plugin runs skipped that block.
+
+Step 6 S6 is merged: the five composers, the agent timeline composer and both barrels are the
+app's; `kit-contracts` is 51 files that import nothing of the app's (pinned). A plugin's seeded
+`src/host/<id>/` files are classified as the app's, so the lint passes with plugins installed.
+
+**A regression found by S6's plugin run, on the integration branch itself:** with the commercial
+sites plugin installed and the UI built, its test "the admin entry chunk carries no Puck, Tiptap
+or blocks" fails; the entry chunk holds one of the plugin's lazy modules. It came with the chunk
+changes of U2 and U7. Earlier plugin runs skipped that test because it only runs when
+`dist/ui` exists. U8 owns the fix and a kit-side check that catches it without the plugin. From
+now on a plugin run builds the UI before the plugins' config tests.
 
 Step 6 S9a and S9b are merged: kit-core and kit-ai take their own database view and config
 slice (kit-ai has a view per context: spend, inference, knowledge, then `AiDatabase`). Found and
