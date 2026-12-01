@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { toDirectNeonHost } from '../../scripts/migrate'
 import {
   buildConnectionUrl,
+  NeonClient,
   pickDatabase,
   pickEndpoint,
   pickRole,
@@ -143,5 +144,54 @@ describe('sanitizeNeon', () => {
     expect(redact(JSON.stringify({ x: `postgresql://r:fakepw@${DIRECT}/d` }))).toBe(
       '{"x":"<redacted>"}'
     )
+  })
+})
+
+describe('NeonClient.identify (whose key this is)', () => {
+  /** A fake fetch answering by path; records every path asked. */
+  function fakeNeon(answers: Record<string, [number, unknown]>) {
+    const asked: string[] = []
+    const fetchImpl = (async (url: string) => {
+      const path = url.replace('https://console.neon.tech/api/v2', '')
+      asked.push(path)
+      const [status, body] = answers[path] ?? [500, { message: 'unexpected' }]
+      return new Response(JSON.stringify(body), { status })
+    }) as unknown as typeof fetch
+    return { client: new NeonClient('napi_fake', fetchImpl), asked }
+  }
+
+  it('names the user of a personal key', async () => {
+    const { client, asked } = fakeNeon({ '/users/me': [200, { id: 'u1', email: 'a@example.com' }] })
+    await expect(client.identify()).resolves.toBe('a@example.com')
+    expect(asked).toEqual(['/users/me'])
+  })
+
+  it('verifies an organisation key with GET /projects?limit=1 when /users/me refuses it', async () => {
+    const { client, asked } = fakeNeon({
+      '/users/me': [404, { code: '', message: 'not allowed for organization API keys' }],
+      '/projects?limit=1': [200, { projects: [] }],
+    })
+    await expect(client.identify()).resolves.toBe('organisation API key')
+    expect(asked).toEqual(['/users/me', '/projects?limit=1'])
+  })
+
+  it('still throws when the organisation key fails the projects check', async () => {
+    const { client } = fakeNeon({
+      '/users/me': [404, { message: 'not allowed for organization API keys' }],
+      '/projects?limit=1': [401, { message: 'authentication failed' }],
+    })
+    await expect(client.identify()).rejects.toThrow(/projects\?limit=1 → 401/)
+  })
+
+  it('throws every other /users/me error unchanged', async () => {
+    for (const [status, message] of [
+      [401, 'authentication failed'],
+      [404, 'not found'],
+      [500, 'not allowed for organization API keys'],
+    ] as const) {
+      const { client, asked } = fakeNeon({ '/users/me': [status, { message }] })
+      await expect(client.identify()).rejects.toThrow(`/users/me → ${status}`)
+      expect(asked).toEqual(['/users/me'])
+    }
   })
 })

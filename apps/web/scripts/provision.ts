@@ -474,8 +474,8 @@ async function preflight(flags: Flags): Promise<void> {
   log(`cloudflare: ${accountName} (${accountId})`)
 
   const neon = new NeonClient(token('NEON_API_KEY') as string, fetch, flags.debug)
-  const me = await neon.me()
-  log(`neon: ${me.email}`)
+  const neonIdentity = await neon.identify()
+  log(`neon: ${neonIdentity}`)
 
   let resendSummary = 'skipped'
   if (!flags.skipEmail) {
@@ -509,7 +509,7 @@ async function preflight(flags: Flags): Promise<void> {
     zoneSummary = [...zones.values()].map(({ zone }) => `${zone.name} (${zone.id})`).join(', ')
   }
   verifyLine(
-    `preflight ok — app=${app} account=${accountName} neon=${me.email} resend=${resendSummary} zone=${zoneSummary}`
+    `preflight ok — app=${app} account=${accountName} neon=${neonIdentity} resend=${resendSummary} zone=${zoneSummary}`
   )
 }
 
