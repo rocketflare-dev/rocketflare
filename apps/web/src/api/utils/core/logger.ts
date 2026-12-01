@@ -7,6 +7,7 @@
  */
 import { createHandler as debugLog } from 'hono-pino/debug-log'
 import pino from 'pino'
+import type { CoreConfig } from '../../../kit-config/core'
 import type { AppConfig } from '../../../kit-config/registry'
 
 export type Logger = pino.Logger
@@ -53,7 +54,7 @@ export function createLogger(options: LoggerOptions): Logger {
 
 /** Logger options derived from validated config — the one mapping every entry point uses. */
 export function loggerOptionsFor(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   extra: Record<string, unknown> = {}
 ): LoggerOptions {
   return {
@@ -64,6 +65,6 @@ export function loggerOptionsFor(
 }
 
 /** Convenience for non-request contexts: `loggerFor(cfg, { handler: 'scheduled' })`. */
-export function loggerFor(cfg: AppConfig, extra: Record<string, unknown> = {}): Logger {
+export function loggerFor(cfg: CoreConfig, extra: Record<string, unknown> = {}): Logger {
   return createLogger(loggerOptionsFor(cfg, extra))
 }

@@ -8,12 +8,12 @@
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { Database, KitDatabase } from '../../db/client'
 import { domainSettings } from '../../db/schema/domain-settings'
 import { NotFoundError } from '../utils/core/errors'
 
 /** The units turned off for this organisation (installed or not). */
-export async function unitsOff(db: Database, tenantId: string): Promise<Set<string>> {
+export async function unitsOff(db: KitDatabase, tenantId: string): Promise<Set<string>> {
   const rows = await db
     .select({ domain: domainSettings.domain })
     .from(domainSettings)
@@ -22,7 +22,11 @@ export async function unitsOff(db: Database, tenantId: string): Promise<Set<stri
 }
 
 /** Whether `unitId` is turned off for this organisation. `core` never is. */
-export async function isUnitOff(db: Database, tenantId: string, unitId: string): Promise<boolean> {
+export async function isUnitOff(
+  db: KitDatabase,
+  tenantId: string,
+  unitId: string
+): Promise<boolean> {
   if (unitId === CORE_UNIT_ID) return false
   const [row] = await db
     .select({ enabled: domainSettings.enabled })
@@ -32,7 +36,7 @@ export async function isUnitOff(db: Database, tenantId: string, unitId: string):
 }
 
 /** The organisations where `unitId` is turned off — what a unit's cron task skips. */
-export async function tenantsWithUnitOff(db: Database, unitId: string): Promise<Set<string>> {
+export async function tenantsWithUnitOff(db: KitDatabase, unitId: string): Promise<Set<string>> {
   const rows = await db
     .select({ tenantId: domainSettings.tenantId })
     .from(domainSettings)
@@ -55,7 +59,7 @@ export class DomainUnavailableError extends NotFoundError {
  * that is OFF runs no code, whoever calls it.
  */
 export async function requireUnitOn(
-  caller: { db: Database; tenantId: string },
+  caller: { db: KitDatabase; tenantId: string },
   unitId: string
 ): Promise<void> {
   if (await isUnitOff(caller.db, caller.tenantId, unitId)) throw new DomainUnavailableError(unitId)

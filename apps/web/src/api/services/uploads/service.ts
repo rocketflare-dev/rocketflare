@@ -31,7 +31,7 @@ import {
   UPLOAD_URL_TTL_SECONDS,
 } from '@rocketflare/shared/uploads'
 import { and, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
+import type { KitDatabase } from '../../../db/client'
 import { files, type PendingUploadRow, pendingUploads } from '../../../db/schema/pkg/core'
 import { type Platform, StorageObjectExistsError } from '../../../platform/types'
 import { platformOf } from '../../middleware/platform'
@@ -212,7 +212,7 @@ const confirmDeadline = (row: Pick<PendingUploadRow, 'expiresAt'>) =>
   row.expiresAt.getTime() + UPLOAD_CONFIRM_GRACE_SECONDS * 1000
 
 /** Give the claim back: a failed confirm leaves the row for the prune, never an orphaned key. */
-async function unclaim(db: Database, row: PendingUploadRow): Promise<void> {
+async function unclaim(db: KitDatabase, row: PendingUploadRow): Promise<void> {
   await db
     .update(pendingUploads)
     .set({ confirmedAt: null })
@@ -369,7 +369,7 @@ const CORE_TARGET_IDS: readonly string[] = CORE_UPLOAD_TARGETS
  * each across every tenant, from the `(tenant_id, expires_at)` index.
  */
 export async function prunePendingUploads(
-  db: Database,
+  db: KitDatabase,
   platform: Pick<Platform, 'bucket'>,
   now = new Date()
 ): Promise<{ objects: number; rows: number }> {
