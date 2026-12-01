@@ -75,6 +75,7 @@ import { withServerPlugins } from '../helpers/server-plugins'
 import {
   createExecutionContext,
   createTestEnv,
+  stubs,
   testPlatform,
   waitOnExecutionContext,
 } from '../mocks/bindings'
@@ -153,6 +154,12 @@ function fixtureUnit(id: string, subject: string, dependsOn: string[] = []) {
       }),
     ],
     ...(id === A && {
+      // A serves a cached public site (on no host), so switching it moves the kit's kill switch.
+      publicSites: {
+        hosts: () => [],
+        router: createRouter(),
+        cache: { generation: async () => 'g', ttlSeconds: 60 },
+      },
       hooks: {
         onUnitToggled: async (_db: unknown, tenantId: string, enabled: boolean) => {
           toggled.push({ tenantId, enabled })
@@ -594,16 +601,23 @@ describe('/api/domain-grants settings', () => {
       enabled: true,
     })
     expect((await get('/a/ping', member.cookie)).status).toBe(404)
+    const switchOf = () => stubs(env).kv.get(`public-site-switch:${A}`)
+    const before = await switchOf()
     expect(await json(await patch({ enabled: false }))).toMatchObject({
       access: 'groups',
       enabled: false,
     })
+    // The switch moved: the kit's public-site cache for A is passed over from now on.
+    const afterOff = await switchOf()
+    expect(afterOff).not.toBeNull()
+    expect(afterOff).not.toBe(before)
     expect((await get('/a/ping', admin.cookie)).status).toBe(404)
     expect(await json(await patch({ access: 'tenant', enabled: true }))).toMatchObject({
       access: 'tenant',
       enabled: true,
     })
     expect((await get('/a/ping', member.cookie)).status).toBe(200)
+    expect(await switchOf()).not.toBe(afterOff)
     // The unit heard each time its switch moved here, and only then (not the mode-only change).
     expect(toggled.filter(t => t.tenantId === o.tenantId)).toEqual([
       { tenantId: o.tenantId, enabled: false },
