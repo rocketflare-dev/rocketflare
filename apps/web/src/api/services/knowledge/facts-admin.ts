@@ -30,7 +30,7 @@ import type {
   PromoteCandidatesResponse,
 } from '@rocketflare/shared/ai/knowledge-facts'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import type { Database } from '../../../db/client'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { hasFeature } from '../../../permissions/features'
 import type { AuthContext } from '../../types'
 import { assertCan, requireUuid } from '../../utils/core/ability'
@@ -62,7 +62,7 @@ export const KNOWLEDGE_FACTS_FEATURE = 'knowledge-facts'
 
 /** Who reads, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface KnowledgeFactsScope {
-  db: Database
+  db: AiKnowledgeDatabase
   /** The app's units (`unitsOf(c)`): whose entity types are registered. */
   units: readonly EntityTypeUnit[]
   tenantId: string

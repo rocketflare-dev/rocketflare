@@ -21,14 +21,16 @@ import {
 } from '@rocketflare/shared/ai/chat'
 import type { AiProvider } from '@rocketflare/shared/ai/config'
 import { estimateCostMicrocents } from '@rocketflare/shared/ai/pricing'
-import type { Database } from '../../../db/client'
+import { asAppDatabase } from '../../../db/client'
 import type { ConversationRow, MessageRow } from '../../../db/schema/pkg/ai'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiDatabase } from '../../../db/schema/pkg/ai-database'
+import { asAppConfig } from '../../../kit-config/registry'
 import { fullAccessScope } from '../access'
 import { resolvePrompt } from '../prompts'
 import { toToolDefinition } from './agent-loop'
 import { pendingCompaction, selectHistoryWindow, withSummary } from './chat-history'
 import { CHARS_PER_TOKEN } from './chunking'
+import type { AiConfig } from './config'
 import { readiness } from './resolve'
 import { type AgentToolContext, toolsFor } from './tools'
 import type { SystemPrompt } from './types'
@@ -91,8 +93,8 @@ export interface ConversationStatsInput {
 }
 
 export async function buildConversationStats(
-  db: Database,
-  cfg: AppConfig,
+  db: AiDatabase,
+  cfg: AiConfig,
   /**
    * What the next turn's tools and prompt are built with: the request's bindings, its platform and
    * the app's units.
@@ -134,8 +136,9 @@ export async function buildConversationStats(
   // the next turn will send, and the tool definitions do not vary by reader.
   const tools = cfg.CHAT_KNOWLEDGE_TOOLS
     ? await toolsFor('chat', {
-        db,
-        cfg,
+        // The tool context is handed to every unit's tool builder: app and plugin code.
+        db: asAppDatabase(db),
+        cfg: asAppConfig(cfg),
         ...invocation,
         scope: fullAccessScope(tenantId),
         can: () => true,

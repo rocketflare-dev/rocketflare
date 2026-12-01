@@ -26,9 +26,8 @@ import {
 } from '@rocketflare/shared/ai/config'
 import { modelTraits } from '@rocketflare/shared/ai/models'
 import { and, eq, ne } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { type AiConfigRow, aiConfigs } from '../../../db/schema/ai-configs'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiInferenceDatabase } from '../../../db/schema/pkg/ai-inference-database'
 import type { Platform, RateLimiter } from '../../../platform/types'
 import { encrypt, requireEncryptionKey } from '../../auth/oauth-encryption'
 import { enforceRateLimit } from '../../middleware/rate-limit'
@@ -39,14 +38,15 @@ import type { Logger } from '../../utils/core/logger'
 import type { Defer } from '../../utils/routes/route-helpers'
 import { recordActivity } from '../activity'
 import type { ValidatedJobs } from '../jobs'
+import type { AiConfig as KitAiConfig } from './config'
 import { testConfig } from './connection-test'
 import { PROVIDERS, providerInfo, providerSupportsScope } from './providers'
-import { reembedAfterEmbeddingsChange } from './reindex'
+import { type AiKnowledgeDatabase, reembedAfterEmbeddingsChange } from './reindex'
 import { readiness, resolveEmbeddingsModel } from './resolve'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface AiConfigScope {
-  db: Database
+  db: AiInferenceDatabase
   tenantId: string
   /** Only its `ability` (asserted) and, for a write's activity row, `user.id` are read. */
   auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
@@ -54,12 +54,14 @@ export interface AiConfigScope {
 
 /** A read or probe that resolves through config and `platform.ai`. */
 export interface AiConfigResolveDeps extends AiConfigScope {
-  cfg: AppConfig
+  cfg: KitAiConfig
   platform: Pick<Platform, 'ai'>
 }
 
 /** A save or delete: the activity `defer`, a logger for a re-embed that could not be enqueued, the queue. */
 export interface AiConfigWriteDeps extends AiConfigResolveDeps {
+  /** The knowledge context's view: a save may start a re-embed (`reindex.ts`). */
+  db: AiKnowledgeDatabase
   defer: Defer
   logger: Pick<Logger, 'warn'>
   jobs: ValidatedJobs | undefined | null
@@ -137,7 +139,7 @@ function validateUpsert(body: UpsertAiConfigRequest, existing: AiConfigRow | und
 
 /** Make `id` the sole default for its scope. Clears the others FIRST (partial unique index). */
 async function makeDefault(
-  tx: Database,
+  tx: AiInferenceDatabase,
   tenantId: string,
   scope: AiScope,
   id: string
@@ -154,7 +156,7 @@ async function makeDefault(
 
 /** The row a save would overwrite, locked until the transaction ends (none yet → undefined). */
 async function lockConfig(
-  tx: Database,
+  tx: AiInferenceDatabase,
   tenantId: string,
   scope: AiScope,
   label: string
@@ -169,7 +171,11 @@ async function lockConfig(
   return row
 }
 
-async function hasDefault(tx: Database, tenantId: string, scope: AiScope): Promise<boolean> {
+async function hasDefault(
+  tx: AiInferenceDatabase,
+  tenantId: string,
+  scope: AiScope
+): Promise<boolean> {
   const row = await tx.query.aiConfigs.findFirst({
     columns: { id: true },
     where: and(
@@ -202,7 +208,7 @@ export async function listAiConfigs(
  */
 export function aiProviderCatalog(
   auth: Pick<AuthContext, 'ability'>,
-  cfg: Pick<AppConfig, 'AGENT_MAX_OUTPUT_TOKENS'>
+  cfg: Pick<KitAiConfig, 'AGENT_MAX_OUTPUT_TOKENS'>
 ) {
   assertCan(auth.ability, 'read', 'AiConfig')
   return { items: PROVIDERS, defaultMaxOutputTokens: cfg.AGENT_MAX_OUTPUT_TOKENS }

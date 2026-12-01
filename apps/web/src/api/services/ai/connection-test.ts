@@ -9,12 +9,12 @@
  */
 import type { TestAiConfigRequest, TestAiConfigResponse } from '@rocketflare/shared/ai/config'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { type AiConfigRow, aiConfigs } from '../../../db/schema/pkg/ai'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiInferenceDatabase } from '../../../db/schema/pkg/ai-inference-database'
 import type { Platform } from '../../../platform/types'
 import { BadRequestError, NotFoundError } from '../../utils/core/errors'
 import { createChatClient, createEmbeddingsClient, type FetchLike } from './client'
+import type { AiConfig } from './config'
 import type { DecisionClient } from './decisions/types'
 import { createTypesafeClient } from './decisions/typesafe'
 import { AiError, describeAiError, normalizeAiError } from './errors'
@@ -68,8 +68,8 @@ const DECISION_PROBE = {
 }
 
 async function candidateFor(
-  db: Database,
-  cfg: AppConfig,
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
   input: TestAiConfigRequest,
@@ -173,8 +173,8 @@ async function candidateFor(
  * config id) or 400 (unsupported scope) escapes, before anything is called.
  */
 export async function testConfig(
-  db: Database,
-  cfg: AppConfig,
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
   input: TestAiConfigRequest,

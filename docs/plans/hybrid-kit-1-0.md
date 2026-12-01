@@ -1309,8 +1309,8 @@ ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
-| Kit functions whose parameters name the app's whole `Database` (step 6 §6; a ceiling per package, `pnpm kit:boundaries`) | 535 (kit-core 190) | 345: kit-core 0 since step 6 S9a; kit-ai 144, kit-agents 129, kit-mcp 36, kit-testkit 22, kit-tools 10, kit-evals 4 |
-| Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 110: kit-core 0 since S9a; kit-ai 48, kit-agents 26, kit-mcp 25, kit-platform-cloudflare 6, kit-evals 3, kit-tools 1, kit-testkit 1 |
+| Kit functions whose parameters name the app's whole `Database` (step 6 §6; a ceiling per package, `pnpm kit:boundaries`) | 535 (kit-core 190) | 201: kit-core 0 since step 6 S9a, kit-ai 0 since S9b; kit-agents 129, kit-mcp 36, kit-testkit 22, kit-tools 10, kit-evals 4 |
+| Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 62: kit-core 0 since S9a, kit-ai 0 since S9b; kit-agents 26, kit-mcp 25, kit-platform-cloudflare 6, kit-evals 3, kit-tools 1, kit-testkit 1 |
 
 ### Phase A, step by step (§18)
 
@@ -1338,7 +1338,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 6 S9b: kit-ai retyped to `AiDatabase` and `AiConfig` (`hybrid-kit-1-0-step-6.md` §6, §11 "S9a") | `kit/s6-9b-ai-retyped` |
+| Step 6 S9b: kit-ai retyped to its context views and `AiConfig`: built and gated, awaiting merge (`hybrid-kit-1-0-step-6.md` §11 "S9b") | `kit/s6-9b-ai-retyped` |
 | Step 6 S8: runtime names, `APP_SLUG`, the server name from `src/brand.ts` (`hybrid-kit-1-0-step-6.md` §5) | `kit/s6-8-runtime-names` |
 | Step 6 S6: the composers to the shell; the last contracts and plugin-barrel lines (`hybrid-kit-1-0-step-6.md` §8) | `kit/s6-6-composers-shell` |
 | Step 7 U8: kit-ui entries, the `internal` lint, one copy of each shared library, the start-up file count (`hybrid-kit-1-0-step-7.md` §5) | `kit/s7-u8-entries` |
@@ -1418,6 +1418,15 @@ differs from §6: relation parts are not visible on a view. The Worker grew by t
 in place; `HomeContext`, the home sections' context, is handed to kit-ai and kit-agents and
 stays wide until they are retyped; the governance audit writer is kit-core's one call up into
 kit-agents. Not verified: a real `wrangler dev` run (type-only change, bundles compared instead).
+
+Step 6 S9b (kit-ai retyped) is built on `kit/s6-9b-ai-retyped`, awaiting merge (as built:
+`hybrid-kit-1-0-step-6.md` §11). The measure took kit-ai from 144 and 48 to 0 and 0. kit-ai's
+contexts forbid naming `AiDatabase` below the top one, so each context has its own stacked view
+(`AiSpendDatabase`, `AiInferenceDatabase`, `AiKnowledgeDatabase`, then `AiDatabase`). Six
+hand-outward sites widen (entity resolvers and the tool context); the egress stub keeps its one
+assertion. `HomeContext` stays wide for good: it is a carrier kit-core builds for every unit's
+section. The Worker differs by seven identity calls; UI and CLI byte-identical. For S9c:
+`AgentsDatabase` builds on `AiDatabase` unchanged.
 
 Step 6 S7 (the config builder) is built on `kit/s6-7-config-builder`, awaiting merge (as built:
 `hybrid-kit-1-0-step-6.md` §11). Each kit package declares a config slice; `src/config.ts` is the
