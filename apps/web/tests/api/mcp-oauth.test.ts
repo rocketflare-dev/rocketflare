@@ -8,7 +8,7 @@
  * its guard are unit-tested in `tests/config/mcp-cimd.test.ts`.
  */
 import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { listMcpConnections } from '@/api/services/mcp/connections'
 import { runPruneMcp } from '@/api/services/mcp/retention'
 import { loadConfig } from '@/config'
@@ -39,6 +39,9 @@ import {
 } from '../helpers/oauth'
 import { request } from '../helpers/request'
 import { createTestEnv } from '../mocks/bindings'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

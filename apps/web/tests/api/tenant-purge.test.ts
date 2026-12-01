@@ -20,6 +20,9 @@ import { setupTestDatabase } from '../helpers/db'
 import { request } from '../helpers/request'
 import { createTestEnv, MemoryR2Bucket, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
+
 const db = setupTestDatabase()
 
 function fakeLogger() {

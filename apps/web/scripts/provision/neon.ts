@@ -3,7 +3,8 @@
  * https://api-docs.neon.tech/reference/ on 2026-09-02:
  *   - base URL `https://console.neon.tech/api/v2`, `Authorization: Bearer <napi_…>`
  *     (https://api-docs.neon.tech/reference/getprojectoperation)
- *   - `GET /users/me` → `{ id, email, name, … }` (…/reference/getcurrentuserinfo)
+ *   - `GET /users/me` → `{ id, email, name, … }` (…/reference/getcurrentuserinfo); an organisation
+ *     API key gets 404 "not allowed for organization API keys" (seen in the field, not in the docs)
  *   - `GET /projects?search=&limit=` → `{ projects: [{ id, name, region_id, pg_version }] }`
  *     (…/reference/listprojects); `POST /projects { project: { name, region_id, pg_version } }` →
  *     `{ project, connection_uris, roles, branch, endpoints, operations }`, pg_version 14–18
@@ -59,6 +60,15 @@ export interface NeonOperation {
 
 type Fetch = typeof fetch
 
+/** Neon's refusal of `GET /users/me` for an organisation API key: a 404 naming organisation keys. */
+function isOrganisationKeyRefusal(err: unknown) {
+  return (
+    err instanceof ProvisionError &&
+    /^Neon GET \/users\/me → 404:/.test(err.message) &&
+    /not allowed for organi[sz]ation api keys/i.test(err.message)
+  )
+}
+
 export class NeonClient {
   constructor(
     private readonly apiKey: string,
@@ -94,6 +104,22 @@ export class NeonClient {
 
   me() {
     return this.request<{ id: string; email: string; name?: string }>('GET', '/users/me')
+  }
+
+  /**
+   * Who the key belongs to, for the provisioning log: the user's email, or `organisation API key`.
+   * Neon answers `GET /users/me` with 404 "not allowed for organization API keys" for an
+   * organisation key, so that answer alone is verified with `GET /projects?limit=1` instead.
+   * Every other error throws.
+   */
+  async identify(): Promise<string> {
+    try {
+      return (await this.me()).email
+    } catch (err) {
+      if (!isOrganisationKeyRefusal(err)) throw err
+      await this.request<{ projects: unknown[] }>('GET', '/projects?limit=1')
+      return 'organisation API key'
+    }
   }
 
   async findProject(name: string) {

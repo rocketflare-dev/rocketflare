@@ -26,10 +26,13 @@ import {
 } from '@testkit/integration'
 import { makeJobCtx } from '@testkit/unit'
 import { and, eq, sql } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { provisionFor, signState } from '@/plugins/api'
 import { allTables } from '@/plugins/api/peers'
 import { EXAMPLE_SSO_PURPOSE } from '../../shared'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 

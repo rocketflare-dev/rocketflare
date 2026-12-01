@@ -6,7 +6,7 @@ import type { SessionResponse } from '@rocketflare/shared/auth'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { FEATURE_FLAGS, FEATURE_KEYS } from '@rocketflare/shared/features'
 import { and, eq } from 'drizzle-orm'
-import { describe, expect, inject, it } from 'vitest'
+import { describe, expect, inject, it, vi } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
 import { hashToken } from '@/api/utils/core/hash'
 import { tenants, tenantUsers, userSessions, users } from '@/db/schema'
@@ -22,6 +22,9 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 const seed = inject('seed')

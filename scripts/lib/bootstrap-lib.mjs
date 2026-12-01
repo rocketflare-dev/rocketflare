@@ -133,6 +133,29 @@ export function aiBlockState(tomlText) {
 }
 
 /**
+ * What a deploy from each toml would lack: one line per toml whose `[ai]` binding is not live,
+ * naming the toml and what to restore. `tomls` maps a path to its text. `off` is exactly the state
+ * an older `pnpm bootstrap --offline` committed (every line of the block prefixed `# `);
+ * `absent` is a toml with no `[ai]` block at all. A warning, never a failure: Workers AI is
+ * optional in code, but a copy that committed `off` once deployed without it ever after.
+ */
+export function aiBindingWarnings(tomls) {
+  const out = []
+  for (const [file, text] of Object.entries(tomls)) {
+    const state = aiBlockState(text)
+    if (state === 'off')
+      out.push(
+        `${file}: the [ai] block is commented out, as an older \`pnpm bootstrap --offline\` left it, so a deploy from it has no Workers AI. Restore it: \`pnpm bootstrap --online\` (or remove the leading "# " from each line of the block); the local offline switch is DEV_WORKERS_AI=off in .dev.vars`
+      )
+    else if (state === 'absent')
+      out.push(
+        `${file}: no [ai] binding, so a deploy from it has no Workers AI. Restore it: add \`[ai]\` with \`binding = "AI"\` (both tomls)`
+      )
+  }
+  return out
+}
+
+/**
  * Comment out (`'off'`) or restore (`'on'`) the `[ai]` block, text-level, so every other byte of
  * the toml — including the block's own explanatory comments — survives a round trip.
  *

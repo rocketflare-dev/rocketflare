@@ -36,6 +36,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import {
+  aiBindingWarnings,
   aiBlockState,
   BootstrapUsageError,
   bootstrapStepPlan,
@@ -788,12 +789,19 @@ async function check() {
         exitCode: EXIT.prerequisite,
       })
     }
-    if (tomlsCommentedOut()) {
-      throw new StepError('[ai] is commented out of the tracked wrangler tomls', {
-        hint: 'pnpm bootstrap --offline (or --online): restores both tomls, keeps the switch in .dev.vars',
-        exitCode: EXIT.prerequisite,
-      })
+    const tomlTexts = TOMLS.map(f => [path.relative(REPO_ROOT, f), readFileSync(f, 'utf8')])
+    const commented = tomlTexts.filter(([, text]) => aiBlockState(text) === 'off')
+    if (commented.length > 0) {
+      throw new StepError(
+        `[ai] is commented out of ${commented.map(([f]) => f).join(' and ')}: local dev and every deploy from it run without Workers AI`,
+        {
+          hint: 'pnpm bootstrap --offline (or --online): restores both tomls, keeps the switch in .dev.vars',
+          exitCode: EXIT.prerequisite,
+        }
+      )
     }
+    // A toml with no [ai] block at all runs locally, but deploys without Workers AI: say so.
+    const deployNotes = aiBindingWarnings(Object.fromEntries(tomlTexts)).map(w => `warning: ${w}`)
     const who = await wranglerWhoami()
     const state = aiState()
     if (!who.loggedIn && state === 'on') {
@@ -805,7 +813,7 @@ async function check() {
     const identity = who.loggedIn
       ? `logged in as ${[who.email, who.account].filter(Boolean).join(' · ')}`
       : 'not logged in'
-    return { verify: `${identity}; [ai] ${state}` }
+    return { verify: `${identity}; [ai] ${state}`, notes: deployNotes }
   })
   // Informational, never a failure (D32): where AI traces go. Secret values are never printed.
   if (existsSync(DEV_VARS)) {

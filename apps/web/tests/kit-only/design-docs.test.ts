@@ -260,6 +260,29 @@ describe('--contrast', () => {
     expect(r.stdout).toMatch(/dark \(\S+-dark\): all \d+ pairs pass/)
   })
 
+  it("follows a token written as a var() alias of the copy's own token, per theme", () => {
+    const own = ownTokens()
+    const index = path.join(root, 'apps/web/src/ui/index.css')
+    const alias = (navy: string) =>
+      writeFileSync(
+        index,
+        `${readFileSync(path.join(REPO, 'apps/web/src/ui/index.css'), 'utf8')}
+:root { --my-navy: ${navy}; }
+[data-theme="${own.light.name}"] { --rail-surface: var(--my-navy); }
+`
+      )
+    alias(own.light.tokens['--rail-surface'])
+    const ok = run('--contrast')
+    expect(ok.stdout).not.toMatch(/not a colour/)
+    expect(ok.status, ok.stdout).toBe(0)
+    alias(own.light.tokens['--rail-text'])
+    const bad = run('--contrast')
+    expect(bad.status).toBe(1)
+    expect(bad.stdout).toMatch(/light \(\S+\): \d+ failing/)
+    expect(bad.stdout).toMatch(/--rail-text \S.* on --rail-surface /)
+    expect(bad.stdout).toMatch(/dark \(\S+\): all \d+ pairs pass/)
+  })
+
   it('fails on a bad brand, naming the pair, its ratio and the minimum, per theme', () => {
     write(
       'brand.css',
