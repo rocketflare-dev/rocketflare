@@ -716,3 +716,61 @@ where it waited for S5. **U8** last.
   contrast floors is a requirement, not a result.
 - The 114-entry count includes test-kit-facing and SDK re-export targets; how many are pages'
   deep imports of block internals (as against intended entries) was not reviewed file by file.
+
+---
+
+## 11. As built
+
+(One note per slice, added when it merges.)
+
+### U5. The CSS split (`kit/s7-u5-css-split`)
+
+Built as §3 says, with these differences:
+
+- **The split alone is byte-identical** (`cmp`, 227,817 bytes), as the prototype found. **The
+  fallbacks add 46 rules and nothing else** (+5,583 bytes): Lightning CSS writes a custom property
+  whose value is a `color-mix()` twice, a plain `var()` first and the `color-mix()` under
+  `@supports (color: color-mix(…))`, so the one `:where(:root)` block comes out as 46 leaf rules.
+  Compared rule by rule with postcss: 0 removed, 0 of 1,752 shared rules out of order, and the
+  branch's stylesheet with the 46 removed is byte-for-byte the base's. Every JavaScript chunk is
+  identical once Vite's content hashes are taken out of names and references (the stylesheet's
+  hash is in a shared chunk's preload list, so every chunk's hash moves). 78 chunks before and after.
+- **`KIT_TOKENS` holds all 47 tokens `theme.css` declares**, not only those the kit reads today:
+  `--overlay`, `--surface-nav` and `--series-2…5` are read by no kit file, but they are the
+  theme's contract (published plugins chart with the series). The test checks that every token
+  the kit reads is in the list (or DaisyUI's, Tailwind's, `theme-tokens.css`'s or `kit.css`'s
+  own), that the block is exactly the list, that both theme blocks declare all of it, that no
+  fallback is a colour literal, and, beyond the design, that **the fallbacks alone pass every
+  contrast pair** over the default DaisyUI themes, with five distinct series. That took
+  `color-mix(in oklch, …)` fallbacks (the contrast library reads `srgb` and `oklch` mixes), tone
+  surfaces at 5% (6% left `--color-warning` at 4.49:1), `--text-secondary: var(--color-secondary)`
+  (the equal-tokens rule) and `--shadow-panel: none`.
+- **The `.login-art*` rules stay in `kit.css`.** U3 moves them with the drawing; moving them here
+  would have reordered rules. They read only tokens, so a rebrand still never edits `kit.css`.
+- **The look tooling's field is renamed:** `indexCss` is `themeCss` in `brand.mjs`,
+  `design-docs-lib.mjs`, `rename-lib.mjs` and `upgrade-lib.mjs` (and their `.d.mts`), and
+  user-facing labels say `theme.css`. `fontLoading` takes `stylesCss` (`index.css` and
+  `theme.css`), since a font can be `@import`ed by the entry.
+- **The upgrader learned the move** (the design left it to the replant): `LOOK_FILES` is
+  `theme-tokens.css`, `theme.css`, `index.html`, `main.tsx`, then `index.css` kept last so the
+  release that splits the file still sees a copy's own look in it. A copy with its own look gets
+  the added `theme.css` as `manual`, its merged copy the kit's file holding the copy's own blocks
+  (`ownLookForAddedFile`). Proven by unit tests, not by an end-to-end `kit:upgrade` of a
+  rebranded copy.
+- **The guard** names `ui/index.css` and `ui/theme.css` in the `open` tier; `ui-primitives` is now
+  `ui/styles/**`. `.rocketflare.json` named neither file, so it is unchanged. The design lint's
+  `TOKEN_FILES` is unchanged: `theme.css` holds custom-property definitions only, which the
+  raw-colour rule already allows (263 files, 0 bans).
+- **`ui-sources` in place** checks every `src/ui/` folder except `pages`, `public` and `styles`
+  against `kit.css`'s own globs: U3's `ui/brand/` (the app's) must join that exclusion. The
+  package case runs over `UI_PACKAGES` when one exists and is proven on a fixture.
+- Two comments still say `index.css` because their files belong to slices in flight:
+  `ui/lib/environment.ts` (U1) and `ui/components/agents/RunStatusBadge.tsx` (U4).
+- **In a browser** (both builds served by `wrangler-dev.mjs` over one seeded `pg17` database):
+  login, Home, an agent page, Settings and a document page at 1280 and 390 pixels in both
+  themes, 20 pairs, **0 differing pixels** in every pair. The computed value of eight tokens on
+  `<html>` is the same on base and branch in both themes, and differs from what the same tokens
+  resolve to with `data-theme` removed (the fallbacks): the theme blocks win.
+- Contrast: a light `--text-muted` moved to `oklch(0.8 …)` fails 7 of 140 contrast tests. The
+  token test fails on a fallback line removed from `kit.css`, a new `var(--x)` in `kit.css`, a
+  token removed from a theme block, a literal fallback, and a fallback under the floors.

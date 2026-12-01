@@ -1295,7 +1295,7 @@ fourth.
 | 4 Shared inversion | Done. |
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. Designed in `hybrid-kit-1-0-step-6.md` (slices S1 to S9d); not started. |
-| 7 UI assembly and the CSS split | Designed in `hybrid-kit-1-0-step-7.md` (slices U1 to U8; U7 folds step 6 S5); not started. |
+| 7 UI assembly and the CSS split | Designed in `hybrid-kit-1-0-step-7.md` (slices U1 to U8; U7 folds step 6 S5). U5 (the CSS split) built and gated on `kit/s7-u5-css-split`, awaiting merge; its as-built note is the step 7 doc's §11. |
 | 8 Ledger, deprecation rule, the actor rule | Not started. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
@@ -1311,7 +1311,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 7 U4: `RunAgentModal` as a block, the forms registry a prop (`hybrid-kit-1-0-step-7.md` §2) | `kit/s7-u4-run-agent-modal` |
-| Step 7 U5: the CSS split, emitted CSS byte-identical (`hybrid-kit-1-0-step-7.md` §3) | `kit/s7-u5-css-split` |
+| Step 7 U5: the CSS split (`hybrid-kit-1-0-step-7.md` §3, §11): built and gated, awaiting merge. The split alone is byte-identical; the token fallbacks add 46 rules and reorder none; 0 differing pixels in 20 screenshot pairs | `kit/s7-u5-css-split` |
 | Step 6 S4: CLI contracts (`hybrid-kit-1-0-step-6.md` §8) | `kit/s6-4-cli-contracts` |
 | Step 7 U1: the UI assembly, without query keys, brand or contracts (`hybrid-kit-1-0-step-7.md` §1) | `kit/s7-u1-assembly` |
 
@@ -1461,6 +1461,11 @@ Also left:
 - Two slices that change the same functions conflict. Tell the later one which files overlap and
   have it merge the integration branch in before its final gate.
 - Text about kit-only tooling goes in kit-only files (`tests/kit-only/kit-only-mentions.test.ts`).
+- A CSS change is proven on the built stylesheet: `cmp` against the base, and where bytes are
+  added, a postcss rule-by-rule diff (added, removed, shared rules out of order, and the branch
+  minus the additions equal to the base). Lightning CSS writes a custom property holding
+  `color-mix()` twice (a plain fallback, then under `@supports`).
+- Two `wrangler dev` servers side by side need `--inspector-port` on the second.
 - A test waits on the event itself, never on a time budget. Three were fixed today.
 - `.claude/rules/testing.md` is about 100 characters under the 40,000-character agent-docs cap.
 - Every slice named in the #290 table (§16) carries that row as an acceptance check.
