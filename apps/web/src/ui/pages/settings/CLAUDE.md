@@ -9,7 +9,10 @@ Installed plugins append tabs LAST via `settingsTabs(ctx)`; a plugin tab's own `
 (`PluginSettingsTab`, a `NavGuard`) is checked with `useNavGuard` like a core tab's, so a
 `{ feature }` tab is absent where the organisation lacks the flag.
 
-## AI (`AI.tsx`, `AiConfigModal.tsx`, `hooks/useAiConfig.ts`)
+## AI (`AI.tsx`, `AiConfigModal.tsx`, `hooks/useAiConfig.ts`, `hooks/useAiConfigForm.ts`)
+
+- `AiConfigModal` lays out `useAiConfigForm`, which holds the form's state and every rule below
+  (presets, the kept key, validation, Test connection); a rule changes there, not in the page.
 
 - The providers catalog (`GET /api/ai/config/providers`) has NO shared schema, so
   `useAiConfig.ts` carries a permissive `passthrough` one. `presetsFor`, `THINKING_*` come from
@@ -32,10 +35,10 @@ Installed plugins append tabs LAST via `settingsTabs(ctx)`; a plugin tab's own `
 - Source badges: `agent` (assignment), `tenant`, `platform`, `none` (→ EmptyState linking
   `/settings?tab=ai`).
 
-## Groups (`Groups.tsx`, `GroupMembersModal.tsx`, `hooks/useGroups.ts`)
+## Groups (`Groups.tsx`, `GroupMembersModal.tsx`, `hooks/useGroups.ts`, `hooks/useInUseDelete.ts`)
 
 - Group TYPES on the left, that type's groups on the right, `GroupMembersModal` for membership.
-- **Deleting quotes the 409.** Deleting a type or group that still controls access answers
+- **Deleting quotes the 409** (`useInUseDelete`, the counts read by `lib/group-in-use.ts`). Deleting a type or group that still controls access answers
   `group_in_use` with one count per restrictable resource (core `documents` plus one per installed
   plugin — read the keys generically, never as a fixed pair); the confirm shows the counts, says
   the content narrows to its owner and administrators (never opens), and only then offers "Delete
@@ -65,7 +68,7 @@ Installed plugins append tabs LAST via `settingsTabs(ctx)`; a plugin tab's own `
   inside the view (a chip, a flow link) moves focus to `#domain-view`, because the control that
   made it is gone.
 - On the overview, `DomainFlows.tsx` draws the same flows when there is at least one edge:
-  `domain-flows.ts` (pure, tested) puts readers first and orders each layer by its readers; the
+  `lib/domain-flows.ts` (pure, tested) puts readers first and orders each layer by its readers; the
   layers are flex boxes (columns in a wide panel, rows under `@xl`) and the arrows an
   `aria-hidden` SVG drawn from the chips' measured boxes. Domain chips `tone-primary`, plugin
   chips dashed; off dimmed and struck. Hover/focus traces a chip and outlines its sub-nav entry;

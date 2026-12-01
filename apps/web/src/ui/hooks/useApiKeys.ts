@@ -1,7 +1,9 @@
 /** Tenant API keys. The plaintext exists only in the create response — show it once. */
 import {
+  type ApiKeyScope,
   apiKeySchema,
   type CreateApiKeyRequest,
+  createApiKeyRequestSchema,
   createApiKeyResponseSchema,
 } from '@rocketflare/shared/api-keys'
 import { paginatedResponse } from '@rocketflare/shared/pagination'
@@ -12,6 +14,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { type FormEvent, useState } from 'react'
+import { fieldErrorFor } from '@/ui/components/shared'
 import { api } from '@/ui/lib/api-client'
 import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
 
@@ -50,4 +54,57 @@ export function useRevokeApiKey() {
     mutationFn: (id: string) => api.delete(`/api/keys/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.keys.all }),
   })
+}
+
+const DEFAULT_SCOPES: ApiKeyScope[] = ['read', 'write']
+
+/**
+ * The create-key form: name, scopes (read and write by default), an optional expiry date, checked
+ * with `createApiKeyRequestSchema` before it is sent. `plaintext` is the new key from the create
+ * answer: the only time it exists, so the screen shows it once. `reset()` empties everything.
+ */
+export function useCreateApiKeyForm() {
+  const create = useCreateApiKey()
+  const [name, setName] = useState('')
+  const [scopes, setScopes] = useState<ApiKeyScope[]>(DEFAULT_SCOPES)
+  const [expiresAt, setExpiresAt] = useState('')
+  const [issues, setIssues] = useState<{ path: PropertyKey[]; message: string }[]>()
+  const [plaintext, setPlaintext] = useState<string | null>(null)
+
+  const reset = () => {
+    setName('')
+    setScopes(DEFAULT_SCOPES)
+    setExpiresAt('')
+    setIssues(undefined)
+    setPlaintext(null)
+  }
+
+  const toggleScope = (scope: ApiKeyScope) =>
+    setScopes(prev => (prev.includes(scope) ? prev.filter(s => s !== scope) : [...prev, scope]))
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const parsed = createApiKeyRequestSchema.safeParse({
+      name,
+      scopes,
+      expiresAt: expiresAt ? new Date(expiresAt) : null,
+    })
+    if (!parsed.success) return setIssues(parsed.error.issues)
+    setIssues(undefined)
+    create.mutate(parsed.data, { onSuccess: result => setPlaintext(result.key) })
+  }
+
+  return {
+    name,
+    setName,
+    scopes,
+    toggleScope,
+    expiresAt,
+    setExpiresAt,
+    plaintext,
+    submit,
+    reset,
+    pending: create.isPending,
+    err: (field: string) => fieldErrorFor(issues, field),
+  }
 }

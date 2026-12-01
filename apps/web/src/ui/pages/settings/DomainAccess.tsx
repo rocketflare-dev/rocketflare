@@ -62,8 +62,9 @@ import {
   useUpdateDomainSettings,
 } from '@/ui/hooks/useDomainGrants'
 import { useGroups } from '@/ui/hooks/useGroups'
+import { INVENTORY_VIEW, useUnitHref } from '@/ui/hooks/useUnitHref'
 import { DomainFlows } from './DomainFlows'
-import { DomainNav, INVENTORY_VIEW, type UnitMarkers, useUnitHref } from './DomainNav'
+import { DomainNav, type UnitMarkers } from './DomainNav'
 import { settingsTabPath } from './tabs'
 import { InventoryView, UnitInventorySection } from './UnitInventory'
 

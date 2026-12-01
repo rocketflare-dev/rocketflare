@@ -19,35 +19,9 @@ import {
   useGroups,
   useGroupTypes,
 } from '@/ui/hooks/useGroups'
-import { ApiError } from '@/ui/lib/api-client'
+import { useInUseDelete } from '@/ui/hooks/useInUseDelete'
+import { describeInUse } from '@/ui/lib/group-in-use'
 import { GroupMembersModal } from './GroupMembersModal'
-
-/**
- * The 409 body: how much content the delete is about to narrow, one count per restrictable
- * resource. The KEYS are whatever `visibilityResources()` returns on the server — the core
- * `documents`, plus one per installed plugin (the analytics plugin's `dashboards`) — so this is
- * read generically rather than as a fixed pair. Zeroes are included by the server on
- * purpose: the sentence says what the whole organisation would lose, not only the non-empty parts.
- */
-type InUse = Record<string, number>
-
-function inUseFrom(err: unknown): InUse | null {
-  if (!(err instanceof ApiError) || err.code !== 'group_in_use') return null
-  const details = err.details
-  if (!details || typeof details !== 'object') return null
-  const counts: InUse = {}
-  for (const [key, value] of Object.entries(details as Record<string, unknown>)) {
-    if (typeof value === 'number') counts[key] = value
-  }
-  return counts
-}
-
-/** `3 documents and 1 dashboard` — the usage keys are already plural, so 1 drops the trailing s. */
-function describeInUse(inUse: InUse): string {
-  return Object.entries(inUse)
-    .map(([key, n]) => `${n} ${n === 1 ? key.replace(/s$/, '') : key}`)
-    .join(' and ')
-}
 
 export default function GroupsSettings() {
   const types = useGroupTypes()
@@ -91,8 +65,7 @@ function GroupTypesPanel({
   const [name, setName] = useState('')
   const create = useCreateGroupType()
   const remove = useDeleteGroupType()
-  const [deleting, setDeleting] = useState<GroupType | null>(null)
-  const [inUse, setInUse] = useState<InUse | null>(null)
+  const { deleting, inUse, ask, cancel, confirm } = useInUseDelete<GroupType>(remove)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -104,24 +77,6 @@ function GroupTypesPanel({
         onSuccess: created => {
           setName('')
           onSelect(created.id)
-        },
-      }
-    )
-  }
-
-  const confirmDelete = () => {
-    if (!deleting) return
-    remove.mutate(
-      { id: deleting.id, force: inUse !== null },
-      {
-        onSuccess: () => {
-          setDeleting(null)
-          setInUse(null)
-        },
-        onError: err => {
-          const found = inUseFrom(err)
-          if (found) setInUse(found)
-          else setDeleting(null)
         },
       }
     )
@@ -164,10 +119,7 @@ function GroupTypesPanel({
                   type="button"
                   className="btn btn-ghost btn-xs btn-square mr-1 text-muted hover:text-error"
                   aria-label={`Delete ${type.name}`}
-                  onClick={() => {
-                    setInUse(null)
-                    setDeleting(type)
-                  }}
+                  onClick={() => ask(type)}
                 >
                   <TrashIcon className="w-4 h-4" />
                 </button>
@@ -201,11 +153,8 @@ function GroupTypesPanel({
         }
         confirmText={inUse ? 'Delete anyway' : 'Delete'}
         confirmButtonClass="btn-error"
-        onConfirm={confirmDelete}
-        onCancel={() => {
-          setDeleting(null)
-          setInUse(null)
-        }}
+        onConfirm={confirm}
+        onCancel={cancel}
       />
     </SectionPanel>
   )
@@ -217,8 +166,7 @@ function GroupsPanel({ type }: { type: GroupType | null }) {
   const remove = useDeleteGroup()
   const [name, setName] = useState('')
   const [open, setOpen] = useState<Group | null>(null)
-  const [deleting, setDeleting] = useState<Group | null>(null)
-  const [inUse, setInUse] = useState<InUse | null>(null)
+  const { deleting, inUse, ask, cancel, confirm } = useInUseDelete<Group>(remove)
 
   if (!type) {
     return (
@@ -237,24 +185,6 @@ function GroupsPanel({ type }: { type: GroupType | null }) {
     const trimmed = name.trim()
     if (!trimmed) return
     create.mutate({ groupTypeId: type.id, name: trimmed }, { onSuccess: () => setName('') })
-  }
-
-  const confirmDelete = () => {
-    if (!deleting) return
-    remove.mutate(
-      { id: deleting.id, force: inUse !== null },
-      {
-        onSuccess: () => {
-          setDeleting(null)
-          setInUse(null)
-        },
-        onError: err => {
-          const found = inUseFrom(err)
-          if (found) setInUse(found)
-          else setDeleting(null)
-        },
-      }
-    )
   }
 
   const groups = data?.items ?? []
@@ -304,10 +234,7 @@ function GroupsPanel({ type }: { type: GroupType | null }) {
                     type="button"
                     className="btn btn-ghost btn-xs text-error"
                     aria-label={`Delete ${group.name}`}
-                    onClick={() => {
-                      setInUse(null)
-                      setDeleting(group)
-                    }}
+                    onClick={() => ask(group)}
                   >
                     <TrashIcon className="w-4 h-4" />
                   </button>
@@ -344,11 +271,8 @@ function GroupsPanel({ type }: { type: GroupType | null }) {
         }
         confirmText={inUse ? 'Delete anyway' : 'Delete'}
         confirmButtonClass="btn-error"
-        onConfirm={confirmDelete}
-        onCancel={() => {
-          setDeleting(null)
-          setInUse(null)
-        }}
+        onConfirm={confirm}
+        onCancel={cancel}
       />
     </SectionPanel>
   )

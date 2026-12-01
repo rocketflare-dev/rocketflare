@@ -4,24 +4,19 @@
  */
 
 import { ClipboardIcon, KeyIcon, PlusIcon } from '@heroicons/react/24/outline'
-import {
-  type ApiKey,
-  type ApiKeyScope,
-  apiKeyScopeSchema,
-  createApiKeyRequestSchema,
-} from '@rocketflare/shared/api-keys'
-import { useEffect, useState } from 'react'
+import { type ApiKey, apiKeyScopeSchema } from '@rocketflare/shared/api-keys'
+import { useState } from 'react'
 import {
   ConfirmModal,
   EmptyState,
   FieldError,
-  fieldErrorFor,
   Modal,
   PaginationControls,
   SectionPanel,
   SkeletonRows,
 } from '@/ui/components/shared'
-import { useApiKeys, useCreateApiKey, useRevokeApiKey } from '@/ui/hooks/useApiKeys'
+import { useApiKeys, useCreateApiKeyForm, useRevokeApiKey } from '@/ui/hooks/useApiKeys'
+import { useFlash } from '@/ui/hooks/useFlash'
 import { usePermissions } from '@/ui/hooks/usePermissions'
 import { formatDate, timeAgo } from '@/ui/lib/format'
 
@@ -150,49 +145,20 @@ export default function ApiKeys() {
 }
 
 function CreateKeyModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const create = useCreateApiKey()
-  const [name, setName] = useState('')
-  const [scopes, setScopes] = useState<ApiKeyScope[]>(['read', 'write'])
-  const [expiresAt, setExpiresAt] = useState('')
-  const [issues, setIssues] = useState<{ path: PropertyKey[]; message: string }[]>()
-  const [plaintext, setPlaintext] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (!copied) return
-    const t = setTimeout(() => setCopied(false), 2000)
-    return () => clearTimeout(t)
-  }, [copied])
+  const form = useCreateApiKeyForm()
+  const { name, setName, scopes, toggleScope, expiresAt, setExpiresAt, plaintext, submit } = form
+  const [copied, showCopied, clearCopied] = useFlash<true>()
 
   const close = () => {
-    setName('')
-    setScopes(['read', 'write'])
-    setExpiresAt('')
-    setIssues(undefined)
-    setPlaintext(null)
-    setCopied(false)
+    form.reset()
+    clearCopied()
     onClose()
-  }
-
-  const toggleScope = (scope: ApiKeyScope) =>
-    setScopes(prev => (prev.includes(scope) ? prev.filter(s => s !== scope) : [...prev, scope]))
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const parsed = createApiKeyRequestSchema.safeParse({
-      name,
-      scopes,
-      expiresAt: expiresAt ? new Date(expiresAt) : null,
-    })
-    if (!parsed.success) return setIssues(parsed.error.issues)
-    setIssues(undefined)
-    create.mutate(parsed.data, { onSuccess: result => setPlaintext(result.key) })
   }
 
   const copy = async () => {
     if (!plaintext) return
     await navigator.clipboard.writeText(plaintext)
-    setCopied(true)
+    showCopied(true)
   }
 
   if (plaintext) {
@@ -237,16 +203,16 @@ function CreateKeyModal({ open, onClose }: { open: boolean; onClose: () => void 
       title="Create API key"
       actions={
         <>
-          <button type="button" className="btn btn-sm" onClick={close} disabled={create.isPending}>
+          <button type="button" className="btn btn-sm" onClick={close} disabled={form.pending}>
             Cancel
           </button>
           <button
             type="submit"
             form="create-key-form"
             className="btn btn-sm btn-primary"
-            disabled={create.isPending}
+            disabled={form.pending}
           >
-            {create.isPending ? <span className="loading loading-spinner loading-xs" /> : 'Create'}
+            {form.pending ? <span className="loading loading-spinner loading-xs" /> : 'Create'}
           </button>
         </>
       }
@@ -263,7 +229,7 @@ function CreateKeyModal({ open, onClose }: { open: boolean; onClose: () => void 
             value={name}
             onChange={e => setName(e.target.value)}
           />
-          <FieldError message={fieldErrorFor(issues, 'name')} />
+          <FieldError message={form.err('name')} />
         </div>
         <fieldset>
           <legend className="label text-sm">Scopes</legend>
@@ -280,7 +246,7 @@ function CreateKeyModal({ open, onClose }: { open: boolean; onClose: () => void 
               </label>
             ))}
           </div>
-          <FieldError message={fieldErrorFor(issues, 'scopes')} />
+          <FieldError message={form.err('scopes')} />
         </fieldset>
         <div>
           <label htmlFor="key-expires" className="label text-sm">
@@ -293,7 +259,7 @@ function CreateKeyModal({ open, onClose }: { open: boolean; onClose: () => void 
             value={expiresAt}
             onChange={e => setExpiresAt(e.target.value)}
           />
-          <FieldError message={fieldErrorFor(issues, 'expiresAt')} />
+          <FieldError message={form.err('expiresAt')} />
         </div>
       </form>
     </Modal>

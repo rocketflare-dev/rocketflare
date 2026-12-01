@@ -16,7 +16,7 @@ import {
   UserPlusIcon,
 } from '@heroicons/react/24/outline'
 import { type Member, roleLabel, type TenantRole } from '@rocketflare/shared/tenants'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { RoleBadge } from '@/ui/components/RoleBadge'
 import {
   ConfirmModal,
@@ -26,6 +26,7 @@ import {
   SkeletonRows,
 } from '@/ui/components/shared'
 import { useAuth } from '@/ui/hooks/useAuth'
+import { useFlash } from '@/ui/hooks/useFlash'
 import { useInvitations, useResendInvitation, useRevokeInvitation } from '@/ui/hooks/useInvitations'
 import { useMemberAccess } from '@/ui/hooks/useMemberAccess'
 import { useMembers, useRemoveMember, useUpdateMemberRole } from '@/ui/hooks/useMembers'
@@ -232,13 +233,7 @@ function InvitationsPanel() {
   const canManage = can('manage', 'Invitation')
   const items = (data?.items ?? []).filter(i => i.status === 'pending')
   // What just worked shows on the button for two seconds: toasts are for errors only
-  const [done, setDone] = useState<{ id: string; action: 'copied' | 'resent' } | null>(null)
-
-  useEffect(() => {
-    if (!done) return
-    const t = setTimeout(() => setDone(null), 2000)
-    return () => clearTimeout(t)
-  }, [done])
+  const [done, setDone] = useFlash<{ id: string; action: 'copied' | 'resent' }>()
 
   const copyLink = async (id: string, token: string) => {
     await navigator.clipboard.writeText(
