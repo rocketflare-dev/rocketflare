@@ -254,36 +254,24 @@
         "table": "users",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "access_requests.decided_by_user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["access_requests.decided_by_user_id"],
+        "references": ["users.id"]
       },
       "requestedTenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "access_requests.requested_tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["access_requests.requested_tenant_id"],
+        "references": ["tenants.id"]
       },
       "user": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "access_requests.user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["access_requests.user_id"],
+        "references": ["users.id"]
       }
     },
     "activityEvents activity_events": {
@@ -292,24 +280,16 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "activity_events.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["activity_events.tenant_id"],
+        "references": ["tenants.id"]
       },
       "user": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "activity_events.user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["activity_events.user_id"],
+        "references": ["users.id"]
       }
     },
     "agentModels agent_models": {
@@ -318,24 +298,16 @@
         "table": "ai_configs",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "agent_models.ai_config_id"
-        ],
-        "references": [
-          "ai_configs.id"
-        ]
+        "fields": ["agent_models.ai_config_id"],
+        "references": ["ai_configs.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_models.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["agent_models.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "agentRunArtifacts agent_run_artifacts": {
@@ -344,24 +316,16 @@
         "table": "agent_runs",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_run_artifacts.run_id"
-        ],
-        "references": [
-          "agent_runs.id"
-        ]
+        "fields": ["agent_run_artifacts.run_id"],
+        "references": ["agent_runs.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_run_artifacts.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["agent_run_artifacts.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "agentRunDecisions agent_run_decisions": {
@@ -370,24 +334,16 @@
         "table": "agent_runs",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_run_decisions.run_id"
-        ],
-        "references": [
-          "agent_runs.id"
-        ]
+        "fields": ["agent_run_decisions.run_id"],
+        "references": ["agent_runs.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_run_decisions.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["agent_run_decisions.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "agentRunEffects agent_run_effects": {
@@ -396,24 +352,16 @@
         "table": "agent_runs",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_run_effects.run_id"
-        ],
-        "references": [
-          "agent_runs.id"
-        ]
+        "fields": ["agent_run_effects.run_id"],
+        "references": ["agent_runs.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_run_effects.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["agent_run_effects.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "agentRunEvents agent_run_events": {
@@ -422,24 +370,16 @@
         "table": "agent_runs",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_run_events.run_id"
-        ],
-        "references": [
-          "agent_runs.id"
-        ]
+        "fields": ["agent_run_events.run_id"],
+        "references": ["agent_runs.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_run_events.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["agent_run_events.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "agentRunInterrupts agent_run_interrupts": {
@@ -448,36 +388,24 @@
         "table": "users",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "agent_run_interrupts.resolved_by_user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["agent_run_interrupts.resolved_by_user_id"],
+        "references": ["users.id"]
       },
       "run": {
         "kind": "One",
         "table": "agent_runs",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_run_interrupts.run_id"
-        ],
-        "references": [
-          "agent_runs.id"
-        ]
+        "fields": ["agent_run_interrupts.run_id"],
+        "references": ["agent_runs.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_run_interrupts.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["agent_run_interrupts.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "agentRunTurns agent_run_turns": {
@@ -486,24 +414,16 @@
         "table": "agent_runs",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_run_turns.run_id"
-        ],
-        "references": [
-          "agent_runs.id"
-        ]
+        "fields": ["agent_run_turns.run_id"],
+        "references": ["agent_runs.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_run_turns.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["agent_run_turns.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "agentRuns agent_runs": {
@@ -512,24 +432,16 @@
         "table": "users",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "agent_runs.requested_by_user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["agent_runs.requested_by_user_id"],
+        "references": ["users.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "agent_runs.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["agent_runs.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "aiConfigs ai_configs": {
@@ -538,12 +450,8 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "ai_configs.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["ai_configs.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "aiFeedback ai_feedback": {
@@ -552,24 +460,16 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "ai_feedback.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["ai_feedback.tenant_id"],
+        "references": ["tenants.id"]
       },
       "user": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "ai_feedback.user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["ai_feedback.user_id"],
+        "references": ["users.id"]
       }
     },
     "aiSpans ai_spans": {
@@ -578,12 +478,8 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "ai_spans.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["ai_spans.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "aiUsage ai_usage": {
@@ -592,36 +488,24 @@
         "table": "agent_runs",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "ai_usage.agent_run_id"
-        ],
-        "references": [
-          "agent_runs.id"
-        ]
+        "fields": ["ai_usage.agent_run_id"],
+        "references": ["agent_runs.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "ai_usage.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["ai_usage.tenant_id"],
+        "references": ["tenants.id"]
       },
       "user": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "ai_usage.user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["ai_usage.user_id"],
+        "references": ["users.id"]
       }
     },
     "apiKeys api_keys": {
@@ -630,24 +514,16 @@
         "table": "users",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "api_keys.created_by_user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["api_keys.created_by_user_id"],
+        "references": ["users.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "api_keys.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["api_keys.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "auditEvents audit_events": {},
@@ -659,24 +535,16 @@
         "table": "documents",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "chunks.document_id"
-        ],
-        "references": [
-          "documents.id"
-        ]
+        "fields": ["chunks.document_id"],
+        "references": ["documents.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "chunks.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["chunks.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "conversations conversations": {
@@ -685,24 +553,16 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "conversations.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["conversations.tenant_id"],
+        "references": ["tenants.id"]
       },
       "user": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "conversations.user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["conversations.user_id"],
+        "references": ["users.id"]
       }
     },
     "documentGroups document_groups": {},
@@ -712,36 +572,24 @@
         "table": "files",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "documents.file_id"
-        ],
-        "references": [
-          "files.id"
-        ]
+        "fields": ["documents.file_id"],
+        "references": ["files.id"]
       },
       "owner": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "documents.owner_user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["documents.owner_user_id"],
+        "references": ["users.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "documents.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["documents.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "domainGrants domain_grants": {},
@@ -754,24 +602,16 @@
         "table": "users",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "example_notes.owner_user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["example_notes.owner_user_id"],
+        "references": ["users.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "example_notes.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["example_notes.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "featureFlags feature_flags": {
@@ -790,24 +630,16 @@
         "table": "users",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "files.owner_user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["files.owner_user_id"],
+        "references": ["users.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "files.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["files.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "groupMembers group_members": {
@@ -816,24 +648,16 @@
         "table": "groups",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "group_members.group_id"
-        ],
-        "references": [
-          "groups.id"
-        ]
+        "fields": ["group_members.group_id"],
+        "references": ["groups.id"]
       },
       "user": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "group_members.user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["group_members.user_id"],
+        "references": ["users.id"]
       }
     },
     "groupTypes group_types": {
@@ -842,12 +666,8 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "group_types.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["group_types.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "groups groups": {
@@ -856,24 +676,16 @@
         "table": "group_types",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "groups.group_type_id"
-        ],
-        "references": [
-          "group_types.id"
-        ]
+        "fields": ["groups.group_type_id"],
+        "references": ["group_types.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "groups.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["groups.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "invitationSendCounters invitation_send_counters": {},
@@ -887,24 +699,16 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "mcp_grants.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["mcp_grants.tenant_id"],
+        "references": ["tenants.id"]
       },
       "user": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "mcp_grants.user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["mcp_grants.user_id"],
+        "references": ["users.id"]
       }
     },
     "mcpSettings mcp_settings": {},
@@ -916,24 +720,16 @@
         "table": "conversations",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "messages.conversation_id"
-        ],
-        "references": [
-          "conversations.id"
-        ]
+        "fields": ["messages.conversation_id"],
+        "references": ["conversations.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "messages.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["messages.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "notifications notifications": {
@@ -942,24 +738,16 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "notifications.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["notifications.tenant_id"],
+        "references": ["tenants.id"]
       },
       "user": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "notifications.user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["notifications.user_id"],
+        "references": ["users.id"]
       }
     },
     "oauthClients oauth_clients": {},
@@ -969,12 +757,8 @@
         "table": "users",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "oauth_providers.user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["oauth_providers.user_id"],
+        "references": ["users.id"]
       }
     },
     "oauthRequests oauth_requests": {},
@@ -986,24 +770,16 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "prompt_overrides.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["prompt_overrides.tenant_id"],
+        "references": ["tenants.id"]
       },
       "updatedBy": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "prompt_overrides.updated_by_user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["prompt_overrides.updated_by_user_id"],
+        "references": ["users.id"]
       }
     },
     "teamInvitations team_invitations": {
@@ -1012,24 +788,16 @@
         "table": "users",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "team_invitations.invited_by_user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["team_invitations.invited_by_user_id"],
+        "references": ["users.id"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "team_invitations.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["team_invitations.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "tenantCreationCounters tenant_creation_counters": {},
@@ -1039,24 +807,16 @@
         "table": "feature_flags",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "tenant_feature_overrides.flag_key"
-        ],
-        "references": [
-          "feature_flags.key"
-        ]
+        "fields": ["tenant_feature_overrides.flag_key"],
+        "references": ["feature_flags.key"]
       },
       "tenant": {
         "kind": "One",
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "tenant_feature_overrides.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["tenant_feature_overrides.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "tenantSettings tenant_settings": {
@@ -1065,12 +825,8 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "tenant_settings.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["tenant_settings.tenant_id"],
+        "references": ["tenants.id"]
       }
     },
     "tenantUserSettings tenant_user_settings": {
@@ -1079,24 +835,16 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "tenant_user_settings.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["tenant_user_settings.tenant_id"],
+        "references": ["tenants.id"]
       },
       "user": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "tenant_user_settings.user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["tenant_user_settings.user_id"],
+        "references": ["users.id"]
       }
     },
     "tenantUsers tenant_users": {
@@ -1105,24 +853,16 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "tenant_users.tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["tenant_users.tenant_id"],
+        "references": ["tenants.id"]
       },
       "user": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "tenant_users.user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["tenant_users.user_id"],
+        "references": ["users.id"]
       }
     },
     "tenants tenants": {
@@ -1267,12 +1007,8 @@
         "table": "tenant_settings",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "tenants.id"
-        ],
-        "references": [
-          "tenant_settings.tenant_id"
-        ]
+        "fields": ["tenants.id"],
+        "references": ["tenant_settings.tenant_id"]
       }
     },
     "userSessions user_sessions": {
@@ -1281,24 +1017,16 @@
         "table": "tenants",
         "relationName": null,
         "isNullable": false,
-        "fields": [
-          "user_sessions.selected_tenant_id"
-        ],
-        "references": [
-          "tenants.id"
-        ]
+        "fields": ["user_sessions.selected_tenant_id"],
+        "references": ["tenants.id"]
       },
       "user": {
         "kind": "One",
         "table": "users",
         "relationName": null,
         "isNullable": true,
-        "fields": [
-          "user_sessions.user_id"
-        ],
-        "references": [
-          "users.id"
-        ]
+        "fields": ["user_sessions.user_id"],
+        "references": ["users.id"]
       }
     },
     "users users": {
