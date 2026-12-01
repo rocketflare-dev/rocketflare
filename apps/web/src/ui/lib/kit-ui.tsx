@@ -2,11 +2,12 @@
  * The UI assembly: what the kit's UI reads of the app, built once by the app and handed in.
  *
  * The app calls `createKitUi(...)` in ONE file of its own (`ui/kit.ts`, the UI twin of `src/kit.ts`)
- * with its units (installed plugins and its domains), its nav, its quick links and its settings
- * tabs, and `App.tsx` mounts the value with `<KitUiProvider>`. The kit's chrome reads it through
- * `useKitUi()`: `SideNav` the nav, the navigation list the nav, tabs and links, the extension
- * hooks the units. No kit UI module imports the app's lists, so the kit's UI is a package the app
- * configures rather than files that read the app.
+ * with its units (installed plugins and its domains), its nav, its quick links, its settings
+ * tabs and its contracts, and `App.tsx` mounts the value with `<KitUiProvider>`. The kit's chrome
+ * reads it through `useKitUi()`: `SideNav` the nav, the navigation list the nav, tabs and links,
+ * the extension hooks the units; a reader that parses an agent, a flag or a realtime event reads
+ * the contracts through `useContracts()`. No kit UI module imports the app's lists, so the kit's
+ * UI is a package the app configures rather than files that read the app.
  *
  * `createKitUi` returns a value and sets nothing. It gates every door a unit offers with its
  * domain (`gateUnit`) and splices each unit's nav groups into the app's nav (`composeNav`); both
@@ -15,6 +16,7 @@
  * every unit's, refusing a root two of them declare.
  */
 import type { LoginPanelArt } from '@rocketflare/shared/branding'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { type ComponentType, createContext, type ReactNode, useContext } from 'react'
 import type {
   PluginHeaderItem,
@@ -108,6 +110,8 @@ export interface KitUiInput<
   readonly brand?: KitBrand
   /** The app's own query families, beside the kit's: any root no other source declares. */
   readonly queryKeys?: A
+  /** The app's contracts (`@rocketflare/shared/contracts`): the UI's slice of them. */
+  readonly contracts: UiContracts
 }
 
 export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[], Q = KitQueryKeys> {
@@ -124,6 +128,8 @@ export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[], Q 
   readonly devAccounts: readonly DevAccount[]
   /** The kit's query families, the app's and every unit's, merged once (`mergeQueryKeys`). */
   readonly queryKeys: Q
+  /** The closed agent, feature and realtime sets the app's units open; `useContracts()` reads. */
+  readonly contracts: UiContracts
 }
 
 /**
@@ -219,6 +225,7 @@ export function createKitUi<
     brand,
     devAccounts: devAccounts(brand.devAccountDomain ?? NEUTRAL_DEV_ACCOUNT_DOMAIN),
     queryKeys,
+    contracts: input.contracts,
   })
 }
 
@@ -255,4 +262,23 @@ export function useKitUi(): KitUi {
  */
 export function useBrand(): KitBrand {
   return useContext(KitUiContext)?.brand ?? NEUTRAL_BRAND
+}
+
+// ---- Contracts ----------------------------------------------------------------------------------
+
+/**
+ * What the kit's UI parses with: the app's agent keys and every schema embedding them, its flag
+ * keys and the flag contracts, and the realtime invalidation map — the members the app's units
+ * open, which the kit cannot know. The app hands its whole contracts object; a reader takes the
+ * slice it needs (`KitContractsSlice<'agents'>`), `units` always included.
+ */
+export type UiContracts = KitContractsSlice<'agents' | 'features' | 'realtime'>
+
+/**
+ * The app's contracts. Throws `KitUiMissingError` with no provider, as `useKitUi` does: parsing
+ * with the kit's own members would refuse every plugin's and domain's agent and flag without a
+ * word about why.
+ */
+export function useContracts(): UiContracts {
+  return useKitUi().contracts
 }

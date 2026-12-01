@@ -8,7 +8,7 @@
  */
 
 import { CpuChipIcon, PlayIcon } from '@heroicons/react/24/outline'
-import type { AgentInfo, CreateAgentRunResponse } from '@rocketflare/shared/ai/agents'
+import type { AgentInfo, CreateAgentRunResponse } from '@rocketflare/shared/kit/agents'
 import { type FormEvent, useState } from 'react'
 import { type Issue, issuesFrom } from '@/ui/components/agents/issues'
 import { EmptyState, Modal } from '@/ui/components/shared'

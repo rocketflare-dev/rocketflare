@@ -6,7 +6,7 @@
  */
 import { createMongoAbility } from '@casl/ability'
 import { unpackRules } from '@casl/ability/extra'
-import type { AppAbility, PackedRule, PackedRules } from '@rocketflare/shared/permissions'
+import type { AppAbility, PackedRule, PackedRules } from '@rocketflare/shared/kit/permissions'
 import { createContext, type ReactNode, useContext, useMemo } from 'react'
 import { useAuth } from '@/ui/hooks/useAuth'
 

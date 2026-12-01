@@ -7,12 +7,11 @@
  */
 import { CpuChipIcon } from '@heroicons/react/24/outline'
 import {
-  AGENT_KEYS,
   type AgentKey,
   type AgentRunListItem,
   type AgentRunStatus,
   agentRunStatusSchema,
-} from '@rocketflare/shared/ai/agents'
+} from '@rocketflare/shared/kit/agents'
 import { Link, useSearchParams } from 'react-router'
 import {
   Avatar,
@@ -24,6 +23,7 @@ import {
 import { useAgentRuns } from '@/ui/hooks/useAgents'
 import { useAuth } from '@/ui/hooks/useAuth'
 import { eventLabel, formatDateTime, runDuration, timeAgoShort } from '@/ui/lib/format'
+import { useContracts } from '@/ui/lib/kit-ui'
 import {
   STACK_BODY,
   STACK_CELL,
@@ -74,6 +74,7 @@ export function RunsTable({
   title?: string
 }) {
   const { user } = useAuth()
+  const { AGENT_KEYS } = useContracts().agents
   const { page, agentKey: chosenAgent, status, awaiting, patch } = useRunFilters()
   const agentKey = fixedAgentKey ?? chosenAgent
   const runs = useAgentRuns({ page, agentKey, status })
