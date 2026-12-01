@@ -2,6 +2,8 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { contracts as appContracts } from '@rocketflare/shared/contracts'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { FetchLike } from '../src/api'
 import { type ConfigStore, createConfigStore } from '../src/config'
 import type { CommandContext } from '../src/context'
@@ -42,6 +44,8 @@ export interface TestContextOptions {
   json?: boolean
   server?: string
   open?: (url: string) => Promise<unknown>
+  /** The contracts the context carries: the app's, as the entry hands them, unless a test says. */
+  contracts?: KitContracts
 }
 
 export async function testContext(options: TestContextOptions) {
@@ -57,6 +61,7 @@ export async function testContext(options: TestContextOptions) {
     fetch: options.fetch ?? (() => Promise.reject(new Error('fetch not mocked'))),
     open: options.open ?? (async () => {}),
     binName: 'rocketflare',
+    contracts: options.contracts ?? appContracts,
   }
   return { ctx, log, out }
 }

@@ -455,6 +455,8 @@ export const KIT_PACKAGES = Object.freeze([
       `${W}/ui/hooks/**`,
       `${W}/ui/lib/**`,
       `${W}/ui/stores/**`,
+      // The kit's stylesheet (plan §8.7): structure and primitives, with its own `@source` lines.
+      `${W}/ui/styles/**`,
     ],
   },
   {
@@ -563,7 +565,9 @@ export const SHELL = Object.freeze({
     `${W}/ui/kit.ts`,
     `${W}/ui/nav.ts`,
     `${W}/ui/index.html`,
+    // The app's stylesheet entry and its theme tokens (plan §8.7); the kit's is `ui/styles/`.
     `${W}/ui/index.css`,
+    `${W}/ui/theme.css`,
     `${W}/ui/pages/**`,
     `${W}/ui/public/**`,
     `${W}/ui/components/shared/LogoMark.tsx`,
@@ -669,11 +673,5 @@ export const SPLIT = Object.freeze([
     into: ['kit-ui', 'shell'],
     plan: '§8.6',
     reason: 'the kit’s families plus every unit’s; reads `@/app-ui` and the plugin barrel',
-  },
-  {
-    file: `${W}/ui/index.css`,
-    into: ['shell', 'kit-ui'],
-    plan: '§8.7',
-    reason: 'primitives become `kit-ui/styles.css`; tokens, themes and fonts the app’s `theme.css`',
   },
 ])

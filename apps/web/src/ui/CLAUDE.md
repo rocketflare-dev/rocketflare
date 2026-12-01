@@ -28,8 +28,11 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   `/no-access` — `ProtectedRoute requireTenant={false}`), and the shell (`/*` — `ProtectedRoute`,
   `Layout` mounted ONCE, nested `<Routes>` beneath it; each `<main>` has its own `ErrorBoundary`
   reset on pathname). A kit page's `RequireGuard` is the const its `KIT_NAV` item carries (`lib/kit-nav.ts`). The units' routes (`kitUi.units`) are mapped per tier inside the same `Suspense`; a `workspace`-tier route lives in the shell, and `Layout`'s `workspace` prop gives it the rail, no padding and the full height.
-- `index.css` — the design system (themes, semantic tokens, primitives, `@source` lines, safelist);
-  rebrand instructions are its header comment.
+- The stylesheet: `index.css` is the app's entry (imports, the `@source` globs for pages, plugins
+  and domains, then the app's own rules); `theme.css` the semantic tokens per theme, whose header
+  comment is the rebrand instructions; `styles/kit.css` the kit's structure and primitives, the
+  token fallbacks (`lib/tokens.ts` `KIT_TOKENS`), its own `@source` lines and the safelist. A
+  rebrand edits `theme.css` and `../shared/theme-tokens.css`, never `styles/kit.css`.
 - `components/knowledge/` — knowledge facts (D43): `FactParts` (`FactStateBadge`, `FactItem`,
   `FactDoubt` — the inline "Is this still right?" —, `useCanSettle`), `PossibleMatch`,
   `ReviewItem`, `EntityFactsCard` (the chat card). Markdown-free, NOT in the eager barrel: only

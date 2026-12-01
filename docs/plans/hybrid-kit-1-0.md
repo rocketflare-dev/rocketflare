@@ -1279,7 +1279,7 @@ fourth.
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 26: 2 Cloudflare type names in `kit-mcp`, 24 that reach the shell; none upward |
+| Imports that cross a future package boundary | 645 | 25: 2 Cloudflare type names in `kit-mcp`, 23 that reach the shell; none upward |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
@@ -1295,7 +1295,7 @@ fourth.
 | 4 Shared inversion | Done. |
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. Designed in `hybrid-kit-1-0-step-6.md` (slices S1 to S9d); not started. |
-| 7 UI assembly and the CSS split | Designed in `hybrid-kit-1-0-step-7.md` (slices U1 to U8; U7 folds step 6 S5); not started. |
+| 7 UI assembly and the CSS split | Designed in `hybrid-kit-1-0-step-7.md` (slices U1 to U8; U7 folds step 6 S5). U5 (the CSS split) built and gated on `kit/s7-u5-css-split`, awaiting merge; its as-built note is the step 7 doc's §11. |
 | 8 Ledger, deprecation rule, the actor rule | Not started. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
@@ -1310,8 +1310,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 7 U5: the CSS split, emitted CSS byte-identical (`hybrid-kit-1-0-step-7.md` §3) | `kit/s7-u5-css-split` |
-| Step 6 S4: CLI contracts (`hybrid-kit-1-0-step-6.md` §8) | `kit/s6-4-cli-contracts` |
+| Step 7 U6: fixed theme names (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u6-theme-names` |
 | Step 7 U1: the UI assembly, without query keys, brand or contracts (`hybrid-kit-1-0-step-7.md` §1) | `kit/s7-u1-assembly` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
@@ -1332,6 +1331,21 @@ The step 7 design's open questions are settled as it recommends: the forms regis
 a copy's own unprefixed query families are allowed, checked for collisions; one kit-ui entry per
 public module; `config.ts` reads the app's name and slug from `src/brand.ts`; the kit exports
 its nav items by id.
+
+Step 7 U4 and U5 are merged (as built: `hybrid-kit-1-0-step-7.md` §11). No page is fat. The CSS
+split alone emits byte-identical CSS; the token fallbacks add 46 rules and reorder none; 20
+screenshot pairs differ by 0 pixels. Not verified: `kit:upgrade` end to end on a rebranded copy
+(the move of a copy's theme blocks to `theme.css` is proven by unit tests only); pixels with
+plugins installed; a browser without `color-mix`. For U3: `ui/brand/` must join the
+`ui-sources` exclusions, and the `.login-art` rules are still in `kit.css`.
+
+Step 6 S4 is merged (as built: `hybrid-kit-1-0-step-6.md` §11): the CLI's command
+context carries the app's contracts, handed in by `cli.ts`; no kit-cli file imports a composer,
+the contracts object or a barrel, and a kit-only test now pins that, and that no kit file but
+kit-ui's imports a composer (S3 had only surveyed it). `createContext` requires `contracts`;
+`CommandContext` grew one member (the plugin surface records neither type's members, so it is
+unchanged). Seven published plugins pass unmodified. Left from it: the server answers an unknown
+agent key with the message "Invalid json".
 
 Step 6 S3 is merged (as built: `hybrid-kit-1-0-step-6.md` §11). `kit.contracts` rides on
 requests and contexts; every enqueue is validated by the producer; no server-side kit file
@@ -1392,7 +1406,7 @@ The 28 shell crossings:
 | `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Done by step 6 S2: the agents unit carries the directory (`agentDirectoryOf(units)`) |
 | ~~`knowledge/registry.ts` reading the app's bare entity types~~ | Done in step 6 S1 (decision 28); the replant renames a copy's rows (§18 "Replant") |
 | `plugins/api/identity.ts` reading `units/sso.ts`; sign-in methods | Plugin-only slots a `CoreUnit` does not carry; with step 12 |
-| 3 type imports of the shared plugins barrel (cli, sdk, the example plugin's test) | With the contracts composers |
+| 3 type imports of the shared plugins barrel (cli, sdk, the example plugin's test) | The CLI's done in step 6 S4; the other two with the contracts composers |
 
 Also left:
 
@@ -1459,6 +1473,11 @@ Also left:
 - Two slices that change the same functions conflict. Tell the later one which files overlap and
   have it merge the integration branch in before its final gate.
 - Text about kit-only tooling goes in kit-only files (`tests/kit-only/kit-only-mentions.test.ts`).
+- A CSS change is proven on the built stylesheet: `cmp` against the base, and where bytes are
+  added, a postcss rule-by-rule diff (added, removed, shared rules out of order, and the branch
+  minus the additions equal to the base). Lightning CSS writes a custom property holding
+  `color-mix()` twice (a plain fallback, then under `@supports`).
+- Two `wrangler dev` servers side by side need `--inspector-port` on the second.
 - A test waits on the event itself, never on a time budget. Three were fixed today.
 - `.claude/rules/testing.md` is about 100 characters under the 40,000-character agent-docs cap.
 - Every slice named in the #290 table (§16) carries that row as an acceptance check.

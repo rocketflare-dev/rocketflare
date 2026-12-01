@@ -53,7 +53,7 @@ const iconMap: Record<ToastType, typeof CheckCircleIcon> = {
   info: InformationCircleIcon,
 }
 
-// Built from a prop → safelisted via `@source inline` in index.css
+// Built from a prop → safelisted via `@source inline` in styles/kit.css
 const alertClassMap: Record<ToastType, string> = {
   success: 'alert-success',
   error: 'alert-error',

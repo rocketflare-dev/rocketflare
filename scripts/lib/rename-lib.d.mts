@@ -109,7 +109,7 @@ export function applyTagline(source: string, tagline: string): string | null
 export function colourProblem(colour: string): string | null
 export interface ColourResult {
   tokensCss: string
-  indexCss: string
+  themeCss: string
   html: string
   /** The hue the palette was on, and the hue it was turned to (degrees). */
   from: number
@@ -121,7 +121,7 @@ export interface ColourResult {
   manual: string[]
 }
 export function applyColour(
-  files: { tokensCss: string; indexCss: string; html: string },
+  files: { tokensCss: string; themeCss: string; html: string },
   colour: string
 ): ColourResult
 

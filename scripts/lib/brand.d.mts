@@ -13,7 +13,7 @@ export function topLevelRules(
 export function setDeclaration(body: string, prop: string, value: string): string | null
 export interface BrandResult {
   tokensCss: string
-  indexCss: string
+  themeCss: string
   indexHtml: string | null
   applied: Array<{ kind: BlockKind; prop: string; value: string; files: string[] }>
   unknown: string[]
@@ -23,7 +23,7 @@ export interface BrandResult {
   hue: { from: number; to: number; rotated: number } | null
 }
 export function applyBrand(
-  files: { tokensCss: string; indexCss: string; indexHtml?: string | null },
+  files: { tokensCss: string; themeCss: string; indexHtml?: string | null },
   brandCss: string
 ): BrandResult
 export function themeDeclarations(css: string): Record<string, string>
@@ -36,7 +36,7 @@ export function hexOf(value: string): string | null
 export function setThemeColor(html: string, colour: string): string
 export interface HueResult {
   tokensCss: string
-  indexCss: string
+  themeCss: string
   indexHtml: string | null
   from: number
   to: number
@@ -44,12 +44,12 @@ export interface HueResult {
   primary: string | null
 }
 export function applyHue(
-  files: { tokensCss: string; indexCss: string; indexHtml?: string | null },
+  files: { tokensCss: string; themeCss: string; indexHtml?: string | null },
   hue: number
 ): HueResult
 export interface LookFiles {
   tokensCss: string
-  indexCss: string
+  themeCss: string
   indexHtml?: string | null
 }
 export function adoptDefaultLook(inputs: {
@@ -58,7 +58,7 @@ export function adoptDefaultLook(inputs: {
   brandCss?: string | null
 }): {
   tokensCss: string
-  indexCss: string
+  themeCss: string
   indexHtml: string | null
   /** `<file> <block> <prop>` for each of the app's own tokens kept beside the defaults. */
   kept: string[]
@@ -68,7 +68,7 @@ export function adoptDefaultLook(inputs: {
   brand: BrandResult | null
 }
 export interface AddedToken {
-  file: 'theme-tokens.css' | 'index.css'
+  file: 'theme-tokens.css' | 'theme.css'
   kind: BlockKind
   prop: string
   value: string
@@ -79,7 +79,7 @@ export interface AddedToken {
 }
 export function addMissingTokens(inputs: { current: LookFiles; defaults: LookFiles }): {
   tokensCss: string
-  indexCss: string
+  themeCss: string
   added: AddedToken[]
   skipped: string[]
   missing: string[]
@@ -98,7 +98,7 @@ export interface FontLoad {
 }
 export function fontLoading(inputs: {
   tokensCss: string
-  indexCss?: string
+  stylesCss?: string
   mainTsx?: string
   packageJson?: string
   indexHtml?: string

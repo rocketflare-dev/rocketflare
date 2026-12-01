@@ -1,0 +1,643 @@
+/* The kit's stylesheet: structure and primitives (spacing, density, motion, base, the component
+   primitives and the DaisyUI fixes). It reads the app's tokens (`../theme.css`,
+   `../../shared/theme-tokens.css`) and declares no colour of its own, so a rebrand never edits
+   it: a different look is a different `theme.css`, and an app's own rule goes in `../index.css`,
+   after this file. */
+
+/* The kit's own folders, scanned from here so the stylesheet carries its classes wherever it is
+   imported from. */
+@source "../components/**/*.{ts,tsx}";
+@source "../hooks/**/*.{ts,tsx}";
+@source "../lib/**/*.{ts,tsx}";
+@source "../stores/**/*.{ts,tsx}";
+
+/* Classes assembled from PROPS (Toast/AlertModal `alert-*`, role/status `badge-*`, ConfirmModal
+   `btn-*`) are invisible to the scanner, so they are declared as inline sources here. This is the
+   ONLY safelist. Never safelist classes built from DATA; `@source` a dependency's dist (see
+   `../index.css`) rather than growing this list. */
+@source inline("alert-{success,error,warning,info}");
+@source inline("badge-{primary,secondary,neutral,ghost,info,success,warning,error,sm}");
+@source inline("btn-{primary,error,warning}");
+
+/* ------------------------------------------------ The tokens' fallbacks
+   Every token this stylesheet and the kit's components read, with a fallback built from DaisyUI's
+   colours: `KIT_TOKENS` in `../lib/tokens.ts`, kept in step by `tests/ui/kit-tokens.test.ts`.
+   `:where()` gives the block zero specificity, so the app's `[data-theme]` blocks (`../theme.css`)
+   always win, whatever the order; a token a theme leaves out falls back here instead of breaking. */
+:where(:root) {
+  --surface-app: var(--color-base-200);
+  --surface-nav: var(--color-base-100);
+  --surface-header: var(--color-base-200);
+  --surface-panel: var(--color-base-100);
+  --surface-raised: var(--color-base-100);
+  --surface-inset: var(--color-base-200);
+  --surface-hover: var(--color-base-200);
+  --surface-nav-hover: var(--color-base-200);
+  --surface-active: color-mix(in oklch, var(--color-primary) 10%, var(--color-base-100));
+  --border-subtle: color-mix(in oklch, var(--color-base-content) 10%, var(--color-base-100));
+  --border-default: var(--color-base-300);
+  --border-strong: color-mix(in oklch, var(--color-base-content) 35%, var(--color-base-100));
+  --border-control: color-mix(in oklch, var(--color-base-content) 55%, var(--color-base-100));
+  --text-primary: var(--color-base-content);
+  --text-secondary: var(--color-secondary);
+  --text-muted: color-mix(in oklch, var(--color-base-content) 75%, var(--color-base-100));
+  --rail-surface: var(--color-neutral);
+  --rail-border: color-mix(in oklch, var(--color-neutral-content) 15%, var(--color-neutral));
+  --rail-text: var(--color-neutral-content);
+  --rail-text-muted: color-mix(in oklch, var(--color-neutral-content) 80%, var(--color-neutral));
+  --rail-hover: color-mix(in oklch, var(--color-neutral-content) 8%, var(--color-neutral));
+  --rail-active: var(--color-primary);
+  --rail-active-text: var(--color-primary-content);
+  --rail-focus-ring: var(--color-neutral-content);
+  --series-1: var(--color-primary);
+  --series-2: var(--color-accent);
+  --series-3: var(--color-info);
+  --series-4: var(--color-success);
+  --series-5: var(--color-warning);
+  --flare: color-mix(in oklch, var(--color-warning) 50%, var(--color-neutral-content));
+  --focus-ring: var(--color-primary);
+  --selection-surface: color-mix(in oklch, var(--color-primary) 20%, var(--color-base-100));
+  --surface-bubble: var(--color-base-200);
+  --selection-bubble: color-mix(in oklch, var(--color-primary) 30%, var(--color-base-100));
+  --overlay: color-mix(in srgb, var(--color-neutral) 40%, transparent);
+  --shadow-panel: none;
+  --shadow-popover: 0 12px 32px -10px color-mix(in srgb, var(--color-neutral) 24%, transparent);
+  --tone-primary-surface: color-mix(in oklch, var(--color-primary) 5%, var(--color-base-100));
+  --tone-primary-border: color-mix(in oklch, var(--color-primary) 40%, var(--color-base-100));
+  --tone-info-surface: color-mix(in oklch, var(--color-info) 5%, var(--color-base-100));
+  --tone-info-border: color-mix(in oklch, var(--color-info) 40%, var(--color-base-100));
+  --tone-success-surface: color-mix(in oklch, var(--color-success) 5%, var(--color-base-100));
+  --tone-success-border: color-mix(in oklch, var(--color-success) 40%, var(--color-base-100));
+  --tone-warning-surface: color-mix(in oklch, var(--color-warning) 5%, var(--color-base-100));
+  --tone-warning-border: color-mix(in oklch, var(--color-warning) 40%, var(--color-base-100));
+  --tone-error-surface: color-mix(in oklch, var(--color-error) 5%, var(--color-base-100));
+  --tone-error-border: color-mix(in oklch, var(--color-error) 40%, var(--color-base-100));
+}
+
+/* ------------------------------------------------ Spacing / density / motion
+   The radii are in `@theme` (`../../shared/theme-tokens.css`) so a brand can set them. */
+:root {
+  --control-height-sm: 30px;
+  --control-height-md: 36px;
+  --control-height-lg: 42px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  --dur-fast: 120ms;
+  --dur-panel: 180ms;
+  --dur-drawer: 240ms;
+
+  /* density-driven (see [data-density]): comfortable by default */
+  --row-height: 46px;
+  --panel-pad: 22px;
+}
+
+/* ================================================================== Base */
+@layer base {
+  html {
+    font-family: var(--font-sans);
+  }
+
+  body {
+    background: var(--surface-app);
+    color: var(--text-primary);
+    caret-color: var(--color-primary);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: var(--selection-surface);
+    color: var(--text-primary);
+  }
+
+  code, kbd, samp, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  /* Tabular, aligned numerals wherever numbers line up: tables, badges, times, counts */
+  th, td, time, data, .badge, .status-badge, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1, h2, h3, h4 {
+    color: var(--text-primary);
+    letter-spacing: -0.014em;
+    text-wrap: balance;
+  }
+
+  /* The heading face: page titles (`PageHeader`'s h1), section titles (`SectionPanel`'s h2), the
+     sign-in heading (Login's h1) and the login panel's name (`.font-heading` in AuthCard) */
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+  }
+
+  /* An underline that clears the descenders and keeps the face's own weight */
+  a, .link {
+    text-underline-offset: 0.22em;
+    text-decoration-thickness: from-font;
+  }
+
+  /* One consistent, visible focus ring everywhere */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-control);
+  }
+
+  /* Quiet, precise scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+    background-clip: content-box;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* =========================================================== Density modes
+   Comfortable is the default (`:root` above); `data-density="compact"` on <html> tightens rows
+   and panel padding for dense admin screens. */
+[data-density="compact"] {
+  --row-height: 38px;
+  --panel-pad: 14px;
+}
+
+/* ============================================================= Primitives
+   Only cross-cutting primitives live here. Page-specific styling stays in the component. */
+@layer components {
+  /* Buttons are flat: elevation belongs to surfaces, not controls. */
+  .btn {
+    box-shadow: none;
+  }
+
+  /* Elevation is declared ONCE per surface, as `--shadow-panel` (an offset, blurred shadow in
+     light, `none` in dark where the panel is raised by lightness). A panel never also has a
+     border: a component that needs an edge uses `.surface-inset` or a divider instead. */
+  .card {
+    background: var(--surface-panel);
+    border: none;
+    box-shadow: var(--shadow-panel);
+    border-radius: var(--radius-panel);
+  }
+
+  /* Panel: the default container */
+  .surface-panel {
+    background: var(--surface-panel);
+    box-shadow: var(--shadow-panel);
+    border-radius: var(--radius-panel);
+    padding: var(--panel-pad);
+  }
+  /* A well inside a panel: set into it, so a border and no shadow */
+  .surface-inset {
+    background: var(--surface-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
+  }
+
+  /* Control boundaries at ≥3:1 (WCAG 1.4.11). DaisyUI's stock border is base-content at ~20%,
+     which is 1.5:1 on white — a field you cannot see the edge of. */
+  .input,
+  .select,
+  .textarea,
+  .file-input,
+  .checkbox,
+  .radio {
+    border-color: var(--border-control);
+  }
+
+  /* Data table: a primary surface, not a boxed card */
+  .data-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 14px;
+  }
+  .data-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface-panel);
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 12.5px;
+    text-align: left;
+    padding: 8px 14px 10px;
+    border-bottom: 1px solid var(--border-strong);
+    white-space: nowrap;
+  }
+  .data-table tbody td {
+    height: var(--row-height);
+    padding: 0 14px;
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+  }
+  /* Row headers (`th[scope="row"]`) — a pivoted table's label column */
+  .data-table tbody th {
+    height: var(--row-height);
+    padding: 0 14px;
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-weight: 500;
+    text-align: left;
+  }
+  .data-table tbody tr {
+    transition: background var(--dur-fast) ease;
+  }
+  .data-table tbody tr:hover {
+    background: var(--surface-hover);
+  }
+  .data-table tbody tr:last-child td,
+  .data-table tbody tr:last-child th {
+    border-bottom: none;
+  }
+  .data-table tbody tr[data-selected="true"] {
+    background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  }
+  /* Tables whose cells hold PROSE rather than one-line values — opt in per table. */
+  .data-table.data-table-prose thead th {
+    white-space: normal;
+  }
+  .data-table.data-table-prose tbody td {
+    height: auto;
+    padding: 12px 14px;
+    vertical-align: top;
+    line-height: 1.5;
+  }
+
+  /* Status tag: small, sharp, semantic (tint + colour, never a bright fill).
+     Each state is one tone triple: the semantic colour as the LABEL, its -surface tone behind,
+     its -border tone around. Extend the vocabulary per app with more `data-status` selectors. */
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+    white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .status-badge::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: currentColor;
+    flex: none;
+  }
+  .status-badge.no-dot::before {
+    display: none;
+  }
+  .status-badge[data-status="active"],
+  .status-badge[data-status="completed"],
+  .status-badge[data-status="approved"],
+  .status-badge[data-status="accepted"] {
+    color: var(--color-success);
+    background: var(--tone-success-surface);
+    border-color: var(--tone-success-border);
+  }
+  .status-badge[data-status="pending"],
+  .status-badge[data-status="in-progress"],
+  .status-badge[data-status="running"],
+  .status-badge[data-status="queued"] {
+    color: var(--color-info);
+    background: var(--tone-info-surface);
+    border-color: var(--tone-info-border);
+  }
+  .status-badge[data-status="awaiting-review"],
+  .status-badge[data-status="blocked"],
+  .status-badge[data-status="suspended"],
+  .status-badge[data-status="expired"] {
+    color: var(--color-warning);
+    background: var(--tone-warning-surface);
+    border-color: var(--tone-warning-border);
+  }
+  .status-badge[data-status="failed"],
+  .status-badge[data-status="rejected"],
+  .status-badge[data-status="revoked"] {
+    color: var(--color-error);
+    background: var(--tone-error-surface);
+    border-color: var(--tone-error-border);
+  }
+  /* Stopped on purpose: a person chose it, so it is not a failure. */
+  .status-badge[data-status="draft"],
+  .status-badge[data-status="cancelled"],
+  .status-badge[data-status="inactive"] {
+    color: var(--text-secondary);
+    background: var(--surface-inset);
+    border-color: var(--border-default);
+  }
+  /* "Nothing here yet, and that's fine" — quieter than draft, never a warning. */
+  .status-badge[data-status="archived"],
+  .status-badge[data-status="idle"] {
+    color: var(--text-secondary);
+    background: var(--surface-inset);
+    border-color: var(--border-subtle);
+  }
+  /* The tone triples as REUSABLE marks for things that are not a status. */
+  .tone-primary {
+    color: var(--color-primary);
+    background: var(--tone-primary-surface);
+    border-color: var(--tone-primary-border);
+  }
+  .tone-warning {
+    color: var(--color-warning);
+    background: var(--tone-warning-surface);
+    border-color: var(--tone-warning-border);
+  }
+
+  /* Text ramp helpers. `.text-secondary` collides with the utility DaisyUI generates from
+     `--color-secondary`; the two tokens are kept equal so the collision cannot bite. */
+  .text-secondary {
+    color: var(--text-secondary);
+  }
+  .text-muted {
+    color: var(--text-muted);
+  }
+
+  /* Application shell: the canvas, the deep rail, the top bar on the canvas */
+  .app-canvas {
+    background: var(--surface-app);
+  }
+  .app-header {
+    background: var(--surface-header);
+    border-color: var(--border-subtle);
+  }
+
+  /* The rail and the login panel: the hue's deepest tone, light text */
+  .app-nav,
+  .rail-surface {
+    background: var(--rail-surface);
+    color: var(--rail-text);
+    border-color: var(--rail-border);
+  }
+  .rail-muted {
+    color: var(--rail-text-muted);
+  }
+  .rail-divider {
+    border-color: var(--rail-border);
+  }
+  .app-nav :focus-visible {
+    outline-color: var(--rail-focus-ring);
+  }
+
+  /* A nav item in a light menu (user menu, org switcher, chat list): a soft filled active state */
+  .nav-item {
+    color: var(--text-secondary);
+    border-radius: var(--radius-control);
+    font-size: 15px;
+    transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+  }
+  .nav-item svg {
+    color: var(--text-muted);
+    transition: color var(--dur-fast) ease;
+  }
+  .nav-item:hover {
+    background: var(--surface-nav-hover);
+    color: var(--text-primary);
+  }
+  .nav-item:hover svg {
+    color: var(--text-secondary);
+  }
+  .nav-item[data-active="true"] {
+    color: var(--text-primary);
+    background: var(--surface-active);
+    font-weight: 600;
+  }
+  .nav-item[data-active="true"] svg {
+    color: var(--color-primary);
+  }
+
+  /* The same item on the rail: light text, the primary as the selection */
+  .app-nav .nav-item {
+    color: var(--rail-text-muted);
+  }
+  .app-nav .nav-item svg {
+    color: var(--rail-text-muted);
+  }
+  .app-nav .nav-item:hover {
+    background: var(--rail-hover);
+    color: var(--rail-text);
+  }
+  .app-nav .nav-item:hover svg {
+    color: var(--rail-text);
+  }
+  .app-nav .nav-item[data-active="true"] {
+    background: var(--rail-active);
+    color: var(--rail-active-text);
+    font-weight: 600;
+  }
+  .app-nav .nav-item[data-active="true"] svg {
+    color: var(--rail-active-text);
+  }
+
+  /* A group's heading: plain words in the body face, quieter than the items under it */
+  .nav-group-label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .app-nav .nav-group-label {
+    color: var(--rail-text-muted);
+  }
+
+  /* Popover surface (dropdown menus, user menu, a rail tooltip): raised, one shadow token, no
+     border. It sets its own ink, so it reads the same inside the dark rail. */
+  .popover-surface {
+    background: var(--surface-raised);
+    color: var(--text-primary);
+    border-radius: var(--radius-popover);
+    box-shadow: var(--shadow-popover);
+  }
+}
+
+/* A ghost button on the rail (the collapse toggle). Unlayered on purpose: DaisyUI 5 ships `.btn`
+   in its own layer inside `utilities`, which a rule in `components` cannot beat. */
+.app-nav .btn-ghost {
+  --btn-rest-fg: var(--rail-text-muted);
+  --btn-fg: var(--rail-text-muted);
+}
+.app-nav .btn-ghost:hover {
+  --btn-rest-fg: var(--rail-text);
+  --btn-fg: var(--rail-text);
+  background-color: var(--rail-hover);
+}
+
+/* ---------------------------------------------- DaisyUI overrides (unlayered)
+   The rules below must beat DaisyUI's own, which ship in layers inside `utilities`: a rule in
+   `@layer components` loses to them whatever its specificity, so these sit outside every layer.
+   `tests/ui/contrast.test.ts` holds them here. */
+
+/* Field labels: DaisyUI draws them in the ink at 60%, under 4.5:1 on the panel. */
+.label {
+  color: var(--text-secondary);
+}
+
+/* Tabs: DaisyUI draws an inactive tab in the ink at 50%, under 3:1. The text ramp instead. */
+.tab {
+  color: var(--text-secondary);
+}
+.tab:is(
+    :hover,
+    :checked,
+    label:has(:checked),
+    .tab-active,
+    [aria-selected="true"],
+    [aria-current="true"],
+    [aria-current="page"]
+  ) {
+  color: var(--text-primary);
+}
+.tab:is(:disabled, .tab-disabled, [aria-disabled="true"]) {
+  color: var(--text-muted);
+}
+
+/* The type floor is 12px: DaisyUI's `-xs` sizes are 10–11px. The control keeps its xs height. */
+.btn-xs {
+  --fontsize: 0.75rem;
+}
+.input-xs,
+.select-xs,
+.textarea-xs {
+  --font-size-min: 0.75rem;
+}
+.badge-xs,
+.kbd-xs,
+.file-input-xs {
+  font-size: 0.75rem;
+}
+
+/* An assistant chat turn on its own light step (DaisyUI's is the border grey, where links and
+   muted text fall under 4.5:1 and a selection disappears). A selection inside any bubble is a
+   step darker than the page's, and on the primary-filled user turn it inverts. */
+.chat-bubble:not(.chat-bubble-primary) {
+  background-color: var(--surface-bubble);
+  color: var(--text-primary);
+}
+.chat-bubble ::selection,
+.chat-bubble::selection {
+  background: var(--selection-bubble);
+  color: var(--text-primary);
+}
+.chat-bubble-primary ::selection,
+.chat-bubble-primary::selection {
+  background: var(--color-primary-content);
+  color: var(--color-primary);
+}
+
+/* A whole-row link (`components/agents/rowLink.ts` stretches the link's ::after over the row). Its
+   outline sits outside the row, where the neighbouring rows paint over all but one edge: draw
+   it inside instead, and tint the row. */
+tr:has(a:focus-visible) {
+  background: var(--surface-hover);
+}
+tr a:focus-visible::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  border-radius: var(--radius-control);
+}
+
+/* Initials in place of a photo: a tinted disc with a primary edge (≥3:1 on the top bar), so it
+   reads as an avatar rather than two stray letters. */
+.avatar-initials {
+  background: var(--surface-active);
+  color: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  border-radius: 999px;
+}
+
+/* The sign-in panel's drawing (components/LoginArt.tsx): lines in the rail's light tone, the
+   body a step up from the rail, the flame in the flare's gold, the one bright note. All from tokens, so it rebrands. */
+.login-art {
+  color: var(--rail-text-muted);
+}
+.login-art .login-art-fill {
+  fill: var(--rail-hover);
+}
+.login-art .login-art-faint {
+  opacity: 0.45;
+}
+.login-art .login-art-flare {
+  fill: var(--flare);
+  stroke: var(--flare);
+}
+.login-art .login-art-core {
+  fill: var(--rail-text);
+  stroke: var(--rail-text);
+  opacity: 0.85;
+}
+
+/* The page behind the auth and error pages: the plain canvas. (The name is kept for the pages
+   and plugins that use it.) */
+.main-gradient {
+  background: var(--surface-app);
+}
+
+/* Toast entrance (no animation plugin — one keyframe is enough) */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.toast-in {
+  animation: toast-in var(--dur-panel) ease-out;
+}
+
+/* Home's one authored motion: an activity item arriving over the realtime nudge slides in. Off
+   entirely under reduced motion (not merely shortened). */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes activity-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+      background: var(--surface-active);
+    }
+    60% {
+      opacity: 1;
+      transform: translateY(0);
+      background: var(--surface-active);
+    }
+    to {
+      background: transparent;
+    }
+  }
+  .activity-arrive {
+    border-radius: var(--radius-control);
+    animation: activity-arrive 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}

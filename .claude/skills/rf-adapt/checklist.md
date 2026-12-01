@@ -96,17 +96,17 @@ resources are created later (`SETUP.md` Part 3), with these names.
 
 **What to check.** The palette is `oklch()` on one hue (the kit's default, ember, is 35) in
 `apps/web/src/shared/theme-tokens.css` and the two `[data-theme]` blocks of
-`apps/web/src/ui/index.css`. With `--colour <#hex|hue>`, the script turned every one of those
+`apps/web/src/ui/theme.css`. With `--colour <#hex|hue>`, the script turned every one of those
 literals to the colour's hue, keeping each lightness and chroma (which is what keeps contrast),
 and set `<meta name="theme-color">` in `apps/web/src/ui/index.html` to the new light primary. The
 flare (the logo's gold, in the sign-in drawing) and the state colours keep their own hue. It takes
 only the HUE: an exact primary of the user's own lightness is a brand.css job. Without `--colour`,
-the kit's ember (a warm rust at low chroma) is still there. The header comment block of `index.css`
+the kit's ember (a warm rust at low chroma) is still there. The header comment block of `theme.css`
 ("REBRANDING — change these and nothing else") lists every knob.
 
 **How to check.**
 ```
-grep -n "color-primary\|rail-surface\|series-1\|flare" apps/web/src/shared/theme-tokens.css apps/web/src/ui/index.css
+grep -n "color-primary\|rail-surface\|series-1\|flare" apps/web/src/shared/theme-tokens.css apps/web/src/ui/theme.css
 pnpm web test:ui
 ```
 Expect the new hue as each literal's third number (the flare unchanged), and
@@ -114,7 +114,7 @@ Expect the new hue as each literal's third number (the flare unchanged), and
 
 **From the design.** If `docs/design/brand.css` exists (the `rf-design` style step, signed off),
 apply it instead of asking: `pnpm design:docs --apply-brand` writes each property into whichever of
-`theme-tokens.css` and `index.css` defines it (a `--brand-hue` turns the whole palette first), plus
+`theme-tokens.css` and `theme.css` defines it (a `--brand-hue` turns the whole palette first), plus
 `<meta name="theme-color">`. A brand.css that names a new font also needs its
 `@fontsource-variable/*` package added to `apps/web/package.json` and imported in
 `apps/web/src/ui/main.tsx`. Then run `pnpm web test:ui`. Show the user `git diff --stat` and the

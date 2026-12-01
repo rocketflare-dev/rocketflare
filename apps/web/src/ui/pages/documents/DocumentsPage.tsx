@@ -74,7 +74,7 @@ const STATUS_LABELS: Record<DocumentStatus, string> = {
   failed: 'Failed',
 }
 
-/** `.status-badge` tones from index.css: pending → info, indexed → success, failed → error. */
+/** `.status-badge` tones from styles/kit.css: pending → info, indexed → success, failed → error. */
 const STATUS_TONE: Record<DocumentStatus, string> = {
   pending: 'pending',
   indexed: 'completed',

@@ -3,8 +3,10 @@
  * CLI entry point. Wires commander to the thin command modules; the ONE place that maps
  * errors to exit codes (0 ok · 1 error · 2 not logged in · 3 forbidden) and prints them. Global
  * `--server <url>` and `--json` apply to every command. The bin name comes from `package.json`.
+ * The app's file, not the kit's: it hands the app's contracts to every command's context.
  */
 import { AUDIT_EVENT_TYPES, type AuditEventType } from '@rocketflare/shared/ai/audit'
+import { contracts } from '@rocketflare/shared/contracts'
 import { Command, InvalidArgumentError } from 'commander'
 import { APP_COMMANDS } from './app'
 import { runActivityList } from './commands/activity'
@@ -79,7 +81,8 @@ function action(handler: (ctx: CommandContext, command: Command) => Promise<void
     const globals = command.optsWithGlobals<GlobalOptions>()
     let ctx: CommandContext | undefined
     try {
-      ctx = await createContext({ server: globals.server, json: globals.json })
+      // The app's contracts: every command (a plugin's and a domain's too) parses with its closed sets.
+      ctx = await createContext({ server: globals.server, json: globals.json, contracts })
       await handler(ctx, command)
     } catch (error) {
       report(error, ctx)

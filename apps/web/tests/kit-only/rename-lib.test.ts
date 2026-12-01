@@ -425,14 +425,14 @@ describe('colour (row e)', () => {
   const read = (rel: string) => readFileSync(path.join(repo, rel), 'utf8')
   const files = () => ({
     tokensCss: read('apps/web/src/shared/theme-tokens.css'),
-    indexCss: read('apps/web/src/ui/index.css'),
+    themeCss: read('apps/web/src/ui/theme.css'),
     html: read('apps/web/src/ui/index.html'),
   })
 
   it("turns the palette to the colour's hue, keeping lightness, the flare and the state colours", () => {
     const before = files()
-    const kitHue = brandHue(`${before.tokensCss}\n${before.indexCss}`) as number
-    const kitTokens = themeTokens(`${before.tokensCss}\n${before.indexCss}`).light.tokens
+    const kitHue = brandHue(`${before.tokensCss}\n${before.themeCss}`) as number
+    const kitTokens = themeTokens(`${before.tokensCss}\n${before.themeCss}`).light.tokens
     const lc = (token: string) => {
       const [, l, c, h] = /oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/.exec(kitTokens[token]) ?? []
       return { l: l.replace('.', '\\.'), c: c.replace('.', '\\.'), h: Number(h) }
@@ -456,23 +456,23 @@ describe('colour (row e)', () => {
       )
     )
     // The flare and the hex state colours are their own.
-    expect(r.indexCss).toContain(`--flare: ${kitTokens['--flare']};`)
+    expect(r.themeCss).toContain(`--flare: ${kitTokens['--flare']};`)
     expect(r.tokensCss).toContain('--color-error: #be123c;')
     // Comments are not rewritten: the header still documents the kit's own hue.
     const header =
-      before.indexCss.match(/\/\*[\s\S]*?\*\//g)?.find(c => c.includes('REBRANDING')) ?? ''
+      before.themeCss.match(/\/\*[\s\S]*?\*\//g)?.find(c => c.includes('REBRANDING')) ?? ''
     expect(header).toContain(`oklch(L C ${kitHue})`)
-    expect(r.indexCss).toContain(header)
+    expect(r.themeCss).toContain(header)
     expect(r.primary).toMatch(/^#[0-9a-f]{6}$/)
     expect(r.html).toContain(`<meta name="theme-color" content="${r.primary}"`)
     expect(r.htmlReplaced).toBe(true)
     // Turning back to the kit's hue restores the kit's files byte for byte.
     const back = applyColour(
-      { tokensCss: r.tokensCss, indexCss: r.indexCss, html: r.html },
+      { tokensCss: r.tokensCss, themeCss: r.themeCss, html: r.html },
       String(kitHue)
     )
     expect(back.tokensCss).toBe(before.tokensCss)
-    expect(back.indexCss).toBe(before.indexCss)
+    expect(back.themeCss).toBe(before.themeCss)
   })
 
   it('takes a hue in degrees, refuses a grey, and keeps the hex helper', () => {

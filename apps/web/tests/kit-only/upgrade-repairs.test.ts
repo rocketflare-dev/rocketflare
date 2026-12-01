@@ -78,12 +78,12 @@ describe('kitSiteRepairs', () => {
 describe('the look', () => {
   const tokens = (primary: string) =>
     `@theme {\n  --radius-control: 0.5rem;\n}\n[data-theme="acme-light"] {\n  --color-primary: ${primary};\n}\n`
-  const indexCss = (primary: string) =>
+  const indexSheet = (primary: string) =>
     `@import "tailwindcss";\n.btn { margin: 0; }\n${tokens(primary)}`
 
   it('reads only the look part of each look file', () => {
-    expect(lookOf('apps/web/src/ui/index.css', indexCss('red'))).toBe(
-      lookOf('apps/web/src/ui/index.css', indexCss('red').replace('margin: 0', 'margin: 1px'))
+    expect(lookOf('apps/web/src/ui/index.css', indexSheet('red'))).toBe(
+      lookOf('apps/web/src/ui/index.css', indexSheet('red').replace('margin: 0', 'margin: 1px'))
     )
     expect(
       lookOf('apps/web/src/ui/main.tsx', "import '@fontsource-variable/inter'\nimport './x'")
@@ -97,13 +97,13 @@ describe('the look', () => {
   it('diverges only when the copy changed the look, not the styles around it', () => {
     const base = {
       'apps/web/src/shared/theme-tokens.css': tokens('blue'),
-      'apps/web/src/ui/index.css': indexCss('blue'),
+      'apps/web/src/ui/index.css': indexSheet('blue'),
     }
     expect(
       lookDivergence({
         local: {
           ...base,
-          'apps/web/src/ui/index.css': indexCss('blue').replace('margin: 0', 'margin: 2px'),
+          'apps/web/src/ui/index.css': indexSheet('blue').replace('margin: 0', 'margin: 2px'),
         },
         base,
       })
@@ -115,6 +115,10 @@ describe('the look', () => {
       })
     ).toEqual(['apps/web/src/shared/theme-tokens.css'])
     expect(LOOK_FILES).toContain('apps/web/src/ui/main.tsx')
+    expect(LOOK_FILES.slice(0, 2)).toEqual([
+      'apps/web/src/shared/theme-tokens.css',
+      'apps/web/src/ui/theme.css',
+    ])
   })
 })
 

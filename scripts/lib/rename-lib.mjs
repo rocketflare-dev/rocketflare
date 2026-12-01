@@ -409,13 +409,13 @@ export function colourProblem(colour) {
  * primary stays as light as the kit's, so text on it still passes. The same code as brand.css
  * `--brand-hue` (`scripts/lib/brand.mjs` `applyHue`).
  */
-export function applyColour({ tokensCss, indexCss, html }, colour) {
+export function applyColour({ tokensCss, themeCss, html }, colour) {
   const h = hueOf(colour)
   if (h.error) throw new Error(h.error)
-  const r = applyHue({ tokensCss, indexCss, indexHtml: html }, h.hue)
+  const r = applyHue({ tokensCss, themeCss, indexHtml: html }, h.hue)
   return {
     tokensCss: r.tokensCss,
-    indexCss: r.indexCss,
+    themeCss: r.themeCss,
     html: r.indexHtml,
     from: r.from,
     to: r.to,

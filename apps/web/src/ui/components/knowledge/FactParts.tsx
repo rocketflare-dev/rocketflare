@@ -34,7 +34,7 @@ const STATE_LABELS: Record<FactState, string> = {
   rejected: 'Rejected',
 }
 
-/** `.status-badge` tones from index.css: open states are "waiting for a person", history is grey. */
+/** `.status-badge` tones from styles/kit.css: open states are "waiting for a person", history is grey. */
 const STATE_TONE: Record<FactState, string> = {
   accepted: 'accepted',
   unconfirmed: 'awaiting-review',
