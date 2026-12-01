@@ -32,7 +32,7 @@ export const knowledgeEntities = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     tenantId: tenantRef(tenants),
-    /** A registered entity type: `name` (the app's) or `<plugin id>.name`. */
+    /** A registered entity type: `<unit id>.name`, the domain or plugin that registers it. */
     type: text('type').notNull(),
     name: text('name').notNull(),
     aliases: text('aliases').array().notNull().default(sql`'{}'::text[]`),

@@ -70,7 +70,7 @@ overrideKnowledgeEntityTypesForTests(() => state.types)
 const db = setupTestDatabase()
 
 const customer: EntityTypeRegistration = {
-  type: 'customer',
+  type: 'crm.customer',
   label: 'Customer',
   facts: z.object({ monthly_fee_gbp: z.number().describe('Monthly fee in pounds') }),
 }
@@ -137,7 +137,7 @@ function model(facts: Partial<FactCandidate>[]) {
       {
         name: 'submit_facts',
         input: {
-          facts: facts.map(f => ({ entityType: 'customer', confidence: 0.95, ...f })),
+          facts: facts.map(f => ({ entityType: 'crm.customer', confidence: 0.95, ...f })),
         },
       },
     ],
@@ -251,7 +251,7 @@ describe('the extraction prompt is built from documents every reader of the new 
               facts: shown
                 ? [
                     {
-                      entityType: 'customer',
+                      entityType: 'crm.customer',
                       entityName: 'Brightside Bakery',
                       key: 'monthly_fee_gbp',
                       value: Number(shown[1]),
@@ -395,7 +395,7 @@ describe('the names a restricted document reads stay with that document', () => 
     const card = entityCardSchema.parse(
       await json(
         await request(
-          `/api/knowledge/entities/customer/${acme.id}`,
+          `/api/knowledge/entities/crm.customer/${acme.id}`,
           { headers: outsiderCookie },
           { env }
         )

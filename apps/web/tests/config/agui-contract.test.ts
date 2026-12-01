@@ -136,8 +136,8 @@ const CUSTOM_SAMPLES: Record<string, unknown> = {
   },
   [KIT_CUSTOM_EVENTS.entity]: {
     card: {
-      entity: { kind: 'staging', type: 'customer', id: ARTIFACT, name: 'Harbour View Dental' },
-      href: `/knowledge/entities/customer/${ARTIFACT}`,
+      entity: { kind: 'staging', type: 'crm.customer', id: ARTIFACT, name: 'Harbour View Dental' },
+      href: `/knowledge/entities/crm.customer/${ARTIFACT}`,
       facts: [
         {
           factId: EVENT,

@@ -37,7 +37,7 @@ function fact(id: string, over: Record<string, unknown> = {}) {
   return {
     id,
     entityKind: 'staging',
-    entityType: 'customer',
+    entityType: 'crm.customer',
     entityId: ENTITY,
     key: 'monthly_fee_gbp',
     value: 285,
@@ -71,7 +71,7 @@ function fact(id: string, over: Record<string, unknown> = {}) {
 const CARD = {
   entity: {
     kind: 'staging',
-    type: 'customer',
+    type: 'crm.customer',
     typeLabel: 'Customer',
     id: ENTITY,
     name: 'Harbour View Dental',
@@ -116,7 +116,7 @@ const NO_MATCH = paged([])
 
 function mount(routes: RouteTable = {}, session = makeSession({ features: ['knowledge-facts'] })) {
   const fetchMock = stubFetch({
-    [`/api/knowledge/entities/customer/${ENTITY}`]: CARD,
+    [`/api/knowledge/entities/crm.customer/${ENTITY}`]: CARD,
     '/api/knowledge/review': NO_MATCH,
     ...routes,
   })
@@ -124,7 +124,7 @@ function mount(routes: RouteTable = {}, session = makeSession({ features: ['know
     <Routes>
       <Route path="/knowledge/entities/:type/:id" element={<EntityPage />} />
     </Routes>,
-    { route: `/knowledge/entities/customer/${ENTITY}`, session }
+    { route: `/knowledge/entities/crm.customer/${ENTITY}`, session }
   )
   return fetchMock
 }
@@ -223,7 +223,7 @@ describe('Entity page', () => {
   it('a member who is not the reviewer sees a sentence, not the buttons', async () => {
     mount(
       {
-        [`/api/knowledge/entities/customer/${ENTITY}`]: {
+        [`/api/knowledge/entities/crm.customer/${ENTITY}`]: {
           ...CARD,
           facts: CARD.facts.map(f => ({ ...f, reviewerUserId: IDS.otherUser })),
         },
@@ -241,7 +241,7 @@ describe('Entity page', () => {
       kind: 'possibleMatch',
       entity: {
         id: ENTITY,
-        type: 'customer',
+        type: 'crm.customer',
         name: 'Harbour View Dental',
         aliases: [],
         promotedTo: null,
@@ -254,12 +254,12 @@ describe('Entity page', () => {
     }
     const action = {
       entity: match.entity,
-      into: { kind: 'staging', type: 'customer', id: TWIN },
+      into: { kind: 'staging', type: 'crm.customer', id: TWIN },
       movedFacts: 3,
       recomputedKeys: [],
     }
     const fetchMock = mount({
-      [`/api/knowledge/entities/customer/${ENTITY}`]: {
+      [`/api/knowledge/entities/crm.customer/${ENTITY}`]: {
         ...CARD,
         entity: { ...CARD.entity, promotable: true },
       },
@@ -324,21 +324,21 @@ describe('Entity page', () => {
 
   it('says where a merged entity went', async () => {
     mount({
-      [`/api/knowledge/entities/customer/${ENTITY}`]: {
+      [`/api/knowledge/entities/crm.customer/${ENTITY}`]: {
         entity: { ...CARD.entity, mergedInto: TWIN },
         facts: [],
       },
     })
     expect(await screen.findByRole('link', { name: 'another entity' })).toHaveAttribute(
       'href',
-      `/knowledge/entities/customer/${TWIN}`
+      `/knowledge/entities/crm.customer/${TWIN}`
     )
     expect(screen.getByText('No facts you can see')).toBeInTheDocument()
   })
 
   it('a hidden or absent entity is an empty state', async () => {
     mount({
-      [`/api/knowledge/entities/customer/${ENTITY}`]: errorResponse(404, 'Entity not found'),
+      [`/api/knowledge/entities/crm.customer/${ENTITY}`]: errorResponse(404, 'Entity not found'),
     })
     expect(await screen.findByText('Nothing found here')).toBeInTheDocument()
   })

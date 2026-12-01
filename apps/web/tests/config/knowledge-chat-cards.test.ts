@@ -15,7 +15,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import { aguiToolEvents } from '@/api/services/ai/agui'
 
-const ENTITY = { kind: 'staging', type: 'customer', id: 'e-1', name: 'Harbour View Dental' }
+const ENTITY = { kind: 'staging', type: 'crm.customer', id: 'e-1', name: 'Harbour View Dental' }
 const DOC = '55555555-5555-4555-8555-555555555555'
 const hit = (n: number) => ({
   factId: `70000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
@@ -43,7 +43,7 @@ describe('entityCardsFromToolResult', () => {
     )
     expect(card).toEqual({
       entity: ENTITY,
-      href: entityPath('customer', 'e-1'),
+      href: entityPath('crm.customer', 'e-1'),
       facts: [
         {
           factId: hit(1).factId,
