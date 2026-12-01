@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { FetchLike } from '../src/api'
 import { runStatus } from '../src/commands/status'
 import { resolveConfigDir } from '../src/config'
-import { createContext, requireClient } from '../src/context'
+import { type CommandContext, createContext, publicClient, requireClient } from '../src/context'
 import { EXIT_NOT_LOGGED_IN, EXIT_OK, NotLoggedInError } from '../src/errors'
 import { createMemoryOutput } from '../src/utils/output'
 import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
@@ -158,5 +158,35 @@ describe('another app’s names, passed by its entry', () => {
     } catch (error) {
       expect((error as NotLoggedInError).hint).toBe('Run `acme login` first.')
     }
+  })
+})
+
+describe('a context built by hand, without names', () => {
+  // A plugin's own tests may build a CommandContext literal, as they could before `names` existed:
+  // every context has `binName`, so the client still names the command and never throws.
+  it('still gets a client, naming the command and only the --server flag', async () => {
+    const headers: Record<string, string>[] = []
+    const fetch: FetchLike = async (_url, init) => {
+      headers.push((init?.headers ?? {}) as Record<string, string>)
+      throw new TypeError('fetch failed')
+    }
+    const built = await createContext({
+      names: TEST_NAMES,
+      env: { HOME: home, ROCKETFLARE_API_KEY: TEST_KEY, ROCKETFLARE_URL: url },
+      fetch,
+      contracts,
+    })
+    const { names: _names, ...rest } = built
+    const handBuilt = { ...rest, binName: 'acme' } as unknown as CommandContext
+    const error = await requireClient(handBuilt)
+      .get('/api/me')
+      .catch((e: unknown) => e)
+    expect(headers[0]?.['User-Agent']).toMatch(/^acme-cli\//)
+    expect((error as { hint?: string }).hint).toBe(
+      'Is the server running? Check the URL with `--server`.'
+    )
+    await expect(publicClient(handBuilt).get('/api/health')).rejects.toMatchObject({
+      hint: 'Is the server running? Check the URL with `--server`.',
+    })
   })
 })

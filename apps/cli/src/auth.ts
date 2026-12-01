@@ -7,12 +7,14 @@
  * only the login this process started can complete it. The callback answers a tiny self-closing page, the CLI fetches `/api/me` with the new key to learn who signed in, and
  * writes the config. Five-minute timeout. The key is never printed in full — prefix only.
  */
+
 import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { tenantSchema } from '@rocketflare/shared/tenants'
 import { meResponseSchema as sharedMeResponseSchema } from '@rocketflare/shared/user-settings'
 import type { z } from 'zod'
 import { type ApiClient, CliApiError, createApiClient, type FetchLike } from './api'
+import { envNames } from './cli-names'
 import { type CliConfig, type ConfigStore, redactKey } from './config'
 import type { OpenLike } from './context'
 import { CliError } from './errors'
@@ -72,7 +74,8 @@ export async function loginFlow(options: LoginOptions): Promise<LoginResult> {
 
     const data = await callback.result
     const client = createApiClient({
-      names: store.names,
+      bin: store.names.bin,
+      urlEnv: envNames(store.names).url,
       serverUrl,
       apiKey: data.key,
       fetch: options.fetch,

@@ -9,9 +9,9 @@
  */
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { type ApiClient, createApiClient, type FetchLike } from './api'
+import { type CliNames, envNames } from './cli-names'
 import { type ConfigStore, createConfigStore, type Env, type ResolvedConfig } from './config'
 import { NotLoggedInError } from './errors'
-import { type CliNames, envNames } from './cli-names'
 import { createLogger, type Logger } from './utils/logger'
 import { createOutput, type Output } from './utils/output'
 
@@ -91,7 +91,7 @@ export async function createContext(options: ContextOptions): Promise<CommandCon
 export function requireClient(ctx: CommandContext): ApiClient {
   if (!ctx.config.apiKey) throw new NotLoggedInError(ctx.binName)
   return createApiClient({
-    names: ctx.names,
+    ...clientNames(ctx),
     serverUrl: ctx.config.serverUrl,
     apiKey: ctx.config.apiKey,
     fetch: ctx.fetch,
@@ -100,5 +100,15 @@ export function requireClient(ctx: CommandContext): ApiClient {
 
 /** An unauthenticated client (health checks). */
 export function publicClient(ctx: CommandContext): ApiClient {
-  return createApiClient({ names: ctx.names, serverUrl: ctx.config.serverUrl, fetch: ctx.fetch })
+  return createApiClient({ ...clientNames(ctx), serverUrl: ctx.config.serverUrl, fetch: ctx.fetch })
+}
+
+/**
+ * The names a client needs, from the context. `binName` is on every context; `names` is not on one
+ * a plugin's test built by hand before it existed, so it is read as optional here and the hint then
+ * names only `--server`.
+ */
+function clientNames(ctx: CommandContext): { bin: string; urlEnv?: string } {
+  const names = ctx.names as CliNames | undefined
+  return { bin: ctx.binName, ...(names ? { urlEnv: envNames(names).url } : {}) }
 }

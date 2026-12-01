@@ -8,14 +8,15 @@ import { apiErrorSchema } from '@rocketflare/shared/errors'
 import { confirmUploadPath, createUploadResponseSchema } from '@rocketflare/shared/uploads'
 import type { z } from 'zod'
 import { CliError, EXIT_ERROR, EXIT_FORBIDDEN, EXIT_NOT_LOGGED_IN } from './errors'
-import { type CliNames, envNames } from './cli-names'
 import { VERSION } from './package-info'
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 export interface ApiClientOptions {
-  /** The app's names: the User-Agent and the hints name its command and its env variables. */
-  names: Pick<CliNames, 'bin' | 'envPrefix'>
+  /** The app's command (`CliNames.bin`): the User-Agent and the sign-in hint name it. */
+  bin: string
+  /** The variable that sets the server URL (`<PREFIX>_URL`), named in a network error's hint. */
+  urlEnv?: string
   serverUrl: string
   apiKey?: string
   fetch?: FetchLike
@@ -156,7 +157,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const url = buildUrl(serverUrl, path, reqOptions.query)
     const headers: Record<string, string> = {
       Accept: 'application/json',
-      'User-Agent': `${options.names.bin}-cli/${VERSION}`,
+      'User-Agent': `${options.bin}-cli/${VERSION}`,
     }
     if (options.apiKey) headers.Authorization = `Bearer ${options.apiKey}`
     if (reqOptions.body !== undefined) headers['Content-Type'] = 'application/json'
@@ -174,13 +175,13 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         status: 0,
         code: 'network_error',
         message: `Could not reach ${serverUrl} (${describeCause(cause)})`,
-        hint: `Is the server running? Check the URL with \`--server\` or \`${envNames(options.names).url}\`.`,
+        hint: serverHint(options.urlEnv),
         cause,
       })
     }
 
     const raw = await readBody(response)
-    if (!response.ok) throw errorFromResponse(response.status, raw, method, path, options.names.bin)
+    if (!response.ok) throw errorFromResponse(response.status, raw, method, path, options.bin)
     if (!reqOptions.schema) return { status: response.status, raw, data: raw as T }
 
     const parsed = reqOptions.schema.safeParse(raw)
@@ -217,18 +218,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         status: 0,
         code: 'network_error',
         message: `Could not reach ${serverUrl} (${describeCause(cause)})`,
-        hint: `Is the server running? Check the URL with \`--server\` or \`${envNames(options.names).url}\`.`,
+        hint: serverHint(options.urlEnv),
         cause,
       })
     }
     if (!response.ok) {
-      throw errorFromResponse(
-        response.status,
-        await readBody(response),
-        method,
-        path,
-        options.names.bin
-      )
+      throw errorFromResponse(response.status, await readBody(response), method, path, options.bin)
     }
     return response
   }
@@ -333,10 +328,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 }
 
+/** What a network error suggests: the flag, and the variable when the client knows its name. */
+function serverHint(urlEnv: string | undefined): string {
+  return `Is the server running? Check the URL with \`--server\`${urlEnv ? ` or \`${urlEnv}\`` : ''}.`
+}
+
 function authHeaders(options: ApiClientOptions, accept: string): Record<string, string> {
   return {
     Accept: accept,
-    'User-Agent': `${options.names.bin}-cli/${VERSION}`,
+    'User-Agent': `${options.bin}-cli/${VERSION}`,
     ...(options.apiKey ? { Authorization: `Bearer ${options.apiKey}` } : {}),
   }
 }

@@ -10,6 +10,7 @@ import { AUDIT_EVENT_TYPES, type AuditEventType } from '@rocketflare/shared/ai/a
 import { contracts } from '@rocketflare/shared/contracts'
 import { Command, InvalidArgumentError } from 'commander'
 import { APP_COMMANDS } from './app'
+import { type CliNames, envNames } from './cli-names'
 import { runActivityList } from './commands/activity'
 import {
   runAgentRunsList,
@@ -36,7 +37,6 @@ import { runWhoami } from './commands/whoami'
 import { CONFIG_KEYS, DEFAULT_SERVER_URL } from './config'
 import { type CommandContext, createContext } from './context'
 import { CliError, exitCodeFor } from './errors'
-import { type CliNames, envNames } from './cli-names'
 import { VERSION } from './package-info'
 import { cliPlugins } from './plugins'
 import type { AnyCliPlugin } from './plugins/types'
