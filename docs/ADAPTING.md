@@ -112,14 +112,15 @@ tell it. That is what makes deleting safe.
   `research-topic` is its escalation — so deleting `research-topic` means editing its `escalate`);
   delete whichever you are not copying (keep
   `services/agents/{registry,runs,runtime}.ts` and `api/workflows/agent-run.ts` — that is the runtime,
-  not the example). Removing it touches: `CORE_AGENT_KEYS` + `summarizeText*Schema` +
+  not the example). Removing it touches: its key in `CORE_AGENT_KEYS`
+  (`packages/shared/src/ai/example-agents.ts`), `summarizeText*Schema` +
   `SUMMARIZE_TEXT_MAX_CHARS` in `packages/shared/src/ai/agents.ts`, the `summarize-text` entry in
   `CORE_PROMPT_REGISTRY` (`apps/web/src/api/services/prompts.ts`), the `CORE_AGENTS` entry in
   `services/agents/registry.ts`, `apps/web/tests/api/{agent-runs,agent-run-workflow,agent-research}.test.ts` (rewrite
   them around your first agent — the runtime needs at least one), and the agent's TWO UI entries —
   `apps/web/src/ui/pages/agents/forms/<key>.tsx` and `outputs/<key>.tsx`, with their registry lines
-  (see `apps/web/src/ui/CLAUDE.md`). `RunPage` itself is the runtime's, not the example's. `AGENT_KEYS` must not be empty (it is a `z.enum`, and `CORE_AGENT_KEYS` leads it):
-  `agentKeySchema` is a `z.enum`. Rows in `agent_runs` / `agent_run_events` / `prompt_overrides` /
+  (see `apps/web/src/ui/CLAUDE.md`). `RunPage` itself is the runtime's, not the example's. `AGENT_KEYS` may be empty (`agentKeySchema`
+  is a refined string, so with no agent at all it refuses every key). Rows in `agent_runs` / `agent_run_events` / `prompt_overrides` /
   `agent_models` for the old key are inert data — delete them or leave them
 - **Analytics** — it is an opt-in PLUGIN (D31, `docs/CONCEPTS.md` §8); if this copy added it,
   removing it is one command rather than a list of files:
@@ -278,8 +279,8 @@ A model you leave out shows "—" on Settings → Usage rather than a wrong numb
 
 **Adding an agent** (D7, D17 — `apps/web/src/api/services/agents/CLAUDE.md`). No migration:
 
-1. Contract — `packages/shared/src/ai/agents.ts`: append the key to `CORE_AGENT_KEYS`, add
-   `<name>InputSchema` / `<name>OutputSchema` (the input is validated at the route AND again before
+1. Contract — append the key to `CORE_AGENT_KEYS` (`packages/shared/src/ai/example-agents.ts`)
+   and, in `packages/shared/src/ai/agents.ts`, add `<name>InputSchema` / `<name>OutputSchema` (the input is validated at the route AND again before
    `run()`; the output when the run persists it).
 2. Prompt — `CORE_PROMPT_REGISTRY` in `apps/web/src/api/services/prompts.ts`: `{ key, title, description,
    variables, defaultText }` with `{{var}}` placeholders (`appName`/`tenantName` are pre-filled by the

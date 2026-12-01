@@ -1,5 +1,5 @@
 /**
- * Feature flags — the registry, the contracts, and the ONE implementation of "is this
+ * Feature flags — the composed registry, the contracts, and the ONE implementation of "is this
  * feature on for this request".
  *
  * Two layers, in this order, because they answer two different questions:
@@ -23,132 +23,41 @@
  * row's presence is merely the exception — the same "a column, not the presence of rows" rule that
  * `visibility` follows in the schema helpers.
  *
+ * What a flag is, the kit's own flags and the builder that merges every unit's in are generic
+ * (`./kit/features.ts`); this module calls `buildFeatures` with the app's unit tuple.
+ *
  * **A flag is configuration, not a permission.** Nothing here touches CASL, and no gate may ask the
  * ability: `manage all` and `access all` are wildcards that cover every `Feature:` subject, so an
  * ability check hands platform staff a surface the deployment does not ship. See `permissions.ts`.
  */
 import { z } from 'zod'
-import { type CORE_FEATURES, FEATURES, type FeatureName } from './permissions'
-import { sharedUnits } from './units'
+import {
+  buildFeatures,
+  type FeatureRolloutUnit,
+  featureFlagStateSchema,
+  featureRolloutUnitSchema,
+} from './kit/features'
+import type { FeatureName } from './permissions'
+import { CONTRACT_UNITS } from './units'
 
-/** Platform state of a flag. `off` and `rollout` at 0% are the same OUTCOME, not the same intent. */
-export const FEATURE_FLAG_STATES = ['off', 'on', 'rollout'] as const
-export const featureFlagStateSchema = z.enum(FEATURE_FLAG_STATES)
-export type FeatureFlagState = z.infer<typeof featureFlagStateSchema>
-
-/** What a percentage rollout counts. `tenant` keeps a workspace internally consistent. */
-export const FEATURE_ROLLOUT_UNITS = ['tenant', 'user'] as const
-export const featureRolloutUnitSchema = z.enum(FEATURE_ROLLOUT_UNITS)
-export type FeatureRolloutUnit = z.infer<typeof featureRolloutUnitSchema>
-
-/**
- * A key the running deployment actually has.
- *
- * **Not `z.enum(FEATURES)`**, and not for style: `FEATURES` is `[...CORE_FEATURES, ...plugins]`,
- * `CORE_FEATURES` may be empty in a copy that deletes its flags, and a `z.enum` needs a
- * non-empty TUPLE — an array of strings is a type error there. A refined `z.string()` is the
- * same runtime check and the same output type, and it keeps validating against whatever is
- * installed rather than against what was compiled in.
- */
-export const featureNameSchema = z
-  .string()
-  .refine((value): value is FeatureName => (FEATURES as readonly string[]).includes(value), {
-    message: 'Unknown feature',
-  })
-
-export interface FeatureDefinition {
-  /** Shown in `/admin`; the key is what code uses. */
-  label: string
-  description: string
-  /** Applied when no row exists yet — a flag needs no row to be evaluated. */
-  defaultState: FeatureFlagState
-  defaultRolloutUnit: FeatureRolloutUnit
-  /**
-   * The surface ships DARK unless this deployment lists the key in `FEATURES_ENABLED`. Set it for
-   * anything half-built: the failure mode of forgetting the var is then an absent surface, not an
-   * unreleased one in production. Leave it false for an ordinary rollout flag, which then needs no
-   * toml edit at all.
-   */
-  environmentGated: boolean
-}
+export {
+  CORE_FEATURE_FLAGS,
+  FEATURE_FLAG_STATES,
+  FEATURE_ROLLOUT_UNITS,
+  type FeatureDefinition,
+  type FeatureFlagState,
+  type FeatureRolloutUnit,
+  featureFlagStateSchema,
+  featureRolloutUnitSchema,
+} from './kit/features'
 
 /**
- * Every built-in flag. Keys come from `CORE_FEATURES` in `permissions.ts`, so a typo anywhere
- * that gates on one is a type error rather than a route that 404s for ever.
- *
- * The demonstration flag lives in the `example-feature` PLUGIN, which is where both
- * halves of a flag arrive together: the key, its metadata, the nav item it gates, the mount it
- * gates and the page behind it. An app that wants a flag of its own adds it here and to
- * `CORE_FEATURES` — or, better, ships the whole feature as a plugin.
+ * Core flags plus every unit's (`FEATURE_FLAGS`), their keys, `isFeatureName`, and
+ * `featureNameSchema` — a key the running deployment actually has, as a refined `z.string()`
+ * rather than a `z.enum`, because the list may legitimately be empty in a copy.
  */
-export const CORE_FEATURE_FLAGS = {
-  /**
-   * Knowledge facts (D43): extracting typed facts from documents into the registered entity
-   * types. Opt-in — it spends a model call per document section — so OFF until an admin rolls it
-   * out or overrides it for a tenant. Nothing happens with it on until an entity type is
-   * registered.
-   */
-  'knowledge-facts': {
-    label: 'Knowledge facts',
-    description:
-      'Extract typed facts about the registered entity types (customers, suppliers, …) from ' +
-      'every new or changed document, with conflicts and doubtful facts flagged for review. ' +
-      'Costs one model call per document section, metered as knowledge.extraction.',
-    defaultState: 'off',
-    defaultRolloutUnit: 'tenant',
-    environmentGated: false,
-  },
-  /**
-   * Contextual chunk prefixes (#148, Anthropic's Contextual Retrieval): after a document's text is
-   * indexed, a model writes a line situating each passage in its document, and the passage is
-   * embedded and keyword-indexed with it. Opt-in — one model call per passage — so OFF until an
-   * admin rolls it out or overrides it for a tenant.
-   */
-  'knowledge-context': {
-    label: 'Contextual search',
-    description:
-      'After a document is indexed, a model writes a short line placing each passage in its ' +
-      'document (whose contract, which section), so search finds passages that never name what ' +
-      'they are about. Costs one model call per passage, metered as knowledge.context.',
-    defaultState: 'off',
-    defaultRolloutUnit: 'tenant',
-    environmentGated: false,
-  },
-  /**
-   * The MCP server and its settings page. Environment-gated: a deployment ships it only when
-   * `FEATURES_ENABLED` names `mcp`; where it ships it is ON for every tenant unless a global admin
-   * narrows the rollout, and each organisation's admins still turn it on for themselves.
-   */
-  mcp: {
-    label: 'MCP server',
-    description:
-      'Lets members connect AI clients (Claude, ChatGPT) to the workspace at /mcp, with the ' +
-      "tools the organisation's admins expose, acting with each member's own permissions.",
-    defaultState: 'on',
-    defaultRolloutUnit: 'tenant',
-    environmentGated: true,
-  },
-} satisfies Record<(typeof CORE_FEATURES)[number], FeatureDefinition>
-
-/**
- * Core flags plus every installed plugin's. `SharedPlugin.features` is typed against the
- * `FeatureDefinition` above — `plugins/**` may not import this module at RUNTIME, but a
- * whole-declaration `import type` is erased and so is fine — which means there is ONE definition of
- * a flag's shape, and a plugin that gets it wrong fails in its own file rather than here.
- */
-export const FEATURE_FLAGS = {
-  ...CORE_FEATURE_FLAGS,
-  ...(Object.assign({}, ...sharedUnits.map(p => p.features ?? {})) as Record<
-    string,
-    FeatureDefinition
-  >),
-} as Record<FeatureName, FeatureDefinition>
-
-export const FEATURE_KEYS = Object.keys(FEATURE_FLAGS) as FeatureName[]
-
-export function isFeatureName(value: string): value is FeatureName {
-  return Object.hasOwn(FEATURE_FLAGS, value)
-}
+export const { FEATURE_FLAGS, FEATURE_KEYS, isFeatureName, featureNameSchema } =
+  buildFeatures(CONTRACT_UNITS)
 
 // ---- The bucket ---------------------------------------------------------------------------------
 

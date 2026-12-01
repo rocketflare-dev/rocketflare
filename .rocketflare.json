@@ -45,7 +45,7 @@
       ],
       "registries": [
         "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
-        "packages/shared/src/ai/agents.ts#CORE_AGENT_KEYS",
+        "packages/shared/src/ai/example-agents.ts#CORE_AGENT_KEYS",
         "apps/web/src/api/services/prompts.ts#CORE_PROMPT_REGISTRY",
         "apps/web/src/ui/pages/agents/forms/index.ts#CORE_AGENT_FORMS",
         "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS",
@@ -70,7 +70,7 @@
       ],
       "registries": [
         "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
-        "packages/shared/src/ai/agents.ts#CORE_AGENT_KEYS",
+        "packages/shared/src/ai/example-agents.ts#CORE_AGENT_KEYS",
         "apps/web/src/api/services/prompts.ts#CORE_PROMPT_REGISTRY",
         "apps/web/src/ui/pages/agents/forms/index.ts#CORE_AGENT_FORMS",
         "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS",
@@ -92,7 +92,7 @@
       ],
       "registries": [
         "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
-        "packages/shared/src/ai/agents.ts#CORE_AGENT_KEYS",
+        "packages/shared/src/ai/example-agents.ts#CORE_AGENT_KEYS",
         "apps/web/src/api/services/prompts.ts#CORE_PROMPT_REGISTRY",
         "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS"
       ],
@@ -375,6 +375,7 @@
     "apps/cli/*",
     "packages/shared/src/**",
     "packages/shared/*",
+    "packages/shared/type-tests/**",
     "scripts/*",
     "scripts/lib/*",
     "docs/*",
