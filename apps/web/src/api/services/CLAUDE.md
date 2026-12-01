@@ -7,6 +7,16 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 
 - Signature `(db, cfg, logger, …args)` — dependencies are passed, never imported as process
   globals. No service reads `c.env`, `process.env` or a module-level `config`
+- **Type `db` and `cfg` by the package the service is in, not the app.** A kit-core service takes
+  `db: KitDatabase` (`@/db/client`) and `cfg: CoreConfig` (`@/kit-config/core`), or a `Pick` of
+  it; an `ai/`, `agents/` or `mcp/` service takes its own view and slice once its package is
+  retyped (until then `Database` / `AppConfig`). The app's handle, a transaction on it and a higher
+  view all fit with no cast, and `db.transaction(tx => …)` on a view gives the view. Where the
+  service hands its handle or config OUTWARD, to code typed against the app's whole schema (a unit
+  hook, a visibility resource's `setGroups`, a plugin's `ssoPolicy` or `loginMethods`, a public
+  site's declaration), widen at that call with `asAppDatabase(tx)` / `asAppConfig(cfg)`, never a
+  cast. A context the kit hands to app code (`HomeContext`, `PublicCaller`, a route's or job's
+  context) keeps `Database` / `AppConfig`, and so does the app's own service code
 - A binding (KV, Queue, R2, AI) is a parameter typed from the bindings (`RegisteredBindings`,
   `@rocketflare/shared/kit/registry`: the app's `Cloudflare.Env`), and a new READ of one off `env`
   outside the shell is refused in the kit repository (its `binding-read` ratchet). A service that

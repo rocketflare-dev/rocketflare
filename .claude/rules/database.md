@@ -175,9 +175,17 @@ predicate**, not SQL injection — the app role can `set_config` itself.
   client imports no table. `env` is `{ ...config, poolerUrl }` (`DatabaseEnv`; the Cloudflare opener,
   `cloudflareDatabaseEnv`, fills `poolerUrl` from `HYPERDRIVE` — the seam names no binding). `Database` is
   `PgDatabase<PgQueryResultHKT, …>` over the app's whole schema (registered by `src/env.ts`), the
-  base both drivers share. Kit code that reads only its package's tables may take
-  `KitDatabase<S>` (`CoreSchema`, `AiDatabase`, `AgentsDatabase`, `McpDatabase` in
-  `db/schema/pkg/*-database.ts`); a `Database` or a `tx` passes to it with no cast
+  base both drivers share. A kit package's function takes its package's VIEW, `KitDatabase<S>`
+  (`KitDatabase` for kit-core, `AiDatabase`, `AgentsDatabase`, `McpDatabase` in
+  `db/schema/pkg/*-database.ts`), and its config slice (`CoreConfig`, `AiConfig`…); the app's
+  `Database`, a higher view and a `tx` pass to it with no cast, and a transaction opened on a view
+  is that view. Handing a view OUTWARD, to code typed against the app's whole schema (a unit hook, a
+  visibility resource, a plugin's callback), is `asAppDatabase(tx)` (`asAppConfig(cfg)` for the
+  config), never a cast. Carriers keep `Database` (`c.get('db')`, job and task contexts,
+  `PluginContext.db`); app code, and a context the kit hands to it, keeps `Database`. On a view a
+  `with:` names only a relation its own package (or a lower one) declares in a table file: a
+  relation part spread by the shell's `relations.ts` is absent there, and drizzle types the field
+  `never` without an error (`tests/config/kit-with.test.ts`)
 - Driver: `DATABASE_DRIVER` (`neon | postgres`, missing = `postgres`; `loadConfig` refuses `neon`
   without `DATABASE_URL`). URL: `neon` → `PREVIEW_DATABASE_URL ?? DATABASE_URL` (the pooled Neon URI);
   `postgres` → `PREVIEW_DATABASE_URL ?? poolerUrl ?? DATABASE_URL` (`poolerUrl` = Hyperdrive's

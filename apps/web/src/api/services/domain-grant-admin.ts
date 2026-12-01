@@ -23,7 +23,7 @@ import type {
   UpdateDomainSettingsRequest,
 } from '@rocketflare/shared/domain-grants'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
-import type { Database } from '../../db/client'
+import { asAppDatabase, type Database, type KitDatabase } from '../../db/client'
 import type { Platform } from '../../platform/types'
 import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'
@@ -65,7 +65,7 @@ export type GovernanceAuditWriter = (tx: Database, event: GovernanceAuditEvent) 
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface DomainGrantAdminScope {
-  db: Database
+  db: KitDatabase
   tenantId: string
   /**
    * The app's units (`unitsOf(c)`): what a grant, a mode or a switch may name — the governed ones
@@ -93,7 +93,7 @@ export interface DomainSettingsWriteDeps extends DomainGrantWriteDeps {
 
 /** What everyone in `groupId` may do inside one unit just moved: their tabs refetch the session. */
 async function nudgeGrantChanged(
-  db: Database,
+  db: KitDatabase,
   realtime: Realtime,
   tenantId: string,
   groupId: string
@@ -133,7 +133,7 @@ export async function updateDomainSettingsAs(
   const switched = await db.transaction(async tx => {
     const wasOff = await isUnitOff(tx, tenantId, domain)
     await setDomainSettings(tx, tenantId, domain, change, auth.user.id)
-    await audit(tx, {
+    await audit(asAppDatabase(tx), {
       tenantId,
       type: 'domain_settings.changed',
       actorUserId: auth.user.id,
@@ -189,7 +189,7 @@ export async function setDomainGrantAs(
       role,
       grantedByUserId: auth.user.id,
     })
-    await audit(tx, {
+    await audit(asAppDatabase(tx), {
       tenantId,
       type: 'domain_grant.set',
       actorUserId: auth.user.id,
@@ -226,7 +226,7 @@ export async function removeDomainGrantAs(
   const { domain, groupId } = input
   await db.transaction(async tx => {
     await removeDomainGrant(tx, tenantId, domain, groupId)
-    await audit(tx, {
+    await audit(asAppDatabase(tx), {
       tenantId,
       type: 'domain_grant.removed',
       actorUserId: auth.user.id,

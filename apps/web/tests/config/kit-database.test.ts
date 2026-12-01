@@ -8,11 +8,21 @@
  *   package's view are all assignable to a lower one's with no cast. A `with:` over a relation only
  *   the shell composes is typed `never` on a package's view.
  *
+ * - kit-core's functions take its view (`KitDatabase`): the app's `Database`, a higher view and a
+ *   transaction all pass in with no cast, and a transaction opened on the view passes on to the next
+ *   kit-core function as it is. A view handed OUTWARD, to code typed against the app's whole schema,
+ *   is widened by `asAppDatabase` (an identity function) and by nothing else; passing a view to a
+ *   function still typed `Database` does not compile, so a later slice cannot quietly re-widen core.
+ *
  * The type half is checked by `pnpm typecheck` (`expectTypeOf`, `@ts-expect-error`); the functions
  * holding it are never called.
  */
 import { describe, expect, expectTypeOf, it } from 'vitest'
+import { recordActivity } from '@/api/services/activity'
+import { isUnitOff } from '@/api/services/domain-switch'
+import { getSingleTenant } from '@/api/utils/db/tenant-helpers'
 import {
+  asAppDatabase,
   type CoreSchema,
   createDatabase,
   type Database,
@@ -25,6 +35,7 @@ import { documents } from '@/db/schema/pkg/ai'
 import type { AiDatabase } from '@/db/schema/pkg/ai-database'
 import { users } from '@/db/schema/pkg/core'
 import type { McpDatabase } from '@/db/schema/pkg/mcp-database'
+import { withTenantScope } from '@/db/tenant-scope'
 
 describe('the database seam', () => {
   it('queries exactly the schema it was handed', async () => {
@@ -34,6 +45,11 @@ describe('the database seam', () => {
     expect(Object.keys(query)).toEqual(['users'])
     expect(query.documents).toBeUndefined()
     await handle.close()
+  })
+
+  it('widens with an identity function', () => {
+    const view = { stands: 'for a handle' } as unknown as KitDatabase
+    expect(asAppDatabase(view)).toBe(view)
   })
 
   it('registers the app schema, and keeps documents reachable from kit-ai', () => {
@@ -90,12 +106,66 @@ async function shellRelationsAreNotAPackagesView(db: KitDatabase<CoreSchema>, ap
   expectTypeOf<NonNullable<typeof row>['memberships']>().toBeNever()
 }
 
+// ---- kit-core's functions take its view --------------------------------------------------------
+
+/** Typed like a function a later slice has not retyped yet: the app's whole database. */
+declare function stillWide(db: Database): Promise<void>
+
+/** A kit-core function takes the app's database, a higher view and a transaction of either. */
+async function kitCoreTakesEveryHandle(app: Database, ai: AiDatabase) {
+  await Promise.all([getSingleTenant(app), getSingleTenant(ai)])
+  await app.transaction(tx => getSingleTenant(tx))
+  await ai.transaction(tx => isUnitOff(tx, 't', 'u'))
+}
+
+/** A transaction opened on kit-core's view is the view: it passes on to kit-core with no cast. */
+async function coreTxIntoCore(db: KitDatabase) {
+  await db.transaction(async tx => {
+    expectTypeOf(tx).toEqualTypeOf<KitDatabase>()
+    await recordActivity(tx, {
+      tenantId: 't',
+      userId: 'u',
+      type: 'tenant.created',
+      subjectType: 'Tenant',
+      subjectId: 't',
+    })
+    await getSingleTenant(tx)
+  })
+}
+
+/** A view into a function still typed `Database` does not compile; `asAppDatabase` widens it. */
+async function viewIntoWideFails(db: KitDatabase) {
+  // @ts-expect-error kit-core's view is not the app's database
+  await stillWide(db)
+  await db.transaction(async tx => {
+    // @ts-expect-error nor is a transaction opened on it
+    await stillWide(tx)
+    await stillWide(asAppDatabase(tx))
+  })
+  expectTypeOf(asAppDatabase(db)).toEqualTypeOf<Database>()
+}
+
+/** `withTenantScope` hands back the handle's own type: the app's stays the app's. */
+async function tenantScopeKeepsTheCallersType(app: Database, view: KitDatabase) {
+  await withTenantScope(app, 't', 'enforce', async sdb => {
+    expectTypeOf(sdb).toEqualTypeOf<Database>()
+    await stillWide(sdb)
+  })
+  await withTenantScope(view, 't', 'enforce', async sdb => {
+    expectTypeOf(sdb).toEqualTypeOf<KitDatabase>()
+  })
+}
+
 it('holds the type checks above (checked by `pnpm typecheck`)', () => {
   const checks = [
     appDatabaseIntoPackages,
     higherIntoLower,
     lowerIntoHigherFails,
     shellRelationsAreNotAPackagesView,
+    kitCoreTakesEveryHandle,
+    coreTxIntoCore,
+    viewIntoWideFails,
+    tenantScopeKeepsTheCallersType,
   ]
-  expect(checks).toHaveLength(4)
+  expect(checks).toHaveLength(8)
 })

@@ -13,9 +13,9 @@
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { users } from '../../db/schema/users'
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import { findUserByEmail, membershipCount, nameFromEmail, onNoTenant } from '../services/auth'
 import type { CoreUnit } from '../units'
 import { ForbiddenError, NotFoundError } from '../utils/core/errors'
@@ -26,8 +26,8 @@ import { type SsoCheck, ssoAllows } from './sso-policy'
 
 export async function devSignIn(
   deps: {
-    db: Database
-    config: AppConfig
+    db: KitDatabase
+    config: CoreConfig
     logger: Pick<Logger, 'info' | 'warn' | 'error'>
     sso: SsoCheck
     /** Every unit (`kit.units`): a first sign-in that creates an organisation runs their hooks. */

@@ -17,9 +17,11 @@
  * The one asymmetry worth naming: an EMPTY grant list under `visibility: 'groups'` matches nobody,
  * so a resource whose last group was deleted becomes owner-and-admins-only rather than public.
  */
+
 import type { GroupRef, ResourceVisibility } from '@rocketflare/shared/groups'
 import type { SQL } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { Database, KitDatabase } from '../../db/client'
+import { asAppDatabase } from '../../db/client'
 import type { CoreUnit } from '../units'
 import { ForbiddenError } from '../utils/core/errors'
 import { type AccessScope, accessScopeOf } from './access-sql'
@@ -32,7 +34,7 @@ export { accessScopeOf }
 
 /** The scope an agent run or a background job gets for a person (or for nobody). */
 export async function accessScopeForUser(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   userId: string | null,
   options: { bypass?: boolean } = {}
@@ -137,7 +139,7 @@ export type GroupUsage = Record<string, number>
 
 /** What a group still grants, across every registered visibility resource. */
 export async function countGroupGrants(
-  db: Database,
+  db: KitDatabase,
   units: readonly VisibilityUnit[],
   tenantId: string,
   groupIds: string[]
@@ -146,7 +148,9 @@ export async function countGroupGrants(
   const resources = visibilityResources(units)
   for (const resource of resources) usage[resource.usageKey] = 0
   if (groupIds.length === 0) return usage
-  const counts = await Promise.all(resources.map(r => r.countGrants(db, tenantId, groupIds)))
+  const counts = await Promise.all(
+    resources.map(r => r.countGrants(asAppDatabase(db), tenantId, groupIds))
+  )
   resources.forEach((r, i) => {
     usage[r.usageKey] = counts[i] ?? 0
   })
@@ -162,7 +166,7 @@ export async function countGroupGrants(
  * silently re-restrict the resource the next time somebody flipped it back.
  */
 export async function setResourceGroups(
-  db: Database,
+  db: KitDatabase,
   units: readonly VisibilityUnit[],
   scope: Pick<AccessScope, 'tenantId'>,
   kind: string,
@@ -174,7 +178,7 @@ export async function setResourceGroups(
 
 /** {@link setResourceGroups} on a resource the caller already holds (kit-ai's documents). */
 export async function setGroupsOn(
-  db: Database,
+  db: KitDatabase,
   resource: VisibilityResource,
   scope: Pick<AccessScope, 'tenantId'>,
   resourceId: string,
@@ -185,7 +189,7 @@ export async function setGroupsOn(
       ? await assertGroupsInTenant(db, scope.tenantId, input.groupIds)
       : []
   await db.transaction(async tx => {
-    await resource.setGroups(tx as unknown as Database, scope.tenantId, resourceId, input, groupIds)
+    await resource.setGroups(asAppDatabase(tx), scope.tenantId, resourceId, input, groupIds)
   })
   return groupIds
 }
@@ -197,7 +201,7 @@ export async function setGroupsOn(
  * which is tenant-wide.
  */
 export async function resolveRequestedVisibility(
-  db: Database,
+  db: KitDatabase,
   scope: AccessScope,
   input: { visibility?: ResourceVisibility; groupIds?: readonly string[] } | undefined
 ): Promise<SetResourceGroupsInput> {
@@ -223,7 +227,7 @@ export async function resolveRequestedVisibility(
  * the badge strip on a documents page costs one extra round trip rather than one per row.
  */
 export async function grantsForResources(
-  db: Database,
+  db: KitDatabase,
   units: readonly VisibilityUnit[],
   tenantId: string,
   kind: string,
@@ -234,14 +238,14 @@ export async function grantsForResources(
 
 /** {@link grantsForResources} on a resource the caller already holds (kit-ai's documents). */
 export async function grantsOn(
-  db: Database,
+  db: KitDatabase,
   resource: VisibilityResource,
   tenantId: string,
   resourceIds: string[]
 ): Promise<Map<string, GroupRef[]>> {
   const out = new Map<string, GroupRef[]>()
   if (resourceIds.length === 0) return out
-  const rows = await resource.grantRows(db, tenantId, resourceIds)
+  const rows = await resource.grantRows(asAppDatabase(db), tenantId, resourceIds)
   for (const row of rows) {
     const list = out.get(row.resourceId) ?? []
     list.push({ id: row.id, name: row.name, typeName: row.typeName })

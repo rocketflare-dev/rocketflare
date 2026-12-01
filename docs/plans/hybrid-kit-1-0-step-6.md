@@ -1272,6 +1272,124 @@ builder and env-schema config tests):
   pass (connectors has no config tests, inbox no ui tests; sites skips 8 of its own config tests); the
   driver suite passes (20). Not run there: the whole web suite with them installed.
 
+### S9a. Core retyped (`kit/s6-9a-core-retyped`)
+
+**The measure first** (`scripts/lib/kit-wide-params.mjs`, kit-only, reported by `pnpm
+kit:boundaries` with ceilings per package that may only fall; `tests/kit-only/kit-wide-params.test.ts`).
+It counts functions WITH A BODY whose parameter annotations name `Database` or `AppConfig` (bound by
+import), once per function; a type-level signature (an interface method, a function type, an
+overload) is not counted: it is a contract other code implements, and a hook handed the app's
+database stays `Database` by design. Measured on the base, before any retyping: **`Database` 535**
+(kit-core 190, kit-ai 144, kit-agents 129, kit-mcp 36, kit-tools 10, kit-testkit 22, kit-evals 4;
+kit-sdk 0, its two `db: Database` are carrier fields) and **`AppConfig` 194** (kit-core 84, kit-ai
+48, kit-agents 26, kit-mcp 25, kit-platform-cloudflare 6, kit-tools 1, kit-testkit 1, kit-evals 3).
+§6 said 560 (kit-core 203) because its walk counted signatures too. After: **`Database` 345,
+`AppConfig` 110; kit-core 0 and 0**, every other package unchanged. Per commit the kit-core
+ceilings went 190/84 → 129/51 → 89/41 → 29/6 → 0/0.
+
+Built as §6 says, with these differences:
+
+- **The whole of kit-core's 54 files with a wide parameter, no file left.** Parameters take
+  `KitDatabase` and `CoreConfig` (`Pick<CoreConfig, …>` where the type already picked:
+  `CookieScopeConfig`, `IdpTenancyConfig`). Kit-core's own INPUT objects narrowed too, though the
+  measure does not count them: `MagicLinkDeps`, `OAuthCallbackDeps`, `ActivityReadScope`,
+  `AdminConsoleScope` (and its config scope), `ApiKeyAdminScope`, `GroupAdminScope`,
+  `InvitationAdminScope`, `InvitationWriteDeps`, `MemberListScope`, `InboxScope`,
+  `TenantAdminScope`, `DomainGrantAdminScope`, `ProfileScope`, `PreferencesScope`, the OAuth
+  `ProviderDefinition` and `ProfileContext`. Kept wide because the kit hands them OUT:
+  `HomeContext` (kit-ai's and kit-agents' home sections read it; narrowing it broke them, which
+  is how it was found), `PublicCaller` (an app domain's public function reads `caller.db`), the
+  route contexts, `TaskContext`, `JobContext`, and every hook and plugin type.
+- **A config widening too: `asAppConfig`** (`kit-config/registry.ts`), beside `asAppDatabase`
+  (`db/client.ts`). §6 named only the database one; the config is handed outward the same way (a
+  unit's `deploymentFeatures`, a plugin's `loginMethods` and `ssoPolicy` context, a public
+  site's `hosts`, `csp`, `cache.generation` and `generationMaxAgeSeconds`), and keeping those
+  functions on `AppConfig` would have spread `AppConfig` back up through tenant creation and the
+  sign-in paths. `registry.ts` is no longer types-only.
+- **`withTenantScope` is generic** (`<D extends KitDatabase, T>(db: D, …, fn: (db: D) => …)`):
+  retyped plainly, its callback would have handed every caller a `KitDatabase`, and the MCP router
+  and `mcp/authorization.ts` pass the scoped handle to kit-mcp functions still typed `Database`.
+  The transaction inside needs one assertion, `tx as D` (a transaction is a handle over the same
+  schema), which is not a widening to the app's type and is commented there.
+- **The casts.** kit-core had 19 `tx as unknown as Database` (§6 listed 19 there plus 5 in
+  ai/agents/mcp and the egress proxy, untouched). 18 went: `tenant-helpers.ts` 156 (the `txDb`
+  alias) and 179; `invitations.ts` 274, 410, 622, 637 and 666 (an alias); `admin.ts` 589, 629, 634;
+  `members.ts` 151, 159, 271, 277; `idp-tenancy.ts` 470, 543, 544, 608. One became
+  `asAppDatabase(tx)`: `access.ts` 188, a visibility resource's `setGroups`. `admin.ts`,
+  `members.ts` and `idp-tenancy.ts` call `runMembershipEndedHooks`, which now takes the view and
+  widens inside (`unit-hooks.ts`), so their hook sites need no widening of their own.
+- **The hand-outward sites, found by the compiler** (each an `asAppDatabase` or `asAppConfig`
+  call): `utils/db/tenant-helpers.ts` (`onTenantCreated`, `onTenantDeleted`,
+  `onTenantStatusChanged`), `services/unit-hooks.ts` (`onTenantSuspended`, `onMembershipEnded`),
+  `services/domain-settings.ts` (`onUnitToggled`), `services/access.ts` (`countGrants`,
+  `grantRows`, `setGroups`), `services/domain-grant-admin.ts` (the governance audit writer, three
+  calls: kit-agents' `recordAudit`, the one call UP into a higher package), `auth/sso-policy.ts`
+  (`ssoPolicy`, its handle and config), `auth/plugin-login-methods.ts` (`loginMethods`),
+  `permissions/features.ts` (`deploymentFeatures`), `middleware/public-sites.ts` (four
+  declaration calls). A kit-only test (`tests/kit-only/kit-widening.test.ts`) fails any other
+  assertion to `Database` or `AppConfig` in kit-core.
+- **The `with:` rule as measured, not as §6 wrote it.** §6 allowed a relation "in that package's
+  relation parts". A part (`pkg/*-relations.ts`) is spread into the SHELL's `relations()` call,
+  so on a package's view it does not exist: `kit-database.test.ts` already showed core's own
+  `memberships` typed `never` there. The rule is therefore: a `with:` may name, at every depth,
+  only a relation declared by a `relations()` call in a table file of its own package or a lower
+  one. `scripts/lib/kit-with.mjs` (shipped, like `source-roots.mjs`) reads it without a type
+  checker; `tests/config/kit-with.test.ts` proves it on fixtures (a shell-only relation fails, own
+  and lower pass, higher fails, nested `with:` followed through the target, an unreadable
+  `with:` fails); `tests/kit-only/kit-with-checkout.test.ts` runs it over this checkout's package
+  files, which needs the package order (kit-only). No package file uses `with:` today.
+- **Two `const txDb = tx` aliases** (they held a cast) were removed with the casts; the only code
+  change that is not an identity call.
+
+**Bundles.** `wrangler deploy --dry-run --outdir` with both configs, `vite build` and the CLI's
+esbuild, on `kit/1.0-phase-a` (9718eb4a) and on this branch after merging it: the UI (every file)
+and `dist/cli.js` are byte-identical; `worker.js` is 743 bytes larger in both configs, and with
+whitespace stripped, the two definitions, their calls, the `init_client()` / registry-init calls
+they add and esbuild's renumbered `init_registryN` names normalised away, and the two `txDb`
+aliases folded, the base and the branch are identical (`README.md` and source maps differ by path
+and line numbers only). Also measured on the branch before the merge: the same 743 bytes.
+
+**Type proofs** (`tests/config/kit-database.test.ts`): a kit-core function (`getSingleTenant`,
+`isUnitOff`) takes the app's `Database`, an `AiDatabase` and a transaction of either; a transaction
+opened on `KitDatabase` is `KitDatabase` and goes into `recordActivity` and `getSingleTenant` with
+no cast; a view or its transaction into a function typed `Database` is a `@ts-expect-error`, and
+`asAppDatabase` makes it compile; `withTenantScope` hands back `Database` for the app's handle and
+`KitDatabase` for the view; `asAppDatabase` returns its argument.
+
+**Mutations**, each reverted (tsc; the kit-only widening, `with:` and measure tests;
+`kit:boundaries`):
+
+| Mutation | tsc | Caught by |
+|---|---|---|
+| `getSingleTenant` back to `Database` | 5 errors (2 in the type proofs) | tsc |
+| `recordActivity` back to `Database` | 37 errors (1 in the type proofs) | tsc |
+| `withTenantScope` not generic | 6 errors (2 in the type proofs) | tsc |
+| `setGroups(tx as unknown as Database, …)` back in `access.ts` | clean | kit-only widening scan |
+| `with: { memberships: true }` on `db.query.users` in `admin.ts` | clean (typed `never`) | kit-only `with:` checkout test |
+| a new `function wideAgain(db: Database)` in `access.ts` | clean | measure test, `kit:boundaries` (above its ceiling) |
+
+**Plugins**, unmodified, from their tags into a scratch clone of the branch after merging
+`kit/1.0-phase-a` (bf9fb5e5), installed as `kit.yml`'s plugins job does (`plugin add … --subdir
+plugins/<id> --apply --allow-dirty`, then `db:generate --name plugin-<id>-<version>`): the plan
+lines `Plugin analytics@3.17.0`, `Plugin web-knowledge@3.17.0`, `Plugin inbox@3.16.0`, `Plugin
+connectors@3.16.0`, `Plugin guide@3.16.0` (public), `Plugin sites@0.13.1`, `Plugin sso@0.11.0`
+(commercial, the local checkout at its tags). Every migration applied to the scratch check (54).
+`plugin check`: 8 plugins check out (the same web-knowledge note as S7). **Typecheck passes**, which
+is the proof that matters: no plugin's callback receives a narrowed type. Every plugin's own
+config (710 passed, 8 skipped: sites' own), ui (355) and api (875) tests pass; the driver suite
+passes under `postgres` there (20; both drivers ran in this branch's own gate). The scratch's test
+database was dropped. Not run there: the whole web suite with them installed.
+
+- The plugin surface is unchanged (`plugin-api-doc.mjs`: up to date, 850 members); neither
+  widening is on it.
+- `kit:boundaries` ok (13 crossings after merging `kit/1.0-phase-a`, whose U2 took it from 17;
+  this slice moves none), `kit:thin-pages` 0 of 78, `release-check --unreleased` ok.
+- **Left for S9b–S9d:** every kit-ai, kit-agents, kit-mcp, kit-tools, kit-testkit, kit-evals and
+  kit-platform-cloudflare function in the measure; `HomeContext` stays wide until kit-ai and
+  kit-agents take their views; the 5 casts in `agents/replay.ts` and `mcp/authorization.ts` and
+  the egress proxy. Not verified: a `wrangler dev` run of the branch (a type-only change; the
+  bundle comparison stands in for it).
+
 ### S5. UI contracts: done as step 7 U7 (`kit/s7-u7-ui-contracts`)
 
 Folded into step 7 as §8 said; the as-built note is `hybrid-kit-1-0-step-7.md` §11, U7. The

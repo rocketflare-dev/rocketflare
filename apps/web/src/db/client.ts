@@ -80,6 +80,18 @@ export type RegisteredSchema = DatabaseRegistry extends { schema: infer S extend
 /** The app's database: drizzle's, over every table the app has (the kit's, its domains', plugins'). */
 export type Database = SchemaDatabase<RegisteredSchema>
 
+/**
+ * The one widening in kit code: a package's view handed OUTWARD to code typed against the app's
+ * whole schema — a unit hook (`onMembershipEnded`), a visibility resource's `setGroups`, an event
+ * handler — which an app or a plugin writes against its own tables. Sound because a view is only
+ * ever a narrower TYPE of the app's own handle (or a transaction on it): the kit never opens a
+ * database over a smaller schema at run time. An identity function, so a package names the one
+ * place it widens instead of casting at each site.
+ */
+export function asAppDatabase<S extends DatabaseSchema>(db: KitDatabase<S>): Database {
+  return db as unknown as Database
+}
+
 export type DatabaseDriver = 'neon' | 'postgres'
 export const DATABASE_DRIVERS = ['neon', 'postgres'] as const
 

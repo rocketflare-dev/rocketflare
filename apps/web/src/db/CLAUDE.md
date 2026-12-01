@@ -15,6 +15,15 @@ the plugins'. A package's fields on `users`, `tenants` and `ai_usage` are a rela
 `relations()` call: that one strips `with:` from the result type without failing at run time
 (`tests/api/schema-relations.test.ts`).
 
+**Package views.** `Database` is the app's whole schema; a kit package's code types its handle as
+its package's view (`KitDatabase` for kit-core, `AiDatabase`, `AgentsDatabase`, `McpDatabase`,
+`schema/pkg/*-database.ts`), which the app's handle, a higher view and a transaction all satisfy
+with no cast. The one widening back is `asAppDatabase` (`client.ts`), at a call that hands the view
+to app or plugin code (a unit hook, a visibility resource). `withTenantScope` hands `fn` the
+caller's own type. A `with:` on a view may name only relations declared by `relations()` calls in
+its package's (or a lower package's) table files: the parts in `pkg/*-relations.ts` reach only the
+app's `Database`, through the shell's `relations.ts`.
+
 ## The driver seam
 
 The app runs on two drivers (`docs/NEON-DRIVER.md`): `postgres` (postgres.js: local, CI,

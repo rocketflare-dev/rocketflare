@@ -7,7 +7,7 @@
  * backend is configured (`exporterSettings`) and the `ai_spans` store when a database is, the
  * no-op when neither.
  */
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import type { Logger } from '../utils/core/logger'
 import { withActiveSpan } from './context'
 import { createOtlpExporter, type OtlpProtocol } from './otlp-fetch'
@@ -45,7 +45,7 @@ export function parseOtlpHeaders(value: string | undefined): Record<string, stri
 }
 
 /** Which preset applies: the explicit one, else Langfuse when its keys exist, else generic. */
-export function observabilityPreset(cfg: AppConfig): ObservabilityPreset {
+export function observabilityPreset(cfg: CoreConfig): ObservabilityPreset {
   if (cfg.OBSERVABILITY_PRESET) return cfg.OBSERVABILITY_PRESET
   return cfg.LANGFUSE_PUBLIC_KEY && cfg.LANGFUSE_SECRET_KEY ? 'langfuse' : 'generic'
 }
@@ -60,7 +60,7 @@ export function observabilityPreset(cfg: AppConfig): ObservabilityPreset {
  * - `generic`: endpoint required; headers exactly as given.
  * Explicit `OTEL_EXPORTER_OTLP_HEADERS` win over preset headers of the same name.
  */
-export function exporterSettings(cfg: AppConfig): ExporterSettings | null {
+export function exporterSettings(cfg: CoreConfig): ExporterSettings | null {
   const preset = observabilityPreset(cfg)
   const explicit = parseOtlpHeaders(cfg.OTEL_EXPORTER_OTLP_HEADERS)
   if (preset === 'langfuse') {
@@ -89,12 +89,12 @@ export function exporterSettings(cfg: AppConfig): ExporterSettings | null {
 }
 
 /** `true` when spans leave the Worker for a backend (the local store is independent of this). */
-export function isTracingEnabled(cfg: AppConfig): boolean {
+export function isTracingEnabled(cfg: CoreConfig): boolean {
   return exporterSettings(cfg) !== null
 }
 
 /** The trace in the configured backend, from `OBSERVABILITY_TRACE_URL`; null when unset. */
-export function traceUrlFor(cfg: AppConfig, traceId: string): string | null {
+export function traceUrlFor(cfg: CoreConfig, traceId: string): string | null {
   return cfg.OBSERVABILITY_TRACE_URL
     ? cfg.OBSERVABILITY_TRACE_URL.replace('{traceId}', traceId)
     : null
@@ -108,7 +108,7 @@ export interface TracerForOptions {
 }
 
 /** A per-request / per-step tracer over whichever sinks are available; the no-op when none is. */
-export function tracerFor(cfg: AppConfig, options: TracerForOptions = {}): Tracer {
+export function tracerFor(cfg: CoreConfig, options: TracerForOptions = {}): Tracer {
   const sinks: SpanSink[] = []
   const settings = exporterSettings(cfg)
   if (settings) {

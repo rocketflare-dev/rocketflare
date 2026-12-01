@@ -12,20 +12,20 @@ import type {
   UserPreferences,
 } from '@rocketflare/shared/user-settings'
 import { eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { type User, users } from '../../db/schema/users'
 import { toPublicUser } from './auth'
 import { getUserPreferences, updateUserPreferences } from './tenants'
 
 /** The caller and, when one is selected, the tenant they act in. */
 export interface ProfileScope {
-  db: Database
+  db: KitDatabase
   auth: { user: User; tenantId: string | null }
 }
 
 /** The caller and the tenant they act in — required for preferences. */
 export interface PreferencesScope {
-  db: Database
+  db: KitDatabase
   tenantId: string
   auth: { user: { id: string } }
 }

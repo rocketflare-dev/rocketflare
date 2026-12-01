@@ -15,7 +15,7 @@ import type {
   GroupType,
 } from '@rocketflare/shared/groups'
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { groupMembers, groups, groupTypes, tenantUsers, users } from '../../db/schema/pkg/core'
 import {
   BadRequestError,
@@ -26,7 +26,7 @@ import {
 
 // ---- Group types -----------------------------------------------------------------------------
 
-export async function listGroupTypes(db: Database, tenantId: string): Promise<GroupType[]> {
+export async function listGroupTypes(db: KitDatabase, tenantId: string): Promise<GroupType[]> {
   const rows = await db
     .select({
       id: groupTypes.id,
@@ -46,7 +46,7 @@ export async function listGroupTypes(db: Database, tenantId: string): Promise<Gr
 }
 
 export async function createGroupType(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   input: { name: string; description?: string | null }
 ): Promise<GroupType> {
@@ -68,7 +68,7 @@ export async function createGroupType(
 }
 
 export async function updateGroupType(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   id: string,
   patch: { name?: string; description?: string | null }
@@ -116,7 +116,7 @@ const toGroup = (row: Record<string, unknown>): Group =>
   ({ ...row, memberCount: Number(row.memberCount) }) as Group
 
 export async function listGroups(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   filter: { typeId?: string } = {}
 ): Promise<Group[]> {
@@ -134,7 +134,11 @@ export async function listGroups(
   return rows.map(toGroup)
 }
 
-export async function getGroup(db: Database, tenantId: string, id: string): Promise<GroupDetail> {
+export async function getGroup(
+  db: KitDatabase,
+  tenantId: string,
+  id: string
+): Promise<GroupDetail> {
   const [row] = await db
     .select(groupSelect)
     .from(groups)
@@ -146,7 +150,7 @@ export async function getGroup(db: Database, tenantId: string, id: string): Prom
 }
 
 export async function listGroupMembers(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   groupId: string
 ): Promise<GroupMember[]> {
@@ -165,7 +169,7 @@ export async function listGroupMembers(
 }
 
 export async function createGroup(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   input: { groupTypeId: string; name: string; description?: string | null }
 ): Promise<Group> {
@@ -196,7 +200,7 @@ export async function createGroup(
 }
 
 export async function updateGroup(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   id: string,
   patch: { name?: string; description?: string | null }
@@ -229,7 +233,7 @@ export async function updateGroup(
 // here instead would close a module cycle: access.ts already imports this file.
 
 export async function groupIdsOfType(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   groupTypeId: string
 ): Promise<string[]> {
@@ -245,7 +249,7 @@ export async function groupIdsOfType(
  * KEEP `visibility: 'groups'` — so they become owner-and-admins-only rather than tenant-wide.
  * That fail-closed direction is the whole reason `visibility` is a column.
  */
-export async function deleteGroup(db: Database, tenantId: string, id: string): Promise<void> {
+export async function deleteGroup(db: KitDatabase, tenantId: string, id: string): Promise<void> {
   const rows = await db
     .delete(groups)
     .where(and(eq(groups.id, id), eq(groups.tenantId, tenantId)))
@@ -253,7 +257,11 @@ export async function deleteGroup(db: Database, tenantId: string, id: string): P
   if (rows.length === 0) throw new NotFoundError('Group not found')
 }
 
-export async function deleteGroupType(db: Database, tenantId: string, id: string): Promise<void> {
+export async function deleteGroupType(
+  db: KitDatabase,
+  tenantId: string,
+  id: string
+): Promise<void> {
   const rows = await db
     .delete(groupTypes)
     .where(and(eq(groupTypes.id, id), eq(groupTypes.tenantId, tenantId)))
@@ -265,7 +273,7 @@ export async function deleteGroupType(db: Database, tenantId: string, id: string
 
 /** Every id must name a group of THIS tenant; otherwise 400. Returns them in a stable order. */
 export async function assertGroupsInTenant(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   groupIds: readonly string[]
 ): Promise<string[]> {
@@ -286,7 +294,7 @@ export async function assertGroupsInTenant(
 
 /** Every user id must be a member of THIS tenant; otherwise 400. */
 export async function assertTenantMembers(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   userIds: readonly string[]
 ): Promise<string[]> {
@@ -308,7 +316,7 @@ export async function assertTenantMembers(
 }
 
 export async function addGroupMembers(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   groupId: string,
   userIds: string[]
@@ -321,7 +329,7 @@ export async function addGroupMembers(
 }
 
 export async function removeGroupMember(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   groupId: string,
   userId: string
@@ -339,7 +347,7 @@ export async function removeGroupMember(
 
 /** Everyone in any of these groups — who to nudge when the groups are about to vanish. */
 export async function membersOfGroups(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   groupIds: string[]
 ): Promise<string[]> {
@@ -353,7 +361,7 @@ export async function membersOfGroups(
 
 /** Replace ONE member's groups wholesale (the People page's "Edit groups"). */
 export async function setMemberGroups(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   userId: string,
   groupIds: string[]
@@ -380,7 +388,7 @@ export async function setMemberGroups(
  * to revoke.
  */
 export async function listUserGroups(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   userId: string
 ): Promise<GroupRef[]> {
@@ -398,7 +406,7 @@ export async function listUserGroups(
  * once per group, which is N+1 in the number of groups.
  */
 export async function groupsForMembers(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   userIds: string[]
 ): Promise<Map<string, GroupRef[]>> {

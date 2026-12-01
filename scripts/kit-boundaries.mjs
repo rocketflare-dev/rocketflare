@@ -19,6 +19,10 @@
  * `scripts/kit-boundaries-bindings-baseline.txt` (package files reading a binding off `env`) and
  * `scripts/kit-boundaries-contexts-baseline.txt` (imports to a later context inside a package). The gate runs the same check through
  * `apps/web/tests/kit-only/kit-boundaries.test.ts`.
+ *
+ * It also reports the wide-parameter measure (`scripts/lib/kit-wide-params.mjs`): the functions in
+ * each kit package whose parameters still name the app's whole `Database` or `AppConfig`, held to
+ * ceilings that may only fall (a number per package, not a baseline file).
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -39,6 +43,7 @@ import {
   parseBaseline,
   violationLine,
 } from './lib/kit-boundaries.mjs'
+import { compareCeilings, formatMeasure, measureWideParams } from './lib/kit-wide-params.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const USAGE = 'usage: pnpm kit:boundaries [--update | --report [--top <n>] | --matrix | --json]'
@@ -61,12 +66,14 @@ function main(argv) {
   }
 
   const result = analyse(ROOT)
+  const wide = measureWideParams(ROOT, { files: result.files })
   if (args.has('--json')) {
     const report = buildReport(result)
     console.log(
       JSON.stringify(
         {
           ...report,
+          wideParams: wide,
           violations: result.violations.map(violationLine),
           bindingReadLines: result.bindingReads.map(bindingReadLine),
           contextLines: result.contextViolations.map(violationLine),
@@ -85,6 +92,11 @@ function main(argv) {
   }
   if (args.has('--report')) {
     process.stdout.write(formatReport(buildReport(result), { top }))
+    process.stdout.write(
+      `\nWide parameters\n${formatMeasure(wide.counts)
+        .map(l => `  ${l}\n`)
+        .join('')}`
+    )
     return 0
   }
 
@@ -160,7 +172,24 @@ function main(argv) {
     for (const line of contexts.fixed) console.error(`  - ${line}`)
     console.error('  Run `pnpm kit:boundaries --update` and commit the smaller baseline.')
   }
+  const ceilings = compareCeilings(wide.counts)
+  for (const c of ceilings) {
+    failed = true
+    if (c.problem === 'over') {
+      console.error(
+        `kit:boundaries: ${c.group} has ${c.count} function(s) taking the whole ${c.type}, above its ceiling of ${c.ceiling}.`
+      )
+      console.error(
+        "  Type the parameter with the package's view or slice (`KitDatabase`, `CoreConfig`…; docs/plans/hybrid-kit-1-0-step-6.md §6)."
+      )
+    } else {
+      console.error(
+        `kit:boundaries: ${c.group} has ${c.count} function(s) taking the whole ${c.type}, below its ceiling of ${c.ceiling}: lower CEILINGS in scripts/lib/kit-wide-params.mjs to ${c.count}.`
+      )
+    }
+  }
   if (!failed) {
+    for (const line of formatMeasure(wide.counts)) console.log(`kit:boundaries: ${line}`)
     console.log(
       `kit:boundaries: ok — ${result.files.length} files classified, ${result.ratcheted.length} known violations and ${result.bindingRatcheted.length} binding reads and ${result.contextViolations.length} context crossings (baselines)`
     )

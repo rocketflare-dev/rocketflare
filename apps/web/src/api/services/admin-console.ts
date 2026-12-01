@@ -39,8 +39,8 @@ import type {
   UpdateFeatureFlagRequest,
 } from '@rocketflare/shared/kit/features'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
-import type { Database } from '../../db/client'
-import type { AppConfig } from '../../kit-config/registry'
+import type { KitDatabase } from '../../db/client'
+import type { CoreConfig } from '../../kit-config/core'
 import type { Locks, Platform } from '../../platform/types'
 import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'
@@ -86,13 +86,13 @@ type AdminActor = Pick<AuthContext, 'isGlobalAdmin' | 'user'>
 
 /** Who acts. There is no tenant: the console reaches across them. */
 export interface AdminConsoleScope {
-  db: Database
+  db: KitDatabase
   auth: AdminActor
 }
 
 /** A scope whose answer depends on the deployment's config (tenancy mode, IdP-managed tenancy). */
 export interface AdminConsoleConfigScope extends AdminConsoleScope {
-  cfg: AppConfig
+  cfg: CoreConfig
 }
 
 /** A feature-flag screen naming a key: the app's flag registry (`contractsOf(c)`) answers it. */
@@ -262,8 +262,8 @@ export async function setTenantSuspendedAs(
 
 /** The caller's session answer once support enter/leave has moved it; 401 if it is gone. */
 async function refreshedSession(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   refreshAuth: RefreshAuth
 ): Promise<SessionResponse> {
   const refreshed = await refreshAuth()

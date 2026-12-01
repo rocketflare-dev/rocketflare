@@ -16,7 +16,7 @@
  * document text and model output, which can hold a NUL, and Postgres refuses one in `text` (22021)
  * and in `jsonb` (22P05) — one such span would otherwise fail the whole batch.
  */
-import type { Database, DatabaseHandle } from '../../db/client'
+import type { DatabaseHandle, KitDatabase } from '../../db/client'
 import { aiSpans, type NewAiSpanRow } from '../../db/schema/ai-spans'
 import { stripControlChars, stripControlCharsDeep } from '../utils/core/text'
 import { CONTENT_MAX_CHARS } from './genai-attributes'
@@ -73,14 +73,14 @@ export function toSpanRow(span: RecordedSpan): NewAiSpanRow | null {
   }
 }
 
-export async function insertSpans(db: Database, spans: RecordedSpan[]): Promise<number> {
+export async function insertSpans(db: KitDatabase, spans: RecordedSpan[]): Promise<number> {
   const rows = spans.map(toSpanRow).filter((row): row is NewAiSpanRow => row !== null)
   if (rows.length === 0) return 0
   await db.insert(aiSpans).values(rows).onConflictDoNothing()
   return rows.length
 }
 
-export function databaseSpanStore(db: Database): SpanSink {
+export function databaseSpanStore(db: KitDatabase): SpanSink {
   return async spans => {
     await insertSpans(db, spans)
   }

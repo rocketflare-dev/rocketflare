@@ -8,10 +8,10 @@
  * ends then too.
  */
 
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import type { User } from '../../db/schema/users'
+import type { CoreConfig } from '../../kit-config/core'
 import { isIdpManaged } from '../../kit-config/core'
-import type { AppConfig } from '../../kit-config/registry'
 import { defaultTenantFor } from '../services/auth'
 import type { AuthContext } from '../types'
 import { type CookieJar, setSessionCookie } from './cookies'
@@ -52,7 +52,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Session for `selectedTenantId` (else the user's oldest membership, or none), cookie set. */
 export async function establishSession(
-  deps: { db: Database; config: AppConfig },
+  deps: { db: KitDatabase; config: CoreConfig },
   jar: CookieJar,
   meta: LoginRequestMeta,
   user: User,

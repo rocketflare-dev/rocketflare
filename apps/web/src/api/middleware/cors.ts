@@ -12,7 +12,7 @@
  */
 import { cors } from 'hono/cors'
 import { createMiddleware } from 'hono/factory'
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import type { AppEnv } from '../types'
 
 export const DEV_ORIGINS = [
@@ -44,7 +44,7 @@ function loopbackOrigins(value: string): string[] {
  * APP_URL's loopback twin and — given `requestUrl` — the request's own loopback origin (a browser
  * on `wrangler dev`'s port, whatever it is).
  */
-export function allowedOrigins(cfg: AppConfig, requestUrl?: string): Set<string> {
+export function allowedOrigins(cfg: CoreConfig, requestUrl?: string): Set<string> {
   const allowed = new Set<string>()
   try {
     allowed.add(new URL(cfg.APP_URL).origin)

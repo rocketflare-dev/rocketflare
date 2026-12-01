@@ -22,7 +22,7 @@ import type { FeatureFlagEvaluationBase } from '@rocketflare/shared/kit/features
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { createMiddleware } from 'hono/factory'
 import type { User } from '../../db/schema/pkg/core'
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import {
   buildAbility,
   type HeldDomainGrant,
@@ -259,7 +259,7 @@ export interface TenantAuthInput {
  * exactly as the cookie path builds it. One assembly, so no credential can drift from the others.
  */
 export async function tenantAuthContext(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   input: TenantAuthInput
 ): Promise<AuthContext> {
   const features = await resolveFeatures(cfg, input.units, input.contracts, input.flagRows, {

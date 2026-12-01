@@ -5,7 +5,7 @@
  * says `delivered: false`. Templates share one
  * plain, brandable shell driven by `APP_NAME`.
  */
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import type { Logger } from '../utils/core/logger'
 
 export interface EmailMessage {
@@ -28,7 +28,7 @@ type EmailLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 const RESEND_URL = 'https://api.resend.com/emails'
 
 export async function sendEmail(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   logger: EmailLogger,
   message: EmailMessage
 ): Promise<EmailResult> {
@@ -97,7 +97,7 @@ const palette = {
 }
 
 /** Plain table-based shell; inline styles because email clients ignore stylesheets. */
-export function emailShell(cfg: AppConfig, title: string, bodyHtml: string): string {
+export function emailShell(cfg: CoreConfig, title: string, bodyHtml: string): string {
   const app = escapeHtml(cfg.APP_NAME)
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head>
@@ -115,7 +115,7 @@ function button(url: string, label: string): string {
 <p style="font-size:13px;color:${palette.muted};word-break:break-all;">Or paste this link into your browser:<br>${escapeHtml(url)}</p>`
 }
 
-export function magicLinkEmail(cfg: AppConfig, to: string, verifyUrl: string): EmailMessage {
+export function magicLinkEmail(cfg: CoreConfig, to: string, verifyUrl: string): EmailMessage {
   const subject = `Sign in to ${cfg.APP_NAME}`
   const body = `<h1 style="margin:0 0 16px;font-size:22px;">Your sign-in link</h1>
 <p>Click the button below to sign in to ${escapeHtml(cfg.APP_NAME)}. The link expires in 15 minutes and can be used once.</p>
@@ -136,7 +136,7 @@ ${button(verifyUrl, `Sign in to ${cfg.APP_NAME}`)}
  * method preselected — so it is worth nothing to anybody who intercepts it.
  */
 export function ssoRequiredEmail(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   to: string,
   loginUrl: string,
   connectionLabel?: string
@@ -157,7 +157,7 @@ ${button(loginUrl, 'Sign in with single sign-on')}
 }
 
 export function invitationEmail(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   to: string,
   input: { tenantName: string; inviterName: string; role: string; acceptUrl: string }
 ): EmailMessage {
@@ -176,7 +176,7 @@ ${button(input.acceptUrl, 'Accept invitation')}
 }
 
 export function accessRequestDecidedEmail(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   to: string,
   input: { approved: boolean; tenantName?: string; reason?: string }
 ): EmailMessage {
