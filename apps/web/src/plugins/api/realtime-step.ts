@@ -6,16 +6,27 @@
  * anything handed to a `defer` that resolves to "await it inline" must actually BE awaited, and
  * anything handed to one that drops it is lost.
  *
- * So this builds a `Realtime` whose `defer` collects, and awaits the collection. That keeps
- * `services/realtime.ts` the only module that touches `NOTIFICATIONS_HUB` — the core runtime
+ * So this builds a `Realtime` whose `defer` collects, and awaits the collection — the core runtime
  * does the same thing for Workflow steps (`createStepRealtime`), and this is the plugin-facing
  * spelling of it, kept here rather than imported because the runtime's version lives inside the
  * deletable `feature-agents` surface.
+ *
+ * It still takes the plugin context's `env`, as it always has: plugin contexts do not carry the
+ * platform yet, so the hub is built from the bindings here (`hubOf`), the one place this entry
+ * reaches the Cloudflare platform. When they do, `hubOf` reads `ctx.platform.realtime` instead.
  */
 
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
-import type { HubEnv, Realtime } from '../../api/services/realtime'
+import type { Realtime } from '../../api/services/realtime'
 import { nudge, nudgeUser, nudgeUsers, realtimeEvent } from '../../api/services/realtime'
+import { cloudflareRealtime } from '../../platform/cloudflare/realtime'
+import type { RealtimeHub } from '../../platform/types'
+import type { PluginBindings } from './types'
+
+/** The hub for a plugin context's bindings; `null` without one (every nudge a no-op). */
+export function hubOf(env: PluginBindings): RealtimeHub | null {
+  return cloudflareRealtime(env)
+}
 
 export interface StepRealtime {
   /** The `Realtime` a core-shaped service takes as its trailing optional argument. */
@@ -28,13 +39,13 @@ export interface StepRealtime {
   sendToUsers(userIds: string[], event: RealtimeEvent): Promise<void>
 }
 
-export function createStepRealtimeFor(env: HubEnv): StepRealtime {
+export function createStepRealtimeFor(env: PluginBindings): StepRealtime {
   const pending: Promise<unknown>[] = []
   const realtime: Realtime = {
     defer: fn => {
       pending.push(fn().catch(() => {}))
     },
-    env,
+    hub: hubOf(env),
   }
   const settle = async () => {
     const batch = pending.splice(0, pending.length)

@@ -847,11 +847,27 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   nudge"**: events carry ids, and the UI invalidates the query-key roots from
   `REALTIME_INVALIDATIONS`. The `entity` of `entity.changed` IS the query-key root. All nudges go
   through `services/realtime.ts` inside `defer`, after commit.
+- **The platform seam.** Kit code reaches runtime capabilities through `Platform`
+  (`src/platform/types.ts`, the names Rocketpod uses), never a binding: the app's `src/host.ts`
+  maps its bindings to one per invocation (`host.platform(env, config)` →
+  `cloudflarePlatform`, `src/platform/cloudflare/`). A request reads `platformOf(c)` (set by
+  `platformMiddleware`, right after `configMiddleware`); a queue batch gets one from the host that
+  `worker.ts` hands `queue` (`JobContext.platform`); the Workflow class builds one per `run()`.
+  Realtime is the first member on it: a `Realtime` is `{ defer, hub }`, `hub` being
+  `platform.realtime` (`null` without the `NOTIFICATIONS_HUB` binding, and then every nudge is a
+  no-op), and `/ws` hands the upgrade to `hub.accept(request, member)`, which forwards a FRESH
+  request carrying only the identity the route resolved. The hub class is
+  `createNotificationsHub()`, exported by `worker.ts` as `class NotificationsHub extends …` (a
+  class, never a `const`, or the generated binding type turns `any`).
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
 `activity.record` has no producer; the DO 101 upgrade is untestable under Node; nothing reads or
 replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-pool-workers smoke
-project.
+project. Only `realtime` is on the platform yet: jobs, storage, rate limits, AI, the run engine
+and the version id are declared there but still read from the bindings, and plugin contexts carry
+no `platform`, so the plugin API's realtime helpers (`createStepRealtimeFor(env)`,
+`provisionFor`) build the hub from `env` themselves; cron tasks and inbound email get no
+platform.
 
 ## 6. Email and storage
 
@@ -2473,7 +2489,8 @@ moving `src/kit/` into a package also re-points those imports.
   domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first), parses every
   import with `oxc-parser`, and fails a package importing the shell, a package listed after it, a
   plugin, or a Cloudflare module or global type outside `kit-platform-cloudflare` — directly, or
-  by importing a type that carries one (`AiEnv`, `JobsQueue`; `cloudflare-alias`). Type-only
+  by importing a type that carries one (`AiEnv`; `cloudflare-alias`). `kit-platform-cloudflare`
+  is `src/platform/cloudflare/**` (carved out of kit-core's `platform/**`) and the Workflow class. Type-only
   imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
   fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries
   --update` and commits the shorter file. Kit code types `env` as the registry's

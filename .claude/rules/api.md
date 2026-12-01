@@ -31,7 +31,8 @@ Keep the classes out of `api/index.ts` — it lets tests drive `app.request(req,
    gets the JSON envelope; then `/cdn-cgi/*` → bare 404 before the logger
 2. `requestIdMiddleware` + `requestLogger` (hono-pino) — a request id for everything after
 3. `configMiddleware` — `loadConfig(c.env)`; everything below reads `c.get('config')`, **never
-   `c.env` for config**
+   `c.env` for config**; then `platformMiddleware(c => host.platform(c.env, c.get('config')))` —
+   the request's `Platform` (`src/platform/types.ts`), read with `platformOf(c)`
 4. `securityHeaders` — **returns a 101 untouched**; the `embeddable` opt-in is for a route that has
    PROVED the content type, never a path allowlist (a plugin route: `ctx.embeddable(type)`)
 5. `apiBodyLimit` (1 MB) on `/api/*`, `jsonBodyLimit` on `/auth/*`, `/mcp`, `/oauth/*` and each plugin `apiPrefixes`
@@ -141,8 +142,8 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 
 ## Realtime, AI, services and config
 
-- Routes never touch `NOTIFICATIONS_HUB`: `services/realtime.ts` is the **only** caller. A route
-  hands `realtime` to the service, which nudges **after** the transaction commits — "DB is the
+- Routes never touch the hub: `services/realtime.ts` is the **only** caller, through the
+  `Realtime` (`{ defer, hub }`, `hub` = `platformOf(c).realtime`). A route hands `realtime` to the service, which nudges **after** the transaction commits — "DB is the
   truth, WebSocket is a nudge"
 
 - Feature code never imports an AI SDK, reads `ai_configs` / `agent_models` or decrypts a key —

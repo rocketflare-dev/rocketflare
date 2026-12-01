@@ -4,8 +4,8 @@
  * DO stub with the identity headers (the stub's `fetch` answers 501, which passes straight through).
  */
 import { describe, expect, it, vi } from 'vitest'
-import { HUB_HEADERS } from '@/api/durable-objects/notifications-hub'
 import { UPGRADE_REQUIRED_CODE } from '@/api/routes/ws'
+import { HUB_HEADERS } from '@/platform/cloudflare/notifications-hub'
 import {
   createTestSession,
   createTestTenant,

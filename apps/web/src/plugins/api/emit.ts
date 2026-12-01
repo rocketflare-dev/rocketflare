@@ -139,7 +139,7 @@ export function eventCtx(ctx: EventContext): EventCtx {
         appAgents(),
         import('../../api/services/agents/triggers'),
       ])
-      return startBoundAgent({ ...base, agents }, event, agentKey)
+      return startBoundAgent({ ...base, agents, platform: ctx.platform }, event, agentKey)
     },
   }
 }

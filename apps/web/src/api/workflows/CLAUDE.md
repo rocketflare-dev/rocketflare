@@ -51,7 +51,7 @@ step is billed only for what it still owes.
 
 Rules: idempotent steps (the `agent_runs` row is the claim); cooperative cancel (poll the row between
 turns); CPU is bounded PER STEP by `[limits] cpu_ms`; no `waitUntil` — await everything, including
-nudges (`createStepRealtime().settle()`). `wrangler dev` runs instances locally; inspect deployed ones
+nudges (`createStepRealtime(hub, logger).settle()`; the hub is `platform.realtime`, the platform built once per `run()` by `AgentRunWorkflow` and passed to `runAgentRun` as `deps.platform`, then to each step as `{ hub }`). `wrangler dev` runs instances locally; inspect deployed ones
 with `wrangler workflows instances describe rocketflare-agent-run <runId>`.
 
 Testing: `tests/api/agent-run-workflow.test.ts` instantiates the class with `createTestEnv()` and

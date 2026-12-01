@@ -111,6 +111,8 @@ export const KIT_PACKAGES = Object.freeze([
       // core: config, the platform interface, permissions, the database, middleware, dispatch
       `${W}/config.ts`,
       `${W}/platform/**`,
+      // The Cloudflare implementation of the interface sits beside it until the move.
+      `!${W}/platform/cloudflare/**`,
       `${W}/permissions/**`,
       `${W}/db/client.ts`,
       `${W}/db/tenant-scope.ts`,
@@ -264,7 +266,7 @@ export const KIT_PACKAGES = Object.freeze([
     // and wraps their engines (the run body, the hub), and only the shell (`worker.ts`, `host.ts`)
     // imports it, so the `upward` rule keeps every neutral package off it.
     id: 'kit-platform-cloudflare',
-    files: [`${API}/durable-objects/**`, `${API}/workflows/agent-run.ts`],
+    files: [`${W}/platform/cloudflare/**`, `${API}/workflows/agent-run.ts`],
   },
   {
     id: 'kit-ui',
@@ -324,7 +326,8 @@ export const KIT_PACKAGES = Object.freeze([
 export const SHELL = Object.freeze({
   id: 'shell',
   files: [
-    ...files(W, ['app', 'app-ui', 'app-schema', 'worker']),
+    // `host.ts`: the app's assembly of the kit, handed to the entry points (env → config, platform).
+    ...files(W, ['app', 'app-ui', 'app-schema', 'worker', 'host']),
     // The app's binding type and its registration in the kit's type registry: platform-specific,
     // so kit code sees it only as `RegisteredBindings`.
     `${W}/env.ts`,

@@ -12,8 +12,8 @@
  * Never `c.get('auth' | 'db')` by hand in a route. `defer(fn)` runs a side effect through
  * `waitUntil` (awaited inline when there is no ExecutionContext — tests, Node tooling) and logs
  * instead of throwing, so an email or activity write can never fail the response. `realtime`
- * bundles that `defer` with the hub binding for `services/realtime.ts` nudges — routes pass
- * it to services, never touch `NOTIFICATIONS_HUB` themselves. `tracer` is the request's
+ * bundles that `defer` with the platform's hub for `services/realtime.ts` nudges — routes pass
+ * it to services, never address the hub themselves. `tracer` is the request's
  * Langfuse batcher (or the no-op) for `withAgentTrace` / `traceChatClient`.
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
@@ -21,16 +21,18 @@ import type { PinoLogger } from 'hono-pino'
 import type { AppConfig } from '../../../config'
 import { type Database, type DatabaseHandle, openDatabase } from '../../../db/client'
 import type { User } from '../../../db/schema'
+import type { Defer } from '../../../platform/types'
 import { assertAccountSession } from '../../auth/api-key-session'
 import { deferOrAwait } from '../../middleware/database'
 import { requireAuth } from '../../middleware/permissions'
+import { platformOf } from '../../middleware/platform'
 import { noopTracer, type Tracer } from '../../observability/tracer'
 import type { Realtime } from '../../services/realtime'
 import type { AppContext, AuthContext } from '../../types'
 import { requireUuid } from '../../utils/core/ability'
 import { ForbiddenError } from '../../utils/core/errors'
 
-export type Defer = (fn: () => Promise<unknown>) => void
+export type { Defer } from '../../../platform/types'
 
 export interface TenantFreeRouteContext {
   auth: AuthContext
@@ -71,7 +73,7 @@ export function withAuth(c: AppContext): TenantFreeRouteContext {
     cfg: c.get('config'),
     logger: c.get('logger'),
     defer,
-    realtime: { defer, env: c.env },
+    realtime: { defer, hub: platformOf(c).realtime },
     tracer: safeTracer(c),
   }
 }

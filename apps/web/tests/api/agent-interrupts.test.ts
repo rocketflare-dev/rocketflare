@@ -60,7 +60,7 @@ import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testHub } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -150,7 +150,7 @@ function execute(env: TestEnv, runId: string, tenantId: string) {
     env,
     fakeLogger(),
     { runId, tenantId },
-    { agents: agentDirectory }
+    { agents: agentDirectory, hub: testHub(env) }
   )
 }
 

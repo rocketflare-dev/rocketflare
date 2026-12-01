@@ -70,7 +70,7 @@ const agents: AgentDirectory = stubAgentDirectory({
   [HR]: { approvers: 'admin', unit: 'hr' },
 })
 
-const realtime: Realtime = { defer: () => {}, env: {} as Realtime['env'] }
+const realtime: Realtime = { defer: () => {}, hub: null }
 const noDefer = () => {}
 
 function actor(

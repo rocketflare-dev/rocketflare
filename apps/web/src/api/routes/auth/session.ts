@@ -10,6 +10,7 @@ import { serverUnits } from '../../../units/server'
 import { cookieJar } from '../../auth/cookies'
 import { authMethods, selectSessionTenant, signOut } from '../../auth/session-actions'
 import { resolveCookieAuth, resolveCookieAuthAllowingSuspended } from '../../middleware/auth'
+import { platformOf } from '../../middleware/platform'
 import { buildSessionResponse } from '../../services/auth'
 import type { AppContext } from '../../types'
 import { UnauthorizedError } from '../../utils/core/errors'
@@ -63,7 +64,7 @@ sessionRouter.post('/logout', async c => {
       db: c.get('db'),
       config: c.get('config'),
       logger: c.get('logger'),
-      realtime: { defer: makeDefer(c), env: c.env },
+      realtime: { defer: makeDefer(c), hub: platformOf(c).realtime },
     },
     cookieJar(c)
   )

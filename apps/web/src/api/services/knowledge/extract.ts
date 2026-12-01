@@ -610,7 +610,7 @@ export interface ExtractDeps {
   now?: () => Date
   /**
    * Where the nudges go once the run has written (`notify.ts`: `knowledge` tenant-wide, the badge
-   * count to the reviewers it moved; a job passes `collectingRealtime(env)` and awaits its
+   * count to the reviewers it moved; a job passes `collectingRealtime(hub)` and awaits its
    * flush). Omitted: no nudge, and no reviewer reads.
    */
   realtime?: Realtime
@@ -738,7 +738,7 @@ async function runExtraction(
   report.model = chat.model
   // Whose badge this run can move: the reviewers of the old reading and of its conflicts, read
   // before it goes; `finish` adds the new reading's.
-  const nudging = Boolean(deps.realtime?.env.NOTIFICATIONS_HUB)
+  const nudging = Boolean(deps.realtime?.hub)
   const reviewersBefore = nudging ? await reviewersOfDocument(db, tenantId, documentId) : []
   report.replaced = await removeDocumentFacts(db, tenantId, documentId, { keepDecided: true })
   const decided = await decidedFactsOf(db, tenantId, documentId)

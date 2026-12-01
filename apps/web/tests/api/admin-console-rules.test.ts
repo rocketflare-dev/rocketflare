@@ -42,7 +42,7 @@ import { loadConfig } from '@/config'
 import { featureFlags, tenantFeatureOverrides, tenants, type User, users } from '@/db/schema'
 import { createTestGlobalAdmin, createTestTenant, createTestUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, MemoryKV, RecordingQueue, stubs } from '../mocks/bindings'
+import { createTestEnv, MemoryKV, RecordingQueue, stubs, testHub } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -85,7 +85,7 @@ function authFor(user: User, isGlobalAdmin: boolean): AuthContext {
 function collectingRealtime() {
   const e = createTestEnv()
   const work: Array<() => Promise<unknown>> = []
-  const realtime: Realtime = { defer: fn => void work.push(fn), env: e }
+  const realtime: Realtime = { defer: fn => void work.push(fn), hub: testHub(e) }
   return {
     realtime,
     async events() {

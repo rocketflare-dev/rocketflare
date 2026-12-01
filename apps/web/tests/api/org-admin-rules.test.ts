@@ -62,7 +62,7 @@ import type { MembershipRole } from '@/db/schema/tenant-users'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, MemoryKV, RecordingQueue, stubs } from '../mocks/bindings'
+import { createTestEnv, MemoryKV, RecordingQueue, stubs, testHub } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())
@@ -128,7 +128,7 @@ function collectingDefer() {
 function collectingRealtime() {
   const env = createTestEnv()
   const nudges = collectingDefer()
-  const realtime: Realtime = { defer: nudges.defer, env }
+  const realtime: Realtime = { defer: nudges.defer, hub: testHub(env) }
   return {
     realtime,
     async events() {

@@ -81,6 +81,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../../api/utils/co
 import { getSingleTenant } from '../../api/utils/db/tenant-helpers'
 import { oauthProviders, tenants, tenantUsers, type User, users } from '../../db/schema'
 import type { MembershipRole } from './auth'
+import { hubOf } from './realtime-step'
 import type { PluginContext } from './types'
 
 export type { IdpAppRole } from '@rocketflare/shared/idp'
@@ -360,7 +361,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
   const provider = providerKeyOf(pluginId)
   const { db } = ctx
   // No `waitUntil` on this surface (a queue consumer can call it): the socket closes are awaited.
-  const realtime = collectingRealtime(ctx.env)
+  const realtime = collectingRealtime(hubOf(ctx.env))
   return {
     async findUser(by) {
       const user =

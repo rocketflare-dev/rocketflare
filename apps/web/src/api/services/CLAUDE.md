@@ -18,7 +18,7 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 - Storage routes build the seam themselves: `createR2Storage(c.env.FILES)` → `StorageService`, 503
   `storage_not_configured` without the binding
 - The only paths to a binding: `jobs.ts` (`enqueueJob`) → `JOBS_QUEUE`, `realtime.ts` (`nudge*`) →
-  `NOTIFICATIONS_HUB`, `ai/resolve.ts` → `ai_configs` / `agent_models` / `AI`, `agents/runs.ts` →
+  the platform's hub (`platform.realtime`, never the binding), `ai/resolve.ts` → `ai_configs` / `agent_models` / `AI`, `agents/runs.ts` →
   `AGENT_RUN_WORKFLOW`
 - **Deleting a tenant**: `deleteTenant` proves the queue binding (`requireJobsQueue`) BEFORE the
   `DELETE` — a deployment that cannot purge must fail while the tenant still exists — then enqueues
@@ -61,12 +61,15 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 
 ## Realtime (`realtime.ts`)
 
-- The **only** caller of `NOTIFICATIONS_HUB`: `nudge(realtime, event)` (tenant-wide),
-  `nudgeUser(realtime, userId, event)`, `nudgeUsers(realtime, userIds, event)`, over the
-  `Broadcaster` seam (`createHubBroadcaster(env)` → `idFromName(tenantId)` → typed RPC stub)
+- The **only** caller of the hub: `nudge(realtime, event)` (tenant-wide),
+  `nudgeUser(realtime, userId, event)`, `nudgeUsers(realtime, userIds, event)` and the
+  `close*Sockets` helpers. A `Realtime` is `{ defer, hub }`; `hub` is the invocation's
+  `platform.realtime` (a `RealtimeHub`, `src/platform/types.ts`), built over the namespace in
+  `src/platform/cloudflare/realtime.ts` — this file never imports the Durable Object
 - Every nudge goes through `realtime.defer` (`waitUntil`), is never awaited on the response path and
-  is a no-op without the binding. In a Workflow step there is no `waitUntil`: use
-  `createStepRealtime()` and await `.settle()`
+  is a no-op without a hub (`hub: null`). In a Workflow step there is no `waitUntil`: use
+  `createStepRealtime(hub, logger)` and await `.settle()`; a queue handler uses
+  `collectingRealtime(ctx.platform?.realtime ?? null)` and awaits `.flush()`
 - Build events with `realtimeEvent(type, tenantId, payload?)`. Types and the query-key invalidation
   map (`REALTIME_INVALIDATIONS`) live in `@rocketflare/shared/realtime` — add a type there, never in
   a route. The payload is a nudge (`{ id }`, or `{ entity, id }` for `entity.changed`); the client

@@ -46,10 +46,11 @@ import {
   knowledgeFacts,
   knowledgeValueJudgements,
 } from '@/db/schema'
+import { EMPTY_PLATFORM } from '@/platform/types'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testHub } from '../mocks/bindings'
 
 const state: {
   client: FakeChatClient | null
@@ -795,7 +796,7 @@ describe('the nudge', () => {
     const w = await world()
     const a = await addDoc(w, HVD)
     model([{ key: 'monthly_fee_gbp', value: 285, quote: 'Monthly Fee: £285' }])
-    const realtime = collectingRealtime(env)
+    const realtime = collectingRealtime(testHub(env))
     await extract(w, a, { realtime })
     await realtime.flush()
     expect(knowledgeNudges(w.tenantId)).toEqual([
@@ -822,7 +823,7 @@ describe('the nudge', () => {
     const w = await world()
     const a = await addDoc(w, HVD)
     model([])
-    const realtime = collectingRealtime(env)
+    const realtime = collectingRealtime(testHub(env))
     await extract(w, a, { realtime })
     await realtime.flush()
     expect(knowledgeNudges(w.tenantId)).toEqual([])
@@ -836,7 +837,13 @@ describe('the nudge', () => {
       type: 'knowledge.extract',
       payload: { tenantId: w.tenantId, documentId: a },
     })
-    await handleKnowledgeExtract(job as never, { env, config: cfg, logger: fakeLogger(), db })
+    await handleKnowledgeExtract(job as never, {
+      env,
+      config: cfg,
+      logger: fakeLogger(),
+      db,
+      platform: { ...EMPTY_PLATFORM, realtime: testHub(env) },
+    })
     expect(knowledgeNudges(w.tenantId).map(n => n.method)).toEqual([
       'broadcast',
       'broadcastToUsers',
