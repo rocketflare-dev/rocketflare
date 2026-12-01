@@ -24,15 +24,15 @@
  * 10-minute duration cap and a dropped connection are all the same event.
  */
 import {
-  type AgentRunStatus,
-  isRunActive,
-  RUN_STREAM_FALLBACK_ATTEMPTS,
-} from '@rocketflare/shared/ai/agents'
-import {
   type AgentRunAguiResponse,
   agentRunAguiResponseSchema,
   type KitAguiEvent,
 } from '@rocketflare/shared/ai/agui'
+import {
+  type AgentRunStatus,
+  isRunActive,
+  RUN_STREAM_FALLBACK_ATTEMPTS,
+} from '@rocketflare/shared/kit/agents'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '@/ui/lib/api-client'

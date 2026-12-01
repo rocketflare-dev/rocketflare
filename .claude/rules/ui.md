@@ -113,6 +113,11 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
 - All HTTP via `lib/api-client.ts` (`api.get/post/put/patch/delete/upload`): cookie credentials,
   typed `ApiError` from the shared envelope, a `schema` option that zod-parses the response with
   the same `@rocketflare/shared/<module>` schema the server uses. No `hono/client` RPC (D13)
+- **A schema embedding an agent or flag key** (the agent list, a run, the flag admin contracts) is
+  the app's: kit hooks and components read it from `useContracts()` (`KitContractsSlice<'agents'>`
+  for a `…QueryOptions(contracts, …)` factory), never from the `@rocketflare/shared/ai/agents` or
+  `features` composer, and name a type from `@rocketflare/shared/kit/<module>`. A page (the app's)
+  may import the composer
 - Server data lives ONLY in the query cache. One hook file per resource, `hooks/use<Resource>.ts`,
   exporting `xQueryOptions()` factories + `useX()` + mutation hooks; keys from the `queryKeys`
   factory in `lib/query-keys.ts` (the kit's families) or a unit's own `query-keys.ts` — never
@@ -152,7 +157,8 @@ TanStack Query owns server state — never add a store for it. zustand owns only
 
 - Realtime events never become state: `WebSocketProvider` invalidates query roots and the hooks
   re-fetch. The event → root map is **`REALTIME_INVALIDATIONS` / `invalidationsFor()` in
-  `@rocketflare/shared/realtime`**; a new event type adds its roots there
+  `@rocketflare/shared/realtime`** (the provider reads the app's from `useContracts().realtime`,
+  with every unit's `access.changed` roots); a new event type adds its roots there
   (`tests/ui/websocket-provider.test.tsx` asserts each is a real family of `kitUi.queryKeys`)
 - **Convention: the `entity` string of an `entity.changed { entity, id }` nudge IS the query-key
   family root** (`entity: 'agent-run'` → `queryKeys.agentRuns.all` = `['agent-run']`). Adding a

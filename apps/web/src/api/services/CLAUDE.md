@@ -9,12 +9,14 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
   globals. No service reads `c.env`, `process.env` or a module-level `config`
 - **Type `db` and `cfg` by the package the service is in, not the app.** A kit-core service takes
   `db: KitDatabase` (`@/db/client`) and `cfg: CoreConfig` (`@/kit-config/core`), or a `Pick` of
-  it; an `ai/`, `agents/` or `mcp/` service takes its own view and slice once its package is
-  retyped (until then `Database` / `AppConfig`). The app's handle, a transaction on it and a higher
-  view all fit with no cast, and `db.transaction(tx => …)` on a view gives the view. Where the
-  service hands its handle or config OUTWARD, to code typed against the app's whole schema (a unit
-  hook, a visibility resource's `setGroups`, a plugin's `ssoPolicy` or `loginMethods`, a public
-  site's declaration), widen at that call with `asAppDatabase(tx)` / `asAppConfig(cfg)`, never a
+  it; an `ai/` or `knowledge/` service takes its kit-ai context's view (`AiSpendDatabase`,
+  `AiInferenceDatabase`, `AiKnowledgeDatabase`, `AiDatabase`) and `AiConfig` (`ai/config.ts`); an
+  `agents/` or `mcp/` service takes its own once its package is retyped (until then `Database` /
+  `AppConfig`). The app's handle, a transaction on it and a higher view all fit with no cast, and
+  `db.transaction(tx => …)` on a view gives the view. Where the service hands its handle or config
+  OUTWARD, to code typed against the app's whole schema (a unit hook, a visibility resource's
+  `setGroups`, a plugin's `ssoPolicy` or `loginMethods`, a public site's declaration, an entity
+  type's resolver, the tool context `toolsFor` builds), widen at that call with `asAppDatabase(tx)` / `asAppConfig(cfg)`, never a
   cast. A context the kit hands to app code (`HomeContext`, `PublicCaller`, a route's or job's
   context) keeps `Database` / `AppConfig`, and so does the app's own service code
 - A binding (KV, Queue, R2, AI) is a parameter typed from the bindings (`RegisteredBindings`,

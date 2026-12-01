@@ -25,14 +25,13 @@ import type {
 } from '@rocketflare/shared/ai/chat'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import {
   type ConversationRow,
   conversations,
   type MessageRow,
   messages,
 } from '../../../db/schema/pkg/ai'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiDatabase } from '../../../db/schema/pkg/ai-database'
 import type { Platform } from '../../../platform/types'
 import type { AuthContext } from '../../types'
 import { assertCan, requireUuid } from '../../utils/core/ability'
@@ -44,12 +43,13 @@ import { recordActivity } from '../activity'
 import { enqueueJob, type ValidatedJobs } from '../jobs'
 import { pendingCompaction, selectHistoryWindow } from './chat-history'
 import { buildConversationStats } from './chat-stats'
+import type { AiConfig } from './config'
 import { resolveChat } from './resolve'
 import type { AgentToolContext } from './tools/context'
 
 /** Whose conversations, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface ConversationScope {
-  db: Database
+  db: AiDatabase
   tenantId: string
   /** Its `ability` (asserted) and `user.id` — the owner every query names. */
   auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
@@ -87,7 +87,7 @@ export function toMessage(row: MessageRow): Message {
 
 /** The ownership read: tenant AND user, or 404. Asserts nothing; the entry points do. */
 async function ownConversation(
-  db: Database,
+  db: AiDatabase,
   tenantId: string,
   userId: string,
   id: string
@@ -104,7 +104,7 @@ async function ownConversation(
 }
 
 /** A conversation's turns, oldest first, in its tenant. */
-function turnsOf(db: Database, tenantId: string, conversationId: string): Promise<MessageRow[]> {
+function turnsOf(db: AiDatabase, tenantId: string, conversationId: string): Promise<MessageRow[]> {
   return db
     .select()
     .from(messages)
@@ -139,7 +139,7 @@ export async function listConversationsAs(
  * row), then the row with the provider and model frozen.
  */
 export async function createConversationAs(
-  deps: ConversationScope & { cfg: AppConfig; platform: Pick<Platform, 'ai'>; defer: Defer },
+  deps: ConversationScope & { cfg: AiConfig; platform: Pick<Platform, 'ai'>; defer: Defer },
   request: { title?: string }
 ): Promise<Conversation> {
   const { db, tenantId, auth, cfg, platform, defer } = deps
@@ -192,7 +192,7 @@ export async function getConversationAs(
  */
 export async function conversationStatsAs(
   deps: ConversationScope & {
-    cfg: AppConfig
+    cfg: AiConfig
     /** What the next turn's tools are built with: the request's bindings, platform and units. */
     invocation: Pick<AgentToolContext, 'env' | 'platform' | 'units' | 'contracts'>
     auth: { tenant?: { name: string } | null; user: { name: string } }
@@ -219,7 +219,7 @@ export async function conversationStatsAs(
  */
 export async function compactConversationAs(
   deps: ConversationScope & {
-    cfg: AppConfig
+    cfg: AiConfig
     jobs: ValidatedJobs | null
     logger: Pick<Logger, 'info'>
   },

@@ -17,7 +17,7 @@
  * The first entry for a path wins, so a quick link repeating a nav item is listed once. Order is
  * nav, then settings tabs, then quick links — a consumer ranks it however it likes.
  */
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import { type ComponentType, useMemo } from 'react'
 import type { PluginSettingsTab, QuickLink } from '@/ui/components/plugin-slots'
 import { type KitSettings, useKitUi } from '@/ui/lib/kit-ui'

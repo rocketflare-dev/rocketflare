@@ -25,12 +25,12 @@ import {
   type KnowledgeUsageFeature,
 } from '@rocketflare/shared/ai/usage'
 import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { aiUsage } from '../../../db/schema/pkg/ai'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
 import type { AuthContext } from '../../types'
 import { assertCan } from '../../utils/core/ability'
 import { BadRequestError } from '../../utils/core/errors'
+import type { AiConfig } from './config'
 import { estimateTokens } from './tokens'
 
 export interface UsageInput {
@@ -48,7 +48,7 @@ export interface UsageInput {
 }
 
 /** Returns the cost it froze onto the row (null when the model has no price). */
-export async function recordUsage(db: Database, input: UsageInput): Promise<number | null> {
+export async function recordUsage(db: AiSpendDatabase, input: UsageInput): Promise<number | null> {
   const cost =
     input.costMicrocents ?? estimateCostMicrocents(input.provider, input.model, input.usage)
   await db.insert(aiUsage).values({
@@ -80,7 +80,7 @@ export interface RunSpend {
 }
 
 export async function runSpend(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   runId: string,
   /** Also every run this one spawned, and theirs (`agent_runs.parent_run_id`, D44). */
@@ -120,7 +120,7 @@ export async function runSpend(
  * priced rows only, so an unpriced model never trips the cap.
  */
 export async function tenantAgentSpendToday(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   now: Date = new Date()
 ): Promise<number> {
@@ -142,7 +142,7 @@ export async function tenantAgentSpendToday(
  * Priced rows only, every run of the agent (children it spawned are runs of THEIR agent).
  */
 export async function agentSpendToday(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   agentKey: string,
   now: Date = new Date()
@@ -165,7 +165,7 @@ export async function agentSpendToday(
  * agents' runs and its own `streamChat` turns (`ai_usage.domain`). Priced rows only.
  */
 export async function domainSpendToday(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   domain: string,
   now: Date = new Date()
@@ -193,7 +193,7 @@ export const CHAT_USAGE_FEATURES = ['chat', 'chat:compaction'] as const
  * knowledge's. Priced rows only.
  */
 export async function chatSpendToday(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   userId?: string,
   now: Date = new Date()
@@ -264,7 +264,7 @@ export interface KnowledgeUsageInput {
  * written, so a failed insert is logged and swallowed. Rows with no tokens are skipped.
  */
 export async function recordKnowledgeUsage(
-  db: Database,
+  db: AiSpendDatabase,
   rows: readonly KnowledgeUsageInput[]
 ): Promise<void> {
   for (const row of rows) {
@@ -299,7 +299,7 @@ const KNOWLEDGE_FEATURE_NAMES = Object.values(KNOWLEDGE_USAGE_FEATURES)
  * the cap). The `KNOWLEDGE_TENANT_DAILY_COST_USD` read.
  */
 export async function knowledgeSpendToday(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   now: Date = new Date()
 ): Promise<number> {
@@ -324,8 +324,8 @@ export async function knowledgeSpendToday(
  * never pause on it.
  */
 export async function knowledgeExtractionAllowed(
-  db: Database,
-  cfg: Pick<AppConfig, 'KNOWLEDGE_TENANT_DAILY_COST_USD'>,
+  db: AiSpendDatabase,
+  cfg: Pick<AiConfig, 'KNOWLEDGE_TENANT_DAILY_COST_USD'>,
   tenantId: string,
   now: Date = new Date()
 ): Promise<boolean> {
@@ -351,7 +351,7 @@ export function secondsUntilNextUtcDay(now: Date): number {
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export async function summarizeUsage(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   range: { from?: Date; to?: Date } = {}
 ): Promise<AiUsageSummary> {
@@ -442,7 +442,7 @@ export async function summarizeUsage(
  * `to` (400 `invalid_range`), then the tenant's totals. `tenantId` is the auth context's.
  */
 export async function usageSummaryAs(
-  deps: { db: Database; tenantId: string; auth: Pick<AuthContext, 'ability'> },
+  deps: { db: AiSpendDatabase; tenantId: string; auth: Pick<AuthContext, 'ability'> },
   range: { from?: Date; to?: Date }
 ): Promise<AiUsageSummary> {
   assertCan(deps.auth.ability, 'manage', 'AiConfig')

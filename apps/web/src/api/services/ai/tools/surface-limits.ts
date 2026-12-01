@@ -21,8 +21,8 @@
 import { lowerAutonomy, type MaxAutonomy } from '@rocketflare/shared/ai/governance'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../../db/client'
 import { autonomyLimits } from '../../../../db/schema/pkg/ai'
+import type { AiInferenceDatabase } from '../../../../db/schema/pkg/ai-inference-database'
 import { ForbiddenError } from '../../../utils/core/errors'
 import type { Tool } from '../agent-loop'
 import { judgeEgressCall } from '../egress-guard'
@@ -33,7 +33,7 @@ export type LimitedSurface = 'chat' | 'mcp'
 
 /** This organisation's unit limits (`scope: 'domain'`), by unit id. One read. */
 export async function unitAutonomyLimits(
-  db: Database,
+  db: AiInferenceDatabase,
   tenantId: string
 ): Promise<Map<string, MaxAutonomy>> {
   const rows = await db

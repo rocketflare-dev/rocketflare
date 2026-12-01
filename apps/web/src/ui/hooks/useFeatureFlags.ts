@@ -8,30 +8,41 @@
  *
  * Overrides are multi-tenant only: with one organisation the platform state already IS that
  * organisation's answer, and the routes answer 404 `tenancy_mode_single`.
+ *
+ * Responses are parsed with the app's flag contracts (`useContracts()`): a flag no unit declares
+ * fails the parse.
  */
-import {
-  featureFlagListResponseSchema,
-  type SetTenantOverrideRequest,
-  tenantFeatureOverrideListResponseSchema,
-  type UpdateFeatureFlagRequest,
-} from '@rocketflare/shared/features'
-import type { FeatureName } from '@rocketflare/shared/permissions'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import type {
+  FeatureName,
+  SetTenantOverrideRequest,
+  UpdateFeatureFlagRequest,
+} from '@rocketflare/shared/kit/features'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/ui/lib/api-client'
+import { useContracts } from '@/ui/lib/kit-ui'
 import { queryKeys } from '@/ui/lib/query-keys'
 
-export function featureFlagsQueryOptions() {
+/** What these hooks parse with: the app's flag contracts (every unit's flag keys). */
+export type FeatureContracts = KitContractsSlice<'features'>
+
+export function featureFlagsQueryOptions(contracts: FeatureContracts) {
   return queryOptions({
     queryKey: queryKeys.admin.featureFlags.all,
-    queryFn: () => api.get('/api/admin/feature-flags', { schema: featureFlagListResponseSchema }),
+    queryFn: () =>
+      api.get('/api/admin/feature-flags', {
+        schema: contracts.features.featureFlagListResponseSchema,
+      }),
   })
 }
 
 export function useFeatureFlags() {
-  return useQuery(featureFlagsQueryOptions())
+  const contracts = useContracts()
+  return useQuery(featureFlagsQueryOptions(contracts))
 }
 
 export function useFlagOverrides(key: FeatureName, enabled: boolean) {
+  const { tenantFeatureOverrideListResponseSchema } = useContracts().features
   return useQuery({
     queryKey: queryKeys.admin.featureFlags.overrides(key),
     queryFn: () =>

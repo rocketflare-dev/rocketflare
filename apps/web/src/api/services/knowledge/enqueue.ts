@@ -12,15 +12,15 @@
  * `@/plugins/api` reaches — gains no static path to the plugin barrel the registry reads.
  */
 import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
-import type { Database } from '../../../db/client'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
+import type { AiConfig } from '../ai/config'
 import { tenantFeatures } from '../features'
 import { enqueueJob, type ValidatedJobs } from '../jobs'
 import { type EntityTypeUnit, knowledgeEntityTypes } from './registry'
 
 export async function enqueueKnowledgeExtraction(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   jobs: ValidatedJobs | null | undefined,
   units: readonly EntityTypeUnit[],
   contracts: KitContractsSlice<'features'>,

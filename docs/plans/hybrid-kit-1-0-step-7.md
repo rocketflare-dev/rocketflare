@@ -1161,3 +1161,133 @@ Built as §4 says (themes apart), with these differences:
   by hand); the browser check and the renamed copy ran before the U2 merge and the label split
   (neither changes what renders; the unit and pin tests ran after both); a copy whose old
   `LogoMark.tsx` held a different mark (the note covers it, nothing ran it).
+
+### U7. UI contracts, step 6 S5 (`kit/s7-u7-ui-contracts`)
+
+Built as §1 and §7 say: `createKitUi` takes a required `contracts` (`UiContracts` =
+`KitContractsSlice<'agents' | 'features' | 'realtime'>`), `ui/kit.ts` hands it `contracts` from
+`@rocketflare/shared/contracts`, the assembly carries it as `kitUi.contracts`, and
+`useContracts()` in `ui/lib/kit-ui.tsx` reads it. After the slice no kit-ui file imports a
+composer, a re-export, the contracts object, a unit list or the plugins barrel. Where it differed:
+
+- **The measured list: 20 kit-ui files, not 17 (or the design's 3 readers and 11 re-points).**
+  Four read a composed VALUE: `WebSocketProvider.tsx` (`invalidationsFor`), `useAgents.ts` (seven
+  agent schemas and the timeline), `useFeatureFlags.ts` (two flag schemas) and
+  **`components/agents/RunsTable.tsx` (`AGENT_KEYS`, the runs filter), which S3's census missed**.
+  Fifteen named only types or generic schemas and were re-pointed to `kit/agents` (`RunAgentModal`,
+  `RunStatusBadge`, `agentMetrics`, `forms/registry`, `timelineModel`, `useLiveRun`,
+  `useRunStream`, `home-runs`), `kit/permissions` (`AbilityContext`, `IfCan`, `useNavGuard`,
+  `useNavigationEntries`, `usePermissions`, with `FeatureName` from `kit/features`) and
+  `kit/realtime` (`websocketClient`, whose `realtimeEventSchema` is generic, and
+  `websocketStore`). The twentieth, `lib/query-keys.ts`, imported `DeclaredBy` from the plugins
+  barrel: re-pointed to `kit/units` on this branch (one baseline line); U2, merged in, removed
+  every app-side import from that file, so the merge took U2's side.
+- **The readers.** The hooks call `useContracts()`; the `…QueryOptions` factories take the slice as
+  their first argument (`agentsQueryOptions(contracts)`, `agentRunsQueryOptions(contracts,
+  filters)`, `agentRunRowQueryOptions` / `agentRunQueryOptions(contracts, id)`,
+  `featureFlagsQueryOptions(contracts)`), typed `KitContractsSlice<'agents'>` /
+  `<'features'>`; no other file calls them. The exported constant `agentRunsResponseSchema` became
+  `agentRunsResponseSchema(contracts)`, built once per agents object (a `WeakMap`).
+- **`useContracts` throws** `KitUiMissingError` with no provider, like `useKitUi`, rather than
+  falling back like `useBrand`. Who renders a reader: `WebSocketProvider` is mounted by `App.tsx`
+  only (not by `renderWithProviders`), and the agent hooks, the flag hooks and `RunsTable` are
+  reached only from kit pages. None is on `@/plugins/api/ui`, so a plugin test cannot render one
+  with a plain `render()`; the plugins' ui tests (below, run on this code) pass with the throw. A
+  fallback to the kit's own contracts would refuse every plugin's and domain's agent and flag with a
+  validation message that says nothing about a missing provider.
+- **`testKitUi()` carries the kit's own contracts** (`buildKitContracts([])`, cast: the compiler
+  refuses contracts built from fewer units than are registered, which is what a kit with no app
+  is); `contracts` overrides them.
+- **Pages keep the composers.** 17 files under `ui/pages/` import `ai/agents`, `features` or
+  `permissions` (the agent forms and outputs, the run pages, the flag admin pages, settings). They
+  are the app's files (shell), parsing with the app's own composed schemas, which is correct for
+  the app; step 6 S6 moves the composers to the shell beside them. `ui/kit.ts` is the eighteenth
+  shell UI file importing the app side (the contracts object), by design.
+- **The kit-only assertion.** `tests/kit-only/kit-boundaries.test.ts` now says: no kit-ui file
+  imports a composer, a re-export, the contracts object, a unit list, the domain list, the plugin
+  barrel or the example agents (and kit-ui does import `kit/contracts`); and no kit file but
+  kit-contracts imports a composer, a re-export or the contracts object. Re-adding
+  `@rocketflare/shared/realtime` to `WebSocketProvider` (a type import) fails both cases while
+  `pnpm kit:boundaries` says ok (a composer is still kit-contracts).
+- **Pins first** (`857a2419`, passing on the base): `tests/ui/ui-contracts.test.tsx`, over the
+  app's assembly with a fixture plugin appended to the shared barrel (an agent, a flag and an
+  `access.changed` root, which no shipped unit declares): a core event's roots; `access.changed`
+  with a unit's root; `entity.changed` for a plugin's and a domain's root; an unknown event type
+  dropped (nothing invalidated, no toast); the agents list with a core, a plugin's, a domain's and
+  the fixture's agent; an undeclared agent → the query errors with `Response validation failed for
+  /api/agents: items.1.key: Unknown agent` (api-client's message, not a thrown `ZodError`); a
+  domain agent's run parses, an undeclared one's does not; the runs filter lists every agent in the
+  app's order (examples, plugins, domains); flags and overrides likewise. After the change the pins
+  read each unit's keys from the app's contracts at run time instead of naming the examples (the
+  kit-only example-surfaces test lists every test that names an example agent), so a copy's own
+  units count. Added with the change: `tests/ui/contracts-context.test.tsx` (each reader over
+  `testKitUi({ contracts })` built from one fixture unit no app declares accepts that unit's agent,
+  flag and root, which a reader importing a composer would refuse, and refuses them over
+  `testKitUi()`'s kit-only contracts; plus the type tests) and three cases in `kit-ui.test.tsx`.
+- **Mutations**, each against the whole `ui` suite, on the final pins, reverted; all 11 caught:
+
+  | Mutation | Tests that fail |
+  |---|---|
+  | M1 `ui/kit.ts` hands core-only contracts | 52 (ui-contracts, agents-page, run-page, home-runs, run-agent-modal, its callers, the example form) |
+  | M2 `WebSocketProvider` ignores the context (core-only realtime) | 2 (ui-contracts, contracts-context) |
+  | M3 `useAgentList` parses with core-only agent contracts | 15 |
+  | M4 `useAgentRun` parses with no schema | 30 (run-page, ui-contracts) |
+  | M5 `RunsTable` lists no agent | 2 (ui-contracts, contracts-context) |
+  | M6 `useFeatureFlags` parses with core-only flag contracts | 3 (ui-contracts, contracts-context) |
+  | M7 `useFlagOverrides` parses with no schema | 1 (ui-contracts) |
+  | M8 `useAgentList` imports the composer again | 1 (contracts-context); kit-only boundary 2; `kit:boundaries` ok |
+  | M9 `useContracts` falls back to core-only with no provider | 1 (kit-ui) |
+  | M10 `createKitUi` drops the contracts | 74 |
+  | M11 `testKitUi` hands the app's contracts | 1 (kit-ui) |
+
+- **Type proofs** (`contracts-context.test.tsx`, checked by `pnpm typecheck`): `useContracts()`
+  returns exactly `KitContractsSlice<'agents' | 'features' | 'realtime'>`; each factory's first
+  parameter is exactly `KitContractsSlice<'agents'>` / `<'features'>`; the agent key a list parses
+  to and `AGENT_KEYS[number]` equal `AgentKey`, a flag's key `FeatureName`, `invalidationsFor`'s
+  event type `RealtimeEventType`, and none of the three is wide enough to take `string`; the kit's
+  own contracts passed to a factory are refused (`@ts-expect-error`). Widening `UiContracts` by
+  `'jobs'` fails two assertions; widening a factory's slice fails eight.
+- **Baselines.** Boundary edges 18 → 17 on the branch (the `query-keys.ts → plugins/index.ts`
+  line), 16 after merging S7's; bindings 0, contexts 1; `kit:thin-pages` 0 of 78. The composers'
+  five `units.ts` lines stay (S6).
+- **Bundle: 92 → 82 chunk names against the merged base (U2 in); the stylesheet byte-identical;
+  nothing becomes eager.** Not the "same 92 names" acceptance: on the branch no eager module
+  imports the `ai/agents` composer, so it moves to a lazy chunk (`schemaFields-*` → `agents-*`, the
+  chunk the run page and the agent forms share), and Rolldown then folds 10 of U2's 14 preloaded
+  common chunks (`units`, `AbilityContext`, `useInvitations`, `activity`, `knowledge-facts`, five
+  icons) back into main. Bisected: restoring only `useAgents.ts`'s composer import gives 92
+  again; `ui/kit.ts`'s import of the contracts object does not matter (83 without it). Measured
+  over source maps, the start-up set (what `index.html` loads) gains no module and loses two
+  (`ai/agents.ts`, `realtime.ts`, the latter and `features.ts` gone from the bundle entirely).
+  Main 321,269 → 368,242 bytes; start-up 23 → 13 files, 881,407 → 879,337 bytes (239,140 →
+  235,703 gzip); all JS 1,261,203 → 1,258,482. Forcing 92 would mean an eager composer import, the
+  thing this slice removes; U8 owns the chunk shape. Nothing server-only in main (`drizzle`,
+  `postgres`, `hono` 0 before and after; the job-envelope contract moved from the preloaded
+  `units` chunk into main).
+- **Real look** (the final code, U2 and S7 merged; run before the U2 merge too, same result; built bundle served by
+  `node apps/web/scripts/wrangler-dev.mjs --port 38777`, `DEV_WORKERS_AI=off`, its own
+  `pgvector/pgvector:pg17` on 55777, `db:migrate`, `pnpm seed --demo`; headless Chrome over raw
+  CDP). As owner and as member: the agents list links all six agents (three examples,
+  `example-feature.note-stats`, `example-sales.qualify-lead`, `example-sales.lead-follow-up`; the
+  HR domain declares none), the runs filter offers the same six, the side nav shows the flagged
+  domain items (Leave, Leads); starting `example-sales.qualify-lead` on a seeded lead (202, no AI
+  provider) put the run in the open list and showed it Succeeded with no reload (same document),
+  the socket carrying `entity.changed agent-run` and `example-sales:leads` nudges. As the global
+  admin, `/admin/feature-flags` lists `knowledge-facts`, `knowledge-context`, `mcp`,
+  `example-feature`, `example-hr`, `example-sales`. No console error or exception (the one log line
+  is the signed-out `/auth/session` 401 before dev login), no `ZodError` or response-validation
+  message, no `ERROR` in the wrangler log.
+- **Plugins unmodified, on the final code** (`81fc156e`, U2, S7 and S9a merged; the same on `26ecfd74` before S9a): a scratch clone of the
+  branch, installed as `kit.yml`'s plugins job does (`pnpm plugin add <repo>@<id>-v<ver> --subdir
+  plugins/<id> --apply --allow-dirty`, then `db:generate --name plugin-<id>-<ver>` for each with
+  tables): `Plugin analytics@3.17.0`, `Plugin web-knowledge@3.17.0`, `Plugin inbox@3.16.0`,
+  `Plugin connectors@3.16.0`, `Plugin guide@3.16.0` (no tables), and from the local commercial
+  checkout `Plugin sites@0.13.1` (its UI parses a composed agent-list schema through the composer
+  path, which this slice leaves alone) and `Plugin sso@0.11.0`. `plugin check`: 8 plugins check
+  out. Typecheck passes. Every plugin's ui tests (7 plugins with ui tests, 31 files, 363 tests)
+  and config tests (39 files, 723 passed, 8 skipped, sites' own) pass, which confirms the throw:
+  no plugin test renders a contracts reader. `pnpm web build:ui`: 244 chunks, discipline holds,
+  exit 0.
+- **Published plugins: nothing changes.** `@/plugins/api/ui` re-exports nothing that reads the
+  contracts; `useContracts` is not published (step 11). `node scripts/plugin-api-doc.mjs`: up to
+  date, 850 members, none added or removed.
