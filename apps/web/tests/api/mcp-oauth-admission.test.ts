@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { setUserBlocked } from '@/api/services/admin'
 import { loadConfig } from '@/config'
 import { mcpGrants, users } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import {
   createTestSession,
   createTestTenant,
@@ -202,7 +202,7 @@ describe('what ends a connection', () => {
 
   it('blocking the person revokes every connection of theirs', async () => {
     const c = await connected()
-    await setUserBlocked(db, { userId: c.user, blocked: true, units: host.units })
+    await setUserBlocked(db, { userId: c.user, blocked: true, units: kit.units })
     const [grant] = await db.select().from(mcpGrants).where(eq(mcpGrants.userId, c.user))
     expect(grant?.revokeReason).toBe('blocked')
   })

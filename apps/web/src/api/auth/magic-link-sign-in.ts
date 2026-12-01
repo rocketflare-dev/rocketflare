@@ -43,7 +43,7 @@ export interface MagicLinkDeps {
   config: AppConfig
   logger: MailLogger
   sso: SsoCheck
-  /** Every unit (`host.units`): a sign-in that creates an organisation runs their hooks. */
+  /** Every unit (`kit.units`): a sign-in that creates an organisation runs their hooks. */
   units: readonly CoreUnit[]
 }
 

@@ -12,7 +12,8 @@
  *
  * The runtime reads the limit in force ({@link tenantAutonomyFor}) when an attempt starts, so a
  * change reaches the next run and the next resumed attempt. Every query names the tenant; every
- * change is in the audit record (`autonomy.changed`), written by the route in the same transaction.
+ * change is in the audit record (`autonomy.changed`), written in the change's own transaction by
+ * {@link setAutonomyLimitAs} / {@link removeAutonomyLimitAs}, which assert `manage Group` first.
  */
 import {
   type AutonomyLimit,
@@ -27,7 +28,12 @@ import { and, eq, or } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { autonomyLimits } from '../../../db/schema/pkg/ai'
 import { serverUnits } from '../../../units/server'
+import type { AuthContext } from '../../types'
+import { assertCan } from '../../utils/core/ability'
 import { BadRequestError, NotFoundError } from '../../utils/core/errors'
+import type { Defer } from '../../utils/routes/route-helpers'
+import { recordActivity } from '../activity'
+import { recordAudit } from './audit'
 import type { AgentDirectory } from './definition'
 
 function toLimit(row: typeof autonomyLimits.$inferSelect): AutonomyLimit {
@@ -157,5 +163,97 @@ export async function tenantAutonomyFor(
   return rows.reduce<MaxAutonomy | undefined>(
     (low, r) => lowerAutonomy(low, r.maxAutonomy),
     undefined
+  )
+}
+
+// ---- Administering the limits as a person ---------------------------------------------------------
+
+/** Who changes a limit, in which organisation, and where its activity row goes. */
+export interface AutonomyAdminScope {
+  db: Database
+  tenantId: string
+  /** Its `ability` (asserted) and, for the change's audit and activity rows, `user.id`. */
+  auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
+  /** The activity row, after the change commits (the route's `defer`). */
+  defer: Defer
+}
+
+const auditSubject = (scope: AutonomyLimitScope, key: string) =>
+  scope === 'domain' ? { domain: key } : { agentKey: key }
+
+/**
+ * `PUT /api/agents/autonomy-limits/:scope/:key`: `manage Group` (admin-level, like the rest of
+ * Settings → Domains), then the target (404 `autonomy_target_not_found`) and the ceiling (400
+ * `autonomy_above_ceiling`). The limit and its `autonomy.changed` audit row commit together; the
+ * activity row `autonomy_limit.set` follows through `defer`.
+ */
+export async function setAutonomyLimitAs(
+  deps: AutonomyAdminScope & { agents: AgentDirectory },
+  target: { scope: AutonomyLimitScope; key: string },
+  maxAutonomy: MaxAutonomy
+): Promise<AutonomyLimit> {
+  const { db, tenantId, auth, agents, defer } = deps
+  assertCan(auth.ability, 'manage', 'Group')
+  const { scope, key } = target
+  const limit = await db.transaction(async tx => {
+    const saved = await setAutonomyLimit(tx, agents, tenantId, {
+      scope,
+      key,
+      maxAutonomy,
+      userId: auth.user.id,
+    })
+    await recordAudit(tx, {
+      tenantId,
+      type: 'autonomy.changed',
+      actorUserId: auth.user.id,
+      ...auditSubject(scope, key),
+      data: { scope, key, from: saved.previous, to: maxAutonomy },
+    })
+    return saved.limit
+  })
+  defer(() =>
+    recordActivity(db, {
+      tenantId,
+      userId: auth.user.id,
+      type: 'autonomy_limit.set',
+      subjectType: 'Group',
+      subjectId: null,
+      metadata: { scope, key, maxAutonomy },
+    })
+  )
+  return limit
+}
+
+/**
+ * `DELETE /api/agents/autonomy-limits/:scope/:key`: `manage Group`, then the row (404
+ * `autonomy_limit_not_found`) and its `autonomy.changed` audit row in one transaction; the
+ * activity row `autonomy_limit.removed` follows through `defer`.
+ */
+export async function removeAutonomyLimitAs(
+  deps: AutonomyAdminScope,
+  target: { scope: AutonomyLimitScope; key: string }
+): Promise<void> {
+  const { db, tenantId, auth, defer } = deps
+  assertCan(auth.ability, 'manage', 'Group')
+  const { scope, key } = target
+  await db.transaction(async tx => {
+    const from = await removeAutonomyLimit(tx, tenantId, scope, key)
+    await recordAudit(tx, {
+      tenantId,
+      type: 'autonomy.changed',
+      actorUserId: auth.user.id,
+      ...auditSubject(scope, key),
+      data: { scope, key, from, to: null },
+    })
+  })
+  defer(() =>
+    recordActivity(db, {
+      tenantId,
+      userId: auth.user.id,
+      type: 'autonomy_limit.removed',
+      subjectType: 'Group',
+      subjectId: null,
+      metadata: { scope, key },
+    })
   )
 }

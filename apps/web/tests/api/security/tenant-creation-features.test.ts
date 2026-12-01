@@ -16,7 +16,7 @@ import type { CoreUnit } from '@/api/units'
 import { createLogger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { accessRequests, tenants } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import {
   createTestGlobalAdmin,
   createTestTenantWithUser,
@@ -49,7 +49,7 @@ function recordingUnits() {
       },
     },
   }
-  return { units: [...host.units, recorder] as readonly CoreUnit[], seen }
+  return { units: [...kit.units, recorder] as readonly CoreUnit[], seen }
 }
 
 async function expectNewTenantFeatures(seen: Map<string, readonly string[]>, tenantId: string) {

@@ -10,7 +10,7 @@ import { buildJobEnvelope } from '@/api/services/jobs'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { chunks, documents } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { createTestEnv, stubs, testPlatform } from '../mocks/bindings'
@@ -73,7 +73,7 @@ describe('document.index', () => {
       config: loadConfig(env),
       platform: testPlatform(env),
       logger,
-      units: host.units,
+      units: kit.units,
       createDb: () => ({ db, close }),
     })
 
@@ -114,7 +114,7 @@ describe('document.index', () => {
       config: loadConfig(env),
       platform: testPlatform(env),
       logger,
-      units: host.units,
+      units: kit.units,
       createDb: () => ({ db, close: async () => {} }),
     })
     expect(msg.ack).toHaveBeenCalledTimes(1)
@@ -149,7 +149,7 @@ describe('document.index', () => {
       config: loadConfig(env),
       platform: testPlatform(env),
       logger: fakeLogger(),
-      units: host.units,
+      units: kit.units,
       createDb: () => ({ db, close: async () => {} }),
     })
     expect(msg.ack).not.toHaveBeenCalled()

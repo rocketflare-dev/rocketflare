@@ -151,7 +151,7 @@ export async function reconcileIdpClaims(
   user: User,
   claims: IdpClaims,
   logger: IdpLogger,
-  /** Every unit (`host.units`): a new tenant's created hooks, a removal's membership hooks. */
+  /** Every unit (`kit.units`): a new tenant's created hooks, a removal's membership hooks. */
   units: readonly CoreUnit[],
   /** The deployment's config: a tenant created here hands its hooks its own features. */
   cfg: AppConfig,
@@ -379,7 +379,7 @@ export async function removeIdpMembership(
     tenantId: string
     userId: string
     syncedAt?: Date
-    /** Every unit (`host.units`): their `onMembershipEnded` runs in the removal's transaction. */
+    /** Every unit (`kit.units`): their `onMembershipEnded` runs in the removal's transaction. */
     units: readonly CoreUnit[]
   },
   realtime?: Realtime
@@ -450,7 +450,7 @@ export async function blockDeprovisioned(
   input: {
     userId: string
     source: `plugin:${string}`
-    /** Every unit (`host.units`): a block runs their `onMembershipEnded` in its transaction. */
+    /** Every unit (`kit.units`): a block runs their `onMembershipEnded` in its transaction. */
     units: readonly CoreUnit[]
   },
   realtime?: Realtime
@@ -665,7 +665,7 @@ async function findPerson(
 export async function applyIdentityEvent(
   db: Database,
   cfg: IdpTenancyConfig,
-  /** Every unit (`host.units`): a removal's `onMembershipEnded`. */
+  /** Every unit (`kit.units`): a removal's `onMembershipEnded`. */
   units: readonly CoreUnit[],
   event: IdentityEvent,
   realtime?: Realtime

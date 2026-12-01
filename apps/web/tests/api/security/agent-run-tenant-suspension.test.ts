@@ -13,7 +13,7 @@ import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRuns, tenants } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import {
   createTestGlobalAdmin,
   createTestSession,
@@ -27,7 +27,7 @@ import { createExecutionContext, createTestEnv, type TestEnv, testRuns } from '.
 import { createFakeWorkflowStep } from '../../mocks/cloudflare-workers'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
-class AgentRunWorkflow extends createAgentRunWorkflow(host) {}
+class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 
 const resolved = vi.hoisted(() => ({ calls: 0 }))
 

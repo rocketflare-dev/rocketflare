@@ -11,7 +11,7 @@ import {
   emailSubaddress,
   resolveEmailHandler,
 } from '@/api/email'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { emailHandler } from '@/platform/cloudflare/email'
 import type { EmailHandler as PluginEmailHandler } from '@/plugins/api'
 import { dispatchEmail } from '../helpers/entry-points'
@@ -108,7 +108,7 @@ describe('email dispatcher', () => {
   it('the Worker handler rejects an address no installed plugin claims', async () => {
     const message = fakeMessage('definitely-unclaimed-address@example.com')
     const ctx = createExecutionContext()
-    await emailHandler(host)(message, createTestEnv(), ctx)
+    await emailHandler(kit)(message, createTestEnv(), ctx)
     await waitOnExecutionContext(ctx)
     expect(message.setReject).toHaveBeenCalledWith('Unknown recipient')
   })

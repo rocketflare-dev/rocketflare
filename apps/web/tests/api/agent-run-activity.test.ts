@@ -25,7 +25,7 @@ import type { AgentDirectory } from '@/api/services/agents/visibility'
 import type { Realtime } from '@/api/services/realtime'
 import { loadConfig } from '@/config'
 import { activityEvents, agentRuns } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility } from '@/permissions/abilities'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenantWithUser } from '../helpers/auth'
@@ -72,7 +72,7 @@ async function member() {
     domains: [],
     ability: buildAbility(
       { role: 'member', isGlobalAdmin: false, features: [], domainRoles: {} },
-      host.units
+      kit.units
     ),
   }
   const env = createTestEnv()

@@ -1,6 +1,6 @@
 /**
  * Grants, access defaults, deployment features, Home parts and upload targets over a unit list,
- * as `host.units` hands it in (the kit's units first):
+ * as `kit.units` hands it in (the kit's units first):
  *
  * - a kit unit's grants run on the TENANT role, whatever a domain grant names; a governed unit's
  *   on the role a grant raised there;
@@ -22,7 +22,7 @@ import { uploadTargets } from '@/api/services/uploads/targets'
 import type { AppEnv } from '@/api/types'
 import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '@/api/units'
 import type { AppConfig } from '@/config'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility } from '@/permissions'
 import { deploymentFeatures } from '@/permissions/features'
 import type { ServerUnit } from '@/plugins/types'
@@ -87,11 +87,11 @@ describe('governed lists over the units', () => {
   })
 
   it('leave every one of the app’s kit units out', () => {
-    const kit: string[] = Object.values(KIT_UNIT_IDS)
-    const governed = host.units.filter(isGovernedUnit).map(u => u.id)
-    expect(grantableUnits(host.units).map(u => u.id)).toEqual(governed)
-    expect(unitAccessDefaults(host.units).map(u => u.id)).toEqual(governed)
-    expect(governed.filter(id => kit.includes(id))).toEqual([])
+    const kitIds: string[] = Object.values(KIT_UNIT_IDS)
+    const governed = kit.units.filter(isGovernedUnit).map(u => u.id)
+    expect(grantableUnits(kit.units).map(u => u.id)).toEqual(governed)
+    expect(unitAccessDefaults(kit.units).map(u => u.id)).toEqual(governed)
+    expect(governed.filter(id => kitIds.includes(id))).toEqual([])
   })
 })
 
@@ -116,7 +116,7 @@ describe('Home parts over the units', () => {
     const owners = Object.fromEntries(
       (['chat', 'agents', 'knowledge'] as const).map(part => [
         part,
-        host.units.filter(u => u.homeSections?.[part]).map(u => u.id),
+        kit.units.filter(u => u.homeSections?.[part]).map(u => u.id),
       ])
     )
     expect(owners).toEqual({
@@ -130,10 +130,10 @@ describe('Home parts over the units', () => {
 describe('upload targets over the units', () => {
   it('carries every core target on exactly one kit unit, before any other target', () => {
     const carriers = CORE_UPLOAD_TARGETS.map(id =>
-      host.units.filter(u => u.uploadTargetHandlers?.some(t => t.id === id)).map(u => u.kind)
+      kit.units.filter(u => u.uploadTargetHandlers?.some(t => t.id === id)).map(u => u.kind)
     )
     expect(carriers).toEqual(CORE_UPLOAD_TARGETS.map(() => ['kit']))
-    expect([...uploadTargets(host.units).keys()].slice(0, CORE_UPLOAD_TARGETS.length)).toEqual([
+    expect([...uploadTargets(kit.units).keys()].slice(0, CORE_UPLOAD_TARGETS.length)).toEqual([
       ...CORE_UPLOAD_TARGETS,
     ])
     expect(uploadTargets([]).size).toBe(0)
@@ -143,7 +143,7 @@ describe('upload targets over the units', () => {
 describe('the request unit list', () => {
   function probe(mount: boolean) {
     const app = new Hono<AppEnv>()
-    if (mount) app.use('*', unitsMiddleware(host.units))
+    if (mount) app.use('*', unitsMiddleware(kit.units))
     app.get('/', c => c.json(unitsOf(c).map(u => u.id)))
     app.onError(err => new Response(err.name, { status: 500 }))
     return app.request('/')
@@ -151,7 +151,7 @@ describe('the request unit list', () => {
 
   it('hands a request the host list, the kit units first', async () => {
     const res = await probe(true)
-    expect(await res.json()).toEqual(host.units.map(u => u.id))
+    expect(await res.json()).toEqual(kit.units.map(u => u.id))
   })
 
   it('throws on a router mounted without it, never answering an empty list', async () => {

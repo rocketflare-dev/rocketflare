@@ -1,0 +1,661 @@
+# Kit 1.0: narrowing a built-in role, and extensible tenant roles
+
+Design only; nothing here is built. Written 2026-12-01 on `kit/roles-design` (cut from
+`kit/1.0-phase-a`) for the owner to decide from. It covers two of the four extension points that
+decision 26 takes into 1.0 (`hybrid-kit-1-0.md` §17, §18 "Spike 4"). Kit-only, like the rest of
+this folder. The composition file is called `src/kit.ts` here (decision 25); on this branch it is
+still `src/host.ts`.
+
+## Recommendation
+
+Make the tenant role matrix **app data**. `kit-core` exports the default matrix as data (one
+**cell** per role and subject, see Terms) and a small builder; the app's composition file passes
+the matrix it wants (`kit.roles`: the default, or the default with some cells replaced and some roles
+added), and `buildAbility`, the one function every ability is made by today (session, API key, MCP,
+agent run requester, plugin callback), compiles it. Narrowing replaces a cell; it never appends a
+`cannot`, because CASL lets a later rule undo an earlier one and a `cannot` leaves `manage` intact
+(measured, E1, E2). The owner-of-record rules and invitation authority that services write as code
+today become CASL **conditions** on the subject instance, with list queries derived from the same
+rules. Every check that reads a role by name becomes a CASL check or a named role property. A plugin
+can never take a permission away from a built-in role, and its grants are confined to its own
+subjects, which today they are not. A plugin may offer a role, and it takes effect only when the
+app lists it. A startup check fails closed, with a named error, on any matrix that could lock owners
+out, reach platform subjects, condition on a tenant, or widen the support role. Roles are already
+stored as plain text with no constraint, so an added role needs no migration. Per-tenant roles
+edited at run time stay out of 1.0. The data form keeps that door open.
+
+## Decisions needed
+
+1. **Where the matrix lives.** Recommended: app data in `src/kit.ts`, default from `kit-core`
+   (option a below). Rejected: subtracting rules declared by units, per-tenant roles in the
+   database, and a recorded patch.
+2. **How a role is narrowed.** Recommended: replace the cell, never append `cannot`. The kit's own
+   matrix and the app's emit no inverted rule.
+3. **Conditions.** Recommended: adopt CASL conditions for owner-of-record and authority rules, on
+   fields each subject declares. This reverses a written rule ("CASL conditions are used nowhere",
+   `docs/CONCEPTS.md` §1, lines 64–65; `apps/web/src/permissions/CLAUDE.md` "Adding a subject").
+   Group visibility stays a SQL predicate, never a condition.
+4. **What a plugin may do.** Recommended: add rules on its own subjects only, enforced (today it is
+   a comment). Never subtract from or widen a built-in role. It may offer a role that the app opts
+   into. App domains get the same confinement: a core cell changes only in the app's matrix.
+5. **New kit subjects in a later release.** Recommended: a role the app never changed follows the
+   kit. A role the app changed or added is **fail-closed** for any cell the kit adds or changes
+   after the version the app last reviewed. The upgrade report lists each such cell.
+6. **Role ordering.** Recommended: no rank in any authority decision. Authority is a condition on
+   the role being assigned. `rank` survives for display order, for "accepting an invitation never
+   demotes", and for deciding whether a domain grant raises a role.
+7. **Admin-level and support.** Recommended: replace `isAdminLevel` and every `'support'`
+   comparison with role properties (`seesAllRows`, `platform`, `countsAsMember`) and CASL checks.
+   The app may turn `seesAllRows` off for admin ("administer without reading", #280). The app may
+   narrow support but never widen it, and global admin is never compiled from app data.
+8. **Owner.** Recommended: `owner` stays a fixed kit key. Its governance cells (`manage Tenant`,
+   `TenantMember`, `Invitation`) are invariant. Owner-only irreversible acts, the last-owner guard
+   and "only an owner makes an owner" stay code, as a backstop under whatever the matrix says.
+9. **Field-level reads.** Recommended: yes, CASL field rules, starting with the roster (`TenantMember`),
+   applied by the service through `permittedFieldsOf`.
+10. **Scope.** Recommended for 1.0: slices 1 to 5 below. Per-tenant roles and attribute rules on app
+    records come later. The first shippable step that makes "a member who may only chat"
+    expressible without a patch is slices 1 and 2.
+
+## Terms
+
+- **Subject**: a CASL noun (`Document`, `AgentRun`). **Action**: `manage | create | read | update
+  | delete | access`; `manage` matches every action, including one added later (E21).
+- **Role**: what a membership row holds (`tenant_users.role`). **Built-in role**: `owner`, `admin`,
+  `member`, `support`. **Global admin** is a platform flag on the user, not a role.
+- **Matrix**: per role, per subject, the rules that role holds. **Cell**: one role × one subject.
+- **Condition**: a CASL query on the instance (`{ ownerUserId: <me> }`). **Field rule**: a rule
+  limited to named fields. **Type-level check**: `can('delete', 'Document')` with no instance.
+  **Instance check**: `can('delete', subject('Document', row))`.
+- **Role property**: a named fact about a role that is not a CASL rule (it feeds SQL or lifecycle
+  code): `seesAllRows`, `platform`, `countsAsMember`, `rank`, `unitGrantsAs`.
+- **Narrowing** removes something a role could do; **widening** adds something.
+- **Unit grant**: the per-role rules a plugin or domain declares (`grants`), run after the core
+  matrix. **Domain grant**: a group's row in `domain_grants` raising a member to admin inside one
+  unit (`docs/CONCEPTS.md` §20).
+- **Reviewed role**: a role the app changed or added, stamped with the kit version it was written
+  against (`reviewedAt`).
+- **Invariant**: holds whatever the app's matrix says. **Policy**: the app may change it.
+
+## Evidence
+
+### How an ability is made today
+
+One function, `buildAbility(ctx, units)` (`apps/web/src/permissions/abilities.ts` 157–181): the
+role's grant function from the literal `rolePermissions` (94–136), then each unit's `grants` in unit
+order (168–177), then feature `access` rules (179). It has exactly three callers, and every surface
+reaches one of them:
+
+| Caller | File | Serves |
+|---|---|---|
+| cookie session | `api/middleware/auth.ts` 171 | browser, and the UI through `packRules` |
+| `tenantAuthContext` | `api/middleware/auth.ts` 277 | API keys (Bearer, so the CLI), MCP access tokens (`services/mcp/caller.ts` 156, `isGlobalAdmin: false`) |
+| `memberGrant` | `api/services/member-ability.ts` 112 | agent run requesters (`runRequester`, 140–183), plugin public callbacks |
+
+So one change to `buildAbility`'s input reaches every surface. That is the strongest fact in
+this design's favour.
+
+### The matrix is not the whole policy
+
+The matrix says a member may `read` `ApiKey` and `ActivityEvent` (`MEMBER_READABLE = ['Tenant',
+...ADMIN_MANAGED]`, `abilities.ts` 54). The services refuse anyway: `listApiKeys` asserts `manage
+ApiKey` (`services/api-keys.ts` 61), and `listActivity` refuses a non-admin by role name (`services/activity.ts`
+56, whose own comment says "although the role matrix lets them read ActivityEvent"). An app that
+edits the matrix therefore does not control what it thinks it controls. The rest of the policy
+lives in code after the assert:
+
+### Rules written as code after the assert (`apps/web/src/api/services/**`)
+
+| # | Rule | Where | Kind |
+|---|---|---|---|
+| 1 | Delete a document: its owner, or `delete Document` | `ai/documents.ts` 471 | owner of record |
+| 2 | Retry a document: owner, or `manage Document` | `ai/documents.ts` 510 | owner of record |
+| 3 | Change a document's visibility: owner, or `manage Document` | `ai/documents.ts` 553 | owner of record |
+| 4 | Delete a file: uploader, or `delete File` | `ai/files.ts` 185 | owner of record |
+| 5 | See, cancel, answer a run: requester, or admin in the run's unit | `agents/visibility.ts` 49–61, 67–79 (SQL), 103–106 | owner of record + admin level |
+| 6 | Read a run's trace for feedback: admin, requester, or unit admin | `feedback.ts` 108–112, 272 | owner of record + admin level |
+| 7 | Settle a knowledge review item: its reviewer, or `manage KnowledgeFact` | `knowledge/review.ts` 106–108, 131; list `knowledge/facts-read.ts` 446–462 | owner of record |
+| 8 | Conversations: own only, admins included | `ai/conversations.ts` 99, 123 | own only (privacy) |
+| 9 | Notifications: own only | `notifications.ts` 134 | own only (privacy) |
+| 10 | Activity log: admin level only | `activity.ts` 56 | admin level by role name |
+| 11 | Agent audit export: admin level only | `routes/agents-audit.ts` 31 | admin level by role name |
+| 12 | Home spend and activity parts: admin level only | `home.ts` 154, 189 | admin level by role name |
+| 13 | Tenant admin actions | `tenant-admin.ts` 81, 86 | admin / owner by role name |
+| 14 | Prompt visibility: unit admin sees all | `prompt-visibility.ts` 30 | admin level (unit) |
+| 15 | Unassigned asks: admins by name, `IN ('owner','admin')` | `agents/asks.ts` 202; `agents/hitl.ts` 81, 114 | role list in SQL |
+| 16 | Invitation authority: owner needs owner; others owner or admin | `invitations.ts` 128–142; accept 649; notify `IN ('owner','admin')` 694 | rank + role names |
+| 17 | Role change and removal: owner rows only by owner; last owner | `members.ts` 87, 139–148, 241–242 | owner by name (+ invariant) |
+| 18 | Support rows are not edited or removed here | `members.ts` 132, 234 | support by name |
+| 19 | MCP: support may not connect; owner and admin always may | `mcp/caller.ts` 141; `mcp/settings.ts` 110–111 | role names |
+| 20 | AI readiness: `read AiConfig` | `ai/configs.ts` 212–215 | business choice (a chat-only member is refused) |
+| 21 | Roster: every field to every reader | `members.ts` 49–70 (`lastLoginAt` 60) | business choice (no field rule) |
+| 22 | Row-visibility bypass: owner, admin, support | `access-sql.ts` 83 via `middleware/permissions.ts` 61–65 | admin level by role name |
+| 23 | Starting a run: type-level `create AgentRun` only | `agents/run-actions.ts` 132 | cannot see which agent |
+
+Rows 1–7 are the ones spike 4 named ("owner rules in the documents service; who may read AI
+readiness"). Rows 8 and 9 are privacy promises and stay code (see the invariant list).
+
+### Roles read by name: the real size of "extensible roles"
+
+Method: grep for the four role literals, `isAdminLevel`, `isOwnerLevel`, `ROLE_RANK`/`RANK`, the
+role schemas and `role ===` across `apps/web/src`, `apps/cli/src` and `packages/shared/src`. That
+gives 309 matching lines. With message roles (`'user' | 'assistant'`), agent `approvers: 'admin'`,
+query-key roots, comments and the example plugin's tests removed, about 115 sites remain in roughly
+50 files. Tests are separate: 209 test files name a role.
+
+| Class | Sites | Examples | After this design |
+|---|---|---|---|
+| "At least admin" | 28 | `isAdminLevel` def + 21 callers; `asks.ts` 202, `mcp/settings.ts` 111, `plugins/api/ai.ts` 219 by name; SQL `IN ('owner','admin')` `hitl.ts` 81, `invitations.ts` 694 | 0 by name: CASL checks (10), `seesAllRows` (8), a derived unit-admin test (8), role lists from the matrix for SQL (2) |
+| Owner-level | 15 | `isOwnerLevel`, `guardOwner`, `members.ts` 139–148, 241, `invitations.ts` 129–141, 635, owner counts `members.ts` 87, `tenant-helpers.ts` 107 | 5: the fixed key `owner` in `isOwnerLevel` and the three owner-count/creation invariants. Assignment authority moves to conditions, with `isOwnerLevel` kept as the backstop |
+| Support | 10 | `mcp/caller.ts` 141, `members.ts` 132/192/234, `home.ts` 119/211, `NON_MEMBER_ROLES`, `idp-tenancy.ts` 333/431 | 2 (minting and clearing in `admin.ts`, the platform's own role); the rest read `platform` / `countsAsMember` |
+| Rank / order | 5 | `ROLE_RANK` `invitations.ts` 54, 649; `RANK` `permissions/domains.ts` 26, 40; `ROLE_ORDER` `HomeTeam.tsx` 21 | 0: the registry's `rank` |
+| Assignment defaults | 6 | creator becomes `owner` (`auth.ts` 316, 344; `tenant-admin.ts` 250; `admin.ts` 165; `tenant-helpers.ts` 147); single-tenant join as `member` (`auth.ts` 328) | 5 stay (owner is fixed); the join role becomes a registry default |
+| IdP role map | 8 | `config.ts` 349–355; `plugins/api/identity.ts` 269, 429; `shared/idp.ts` 36; the example SSO plugin; `idp-tenancy.ts` 347, 751 | 0: roles with `assignable.idp` |
+| Contracts and storage enums | 16 | `tenants.ts` 10, 13, 30–43; `kit/permissions.ts` 105–107; `domain-grants.ts` 25; `db/schema/tenant-users.ts` 25; `team-invitations.ts` 17 | built from the registry |
+| UI | about 30 in 19 files | `useNavGuard.ts` 43, 71; `InviteModal.tsx` 40–41; `People.tsx` 71–85; `General.tsx` 59, 181; `RoleBadge.tsx`; `HomeTeam.tsx` 21; `activity-words.ts` 54, 63; `usePermissions.ts` 23–25; `DocumentsPage.tsx` 522 | registry labels and tones; ability checks with instances |
+| Fixtures in source | 2 | stub requesters `role: 'owner'` in `agents/inventory.ts` 190, `ai/tools/egress.ts` 120 | unchanged (they need any admin-level requester) |
+| Seeds | 16 lines | `apps/web/scripts/seed*.ts` | registry-aware seed helpers |
+
+So the honest size is about 115 source sites, of which about 105 stop reading a role name. The 10
+that remain all name `owner` or `support`, the two roles whose meaning is fixed.
+
+### Storage
+
+`tenant_users.role` and `team_invitations.role` are `text NOT NULL DEFAULT 'member'`
+(`migrations/0000_cute_violations.sql` 86, 120). The TypeScript enum is type-only (`text('role', {
+enum: MEMBERSHIP_ROLES })`, `db/schema/tenant-users.ts` 37), and no CHECK constraint, Postgres enum
+or RLS policy mentions a role. The only index is `(tenant_id, role)` (`0000` line 200).
+`domain_grants.role` is plain text too (`0039_kit-domain-grants.sql` 5). The schema comment already
+says why: "Stored as text with a TypeScript enum (not a pg enum) so adding a role is a code change"
+(`tenant-users.ts`, kit 0.51.4). One copy's added role confirms it: `db:generate` reported no
+schema change.
+
+### What real apps changed
+
+All nine private copies, read-only, at kit 0.51.4: every kit file compared with the kit's, with the
+rename undone (`/tmp`, not committed). Three copies carry most of the permission edits. Generically:
+
+| Need | Copies |
+|---|---|
+| A member who may only chat: the kit's admin-shaped reads removed (invitations, keys, activity, AI settings, prompts, groups) | 2 |
+| A member may start, see and answer only listed agents | 2 |
+| A member reads documents but adds none; owning a document written on their behalf does not let them delete or re-share it | 1 (the other closed documents entirely) |
+| A member's roster without last sign-in, inviter and groups | 1 |
+| "Will chat answer?" readable by anyone who may chat, without reading AI settings | 1 |
+| An extra member-equivalent role (an early-access cohort; its other half, running ahead of a rollout, is seam 5) | 1 |
+| An extra read-only role below member, whose screens units grant, raisable by a domain grant | 1 |
+| The app's own nouns written into the core matrix (a unit's `grants` already covers this) | 3 |
+| The role a person joins a single-tenant app with, from a configured address list | 1 |
+| Its own copy of the kit's matrix test, rewritten | 4 |
+
+How they did it: one copy narrowed `MEMBER_READABLE`, added a conditional `AgentRun` rule with
+`as never` (string subjects type a condition as `never`, T1), made the members route pass
+`full: can(manage TenantMember)`, split the readiness route, and made the own-document path also
+need `create Document`. Another kept a set of startable agent keys and checked it by role in the
+agents route. A third added a role below member to five enums and two rank tables. In the busiest
+copy, 22 kit test files changed because of the narrowed member and 4 because of the added role.
+That agrees with spike 4's "about 21" and "6".
+
+### Prior art in the product family
+
+Rocketpod (`~/work/rocketpod`, read-only) has the same matrix: `rolePermissions`, additive unit
+grants, `isAdminLevel` by name, and no domain grants. Nothing there to borrow or reconcile.
+
+### CASL behaviour, measured
+
+CASL 7.1.1 (`apps/web/package.json` 62). Prototype in `apps/web/scratch-roles-prototype/` (see the
+last section). E = runtime check, T = type check, Q = list-query check. Each passed.
+
+| # | Observed |
+|---|---|
+| E1 | `can manage Document` then `cannot create Document`: create is false, read true, and **`can('manage', 'Document')` stays true**, so a service asserting `manage` (`documents.ts` 510, 553) still passes |
+| E2 | A `can` after a `cannot` wins: order decides |
+| E3 | A conditional `can` answers **true** to a type-level check; the instance decides; an untagged plain object matches nothing (fails closed) |
+| E4 | An inverted conditional rule is ignored by a type-level check |
+| E5 | Field rules: type-level `read` true, a withheld field false, `permittedFieldsOf` lists the rest |
+| E6 | `packRules`/`unpackRules` carry conditions and fields to the browser intact |
+| E7 | A trailing `cannot` narrows even `manage all` |
+| E8 | The default as data compiles to today's answers for the cells modelled, and passes the startup check |
+| E9 | Owner of record as a condition: own delete yes, another's no, admin any |
+| E10 | Invitation authority `{ role: { $nin: ['owner'] } }` covers an added role with no code |
+| E11 | A member who may only chat, as cells: no inverted rule, `manage Document` false (unlike E1) |
+| E12 | The run requester's ability comes from the same function, so the narrowing follows the agent |
+| E13 | A plugin grant on a subject not its own: refused at startup, dropped at run time |
+| E14 | The app's cell on a plugin's subject beats the plugin's grant for that role |
+| E15 | One named error lists every violation: owner locked out, platform subject reached, tenant in a condition, support widened |
+| E16 | A subject the kit adds after the app reviewed member is denied to member and reported; a role "like member" inherits the denial |
+| E17 | The SQL role lists (`IN ('owner','admin')`) derive from the matrix and grow with an added role |
+| E18 | An unknown stored role builds the empty ability |
+| E19 | A domain grant still runs a unit on the raised role, never the core cells |
+| E20 | Today, a unit's grant can grant a core subject (`tests/config/units-grants.test.ts` 40–49, 65–68 assert it) |
+| E21 | `manage` covers an action invented later; an explicit action list does not |
+| E22 | An added role takes units' grants as the role it is "like", or none |
+| T1 | Today's string-only subjects (`kit/permissions.ts` 100–102) type every condition as `never` |
+| T2 | Subjects declared with their condition fields type conditions, and reject an undeclared field (`tenantId`) |
+| T3 | A `roles` key on `KitRegistry` gives a role union that flows into tables and calls; a table missing the added role and an unregistered role are both errors |
+| T4 | With nothing registered, the union is the kit's four |
+| Q1–Q4 | `rulesToAST` turns the member's `read AgentRun` into `agent_key IN (…) AND requested_by_user_id = …`; unconditional is an empty `and`; no rule is `null`; the SQL and `can()` agree on every fixture row |
+
+Two of these change the design. E1 and E2 rule out "narrowing by `cannot`". E3 and E4 mean that
+**every check that could meet a conditional rule must pass the instance**: a type-level check would
+let a member start any agent once their `create AgentRun` rule carries a condition. The UI has the
+same trap (`DocumentsPage.tsx` 522: `canDeleteAny = can('delete', 'Document')` becomes true for a
+member with an own-document rule).
+
+## Design
+
+### Where the matrix lives
+
+**Options.**
+
+- **(a) The matrix as app data.** `kit-core` exports `kitRoles` (the default matrix as data:
+  cells, role properties, and each cell's kit-version history) and a builder. The app's
+  `src/kit.ts` passes `roles: kitRoles` or a changed copy. Recommended.
+- **(b) Units declare `cannot` rules or restrictions that subtract.** Rejected: rule order decides
+  (E2), `manage` survives a `cannot` (E1), an inverted conditional rule is invisible to type-level
+  checks (E4), and it would let an installed plugin change what every role may do, which the kit has
+  refused since D31 (`abilities.ts` 162–167).
+- **(c) Per-tenant role definitions in the database, edited by tenant admins.** Rejected for 1.0:
+  every request would read and validate a rule set, a tenant admin could lock their own owners
+  out at run time with no gate in the way, the startup check could not run, and the UI and tests
+  would face an open world. The data form in (a) serialises, so (c) can be built on it later.
+- **(d) Leave it sealed; an app records a patch on `kit-core`.** Rejected: a standing patch on the
+  most security-relevant package of the busiest app, re-applied on every upgrade, which is what
+  decision 26 exists to avoid.
+
+**Shape (sketch, not an API commitment):**
+
+```ts
+// src/kit.ts — the app's composition file
+import { kitRoles, onlyAgents, none } from '@rocketflare/kit-core/roles'
+
+export const kit = {
+  units: …,
+  roles: kitRoles
+    .change('member', {
+      reviewedAt: '1.0.0',
+      cells: {
+        Invitation: none, ApiKey: none, ActivityEvent: none, AiConfig: none, Prompt: none,
+        Group: none,
+        Document: ['read'],
+        TenantMember: [{ actions: ['read'], fields: ['userId', 'name', 'email', 'avatarUrl', 'role'] }],
+        AgentRun: onlyAgents(['<listed agent>']),
+      },
+    })
+    .add('earlyAccess', { like: 'member', reviewedAt: '1.0.0' }),
+} satisfies KitComposition
+```
+
+`kit.roles` meets the composition file's four-part rule for a field (`src/host.ts` header): only
+the app makes the choice, the auth middleware, member ability, MCP caller and testkit all read
+it, it is not per invocation, and it cannot be derived from `units`.
+
+**Who may narrow.**
+
+| Who | Narrow a built-in role | Widen beyond own subjects | Add a role |
+|---|---|---|---|
+| The app, at build time (`src/kit.ts`) | yes | yes, within the invariants | yes |
+| An app domain (`grants`) | no | no (own subjects only) | no |
+| A plugin (`grants`) | no | no (own subjects only, enforced) | offers one; the app opts in |
+| A tenant admin, at run time | no (groups, domain grants and unit access modes, as today) | no | no |
+
+Should an installed plugin ever be able to take a permission from a built-in role? No. A plugin is
+installed into many apps, and the people who install it don't read its grants. A narrowing it ships
+changes what every member of every tenant may do, silently, which is the reason `abilities.ts`
+gives for additive grants. A plugin that needs a narrower role ships a role and says so in its
+install plan. Widening beyond its own subjects is worse: today a unit's `grants` receive the full
+`can` and nothing filters the subject (E20). A plugin could grant `manage ApiKey` to members. No
+published plugin does: every catalogue and commercial plugin grants only its own subjects, as
+checked across `rocketflare-plugins` and `rocketflare-commercial-plugins`. The one offender is the
+kit's own test fixture. App domains get the same rule. With domain grants, a domain whose `admin`
+grant names a core subject turns "admin of this domain" into tenant-wide power on that subject
+(E20 is exactly that), which nobody granting the domain would expect.
+
+**Order and determinism.** The compiled rule list is fixed: the role's core cells in
+`CORE_SUBJECTS` order, then the app's cells on unit subjects, then each unit's grants in
+`kit.units` order (kit units first). Each grant runs on the role in that unit, confined to the
+unit's subjects, and skips any subject where the app wrote a cell for that role (E14). Feature
+`access` rules come last. With no `cannot` emitted for the matrix, the order changes nothing a
+check answers. A unit may still use `cannot` inside its own subjects. Its effect stays inside that
+unit, and the conformance test lists it.
+
+**Global admin and support.** Global admin is `manage all`, compiled before and apart from the
+matrix. App data never reaches it, so the E7 hazard cannot arise. Support is the platform's
+visiting role: the app may remove its cells (an app that does not want visiting staff reading
+content), never change them otherwise. The check is structural (each support cell either empty or
+exactly the kit's), because a type-level comparison cannot see a dropped condition. The first
+prototype of this check missed exactly that case. Support keeps `seesAllRows` by default, and the
+app may turn it off.
+
+### Invariants, and how they are enforced
+
+**Never expressible as app data** (the code holds them whatever the matrix says):
+
+1. **Tenant isolation.** Every query filters by the auth context's `tenantId`, and RLS backs it. A
+   condition may not name `tenantId` or any field the subject does not declare (startup check, E15;
+   type error, T2).
+2. **Cross-tenant reach** only through the global-admin flag. No tenant role may hold `all`,
+   `User`, `AccessRequest` or `FeatureFlag` (startup check, E15).
+3. **Secrets.** Credentials are never on an instance or in a field list; `hasCredential` stays.
+   `read AiConfig` with every field still returns no key.
+4. **Privacy of one's own things.** Conversations, notifications and a person's own MCP connections
+   are filtered by the actor's id in code for every role (rows 8 and 9 above).
+5. **Owner.** The key `owner` exists, holds `manage` on `Tenant`, `TenantMember` and `Invitation`
+   with no condition, and only an owner (or a global admin) assigns, demotes or removes an owner.
+   That last rule is checked in code even if the matrix would allow it. The last-owner guard and
+   the owned-tenant ceiling stay code. Ownerless tenants under IdP-managed tenancy remain allowed
+   (`docs/CONCEPTS.md` §1, line 312); a global admin is the way back.
+6. **Support** is minted only by the platform, never assigned, refused as an MCP client, and
+   removed when the global-admin flag clears.
+7. **Feature flags are configuration**, never gated through CASL `access` (unchanged).
+8. **The unit kill switch and access mode** (`AuthContext.domains`) are not the ability, and no cell
+   overrides them.
+9. **An unknown stored role** builds the empty ability (E18) and logs once per isolate.
+10. **Unit grants stay inside the unit's own subjects** (startup check, E13).
+
+**Policy** (the app may change it): every cell of `admin`, `member` and added roles; `owner`'s cells
+outside the three governance subjects; every role's `seesAllRows`; support's cells, by removal only;
+owner-of-record conditions; field rules; invitation authority below owner; which agents a role may
+start; who reads AI readiness; labels, ranks and tones; which roles invitations, IdP maps and the API
+may assign.
+
+**Enforcement.** `checkMatrix(kit.roles, kitRoles, kit.units)` runs once per isolate, where
+`loadConfig` runs (and in a conformance test, so the gate fails before a deploy can). It throws
+`RoleMatrixInvariantError` listing every violation (E15), and `UnitGrantScopeError` names the unit
+and subject (E13). At run time, a rule outside a unit's subjects is dropped rather than thrown, so
+one bad plugin cannot 500 every request if the startup check was skipped.
+
+### Making the hard-coded rules matrix-driven
+
+Each kind, before and after. The pattern: the rule becomes a **condition in the cell**, the service
+asserts on the **instance**, and a list derives its WHERE clause from the same rules (Q1–Q4). A
+second assert is used only where the rule is an invariant.
+
+**Owner of record** (rows 1–4, 7):
+
+```ts
+// before — ai/documents.ts 471
+assertCan(auth.ability, 'read', 'Document')
+const row = await findVisibleDocument(db, accessScopeOf(auth), id)
+if (row.ownerUserId !== auth.user.id && !auth.ability.can('delete', 'Document')) throw …
+
+// after
+const row = await findVisibleDocument(db, accessScopeOf(auth), id)          // visibility: SQL, unchanged
+assertCan(auth.ability, 'delete', subject('Document', row))                  // the cell decides
+// kit default member cell: [{ actions: ['create', 'read'] },
+//                          { actions: ['update', 'delete'], when: a => ({ ownerUserId: a.userId }) }]
+```
+
+The app that wanted "own documents only if you may add documents" simply drops the second rule.
+
+**Requester and admin on runs** (rows 5, 6, 15, 23): the member cell becomes `create` (with an
+optional `agentKey` condition) plus `read`/`update` when `{ requestedByUserId: <me> }`. Admin holds
+it unconditionally. `startRun` asserts `create` on `subject('AgentRun', { agentKey, domain })`; the
+run list ANDs `rulesToAST(ability, 'read', 'AgentRun')` with the tenant predicate and the
+group-visibility predicate, and both of those stay code. "Admin in this unit" (domain grants) stays
+a unit-role fact, now derived without names: the role the person runs as in the unit is one the
+matrix lets `update AgentRun` unconditionally (`rolesThatCan`, E17).
+
+**Admin-only reads** (rows 10–13): each becomes a CASL check on what is read: `read ActivityEvent`,
+`read` on an audit subject (the agent audit record gets its own subject), `manage AiConfig` for
+spend. The default cells make them owner/admin/support, as today. This also makes the matrix
+truthful: the member's `read ApiKey` and `read ActivityEvent` cells go, matching what the services
+already enforce.
+
+**Authority over roles** (rows 16–18): conditions on the role being assigned. Invitation: admin
+`create` when `{ role: { $nin: ['owner'] } }`. Role change: admin `update` on
+`subject('TenantMember', { role: target.role, nextRole })` when neither is `owner` (E10). Accept
+re-checks the issuer by building the issuer's ability (`memberAbility`) and asking the same
+question. `roleMayIssue`, `rolesNotIssuableBy` and `ROLE_RANK` go. The owner backstop (invariant
+5) stays.
+
+**SQL role lists** (`hitl.ts` 81, `invitations.ts` 694): `rolesThatCan(kit.roles, 'manage',
+'TenantMember')` without platform roles, computed once at startup and passed as `IN (…)` (E17).
+
+**Business choices** (rows 20, 21): readiness splits into a chat half that any `create
+Conversation` holder may read and the full shape for `read AiConfig`. The roster applies
+`permittedFieldsOf(ability, 'read', 'TenantMember')` to each row (E5). The contract marks those
+fields optional (absent, not null, as the copy that needed it decided).
+
+**Row-visibility bypass** (row 22): `seesAllRows`, a role property, read by `accessScopeOf` and
+unit opening. It is a SQL posture, not a CASL rule, and it should stay one (`.claude/rules/api.md`
+"Row VISIBILITY is a predicate too").
+
+**What the kit must add for this.** An actor (`userId`, `groupIds`) in `AbilityContext`, so
+conditions can name "me". Subject types that carry their condition fields, so conditions type
+(T1, T2). An `assertCan` that requires an instance for a subject that declares condition fields,
+which is a compile-time guard against the E3 trap; the UI's `can` gets the same overload plus an
+`isUnconditional` helper for "may do this to any row". A rules-to-SQL interpreter with a column map
+per subject, refusing any operator it does not know (Q1–Q4). And a field-projection helper.
+
+### Extensible roles
+
+**Declaring one.** A role has two halves, like a unit:
+
+- **Contract half** (the app's `packages/shared`, the browser needs it): key, label, tone (badge
+  colour), `rank`, `assignable: { invite, idp, api }`, `platform`, `countsAsMember`. It is built
+  with a `kit-contracts` builder that unions the kit's four with the app's, and registered once:
+  `declare module './kit/registry' { interface KitRegistry { roles: typeof APP_ROLES } }`. That is
+  the same pattern as `units` (`packages/shared/src/kit/registry.ts` 42–47). It fits (T3, T4): the
+  kit's generic code sees `RegisteredRole`, the kit's four with nothing registered and the app's
+  union in the app. `tenantRoleSchema` and `membershipRoleSchema` become builder outputs (a refined
+  string, like `agentKeySchema`, because the set is the app's). A table keyed by roles
+  (`Record<RegisteredRole, …>`) then fails to compile when an app adds a role and the table
+  doesn't name it. That is how the kit's own code is kept from switching on role names: it takes
+  tables, never `switch` (`packages/shared/CLAUDE.md` "Generic code never switches exhaustively").
+- **Server half** (`src/kit.ts`): `kitRoles.add(key, { like?, cells?, seesAllRows?, unitGrantsAs?,
+  reviewedAt })`. `like` copies another role's effective cells and posture (E16, E22). The startup
+  check asserts the two halves name the same keys.
+
+**Rank.** A total order is wrong for authority: an added role below member and one beside admin
+are not comparable to every other role in any useful way, and "who may invite whom" is a relation,
+not a ladder. Authority is the role condition above. `rank` remains for three things that really
+are an order: display (badges, pickers, home counts), "accepting an invitation never demotes an
+existing membership" (`invitations.ts` 649), and whether a domain grant (`member` or `admin`,
+built-in only) raises a person's role in a unit (`domains.ts` 26–40; the copy with a role below
+member gave it rank −1 for exactly this).
+
+**Units and an added role.** A plugin's grants are keyed by the kit's role names, so an added role
+says which built-in role's unit grants it receives: `unitGrantsAs: 'member'` (the default for
+`like: 'member'`) or `null`, when the app writes the unit cells itself (E22). A unit may still key a
+grant by an added role's name if the unit knows the role (an app domain, or a plugin that offered
+the role).
+
+**Assignment.** Invitation, role change and access-request approval accept any role with
+`assignable.invite`, subject to the authority conditions. The IdP role map (`OIDC_ROLE_MAP`)
+accepts any role with `assignable.idp` (never `owner`, never a platform role). That is today's rule
+generalised, so the config schema builder takes the role list. API: the same as invitation. The
+single-tenant join role becomes a registry default (`joinRole: 'member'`). Assigning a role
+per email address is not in this design.
+
+**UI.** `RoleBadge` reads the tone. Pickers list `assignable.invite` roles the viewer may assign
+(`can('create', subject('Invitation', { role }))`, which works in the browser, E6). The `'admin'`
+nav guard becomes an ability guard (`manage TenantMember`), and home counts iterate the registry
+with `countsAsMember`. `HomeTeam`, `activity-words`, `dev-accounts` and `ApproveRequestModal` read
+labels from the registry.
+
+**Database.** Nothing changes: `role` is text, no constraint, no RLS mention. A CHECK constraint
+cannot be added because table definitions are byte-identical across apps and the role list is
+the app's. Validation is at write (the registry's zod schema) and at read (unknown → empty
+ability). **Removing** a role is the only data step: the app migrates the rows first, and a
+conformance test against the app's database refuses a stored role the registry lacks. **Replant:** a
+copy that added a role by editing enums already has rows holding the key. It declares the same key
+in its registry and drops the enum edits. No data migration.
+
+**A plugin-offered role** (the governed-workspace `guest` of #280 and #288, "tenants are
+tenants"). The plugin exports a role definition from its contracts. `plugin add` prints "this
+plugin offers role `guest`; add it to `APP_ROLES` and `kit.roles` to use it". Nothing is
+registered until the app does so, because a role is stored in rows that outlive the plugin and is
+shown to every tenant admin.
+
+### The surfaces beyond sessions
+
+| Surface | How it builds its ability | With a changed matrix and an added role |
+|---|---|---|
+| Browser session | `buildAbility` (`auth.ts` 171) | the app's matrix; `packRules` ships conditions and fields to the UI (E6) |
+| API key, CLI | `tenantAuthContext` (`auth.ts` 277) on the key creator's role; scopes on top (`apiKeyScopesAllow`) | same matrix; an added role works with no change |
+| MCP client | `resolveMcpMember` → `tenantAuthContext` with `isGlobalAdmin: false` (`mcp/caller.ts` 115–167) | same; `role === 'support'` → `platform`; `mayConnect`'s "owner and admin always" → holders of `manage McpSettings` |
+| Agent run requester | `runRequester` → `memberGrant` → `buildAbility` (`member-ability.ts` 112, 140–183); `bypass: false` always | **a narrowed member's agent is narrowed** (E12). The tools' `AbilityCheck` must take an instance, or a tool starting a child run would pass a conditional `create AgentRun` at type level (E3). `ToolRequester.isAdmin` becomes "may manage `TenantMember`" |
+| Plugin callback | `memberAbility` | same |
+| Support | a real `support` membership, compiled from the matrix | the app may only remove cells; `seesAllRows` default on |
+| Global admin | `manage all` before the matrix | never touched by app data |
+
+The kit's existing rule ("one assembly, so no credential can drift", `auth.ts` 252–254) is what
+makes this table short. The design keeps every surface on that one function.
+
+### Tests (#290)
+
+In 1.0, a sealed package's tests never run in an app (§12). Permission tests split three ways:
+
+- **Conformance** (ship with the kit, run in every app, hold for any matrix): `checkMatrix` passes
+  on `kit.roles` (owner governance, platform subjects, unit confinement, condition fields, support
+  only narrowed); the registry and the server matrix name the same keys and every key has a label;
+  platform roles are not assignable; an unknown stored role gets nothing; tenant isolation and RLS
+  coverage (unchanged); the session, API-key, MCP and requester abilities agree for the same
+  membership; for each subject with condition fields, the derived SQL and `can()` agree on generated
+  rows for every registered role (Q4 at scale); no non-owner role can assign or remove an owner
+  through the services (the backstop).
+- **Default matrix** (kit-only, `tests/kit-only` or the package's own tests): today's cell-by-cell
+  `tests/config/permissions.test.ts`, and every kit test that assumes a member may start any agent,
+  add documents or read the roster in full.
+- **The app's own**: a generated table of the app's matrix (`roles table` → a committed snapshot),
+  so a change to a cell shows in review, plus its own route tests.
+
+**The testkit** builds actors from the app's composed matrix by default: `requestCtx({ role })`
+(`tests/kit/unit.ts` 120) and the fixture helpers compile through `kit.roles`, `{ matrix: kitRoles }`
+asks for the default, and `registeredRoles()` lets a conformance test iterate every role. The
+fixture helpers take `RegisteredRole`, not `MembershipRole`.
+
+### Upgrades
+
+When a later kit release adds a subject, an action, or changes a default cell:
+
+- **A role the app never changed** follows the kit, as today. That is fail-open for the new subject,
+  and it is what the app chose by leaving the role alone.
+- **A changed or added role** (it has `reviewedAt`) is fail-closed: it holds the cell the kit had
+  at `reviewedAt` and nothing the kit added since (E16). That needs each default cell to keep its
+  history (`[{ since: '1.0.0', cell }, { since: '1.2.0', cell }]`). The prototype models only
+  "added after", not "changed after".
+- **An action added later** reaches every role whose cell says `manage` (E21) and no other. The
+  report says so.
+- **The upgrade report** gets a Roles section: per reviewed role, each kit cell added or changed
+  since `reviewedAt`, with the kit's value, the app's value and which kit services assert it ("chat
+  attachments answer 403 for `member` until you decide"). Bumping `reviewedAt` is the app's way of
+  saying it has decided.
+
+Why fail-closed for changed roles: an app that narrowed member did so deliberately, usually to keep
+something away from people. A kit release that quietly gives that member a new surface defeats it,
+and the app would learn about it from a user. A feature that is dark for one role until someone
+decides is the cheaper failure, and the report names it.
+
+### Slices
+
+Each slice can ship on its own and changes nothing for an app that changes nothing. Sizes are
+files touched, roughly.
+
+| # | Slice | Size | Risk | Proof it is behaviour-frozen |
+|---|---|---|---|---|
+| 1 | **The matrix as data.** `kitRoles` data + compile; `kit.roles` on the composition; the three callers take it; `checkMatrix` at startup; unit-grant confinement (warn first, then enforce); `RegisteredRole` typing with nothing new registered | ~12 | low–medium | for every role × feature set × the kit's unit lists, the compiled rules equal today's, deep-equal |
+| 2 | **Conditions where the chat-only member needs them.** Actor in the ability context; shaped subjects; instance asserts on `AgentRun` start/batch/list/answer (agent key), `Document`/`File` owner of record; the rules-to-SQL interpreter for runs; roster field rules; readiness split; the UI's instance checks on the same subjects | ~20 | medium (access control: the mutation table the plan's working rules require) | the default cells reproduce rows 1–5, 20, 21 exactly; mutation table over each rule |
+| 3 | **The rest of the hard-coded rules.** `isAdminLevel` family → CASL checks and `seesAllRows`; knowledge review conditions; feedback; prompt visibility; authority conditions with the owner backstop; derived SQL role lists; the matrix made truthful (member loses `read ApiKey`, `read ActivityEvent`, which services already refuse) | ~25 | medium–high (many security paths, though no new capability) | per-site before/after tests; the conformance suite from slice 5 |
+| 4 | **Extensible roles.** The registry key and contract builders; `addRole`; `unitGrantsAs`; invitations, IdP map, access requests, join role; UI badges, pickers, guards, home counts; domain-grant raise by `rank`; plugin-offered roles in `plugin add` and `plugin check` | ~35 | medium | with no role added, the registry is the kit's four and every schema is identical |
+| 5 | **Tests and testkit (#290).** The conformance suite; testkit actors from `kit.roles`; the default-matrix tests moved to kit-only; the `roles table` snapshot | ~20 test files | low | runs alongside 1–4 |
+| 6 | **Docs and skills.** A CONCEPTS section on permissions end to end; reverse the "no conditions" rule in CONCEPTS §1 and `permissions/CLAUDE.md`; `rf-how-do-i` "narrow a role / add a role"; `rf-design` asks about roles; the replant step | ~10 | low | n/a |
+
+**The smallest first slice** that makes "a member who may only chat" expressible without editing a
+sealed file is **1 + 2**. Slice 1 alone expresses the removed reads (cells), but not the agent list,
+the document ownership change, the roster fields or the readiness split. All four live in service
+code until slice 2.
+
+**What the busiest app's permission edits become.** The narrowed member, its startable agent, its
+roster fields and its document rule become one `kit.roles.change('member', …)` call, as in the sketch
+above. Its early-access role becomes `add('earlyAccess', { like: 'member' })` plus one entry in its
+role contracts. Its own nouns move into its domains' `grants`, which is possible today. Gone:
+edits to `abilities.ts`, `tenants.ts` (enums, labels), `domains.ts` (rank),
+`invitations.ts` (rank), `home.ts` (counts), the two schema enums, and the four route edits
+(documents, AI config, agents, members). What stays: "the early-access role runs ahead of a
+rollout" (`permissions/features.ts`), which is seam 5 (role-aware feature evaluation), deferred by
+decision 26. Until then it is a small recorded patch on `kit-core`.
+
+**Which of its edited tests disappear.** All 22 kit test files it changed for the narrowed member
+(the matrix test, the agent run, interrupt, volume and domain tests, documents, members, home, nav
+guard, AI config, chat, keys, ingest) stop running in the app under §12 whatever happens here. The
+difference this design makes is that their behaviour has a home that isn't a patch. The matrix
+becomes the app's generated table, and the conformance suite checks the invariants under its
+matrix. Without it, those 22 would come back as the tests of a patched `kit-core`, which §12 runs in
+full. The 4 files changed for the added role (labels, pickers, home counts, login) disappear the
+same way. The feature-flag test for the cohort stays until seam 5.
+
+### What this design does not solve
+
+- **Per-tenant roles edited at run time** (option c). The door stays open: the matrix is data, and
+  a tenant's rows could one day be one more input to `buildAbility`, narrowed by the same invariants.
+- **Attribute rules on an app's own records** beyond declared fields: "a member sees the records in
+  their region". A unit can already write conditions on its own subjects through `grants`. The kit
+  will not translate them to SQL for the unit. The unit owns that.
+- **Role-aware feature evaluation** (seam 5) and **a feature gate on a unit's agents** (seam 6):
+  deferred by decision 26.
+- **Per-person roles held by a plugin** (an auditor, a department admin; #280 "plugin grants can't
+  see the person"). The actor's `groupIds` in the ability context makes a group-conditioned rule
+  possible. A per-person role registry is not designed here.
+- **"Administer without reading" across the kit's own pages.** `seesAllRows: false` on admin hides
+  restricted rows. Whether every admin page then behaves sensibly (Settings → Domains, the AI page)
+  is untested here.
+
+None of these is closed off by the design. Option (b), if chosen instead, would close the
+per-tenant door: subtraction rules from units do not compose with tenant data.
+
+## Risks
+
+1. **The instance trap.** A conditional rule answers "yes" to any type-level check (E3). One missed
+   site in a service, a tool or the UI quietly widens a narrowed role. Mitigation: the `assertCan`
+   overload, a source scan in the ledger tooling, and the SQL-versus-`can()` conformance test. This
+   is the largest risk in the design.
+2. **List queries.** The rules-to-SQL interpreter is small but is security code: a wrong operator
+   mapping leaks rows across people (never across tenants: the tenant predicate is ANDed outside
+   it). Restricting conditions to declared fields and a few operators keeps it small; Q4 run at
+   scale is the check.
+3. **Reversing "no CASL conditions".** Every agent and doc that learned the old rule must learn the
+   new one, and "visibility is SQL, ownership is a condition" is a subtle line to hold.
+4. **Fail-closed upgrades** will make some kit features dark for a narrowed role after an upgrade.
+   That is intended, but it reads as a bug unless the report is good.
+5. **Grant confinement** is a behaviour change for any app domain that grants a core subject today.
+   No published plugin does, and the copies examined write core subjects into the matrix rather
+   than into a domain's grants. Warn for one release, then enforce.
+6. **Slice 3 touches many security paths at once.** It should follow the plan's working rule: a
+   refactor of access-control code proves its new tests with mutations.
+7. **The plugin API's `isAdmin` / `isOwner` flags** (`plugins/api/http.ts` 298–301) change meaning
+   slightly for added roles and for an admin without `seesAllRows`. Published plugins read them, so
+   this needs a note and a test that installs each plugin, per the S12 lesson.
+
+## What I am least sure of
+
+- Whether **cell replacement** is ergonomic enough: an app that wants "member minus one action on
+  ten subjects" writes ten cells. A `without('create')` helper may be needed. It is sugar over
+  cells, never a `cannot`.
+- Whether `reviewedAt` per role is the right granularity, and the **cell history** that "changed
+  after" needs was not prototyped.
+- The **unit-admin derivation** ("admin in this unit" from `rolesThatCan`) was reasoned, not run
+  against the real domain-grant tests.
+- Whether **support** should remain in the app's matrix at all, rather than being entirely
+  platform-owned. Recommended as "narrow only", but the owner may prefer it sealed.
+- The **site counts** come from grep and reading, not a parser. The classes are firm; individual
+  numbers may move by a few.
+
+## The prototype (not for merging)
+
+`apps/web/scratch-roles-prototype/` is throwaway. It sits outside `apps/web/tsconfig.json`'s
+`include`, so the gate does not compile it. Delete it before anything here is built.
+
+- `matrix.ts`: the data model, `changeRole`, `addRole`, `buildAbility`, `checkMatrix`,
+  `rolesThatCan`, `undecidedCells`.
+- `semantics.run.ts`: E1–E22.
+- `typing.check.ts`: T1–T4, via `tsc -p`; each `@ts-expect-error` must be a real error.
+- `list-query.run.ts`: Q1–Q4.
+
+```bash
+cd apps/web
+PATH=~/.nvm/versions/node/v26.13.0/bin:$PATH ./node_modules/.bin/tsx scratch-roles-prototype/semantics.run.ts
+PATH=~/.nvm/versions/node/v26.13.0/bin:$PATH ./node_modules/.bin/tsx scratch-roles-prototype/list-query.run.ts
+PATH=~/.nvm/versions/node/v26.13.0/bin:$PATH ./node_modules/.bin/tsc -p scratch-roles-prototype
+```

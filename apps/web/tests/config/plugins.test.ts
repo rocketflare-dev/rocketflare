@@ -684,6 +684,7 @@ describe('the plugin import rule', () => {
       "routes.ts:3 imports '@/host/billing/content.generated' — a plugin imports only its own host files, '@/host/orders/…'"
     )
     expect(pluginImportIssue(ROUTE, '@/host')).not.toBeNull()
+    expect(pluginImportIssue(ROUTE, '@/kit')).not.toBeNull()
   })
 
   it('says nothing about a core file — this guards ONE direction', () => {

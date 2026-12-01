@@ -98,7 +98,7 @@ export async function tenantFeatures(
  * new tenant's id exactly as its first request will be. Never the creator's selected
  * organisation's features, and never the empty list a tenant-less resolve answers.
  *
- * `units` is the list the creation was handed (`host.units`), so a unit's own
+ * `units` is the list the creation was handed (`kit.units`), so a unit's own
  * `deploymentFeatures` counts here as it does on every request.
  */
 export async function newTenantFeatures(

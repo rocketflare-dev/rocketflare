@@ -38,7 +38,7 @@ export function hasFeature(features: readonly string[], name: FeatureName): bool
 
 /**
  * The keys this deployment ships: `FEATURES_ENABLED` plus what each unit's own config switches on
- * (`deploymentFeatures` on a unit of `units`, the app's `host.units`). Pure over what it is handed.
+ * (`deploymentFeatures` on a unit of `units`, the app's `kit.units`). Pure over what it is handed.
  */
 export function deploymentFeatures(cfg: AppConfig, units: readonly CoreUnit[]): readonly string[] {
   return [...cfg.FEATURES_ENABLED, ...units.flatMap(u => u.deploymentFeatures?.(cfg) ?? [])]

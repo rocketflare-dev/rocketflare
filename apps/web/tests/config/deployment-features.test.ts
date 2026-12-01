@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AppConfig } from '@/config'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { deploymentFeatures } from '@/permissions/features'
 
 vi.mock('@/plugins/server', () => ({
@@ -18,13 +18,13 @@ const config = (APP_NAME: string, FEATURES_ENABLED: string[] = []) =>
 
 describe('deploymentFeatures', () => {
   it('adds what a plugin switches on from its own config', async () => {
-    expect(deploymentFeatures(config('on', ['core-flag']), host.units)).toEqual([
+    expect(deploymentFeatures(config('on', ['core-flag']), kit.units)).toEqual([
       'core-flag',
       'plugin-flag',
     ])
   })
 
   it('leaves FEATURES_ENABLED alone when the plugin switches nothing on', async () => {
-    expect(deploymentFeatures(config('off', ['core-flag']), host.units)).toEqual(['core-flag'])
+    expect(deploymentFeatures(config('off', ['core-flag']), kit.units)).toEqual(['core-flag'])
   })
 })

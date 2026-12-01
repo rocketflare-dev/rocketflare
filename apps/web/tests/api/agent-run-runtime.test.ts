@@ -44,7 +44,7 @@ import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import * as dbClient from '@/db/client'
 import { agentRuns, aiSpans, aiUsage } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -60,7 +60,7 @@ import {
 import { createFakeWorkflowStep, type FakeWorkflowStepOptions } from '../mocks/cloudflare-workers'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
-class AgentRunWorkflow extends createAgentRunWorkflow(host) {}
+class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 
 const state: { client: ChatClient | null } = { client: null }
 

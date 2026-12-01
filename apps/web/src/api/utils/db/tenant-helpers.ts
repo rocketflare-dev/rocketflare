@@ -79,7 +79,7 @@ export interface CreateTenantForUserInput {
    * is counted (sign-up, the admin paths, IdP-managed tenancy).
    */
   maxOwnedTenants?: number
-  /** Every unit (`host.units`): their `onTenantCreated` hooks run once the tenant has committed. */
+  /** Every unit (`kit.units`): their `onTenantCreated` hooks run once the tenant has committed. */
   units: readonly CoreUnit[]
 }
 
@@ -226,7 +226,7 @@ async function onTenantCreated(
  * is logged rather than swallowed silently, and the job still acks. A plugin whose hook throws must
  * not make the purge retry for ever, because every retry re-runs core's own deletion too.
  *
- * `units` is the job's (`host.units`), in list order.
+ * `units` is the job's (`kit.units`), in list order.
  */
 export async function runTenantDeletedHooks(
   db: Database,

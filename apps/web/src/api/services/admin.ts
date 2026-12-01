@@ -110,7 +110,7 @@ export async function decideAccessRequest(
     id: string
     decision: DecideAccessRequest
     admin: User
-    /** Every unit (`host.units`): a new organisation's `onTenantCreated` hooks. */
+    /** Every unit (`kit.units`): a new organisation's `onTenantCreated` hooks. */
     units: readonly CoreUnit[]
   }
 ): Promise<AccessRequest> {
@@ -370,7 +370,7 @@ export interface SetTenantSuspendedInput {
   env: AppBindings
   /** The request's platform, handed to each unit's `onTenantSuspended`. */
   platform: Platform
-  /** Every unit (`host.units`), whose suspension and status hooks run, in list order. */
+  /** Every unit (`kit.units`), whose suspension and status hooks run, in list order. */
   units: readonly CoreUnit[]
   logger: AdminLogger
   realtime?: Realtime
@@ -603,7 +603,7 @@ export async function setUserBlocked(
   input: {
     userId: string
     blocked: boolean
-    /** Every unit (`host.units`): a block runs their `onMembershipEnded` in its transaction. */
+    /** Every unit (`kit.units`): a block runs their `onMembershipEnded` in its transaction. */
     units: readonly CoreUnit[]
     realtime?: Realtime
   }

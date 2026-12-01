@@ -105,7 +105,7 @@ pnpm kit:upgrade [--to X.Y.Z] [--apply]  # port a later kit release into this ap
 apps/web/          @rocketflare/web — wrangler*.toml, worker-configuration.d.ts, .dev.vars(.example), .env.test,
 │                  drizzle.config.ts, migrations/, scripts/, tests/
 │  src/worker.ts   export default { fetch, queue, scheduled }; class NotificationsHub extends createNotificationsHub(), AgentRunWorkflow
-│  src/host.ts     the app's assembly: host.config(env), host.platform(env, config) → the per-invocation Platform
+│  src/kit.ts     the app's assembly: kit.config(env), kit.platform(env, config) → the per-invocation Platform
 │  src/platform/   types.ts (the neutral Platform: realtime, jobs, storage, runs…) · cloudflare/ (cloudflarePlatform, the hub DO)
 │  src/config.ts   loadConfig(env): zod over Cloudflare.Env; routes read c.get('config')
 │  src/env.ts      AppBindings (Cloudflare.Env + HYPERDRIVE?), registered as the kit's RegisteredBindings

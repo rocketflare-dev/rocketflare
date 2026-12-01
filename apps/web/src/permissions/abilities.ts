@@ -152,7 +152,7 @@ export function getEffectiveRole(session: {
 
 /**
  * The ability for one person in one tenant: the core matrix, then each unit's `grants` in `units`
- * order (the app's `host.units`, the kit's own first). Pure over what it is handed.
+ * order (the app's `kit.units`, the kit's own first). Pure over what it is handed.
  */
 export function buildAbility(ctx: AbilityContext, units: readonly CoreUnit[]): AppAbility {
   const { can, cannot, build } = new AbilityBuilder<AppAbility>(createMongoAbility)

@@ -1,5 +1,5 @@
 /**
- * The agents' cron work, run by kit-agents' unit (`kit-unit.ts`) from the app's `host.units`: the
+ * The agents' cron work, run by kit-agents' unit (`kit-unit.ts`) from the app's `kit.units`: the
  * nightly retention of the tool-loop journal and the audit record, and the hourly sweep of lost
  * runs and the ask reminders. Each spans every tenant in one statement or one batch.
  */

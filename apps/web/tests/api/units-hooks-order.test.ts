@@ -24,7 +24,7 @@ import type { AuthContext } from '@/api/types'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { activityEvents, mcpGrants, tenants, tenantUsers, users } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility } from '@/permissions/abilities'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { createTestTenantWithUser, createTestUser, linkUserToTenant } from '../helpers/auth'
@@ -131,7 +131,7 @@ function suspend(
       admin,
       env,
       platform: testPlatform(env),
-      units: host.units,
+      units: kit.units,
     })
   )
 }
@@ -259,7 +259,7 @@ function ownerAuth(owner: { id: string }, tenant: { id: string; name: string; sl
     session: { id: crypto.randomUUID() },
     ability: buildAbility(
       { role: 'owner', isGlobalAdmin: false, features: [], domainRoles: {} } as never,
-      host.units
+      kit.units
     ),
     isGlobalAdmin: false,
     features: [],
@@ -277,7 +277,7 @@ describe('ending a membership revokes the connections in the same transaction', 
         tenantId: tenant.id,
         targetUserId: member.id,
         actor: ownerAuth(owner, tenant),
-        units: host.units,
+        units: kit.units,
       })
 
     await expect(remove(journal(db, failRevoke))).rejects.toThrow('journal: update mcp_grants')
@@ -297,7 +297,7 @@ describe('ending a membership revokes the connections in the same transaction', 
   it('an identity provider removing an idp membership', async () => {
     const { tenant, member } = await connectedMember('idp')
     const remove = (handle: Database) =>
-      removeIdpMembership(handle, { tenantId: tenant.id, userId: member.id, units: host.units })
+      removeIdpMembership(handle, { tenantId: tenant.id, userId: member.id, units: kit.units })
 
     await expect(remove(journal(db, failRevoke))).rejects.toThrow('journal: update mcp_grants')
     expect(await membershipOf(member.id)).toBeDefined()
@@ -317,7 +317,7 @@ describe('blocking a person revokes every connection in the same transaction', (
   it('a global admin’s block', async () => {
     const { member } = await connectedMember()
     const block = (handle: Database) =>
-      setUserBlocked(handle, { userId: member.id, blocked: true, units: host.units })
+      setUserBlocked(handle, { userId: member.id, blocked: true, units: kit.units })
 
     await expect(block(journal(db, failRevoke))).rejects.toThrow('journal: update mcp_grants')
     const [unblocked] = await db.select().from(users).where(eq(users.id, member.id))
@@ -332,7 +332,7 @@ describe('blocking a person revokes every connection in the same transaction', (
 
   it('unblocking revokes nothing and restores nothing', async () => {
     const { member } = await connectedMember()
-    await setUserBlocked(journal(db), { userId: member.id, blocked: false, units: host.units })
+    await setUserBlocked(journal(db), { userId: member.id, blocked: false, units: kit.units })
     expect(seen).not.toContain('update:mcp_grants@tx')
     expect((await grantOf(member.id))?.revokedAt).toBeNull()
   })
@@ -343,7 +343,7 @@ describe('blocking a person revokes every connection in the same transaction', (
       blockDeprovisioned(handle, {
         userId: member.id,
         source: 'plugin:order-probe',
-        units: host.units,
+        units: kit.units,
       })
 
     await expect(block(journal(db, failRevoke))).rejects.toThrow('journal: update mcp_grants')

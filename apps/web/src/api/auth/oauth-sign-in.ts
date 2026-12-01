@@ -180,7 +180,7 @@ export interface OAuthCallbackDeps {
   sso: SsoCheck
   /** Realtime nudges for IdP-managed tenancy's membership changes. */
   realtime: Realtime
-  /** Every unit (`host.units`): an organisation created or a membership ended runs their hooks. */
+  /** Every unit (`kit.units`): an organisation created or a membership ended runs their hooks. */
   units: readonly CoreUnit[]
 }
 

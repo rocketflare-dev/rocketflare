@@ -518,7 +518,7 @@ export function testRuns(env: TestEnv): RunEngine | null {
 }
 
 /**
- * The platform the app builds over this env (`host.platform`): what a test hands a hand-built
+ * The platform the app builds over this env (`kit.platform`): what a test hands a hand-built
  * `JobContext` or the jobs consumer. Its `jobs` IS `stubs(env).queue` (`null` without
  * `JOBS_QUEUE`), its `realtime` sends to `stubs(env).hub`, its `rateLimiter` and `locks` write
  * `stubs(env).kv` (`null` without `RATE_LIMIT_KV`), its `runs` is `stubs(env).workflow`.

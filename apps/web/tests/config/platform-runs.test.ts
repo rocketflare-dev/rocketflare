@@ -2,7 +2,7 @@
  * The run-engine members of the platform seam (`platform.runs`, `platform.versionId`), without a
  * database:
  *
- * - the Cloudflare builder (and the app's `host.platform`) yields `runs` from the
+ * - the Cloudflare builder (and the app's `kit.platform`) yields `runs` from the
  *   `AGENT_RUN_WORKFLOW` binding — `runs` IS the binding, so the binding fake records every call —
  *   and `versionId` from `CF_VERSION_METADATA`; neither without its binding;
  * - the generated binding type stays the typed Workflow (the class `worker.ts` declares from the
@@ -18,7 +18,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { AgentRunParams } from '@/api/services/agents/runs'
 import type { AgentRunDeps } from '@/api/workflows/agent-run-body'
 import { loadConfig } from '@/config'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { cloudflareRuns, cloudflareVersionId } from '@/platform/cloudflare/runs'
 import { EMPTY_PLATFORM, type RunEngine } from '@/platform/types'
@@ -30,7 +30,7 @@ describe('the platform builder: runs and versionId', () => {
     const env = createTestEnv({ CF_VERSION_METADATA: { id: 'v-123', tag: '', timestamp: '' } })
     for (const platform of [
       cloudflarePlatform(env, loadConfig(env)),
-      host.platform(env, loadConfig(env)),
+      kit.platform(env, loadConfig(env)),
     ]) {
       expect(platform.runs).toBe(env.AGENT_RUN_WORKFLOW)
       expect(platform.versionId).toBe('v-123')
@@ -46,7 +46,7 @@ describe('the platform builder: runs and versionId', () => {
     const env = createTestEnv({ AGENT_RUN_WORKFLOW: undefined, CF_VERSION_METADATA: undefined })
     for (const platform of [
       cloudflarePlatform(env, loadConfig(env)),
-      host.platform(env, loadConfig(env)),
+      kit.platform(env, loadConfig(env)),
     ]) {
       expect(platform.runs).toBeNull()
       expect(platform.versionId).toBeNull()

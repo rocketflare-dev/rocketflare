@@ -176,7 +176,7 @@ export function pluginUploadKeyIssue(
 }
 
 /**
- * Every target by id, in unit order (`units`, the app's `host.units`: the kit's `avatars`,
+ * Every target by id, in unit order (`units`, the app's `kit.units`: the kit's `avatars`,
  * `uploads` and `documents` first), each unit's `uploadTargetHandlers` — a plugin's or domain's
  * declared `uploadTargets` already adapted into them. A later target with an id already taken
  * replaces it. For the 400 `unknown_upload_target` details and the config test.
