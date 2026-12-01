@@ -1229,8 +1229,8 @@ up. It is rewritten, not appended to, when it goes stale.
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 147, none of them upward |
-| Reads of a binding off an env object in kit code | 53 | 11 |
+| Imports that cross a future package boundary | 645 | 109, two of them upward (`services/access.ts` and `services/home.ts` read `kit-ai` tables; S16) |
+| Reads of a binding off an env object in kit code | 53 | 10 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 5 |
 
 ### Phase A, step by step (§18)
@@ -1242,8 +1242,8 @@ up. It is rewritten, not appended to, when it goes stale.
 | 2 Boundary lint | Done: twelve packages, the binding-read ratchet, context groups inside `kit-ai`. |
 | 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). **Thin pages (§8.2) have not started.** |
 | 4 Shared inversion | Done. |
-| 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13 in part. **In flight: S9d, the rest of S13. Left: S15, S16.** |
-| 6 Database typing, config builder, runtime names | Not started; `KitDatabase` is attempted inside the S13 slice in flight. |
+| 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13. **In flight: S9d. Left: S15, S16.** |
+| 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. |
 | 7 UI assembly and the CSS split | Not started. |
 | 8 Ledger, deprecation rule, the actor rule | Not started. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
@@ -1260,9 +1260,8 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | S9d: the last readers of the units list; delete `installedUnits()` and `units/plugin-doors.ts`; announce a run settled outside a Workflow step; fix four of the five `kit-ai` context crossings | `kit/s9d-units-readers` |
-| S13, the rest: core, sdk, testkit, evals and tools importers onto their schema slices; `files` to core; the client takes the schema and `KitDatabase` (its own commit, may be dropped) | `kit/s13-schema-core` |
 
-When each reports: merge `--no-ff`, run `pnpm kit:boundaries` and
+When it reports: merge `--no-ff`, run `pnpm kit:boundaries` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
 gated, update this section, remove its worktree and branches.
 
@@ -1273,12 +1272,17 @@ gated, update this section, remove its worktree and branches.
      replay and seed entries split; rename the testkit's `dispatchScheduled` (six plugins call
      it; keep a deprecated alias); a helper that builds an agent context, so plugin tests stop
      hand-writing literals before `platform` becomes required; package database tests need the
-     testkit below them or stay in the shell: decide here.
+     testkit below them or stay in the shell: decide here. The four files that open the app
+     database (`tests/helpers/db.ts`, `tests/kit/unit.ts`, `scripts/seed.ts`,
+     `scripts/agent-replay.ts`) import the schema barrel since S13; they take the schema from
+     `kit.ts` or move to the shell, which removes the one baseline line S13 added.
    - **S16, cleanup:** the public-site kill switch off `RATE_LIMIT_KV`; the sdk `EmailHandler`
      type; the Workflow step and plugin `workflowCtx` open their database through `kit.database`;
      delete the deprecated `AppBindings` alias; the binding-read baseline to zero outside test
      fakes; drop the SPLIT entries; chat stats and MCP consent stop taking `env` if plugin tools
-     can.
+     can; the two upward imports S13 uncovered (`services/access.ts` for the documents
+     visibility resource, `services/home.ts` for the spend chart) become something `kit-ai`
+     registers with core.
 2. **Widen every guard to `packages/kit-*`** and ban the app alias in packages (spike 3): the
    boundary lint's scope, the source scans in `tests/config`, the design lint, the manifest,
    `shared-imports`, the schema slices, the plugin-surface parser; each package's own typecheck
