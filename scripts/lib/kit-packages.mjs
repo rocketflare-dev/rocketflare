@@ -273,6 +273,7 @@ export const KIT_PACKAGES = Object.freeze([
         files: [
           ...files(`${SVC}/ai`, [
             'agent-loop',
+            'agent-models',
             'agui',
             'client',
             'configs',
@@ -280,6 +281,7 @@ export const KIT_PACKAGES = Object.freeze([
             'deterministic-embedding',
             'egress-guard',
             'errors',
+            'prompt-admin',
             'providers',
             'rerank',
             'resolve',
@@ -357,6 +359,7 @@ export const KIT_PACKAGES = Object.freeze([
             'chat-history',
             'chat-stats',
             'chat-turn',
+            'conversations',
             'home-sections',
             'kit-unit',
           ]),
