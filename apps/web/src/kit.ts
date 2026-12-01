@@ -25,7 +25,7 @@ import { cloudflareDatabase } from './platform/cloudflare/database'
 import { cloudflarePlatform } from './platform/cloudflare/platform'
 import type { CoreHost, EnvHost } from './platform/host'
 import type { Platform } from './platform/types'
-import { provideAppUnits } from './units/app-units'
+import { provideApp } from './units/app-units'
 import { liveList } from './units/live-list'
 import { type AppUnit, serverUnits } from './units/server'
 
@@ -58,5 +58,6 @@ export const kit = {
   database: (env: AppBindings, config: AppConfig) => cloudflareDatabase(env, config, schema),
 } satisfies CoreHost & EnvHost<AppBindings>
 
-// A plugin context assembled by hand (a plugin's test) is filled with these (`units/app-units.ts`).
-provideAppUnits(kit.units)
+// A plugin's Workflow class, and a plugin context assembled by hand (a plugin's test), are filled
+// from these (`units/app-units.ts`).
+provideApp(kit)
