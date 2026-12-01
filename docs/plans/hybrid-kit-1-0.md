@@ -1013,8 +1013,8 @@ with `pnpm gate`, and merged in one at a time; the gate is re-run on the integra
 each merge. No per-slice pull requests.
 
 **The two measures.** `pnpm kit:boundaries` holds two baselines that may only shrink: imports that
-cross a future package boundary (645 when first measured, 368 now) and reads of a binding off an
-env object in kit code (53 when first measured, 28 now).
+cross a future package boundary (645 when first measured, 321 now) and reads of a binding off an
+env object in kit code (53 when first measured, 21 now).
 
 ### Done on the integration branch
 
@@ -1024,7 +1024,7 @@ env object in kit code (53 when first measured, 28 now).
 | 2 | The boundary lint, twelve packages, the binding-read ratchet. |
 | 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
 | 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
-| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S10 (agents registry split). |
+| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S10 (agents registry split). |
 | 10 | The Launch contract removed. |
 | Fixes from #290 | The seven listed in §16. The two first-deploy fixes also go to `main` as 0.51.3. |
 | Fixes found on the way | Domain UI Tailwind and hot reload (#295, on `main`); the db-roles deadlock; the suspended-tenant session wedge; logout of a blocked user; base test time limits raised to 20 s. |
@@ -1033,12 +1033,12 @@ env object in kit code (53 when first measured, 28 now).
 
 | Slice | Local branch |
 |---|---|
-| S6, AI on the platform | `kit/s6-platform-ai` |
+| S7, the run engine and the Workflow factory | `kit/s7-run-engine` |
+| S8, entry points and database opening | `kit/s8-entry-points` |
 
 ### Next, in order
 
-1. Step 5: S7 run engine and Workflow factory, S8 remaining entry
-   points and database opening; then S9a–d units dispatch, S11 the ai/agents boundary, S12 the
+1. Step 5: S9a–d units dispatch, S11 the ai/agents boundary, S12 the
    plugin facade, S13 the schema barrel, S14 the `ai_usage` foreign key, S15 testkit and tools,
    S16 cleanup. S3–S8 share `host.ts` and `platform/types.ts`: at most two at a time, on disjoint
    call sites.
@@ -1066,6 +1066,9 @@ env object in kit code (53 when first measured, 28 now).
 - Left by S4: the upload prune cron still reads its bucket off `env` (S8 gives cron a platform; a
   test guards it meanwhile, since the binding-read rule does not see a bare `env[name]`); plugin
   upload targets still carry `R2Bucket` (S12).
+- The step 5 porting notes say `breaking: false`, yet a copy that calls a changed service with
+  `env` would not compile. Copies take none of Phase A (they replant), so the notes are input to
+  `/rf-replant`, not to `kit:upgrade`; settle their final form before Phase B.
 - Gaps recorded and left: the domain-grant audit writer is passed in by the route (goes with S9);
   the public-site kill switch still reads `RATE_LIMIT_KV` directly (goes with S12); `.claude/rules/testing.md`
   is 96 characters under the agent-docs size cap, so the next addition must trim it; a support
