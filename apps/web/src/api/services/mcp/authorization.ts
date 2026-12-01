@@ -29,7 +29,6 @@ import type { McpScope } from '@rocketflare/shared/mcp'
 import { MCP_SCOPES } from '@rocketflare/shared/mcp'
 import type { ConsentDetails, ConsentOrganisation } from '@rocketflare/shared/oauth'
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
-import { type AppConfig, isIdpManaged } from '../../../config'
 import type { Database } from '../../../db/client'
 import { tenants, tenantUsers } from '../../../db/schema/pkg/core'
 import {
@@ -42,6 +41,8 @@ import {
   oauthRequests,
 } from '../../../db/schema/pkg/mcp'
 import { withTenantScope } from '../../../db/tenant-scope'
+import { isIdpManaged } from '../../../kit-config/core'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import type { CoreUnit } from '../../units'
 import { hashToken, safeEqual } from '../../utils/core/hash'

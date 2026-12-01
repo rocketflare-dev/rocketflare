@@ -60,7 +60,7 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   `OBSERVABILITY_CAPTURE_CONTENT = "false"`, `OBSERVABILITY_SPAN_RETENTION_DAYS = "14"` (D32);
   `OBSERVABILITY_PRESET`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`,
   `OBSERVABILITY_TRACE_URL`, `LANGFUSE_BASE_URL` and `LANGFUSE_TRACING_ENVIRONMENT` default in
-  `config.ts` and are added to BOTH files only when used (the parity test compares `[vars]` keys;
+  kit-core's config slice (`kit-config/core.ts`) and are added to BOTH files only when used (the parity test compares `[vars]` keys;
   the tomls carry them as a comment). AI secrets: `ANTHROPIC_API_KEY`, `EMBEDDINGS_API_KEY`,
   `TYPESAFE_API_KEY` (D37, decisions), `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `OTEL_EXPORTER_OTLP_HEADERS` (`k=v,k=v`) — all optional. Upload secrets: `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`
   (an R2 API token's key pair, with the `R2_ACCOUNT_ID` / `FILES_BUCKET_NAME` vars both tomls carry)

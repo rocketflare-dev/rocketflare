@@ -10,7 +10,6 @@ import type { CreateAccessRequest } from '@rocketflare/shared/access-requests'
 import type { SessionResponse, TenantSummary } from '@rocketflare/shared/auth'
 import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import {
   accessRequests,
@@ -20,6 +19,7 @@ import {
   type User,
   users,
 } from '../../db/schema/pkg/core'
+import type { AppConfig } from '../../kit-config/registry'
 import { packRules } from '../../permissions'
 import { assertAccountSession } from '../auth/api-key-session'
 import type { AuthContext } from '../types'

@@ -7,10 +7,18 @@
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { CoreUnit } from '../api/units'
-import type { AppConfig } from '../config'
 import type { DatabaseHandle } from '../db/client'
+import type { AppConfig } from '../kit-config/registry'
 import type { DeferredWork } from './deferred'
 import type { Platform } from './types'
+
+/**
+ * Validates a config from an env object: the app's `loadConfig` (`kit.config`), memoised per env
+ * object, throwing `ConfigError` on an invalid one. It takes any value, as the schema does. Kit
+ * code that needs config where nothing carries it yet (the config and request-logger middleware,
+ * the tool gate's stub context) takes the loader, never the app's `config.ts`.
+ */
+export type ConfigLoader = (env: unknown) => AppConfig
 
 /** Builds an invocation's `Platform` from its bindings and validated config. */
 export type PlatformFactory<E = RegisteredBindings> = (env: E, config: AppConfig) => Platform

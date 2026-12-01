@@ -21,8 +21,8 @@ import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import type { FeatureFlagEvaluationBase } from '@rocketflare/shared/kit/features'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { createMiddleware } from 'hono/factory'
-import type { AppConfig } from '../../config'
 import type { User } from '../../db/schema/pkg/core'
+import type { AppConfig } from '../../kit-config/registry'
 import {
   buildAbility,
   type HeldDomainGrant,

@@ -1,0 +1,372 @@
+/**
+ * kit-core's config slice: the keys no app runs without (branding, the environment, tenancy and
+ * sign-up, auth and SSO, the database driver, email, uploads, observability, retention and the
+ * per-person limits), the checks across them, and the helpers that read them. The app composes it
+ * first in its `src/config.ts`, with its own defaults for the names it shows (`coreConfig(...)`).
+ *
+ * The AI, agents and MCP keys are those packages' own slices (`services/{ai,agents,mcp}/config.ts`).
+ */
+import {
+  brandAssetUrlSchema,
+  loginPanelArtSchema,
+  taglineSchema,
+} from '@rocketflare/shared/branding'
+import { z } from 'zod'
+import { configSlice, type SliceConfig } from './build'
+import {
+  blankAsUnset,
+  csvKeys,
+  csvList,
+  optionalBoolean,
+  optionalEnum,
+  optionalPositiveInt,
+  optionalSecret,
+  optionalString,
+} from './vars'
+
+export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'] as const
+
+/** The app's own defaults for the core keys that name it. */
+export interface CoreConfigDefaults {
+  /** `APP_NAME` when the env sets none. */
+  readonly APP_NAME: string
+  /** `EMAIL_FROM` when the env sets none. */
+  readonly EMAIL_FROM: string
+}
+
+const coreShape = (defaults: CoreConfigDefaults) => ({
+  // ---- [vars] (non-secret, wrangler.toml) -------------------------------------------------
+  APP_ENV: z.enum(['development', 'staging', 'production']).default('development'),
+  /** Public origin; derives OAuth redirect URIs, magic-link URLs, CSRF/CORS allow-lists. */
+  APP_URL: z.string().url(),
+  APP_NAME: z.string().min(1).default(defaults.APP_NAME),
+  /** The one line under the name on the type-only sign-in panel; unset → the bundled line. */
+  APP_TAGLINE: blankAsUnset(taglineSchema),
+  /** What the sign-in panel shows (`rocket` drawing or `type`); unset → the bundled choice. */
+  LOGIN_PANEL_ART: blankAsUnset(loginPanelArtSchema),
+  /** The mark and the tab icon: `https://…` or a root-relative path; unset → the bundled one. */
+  APP_LOGO_URL: blankAsUnset(brandAssetUrlSchema),
+  APP_FAVICON_URL: blankAsUnset(brandAssetUrlSchema),
+  /** Overridden at deploy time by CI (`wrangler deploy --var RELEASE_VERSION:<tag>`). */
+  RELEASE_VERSION: z.string().min(1).default('dev'),
+  /**
+   * Unique per deploy, passed by the deploy scripts and CI (`wrangler deploy --var
+   * DEPLOYMENT_ID:<id>`); undeclared in the tomls. A public site's page cache is keyed on it, so
+   * new code is never hidden behind a page an older deploy stored. Missing → `RELEASE_VERSION`.
+   */
+  DEPLOYMENT_ID: z.string().min(1).optional(),
+  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  EMAIL_FROM: z.string().min(1).default(defaults.EMAIL_FROM),
+  /** Schema is identical in both modes; `single` disables the multi-org surface. */
+  TENANCY_MODE: z.enum(['multi', 'single']).default('multi'),
+  /** Who may create an account. */
+  SIGNUP_MODE: z.enum(['open', 'invite_only', 'approval']).default('invite_only'),
+  /** `enforce` wraps tenant-scoped work in a transaction with `set_config(..., true)`. */
+  TENANT_SCOPE_MODE: z.enum(['off', 'enforce']).default('off'),
+  /**
+   * Consulted only with `APP_ENV=development` and an `http:` `APP_URL`; undeclared in the tomls.
+   * `port` (missing): the auth cookies are named for the port (`dev-session-3000`) and not
+   * `Secure`, so two local apps keep separate sessions and Safari keeps one at all. `host`: the
+   * deployed `__Host-` names and `Secure`, as everywhere else (`api/auth/cookies.ts`).
+   */
+  DEV_COOKIE_SCOPE: z.enum(['port', 'host']).default('port'),
+  /**
+   * `neon` (Neon serverless: HTTP queries, a WebSocket pool for transactions, needs the
+   * `DATABASE_URL` secret) or `postgres` (postgres.js via the `HYPERDRIVE` binding, any Postgres).
+   * Missing means `postgres`, so a copy that never set it is unchanged. `.dev.vars` overrides the
+   * toml locally — the bootstrap writes `postgres` there.
+   */
+  DATABASE_DRIVER: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.enum(['neon', 'postgres']).default('postgres')
+  ),
+  /**
+   * Where the langfuse preset sends spans when `OTEL_EXPORTER_OTLP_ENDPOINT` is unset —
+   * `<base>/api/public/otel`.
+   */
+  LANGFUSE_BASE_URL: z.string().url().default('https://cloud.langfuse.com'),
+  /** `deployment.environment.name` on every exported span; defaults to `APP_ENV`. */
+  LANGFUSE_TRACING_ENVIRONMENT: optionalString,
+  /**
+   * The OTLP/HTTP base URL spans are POSTed to (`/v1/traces` is appended). Unset + Langfuse
+   * keys → Langfuse Cloud; unset otherwise → no export (the local `ai_spans` store still records).
+   */
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().url().optional()
+  ),
+  /** `http/json` (default) or `http/protobuf` (the phoenix preset's default — Phoenix takes nothing else). */
+  OTEL_EXPORTER_OTLP_PROTOCOL: optionalEnum(['http/json', 'http/protobuf']),
+  /**
+   * Which backend's auth and headers to fill in. Unset → `langfuse` when both Langfuse keys
+   * are set (existing deployments migrate with no new secret), else `generic`.
+   */
+  OBSERVABILITY_PRESET: optionalEnum(['langfuse', 'phoenix', 'generic']),
+  /** Off by default. `true` records prompts, completions and tool I/O in the export AND `ai_spans`. */
+  OBSERVABILITY_CAPTURE_CONTENT: optionalBoolean(false),
+  /** Link-out template, `{traceId}` substituted — e.g. `https://cloud.langfuse.com/project/<id>/traces/{traceId}`. */
+  OBSERVABILITY_TRACE_URL: optionalString,
+  /** Days of `ai_spans` the nightly prune keeps. */
+  OBSERVABILITY_SPAN_RETENTION_DAYS: optionalPositiveInt(14),
+  /**
+   * Days of `plugin_events` the nightly prune keeps (D42). Short on purpose: a payload may hold
+   * personal data (a form's fields), and a delivery's retries end within the hour.
+   */
+  EVENTS_RETENTION_DAYS: optionalPositiveInt(7),
+  /** Organisations one person may own (403 `tenant_limit_reached` above it); global admins exempt. */
+  MAX_OWNED_TENANTS_PER_USER: optionalPositiveInt(10),
+  /** Invitation emails one person may queue per UTC day, across every tenant (429 above it). */
+  INVITATION_EMAILS_PER_USER_PER_DAY: optionalPositiveInt(500),
+  /** Invitation emails one tenant may queue per UTC day, whoever sends them (429 above it). */
+  INVITATION_EMAILS_PER_TENANT_PER_DAY: optionalPositiveInt(1000),
+  /**
+   * Layer 1: the feature keys this deployment ships AT ALL. Only consulted for a flag whose
+   * registry entry sets `environmentGated` — everything else is decided by the rollout state in the
+   * database, so an ordinary flag needs no toml edit.
+   *
+   * Blank means none, which is the FAIL-CLOSED direction and the point: this gate's failure mode is
+   * an unreleased surface appearing in production, so an environment that forgets the var stays
+   * dark. Note `wrangler dev` reads `[vars]` from `wrangler.toml`, so a key listed only in staging
+   * is absent on every developer's laptop unless `.dev.vars` overrides it — which is why
+   * `.dev.vars.example` lists the built-in gated keys.
+   */
+  FEATURES_ENABLED: csvKeys,
+  /**
+   * Generic OpenID Connect sign-in (`providers/oidc.ts`). Unset → no `oidc` provider, the login
+   * page is exactly what it was. Set it to the issuer's `issuer` value VERBATIM (trailing slash
+   * included when the issuer has one) — discovery must echo it back or sign-in is refused.
+   */
+  OIDC_ISSUER: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().url().optional()
+  ),
+  OIDC_CLIENT_ID: optionalString,
+  /** Button text on the login page ("Sign in with …" is the UI's, not this). */
+  OIDC_LABEL: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().min(1).default('Single sign-on')
+  ),
+  /** Space-separated; `openid` is always sent whether listed or not. */
+  OIDC_SCOPES: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().min(1).default('openid email profile')
+  ),
+  /**
+   * `true` → the login page redirects straight to the OIDC issuer and hides the other methods, and
+   * `/auth/google|microsoft` refuse to start. Hides, not disables: the magic-link endpoint stays
+   * live for invitations. Requires `OIDC_ISSUER` + `OIDC_CLIENT_ID` (a config error otherwise).
+   */
+  AUTH_OIDC_ONLY: optionalBoolean(false),
+  /**
+   * Secure default `false`: an OIDC issuer that omits `email_verified` is not trusted for its
+   * email (the sign-in is refused as `email_unverified`). `true` treats a MISSING flag as verified
+   * — only for an issuer that controls the `email` claim (single-tenant Entra). An explicit
+   * `email_verified: false` is refused either way.
+   */
+  OIDC_TRUST_EMAIL: optionalBoolean(false),
+  /**
+   * `true` → the OIDC issuer manages tenancy (IdP-managed tenancy, `api/services/idp-tenancy.ts`,
+   * docs/CONCEPTS.md §2): every OIDC sign-in reconciles tenants, memberships and the global-admin
+   * flag from the verified id_token, admission comes from those claims rather than `SIGNUP_MODE`,
+   * an OIDC session ends `OIDC_SESSION_MAX_AGE_DAYS` after sign-in however active it is, and the
+   * issuer's identity events are applied between sign-ins (`IDENTITY_WEBHOOK_SECRET`). Requires
+   * `OIDC_ISSUER` + `OIDC_CLIENT_ID` and `TENANCY_MODE=multi`.
+   */
+  OIDC_MANAGED_TENANCY: optionalBoolean(false),
+  /** The id_token claim holding the person's orgs: `[{ id, name, slug?, role }]`. */
+  OIDC_ORGS_CLAIM: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().min(1).default('orgs')
+  ),
+  /**
+   * Issuer role → app role, as `issuerRole:appRole` pairs separated by commas; the app role is
+   * `admin` or `member`. An org whose role is not listed is skipped (and logged). Default: the
+   * issuer's `admin` and `member` mean the same here.
+   */
+  OIDC_ROLE_MAP: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z
+      .string()
+      .default('admin:admin,member:member')
+      .transform((text, ctx) => {
+        const map: Record<string, 'admin' | 'member'> = {}
+        for (const pair of text
+          .split(',')
+          .map(p => p.trim())
+          .filter(Boolean)) {
+          const [from, to, ...rest] = pair.split(':').map(p => p.trim())
+          if (!from || (to !== 'admin' && to !== 'member') || rest.length > 0) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: `"${pair}" is not issuerRole:admin or issuerRole:member`,
+            })
+            return z.NEVER
+          }
+          map[from] = to
+        }
+        return map
+      })
+  ),
+  /**
+   * A boolean id_token claim that admits the person even with no orgs (staff who may use every
+   * app, say). Unset → only a person with an org, or a global admin, is admitted by the claims.
+   */
+  OIDC_ADMIT_CLAIM: optionalString,
+  /**
+   * A boolean id_token claim that makes the person a global admin while it is true. Unset → the
+   * claims never grant global admin.
+   */
+  OIDC_GLOBAL_ADMIN_CLAIM: optionalString,
+  /**
+   * Under `OIDC_MANAGED_TENANCY`, an OIDC session ends this many days after sign-in, however active
+   * the person is, so everyone is reconciled from fresh claims at least this often. Keep it no
+   * longer than the issuer keeps undelivered identity events. At most 30, the cookie's own life: the
+   * cookie is set once, at sign-in.
+   */
+  OIDC_SESSION_MAX_AGE_DAYS: z.preprocess(
+    value => (value === undefined || value === null || String(value).trim() === '' ? 7 : value),
+    z.coerce.number().int().positive().max(30)
+  ),
+
+  // ---- Secrets (.dev.vars locally, `wrangler secret put` deployed) — all optional here;
+  //      features gate on presence (zero-creds first run) or demand them at use time. -------
+  /**
+   * The owner connection string. Under `neon` it is THE connection (the pooled Neon URI, a Worker
+   * secret); under `postgres` the fallback when there is no HYPERDRIVE binding (local, tests).
+   */
+  DATABASE_URL: optionalString,
+  /** Per-PR Neon branch; when set it wins over HYPERDRIVE and DATABASE_URL (see db/client.ts). */
+  PREVIEW_DATABASE_URL: optionalString,
+  /**
+   * Local only: the Neon proxy in front of the compose Postgres (`http://localhost:4444`),
+   * written by `pnpm dev:db:up --neon`. Never set in a deployed environment.
+   */
+  NEON_LOCAL_PROXY: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().url().optional()
+  ),
+  /** AES-GCM key for OAuth tokens at rest. */
+  OAUTH_ENCRYPTION_KEY: optionalSecret(32),
+  /**
+   * The issuer's identity-event signing secret (Standard Webhooks, `whsec_…`). Set under
+   * `OIDC_MANAGED_TENANCY` → `POST /api/identity/events` accepts events signed with it; unset → that
+   * route answers 404.
+   */
+  IDENTITY_WEBHOOK_SECRET: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z
+      .string()
+      .regex(/^whsec_[A-Za-z0-9+/]{32,}={0,2}$/, 'a Standard Webhooks secret: whsec_ and base64')
+      .optional()
+  ),
+  RESEND_API_KEY: optionalString,
+  /**
+   * Direct-to-storage uploads (`services/uploads`): the account whose R2 S3 API signs the `PUT`
+   * URLs, and the S3 name of the `FILES` bucket (the binding cannot tell the Worker its own name).
+   * Both are `[vars]`; the key pair is a secret, from an R2 API token scoped to the app's buckets.
+   * Without all four, uploads go through a `PUT` on the Worker itself (`/api/upload-content/:id`)
+   * — in `development` and deployed alike; a deployed Worker takes at most 10 MB a file that way.
+   */
+  R2_ACCOUNT_ID: optionalString,
+  FILES_BUCKET_NAME: optionalString,
+  R2_ACCESS_KEY_ID: optionalString,
+  R2_SECRET_ACCESS_KEY: optionalString,
+  /** Comma-separated emails promoted to global admin on first VERIFIED login. */
+  BOOTSTRAP_ADMIN_EMAILS: csvList,
+  GOOGLE_CLIENT_ID: optionalString,
+  GOOGLE_CLIENT_SECRET: optionalString,
+  MICROSOFT_CLIENT_ID: optionalString,
+  MICROSOFT_CLIENT_SECRET: optionalString,
+  /** Optional: a PUBLIC client (PKCE only) has none. Sent as HTTP Basic (`client_secret_basic`). */
+  OIDC_CLIENT_SECRET: optionalString,
+  LANGFUSE_PUBLIC_KEY: optionalString,
+  LANGFUSE_SECRET_KEY: optionalString,
+  /** Extra OTLP request headers, `k=v,k=v` (values URL-encoded, per the OTel spec). A secret. */
+  OTEL_EXPORTER_OTLP_HEADERS: optionalString,
+})
+
+/** kit-core's slice, with the app's defaults for the keys that name it. */
+export function coreConfig(defaults: CoreConfigDefaults) {
+  return configSlice(coreShape(defaults), (cfg, ctx) => {
+    // An OIDC-only login page with no issuer would offer no way in at all.
+    if (cfg.AUTH_OIDC_ONLY && !(cfg.OIDC_ISSUER && cfg.OIDC_CLIENT_ID)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['AUTH_OIDC_ONLY'],
+        message: 'AUTH_OIDC_ONLY=true needs OIDC_ISSUER and OIDC_CLIENT_ID',
+      })
+    }
+    // A Neon deployment has no HYPERDRIVE fallback: fail here, not on the first query.
+    if (cfg.DATABASE_DRIVER === 'neon' && !(cfg.DATABASE_URL || cfg.PREVIEW_DATABASE_URL)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['DATABASE_URL'],
+        message: 'DATABASE_DRIVER=neon needs the DATABASE_URL secret (the pooled Neon URI)',
+      })
+    }
+    // Managed tenancy reads the issuer's id_token — without an issuer it reads nothing.
+    if (cfg.OIDC_MANAGED_TENANCY && !(cfg.OIDC_ISSUER && cfg.OIDC_CLIENT_ID)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['OIDC_MANAGED_TENANCY'],
+        message: 'OIDC_MANAGED_TENANCY=true needs OIDC_ISSUER and OIDC_CLIENT_ID',
+      })
+    }
+    // One tenant per issuer org: single-tenant mode has exactly one, so the two cannot both hold.
+    if (cfg.OIDC_MANAGED_TENANCY && cfg.TENANCY_MODE === 'single') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['OIDC_MANAGED_TENANCY'],
+        message:
+          'OIDC_MANAGED_TENANCY=true needs TENANCY_MODE=multi (it creates one tenant per issuer org); ' +
+          'single-tenant mode signs OIDC users into its one tenant without it — unset it',
+      })
+    }
+  })
+}
+
+/** The keys kit-core reads, as they parse. */
+export type CoreConfig = SliceConfig<ReturnType<typeof coreConfig>>
+export type AppEnvName = CoreConfig['APP_ENV']
+export type OAuthProviderName = 'google' | 'microsoft' | 'oidc'
+
+// ---- Derived helpers ---------------------------------------------------------------------
+
+export const isProduction = (cfg: CoreConfig): boolean => cfg.APP_ENV === 'production'
+export const isDevelopment = (cfg: CoreConfig): boolean => cfg.APP_ENV === 'development'
+
+/** `{APP_URL}/auth/{provider}/callback` — never configured per provider. */
+export function oauthRedirectUri(cfg: CoreConfig, provider: OAuthProviderName): string {
+  return new URL(`/auth/${provider}/callback`, cfg.APP_URL).toString()
+}
+
+/** Without a Resend key, magic links are logged instead of sent (zero-creds first run). */
+export const hasEmail = (cfg: CoreConfig): boolean => Boolean(cfg.RESEND_API_KEY)
+
+/** The R2 S3 API key pair and account, when all are set — what presigning an upload needs. */
+export function r2SigningCredentials(
+  cfg: CoreConfig
+): { accountId: string; accessKeyId: string; secretAccessKey: string } | null {
+  const { R2_ACCOUNT_ID: accountId, R2_ACCESS_KEY_ID: accessKeyId } = cfg
+  const secretAccessKey = cfg.R2_SECRET_ACCESS_KEY
+  if (!accountId || !accessKeyId || !secretAccessKey) return null
+  return { accountId, accessKeyId, secretAccessKey }
+}
+
+/** Providers whose client id AND secret are both present — the login page shows only these. */
+export function configuredOAuthProviders(cfg: CoreConfig): OAuthProviderName[] {
+  const providers: OAuthProviderName[] = []
+  if (cfg.GOOGLE_CLIENT_ID && cfg.GOOGLE_CLIENT_SECRET) providers.push('google')
+  if (cfg.MICROSOFT_CLIENT_ID && cfg.MICROSOFT_CLIENT_SECRET) providers.push('microsoft')
+  if (hasOidc(cfg)) providers.push('oidc')
+  return providers
+}
+
+/** An OIDC issuer is configured — issuer + client id (the secret is optional: public clients). */
+export const hasOidc = (cfg: CoreConfig): boolean => Boolean(cfg.OIDC_ISSUER && cfg.OIDC_CLIENT_ID)
+
+/** IdP-managed tenancy in force (loadConfig has already refused it without an issuer). */
+export const isIdpManaged = (cfg: CoreConfig): boolean => cfg.OIDC_MANAGED_TENANCY && hasOidc(cfg)
+
+/** `AUTH_OIDC_ONLY` in force (loadConfig has already refused it without an issuer). */
+export const isOidcOnly = (cfg: CoreConfig): boolean => cfg.AUTH_OIDC_ONLY && hasOidc(cfg)

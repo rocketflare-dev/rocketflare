@@ -23,8 +23,8 @@
  * a builder that showed nothing and declares nothing readable is reported as unverifiable.
  */
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
-import { loadConfig } from '../../../../config'
 import type { Database } from '../../../../db/client'
+import type { ConfigLoader } from '../../../../platform/host'
 import { EMPTY_PLATFORM } from '../../../../platform/types'
 import type { Tool } from '../agent-loop'
 import { answersTrifecta } from '../egress-guard'
@@ -98,11 +98,13 @@ function noDatabase(): Database {
  * The context every builder is called with: an owner who may do anything, every feature flag on
  * and no database, so each builder returns the most it ever would without reading a row. `units`
  * and `contracts` are the app's, which a builder's context carries like any other; "every flag"
- * is the app's registry (`contracts.features.FEATURE_KEYS`).
+ * is the app's registry (`contracts.features.FEATURE_KEYS`). Its config is the stub env's, validated by
+ * the app's loader (`kit.config`), so the app's and its units' defaults apply.
  */
 export function stubToolContext(
   units: readonly ToolSourceUnit[],
-  contracts: KitContracts
+  contracts: KitContracts,
+  loadConfig: ConfigLoader
 ): AgentToolContext {
   // Only what the config schema requires; no binding, so a builder reaching for one gets nothing.
   const env = {

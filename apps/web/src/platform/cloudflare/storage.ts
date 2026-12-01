@@ -12,7 +12,9 @@
  * Worker its own name); without either the caller uses the Worker's own upload URL, which writes
  * through `put(…, { ifAbsent: true })`. `wrangler dev` emulates the binding, never the S3 API.
  */
-import { type AppConfig, r2SigningCredentials } from '../../config'
+
+import { r2SigningCredentials } from '../../kit-config/core'
+import type { AppConfig } from '../../kit-config/registry'
 import {
   type PresignedPut,
   type PresignPutOptions,

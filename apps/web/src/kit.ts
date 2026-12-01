@@ -51,8 +51,12 @@ export const kit = {
    * cron or email handler and a Workflow step its context, the jobs capability its job schemas.
    */
   contracts,
-  /** Validated config for one invocation (memoised per isolate by `loadConfig`). */
-  config: (env: AppBindings) => loadConfig(env),
+  /**
+   * Validated config for one invocation: the app's composition of the packages' config slices
+   * (`config.ts`), memoised per env object. The request middleware, the request logger and the
+   * tool gate's stub context are handed this loader.
+   */
+  config: loadConfig,
   /**
    * The runtime's capabilities for one invocation: this app runs on Cloudflare, and its jobs
    * producer validates every send against the app's job contracts. The return type is written out

@@ -20,7 +20,7 @@ import {
   type FeatureName,
 } from '@rocketflare/shared/kit/features'
 import type { CoreUnit } from '../api/units'
-import type { AppConfig } from '../config'
+import type { AppConfig } from '../kit-config/registry'
 
 /**
  * **A feature flag is configuration, not a permission, and is deliberately NOT read through CASL.**

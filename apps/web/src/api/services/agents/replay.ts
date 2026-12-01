@@ -61,7 +61,6 @@ import type { AgentKey, AgentRunStatus } from '@rocketflare/shared/kit/agents'
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { unitEntityProblem } from '@rocketflare/shared/kit/realtime'
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
 import { type Database, pgErrorCode } from '../../../db/client'
 import {
   type AgentRunDecisionRow,
@@ -77,6 +76,7 @@ import {
   agentRunTurns,
 } from '../../../db/schema/pkg/agents'
 import { tenants, tenantUsers } from '../../../db/schema/pkg/core'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import { noopTracer } from '../../observability/tracer'
 import type { CoreUnit } from '../../units'

@@ -14,8 +14,8 @@ import {
   lastUtcDays,
 } from '@rocketflare/shared/home'
 import { and, eq, gte, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
 import { aiUsage } from '../../../db/schema/ai-usage'
+import type { AppConfig } from '../../../kit-config/registry'
 import { isAdminLevel } from '../../middleware/permissions'
 import type { HomeContext } from '../home'
 

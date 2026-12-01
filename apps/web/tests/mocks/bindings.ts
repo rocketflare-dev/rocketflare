@@ -16,19 +16,10 @@
  */
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { deterministicEmbedding } from '@/api/services/ai/deterministic-embedding'
-import { loadConfig } from '@/config'
 import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
 import { cloudflareRuns } from '@/platform/cloudflare/runs'
-import { cloudflareStorage } from '@/platform/cloudflare/storage'
-import type {
-  Locks,
-  ModelRuntime,
-  RateLimiter,
-  RealtimeHub,
-  RunEngine,
-  StorageService,
-} from '@/platform/types'
+import type { Locks, ModelRuntime, RateLimiter, RealtimeHub, RunEngine } from '@/platform/types'
 import { RecordingRunEngine } from './runs'
 
 // ---- KV -----------------------------------------------------------------------------------
@@ -584,14 +575,6 @@ export function testHub(env: TestEnv): RealtimeHub | null {
  */
 export function testRuns(env: TestEnv): RunEngine | null {
   return cloudflareRuns(env)
-}
-
-/**
- * The file store the app builds over this env's `FILES` (`null` without it): what a test hands a
- * service that takes `platform.storage`, reading the objects back from `stubs(env).files`.
- */
-export function testStorage(env: TestEnv): StorageService | null {
-  return cloudflareStorage(env, loadConfig(env))
 }
 
 /**

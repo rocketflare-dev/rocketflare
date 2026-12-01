@@ -3,7 +3,8 @@
  * an id that is not in the registry, or one whose secrets are absent, is a 404.
  */
 import { type OAuthProviderName, oauthProviderNameSchema } from '@rocketflare/shared/auth'
-import { type AppConfig, isOidcOnly } from '../../../config'
+import { isOidcOnly } from '../../../kit-config/core'
+import type { AppConfig } from '../../../kit-config/registry'
 import { googleProvider } from './google'
 import { microsoftProvider } from './microsoft'
 import { oidcProvider } from './oidc'

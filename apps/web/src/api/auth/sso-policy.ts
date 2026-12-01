@@ -40,8 +40,9 @@
  *   not declare keeps the requirement and drops the hint (logged), so the login page never routes
  *   a person to a button that does not exist.
  */
-import type { AppConfig } from '../../config'
+
 import type { Database } from '../../db/client'
+import type { AppConfig } from '../../kit-config/registry'
 import { isBootstrapAdmin } from '../services/auth'
 import { isUnitOff } from '../services/domain-switch'
 import type { Logger } from '../utils/core/logger'
