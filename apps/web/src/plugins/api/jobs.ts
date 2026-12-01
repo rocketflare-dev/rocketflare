@@ -25,9 +25,9 @@ import type { StorageService } from '../../api/services/storage'
 import { iterateTenants } from '../../api/services/tenant-tasks'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
 import { type Emit, eventEmitter } from './emit'
-import { jobsOf } from './jobs-queue'
-import { createStepRealtimeFor } from './realtime-step'
-import { filesStorage, storageOf } from './storage'
+import type { DurableObjectNamespaceLike } from './events'
+import { stepRealtime } from './realtime-step'
+import { filesStorage } from './storage'
 import type { PluginContext } from './types'
 
 export type { JobEnvelope, JobInput, JobOf, JobType } from '@rocketflare/shared/jobs'
@@ -52,11 +52,11 @@ export interface BackgroundMethods {
    */
   nudge(tenantId: string, entity: string, id?: string): Promise<void>
   /** A per-tenant Durable Object stub, with the tenant prefix built here rather than by the caller. */
-  durableObject<T extends Rpc.DurableObjectBranded | undefined = undefined>(
-    namespace: DurableObjectNamespace<T>,
+  durableObject<Id, Stub>(
+    namespace: DurableObjectNamespaceLike<Id, Stub>,
     tenantId: string,
     key?: string
-  ): DurableObjectStub<T>
+  ): Stub
   /**
    * The feature keys one organisation has — what `auth.features` is on a request, resolved
    * here for a tenant named per call. A cron that fans out across every organisation reads this to
@@ -110,21 +110,24 @@ export interface CronCtx extends PluginContext, BackgroundMethods {
   waitUntil(promise: Promise<unknown>): void
 }
 
-/** Shared by `JobCtx`, `CronCtx` and the public-mount context (`./public`). */
+/**
+ * Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`). Every
+ * capability is the context's own `platform`, the one its invocation built.
+ */
 export function backgroundMethods(ctx: PluginContext): BackgroundMethods {
-  const { db, config, env } = ctx
+  const { db, config, platform } = ctx
   return {
-    enqueue: (input, options) => enqueueJob(jobsOf(env), input, options),
+    enqueue: (input, options) => enqueueJob(platform.jobs, input, options),
     enqueueMany: async (inputs, options) => {
-      await enqueueJobs(jobsOf(env), inputs, options)
+      await enqueueJobs(platform.jobs, inputs, options)
     },
     nudge: async (tenantId, entity, id) => {
-      await createStepRealtimeFor(env).nudgeEntity(tenantId, entity, id)
+      await stepRealtime(platform.realtime).nudgeEntity(tenantId, entity, id)
     },
     durableObject: (namespace, tenantId, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),
     features: tenantId => tenantFeatures(db, config, tenantId),
-    storage: () => filesStorage(storageOf(ctx)),
+    storage: () => filesStorage(platform.storage),
     startAgentRun: agentRunStarter(ctx),
     emit: eventEmitter(ctx),
   }
@@ -138,6 +141,7 @@ export function jobCtx(ctx: JobContext): JobCtx {
     config: ctx.config,
     logger: ctx.logger,
     env: ctx.env,
+    platform: ctx.platform,
     ...backgroundMethods(ctx),
   }
 }
@@ -171,6 +175,7 @@ export function cronCtx(ctx: TaskContext): CronCtx {
     config: ctx.config,
     logger: ctx.logger,
     env: ctx.env,
+    platform: ctx.platform,
     waitUntil: ctx.waitUntil,
     ...backgroundMethods(ctx),
   }

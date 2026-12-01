@@ -3,12 +3,13 @@
  * writes once the bytes have arrived (`confirm`). The kit's three are carried on its units —
  * `avatars` and `uploads` on kit-core's (here), `documents` on kit-ai's
  * (`services/ai/upload-target.ts`) — and every installed plugin's or domain's `uploadTargets` is
- * adapted to the same shape.
+ * adapted to the same shape before it reaches the list (`adaptPluginUploadTarget`, the plugin SDK's
+ * `plugins/api/upload-targets.ts`, applied where the app builds its units): this file sees only
+ * `UploadTarget`s.
  *
  * `uploadTargets(units)` is a FUNCTION over the unit list it is handed, read per call: nothing
  * here reads a unit list at import.
  */
-import { ERROR_CODES } from '@rocketflare/shared/errors'
 import {
   AVATAR_MIME_TYPES,
   type FileScope,
@@ -17,13 +18,11 @@ import {
   MAX_UPLOAD_BYTES,
 } from '@rocketflare/shared/files'
 import { eq } from 'drizzle-orm'
-import type { ZodType } from 'zod'
 import { users } from '../../../db/schema'
-import type { PluginUploadTarget } from '../../../plugins/api/uploads'
 import { guardPermission } from '../../middleware/permissions'
 import type { AppContext } from '../../types'
 import type { CoreUnit } from '../../units'
-import { ApiError, ValidationError } from '../../utils/core/errors'
+import { ApiError } from '../../utils/core/errors'
 import { withAuthAndDb } from '../../utils/routes/route-helpers'
 import { recordActivity } from '../activity'
 import {
@@ -83,7 +82,7 @@ export const FILES_BINDING = 'FILES'
 export const filesBucketName = (c: AppContext) => c.get('config').FILES_BUCKET_NAME
 
 /** `''` / unknown → octet-stream, as the multipart route did with `file.type || …`. */
-const orOctetStream = (type: string) => type || 'application/octet-stream'
+export const orOctetStream = (type: string) => type || 'application/octet-stream'
 
 // ---- avatars, uploads: a `files` row -----------------------------------------------------------
 
@@ -176,107 +175,16 @@ export function pluginUploadKeyIssue(
   return null
 }
 
-/** A plugin's declaration, adapted: its permission, its `RequestCtx`, its schema, its key rule. */
-export function adaptPluginUploadTarget(
-  pluginId: string,
-  declared: PluginUploadTarget
-): UploadTarget {
-  const binding = declared.bucket?.binding ?? FILES_BINDING
-  const fieldsSchema: ZodType | undefined = declared.fields
-  return {
-    id: declared.id,
-    binding,
-    bucketName: c =>
-      declared.bucket ? declared.bucket.name(c.env) : c.get('config').FILES_BUCKET_NAME,
-    maxBytes: declared.maxBytes,
-    async prepare(c, input) {
-      guardPermission(c, declared.permission.action, declared.permission.subject)
-      const contentType = orOctetStream(input.contentType)
-      if (declared.contentTypes && !declared.contentTypes.includes(contentType)) {
-        throw new ApiError(
-          415,
-          'This type of file is not accepted here',
-          'unsupported_media_type',
-          {
-            allowed: declared.contentTypes,
-          }
-        )
-      }
-      let fields: unknown = input.fields
-      if (fieldsSchema) {
-        const parsed = fieldsSchema.safeParse(input.fields)
-        if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid fields')
-        fields = parsed.data
-      } else if (Object.keys(input.fields).length > 0) {
-        throw new ValidationError([], 'This upload target takes no fields')
-      }
-      const { requestCtx } = await import('../../../plugins/api/http')
-      const prepared = declared.prepare
-        ? await declared.prepare(requestCtx(c), {
-            uploadId: input.uploadId,
-            filename: input.filename,
-            contentType,
-            size: input.size,
-            fields,
-          })
-        : {}
-      const key =
-        prepared.key ??
-        `${tenantStoragePrefix(input.tenantId)}${pluginId}/${input.uploadId}-${input.filename}`
-      const issue = pluginUploadKeyIssue(key, {
-        tenantId: input.tenantId,
-        pluginId,
-        uploadId: input.uploadId,
-      })
-      if (issue) {
-        throw new ApiError(
-          500,
-          `Upload target ${declared.id} answered a storage key that ${issue}`,
-          ERROR_CODES.uploadKeyInvalid
-        )
-      }
-      return {
-        key,
-        contentType: prepared.contentType ?? contentType,
-        state: prepared.state,
-      }
-    },
-    async confirm(c, upload) {
-      const { pluginUploadBucket, requestCtx } = await import('../../../plugins/api/http')
-      const answer = await declared.confirm(requestCtx(c), {
-        uploadId: upload.uploadId,
-        key: upload.key,
-        filename: upload.filename,
-        contentType: upload.contentType,
-        size: upload.size,
-        state: upload.state,
-        bucket: pluginUploadBucket(c.env, upload.binding),
-      })
-      return { status: answer.status ?? 201, body: answer.body }
-    },
-  }
-}
-
-/**
- * A unit as the target list reads it: the kit's targets already in the kit's shape
- * (`uploadTargetHandlers`), a plugin's or domain's as it declared them (`uploadTargets`).
- */
-export type UploadTargetUnit = CoreUnit & {
-  readonly uploadTargets?: readonly PluginUploadTarget[]
-}
-
 /**
  * Every target by id, in unit order (`units`, the app's `host.units`: the kit's `avatars`,
- * `uploads` and `documents` first), each plugin's or domain's adapted. A later target with an id
- * already taken replaces it. For the 400 `unknown_upload_target` details and the config test.
+ * `uploads` and `documents` first), each unit's `uploadTargetHandlers` — a plugin's or domain's
+ * declared `uploadTargets` already adapted into them. A later target with an id already taken
+ * replaces it. For the 400 `unknown_upload_target` details and the config test.
  */
-export function uploadTargets(units: readonly UploadTargetUnit[]): Map<string, UploadTarget> {
+export function uploadTargets(units: readonly CoreUnit[]): Map<string, UploadTarget> {
   const out = new Map<string, UploadTarget>()
   for (const unit of units) {
     for (const target of unit.uploadTargetHandlers ?? []) out.set(target.id, target)
-    for (const declared of unit.uploadTargets ?? []) {
-      out.set(declared.id, adaptPluginUploadTarget(unit.id, declared))
-    }
   }
   return out
 }

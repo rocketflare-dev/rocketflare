@@ -11,22 +11,16 @@
  * spelling of it, kept here rather than imported because the runtime's version lives inside the
  * deletable `feature-agents` surface.
  *
- * It still takes the plugin context's `env`, as it always has: plugin contexts do not carry the
- * platform yet, so the hub is built from the bindings here (`hubOf`), the one place this entry
- * reaches the Cloudflare platform. When they do, `hubOf` reads `ctx.platform.realtime` instead.
+ * It takes the hub itself — `ctx.platform.realtime` of the context that is nudging, built once by
+ * the invocation — never bindings: this file names no runtime. `createStepRealtimeFor(env)`, the
+ * published spelling that takes a plugin's `env`, is the shell barrel's (`./index.ts`): building a
+ * hub from bindings is the app's choice of platform, not the SDK's.
  */
 
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import type { Realtime } from '../../api/services/realtime'
 import { nudge, nudgeUser, nudgeUsers, realtimeEvent } from '../../api/services/realtime'
-import { cloudflareRealtime } from '../../platform/cloudflare/realtime'
 import type { RealtimeHub } from '../../platform/types'
-import type { PluginBindings } from './types'
-
-/** The hub for a plugin context's bindings; `null` without one (every nudge a no-op). */
-export function hubOf(env: PluginBindings): RealtimeHub | null {
-  return cloudflareRealtime(env)
-}
 
 export interface StepRealtime {
   /** The `Realtime` a core-shaped service takes as its trailing optional argument. */
@@ -39,13 +33,14 @@ export interface StepRealtime {
   sendToUsers(userIds: string[], event: RealtimeEvent): Promise<void>
 }
 
-export function createStepRealtimeFor(env: PluginBindings): StepRealtime {
+/** A collecting `Realtime` over a hub (`null`: every nudge a no-op). */
+export function stepRealtime(hub: RealtimeHub | null): StepRealtime {
   const pending: Promise<unknown>[] = []
   const realtime: Realtime = {
     defer: fn => {
       pending.push(fn().catch(() => {}))
     },
-    hub: hubOf(env),
+    hub,
   }
   const settle = async () => {
     const batch = pending.splice(0, pending.length)

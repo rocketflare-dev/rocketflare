@@ -50,6 +50,7 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Write to the audit log | `recordActivity` | `@/plugins/api` |
 | Reach a per-tenant Durable Object | `durableObject` | `@/plugins/api` |
 | Store or read a file | `RequestCtx.storage` | `@/plugins/api` |
+| Reach the runtime from any context (queue, store, hub, models) | `PluginContext.platform` | `@/plugins/api` |
 | Write several rows as one transaction | `transaction` | `@/plugins/api` |
 | Seed a new organisation | `HookCtx` | `@/plugins/api` |
 | Add rows to `pnpm seed --demo` | `SeedCtx` | `@/plugins/api` |

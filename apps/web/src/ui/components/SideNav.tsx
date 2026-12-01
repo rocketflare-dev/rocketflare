@@ -12,13 +12,20 @@ import {
 } from '@heroicons/react/24/outline'
 import { type ComponentType, type ReactNode, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'react-router'
-import type { PluginNavGroup } from '@/plugins/types'
 import { useAppInfo } from '@/ui/hooks/useAppInfo'
 import { useBooleanPreference } from '@/ui/hooks/useLocalStoragePreference'
 import { type NavBadgeKey, type NavBadges, useNavBadges } from '@/ui/hooks/useNavBadges'
 import { type NavGuard, useNavGuard } from '@/ui/hooks/useNavGuard'
 import { uiUnits } from '@/units/ui'
 import { LogoMark } from './shared/LogoMark'
+
+/** A nav group, placed relative to a named core group ("Organisation" by default). */
+export interface PluginNavGroup {
+  label?: string
+  /** Insert before the core group with this label; appended when the label is not found. */
+  before?: string
+  items: NavItem[]
+}
 
 export interface NavItem {
   to: string

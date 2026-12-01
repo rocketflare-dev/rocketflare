@@ -33,8 +33,8 @@ import type { StorageService } from '../../api/services/storage'
 import { emitEvent } from '../../units/plugin-doors'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
 import { appAgents } from './app-agents'
-import { jobsOf } from './jobs-queue'
-import { createStepRealtimeFor } from './realtime-step'
+import type { DurableObjectNamespaceLike } from './events'
+import { stepRealtime } from './realtime-step'
 import { filesStorage } from './storage'
 import type { PluginContext } from './types'
 
@@ -52,12 +52,20 @@ export type {
   TenantEmitInput,
 } from '../../api/services/events/types'
 
+/**
+ * What an emitter needs: the unit of work's database and logger, and its platform's queue (the
+ * deliveries are jobs).
+ */
+export type EmitterContext = Pick<PluginContext, 'db' | 'logger'> & {
+  platform: Pick<PluginContext['platform'], 'jobs'>
+}
+
 /** The background `emit` — the tenant named per call. Shared by every background context. */
-export function eventEmitter({ db, env, logger }: PluginContext): Emit {
+export function eventEmitter({ db, logger, platform }: EmitterContext): Emit {
   return (event, input) =>
     emitEvent(
       db,
-      jobsOf(env),
+      platform.jobs,
       {
         name: event,
         tenantId: input.tenantId,
@@ -69,7 +77,7 @@ export function eventEmitter({ db, env, logger }: PluginContext): Emit {
 }
 
 /** The same, bound to one tenant — a request's, a run's, a delivered event's. */
-export function tenantEmitter(ctx: PluginContext, tenantId: string): TenantEmit {
+export function tenantEmitter(ctx: EmitterContext, tenantId: string): TenantEmit {
   const emit = eventEmitter(ctx)
   return (event, input) => emit(event, { ...input, tenantId })
 }
@@ -92,10 +100,7 @@ export interface EventCtx extends PluginContext {
   features(): Promise<readonly string[]>
   /** R2; write under `tenants/<ctx.tenantId>/<plugin id>/…`. */
   storage(): StorageService
-  durableObject<T extends Rpc.DurableObjectBranded | undefined = undefined>(
-    namespace: DurableObjectNamespace<T>,
-    key?: string
-  ): DurableObjectStub<T>
+  durableObject<Id, Stub>(namespace: DurableObjectNamespaceLike<Id, Stub>, key?: string): Stub
   /**
    * `startAgentRun` in this organisation (the route's own gates; each refusal throws). Pass an
    * `idempotencyKey` derived from `event.id`. For "this event starts that agent" prefer the
@@ -114,7 +119,13 @@ export interface EventCtx extends PluginContext {
 
 /** Adapt the host's `EventContext`. The only place a plugin's event half names a core internal. */
 export function eventCtx(ctx: EventContext): EventCtx {
-  const base: PluginContext = { db: ctx.db, config: ctx.config, logger: ctx.logger, env: ctx.env }
+  const base: PluginContext = {
+    db: ctx.db,
+    config: ctx.config,
+    logger: ctx.logger,
+    env: ctx.env,
+    platform: ctx.platform,
+  }
   const event: DeliveredEvent = ctx.event
   const tenantId = event.tenantId
   const start = agentRunStarter(base)
@@ -126,7 +137,7 @@ export function eventCtx(ctx: EventContext): EventCtx {
       await enqueueJobs(ctx.platform.jobs, inputs, options)
     },
     nudge: async (entity, id) => {
-      await createStepRealtimeFor(ctx.env).nudgeEntity(tenantId, entity, id)
+      await stepRealtime(ctx.platform.realtime).nudgeEntity(tenantId, entity, id)
     },
     emit: tenantEmitter(base, tenantId),
     features: () => tenantFeatures(ctx.db, ctx.config, tenantId),

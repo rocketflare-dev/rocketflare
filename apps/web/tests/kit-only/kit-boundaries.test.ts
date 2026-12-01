@@ -24,6 +24,7 @@ import {
 } from '../../../../scripts/lib/kit-boundaries.mjs'
 import {
   KIT_PACKAGES,
+  PLUGIN_SHELL_ENTRIES,
   PROTOCOL_ROUTERS,
   SCOPE,
   SPLIT,
@@ -56,6 +57,28 @@ describe('the package map over this checkout', () => {
       expect(existsSync(path.join(REPO_ROOT, file)), file).toBe(true)
       expect(result.files.find(f => f.file === file)?.group).toBe(pkg)
     }
+  })
+})
+
+describe('the plugin API barrel is the app’s', () => {
+  const entries = new Set<string>(PLUGIN_SHELL_ENTRIES)
+
+  it('classifies the two declared entries as shell and every other plugins/api file as the SDK', () => {
+    for (const file of PLUGIN_SHELL_ENTRIES) {
+      expect(result.files.find(f => f.file === file)?.group, file).toBe('shell')
+    }
+    const sdk = result.files.filter(f => f.file.startsWith('apps/web/src/plugins/api/'))
+    for (const f of sdk) if (!entries.has(f.file)) expect(f.group, f.file).toBe('kit-sdk')
+  })
+
+  it('lets a plugin import them, and nothing in a kit package', () => {
+    const into = result.edges.filter(e => entries.has(e.to))
+    expect(into.some(e => e.fromGroup === 'plugin:example-feature')).toBe(true)
+    expect(
+      result.violations.filter(v => entries.has(v.to) && v.fromGroup.startsWith('plugin:'))
+    ).toEqual([])
+    const kit = new Set(KIT_PACKAGES.map(p => p.id))
+    expect(into.filter(e => kit.has(e.fromGroup)).map(e => `${e.from} -> ${e.to}`)).toEqual([])
   })
 })
 

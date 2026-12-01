@@ -31,6 +31,7 @@ import type { AgentDecide } from '../../api/services/agents/decisions'
 import {
   type AgentContext,
   type AgentDefinition,
+  type AgentDirectory,
   type AgentInterruptAnswer,
   type AgentInterruptAsk,
   agentDefinitions,
@@ -51,12 +52,10 @@ import { tenantFeatures } from '../../api/services/features'
 import type { ToolRequester } from '../../api/services/member-ability'
 import type { StorageService } from '../../api/services/storage'
 import { unitRoleOf } from '../../permissions/domains'
-import { appAgents } from './app-agents'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
-import { modelsOf } from './models'
-import { filesStorage, storageOf } from './storage'
-import type { Database, PluginBindings, PluginConfig, PluginContext } from './types'
+import { filesStorage } from './storage'
+import type { Database, PluginBindings, PluginConfig, PluginContext, PluginPlatform } from './types'
 
 export type {
   AgentDecide,
@@ -176,7 +175,7 @@ export function toolCtx(ctx: AgentToolContext): ToolCtx {
     can: ctx.can ?? (() => false),
     ...(ctx.maxDocumentChars !== undefined && { maxDocumentChars: ctx.maxDocumentChars }),
     requesterUrls: ctx.requesterUrls ?? noRequesterUrls(),
-    storage: () => filesStorage(storageOf({ env: ctx.env as PluginBindings, config: ctx.cfg })),
+    storage: () => filesStorage(ctx.platform.storage),
     // The caller's resolved flags when it has them (chat, MCP); otherwise the tenant's, read once.
     features: ctx.features
       ? async () => ctx.features as readonly string[]
@@ -361,11 +360,8 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
     userId: ctx.userId,
     input: ctx.input,
     tools: ctx.tools,
-    storage: () => filesStorage(storageOf({ env: ctx.env as PluginBindings, config: ctx.cfg })),
-    emit: tenantEmitter(
-      { db: ctx.db, config: ctx.cfg, logger: ctx.logger, env: ctx.env as PluginBindings },
-      ctx.tenantId
-    ),
+    storage: () => filesStorage(ctx.platform.storage),
+    emit: tenantEmitter({ db: ctx.db, logger: ctx.logger, platform: ctx.platform }, ctx.tenantId),
     prompt: vars => ctx.prompt(vars),
     step: (key, label, status, detail) => ctx.step(key, label, status, detail),
     checkCancelled: () => ctx.checkCancelled(),
@@ -403,15 +399,22 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
  * front instead of failing inside a run. A function-scope import, for the barrel cycle `./agent-runs`
  * explains: `services/ai/resolve` reads the prompt registry, which reads the plugin barrel.
  */
-export async function chatModelAvailable(
-  ctx: Pick<PluginContext, 'db' | 'config' | 'env'>,
+export async function chatModelAvailableWith(
+  ctx: Pick<PluginContext, 'db' | 'config'> & { platform: Pick<PluginPlatform, 'ai'> },
   tenantId: string,
   promptKey: string
 ): Promise<boolean> {
   const { planChat, platformChat } = await import('../../api/services/ai/resolve')
   const { config: row } = await planChat(ctx.db, tenantId, promptKey as PromptKey)
-  return row !== undefined || platformChat(ctx.config, modelsOf(ctx.env)) !== null
+  return row !== undefined || platformChat(ctx.config, ctx.platform) !== null
 }
+
+/**
+ * What `chatModelAvailable` reads of its context: as `searchKnowledge`'s (`./knowledge`), its own
+ * `platform` when the kit built it, the app's in its place when a plugin assembled it by hand.
+ */
+export type ChatModelContext = Pick<PluginContext, 'db' | 'config' | 'env'> &
+  Partial<Pick<PluginContext, 'platform'>>
 
 /** A plugin's agent, as `ServerPlugin.agents` takes it. */
 export type PluginAgent<Input = unknown, Output = unknown> = AgentDefinition<Input, Output>
@@ -424,15 +427,13 @@ export interface AgentSummary {
 }
 
 /**
- * Every registered agent — the kit's and every installed plugin's — as `{ key, title, description }`,
- * the same catalogue `GET /api/agents` serves. For a plugin that lists or searches agents (a
- * command palette); the caller decides who may see it (`read AgentRun` is the kit's guard).
- *
- * Loaded at CALL time, through `./app-agents`: the registry reads the server barrel, which must stay
- * off `@/plugins/api`'s load path (`tests/config/plugin-api-load-order.test.ts`).
+ * Every agent of a directory — the kit's and every installed plugin's — as `{ key, title,
+ * description }`, the same catalogue `GET /api/agents` serves. Published as `listAgents()` by the
+ * shell barrel (`./index.ts`), which hands it the app's directory; the caller decides who may see
+ * it (`read AgentRun` is the kit's guard).
  */
-export async function listAgents(): Promise<readonly AgentSummary[]> {
-  return agentDefinitions(await appAgents()).map(({ meta }) => ({
+export function listAgentsIn(agents: AgentDirectory): readonly AgentSummary[] {
+  return agentDefinitions(agents).map(({ meta }) => ({
     key: meta.key,
     title: meta.title,
     description: meta.description,

@@ -49,7 +49,12 @@ new registry reads those, never the plugin barrel.
   `@testkit/{integration,unit}` is for its tests; `@/host/<id>/…` (its OWN id) for the host files it
   seeded. `tests/helpers/plugins.ts` enforces it. **Annotate
   the context explicitly**: `ctx.notFound()` narrows (`never`) only on an explicitly typed target,
-  so `const ctx = requestCtx(c)` leaves the row possibly undefined. `ctx.apiKeyId` names the API
+  so `const ctx = requestCtx(c)` leaves the row possibly undefined. **Every context carries
+  `ctx.platform`** (the neutral `Platform`): its queue, store, hub, models and run engine are what
+  `enqueue`, `storage()`, `nudge` and the helpers use, never `env` — `ctx.env` is for the plugin's
+  own bindings. The files here are the plugin SDK and import nothing from `platform/cloudflare/`;
+  `api/index.ts` and `api/peers.ts` are the app's, over them (the env-taking `createStepRealtimeFor`
+  and `workflowCtx`, `listAgents`, and the platform for a context assembled by hand). `ctx.apiKeyId` names the API
   key a Bearer request came in on (`null` for a browser session; never the secret) — key a
   per-client limit or audit line on it, because `ctx.userId` is the key's CREATOR and every key
   one person made shares it.

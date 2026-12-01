@@ -78,7 +78,14 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { globToRegExp } from './gate-changed.mjs'
-import { IGNORED, KIT_PACKAGES, SCOPE, SHELL, SPLIT } from './kit-packages.mjs'
+import {
+  IGNORED,
+  KIT_PACKAGES,
+  PLUGIN_SHELL_ENTRIES,
+  SCOPE,
+  SHELL,
+  SPLIT,
+} from './kit-packages.mjs'
 import { pluginSurfaces, readManifest } from './manifest.mjs'
 import { pluginIdOfPath, unalias } from './surface.mjs'
 import { appDomainIds, DOMAIN_ROOTS } from './units.mjs'
@@ -988,7 +995,17 @@ export function analyse(repoRoot, options = {}) {
       if (!target.file || target.file === file) continue
       const other = where(target.file)
       if (other.outside || other.error) continue
-      add(file, self, target.file, other, imp.typeOnly, imp.line, edgeKind(self, other))
+      // A plugin reaches the app through the declared entries; two of them are shell files.
+      const declared = self.kind === 'plugin' && PLUGIN_SHELL_ENTRIES.includes(target.file)
+      add(
+        file,
+        self,
+        target.file,
+        other,
+        imp.typeOnly,
+        imp.line,
+        declared ? null : edgeKind(self, other)
+      )
     }
     if (!platformBound(self)) continue
     const own = self.kind === 'plugin' ? ownBindings.get(self.group.slice('plugin:'.length)) : null

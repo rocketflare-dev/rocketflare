@@ -27,9 +27,10 @@ import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { Logger } from '../../api/utils/core/logger'
 import type { AppConfig } from '../../config'
 import type { Database, DatabaseHandle } from '../../db/client'
+import type { Platform } from '../../platform/types'
 
 /**
- * The four things every execution context carries, whatever invoked it.
+ * The five things every execution context carries, whatever invoked it.
  *
  * `config`, not `cfg` — one spelling across all seven contexts. The core `RouteContext` and
  * `AgentContext` say `cfg` internally; the adapters map
@@ -50,6 +51,13 @@ export interface PluginContext {
    * core binding directly is usually the sign that a method is missing from this surface.
    */
   env: PluginBindings
+  /**
+   * The host's runtime capabilities (`src/platform/types.ts`): jobs, storage, realtime, models, the
+   * run engine — the one the invocation that built this context holds, never one rebuilt from
+   * `env`. Neutral: the same shape whatever the host runs on. Prefer the context's own methods
+   * (`enqueue`, `nudge`, `storage()`) where one exists.
+   */
+  platform: PluginPlatform
 }
 
 // ---- Bare types a plugin NAMES rather than receives ----------------------------------------------
@@ -95,3 +103,6 @@ export type PluginLogger = Pick<Logger, 'debug' | 'info' | 'warn' | 'error'>
  * Cloudflare, `Cloudflare.Env`), so a plugin reading its own binding sees the type it always did.
  */
 export type PluginBindings = RegisteredBindings
+
+/** What `ctx.platform` is, named for the same reason. */
+export type PluginPlatform = Platform

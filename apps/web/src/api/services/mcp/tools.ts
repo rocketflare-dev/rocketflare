@@ -20,8 +20,8 @@ export async function mcpToolsFor(input: {
   db: Database
   cfg: AppConfig
   env: Cloudflare.Env
-  /** The request's hosted models, for the knowledge tools' search. */
-  platform: Pick<Platform, 'ai'>
+  /** The request's hosted models (the knowledge tools' search) and its store (plugin tools). */
+  platform: Pick<Platform, 'ai' | 'storage'>
   auth: AuthContext & { tenantId: string }
   settings: Pick<McpSettings, 'exposure' | 'exposedTools'>
 }): Promise<Tool[]> {

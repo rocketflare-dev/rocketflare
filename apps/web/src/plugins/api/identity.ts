@@ -66,6 +66,7 @@ import {
   type PluginProviderKey,
 } from '../../api/auth/oauth-providers'
 import { ssoAllows, ssoRequiredLoginPath } from '../../api/auth/sso-policy'
+import { platformOf } from '../../api/middleware/platform'
 import { isUnitOff, requireUnitOn } from '../../api/services/domain-switch'
 import { collectingRealtime } from '../../api/services/realtime'
 import type { AppContext } from '../../api/types'
@@ -83,7 +84,6 @@ import {
   upsertIdpMembership,
 } from '../../units/plugin-doors'
 import type { MembershipRole } from './auth'
-import { hubOf } from './realtime-step'
 import type { PluginContext } from './types'
 
 export type { IdpAppRole } from '@rocketflare/shared/idp'
@@ -363,7 +363,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
   const provider = providerKeyOf(pluginId)
   const { db } = ctx
   // No `waitUntil` on this surface (a queue consumer can call it): the socket closes are awaited.
-  const realtime = collectingRealtime(hubOf(ctx.env))
+  const realtime = collectingRealtime(ctx.platform.realtime)
   return {
     async findUser(by) {
       const user =
@@ -503,7 +503,10 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
   const config = c.get('config')
   const logger = c.get('logger')
   const provider = providerKeyOf(pluginId)
-  const provision = provisionFor({ db, config, logger, env: c.env }, pluginId)
+  const provision = provisionFor(
+    { db, config, logger, env: c.env, platform: platformOf(c) },
+    pluginId
+  )
   const refuse = (code: LoginErrorCode) => c.redirect(loginErrorPath(code), 302)
 
   return {
