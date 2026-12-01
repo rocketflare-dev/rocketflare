@@ -1,7 +1,8 @@
 /**
  * The gate's `typecheck` step typechecks every workspace package on its own: run as the gate runs
  * it (`GATE_STEPS`, the root `typecheck` script) in a fixture workspace, an import of `@/db/client`
- * from `packages/kit-x` passes the app's typecheck, whose `paths` resolve it, and fails the gate.
+ * from `packages/kit-x` passes the app's typecheck, whose `paths` resolve it, and fails the gate;
+ * so does `process.env` or `node:fs` in a package declaring `types: []`.
  * The rule that keeps each package reachable by that step is `tests/config/package-typecheck.test.ts`.
  * Kit-only: it pins this checkout's root script, which an app may change.
  */
@@ -99,6 +100,17 @@ describe('the gate’s typecheck step, run in a fixture workspace', () => {
     const root = workspace('export const x = 1\n')
     const gate = run(root, step?.command as string[])
     expect(gate.status, `${gate.stdout}${gate.stderr}`).toBe(0)
+  })
+
+  it('fails on a package reaching a Node-only API, which `types: []` leaves undeclared', () => {
+    for (const source of [
+      'export const url = process.env.DATABASE_URL\n',
+      "import { readFileSync } from 'node:fs'\nexport const read = readFileSync\n",
+    ]) {
+      const gate = run(workspace(source), step?.command as string[])
+      expect(gate.status, source).not.toBe(0)
+      expect(`${gate.stdout}${gate.stderr}`).toMatch(/packages\/kit-x\/src\/index\.ts/)
+    }
   })
 
   it('cannot see a package without a typecheck script: the check above is what holds it', () => {
