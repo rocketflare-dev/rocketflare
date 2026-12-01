@@ -237,6 +237,33 @@ describe('plugins and domains together', () => {
     ])
   })
 
+  it('holds a kit package and a plugin package to the same rules (packages/kit-*, packages/plugin-*)', () => {
+    const files = twoDomains('')
+    files['packages/kit-core/src/members.ts'] =
+      "import { onLeave } from '../../../apps/web/src/hr/public'\n"
+    files['packages/plugin-orders/src/index.ts'] = "import { onLeave } from '@/hr/public'\n"
+    const root = repo(files)
+    expect(readUnits(root).map(u => `${u.kind}:${u.id}`)).toEqual([
+      'plugin:orders',
+      'domain:hr',
+      'domain:sales',
+    ])
+    expect(fails(unitFindings(root)).sort()).toEqual([
+      'core-imports-domain',
+      'plugin-imports-domain',
+    ])
+    // A plugin package's table inside a domain's namespace is the same collision.
+    files['packages/plugin-orders/src/db/schema.ts'] = table('ordersLeave', 'hr_orders')
+    expect(fails(unitFindings(repo(files)))).toContain('table-namespace-collision')
+    // A domain reaching a kit package past the declared ones is the declared-entry rule.
+    const deep = twoDomains("import { x } from '@rocketflare/kit-core/members'")
+    deep['packages/kit-core/src/members.ts'] = 'export const x = 1\n'
+    expect(fails(unitFindings(repo(deep)))).toEqual(['kit-import'])
+    const declared = twoDomains("import { x } from '@rocketflare/kit-sdk'")
+    declared['packages/kit-sdk/src/index.ts'] = 'export const x = 1\n'
+    expect(fails(unitFindings(repo(declared)))).toEqual([])
+  })
+
   it('refuses a plugin install whose id or tables a domain already holds', () => {
     const root = repo(twoDomains(''))
     expect(

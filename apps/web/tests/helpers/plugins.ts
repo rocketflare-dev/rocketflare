@@ -31,8 +31,10 @@ import type {
 } from '@/plugins/types'
 import {
   DECLARED_ENTRIES,
+  isDeclaredEntry,
   normaliseModulePath,
   PLUGIN_ROOTS,
+  pluginEntriesUnder,
   pluginIdOfPath,
   RESERVED_PLUGIN_IDS,
   resolveSpecifier,
@@ -103,7 +105,7 @@ export function isPluginEntry(repoPath: string): boolean {
   const id = pluginIdOfPath(repoPath)
   if (!id) return false
   for (const root of PLUGIN_ROOTS) {
-    if (p === `${root}${id}` || p === `${root}${id}/ui`) return true
+    if (pluginEntriesUnder(root, id).includes(p)) return true
   }
   return false
 }
@@ -491,6 +493,8 @@ const HOST_ROOTS = [
   'apps/cli/src/',
   'apps/cli/tests/',
   'packages/shared/src/',
+  // The kit's workspace packages: reached only through a declared one (`DECLARED_PACKAGE_ENTRIES`).
+  'packages/kit-',
 ]
 
 /**
@@ -543,7 +547,7 @@ export function pluginImportIssue(
     const where = `${importer.split('/').pop()}${line === undefined ? '' : `:${line}`}`
     return `${where} imports '${specifier}' — a plugin imports only its own host files, '@/host/${own}/…'`
   }
-  if (DECLARED_ENTRIES.some(e => normalised === e || normalised.startsWith(`${e}/`))) return null
+  if (isDeclaredEntry(normalised)) return null
   if (!HOST_ROOTS.some(root => `${normalised}/`.startsWith(root) || normalised.startsWith(root))) {
     return null
   }

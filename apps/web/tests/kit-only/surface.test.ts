@@ -17,10 +17,12 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { Ledger } from '../../../../scripts/lib/surface.d.mts'
 import {
+  canonicalSpecifier,
   LEDGER_ENTRIES,
   ledgerEntryOfModule,
   missingFrom,
   moduleImports,
+  pluginIdOfPath,
   readLedger,
   resolveSpecifier,
   usesOf,
@@ -338,5 +340,36 @@ describe('missingFrom', () => {
     const uses = usesOf(REPO_ROOT, 'example-feature')
     expect(Object.keys(uses).length).toBeGreaterThan(0)
     expect(missingFrom(uses, real)).toEqual([])
+  })
+})
+
+describe('a plugin or kit code built as a workspace package', () => {
+  it('places packages/plugin-<id> in plugin <id>, and maps package names both ways', () => {
+    expect(pluginIdOfPath('packages/plugin-orders/src/api/routes.ts')).toBe('orders')
+    expect(pluginIdOfPath('packages/kit-core/src/db/client.ts')).toBeNull()
+    expect(resolveSpecifier('x.ts', '@rocketflare/kit-sdk')).toBe('packages/kit-sdk/src/index')
+    expect(resolveSpecifier('x.ts', '@rocketflare/plugin-orders/ui')).toBe(
+      'packages/plugin-orders/src/ui'
+    )
+    expect(canonicalSpecifier('packages/kit-sdk/src/index.ts')).toBe('@rocketflare/kit-sdk')
+    expect(canonicalSpecifier('packages/kit-core/src/tables/users.ts')).toBe(
+      '@rocketflare/kit-core/tables/users'
+    )
+  })
+
+  it('measures what a plugin package uses of a declared package entry', () => {
+    const root = fixtureRepo({
+      'packages/plugin-orders/src/index.ts': [
+        "import { createRouter } from '@rocketflare/kit-sdk'",
+        "import { paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'",
+        "import { notDeclared } from '@rocketflare/kit-core'",
+        "import { own } from './own'",
+      ].join('\n'),
+      'packages/plugin-orders/src/own.ts': 'export const own = 1',
+    })
+    expect(usesOf(root, 'orders')).toEqual({
+      '@rocketflare/kit-contracts/pagination': ['paginationQuerySchema'],
+      '@rocketflare/kit-sdk': ['createRouter'],
+    })
   })
 })
