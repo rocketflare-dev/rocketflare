@@ -32,20 +32,9 @@ import { recordActivity } from '../../api/services/activity'
 import type { EventName } from '../../api/services/events/registry'
 import type { AgentEventBinding, AgentEventTrigger } from '../../api/services/events/types'
 import { BadRequestError } from '../../api/utils/core/errors'
-import { cloudflareRuns } from '../../platform/cloudflare/runs'
-import type { RunEngine } from '../../platform/types'
 import { appAgents } from './app-agents'
-import { createStepRealtimeFor } from './realtime-step'
-import type { PluginBindings, PluginContext } from './types'
-
-/**
- * The run engine for a plugin context's bindings; `null` without one. Plugin contexts do not carry
- * the platform yet, so it is built from the bindings here — the same object a request's or a
- * batch's `platform.runs` is. When the contexts carry the platform, this reads `ctx.platform.runs`.
- */
-export function runsOf(env: PluginBindings): RunEngine | null {
-  return cloudflareRuns(env)
-}
+import { stepRealtime } from './realtime-step'
+import type { PluginContext } from './types'
 
 export interface StartAgentRunInput {
   /** A core agent's key or one an installed plugin declared in its `SharedPlugin.agentKeys`. */
@@ -91,7 +80,7 @@ export type StartAgentRun = (input: StartAgentRunInput) => Promise<StartedAgentR
  * activity row, as the route does (a failure to write it is logged, never thrown); a deduplicated
  * one does neither.
  */
-export function agentRunStarter({ db, config, env, logger }: PluginContext): StartAgentRun {
+export function agentRunStarter({ db, config, logger, platform }: PluginContext): StartAgentRun {
   return async input => {
     const [agents, { enqueueRun }] = await Promise.all([
       appAgents(),
@@ -104,9 +93,9 @@ export function agentRunStarter({ db, config, env, logger }: PluginContext): Sta
         { agentKey: input.agentKey }
       )
     }
-    const step = createStepRealtimeFor(env)
+    const step = stepRealtime(platform.realtime)
     const userId = input.triggeredBy ?? null
-    const { run, deduplicated } = await enqueueRun(db, config, runsOf(env), {
+    const { run, deduplicated } = await enqueueRun(db, config, platform.runs, {
       agents,
       tenantId: input.tenantId,
       agentKey: input.agentKey,

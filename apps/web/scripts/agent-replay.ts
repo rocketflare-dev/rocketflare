@@ -228,13 +228,17 @@ async function main() {
         : agentOf(agentDirectory, agentKey)
     const mode: ReplayMode = flags.live ? 'live' : 'strict'
     // The hosted models a live replay resolves through: the Worker's borrowed `AI` binding, or
-    // none (a strict replay never calls a model).
-    let platform: Pick<Platform, 'ai'> = { ai: null }
+    // none (a strict replay never calls a model). No store and no queue: a script has neither.
+    let platform: Pick<Platform, 'ai' | 'storage' | 'jobs'> = {
+      ai: null,
+      storage: null,
+      jobs: null,
+    }
     if (mode === 'live') {
       const hasAi = workerHasAi()
       const borrowed = hasAi ? await borrowAiBinding() : null
       if (borrowed) {
-        platform = { ai: borrowed.ai }
+        platform = { ...platform, ai: borrowed.ai }
         disposers.push(borrowed.dispose)
       }
       const warnings = await liveReplayWarnings(db, cfg, platform, tenant.id, {

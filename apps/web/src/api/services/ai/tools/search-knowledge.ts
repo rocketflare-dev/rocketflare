@@ -148,8 +148,11 @@ export interface AgentToolContext {
    * Kit tools never read a binding from it: they use `platform`.
    */
   env: object
-  /** What the kit's tools run on: the hosted models (knowledge search's embedder and reranker). */
-  platform: Pick<Platform, 'ai'>
+  /**
+   * What the kit's tools run on: the hosted models (knowledge search's embedder and reranker), and
+   * the store a plugin's tool context answers `storage()` with (`toolCtx`).
+   */
+  platform: Pick<Platform, 'ai' | 'storage'>
   /**
    * What this run may READ — the tenant AND the requesting person's groups. Built at EXECUTE
    * time from `agent_runs.requestedByUserId`, not snapshotted at enqueue, so a run started before

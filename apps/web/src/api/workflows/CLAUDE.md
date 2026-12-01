@@ -6,7 +6,7 @@ models, `runs` starts and wakes other runs, `versionId` is recorded; `agents` de
 `agentDirectory`, the body's one import of `services/agents/registry.ts` until the host hands it in),
 the run's durable body, written against the neutral `Step` in `src/platform/types.ts` (Rocketpod's
 types, kept identical so the body ports to its OpenWorkflow adapter unchanged). `agent-run.ts` —
-the Cloudflare adapter: `cloudflareStep(step)` (a `WorkflowStep` as a `Step`) and the class factory
+the Cloudflare adapter: `cloudflareStep(step)` (a `WorkflowStep` as a `Step`, `src/platform/cloudflare/step.ts`) and the class factory
 `createAgentRunWorkflow(host)` → `class extends WorkflowEntrypoint<E, AgentRunParams>`, whose
 `run()` builds `host.config(env)` and `host.platform(env, config)` ONCE and hands both to the body.
 `src/worker.ts` declares `export class AgentRunWorkflow extends createAgentRunWorkflow(host) {}` — a

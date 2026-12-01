@@ -574,7 +574,7 @@ describe('each entry point asserts its own CASL action', () => {
       db,
       cfg: {} as never,
       env: {} as never,
-      platform: { ai: null },
+      platform: { ai: null, storage: null, jobs: null },
       tenantId: a.tenantId,
     }
     await expect(

@@ -61,12 +61,23 @@ export { notify, notifyMany, nudge, nudgeUser, nudgeUsers, realtimeEvent, record
  * So the plugin never calls `idFromName`. It names a binding, a tenant and an optional key, and the
  * prefix is structural.
  */
-export function durableObject<T extends Rpc.DurableObjectBranded | undefined = undefined>(
-  namespace: DurableObjectNamespace<T>,
+export function durableObject<Id, Stub>(
+  namespace: DurableObjectNamespaceLike<Id, Stub>,
   tenantId: string,
   key?: string
-): DurableObjectStub<T> {
+): Stub {
   return namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId))
+}
+
+/**
+ * What `durableObject` needs of a namespace, structurally: an id from a name and a stub from an id.
+ * A Cloudflare `DurableObjectNamespace<T>` is one, and the stub's type is inferred from it
+ * (`DurableObjectStub<T>`), so `ctx.durableObject(env.MY_DO, key)` types as it always did without
+ * this file naming the runtime.
+ */
+export interface DurableObjectNamespaceLike<Id, Stub> {
+  idFromName(name: string): Id
+  get(id: Id): Stub
 }
 
 /** The bindings slice `durableObject` needs — so a plugin's helper can take less than the whole env. */

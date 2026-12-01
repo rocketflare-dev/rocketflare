@@ -21,7 +21,7 @@
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { z } from 'zod'
 import type { RequestCtx } from './http'
-import type { PluginBindings } from './types'
+import type { PluginBindings, StorageService } from './types'
 
 export interface PluginUploadPrepareInput<F = unknown> {
   /** The upload's id — unique, so a key built from it never collides. */
@@ -54,7 +54,16 @@ export interface PluginConfirmedUpload {
   contentType: string
   size: number
   state: Record<string, unknown>
-  /** The target's bucket — the object is in it. */
+  /**
+   * The target's store (`platform.bucket(binding)`: the `FILES` store `ctx.storage()` reads, or the
+   * plugin's own bucket) — the object is in it, at `key`. Read and delete through this.
+   */
+  storage: StorageService
+  /**
+   * @deprecated Read the object through `storage`. The same bucket as the runtime's raw binding (a
+   * Cloudflare `R2Bucket`), kept so a `confirm` written against it keeps compiling and working; a
+   * host on another runtime has no such object.
+   */
   bucket: R2Bucket
 }
 

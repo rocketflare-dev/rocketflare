@@ -53,10 +53,7 @@ import { ApiError, BadRequestError, ServiceUnavailableError } from '../../api/ut
 import { groups } from '../../db/schema/groups'
 import type { AccessScope } from './access'
 import type { CronCtx, JobCtx } from './jobs'
-import { jobsOf } from './jobs-queue'
-import { modelsOf } from './models'
-import { storageOf } from './storage'
-import type { PluginContext } from './types'
+import type { PluginContext, PluginPlatform } from './types'
 
 interface IngestCommon {
   tenantId: string
@@ -162,7 +159,7 @@ export async function ingestDocument(
   const result = await ingestText(
     ctx.db,
     ctx.config,
-    modelsOf(ctx.env),
+    ctx.platform,
     {
       tenantId: input.tenantId,
       userId: input.userId,
@@ -177,7 +174,7 @@ export async function ingestDocument(
       origin: 'integration',
       reviewerUserId: input.reviewerUserId ?? null,
     },
-    { jobs: jobsOf(ctx.env), storage: storageOf(ctx) }
+    { jobs: ctx.platform.jobs, storage: ctx.platform.storage }
   )
   return toResult(result)
 }
@@ -203,7 +200,7 @@ export async function ingestDocumentFile(
       }
     )
   }
-  const storage = storageOf(ctx)
+  const storage = ctx.platform.storage
   if (!storage) {
     throw new ServiceUnavailableError('File storage is not configured', 'storage_not_configured')
   }
@@ -213,7 +210,7 @@ export async function ingestDocumentFile(
     const result = await ingestFile(
       ctx.db,
       ctx.config,
-      modelsOf(ctx.env),
+      ctx.platform,
       {
         tenantId: input.tenantId,
         userId: input.userId,
@@ -229,7 +226,7 @@ export async function ingestDocumentFile(
         origin: 'integration',
         reviewerUserId: input.reviewerUserId ?? null,
       },
-      { jobs: jobsOf(ctx.env), storage }
+      { jobs: ctx.platform.jobs, storage }
     )
     return toResult(result)
   } catch (err) {
@@ -245,7 +242,7 @@ export async function deleteIngestedDocument(
   ctx: PluginContext,
   input: { tenantId: string; source: string; externalId: string }
 ): Promise<boolean> {
-  return deleteExternalDocument(ctx.db, input, { storage: storageOf(ctx) })
+  return deleteExternalDocument(ctx.db, input, { storage: ctx.platform.storage })
 }
 
 // ---- Platform documents ----------------------------------------------------------------------
@@ -324,7 +321,7 @@ export async function ingestPlatformDocument(
 ): Promise<PlatformDocumentResult> {
   requireBackground(ctx, 'ingestPlatformDocument')
   await requireInstalledNamespace(input.source)
-  return ingestPlatformText(ctx.db, ctx.config, modelsOf(ctx.env), input)
+  return ingestPlatformText(ctx.db, ctx.config, ctx.platform, input)
 }
 
 /**
@@ -391,14 +388,25 @@ export interface SearchKnowledgeResult {
 }
 
 /**
+ * What `searchKnowledge` reads of its context. `platform` is the context's own (every context the
+ * kit builds carries it); a context a plugin assembled by hand from `db`, `config` and `env` has
+ * none, and the shell barrel's `searchKnowledge` (`./index.ts`) supplies the app's in its place.
+ */
+export type SearchKnowledgeContext = Pick<PluginContext, 'db' | 'config' | 'env'> &
+  Partial<Pick<PluginContext, 'platform'>> & { scope: AccessScope }
+
+/**
  * The kit's hybrid knowledge search, for a plugin: the caller's tenant documents as its
  * `AccessScope` may read them (narrowed by `sources`), plus — only when named — the platform
  * documents of `platformSources`. Works from any context carrying a scope (`RequestCtx`, `ToolCtx`,
  * `DetachedCtx`). A missing embedder degrades to keyword search (`semantic: 'unavailable'`)
- * rather than a 503.
+ * rather than a 503. Published as `searchKnowledge` (`./index.ts`), which hands this the platform.
  */
-export async function searchKnowledge(
-  ctx: Pick<PluginContext, 'db' | 'config' | 'env'> & { scope: AccessScope },
+export async function searchKnowledgeWith(
+  ctx: Pick<PluginContext, 'db' | 'config'> & {
+    scope: AccessScope
+    platform: Pick<PluginPlatform, 'ai'>
+  },
   input: SearchKnowledgeInput
 ): Promise<SearchKnowledgeResult> {
   for (const source of input.platformSources ?? []) sourceNamespace(source)
@@ -409,7 +417,7 @@ export async function searchKnowledge(
   const { hits, semantic, rerank } = await searchKnowledgeChunks(
     ctx.db,
     ctx.config,
-    modelsOf(ctx.env),
+    ctx.platform,
     ctx.scope,
     {
       query: input.query,

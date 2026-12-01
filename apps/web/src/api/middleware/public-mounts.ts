@@ -12,9 +12,9 @@
  * test exercises the wiring rather than a copy of it.
  */
 import type { Hono, MiddlewareHandler } from 'hono'
-import type { PluginPublicMount } from '../../plugins/types'
 import type { AppEnv } from '../types'
 import { type BodyLimitOverride, isUnderPrefix } from './body-limit'
+import type { PluginPublicMount } from './public-types'
 import { rateLimit } from './rate-limit'
 
 /**

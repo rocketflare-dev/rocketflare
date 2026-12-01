@@ -28,7 +28,7 @@ import type { JobCtx } from '@/plugins/api/jobs'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -346,6 +346,7 @@ describe('storage() on ToolCtx and AgentCtx', () => {
       db,
       cfg: {},
       env,
+      platform: testPlatform(env),
       logger: console,
       tenantId,
       runId: crypto.randomUUID(),

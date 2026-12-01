@@ -45,14 +45,16 @@ import { type AppConfig, loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import type { User } from '@/db/schema'
 import { buildAbility, type DomainRoles, unitRoleOf } from '@/permissions'
+import { cloudflareDatabase } from '@/platform/cloudflare/database'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import type { AccessScope } from '@/plugins/api'
-import { durableObject, nudgeEntity } from '@/plugins/api'
+import type { Step } from '@/platform/types'
+import type { AccessScope } from '@/plugins/api/access'
 import type { ToolCtx } from '@/plugins/api/ai'
 import { toolCtx } from '@/plugins/api/ai'
 import type { EmailCtx } from '@/plugins/api/email'
 import { emailCtx } from '@/plugins/api/email'
 import { tenantEmitter } from '@/plugins/api/emit'
+import { durableObject, nudgeEntity } from '@/plugins/api/events'
 import type { RequestCtx } from '@/plugins/api/http'
 import type {
   CronCtx,
@@ -64,7 +66,7 @@ import type {
 import { cronCtx, jobCtx } from '@/plugins/api/jobs'
 import type { PluginLogger } from '@/plugins/api/types'
 import type { WorkflowCtx } from '@/plugins/api/workflow'
-import { workflowCtx } from '@/plugins/api/workflow'
+import { workflowCtxOn } from '@/plugins/api/workflow'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 import { assertRealDatabase } from './real-db'
@@ -234,6 +236,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     config,
     logger,
     env,
+    platform,
 
     user,
     userId,
@@ -325,7 +328,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     durableObject: (namespace, key) => durableObject(namespace, options.tenantId, key),
     // The REAL emitter over the real handle: a test of a route that emits proves the row and the
     // queued deliveries (`stubs(env).queue.messages`), not a recording.
-    emit: tenantEmitter({ db, config, logger, env }, options.tenantId),
+    emit: tenantEmitter({ db, logger, platform }, options.tenantId),
 
     notFound: (message = 'Not found', code?: string) => {
       throw new NotFoundError(message, code)
@@ -351,6 +354,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
       config,
       logger,
       env,
+      platform,
       tenantId: options.tenantId,
       userId,
       role,
@@ -531,11 +535,17 @@ export function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx {
     ...(options.events && { events: options.events }),
     ...(options.onWait && { onWait: options.onWait }),
   })
-  // The fake covers `do` and `waitForEvent`; the platform type declares rollback options and a
-  // step context neither the kit's workflow nor a plugin's uses. Same cast, and same reason, as
-  // `tests/api/agent-run-workflow.test.ts` — the alias makes them one object at runtime.
-  const step = recorded.step as unknown as Parameters<typeof workflowCtx>[0]
-  const ctx = workflowCtx(step, env, config, logger as Logger)
+  // The fake covers `do` and `waitForEvent`, which is the whole neutral `Step` (it never throws to
+  // steer a run, so `isControlFlow` is absent, as on Cloudflare). The kit's own adapter over a
+  // real `WorkflowStep` (`cloudflareStep`) is the app's, and the shell's `workflowCtx` applies it.
+  const step = recorded.step as unknown as Step
+  const ctx = workflowCtxOn(step, {
+    env,
+    config,
+    logger: logger as Logger,
+    platform: cloudflarePlatform(env, config),
+    openDatabase: () => cloudflareDatabase(env, config),
+  })
   return Object.assign(ctx, { recorded })
 }
 
