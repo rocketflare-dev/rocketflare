@@ -669,7 +669,11 @@ path); no per-PR previews.
   first use over TCP (`ensureTestDatabase`, `tests/helpers/db.ts`), labels it
   `COMMENT ON DATABASE … 'rocketflare-test-checkout:<path>'`, then runs role → migrate → grants as
   before (the role is cluster-wide, the grants per database; the Neon proxy reaches whichever
-  database the client names). Only a local URL naming exactly `.env.test`'s database is rewritten:
+  database the client names). Because the role is cluster-wide, every checkout's setup runs its
+  role step against the same `pg_authid` / `pg_db_role_setting` rows, so `db-roles.ts` is safe to
+  run concurrently: it writes a role attribute, setting or password only when the catalog differs
+  (a steady-state run writes no shared row), and retries its transaction on the conflicts a first
+  run can still meet (below, Migrations). Only a local URL naming exactly `.env.test`'s database is rewritten:
   a remote target, or a `DATABASE_URL` someone pointed at another database, is used as given. A
   removed worktree leaves its database behind: `pnpm test:db:prune [--dry-run]` lists every
   labelled database and drops those whose path is gone, never one without the label. CI is one
@@ -717,7 +721,13 @@ path); no per-PR previews.
   `ROCKETFLARE_BOOTSTRAP_SKIP=<steps>` (any of steps 1–8 by name) and `ROCKETFLARE_ALLOW_ROOT=1`
   (its commands run as root; the container is the boundary) — `SETUP.md` Part 1.
 - **Migrations**: `db:generate` → read the SQL → `db:migrate` (role → migrations → grants).
-  Migrations are forward-only. `db:generate` applies every migration to a scratch database on the
+  Migrations are forward-only. The role step may run concurrently with another app's, CI job's or
+  checkout's on the same server: a role is server-wide, and two transactions writing its shared
+  catalog rows failed with `tuple concurrently updated` (XX000) or `deadlock detected` (40P01).
+  An advisory lock cannot serialise them (it is scoped to one database), so `db-roles.ts` skips
+  every write the catalog already holds — the steady state writes nothing shared — and retries the
+  whole transaction (8 tries, jittered) on 40P01 / 40001 / 55P03 / 23505 / that XX000; two
+  `CREATE ROLE`s at once are absorbed (`tests/api/db-roles-concurrency.test.ts`). `db:generate` applies every migration to a scratch database on the
   local dev Postgres whenever it writes one, and names the statement Postgres refused (drizzle-kit
   can order a composite FK before the UNIQUE it needs); outside the gate, skipped for a non-local URL.
 - **Cross-tenant allow-list**: `tests/config/unscoped-allowlist.test.ts` fails a function that
@@ -743,7 +753,9 @@ Postgres) still looks like this checkout's Docker database to preflight and `dev
 re-run of the bootstrap without the flag checks for Docker again. The remote target is proven in
 the kit only through the local Neon proxy: against a real Neon branch, the owner role's
 `ALTER ROLE`s on an app role someone else created, the connection count and the time limits are
-the caller's to prove.
+the caller's to prove. Concurrent `db:migrate` runs against ONE database are not serialised:
+the role step retries its conflicts, but `CREATE EXTENSION` and the drizzle migrator itself can
+still race there (two deploys of one app at once).
 
 ## 5. Background work and realtime
 
