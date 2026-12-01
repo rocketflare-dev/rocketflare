@@ -77,7 +77,11 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   `c.get('auth'|'session'|'db'|'tracer')` by hand. Bindings a service needs (`c.env.JOBS_QUEUE`,
   `FILES`, `AI`, `AGENT_RUN_WORKFLOW`) are passed from the route as arguments
 - Authorise with `guardPermission(c, action, subject)` (`middleware/permissions.ts`; `can(c, …)` to
-  branch). Owner-only actions use `guardOwner(c)` / `isOwnerLevel(auth)` — an explicit
+  branch) — or, better, not in the route at all: **a service a route calls asserts its own CASL
+  action from the `ability` it is passed (`assertCan(auth.ability, action, subject)`,
+  `utils/core/ability.ts`, the same 403), and the route passes `auth` and guards nothing**, so a
+  rewritten route cannot drop the check. Such a service takes a raw path id and checks it with
+  `requireUuid` AFTER the ability, keeping the 403-before-404 order (`routes/agents.ts` is the model). Owner-only actions use `guardOwner(c)` / `isOwnerLevel(auth)` — an explicit
   `role === 'owner'`, never `manage Tenant`
 - Throw typed errors from `utils/core/errors.ts`; never `c.json({ error }, 4xx)` by hand. The
   envelope is `{ error, statusCode, code?, details? }`, owned by `middleware/error-handler.ts`

@@ -53,6 +53,8 @@ import { stream } from 'hono/streaming'
 import type { Database } from '../../../db/client'
 import { type AgentRunEventRow, type AgentRunRow, agentRunEvents } from '../../../db/schema'
 import type { AppContext } from '../../types'
+import { assertCan } from '../../utils/core/ability'
+import { ValidationError } from '../../utils/core/errors'
 import { streamDatabase, withAuthAndDb } from '../../utils/routes/route-helpers'
 import { createAguiEncoder } from '../ai/agui'
 import { createRunProjector, type RunProjectionContext } from './agui-projection'
@@ -265,12 +267,39 @@ async function loadContext(
 }
 
 /**
+ * The resume cursor, from the request's `?afterSeq=` and `Last-Event-ID` (raw, as received).
+ * **`afterSeq` wins when both are present**: the app's own client is explicit, and a stale browser
+ * value must never override it. An explicit `afterSeq` that is not a non-negative integer is a
+ * **400** — the client meant something and got it wrong, and silently rewinding it to 0 would
+ * replay a long run as if nothing had happened. A malformed `Last-Event-ID` is merely ignored: the
+ * browser sets that one, a value from an older build is not the caller's mistake, and a full replay
+ * is always correct.
+ */
+export function resolveStreamCursor(raw: { afterSeq?: string; lastEventId?: string }): number {
+  if (raw.afterSeq !== undefined) {
+    const value = Number(raw.afterSeq)
+    if (!Number.isInteger(value) || value < 0) {
+      throw new ValidationError(
+        [{ path: ['afterSeq'], message: 'afterSeq must be a non-negative integer' }],
+        'Invalid cursor'
+      )
+    }
+    return value
+  }
+  const header = Number(raw.lastEventId)
+  return Number.isInteger(header) && header >= 0 ? header : 0
+}
+
+/**
  * The route's half: negotiate the transport, open the stream's own database client and run the
  * loop. Everything that can fail as JSON — auth, the ability, the uuid, the 404 for an invisible
  * run, `reconcileRun`, a garbage cursor — has already happened in the route, above this call.
  */
 export function streamRunAgui(c: AppContext, run: AgentRunRow, afterSeq: number): Response {
-  const { tenantId, logger } = withAuthAndDb(c)
+  const { tenantId, logger, auth } = withAuthAndDb(c)
+  // Its own check too, though `loadRun` already made it: this opens a stream on whatever run it is
+  // handed, so it must not rely on its caller having asked.
+  assertCan(auth.ability, 'read', 'AgentRun')
   const encoder = createAguiEncoder(c.req.header('Accept'))
   c.header('Content-Type', encoder.contentType)
   if (!encoder.binary) {

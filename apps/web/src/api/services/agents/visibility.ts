@@ -16,13 +16,22 @@
  * The domain and visibility are the row's, stamped at enqueue — never re-derived from today's
  * registry or today's access mode, so opening a unit later never widens its old runs.
  */
+import type { AgentApprovers } from '@rocketflare/shared/ai/interrupts'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
+import type { AppAbility } from '@rocketflare/shared/permissions'
 import { and, eq, inArray, or, type SQL } from 'drizzle-orm'
 import { agentRuns } from '../../../db/schema'
 import { isAdminLevel } from '../../middleware/permissions'
 import type { AuthContext } from '../../types'
 
-type RunViewer = Pick<AuthContext, 'isGlobalAdmin' | 'tenantUser' | 'domainRoles'> & {
+/**
+ * A caller of the run services a route calls: the viewer plus the request's CASL ability, which
+ * each entry point asserts itself (`assertCan`) before any query. An `AuthContext` satisfies it.
+ */
+export type RunCaller = RunViewer & { ability: Pick<AppAbility, 'can'> }
+
+/** The parts of the session the run rules read; an `AuthContext` satisfies it. */
+export type RunViewer = Pick<AuthContext, 'isGlobalAdmin' | 'tenantUser' | 'domainRoles'> & {
   user: { id: string }
   /** `AuthContext.grantedDomains`; absent reads as none. */
   grantedDomains?: readonly string[]
@@ -65,4 +74,45 @@ export function visibleRunsSql(auth: RunViewer): SQL | undefined {
   )
   const units = adminUnitsOf(auth)
   return units.length ? or(own, inArray(agentRuns.domain, units)) : own
+}
+
+/**
+ * What the run rules read from the app's agent registry, handed in by the caller (`registry.ts`
+ * exports `agentDirectory`) so this module never imports the registry itself.
+ */
+export interface AgentDirectory {
+  /** Every installed agent key. */
+  keys(): readonly string[]
+  /** The approver policy an agent declares; `undefined` when it declares none or is not installed. */
+  approversOf(agentKey: string): AgentApprovers | undefined
+  /** The unit that owns an agent: a plugin's or domain's id, else `core`. */
+  unitOf(agentKey: string): string
+}
+
+/** The agent's approver policy, `'requester'` when it declares none or is no longer registered. */
+export function approversFor(agents: AgentDirectory, agentKey: string): AgentApprovers {
+  return agents.approversOf(agentKey) ?? 'requester'
+}
+
+/**
+ * Who may ANSWER this run's unassigned asks. **No new CASL action and no new subject**: it is the
+ * `update AgentRun` the route guards, plus the agent's own `approvers` policy.
+ *
+ * `'requester'` is deliberately the same predicate as {@link canSeeRun} — "whoever may cancel this
+ * run may answer it" — so there is one mental model rather than two. `'admin'` is the opt-in for
+ * agents that touch money, customers or deletion: {@link isRunAdmin} only. A member then still
+ * SEES their own run's ask in the inbox and gets a 403 on answering, which is correct and renders
+ * read-only. An ask with assignees is decided by `canAnswerAsk` (`hitl.ts`), with this as its
+ * fallback.
+ *
+ * An app that wants approvals on its own axis adds its OWN subject; `CORE_SUBJECTS` is extensible.
+ */
+export function canAnswerRun(
+  auth: RunViewer,
+  agents: AgentDirectory,
+  run: { agentKey: string; domain: string; requestedByUserId: string | null; visibility?: string }
+): boolean {
+  return approversFor(agents, run.agentKey) === 'admin'
+    ? isRunAdmin(auth, run)
+    : canSeeRun(auth, run)
 }

@@ -1250,6 +1250,17 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   adapter drives the same body; `AgentRunWorkflow` is the Cloudflare adapter. A retry resumes:
   `ctx.checkpoint` keeps the tool-loop transcript and `ctx.once(key, fn)` gives once-per-run
   effects (a DB unique index; at-least-once with a recorded result).
+- **The agents routes are thin; the rules are services.** `routes/agents.ts` only validates and
+  calls one service with the caller's `auth` (its CASL `ability` included), handing in the
+  registry as `agentDirectory`; it guards nothing. Each service entry point asserts its own CASL
+  action first (`assertCan`, `api/utils/core/ability.ts` — the same 403 `guardPermission` throws),
+  then a path id's shape (`requireUuid`), so the 403-before-404 order holds. Who sees a run, who may
+  start, cancel, steer or answer, answer validation, the list queries and the stream cursor live in
+  `services/agents/` — `visibility.ts` (`canSeeRun`, `canAnswerRun`), `run-reads.ts`,
+  `run-actions.ts`, `asks.ts`, `stats.ts`, `inventory.ts` (`tenantInventory`), `interrupts.ts`
+  (`validateAnswer`), `run-stream.ts` (`resolveStreamCursor`) — and are tested there, so an app that
+  rewrites the route keeps them. Known gap: `streamRunAgui` still takes the Hono `Context` (it
+  asserts `read AgentRun` itself all the same).
 - **Durable loop (D44)**: `runToolLoop({ journal: ctx.journal })` records every model turn and
   every tool result in `agent_run_turns` AS IT SETTLES, and checkpoints the assistant turn BEFORE
   its tools run. A retry — the 10-minute step timeout, an evicted isolate, a database blip — is

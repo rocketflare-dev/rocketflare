@@ -25,11 +25,14 @@ import type {
 } from '@rocketflare/shared/ai/governance'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { FEATURE_KEYS } from '@rocketflare/shared/features'
+import type { AppAbility } from '@rocketflare/shared/permissions'
 import type { ServerUnit } from '../../../plugins/types'
 import unitDoors from '../../../units/public-functions.json'
 import { serverUnits } from '../../../units/server'
+import { assertCan } from '../../utils/core/ability'
 import { TOOL_SURFACES, type Tool } from '../ai/agent-loop'
 import { egressAcceptedReason } from '../ai/egress-guard'
+import { listAutonomyLimits } from './autonomy-limits'
 import { AGENTS, type AnyAgentDefinition, unitOfAgent } from './registry'
 import type { AgentToolContext } from './tools'
 import { buildUnitTools, installedToolUnits, stubToolContext } from './tools/egress'
@@ -188,6 +191,22 @@ export function inventoryToolContext(
     requesterUrls: new Set<string>(),
     requester: { userId: base.userId, role: 'owner', isAdmin: true, groups: [] },
   }
+}
+
+/**
+ * One organisation's inventory (`GET /api/agents/inventory`): built with {@link inventoryToolContext}
+ * over the admin's own database, with the organisation's autonomy limits beside each set. Admin+
+ * only — it names every tool and what it can reach — so `manage Group` is asserted from `ability`
+ * first (403), the subject Settings → Domains is guarded by.
+ */
+export async function tenantInventory(
+  base: Parameters<typeof inventoryToolContext>[0] & { ability: Pick<AppAbility, 'can'> }
+): Promise<UnitInventoryResponse> {
+  assertCan(base.ability, 'manage', 'Group')
+  return buildInventory({
+    ctx: inventoryToolContext(base),
+    limits: await listAutonomyLimits(base.db, base.tenantId),
+  })
 }
 
 /** What the gate reports for one finding — a set that breaks the trifecta or an agent's ceiling. */
