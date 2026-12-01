@@ -15,6 +15,22 @@ export interface ModalProps {
 }
 
 /**
+ * The descendant a child asked to focus. React 19 renders `autoFocus` as no attribute at all: it
+ * calls `focus()` on the element as it mounts, which does nothing inside a closed dialog, and then
+ * `showModal()` focuses the first focusable element (the close button). So after opening, the
+ * element with an `autofocus` attribute, or the first whose React props say `autoFocus`, wins.
+ */
+function autoFocusTarget(dialog: HTMLDialogElement): HTMLElement | null {
+  const marked = dialog.querySelector<HTMLElement>('[autofocus]')
+  if (marked) return marked
+  for (const el of dialog.querySelectorAll<HTMLElement>('input, textarea, select, button')) {
+    const key = Object.keys(el).find(k => k.startsWith('__reactProps$'))
+    if (key && (el as unknown as Record<string, { autoFocus?: boolean }>)[key]?.autoFocus) return el
+  }
+  return null
+}
+
+/**
  * `<dialog>`-based modal: native focus trap, Escape and backdrop close, `aria-modal` for free.
  * Controlled — the caller owns `open`. Falls back to the `open` attribute where `showModal()`
  * is unavailable (older jsdom).
@@ -36,6 +52,7 @@ export function Modal({
     if (open && !dialog.open) {
       if (typeof dialog.showModal === 'function') dialog.showModal()
       else dialog.setAttribute('open', '')
+      autoFocusTarget(dialog)?.focus()
     } else if (!open && dialog.open) {
       if (typeof dialog.close === 'function') dialog.close()
       else dialog.removeAttribute('open')
