@@ -178,6 +178,7 @@ describe("a removed member's pending invitations", () => {
       { orgs: [], admit: false, globalAdmin: false, issuedAt: new Date() },
       logger,
       kit.units,
+      kit.contracts,
       loadConfig(createTestEnv())
     )
 

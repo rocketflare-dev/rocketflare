@@ -8,12 +8,14 @@
  * (`GET /entities/:id/promote-candidates`) and the facts block finding a domain row named in a
  * query with no staging entity behind it (`GET /mentioned`).
  */
+
 import {
   entityActionResponseSchema,
   entityCardSchema,
   mentionedFactsResponseSchema,
   promoteCandidatesResponseSchema,
 } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -33,8 +35,9 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv } from '../mocks/bindings'
 
 const team: EntityTypeRegistration = {
   type: 'crm.team',
@@ -74,7 +77,7 @@ beforeAll(async () => {
   adminId = user.id
   await linkUserToTenant(db, user.id, tenantId, 'admin')
   adminCookie = sessionCookieHeader(await createTestSession(db, user.id, tenantId))
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, user.id)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, user.id)
   const [type] = await db.insert(groupTypes).values({ tenantId, name: 'Customers' }).returning()
   groupTypeId = type?.id ?? ''
   docId = (await seedDocument(db, { tenantId, title: 'Contract' })).id
@@ -157,6 +160,7 @@ describe('promote', () => {
     // lookup_facts finds the row by the staging entity's name.
     const tools = await buildAgentTools({
       units: testHost.units,
+      contracts: testHost.contracts,
       db,
       cfg,
       env,

@@ -5,7 +5,7 @@
  * longer resolves is acked: the chain for the new model, enqueued by the config change, owns the
  * work. A transient failure throws and the consumer retries; the old chunks stay searchable.
  */
-import type { JobOf } from '@rocketflare/shared/jobs'
+import type { JobOf } from '@rocketflare/shared/kit/jobs'
 import { noopTracer } from '../../observability/tracer'
 import { withAgentTrace } from '../../observability/tracing'
 import { enqueueReembed, type ReembedLimits, reembedBatch } from '../../services/ai/reindex'

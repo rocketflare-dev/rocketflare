@@ -49,6 +49,7 @@ export function emailCtx(ctx: EmailContext): EmailCtx {
     env: ctx.env,
     platform: ctx.platform,
     units: ctx.units,
+    contracts: ctx.contracts,
     waitUntil: ctx.waitUntil,
     ...backgroundMethods(ctx),
   }

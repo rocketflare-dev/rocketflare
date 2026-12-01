@@ -4,6 +4,7 @@
  * a bad date, at a cost that does not grow with its length, and the section's other facts are
  * still written.
  */
+import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { AiNotConfiguredError } from '@/api/services/ai/errors'
@@ -21,7 +22,8 @@ import { FakeChatClient } from '../../helpers/ai'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
-import { createTestEnv, testPlatform } from '../../mocks/bindings'
+import { testPlatform } from '../../helpers/platform'
+import { createTestEnv } from '../../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 
@@ -61,13 +63,13 @@ describe('a long string in a submitted fact', () => {
     const env = createTestEnv()
     const cfg = loadConfig(env)
     const { user, tenant } = await createTestTenantWithUser(db, 'owner')
-    await setTenantOverride(db, 'knowledge-facts', tenant.id, true, user.id)
+    await setTenantOverride(db, contracts, 'knowledge-facts', tenant.id, true, user.id)
     const { document } = await ingestText(
       db,
       cfg,
       testPlatform(env),
       { tenantId: tenant.id, userId: user.id, title: 'Harbour Bakery', text: TEXT },
-      { units: testHost.units, jobs: env.JOBS_QUEUE }
+      { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
     )
     const fact = (over: Record<string, unknown>) => ({
       entityType: 'crm.customer',
@@ -112,8 +114,9 @@ describe('a long string in a submitted fact', () => {
       cfg,
       testPlatform(env),
       testHost.units,
+      testHost.contracts,
       { tenantId: tenant.id, documentId: document.id },
-      { jobs: env.JOBS_QUEUE }
+      { jobs: testPlatform(env).jobs }
     )
     const elapsed = performance.now() - started
     expect(report.dropped).toMatchObject({ bad_date: 1, bad_value: 2 })

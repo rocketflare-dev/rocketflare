@@ -25,7 +25,8 @@ import { identityFor, type PluginSignInInput, provisionFor } from '@/plugins/api
 import { createTestSession, createTestTenant, uniqueId } from '../helpers/auth'
 import { setupTestDatabase, testDatabaseUrl } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv, testPlatform } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv } from '../mocks/bindings'
 
 const env: DatabaseEnv = {
   DATABASE_DRIVER: process.env.DATABASE_DRIVER,
@@ -57,6 +58,7 @@ async function signIn(db: DatabaseHandle['db'], input: PluginSignInInput) {
     c.set('config', config)
     c.set('logger', new PinoLogger(logger))
     c.set('units', testHost.units)
+    c.set('contracts', testHost.contracts)
     return identityFor(c, PLUGIN).signIn(input)
   })
   return app.request('/sign-in', {}, workerEnv)
@@ -87,6 +89,7 @@ describe(`identity seam: ${driver}`, () => {
     const found = await provisionFor(
       {
         units: testHost.units,
+        contracts: testHost.contracts,
         db,
         config,
         logger,
@@ -124,6 +127,7 @@ describe(`identity seam: ${driver}`, () => {
     const provision = provisionFor(
       {
         units: testHost.units,
+        contracts: testHost.contracts,
         db,
         config,
         logger,
@@ -187,6 +191,7 @@ describe(`identity seam: ${driver}`, () => {
     const provision = provisionFor(
       {
         units: testHost.units,
+        contracts: testHost.contracts,
         db,
         config: singleConfig,
         logger,

@@ -1,14 +1,15 @@
 /**
  * Agent runtime contracts, composed for THIS app. The run lifecycle, the event shapes and every
- * schema that embeds the closed agent-key set are generic (`../kit/agents.ts`); this module calls
- * `buildAgentContracts` with the app's unit tuple and exports the names it always did. The example
+ * schema that embeds the closed agent-key set are generic (`../kit/agents.ts`); this module
+ * publishes `contracts.agents` (`../units.ts`, built by `buildAgentContracts` from the app's unit
+ * tuple) under the names it always did. The example
  * agents' keys and input/output schemas are the app's own (`./example-agents.ts`, reached through
  * `../units.ts`, the composition module this file already reads).
  */
 
 import type { z } from 'zod'
-import { type AgentKeyFrom, buildAgentContracts } from '../kit/agents'
-import { CONTRACT_UNITS } from '../units'
+import type { AgentKeyFrom } from '../kit/agents'
+import { type CONTRACT_UNITS, contracts } from '../units'
 
 export {
   ACTIVE_RUN_STATUSES,
@@ -125,7 +126,7 @@ export const {
   agentStatsSchema,
   agentStatsResponseSchema,
   agentRunTimelineSchema,
-} = buildAgentContracts(CONTRACT_UNITS)
+} = contracts.agents
 
 export type AgentKey = AgentKeyFrom<typeof CONTRACT_UNITS>
 export type AgentInfo = z.infer<typeof agentInfoSchema>

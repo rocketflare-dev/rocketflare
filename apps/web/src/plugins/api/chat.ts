@@ -40,6 +40,7 @@
  * `await import(...)`: it reads the plugin barrel at module scope, which imports every plugin,
  * which imports this module — the cycle `http.ts` documents.
  */
+
 import {
   AguiEventType,
   KIT_CUSTOM_EVENTS,
@@ -52,6 +53,7 @@ import {
   type TokenUsage,
 } from '@rocketflare/shared/ai/chat'
 import { stream } from 'hono/streaming'
+import { contractsOf } from '../../api/middleware/contracts'
 import { platformOf } from '../../api/middleware/platform'
 import { unitsOf } from '../../api/middleware/units'
 import { withAgentTrace } from '../../api/observability/tracing'
@@ -205,6 +207,7 @@ function trimHistory(
 export async function streamChat(c: AppContext, options: StreamChatOptions): Promise<Response> {
   const { db, cfg, tenantId, user, auth, tracer, logger } = withAuthAndDb(c)
   const units = unitsOf(c)
+  const contracts = contractsOf(c)
 
   // ---- everything that can fail as JSON, before the first frame ----
   const { promptOwner, resolvePrompt } = await import('../../api/services/prompts')
@@ -290,6 +293,7 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
               env: c.env,
               platform: platformOf(c),
               units,
+              contracts,
               scope,
               can: (action, subject) => auth.ability.can(action, subject),
             }),

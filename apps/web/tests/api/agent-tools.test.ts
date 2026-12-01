@@ -33,8 +33,9 @@ import { documents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { makeAgentToolContext } from '../kit/unit'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -73,7 +74,7 @@ async function seeded() {
       cfg,
       testPlatform(env),
       { tenantId: tenant.id, userId: user.id, title, text },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
   const volcano = (
     await ingest('Volcanoes', 'A volcano is a rupture in the crust. Volcano eruptions eject lava.')
@@ -173,7 +174,7 @@ describe('search_knowledge tool', () => {
         title: 'Handbook',
         text: 'Access requests are reviewed by a global admin.',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     const read = handlerOf(getDocumentTool(makeAgentToolContext({ db, env, tenantId: tenant.id })))
     const unknown = JSON.parse(await read({ documentId: crypto.randomUUID() })) as {
@@ -202,7 +203,7 @@ describe('search_knowledge tool', () => {
         title: 'Long',
         text: 'banana '.repeat(1200),
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     const long = parse(await search({ query: 'banana', limit: 3 })).documents.find(
       d => d.title === 'Long'

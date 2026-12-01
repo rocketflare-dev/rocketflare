@@ -3699,7 +3699,12 @@ tree, the same slots (`ServerPlugin` minus the plugin-only ones), the same names
 registry through one list (`units/server.ts`, `units/ui.ts`, `@rocketflare/shared/units` — plugins
 first, then domains). The server list reaches job, cron and email dispatch as `kit.units`
 (`src/kit.ts`), and every request as `unitsOf(c)` (`api/middleware/units.ts`, mounted beside the
-platform): the kit's own units first (`kind: 'kit'` — `kit:core`, `kit:ai`, `kit:agents`,
+platform). The closed sets the units open (job variants, agent keys, the feature registry, the
+realtime events) travel the same way as one object, `kit.contracts` (`@rocketflare/shared/contracts`,
+built once from the shared unit list): a request reads `contractsOf(c)`
+(`api/middleware/contracts.ts`, a bare router without it throws), a job, cron, email, agent or
+tool context `ctx.contracts`, and `kit.platform`'s jobs producer validates every send against
+`contracts.jobs` — so no kit code imports a composer for a value. The server list holds the kit's own units first (`kind: 'kit'` — `kit:core`, `kit:ai`, `kit:agents`,
 `kit:mcp`, each carrying its package's job handlers, cron tasks, Home parts and upload targets,
 `api/units.ts`), then the plugins and domains, so a unit's tasks on a cron the kit runs are
 appended after the kit's. Every other reader takes the list as a required argument — a route

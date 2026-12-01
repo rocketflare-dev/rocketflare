@@ -28,8 +28,9 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = {
   client: new FakeChatClient([{ text: 'x' }], 'anthropic'),
@@ -86,6 +87,7 @@ async function startParent(env: TestEnv) {
 const attempt = (env: TestEnv, params: { runId: string; tenantId: string }) =>
   executeRun(db, loadConfig(env), env, fakeLogger(), params, {
     units: testHost.units,
+    contracts: testHost.contracts,
     platform: testPlatform(env),
     agents: agentDirectory,
   })

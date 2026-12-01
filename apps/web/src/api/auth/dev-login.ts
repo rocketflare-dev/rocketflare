@@ -9,7 +9,9 @@
  * production does: 403 `sso_required` with `details.method`, which the login page turns into the
  * same `?error=sso_required&method=` screen every other method lands on.
  */
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { eq } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
@@ -30,6 +32,7 @@ export async function devSignIn(
     sso: SsoCheck
     /** Every unit (`kit.units`): a first sign-in that creates an organisation runs their hooks. */
     units: readonly CoreUnit[]
+    contracts: KitContracts
   },
   jar: CookieJar,
   meta: LoginRequestMeta,
@@ -65,7 +68,7 @@ export async function devSignIn(
     user = updated ?? user
   }
   if ((await membershipCount(db, user.id)) === 0)
-    await onNoTenant(db, cfg, user, logger, deps.units)
+    await onNoTenant(db, cfg, user, logger, deps.units, deps.contracts)
 
   return establishSession(deps, jar, meta, user)
 }

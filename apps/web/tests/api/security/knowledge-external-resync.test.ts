@@ -13,7 +13,8 @@ import { chunks } from '@/db/schema'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
-import { createTestEnv, stubs, testPlatform } from '../../mocks/bindings'
+import { testPlatform } from '../../helpers/platform'
+import { createTestEnv, stubs } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -54,7 +55,7 @@ async function restrictedItem(externalId: string) {
       visibility: 'groups',
       groupIds: [],
     },
-    { units: testHost.units }
+    { units: testHost.units, contracts: testHost.contracts }
   )
   expect(document.status).toBe('indexed')
   return document.id
@@ -99,7 +100,7 @@ describe('an external-id re-ingest', () => {
           source: SOURCE,
           externalId: 'failed',
         },
-        { units: testHost.units }
+        { units: testHost.units, contracts: testHost.contracts }
       )
       expect(document).toMatchObject({ id, status: 'failed', visibility: 'tenant' })
     } finally {
@@ -126,7 +127,7 @@ describe('an external-id re-ingest', () => {
         source: SOURCE,
         externalId: 'queued',
       },
-      { units: testHost.units, jobs: env.JOBS_QUEUE }
+      { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
     )
     expect(mode).toBe('queued')
     expect(document).toMatchObject({ id, status: 'pending', visibility: 'tenant' })
@@ -149,7 +150,7 @@ describe('an external-id re-ingest', () => {
         source: SOURCE,
         externalId: 'indexed',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     expect(document).toMatchObject({ id, status: 'indexed' })
     expect(await storedChunks(id)).toContain('team lunch')

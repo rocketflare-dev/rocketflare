@@ -71,7 +71,14 @@ function memoryJar(initial: Record<string, string> = {}) {
 
 const sameOriginHeaders = () => new Headers({ Origin: APP, 'Sec-Fetch-Site': 'same-origin' })
 const noSso = async () => NOT_REQUIRED
-const deps = (cfg = openCfg) => ({ db, config: cfg, logger, sso: noSso, units: kit.units })
+const deps = (cfg = openCfg) => ({
+  db,
+  config: cfg,
+  logger,
+  sso: noSso,
+  units: kit.units,
+  contracts: kit.contracts,
+})
 
 describe('assertSameOrigin', () => {
   const cfg = loadConfig(createTestEnv())

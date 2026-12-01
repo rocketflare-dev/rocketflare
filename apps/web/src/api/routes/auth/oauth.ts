@@ -5,10 +5,12 @@
  * Everything else — the `__Host-oauth_state` flow cookie, the state check, account linking, SSO
  * required, IdP-managed tenancy, the session — is `api/auth/oauth-sign-in.ts`.
  */
+
 import { ssoDecisionFor } from '../../../units/sso'
 import { cookieJar } from '../../auth/cookies'
 import { finishOAuthSignIn, startOAuthSignIn } from '../../auth/oauth-sign-in'
 import { resolveCookieAuth } from '../../middleware/auth'
+import { contractsOf } from '../../middleware/contracts'
 import { platformOf } from '../../middleware/platform'
 import { unitsOf } from '../../middleware/units'
 import { makeDefer } from '../../utils/routes/route-helpers'
@@ -43,6 +45,7 @@ oauthRouter.get('/:provider/callback', async c => {
       sso: emails => ssoDecisionFor(db, config, emails, logger),
       realtime: { defer: makeDefer(c), hub: platformOf(c).realtime },
       units: unitsOf(c),
+      contracts: contractsOf(c),
     },
     cookieJar(c),
     {

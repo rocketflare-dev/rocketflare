@@ -9,8 +9,10 @@
  * date range and an empty list are 400s. Also: `lexical: 'no_terms'` when every query word is a
  * Postgres stopword, and the facets' reader-scoped `staleEmbeddings`.
  */
+
 import { documentFacetsSchema, searchResponseSchema } from '@rocketflare/shared/ai/embeddings'
 import { mentionedFactsResponseSchema } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { ingestText } from '@/api/services/ai/ingest'
@@ -27,8 +29,9 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { seedEntity, seedFact } from '../helpers/knowledge-facts'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -89,7 +92,7 @@ async function seed(
       contentType: input.contentType,
       ...(input.groupIds ? { visibility: 'groups' as const, groupIds: input.groupIds } : {}),
     },
-    { units: testHost.units }
+    { units: testHost.units, contracts: testHost.contracts }
   )
   await db
     .update(documents)
@@ -252,7 +255,7 @@ describe('GET /api/knowledge/mentioned', () => {
   })
 
   it("answers the facts about the entities the query names, through the documents' visibility", async () => {
-    await setTenantOverride(db, 'knowledge-facts', tenantId, true, owner.userId)
+    await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, owner.userId)
     const acme = await seedEntity(db, { tenantId, name: 'Acme Logistics' })
     await seedFact(db, {
       tenantId,

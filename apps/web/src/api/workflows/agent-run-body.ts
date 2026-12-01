@@ -35,7 +35,8 @@
  * Hyperdrive or Neon is the pool.
  */
 
-import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
+import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/kit/agents'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { AppConfig } from '../../config'
 import type { Database, DatabaseHandle } from '../../db/client'
@@ -98,6 +99,8 @@ export interface AgentRunDeps {
    * Required: a caller with none passes `[]`, and the settle is announced to nobody.
    */
   units: readonly CoreUnit[]
+  /** The app's contracts (`kit.contracts`), beside `units`. */
+  contracts: KitContracts
   /**
    * The runaway guard's round count. Overridable so a test can lower it: the behaviour under test
    * is what happens AT the cap, and 32 rounds of real queries is latency-bound on a slow link.
@@ -114,6 +117,7 @@ export async function runAgentRun(
     config: cfg,
     platform,
     units,
+    contracts,
     // After `units`: a default reads the bindings to its left, and only those.
     agents = agentDirectoryOf(units),
     maxInterruptRounds = MAX_INTERRUPT_ROUNDS,
@@ -148,7 +152,7 @@ export async function runAgentRun(
         },
         () =>
           withStepDatabase(openDatabase, db =>
-            executeRun(db, cfg, env, logger, params, { agents, platform, units, round })
+            executeRun(db, cfg, env, logger, params, { agents, platform, units, contracts, round })
           )
       )
     } catch (err) {

@@ -4,8 +4,10 @@
  * retry (poison never loops); provider failure → `retry({ delaySeconds })` with backoff;
  * `activity.record` → row. Every message gets and closes its own DB handle.
  */
+import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import {
   BACKOFF_BASE_SECONDS,
   BACKOFF_MAX_SECONDS,
@@ -13,13 +15,15 @@ import {
   processJobsBatch,
 } from '@/api/queues/jobs'
 import { buildJobEnvelope } from '@/api/services/jobs'
+import type { CoreUnit } from '@/api/units'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, testPlatform } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -61,6 +65,7 @@ function deps(overrides: Record<string, unknown> = {}) {
       logger,
       platform: testPlatform(env),
       units: kit.units,
+      contracts: kit.contracts,
       createDb: () => ({ db, close }),
     },
     logger,
@@ -127,6 +132,32 @@ describe('processJobsBatch', () => {
     expect(logger.error).toHaveBeenCalledTimes(2)
     // No handler ran, so no DB handle was opened either.
     expect(close).not.toHaveBeenCalled()
+  })
+
+  it("parses with the contracts it is handed: a unit's job reaches its handler, never the poison path", async () => {
+    // A unit the test declares: its job exists only in the contracts built with it.
+    const probeContracts = buildKitContracts([
+      {
+        id: 'probe',
+        jobs: [z.object({ type: z.literal('probe.ping'), payload: z.object({ n: z.number() }) })],
+      },
+    ] as const)
+    const seen: unknown[] = []
+    const probe: CoreUnit = {
+      id: 'probe',
+      kind: 'plugin',
+      jobHandlers: { 'probe.ping': async job => void seen.push(job) },
+    }
+    const { deps: d, logger } = deps()
+    const ping = fakeMessage(buildJobEnvelope({ type: 'probe.ping', payload: { n: 1 } } as never))
+    await processJobsBatch(fakeBatch([ping]), {
+      ...d,
+      units: [...kit.units, probe],
+      contracts: probeContracts as never,
+    })
+    expect(logger.error).not.toHaveBeenCalled()
+    expect(seen).toEqual([expect.objectContaining({ type: 'probe.ping', payload: { n: 1 } })])
+    expect(ping.ack).toHaveBeenCalledTimes(1)
   })
 
   it('a provider failure retries with exponential backoff and still closes the DB handle', async () => {

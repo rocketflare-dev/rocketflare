@@ -37,8 +37,9 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const TODAY = '@cf/baai/bge-m3'
@@ -82,7 +83,7 @@ async function indexedDoc(
       title,
       text: `${title}. ${'Some words about the subject. '.repeat(10)}`,
     },
-    { units: testHost.units }
+    { units: testHost.units, contracts: testHost.contracts }
   )
   if (model !== TODAY) {
     await db
@@ -118,6 +119,7 @@ async function runReembed(env: TestEnv, tenantId: string, model = TODAY, logger 
     platform: testPlatform(env),
     logger,
     units: kit.units,
+    contracts: kit.contracts,
     createDb: () => ({ db, close: async () => {} }),
   })
   return { msg, logger }
@@ -290,6 +292,7 @@ describe('document.reembed', () => {
           db,
           platform: testPlatform(env),
           units: kit.units,
+          contracts: kit.contracts,
         },
         limits
       )
@@ -544,7 +547,7 @@ describe('inline ingest is traced', () => {
       loadConfig(env),
       testPlatform(env),
       { tenantId: a.tenant.id, userId: a.user.id, title: 'Traced', text: 'A short traced text.' },
-      { units: testHost.units, tracer }
+      { units: testHost.units, contracts: testHost.contracts, tracer }
     )
     expect(mode).toBe('inline')
     await tracer.flush()
@@ -574,7 +577,7 @@ describe('inline ingest is traced', () => {
           title: 'Nested',
           text: 'Nested traced text.',
         },
-        { units: testHost.units }
+        { units: testHost.units, contracts: testHost.contracts }
       )
     )
     await tracer.flush()

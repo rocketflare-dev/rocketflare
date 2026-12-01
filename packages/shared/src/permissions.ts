@@ -10,9 +10,9 @@
  */
 import type { RawRuleOf } from '@casl/ability'
 import type { PackRule } from '@casl/ability/extra'
-import { buildFeatures, type FeatureNameFrom } from './kit/features'
+import type { FeatureNameFrom } from './kit/features'
 import type { AppAbilityFrom, SubjectsFrom, UnitSubject } from './kit/permissions'
-import { CONTRACT_UNITS } from './units'
+import { type CONTRACT_UNITS, contracts } from './units'
 
 export { CORE_FEATURES } from './kit/features'
 export {
@@ -38,7 +38,7 @@ export {
  * one. So `FeatureName` can be `never`, `Record<FeatureName, …>` can be `{}`, and
  * `featureNameSchema` cannot be a `z.enum` (which needs a non-empty tuple).
  */
-export const { FEATURES } = buildFeatures(CONTRACT_UNITS)
+export const { FEATURES } = contracts.features
 export type FeatureName = FeatureNameFrom<typeof CONTRACT_UNITS>
 
 /** Subjects a unit adds — its own nouns, granted by `ServerPlugin.grants`. */

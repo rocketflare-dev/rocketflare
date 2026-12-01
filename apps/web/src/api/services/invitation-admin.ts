@@ -32,7 +32,7 @@ import {
   resendInvitation,
   revokeInvitation,
 } from './invitations'
-import type { JobsQueue } from './jobs'
+import type { ValidatedJobs } from './jobs'
 import type { Realtime } from './realtime'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
@@ -51,7 +51,7 @@ export interface InvitationWriteDeps extends InvitationAdminScope {
   cfg: AppConfig
   logger: Pick<Logger, 'info' | 'warn' | 'error'>
   /** The platform's queue (`null` without one): the invitation email is an `email.send` job. */
-  jobs: JobsQueue | null
+  jobs: ValidatedJobs | null
   defer: Defer
 }
 

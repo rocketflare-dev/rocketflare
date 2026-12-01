@@ -31,8 +31,9 @@ import { createTestTenantWithUser, createTestUser, linkUserToTenant } from '../h
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, testPlatform, testRuns } from '../mocks/bindings'
+import { createTestEnv, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

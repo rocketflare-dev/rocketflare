@@ -27,7 +27,8 @@ import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 
@@ -127,6 +128,7 @@ async function startFor(
   expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
     units: testHost.units,
+    contracts: testHost.contracts,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -154,7 +156,7 @@ describe('triage-research', () => {
         text: 'Access requests are reviewed by a global admin within two working days.',
         source: 'test',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     return { user, tenant, document }
   }

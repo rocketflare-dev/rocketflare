@@ -178,7 +178,12 @@ export async function ingestDocument(
       origin: 'integration',
       reviewerUserId: input.reviewerUserId ?? null,
     },
-    { units: ctx.units, jobs: ctx.platform.jobs, storage: ctx.platform.storage }
+    {
+      units: ctx.units,
+      contracts: ctx.contracts,
+      jobs: ctx.platform.jobs,
+      storage: ctx.platform.storage,
+    }
   )
   return toResult(result)
 }
@@ -230,7 +235,7 @@ export async function ingestDocumentFile(
         origin: 'integration',
         reviewerUserId: input.reviewerUserId ?? null,
       },
-      { units: ctx.units, jobs: ctx.platform.jobs, storage }
+      { units: ctx.units, contracts: ctx.contracts, jobs: ctx.platform.jobs, storage }
     )
     return toResult(result)
   } catch (err) {

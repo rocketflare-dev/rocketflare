@@ -31,14 +31,14 @@ import type {
   AdminUserListQuery,
 } from '@rocketflare/shared/admin'
 import type { SessionResponse } from '@rocketflare/shared/auth'
-import {
-  type FeatureFlag,
-  isFeatureName,
-  type TenantFeatureOverride,
-  type UpdateFeatureFlagRequest,
-} from '@rocketflare/shared/features'
+import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import type {
+  FeatureFlag,
+  FeatureName,
+  TenantFeatureOverride,
+  UpdateFeatureFlagRequest,
+} from '@rocketflare/shared/kit/features'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
-import type { FeatureName } from '@rocketflare/shared/permissions'
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import type { Locks, Platform } from '../../platform/types'
@@ -75,7 +75,7 @@ import {
   setTenantOverride,
   updateFeatureFlag,
 } from './features'
-import type { JobsQueue } from './jobs'
+import type { ValidatedJobs } from './jobs'
 import { nudge, type Realtime, realtimeEvent } from './realtime'
 import { deleteTenantConfirmed } from './tenant-admin'
 
@@ -95,8 +95,13 @@ export interface AdminConsoleConfigScope extends AdminConsoleScope {
   cfg: AppConfig
 }
 
+/** A feature-flag screen naming a key: the app's flag registry (`contractsOf(c)`) answers it. */
+export interface FeatureFlagKeyScope extends AdminConsoleConfigScope {
+  contracts: KitContractsSlice<'features'>
+}
+
 /** The feature-flag screens: which keys the deployment ships depends on the app's units too. */
-export interface FeatureFlagAdminScope extends AdminConsoleConfigScope {
+export interface FeatureFlagAdminScope extends FeatureFlagKeyScope {
   /** The app's units (`unitsOf(c)`): their `deploymentFeatures` join `FEATURES_ENABLED`. */
   units: readonly CoreUnit[]
 }
@@ -113,8 +118,13 @@ export function assertGlobalAdmin(auth: Pick<AuthContext, 'isGlobalAdmin'>): voi
  * A feature key from the shared registry, never from the request: a flag that no code reads does
  * nothing, so there is no "create" and an unknown key is simply not found.
  */
-export function requireFeatureKey(key: string | undefined): FeatureName {
-  if (!key || !isFeatureName(key)) throw new NotFoundError(`Not found: ${key ?? 'feature'}`)
+export function requireFeatureKey(
+  contracts: KitContractsSlice<'features'>,
+  key: string | undefined
+): FeatureName {
+  if (!key || !contracts.features.isFeatureName(key)) {
+    throw new NotFoundError(`Not found: ${key ?? 'feature'}`)
+  }
   return key
 }
 
@@ -133,20 +143,28 @@ export async function listAccessRequestsAs(
 export async function decideAccessRequestAs(
   deps: AdminConsoleConfigScope & {
     logger: AdminLogger
-    jobs: JobsQueue | null
+    jobs: ValidatedJobs | null
     /** The app's units (`unitsOf(c)`): a new organisation's `onTenantCreated` hooks. */
     units: readonly CoreUnit[]
+    /** The app's contracts (`contractsOf(c)`): the new organisation's features resolve over them. */
+    contracts: KitContracts
   },
   requestId: string | undefined,
   decision: DecideAccessRequest
 ): Promise<AccessRequest> {
-  const { db, cfg, logger, jobs, auth, units } = deps
+  const { db, cfg, logger, jobs, auth, units, contracts } = deps
   assertGlobalAdmin(auth)
   if (decision.decision === 'approve' && decision.approve.mode === 'new_org') {
     requireMultiTenant(cfg)
   }
   const id = requireUuid(requestId, 'id')
-  return decideAccessRequest(db, cfg, logger, jobs, { id, decision, admin: auth.user, units })
+  return decideAccessRequest(db, cfg, logger, jobs, {
+    id,
+    decision,
+    admin: auth.user,
+    units,
+    contracts,
+  })
 }
 
 // ---- Tenants --------------------------------------------------------------------------------
@@ -196,7 +214,7 @@ export async function setTenantExternalOrgAs(
 export async function deleteTenantAsAdmin(
   deps: AdminConsoleConfigScope & {
     logger: AdminLogger
-    jobs: JobsQueue | undefined | null
+    jobs: ValidatedJobs | undefined | null
     locks: Locks | null
     realtime: Realtime
   },
@@ -345,7 +363,7 @@ export async function listFeatureFlagsAs(
   scope: FeatureFlagAdminScope
 ): Promise<{ items: FeatureFlag[]; total: number }> {
   assertGlobalAdmin(scope.auth)
-  const items = await listFeatureFlags(scope.db, scope.cfg, scope.units)
+  const items = await listFeatureFlags(scope.db, scope.cfg, scope.units, scope.contracts)
   return { items, total: items.length }
 }
 
@@ -359,9 +377,9 @@ export async function updateFeatureFlagAs(
   rawKey: string | undefined,
   patch: UpdateFeatureFlagRequest
 ): Promise<FeatureFlag> {
-  const { db, cfg, auth, units } = scope
+  const { db, cfg, auth, units, contracts } = scope
   assertGlobalAdmin(auth)
-  const key = requireFeatureKey(rawKey)
+  const key = requireFeatureKey(contracts, rawKey)
   if (cfg.TENANCY_MODE === 'single') {
     const unit = patch.rolloutUnit
     if (patch.state === 'rollout' && unit !== 'user') {
@@ -371,7 +389,7 @@ export async function updateFeatureFlagAs(
       )
     }
   }
-  return updateFeatureFlag(db, cfg, units, key, patch, auth.user.id)
+  return updateFeatureFlag(db, cfg, units, contracts, key, patch, auth.user.id)
 }
 
 /**
@@ -379,12 +397,12 @@ export async function updateFeatureFlagAs(
  * organisation the platform state already IS its answer, so 404 `tenancy_mode_single`.
  */
 export async function listFlagOverridesAs(
-  scope: AdminConsoleConfigScope,
+  scope: FeatureFlagKeyScope,
   rawKey: string | undefined
 ): Promise<{ items: TenantFeatureOverride[]; total: number }> {
   assertGlobalAdmin(scope.auth)
   requireMultiTenant(scope.cfg)
-  const items = await listFlagOverrides(scope.db, requireFeatureKey(rawKey))
+  const items = await listFlagOverrides(scope.db, requireFeatureKey(scope.contracts, rawKey))
   return { items, total: items.length }
 }
 
@@ -395,30 +413,30 @@ export async function listFlagOverridesAs(
  * is why that is left to the next session fetch.
  */
 export async function setTenantOverrideAs(
-  deps: AdminConsoleConfigScope & { realtime: Realtime },
+  deps: FeatureFlagKeyScope & { realtime: Realtime },
   rawKey: string | undefined,
   rawTenantId: string | undefined,
   enabled: boolean
 ): Promise<void> {
-  const { db, cfg, auth, realtime } = deps
+  const { db, cfg, auth, realtime, contracts } = deps
   assertGlobalAdmin(auth)
   requireMultiTenant(cfg)
-  const key = requireFeatureKey(rawKey)
+  const key = requireFeatureKey(contracts, rawKey)
   const tenantId = requireUuid(rawTenantId, 'tenantId')
-  await setTenantOverride(db, key, tenantId, enabled, auth.user.id)
+  await setTenantOverride(db, contracts, key, tenantId, enabled, auth.user.id)
   nudge(realtime, realtimeEvent('features.changed', tenantId))
 }
 
 /** Drop one organisation's override (`DELETE …/overrides/:tenantId`), nudging it the same way. */
 export async function clearTenantOverrideAs(
-  deps: AdminConsoleConfigScope & { realtime: Realtime },
+  deps: FeatureFlagKeyScope & { realtime: Realtime },
   rawKey: string | undefined,
   rawTenantId: string | undefined
 ): Promise<void> {
-  const { db, cfg, auth, realtime } = deps
+  const { db, cfg, auth, realtime, contracts } = deps
   assertGlobalAdmin(auth)
   requireMultiTenant(cfg)
-  const key = requireFeatureKey(rawKey)
+  const key = requireFeatureKey(contracts, rawKey)
   const tenantId = requireUuid(rawTenantId, 'tenantId')
   await clearTenantOverride(db, key, tenantId)
   nudge(realtime, realtimeEvent('features.changed', tenantId))

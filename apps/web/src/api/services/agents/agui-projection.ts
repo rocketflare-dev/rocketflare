@@ -20,8 +20,7 @@
  *   1.0; add `kit.tool.error` to the CUSTOM union only if a screen needs the red
  *   state.
  */
-import type { AgentRun, AgentRunEvent } from '@rocketflare/shared/ai/agents'
-import { isRunActive } from '@rocketflare/shared/ai/agents'
+
 import {
   AguiEventType,
   KIT_CUSTOM_EVENTS,
@@ -37,6 +36,8 @@ import {
   steeringNoteDataSchema,
 } from '@rocketflare/shared/ai/interrupts'
 import { entityCardsFromToolResult } from '@rocketflare/shared/ai/knowledge-facts'
+import type { AgentRun, AgentRunEvent } from '@rocketflare/shared/kit/agents'
+import { isRunActive } from '@rocketflare/shared/kit/agents'
 import { kitCustom } from '../ai/agui'
 
 /**

@@ -20,12 +20,14 @@
  * 7. the SDK's handler, inside the tenant scope, with the response buffered so no tool runs
  *    after the scope's transaction has closed.
  */
+
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { cors } from 'hono/cors'
 import { createMiddleware } from 'hono/factory'
 import { withTenantScope } from '../../db/tenant-scope'
 import { deploymentFeatures } from '../../permissions/features'
+import { contractsOf } from '../middleware/contracts'
 import { allowedOrigins } from '../middleware/cors'
 import { isAllowedOrigin } from '../middleware/csrf'
 import { platformOf } from '../middleware/platform'
@@ -146,6 +148,7 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
       authorization: c.req.header('Authorization'),
       resource,
       units: unitsOf(c),
+      contracts: contractsOf(c),
     })
   } catch (err) {
     if (err instanceof McpChallengeError) c.header('WWW-Authenticate', err.challenge)
@@ -172,6 +175,7 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
       env: c.env,
       platform: platformOf(c),
       units: unitsOf(c),
+      contracts: contractsOf(c),
       auth,
       settings: caller.settings,
     })

@@ -12,9 +12,10 @@
  * `input`/`output` are jsonb so a retry re-reads the payload from the row, not a message, and
  * `checkpoint` is where a retried step picks the tool loop back up instead of replaying it.
  */
-import type { AgentKey, AgentRunStatus } from '@rocketflare/shared/ai/agents'
-import { ACTIVE_RUN_STATUSES } from '@rocketflare/shared/ai/agents'
+
 import type { RowVisibility } from '@rocketflare/shared/domain-grants'
+import type { AgentKey, AgentRunStatus } from '@rocketflare/shared/kit/agents'
+import { ACTIVE_RUN_STATUSES } from '@rocketflare/shared/kit/agents'
 import { relations, sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,

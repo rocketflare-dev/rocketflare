@@ -16,7 +16,9 @@
  *   outside the policy, the tenant suspended, MCP off). Signing in again would change nothing, so
  *   it must not send the client round the authorization loop.
  */
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { McpScope, McpSettings } from '@rocketflare/shared/mcp'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
@@ -69,6 +71,7 @@ export interface ResolveMcpCallerInput {
   resource: string
   /** The app's units (`unitsOf(c)`): the member's grants, features and open units are built over them. */
   units: readonly CoreUnit[]
+  contracts: KitContracts
   now?: Date
 }
 
@@ -87,6 +90,7 @@ export async function resolveMcpCaller(input: ResolveMcpCallerInput): Promise<Mc
 
   const member = await resolveMcpMember(db, cfg, {
     units: input.units,
+    contracts: input.contracts,
     userId: grant.userId,
     tenantId: grant.tenantId,
     sessionId: `mcp:${grant.id}`,
@@ -115,7 +119,13 @@ export interface McpMember {
 export async function resolveMcpMember(
   db: Database,
   cfg: AppConfig,
-  input: { units: readonly CoreUnit[]; userId: string; tenantId: string; sessionId: string }
+  input: {
+    units: readonly CoreUnit[]
+    contracts: KitContracts
+    userId: string
+    tenantId: string
+    sessionId: string
+  }
 ): Promise<McpMember | null> {
   const [row] = await db
     .select({ user: users, role: tenantUsers.role, tenant: tenants })
@@ -155,6 +165,7 @@ export async function resolveMcpMember(
   const tenant = { id: row.tenant.id, name: row.tenant.name, slug: row.tenant.slug }
   const auth = await tenantAuthContext(cfg, {
     units: input.units,
+    contracts: input.contracts,
     user: row.user,
     tenant,
     role: row.role,

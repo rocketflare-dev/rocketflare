@@ -317,6 +317,7 @@ describe('reading runs', () => {
     const deps = (auth: RunActor) => ({
       db,
       units: testHost.units,
+      contracts: testHost.contracts,
       runs: null,
       tenantId: a.tenantId,
       auth,
@@ -465,6 +466,7 @@ describe('each entry point asserts its own CASL action', () => {
     const deps = {
       db,
       units: testHost.units,
+      contracts: testHost.contracts,
       tenantId: a.tenantId,
       auth,
       runs: null,
@@ -491,9 +493,9 @@ describe('each entry point asserts its own CASL action', () => {
         typeof listInterruptInbox
       >[1])
     ).rejects.toMatchObject(refused)
-    await expect(agentStats(db, { tenantId: a.tenantId, auth, agents }, 30)).rejects.toMatchObject(
-      refused
-    )
+    await expect(
+      agentStats(db, { tenantId: a.tenantId, auth, agents, contracts: testHost.contracts }, 30)
+    ).rejects.toMatchObject(refused)
     expect(() => agentsOpenTo(auth, agents, [{ key: OPEN }])).toThrow(
       expect.objectContaining(refused)
     )
@@ -515,6 +517,7 @@ describe('each entry point asserts its own CASL action', () => {
     const deps = {
       db,
       units: testHost.units,
+      contracts: testHost.contracts,
       tenantId: a.tenantId,
       auth: powerless(a.alice),
       realtime,
@@ -539,6 +542,7 @@ describe('each entry point asserts its own CASL action', () => {
     const deps = {
       db,
       units: testHost.units,
+      contracts: testHost.contracts,
       tenantId: a.tenantId,
       auth: a.alice,
       realtime,
@@ -571,6 +575,7 @@ describe('each entry point asserts its own CASL action', () => {
     const deps = {
       db,
       units: testHost.units,
+      contracts: testHost.contracts,
       runs: null,
       tenantId: a.tenantId,
       auth,
@@ -602,6 +607,7 @@ describe('each entry point asserts its own CASL action', () => {
     const base = {
       db,
       units: testHost.units,
+      contracts: testHost.contracts,
       cfg: {} as never,
       env: {} as never,
       platform: { ai: null, storage: null, jobs: null },

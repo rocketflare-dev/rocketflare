@@ -35,6 +35,9 @@ stays a plugin unless its owner moves it with the recipe in `docs/CONCEPTS.md` �
 defines a table in a domain's namespace. A reader takes the server list as a required
 argument (`unitsOf(c)` on a request, `ctx.units` elsewhere — a plugin context carries it as
 `PluginContext.units`), the UI reads `uiUnits`; a new registry does the same, never the plugin barrel.
+The closed sets (job variants, agent keys, flags) come the same way, as `PluginContext.contracts`
+(`contractsOf(c)` on a request); a context a plugin builds by hand without it gets the app's from
+the `@/plugins/api` wrappers, as it gets `platform` and `units`.
 
 ## Boundaries — what a plugin imports, and what it may never do
 

@@ -35,6 +35,7 @@
     "ALL /*",
     "ALL /*",
     "ALL /*",
+    "ALL /*",
     "ALL /api/*",
     "ALL /auth/*",
     "ALL /mcp",

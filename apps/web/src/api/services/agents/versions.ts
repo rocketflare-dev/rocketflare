@@ -16,8 +16,9 @@
  *
  * What it costs: nothing when the versions match — one integer comparison per attempt.
  */
-import type { AgentMeta, AgentVersionChangePolicy } from '@rocketflare/shared/ai/agents'
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { AgentMeta, AgentVersionChangePolicy } from '@rocketflare/shared/kit/agents'
 import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'

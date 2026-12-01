@@ -34,8 +34,9 @@ import { searchKnowledge } from '@/plugins/api'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { makeRequestCtx } from '../kit/unit'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -93,7 +94,7 @@ async function world(e: TestEnv) {
       cfg,
       testPlatform(e),
       { tenantId: tenant.id, userId: user.id, title, text },
-      { units: testHost.units, jobs: e.JOBS_QUEUE }
+      { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(e).jobs }
     )
     expect(document.status).toBe('indexed')
   }
@@ -151,7 +152,7 @@ describe('reranking', () => {
           title: `extra ${i}`,
           text: `${DOCS.volcano} ${i}`,
         },
-        { units: testHost.units, jobs: e.JOBS_QUEUE }
+        { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(e).jobs }
       )
     }
     stubs(e).ai?.clear()
@@ -288,7 +289,7 @@ describe('reranking', () => {
           title: `tie ${i}`,
           text: `Granite quarry log, entry ${'x'.repeat(i + 1)}.`,
         },
-        { units: testHost.units, jobs: e.JOBS_QUEUE }
+        { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(e).jobs }
       )
     }
     const search = () =>

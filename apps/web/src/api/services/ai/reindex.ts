@@ -30,7 +30,12 @@ import { chunks, type DocumentRow, documents } from '../../../db/schema/pkg/ai'
 import type { Platform } from '../../../platform/types'
 import type { Logger } from '../../utils/core/logger'
 import type { AccessScope } from '../access'
-import { enqueueJob, type JobsQueue, JobsQueueNotConfiguredError, requireJobsQueue } from '../jobs'
+import {
+  enqueueJob,
+  JobsQueueNotConfiguredError,
+  requireJobsQueue,
+  type ValidatedJobs,
+} from '../jobs'
 import { visibleDocuments } from './document-visibility'
 import { normalizeAiError } from './errors'
 import { indexDocument, markDocumentFailed } from './ingest'
@@ -150,7 +155,7 @@ export async function documentsHealth(
 
 /** Start (or continue) a tenant's re-embed toward `model`. */
 export function enqueueReembed(
-  jobs: JobsQueue | undefined | null,
+  jobs: ValidatedJobs | undefined | null,
   tenantId: string,
   model: string
 ) {
@@ -220,7 +225,7 @@ export async function reembedAfterEmbeddingsChange(
   cfg: AppConfig,
   platform: Pick<Platform, 'ai'>,
   logger: WarnLogger,
-  jobs: JobsQueue | undefined | null,
+  jobs: ValidatedJobs | undefined | null,
   tenantId: string,
   before: string | null
 ): Promise<'unchanged' | 'nothing_stale' | 'enqueued' | 'not_enqueued'> {
@@ -258,7 +263,7 @@ export interface RetryResult {
  */
 export async function retryFailedDocument(
   db: Database,
-  jobs: JobsQueue | undefined | null,
+  jobs: ValidatedJobs | undefined | null,
   row: DocumentRow
 ): Promise<RetryResult | null> {
   const queue = requireJobsQueue(jobs)

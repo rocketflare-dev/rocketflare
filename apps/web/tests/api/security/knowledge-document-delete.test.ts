@@ -4,6 +4,7 @@
  * whether a person deletes it (`DELETE /api/ai/documents/:id`) or a connector reports the item
  * gone upstream (`deleteExternalDocument`).
  */
+import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { deleteExternalDocument } from '@/api/services/ai/ingest'
@@ -28,7 +29,7 @@ async function twoDocuments() {
   const tenantId = (await createTestTenant(db)).id
   const owner = await createTestUser(db)
   await linkUserToTenant(db, owner.id, tenantId, 'owner')
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, owner.id)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, owner.id)
   const cookie = sessionCookieHeader(await createTestSession(db, owner.id, tenantId))
   const kept = await seedDocument(db, { tenantId, title: 'Contract', ownerUserId: owner.id })
   const deleted = await seedDocument(db, { tenantId, title: 'Later note', ownerUserId: owner.id })

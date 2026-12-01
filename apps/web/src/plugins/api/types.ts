@@ -23,6 +23,7 @@
  * declared entries, and receives everything else as injected context.*
  */
 
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { CoreUnit } from '../../api/units'
 import type { Logger } from '../../api/utils/core/logger'
@@ -66,6 +67,12 @@ export interface PluginContext {
    * needs it itself. Never a value to store.
    */
   units: PluginUnits
+  /**
+   * The app's contracts object (`kit.contracts`), handed in beside `units`: the job variants, agent
+   * keys, feature registry and realtime events the context's own methods read. Never a value to
+   * store.
+   */
+  contracts: KitContracts
 }
 
 // ---- Bare types a plugin NAMES rather than receives ----------------------------------------------

@@ -26,9 +26,10 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
+import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
 import { withServerPlugins } from '../../helpers/server-plugins'
-import { createTestEnv, type TestEnv, testPlatform } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv } from '../../mocks/bindings'
 
 const FIXTURE_SUBJECT = 'MemberChecksFixtureNote'
 const SUBJECT = FIXTURE_SUBJECT as never
@@ -105,18 +106,31 @@ describe('a plugin tool sees the requester’s grant', () => {
   it('in a run: the requester’s current role, and no requester holds nothing', async () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'admin')
     const { requesterCan } = await import('@/api/services/member-ability')
-    const can = await requesterCan(db, config, testHost.units, tenant.id, user.id)
+    const can = await requesterCan(
+      db,
+      config,
+      testHost.units,
+      testHost.contracts,
+      tenant.id,
+      user.id
+    )
     expect(can('manage', SUBJECT)).toBe(true)
     await db
       .update(tenantUsers)
       .set({ role: 'member' })
       .where(and(eq(tenantUsers.userId, user.id), eq(tenantUsers.tenantId, tenant.id)))
     expect(
-      (await requesterCan(db, config, testHost.units, tenant.id, user.id))('manage', SUBJECT)
+      (await requesterCan(db, config, testHost.units, testHost.contracts, tenant.id, user.id))(
+        'manage',
+        SUBJECT
+      )
     ).toBe(false)
-    expect((await requesterCan(db, config, testHost.units, tenant.id, null))('read', SUBJECT)).toBe(
-      false
-    )
+    expect(
+      (await requesterCan(db, config, testHost.units, testHost.contracts, tenant.id, null))(
+        'read',
+        SUBJECT
+      )
+    ).toBe(false)
   })
 
   it('`toolCtx` answers false when the runtime passed no ability', async () => {
@@ -124,6 +138,7 @@ describe('a plugin tool sees the requester’s grant', () => {
     const scope = await accessScopeForUser(db, tenant.id, null)
     await buildAgentTools({
       units: testHost.units,
+      contracts: testHost.contracts,
       db,
       cfg: config,
       env,

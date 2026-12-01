@@ -7,7 +7,7 @@
  * UTC day and acks this one; a provider or database failure THROWS and the consumer retries —
  * safe, because only passages still without a context are asked about again.
  */
-import type { JobOf } from '@rocketflare/shared/jobs'
+import type { JobOf } from '@rocketflare/shared/kit/jobs'
 import { noopTracer } from '../../observability/tracer'
 import { contextualizeDocument } from '../../services/ai/contextualize'
 import type { JobContext } from '../jobs'
@@ -21,6 +21,7 @@ export async function handleDocumentContextualize(
     ctx.config,
     ctx.platform,
     ctx.units,
+    ctx.contracts,
     job.payload,
     {
       jobs: ctx.platform.jobs,

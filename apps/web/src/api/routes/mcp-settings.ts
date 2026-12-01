@@ -12,7 +12,9 @@
  * Thin: the flag (again), the action, the tenant's groups, the query and the activity rows are
  * `services/mcp/admin.ts`'s.
  */
+
 import { mcpToolCallListQuerySchema, updateMcpSettingsRequestSchema } from '@rocketflare/shared/mcp'
+import { contractsOf } from '../middleware/contracts'
 import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'
 import {
@@ -49,6 +51,7 @@ mcpSettingsRouter.get('/tools', async c => {
       env: c.env,
       platform: platformOf(c),
       units: unitsOf(c),
+      contracts: contractsOf(c),
     })
   )
 })

@@ -25,8 +25,8 @@
  * registry, which composes the agent table by reading the plugin barrel.
  */
 
-import type { AgentKey, AgentRunStatus, RunSubject } from '@rocketflare/shared/ai/agents'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { AgentKey, AgentRunStatus, RunSubject } from '@rocketflare/shared/kit/agents'
 import { runSubjectSchema } from '@rocketflare/shared/kit/agents'
 import { recordActivity } from '../../api/services/activity'
 import type { EventName } from '../../api/services/events/registry'

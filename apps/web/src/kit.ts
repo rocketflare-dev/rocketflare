@@ -12,6 +12,7 @@
  *   4. not derivable from `units`: a dispatch table is derived inside the package that uses it.
  * A field that does not meet all four needs its reason written beside it.
  */
+import { contracts } from '@rocketflare/shared/contracts'
 import { kitCoreUnit } from './api/kit-unit'
 import { createKitAgentsUnit } from './api/services/agents/kit-unit'
 import { agentDirectory } from './api/services/agents/registry'
@@ -25,6 +26,7 @@ import { cloudflareDatabase } from './platform/cloudflare/database'
 import { cloudflarePlatform } from './platform/cloudflare/platform'
 import type { CoreHost, EnvHost } from './platform/host'
 import type { Platform } from './platform/types'
+import { platformWithContracts } from './platform/validated-jobs'
 import { provideApp } from './units/app-units'
 import { liveList } from './units/live-list'
 import { type AppUnit, serverUnits } from './units/server'
@@ -43,14 +45,22 @@ export const kit = {
     ...checkedUnits<AppUnit>('kitUnits (src/kit.ts)', kitUnits),
     ...serverUnits,
   ]),
+  /**
+   * The app's contracts (`@rocketflare/shared/contracts`): the closed job, agent, feature and
+   * realtime sets its units open, built once. A request carries it (`contractsOf(c)`), a job,
+   * cron or email handler and a Workflow step its context, the jobs capability its job schemas.
+   */
+  contracts,
   /** Validated config for one invocation (memoised per isolate by `loadConfig`). */
   config: (env: AppBindings) => loadConfig(env),
   /**
-   * The runtime's capabilities for one invocation: this app runs on Cloudflare. The return type is
-   * written out because the Workflow class `worker.ts` builds from this host is part of
-   * `AppBindings`' own type (`AGENT_RUN_WORKFLOW`): inferred, it would be circular.
+   * The runtime's capabilities for one invocation: this app runs on Cloudflare, and its jobs
+   * producer validates every send against the app's job contracts. The return type is written out
+   * because the Workflow class `worker.ts` builds from this host is part of `AppBindings`' own type
+   * (`AGENT_RUN_WORKFLOW`): inferred, it would be circular.
    */
-  platform: (env: AppBindings, config: AppConfig): Platform => cloudflarePlatform(env, config),
+  platform: (env: AppBindings, config: AppConfig): Platform =>
+    platformWithContracts(cloudflarePlatform(env, config), contracts),
   /**
    * A database handle for one invocation over the app's whole schema (`db/schema`): the driver
    * `DATABASE_DRIVER` picks, over Hyperdrive.

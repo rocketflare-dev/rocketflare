@@ -4,7 +4,7 @@
  * never cached. Every member is built here; each answers `null` without its binding.
  */
 import type { AppConfig } from '../../config'
-import type { Platform } from '../types'
+import type { JobsQueue, Platform } from '../types'
 import { type AiBindings, cloudflareAi, cloudflareConverter } from './ai'
 import { cloudflareJobs, type JobsBindings } from './jobs'
 import { cloudflarePublicSiteSwitches } from './public-site-switches'
@@ -21,7 +21,14 @@ export type CloudflareBindings = AiBindings &
   RunBindings &
   StorageBindings
 
-export function cloudflarePlatform(env: CloudflareBindings, config: AppConfig): Platform {
+/**
+ * The runtime's platform: `jobs` is the raw `JOBS_QUEUE` producer. The app gives it its job
+ * contracts (`platformWithContracts`, `kit.platform`) before any kit code is handed it.
+ */
+export function cloudflarePlatform(
+  env: CloudflareBindings,
+  config: AppConfig
+): Platform<JobsQueue> {
   return {
     jobs: cloudflareJobs(env),
     storage: cloudflareStorage(env, config),
