@@ -15,7 +15,7 @@ import type {
 } from '@rocketflare/shared/api-keys'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import { and, count, desc, eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { type ApiKey, apiKeys } from '../../db/schema/api-keys'
 import { mintApiKey } from '../auth/api-keys'
 import type { AuthContext } from '../types'
@@ -26,7 +26,7 @@ import { recordActivity } from './activity'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface ApiKeyAdminScope {
-  db: Database
+  db: KitDatabase
   tenantId: string
   /** Only its `ability` (asserted) and, for the creator and the activity rows, `user.id`. */
   auth: Pick<AuthContext, 'ability'> & { user: { id: string } }

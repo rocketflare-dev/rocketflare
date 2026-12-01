@@ -15,8 +15,8 @@
  */
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import type { Invitation, TenantRole } from '@rocketflare/shared/tenants'
-import type { Database } from '../../db/client'
-import type { AppConfig } from '../../kit-config/registry'
+import type { KitDatabase } from '../../db/client'
+import type { CoreConfig } from '../../kit-config/core'
 import { assertAccountSession } from '../auth/api-key-session'
 import type { AuthContext } from '../types'
 import { assertCan, requireUuid } from '../utils/core/ability'
@@ -37,7 +37,7 @@ import type { Realtime } from './realtime'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface InvitationAdminScope {
-  db: Database
+  db: KitDatabase
   tenantId: string
   /**
    * Its `ability` (asserted), the issuer's standing (`isGlobalAdmin`, `tenantUser`, `domainRoles`:
@@ -48,7 +48,7 @@ export interface InvitationAdminScope {
 
 /** A write: config and the queue for the email, `defer` for the activity row. */
 export interface InvitationWriteDeps extends InvitationAdminScope {
-  cfg: AppConfig
+  cfg: CoreConfig
   logger: Pick<Logger, 'info' | 'warn' | 'error'>
   /** The platform's queue (`null` without one): the invitation email is an `email.send` job. */
   jobs: ValidatedJobs | null
@@ -70,7 +70,7 @@ export async function listInvitationsAs(
  * login-prologue banner. A session only: an API key is 403 `insufficient_scope`.
  */
 export async function listMyPendingInvitations(scope: {
-  db: Database
+  db: KitDatabase
   auth: Pick<AuthContext, 'session' | 'user'>
 }): Promise<{ items: Invitation[]; total: number }> {
   const { db, auth } = scope

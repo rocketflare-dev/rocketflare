@@ -15,7 +15,7 @@
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { lt, sql } from 'drizzle-orm'
-import { affected, type Database } from '../db/client'
+import { affected, type Database, type KitDatabase } from '../db/client'
 import { aiSpans } from '../db/schema/ai-spans'
 import { pluginEvents } from '../db/schema/plugin-events'
 import { userSessions } from '../db/schema/user-sessions'
@@ -137,7 +137,7 @@ export interface TaskReport {
  * Expired sessions, expired/consumed magic links, expired invitations older than 30 days, and the
  * daily invitation-mail and organisation-creation counters from before yesterday.
  */
-export async function runPruneExpired(db: Database) {
+export async function runPruneExpired(db: KitDatabase) {
   const sessions = (
     await db
       .delete(userSessions)
@@ -173,7 +173,7 @@ export const pruneExpired: ScheduledTask = {
  * `tenants / 10` round trips, each its own HTTP request under `neon`: minutes for a large
  * fleet.
  */
-export async function runPruneAiSpans(db: Database, retentionDays: number, now = new Date()) {
+export async function runPruneAiSpans(db: KitDatabase, retentionDays: number, now = new Date()) {
   const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000)
   // No `.returning()`: a first prune after a busy fortnight can be a lot of rows, and the ids are
   // not needed — both drivers report the affected count, which `affected()` reads.
@@ -198,7 +198,7 @@ export const pruneAiSpans: ScheduledTask = {
  * delivery still retrying past the cutoff (it cannot be: the backoff ends within the hour) finds no
  * row and is acknowledged.
  */
-export async function runPruneEvents(db: Database, retentionDays: number, now = new Date()) {
+export async function runPruneEvents(db: KitDatabase, retentionDays: number, now = new Date()) {
   const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000)
   const events = affected(await db.delete(pluginEvents).where(lt(pluginEvents.createdAt, cutoff)))
   return { events, cutoff: cutoff.toISOString() }

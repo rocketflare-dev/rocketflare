@@ -27,7 +27,7 @@ import type {
   UpdateGroupRequest,
   UpdateGroupTypeRequest,
 } from '@rocketflare/shared/groups'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import type { AuthContext } from '../types'
 import { assertCan, requireUuid } from '../utils/core/ability'
 import { ConflictError } from '../utils/core/errors'
@@ -57,7 +57,7 @@ import { nudge, nudgeUsers, type Realtime, realtimeEvent } from './realtime'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface GroupAdminScope {
-  db: Database
+  db: KitDatabase
   tenantId: string
   /** Only its `ability` (asserted) and, for the caller's groups and activity rows, `user.id`. */
   auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
@@ -103,7 +103,7 @@ function nudgeAccessChanged(realtime: Realtime, tenantId: string, userIds: strin
  * of `groupIds` still grants access, unless `force`. Forcing narrows content; it never opens it.
  */
 export async function refuseWhileInUse(
-  db: Database,
+  db: KitDatabase,
   units: readonly VisibilityUnit[],
   tenantId: string,
   groupIds: string[],
