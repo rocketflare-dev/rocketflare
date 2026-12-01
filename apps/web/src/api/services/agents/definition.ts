@@ -151,7 +151,11 @@ export interface AgentContext<Input = unknown> {
    * and to your own `fetch`es, so a cancel reaches work in flight instead of waiting for it.
    */
   signal: AbortSignal
-  /** The resolved (traced) client for `meta.promptKey` and the model/max_tokens to pass it. */
+  /**
+   * The resolved (traced) client for `meta.promptKey` and the model/max_tokens to pass it. With no
+   * chat provider for the tenant, reading `model` or `client.provider` or calling the client throws
+   * `AiNotConfiguredError`; an agent that never touches them runs anyway.
+   */
   chat: { client: ChatClient; model: string; maxOutputTokens: number }
   /**
    * The built-in tools, tenant-scoped to this run (`tools/`: `search_knowledge` over

@@ -1320,6 +1320,11 @@ Step 6 S2 is merged. A context built by hand over its own unit list with no agen
 the app's agents through the registry. No published plugin does this; step 11's guidance says
 so. To check: the example qualify agent calls no model, yet a run of it fails with "No AI chat
 provider" when no provider is configured, because every run goes through the model resolver.
+Checked: a bug, on `main` too (0.51.4) — `executeRun` resolved chat before every run since the
+agent runtime landed, and `agentCtx` read the model while building its context. Fixed on
+`kit/fix-model-free-run`: no provider now hands the agent a `ctx.chat` that throws the same 503
+at first model use; a model-using agent fails as before, a model-free one runs (porting note
+`model-free-agent-runs`). Left: a live replay still resolves chat up front.
 
 Step 6 S1 is merged. Owed from it: a real facts-eval re-baseline, three runs per side (the
 extraction prompt and the `lookup_facts` tool description now show prefixed type names); the

@@ -1404,7 +1404,12 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   gate and a repeat answers the first run, settled or not; a failed `create()` deletes the row
   rather than failing it, so the retry can start it. A plugin starts a run from a job, cron, email
   or public handler with `ctx.startAgentRun` (§16), the same `enqueueRun`. A plugin agent
-  reaches `ctx.interrupt`, the resolved `chatModel` and `storage()` through `AgentCtx` (`@/plugins/api`). The Workflow runs `claim → execute#N → (resume#N | expire#N) → finish`, and
+  reaches `ctx.interrupt`, the resolved `chatModel` and `storage()` through `AgentCtx` (`@/plugins/api`).
+  **A run needs a chat provider only to call the model**: `execute` resolves one up front, and with
+  none (`ai_not_configured`) the run goes on with a `ctx.chat` whose model, provider and client
+  throw that same error at first use (`unconfiguredChat`) — so an agent that calls no model runs
+  with zero providers, records no model on its spans and no `ai_usage`, and one that does settles
+  `failed` with the resolver's sentence, as it always did. The Workflow runs `claim → execute#N → (resume#N | expire#N) → finish`, and
   **every step name carries its round**, because a repeated name replays the recorded result.
   That body is `runAgentRun` (`workflows/agent-run-body.ts`), written against the neutral `Step`
   in `src/platform/types.ts` — the run-engine seam shared with Rocketpod, whose OpenWorkflow
@@ -2202,6 +2207,10 @@ tool with an approval gate is available to agent runs only), no `STATE_DELTA`; p
 stream cursor; a cancelled CHAT turn emits nothing rather than AG-UI 1.0's `RUN_FINISHED`
 `cancelled` outcome (the client closed the socket — agent runs do emit it); no token-level streaming for runs (would need a per-run DO); char-based history budget
 not derived from the model; sliding window defeats prompt caching on long threads;
+with no chat provider, a model-using agent is refused at its first model call rather than before
+`run()` starts, so what it does before that call (a `ctx.once`, a tool) has run — an agent declares
+nothing that would let the kit refuse it earlier; a live replay (`agent:replay --live`) still
+resolves chat up front, so it needs a provider even for a model-free agent;
 a builder the stub context cannot call is judged for the trifecta only from its literal
 `defineTool` facts; a source rule sees only the chat window's stored tool calls (a search that
 fell out of the window, or another loop of the same run, is no source) and a guarded call in the
