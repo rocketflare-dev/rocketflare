@@ -116,7 +116,7 @@ export const rolePermissions: Record<EffectiveRole, RoleGrant> = {
     can('read', [...MEMBER_READABLE])
     can('manage', 'Notification')
     // Anyone may upload; deleting someone else's file needs `delete File` (admin+). The
-    // "own file" delete is an explicit `ownerUserId === user.id` check in routes/files.ts.
+    // "own file" delete is an explicit `ownerUserId === user.id` check in services/ai/files.ts.
     can('create', 'File')
     // Chat is for everyone; ownership is the route's `userId` filter (others' chats are 404).
     can('manage', 'Conversation')

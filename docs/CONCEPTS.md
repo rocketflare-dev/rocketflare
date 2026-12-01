@@ -879,7 +879,8 @@ project.
   images); tenant-scoped read (another
   tenant's file is 404) with ETag/304; **only allowlisted types render inline, everything else is
   an attachment**. Uploaders can delete their own files, admins any. A document-owned file is 409
-  `owned_by_document`.
+  `owned_by_document`. Every one of those decisions — and the inline/attachment and framing
+  choice — is `services/ai/files.ts` (`openFile`, `deleteFile`); the route only applies its answer.
 - **Framing is opt-in per response**: only a route that proved the type (`isEmbeddableMimeType`, PDF)
   sets `embeddable`, which relaxes `DENY` to `SAMEORIGIN` for that one response. It is set before
   the 304 early return. Never use a path allowlist for this. A plugin route reaches the same flag
@@ -1276,6 +1277,17 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   (`validateAnswer`), `run-stream.ts` (`resolveStreamCursor`) — and are tested there, so an app that
   rewrites the route keeps them. Known gap: `streamRunAgui` still takes the Hono `Context` (it
   asserts `read AgentRun` itself all the same).
+- **The knowledge-base, AI-config and file routes are thin the same way.** `routes/ai-documents.ts`,
+  `routes/ai-config.ts` and `routes/files.ts` validate, call one service in `services/ai/` with
+  `auth` and narrow capabilities (`defer`, `realtime`, `jobs`, a `StorageService` or null, the AI
+  bindings), and answer; none calls `guardPermission`. `documents.ts` holds the CASL actions,
+  tenant AND `visibleDocuments` on every read (hidden = the absent 404), the owner rules for delete,
+  retry and visibility, the list and facet queries and every activity row; `configs.ts` the upsert
+  transaction, stored-key retention (`keepsStoredKey`), the default swap and `toAiConfig` (never the
+  key); `files.ts` the owning-document visibility of an original and the inline/framing choice.
+  `tests/api/knowledge-document-rules.test.ts` and `ai-config-rules.test.ts` pin them without
+  HTTP. Known gap: the `POST /api/ai/config/test` rate limit is a route middleware, so a rewritten
+  route can drop it (the `manage AiConfig` check it guards stays in the service).
 - **Durable loop (D44)**: `runToolLoop({ journal: ctx.journal })` records every model turn and
   every tool result in `agent_run_turns` AS IT SETTLES, and checkpoints the assistant turn BEFORE
   its tools run. A retry — the 10-minute step timeout, an evicted isolate, a database blip — is

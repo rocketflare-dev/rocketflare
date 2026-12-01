@@ -2,7 +2,7 @@
  * Provider catalog — DATA only, no SDK imports. What each provider can do, what a config row
  * for it must carry, and its presets. `scopes` is the "an adapter exists" gate: a provider is only
  * offered for a scope `client.ts` can build a client for, so a saveable-but-unusable row can never
- * be created. Read by `routes/ai-config.ts` (validation) and served to the settings form.
+ * be created. Read by `services/ai/configs.ts` (validation) and served to the settings form.
  */
 import {
   type AiProvider,
