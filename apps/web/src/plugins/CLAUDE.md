@@ -10,7 +10,7 @@ host ever names a plugin.
 
 | Barrel | Exports | Read by |
 |---|---|---|
-| `packages/shared/src/plugins/index.ts` | `SHARED_PLUGINS` / `sharedPlugins` | `packages/shared/src/units.ts` (`SHARED_UNITS`: plugins, then the app's domains), which the five composers, `config.ts` and `prompts.ts` read |
+| `packages/shared/src/plugins/index.ts` | `SHARED_PLUGINS` / `sharedPlugins` | `packages/shared/src/units.ts` (`SHARED_UNITS`: plugins, then the app's domains; `CONTRACT_UNITS`: the example agents' unit, then those), which the five composers hand to the kit's builders and `config.ts` and `prompts.ts` read |
 | `server.ts` | `SERVER_PLUGINS` / `serverPlugins` | `src/units/server.ts` (`serverUnits`), which every registry iterates (grep `serverUnits`) — never `db/schema/rls.ts` (a cycle) |
 | `ui.ts` | `UI_PLUGINS` / `uiPlugins` | `src/units/ui.ts` (`uiUnits`), read by `App.tsx`, `SideNav.tsx`, `SettingsLayout.tsx`, `Home.tsx`, `lib/query-keys.ts`, `agents/forms/index.ts` |
 | `schema.ts` | one `export *` per plugin | `db/schema/index.ts` (a duplicated name is TS2308) |

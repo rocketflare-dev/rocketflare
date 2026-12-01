@@ -137,7 +137,8 @@ Rules:
   `decide`, `interrupt`, `tools`, `chat`); a query on `ctx.db` replays against TODAY's data. Mark a
   `once` whose `fn` is a pure model call `{ replay: 'rerun' }`; leave side effects on the default.
 - **Per-agent model**: `resolveChat(..., { promptKey: meta.promptKey })` consults `agent_models`.
-- Adding an agent: key in `@rocketflare/shared/ai/agents` (`CORE_AGENT_KEYS` + schemas) → prompt in
+- Adding an agent: key in `CORE_AGENT_KEYS` (`packages/shared/src/ai/example-agents.ts`) + schemas
+  in `@rocketflare/shared/ai/agents` → prompt in
   `services/prompts.ts` → `examples/<key>.ts` → entry in `CORE_AGENTS` (`docs/ADAPTING.md` §3). No
   migration. (`AGENT_KEYS` / `AGENTS` are those plus every installed plugin's.)
 

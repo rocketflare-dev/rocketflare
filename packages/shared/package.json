@@ -28,7 +28,7 @@
     }
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.kit.json && tsc --noEmit -p tsconfig.kit-fixture.json",
     "test": "echo 'shared: contracts are exercised by apps/web and apps/cli tests'",
     "build": "echo 'shared: consumed as source, nothing to build'",
     "clean": "rm -rf dist"

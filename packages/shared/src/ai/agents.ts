@@ -7,9 +7,9 @@
  */
 import { z } from 'zod'
 import { rowVisibilitySchema } from '../domain-grants'
+import { type AgentKeyFrom, buildAgentContracts } from '../kit/agents'
 import { paginationQuerySchema } from '../pagination'
-import type { DeclaredBy } from '../plugins'
-import { type SHARED_UNITS, sharedUnits } from '../units'
+import { CONTRACT_UNITS } from '../units'
 import { agentArtifactEventDataSchema, agentArtifactSchema } from './artifacts'
 import { agentDecisionEventDataSchema, agentRunDecisionSchema } from './decisions'
 import { type MaxAutonomy, maxAutonomySchema } from './governance'
@@ -23,23 +23,15 @@ import {
 } from './interrupts'
 import { promptKeySchema } from './prompts'
 
-/** Stable identifier for each built-in agent. Append LAST; an app extends this list. */
-export const CORE_AGENT_KEYS = ['summarize-text', 'research-topic', 'triage-research'] as const
-
-type PluginAgentKey = NonNullable<DeclaredBy<(typeof SHARED_UNITS)[number], 'agentKeys'>>[number]
+/** The example agents' keys — the app's, declared as a unit (`./example-agents.ts`). */
+export { CORE_AGENT_KEYS } from './example-agents'
 
 /**
- * Core keys plus every installed plugin's. `z.enum` needs a non-empty tuple and gets one
- * because the core keys lead the list; iterate the widened barrel to build the tail (an EMPTY
- * tuple indexes to `never`, and `never.agentKeys` is a type error), then restore what the tuple
- * says those elements are.
+ * The example agents' keys, then every plugin's and domain's, and `agentKeySchema` over them — a
+ * refined `z.string()` accepting exactly those keys (`buildAgentContracts`, `../kit/agents.ts`).
  */
-export const AGENT_KEYS = [
-  ...CORE_AGENT_KEYS,
-  ...(sharedUnits.flatMap(p => p.agentKeys ?? []) as PluginAgentKey[]),
-] as const
-export const agentKeySchema = z.enum(AGENT_KEYS)
-export type AgentKey = z.infer<typeof agentKeySchema>
+export const { AGENT_KEYS, agentKeySchema } = buildAgentContracts(CONTRACT_UNITS)
+export type AgentKey = AgentKeyFrom<typeof CONTRACT_UNITS>
 
 /**
  * Per-agent metadata the server registry and the UI share. `inputSchema` validates the request

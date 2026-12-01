@@ -1,0 +1,55 @@
+/**
+ * What the kit's generic contracts (`src/kit/`) degrade to with NOTHING registered — the state a
+ * sealed package is typechecked in alone (`tsconfig.kit.json`, part of
+ * `pnpm --filter @rocketflare/shared typecheck`).
+ *
+ * Every closed union is the kit's own members only: core job types, core feature names, core
+ * subjects. Agent keys are `never`, because every agent the kit ships is an example the app owns.
+ * This file is outside `src/`, so the app's program (which registers its units) never sees it.
+ */
+import type { AgentKey } from '../../src/kit/agents'
+import { buildAgentContracts } from '../../src/kit/agents'
+import type { CoreFeatureName, FeatureName } from '../../src/kit/features'
+import { buildFeatures } from '../../src/kit/features'
+import type { CoreJobType, JobEnvelope, JobOf, JobType } from '../../src/kit/jobs'
+import { buildJobSchemas } from '../../src/kit/jobs'
+import type { CoreSubject, FeatureSubject, Subjects } from '../../src/kit/permissions'
+import { buildRealtime } from '../../src/kit/realtime'
+import type { RegisteredUnits } from '../../src/kit/registry'
+import type { Assert, Equal } from '../equal'
+
+export type Checks = [
+  Assert<Equal<RegisteredUnits, readonly []>>,
+  Assert<Equal<AgentKey, never>>,
+  Assert<Equal<JobType, CoreJobType>>,
+  Assert<Equal<JobEnvelope['type'], CoreJobType>>,
+  Assert<Equal<FeatureName, CoreFeatureName>>,
+  Assert<Equal<Subjects, CoreSubject | FeatureSubject>>,
+  // A kit narrowing over a CORE type works alone: core variants are always registered members.
+  Assert<Equal<JobOf<'document.index'>['payload']['documentId'], string>>,
+]
+
+// The builders run over an empty tuple: the job union is still non-empty (core leads it), the
+// agent keys are an empty list.
+const jobs = buildJobSchemas([])
+export const coreTypes: readonly CoreJobType[] = jobs.JOB_TYPES
+const agents = buildAgentContracts([])
+export const noKeys: readonly never[] = agents.AGENT_KEYS
+const features = buildFeatures([])
+export const coreFlags: readonly CoreFeatureName[] = features.FEATURE_KEYS
+export const accessRoots: string[][] = buildRealtime([]).REALTIME_INVALIDATIONS['access.changed']
+
+// Generic code takes a TABLE keyed by the registered union, never a switch: alone it covers the
+// core types, and in an app the same declaration demands every unit's too.
+export const handlers: { [T in JobType]: (job: JobOf<T>) => string } = {
+  'email.send': job => job.payload.to,
+  'activity.record': job => job.payload.type,
+  'document.index': job => job.payload.documentId,
+  'document.convert': job => job.payload.documentId,
+  'document.reembed': job => job.payload.model,
+  'chat.compact': job => job.payload.conversationId,
+  'tenant.purge': job => job.payload.tenantId,
+  'event.deliver': job => job.payload.subscriber,
+  'knowledge.extract': job => job.payload.documentId,
+  'document.contextualize': job => job.payload.documentId,
+}

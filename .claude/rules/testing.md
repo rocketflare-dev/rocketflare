@@ -166,8 +166,8 @@ the reason goes on line 2:
 A file that runs the fixture agents (`tests/helpers/fixture-agents.ts`) carries
 `// @vitest-fixture-agents` on its first line instead, and mocks nothing: it runs in
 `api-fixtures`, a shared registry whose setup (`tests/api-fixtures-setup.ts`) installs the fixture
-plugin into the real barrels once per worker, before the app is first imported — the agent-key
-enum is `z.enum(AGENT_KEYS)`, frozen at import, so the fixture must be there first.
+plugin into the real barrels once per worker, before the app is first imported — `agentKeySchema` accepts the
+keys `AGENT_KEYS` held at import, so the fixture must be there first.
 
 Spies and stubs need no marker. Vitest restores every `vi.spyOn` spy (on `globalThis.fetch`
 included) after each file even in a shared registry, and the per-file setups (`tests/api-setup.ts`,

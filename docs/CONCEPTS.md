@@ -2157,7 +2157,31 @@ API surface starts here. Allowed imports: `zod`, siblings, type-only `@casl/abil
 `src/plugins/**` never imports one of the five composers at runtime (that would create a module
 cycle). Detail: `packages/shared/CLAUDE.md`.
 
-**Known gaps:** no own test suite; no OpenAPI; no contract versioning between web and CLI.
+**How the closed sets are composed.** Agent keys, job variants, CASL subjects, feature keys and the
+realtime invalidation roots are each the kit's own members plus every unit's. The kit's half is
+generic code in `src/kit/` — the core payloads and variants, the core subjects and flags, and one
+builder per set (`buildJobSchemas`, `buildAgentContracts`, `buildFeatures`, `buildRealtime`;
+subjects are types only) — and it imports nothing app-owned. The app composes: `units.ts` lists
+`CONTRACT_UNITS` (the example agents' unit, then every plugin and domain), and the five composers
+(`jobs.ts`, `ai/agents.ts`, `features.ts`, `permissions.ts`, `realtime.ts`) call the builders with
+it and export the same names they always did. Every closed type is computed from a builder's
+return type (`JobSchemasFrom<U>`, `AgentKeyFrom<U>`, `FeatureNameFrom<U>`, `SubjectsFrom<U>`), so a
+union and its schema cannot disagree. `units.ts` also registers the tuple once, by augmenting
+`KitRegistry` in `kit/registry.ts`; generic code reads the same unions from there
+(`JobEnvelope`, `AgentKey`… in `src/kit/`) and receives composed schemas as arguments, as the
+queue consumer's `dispatchJobMessage` does. Compiled alone (`tsconfig.kit.json`, part of the
+package's `typecheck`) the unions are the kit's members only and agent keys are `never`, because
+every agent the kit ships is an example the app owns; `tsconfig.kit-fixture.json` compiles the same
+files against a one-unit fixture registry. `agentKeySchema` is therefore a refined `z.string()`,
+not a `z.enum`: nothing derives JSON Schema from it. Rules: `src/kit/` never reaches the unit lists,
+a unit's contract never imports a unit-derived type (both in `shared-imports.test.ts`), and generic
+code takes tables keyed by a registered union rather than switching over it.
+
+**Known gaps:** no own test suite; no OpenAPI; no contract versioning between web and CLI. The
+contracts that EMBED a composed schema (`agentRunSchema`, `featureFlagSchema` and the rest that use
+`agentKeySchema` / `featureNameSchema`) still live in the composers, not in builders, so generic
+code cannot take them as arguments yet; `evaluateFlag` still reads the composed `FEATURE_FLAGS` at
+module scope.
 
 ## 13. Upgrading a copy
 
