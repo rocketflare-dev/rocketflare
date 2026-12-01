@@ -14,8 +14,9 @@
  *    `plugins/index.ts` — and two zod modules in a cycle do not fail to compile, they crash at
  *    module evaluation with one side holding `undefined`.
  *
- * So everything drawn from a composer below is a whole-declaration `export type`, which is erased
- * before anything evaluates. That is not a workaround: it is how `SharedPlugin.features` is typed
+ * So nothing below is drawn from a composer: the closed types come from the kit's generic modules
+ * (`src/kit/`), over the registry, and are whole-declaration `export type`s, erased before anything
+ * evaluates. That is not a workaround: it is how `SharedPlugin.features` is typed
  * against the ONE `FeatureDefinition` rather than a restatement that drifts. `export { type X }`
  * would NOT do — eliding every specifier leaves an empty clause whose fate is the bundler's — and
  * `tests/config/shared-imports.test.ts` checks all three spellings.
@@ -24,10 +25,16 @@
 export type { ApiErrorBody, ErrorCode } from '../errors'
 /** The error envelope every failure uses, including validation. Success bodies are bare. */
 export { apiErrorSchema, ERROR_CODES } from '../errors'
-// ---- types drawn from the five composers — type-only, always ------------------------------------
-export type { FeatureDefinition, FeatureFlagState, FeatureRolloutUnit } from '../features'
 export type { GroupRef, ResourceVisibility } from '../groups'
-export type { JobInput, JobOf, JobType } from '../jobs'
+// ---- types from the kit's generic contracts (`src/kit/`) — type-only, always ---------------------
+//
+// The kit's modules import no composer, so these could be runtime imports; they stay type-only
+// because a plugin's contract module needs nothing else from them. `JobType` / `Subjects` here are
+// the REGISTERED unions (the app's, through `KitRegistry`) — the same types the composers export.
+export type { FeatureDefinition, FeatureFlagState, FeatureRolloutUnit } from '../kit/features'
+export type { JobInput, JobOf, JobType } from '../kit/jobs'
+export type { Actions, Subjects } from '../kit/permissions'
+export type { RealtimeEvent, RealtimeEventType } from '../kit/realtime'
 export type { PaginationMeta, PaginationQuery } from '../pagination'
 // ---- contracts a plugin builds its own schemas out of -------------------------------------------
 //
@@ -42,8 +49,6 @@ export {
 } from '../pagination'
 /** The rule a return path must pass — the one `redirectToSchema` and the SPA use. */
 export { isSameOriginPath } from '../paths'
-export type { Actions, Subjects } from '../permissions'
-export type { RealtimeEvent, RealtimeEventType } from '../realtime'
 export type { MembershipRole } from '../tenants'
 // ---- the plugin interface itself ---------------------------------------------------------------
 export type {

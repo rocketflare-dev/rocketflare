@@ -10,11 +10,54 @@
  * and its own composition is proved by its own tests. What the contracts degrade to with nothing
  * registered is `packages/shared/type-tests/kit-alone/`, compiled by the shared package's typecheck.
  */
-import { AGENT_KEYS, type AgentKey, agentKeySchema } from '@rocketflare/shared/ai/agents'
-import { FEATURE_FLAGS, FEATURE_KEYS, featureNameSchema } from '@rocketflare/shared/features'
+import {
+  type AgentRunTimeline,
+  agentRunTimelineSchema,
+} from '@rocketflare/shared/ai/agent-timeline'
+import {
+  AGENT_KEYS,
+  type AgentInfo,
+  type AgentKey,
+  type AgentRun,
+  type AgentRunWithEvents,
+  type AgentStats,
+  agentKeySchema,
+  agentRunListQuerySchema,
+  type CreateAgentRunRequest,
+  createAgentRunBatchRequestSchema,
+  createAgentRunRequestSchema,
+} from '@rocketflare/shared/ai/agents'
+import {
+  type EffectiveFeaturesResponse,
+  evaluateFeatures,
+  evaluateFlag,
+  FEATURE_FLAGS,
+  FEATURE_KEYS,
+  type FeatureFlag,
+  type FeatureFlagEvaluation,
+  featureFlagEvaluationSchema,
+  featureNameSchema,
+  type TenantFeatureOverride,
+} from '@rocketflare/shared/features'
 import { JOB_TYPES, type JobType, type jobEnvelopeSchema } from '@rocketflare/shared/jobs'
-import type { AgentKey as RegisteredAgentKey } from '@rocketflare/shared/kit/agents'
-import type { FeatureName as RegisteredFeatureName } from '@rocketflare/shared/kit/features'
+import type {
+  AgentInfo as RegisteredAgentInfo,
+  AgentKey as RegisteredAgentKey,
+  AgentRun as RegisteredAgentRun,
+  AgentRunTimeline as RegisteredAgentRunTimeline,
+  AgentRunWithEvents as RegisteredAgentRunWithEvents,
+  AgentStats as RegisteredAgentStats,
+  CreateAgentRunRequest as RegisteredCreateAgentRunRequest,
+} from '@rocketflare/shared/kit/agents'
+import {
+  evaluateFeaturesIn,
+  evaluateFlagIn,
+  type EffectiveFeaturesResponse as RegisteredEffectiveFeaturesResponse,
+  type FeatureFlag as RegisteredFeatureFlag,
+  type FeatureFlagEvaluation as RegisteredFeatureFlagEvaluation,
+  type FeatureName as RegisteredFeatureName,
+  type TenantFeatureOverride as RegisteredTenantFeatureOverride,
+} from '@rocketflare/shared/kit/features'
 import type {
   JobEnvelopeSchema,
   JobEnvelope as RegisteredJobEnvelope,
@@ -71,6 +114,25 @@ describe('the composed contracts, as types', () => {
     expectTypeOf<RegisteredFeatureName>().toEqualTypeOf<FeatureName>()
     expectTypeOf<RegisteredSubjects>().toEqualTypeOf<Subjects>()
   })
+
+  it('carries the closed keys into every contract that embeds them, on both sides', () => {
+    expectTypeOf<AgentRun['agentKey']>().toEqualTypeOf<AgentKey>()
+    expectTypeOf<AgentRunTimeline['children'][number]['agentKey']>().toEqualTypeOf<AgentKey>()
+    expectTypeOf<FeatureFlag['key']>().toEqualTypeOf<FeatureName>()
+    expectTypeOf<EffectiveFeaturesResponse['features']>().toEqualTypeOf<FeatureName[]>()
+    expectTypeOf<typeof evaluateFlag>().parameter(0).toEqualTypeOf<FeatureName>()
+    expectTypeOf<typeof evaluateFeatures>().returns.toEqualTypeOf<FeatureName[]>()
+    expectTypeOf<RegisteredAgentInfo>().toEqualTypeOf<AgentInfo>()
+    expectTypeOf<RegisteredAgentRun>().toEqualTypeOf<AgentRun>()
+    expectTypeOf<RegisteredAgentRunWithEvents>().toEqualTypeOf<AgentRunWithEvents>()
+    expectTypeOf<RegisteredAgentStats>().toEqualTypeOf<AgentStats>()
+    expectTypeOf<RegisteredCreateAgentRunRequest>().toEqualTypeOf<CreateAgentRunRequest>()
+    expectTypeOf<RegisteredAgentRunTimeline>().toEqualTypeOf<AgentRunTimeline>()
+    expectTypeOf<RegisteredFeatureFlag>().toEqualTypeOf<FeatureFlag>()
+    expectTypeOf<RegisteredFeatureFlagEvaluation>().toEqualTypeOf<FeatureFlagEvaluation>()
+    expectTypeOf<RegisteredTenantFeatureOverride>().toEqualTypeOf<TenantFeatureOverride>()
+    expectTypeOf<RegisteredEffectiveFeaturesResponse>().toEqualTypeOf<EffectiveFeaturesResponse>()
+  })
 })
 
 describe('the composed contracts, at run time', () => {
@@ -80,6 +142,43 @@ describe('the composed contracts, at run time', () => {
     const refused = agentKeySchema.safeParse('no-such-agent')
     expect(refused.success).toBe(false)
     expect(refused.error?.issues[0]?.message).toBe('Unknown agent')
+  })
+
+  it('refuses an unknown agent at every request that names one', () => {
+    expect(createAgentRunRequestSchema.safeParse({ agentKey: 'nope', input: {} }).success).toBe(
+      false
+    )
+    expect(
+      createAgentRunBatchRequestSchema.safeParse({ agentKey: 'nope', inputs: [1] }).success
+    ).toBe(false)
+    expect(agentRunListQuerySchema.safeParse({ agentKey: 'nope' }).success).toBe(false)
+    expect(agentRunListQuerySchema.safeParse({ agentKey: AGENT_KEYS[0] }).success).toBe(true)
+    const child = {
+      id: crypto.randomUUID(),
+      status: 'queued',
+      createdAt: new Date(),
+      finishedAt: null,
+    }
+    const timeline = agentRunTimelineSchema.shape.children.element
+    expect(timeline.safeParse({ ...child, agentKey: 'nope' }).success).toBe(false)
+    expect(timeline.safeParse({ ...child, agentKey: AGENT_KEYS[0] }).success).toBe(true)
+  })
+
+  it('evaluates flags with the app’s registry bound, as the generic evaluator does with it', () => {
+    const ctx = { tenantId: 't-1', userId: 'u-1', environmentEnabled: [] }
+    const rows = FEATURE_KEYS.map(key =>
+      featureFlagEvaluationSchema.parse({
+        key,
+        state: 'rollout',
+        rolloutPercent: 50,
+        rolloutUnit: 'tenant',
+        override: null,
+      })
+    )
+    expect(evaluateFeatures(rows, ctx)).toEqual(evaluateFeaturesIn(FEATURE_FLAGS, rows, ctx))
+    for (const row of rows)
+      expect(evaluateFlag(row.key, row, ctx)).toBe(evaluateFlagIn(FEATURE_FLAGS, row.key, row, ctx))
+    expect(featureFlagEvaluationSchema.safeParse({ ...rows[0], key: 'nope' }).success).toBe(false)
   })
 
   it('lists the core job types first, then each unit’s', () => {

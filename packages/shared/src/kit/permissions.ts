@@ -1,13 +1,17 @@
 /**
  * Permission vocabulary, the generic half: the actions, the kit's own CASL subjects, `Feature:`
- * subjects, and `SubjectsFrom<U>` — the closed subject union over a unit tuple.
+ * subjects, `SubjectsFrom<U>` — the closed subject union over a unit tuple — the roles the ability
+ * matrix knows, and the wire format of rules (`packRules` from `@casl/ability/extra`).
  *
  * TYPES only where units are concerned: on the wire a packed rule is loose strings
- * (`packedRulesSchema` in `../permissions.ts`), so no runtime schema is composed from the units and
- * there is no builder to call. `../permissions.ts` reads `SubjectsFrom<typeof CONTRACT_UNITS>`;
- * generic code reads `Subjects`, the same function over the registry.
+ * (`packedRulesSchema`), so no runtime schema is composed from the units and there is no builder
+ * to call. `../permissions.ts` reads `SubjectsFrom<typeof CONTRACT_UNITS>`; generic code reads
+ * `Subjects`, the same function over the registry.
  */
-import type { MongoAbility } from '@casl/ability'
+import type { MongoAbility, RawRuleOf } from '@casl/ability'
+import type { PackRule } from '@casl/ability/extra'
+import { z } from 'zod'
+import { type MembershipRole, membershipRoleSchema } from '../tenants'
 import type { RegisteredUnits } from './registry'
 import type { ContractUnit, DeclaredBy } from './units'
 
@@ -97,8 +101,23 @@ export type AppAbilityFrom<U extends readonly ContractUnit[]> = MongoAbility<
   [Actions, SubjectsFrom<U>]
 >
 
+/** The roles the ability matrix knows; `globalAdmin` is the `users.isGlobalAdmin` flag, not a role. */
+export const roleSchema = membershipRoleSchema
+export type Role = MembershipRole
+export type EffectiveRole = Role | 'globalAdmin'
+
+/**
+ * One rule as `packRules` emits it: `[actions, subjects, conditions?, inverted?, fields?, reason?]`
+ * with actions/subjects comma-joined. Validated loosely on the wire (the tail varies by rule);
+ * `unpackRules` in `apps/web/src/permissions` narrows it back to `PackedRule`.
+ */
+export const packedRuleSchema = z.tuple([z.string(), z.string()]).rest(z.unknown())
+export const packedRulesSchema = z.array(packedRuleSchema)
+export type PackedRules = z.infer<typeof packedRulesSchema>
+
 // ---- The registered app's closed set, for generic code -------------------------------------
 
 /** The app's subjects; the core subjects and `Feature:*` only when nothing is registered. */
 export type Subjects = SubjectsFrom<RegisteredUnits>
 export type AppAbility = AppAbilityFrom<RegisteredUnits>
+export type PackedRule = PackRule<RawRuleOf<AppAbility>>

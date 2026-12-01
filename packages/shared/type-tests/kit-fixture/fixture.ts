@@ -5,10 +5,24 @@
  * called with the same tuple answers the same types, so a union and its schema cannot disagree.
  */
 import type { z } from 'zod'
-import type { AgentKey, AgentKeyFrom } from '../../src/kit/agents'
+import type {
+  AgentInfo,
+  AgentKey,
+  AgentKeyFrom,
+  AgentRun,
+  AgentRunTimeline,
+  AgentRunWithEvents,
+  CreateAgentRunBatchRequest,
+} from '../../src/kit/agents'
 import { buildAgentContracts } from '../../src/kit/agents'
-import type { CoreFeatureName, FeatureName } from '../../src/kit/features'
-import { buildFeatures } from '../../src/kit/features'
+import type {
+  CoreFeatureName,
+  EffectiveFeaturesResponse,
+  FeatureFlag,
+  FeatureFlagEvaluation,
+  FeatureName,
+} from '../../src/kit/features'
+import { buildFeatureContracts, buildFeatures } from '../../src/kit/features'
 import type {
   CoreJobType,
   JobEnvelope,
@@ -26,6 +40,7 @@ import { FIXTURE_UNITS } from './units'
 const jobs = buildJobSchemas(FIXTURE_UNITS)
 const agents = buildAgentContracts(FIXTURE_UNITS)
 const features = buildFeatures(FIXTURE_UNITS)
+const featureContracts = buildFeatureContracts(FIXTURE_UNITS)
 
 export type Checks = [
   Assert<Equal<RegisteredUnits, typeof FIXTURE_UNITS>>,
@@ -39,6 +54,24 @@ export type Checks = [
   Assert<Equal<FeatureName, CoreFeatureName | 'orders-beta'>>,
   Assert<Equal<(typeof features.FEATURE_KEYS)[number], FeatureName>>,
   Assert<Equal<Subjects, CoreSubject | 'Order' | FeatureSubject>>,
+  // Every contract that embeds a key gains the unit's, and the registered type IS the schema's.
+  Assert<Equal<AgentRun['agentKey'], 'orders-reconcile'>>,
+  Assert<Equal<z.infer<typeof agents.agentRunSchema>, AgentRun>>,
+  Assert<Equal<z.infer<typeof agents.agentInfoSchema>, AgentInfo>>,
+  Assert<Equal<z.infer<typeof agents.agentRunWithEventsSchema>, AgentRunWithEvents>>,
+  Assert<
+    Equal<z.infer<typeof agents.createAgentRunBatchRequestSchema>, CreateAgentRunBatchRequest>
+  >,
+  Assert<Equal<z.infer<typeof agents.agentRunTimelineSchema>, AgentRunTimeline>>,
+  Assert<Equal<AgentRunTimeline['children'][number]['agentKey'], 'orders-reconcile'>>,
+  Assert<Equal<FeatureFlag['key'], CoreFeatureName | 'orders-beta'>>,
+  Assert<Equal<z.infer<typeof featureContracts.featureFlagSchema>, FeatureFlag>>,
+  Assert<
+    Equal<z.infer<typeof featureContracts.featureFlagEvaluationSchema>, FeatureFlagEvaluation>
+  >,
+  Assert<Equal<EffectiveFeaturesResponse['features'], FeatureName[]>>,
+  Assert<Equal<Parameters<typeof featureContracts.evaluateFlag>[0], FeatureName>>,
+  Assert<Equal<ReturnType<typeof featureContracts.evaluateFeatures>, FeatureName[]>>,
 ]
 
 // A handler table keyed by the registered union now demands the unit's type too.

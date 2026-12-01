@@ -48,6 +48,14 @@ const ALLOWED: Record<string, { files?: string[]; typeOnly?: true }> = {
  */
 const COMPOSERS = ['ai/agents.ts', 'jobs.ts', 'permissions.ts', 'features.ts', 'realtime.ts']
 
+/**
+ * Files that only RE-EXPORT what a composer built: the package's two barrels, and
+ * `ai/agent-timeline.ts`, which publishes the `agentRunTimelineSchema` `ai/agents.ts` composes.
+ * Each is downstream of the unit lists exactly as a composer is, so the same two rules hold for
+ * them: no plugin imports one at runtime, and no generic file reaches one.
+ */
+const COMPOSED_REEXPORTS = ['index.ts', 'ai/index.ts', 'ai/agent-timeline.ts']
+
 function sharedSources(): string[] {
   // `--others --exclude-standard` too, so a file is scanned the moment it is written rather
   // than only once it is staged.
@@ -190,8 +198,15 @@ function relativeImports(file: string, text: string): RelativeImport[] {
 
 /** The composer a resolved relative import names, or null. `./x` and `./x.ts` are the same file. */
 function composerOf(target: string): string | null {
+  const bare = (c: string) => `src/${c.replace(/\.ts$/, '')}`
   return (
-    COMPOSERS.find(c => target === `src/${c}` || target === `src/${c.replace(/\.ts$/, '')}`) ?? null
+    [...COMPOSERS, ...COMPOSED_REEXPORTS].find(
+      c =>
+        target === `src/${c}` ||
+        target === bare(c) ||
+        // a barrel is imported by its directory: `../../ai` is `src/ai/index.ts`
+        (c.endsWith('index.ts') && target === bare(c).replace(/\/index$/, ''))
+    ) ?? null
   )
 }
 
@@ -215,6 +230,11 @@ describe('packages/shared/src/plugins never imports a composer at runtime', () =
     expect(composerOf('src/ai/agents.ts')).toBe('ai/agents.ts')
     expect(composerOf('src/ai/prompts')).toBeNull()
     expect(composerOf('src/plugins/types')).toBeNull()
+    // ...and the files that only re-export what one built, a barrel by its directory too.
+    expect(composerOf('src/ai/agent-timeline')).toBe('ai/agent-timeline.ts')
+    expect(composerOf('src/ai')).toBe('ai/index.ts')
+    expect(composerOf('src')).toBe('index.ts')
+    expect(composerOf('src/plugins')).toBeNull()
   })
 
   it('names five composers that all exist', () => {
@@ -306,7 +326,7 @@ function isAppOwned(file: string): boolean {
     )
   )
     return true
-  if (COMPOSERS.some(c => file === `src/${c}`)) return true
+  if ([...COMPOSERS, ...COMPOSED_REEXPORTS].some(c => file === `src/${c}`)) return true
   if (/^src\/plugins\/[^/]+\//.test(file)) return true
   const top = /^src\/([^/]+)\//.exec(file)?.[1]
   return top !== undefined && !KIT_DIRS.has(top)
@@ -561,6 +581,58 @@ describe('src/kit — the generic contracts never reach the app', () => {
         'with no app registered, so it may not import the unit lists, a unit, or a composer — even ' +
         'type-only and even through a sibling. Take what you need as an argument or a type parameter.'
     ).toEqual([])
+  })
+})
+
+/**
+ * The same rule over the whole package: every file that is not app-owned could move into
+ * `src/kit/` unchanged, because nothing it reaches — type-only edges included — reads a unit list.
+ * What stays app-side is the unit lists and units, the five composers, and the files that only
+ * re-export what a composer built; a contract that embeds a composed schema is a builder output
+ * (`buildAgentContracts`, `buildFeatureContracts`), never a module importing a composer.
+ */
+function appReachOffenders(sources: ReadonlyMap<string, string>): string[] {
+  return [...sources.keys()]
+    .filter(f => !isAppOwned(f))
+    .flatMap(root =>
+      [...closureOf(sources, [root])].filter(isAppOwned).map(f => `${root} reaches ${f}`)
+    )
+}
+
+describe('packages/shared — everything but the app side could move into src/kit', () => {
+  it('refuses a generic file that imports a composer', () => {
+    const sources = new Map([
+      ['src/ai/timeline.ts', "import { agentRunSchema } from './agents'"],
+      ['src/ai/agents.ts', "import { CONTRACT_UNITS } from '../units'"],
+      ['src/units.ts', ''],
+    ])
+    expect(appReachOffenders(sources)).toEqual([
+      'src/ai/timeline.ts reaches src/ai/agents.ts',
+      'src/ai/timeline.ts reaches src/units.ts',
+    ])
+  })
+
+  it('holds for every file that exists', () => {
+    expect(
+      appReachOffenders(realSources()),
+      'A shared file outside the app side reaches a unit list. If it embeds a composed schema ' +
+        '(`agentKeySchema`, `featureNameSchema`, a job envelope…), build it in the matching ' +
+        '`src/kit/` builder and have the composer export it; if it only carries a key, use the ' +
+        '`…BaseSchema`.'
+    ).toEqual([])
+  })
+
+  it('leaves exactly the unit lists, the composers and their re-exports app-side', () => {
+    const appSide = [...realSources().keys()].filter(isAppOwned).filter(f => !isUnitContract(f))
+    expect(appSide.sort()).toEqual(
+      [
+        'src/units.ts',
+        'src/app.ts',
+        'src/plugins/index.ts',
+        ...COMPOSERS.map(c => `src/${c}`),
+        ...COMPOSED_REEXPORTS.map(c => `src/${c}`),
+      ].sort()
+    )
   })
 })
 

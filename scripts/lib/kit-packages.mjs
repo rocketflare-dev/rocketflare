@@ -428,17 +428,19 @@ export const SPLIT = Object.freeze([
     reason: 'the schema becomes a builder in kit-core; the app’s `config.ts` calls it',
   },
   // ---- the contracts built from the app's unit list (plan §8.4)
-  // The builders are split out (`packages/shared/src/kit/`); each composer is left holding the
-  // app's builder call, which goes to the shell once consumers import the generic names from kit/.
+  // The builders are split out (`packages/shared/src/kit/`), the schemas embedding a composed one
+  // included; each composer is left holding the app's builder call and re-exports, which go to
+  // the shell once consumers import the generic names from kit/. The re-export files and the two
+  // barrels go with them.
   ...[
     ['jobs', 'only the builder call and re-exports remain; consumers re-point to kit/jobs'],
     ['realtime', 'only the builder call and re-exports remain; consumers re-point to kit/realtime'],
-    ['permissions', 'the builder call, plus `roleSchema` and the packed-rule schemas still here'],
-    [
-      'features',
-      'the builder call, plus the schemas embedding `featureNameSchema` and `evaluateFlag`',
-    ],
-    ['ai/agents', 'the builder call, plus the ~15 schemas embedding `agentKeySchema`'],
+    ['permissions', 'only `FEATURES`, the closed type aliases and re-exports remain'],
+    ['features', 'only the builder call and re-exports remain; consumers re-point to kit/features'],
+    ['ai/agents', 'the builder call, re-exports, and the example agents’ schemas via units.ts'],
+    ['ai/agent-timeline', 're-exports only: the composed timeline and kit/agent-timeline'],
+    ['index', 'the barrel: kit/ gets its own, the composers’ names stay in the app’s'],
+    ['ai/index', 'the barrel: kit/ gets its own, the composers’ names stay in the app’s'],
   ].map(([m, reason]) => ({
     file: `${SHARED}/${m}.ts`,
     into: ['kit-contracts', 'shell'],
