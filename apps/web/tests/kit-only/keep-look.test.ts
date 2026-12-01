@@ -179,7 +179,7 @@ describe('addMissingTokens', () => {
   it('moves a derived value until its pair passes: the flare on a bright rail', () => {
     const current = keeper(255, '#1d4ed8')
     current.themeCss = current.themeCss.replace(
-      /(\[data-theme="acme-light"\] \{)/,
+      /(\[data-theme="rocketflare-light"\] \{)/,
       `$1
   --rail-surface: #2563eb;
   --rail-border: #3b82f6;

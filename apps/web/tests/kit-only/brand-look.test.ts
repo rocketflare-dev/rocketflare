@@ -178,7 +178,7 @@ function oldCopy() {
     themeCss: t(k.themeCss)
       .replace(/ {2}--rail-[\w-]+: [^;]+;\n/g, '')
       .replace(/--surface-app: oklch\([^)]*\);/, '--surface-app: #f4f4f5;')
-      .replace(/(\[data-theme="acme-light"\] \{)/, '$1\n  --app-own: #123456;')
+      .replace(/(\[data-theme="rocketflare-light"\] \{)/, '$1\n  --app-own: #123456;')
       .concat('\n.app-own { color: var(--app-own); }\n'),
     indexHtml: t(k.indexHtml).replace(/content="#[0-9a-f]{6}"/, 'content="#2563eb"'),
   }
@@ -351,8 +351,8 @@ describe('pnpm design:docs --adopt-default-look', () => {
     expect(r.stdout).toMatch(/wrote apps\/web\/src\/shared\/theme-tokens\.css/)
     expect(r.stdout).toMatch(/kept theme\.css light --app-own/)
     const tokens = readFileSync(path.join(root, TOKENS), 'utf8')
-    expect(tokens).toContain('name: "acme-light";')
-    expect(tokens).not.toContain('rocketflare-light')
+    expect(tokens).toContain('name: "rocketflare-light";')
+    expect(tokens).not.toContain('acme-light')
     const k = kitTokens()
     expect(tokens).toContain(`--color-primary: ${atHue(k.light['--color-primary'], 145)};`)
     expect(readFileSync(path.join(root, THEME), 'utf8')).toContain(
@@ -378,7 +378,7 @@ describe('pnpm design:docs --adopt-default-look', () => {
     expect(r.status, r.stderr).toBe(0)
     expect(r.stdout).toContain(`from the kit at ${commit.slice(0, 12)}`)
     const tokens = readFileSync(path.join(root, TOKENS), 'utf8')
-    expect(tokens).toContain('name: "acme-light";')
+    expect(tokens).toContain('name: "rocketflare-light";')
     expect(tokens).toContain('--radius-pill: 999px;')
     expect(readFileSync(path.join(root, TOKENS), 'utf8')).toContain(
       `--color-primary: ${kitTokens().light['--color-primary']};`

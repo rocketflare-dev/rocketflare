@@ -1043,6 +1043,12 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `:where(:root)` block, so the app's `[data-theme]` blocks always win and a token a theme leaves
   out degrades instead of breaking. `tests/ui/kit-tokens.test.ts` holds the list, the block and
   `theme.css` in step, and holds the fallbacks alone to the contrast floors.
+  **The theme names are fixed**: `rocketflare-light` and `rocketflare-dark` in every app, like a
+  role name. `THEMES` (`ui/components/ThemeToggle.tsx`) is the list; the rename, `--colour` and
+  `design:docs --adopt-default-look` keep the names; `tests/config/theme-names.test.ts` holds the
+  other four files that name them (`index.html`, `public/assets/theme-init.js`, `theme.css`,
+  `theme-tokens.css`) to it and fails on a sixth. A saved `localStorage['theme']` naming any
+  other theme falls back to the OS preference, and the toggle then saves a fixed name.
   The default look is ember: a warm rust hue (35) with quiet neutrals, IBM Plex Sans, and the
   logo's gold as the flare. It is a tinted shell on ONE hue at low chroma, a default any brand
   recolours from that one hue: every hued colour is a literal `oklch(L C 35)` — the tinted canvas

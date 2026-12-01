@@ -1072,6 +1072,19 @@ There is no in-place upgrader for the hop to 1.0.
      `tests/kit-only/replant-entity-types.test.ts` runs it on real rows
      (`hybrid-kit-1-0-step-6.md` §3). Saved entity links and the entity cards in old transcripts
      keep the bare name and open on a 400.
+   - The theme names go back to the fixed `rocketflare-light` / `rocketflare-dark` (step 7 U6;
+     the rename wrote `<slug>-light` / `<slug>-dark` before). Mechanical, in the copy's own
+     files: the two `name:` lines of `apps/web/src/shared/theme-tokens.css`, the two
+     `[data-theme]` selectors of `apps/web/src/ui/theme.css` (of `ui/index.css` in a copy older
+     than the CSS split), `data-theme` on `<html>` in `apps/web/src/ui/index.html`, and the
+     names in `apps/web/tests/ui/theme-toggle.test.tsx`; `ThemeToggle.tsx` and
+     `public/assets/theme-init.js` come from kit-ui and the new shell. **Installed plugins too:**
+     `pnpm plugin add` translated a plugin's text into the copy's names, so the analytics plugin
+     carries `<slug>-light` / `<slug>-dark` in `ui/drizzle-cube-theme.css`,
+     `ui/components/CubeClientProvider.tsx` and a ui test; rename those or reinstall the plugin
+     with the 1.0 tooling. `grep -rn "<slug>-light\|<slug>-dark"` over `apps/web` finds every
+     one; `tests/config/theme-names.test.ts` then holds them. `docs/design/brand.css` matches by
+     suffix and needs nothing. People's saved theme falls back to their OS preference once.
 5. Acceptance is the app's own tests and a deployed staging check, before the branch replaces main.
 6. The lightest copy goes first; the most-edited goes last.
 
@@ -1310,7 +1323,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 7 U6: fixed theme names (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u6-theme-names` |
+| Step 7 U6: fixed theme names (`hybrid-kit-1-0-step-7.md` §4); built and gated, awaiting merge (as built: §11) | `kit/s7-u6-theme-names` |
 | Step 7 U1: the UI assembly, without query keys, brand or contracts (`hybrid-kit-1-0-step-7.md` §1) | `kit/s7-u1-assembly` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
@@ -1338,6 +1351,17 @@ screenshot pairs differ by 0 pixels. Not verified: `kit:upgrade` end to end on a
 (the move of a copy's theme blocks to `theme.css` is proven by unit tests only); pixels with
 plugins installed; a browser without `color-mix`. For U3: `ui/brand/` must join the
 `ui-sources` exclusions, and the `.login-art` rules are still in `kit.css`.
+
+Step 7 U6 (fixed theme names) is built on `kit/s7-u6-theme-names` (as built: step 7 §11).
+`KIT.fixed` in `rename-lib.mjs` keeps `rocketflare-light` / `rocketflare-dark` through every
+translation (rename, `kit:upgrade`, `plugin add`, adopt-look); `theme-names.test.ts` holds the
+five files to `THEMES`. A renamed copy now emits the kit's stylesheet byte for byte. Corrected:
+a renamed copy did not break the analytics plugin's theme selectors, because `plugin add`
+translated them too; so the replant renames installed plugins' files with the copy's own (§18
+"Replant"). For U3: its `rename-lib.mjs` edit merges over `KIT.fixed` and the preserve loop.
+For S8: the runtime-names allowlist takes `KIT.fixed`. Not verified: `kit:upgrade` end to end on
+a copy renamed before the change (the porting note says to rename first); a browser on a deployed
+Worker (the browser check used `vite preview` with no API).
 
 Step 6 S4 is merged (as built: `hybrid-kit-1-0-step-6.md` §11): the CLI's command
 context carries the app's contracts, handed in by `cli.ts`; no kit-cli file imports a composer,

@@ -848,3 +848,68 @@ Built as §3 says, with these differences:
 - Contrast: a light `--text-muted` moved to `oklch(0.8 …)` fails 7 of 140 contrast tests. The
   token test fails on a fallback line removed from `kit.css`, a new `var(--x)` in `kit.css`, a
   token removed from a theme block, a literal fallback, and a fallback under the floors.
+
+### U6. Fixed theme names (`kit/s7-u6-theme-names`)
+
+Built as §4 says, with these differences:
+
+- **The five files held.** Under `src/` (installed plugins excepted) exactly five files name a
+  theme: `ui/components/ThemeToggle.tsx`, `ui/public/assets/theme-init.js`, `ui/index.html`,
+  `ui/theme.css`, `shared/theme-tokens.css`. No plugin-facing constant names one, and the kit has
+  no separate bundle. Tests that name them: `tests/ui/theme-toggle.test.tsx`, and the two new
+  ones. `contrast.test.ts` and the look tooling match by the `-light`/`-dark` suffix and name none.
+- **`tests/config/theme-names.test.ts`** checks more than agreement: `THEMES` is a light then a
+  dark of one prefix; `theme-tokens.css` defines exactly those, light `default`, dark
+  `prefersdark`; `theme.css` has exactly the two selectors; `index.html` starts on light;
+  `theme-init.js` accepts exactly the two; the set of files naming one is exactly the five; and no
+  file selects or defines a theme `THEMES` lacks. Mutations: a renamed `theme.css` selector fails
+  two cases, a sixth file naming a theme fails one.
+- **`ThemeToggle.tsx` reads `THEMES`** (`const [LIGHT, DARK] = THEMES`, an `isTheme` guard)
+  instead of repeating the literals, so the list is the one list in TypeScript too. The JS
+  chunks' hashes move with it; the stylesheet does not.
+- **The rename change is `KIT.fixed`** in `rename-lib.mjs`, protected like `KIT.preserved` but
+  only as a whole name (`(?![\w-])`: `rocketflare-lightbox` still moves). Because
+  `applyReplacements` is the one translator, the rename, `kit:upgrade`, `plugin add|upgrade` and
+  `design:docs --adopt-default-look` all keep the names with no edit of their own; `brand.mjs`
+  needed comments only (its blocks match by suffix). The rename's summary prints the fixed names.
+  The edit in `rename-lib.mjs` is the constant, the loop and three comment lines, for U3 to merge
+  over.
+- **The fallback writes the fixed name when the toggle mounts**, not on the next toggle:
+  `ThemeToggle`'s effect saves the state it starts from, and both shells mount one (`Layout`,
+  `AuthCard`). A person who had picked the theme opposite to their OS gets the OS one once and
+  picks again. `tests/ui/theme-fallback.test.tsx` runs `theme-init.js` itself in jsdom, then
+  mounts the toggle under a `MutationObserver` (every old value of `data-theme` across the mount
+  is the OS theme: no repaint), then toggles. Mutation: `theme-init.js` accepting any saved
+  value fails four of five cases.
+- **In a browser** (headless Chrome over CDP, the branch's built bundle served by `vite
+  preview`, a log of every `data-theme` value installed before any page script):
+  `localStorage.theme` = `my-app-light` or `my-app-dark`, reload, under
+  `prefers-color-scheme: light` → `rocketflare-light`, under `dark` → `rocketflare-dark`, in all
+  four cases; the attribute only ever held the OS theme after `theme-init.js` ran (the log is the
+  script's value, then React's same value); `localStorage` held the fixed name after that first
+  load; the next load kept it; a click saved the other fixed name.
+- **Emitted CSS is byte-identical**: the branch's `index-*.css` is the same file, same hash, as
+  the base's. A copy renamed with this branch's rename (`my-app`, as `kit.yml` does) now emits
+  the KIT's stylesheet byte for byte, where before it differed in the theme names; its `ui`
+  (84 files, 763 tests) and `config` (113 files, 1,680 tests) suites, typecheck and `build:ui`
+  pass, and `grep` finds no `my-app-light`/`-dark` anywhere in it.
+- **What published plugins select on**: across every plugin in the published repository, only
+  analytics names a theme: `ui/drizzle-cube-theme.css` selects
+  `:root[data-theme="rocketflare-light"], :root[data-theme="rocketflare-dark"]`, and
+  `CubeClientProvider.tsx` compares `data-theme` to `rocketflare-dark` to mirror a `dark` class
+  for drizzle-cube (plus its ui test). The commercial sites plugin selects on its own site theme
+  keys, not the kit's names. **The design's guess that a renamed copy broke these is wrong**:
+  `pnpm plugin add` translates a plugin's text with the copy's names, so a renamed copy got
+  `acme-dark` in the plugin as well, consistently. The real argument is the next step: kit-ui
+  arriving as a package is never translated, so the names inside it must be the app's names.
+  The consequence for the replant: an installed plugin's files carry the copy's old names too and
+  must be renamed with the copy's own (§18 "Replant" of the plan, and the porting note).
+- **A copy renamed before this release that takes kit or plugin files through the new tooling**
+  gets the fixed names in them while its own files still say `<slug>-`: the porting note
+  (`fixed-theme-names`, `breaking`, `manual`) says to rename the copy's names first.
+- **Plugins, unmodified**, installed from their tags into a scratch clone of the branch, and of
+  the base for comparison, as `kit.yml` does: `analytics@3.17.0`, `guide@3.16.0` and the
+  commercial `sites@0.13.1` from its local checkout. `plugin check` passes (4 plugins), typecheck,
+  `ui` (110 files, 1,095 tests) and `config` (142 files, 2,218 passed, 11 skipped) pass,
+  `build:ui` gives 219 chunks, and all six stylesheets the build emits (the main one, four lazy
+  chunks' and the sites plugin's public `site.css`) are byte-identical to the base host's.

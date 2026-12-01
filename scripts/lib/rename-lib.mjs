@@ -14,12 +14,13 @@
  *   dbuser   `postgresql://rocketflare:` → `<snake>`         the Postgres OWNER must stay a plain
  *            `POSTGRES_USER: rocketflare`, `-U rocketflare`  identifier (db-roles.ts refuses `my-app`)
  *   snake    `rocketflare_`              → `<snake>_`        db names, RLS role, password, key prefix
- *   kebab    `rocketflare-`              → `<slug>-`         worker, queue, workflow, bucket, themes
+ *   kebab    `rocketflare-`              → `<slug>-`         worker, queue, workflow, bucket
  *   display  `Rocketflare`               → display name      APP_NAME, titles, prose
  *   bare     `rocketflare` (word)        → `<slug>`          bin, `cfld.name`, root package, containers
  *
  * `domain` runs before `cfgdir` because `app.rocketflare.dev` contains `.rocketflare`; `dbuser`
- * runs before `bare` for the identifier reason above. Case-sensitive throughout.
+ * runs before `bare` for the identifier reason above. Case-sensitive throughout. The theme names
+ * (`rocketflare-light`, `rocketflare-dark`) are fixed: `KIT.fixed` keeps them out of `kebab`.
  */
 import { applyHue, hueOf } from './brand.mjs'
 
@@ -67,6 +68,12 @@ export const KIT = Object.freeze({
     'rocketflare-plugin.json',
     '.rocketflare.json',
   ],
+  /**
+   * Names that are the kit's in every app, kept verbatim like `preserved`: the two theme names
+   * (`THEMES` in `ThemeToggle.tsx`). The kit's own UI and plugins' stylesheets name them, and
+   * kit code that arrives as a package is never translated into an app's names.
+   */
+  fixed: ['rocketflare-light', 'rocketflare-dark'],
 })
 
 export const SLUG_RE = /^[a-z][a-z0-9-]*$/
@@ -200,8 +207,11 @@ export function applyReplacements(text, names) {
       return UPSTREAM_MARK(upstream.length - 1)
     })
   }
-  KIT.preserved.forEach((literal, i) => {
-    const parts = out.split(literal)
+  // A fixed name is kept only as a whole name (`rocketflare-light`, never `rocketflare-lightbox`).
+  const fixed = KIT.fixed.map(name => new RegExp(`${escapeRegExp(name)}(?![\\w-])`))
+  const kept = [...KIT.preserved, ...KIT.fixed]
+  kept.forEach((literal, i) => {
+    const parts = out.split(i < KIT.preserved.length ? literal : fixed[i - KIT.preserved.length])
     preservedHits += parts.length - 1
     out = parts.join(PRESERVE_MARK(i))
   })
@@ -212,7 +222,7 @@ export function applyReplacements(text, names) {
       return cls.replacement.includes('$1') ? cls.replacement.replace('$1', m[1]) : cls.replacement
     })
   }
-  KIT.preserved.forEach((literal, i) => {
+  kept.forEach((literal, i) => {
     out = out.split(PRESERVE_MARK(i)).join(literal)
   })
   upstream.forEach((ref, i) => {
@@ -465,7 +475,7 @@ export function restartAppVersion(packageJson, kitVersion) {
 export const USAGE = `usage: node scripts/rename.mjs [--dry-run] [--force] [--skip-install]
                               [--domain <apex>] [--colour <#hex|hue>] <slug> ["Display Name"]
 
-  <slug>            lowercase, digits, hyphens (my-app); becomes @<slug>/*, the worker, bin, themes
+  <slug>            lowercase, digits, hyphens (my-app); becomes @<slug>/*, the worker, bin
   "Display Name"    what people see (APP_NAME, titles); default: Title Case of the slug
   --domain <apex>   replaces rocketflare.dev / rocketflare.local; default <slug>.example.com
   --colour <#hex|hue>  the brand hue (a colour's hue, or degrees); then run: pnpm web test:ui

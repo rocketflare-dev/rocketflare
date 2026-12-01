@@ -54,8 +54,9 @@
         in `../shared/theme-tokens.css`: rounding, a ring, a per-theme filter); the login art
         (components/LoginArt.tsx, which takes its colours from the rail and flare tokens) or
         `LOGIN_PANEL_ART` in [vars]: `"type"` for the name set large, `"none"` for no panel.
-   Theme NAMES (`rocketflare-light` / `rocketflare-dark`) appear in index.html, ThemeToggle.tsx and tests — a
-   single find/replace if you rename them.
+   Theme NAMES (`rocketflare-light` / `rocketflare-dark`) are fixed, the same in every app (the
+   rename keeps them): keep both selectors below as they are. `THEMES` in ThemeToggle.tsx is the
+   list, and tests/config/theme-names.test.ts holds this file to it.
 
    Contrast floors (WCAG AA): text ≥ 4.5:1 on its surface, `--border-control` ≥ 3:1 on the
    panel, `--focus-ring` ≥ 3:1, rail text ≥ 4.5:1 on the rail and on its hover and active
