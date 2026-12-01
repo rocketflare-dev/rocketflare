@@ -82,8 +82,19 @@ describe('CliConfirm', () => {
     expect(hardNavigate).not.toHaveBeenCalled()
   })
 
-  it('a non-loopback target is not offered', () => {
-    renderPage('redirect_uri=https%3A%2F%2Fother.example%2Fcallback')
+  it.each([
+    'https://other.example/callback',
+    'http://other.example/callback',
+    'https://127.0.0.1:8765/callback',
+    'not a url',
+  ])('a non-loopback target is not offered: %s', target => {
+    renderPage(`redirect_uri=${encodeURIComponent(target)}`)
+    expect(screen.getByText('This link is not valid')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+  })
+
+  it('localhost is a loopback target too', () => {
+    renderPage(`redirect_uri=${encodeURIComponent('http://localhost:9000/callback')}`)
+    expect(screen.getByText(/9000/)).toBeInTheDocument()
   })
 })
