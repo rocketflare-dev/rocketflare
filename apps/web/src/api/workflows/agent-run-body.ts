@@ -36,6 +36,7 @@
  */
 
 import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { AppConfig } from '../../config'
 import type { Database, DatabaseHandle } from '../../db/client'
 import type { Duration, Step } from '../../platform/types'
@@ -53,7 +54,6 @@ import {
   type RunPlatform,
 } from '../services/agents/runtime'
 import { announceRunSettled } from '../services/agents/settled'
-import type { AppBindings } from '../types'
 import type { CoreUnit } from '../units'
 import { loggerFor } from '../utils/core/logger'
 
@@ -75,7 +75,7 @@ export interface AgentRunDeps {
    * The invocation's bindings: what the agent is handed as `ctx.env`. Never read for a capability
    * — those come from `platform`.
    */
-  env: AppBindings
+  env: RegisteredBindings
   /**
    * Opens one database handle (the app's `kit.database` over this invocation's bindings and
    * config); each step opens its own and closes it (`withStepDatabase`).

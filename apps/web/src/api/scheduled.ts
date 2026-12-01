@@ -12,6 +12,7 @@
  * The kit-core tasks live here; the agents' and the MCP server's live in their own packages'
  * units (`services/agents/kit-unit.ts`, `services/mcp/kit-unit.ts`).
  */
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { lt, sql } from 'drizzle-orm'
 import type { AppConfig } from '../config'
 import { affected, type Database } from '../db/client'
@@ -24,13 +25,12 @@ import { pruneMagicLinkTokens } from './auth/magic-link'
 import { tenantsWithUnitOff } from './services/domain-switch'
 import { pruneInvitationSendCounters, pruneInvitations } from './services/invitations'
 import { prunePendingUploads } from './services/uploads/service'
-import type { AppBindings } from './types'
 import { type CoreUnit, ownerUnitId } from './units'
 import { type Logger, loggerFor } from './utils/core/logger'
 import { pruneTenantCreationCounters } from './utils/db/tenant-helpers'
 
 export interface TaskContext {
-  env: AppBindings
+  env: RegisteredBindings
   config: AppConfig
   db: Database
   logger: Logger

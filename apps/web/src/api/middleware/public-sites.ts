@@ -22,7 +22,7 @@
  * generation for a few seconds (`generationMaxAgeSeconds`), which takes the counter's read off
  * the hot path.
  */
-import type { ExecutionContext as RequestExecution, Hono, MiddlewareHandler } from 'hono'
+import type { Hono, MiddlewareHandler, ExecutionContext as RequestExecution } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppConfig } from '../../config'
 import { readPublicSiteSwitch } from '../services/public-site-switch'

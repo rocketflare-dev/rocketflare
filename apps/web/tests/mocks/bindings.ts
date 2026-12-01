@@ -9,8 +9,8 @@
  * Also `createExecutionContext()` — `waitUntil` collects promises so `waitOnExecutionContext`
  * can drain them; this is how the per-request DB close (middleware/database.ts) is awaited.
  */
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { deterministicEmbedding } from '@/api/services/ai/deterministic-embedding'
-import type { AppBindings } from '@/api/types'
 import { loadConfig } from '@/config'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
@@ -404,7 +404,7 @@ export {
  * `scheduled()`. The bindings are in-memory stubs cast to the platform types; reach the stubs'
  * inspection surface (recorded messages, stored objects, KV store) through `stubs(env)`.
  */
-export type TestEnv = AppBindings & {
+export type TestEnv = RegisteredBindings & {
   DATABASE_URL: string
   [secret: string]: unknown
 }

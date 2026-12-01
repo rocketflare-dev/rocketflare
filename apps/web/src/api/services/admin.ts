@@ -4,6 +4,7 @@
  * enter/leave (a REAL `support` membership row, not a hidden bypass), users, global-admin flag
  * (the last one cannot be demoted), block (which deletes every session).
  */
+
 import type {
   AccessRequest,
   AccessRequestListQuery,
@@ -18,6 +19,7 @@ import type {
   AdminUserListQuery,
 } from '@rocketflare/shared/admin'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { NON_MEMBER_ROLES } from '@rocketflare/shared/tenants'
 import { and, asc, desc, eq, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import { type AppConfig, isIdpManaged } from '../../config'
@@ -33,7 +35,6 @@ import {
 } from '../../db/schema/pkg/core'
 import type { Platform } from '../../platform/types'
 import { deleteUserSessions, updateSelectedTenant, userTenantIds } from '../auth/sessions'
-import type { AppBindings } from '../types'
 import type { CoreUnit } from '../units'
 import { ConflictError, isUniqueViolation, NotFoundError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
@@ -367,7 +368,7 @@ export interface SetTenantSuspendedInput {
   tenantId: string
   suspended: boolean
   admin: User
-  env: AppBindings
+  env: RegisteredBindings
   /** The request's platform, handed to each unit's `onTenantSuspended`. */
   platform: Platform
   /** Every unit (`kit.units`), whose suspension and status hooks run, in list order. */

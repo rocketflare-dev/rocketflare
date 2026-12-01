@@ -15,12 +15,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { EmailContext } from '@/api/email'
 import type { JobContext } from '@/api/queues/jobs'
 import type { TaskContext } from '@/api/scheduled'
-import type {
-  AppContext,
-  AppEnv,
-  AppVariables,
-  AppBindings as DeprecatedAppBindings,
-} from '@/api/types'
+import type { AppContext, AppEnv, AppVariables } from '@/api/types'
 import type { AppBindings } from '@/env'
 import type {
   AgentCtx,
@@ -60,7 +55,6 @@ describe('the registered bindings', () => {
   })
 
   it('leave every carrier that hands `env` on the type it was', () => {
-    expectTypeOf<DeprecatedAppBindings>().toEqualTypeOf<Before>()
     expectTypeOf<PluginBindings>().toEqualTypeOf<Before>()
     expectTypeOf<DurableObjectBindings>().toEqualTypeOf<Before>()
     expectTypeOf<AppEnv>().toEqualTypeOf<{ Bindings: Before; Variables: AppVariables }>()

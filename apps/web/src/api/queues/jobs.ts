@@ -14,6 +14,7 @@
  * handlers live with their packages (`api/kit-unit.ts`, `services/ai/kit-unit.ts`) — and nothing
  * here reads a unit list at import.
  */
+
 import { type JobEnvelope, type JobType, jobEnvelopeSchema } from '@rocketflare/shared/jobs'
 import type {
   JobEnvelopeSchema,
@@ -21,6 +22,7 @@ import type {
   JobEnvelope as RegisteredJobEnvelope,
   JobType as RegisteredJobType,
 } from '@rocketflare/shared/kit/jobs'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { eq } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
 import type { DatabaseHandle } from '../../db/client'
@@ -30,13 +32,12 @@ import { databaseSpanStore } from '../observability/span-store'
 import type { Tracer } from '../observability/tracer'
 import { tracerFor } from '../observability/tracing'
 import { isUnitOff } from '../services/domain-switch'
-import type { AppBindings } from '../types'
 import { type CoreUnit, ownerUnitId, type UnitJobHandler } from '../units'
 import type { Logger } from '../utils/core/logger'
 
 /** What every handler receives: the bindings, validated config, a job-scoped logger and a DB. */
 export interface JobContext {
-  env: AppBindings
+  env: RegisteredBindings
   config: AppConfig
   logger: Logger
   db: DatabaseHandle['db']
@@ -67,7 +68,7 @@ export type JobHandler<T extends JobType> = (
 ) => Promise<void>
 
 export interface JobsConsumerDeps {
-  env: AppBindings
+  env: RegisteredBindings
   config: AppConfig
   logger: Logger
   /** The batch's platform, shared by every job of the batch. */

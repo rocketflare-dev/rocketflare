@@ -22,9 +22,10 @@ import type {
   DomainSettings,
   UpdateDomainSettingsRequest,
 } from '@rocketflare/shared/domain-grants'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { Database } from '../../db/client'
 import type { Platform } from '../../platform/types'
-import type { AppBindings, AuthContext } from '../types'
+import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import { assertCan } from '../utils/core/ability'
 import type { Logger } from '../utils/core/logger'
@@ -86,7 +87,7 @@ export interface DomainGrantWriteDeps extends DomainGrantAdminScope {
 export interface DomainSettingsWriteDeps extends DomainGrantWriteDeps {
   /** Where a public-site unit's kill switch is written when the unit is switched. */
   platform: Pick<Platform, 'publicSiteSwitches'>
-  env: AppBindings
+  env: RegisteredBindings
   logger?: Pick<Logger, 'warn'>
 }
 

@@ -16,12 +16,14 @@
  * app's `kit.units` — and only the governed ones (`isGovernedUnit`) are listed, opened, switched
  * or defaulted here: the kit's own units are nobody's to restrict or turn off.
  */
+
 import type {
   DomainSettings,
   RowVisibility,
   UpdateDomainSettingsRequest,
 } from '@rocketflare/shared/domain-grants'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
@@ -35,7 +37,6 @@ import {
   type UnitAccessDefault,
 } from '../../permissions/domains'
 import type { Platform } from '../../platform/types'
-import type { AppBindings } from '../types'
 import { type CoreUnit, isGovernedUnit } from '../units'
 import type { Logger } from '../utils/core/logger'
 import { bumpPublicSiteSwitch } from './public-site-switch'
@@ -162,7 +163,7 @@ export async function runUnitToggledHooks(
   input: { tenantId: string; unitId: string; enabled: boolean },
   units: readonly ToggledUnit[],
   platform: Pick<Platform, 'publicSiteSwitches'>,
-  env: AppBindings,
+  env: RegisteredBindings,
   logger?: Pick<Logger, 'warn'>
 ): Promise<void> {
   const unit = units.find(u => isGovernedUnit(u) && u.id === input.unitId)
