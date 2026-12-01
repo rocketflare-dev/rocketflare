@@ -13,6 +13,7 @@ import path from 'node:path'
 import TOML from '@iarna/toml'
 import { describe, expect, it } from 'vitest'
 import {
+  aiBindingWarnings,
   aiBlockState,
   BOOTSTRAP_SKIPPABLE_STEPS,
   BootstrapUsageError,
@@ -192,6 +193,17 @@ describe('toggleAiBlock / aiBlockState', () => {
     expect(aiBlockState(off)).toBe('off')
     expect(off).toContain('\n[[workflows]]\nname = "rocketflare-agent-run"\n')
     expect(off).toContain('\n# Workers AI (D17): zero-key embeddings.\n')
+  })
+
+  it('aiBindingWarnings names each deploy toml without a live [ai] and what to restore', () => {
+    const off = toggleAiBlock(SAMPLE, 'off')
+    expect(aiBindingWarnings({ 'a.toml': SAMPLE })).toEqual([])
+    const [commented] = aiBindingWarnings({ 'a.toml': SAMPLE, 'b.toml': off })
+    expect(commented).toMatch(/^b\.toml: the \[ai\] block is commented out/)
+    expect(commented).toContain('pnpm bootstrap --online')
+    const [missing] = aiBindingWarnings({ 'c.toml': '[vars]\nAPP_ENV = "x"\n' })
+    expect(missing).toMatch(/^c\.toml: no \[ai\] binding/)
+    expect(missing).toContain('binding = "AI"')
   })
 
   it('off → on is byte-identical; both directions are idempotent; absent is untouched', () => {
