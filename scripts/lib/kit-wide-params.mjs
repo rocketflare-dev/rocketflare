@@ -45,13 +45,11 @@ export const WIDE_TYPES = Object.freeze(['Database', 'AppConfig'])
  */
 export const CEILINGS = Object.freeze({
   Database: Object.freeze({
-    'kit-mcp': 36,
     'kit-tools': 10,
     'kit-testkit': 22,
     'kit-evals': 4,
   }),
   AppConfig: Object.freeze({
-    'kit-mcp': 25,
     'kit-platform-cloudflare': 6,
     'kit-tools': 1,
     'kit-testkit': 1,

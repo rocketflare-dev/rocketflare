@@ -31,9 +31,10 @@ import type {
 import type { McpConnection } from '@rocketflare/shared/oauth'
 import { and, desc, eq } from 'drizzle-orm'
 import type { z } from 'zod'
-import type { Database } from '../../../db/client'
+import { asAppDatabase } from '../../../db/client'
 import { mcpToolCalls } from '../../../db/schema/pkg/mcp'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
+import { asAppConfig } from '../../../kit-config/registry'
 import { deploymentFeatures, hasFeature } from '../../../permissions/features'
 import type { Platform } from '../../../platform/types'
 import { assertAccountSession } from '../../auth/api-key-session'
@@ -46,6 +47,7 @@ import { accessScopeOf } from '../access'
 import { recordActivity } from '../activity'
 import type { ToolSourceUnit } from '../ai/tools'
 import { assertGroupsInTenant } from '../groups'
+import type { McpConfig } from './config'
 import {
   type ConnectionStatusFilter,
   listMcpConnections,
@@ -64,15 +66,15 @@ type McpToolCallListQuery = z.output<typeof mcpToolCallListQuerySchema>
 
 /** An organisation's MCP administration. `tenantId` is the auth context's, never the request's. */
 export interface McpAdminScope {
-  db: Database
+  db: McpDatabase
   tenantId: string
   auth: AuthContext
 }
 
 /** A person acting on their own connections, in whichever organisation each was made. */
 export interface McpOwnScope {
-  db: Database
-  cfg: AppConfig
+  db: McpDatabase
+  cfg: McpConfig
   /** The installed units: what they add to `FEATURES_ENABLED` decides whether MCP ships at all. */
   units: readonly CoreUnit[]
   auth: Pick<AuthContext, 'session' | 'user'>
@@ -98,7 +100,7 @@ function admitOwn(deps: McpOwnScope): void {
 
 /** `GET /api/mcp/settings`: the settings and the URLs to paste into a client. */
 export async function getMcpSettingsAs(
-  deps: McpAdminScope & { cfg: AppConfig }
+  deps: McpAdminScope & { cfg: McpConfig }
 ): Promise<McpSettingsResponse> {
   const { db, tenantId, auth, cfg } = deps
   admitAdmin(auth)
@@ -180,7 +182,7 @@ export async function updateMcpSettingsAs(
 /** `GET /api/mcp/tools`: every tool, whether it can reach a client and whether it is exposed. */
 export async function listMcpToolsAs(
   deps: McpAdminScope & {
-    cfg: AppConfig
+    cfg: McpConfig
     env: object
     platform: Pick<Platform, 'ai' | 'storage'>
     /** The app's units (`unitsOf(c)`): whose tools are listed. */
@@ -195,8 +197,8 @@ export async function listMcpToolsAs(
   const tools = await listMcpTools(
     db,
     {
-      db,
-      cfg,
+      db: asAppDatabase(db),
+      cfg: asAppConfig(cfg),
       env,
       platform,
       units,
@@ -249,7 +251,7 @@ export async function listMcpToolCallsAs(
 
 /** `GET /api/mcp/connections`: every connection in this organisation. */
 export async function listTenantMcpConnectionsAs(
-  deps: McpAdminScope & { cfg: AppConfig },
+  deps: McpAdminScope & { cfg: McpConfig },
   status: ConnectionStatusFilter
 ): Promise<McpConnection[]> {
   admitAdmin(deps.auth)

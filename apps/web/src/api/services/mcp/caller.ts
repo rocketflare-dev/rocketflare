@@ -22,10 +22,9 @@ import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { McpScope, McpSettings } from '@rocketflare/shared/mcp'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { tenants, tenantUsers, users } from '../../../db/schema/pkg/core'
 import type { McpGrantRow } from '../../../db/schema/pkg/mcp'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
 import { tenantAuthContext } from '../../middleware/auth'
 import type { AuthContext } from '../../types'
 import type { CoreUnit } from '../../units'
@@ -34,6 +33,7 @@ import { listUserDomainGrants } from '../domain-grants'
 import { listDomainSettings } from '../domain-settings'
 import { listFeatureFlagRows } from '../features'
 import { listUserGroups } from '../groups'
+import type { McpConfig } from './config'
 import { getMcpSettings, mayConnect } from './settings'
 import { findMcpAccessToken, mcpResourceMetadataUrl } from './tokens'
 
@@ -64,8 +64,8 @@ function bearerOf(header: string | undefined): string | undefined {
 }
 
 export interface ResolveMcpCallerInput {
-  db: Database
-  cfg: AppConfig
+  db: McpDatabase
+  cfg: McpConfig
   authorization: string | undefined
   /** The URL this request arrived on — `/mcp` or `/mcp/t/<slug>`; the grant must be for it. */
   resource: string
@@ -117,8 +117,8 @@ export interface McpMember {
  * organisations it offers, and again when it approves). `null` only when the user row is gone.
  */
 export async function resolveMcpMember(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   input: {
     units: readonly CoreUnit[]
     contracts: KitContracts

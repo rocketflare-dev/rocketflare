@@ -13,8 +13,8 @@ import type {
 } from '@rocketflare/shared/mcp'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { type McpSettingsRow, mcpSettings } from '../../../db/schema/pkg/mcp'
+import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
 import type { Tool } from '../ai/agent-loop'
 import { mcpToolProfile, mcpUnavailableReason } from '../ai/tools/surfaces'
 
@@ -41,14 +41,14 @@ export function toMcpSettings(row: McpSettingsRow | undefined): McpSettings {
   }
 }
 
-export async function getMcpSettings(db: Database, tenantId: string): Promise<McpSettings> {
+export async function getMcpSettings(db: McpDatabase, tenantId: string): Promise<McpSettings> {
   const [row] = await db.select().from(mcpSettings).where(eq(mcpSettings.tenantId, tenantId))
   return toMcpSettings(row)
 }
 
 /** Upsert the fields given; returns the settings before and after (for the activity rows). */
 export async function updateMcpSettings(
-  db: Database,
+  db: McpDatabase,
   tenantId: string,
   userId: string,
   patch: UpdateMcpSettingsRequest

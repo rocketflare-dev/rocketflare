@@ -19,8 +19,8 @@
  */
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
-import type { Database } from '../../../db/client'
 import { type OAuthClientRow, oauthClients } from '../../../db/schema/pkg/mcp'
+import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
 
 export const CIMD_MAX_BYTES = 5 * 1024
 export const CIMD_TIMEOUT_MS = 10_000
@@ -237,7 +237,7 @@ export async function fetchClientDocument(
  * refused BEFORE it is cached, so a request that cannot go on leaves no row behind.
  */
 export async function resolveOAuthClient(
-  db: Database,
+  db: McpDatabase,
   clientId: string | undefined,
   options: { now?: Date; fetcher?: Fetcher; forRedirect?: { uri: string | undefined } } = {}
 ): Promise<OAuthClientRow> {
