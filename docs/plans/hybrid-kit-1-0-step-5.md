@@ -554,7 +554,7 @@ shape changes) were taken as slices S1 and S2 were built. The user then chose: H
 member with the adapters staying in kit-ai; H4 the foreign key restored by a kit-agents SQL
 supplement; H6 one `host.units` list with `kind: 'kit'`; H7 tools, the tool loop and the budget
 engine in kit-ai; H8 the test kit's integration entry may depend on the Cloudflare package for
-1.0. **H5 is still open.**
+1.0; H5 `@/plugins/api/index.ts` and `peers.ts` become shell files over the sealed SDK.
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
