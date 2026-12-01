@@ -101,7 +101,12 @@ export interface CreateDatabaseOptions {
 export interface DatabaseEnv {
   /** `neon | postgres`; missing or empty means `postgres`, so a copy that never set it is unchanged. */
   DATABASE_DRIVER?: string
-  HYPERDRIVE?: { connectionString: string }
+  /**
+   * The runtime's connection pooler in front of Postgres, when it has one: on Cloudflare,
+   * Hyperdrive's connection string (`platform/cloudflare/database.ts` fills it from the binding).
+   * Lower case on purpose: it is never an environment variable a script's `process.env` carries.
+   */
+  poolerUrl?: string
   PREVIEW_DATABASE_URL?: string
   DATABASE_URL?: string
   /** Local only: the Neon proxy in front of the compose Postgres (`http://localhost:4444`). */
@@ -119,17 +124,17 @@ export function databaseDriver(env: Pick<DatabaseEnv, 'DATABASE_DRIVER'>): Datab
 /**
  * The connection string for the selected driver:
  *
- * - `postgres`: `PREVIEW_DATABASE_URL ?? HYPERDRIVE.connectionString ?? DATABASE_URL`. Preview
- *   deployments (a per-PR Neon branch) bypass the shared Hyperdrive binding; `wrangler dev`
- *   supplies Hyperdrive's `localConnectionString` when the toml has the block.
- * - `neon`: `PREVIEW_DATABASE_URL ?? DATABASE_URL` (the pooled Neon URI). `HYPERDRIVE` is ignored.
+ * - `postgres`: `PREVIEW_DATABASE_URL ?? poolerUrl ?? DATABASE_URL`. Preview deployments (a per-PR
+ *   Neon branch) bypass the shared pooler; on Cloudflare `wrangler dev` supplies Hyperdrive's
+ *   `localConnectionString` when the toml has the block.
+ * - `neon`: `PREVIEW_DATABASE_URL ?? DATABASE_URL` (the pooled Neon URI). `poolerUrl` is ignored.
  */
 export function resolveDatabaseUrl(env: DatabaseEnv): string {
   const driver = databaseDriver(env)
   const url =
     driver === 'neon'
       ? env.PREVIEW_DATABASE_URL || env.DATABASE_URL
-      : env.PREVIEW_DATABASE_URL || env.HYPERDRIVE?.connectionString || env.DATABASE_URL
+      : env.PREVIEW_DATABASE_URL || env.poolerUrl || env.DATABASE_URL
   if (!url) {
     throw new Error(
       driver === 'neon'
