@@ -29,7 +29,9 @@ import { and, eq, ne } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { type AiConfigRow, aiConfigs } from '../../../db/schema/ai-configs'
+import type { RateLimiter } from '../../../platform/types'
 import { encrypt, requireEncryptionKey } from '../../auth/oauth-encryption'
+import { enforceRateLimit } from '../../middleware/rate-limit'
 import type { AuthContext } from '../../types'
 import { assertCan, requireUuid } from '../../utils/core/ability'
 import { BadRequestError, NotFoundError } from '../../utils/core/errors'
@@ -216,13 +218,27 @@ export async function aiReadinessFor(deps: AiConfigResolveDeps): Promise<AiReadi
 
 // ---- writes (manage AiConfig) ---------------------------------------------------------------------
 
+/** `POST /test`'s budget: 10 probes a minute per client IP, bucket `rl:ai-test:<ip>`. */
+export const AI_CONFIG_TEST_RATE_LIMIT = { name: 'ai-test', max: 10, windowSeconds: 60 } as const
+
+/** A probe: the resolve deps, plus the limiter and the client it counts against. */
+export interface AiConfigTestDeps extends AiConfigResolveDeps {
+  /** `platform.rateLimiter` — required, so a route cannot drop the limit by leaving it out. */
+  rateLimiter: RateLimiter | null
+  /** The caller's address (`clientIp` in `middleware/rate-limit.ts`): the limit's key. */
+  clientIp: string
+}
+
 /**
  * Probe a saved config or an inline candidate (`POST /test`) — it spends money at the provider,
- * so `manage AiConfig` (the route also rate-limits it per IP). Never throws a provider failure:
- * that IS the verdict.
+ * so the per-IP limit comes FIRST (429 `rate_limited` with `Retry-After`, before the 403, as when
+ * it was route middleware), then `manage AiConfig`. Never throws a provider failure: that IS the
+ * verdict.
  */
-export async function testAiConfigAs(deps: AiConfigResolveDeps, request: TestAiConfigRequest) {
+export async function testAiConfigAs(deps: AiConfigTestDeps, request: TestAiConfigRequest) {
   const { db, cfg, env, tenantId, auth } = deps
+  const { name, ...limit } = AI_CONFIG_TEST_RATE_LIMIT
+  await enforceRateLimit(deps.rateLimiter, `rl:${name}:${deps.clientIp}`, limit)
   assertCan(auth.ability, 'manage', 'AiConfig')
   return testConfig(db, cfg, env, tenantId, request)
 }

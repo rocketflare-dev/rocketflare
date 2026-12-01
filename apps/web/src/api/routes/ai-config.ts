@@ -6,13 +6,15 @@
  * first thing — as are the rules that matter here: a credential never comes back out
  * (`hasCredential` only), a stored key survives a re-save only for the same provider and endpoint,
  * and the scope's default swaps inside one transaction. `POST /test` spends money at a provider
- * on demand, so it is rate-limited per IP here. `GET /readiness` is what the Home checklist reads.
+ * on demand, so its service rate-limits it per IP (`testAiConfigAs`, handed the platform's limiter
+ * and the client address). `GET /readiness` is what the Home checklist reads.
  */
 import {
   testAiConfigRequestSchema,
   upsertAiConfigRequestSchema,
 } from '@rocketflare/shared/ai/config'
-import { rateLimit } from '../middleware/rate-limit'
+import { platformOf } from '../middleware/platform'
+import { clientIp } from '../middleware/rate-limit'
 import {
   aiProviderCatalog,
   aiReadinessFor,
@@ -26,9 +28,6 @@ import { createRouter } from '../utils/routes/router'
 import { validate } from '../utils/routes/validate'
 
 export const aiConfigRouter = createRouter()
-
-/** 10 tests / minute / IP — authenticated and admin-only, but every call spends provider money. */
-const aiTestRateLimit = rateLimit({ name: 'ai-test', max: 10, windowSeconds: 60 })
 
 // ---- GET /api/ai/config ------------------------------------------------------------------------
 
@@ -51,17 +50,23 @@ aiConfigRouter.get('/readiness', async c => {
 
 // ---- POST /api/ai/config/test --------------------------------------------------------------------
 
-aiConfigRouter.post(
-  '/test',
-  aiTestRateLimit,
-  validate('json', testAiConfigRequestSchema),
-  async c => {
-    const { db, tenantId, cfg, auth } = withAuthAndDb(c)
-    return c.json(
-      await testAiConfigAs({ db, cfg, env: c.env, tenantId, auth }, c.req.valid('json'))
+aiConfigRouter.post('/test', validate('json', testAiConfigRequestSchema), async c => {
+  const { db, tenantId, cfg, auth } = withAuthAndDb(c)
+  return c.json(
+    await testAiConfigAs(
+      {
+        db,
+        cfg,
+        env: c.env,
+        tenantId,
+        auth,
+        rateLimiter: platformOf(c).rateLimiter,
+        clientIp: clientIp({ get: name => c.req.header(name) }),
+      },
+      c.req.valid('json')
     )
-  }
-)
+  )
+})
 
 // ---- POST /api/ai/config (upsert) -----------------------------------------------------------------
 

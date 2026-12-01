@@ -54,8 +54,14 @@ describe('cloudflarePlatform', () => {
     const env = createTestEnv()
     const platform = cloudflarePlatform(env, loadConfig(env))
     expect(platform.realtime).not.toBeNull()
-    const { realtime: _realtime, bucket, ...rest } = platform
-    const { realtime: _empty, bucket: _emptyBucket, ...empty } = EMPTY_PLATFORM
+    const { realtime: _realtime, rateLimiter: _rl, locks: _locks, bucket, ...rest } = platform
+    const {
+      realtime: _empty,
+      rateLimiter: _emptyRl,
+      locks: _emptyLocks,
+      bucket: _emptyBucket,
+      ...empty
+    } = EMPTY_PLATFORM
     expect(rest).toEqual(empty)
     expect(bucket('FILES')).toBeNull()
   })

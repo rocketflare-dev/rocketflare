@@ -538,8 +538,8 @@ the operator's record of what it spent is lost with the organisation.
   `is_global_admin` alone is not exempt (it is a database flag). A `methodId` the plugin does not
   offer keeps the requirement and drops the hint.
 - **Hardening (D12)**: random tokens hashed with SHA-256, a required encryption key, CSRF by origin
-  allow-list (Bearer is exempt), and a KV sliding-window rate limit on login routes that no-ops
-  without `RATE_LIMIT_KV`. Return paths pass one rule, `isSameOriginPath` in
+  allow-list (Bearer is exempt), and a sliding-window rate limit on login routes
+  (`platform.rateLimiter`, KV on Cloudflare) that no-ops without `RATE_LIMIT_KV`. Return paths pass one rule, `isSameOriginPath` in
   `@rocketflare/shared/paths`: no control character or backslash anywhere, then same-origin
   (`redirectToSchema`, `safeRedirectPath`, `safeReturnUrl`). The OAuth flow cookie is `__Host-`.
 - **CLI handoff (D26)**: `GET /auth/cli?redirect_uri=http://127.0.0.1:<port>/callback` allows only
@@ -554,7 +554,10 @@ in a SUSPENDED organisation (`/api/admin/tenants/:id/support/enter`) points thei
 and `globalAdminMiddleware` then refuses `/api/admin/*` with `tenant_suspended` until they switch
 to another membership or sign out — support cannot see a suspended tenant's data, by design, but
 the entry is not refused up front; a session with no stored selection falls back to the oldest
-membership, suspended or not, and then reads as suspended until the person switches; no provider token refresh; the rate limit is approximate; no session management UI
+membership, suspended or not, and then reads as suspended until the person switches; no provider token refresh; the rate limit is approximate — on Cloudflare a KV read, then a
+write, not atomic and eventually consistent across locations, so two concurrent requests can both
+take a window's last slot, and two callers can both take an operation lock (`tenant:delete:<id>`,
+`tenant:create:<userId>`): a guard against a double click, not a mutex; no session management UI
 beyond "log out everywhere"; a personal Microsoft account cannot sign up or be matched by address
 — it signs in only after being linked from account settings, and a directory's verified domains
 are read on each sign-in, never cached; CLI keys differ from other keys only by name. OIDC: one issuer per
@@ -859,12 +862,21 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   request carrying only the identity the route resolved. The hub class is
   `createNotificationsHub()`, exported by `worker.ts` as `class NotificationsHub extends …` (a
   class, never a `const`, or the generated binding type turns `any`).
+  Rate limits and operation locks are the second: `platform.rateLimiter` / `platform.locks`
+  (`src/platform/cloudflare/rate-limits.ts`, a KV sliding window and `op_lock:<key>` entries in
+  `RATE_LIMIT_KV`; both `null` without the binding, and then nothing is limited and a locked
+  operation simply runs). The policy stays in `middleware/rate-limit.ts` (`rateLimit`,
+  `enforceRateLimit`, `operationLock`); a service that limits or locks takes the one capability it
+  uses as a REQUIRED `RateLimiter | null` / `Locks | null` field, so leaving it out is a type error,
+  never a silent "no limit".
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
 `activity.record` has no producer; the DO 101 upgrade is untestable under Node; nothing reads or
 replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-pool-workers smoke
-project. Only `realtime` is on the platform yet: jobs, storage, rate limits, AI, the run engine
-and the version id are declared there but still read from the bindings, and plugin contexts carry
+project. Only `realtime`, `rateLimiter` and `locks` are on the platform yet: jobs, storage, AI,
+the run engine and the version id are declared there but still read from the bindings (and the
+public-site cache's kill-switch value, `services/public-site-switch.ts`, still reads
+`RATE_LIMIT_KV` itself: it is neither a limit nor a lock), and plugin contexts carry
 no `platform`, so the plugin API's realtime helpers (`createStepRealtimeFor(env)`,
 `provisionFor`) build the hub from `env` themselves; cron tasks and inbound email get no
 platform.

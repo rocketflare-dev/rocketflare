@@ -11,8 +11,9 @@
  */
 import { deterministicEmbedding } from '@/api/services/ai/deterministic-embedding'
 import type { AppBindings } from '@/api/types'
+import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
-import type { RealtimeHub } from '@/platform/types'
+import type { Locks, RateLimiter, RealtimeHub } from '@/platform/types'
 
 // ---- KV -----------------------------------------------------------------------------------
 
@@ -614,6 +615,19 @@ export function createTestEnv(overrides: Partial<TestEnv> = {}): TestEnv {
  */
 export function testHub(env: TestEnv): RealtimeHub | null {
   return cloudflareRealtime(env)
+}
+
+/**
+ * The lock store the app builds over a `MemoryKV` (what `RATE_LIMIT_KV` holds in a test env): for
+ * a test that seeds or reads the `op_lock:<key>` entries back from the KV.
+ */
+export function testLocks(kv: MemoryKV): Locks {
+  return kvLocks(kv)
+}
+
+/** The rate limiter the app builds over a `MemoryKV`: for a test that ages hits in the KV. */
+export function testRateLimiter(kv: MemoryKV): RateLimiter {
+  return kvRateLimiter(kv)
 }
 
 /** Typed access to the in-memory stubs behind a `createTestEnv()` env. */

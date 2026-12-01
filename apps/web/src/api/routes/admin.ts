@@ -27,6 +27,7 @@ import {
 } from '@rocketflare/shared/features'
 import { deleteTenantRequestSchema } from '@rocketflare/shared/tenants'
 import { resolveCookieAuth } from '../middleware/auth'
+import { platformOf } from '../middleware/platform'
 import {
   clearTenantOverrideAs,
   decideAccessRequestAs,
@@ -99,7 +100,15 @@ adminRouter.put(
 
 adminRouter.delete('/tenants/:id', validate('json', deleteTenantRequestSchema), async c => {
   const { db, cfg, logger, auth, realtime } = withAuth(c)
-  const deps = { db, cfg, logger, auth, realtime, jobs: c.env.JOBS_QUEUE, kv: c.env.RATE_LIMIT_KV }
+  const deps = {
+    db,
+    cfg,
+    logger,
+    auth,
+    realtime,
+    jobs: c.env.JOBS_QUEUE,
+    locks: platformOf(c).locks,
+  }
   await deleteTenantAsAdmin(deps, c.req.param('id'), c.req.valid('json').confirm)
   return c.body(null, 204)
 })

@@ -69,6 +69,8 @@ import { createTestEnv, type TestEnv } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 import { assertRealDatabase } from './real-db'
 
+/** A neutral `RateLimiter` and `Locks` in memory; for code handed `platform.rateLimiter` / `locks`. */
+export { MemoryLocks, MemoryRateLimiter } from '../mocks/limits'
 /** A neutral `RealtimeHub` that records; for code written against the platform, not a binding. */
 export { type RecordedSend, RecordingRealtimeHub } from '../mocks/realtime-hub'
 

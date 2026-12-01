@@ -183,8 +183,8 @@ predicate**, not SQL injection — the app role can `set_config` itself.
   under `neon` each one costs a WebSocket handshake, under `postgres` Hyperdrive cannot reuse a
   connection mid-transaction
 - No `LISTEN/NOTIFY`, advisory locks or `PREPARE` on the request path — neither Hyperdrive nor
-  Neon's pooler supports them. Realtime goes through the DO hub; locks go through `RATE_LIMIT_KV`
-  `operationLock`
+  Neon's pooler supports them. Realtime goes through the DO hub; locks go through `operationLock` over
+  `platform.locks` (`RATE_LIMIT_KV` on Cloudflare)
 - **The driver seam** (`apps/web/src/db/CLAUDE.md`): app code is driver-agnostic, `db/client.ts`
   is the only place `postgres` and `neon` differ, `tests/config/driver-results.test.ts` bans the
   rest, and `tests/driver/` proves it under both drivers in every `pnpm test`. A test that fails

@@ -27,12 +27,8 @@ import {
 } from '@rocketflare/shared/oauth'
 import { cors } from 'hono/cors'
 import { resolveCookieAuth } from '../middleware/auth'
-import {
-  authRateLimit,
-  checkRateLimit,
-  type RateLimitKv,
-  rateLimit,
-} from '../middleware/rate-limit'
+import { platformOf } from '../middleware/platform'
+import { authRateLimit, rateLimit } from '../middleware/rate-limit'
 import {
   consentDetails,
   decideConsent,
@@ -238,11 +234,11 @@ oauthRouter.post('/token', async c => {
   }
   const db = c.get('db')
   const cfg = c.get('config')
-  const kv = c.env.RATE_LIMIT_KV as RateLimitKv | undefined
-  if (kv) {
+  const limiter = platformOf(c).rateLimiter
+  if (limiter) {
     const grantId = await grantOfTokenRequest(db, form)
     if (grantId) {
-      const decision = await checkRateLimit(kv, `rl:oauth-token-grant:${grantId}`, {
+      const decision = await limiter.check(`rl:oauth-token-grant:${grantId}`, {
         max: TOKEN_CALLS_PER_GRANT_PER_MINUTE,
         windowSeconds: 60,
       })

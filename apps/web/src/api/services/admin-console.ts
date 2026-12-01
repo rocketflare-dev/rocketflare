@@ -12,7 +12,7 @@
  *
  * The plain operations they call (`admin.ts`, `features.ts`, `tenants.ts`) assert nothing and stay
  * `(db, …)` for seeds, evals and tests. Effects arrive as arguments: `realtime` for the nudges
- * (`features.changed` to the one tenant whose override moved), `jobs` and `kv` for a deletion,
+ * (`features.changed` to the one tenant whose override moved), `jobs` and `locks` for a deletion,
  * `env` for the suspension hooks, and `refreshAuth` — the caller's re-resolved session after
  * support enter/leave changed it.
  */
@@ -39,6 +39,7 @@ import {
 import type { FeatureName } from '@rocketflare/shared/permissions'
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
+import type { Locks } from '../../platform/types'
 import type { AppBindings, AuthContext } from '../types'
 import { requireUuid } from '../utils/core/ability'
 import {
@@ -73,7 +74,7 @@ import {
 } from './features'
 import type { JobsQueue } from './jobs'
 import { nudge, type Realtime, realtimeEvent } from './realtime'
-import { deleteTenantConfirmed, type OperationLockKv } from './tenant-admin'
+import { deleteTenantConfirmed } from './tenant-admin'
 
 type AdminLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 
@@ -182,7 +183,7 @@ export async function deleteTenantAsAdmin(
   deps: AdminConsoleConfigScope & {
     logger: AdminLogger
     jobs: JobsQueue | undefined | null
-    kv: OperationLockKv
+    locks: Locks | null
     realtime: Realtime
   },
   tenantId: string | undefined,

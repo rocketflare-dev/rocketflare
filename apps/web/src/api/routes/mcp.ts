@@ -28,7 +28,7 @@ import { withTenantScope } from '../../db/tenant-scope'
 import { deploymentFeatures } from '../../permissions/features'
 import { allowedOrigins } from '../middleware/cors'
 import { isAllowedOrigin } from '../middleware/csrf'
-import type { RateLimitKv } from '../middleware/rate-limit'
+import { platformOf } from '../middleware/platform'
 import { noopTracer } from '../observability/tracer'
 import { McpChallengeError, resolveMcpCaller } from '../services/mcp/caller'
 import { buildMcpServer } from '../services/mcp/server'
@@ -179,7 +179,7 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
             caller,
             cfg,
             db,
-            kv: c.env.RATE_LIMIT_KV as RateLimitKv | undefined,
+            rateLimiter: platformOf(c).rateLimiter,
             logger: c.get('logger'),
             tracer,
             defer,

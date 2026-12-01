@@ -50,8 +50,11 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 - What is about the whole account (`createTenantAs`, `listMyPendingInvitations`, `requestAccessAs`)
   asserts `assertAccountSession` (`auth/api-key-session.ts`, 403 `insufficient_scope` for an API
   key) itself, as well as the route's `withAccountAuth`
-- A lock is the `kv` binding passed in (`RATE_LIMIT_KV`); the service calls `operationLock` with
-  the key, so the key, the 409 and the release on every path are the service's
+- A lock is the platform's lock store passed in (`locks: Locks | null`, the route's
+  `platformOf(c).locks`, REQUIRED); the service calls `operationLock` with the key, so the key, the
+  409 and the release on every path are the service's. A rate limit is the same:
+  `rateLimiter: RateLimiter | null` (`recipientMailAllowed`, `testAiConfigAs`, the MCP server's
+  `McpServerContext`). Never the whole `Platform`, never a KV
 - **`admin-console.ts` asserts `assertGlobalAdmin(auth)` FIRST in every entry point** — the same
   403 as `globalAdminMiddleware`, so a remounted or rewritten admin router exposes nothing — then
   `requireMultiTenant` (`utils/core/tenancy.ts`), `requireFeatureKey`, `requireUuid` and the

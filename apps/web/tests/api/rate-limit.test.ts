@@ -3,10 +3,10 @@
  * is 429 with Retry-After; no binding → no limit; the lock refuses a concurrent second caller.
  */
 import { describe, expect, it } from 'vitest'
-import { checkRateLimit, operationLock } from '@/api/middleware/rate-limit'
+import { operationLock } from '@/api/middleware/rate-limit'
 import { uniqueId } from '../helpers/auth'
 import { json, request } from '../helpers/request'
-import { createTestEnv, MemoryKV } from '../mocks/bindings'
+import { createTestEnv, MemoryKV, testLocks, testRateLimiter } from '../mocks/bindings'
 
 describe('authRateLimit on /auth/magic-link/request', () => {
   it('allows 10 per minute per IP, then 429 rate_limited with Retry-After', async () => {
@@ -65,8 +65,10 @@ describe('checkRateLimit', () => {
     const kv = new MemoryKV()
     const key = 'rl:test:1'
     for (let i = 0; i < 3; i++)
-      expect((await checkRateLimit(kv, key, { max: 3, windowSeconds: 60 })).allowed).toBe(true)
-    const denied = await checkRateLimit(kv, key, { max: 3, windowSeconds: 60 })
+      expect((await testRateLimiter(kv).check(key, { max: 3, windowSeconds: 60 })).allowed).toBe(
+        true
+      )
+    const denied = await testRateLimiter(kv).check(key, { max: 3, windowSeconds: 60 })
     expect(denied).toMatchObject({ allowed: false, remaining: 0 })
     expect(denied.retryAfterSeconds).toBeGreaterThan(0)
     // age the hits out of the window
@@ -74,7 +76,7 @@ describe('checkRateLimit', () => {
       key,
       JSON.stringify([Date.now() - 61_000, Date.now() - 61_000, Date.now() - 61_000])
     )
-    expect((await checkRateLimit(kv, key, { max: 3, windowSeconds: 60 })).allowed).toBe(true)
+    expect((await testRateLimiter(kv).check(key, { max: 3, windowSeconds: 60 })).allowed).toBe(true)
   })
 })
 
@@ -85,22 +87,24 @@ describe('operationLock', () => {
     const gate = new Promise<void>(resolve => {
       release = resolve
     })
-    const first = operationLock(kv, 'tenant:x', async () => {
+    const first = operationLock(testLocks(kv), 'tenant:x', async () => {
       await gate
       return 'first'
     })
     await new Promise(r => setTimeout(r, 5))
-    await expect(operationLock(kv, 'tenant:x', async () => 'second')).rejects.toMatchObject({
+    await expect(
+      operationLock(testLocks(kv), 'tenant:x', async () => 'second')
+    ).rejects.toMatchObject({
       statusCode: 409,
       code: 'operation_in_progress',
     })
     release()
     expect(await first).toBe('first')
-    expect(await operationLock(kv, 'tenant:x', async () => 'third')).toBe('third')
-    expect(await operationLock(undefined, 'tenant:x', async () => 'nokv')).toBe('nokv')
+    expect(await operationLock(testLocks(kv), 'tenant:x', async () => 'third')).toBe('third')
+    expect(await operationLock(null, 'tenant:x', async () => 'nokv')).toBe('nokv')
     // a throwing fn still releases the lock
     await expect(
-      operationLock(kv, 'tenant:y', async () => {
+      operationLock(testLocks(kv), 'tenant:y', async () => {
         throw new Error('boom')
       })
     ).rejects.toThrow('boom')

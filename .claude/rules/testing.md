@@ -221,6 +221,13 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   builds over the namespace stub) when the test reads `stubs(env).hub`; code written against the
   platform takes the neutral `RecordingRealtimeHub` (`mocks/realtime-hub.ts`, also `@testkit/unit`:
   `sends`, `closes`, `accepted`) and needs no Durable Object fake (`config/platform-realtime.test.ts`)
+- Rate limits and locks: a service takes `rateLimiter` / `locks` (required, `null` = none bound).
+  Code written against them takes the neutral `MemoryRateLimiter` / `MemoryLocks`
+  (`mocks/limits.ts`, also `@testkit/unit`: `checks`, `acquired`, `released`, `holdLock(key)`); a
+  test that seeds or reads the KV entries (`op_lock:<key>`, `rl:…`) builds the app's implementation
+  over a `MemoryKV` with `testLocks(kv)` / `testRateLimiter(kv)` (`mocks/bindings.ts`). A bare
+  router that wants the limiter needs `platformMiddleware` in front of it — without it,
+  `platformOf(c)` is the empty platform and nothing is limited (`config/platform-rate-limits.test.ts`)
 - Workflow (`agent-run-workflow.test.ts`, a fake chat client through `overrideResolveChatForTests`):
   the step bodies are plain exported functions in `services/agents/runtime.ts` — `claimStep(db, env,
   logger, params, { cfg?, hub? })`, `executeRun(db, cfg, env, logger, params, { agents, round?, hub? })`,

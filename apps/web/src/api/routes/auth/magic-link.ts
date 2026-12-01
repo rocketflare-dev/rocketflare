@@ -15,7 +15,7 @@ import {
   requestEmailSignIn,
   verifyMagicLinkSignIn,
 } from '../../auth/magic-link-sign-in'
-import type { RateLimitKv } from '../../middleware/rate-limit'
+import { platformOf } from '../../middleware/platform'
 import type { AppContext } from '../../types'
 import { createRouter } from '../../utils/routes/router'
 import { validate } from '../../utils/routes/validate'
@@ -31,7 +31,7 @@ function magicLinkDeps(c: AppContext): MagicLinkDeps {
 
 magicLinkRouter.post('/request', validate('json', magicLinkRequestSchema), async c => {
   await requestEmailSignIn(
-    { ...magicLinkDeps(c), rateLimitKv: c.env.RATE_LIMIT_KV as RateLimitKv | undefined },
+    { ...magicLinkDeps(c), rateLimiter: platformOf(c).rateLimiter },
     c.req.valid('json')
   )
   return c.json({ ok: true }, 202)

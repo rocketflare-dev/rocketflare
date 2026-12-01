@@ -93,6 +93,8 @@ const deps = (
   defer,
   logger: quietLogger,
   jobs: env.JOBS_QUEUE,
+  rateLimiter: null,
+  clientIp: '203.0.113.1',
 })
 
 beforeAll(async () => {
