@@ -157,9 +157,11 @@ export const KIT_PACKAGES = Object.freeze([
         'access-sql',
         'activity',
         'admin',
+        'domain-grant-admin',
         'domain-grants',
         'domain-settings',
         'domain-switch',
+        'group-admin',
         'groups',
         'home',
         'invitations',
@@ -187,7 +189,7 @@ export const KIT_PACKAGES = Object.freeze([
 
       // identity: sessions, API keys, magic links, OIDC, IdP-managed tenancy
       `${API}/auth/**`,
-      ...files(SVC, ['auth', 'idp-tenancy']),
+      ...files(SVC, ['api-keys', 'auth', 'idp-tenancy']),
       ...files(SCHEMA, ['api-keys', 'user-sessions', 'magic-link-tokens', 'oauth-providers']),
 
       // uploads: presign, confirm, the upload targets
@@ -448,14 +450,7 @@ export const SPLIT = Object.freeze([
     reason,
   })),
   // ---- fat routes (plan §8.1): the logic moves down, the route stays an example
-  ...[
-    ['groups', 'kit-core', 'transactions, in-use refusal, realtime nudges'],
-    ['domain-grants', 'kit-core', 'transactions, in-use refusal, realtime nudges'],
-    ['keys', 'kit-core', 'list and count queries'],
-    ['notifications', 'kit-core', 'list and count queries'],
-    ['activity', 'kit-core', 'list and count queries'],
-    ['chat', 'kit-ai', 'list and count queries'],
-  ].map(([route, pkg, what]) => ({
+  ...[['chat', 'kit-ai', 'list and count queries']].map(([route, pkg, what]) => ({
     file: `${API}/routes/${route}.ts`,
     into: ['shell', pkg],
     plan: '§8.1',

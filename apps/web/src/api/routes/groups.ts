@@ -14,10 +14,10 @@
  *   DELETE /:id/members/:userId        manage Group
  *   GET    /mine                       any member — what the caller belongs to
  *
- * Administering groups is admin+ throughout; a member's only read is their OWN groups. Deleting
- * something that still grants access is refused rather than quietly changing who can see what —
- * and `?force=1` is fail-CLOSED: the affected documents and dashboards keep `visibility: 'groups'`
- * with fewer grants, so they narrow to their owner and to admins. They never become tenant-wide.
+ * Thin: each handler validates, calls ONE service in `services/group-admin.ts` with the caller's
+ * `auth` (its CASL `ability` included) and the raw path id, and answers. It guards nothing itself:
+ * the action, the id's shape, the tenant, the in-use refusal (forcing narrows content, never opens
+ * it), the activity rows and the realtime nudges are the service's.
  */
 import {
   addGroupMembersRequestSchema,
@@ -27,273 +27,121 @@ import {
   updateGroupRequestSchema,
   updateGroupTypeRequestSchema,
 } from '@rocketflare/shared/groups'
-import { guardPermission } from '../middleware/permissions'
-import { countGroupGrants, visibilityResources } from '../services/access'
-import { recordActivity } from '../services/activity'
 import {
-  addGroupMembers,
-  assertTenantMembers,
-  createGroup,
-  createGroupType,
-  deleteGroup,
-  deleteGroupType,
-  getGroup,
-  groupIdsOfType,
-  listGroups,
-  listGroupTypes,
-  listUserGroups,
-  membersOfGroups,
-  removeGroupMember,
-  updateGroup,
-  updateGroupType,
-} from '../services/groups'
-import { nudge, nudgeUsers, realtimeEvent } from '../services/realtime'
-import type { AppContext } from '../types'
-import { ConflictError } from '../utils/core/errors'
-import { uuidParam, withAuthAndDb } from '../utils/routes/route-helpers'
+  addGroupMembersAs,
+  createGroupAs,
+  createGroupTypeAs,
+  deleteGroupAs,
+  deleteGroupTypeAs,
+  getGroupAs,
+  listGroupsAs,
+  listGroupTypesAs,
+  listMyGroups,
+  removeGroupMemberAs,
+  updateGroupAs,
+  updateGroupTypeAs,
+} from '../services/group-admin'
+import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
 import { validate } from '../utils/routes/validate'
 
 export const groupsRouter = createRouter()
 
-/** The admin UI's query-key root; `access.changed` is what a person whose access moved gets. */
-const GROUPS_ENTITY = 'groups'
-
-function nudgeGroups(c: AppContext, tenantId: string, id?: string) {
-  const { realtime } = withAuthAndDb(c)
-  nudge(
-    realtime,
-    realtimeEvent('entity.changed', tenantId, { entity: GROUPS_ENTITY, ...(id && { id }) })
-  )
-}
-
-/**
- * People whose visible content just changed. `access.changed` invalidates auth, documents,
- * dashboards and groups on their tabs, so a person who loses a group watches the content go rather
- * than clicking into a 404.
- */
-function nudgeAccessChanged(c: AppContext, tenantId: string, userIds: string[]) {
-  const { realtime } = withAuthAndDb(c)
-  nudgeUsers(realtime, userIds, realtimeEvent('access.changed', tenantId))
-}
-
 // ---- Mine (every member) ------------------------------------------------------------------
 
 groupsRouter.get('/mine', async c => {
-  const { db, tenantId, user } = withAuthAndDb(c)
-  return c.json({ items: await listUserGroups(db, tenantId, user.id) })
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  const { items } = await listMyGroups({ db, tenantId, auth })
+  return c.json({ items })
 })
 
 // ---- Group types --------------------------------------------------------------------------
 
 groupsRouter.get('/types', async c => {
-  const { db, tenantId } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Group')
-  return c.json({ items: await listGroupTypes(db, tenantId) })
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  const { items } = await listGroupTypesAs({ db, tenantId, auth })
+  return c.json({ items })
 })
 
 groupsRouter.post('/types', validate('json', createGroupTypeRequestSchema), async c => {
-  const { db, tenantId, user, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Group')
-  const row = await createGroupType(db, tenantId, c.req.valid('json'))
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'group_type.created',
-      subjectType: 'Group',
-      subjectId: row.id,
-      metadata: { name: row.name },
-    })
-  )
-  nudgeGroups(c, tenantId)
+  const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
+  const row = await createGroupTypeAs({ db, tenantId, auth, defer, realtime }, c.req.valid('json'))
   return c.json(row, 201)
 })
 
 groupsRouter.patch('/types/:id', validate('json', updateGroupTypeRequestSchema), async c => {
-  const { db, tenantId, user, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Group')
-  const id = uuidParam(c, 'id')
-  const row = await updateGroupType(db, tenantId, id, c.req.valid('json'))
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'group_type.updated',
-      subjectType: 'Group',
-      subjectId: id,
-      metadata: { name: row.name },
-    })
+  const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
+  const row = await updateGroupTypeAs(
+    { db, tenantId, auth, defer, realtime },
+    c.req.param('id'),
+    c.req.valid('json')
   )
-  nudgeGroups(c, tenantId, id)
   return c.json(row)
 })
 
 groupsRouter.delete('/types/:id', async c => {
-  const { db, tenantId, user, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Group')
-  const id = uuidParam(c, 'id')
-  const groupIds = await groupIdsOfType(db, tenantId, id)
-  await refuseWhileInUse(c, db, tenantId, groupIds, 'group type')
-  const affected = await membersOfGroups(db, tenantId, groupIds)
-  await deleteGroupType(db, tenantId, id)
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'group_type.deleted',
-      subjectType: 'Group',
-      subjectId: id,
-      metadata: { groups: groupIds.length },
-    })
-  )
-  nudgeGroups(c, tenantId)
-  nudgeAccessChanged(c, tenantId, affected)
+  const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
+  await deleteGroupTypeAs({ db, tenantId, auth, defer, realtime }, c.req.param('id'), {
+    force: c.req.query('force') === '1',
+  })
   return c.body(null, 204)
 })
 
 // ---- Groups -------------------------------------------------------------------------------
 
 groupsRouter.get('/', validate('query', groupListQuerySchema), async c => {
-  const { db, tenantId } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Group')
-  return c.json({ items: await listGroups(db, tenantId, c.req.valid('query')) })
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  const { items } = await listGroupsAs({ db, tenantId, auth }, c.req.valid('query'))
+  return c.json({ items })
 })
 
 groupsRouter.post('/', validate('json', createGroupRequestSchema), async c => {
-  const { db, tenantId, user, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Group')
-  const row = await createGroup(db, tenantId, c.req.valid('json'))
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'group.created',
-      subjectType: 'Group',
-      subjectId: row.id,
-      metadata: { name: row.name, typeName: row.typeName },
-    })
-  )
-  nudgeGroups(c, tenantId)
+  const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
+  const row = await createGroupAs({ db, tenantId, auth, defer, realtime }, c.req.valid('json'))
   return c.json(row, 201)
 })
 
 groupsRouter.get('/:id', async c => {
-  const { db, tenantId } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Group')
-  return c.json(await getGroup(db, tenantId, uuidParam(c, 'id')))
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  return c.json(await getGroupAs({ db, tenantId, auth }, c.req.param('id')))
 })
 
 groupsRouter.patch('/:id', validate('json', updateGroupRequestSchema), async c => {
-  const { db, tenantId, user, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Group')
-  const id = uuidParam(c, 'id')
-  const row = await updateGroup(db, tenantId, id, c.req.valid('json'))
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'group.updated',
-      subjectType: 'Group',
-      subjectId: id,
-      metadata: { name: row.name },
-    })
+  const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
+  const row = await updateGroupAs(
+    { db, tenantId, auth, defer, realtime },
+    c.req.param('id'),
+    c.req.valid('json')
   )
-  nudgeGroups(c, tenantId, id)
   return c.json(row)
 })
 
 groupsRouter.delete('/:id', async c => {
-  const { db, tenantId, user, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Group')
-  const id = uuidParam(c, 'id')
-  const group = await getGroup(db, tenantId, id)
-  await refuseWhileInUse(c, db, tenantId, [id], 'group')
-  const affected = group.members.map(m => m.userId)
-  await deleteGroup(db, tenantId, id)
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'group.deleted',
-      subjectType: 'Group',
-      subjectId: id,
-      metadata: { name: group.name, typeName: group.typeName },
-    })
-  )
-  nudgeGroups(c, tenantId)
-  nudgeAccessChanged(c, tenantId, affected)
+  const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
+  await deleteGroupAs({ db, tenantId, auth, defer, realtime }, c.req.param('id'), {
+    force: c.req.query('force') === '1',
+  })
   return c.body(null, 204)
 })
 
 // ---- Membership ---------------------------------------------------------------------------
 
 groupsRouter.post('/:id/members', validate('json', addGroupMembersRequestSchema), async c => {
-  const { db, tenantId, user, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Group')
-  const id = uuidParam(c, 'id')
-  await getGroup(db, tenantId, id)
-  const userIds = await assertTenantMembers(db, tenantId, c.req.valid('json').userIds)
-  await addGroupMembers(db, tenantId, id, userIds)
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'group.member_added',
-      subjectType: 'Group',
-      subjectId: id,
-      metadata: { userIds },
-    })
+  const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
+  const group = await addGroupMembersAs(
+    { db, tenantId, auth, defer, realtime },
+    c.req.param('id'),
+    c.req.valid('json').userIds
   )
-  nudgeGroups(c, tenantId, id)
-  nudgeAccessChanged(c, tenantId, userIds)
-  return c.json(await getGroup(db, tenantId, id))
+  return c.json(group)
 })
 
 groupsRouter.delete('/:id/members/:userId', async c => {
-  const { db, tenantId, user, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Group')
-  const id = uuidParam(c, 'id')
-  const targetUserId = uuidParam(c, 'userId')
-  await getGroup(db, tenantId, id)
-  await removeGroupMember(db, tenantId, id, targetUserId)
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'group.member_removed',
-      subjectType: 'Group',
-      subjectId: id,
-      metadata: { userId: targetUserId },
-    })
+  const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
+  await removeGroupMemberAs(
+    { db, tenantId, auth, defer, realtime },
+    c.req.param('id'),
+    c.req.param('userId')
   )
-  nudgeGroups(c, tenantId, id)
-  nudgeAccessChanged(c, tenantId, [targetUserId])
   return c.body(null, 204)
 })
-
-// ---- Helpers ------------------------------------------------------------------------------
-
-/** 409 with the counts, unless `?force=1`. Forcing narrows content; it never opens it. */
-async function refuseWhileInUse(
-  c: AppContext,
-  db: ReturnType<typeof withAuthAndDb>['db'],
-  tenantId: string,
-  groupIds: string[],
-  what: string
-): Promise<void> {
-  if (c.req.query('force') === '1') return
-  const usage = await countGroupGrants(db, tenantId, groupIds)
-  const total = Object.values(usage).reduce((sum, n) => sum + n, 0)
-  if (total === 0) return
-  // One clause per registered visibility resource, zeroes included — the sentence says what the
-  // whole organisation would lose, not only the parts that happen to be non-empty.
-  const held = visibilityResources()
-    .map(r => `${usage[r.usageKey] ?? 0} ${r.noun}(s)`)
-    .join(' and ')
-  throw new ConflictError(
-    `This ${what} still controls access to ${held}. Deleting it leaves them visible to their owner and to admins only — re-send with ?force=1 to go ahead.`,
-    'group_in_use',
-    usage
-  )
-}

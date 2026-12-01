@@ -4,11 +4,23 @@
  * and the bell re-queries. Producers: invitation accepted, member joined, access request decided,
  * an agent run waiting on a decision (marked read again by `markNotificationsReadByData` once the
  * ask is over).
+ *
+ * The inbox (`routes/notifications.ts`) is `listMyNotifications`, `countMyUnread` and
+ * `markMyNotificationsRead`: each asserts its `Notification` action from the `auth.ability` it is
+ * handed, and every query is scoped by `(tenant_id, user_id)` from the auth context — a person
+ * reads and marks only their own notifications, admins included.
  */
-import type { NotificationData } from '@rocketflare/shared/notifications'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import type {
+  MarkNotificationsReadRequest,
+  NotificationData,
+  NotificationListQuery,
+} from '@rocketflare/shared/notifications'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { notifications } from '../../db/schema'
+import { type Notification, notifications } from '../../db/schema/notifications'
+import type { AuthContext } from '../types'
+import { assertCan } from '../utils/core/ability'
+import { asCount, pageWindow } from '../utils/routes/pagination'
 import { nudgeUser, nudgeUsers, type Realtime, realtimeEvent } from './realtime'
 
 export interface NotifyInput {
@@ -104,5 +116,80 @@ export async function markNotificationsReadByData(
       realtimeEvent('notification.read', tenantId)
     )
   }
+  return rows.length
+}
+
+// ---- The caller's inbox ------------------------------------------------------------------------
+
+/** Whose inbox, in which tenant: both from the auth context, never the request. */
+export interface InboxScope {
+  db: Database
+  tenantId: string
+  /** Only its `ability` (asserted) and `user.id` (the owner predicate) are read. */
+  auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
+}
+
+/** The tenant AND owner predicate every inbox query starts from. */
+function ownInbox(tenantId: string, userId: string) {
+  return and(eq(notifications.tenantId, tenantId), eq(notifications.userId, userId))
+}
+
+/** The caller's notifications, newest first, one page, optionally unread only (`GET /`). */
+export async function listMyNotifications(
+  scope: InboxScope,
+  query: NotificationListQuery
+): Promise<{ items: Notification[]; total: number }> {
+  const { db, tenantId, auth } = scope
+  assertCan(auth.ability, 'read', 'Notification')
+  const where = and(
+    ownInbox(tenantId, auth.user.id),
+    query.unreadOnly ? isNull(notifications.readAt) : undefined
+  )
+  const { limit, offset } = pageWindow(query)
+  const [items, [total]] = await Promise.all([
+    db
+      .select()
+      .from(notifications)
+      .where(where)
+      .orderBy(desc(notifications.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ count: sql`count(*)` }).from(notifications).where(where),
+  ])
+  return { items, total: asCount(total?.count) }
+}
+
+/** How many of the caller's notifications are unread (`GET /unread-count`). */
+export async function countMyUnread(scope: InboxScope): Promise<number> {
+  const { db, tenantId, auth } = scope
+  assertCan(auth.ability, 'read', 'Notification')
+  const [row] = await db
+    .select({ count: sql`count(*)` })
+    .from(notifications)
+    .where(and(ownInbox(tenantId, auth.user.id), isNull(notifications.readAt)))
+  return asCount(row?.count)
+}
+
+/**
+ * Mark the caller's unread notifications read — the listed `ids`, or all (`POST /read`). An id of
+ * someone else's notification is skipped, never marked. Answers how many changed.
+ */
+export async function markMyNotificationsRead(
+  scope: InboxScope,
+  request: MarkNotificationsReadRequest
+): Promise<number> {
+  const { db, tenantId, auth } = scope
+  assertCan(auth.ability, 'update', 'Notification')
+  const rows = await db
+    .update(notifications)
+    .set({ readAt: new Date() })
+    .where(
+      and(
+        ownInbox(tenantId, auth.user.id),
+        isNull(notifications.readAt),
+        'ids' in request ? inArray(notifications.id, request.ids) : undefined
+      )
+    )
+    .returning({ id: notifications.id })
   return rows.length
 }

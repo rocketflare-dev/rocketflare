@@ -24,6 +24,22 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 - `utils/db/tenant-helpers.ts` `onTenantCreated` is post-commit: every installed plugin's hook, each
   best-effort in its own try/catch and handed `features`
 
+## Org entry points a route calls (`group-admin.ts`, `domain-grant-admin.ts`, `api-keys.ts`)
+
+- Each takes `{ db, tenantId, auth, … }` (never the Hono `Context`), asserts its CASL action
+  from `auth.ability` FIRST, then `requireUuid` on a raw path id — so 403 before 404 — and returns
+  `{ items, total }` for a list. The plain helpers they call (`groups.ts`, `domain-grants.ts`,
+  `domain-settings.ts`) assert nothing and stay `(db, tenantId, …)` for other callers
+- Effects are arguments: `defer` (activity rows), `realtime` (nudges, after the write), and for a
+  grant or settings change `audit` — a `GovernanceAuditWriter`, the agents layer's `recordAudit`,
+  called with the transaction so the change and its record commit together. A core service never
+  imports `agents/`; the route hands the writer in
+- `group-admin.ts` imports `access.ts` (`countGroupGrants`) and so lives apart from `groups.ts`,
+  which `access.ts` imports: putting the refusal in `groups.ts` would close a module cycle
+- The inbox (`notifications.ts` `listMyNotifications` / `countMyUnread` /
+  `markMyNotificationsRead`) and the feed (`activity.ts` `listActivity`, `isAdminLevel` on the
+  tenant role) follow the same shape
+
 ## Realtime (`realtime.ts`)
 
 - The **only** caller of `NOTIFICATIONS_HUB`: `nudge(realtime, event)` (tenant-wide),

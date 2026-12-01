@@ -2,10 +2,19 @@
  * Activity log writer. Every write route appends one row through `defer(() =>
  * recordActivity(...))` — fire-and-forget via `waitUntil`, so a failed audit write is logged, never
  * surfaced. Also called inside transactions (tenant create) where the caller passes the `tx`.
+ *
+ * The feed's reader is `listActivity` (`routes/activity.ts`): admin-level only, decided on the
+ * TENANT role (`isAdminLevel`), and scoped to the auth context's tenant before any filter.
  */
-import type { ActivityMetadata } from '@rocketflare/shared/activity'
+import type { ActivityListQuery, ActivityMetadata } from '@rocketflare/shared/activity'
+import { and, desc, eq, gte, lte, sql } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { activityEvents } from '../../db/schema'
+import { activityEvents } from '../../db/schema/activity-events'
+import { users } from '../../db/schema/users'
+import { isAdminLevel } from '../middleware/permissions'
+import type { AuthContext } from '../types'
+import { ForbiddenError } from '../utils/core/errors'
+import { asCount, pageWindow } from '../utils/routes/pagination'
 
 export interface ActivityInput {
   tenantId: string
@@ -26,4 +35,48 @@ export async function recordActivity(db: Database, input: ActivityInput): Promis
     subjectId: input.subjectId ?? null,
     metadata: input.metadata ?? {},
   })
+}
+
+/** Who reads the feed, in which tenant. `tenantId` is the auth context's, never the request's. */
+export interface ActivityReadScope {
+  db: Database
+  tenantId: string
+  /** The tenant role (and global-admin flag) `isAdminLevel` decides on. */
+  auth: Pick<AuthContext, 'isGlobalAdmin' | 'tenantUser'>
+}
+
+/**
+ * One page of the tenant's activity feed, newest first, filtered by type / subject / time range,
+ * each row with its actor's name and email (null once the person is gone). 403 unless the caller
+ * is admin-level in this tenant: a member is refused although the role matrix lets them `read
+ * ActivityEvent`, and a domain grant does not count.
+ */
+export async function listActivity(scope: ActivityReadScope, query: ActivityListQuery) {
+  const { db, tenantId, auth } = scope
+  if (!isAdminLevel(auth)) throw new ForbiddenError('Only admins can read the activity log')
+  const where = and(
+    eq(activityEvents.tenantId, tenantId),
+    query.type ? eq(activityEvents.type, query.type) : undefined,
+    query.subjectType ? eq(activityEvents.subjectType, query.subjectType) : undefined,
+    query.subjectId ? eq(activityEvents.subjectId, query.subjectId) : undefined,
+    query.from ? gte(activityEvents.createdAt, query.from) : undefined,
+    query.to ? lte(activityEvents.createdAt, query.to) : undefined
+  )
+  const { limit, offset } = pageWindow(query)
+  const [rows, [total]] = await Promise.all([
+    db
+      .select({ event: activityEvents, actorName: users.name, actorEmail: users.email })
+      .from(activityEvents)
+      .leftJoin(users, eq(users.id, activityEvents.userId))
+      .where(where)
+      .orderBy(desc(activityEvents.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ count: sql`count(*)` }).from(activityEvents).where(where),
+  ])
+  const items = rows.map(r => ({
+    ...r.event,
+    actor: r.actorName && r.actorEmail ? { name: r.actorName, email: r.actorEmail } : null,
+  }))
+  return { items, total: asCount(total?.count) }
 }

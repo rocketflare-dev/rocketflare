@@ -81,7 +81,7 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   action from the `ability` it is passed (`assertCan(auth.ability, action, subject)`,
   `utils/core/ability.ts`, the same 403), and the route passes `auth` and guards nothing**, so a
   rewritten route cannot drop the check. Such a service takes a raw path id and checks it with
-  `requireUuid` AFTER the ability, keeping the 403-before-404 order (`routes/agents.ts`, `ai-documents.ts`, `ai-config.ts` and `files.ts` are the models). Owner-only actions use `guardOwner(c)` / `isOwnerLevel(auth)` — an explicit
+  `requireUuid` AFTER the ability, keeping the 403-before-404 order (`routes/agents.ts`, `ai-documents.ts`, `ai-config.ts`, `files.ts`, `groups.ts`, `domain-grants.ts` and `keys.ts` are the models; an effect from a HIGHER layer — the agents audit writer — is passed in like `defer`). Owner-only actions use `guardOwner(c)` / `isOwnerLevel(auth)` — an explicit
   `role === 'owner'`, never `manage Tenant`
 - Throw typed errors from `utils/core/errors.ts`; never `c.json({ error }, 4xx)` by hand. The
   envelope is `{ error, statusCode, code?, details? }`, owned by `middleware/error-handler.ts`

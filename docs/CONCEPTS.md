@@ -310,9 +310,30 @@ suites on vitest 4, §9 — never part of the gate).
   be made later from a MANUAL membership. An `idp` row is read-only in the app — role change and
   removal answer 409 `idp_managed` (People shows a "Managed" badge instead of controls); manual
   rows in the same tenant work as ever.
+- **The group, grant, key, inbox and activity routes are thin; the rules are services.**
+  `routes/groups.ts`, `domain-grants.ts`, `keys.ts`, `notifications.ts` and `activity.ts`
+  validate, call one service with the caller's `auth` and the effects it needs (`defer`,
+  `realtime`, and for a grant the `audit` writer and the bindings), and answer; none calls
+  `guardPermission`. Each service asserts its own action first (`assertCan`) and then a raw path
+  id's shape (`requireUuid`), so 403 still comes before 404: `services/group-admin.ts`
+  (`manage Group`, `read Group` for `GET /mine`; the 409 `group_in_use` refusal and its counts,
+  `?force=1` passed in as `{ force }`; the `entity.changed` and `access.changed` nudges; also the
+  People page's `PUT /api/members/:userId/groups`, `setMemberGroupsAs`),
+  `services/domain-grant-admin.ts` (`manage Group` on the TENANT role, so a group granted `admin`
+  of a unit cannot grant; each change and its audit row in one transaction; the toggled hooks when
+  a switch moved), `services/api-keys.ts` (`manage ApiKey`; `toApiKeyDto` — the prefix, never the
+  key or its hash, after creation), `services/notifications.ts` (the inbox, `read` / `update
+  Notification` and the `(tenant, user)` predicate) and `services/activity.ts` (`listActivity`,
+  admin-level on the tenant role). Lists return `{ items, total }`. They are pinned without HTTP by
+  `tests/api/group-admin-rules.test.ts`, `domain-grant-admin-rules.test.ts` and
+  `keys-inbox-activity-rules.test.ts`.
 - **Isolation = predicates + inert RLS (D1)** — §4, `docs/RLS.md`.
 
-**Known gaps:** no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
+**Known gaps:** a domain grant or settings change takes its audit writer as an argument (the audit
+record belongs to the agents layer, above the org services), so a rewritten
+`routes/domain-grants.ts` could hand in a writer that records nothing — the `manage Group` check
+and the transaction stay in the service; the activity feed is refused to members although the
+role matrix lists `read ActivityEvent` for them (the service decides on `isAdminLevel`); no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
 inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility
 (`scope.bypass`) stay on the tenant role, and per-row or per-person app roles are the app's own
 (a unit's knowledge COLLECTION follows its access mode, not a per-document grant);
