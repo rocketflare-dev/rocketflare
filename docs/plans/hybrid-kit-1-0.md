@@ -1367,6 +1367,17 @@ Vite config, and a check on the number of files loaded at start in `check-ui-bun
 declared twice across the kit, the app and the units now stops the app at start; before, one
 silently replaced the other.
 
+Step 7 U3 (brand and dev accounts) is built on `kit/s7-u3-brand`, awaiting merge (as built: step
+7 §11). The brand is the app's: `src/brand.ts` (name, tagline, dev-account domain, written by the
+rename) and `ui/brand/` (the mark, the sign-in drawing and its `.login-art` rules, now at the end
+of `index.css`); `LogoMark` is kit-ui, and kit-ui holds none of the kit's brand values. One
+`devAccounts(domain)` feeds the quick logins and, through the seed's entry, the seed, whose
+library no longer imports the UI. The UI's boundary lines are zero. The chunk names match the
+merged base (92); 16 screenshot pairs differ by 0 pixels. For S8: `config.ts` reads `APP_NAME`
+from `BRAND.name` (the server's default is still the literal in `config.ts`'s `coreConfig` call), and the
+names guard's allowlist needs no `rocketflare.local` in code outside `src/brand.ts` (one seed comment names it). Not
+verified: `kit:upgrade` end to end on a rebranded copy.
+
 Step 7 U4 and U5 are merged (as built: `hybrid-kit-1-0-step-7.md` §11). No page is fat. The CSS
 split alone emits byte-identical CSS; the token fallbacks add 46 rules and reorder none; 20
 screenshot pairs differ by 0 pixels. Not verified: `kit:upgrade` end to end on a rebranded copy
