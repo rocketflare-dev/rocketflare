@@ -51,7 +51,6 @@ import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import type { Database } from '../../../db/client'
 import {
   chunks,
   type DocumentRow,
@@ -59,8 +58,8 @@ import {
   knowledgeEntities,
   knowledgeFacts,
 } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { tenants } from '../../../db/schema/pkg/core'
-import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
@@ -69,6 +68,7 @@ import type { Logger } from '../../utils/core/logger'
 import { stripControlChars } from '../../utils/core/text'
 import type { AccessScope } from '../access'
 import { callStructuredTool, StructuredOutputError } from '../ai/agent-loop'
+import type { AiConfig } from '../ai/config'
 import { visibleDocuments } from '../ai/document-visibility'
 import { AiNotConfiguredError } from '../ai/errors'
 import { type ResolvedChat, resolveChat, resolveEmbeddings } from '../ai/resolve'
@@ -331,7 +331,7 @@ const factDocument = (tenantId: string) =>
   and(eq(documents.id, knowledgeFacts.documentId), eq(documents.tenantId, tenantId))
 
 async function knownEntities(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   types: readonly string[]
 ): Promise<KnownEntity[]> {
@@ -357,7 +357,7 @@ async function knownEntities(
 }
 
 async function acceptedFactsOf(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   entityIds: readonly string[]
 ): Promise<Map<string, string[]>> {
@@ -442,7 +442,7 @@ interface DecidedFact {
 }
 
 async function decidedFactsOf(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   documentId: string
 ): Promise<DecidedFact[]> {
@@ -652,8 +652,8 @@ const emptyReport = (status: ExtractionReport['status'], reason?: ExtractionRepo
  * failed attempt wrote.
  */
 export async function extractDocumentFacts(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   units: readonly EntityTypeUnit[],
   contracts: KitContractsSlice<'features'>,
@@ -694,8 +694,8 @@ export async function extractDocumentFacts(
 }
 
 async function runExtraction(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   units: readonly EntityTypeUnit[],
   contracts: KitContractsSlice<'features'>,
@@ -1191,7 +1191,7 @@ const refKey = (kind: string, type: string, id: string) => `${kind}:${type}:${id
 
 /** `key = value` lines of the answerable facts held for each entity, a few each. */
 async function factLinesOf(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   refs: readonly { kind: 'domain' | 'staging'; type: string; id: string }[]
 ): Promise<Map<string, string[]>> {
@@ -1231,7 +1231,7 @@ async function factLinesOf(
 
 /** The entity questions for a section's planned mentions that have known entities nearby. */
 async function entityQuestions(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   documentTitle: string,
   ask: readonly [string, { plan: PlannedEntity }][],
@@ -1296,7 +1296,7 @@ function keyMeaning(reg: EntityTypeRegistration, key: string): string | undefine
  * literal rule decides.
  */
 async function judgeValues(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   judge: KnowledgeJudge,
   prepared: readonly PreparedFact[],
@@ -1393,7 +1393,7 @@ async function judgeValues(
  * is what tells a change over time from a disagreement; a rejected one is history either way.
  */
 async function keepDecidedFact(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   prior: DecidedFact,
   next: Omit<
@@ -1443,7 +1443,7 @@ function resolveValidity(
 
 /** One `knowledge.extraction` row per section call; never fails the extraction. */
 async function recordExtractionUsage(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   userId: string | null,
   chat: ResolvedChat,
@@ -1471,8 +1471,8 @@ async function recordExtractionUsage(
 
 /** Embeds an entity name for resolution, metered as `knowledge.embeddings`; null without an embedder. */
 async function nameEmbedder(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
   userId: string | null
@@ -1526,7 +1526,7 @@ interface FactToWrite {
 }
 
 /** Decide the state against the held facts and write it, with the held facts' updates, as one. */
-async function writeFact(db: Database, fact: FactToWrite): Promise<string> {
+async function writeFact(db: AiKnowledgeDatabase, fact: FactToWrite): Promise<string> {
   return db.transaction(async tx => {
     const heldRows = await tx
       .select({

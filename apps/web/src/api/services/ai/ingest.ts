@@ -40,7 +40,6 @@ import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/shared/groups'
 import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import {
   chunks,
   type DocumentOrigin,
@@ -48,8 +47,8 @@ import {
   documentGroups,
   documents,
 } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { files } from '../../../db/schema/pkg/core'
-import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
@@ -72,6 +71,7 @@ import {
   normalizeLineEndings,
   type TextChunk,
 } from './chunking'
+import type { AiConfig } from './config'
 import { ConversionFailedError, canConvert, convertToText, decodeText } from './convert'
 import { normalizeAiError, redactSecrets } from './errors'
 import { type ResolvedEmbeddings, resolveEmbeddings } from './resolve'
@@ -212,7 +212,7 @@ export async function embedInBatches(
 
 /** Record why a document could not be indexed (redacted, bounded). Never throws. */
 export async function markDocumentFailed(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   documentId: string,
   err: unknown
@@ -236,8 +236,8 @@ export async function markDocumentFailed(
  * failed re-embed never costs a document the search it still had.
  */
 export async function indexDocument(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
   documentId: string,
@@ -341,7 +341,7 @@ export async function indexDocument(
  * the same text. Anything else (an edit, a re-chunk) starts with none.
  */
 async function keptContexts(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   row: DocumentRow,
   pieces: readonly TextChunk[]
@@ -376,7 +376,7 @@ async function keptContexts(
  * junction has an FK to it; a `tenant` document has no grants, so this is a no-op for most rows.
  */
 async function grantDocumentGroups(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   row: DocumentRow,
   groupIds: readonly string[] | undefined,
@@ -420,8 +420,8 @@ export interface IngestResult {
  * returns the `failed` row (with `error`) rather than throwing — the document exists and says why.
  */
 async function indexOrEnqueue(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
   row: DocumentRow,
@@ -464,8 +464,8 @@ async function indexOrEnqueue(
  * (`services/knowledge/enqueue.ts`, `./contextualize.ts`).
  */
 export async function afterTextIndexed(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   jobs: ValidatedJobs | null | undefined,
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
@@ -534,7 +534,7 @@ async function traceInlineIndex(
  * one would reveal a document the caller may not be able to read.
  */
 async function findDuplicate(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   source: string | null,
   hash: string,
@@ -566,7 +566,7 @@ async function findDuplicate(
  * the model that would embed it now. (Phase 2's extraction will be skipped on this path too.)
  */
 async function isUnchanged(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   previous: DocumentRow | undefined,
   hash: string,
@@ -593,7 +593,7 @@ async function isUnchanged(
  * ignored because the text did not change.
  */
 async function touchUnchanged(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   previous: DocumentRow,
   values: Pick<DocumentRow, 'title' | 'ownerUserId' | 'visibility' | 'contentType' | 'domain'> &
@@ -626,8 +626,8 @@ async function touchUnchanged(
  * BEFORE any write (no provider → 503 `ai_not_configured`, no orphan row).
  */
 export async function ingestText(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   input: IngestTextInput,
   deps: IngestDeps
@@ -720,7 +720,7 @@ function externalKey(input: {
 }
 
 async function findExternal(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   key: ExternalKey
 ): Promise<DocumentRow | undefined> {
@@ -739,7 +739,7 @@ async function findExternal(
  * unique index. `ownerUserId`, visibility and the text all move: the source is the truth.
  */
 async function upsertExternal(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   values: typeof documents.$inferInsert & { externalId: string },
   groupIds: readonly string[] | undefined
@@ -766,7 +766,7 @@ async function upsertExternal(
 
 /** Best-effort removal of a replaced original — the new row no longer points at it. */
 async function dropStoredFile(
-  db: Database,
+  db: AiKnowledgeDatabase,
   storage: StorageService,
   tenantId: string,
   fileId: string
@@ -784,7 +784,7 @@ async function dropStoredFile(
  * storage too. Answers whether there was anything to delete.
  */
 export async function deleteExternalDocument(
-  db: Database,
+  db: AiKnowledgeDatabase,
   input: { tenantId: string; source: string; externalId: string },
   deps: { storage?: StorageService | null } = {}
 ): Promise<boolean> {
@@ -869,8 +869,8 @@ function tooLong(chars: number): ConversionFailedError {
  * The `files` row and object are rolled back if the `documents` row cannot be written.
  */
 export async function ingestFile(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai' | 'converter'>,
   input: IngestFileInput,
   deps: IngestFileDeps
@@ -1029,8 +1029,8 @@ export async function ingestFile(
  * rethrown for a retry.
  */
 export async function convertAndIndexDocument(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai' | 'converter'>,
   storage: StorageService,
   tenantId: string,

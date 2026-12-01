@@ -34,9 +34,8 @@ import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { chunks, documents } from '../../../db/schema/pkg/ai'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
@@ -49,6 +48,7 @@ import { tenantFeatures } from '../features'
 import { enqueueJob, enqueueJobs, type ValidatedJobs } from '../jobs'
 import { resolvePrompt } from '../prompts'
 import { SITUATING_CONTEXT_MAX_CHARS, storedEmbeddingInput } from './chunking'
+import type { AiConfig } from './config'
 import { visibleDocuments } from './document-visibility'
 import { AiNotConfiguredError } from './errors'
 import { embedInBatches } from './ingest'
@@ -164,8 +164,8 @@ async function mapLimited<T, R>(
 
 /** `document.contextualize`: situate every passage of one document that has no context yet. */
 export async function contextualizeDocument(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
@@ -206,8 +206,8 @@ interface PendingChunk {
 }
 
 async function runContextualize(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
@@ -315,7 +315,7 @@ async function runContextualize(
 
 /** One passage's context ('' when the model said nothing usable). Records the call's usage. */
 async function situate(
-  db: Database,
+  db: AiKnowledgeDatabase,
   chat: ResolvedChat,
   system: { stable: string },
   chunk: PendingChunk,
@@ -346,7 +346,7 @@ async function situate(
  * while the document still has the text the job read and each row still holds the same passage.
  */
 async function writeWindow(
-  db: Database,
+  db: AiKnowledgeDatabase,
   embeddings: ResolvedEmbeddings,
   input: {
     tenantId: string
@@ -422,7 +422,7 @@ async function writeWindow(
 }
 
 async function recordContextUsage(
-  db: Database,
+  db: AiKnowledgeDatabase,
   who: { tenantId: string; userId: string | null },
   chat: ResolvedChat,
   usage: TokenUsage
@@ -453,8 +453,8 @@ async function recordContextUsage(
  * a context is an improvement to it, not a condition of it.
  */
 export async function enqueueContextualize(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   jobs: ValidatedJobs | null | undefined,
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
@@ -503,7 +503,7 @@ export async function enqueueContextualize(
  * not counted, and the notice can reach 0. Tenant AND visibility, like every read.
  */
 export async function countVisibleWithoutContext(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope
 ): Promise<number> {
   const [row] = await db
@@ -528,7 +528,7 @@ export async function countVisibleWithoutContext(
  * checks the flag and proves the queue; a send failure throws (the route's 5xx).
  */
 export async function enqueueContextualizeBackfill(
-  db: Database,
+  db: AiKnowledgeDatabase,
   jobs: ValidatedJobs,
   tenantId: string,
   max: number

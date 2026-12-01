@@ -49,12 +49,13 @@ import {
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, asc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
-import type { Database } from '../../../db/client'
+import { asAppDatabase } from '../../../db/client'
 import {
   type KnowledgeEntityRow,
   knowledgeEntities,
   knowledgeFacts,
 } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import {
   BadRequestError,
   ConflictError,
@@ -89,7 +90,7 @@ const ANSWERABLE: readonly FactState[] = ['accepted', 'unconfirmed', 'conflictin
  * badge count to the reviewers of what moved.
  */
 async function nudgeAfter(
-  db: Database,
+  db: AiKnowledgeDatabase,
   realtime: Realtime | undefined,
   tenantId: string,
   id: string,
@@ -116,7 +117,11 @@ function assertMayReview(reader: ReviewReader, reviewerUserId: string | null) {
  * that fails is a 403 for the whole action (inside the transaction, so nothing is written): the
  * conflict stays for an admin, and the reader may still `reject` their own side.
  */
-async function assertMaySettleConflicts(tx: Database, reader: ReviewReader, ids: string[]) {
+async function assertMaySettleConflicts(
+  tx: AiKnowledgeDatabase,
+  reader: ReviewReader,
+  ids: string[]
+) {
   if (reader.canManage || ids.length === 0) return
   const others = await tx
     .select({
@@ -144,7 +149,11 @@ async function assertMaySettleConflicts(tx: Database, reader: ReviewReader, ids:
  * with nothing, or superseded by it, returns to `accepted` / `unconfirmed`. Returns the ids whose
  * state or links changed (the fact itself included).
  */
-async function rejectFact(tx: Database, tenantId: string, id: string): Promise<string[]> {
+async function rejectFact(
+  tx: AiKnowledgeDatabase,
+  tenantId: string,
+  id: string
+): Promise<string[]> {
   const touched = new Set<string>([id])
   await tx
     .update(knowledgeFacts)
@@ -201,7 +210,7 @@ async function rejectFact(tx: Database, tenantId: string, id: string): Promise<s
  * `confirm` on a fact conflicting in the reader's view is 409 `fact_conflicting`) → write.
  */
 export async function reviewFact(
-  db: Database,
+  db: AiKnowledgeDatabase,
   reader: ReviewReader,
   factId: string,
   action: FactReviewAction,
@@ -271,7 +280,7 @@ export async function reviewFact(
  * history and keep their state.
  */
 export async function recomputeKey(
-  tx: Database,
+  tx: AiKnowledgeDatabase,
   tenantId: string,
   ref: EntityRef,
   key: string
@@ -358,7 +367,7 @@ export async function recomputeKey(
 
 /** Keys with answerable facts on this entity. */
 async function answerableKeys(
-  tx: Database,
+  tx: AiKnowledgeDatabase,
   tenantId: string,
   ref: EntityRef
 ): Promise<Set<string>> {
@@ -379,7 +388,7 @@ async function answerableKeys(
 
 /** Re-point every fact of `from` at `to`, then recompute the keys both held. */
 async function moveFacts(
-  tx: Database,
+  tx: AiKnowledgeDatabase,
   tenantId: string,
   from: EntityRef,
   to: EntityRef
@@ -408,7 +417,7 @@ async function moveFacts(
 
 /** The source of a merge / promote / keep-separate: visible (404), the reader's to settle (403). */
 async function settleableEntity(
-  db: Database,
+  db: AiKnowledgeDatabase,
   reader: ReviewReader,
   id: string
 ): Promise<KnowledgeEntityRow> {
@@ -433,7 +442,7 @@ const targetNotFound = () =>
  * promoted to.
  */
 async function domainRowExists(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   scope: AccessScope,
   entity: KnowledgeEntityRow,
@@ -459,7 +468,11 @@ async function domainRowExists(
     )
   }
   for (const name of [entity.name, ...entity.aliases]) {
-    const found = await resolver(name, { db, access: { ...scope, bypass: true }, limit: 20 })
+    const found = await resolver(name, {
+      db: asAppDatabase(db),
+      access: { ...scope, bypass: true },
+      limit: 20,
+    })
     if (found.some(c => c.id === id)) return true
   }
   return false
@@ -472,7 +485,7 @@ async function domainRowExists(
  * the READER's scope, so a resolver that honours visibility shows a row only to who may see it.
  */
 export async function promoteCandidates(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   reader: ReviewReader,
   entityId: string,
@@ -489,7 +502,7 @@ export async function promoteCandidates(
   }
   const query = q?.trim() || entity.name
   const candidates = await search(query, {
-    db,
+    db: asAppDatabase(db),
     access: reader.scope,
     limit: PROMOTE_CANDIDATES_MAX,
   })
@@ -498,7 +511,7 @@ export async function promoteCandidates(
 
 /** `POST /api/knowledge/entities/:id/promote`. */
 export async function promoteEntity(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   reader: ReviewReader,
   entityId: string,
@@ -560,7 +573,7 @@ export async function promoteEntity(
  * `promoteEntity`.
  */
 export async function mergeEntity(
-  db: Database,
+  db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   reader: ReviewReader,
   entityId: string,
@@ -630,7 +643,7 @@ export async function mergeEntity(
 
 /** `POST /api/knowledge/entities/:id/keep-separate` — "not the same": the possible match is closed. */
 export async function keepEntitySeparate(
-  db: Database,
+  db: AiKnowledgeDatabase,
   reader: ReviewReader,
   entityId: string,
   realtime?: Realtime

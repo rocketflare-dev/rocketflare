@@ -37,13 +37,14 @@ import type {
 } from '@rocketflare/shared/ai/embeddings'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import { and, eq, gte, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
-import { type Database, rows } from '../../../db/client'
+import { rows } from '../../../db/client'
 import { chunks, documents } from '../../../db/schema/pkg/ai'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { traceEmbed, traceStep } from '../../observability/context'
 import { rerankOutcomeAttributes } from '../../observability/genai-attributes'
 import type { AccessScope } from '../access'
 import { CHARS_PER_TOKEN } from './chunking'
+import type { AiConfig } from './config'
 import { visibleDocuments } from './document-visibility'
 import { AiNotConfiguredError } from './errors'
 import { anyTermTsquery, candidatePoolSize, type FusedItem, fuseDenseLegs } from './fusion'
@@ -188,8 +189,8 @@ export interface SearchRerankOutcome
  * platform corpus (`platformSources`) is opt-in and never changes the answer when absent.
  */
 export async function searchChunks(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   access: AccessScope,
   request: SearchChunksRequest
@@ -205,8 +206,8 @@ export async function searchChunks(
  * should still answer something.
  */
 export function searchKnowledgeChunks(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   access: AccessScope,
   request: SearchChunksRequest,
@@ -288,8 +289,8 @@ function rerankText(c: Candidate): string {
  * reranker's usage (billed tokens, else a character estimate) when the call ran or timed out.
  */
 async function rerankFused(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   access: AccessScope,
   request: SearchChunksRequest,
@@ -351,7 +352,7 @@ async function rerankFused(
  * stopworded it — `and`, `because` are english stopwords, so a query of only those is empty. One
  * tiny statement, run alongside the search legs; no terms at all costs nothing.
  */
-async function lexicalHasTerms(db: Database, terms: string | null): Promise<boolean> {
+async function lexicalHasTerms(db: AiKnowledgeDatabase, terms: string | null): Promise<boolean> {
   if (!terms) return false
   const [row] = rows<{ n: number }>(
     await db.execute(sql`select numnode(to_tsquery(${SEARCH_TEXT_CONFIG}, ${terms}))::int as n`)
@@ -387,8 +388,8 @@ export function documentFilterPredicate(filters: SearchFilters | undefined): SQL
 }
 
 async function runSearch(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   access: AccessScope,
   request: SearchChunksRequest,
@@ -480,7 +481,7 @@ async function runSearch(
   // The tenant predicate is spelled out here rather than only in `scope`, so this closure reads as
   // tenant-scoped on its own — which is what `tests/config/unscoped-allowlist.test.ts` checks. Only
   // the chunks THIS query vector's model embedded: another model's vectors are noise.
-  const denseQuery = (runner: Database, vector: QueryVector) =>
+  const denseQuery = (runner: AiKnowledgeDatabase, vector: QueryVector) =>
     runner
       .select(select)
       .from(chunks)
@@ -616,7 +617,7 @@ async function runSearch(
  * trip. `recordKnowledgeUsage` never throws.
  */
 function writeUsage(
-  db: Database,
+  db: AiKnowledgeDatabase,
   request: SearchChunksRequest,
   usage: KnowledgeUsageInput[]
 ): Promise<void> {
@@ -634,7 +635,7 @@ function writeUsage(
  * the platform sources this search named.
  */
 async function locateChunks(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   chunkIds: string[],
   platformSources: readonly string[]

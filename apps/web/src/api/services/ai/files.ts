@@ -20,9 +20,9 @@
  */
 import { filePath, isEmbeddableMimeType, isInlineMimeType } from '@rocketflare/shared/files'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { documents } from '../../../db/schema/documents'
 import { type FileRow, files } from '../../../db/schema/files'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { users } from '../../../db/schema/users'
 import type { AuthContext } from '../../types'
 import { assertCan, requireUuid } from '../../utils/core/ability'
@@ -41,7 +41,7 @@ import { visibleDocuments } from './document-visibility'
 
 /** Who acts, in which tenant, and the storage seam (null = no `FILES` binding). */
 export interface FileScope {
-  db: Database
+  db: AiKnowledgeDatabase
   /** The auth context's tenant, never the request's. */
   tenantId: string
   auth: AuthContext
@@ -71,7 +71,11 @@ function requireStorage(storage: StorageService | null): StorageService {
 }
 
 /** The tenant's row, or 404. */
-async function findTenantFile(db: Database, tenantId: string, id: string): Promise<FileRow> {
+async function findTenantFile(
+  db: AiKnowledgeDatabase,
+  tenantId: string,
+  id: string
+): Promise<FileRow> {
   const row = await db.query.files.findFirst({
     where: and(eq(files.id, id), eq(files.tenantId, tenantId)),
   })
@@ -85,7 +89,7 @@ async function findTenantFile(db: Database, tenantId: string, id: string): Promi
  * which is the safe direction.
  */
 export async function canReadOwningDocument(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   fileId: string
 ): Promise<boolean> {

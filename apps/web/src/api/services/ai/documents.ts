@@ -41,10 +41,9 @@ import type { SetVisibilityRequest } from '@rocketflare/shared/groups'
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import { and, count, desc, eq, isNotNull, max, min } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { type DocumentRow, documents } from '../../../db/schema/documents'
 import { files } from '../../../db/schema/files'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { hasFeature } from '../../../permissions/features'
 import type { Platform } from '../../../platform/types'
 import type { Tracer } from '../../observability/tracer'
@@ -67,6 +66,7 @@ import { requireJobsQueue, type ValidatedJobs } from '../jobs'
 import { deleteDocumentsWithFacts } from '../knowledge/remove'
 import { nudge, type Realtime, realtimeEvent } from '../realtime'
 import { deleteStoredFile, type StorageService } from '../storage'
+import type { AiConfig } from './config'
 import {
   countVisibleWithoutContext,
   enqueueContextualizeBackfill,
@@ -87,7 +87,7 @@ import { searchKnowledgeChunks } from './retrieval'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface DocumentScope {
-  db: Database
+  db: AiKnowledgeDatabase
   tenantId: string
   /** The caller's auth context: its `ability` is asserted, its groups and units scope the reads. */
   auth: AuthContext
@@ -95,7 +95,7 @@ export interface DocumentScope {
 
 /** A read or write that also resolves the tenant's embedder (config and `platform.ai`). */
 export interface DocumentAiDeps extends DocumentScope {
-  cfg: AppConfig
+  cfg: AiConfig
   platform: Pick<Platform, 'ai'>
 }
 
@@ -104,7 +104,7 @@ export type DocumentJobs = ValidatedJobs | undefined | null
 
 /** The document, or the 404 that an invisible one and an absent one share. */
 export async function findVisibleDocument(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   id: string
 ): Promise<DocumentRow> {
@@ -120,7 +120,7 @@ export async function findVisibleDocument(
 }
 
 /** The groups one document is shared with — the list batches this instead. */
-async function groupsOf(db: Database, tenantId: string, documentId: string) {
+async function groupsOf(db: AiKnowledgeDatabase, tenantId: string, documentId: string) {
   return (await grantsOn(db, documentVisibility, tenantId, [documentId])).get(documentId) ?? []
 }
 
