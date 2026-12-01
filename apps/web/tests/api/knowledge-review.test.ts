@@ -432,6 +432,24 @@ describe('GET /api/knowledge/entities/:type/:id', () => {
     ).toBe(404)
     expect((await get(`/api/knowledge/entities/supplier/${e.id}`, admin)).status).toBe(404)
     expect((await get('/api/knowledge/entities/no_such_type/123', admin)).status).toBe(404)
+    expect((await get('/api/knowledge/entities/crm.no_such_type/123', admin)).status).toBe(404)
+  })
+
+  it('answers a staging entity whose type is prefixed with its unit id (a dot in the path)', async () => {
+    const e = await seedEntity(db, { tenantId, name: 'Dotted Co', type: 'crm.customer' })
+    await seedFact(db, {
+      tenantId,
+      entityId: e.id,
+      entityType: 'crm.customer',
+      documentId: docId,
+      value: 7,
+    })
+    const res = await get(`/api/knowledge/entities/crm.customer/${e.id}`, bystander)
+    expect(res.status).toBe(200)
+    const card: EntityCard = entityCardSchema.parse(await json(res))
+    expect(card.entity).toMatchObject({ kind: 'staging', type: 'crm.customer', name: 'Dotted Co' })
+    expect(card.facts).toHaveLength(1)
+    expect((await get(`/api/knowledge/entities/crm.supplier/${e.id}`, admin)).status).toBe(404)
   })
 })
 

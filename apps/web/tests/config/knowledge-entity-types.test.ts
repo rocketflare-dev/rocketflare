@@ -9,6 +9,7 @@ import {
   entityTypeSchema,
   FACT_STATES,
   OPEN_REVIEW_FACT_STATES,
+  parseValueRef,
   SOURCE_TRUST,
   trustRank,
 } from '@rocketflare/shared/ai/knowledge-facts'
@@ -24,6 +25,7 @@ import {
 } from '@/api/services/knowledge/registry'
 import { registrationTableIssues, resolverFor } from '@/api/services/knowledge/resolve'
 import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
+import { valueRefOf } from '@/api/services/knowledge/values'
 import { serverUnits } from '@/units/server'
 import { testHost } from '../helpers/entry-points'
 
@@ -199,5 +201,20 @@ describe('the shared closed sets', () => {
       'rejected',
     ])
     for (const s of OPEN_REVIEW_FACT_STATES) expect(FACT_STATES).toContain(s)
+  })
+})
+
+describe('the stored value_ref', () => {
+  // The replant's rename of a stored type rewrites this format's middle segment in SQL, so the
+  // format is a storage contract: `<kind>:<type>:<id>`, the id last and free to hold a colon.
+  it('is <kind>:<type>:<id>, and reads back with a dotted type and a colon in the id', () => {
+    const ref = valueRefOf({ kind: 'domain', type: 'crm.person', id: 'ext:42' })
+    expect(ref).toBe('domain:crm.person:ext:42')
+    expect(parseValueRef(ref)).toEqual({ kind: 'domain', type: 'crm.person', id: 'ext:42' })
+    expect(parseValueRef('staging:person:abc')).toEqual({
+      kind: 'staging',
+      type: 'person',
+      id: 'abc',
+    })
   })
 })
