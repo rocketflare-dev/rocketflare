@@ -28,6 +28,7 @@ import {
   vendoredPlugins,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
 import {
+  APP_CONTRACT_FILES,
   KIT_PACKAGES,
   KIT_UI_ENTRIES,
   KIT_UI_ROOT,
@@ -213,9 +214,59 @@ describe('the app’s contracts reach a kit package only as a value handed in', 
 
   it('no kit file imports a composer or the contracts object', () => {
     // `kit.contracts` rides on the request, the job, task, agent, plugin and command contexts, and
-    // on the UI assembly. kit-contracts holds the composers until they move to the app.
-    const kit = (g: string) => g.startsWith('kit-') && g !== 'kit-contracts'
+    // on the UI assembly. The composers are the app's own files now, kit-contracts included.
+    const kit = (g: string) => g.startsWith('kit-')
     expect(offenders(kit, COMPOSED)).toEqual([])
+  })
+})
+
+describe('packages/shared/src: the kit’s contracts and the app’s', () => {
+  const SHARED = 'packages/shared/src/'
+  const sharedFiles = () => result.files.filter(f => f.file.startsWith(SHARED))
+  const groupOf = (file: string) => result.files.find(f => f.file === file)?.group
+
+  it('classifies every file as kit-contracts, the app’s, or a plugin’s tree', () => {
+    for (const f of sharedFiles()) {
+      const placed = f.group === 'kit-contracts' || f.group === 'shell' || f.kind === 'plugin'
+      expect(placed, f.file).toBe(true)
+    }
+  })
+
+  it('leaves exactly the unit lists, the contracts object and what publishes it to the app', () => {
+    // The app's domains' contract trees (`src/<domain>/`) are the app's too; they are discovered
+    // from the domain list, not listed in the map.
+    const kitDirs = new Set(['ai', 'kit', 'plugins'])
+    const domainTree = (file: string) => {
+      const top = file.slice(SHARED.length).split('/')
+      return top.length > 1 && !kitDirs.has(top[0])
+    }
+    const app = sharedFiles()
+      .filter(f => f.group === 'shell' && !domainTree(f.file))
+      .map(f => f.file)
+      .sort()
+    expect(app).toEqual(
+      [
+        ...['units', 'app', 'contracts', 'ai/example-agents', 'plugins/index'].map(
+          f => `${SHARED}${f}.ts`
+        ),
+        ...APP_CONTRACT_FILES,
+      ].sort()
+    )
+    for (const file of APP_CONTRACT_FILES) expect(groupOf(file), file).toBe('shell')
+  })
+
+  it('no kit-contracts file imports a file of the app or of a unit, type-only included', () => {
+    // A kit-contracts file is what `packages/kit-contracts` will hold: it must compile with no app.
+    // Its own tests (`shared-imports.test.ts`) follow relative imports; this one reads the map.
+    const fromKit = result.edges.filter(
+      e =>
+        e.fromGroup === 'kit-contracts' && e.to.startsWith(SHARED) && e.toGroup !== 'kit-contracts'
+    )
+    expect(fromKit.map(e => `${e.from} -> ${e.to} [${e.toGroup}]`)).toEqual([])
+    // ...and the scan sees kit-contracts' own edges, so an empty list is not an empty graph.
+    expect(
+      result.edges.some(e => e.fromGroup === 'kit-contracts' && e.toGroup === 'kit-contracts')
+    ).toBe(true)
   })
 })
 

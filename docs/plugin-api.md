@@ -34,6 +34,15 @@ promised to keep.
 | `@testkit/integration` | `apps/web/tests/kit/integration.ts` | The harness: a real database, the real Hono app, real bindings-shaped stubs, the provider tree. |
 | `@testkit/unit` | `apps/web/tests/kit/unit.ts` | Builders for the context family, for tests that never touch data. |
 
+**The rest of `@rocketflare/shared`** is importable too, unledgered: a contract module builds its
+own schemas out of it. The registered types (`JobType`, `JobOf`, `AgentKey`, `AgentRun`,
+`FeatureName`, `Subjects`…) live in `@rocketflare/shared/kit/<module>` (`kit/jobs`,
+`kit/agents`, `kit/features`, `kit/permissions`, `kit/realtime`), and the common ones are on
+`@rocketflare/shared/plugins/api`. The composers (`jobs`, `features`, `permissions`,
+`realtime`, `ai/agents`, `ai/agent-timeline`) keep their paths and names, but they are the app's
+files: read a merged value (the app's job types, flags or agents) from the context,
+`ctx.contracts`, and in a test from `testContracts()` (`@testkit/unit`).
+
 ## Your own host files, and what the manifest writes outside your roots
 
 - **`@/host/<id>/*`** — `apps/web/src/host/<id>/`, code the plugin seeded through `hostFiles`

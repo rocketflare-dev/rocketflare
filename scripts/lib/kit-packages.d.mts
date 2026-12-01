@@ -36,3 +36,9 @@ export const KIT_UI_STYLESHEET: string
 export const PACKAGE_ENTRIES: Readonly<
   Record<string, { root: string; entries: readonly string[] }>
 >
+/** The app's composers, the timeline file and the two barrels of `packages/shared/src`: shell. */
+export const APP_CONTRACT_FILES: readonly string[]
+/** Where a plugin's seeded host files live (`@/host/<id>/…`): shell, importable by that plugin. */
+export const PLUGIN_HOST_DIR: string
+/** True when `file` is in plugin `pluginId`'s own seeded host directory. */
+export function isOwnHostFile(pluginId: string, file: string): boolean
