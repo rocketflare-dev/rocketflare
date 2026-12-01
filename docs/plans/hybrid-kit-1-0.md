@@ -1282,7 +1282,7 @@ fourth.
 | Imports that cross a future package boundary | 645 | 26: 2 Cloudflare type names in `kit-mcp`, 24 that reach the shell; none upward |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
-| Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 1: `RunAgentModal` [widget], awaiting a decision (below) |
+| Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
 
 ### Phase A, step by step (§18)
 
@@ -1291,7 +1291,7 @@ fourth.
 | Spikes 1 to 4 | Done. Results in §18: spike 3 (members end to end) and spike 4 (the busiest copy) each changed the plan. |
 | 1 Decision record | Not written. Settle "example" and "surface" first (open question 6a). |
 | 2 Boundary lint | Done: twelve packages, the binding-read ratchet, context groups inside `kit-ai`. |
-| 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). Pages: 78 of 79 files thin; the reusable parts are kit-ui blocks (`components/agents`, `components/documents`, `components/ai/ChatStatsPanel`) and the logic hooks and lib. Left: `RunAgentModal`, which needs the forms-registry decision below. |
+| 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). Pages: all 78 files thin; the reusable parts are kit-ui blocks (`components/agents`, including `RunAgentModal` since step 7 U4, `components/documents`, `components/ai/ChatStatsPanel`) and the logic hooks and lib. |
 | 4 Shared inversion | Done. |
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. Designed in `hybrid-kit-1-0-step-6.md` (slices S1 to S9d); not started. |
@@ -1310,7 +1310,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 7 U4: `RunAgentModal` as a block, the forms registry a prop (`hybrid-kit-1-0-step-7.md` §2) | `kit/s7-u4-run-agent-modal` |
 | Step 7 U5: the CSS split (`hybrid-kit-1-0-step-7.md` §3, §11): built and gated, awaiting merge. The split alone is byte-identical; the token fallbacks add 46 rules and reorder none; 0 differing pixels in 20 screenshot pairs | `kit/s7-u5-css-split` |
 | Step 6 S4: CLI contracts (`hybrid-kit-1-0-step-6.md` §8) | `kit/s6-4-cli-contracts` |
 | Step 7 U1: the UI assembly, without query keys, brand or contracts (`hybrid-kit-1-0-step-7.md` §1) | `kit/s7-u1-assembly` |
@@ -1368,10 +1367,11 @@ replant supplement (`scripts/lib/replant-entity-types.mjs`) is proven on Postgre
 Old chat transcripts, run events and spans keep a bare type in their stored JSON, so an entity
 link in one answers 400 after a copy is renamed; nothing rewrites them.
 
-Thin pages is merged: 78 of 79 page files are thin by the measure (`pnpm kit:thin-pages`, a
-baseline that may only shrink). The one left is `pages/agents/RunAgentModal.tsx`: it picks an
-agent's form from the app's forms registry. It becomes a block in step 7, with the registry
-handed in through the UI assembly, not moved into `kit-ui`. Not checked: real clicks and
+Thin pages is merged, and the baseline is empty since step 7 U4: every page file is thin by the
+measure (`pnpm kit:thin-pages`, a baseline that may only shrink). The last one,
+`pages/agents/RunAgentModal.tsx`, is the block `components/agents/RunAgentModal.tsx`; it takes the
+app's forms registry as a `formFor` prop (not through the UI assembly, which is eager; step 7 §2),
+and kit-ui has `createFormFor` and `jsonForm`. Not checked by thin pages: real clicks and
 submissions in a browser (pages were mounted and their data loaded through the built bundle, as
 owner, member and global admin); pages behind a feature flag or needing a model; two auth
 mutants no test can observe (the run-once guard on `?as=`, the already-signed-in guard).
@@ -1406,10 +1406,8 @@ Also left:
 - `SPLIT` still lists `abilities.ts`, `prompts.ts`, `config.ts`, the shared composers, the fat
   routes, `chat/ChatPage.tsx` and `documents/FactsBrowser.tsx` (both now thin by the §8.2
   measure; the run timeline, form builders and runs table left it when they moved).
-- **Decision for thin pages:** `pages/agents/RunAgentModal.tsx` picks its form from the forms
-  registry (`pages/agents/forms`, app-owned, merging plugin forms). As a block it needs either the
-  registry handed in (each of the three callers and the modal's test pass `formFor`), or the
-  registry made kit-ui (a new crossing into `units/ui`). The baseline carries the question.
+- ~~**Decision for thin pages:** `RunAgentModal` and the forms registry.~~ Decided and built in
+  step 7 U4: the registry is a prop (`hybrid-kit-1-0-step-7.md` §2 and its "As built").
 - The event registry is built from the server units' `shared` half: a plugin with contracts and
   no server half would have no events. The plugin tooling writes every barrel, so none exists.
 - A forced cancel announces no settled event.

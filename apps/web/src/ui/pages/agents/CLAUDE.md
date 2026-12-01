@@ -1,8 +1,9 @@
 # Agents UI (`/agents`, `/agents/:agentKey`, `/agents/runs`, `/agents/runs/:runId`)
 
 The pages here compose; the parts a rewritten page would still want are blocks: the run timeline,
-the action panel and its interrupts, the schema form builders, the runs table, the status badge and
-the input summary in `ui/components/agents/`, and `hooks/useLiveRun.ts` (the stream as a re-read
+the action panel and its interrupts, the schema form builders, the runs table, the status badge,
+the input summary and the run modal (`RunAgentModal`, given `formFor` by each page) in
+`ui/components/agents/`, and `hooks/useLiveRun.ts` (the stream as a re-read
 cadence), `hooks/useMayAnswer.ts` (the approver policy), `hooks/useCitationSources.ts`,
 `lib/home-runs.ts` (Home's figures). The registries (`forms/index.ts`, `outputs/index.ts`), the
 example agents' forms and outputs, and the run page's own parts (`run/`) stay here.
@@ -125,9 +126,11 @@ are in `.claude/rules/ui.md`.
   400s). The one `anyOf` it reads is a field-or-null pair (zod's `.nullable()`, or
   `type: [X, 'null']`): the field X, `nullable`, sent as `null` when left empty. `components/agents/fields/FieldInput.tsx` + `FieldSet.tsx` serve the `form` interrupt kind and `formFor`'s
   middle rung. `submittableValues` drops empty optionals: `formValuesSchemaFor` is `.strict()`.
-- **`formFor(agentKey)` → `{ initial, schema, Component }` is three rungs**: a registered form
+- **`formFor(agent)` → `{ initial, schema, Component }` is three rungs**: a registered form
   (`forms/index.ts`: `CORE_AGENT_FORMS` + every plugin's) → `schemaForm(agent.inputJsonSchema)` →
-  `jsonForm`; the server's 400 `details` map back onto fields through the one `components/agents/issues.ts`.
+  `jsonForm`. The two generic rungs are `createFormFor(registered)` in
+  `components/agents/forms/registry.ts`; `forms/index.ts` builds the app's `formFor` with it, and
+  `AgentsPage`, `AgentPage` and `HomeRuns` pass that to `RunAgentModal`; the server's 400 `details` map back onto fields through the one `components/agents/issues.ts`.
   Registered forms parse with the SAME schema the route applies (`summarizeTextInputSchema`,
   counted against `SUMMARIZE_TEXT_MAX_CHARS`; `research-topic` against `RESEARCH_TOPIC_MAX_CHARS`).
 
@@ -168,7 +171,7 @@ are in `.claude/rules/ui.md`.
 
 ## Tests
 
-- `tests/ui/`: `agents-page`, `run-page`, `run-stream`, `run-agent-modal`, `sidenav` (badge +
+- `tests/ui/`: `agents-page`, `run-page`, `run-stream`, `run-agent-modal` (+ `-callers`: each page passes the app's `formFor`), `sidenav` (badge +
   collapsed dot), `agent-form-summarize-text`, `agent-output-summarize-text`. `run-page` mounts
   `RunPage` on the real `/agents/runs/:runId` route inside `WebSocketProvider` with the `FakeSocket`
   from `websocket-provider.test.tsx`, proving the nudge refetches AND leaves `['agent-run-agui']`
