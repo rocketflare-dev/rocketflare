@@ -15,7 +15,7 @@ import { type StorageService, storeUploadedFile } from '@/api/services/storage'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { chunks, documents } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { createTestEnv, stubs, type TestEnv, testPlatform, testStorage } from '../mocks/bindings'
@@ -91,7 +91,7 @@ async function run(env: TestEnv, tenantId: string, documentId: string, attempts 
     config: loadConfig(env),
     platform: testPlatform(env),
     logger,
-    units: host.units,
+    units: kit.units,
     createDb: () => ({ db, close }),
   })
   return { msg, logger, close }

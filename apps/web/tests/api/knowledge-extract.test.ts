@@ -46,7 +46,7 @@ import {
   knowledgeFacts,
   knowledgeValueJudgements,
 } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { EMPTY_PLATFORM } from '@/platform/types'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
@@ -264,7 +264,7 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
       logger: fakeLogger(),
       db,
       platform: testPlatform(env),
-      units: host.units,
+      units: kit.units,
     }
     await handleDocumentIndex(
       buildJobEnvelope({
@@ -622,7 +622,7 @@ describe('cost, retries and re-extraction', () => {
       logger: fakeLogger(),
       db,
       platform: testPlatform(capped),
-      units: host.units,
+      units: kit.units,
     }
     await handleKnowledgeExtract(
       buildJobEnvelope({
@@ -858,7 +858,7 @@ describe('the nudge', () => {
       logger: fakeLogger(),
       db,
       platform: { ...EMPTY_PLATFORM, realtime: testHub(env) },
-      units: host.units,
+      units: kit.units,
     })
     expect(knowledgeNudges(w.tenantId).map(n => n.method)).toEqual([
       'broadcast',

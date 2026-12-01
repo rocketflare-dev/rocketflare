@@ -75,11 +75,25 @@ const ACCOUNT_EXHAUSTED = [
   /exceeded your current quota/i,
 ]
 
+/**
+ * The Workers AI binding throws a plain `Error` with no status; its message names the platform's
+ * internal code (`3040: Capacity temporarily exceeded, please try again.`). Only the codes whose
+ * failure is transient are mapped, to the HTTP status the platform answers for them: 3040 is the
+ * documented 429 "out of capacity" (developers.cloudflare.com/workers-ai/platform/errors/), and
+ * 3043 is its internal server error, seen from the binding but not in that table. Every other
+ * code — a missing model, the account's spent daily allocation — keeps no status and stays
+ * terminal, as does the same text from any other provider.
+ */
+const WORKERS_AI_TRANSIENT_STATUS: Readonly<Record<string, number>> = { '3040': 429, '3043': 500 }
+
 /** The status carried by an SDK error (`APIError.status`) or a `Response`-shaped failure, else null. */
-function statusOf(err: unknown): number | null {
+function statusOf(err: unknown, provider: AiProvider): number | null {
   if (typeof err !== 'object' || err === null) return null
   const status = (err as { status?: unknown }).status
-  return typeof status === 'number' ? status : null
+  if (typeof status === 'number') return status
+  if (provider !== 'workers_ai' || !(err instanceof Error)) return null
+  const code = /(?:^|\s)(\d{4}):\s/.exec(err.message)?.[1]
+  return (code && WORKERS_AI_TRANSIENT_STATUS[code]) || null
 }
 
 /**
@@ -88,7 +102,7 @@ function statusOf(err: unknown): number | null {
  */
 export function normalizeAiError(err: unknown, provider: AiProvider): AiError {
   if (err instanceof AiError) return err
-  const status = statusOf(err)
+  const status = statusOf(err, provider)
   const raw = err instanceof Error ? err.message : String(err)
   if (err instanceof Error && (err.name === 'AbortError' || /abort/i.test(err.message))) {
     return new AiError(

@@ -1,6 +1,6 @@
 /**
  * The kit's hook and event-subscriber composition, pinned across the move of those readers onto
- * `host.units`. The fixture was generated from the code BEFORE the move — the subscriber table and
+ * `kit.units`. The fixture was generated from the code BEFORE the move — the subscriber table and
  * the tenant hooks then read the plugin and domain barrels (and the agent registry) themselves —
  * so a difference here is a behaviour change, never a refactor. Kit-only: it pins the kit's exact
  * makeup (the example plugin, domains and agents included), which an app changes.
@@ -16,13 +16,13 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { eventSubscribersOf } from '@/api/services/events/subscribers'
-import { host } from '@/host'
+import { kit } from '@/kit'
 
 const before = JSON.parse(
   readFileSync(path.join(import.meta.dirname, 'fixtures/units-hooks-before.json'), 'utf8')
 )
 
-const units = host.units
+const units = kit.units
 
 /**
  * Subscribers the kit has gained since the fixture was written, appended in delivery order — the

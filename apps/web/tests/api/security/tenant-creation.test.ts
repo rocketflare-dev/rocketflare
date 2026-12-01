@@ -6,8 +6,9 @@
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { createTenantForUser } from '@/api/utils/db/tenant-helpers'
+import { loadConfig } from '@/config'
 import { accessRequests, tenants, tenantUsers } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import {
   createTestGlobalAdmin,
   createTestSession,
@@ -177,7 +178,8 @@ describe('the ceiling on owned organisations', () => {
           name: `Org ${uniqueId()}`,
           userId: user.id,
           maxOwnedTenants: 2,
-          units: host.units,
+          units: kit.units,
+          config: loadConfig(createTestEnv()),
         })
       )
     )

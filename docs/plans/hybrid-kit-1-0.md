@@ -126,7 +126,7 @@ acme-ops/
 │  └─ shared/                                           the app's contracts
 ├─ apps/web/
 │  ├─ src/
-│  │  ├─ host.ts                where the app assembles the blocks
+│  │  ├─ kit.ts                 where the app assembles the blocks
 │  │  ├─ app.ts                 the app's list of domains
 │  │  ├─ config.ts  worker.ts
 │  │  ├─ api/index.ts           middleware order and every mount, written out
@@ -213,7 +213,7 @@ crossings and their intended fixes:
 ## 7. What stays in the shell
 
 - **Server:** every route file; `api/index.ts`; `worker.ts` (re-exports the Durable Object and
-  Workflow classes from packages); `config.ts` (calls the config schema builder); `host.ts`;
+  Workflow classes from packages); `config.ts` (calls the config schema builder); `kit.ts`;
   `units/*`; `app*.ts`; domains; the plugin barrels; the schema barrel and `relations.ts`;
   `agents/registry.ts` and the example agents.
 - **UI:** every page; `App.tsx`; `nav.ts`; `theme.css` (tokens, themes, fonts); the brand
@@ -276,7 +276,7 @@ Today 23 kit files import `units/server.ts`, which imports the app's domain list
 load.
 
 After: each exported function declares only what it needs, for example
-`listMembers({ db, ability }, query)`. The app builds a host object in `src/host.ts` and passes it,
+`listMembers({ db, ability }, query)`. The app builds a host object in `src/kit.ts` and passes it,
 or a slice of it. There is no `configureKit()` and no module-level singleton. Hono middleware still
 sets `db` and `config` on the request context; each middleware is its own export and the app
 chooses which to apply.
@@ -407,7 +407,7 @@ The rename currently writes brand and app names into kit files. Blocks must inst
 ### 8.9 Opt-out instead of deletion
 
 Today a copy removes an optional surface (chat, knowledge, core CLI commands) by deleting kit
-files. After: the app doesn't list the unit in `host.ts`, and deletes the example page, route and
+files. After: the app doesn't list the unit in `kit.ts`, and deletes the example page, route and
 command registration it owns.
 
 ### 8.10 The CLI
@@ -720,7 +720,7 @@ acceptance check on the new upgrader (§19).
 | A merge duplicates content (`LogoMark`, CONCEPTS sections, font imports in `main.tsx`); the README block returns | No three-way merge. |
 | `--decide tool-egress` exists only after the target upgrader is applied; the old upgrader writes files under a deleted plugin | `kit-tools` is swapped to the target first. |
 | The drift checker fails on an older Biome, or on its fallback config | No drift check after the replant. `/rf-replant` runs it once, from the 1.0 tree, with the kit's Biome. |
-| `--continue` writes absent surfaces into `.rocketflare.json` | Surfaces are gone: what an app has is what `host.ts` lists. |
+| `--continue` writes absent surfaces into `.rocketflare.json` | Surfaces are gone: what an app has is what `kit.ts` lists. |
 | A kept test loses fixtures the delete took; the report lists only some deletes | Tests and fixtures live in the package or beside the example. The upgrader deletes nothing the app owns. |
 | `theme-init.js` is never ported but the ported `index.html` loads it | Both are shell files, shipped together as examples. |
 | The merge treats look as code | `theme.css` is the app's and is never touched; `kit-ui/styles.css` holds no look (§8.7). |
@@ -733,11 +733,11 @@ acceptance check on the new upgrader (§19).
 
 | #290 item | Requirement | Step |
 |---|---|---|
-| Import order: a core file importing a plugin entry before the barrel leaves it `undefined` | No package module reads the units list at import. Units arrive as `host.units`, a value. A unit that is `undefined` in the list fails at startup with its position named. | 5, S9a |
+| Import order: a core file importing a plugin entry before the barrel leaves it `undefined` | No package module reads the units list at import. Units arrive as `kit.units`, a value. A unit that is `undefined` in the list fails at startup with its position named. | 5, S9a |
 | A unit cron must be per-tenant or `allTenants`; app plugins find out from a failing test, and the scheduler refuses the task everywhere | The cron type makes the choice required, so it fails to compile. The scheduler skips the task for a tenant that turned the unit off; it does not refuse it for all. | 5, S9a |
 | The `definePublic` rule is checked only at the next plugin upgrade | The unit boundary check runs in every gate (§12, "always"). | 5, S12 |
 | An agent that builds its own tool loop without the journal is never admitted, so trifecta and autonomy checks never run | The loop moves into `kit-ai` sealed. Admission is not optional: a loop cannot be built without it. A security requirement, with a test. | 5, S11 |
-| A connection leaks when deferred work outlives the request (postgres.js 3.x); `scheduled` and `email` close directly | `host.database` closes a handle only after every deferred promise of that context has settled, at all three entry points. Done in S8 (`platform/deferred.ts`). | 5, S8 |
+| A connection leaks when deferred work outlives the request (postgres.js 3.x); `scheduled` and `email` close directly | `kit.database` closes a handle only after every deferred promise of that context has settled, at all three entry points. Done in S8 (`platform/deferred.ts`). | 5, S8 |
 | Kit tests assume `TENANCY_MODE=multi` | A test that runs in an app (conformance, composition smoke, example tests) states the modes it needs; none reads the app's `.env.test` for them. A kit-only check runs those tests under `single`. | 12 tests; S15 |
 | Kit tests encode the kit's permission model | Package tests never run in an app. Conformance tests take actors and roles from the app's own role matrix through the testkit. Example tests are the app's. | 12 tests; S15 |
 | `test-database.test.ts` fails when `DATABASE_URL` is supplied from outside | A kit-only test, or it says why. | S15 |
@@ -768,7 +768,7 @@ line. None waits for the packages.
 | — | Routes and pages | Never sealed | Mountable route modules: routes are what an app changes most. |
 | 1 | Exit | Eject unseals in place; partial eject at any layer | Cascade upward: makes a low-level eject cost everything. All-or-nothing: too blunt. |
 | 2 | Export stability | Ledger with signature hashes, one-minor deprecation, lockstep version | No contract: breaks every app each release. Per-package semver: a framework-maintainer burden. |
-| 3 | Passing context | Narrow explicit dependencies, a copied `host.ts` | A global: hidden state and load-order faults. One big host object: everything depends on everything. |
+| 3 | Passing context | Narrow explicit dependencies, a copied `kit.ts` | A global: hidden state and load-order faults. One big host object: everything depends on everything. |
 | 4 | Database history | One journal, the app's; supplements from the kit | Two journals: unproven in drizzle-kit, needs a baseline on live databases, splits ownership. |
 | 5 | Changing one component | Copy-out, with public-imports-only | Patch or eject the whole UI package: too coarse. Sealing less UI: keeps the churn. |
 | 6 | Crossing to 1.0 | Big bang, and existing copies replant | Incremental sealing with an in-place upgrader: months of half-and-half, and a large one-off tool. |
@@ -790,8 +790,9 @@ line. None waits for the packages.
 | 22 | Contracts, UI and CLI per context | Stay horizontal (`kit-contracts`, `kit-ui`, `kit-cli`) | Vertical subpaths per context (`kit-agents/contracts`, `/ui`, `/cli`): a smaller eject, but it forces `kit-ui` to split into primitives below every context, and copies almost never touch the infrastructure (§2). Accepted cost: ejecting a context leaves its contracts and components sealed. |
 | 23 | Coupling between kit contexts | Events where a queued delivery is enough; hooks where the call is part of the operation | Events only: a hook that rolls back the transaction (membership ended) or fails the operation (suspend) cannot be a queued event. |
 | 24 | Contexts inside `kit-ai` | Named groups in the boundary lint (inference, knowledge, conversation, spend), not more packages | Re-cutting into five packages: reverses decision 20. |
-| 25 | The composition file | `src/kit.ts`, exporting `kit` | `host.ts`: collides with the declared plugin entry `@/host/<id>/*`. |
+| 25 | The composition file | `src/kit.ts`, exporting `kit` | `host.ts`, its first name: collides with the declared plugin entry `@/host/<id>/*`. |
 | 26 | Extension points before 1.0 | Four, from the busiest copy (§18, spike 4): narrowing a built-in role, extensible tenant roles, a run-settled hook, a run subject | All seven rows: role-aware feature evaluation and a feature gate on a unit's agents wait until after 1.0. None: the busiest copy would carry standing patches on `kit-core` and `kit-agents`. |
+| 27 | Roles | The role matrix is app data, passed in `src/kit.ts` and compiled by the one function that builds every ability; narrowing replaces a cell; CASL conditions are allowed; a plugin grants only on its own subjects and never changes a built-in role; a role the app changed is denied a permission a later release adds until the app reviews it (design: `hybrid-kit-1-0-roles.md`) | Units subtracting with `cannot`: measured not to work in CASL (`manage` still passes, and a later `can` undoes it). Per-tenant roles edited at run time: after 1.0. A recorded patch on `kit-core`: what the design exists to avoid. |
 
 ## 18. Getting there
 
@@ -924,8 +925,13 @@ the documents service; who may read AI readiness; the default model; the kit's d
 prompt; which roster fields a member sees; the security header set; kit cron cadences; brand
 rendering in the sign-in card and the nav; the nav badge guard.
 
-**Kit bugs the copy had fixed for itself, unfixed in the kit** (to verify and fix on the 0.51
-line): session cookie scoping when two apps share a host; platform features always empty at
+**Kit bugs the copy had fixed for itself** (decided 2026-12-01: no 0.51.5; they ship in 1.0.0).
+All fourteen were tested against this branch: thirteen were real and are fixed here, each with a
+test seen to fail first. One is not a bug: the feature middleware answers 404 on purpose, because
+a 403 would confirm a dark feature exists. The session-cookie fix adds one optional variable,
+`DEV_COOKIE_SCOPE`; the deployed cookie is unchanged. Unverified against the real services: the
+Neon and Resend provisioning fixes, the Workers AI error codes, and the two UI fixes that depend
+on a browser's top layer and a phone's width. The list as reported: session cookie scoping when two apps share a host; platform features always empty at
 tenant creation; the feature middleware answering 404 where `no_tenant` is 403; unescaped LIKE
 wildcards in admin search; hosted-model "capacity" errors treated as terminal; a missing
 organisation id in Neon provisioning; doubled DNS record names for a mail subdomain; the UI
@@ -959,7 +965,7 @@ Ordinary PRs through the ordinary gate, released as 0.52 onward, with feature wo
    that embed a composed one. The first also updates `shared-imports`, the kit manifest and the
    plugin-surface parser (which must follow re-exports into workspace packages), and adds the
    per-package typecheck, alone and against a fixture registry.
-5. Narrow dependencies, `host.ts`, dispatch over units, narrow bindings, the platform interface
+5. Narrow dependencies, `kit.ts`, dispatch over units, narrow bindings, the platform interface
    and the Cloudflare-only folder group (§8.3, §8.13). Fix the crossings listed in §6.
 6. Database typing, the config builder, spreadable relations, runtime names (§8.5, §8.8).
 7. UI assembly and the CSS split (§8.6, §8.7).
@@ -967,6 +973,21 @@ Ordinary PRs through the ordinary gate, released as 0.52 onward, with feature wo
 9. The guidance split (§13).
 10. Remove the Launch contract (see Launch, below).
 11. Plugin preparation in both plugin repositories, on their current majors (see below).
+12. Roles as app data (decision 27; design and slices in `hybrid-kit-1-0-roles.md`). Not started,
+    and not next: it goes **after step 5 is complete and the guards are widened, and before the
+    ledger (step 8)**, because it changes the signatures the ledger will freeze (a check that
+    takes the row) and the contracts that type a role. Built in this order: the matrix as data;
+    conditions for the subjects a chat-only member needs; extensible roles; the conformance suite
+    and testkit actors; then the remaining hard-coded rules, which are the riskiest and may slip
+    past 1.0. Two requirements beyond the design:
+    - **A check cannot be made without the row** for a subject that declares conditions. A rule
+      with a condition answers yes when checked without the row, so one forgotten argument
+      would quietly widen a role the app narrowed. The kit's check function must not accept
+      such a call: a compile error, not a review comment. This lands before the first
+      condition does.
+    - What stays fixed whatever the matrix says: owner control of the tenant, its members and
+      invitations; the last-owner guard; global admin; tenant isolation. Support can only be
+      narrowed. A startup check fails closed with a named error.
 
 Existing copies take none of this. They stay on a `0.51` maintenance branch that receives security
 and serious fixes only.
@@ -1002,7 +1023,7 @@ There is no in-place upgrader for the hop to 1.0.
      into a copy-out, patch or eject.
 4. Tomls, bindings and `.rocketflare.json` names carry over mechanically.
    - Before `db:generate`, the skill reads the old copy's `surfaces`. A feature the copy deleted
-     (agents, knowledge, chat) is left out of `host.ts` and the schema barrel, or the migration
+     (agents, knowledge, chat) is left out of `kit.ts` and the schema barrel, or the migration
      would recreate tables the copy dropped.
    - The role-rename supplement (§11) is added.
 5. Acceptance is the app's own tests and a deployed staging check, before the branch replaces main.
@@ -1201,9 +1222,9 @@ env object in kit code (53 when first measured, 11 now).
 |---|---|
 | Spikes | Both passed (§18). |
 | 2 | The boundary lint, twelve packages, the binding-read ratchet. |
-| 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests, AI usage, traces, evals, feedback, prompts, agent models, budget overrides, knowledge facts, MCP settings and connections, chat conversations (the stream itself stays in the route: it is transport, shared with the AG-UI endpoint). Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
+| 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests, AI usage, traces, evals, feedback, prompts, agent models, budget overrides, knowledge facts, MCP settings and connections, chat conversations (the stream itself stays in the route: it is transport, shared with the AG-UI endpoint), the audit export and autonomy limits. Every route is thin; thin pages (§8.2) have not started. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
 | 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
-| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S9a (kit units; job, cron and email dispatch over `host.units`), S9b (grants, features, home and upload targets over `host.units`), S9c (hooks and event subscribers over `host.units`), S10 (agents registry split), S11 (tools, the tool loop and the budget engine under AI; admission required by the loop), S12 in part (plugin contexts carry the platform; the plugin API barrel is a shell file; slot types moved down; the kill switch and the email type are left), S13 in part (the agents, MCP and AI schema slices; 45 importers left for core, sdk, testkit, evals and tools), S14 (the `ai_usage` key as a SQL supplement). |
+| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `kit.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `kit.database`, the close-after-deferred rule), S9a (kit units; job, cron and email dispatch over `kit.units`), S9b (grants, features, home and upload targets over `kit.units`), S9c (hooks and event subscribers over `kit.units`), S10 (agents registry split), S11 (tools, the tool loop and the budget engine under AI; admission required by the loop), S12 in part (plugin contexts carry the platform; the plugin API barrel is a shell file; slot types moved down; the kill switch and the email type are left), S13 in part (the agents, MCP and AI schema slices; 45 importers left for core, sdk, testkit, evals and tools), S14 (the `ai_usage` key as a SQL supplement). |
 | 10 | The Launch contract removed. |
 | Fixes from #290 | The seven listed in §16. The two first-deploy fixes also go to `main` as 0.51.3. |
 | Fixes found on the way | Domain UI Tailwind and hot reload (#295, on `main`); the db-roles deadlock; the suspended-tenant session wedge; logout of a blocked user; base test time limits raised to 20 s. |
@@ -1212,17 +1233,15 @@ env object in kit code (53 when first measured, 11 now).
 
 | Slice | Local branch |
 |---|---|
-| The `kit.ts` rename; the last two routes (`agents-audit`, `agents-autonomy`) | `kit/rename-kit-ts` |
 | A run-settled hook and a run subject (decision 26) | `kit/run-hook-subject` |
-| Design: narrowing a built-in role, extensible roles (decision 26) | `kit/roles-design` |
 
 ### Next, in order
 
-0. From the second review: rename `src/host.ts` to `src/kit.ts` (decision 25). Spikes 3 and 4 are
-   done (§18): spike 3 puts "widen every guard to `packages/kit-*`" first in steps 6 to 8.
+0. From the second review: the composition file is `src/kit.ts` (decision 25; it was `host.ts`,
+   and the step 5 as-built notes still use that name). Spikes 3 and 4 are done (§18): spike 3 puts "widen every guard to `packages/kit-*`" first in steps 6 to 8.
    Decision 26 takes four extension points into 1.0: the run-settled hook and the run subject
-   are being built; narrowing a built-in role and extensible roles get a design first
-   (`hybrid-kit-1-0-roles.md`), because they change the permission model.
+   are being built; narrowing a built-in role and extensible roles are designed and agreed
+   (decision 27) and are Phase A step 12, to be built at its place in the order, not now.
    For spike 4: its seams table is new scope to agree, and its kit bugs go to the 0.51
    line. The context groups inside `kit-ai` (decision 24) are in the lint: spend, inference,
    knowledge, conversation, with a third baseline of 5 imports that go the wrong way. The four
@@ -1230,7 +1249,7 @@ env object in kit code (53 when first measured, 11 now).
    three places, one of which (re-embed when the embeddings model changes) should be an event.
 1. Step 5: S9d the remaining units-list readers (and the `installedUnits()` door S9b left), S11 the ai/agents boundary, S12 the
    plugin facade, S13 the schema barrel, S14 the `ai_usage` foreign key, S15 testkit and tools,
-   S16 cleanup. S3–S8 share `host.ts` and `platform/types.ts`: at most two at a time, on disjoint
+   S16 cleanup. S3–S8 share `kit.ts` and `platform/types.ts`: at most two at a time, on disjoint
    call sites.
 2. Step 3, the rest: the remaining AI routes (`ai-agent-models`, `ai-prompts`, `ai-usage`,
    `knowledge`, `evals`, `feedback`, `traces`, `chat`), `budget-overrides`, the two MCP settings
@@ -1287,7 +1306,7 @@ env object in kit code (53 when first measured, 11 now).
   `env` would not compile. Copies take none of Phase A (they replant), so the notes are input to
   `/rf-replant`, not to `kit:upgrade`; settle their final form before Phase B.
 - Left by S7: the Workflow still opens its database per step from `env`, not through
-  `host.database` (a small follow-up, with S16); `agent-run.ts` stays where it is because it is the
+  `kit.database` (a small follow-up, with S16); `agent-run.ts` stays where it is because it is the
   anchor of the `feature-agents` surface, and moves in Phase B with the manifest; `runAgentRun`
   still defaults `agents` to the app registry (S9).
 - S7 found that current wrangler dev KEEPS a parked Workflow instance across a restart; the rule
@@ -1295,7 +1314,7 @@ env object in kit code (53 when first measured, 11 now).
   machine, then correct both.
 - Left by S9a: the governance filters (`kind !== 'kit'`) are not written, because every site
   that would need one still reads `serverUnits`, which holds no kit unit; S9d adds each as it
-  moves the site. `host.ts` still imports `serverUnits`; `api/index.ts` and `API_PREFIXES` still
+  moves the site. `kit.ts` still imports `serverUnits`; `api/index.ts` and `API_PREFIXES` still
   read it at import. The nightly upload prune now runs fourth, not seventh (accepted).
 - Left by S11: chat stats and the MCP consent screen still take `env`, because plugin tools
   receive it (S12); `ai/tools/index.ts` reads the unit list itself and is a SPLIT entry (S9d);
@@ -1306,13 +1325,13 @@ env object in kit code (53 when first measured, 11 now).
   with 1.0 (it stops such a loop compiling, so it is breaking for an app that has one).
 - Left by S9b: paths with no unit list yet (the run requester, `unitPlacement`, tenant and
   platform features, the testkit request context) read the old list through `installedUnits()`.
-  That equals `host.units` only while no kit unit declares grants or deployment features; a test
+  That equals `kit.units` only while no kit unit declares grants or deployment features; a test
   covers grants, nothing covers deployment features. S9d threads the list and deletes the door.
 - Left by S13/S14: `files` is still in the AI slice and inline in `relations.ts` (the core part
   moves it); a SQL supplement is pasted into the generated migration by hand, and a copy that
   applies the generated `DROP` unedited loses the key silently, so the Phase B upgrader must
   apply supplements itself; composing relations wrongly fails typecheck only, never at run time.
-- Left by S9c: plugin `emit` and identity calls reach `host.units` through
+- Left by S9c: plugin `emit` and identity calls reach `kit.units` through
   `units/plugin-doors.ts` until plugin contexts carry the units (S12, or S9d after it). The two
   in-operation hooks (`onTenantSuspended`, `onMembershipEnded`) are for kit units only; a plugin
   cannot declare one. An app's own event handlers change subscriber id from `app:<name>` to

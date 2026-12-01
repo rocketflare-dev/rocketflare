@@ -10,8 +10,10 @@ import {
   InformationCircleIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { create } from 'zustand'
+import { useTopmostModal } from './modal-stack'
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info'
 
@@ -85,16 +87,43 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
   )
 }
 
-/** Bottom-right stack. Mount once. */
+/**
+ * Bottom-right stack. Mount once.
+ *
+ * An open `Modal` is a `showModal()` dialog in the browser's top layer, and everything outside it
+ * is inert: a stack at the end of `<body>` would sit under the backdrop and take no click. So the
+ * stack lives in one host element that moves INTO the topmost open modal (`useTopmostModal`) and
+ * back to `<body>` when none is open — moved, never remounted, so a toast is not re-created. Nothing
+ * takes focus: the modal keeps it, and its tab order now reaches the toast.
+ */
 export function ToastContainer() {
   const { toasts, removeToast } = useToastStore()
-  if (toasts.length === 0) return null
+  const modal = useTopmostModal()
+  const [host] = useState(() => {
+    const element = document.createElement('div')
+    // Inside the dialog's grid it must claim no cell, or the modal box moves off-centre.
+    element.style.display = 'contents'
+    return element
+  })
 
-  return (
-    <div className="toast toast-end toast-bottom z-50">
-      {toasts.map(toast => (
-        <ToastItem key={toast.id} toast={toast} onDismiss={() => removeToast(toast.id)} />
-      ))}
-    </div>
+  useLayoutEffect(() => {
+    ;(modal ?? document.body).appendChild(host)
+  }, [host, modal])
+  useLayoutEffect(
+    () => () => {
+      host.remove()
+    },
+    [host]
+  )
+
+  return createPortal(
+    toasts.length === 0 ? null : (
+      <div className="toast toast-end toast-bottom z-50">
+        {toasts.map(toast => (
+          <ToastItem key={toast.id} toast={toast} onDismiss={() => removeToast(toast.id)} />
+        ))}
+      </div>
+    ),
+    host
   )
 }

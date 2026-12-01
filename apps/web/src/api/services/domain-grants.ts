@@ -7,7 +7,7 @@
  * a group id from a client is checked against it before it is stored (`assertGroupsInTenant`).
  *
  * Which units a grant may name comes from the caller (on a request `unitsOf(c)`, the app's
- * `host.units`), and is only ever a governed one: a kit unit is never grantable.
+ * `kit.units`), and is only ever a governed one: a kit unit is never grantable.
  */
 import type { DomainGrant, DomainGrantRole, DomainUnit } from '@rocketflare/shared/domain-grants'
 import { and, asc, eq } from 'drizzle-orm'

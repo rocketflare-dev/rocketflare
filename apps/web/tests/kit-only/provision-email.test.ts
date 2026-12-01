@@ -98,6 +98,34 @@ describe('resendRecordsToDns', () => {
   })
 })
 
+describe('a sending domain below the apex', () => {
+  // Resend names a subdomain's records relative to the registered domain, not to the sending
+  // domain: `send.mail` and `resend._domainkey.mail` for `mail.example.com`
+  // (https://resend.com/docs/dashboard/domains/cloudflare, "send.subdomain if you're using a
+  // subdomain"). Appending the sending domain again doubled the subdomain.
+  const SUB_RECORDS = [
+    { record: 'SPF', name: 'send.mail', type: 'MX', value: 'feedback-smtp.example', priority: 10 },
+    { record: 'SPF', name: 'send.mail', type: 'TXT', value: 'v=spf1 include:amazonses.com ~all' },
+    { record: 'DKIM', name: 'resend._domainkey.mail', type: 'TXT', value: 'p=FAKE' },
+    { record: 'Tracking', name: 'links.mail', type: 'CNAME', value: 'track.resend.com' },
+  ]
+
+  it('qualifies each name once, under the registered domain', () => {
+    expect(resendRecordsToDns(SUB_RECORDS, 'mail.example.com').map(r => r.name)).toEqual([
+      'send.mail.example.com',
+      'send.mail.example.com',
+      'resend._domainkey.mail.example.com',
+      'links.mail.example.com',
+    ])
+  })
+
+  it('holds for a deeper subdomain and a two-label public suffix', () => {
+    expect(qualifyRecordName('send.mail.app', DOMAIN)).toBe(`send.${DOMAIN}`)
+    expect(qualifyRecordName('send.mail', 'mail.example.co.uk')).toBe('send.mail.example.co.uk')
+    expect(qualifyRecordName('mail', 'mail.example.com')).toBe('mail.example.com')
+  })
+})
+
 describe('qualifyRecordName', () => {
   it('handles apex markers and trailing dots', () => {
     expect(qualifyRecordName('@', DOMAIN)).toBe(DOMAIN)

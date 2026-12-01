@@ -218,7 +218,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   const defer = (fn: () => Promise<unknown>) => {
     deferred.push(fn)
   }
-  // The platform the app would build from these bindings (`host.platform`): a test reading
+  // The platform the app would build from these bindings (`kit.platform`): a test reading
   // `stubs(env).hub` sees the nudges a handler sent, `stubs(env).files` what it stored.
   const platform = cloudflarePlatform(env, config)
   const realtime = { defer, hub: platform.realtime }

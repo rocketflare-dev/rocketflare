@@ -1,6 +1,6 @@
 /**
- * `c.set('platform', build(c))`: the request's `Platform`, built by the app (`host.platform` in
- * `src/host.ts`, mounted in `api/index.ts` right after `configMiddleware`, whose config it reads).
+ * `c.set('platform', build(c))`: the request's `Platform`, built by the app (`kit.platform` in
+ * `src/kit.ts`, mounted in `api/index.ts` right after `configMiddleware`, whose config it reads).
  * Kit code then reaches every runtime capability as `platformOf(c).<member>`, never `c.env`.
  */
 import { createMiddleware } from 'hono/factory'

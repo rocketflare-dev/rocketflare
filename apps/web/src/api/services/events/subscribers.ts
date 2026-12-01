@@ -8,7 +8,7 @@
  * carries across a deploy, so renaming a handler or reordering an agent's triggers strands the
  * deliveries already queued for the old id — those are logged and acknowledged.
  *
- * The units come from the caller (`host.units`, through the job's context or the emitter's), on
+ * The units come from the caller (`kit.units`, through the job's context or the emitter's), on
  * every call: nothing here reads a unit list of its own.
  */
 import type { JobContext } from '../../queues/jobs'

@@ -68,7 +68,7 @@ export const HOME_TEAM_FACES = 6
 /** How many activity items Home shows. */
 export const HOME_ACTIVITY_ITEMS = 8
 
-/** Home for one reader: the units' parts (from `units`, the app's `host.units`) and kit-core's. */
+/** Home for one reader: the units' parts (from `units`, the app's `kit.units`) and kit-core's. */
 export async function homeSummary(
   ctx: HomeContext,
   units: readonly CoreUnit[]

@@ -115,7 +115,8 @@ are in `.claude/rules/ui.md`.
   supports a flat object of string / number / boolean / enum and **returns `null` for `$ref`,
   `allOf`/`anyOf`/`oneOf`, nested objects and arrays — the caller then falls back to the JSON
   textarea WHOLE, never per field** (a silently dropped required field is invisible until the run
-  400s). `fields/FieldInput.tsx` + `FieldSet.tsx` serve the `form` interrupt kind and `formFor`'s
+  400s). The one `anyOf` it reads is a field-or-null pair (zod's `.nullable()`, or
+  `type: [X, 'null']`): the field X, `nullable`, sent as `null` when left empty. `fields/FieldInput.tsx` + `FieldSet.tsx` serve the `form` interrupt kind and `formFor`'s
   middle rung. `submittableValues` drops empty optionals: `formValuesSchemaFor` is `.strict()`.
 - **`formFor(agentKey)` → `{ initial, schema, Component }` is three rungs**: a registered form
   (`forms/index.ts`: `CORE_AGENT_FORMS` + every plugin's) → `schemaForm(agent.inputJsonSchema)` →

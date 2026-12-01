@@ -44,7 +44,7 @@ export async function emitEvent(
   db: Database,
   /** The context's `platform.jobs`; absent → `JobsQueueNotConfiguredError`, before the insert. */
   jobs: JobsQueue | null | undefined,
-  /** Every unit (`host.units`): the subscribers are theirs, one delivery each, in their order. */
+  /** Every unit (`kit.units`): the subscribers are theirs, one delivery each, in their order. */
   units: readonly CoreUnit[],
   input: EmitEventInput,
   logger?: Pick<Logger, 'info'>

@@ -82,6 +82,7 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'config',
   'db',
   'env',
+  // `src/host/<id>/`, the files a plugin seeds (`@/host/<id>/*`); `src/kit.ts` is `kit`, below
   'host',
   'permissions',
   'platform',

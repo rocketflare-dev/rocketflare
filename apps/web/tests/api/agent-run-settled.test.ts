@@ -37,7 +37,7 @@ import type { Logger } from '@/api/utils/core/logger'
 import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRuns, domainSettings, pluginEvents, tenantUsers } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { deliverEvents } from '../helpers/events'
@@ -52,7 +52,7 @@ import {
 } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 
-class AgentRunWorkflow extends createAgentRunWorkflow(host) {}
+class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 
 const db = setupTestDatabase()
 const LEAD: RunSubject = { type: 'fixture:leads', id: 'lead-7' }
@@ -198,7 +198,7 @@ describe('announcing a settle', () => {
     // A retried finish, a restarted instance, a redelivered event: still one of each.
     await announceRunSettled(
       db,
-      { jobs: testPlatform(env).jobs, units: host.units, logger: fakeLogger() },
+      { jobs: testPlatform(env).jobs, units: kit.units, logger: fakeLogger() },
       { runId: run.id, tenantId: o.tenantId }
     )
     const again = await drive(env, run.id, o.tenantId)
@@ -361,7 +361,7 @@ describe('who may emit and hear it', () => {
     const o = await org()
     const env = createTestEnv()
     await expect(
-      emitEvent(db, testPlatform(env).jobs, host.units, {
+      emitEvent(db, testPlatform(env).jobs, kit.units, {
         name: KIT_RUN_SETTLED_EVENT,
         tenantId: o.tenantId,
         payload: {},

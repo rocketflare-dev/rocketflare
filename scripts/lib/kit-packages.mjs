@@ -402,7 +402,7 @@ export const KIT_PACKAGES = Object.freeze([
   },
   {
     // Above every platform-neutral server package: it IMPLEMENTS kit-core's `Platform` interface
-    // and wraps their engines (the run body, the hub), and only the shell (`worker.ts`, `host.ts`)
+    // and wraps their engines (the run body, the hub), and only the shell (`worker.ts`, `kit.ts`)
     // imports it, so the `upward` rule keeps every neutral package off it.
     id: 'kit-platform-cloudflare',
     files: [`${W}/platform/cloudflare/**`, `${API}/workflows/agent-run.ts`],
@@ -480,8 +480,8 @@ export const PLUGIN_SHELL_ENTRIES = Object.freeze([
 export const SHELL = Object.freeze({
   id: 'shell',
   files: [
-    // `host.ts`: the app's assembly of the kit, handed to the entry points (env → config, platform).
-    ...files(W, ['app', 'app-ui', 'app-schema', 'worker', 'host']),
+    // `kit.ts`: the app's assembly of the kit, handed to the entry points (env → config, platform).
+    ...files(W, ['app', 'app-ui', 'app-schema', 'worker', 'kit']),
     // The app's binding type and its registration in the kit's type registry: platform-specific,
     // so kit code sees it only as `RegisteredBindings`.
     `${W}/env.ts`,

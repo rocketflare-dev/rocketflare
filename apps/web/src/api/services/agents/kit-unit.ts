@@ -1,9 +1,9 @@
 /**
- * kit-agents as a unit of the app's `host.units` (`api/units.ts`): the agents' cron tasks, the
+ * kit-agents as a unit of the app's `kit.units` (`api/units.ts`): the agents' cron tasks, the
  * agents part of Home, one event subscriber per agent trigger, and what suspending an organisation
  * does to its runs. A factory, because the sweep, the reminders, Home and the triggers read the
  * app's agents, which only the app assembles (`services/agents/registry.ts`'s `agentDirectory`);
- * `src/host.ts` calls it once.
+ * `src/kit.ts` calls it once.
  */
 import type { ScheduledTask } from '../../scheduled'
 import { type CoreUnit, KIT_UNIT_IDS } from '../../units'

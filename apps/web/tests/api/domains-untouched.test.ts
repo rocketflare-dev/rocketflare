@@ -37,7 +37,7 @@ import { runRequester } from '@/api/services/member-ability'
 import type { AppEnv } from '@/api/types'
 import { loadConfig } from '@/config'
 import { agentRuns, budgetOverrides, domainGrants, domainSettings } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import {
   createRouter,
   definePublic,
@@ -240,7 +240,7 @@ describe('with every domain table empty', () => {
 
     // Jobs and crons run for the organisation.
     expect(
-      await unitMayRun(db, { type: JOB, payload: { tenantId } } as never, jobDispatchOf(host.units))
+      await unitMayRun(db, { type: JOB, payload: { tenantId } } as never, jobDispatchOf(kit.units))
     ).toBe(true)
     eachRan.length = 0
     spanSkipped.length = 0

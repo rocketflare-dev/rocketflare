@@ -37,12 +37,12 @@ import type { AppBindings } from '../types'
 import type { CoreUnit } from '../units'
 import { ConflictError, isUniqueViolation, NotFoundError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
+import { containsPattern } from '../utils/db/like'
 import { createTenantForUser, runTenantStatusChangedHooks } from '../utils/db/tenant-helpers'
 import { asCount, pageWindow } from '../utils/routes/pagination'
 import { recordActivity } from './activity'
 import { nameFromEmail } from './auth'
 import { accessRequestDecidedEmail } from './email'
-import { platformFeatures } from './features'
 import { revokeEveryInvitationIssuedBy } from './invitations'
 import { enqueueJob, type JobsQueue } from './jobs'
 import { endSupportMemberships } from './members'
@@ -82,7 +82,7 @@ export async function listAccessRequests(db: Database, query: AccessRequestListQ
   const { limit, offset } = pageWindow(query)
   const where = and(
     query.status ? eq(accessRequests.status, query.status) : undefined,
-    query.q ? ilike(accessRequests.email, `%${query.q}%`) : undefined
+    query.q ? ilike(accessRequests.email, containsPattern(query.q)) : undefined
   )
   const [rows, [count]] = await Promise.all([
     db
@@ -110,7 +110,7 @@ export async function decideAccessRequest(
     id: string
     decision: DecideAccessRequest
     admin: User
-    /** Every unit (`host.units`): a new organisation's `onTenantCreated` hooks. */
+    /** Every unit (`kit.units`): a new organisation's `onTenantCreated` hooks. */
     units: readonly CoreUnit[]
   }
 ): Promise<AccessRequest> {
@@ -163,7 +163,7 @@ export async function decideAccessRequest(
         slug: approve.slug,
         userId,
         role: 'owner',
-        features: await platformFeatures(db, cfg),
+        config: cfg,
         units: input.units,
       })
       tenantId = tenant.id
@@ -252,7 +252,10 @@ export async function listAdminTenants(db: Database, query: AdminTenantListQuery
   const where = and(
     query.status ? eq(tenants.status, query.status) : undefined,
     query.q
-      ? or(ilike(tenants.name, `%${query.q}%`), ilike(tenants.slug, `%${query.q}%`))
+      ? or(
+          ilike(tenants.name, containsPattern(query.q)),
+          ilike(tenants.slug, containsPattern(query.q))
+        )
       : undefined
   )
   const [rows, [count]] = await Promise.all([
@@ -367,7 +370,7 @@ export interface SetTenantSuspendedInput {
   env: AppBindings
   /** The request's platform, handed to each unit's `onTenantSuspended`. */
   platform: Platform
-  /** Every unit (`host.units`), whose suspension and status hooks run, in list order. */
+  /** Every unit (`kit.units`), whose suspension and status hooks run, in list order. */
   units: readonly CoreUnit[]
   logger: AdminLogger
   realtime?: Realtime
@@ -485,7 +488,12 @@ function toAdminUser(row: User, tenantCount: number): AdminUserListItem {
 export async function listAdminUsers(db: Database, query: AdminUserListQuery) {
   const { limit, offset } = pageWindow(query)
   const filters = [
-    query.q ? or(ilike(users.email, `%${query.q}%`), ilike(users.name, `%${query.q}%`)) : undefined,
+    query.q
+      ? or(
+          ilike(users.email, containsPattern(query.q)),
+          ilike(users.name, containsPattern(query.q))
+        )
+      : undefined,
     query.filter === 'global_admin' ? eq(users.isGlobalAdmin, true) : undefined,
     query.filter === 'blocked' ? isNotNull(users.blockedAt) : undefined,
     query.filter === 'no_tenant' ? sql`${tenantCountSql} = 0` : undefined,
@@ -595,7 +603,7 @@ export async function setUserBlocked(
   input: {
     userId: string
     blocked: boolean
-    /** Every unit (`host.units`): a block runs their `onMembershipEnded` in its transaction. */
+    /** Every unit (`kit.units`): a block runs their `onMembershipEnded` in its transaction. */
     units: readonly CoreUnit[]
     realtime?: Realtime
   }

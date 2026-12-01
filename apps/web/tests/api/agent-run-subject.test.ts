@@ -42,7 +42,7 @@ import type { Logger } from '@/api/utils/core/logger'
 import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRuns, domainSettings } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { FakeChatClient } from '../helpers/ai'
 import {
   createTestSession,
@@ -64,7 +64,7 @@ import {
 } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 
-class AgentRunWorkflow extends createAgentRunWorkflow(host) {}
+class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 
 // The agents below call no model: resolve answers a client that is never asked.
 overrideResolveChatForTests(async () => ({

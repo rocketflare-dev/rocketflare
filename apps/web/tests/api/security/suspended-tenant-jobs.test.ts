@@ -17,7 +17,7 @@ import { buildJobEnvelope } from '@/api/services/jobs'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { activityEvents, chunks, documents } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { createTestTenantWithUser, createTestUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { createTestEnv, stubs, testPlatform } from '../../mocks/bindings'
@@ -51,7 +51,7 @@ async function consume(env: ReturnType<typeof createTestEnv>, body: unknown) {
       config: loadConfig(env),
       logger,
       platform: testPlatform(env),
-      units: host.units,
+      units: kit.units,
       createDb: () => ({ db, close: async () => {} }),
     }
   )
@@ -81,7 +81,7 @@ async function suspendedTenantWithDocument(env: ReturnType<typeof createTestEnv>
       admin,
       env,
       platform: testPlatform(env),
-      units: host.units,
+      units: kit.units,
       logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     })
   await suspend(true)

@@ -1,7 +1,7 @@
 /**
  * The platform seam: every capability the kit takes from its runtime, as a neutral interface.
  * Routes, services, queue handlers, cron tasks and the agent-run body depend on THESE types, never
- * on a Cloudflare binding. The app's `src/host.ts` maps its bindings to one `Platform`
+ * on a Cloudflare binding. The app's `src/kit.ts` maps its bindings to one `Platform`
  * (`platform/cloudflare/platform.ts`); a request reads it with `c.get('platform')`, and a
  * background invocation is handed one built for it. No Cloudflare type appears in this file.
  *

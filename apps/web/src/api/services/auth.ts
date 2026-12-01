@@ -25,7 +25,6 @@ import type { CoreUnit } from '../units'
 import type { Logger } from '../utils/core/logger'
 import { createTenantForUser, getSingleTenant } from '../utils/db/tenant-helpers'
 import { recordActivity } from './activity'
-import { platformFeatures } from './features'
 import { issuerMayIssue } from './invitations'
 import { tenantCreationRefusal } from './tenants'
 
@@ -149,7 +148,7 @@ export async function admitUser(
   cfg: AppConfig,
   input: AdmitInput,
   logger: AdmitLogger,
-  /** Every unit (`host.units`): the organisation a first sign-in may create runs their hooks. */
+  /** Every unit (`kit.units`): the organisation a first sign-in may create runs their hooks. */
   units: readonly CoreUnit[]
 ): Promise<AdmitResult> {
   const email = input.email.toLowerCase()
@@ -302,7 +301,7 @@ export async function onNoTenant(
   cfg: AppConfig,
   user: User,
   logger: AdmitLogger,
-  /** Every unit (`host.units`): a tenant created here runs their `onTenantCreated`. */
+  /** Every unit (`kit.units`): a tenant created here runs their `onTenantCreated`. */
   units: readonly CoreUnit[]
 ): Promise<string | null> {
   if (cfg.TENANCY_MODE === 'single') {
@@ -314,7 +313,7 @@ export async function onNoTenant(
         slug: 'default',
         userId: user.id,
         role: 'owner',
-        features: await platformFeatures(db, cfg),
+        config: cfg,
         units,
       })
       logger.warn(
@@ -342,7 +341,7 @@ export async function onNoTenant(
       name: `${user.name}'s workspace`,
       userId: user.id,
       role: 'owner',
-      features: await platformFeatures(db, cfg),
+      config: cfg,
       units,
     })
     return tenant.id

@@ -209,7 +209,7 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   `createDb` lets the test hand in the shared pool with a `close` spy (assert it was called once per
   message). Assert on DB rows and `ack`/`retry` — valid → `ack`, invalid envelope → `ack` and no
   retry, handler threw → `retry({ delaySeconds: backoffSeconds(attempts) })`. The dispatcher
-  `queueHandler(host)(batch, env, ctx)` — the Worker's own entry — is tested the same way with the
+  `queueHandler(kit)(batch, env, ctx)` — the Worker's own entry — is tested the same way with the
   two queue names, and its `MessageBatch` → `JobBatch` mapping (ack, retry with the backoff, attempts,
   `ackAll`) beside it (`queue-dispatch.test.ts`). A hand-built `JobContext` (or consumer deps) takes
   `platform: testPlatform(env)` (`tests/mocks/bindings.ts`, the app's builder over the binding
@@ -231,7 +231,7 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   logger, params)`, `executeRun(db, cfg, env, logger, params, { agents, platform })`,
   `finishStep(db, platform, logger, params, outcome?)`, `platform: testPlatform(env)` (its `runs`
   IS `stubs(env).workflow`; a neutral `RecordingRunEngine` is `@testkit/unit`'s) — call them against
-  Postgres, or declare `class AgentRunWorkflow extends createAgentRunWorkflow(host) {}` and drive `run({ payload: { runId, tenantId } }, createFakeWorkflowStep().step)`;
+  Postgres, or declare `class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}` and drive `run({ payload: { runId, tenantId } }, createFakeWorkflowStep().step)`;
   assert on `calls` (`claim`, `execute#0` with its `retries`/`timeout` config, then `resume#0` /
   `expire#0` / `execute#1` for a parked run, `finish`) and on the `agent_runs` / `agent_run_events`
   rows. **Assert the step NAMES are distinct** — the platform replays a repeated name's recorded

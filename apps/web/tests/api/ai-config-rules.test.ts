@@ -31,7 +31,7 @@ import {
 import { loadConfig } from '@/config'
 import { activityEvents, aiConfigs } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -48,10 +48,7 @@ type Actor = AiConfigScope['auth']
 function actor(userId: string, role: MembershipRole): Actor {
   return {
     user: { id: userId },
-    ability: buildAbility(
-      { role, isGlobalAdmin: false, features: [], domainRoles: {} },
-      host.units
-    ),
+    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }, kit.units),
   }
 }
 

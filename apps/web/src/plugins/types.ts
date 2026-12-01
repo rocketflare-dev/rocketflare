@@ -199,7 +199,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   knowledgeEntityTypes?: readonly EntityTypeRegistration[]
   /**
-   * Cron expression → tasks, read from `host.units` on each tick (tasks on a cron the kit already
+   * Cron expression → tasks, read from `kit.units` on each tick (tasks on a cron the kit already
    * runs are appended after the kit units'). Each task chooses `perTenant` (`perTenantTask`) or
    * `allTenants`; the type refuses one with neither. A cron the kit does NOT run is declared in `plugin.json`
    * `crons`; `pnpm provision cloudflare <env>` writes it into both tomls' `[triggers]`, and the
@@ -208,7 +208,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
   scheduledTasks?: Readonly<Record<string, ScheduledTask[]>>
   /**
    * Inbound email (Cloudflare Email Routing → the Worker's `email` handler), read from
-   * `host.units` by `emailHandlersOf` in `api/email.ts` and matched on the recipient's local part (`receipts` takes
+   * `kit.units` by `emailHandlersOf` in `api/email.ts` and matched on the recipient's local part (`receipts` takes
    * `receipts@…` and `receipts+tag@…`; `*` is the catch-all). The host opens the DB client, rejects
    * a message nobody claims and turns a throw into a temporary failure the sender retries; it does
    * NOT parse MIME, resolve a tenant, store the message or check who sent it — all of that is the

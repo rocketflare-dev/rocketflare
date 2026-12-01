@@ -1,5 +1,5 @@
 /**
- * kit-core as a unit of the app's `host.units` (`api/units.ts`): the core job handlers, the
+ * kit-core as a unit of the app's `kit.units` (`api/units.ts`): the core job handlers, the
  * nightly core retention and the `avatars` and `uploads` upload targets. The other kit packages carry theirs in their own units
  * (`services/ai/kit-unit.ts`, `services/agents/kit-unit.ts`, `services/mcp/kit-unit.ts`), so
  * kit-core's dispatch names none of them.

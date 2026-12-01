@@ -3,7 +3,7 @@ paths:
   - apps/web/wrangler*.toml
   - apps/web/src/worker.ts
   - apps/web/src/api/scheduled.ts
-  - apps/web/src/host.ts
+  - apps/web/src/kit.ts
   - apps/web/src/api/workflows/**
   - apps/web/src/platform/cloudflare/**
   - apps/web/scripts/cf-provision.sh
@@ -127,19 +127,19 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
 
 ## Handler shapes
 
-- `queue: queueHandler(host)` (`apps/web/src/platform/cloudflare/queue.ts`, the app's `host`):
-  `host.config(env)` like `fetch`, prefix-match `batch.queue`, wrap the `MessageBatch` as the
+- `queue: queueHandler(kit)` (`apps/web/src/platform/cloudflare/queue.ts`, the app's `kit`):
+  `kit.config(env)` like `fetch`, prefix-match `batch.queue`, wrap the `MessageBatch` as the
   neutral `JobBatch` (`jobBatchOf`: the same id, body, attempts, `ack`, `retry`) →
-  `processJobsBatch(jobBatch, { env, config, logger, platform: host.platform(env, config) })` in
+  `processJobsBatch(jobBatch, { env, config, logger, platform: kit.platform(env, config) })` in
   kit-core (`api/queues/jobs.ts`), the platform built ONCE per batch and handed to every job as the
   REQUIRED `JobContext.platform`; a handler enqueues through `ctx.platform.jobs`, never
   `ctx.env.JOBS_QUEUE`. Per message: invalid envelope → `ack()` (poison), handler ok → `ack()`, handler threw → `retry({
   delaySeconds })` (30 s doubling, 15 min cap; toml `max_retries = 3`, `retry_delay = 60` only for a
   retry without an explicit delay); own DB client per message, closed in `finally`; **no `waitUntil`
   in a consumer**. Plain function so tests call it (`.claude/rules/testing.md`)
-- `scheduledHandler(host)` (`src/platform/cloudflare/scheduled.ts`): `invocationOf(host, env, ctx)`
-  (config, platform, `host.database`, a recorded `waitUntil`) → kit-core
-  `dispatchScheduled(host, inv, controller.cron)`, the tasks of `host.units` keyed on the cron (`'0 4 * * *'` →
+- `scheduledHandler(kit)` (`src/platform/cloudflare/scheduled.ts`): `invocationOf(host, env, ctx)`
+  (config, platform, `kit.database`, a recorded `waitUntil`) → kit-core
+  `dispatchScheduled(host, inv, controller.cron)`, the tasks of `kit.units` keyed on the cron (`'0 4 * * *'` →
   `pruneExpired` + `pruneAiSpans` (D32 — `ai_spans` past `OBSERVABILITY_SPAN_RETENTION_DAYS`, ONE
   DELETE for every tenant, answered from the `(tenant_id, started_at)` index — never a round trip per tenant); plus every installed plugin's `scheduledTasks` (the analytics plugin's
   `'15 * * * *'` — every registered fact table, per tenant,
@@ -156,19 +156,19 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   suspends. Pick a fixed minute (`17 * * * *`). `pnpm plugin check` warns on a plugin's; a domain's
   fails `tests/config/units.test.ts`. `plugin upgrade` / `remove` take a cron the plugin stops
   declaring out of both tomls, unless another plugin, an app domain or the kit still declares it
-- `emailHandler(host)` (`src/platform/cloudflare/email.ts`) → `dispatchEmail(host, inv, message)`
+- `emailHandler(kit)` (`src/platform/cloudflare/email.ts`) → `dispatchEmail(host, inv, message)`
   (`apps/web/src/api/email.ts`, over the neutral `InboundEmail`; the message is passed as it arrived,
   so a plugin handler typed `ForwardableEmailMessage` keeps `reply`): Cloudflare Email Routing's "Send to a
-  Worker" action. Config from the host, then `resolveEmailHandler(message.to, emailHandlersOf(host.units))` — every
+  Worker" action. Config from the host, then `resolveEmailHandler(message.to, emailHandlersOf(kit.units))` — every
   installed plugin's `emailHandlers`, matched on the recipient's lower-cased local part without its
   `+tag`, `*` as the catch-all. No handler → `message.setReject('Unknown recipient')` (a permanent
   bounce); a handler that throws is logged and RETHROWN (a temporary failure the sender retries).
-  One DB client per message (`host.database`), closed after the handler's deferred work settles. The kit claims no address itself; the routing
+  One DB client per message (`kit.database`), closed after the handler's deferred work settles. The kit claims no address itself; the routing
   rule is a per-zone dashboard step (`docs/DEPLOY.md` § Inbound email). Locally:
   `curl -X POST 'http://localhost:3001/cdn-cgi/handler/email?from=a@x.test&to=b@y.test' --data-binary @m.eml`
-- `AgentRunWorkflow` (`worker.ts`: `export class AgentRunWorkflow extends createAgentRunWorkflow(host) {}`
+- `AgentRunWorkflow` (`worker.ts`: `export class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}`
   — a CLASS, never `export const`, or the generated binding is `any`; the factory is
-  `apps/web/src/api/workflows/agent-run.ts`, building `host.config` + `host.platform` once per
+  `apps/web/src/api/workflows/agent-run.ts`, building `kit.config` + `kit.platform` once per
   `run()`): `run(event, step)` → `step.do('claim')` →
   `step.do('execute#N', { retries, timeout })` → `step.do('finish')`, with a round loop in between
   (below); each step wraps its body in

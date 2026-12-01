@@ -1,5 +1,5 @@
 /**
- * kit-ai as a unit of the app's `host.units` (`api/units.ts`): the document, chat and knowledge
+ * kit-ai as a unit of the app's `kit.units` (`api/units.ts`): the document, chat and knowledge
  * job handlers, what happens to a document whose job is dropped, the `documents` upload target and
  * the chat and knowledge parts of Home.
  */

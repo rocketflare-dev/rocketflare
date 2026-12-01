@@ -274,7 +274,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   full safe-tool checklist is `.claude/rules/tools.md`.
 - **`grants` are ADDITIVE over its OWN subjects** (declared in `SharedPlugin.subjects`), applied
   after the kit's matrix and the kit units' own, in unit order (`buildAbility(ctx, units)` over the
-  request's `host.units`); never `cannot` — that would change what every role may do. They run on
+  request's `kit.units`); never `cannot` — that would change what every role may do. They run on
   the person's role IN THIS UNIT, which a domain grant may raise (`member` → `admin`,
   `docs/CONCEPTS.md` §1): `ctx.can` on your subjects follows it, while `ctx.isAdmin` / `ctx.role`
   stay the tenant's. `ctx.unitRole` / `ctx.isUnitAdmin` (`RequestCtx`, `DetachedCtx`, `ToolCtx`)

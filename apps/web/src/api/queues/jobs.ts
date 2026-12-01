@@ -10,7 +10,7 @@
  * That loop is `dispatchJobMessage`, which takes the composed envelope schema and the handler
  * table as ARGUMENTS (a host slice) and reads no module-level app list; `processMessage` is this
  * app's host for it. The handler table is derived from the units the consumer is GIVEN
- * (`deps.units`, the app's `host.units`) once per batch — the kit's own units first, so the kit's
+ * (`deps.units`, the app's `kit.units`) once per batch — the kit's own units first, so the kit's
  * handlers live with their packages (`api/kit-unit.ts`, `services/ai/kit-unit.ts`) — and nothing
  * here reads a unit list at import.
  */
@@ -54,7 +54,7 @@ export interface JobContext {
    */
   platform: Platform
   /**
-   * Every unit, the kit's own first (`host.units`, the consumer's `deps.units`): what a handler
+   * Every unit, the kit's own first (`kit.units`, the consumer's `deps.units`): what a handler
    * that composes the units' contributions reads (`event.deliver`'s subscribers), never a list of
    * its own.
    */
@@ -72,10 +72,10 @@ export interface JobsConsumerDeps {
   logger: Logger
   /** The batch's platform, shared by every job of the batch. */
   platform: Platform
-  /** Every unit, the kit's own first (`host.units`): the handler table is derived from them. */
+  /** Every unit, the kit's own first (`kit.units`): the handler table is derived from them. */
   units: readonly CoreUnit[]
   /**
-   * Opens one message's database handle: the app's `host.database` over the batch's bindings and
+   * Opens one message's database handle: the app's `kit.database` over the batch's bindings and
    * config (`platform/cloudflare/queue.ts`), or a test's own handle. Each message's is closed in
    * the consumer's `finally`, after everything its handler awaited.
    */

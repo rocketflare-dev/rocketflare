@@ -288,10 +288,12 @@ as the CLI.
 `/cubejs-api`, no `/mcp`, and no drizzle-cube in either bundle. That is the kit's bare shape, and
 `/rf-plugin add analytics` (by hand: §2.7) is how you add it.
 
-> **Cookie note.** The session cookie is `__Host-session`, and the `__Host-` prefix *requires* the
-> `Secure` flag even in development. Chrome and Firefox treat `http://localhost` as a secure context so
-> this just works; Safari has historically been flaky about it. If Safari won't stay signed in locally,
-> use the HTTPS tunnel (`pnpm dev:tunnel`, §1.10) or another browser.
+> **Cookie note.** Deployed, the session cookie is `__Host-session`: `Secure`, `Path=/`, no `Domain`.
+> Locally, on an `http://` `APP_URL`, it is `dev-session-<port>` (`dev-session-3000`) and not
+> `Secure`: cookies ignore the port, so two apps on one machine would otherwise sign each other out,
+> and Safari refuses a `Secure` cookie over `http://localhost`. With `curl`, keep a cookie jar
+> (`-c`/`-b`) rather than naming the cookie. `DEV_COOKIE_SCOPE=host` in `.dev.vars` keeps the deployed
+> name locally; the HTTPS tunnel (`pnpm dev:tunnel`, §1.10) uses it anyway.
 
 ### 1.7 CLI first run
 The bootstrap already did this once: its `8/9 cli` step ran `pnpm cli whoami` with the seed's
@@ -877,7 +879,8 @@ Postgres, a read cache, one Hyperdrive config per environment. Either writes BOT
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | https://dash.cloudflare.com/profile/api-tokens | Account: Workers Scripts, Workers KV Storage, Queues, Workflows, Durable Objects, R2 (+ Hyperdrive under `postgres`) — Edit; Workers AI, Account Analytics — Read. Zone: DNS — Edit on the zone holding your hosts and the sending domain |
 | `CLOUDFLARE_ACCOUNT_ID` | Workers & Pages → Overview (right-hand column / the URL) | the 32-hex account id |
-| `NEON_API_KEY` | https://console.neon.tech/app/settings/api-keys | personal or organisation key; creates the project and branches |
+| `NEON_API_KEY` | https://console.neon.tech/app/settings/api-keys | personal or organisation key; creates the project and branches, in the key's organisation (found with `GET /users/me/organizations`) |
+| `NEON_ORG_ID` (optional) | Neon console → organisation settings | only when the key belongs to more than one organisation: the `org-…` id to create the project in |
 | `RESEND_API_KEY` | https://resend.com/api-keys | Full access (creates the domain, mints a `sending_access` key per environment); or `--skip-email` |
 
 Then `gh auth login` and `pnpm web exec wrangler login` in your own terminal (browser steps), and:

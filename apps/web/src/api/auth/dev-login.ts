@@ -28,7 +28,7 @@ export async function devSignIn(
     config: AppConfig
     logger: Pick<Logger, 'info' | 'warn' | 'error'>
     sso: SsoCheck
-    /** Every unit (`host.units`): a first sign-in that creates an organisation runs their hooks. */
+    /** Every unit (`kit.units`): a first sign-in that creates an organisation runs their hooks. */
     units: readonly CoreUnit[]
   },
   jar: CookieJar,

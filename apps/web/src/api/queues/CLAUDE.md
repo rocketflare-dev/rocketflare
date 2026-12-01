@@ -5,7 +5,7 @@ Producer `enqueueJob(queue, input)` / `enqueueJobs` (`../services/jobs.ts`: vali
 platform's `JobsQueue` (`platform.jobs`: `platformOf(c).jobs` in a request, `ctx.platform.jobs` in a
 job). Consumer `processJobsBatch(batch, { env, config, logger, platform, createDb })` (`jobs.ts`), over the
 neutral `JobBatch` (`src/platform/types.ts`), dispatching on `type` to `handlers/*`. The Worker's
-entry is `queueHandler(host)` (`src/platform/cloudflare/queue.ts`): it routes `batch.queue` by
+entry is `queueHandler(kit)` (`src/platform/cloudflare/queue.ts`): it routes `batch.queue` by
 prefix (`isJobsQueue`, because the name differs per environment), wraps the `MessageBatch`, and
 builds the batch's platform once. Nothing here names a Cloudflare type
 (`tests/config/platform-jobs.test.ts`). Work over ~30 s or with multiple steps is a Workflow, not a
@@ -18,7 +18,7 @@ job.
   and its entry in its package's kit unit (`api/kit-unit.ts` for kit-core,
   `services/ai/kit-unit.ts` for kit-ai). **There is no `runHandler` switch**: each unit's mapped
   type is checked against its own types, and `tests/config/units-dispatch.test.ts` checks every
-  `JOB_TYPES` entry has exactly one handler across `host.units`. A plugin's variants are
+  `JOB_TYPES` entry has exactly one handler across `kit.units`. A plugin's variants are
   `SharedPlugin.jobs`, its handlers `ServerPlugin.jobHandlers`, checked against the types IT
   declared
 - The `type` string is the version seam: a breaking payload change is a new type

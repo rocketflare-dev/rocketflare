@@ -105,7 +105,7 @@ pnpm kit:upgrade [--to X.Y.Z] [--apply]  # port a later kit release into this ap
 apps/web/          @rocketflare/web — wrangler*.toml, worker-configuration.d.ts, .dev.vars(.example), .env.test,
 │                  drizzle.config.ts, migrations/, scripts/, tests/
 │  src/worker.ts   export default { fetch, queue, scheduled }; class NotificationsHub extends createNotificationsHub(), AgentRunWorkflow
-│  src/host.ts     the app's assembly: host.config(env), host.platform(env, config) → the per-invocation Platform
+│  src/kit.ts     the app's assembly: kit.config(env), kit.platform(env, config) → the per-invocation Platform
 │  src/platform/   types.ts (the neutral Platform: realtime, jobs, storage, runs…) · cloudflare/ (cloudflarePlatform, the hub DO)
 │  src/config.ts   loadConfig(env): zod over Cloudflare.Env; routes read c.get('config')
 │  src/env.ts      AppBindings (Cloudflare.Env + HYPERDRIVE?), registered as the kit's RegisteredBindings
@@ -158,7 +158,8 @@ mints a tenant API key `cli:<host>` → `?key=&tenant_id=&tenant_name=`; stored 
 (branding, served by `GET /api/health`; unset = the bundled fallback, CONCEPTS §7) ·
 `TENANCY_MODE` (`multi|single` — same schema; single auto-joins the one tenant) ·
 `SIGNUP_MODE` (`open|invite_only|approval`; `BOOTSTRAP_ADMIN_EMAILS` seeds the first admin) ·
-`TENANT_SCOPE_MODE` (`off|enforce`, `docs/RLS.md`) · `DATABASE_DRIVER` (`neon|postgres`, D35; missing =
+`TENANT_SCOPE_MODE` (`off|enforce`, `docs/RLS.md`) · `DEV_COOKIE_SCOPE` (`port|host`, development on http
+only; `port` names the session cookie `dev-session-<port>`, not Secure) · `DATABASE_DRIVER` (`neon|postgres`, D35; missing =
 `postgres`, `neon` needs the `DATABASE_URL` secret; `.dev.vars` overrides locally, with `NEON_LOCAL_PROXY`) · `AGENT_MAX_OUTPUT_TOKENS` · `AGENT_MAX_TURNS` ·
 `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` (50; 429 above) ·
 `MAX_OWNED_TENANTS_PER_USER` (10) · `INVITATION_EMAILS_PER_USER_PER_DAY` (500) ·

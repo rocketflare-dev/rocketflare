@@ -1,5 +1,5 @@
 /**
- * The Worker's `queue` export, `queueHandler(host)`: routes every environment's jobs queue by
+ * The Worker's `queue` export, `queueHandler(kit)`: routes every environment's jobs queue by
  * prefix (`rocketflare-jobs`, `rocketflare-jobs-staging`) to the jobs consumer, and acks a batch
  * from any queue it does not know so a stray binding cannot retry forever. Also what the
  * Cloudflare batch becomes on the way in: each message's ack, retry (with the consumer's backoff)
@@ -8,14 +8,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { backoffSeconds } from '@/api/queues/jobs'
 import { buildJobEnvelope } from '@/api/services/jobs'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { jobBatchOf, queueHandler } from '@/platform/cloudflare/queue'
 import { createExecutionContext, createTestEnv } from '../mocks/bindings'
 
 const TENANT = '11111111-1111-4111-8111-111111111111'
 
 /** The app's own entry, exactly as `worker.ts` exports it. */
-const queue = queueHandler(host)
+const queue = queueHandler(kit)
 
 /**
  * `email.send` with no `RESEND_API_KEY`: the dev fallback logs and counts as delivered, so this
@@ -67,7 +67,7 @@ describe('queue() dispatcher', () => {
     })
   }
 
-  it('runs a kit job through the handler its kit unit declares in host.units', async () => {
+  it('runs a kit job through the handler its kit unit declares in kit.units', async () => {
     // No tenant, so nothing drops it: only the handler can ack it. Without the kit units the
     // type has no handler, the call throws, and the message is retried instead.
     const message = pingMessage(1, pingEnvelope())

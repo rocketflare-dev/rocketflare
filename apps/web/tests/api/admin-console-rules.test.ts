@@ -41,7 +41,7 @@ import type { Realtime } from '@/api/services/realtime'
 import type { AuthContext } from '@/api/types'
 import { loadConfig } from '@/config'
 import { featureFlags, tenantFeatureOverrides, tenants, type User, users } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { EMPTY_PLATFORM } from '@/platform/types'
 import { createTestGlobalAdmin, createTestTenant, createTestUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -135,7 +135,7 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
       'decideAccessRequestAs',
       auth =>
         decideAccessRequestAs(
-          { db, cfg, logger, jobs: new RecordingQueue(), auth, units: host.units },
+          { db, cfg, logger, jobs: new RecordingQueue(), auth, units: kit.units },
           'x',
           {
             decision: 'reject',
@@ -166,7 +166,7 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
       'setTenantSuspendedAs',
       auth =>
         setTenantSuspendedAs(
-          { db, auth, env, platform: EMPTY_PLATFORM, units: host.units, logger, realtime: rt() },
+          { db, auth, env, platform: EMPTY_PLATFORM, units: kit.units, logger, realtime: rt() },
           'x',
           true
         ),
@@ -178,12 +178,12 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
     ['setGlobalAdminAs', auth => setGlobalAdminAs({ db, auth, realtime: rt() }, 'x', true)],
     [
       'setUserBlockedAs',
-      auth => setUserBlockedAs({ db, auth, realtime: rt(), units: host.units }, 'x', true),
+      auth => setUserBlockedAs({ db, auth, realtime: rt(), units: kit.units }, 'x', true),
     ],
-    ['listFeatureFlagsAs', auth => listFeatureFlagsAs({ db, cfg, auth, units: host.units })],
+    ['listFeatureFlagsAs', auth => listFeatureFlagsAs({ db, cfg, auth, units: kit.units })],
     [
       'updateFeatureFlagAs',
-      auth => updateFeatureFlagAs({ db, cfg, auth, units: host.units }, 'nope', {} as never),
+      auth => updateFeatureFlagAs({ db, cfg, auth, units: kit.units }, 'nope', {} as never),
     ],
     ['listFlagOverridesAs', auth => listFlagOverridesAs({ db, cfg: single, auth }, 'nope')],
     [
@@ -204,7 +204,7 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
     await expect(listAdminUsersAs({ db, auth: admin }, page)).resolves.toHaveProperty('items')
     await expect(listAccessRequestsAs({ db, auth: admin }, page)).resolves.toHaveProperty('items')
     await expect(
-      listFeatureFlagsAs({ db, cfg, auth: admin, units: host.units })
+      listFeatureFlagsAs({ db, cfg, auth: admin, units: kit.units })
     ).resolves.toHaveProperty('items')
   })
 })
@@ -236,7 +236,7 @@ describe('the tenancy mode', () => {
     ).rejects.toMatchObject(tenancySingle)
     await expect(
       decideAccessRequestAs(
-        { db, cfg: single, logger, jobs: new RecordingQueue(), auth: admin, units: host.units },
+        { db, cfg: single, logger, jobs: new RecordingQueue(), auth: admin, units: kit.units },
         crypto.randomUUID(),
         { decision: 'approve', approve: { mode: 'new_org', name: 'x' } } as never
       )
@@ -260,7 +260,7 @@ describe('the tenancy mode', () => {
     // A rejection never needs a new organisation: past the tenancy check, to the 404.
     await expect(
       decideAccessRequestAs(
-        { db, cfg: single, logger, jobs: new RecordingQueue(), auth: admin, units: host.units },
+        { db, cfg: single, logger, jobs: new RecordingQueue(), auth: admin, units: kit.units },
         crypto.randomUUID(),
         { decision: 'reject' } as never
       )
@@ -290,7 +290,7 @@ describe('ids and keys', () => {
 
   it('an unknown feature key is not found, and never created', async () => {
     await expect(
-      updateFeatureFlagAs({ db, cfg, auth: admin, units: host.units }, 'no-such-flag', {
+      updateFeatureFlagAs({ db, cfg, auth: admin, units: kit.units }, 'no-such-flag', {
         state: 'on',
       } as never)
     ).rejects.toMatchObject({ statusCode: 404, message: 'Not found: no-such-flag' })
@@ -309,7 +309,7 @@ describe('refusals', () => {
   it('a global admin cannot block themselves', async () => {
     await expect(
       setUserBlockedAs(
-        { db, auth: admin, realtime: collectingRealtime().realtime, units: host.units },
+        { db, auth: admin, realtime: collectingRealtime().realtime, units: kit.units },
         admin.user.id,
         true
       )
@@ -321,7 +321,7 @@ describe('refusals', () => {
   it('blocks someone else', async () => {
     const target = await createTestUser(db)
     const out = await setUserBlockedAs(
-      { db, auth: admin, realtime: collectingRealtime().realtime, units: host.units },
+      { db, auth: admin, realtime: collectingRealtime().realtime, units: kit.units },
       target.id,
       true
     )
@@ -331,7 +331,7 @@ describe('refusals', () => {
 
   it('a rollout counted in organisations is refused in single mode', async () => {
     await expect(
-      updateFeatureFlagAs({ db, cfg: single, auth: admin, units: host.units }, FLAG, {
+      updateFeatureFlagAs({ db, cfg: single, auth: admin, units: kit.units }, FLAG, {
         state: 'rollout',
         rolloutPercent: 50,
         rolloutUnit: 'tenant',

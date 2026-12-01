@@ -179,7 +179,7 @@ predicate**, not SQL injection — the app role can `set_config` itself.
   `db.transaction` opens a WebSocket `Pool` (max 1) that `close()` ends. `NEON_LOCAL_PROXY` (local
   only) routes both through the proxy in front of the compose Postgres
 - `postgres` handle: postgres.js `max: 1`, `prepare: false`, `fetch_types: false` — Hyperdrive is the pool
-- One client per request/invocation, opened through the app's `host.database` (`databaseMiddleware`,
+- One client per request/invocation, opened through the app's `kit.database` (`databaseMiddleware`,
   a queue message, a cron tick, an inbound message; a workflow step still opens its own), closed in
   `finally` — or, where the invocation defers work, through `closeWhenSettled`
   (`platform/deferred.ts`), after every deferred promise has settled. Don't carry
@@ -206,6 +206,9 @@ predicate**, not SQL injection — the app role can `set_config` itself.
   query builder returns `Date`s under both
 - **Driver errors through `pgErrorCode()` / `isUniqueViolation()`** (`@/db/client`): never
   `err.code === '23505'` — drizzle wraps each driver's error differently. The guard fails it
+- **A `LIKE`/`ILIKE` pattern from input goes through `containsPattern` / `prefixPattern`**
+  (`api/utils/db/like.ts`), which escape `%`, `_` and `\`: never `%${q}%` by hand, where a typed
+  `%` matches every row
 - **Session state only inside a transaction**: neon-http runs each query on a fresh connection, so
   a statement `SET`, `set_config(…, false)`, `pg_advisory_lock` or `CREATE TEMP TABLE` outside
   `db.transaction(…)` / `withTenantScope(…)` works locally and is gone by the next query deployed.

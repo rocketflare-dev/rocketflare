@@ -15,7 +15,7 @@ import type { Logger } from '@/api/utils/core/logger'
 import { runTenantDeletedHooks } from '@/api/utils/db/tenant-helpers'
 import { loadConfig } from '@/config'
 import { tenants } from '@/db/schema'
-import { host } from '@/host'
+import { kit } from '@/kit'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { request } from '../helpers/request'
@@ -60,7 +60,7 @@ function deps(env: TestEnv) {
       config: loadConfig(env),
       logger,
       platform: testPlatform(env),
-      units: host.units,
+      units: kit.units,
       createDb: () => ({ db, close: async () => {} }),
     },
     logger,

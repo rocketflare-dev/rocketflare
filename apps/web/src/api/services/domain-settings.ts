@@ -13,7 +13,7 @@
  *   `visibility`, so a later change never widens it.
  *
  * Every query names the tenant. The units come from the caller — on a request `unitsOf(c)`, the
- * app's `host.units` — and only the governed ones (`isGovernedUnit`) are listed, opened, switched
+ * app's `kit.units` — and only the governed ones (`isGovernedUnit`) are listed, opened, switched
  * or defaulted here: the kit's own units are nobody's to restrict or turn off.
  */
 import type {
@@ -64,7 +64,7 @@ export function unitAccessDefaults(units: readonly CoreUnit[]): UnitAccessDefaul
  * The installed plugins and domains, for the few paths that do not yet hold the app's unit list:
  * an agent run's requester and step, a plugin context's `memberCan` and `features`, a kit job's
  * feature check, a run's placement. Each still reads the plugin and domain barrels here, at call
- * time, until its context carries `host.units`. Holds no kit unit, which none of those reads
+ * time, until its context carries `kit.units`. Holds no kit unit, which none of those reads
  * needs: a kit unit declares no grants, access mode or deployment features. Never call it where a
  * request, an entry point or a caller hands the list in.
  */

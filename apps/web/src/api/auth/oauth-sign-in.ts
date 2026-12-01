@@ -35,7 +35,6 @@ import { randomNonce, randomPKCECodeVerifier, randomState } from 'openid-client'
 import { type AppConfig, isIdpManaged, isOidcOnly, oauthRedirectUri } from '../../config'
 import type { Database } from '../../db/client'
 import { admitUser, findUserByEmail } from '../services/auth'
-import { platformFeatures } from '../services/features'
 import { idpClaimsAdmit, readIdpClaims, reconcileIdpClaims } from '../services/idp-tenancy'
 import type { Realtime } from '../services/realtime'
 import type { CoreUnit } from '../units'
@@ -181,7 +180,7 @@ export interface OAuthCallbackDeps {
   sso: SsoCheck
   /** Realtime nudges for IdP-managed tenancy's membership changes. */
   realtime: Realtime
-  /** Every unit (`host.units`): an organisation created or a membership ended runs their hooks. */
+  /** Every unit (`kit.units`): an organisation created or a membership ended runs their hooks. */
   units: readonly CoreUnit[]
 }
 
@@ -313,7 +312,7 @@ export async function finishOAuthSignIn(
         claims,
         logger,
         deps.units,
-        await platformFeatures(db, cfg),
+        cfg,
         deps.realtime
       )
       user = reconciled.user
