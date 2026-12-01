@@ -45,7 +45,7 @@ import { enqueueJob, type JobsQueue } from '../jobs'
 import { pendingCompaction, selectHistoryWindow } from './chat-history'
 import { buildConversationStats } from './chat-stats'
 import { resolveChat } from './resolve'
-import type { AgentToolContext } from './tools/search-knowledge'
+import type { AgentToolContext } from './tools/context'
 
 /** Whose conversations, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface ConversationScope {

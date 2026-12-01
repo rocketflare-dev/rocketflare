@@ -11,7 +11,8 @@
  *
  * Unit-agnostic on purpose: a unit is anything with an id and a `tools(ctx)` — the kit's own tool
  * list (plus whatever an app appends in `buildAgentTools`) and each installed plugin today, and
- * any other kind of unit that contributes tools tomorrow.
+ * any other kind of unit that contributes tools tomorrow. The caller hands the units in, assembled
+ * by `./tool-units.ts` (`installedToolUnits`), so this check imports no tool builder.
  *
  * The stub context has NO database: any query a builder makes throws, and that unit is reported
  * as unreadable rather than guessed at. A builder that reads a settings row before it builds
@@ -25,11 +26,9 @@ import { FEATURE_KEYS } from '@rocketflare/shared/features'
 import { loadConfig } from '../../../../config'
 import type { Database } from '../../../../db/client'
 import { EMPTY_PLATFORM } from '../../../../platform/types'
-import { isGovernedUnit } from '../../../units'
 import type { Tool } from '../agent-loop'
 import { answersTrifecta } from '../egress-guard'
-import { assembleAgentTools, pluginTools } from './index'
-import type { AgentToolContext, ToolSourceUnit } from './search-knowledge'
+import type { AgentToolContext, ToolSourceUnit } from './context'
 
 /** Something that contributes tools: the kit's own list, a plugin, or any later kind of unit. */
 export interface ToolUnit {
@@ -120,49 +119,6 @@ export function stubToolContext(units: readonly ToolSourceUnit[]): AgentToolCont
     requester: { userId: STUB_USER, role: 'owner', isAdmin: true, groups: [] },
     units,
   }
-}
-
-/**
- * One unit per installed plugin and per app domain (plugins first), read through the same `tools`
- * / `agentTools` the host calls. The kit's own units contribute through the core list, never here.
- */
-export function pluginToolUnits(units: readonly ToolSourceUnit[]): ToolUnit[] {
-  return units.filter(isGovernedUnit).map(p => ({
-    kind: p.kind,
-    id: p.id,
-    builder: Boolean(p.tools ?? p.agentTools),
-    tools: ctx => pluginTools(p, ctx),
-  }))
-}
-
-/**
- * The kit's own tools: everything `buildAgentTools` returns that no other unit contributed — the
- * core knowledge tools and whatever the app appends there. Pass the other units so their tools
- * are not counted twice.
- */
-export function coreToolUnit(others: readonly ToolUnit[]): ToolUnit {
-  return {
-    kind: 'core',
-    id: 'core',
-    tools: async ctx => {
-      const theirs = new Set<string>()
-      for (const unit of others) {
-        try {
-          for (const tool of (await unit.tools(ctx)) ?? []) theirs.add(tool.name)
-        } catch {
-          // reported against that unit by readToolEgress
-        }
-      }
-      // Unrefused: this check is what reports a missing answer, so it must see the whole list.
-      return (await assembleAgentTools(ctx)).tools.filter(tool => !theirs.has(tool.name))
-    },
-  }
-}
-
-/** Every unit here: the kit's own list, then each plugin, then each app domain. */
-export function installedToolUnits(units: readonly ToolSourceUnit[]): ToolUnit[] {
-  const plugins = pluginToolUnits(units)
-  return [coreToolUnit(plugins), ...plugins]
 }
 
 /** One unit's builder, called: the tools it returned, or why it could not be called. */

@@ -16,7 +16,7 @@ import { z } from 'zod'
 import { documents } from '../../../../db/schema/pkg/ai'
 import { visibleDocuments } from '../../access'
 import type { Tool } from '../agent-loop'
-import type { AgentToolContext } from './search-knowledge'
+import type { AgentToolContext } from './context'
 
 export const LIST_DOCUMENTS_TOOL = KNOWLEDGE_TOOLS.list
 export const LIST_DOCUMENTS_DEFAULT_LIMIT = 25

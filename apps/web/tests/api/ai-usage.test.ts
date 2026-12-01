@@ -5,7 +5,8 @@
  */
 import { aiUsageSummarySchema } from '@rocketflare/shared/ai/usage'
 import { describe, expect, it } from 'vitest'
-import { recordUsage, summarizeUsage, tapUsage } from '@/api/services/ai/usage'
+import { recordUsage, summarizeUsage } from '@/api/services/ai/usage'
+import { tapUsage } from '@/api/services/ai/usage-tap'
 import { aiUsage } from '@/db/schema'
 import { FakeChatClient } from '../helpers/ai'
 import {

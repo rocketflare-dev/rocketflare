@@ -6,13 +6,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { Tool } from '@/api/services/ai/agent-loop'
-import {
-  coreToolUnit,
-  pluginToolUnits,
-  readToolEgress,
-  stubToolContext,
-  type ToolUnit,
-} from '@/api/services/ai/tools/egress'
+import { readToolEgress, stubToolContext, type ToolUnit } from '@/api/services/ai/tools/egress'
+import { coreToolUnit, pluginToolUnits } from '@/api/services/ai/tools/tool-units'
 import {
   declaredToolEgress,
   declaresToolBuilder,

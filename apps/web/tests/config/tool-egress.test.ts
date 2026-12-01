@@ -18,14 +18,16 @@ import {
   unansweredEgress,
 } from '@/api/services/ai/tools'
 import {
-  coreToolUnit,
-  installedToolUnits,
   missingEgress,
-  pluginToolUnits,
   readToolEgress,
   stubToolContext,
   type ToolUnit,
 } from '@/api/services/ai/tools/egress'
+import {
+  coreToolUnit,
+  installedToolUnits,
+  pluginToolUnits,
+} from '@/api/services/ai/tools/tool-units'
 import { serverUnits } from '@/units/server'
 import { egressProblems, unitToolDeclarations } from '../../../../scripts/lib/plugin-lib.mjs'
 import { testHost } from '../helpers/entry-points'

@@ -23,7 +23,8 @@ import {
   toolsFor,
   unitOfTool,
 } from '@/api/services/ai/tools'
-import { installedToolUnits, readToolEgress, stubToolContext } from '@/api/services/ai/tools/egress'
+import { readToolEgress, stubToolContext } from '@/api/services/ai/tools/egress'
+import { installedToolUnits } from '@/api/services/ai/tools/tool-units'
 import { assertBudgetTarget, budgetOverview, resolveBudgetChain } from '@/api/services/budgets'
 import { unitPlacement } from '@/api/services/domain-settings'
 import { tenantFeatures } from '@/api/services/features'

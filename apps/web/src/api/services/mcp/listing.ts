@@ -10,7 +10,7 @@ import type { Database } from '../../../db/client'
 import { mcpToolCalls } from '../../../db/schema/pkg/mcp'
 import type { Tool } from '../ai/agent-loop'
 import { assembleAgentTools, CORE_TOOL_NAMES, openUnits, pluginTools } from '../ai/tools'
-import type { AgentToolContext } from '../ai/tools/search-knowledge'
+import type { AgentToolContext } from '../ai/tools/context'
 import { mcpToolProfile, mcpUnavailableReason } from '../ai/tools/surfaces'
 import { exposedOverMcp, isReadOnlyTool } from './settings'
 

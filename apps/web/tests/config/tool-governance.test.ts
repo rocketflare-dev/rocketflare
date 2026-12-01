@@ -20,7 +20,7 @@ import {
 } from '@/api/services/agents/inventory'
 import { agentDirectory } from '@/api/services/agents/registry'
 import type { Tool } from '@/api/services/ai/agent-loop'
-import { installedToolUnits, readToolEgress, stubToolContext } from '@/api/services/ai/tools/egress'
+import { readToolEgress, stubToolContext } from '@/api/services/ai/tools/egress'
 import {
   AgentAutonomyExceededError,
   AgentTrifectaError,
@@ -30,6 +30,7 @@ import {
   refuseChatTrifecta,
   surfaceToolSet,
 } from '@/api/services/ai/tools/governance'
+import { installedToolUnits } from '@/api/services/ai/tools/tool-units'
 import type { ServerUnit } from '@/plugins/types'
 import { serverUnits } from '@/units/server'
 import {

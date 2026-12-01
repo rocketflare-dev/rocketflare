@@ -13,9 +13,8 @@ for (const level of ['log', 'info', 'warn', 'debug'] as const) {
 }
 
 try {
-  const { installedToolUnits, readToolEgress, stubToolContext } = await import(
-    '../src/api/services/ai/tools/egress'
-  )
+  const { readToolEgress, stubToolContext } = await import('../src/api/services/ai/tools/egress')
+  const { installedToolUnits } = await import('../src/api/services/ai/tools/tool-units')
   const { buildInventory, governanceFindings } = await import(
     '../src/api/services/agents/inventory'
   )

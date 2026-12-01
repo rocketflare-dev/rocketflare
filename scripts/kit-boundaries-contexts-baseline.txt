@@ -3,7 +3,3 @@
 # and so does a line that no longer occurs: fix an edge, then run --update so this file shrinks.
 # Contexts: `contexts` in scripts/lib/kit-packages.mjs.
 apps/web/src/api/services/ai/configs.ts -> apps/web/src/api/services/ai/reindex.ts [context: kit-ai inference -> knowledge]
-apps/web/src/api/services/ai/tools/egress.ts -> apps/web/src/api/services/ai/tools/index.ts [context: kit-ai inference -> knowledge]
-apps/web/src/api/services/ai/tools/egress.ts -> apps/web/src/api/services/ai/tools/search-knowledge.ts [context, type-only: kit-ai inference -> knowledge]
-apps/web/src/api/services/ai/usage.ts -> apps/web/src/api/services/ai/chunking.ts [context: kit-ai spend -> knowledge]
-apps/web/src/api/services/ai/usage.ts -> apps/web/src/api/services/ai/types.ts [context, type-only: kit-ai spend -> inference]
