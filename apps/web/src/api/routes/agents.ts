@@ -31,6 +31,7 @@ import {
   interruptInboxQuerySchema,
   resolveInterruptRequestSchema,
 } from '@rocketflare/shared/ai/interrupts'
+import unitDoors from '../../units/public-functions.json'
 import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'
 import { answerInterrupt, listInterruptInbox } from '../services/agents/asks'
@@ -96,6 +97,7 @@ agentsRouter.get('/inventory', async c => {
       userId: user.id,
       ability: auth.ability,
       agents: agentDirectory,
+      publicFunctions: unitDoors.units,
     })
   )
 })

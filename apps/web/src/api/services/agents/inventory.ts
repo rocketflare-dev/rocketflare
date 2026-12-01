@@ -26,7 +26,6 @@ import type {
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { FEATURE_KEYS } from '@rocketflare/shared/features'
 import type { AppAbility } from '@rocketflare/shared/permissions'
-import unitDoors from '../../../units/public-functions.json'
 import { isGovernedUnit } from '../../units'
 import { assertCan } from '../../utils/core/ability'
 import { TOOL_SURFACES, type Tool } from '../ai/agent-loop'
@@ -75,15 +74,21 @@ export function inventoryAgent(
 }
 
 /**
- * The functions each unit publishes to the others, with their callers: read from source by
- * `scripts/unit-doors.mjs` into `units/public-functions.json` (a Worker cannot read its source,
- * and a bundled function does not know the name it was exported under). The config test fails
- * when the file no longer matches the source.
+ * The functions one unit publishes to the others, with their callers: read from source by
+ * `scripts/unit-doors.mjs` into the app's `units/public-functions.json` (a Worker cannot read its
+ * source, and a bundled function does not know the name it was exported under), whose `units`
+ * the app hands in. The config test fails when the file no longer matches the source.
  */
-export function publicFunctionsOf(unitId: string): InventoryPublicFunction[] {
-  const door = (unitDoors.units as { unit: string; functions: InventoryPublicFunction[] }[]).find(
-    d => d.unit === unitId
-  )
+export interface UnitPublicFunctions {
+  readonly unit: string
+  readonly functions: readonly { readonly name: string; readonly callers: readonly string[] }[]
+}
+
+function publicFunctionsOf(
+  doors: readonly UnitPublicFunctions[],
+  unitId: string
+): InventoryPublicFunction[] {
+  const door = doors.find(d => d.unit === unitId)
   return door ? door.functions.map(f => ({ name: f.name, callers: [...f.callers] })) : []
 }
 
@@ -120,6 +125,11 @@ export interface InventoryOptions {
   agents: AgentDirectory
   /** This organisation's autonomy limits (`autonomy_limits`). Default: none (the gate). */
   limits?: readonly AutonomyLimit[]
+  /**
+   * The app's public functions (`units/public-functions.json` `units`). Default: none listed —
+   * the gate's findings read none.
+   */
+  publicFunctions?: readonly UnitPublicFunctions[]
 }
 
 /** The whole inventory, every set judged. */
@@ -163,7 +173,7 @@ export async function buildInventory(options: InventoryOptions): Promise<UnitInv
         handles: [...new Set((unit?.eventHandlers ?? []).map(h => String(h.event)))],
       },
       surfaces: unitSurfaces(unit, tools),
-      publicFunctions: publicFunctionsOf(id),
+      publicFunctions: publicFunctionsOf(options.publicFunctions ?? [], id),
       tenantMaxAutonomy: limitOf('domain', id),
       assessment: assessToolSet(tools),
       unreadable: b?.error ?? null,
@@ -221,12 +231,15 @@ export async function tenantInventory(
     ability: Pick<AppAbility, 'can'>
     agents: AgentDirectory
     units: readonly InventorySourceUnit[]
+    /** The app's public functions (`units/public-functions.json` `units`): required here. */
+    publicFunctions: readonly UnitPublicFunctions[]
   }
 ): Promise<UnitInventoryResponse> {
   assertCan(base.ability, 'manage', 'Group')
   return buildInventory({
     agents: base.agents,
     units: base.units,
+    publicFunctions: base.publicFunctions,
     ctx: inventoryToolContext(base),
     limits: await listAutonomyLimits(base.db, base.tenantId),
   })

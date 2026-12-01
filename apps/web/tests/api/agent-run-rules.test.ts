@@ -606,6 +606,7 @@ describe('each entry point asserts its own CASL action', () => {
       env: {} as never,
       platform: { ai: null, storage: null, jobs: null },
       tenantId: a.tenantId,
+      publicFunctions: [],
     }
     await expect(
       tenantInventory({ ...base, userId: a.alice.user.id, ability: a.alice.ability, agents })
