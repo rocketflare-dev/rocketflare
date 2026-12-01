@@ -6,6 +6,7 @@
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { createTenantForUser } from '@/api/utils/db/tenant-helpers'
+import { loadConfig } from '@/config'
 import { accessRequests, tenants, tenantUsers } from '@/db/schema'
 import { kit } from '@/kit'
 import {
@@ -178,6 +179,7 @@ describe('the ceiling on owned organisations', () => {
           userId: user.id,
           maxOwnedTenants: 2,
           units: kit.units,
+          config: loadConfig(createTestEnv()),
         })
       )
     )

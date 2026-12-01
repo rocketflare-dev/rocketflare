@@ -55,6 +55,7 @@ import {
   knowledgeFacts,
 } from '../../../db/schema/pkg/ai'
 import { NotFoundError } from '../../utils/core/errors'
+import { containsPattern } from '../../utils/db/like'
 import { type AccessScope, visibleDocuments } from '../access'
 import {
   entityVisibleSql,
@@ -663,9 +664,6 @@ export async function readDocumentFacts(
     groups: [...groups.values()].sort((a, b) => a.entity.name.localeCompare(b.entity.name)),
   }
 }
-
-/** `%q%` for ILIKE, with the pattern characters of `q` itself escaped. */
-const containsPattern = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`
 
 /**
  * The outer fact's entity is named `q`: a staging entity's name or alias, or — for a domain row —

@@ -92,18 +92,23 @@ export async function tenantFeatures(
 }
 
 /**
- * The features a deployment has with no tenant in hand — what a brand-new organisation is seeded
- * with. A flag mid-ROLLOUT resolves false here, because the tenant it would be bucketed on
- * does not exist yet; its page then arrives on that tenant's first `GET /api/analytics/pages`
- * through the lazy repair path, which is late but never wrong. The environment layer, which is what
- * must never seed an unreleased surface, is decided correctly.
+ * The features a brand-new organisation has, for its `onTenantCreated` hooks: the deployment's
+ * features resolved for THAT tenant, once its row has committed. A new tenant has no overrides, so
+ * this is the platform state and the environment layer, with a flag mid-rollout bucketed on the
+ * new tenant's id exactly as its first request will be. Never the creator's selected
+ * organisation's features, and never the empty list a tenant-less resolve answers.
+ *
+ * `units` is the list the creation was handed (`kit.units`), so a unit's own
+ * `deploymentFeatures` counts here as it does on every request.
  */
-export async function platformFeatures(db: Database, cfg: AppConfig): Promise<FeatureName[]> {
-  const rows = await listFeatureFlagRows(db, null)
-  // Reached from sign-in and tenant creation, which hand no unit list down yet; loaded at call
-  // time for the reason `tenantFeatures` gives.
-  const { installedUnits } = await import('./domain-settings')
-  return resolveFeatures(cfg, installedUnits(), rows, { tenantId: null, userId: null })
+export async function newTenantFeatures(
+  db: Database,
+  cfg: AppConfig,
+  units: readonly CoreUnit[],
+  tenantId: string
+): Promise<FeatureName[]> {
+  const rows = await listFeatureFlagRows(db, tenantId)
+  return resolveFeatures(cfg, units, rows, { tenantId, userId: null })
 }
 
 /** The admin list: every registry entry, its saved state (if any) and its override count. */

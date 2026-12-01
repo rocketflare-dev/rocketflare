@@ -9,6 +9,10 @@
  * > **`$ref`, `allOf`/`anyOf`/`oneOf`, nested objects and tuples return `null`, and the caller
  * > falls back to the JSON textarea WHOLE — never per field.**
  *
+ * One `anyOf` is not a choice between shapes: a field OR null (zod's `.nullable()`, written
+ * `anyOf: [X, { type: 'null' }]`, or `type: [X, 'null']` for `.nullish()` on a primitive). That is
+ * the field X, which may be left empty — and an empty one is sent as `null`.
+ *
  * That rule is the reason this file is small. A renderer that skipped the one field it did not
  * understand would post an object missing a required key, and the failure would be invisible until
  * the run 400s — long after the person who filled the form has gone. Refusing the whole form is
@@ -24,6 +28,8 @@ import { FORM_FIELD_MAX_LENGTH, type JsonSchema } from '@rocketflare/shared/ai/i
 export interface FieldSpec extends FormField {
   /** `default` from the schema, used to seed the draft. */
   defaultValue?: unknown
+  /** The schema also accepts `null`: left empty, the field is sent as `null`. */
+  nullable?: boolean
 }
 
 /** Keywords that mean "this is more than the five field types we render". */
@@ -67,19 +73,58 @@ export function humaniseFieldName(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
+const isNullType = (value: unknown): boolean => {
+  const member = asRecord(value)
+  return member !== null && member.type === 'null' && Object.keys(member).length === 1
+}
+
+/**
+ * A field-or-null schema as the field's own schema (the pair's outer `title`, `description` and
+ * `default` kept) plus `nullable: true`; anything else unchanged, with `nullable: false`.
+ */
+function unwrapNullable(schema: Record<string, unknown>): {
+  schema: Record<string, unknown>
+  nullable: boolean
+} {
+  const { anyOf, ...outer } = schema
+  if (Array.isArray(anyOf) && anyOf.length === 2) {
+    const inner = anyOf.find(member => !isNullType(member))
+    const innerSchema = asRecord(inner)
+    if (innerSchema && anyOf.some(isNullType)) {
+      return { schema: { ...innerSchema, ...outer }, nullable: true }
+    }
+  }
+  const type = schema.type
+  if (Array.isArray(type) && type.length === 2 && type.includes('null')) {
+    const other = type.find(t => t !== 'null')
+    if (typeof other === 'string') return { schema: { ...schema, type: other }, nullable: true }
+  }
+  if (schema.nullable === true) {
+    const { nullable: _drop, ...rest } = schema
+    return { schema: rest, nullable: true }
+  }
+  return { schema, nullable: false }
+}
+
 function fieldFrom(name: string, raw: unknown, required: boolean): FieldSpec | null {
-  const schema = asRecord(raw)
-  if (!schema) return null
+  const declared = asRecord(raw)
+  if (!declared) return null
+  const { schema, nullable } = unwrapNullable(declared)
   if (UNSUPPORTED_KEYWORDS.some(keyword => keyword in schema)) return null
 
   const base = {
     name,
     label: asString(schema.title) ?? humaniseFieldName(name),
-    required,
+    // A field that takes `null` may be left empty, whatever the key's own `required` says.
+    required: required && !nullable,
+    ...(nullable ? { nullable: true } : {}),
     ...(asString(schema.description)
       ? { description: asString(schema.description) as string }
       : {}),
-    ...(schema.default !== undefined ? { defaultValue: schema.default } : {}),
+    // A `null` default is "empty", which is how the draft starts anyway.
+    ...(schema.default !== undefined && schema.default !== null
+      ? { defaultValue: schema.default }
+      : {}),
   }
 
   const options = schema.enum !== undefined ? enumOptions(schema.enum) : null
@@ -156,7 +201,8 @@ export function initialValuesFor(fields: readonly FieldSpec[]): Record<string, u
 }
 
 /**
- * The draft as the server must receive it. **Empty optional fields are DROPPED, not sent as `''`**:
+ * The draft as the server must receive it. **Empty optional fields are DROPPED, not sent as `''`**
+ * (an empty NULLABLE field is sent as `null`, which its schema accepts and a required key needs):
  * `formValuesSchemaFor` builds a `.strict()` object, so a key the form never asked for — or an
  * empty string where a number belongs — is a 400.
  */
@@ -167,6 +213,10 @@ export function submittableValues(
   const values: Record<string, unknown> = {}
   for (const field of fields) {
     const value = draft[field.name]
+    if (field.nullable && (value === '' || value === undefined || value === null)) {
+      values[field.name] = null
+      continue
+    }
     if (field.type === 'boolean') {
       values[field.name] = Boolean(value)
       continue

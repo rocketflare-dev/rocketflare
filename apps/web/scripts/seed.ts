@@ -169,6 +169,7 @@ async function main() {
         userId: owner.id,
         role: 'owner',
         units: serverUnits,
+        config: null,
       }))
   } else {
     const acme = await db.query.tenants.findFirst({ where: eq(tenants.slug, 'acme') })
@@ -180,6 +181,7 @@ async function main() {
         userId: owner.id,
         role: 'owner',
         units: serverUnits,
+        config: null,
       }))
   }
   log(`  tenant  ${tenant.name} (${tenant.slug})`)
@@ -1199,6 +1201,7 @@ async function seedDemo(
           userId: tenantOwner.id,
           role: 'owner',
           units: serverUnits,
+          config: null,
         }))
       await db
         .update(tenants)

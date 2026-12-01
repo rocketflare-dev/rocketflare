@@ -5,6 +5,7 @@
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { reconcileIdpClaims } from '@/api/services/idp-tenancy'
+import { loadConfig } from '@/config'
 import { activityEvents, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
 import {
@@ -100,7 +101,8 @@ describe('losing the global-admin role', () => {
       row as typeof users.$inferSelect,
       { orgs: [], admit: false, globalAdmin: false, issuedAt: new Date() },
       logger,
-      kit.units
+      kit.units,
+      loadConfig(createTestEnv())
     )
     expect(await supportRows(admin.id)).toEqual([])
   })

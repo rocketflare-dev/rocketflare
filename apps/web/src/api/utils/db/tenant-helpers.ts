@@ -21,12 +21,14 @@ import {
   users,
 } from '../../../db/schema'
 import { recordActivity } from '../../services/activity'
+import { newTenantFeatures } from '../../services/features'
 import type { AppBindings } from '../../types'
 import type { CoreUnit } from '../../units'
 import { ConflictError, ForbiddenError } from '../core/errors'
 import { randomToken } from '../core/ids'
 import type { Logger } from '../core/logger'
 import { asCount } from '../routes/pagination'
+import { prefixPattern } from './like'
 
 /** `slugify(name)`, with `-2`, `-3`… appended while the slug is taken. */
 export async function uniqueSlug(db: Database, base: string, fallback = 'org'): Promise<string> {
@@ -36,7 +38,7 @@ export async function uniqueSlug(db: Database, base: string, fallback = 'org'): 
       await db
         .select({ slug: tenants.slug })
         .from(tenants)
-        .where(like(tenants.slug, `${root}%`))
+        .where(like(tenants.slug, prefixPattern(root)))
     ).map(r => r.slug)
   )
   if (!taken.has(root)) return root
@@ -63,12 +65,12 @@ export interface CreateTenantForUserInput {
   idpSyncedAt?: Date | null
   invitedByUserId?: string | null
   /**
-   * The features this deployment ships, so the new tenant is seeded with the template
-   * dashboards its environment actually has. Omitted, only unconditional templates are copied and a
-   * gated feature's page arrives on the tenant's first `GET /api/analytics/pages` instead — the lazy
-   * repair path that already exists, so forgetting this is late, never wrong.
+   * The deployment's config: once the tenant has committed, its `onTenantCreated` hooks are handed
+   * the features resolved for IT (`newTenantFeatures`), so a hook that seeds a feature's rows sees
+   * exactly what the new organisation's first request will. `null` only for a script with no
+   * deployment config (the seed): the hooks are then handed no features.
    */
-  features?: readonly string[]
+  config: AppConfig | null
   /**
    * The ceiling on organisations `userId` may own; the new one is refused with 403
    * `tenant_limit_reached` at it. Counted under a lock on the user row, so simultaneous creations
@@ -180,7 +182,7 @@ export async function createTenantForUser(
     })
     return tenant
   })
-  await onTenantCreated(db, input.units, tenant, input.userId, input.features ?? [])
+  await onTenantCreated(db, input.config, input.units, tenant, input.userId)
   return tenant
 }
 
@@ -197,11 +199,17 @@ export async function createTenantForUser(
  */
 async function onTenantCreated(
   db: Database,
+  cfg: AppConfig | null,
   units: readonly CoreUnit[],
   tenant: Tenant,
-  userId: string,
-  features: readonly string[]
+  userId: string
 ): Promise<void> {
+  let features: readonly string[] = []
+  try {
+    if (cfg) features = await newTenantFeatures(db, cfg, units, tenant.id)
+  } catch {
+    // Best-effort like the hooks: a hook seeded with no features is repaired lazily, as ever.
+  }
   for (const unit of units) {
     try {
       await unit.hooks?.onTenantCreated?.(db, tenant, userId, features)

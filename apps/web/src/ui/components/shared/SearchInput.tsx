@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 interface SearchInputProps {
   value: string
-  /** Debounced */
+  /** Debounced, and trimmed: whitespace alone arrives as `''` (no search) */
   onChange: (value: string) => void
   placeholder?: string
   debounceMs?: number
@@ -24,8 +24,15 @@ export function SearchInput({
 }: SearchInputProps) {
   const [localValue, setLocalValue] = useState(value)
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // What this box last handed the page. The page echoing it back is not news (re-syncing would eat
+  // a trailing space mid-word); any other value is the page setting the search itself — a "clear
+  // filters" link — and a debounce still pending must not overwrite it afterwards.
+  const sentRef = useRef(value)
 
   useEffect(() => {
+    if (value === sentRef.current) return
+    if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    sentRef.current = value
     setLocalValue(value)
   }, [value])
 
@@ -39,7 +46,12 @@ export function SearchInput({
     (next: string) => {
       setLocalValue(next)
       if (timeoutRef.current) clearTimeout(timeoutRef.current)
-      timeoutRef.current = setTimeout(() => onChange(next), debounceMs)
+      timeoutRef.current = setTimeout(() => {
+        // Every list query's `q` is trimmed and at least one character: send what it accepts.
+        const q = next.trim()
+        sentRef.current = q
+        onChange(q)
+      }, debounceMs)
     },
     [onChange, debounceMs]
   )
@@ -47,6 +59,7 @@ export function SearchInput({
   const handleClear = useCallback(() => {
     setLocalValue('')
     if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    sentRef.current = ''
     onChange('')
   }, [onChange])
 

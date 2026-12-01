@@ -402,7 +402,10 @@ the operator's record of what it spent is lost with the organisation.
 - **Sessions are rows**: `user_sessions`, 30-day sliding TTL (`SESSION_TTL_MS`), never past the
   row's own `max_expires_at` when it has one (any sign-in under IdP-managed tenancy: sign-in +
   `OIDC_SESSION_MAX_AGE_DAYS`, at most 30 days, the cookie ending with it), cookie `__Host-session` (`HttpOnly`,
-  `SameSite=Lax`, `Secure` outside development). `POST /auth/logout` deletes the row the cookie's
+  `SameSite=Lax`, `Secure`, `Path=/`, no `Domain`) — except in development on an `http:` `APP_URL`,
+  where it is `dev-session-<port>` and not `Secure` (`DEV_COOKIE_SCOPE`, missing = `port`; `host`
+  keeps the deployed name), so two local apps on one host keep separate sessions and Safari keeps one
+  at all; every reader (the auth middleware, CSRF, logout, `/ws`) goes through `cookieJar(c)`. `POST /auth/logout` deletes the row the cookie's
   token names (`deleteSessionByToken`) and closes its sockets whatever state the person is in —
   a blocked person's or a suspended organisation's session goes too, so lifting the block cannot
   revive a token that was signed out. `authMiddleware` resolves session → user →
@@ -565,7 +568,11 @@ take a window's last slot, and two callers can both take an operation lock (`ten
 `tenant:create:<userId>`): a guard against a double click, not a mutex; no session management UI
 beyond "log out everywhere"; a personal Microsoft account cannot sign up or be matched by address
 — it signs in only after being linked from account settings, and a directory's verified domains
-are read on each sign-in, never cached; CLI keys differ from other keys only by name. OIDC: one issuer per
+are read on each sign-in, never cached; CLI keys differ from other keys only by name. The local
+cookie naming (`dev-session-<port>`) separates apps by port only — two apps sharing ONE `APP_URL`
+still share a cookie — and an app signed into before it still holds `__Host-session`, which is read
+as a fallback until logout clears it (clearing it signs out any other local app still using that
+name); Safari over plain http was checked against WebKit's bug reports, not in the browser. OIDC: one issuer per
 deployment; the `groups` claim is read into the profile but **not stored or mapped** to kit groups
 or roles; no `id_token_hint` on logout (id_tokens are not kept, so the issuer may ask to confirm);
 no back-channel or front-channel logout; `OIDC_TRUST_EMAIL=true` trusts every email the issuer
@@ -3256,7 +3263,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   and only its own id's (`tests/helpers/plugins.ts`). **Known gap:** `plugin export` does not write
   host files back to `from` — they are the app's content, not the plugin's.
 - **Hooks** (`onTenantCreated`, `onTenantDeleted`, `onTenantStatusChanged`, `seed`, `seedDemo`) run
-  post-commit, are idempotent, and are try/caught. `seed` runs on EVERY `pnpm seed` (demo or not)
+  post-commit, are idempotent, and are try/caught. `onTenantCreated`'s `features` are the new
+  organisation's own (the deployment's flags resolved for it), on every path that creates one:
+  sign-up, "create organisation", an admin's approval and IdP-managed tenancy. `seed` runs on EVERY `pnpm seed` (demo or not)
   for reference data a plugin needs to be usable, `seedDemo` only with `--demo`; both get
   `ctx.setFeature(key, enabled?, tenantId?)`, a per-organisation override (unknown key throws), and
   `pnpm seed --feature <key>[=on|off][@<slug>]` writes the same row afterwards

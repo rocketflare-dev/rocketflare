@@ -486,6 +486,9 @@ export function createTestEnv(overrides: Partial<TestEnv> = {}): TestEnv {
     TENANCY_MODE: process.env.TENANCY_MODE ?? 'multi',
     SIGNUP_MODE: process.env.SIGNUP_MODE ?? 'invite_only',
     TENANT_SCOPE_MODE: process.env.TENANT_SCOPE_MODE ?? 'off',
+    // The deployed `__Host-` cookie names on the test's http APP_URL, so a test (a plugin's too)
+    // reads the cookie it would in production; `security/session-cookie-scope` covers `port`.
+    DEV_COOKIE_SCOPE: process.env.DEV_COOKIE_SCOPE ?? 'host',
     DATABASE_DRIVER: driver,
     ...(process.env.NEON_LOCAL_PROXY ? { NEON_LOCAL_PROXY: process.env.NEON_LOCAL_PROXY } : {}),
   }

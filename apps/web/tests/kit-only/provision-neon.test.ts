@@ -195,3 +195,73 @@ describe('NeonClient.identify (whose key this is)', () => {
     }
   })
 })
+
+describe('NeonClient project calls name the organisation', () => {
+  // The documented contract (neon.com/docs/reference/api/projects/list-projects, create-project):
+  // a personal key must name `org_id` on GET and POST /projects, an org key may (it is inferred);
+  // `GET /users/me/organizations` lists a personal key's organisations and an org key's one
+  // (…/users/get-current-user-organizations). This fake refuses a project call without `org_id`
+  // the way Neon does for a personal key whose account belongs to an organisation.
+  function fakeNeon(organizations: Array<{ id: string; name: string }>) {
+    const calls: Array<{ method: string; path: string; body?: any }> = []
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      const u = new URL(url)
+      const path = u.pathname.replace('/api/v2', '')
+      const method = init?.method ?? 'GET'
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined
+      calls.push({ method, path: `${path}${u.search}`, body })
+      const json = (status: number, payload: unknown) =>
+        new Response(JSON.stringify(payload), { status })
+      if (path === '/users/me/organizations') return json(200, { organizations })
+      if (path === '/projects' && method === 'GET') {
+        if (organizations.length && !u.searchParams.get('org_id')) {
+          return json(400, { code: '', message: 'org_id is required' })
+        }
+        return json(200, { projects: [{ id: 'p1', name: 'app', region_id: 'aws-eu-west-2' }] })
+      }
+      if (path === '/projects' && method === 'POST') {
+        if (organizations.length && !body?.project?.org_id) {
+          return json(400, { code: '', message: 'org_id is required' })
+        }
+        return json(201, { project: { id: 'p2', name: 'new' }, operations: [] })
+      }
+      return json(500, { message: 'unexpected' })
+    }) as unknown as typeof fetch
+    return { fetchImpl, calls }
+  }
+
+  it("finds and creates a project in the key's one organisation", async () => {
+    const { fetchImpl, calls } = fakeNeon([{ id: 'org-one-123', name: 'One' }])
+    const client = new NeonClient('napi_fake', fetchImpl)
+    await expect(client.findProject('app')).resolves.toMatchObject({ id: 'p1' })
+    await expect(client.createProject('new', 'aws-eu-west-2')).resolves.toMatchObject({
+      id: 'p2',
+    })
+    expect(calls.find(c => c.method === 'POST')?.body).toMatchObject({
+      project: { name: 'new', org_id: 'org-one-123' },
+    })
+    // Resolved once for the client's life.
+    expect(calls.filter(c => c.path === '/users/me/organizations')).toHaveLength(1)
+  })
+
+  it('names no organisation for an account that has none', async () => {
+    const { fetchImpl, calls } = fakeNeon([])
+    const client = new NeonClient('napi_fake', fetchImpl)
+    await expect(client.findProject('app')).resolves.toMatchObject({ id: 'p1' })
+    expect(calls.find(c => c.path.startsWith('/projects'))?.path).not.toContain('org_id')
+  })
+
+  it('refuses to guess between several organisations, and takes NEON_ORG_ID', async () => {
+    const orgs = [
+      { id: 'org-a-1', name: 'A' },
+      { id: 'org-b-2', name: 'B' },
+    ]
+    const guessing = new NeonClient('napi_fake', fakeNeon(orgs).fetchImpl)
+    await expect(guessing.findProject('app')).rejects.toThrow(/NEON_ORG_ID/)
+
+    const { fetchImpl, calls } = fakeNeon(orgs)
+    const chosen = new NeonClient('napi_fake', fetchImpl, false, 'org-b-2')
+    await expect(chosen.findProject('app')).resolves.toMatchObject({ id: 'p1' })
+    expect(calls.map(c => c.path)).toEqual(['/projects?search=app&limit=400&org_id=org-b-2'])
+  })
+})
