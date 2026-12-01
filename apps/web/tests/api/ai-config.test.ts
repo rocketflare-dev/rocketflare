@@ -24,8 +24,9 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 

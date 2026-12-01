@@ -1,8 +1,8 @@
 /**
  * The cron and email entry points as a test drives them: the kit's own invocation builder
  * (`invocationOf`, what `scheduledHandler(kit)` / `emailHandler(kit)` call) over a host made of
- * the same Cloudflare builders the app's `src/kit.ts` uses, so the dispatch, its database handle and
- * the close-after-deferred rule run exactly as deployed.
+ * the app's own `kit` (its config, platform, database, units and contracts), so the dispatch, its
+ * database handle and the close-after-deferred rule run exactly as deployed.
  *
  * `runCron(cron, env, ctx)` is the signature `@testkit/integration` has always published under
  * `dispatchScheduled` (still exported there, deprecated): a plugin's test passes the expression its
@@ -27,7 +27,6 @@ import {
 import { liveList, liveRecord } from '@/api/utils/core/live-record'
 import { loadConfig } from '@/config'
 import { invocationOf } from '@/platform/cloudflare/invocation'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import type { CoreHost, EnvHost } from '@/platform/host'
 import type { InboundEmail, WaitUntil } from '@/platform/types'
 import type { TestEnv } from '../mocks/bindings'
@@ -39,8 +38,13 @@ needTestApp()
 export const testHost: CoreHost & EnvHost<TestEnv> = {
   // Read from the app on every access, as `kit.units` joins its barrels on every read.
   units: liveList(() => testApp().kit.units),
+  // Read from the app on every access, like the units.
+  get contracts() {
+    return testApp().kit.contracts
+  },
   config: env => loadConfig(env),
-  platform: (env, config) => cloudflarePlatform(env, config),
+  // The app's own: its jobs producer validates against the app's job contracts.
+  platform: (env, config) => testApp().kit.platform(env, config),
   database: (env, config) => testApp().kit.database(env, config),
 }
 

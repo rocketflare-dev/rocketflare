@@ -26,9 +26,10 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
+import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
 import { withServerPlugins } from '../../helpers/server-plugins'
-import { createTestEnv, type TestEnv, testPlatform } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv } from '../../mocks/bindings'
 
 const FIXTURE_SUBJECT = 'MemberChecksFixtureNote'
 const SUBJECT = FIXTURE_SUBJECT as never

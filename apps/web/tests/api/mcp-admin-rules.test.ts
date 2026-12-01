@@ -38,7 +38,8 @@ import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/a
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { connectMcp, mcpTestEnv } from '../helpers/mcp'
-import { createTestEnv, testPlatform } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

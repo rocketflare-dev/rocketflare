@@ -287,6 +287,7 @@ export { DuplicateStepNameError } from './workflow'
 
 import type { WorkflowStep } from 'cloudflare:workers'
 import type { BindableAgent } from '@rocketflare/shared/ai/agents'
+import { contracts } from '@rocketflare/shared/contracts'
 import type {
   AgentContext,
   AgentDirectory,
@@ -298,6 +299,7 @@ import type { AppConfig } from '../../config'
 import { cloudflarePlatform } from '../../platform/cloudflare/platform'
 import { cloudflareRealtime } from '../../platform/cloudflare/realtime'
 import { cloudflareStep } from '../../platform/cloudflare/step'
+import { platformWithContracts } from '../../platform/validated-jobs'
 import { appEnvHost, appUnits } from '../../units/app-units'
 import {
   type AgentCtx,
@@ -347,6 +349,14 @@ async function appAgentDirectory(): Promise<AgentDirectory<AnyAgentDefinition>> 
 }
 
 /**
+ * The app's platform over a plugin's bindings, built as the host builds every invocation's
+ * (`kit.platform`): the runtime's, with the app's job contracts on its jobs producer.
+ */
+function appPlatform(env: PluginBindings, config: PluginConfig): PluginPlatform {
+  return platformWithContracts(cloudflarePlatform(env, config), contracts)
+}
+
+/**
  * The context's own platform, or — for one a plugin assembled by hand, which has none — the app's,
  * built from its bindings as the host builds every invocation's.
  */
@@ -355,7 +365,7 @@ function platformFor(ctx: {
   config: PluginConfig
   platform?: PluginPlatform
 }): PluginPlatform {
-  return ctx.platform ?? cloudflarePlatform(ctx.env, ctx.config)
+  return ctx.platform ?? appPlatform(ctx.env, ctx.config)
 }
 
 /**
@@ -379,7 +389,7 @@ function withHost<C extends PluginContext>(ctx: C): C {
  * as it is; one a plugin assembled by hand without `platform` gets the app's.
  */
 export function toolCtx(ctx: AgentToolContext): ToolCtx {
-  const platform = ctx.platform ?? cloudflarePlatform(ctx.env as PluginBindings, ctx.cfg)
+  const platform = ctx.platform ?? appPlatform(ctx.env as PluginBindings, ctx.cfg)
   return toolCtxIn({ ...ctx, platform, units: ctx.units ?? appUnits() })
 }
 
@@ -397,8 +407,7 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
       ? ctx
       : {
           ...ctx,
-          platform:
-            given.platform ?? cloudflarePlatform((given.env ?? {}) as PluginBindings, ctx.cfg),
+          platform: given.platform ?? appPlatform((given.env ?? {}) as PluginBindings, ctx.cfg),
           units: given.units ?? appUnits(),
         }
   return agentCtxIn(own, {

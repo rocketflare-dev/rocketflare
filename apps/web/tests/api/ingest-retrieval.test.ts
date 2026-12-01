@@ -23,8 +23,9 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 

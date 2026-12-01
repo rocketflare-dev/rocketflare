@@ -19,7 +19,7 @@ import type { Database } from '../../db/client'
 import { tenantSettings, tenants, tenantUserSettings } from '../../db/schema/pkg/core'
 import type { AuthContext } from '../types'
 import { ConflictError, ForbiddenError, NotFoundError } from '../utils/core/errors'
-import { enqueueJob, type JobsQueue, requireJobsQueue } from './jobs'
+import { enqueueJob, requireJobsQueue, type ValidatedJobs } from './jobs'
 import { nudge, type Realtime, realtimeEvent } from './realtime'
 
 /**
@@ -112,7 +112,7 @@ export async function updateTenant(
 export async function deleteTenant(
   db: Database,
   tenantId: string,
-  jobs: JobsQueue | undefined | null,
+  jobs: ValidatedJobs | undefined | null,
   realtime?: Realtime
 ): Promise<void> {
   const queue = requireJobsQueue(jobs)

@@ -21,7 +21,8 @@ import { FakeChatClient } from '../../helpers/ai'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
-import { createTestEnv, testPlatform } from '../../mocks/bindings'
+import { testPlatform } from '../../helpers/platform'
+import { createTestEnv } from '../../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 
@@ -67,7 +68,7 @@ describe('a long string in a submitted fact', () => {
       cfg,
       testPlatform(env),
       { tenantId: tenant.id, userId: user.id, title: 'Harbour Bakery', text: TEXT },
-      { units: testHost.units, jobs: env.JOBS_QUEUE }
+      { units: testHost.units, jobs: testPlatform(env).jobs }
     )
     const fact = (over: Record<string, unknown>) => ({
       entityType: 'crm.customer',
@@ -113,7 +114,7 @@ describe('a long string in a submitted fact', () => {
       testPlatform(env),
       testHost.units,
       { tenantId: tenant.id, documentId: document.id },
-      { jobs: env.JOBS_QUEUE }
+      { jobs: testPlatform(env).jobs }
     )
     const elapsed = performance.now() - started
     expect(report.dropped).toMatchObject({ bad_date: 1, bad_value: 2 })

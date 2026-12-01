@@ -19,7 +19,8 @@ import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, testPlatform } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -61,6 +62,7 @@ function deps(overrides: Record<string, unknown> = {}) {
       logger,
       platform: testPlatform(env),
       units: kit.units,
+      contracts: kit.contracts,
       createDb: () => ({ db, close }),
     },
     logger,

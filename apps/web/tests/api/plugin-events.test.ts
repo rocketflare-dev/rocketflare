@@ -44,8 +44,9 @@ import {
   THING_HAPPENED,
   TRIGGERED_AGENT,
 } from '../helpers/fixture-events'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
   (await import('../helpers/fixture-events')).withFixtureEventsShared(await importOriginal())
@@ -101,6 +102,7 @@ async function consume(env: TestEnv, messages: FakeMessage[], logger = silentLog
     platform: testPlatform(env),
     logger,
     units: kit.units,
+    contracts: kit.contracts,
     createDb: () => ({ db, close: async () => {} }),
   })
   return logger
@@ -380,6 +382,7 @@ describe('bindable agents', () => {
       env,
       platform: testPlatform(env),
       units: kit.units,
+      contracts: kit.contracts,
       logger: silentLogger(),
       event: {
         id: row.id,
@@ -446,6 +449,7 @@ describe('tenant isolation', () => {
       env,
       platform: testPlatform(env),
       units: kit.units,
+      contracts: kit.contracts,
       logger: silentLogger(),
       event: {
         id: crypto.randomUUID(),

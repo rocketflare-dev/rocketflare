@@ -37,8 +37,9 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 
@@ -112,7 +113,7 @@ async function addDoc(w: { tenantId: string; userId: string }, text = CONTRACT) 
     cfg,
     testPlatform(env),
     { tenantId: w.tenantId, userId: w.userId, title: 'Gritting contract', text },
-    { units: testHost.units, jobs: env.JOBS_QUEUE }
+    { units: testHost.units, jobs: testPlatform(env).jobs }
   )
   return document
 }
@@ -139,7 +140,7 @@ const run = (w: { tenantId: string }, documentId: string, extra = {}) =>
     testPlatform(env),
     testHost.units,
     { tenantId: w.tenantId, documentId },
-    { jobs: env.JOBS_QUEUE, ...extra }
+    { jobs: testPlatform(env).jobs, ...extra }
   )
 
 describe('enqueue', () => {
@@ -286,7 +287,7 @@ describe('contextualizeDocument', () => {
       testPlatform(capped),
       testHost.units,
       { tenantId: w.tenantId, documentId: doc.id },
-      { jobs: capped.JOBS_QUEUE, now: () => new Date('2026-05-18T23:00:00Z') }
+      { jobs: testPlatform(capped).jobs, now: () => new Date('2026-05-18T23:00:00Z') }
     )
     expect(report).toMatchObject({ status: 'paused', reason: 'daily_cap', delaySeconds: 3660 })
     expect(state.client?.calls).toHaveLength(0)
@@ -342,6 +343,7 @@ describe('the job', () => {
         logger: fakeLogger(),
         platform: testPlatform(env),
         units: kit.units,
+        contracts: kit.contracts,
       } as JobContext
     )
     expect((await chunksOf(w.tenantId, doc.id)).every(c => c.context)).toBe(true)

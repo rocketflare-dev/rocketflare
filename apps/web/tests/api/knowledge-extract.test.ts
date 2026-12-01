@@ -52,7 +52,8 @@ import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv, stubs, type TestEnv, testHub, testPlatform } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, stubs, type TestEnv, testHub } from '../mocks/bindings'
 
 const state: {
   client: FakeChatClient | null
@@ -167,7 +168,7 @@ async function addDoc(
       text,
       origin: options.origin,
     },
-    { units: testHost.units, jobs: env.JOBS_QUEUE }
+    { units: testHost.units, jobs: testPlatform(env).jobs }
   )
   if (options.date) {
     const at = new Date(`${options.date}T09:00:00Z`)
@@ -186,7 +187,7 @@ const extract = (w: { tenantId: string }, documentId: string, extra = {}) =>
     testPlatform(env),
     testHost.units,
     { tenantId: w.tenantId, documentId },
-    { jobs: env.JOBS_QUEUE, ...extra }
+    { jobs: testPlatform(env).jobs, ...extra }
   )
 
 const factsOf = (tenantId: string, documentId?: string) =>
@@ -240,7 +241,7 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
         cfg,
         testPlatform(env),
         { tenantId: w.tenantId, userId: w.userId, title: 't', text, source, externalId },
-        { units: testHost.units, jobs: env.JOBS_QUEUE }
+        { units: testHost.units, jobs: testPlatform(env).jobs }
       )
     await ingest(HVD, 'crm', 'item-1')
     expect(extractMessages(env)).toHaveLength(1)
@@ -267,6 +268,7 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
       db,
       platform: testPlatform(env),
       units: kit.units,
+      contracts: kit.contracts,
     }
     await handleDocumentIndex(
       buildJobEnvelope({
@@ -391,7 +393,7 @@ describe('the pass: prompt, verifier, values, dates, provenance', () => {
         origin: 'integration',
         reviewerUserId: connector.id,
       },
-      { units: testHost.units, jobs: env.JOBS_QUEUE }
+      { units: testHost.units, jobs: testPlatform(env).jobs }
     )
     model([
       { key: 'monthly_fee_gbp', value: 285, confidence: 0.4, quote: 'Monthly Fee: £285 per month' },
@@ -629,6 +631,7 @@ describe('cost, retries and re-extraction', () => {
       db,
       platform: testPlatform(capped),
       units: kit.units,
+      contracts: kit.contracts,
     }
     await handleKnowledgeExtract(
       buildJobEnvelope({
@@ -865,6 +868,7 @@ describe('the nudge', () => {
       db,
       platform: { ...EMPTY_PLATFORM, realtime: testHub(env) },
       units: kit.units,
+      contracts: kit.contracts,
     })
     expect(knowledgeNudges(w.tenantId).map(n => n.method)).toEqual([
       'broadcast',

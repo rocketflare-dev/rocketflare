@@ -102,6 +102,7 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'auth',
   'branding',
   'budgets',
+  'contracts',
   'domain-grants',
   'errors',
   'features',

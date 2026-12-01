@@ -21,7 +21,8 @@ import { kit } from '@/kit'
 import { createTestTenantWithUser, createTestUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
-import { createTestEnv, stubs, testPlatform } from '../../mocks/bindings'
+import { testPlatform } from '../../helpers/platform'
+import { createTestEnv, stubs } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const STALE = 'an-earlier-embeddings-model'
@@ -53,6 +54,7 @@ async function consume(env: ReturnType<typeof createTestEnv>, body: unknown) {
       logger,
       platform: testPlatform(env),
       units: kit.units,
+      contracts: kit.contracts,
       createDb: () => ({ db, close: async () => {} }),
     }
   )

@@ -8,8 +8,8 @@
 import { describe, expect, it } from 'vitest'
 import { ZodError } from 'zod'
 import { enqueueJob, enqueueJobs, JobsQueueNotConfiguredError } from '@/api/services/jobs'
-import { createTestEnv, stubs, testPlatform } from '../mocks/bindings'
-import { RecordingJobsQueue } from '../mocks/jobs-queue'
+import { RecordingJobsQueue, testPlatform } from '../helpers/platform'
+import { createTestEnv, stubs } from '../mocks/bindings'
 
 const TENANT = '7d8f8a1e-4a8b-4c7e-9d3f-0a1b2c3d4e5f'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/

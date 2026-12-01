@@ -14,8 +14,9 @@ import type { Database } from '@/db/client'
 import { defineTool, openSecret, sealSecret } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv } from '../mocks/bindings'
 
 const ENABLED_TENANT = '00000000-0000-4000-8000-00000000000a'
 

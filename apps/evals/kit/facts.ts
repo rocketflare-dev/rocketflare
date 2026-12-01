@@ -48,7 +48,6 @@ import { getPrompt } from '@/api/services/prompts'
 import { knowledgeEntities, knowledgeFacts } from '@/db/schema/pkg/ai'
 import { tenants } from '@/db/schema/pkg/core'
 import { testHost } from '../../web/tests/helpers/entry-points'
-import { testPlatform } from '../../web/tests/mocks/bindings'
 import type { Corpus } from './corpus'
 import { EVAL_PROVIDER } from './env'
 import { corpusWorld } from './fixtures'
@@ -61,6 +60,7 @@ import {
   normalizeName,
 } from './scoring'
 import { promptHash } from './spend'
+import { testPlatform } from '../../web/tests/helpers/platform'
 
 // ── The corpus's entity types ─────────────────────────────────────────────────────────────────
 

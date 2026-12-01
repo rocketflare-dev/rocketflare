@@ -7,7 +7,6 @@
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { describe, expect, it, vi } from 'vitest'
 import { createInvitation } from '@/api/services/invitations'
-import type { JobsQueue } from '@/api/services/jobs'
 import { notify } from '@/api/services/notifications'
 import { nudge, type Realtime, realtimeEvent } from '@/api/services/realtime'
 import { loadConfig } from '@/config'
@@ -20,6 +19,7 @@ import {
   uniqueId,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { RecordingJobsQueue } from '../helpers/platform'
 import { request } from '../helpers/request'
 import { createTestEnv, stubs, testHub } from '../mocks/bindings'
 
@@ -27,7 +27,7 @@ const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 /** Emails are queued by the invitation service; the nudge under test does not depend on it. */
-const jobs = stubs(createTestEnv()).queue as unknown as JobsQueue
+const jobs = new RecordingJobsQueue()
 const newEmail = () => `rt_${uniqueId().toLowerCase()}@example.test`
 
 async function ownerWithCookie() {

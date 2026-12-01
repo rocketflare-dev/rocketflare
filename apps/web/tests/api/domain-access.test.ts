@@ -70,13 +70,13 @@ import {
   testHost,
   testUnitsMiddleware,
 } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import {
   createExecutionContext,
   createTestEnv,
   stubs,
-  testPlatform,
   waitOnExecutionContext,
 } from '../mocks/bindings'
 

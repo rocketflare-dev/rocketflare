@@ -25,8 +25,8 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
+import { RecordingJobsQueue } from '../../helpers/platform'
 import { createTestEnv } from '../../mocks/bindings'
-import { RecordingJobsQueue } from '../../mocks/jobs-queue'
 
 vi.stubEnv('TENANCY_MODE', 'multi')
 

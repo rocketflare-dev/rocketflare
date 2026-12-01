@@ -190,7 +190,7 @@ export const summarizeTextAgent: AgentDefinition<SummarizeTextInput, SummarizeTe
             text: [result.summary, ...result.keyPoints.map(p => `- ${p}`)].join('\n\n'),
             source: 'agent:summarize-text',
           },
-          { units: ctx.units, jobs: ctx.env.JOBS_QUEUE }
+          { units: ctx.units, jobs: ctx.platform.jobs }
         )
         return {
           id: row.id,

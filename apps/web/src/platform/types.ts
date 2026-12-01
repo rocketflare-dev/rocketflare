@@ -14,8 +14,9 @@
  * Cloudflare builder still answers `null` for is one whose callers still read the binding; the
  * builder names the change that fills it.
  */
-import type { JobEnvelope } from '@rocketflare/shared/jobs'
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { JobEnvelope } from '@rocketflare/shared/kit/jobs'
+import type { RealtimeEvent } from '@rocketflare/shared/kit/realtime'
 
 // ---- Jobs -----------------------------------------------------------------------------------
 
@@ -31,12 +32,30 @@ export interface JobSendRequest {
 }
 
 /**
- * The producer. Return types are `unknown` so any transport (and a recording fake) satisfies it
- * structurally, whatever `send` resolves to.
+ * The runtime's producer, as its transport takes messages. Return types are `unknown` so any
+ * transport (and a recording fake) satisfies it structurally, whatever `send` resolves to. Kit code
+ * never sends to one directly: the platform it is handed carries a {@link ValidatedJobs} over it.
  */
 export interface JobsQueue {
   send(body: JobEnvelope, options?: JobSendOptions): Promise<unknown>
   sendBatch(messages: Iterable<JobSendRequest>, options?: JobSendOptions): Promise<unknown>
+}
+
+/** The app's job contracts (`contracts.jobs`): the variants, the input and envelope schemas. */
+export type JobContracts = KitContracts['jobs']
+
+/**
+ * The producer every caller is handed (`platform.jobs`): a transport with the app's job contracts,
+ * which validates every message against the composed envelope schema BEFORE any of it reaches the
+ * transport — a batch whole, then in transport-sized chunks — and resolves to the envelopes it
+ * sent, as parsed. Built by `jobsWithContracts` (`./validated-jobs.ts`) where the app builds its
+ * platform, so a raw transport does not type where a platform's queue is expected.
+ */
+export interface ValidatedJobs extends JobsQueue {
+  /** The contracts every send is validated against. */
+  readonly contracts: JobContracts
+  send(body: JobEnvelope, options?: JobSendOptions): Promise<JobEnvelope>
+  sendBatch(messages: Iterable<JobSendRequest>, options?: JobSendOptions): Promise<JobEnvelope[]>
 }
 
 /** One delivered message, as the consumer sees it: at-least-once, acked or retried explicitly. */
@@ -379,10 +398,14 @@ export interface InboundEmail {
 /**
  * Built per invocation (a request, a queue batch, a cron tick, a Workflow `run()`): cheap closures
  * over the bindings, no I/O state, so never cached across invocations.
+ *
+ * `Jobs` is what `jobs` holds: the validated producer in every platform kit code is handed (the
+ * default), the runtime's raw transport in what a runtime builder returns (`Platform<JobsQueue>`),
+ * before the app gives it its contracts (`platformWithContracts`).
  */
-export interface Platform {
+export interface Platform<Jobs extends JobsQueue = ValidatedJobs> {
   /** The background-job producer. */
-  readonly jobs: JobsQueue | null
+  readonly jobs: Jobs | null
   /** The default object store (uploads, avatars, documents). */
   readonly storage: StorageService | null
   /**

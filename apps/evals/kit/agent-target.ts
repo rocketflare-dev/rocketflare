@@ -34,11 +34,11 @@ import { getPrompt } from '@/api/services/prompts'
 import { loggerFor } from '@/api/utils/core/logger'
 import { agentRunEvents } from '@/db/schema/pkg/agents'
 import { testHost } from '../../web/tests/helpers/entry-points'
-import { testPlatform } from '../../web/tests/mocks/bindings'
 import { caseWorld } from './fixtures'
 import type { RecordedDecisions } from './scoring'
 import { promptHash, tenantSpend } from './spend'
 import { transcriptFromRunEvents } from './transcript'
+import { testPlatform } from '../../web/tests/helpers/platform'
 
 /** `agents` is the app's directory (`registry.ts` `agentDirectory`), handed in by the suite. */
 export function agentHarness(

@@ -44,7 +44,7 @@ import type { Logger } from '../../utils/core/logger'
 import { stripControlChars } from '../../utils/core/text'
 import type { AccessScope } from '../access'
 import { tenantFeatures } from '../features'
-import { enqueueJob, enqueueJobs, type JobsQueue } from '../jobs'
+import { enqueueJob, enqueueJobs, type ValidatedJobs } from '../jobs'
 import { resolvePrompt } from '../prompts'
 import { SITUATING_CONTEXT_MAX_CHARS, storedEmbeddingInput } from './chunking'
 import { visibleDocuments } from './document-visibility'
@@ -83,7 +83,7 @@ export interface ContextualizeInput {
 }
 
 export interface ContextualizeDeps {
-  jobs?: JobsQueue | null
+  jobs?: ValidatedJobs | null
   tracer?: Tracer
   logger?: Pick<Logger, 'info' | 'warn'>
   now?: () => Date
@@ -449,7 +449,7 @@ async function recordContextUsage(
 export async function enqueueContextualize(
   db: Database,
   cfg: AppConfig,
-  jobs: JobsQueue | null | undefined,
+  jobs: ValidatedJobs | null | undefined,
   units: readonly CoreUnit[],
   input: { tenantId: string; documentId: string; contentHash: string | null }
 ): Promise<boolean> {
@@ -522,7 +522,7 @@ export async function countVisibleWithoutContext(
  */
 export async function enqueueContextualizeBackfill(
   db: Database,
-  jobs: JobsQueue,
+  jobs: ValidatedJobs,
   tenantId: string,
   max: number
 ): Promise<{ enqueued: number; remaining: number }> {

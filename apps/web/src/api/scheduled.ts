@@ -12,6 +12,7 @@
  * The kit-core tasks live here; the agents' and the MCP server's live in their own packages'
  * units (`services/agents/kit-unit.ts`, `services/mcp/kit-unit.ts`).
  */
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { lt, sql } from 'drizzle-orm'
 import type { AppConfig } from '../config'
@@ -44,6 +45,11 @@ export interface TaskContext {
    * services that read the list (a prompt, the features, an emitted event's subscribers).
    */
   units: readonly CoreUnit[]
+  /**
+   * The app's contracts (`kit.contracts`), as the tick's host holds them: the closed sets a task
+   * checks a key against.
+   */
+  contracts: KitContracts
   /**
    * `ctx.waitUntil` — for fire-and-forget side effects that must outlive the task. Recorded: the
    * tick's database handle closes only after every promise handed here has settled.
@@ -294,6 +300,7 @@ export async function dispatchScheduled(
           logger: taskLogger,
           platform,
           units: host.units,
+          contracts: host.contracts,
           waitUntil: p => inv.waitUntil(p),
           ...(tenantsOff && { tenantsOff }),
         })

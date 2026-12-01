@@ -54,7 +54,7 @@ import type { Tracer } from '../../observability/tracer'
 import { withAgentTrace } from '../../observability/tracing'
 import type { CoreUnit } from '../../units'
 import { stripControlChars } from '../../utils/core/text'
-import { enqueueJob, type JobsQueue } from '../jobs'
+import { enqueueJob, type ValidatedJobs } from '../jobs'
 import { deleteDocumentsWithFacts } from '../knowledge/remove'
 import {
   deleteStoredFile,
@@ -122,7 +122,7 @@ export interface IngestDeps {
    */
   units: readonly CoreUnit[]
   /** `env.JOBS_QUEUE` — required only when the text exceeds the inline limit. */
-  jobs?: JobsQueue | null
+  jobs?: ValidatedJobs | null
   /** R2 — only to remove an original that an external-id re-ingest replaced. */
   storage?: StorageService | null
   /**
@@ -462,7 +462,7 @@ async function indexOrEnqueue(
 export async function afterTextIndexed(
   db: Database,
   cfg: AppConfig,
-  jobs: JobsQueue | null | undefined,
+  jobs: ValidatedJobs | null | undefined,
   units: readonly CoreUnit[],
   document: Pick<DocumentRow, 'id' | 'tenantId' | 'status' | 'contentHash'>
 ): Promise<void> {

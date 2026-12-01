@@ -37,8 +37,9 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const TODAY = '@cf/baai/bge-m3'
@@ -118,6 +119,7 @@ async function runReembed(env: TestEnv, tenantId: string, model = TODAY, logger 
     platform: testPlatform(env),
     logger,
     units: kit.units,
+    contracts: kit.contracts,
     createDb: () => ({ db, close: async () => {} }),
   })
   return { msg, logger }
@@ -290,6 +292,7 @@ describe('document.reembed', () => {
           db,
           platform: testPlatform(env),
           units: kit.units,
+          contracts: kit.contracts,
         },
         limits
       )

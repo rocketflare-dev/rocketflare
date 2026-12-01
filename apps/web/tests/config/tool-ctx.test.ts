@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { toolCtx } from '@/plugins/api'
-import { createTestEnv, testPlatform } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv } from '../mocks/bindings'
 
 const env = createTestEnv()
 const cfg = loadConfig(env)

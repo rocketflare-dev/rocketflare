@@ -13,7 +13,8 @@ import { chunks, documents } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs, testPlatform } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, stubs } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -74,6 +75,7 @@ describe('document.index', () => {
       platform: testPlatform(env),
       logger,
       units: kit.units,
+      contracts: kit.contracts,
       createDb: () => ({ db, close }),
     })
 
@@ -115,6 +117,7 @@ describe('document.index', () => {
       platform: testPlatform(env),
       logger,
       units: kit.units,
+      contracts: kit.contracts,
       createDb: () => ({ db, close: async () => {} }),
     })
     expect(msg.ack).toHaveBeenCalledTimes(1)
@@ -150,6 +153,7 @@ describe('document.index', () => {
       platform: testPlatform(env),
       logger: fakeLogger(),
       units: kit.units,
+      contracts: kit.contracts,
       createDb: () => ({ db, close: async () => {} }),
     })
     expect(msg.ack).not.toHaveBeenCalled()

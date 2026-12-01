@@ -45,14 +45,8 @@ import { kit } from '@/kit'
 import { EMPTY_PLATFORM } from '@/platform/types'
 import { createTestGlobalAdmin, createTestTenant, createTestUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import {
-  createTestEnv,
-  MemoryKV,
-  RecordingQueue,
-  stubs,
-  testHub,
-  testLocks,
-} from '../mocks/bindings'
+import { RecordingJobsQueue } from '../helpers/platform'
+import { createTestEnv, MemoryKV, stubs, testHub, testLocks } from '../mocks/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -135,7 +129,7 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
       'decideAccessRequestAs',
       auth =>
         decideAccessRequestAs(
-          { db, cfg, logger, jobs: new RecordingQueue(), auth, units: kit.units },
+          { db, cfg, logger, jobs: new RecordingJobsQueue(), auth, units: kit.units },
           'x',
           {
             decision: 'reject',
@@ -154,7 +148,7 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
             cfg,
             logger,
             auth,
-            jobs: new RecordingQueue(),
+            jobs: new RecordingJobsQueue(),
             locks: testLocks(new MemoryKV()),
             realtime: rt(),
           },
@@ -236,7 +230,7 @@ describe('the tenancy mode', () => {
     ).rejects.toMatchObject(tenancySingle)
     await expect(
       decideAccessRequestAs(
-        { db, cfg: single, logger, jobs: new RecordingQueue(), auth: admin, units: kit.units },
+        { db, cfg: single, logger, jobs: new RecordingJobsQueue(), auth: admin, units: kit.units },
         crypto.randomUUID(),
         { decision: 'approve', approve: { mode: 'new_org', name: 'x' } } as never
       )
@@ -260,7 +254,7 @@ describe('the tenancy mode', () => {
     // A rejection never needs a new organisation: past the tenancy check, to the 404.
     await expect(
       decideAccessRequestAs(
-        { db, cfg: single, logger, jobs: new RecordingQueue(), auth: admin, units: kit.units },
+        { db, cfg: single, logger, jobs: new RecordingJobsQueue(), auth: admin, units: kit.units },
         crypto.randomUUID(),
         { decision: 'reject' } as never
       )
@@ -341,13 +335,13 @@ describe('refusals', () => {
 })
 
 describe('deleting an organisation', () => {
-  const deps = (over: { kv?: MemoryKV; jobs?: RecordingQueue | null } = {}) => ({
+  const deps = (over: { kv?: MemoryKV; jobs?: RecordingJobsQueue | null } = {}) => ({
     db,
     cfg,
     logger,
     auth: admin,
     realtime: collectingRealtime().realtime,
-    jobs: over.jobs === undefined ? new RecordingQueue() : over.jobs,
+    jobs: over.jobs === undefined ? new RecordingJobsQueue() : over.jobs,
     locks: testLocks(over.kv ?? new MemoryKV()),
   })
   const exists = async (id: string) =>

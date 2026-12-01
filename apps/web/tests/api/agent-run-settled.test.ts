@@ -43,12 +43,12 @@ import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { deliverEvents } from '../helpers/events'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import {
   createExecutionContext,
   createTestEnv,
   stubs,
   type TestEnv,
-  testPlatform,
   testRuns,
 } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'

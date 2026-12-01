@@ -29,9 +29,10 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
+import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
 import { withServerPlugins } from '../../helpers/server-plugins'
-import { createTestEnv, type TestEnv, testPlatform } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv } from '../../mocks/bindings'
 
 const state: { client: FakeChatClient | null; built: AgentToolContext[] } = {
   client: null,

@@ -27,8 +27,9 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { seedEntity, seedFact } from '../helpers/knowledge-facts'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 

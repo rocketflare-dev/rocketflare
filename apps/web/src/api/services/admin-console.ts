@@ -75,7 +75,7 @@ import {
   setTenantOverride,
   updateFeatureFlag,
 } from './features'
-import type { JobsQueue } from './jobs'
+import type { ValidatedJobs } from './jobs'
 import { nudge, type Realtime, realtimeEvent } from './realtime'
 import { deleteTenantConfirmed } from './tenant-admin'
 
@@ -133,7 +133,7 @@ export async function listAccessRequestsAs(
 export async function decideAccessRequestAs(
   deps: AdminConsoleConfigScope & {
     logger: AdminLogger
-    jobs: JobsQueue | null
+    jobs: ValidatedJobs | null
     /** The app's units (`unitsOf(c)`): a new organisation's `onTenantCreated` hooks. */
     units: readonly CoreUnit[]
   },
@@ -196,7 +196,7 @@ export async function setTenantExternalOrgAs(
 export async function deleteTenantAsAdmin(
   deps: AdminConsoleConfigScope & {
     logger: AdminLogger
-    jobs: JobsQueue | undefined | null
+    jobs: ValidatedJobs | undefined | null
     locks: Locks | null
     realtime: Realtime
   },

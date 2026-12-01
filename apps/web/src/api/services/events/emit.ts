@@ -28,7 +28,7 @@ import { pluginEvents } from '../../../db/schema/plugin-events'
 import type { CoreUnit } from '../../units'
 import { BadRequestError, ValidationError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
-import { enqueueJobs, type JobsQueue, requireJobsQueue } from '../jobs'
+import { enqueueJobs, requireJobsQueue, type ValidatedJobs } from '../jobs'
 import { eventDefinition, isKitEventName } from './registry'
 import { type EventSubscriber, subscribersFor } from './subscribers'
 import type { EmittedEvent } from './types'
@@ -43,7 +43,7 @@ export interface EmitEventInput {
 export async function emitEvent(
   db: Database,
   /** The context's `platform.jobs`; absent → `JobsQueueNotConfiguredError`, before the insert. */
-  jobs: JobsQueue | null | undefined,
+  jobs: ValidatedJobs | null | undefined,
   /** Every unit (`kit.units`): the subscribers are theirs, one delivery each, in their order. */
   units: readonly CoreUnit[],
   input: EmitEventInput,
@@ -63,7 +63,7 @@ export async function emitEvent(
  */
 export async function emitKitEvent(
   db: Database,
-  jobs: JobsQueue | null | undefined,
+  jobs: ValidatedJobs | null | undefined,
   units: readonly CoreUnit[],
   input: EmitEventInput,
   accepts: (subscriber: EventSubscriber) => boolean,
@@ -77,7 +77,7 @@ export async function emitKitEvent(
 
 async function record(
   db: Database,
-  jobs: JobsQueue | null | undefined,
+  jobs: ValidatedJobs | null | undefined,
   units: readonly CoreUnit[],
   subscribers: readonly EventSubscriber[],
   input: EmitEventInput,

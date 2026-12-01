@@ -45,7 +45,7 @@ import { recordActivity } from './activity'
 import { nameFromEmail } from './auth'
 import { accessRequestDecidedEmail } from './email'
 import { revokeEveryInvitationIssuedBy } from './invitations'
-import { enqueueJob, type JobsQueue } from './jobs'
+import { enqueueJob, type ValidatedJobs } from './jobs'
 import { endSupportMemberships } from './members'
 import { notify } from './notifications'
 import {
@@ -106,7 +106,7 @@ export async function decideAccessRequest(
   db: Database,
   cfg: AppConfig,
   logger: AdminLogger,
-  jobs: JobsQueue | null,
+  jobs: ValidatedJobs | null,
   input: {
     id: string
     decision: DecideAccessRequest

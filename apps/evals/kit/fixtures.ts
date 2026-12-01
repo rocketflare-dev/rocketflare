@@ -20,7 +20,7 @@ import {
 } from '../../web/tests/helpers/auth'
 import { setupTestDatabase } from '../../web/tests/helpers/db'
 import { testHost } from '../../web/tests/helpers/entry-points'
-import { type TestEnv, testPlatform } from '../../web/tests/mocks/bindings'
+import { type TestEnv } from '../../web/tests/mocks/bindings'
 import type { Corpus } from './corpus'
 import {
   EVAL_CONTEXT,
@@ -31,6 +31,7 @@ import {
   evalWorkerEnv,
 } from './env'
 import { useEmbeddings, useProvider, useRerank } from './providers'
+import { testPlatform } from '../../web/tests/helpers/platform'
 
 export const evalDb = () => setupTestDatabase()
 

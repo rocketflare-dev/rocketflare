@@ -33,9 +33,10 @@ import {
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { makeCronCtx, makeEmailCtx, makeJobCtx, makeRequestCtx } from '../kit/unit'
-import { createTestEnv, stubs, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 

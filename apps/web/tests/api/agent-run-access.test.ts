@@ -38,8 +38,9 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, testPlatform, testRuns } from '../mocks/bindings'
+import { createTestEnv, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const FIXTURE_UNIT = 'fixture'

@@ -58,7 +58,9 @@ function compositionOf(lists: {
     units: shippedUnits<ContractUnit>(CONTRACT_UNITS).map(unit => ({
       id: unit.id,
       agentKeys: [...(unit.agentKeys ?? [])],
-      jobs: (unit.jobs ?? []).map(v => String((v.shape.type as unknown as { value: unknown }).value)),
+      jobs: (unit.jobs ?? []).map(v =>
+        String((v.shape.type as unknown as { value: unknown }).value)
+      ),
       subjects: [...(unit.subjects ?? [])],
       features: Object.keys(unit.features ?? {}),
       realtimeRoots: [...(unit.realtimeRoots ?? [])],

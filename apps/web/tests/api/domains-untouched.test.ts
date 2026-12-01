@@ -67,14 +67,10 @@ import {
   testUnitsMiddleware,
 } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import {
-  createExecutionContext,
-  createTestEnv,
-  testPlatform,
-  waitOnExecutionContext,
-} from '../mocks/bindings'
+import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
 
 const U = 'untouched-fixture'
 const SUBJECT = 'UntouchedFixture'

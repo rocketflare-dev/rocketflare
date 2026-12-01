@@ -24,11 +24,11 @@ import { resolvePrompt } from '@/api/services/prompts'
 import { agentModels } from '@/db/schema/pkg/ai'
 import { createTestTenant } from '../../web/tests/helpers/auth'
 import { testHost } from '../../web/tests/helpers/entry-points'
-import { testPlatform } from '../../web/tests/mocks/bindings'
 import { EVAL_JUDGE_MODEL, EVAL_JUDGE_PROVIDER, evalConfig, evalWorkerEnv } from './env'
 import { evalDb } from './fixtures'
 import { useProvider } from './providers'
 import { JUDGE_FEATURE } from './spend'
+import { testPlatform } from '../../web/tests/helpers/platform'
 
 let judgeTenant: Promise<string> | undefined
 

@@ -18,7 +18,8 @@ import { chunks, documents } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs, type TestEnv, testPlatform, testStorage } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, stubs, type TestEnv, testStorage } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -92,6 +93,7 @@ async function run(env: TestEnv, tenantId: string, documentId: string, attempts 
     platform: testPlatform(env),
     logger,
     units: kit.units,
+    contracts: kit.contracts,
     createDb: () => ({ db, close }),
   })
   return { msg, logger, close }

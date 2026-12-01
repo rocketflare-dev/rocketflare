@@ -46,7 +46,7 @@ import { createTenantForUser } from '../utils/db/tenant-helpers'
 import type { Defer } from '../utils/routes/route-helpers'
 import { recordActivity } from './activity'
 import { listTenantSummaries } from './auth'
-import type { JobsQueue } from './jobs'
+import type { ValidatedJobs } from './jobs'
 import type { Realtime } from './realtime'
 import {
   deleteTenant,
@@ -129,7 +129,7 @@ export async function updateCurrentTenant(
 /** What a tenant deletion needs besides the database: the purge queue, the lock and the nudge. */
 export interface TenantDeleteEffects {
   /** `JOBS_QUEUE`, proved before the delete (`deleteTenant`). */
-  jobs: JobsQueue | undefined | null
+  jobs: ValidatedJobs | undefined | null
   /** `platform.locks`; `null` (no lock store bound) = the delete simply runs. */
   locks: Locks | null
   realtime: Realtime

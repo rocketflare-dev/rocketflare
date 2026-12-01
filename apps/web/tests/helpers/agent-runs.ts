@@ -14,8 +14,9 @@ import { announceRunSettled } from '@/api/services/agents/settled'
 import { loggerFor } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
+import { testPlatform } from '../helpers/platform'
 import type { TestEnv } from '../mocks/bindings'
-import { testPlatform, testRuns } from '../mocks/bindings'
+import { testRuns } from '../mocks/bindings'
 import { testHost } from './entry-points'
 
 export interface RunAgentOptions {

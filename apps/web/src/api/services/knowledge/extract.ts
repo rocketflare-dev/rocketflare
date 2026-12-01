@@ -80,7 +80,7 @@ import {
   secondsUntilNextUtcDay,
 } from '../ai/usage'
 import { tenantFeatures } from '../features'
-import { enqueueJob, type JobsQueue } from '../jobs'
+import { enqueueJob, type ValidatedJobs } from '../jobs'
 import { resolvePrompt } from '../prompts'
 import type { Realtime } from '../realtime'
 import { resolveDatePhrase } from './dates'
@@ -600,7 +600,7 @@ export interface ExtractionReport {
 
 export interface ExtractDeps {
   /** `env.JOBS_QUEUE` — for the next-day re-enqueue when the cap is reached. */
-  jobs?: JobsQueue | null
+  jobs?: ValidatedJobs | null
   /** A trace of its own on this tracer when no span is active (a job passes `ctx.tracer`). */
   tracer?: Tracer
   logger?: Pick<Logger, 'info' | 'warn'>

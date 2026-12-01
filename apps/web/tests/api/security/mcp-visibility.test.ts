@@ -26,8 +26,9 @@ import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
 import { seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { connectMcp, enableMcp, mcpClient, mcpTestEnv, toolJson } from '../../helpers/mcp'
+import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
-import { stubs, testPlatform } from '../../mocks/bindings'
+import { stubs } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 

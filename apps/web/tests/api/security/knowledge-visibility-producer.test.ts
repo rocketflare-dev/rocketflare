@@ -41,8 +41,9 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
 import { seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-facts'
+import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
-import { createTestEnv, type TestEnv, testPlatform } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv } from '../../mocks/bindings'
 
 const state: { client: FakeChatClient | null; types: EntityTypeRegistration[] } = {
   client: null,
@@ -125,7 +126,7 @@ async function addDoc(
       text,
       ...(restricted ? { visibility: 'groups' as const, groupIds: [w.groupId] } : {}),
     },
-    { units: testHost.units, jobs: env.JOBS_QUEUE }
+    { units: testHost.units, jobs: testPlatform(env).jobs }
   )
   return document.id
 }
@@ -154,7 +155,7 @@ const extract = (w: World, documentId: string, extra = {}) =>
     testPlatform(env),
     testHost.units,
     { tenantId: w.tenantId, documentId },
-    { jobs: env.JOBS_QUEUE, ...extra }
+    { jobs: testPlatform(env).jobs, ...extra }
   )
 
 function scriptedJudge() {

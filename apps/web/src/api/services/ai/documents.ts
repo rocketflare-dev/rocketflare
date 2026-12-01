@@ -61,7 +61,7 @@ import {
   setGroupsOn,
 } from '../access'
 import { recordActivity } from '../activity'
-import { type JobsQueue, requireJobsQueue } from '../jobs'
+import { requireJobsQueue, type ValidatedJobs } from '../jobs'
 import { deleteDocumentsWithFacts } from '../knowledge/remove'
 import { nudge, type Realtime, realtimeEvent } from '../realtime'
 import { deleteStoredFile, type StorageService } from '../storage'
@@ -98,7 +98,7 @@ export interface DocumentAiDeps extends DocumentScope {
 }
 
 /** The binding a job-enqueueing entry point is handed (`c.env.JOBS_QUEUE`); absent → its error. */
-export type DocumentJobs = JobsQueue | undefined | null
+export type DocumentJobs = ValidatedJobs | undefined | null
 
 /** The document, or the 404 that an invisible one and an absent one share. */
 export async function findVisibleDocument(

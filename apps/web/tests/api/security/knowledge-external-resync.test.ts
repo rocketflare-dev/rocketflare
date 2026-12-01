@@ -13,7 +13,8 @@ import { chunks } from '@/db/schema'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
-import { createTestEnv, stubs, testPlatform } from '../../mocks/bindings'
+import { testPlatform } from '../../helpers/platform'
+import { createTestEnv, stubs } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -126,7 +127,7 @@ describe('an external-id re-ingest', () => {
         source: SOURCE,
         externalId: 'queued',
       },
-      { units: testHost.units, jobs: env.JOBS_QUEUE }
+      { units: testHost.units, jobs: testPlatform(env).jobs }
     )
     expect(mode).toBe('queued')
     expect(document).toMatchObject({ id, status: 'pending', visibility: 'tenant' })

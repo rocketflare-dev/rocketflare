@@ -53,6 +53,7 @@ export function queueHandler<E extends RegisteredBindings>(host: CoreHost & EnvH
         logger,
         platform: host.platform(env, config),
         units: host.units,
+        contracts: host.contracts,
         createDb: () => host.database(env, config),
       })
     }

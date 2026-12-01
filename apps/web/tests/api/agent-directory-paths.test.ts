@@ -34,8 +34,9 @@ import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { deliverEvents } from '../helpers/events'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createExecutionContext, createTestEnv, stubs, testPlatform } from '../mocks/bindings'
+import { createExecutionContext, createTestEnv, stubs } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 
 const db = setupTestDatabase()
@@ -122,6 +123,7 @@ describe('a plugin agent is resolved from the app’s agents on every path', () 
       env,
       platform: testPlatform(env),
       units: testHost.units,
+      contracts: testHost.contracts,
       logger: silentLogger(),
       event: {
         id: crypto.randomUUID(),
