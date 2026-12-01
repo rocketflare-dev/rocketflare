@@ -21,6 +21,12 @@
  * of it belongs to another package or to the shell — is classified by where it sits today and
  * listed in `SPLIT` with the reason, so the report can show the work.
  *
+ * **Contexts inside a package.** A package may list `contexts`: ordered sub-groups by path, with
+ * the same glob rules, lowest first. Every file of the package must fall in exactly one, and a file
+ * importing a LATER context of its own package is a `context` crossing, ratcheted in its own
+ * baseline. Only `kit-ai` has them (plan §17, decision 24): the boundary is held without the cost
+ * of another package.
+ *
  * Kit repository only (`kitOnly` in `.rocketflare.json`): a copy is not restructured by this map.
  */
 
@@ -249,6 +255,117 @@ export const KIT_PACKAGES = Object.freeze([
       ...files(SCHEMA, ['knowledge-entities', 'knowledge-facts', 'knowledge-value-judgements']),
 
       ...routersOf('kit-ai'),
+    ],
+    // The contexts inside kit-ai (plan §17, decision 24): named groups, lowest first, held by the
+    // lint instead of by more packages. A file may import its own context and earlier ones; an
+    // import of a later one is a `context` crossing. Every kit-ai file is in exactly one.
+    contexts: [
+      {
+        // The neutral budget engine and the usage ledger it reads. Every context writes the
+        // ledger (`recordUsage`), so it sits below them all.
+        id: 'spend',
+        files: [`${SVC}/ai/budgets.ts`, `${SVC}/ai/usage.ts`, `${SCHEMA}/ai-usage.ts`],
+      },
+      {
+        // Models and providers, the tool loop and its plumbing, AG-UI, tracing, the prompt engine
+        // (knowledge and chat both render prompts) and the decision engines.
+        id: 'inference',
+        files: [
+          ...files(`${SVC}/ai`, [
+            'agent-loop',
+            'agui',
+            'client',
+            'configs',
+            'connection-test',
+            'deterministic-embedding',
+            'egress-guard',
+            'errors',
+            'providers',
+            'rerank',
+            'resolve',
+            'tracing',
+            'types',
+          ]),
+          `${SVC}/ai/decisions/**`,
+          ...files(`${SVC}/ai/tools`, [
+            'egress',
+            'egress-required',
+            'governance',
+            'requester-urls',
+            'surface-limits',
+            'surfaces',
+          ]),
+          ...files(SVC, ['prompts', 'prompt-visibility']),
+          ...files(SCHEMA, ['agent-models', 'ai-configs', 'autonomy-limits', 'prompt-overrides']),
+        ],
+      },
+      {
+        // Documents, chunks, files, ingest and retrieval, facts, and the knowledge tools. The
+        // built-in tool list (`tools/index.ts`) is those tools, so it is here.
+        id: 'knowledge',
+        files: [
+          ...files(`${SVC}/ai`, [
+            'chunking',
+            'contextualize',
+            'convert',
+            'document-content',
+            'documents',
+            'files',
+            'fusion',
+            'home-knowledge',
+            'ingest',
+            'platform-documents',
+            'reindex',
+            'retrieval',
+            'upload-target',
+          ]),
+          ...files(`${SVC}/ai/tools`, [
+            'event-summary',
+            'get-document',
+            'index',
+            'list-documents',
+            'lookup-facts',
+            'search-knowledge',
+          ]),
+          `${SVC}/knowledge/**`,
+          `!${SVC}/knowledge/entity-types.ts`,
+          ...files(`${API}/queues/handlers`, [
+            'document-contextualize',
+            'document-convert',
+            'document-index',
+            'document-reembed',
+            'knowledge-extract',
+          ]),
+          ...files(SCHEMA, [
+            'chunks',
+            'document-groups',
+            'documents',
+            'files',
+            'knowledge-entities',
+            'knowledge-facts',
+            'knowledge-value-judgements',
+          ]),
+        ],
+      },
+      {
+        // Chat, and what assembles the whole package: its unit, its Home sections (chat and
+        // knowledge together) and its schema slice, which re-export every context. A lower file
+        // importing the slice crosses; importing the table's own file does not.
+        id: 'conversation',
+        files: [
+          ...files(`${SVC}/ai`, [
+            'chat-history',
+            'chat-stats',
+            'chat-turn',
+            'home-sections',
+            'kit-unit',
+          ]),
+          `${API}/queues/handlers/chat-compact.ts`,
+          ...files(SCHEMA, ['conversations', 'messages']),
+          ...files(`${SCHEMA}/pkg`, ['ai', 'ai-relations']),
+          ...routersOf('kit-ai'),
+        ],
+      },
     ],
   },
   {

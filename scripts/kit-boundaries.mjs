@@ -2,20 +2,22 @@
 /**
  * `pnpm kit:boundaries` — the boundary lint over the future kit packages (kit repository only).
  *
- *   pnpm kit:boundaries            check against both baselines: fail on a new violation or
+ *   pnpm kit:boundaries            check against the three baselines: fail on a new violation or
  *                                  binding read, on a baseline line that no longer occurs, and
  *                                  on any file not classified exactly once
- *   pnpm kit:boundaries --update   rewrite both baselines from the tree (after fixing edges, or
+ *   pnpm kit:boundaries --update   rewrite the three baselines from the tree (after fixing edges, or
  *                                  with a reviewed reason for a new one)
  *   pnpm kit:boundaries --report   the work inventory: sizes, edges by pair, top offenders, the
  *                                  split list (--top <n> lengthens the lists)
  *   pnpm kit:boundaries --matrix   the group-by-group import counts alone, legal and illegal (row
- *                                  imports column): what shows whether the order is right
+ *                                  imports column): what shows whether the order is right; then
+ *                                  the same between the contexts of each package that has them
  *   pnpm kit:boundaries --json     the same report as JSON, plus every violation
  *
  * The map is `scripts/lib/kit-packages.mjs`, the rules `scripts/lib/kit-boundaries.mjs`, the
  * baselines `scripts/kit-boundaries-baseline.txt` (import edges) and
- * `scripts/kit-boundaries-bindings-baseline.txt` (package files reading a binding off `env`). The gate runs the same check through
+ * `scripts/kit-boundaries-bindings-baseline.txt` (package files reading a binding off `env`) and
+ * `scripts/kit-boundaries-contexts-baseline.txt` (imports to a later context inside a package). The gate runs the same check through
  * `apps/web/tests/kit-only/kit-boundaries.test.ts`.
  */
 import fs from 'node:fs'
@@ -26,9 +28,12 @@ import {
   BINDING_BASELINE_FILE,
   bindingReadLine,
   buildReport,
+  CONTEXT_BASELINE_FILE,
   compareBaseline,
   formatBaseline,
   formatBindingBaseline,
+  formatContextBaseline,
+  formatContexts,
   formatMatrix,
   formatReport,
   parseBaseline,
@@ -64,6 +69,7 @@ function main(argv) {
           ...report,
           violations: result.violations.map(violationLine),
           bindingReadLines: result.bindingReads.map(bindingReadLine),
+          contextLines: result.contextViolations.map(violationLine),
         },
         null,
         2
@@ -72,7 +78,9 @@ function main(argv) {
     return 0
   }
   if (args.has('--matrix')) {
-    process.stdout.write(formatMatrix(buildReport(result).matrix))
+    const report = buildReport(result)
+    process.stdout.write(formatMatrix(report.matrix))
+    if (report.contexts.length > 0) process.stdout.write(`\n${formatContexts(report.contexts)}`)
     return 0
   }
   if (args.has('--report')) {
@@ -82,12 +90,17 @@ function main(argv) {
 
   const baselinePath = path.join(ROOT, BASELINE_FILE)
   const bindingPath = path.join(ROOT, BINDING_BASELINE_FILE)
+  const contextPath = path.join(ROOT, CONTEXT_BASELINE_FILE)
   if (args.has('--update')) {
     fs.writeFileSync(baselinePath, formatBaseline(result.ratcheted))
     fs.writeFileSync(bindingPath, formatBindingBaseline(result.bindingRatcheted))
+    fs.writeFileSync(contextPath, formatContextBaseline(result.contextViolations))
     console.log(`kit:boundaries: wrote ${BASELINE_FILE} (${result.ratcheted.length} edges)`)
     console.log(
       `kit:boundaries: wrote ${BINDING_BASELINE_FILE} (${result.bindingRatcheted.length} binding reads)`
+    )
+    console.log(
+      `kit:boundaries: wrote ${CONTEXT_BASELINE_FILE} (${result.contextViolations.length} context crossings)`
     )
     return problemsExit(result)
   }
@@ -95,6 +108,7 @@ function main(argv) {
   const read = file => (fs.existsSync(file) ? parseBaseline(fs.readFileSync(file, 'utf8')) : [])
   const { added, fixed } = compareBaseline(result.ratcheted, read(baselinePath))
   const reads = compareBaseline(result.bindingRatcheted, read(bindingPath), bindingReadLine)
+  const contexts = compareBaseline(result.contextViolations, read(contextPath))
   let failed = problemsExit(result) !== 0
   if (added.length > 0) {
     failed = true
@@ -128,9 +142,27 @@ function main(argv) {
     for (const line of reads.fixed) console.error(`  - ${line}`)
     console.error('  Run `pnpm kit:boundaries --update` and commit the smaller baseline.')
   }
+  if (contexts.added.length > 0) {
+    failed = true
+    console.error(
+      `kit:boundaries: ${contexts.added.length} new import(s) from a context to a later one in its package:`
+    )
+    for (const line of contexts.added) console.error(`  + ${line}`)
+    console.error(
+      '  Import from an earlier context, take what you need as a parameter, or publish an event (`contexts` in scripts/lib/kit-packages.mjs).'
+    )
+  }
+  if (contexts.fixed.length > 0) {
+    failed = true
+    console.error(
+      `kit:boundaries: ${contexts.fixed.length} context baseline line(s) no longer occur — record the fix:`
+    )
+    for (const line of contexts.fixed) console.error(`  - ${line}`)
+    console.error('  Run `pnpm kit:boundaries --update` and commit the smaller baseline.')
+  }
   if (!failed) {
     console.log(
-      `kit:boundaries: ok — ${result.files.length} files classified, ${result.ratcheted.length} known violations and ${result.bindingRatcheted.length} binding reads (baselines)`
+      `kit:boundaries: ok — ${result.files.length} files classified, ${result.ratcheted.length} known violations and ${result.bindingRatcheted.length} binding reads and ${result.contextViolations.length} context crossings (baselines)`
     )
   }
   return failed ? 1 : 0

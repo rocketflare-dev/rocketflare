@@ -5,7 +5,8 @@
  * recorded as such, `cloudflare:*` and Cloudflare global types are confined to the platform
  * package, a file claimed by no group or by two is a problem, the ratchet fails in both
  * directions, and a package file reading a binding off `env` is recorded for its own ratchet while
- * one passing `env` along is not. The check over THIS checkout is `kit-boundaries.test.ts`.
+ * one passing `env` along is not; inside a package with contexts, an import of a later context is
+ * a `context` crossing with its own ratchet, followed through an `export *` barrel. The check over THIS checkout is `kit-boundaries.test.ts`.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -25,6 +26,7 @@ import {
   createResolver,
   formatBaseline,
   formatBindingBaseline,
+  formatContextBaseline,
   formatReport,
   parseBaseline,
   readDependencies,
@@ -626,5 +628,155 @@ describe('binding reads', () => {
     const text = formatReport(report)
     expect(text).toContain('Binding reads (3)')
     expect(text).toContain('by package: low 1 (0), plugin:demo 1 (0), plugin:sites 1 (0)')
+  })
+})
+
+describe('contexts inside a package', () => {
+  // One package with three contexts, lowest first, and a schema barrel re-exporting two of them.
+  const CTX_PACKAGES = [
+    {
+      id: 'ai',
+      files: [`${SRC}/ai/**`],
+      contexts: [
+        { id: 'spend', files: [`${SRC}/ai/spend/**`, `${SRC}/ai/schema/usage.ts`] },
+        { id: 'inference', files: [`${SRC}/ai/inference/**`] },
+        {
+          id: 'chat',
+          files: [`${SRC}/ai/chat/**`, `${SRC}/ai/schema/messages.ts`, `${SRC}/ai/schema/index.ts`],
+        },
+      ],
+    },
+    { id: 'top', files: [`${SRC}/top/**`] },
+  ]
+  const FLAT = CTX_PACKAGES.map(({ id, files }) => ({ id, files }))
+  const NO_SHELL = { id: 'shell', files: [] }
+  const ctxMap = compileMap({ packages: CTX_PACKAGES, shell: NO_SHELL })
+  const tree: Record<string, string> = {
+    [`${SRC}/ai/schema/usage.ts`]: 'export const usage = 1',
+    [`${SRC}/ai/schema/messages.ts`]: 'export const messages = 2\nexport type Message = {}',
+    [`${SRC}/ai/schema/index.ts`]: "export * from './usage'\nexport * from './messages'",
+    [`${SRC}/ai/spend/budget.ts`]: [
+      "import { usage } from '../schema'",
+      "import type { Model } from '../inference/model'",
+      'export const budget: Model | number = usage',
+    ].join('\n'),
+    [`${SRC}/ai/inference/model.ts`]: [
+      "import { budget } from '../spend/budget'",
+      "import { messages, type Message } from '../schema'",
+      'export type Model = Message',
+      'export const model = [budget, messages]',
+    ].join('\n'),
+    [`${SRC}/ai/chat/turn.ts`]: [
+      "import { model } from '../inference/model'",
+      "import { budget } from '../spend/budget'",
+      'export const turn = [model, budget]',
+    ].join('\n'),
+    [`${SRC}/top/x.ts`]: "import { turn } from '../ai/chat/turn'\nexport const x = turn",
+  }
+  const run = (files = tree, map = ctxMap) =>
+    analyse(repo(files), options({ map, scope: [`${SRC}/`] }))
+  const UPWARD_TYPE = `${SRC}/ai/spend/budget.ts -> ${SRC}/ai/inference/model.ts [context, type-only: ai spend -> inference]`
+
+  it('places each file of the package in its context, and no other file in one', () => {
+    expect(classifyFile(`${SRC}/ai/spend/budget.ts`, { map: ctxMap, domains: [] })).toMatchObject({
+      group: 'ai',
+      context: 'spend',
+      contextRank: 0,
+    })
+    expect(classifyFile(`${SRC}/top/x.ts`, { map: ctxMap, domains: [] })).not.toHaveProperty(
+      'context'
+    )
+  })
+
+  it('allows an import of the same or an earlier context and flags a later one, with the kind', () => {
+    const result = run()
+    expect(result.problems).toEqual([])
+    // Through the barrel, one line per name, type-only per name (`type Message`).
+    expect(result.contextViolations.map(violationLine)).toEqual([
+      `${SRC}/ai/inference/model.ts -> ${SRC}/ai/schema/index.ts#Message [context, type-only: ai inference -> chat]`,
+      `${SRC}/ai/inference/model.ts -> ${SRC}/ai/schema/index.ts#messages [context: ai inference -> chat]`,
+      UPWARD_TYPE,
+    ])
+    const legal = result.contextEdges.filter(e => !e.kind).map(e => `${e.from} -> ${e.to}`)
+    expect(legal).toEqual(
+      expect.arrayContaining([
+        `${SRC}/ai/chat/turn.ts -> ${SRC}/ai/inference/model.ts`,
+        `${SRC}/ai/inference/model.ts -> ${SRC}/ai/spend/budget.ts`,
+        // Through the barrel, each name lands in the context of the file that declares it.
+        `${SRC}/ai/spend/budget.ts -> ${SRC}/ai/schema/index.ts#usage`,
+      ])
+    )
+  })
+
+  it('leaves the package-level violations and matrix exactly as without contexts', () => {
+    const plain = run(tree, compileMap({ packages: FLAT, shell: NO_SHELL }))
+    const result = run()
+    expect(result.violations).toEqual(plain.violations)
+    expect(result.edges).toEqual(plain.edges)
+    expect(buildMatrix(result, CTX_PACKAGES)).toEqual(buildMatrix(plain, FLAT))
+    expect(plain.contextViolations).toEqual([])
+  })
+
+  it('fails a package file that no context claims, and one that two claim', () => {
+    const result = run({ ...tree, [`${SRC}/ai/stray.ts`]: '' })
+    expect(result.problems).toEqual([
+      { file: `${SRC}/ai/stray.ts`, error: 'in no ai context', claims: [] },
+    ])
+    const twice = compileMap({
+      packages: [
+        {
+          id: 'ai',
+          files: [`${SRC}/ai/**`],
+          contexts: [
+            { id: 'a', files: [`${SRC}/ai/**`] },
+            { id: 'b', files: [`${SRC}/ai/x.ts`] },
+          ],
+        },
+      ],
+      shell: NO_SHELL,
+    })
+    expect(classifyFile(`${SRC}/ai/x.ts`, { map: twice, domains: [] })).toMatchObject({
+      error: 'in two ai contexts',
+      claims: [{ group: 'ai/a' }, { group: 'ai/b' }],
+    })
+  })
+
+  it('ratchets in its own baseline: a new crossing fails, and so does a fixed one still recorded', () => {
+    const baseline = parseBaseline(formatContextBaseline(run().contextViolations))
+    expect(baseline).toHaveLength(3)
+    expect(compareBaseline(run().contextViolations, baseline)).toEqual({ added: [], fixed: [] })
+    const grown = run({
+      ...tree,
+      [`${SRC}/ai/spend/new.ts`]: "import { turn } from '../chat/turn'\nexport const n = turn",
+    })
+    expect(compareBaseline(grown.contextViolations, baseline)).toEqual({
+      added: [`${SRC}/ai/spend/new.ts -> ${SRC}/ai/chat/turn.ts [context: ai spend -> chat]`],
+      fixed: [],
+    })
+    const shrunk = run({
+      ...tree,
+      [`${SRC}/ai/spend/budget.ts`]:
+        "import { usage } from '../schema'\nexport const budget = usage",
+    })
+    expect(compareBaseline(shrunk.contextViolations, baseline)).toEqual({
+      added: [],
+      fixed: [UPWARD_TYPE],
+    })
+  })
+
+  it('reports each context’s size and the matrix between the contexts', () => {
+    const report = buildReport(run(), { packages: CTX_PACKAGES, split: [] })
+    expect(report.contexts).toHaveLength(1)
+    const [ai] = report.contexts
+    expect(ai).toMatchObject({ package: 'ai', crossings: 3, typeOnly: 2 })
+    expect(ai.contexts.map(c => [c.id, c.files])).toEqual([
+      ['spend', 2],
+      ['inference', 1],
+      ['chat', 3],
+    ])
+    expect(ai.matrix.cells[0][1]).toEqual({ count: 1, typeOnly: 1, illegal: true })
+    // chat → spend: the turn's budget, and the barrel's own `export *` of the usage table.
+    expect(ai.matrix.cells[2][0]).toMatchObject({ count: 2, illegal: false })
+    expect(formatReport(report)).toContain('Contexts inside ai, lowest first')
   })
 })

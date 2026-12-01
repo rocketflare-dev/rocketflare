@@ -7,6 +7,8 @@
 export interface MapGroup {
   id: string
   files: readonly string[]
+  /** Ordered sub-groups inside a package, lowest first; each package file falls in exactly one. */
+  contexts?: readonly MapGroup[]
 }
 
 export interface SplitEntry {
