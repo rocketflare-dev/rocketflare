@@ -1,16 +1,33 @@
 /**
  * Every unit's UI half — the installed plugins, then the app's own domains — as ONE list, handed to
- * the UI assembly (`ui/kit.ts`), which gates each unit's doors with its domain; everything that
- * renders a unit reads the assembly's list. `queryKeys` reads this one. The UI twin of
+ * the UI assembly (`ui/kit.ts`), which gates each unit's doors with its domain and merges each
+ * unit's query families; everything that renders a unit reads the assembly's list. The UI twin of
  * `units/server.ts`; it imports UI halves only, so it is safe in the main bundle exactly as the
  * plugin UI barrel is.
  */
 import { APP_DOMAIN_UIS } from '../app-ui'
 import type { AnyUiPlugin, UiUnit } from '../plugins/types'
-import { uiPlugins } from '../plugins/ui'
+import { type UI_PLUGINS, uiPlugins } from '../plugins/ui'
 import { liveList } from './live-list'
 
 export type { UiUnit } from '../plugins/types'
+
+/**
+ * A unit as the app installed it: every slot typed as `UiUnit` types it, and `queryKeys` exactly as
+ * the unit declared it (or absent), so the assembly's merged `queryKeys` carries each family's own
+ * type and nothing else — a `Record` here would let every root, declared or not, typecheck.
+ */
+type InstalledUiUnit<P> = P extends unknown
+  ? Omit<UiUnit, 'queryKeys'> &
+      (P extends { readonly queryKeys: infer Q }
+        ? { readonly queryKeys: Q }
+        : { readonly queryKeys?: undefined })
+  : never
+
+/** Any one of this app's units, as installed. */
+export type AppUiUnit = InstalledUiUnit<
+  (typeof UI_PLUGINS)[number] | (typeof APP_DOMAIN_UIS)[number]
+>
 
 const wrapped = new WeakMap<AnyUiPlugin, UiUnit>()
 
@@ -25,7 +42,7 @@ export function pluginUiUnit(plugin: AnyUiPlugin): UiUnit {
 }
 
 /** Joined on every read, like `serverUnits` (`live-list.ts` says why). */
-export const uiUnits: readonly UiUnit[] = liveList(() => {
+export const uiUnits = liveList(() => {
   const appDomainUis: readonly UiUnit[] = APP_DOMAIN_UIS
   return [...uiPlugins.map(pluginUiUnit), ...appDomainUis]
-})
+}) as readonly AppUiUnit[]

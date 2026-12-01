@@ -1008,3 +1008,78 @@ Built as §4 says, with these differences:
   `ui` (110 files, 1,095 tests) and `config` (142 files, 2,218 passed, 11 skipped) pass,
   `build:ui` gives 219 chunks, and all six stylesheets the build emits (the main one, four lazy
   chunks' and the sites plugin's public `site.css`) are byte-identical to the base host's.
+
+### U2. Query keys (`kit/s7-u2-query-keys`)
+
+Built as §1 says: `ui/lib/query-keys.ts` holds the kit's families only, a frozen plain object
+(`queryKeys`, type `KitQueryKeys`), with no Proxy and no import of the app. The merge is
+`mergeQueryKeys` in a new `ui/lib/query-key-merge.ts`, called once by `createKitUi`: the kit's
+families, then the app's own (`createKitUi({ queryKeys })`), then each unit's in unit order. A root
+declared twice throws `QueryKeyRootCollisionError` naming both owners. `kitUi.queryKeys` is typed
+`KitQueryKeys & A & UnitQueryKeys<U>`, the unit part through `DeclaredBy`. Boundary lines 17 → 13
+after merging the base (the four `query-keys.ts` lines, removals only; `SPLIT` loses its entry).
+Thin pages 0 of 78. Where it differed:
+
+- **WebSocketProvider holds no query-key read.** What a nudge invalidates is computed in shared
+  (`invalidationsFor`, the entity string is the root); the provider only calls
+  `invalidateQueries`. Nothing to move there, so U7's edits to it do not meet this slice's.
+- **`defineDomainUi` erased a domain's family type**, so the base's merged type never held the
+  example domains' roots, only the plugin's. It now keeps `queryKeys` exactly
+  (`DefinedUiDomain<S, Q>`, not exported), and `units/ui.ts` types `uiUnits` as each unit was
+  installed (`AppUiUnit`), not widened to `UiUnit`.
+- **The app's families with a kit root: refused at compile time and at assembly.** `AppQueryKeys`
+  maps every kit root to `never`, so `createKitUi({ queryKeys: { members: … } })` does not compile;
+  the merge refuses it at run time too. A unit against a unit, the kit or the app is refused only
+  at assembly: a unit's roots are runtime strings in a list typed per unit, and their `<id>:`
+  prefix is already `plugins.test.ts`'s. The assembly is eager (`ui/kit.ts` evaluates at app
+  start), so a collision stops the app before the first render, not on a first read.
+- **The only behaviour change is that error case.** Before, nothing refused a duplicate root: the
+  kit's family won over a unit's, and a later unit silently replaced an earlier one's.
+- **The `defineDomainUi`-first ordering in `ui-wiring.ts` is gone**, proven unnecessary:
+  `tests/ui/ui-entry-load-order.test.ts` imports each installed unit's UI entry first in a fresh
+  registry and finds every unit in the list. It failed on the base for a domain entry imported
+  first (2 of 3 cases: `APP_DOMAIN_UIS` held `undefined`), and passes now.
+  `tests/config/plugin-ui-kit-graph.test.ts` gains a runtime-import graph check: no module a UI
+  entry reaches at run time reads a unit list.
+- **The bundle: 78 → 92 chunk names; the CSS is byte-identical.** The cycle made the unit list,
+  and everything it reaches, statically reachable from every page that imports `query-keys`;
+  Rolldown merged that set into the main chunk. Without it, 14 groups of modules that main and
+  some pages share (shared contracts such as `units.ts`, `auth.ts`, `tenants.ts`, `groups.ts`;
+  `useAuth`, `AbilityContext`, `useInvitations`) become common chunks, each preloaded by
+  `index.html`. Nothing moves to lazy loading. Main 329,757 → 321,269 bytes; the start-up set
+  7 → 21 files, 644,354 → 646,986 bytes (196,642 → 201,756 gzip); all JS 1,256,005 → 1,261,203.
+  Putting the cycle back (`query-keys.ts` importing `units/ui`) restores exactly 78. Not fixed
+  here: restoring the old shape needs either that edge or a chunking rule in `vite.config.ts`.
+- **Unit goldens live with the unit.** A core test may not name a removable example
+  (`tests/kit-only/example-surfaces.test.ts`), and `plugin check` refuses a unit's test that
+  imports past the declared entries. The core tests walk `kitUi.units`; each example pins its own
+  family through `testKitUi` (`tests/example-hr/ui/leave-query-keys.test.tsx`,
+  `tests/example-sales/ui/lead-query-keys.test.tsx`,
+  `src/plugins/example-feature/tests/ui/notes-query-keys.test.ts`). `testKitUi` now types its
+  merged keys as `createKitUi` does.
+- **Published names unchanged.** `node scripts/plugin-api-doc.mjs`: 850 members, no diff.
+  `queryKeys` was never on `@/plugins/api/ui`; plugin hooks read their own keys objects.
+- **Tests as built.** Pins first, passing on the base: the golden (130 kit keys, byte for byte),
+  what a nudge invalidates (a kit entity, Home, each unit root, the typed events), the collision
+  behaviour as it was, the types. Then `query-keys-collisions.test.ts` (unit/unit, unit/kit,
+  app/kit, app/unit, merge order, frozen) and `query-keys-types.test.ts` (unknown family, exact
+  unit types, app families, a kit root refused, the app's merge carrying every installed unit's
+  type). Fifteen mutations, each caught: a kit root renamed, a key segment renamed, a unit dropped,
+  the domains' families dropped, merge order reversed, the duplicate check off, the merge made
+  lazy, a nudge mapped to the unit id, `agent-run` not refreshing Home, the provider invalidating
+  nothing, `NonNullable` in place of `DeclaredBy`, `defineDomainUi` erasing again, an app family
+  allowed a kit root, the units list widened, and the cycle put back.
+- **Plugins, unmodified**, installed from their tags into a scratch clone of the branch as
+  `kit.yml` does (`plugin add … --apply --allow-dirty`, then `db:generate --name
+  plugin-<id>-<version>`): `analytics@3.17.0`, `web-knowledge@3.17.0`, `inbox@3.16.0`,
+  `connectors@3.16.0`, `guide@3.16.0`, and the commercial `sites@0.13.1` and `sso@0.11.0` from the
+  local checkout. `plugin check` passes (8 plugins), typecheck passes, `ui` (125 files, 1,220
+  tests) and `config` (150 files passed, 1 skipped; 2,452 tests passed, 11 skipped) pass,
+  `build:ui` passes (243 chunks).
+- **The real look**, on the built bundle served by `wrangler-dev.mjs` (`DEV_WORKERS_AI=off`) over
+  a seeded demo database, in headless Chrome over CDP as the owner: a qualify run started for a
+  fresh lead. The leads page's line went from `Look Co · new` to `Look Co · disqualified · score 50`
+  within 150 ms, and the runs list in a second tab gained the run. Both refetched with no
+  navigation and the same document. The socket carried `entity.changed` for `agent-run` and
+  `example-sales:leads`. A member's role changed from one tab (`PATCH /api/members/:id`) showed in
+  the People list of another tab in 150 ms, again with no reload, and the change back did too.

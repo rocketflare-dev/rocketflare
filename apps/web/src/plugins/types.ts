@@ -417,7 +417,10 @@ export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
    * rendered by `PluginHeaderSlot` in `Layout`'s `headerCenter` / `headerEnd`.
    */
   header?: readonly PluginHeaderItem[]
-  /** Families merged into `queryKeys`; every root must start with `<id>:`. */
+  /**
+   * Families merged into the app's `kitUi.queryKeys` (`createKitUi`); every root must start with
+   * `<id>:`, and a root another source declares stops the app at start. Its own hooks read these.
+   */
   queryKeys?: Readonly<Record<string, unknown>>
   /**
    * `AGENT_FORMS` entries for the agents this plugin registers. Optional per agent: `formFor`

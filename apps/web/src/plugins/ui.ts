@@ -6,8 +6,8 @@
  *     export const UI_PLUGINS = [approvalsUi] as const satisfies readonly AnyUiPlugin[]
  *
  * Read by `units/ui.ts` (`uiUnits`: these, then the app's domains), which the app's UI assembly
- * (`ui/kit.ts`) gates and hands to the shell — routes, nav groups, tabs — and `lib/query-keys.ts`
- * reads directly.
+ * (`ui/kit.ts`) gates and hands to the shell — routes, nav groups, tabs — and whose query families
+ * it merges into `kitUi.queryKeys`.
  *
  * A plugin's pages arrive as `lazy(() => import(...))`, so importing this barrel from the eager
  * shell costs the lazy wrapper and nothing else — `tests/config/plugins.test.ts` checks the source
