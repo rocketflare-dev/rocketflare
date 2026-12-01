@@ -1,0 +1,159 @@
+/**
+ * The names the app runs under, pinned: the jobs queue it consumes, the prefix of the API keys it
+ * issues, its cookie names, the trace scope and attribute names it exports, the RLS role its
+ * policies name, the signed-state label, the reserved plugin-id word and its config defaults.
+ *
+ * Each of these is something a deployment holds data or external state under — a queue in the
+ * Cloudflare account, keys in people's scripts, sessions in browsers, spans in a trace backend,
+ * a role in Postgres, state tokens in flight — so a change to any of them is a change to what a
+ * running app can still read. No database.
+ */
+
+import fs from 'node:fs'
+import path from 'node:path'
+import TOML from '@iarna/toml'
+import { isPluginId } from '@rocketflare/shared/plugins/types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cookieNameFor, OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/api/auth/cookies'
+import { ATTR, rootAttributes } from '@/api/observability/genai-attributes'
+import { SCOPE_NAME } from '@/api/observability/otlp-fetch'
+import { isJobsQueue } from '@/api/services/jobs'
+import { generateApiKey, hashToken } from '@/api/utils/core/hash'
+import { loadConfig } from '@/config'
+import { APP_ROLE } from '@/db/schema/rls'
+import { signState, verifyState } from '@/plugins/api'
+import { createTestEnv } from '../mocks/bindings'
+
+const WEB = path.resolve(__dirname, '../..')
+
+/** Every queue name a toml's `[[queues.*]]` blocks give, with the vars it loads config from. */
+function tomlQueues(file: string) {
+  const toml = TOML.parse(fs.readFileSync(path.join(WEB, file), 'utf8')) as {
+    vars?: Record<string, string>
+    queues?: {
+      producers?: { queue: string; binding: string }[]
+      consumers?: { queue: string; dead_letter_queue?: string }[]
+    }
+  }
+  return {
+    vars: toml.vars ?? {},
+    producers: (toml.queues?.producers ?? []).map(p => ({ queue: p.queue, binding: p.binding })),
+    consumers: (toml.queues?.consumers ?? []).map(c => c.queue),
+  }
+}
+
+describe('the jobs queue', () => {
+  it('is matched by its prefix in every environment, the dead-letter queue included', () => {
+    expect(isJobsQueue('rocketflare-jobs')).toBe(true)
+    expect(isJobsQueue('rocketflare-jobs-staging')).toBe(true)
+    expect(isJobsQueue('rocketflare-jobs-dlq')).toBe(true)
+    expect(isJobsQueue('rocketflare-jobs-dlq-staging')).toBe(true)
+    expect(isJobsQueue('rocketflare-agent-run')).toBe(false)
+    expect(isJobsQueue('other-jobs')).toBe(false)
+    expect(isJobsQueue('')).toBe(false)
+  })
+
+  it.each(['wrangler.toml', 'wrangler.staging.toml'])(
+    '%s: the queue JOBS_QUEUE sends to is one the consumer takes as the jobs queue',
+    file => {
+      const { producers, consumers } = tomlQueues(file)
+      const jobs = producers.find(p => p.binding === 'JOBS_QUEUE')
+      expect(jobs, 'a JOBS_QUEUE producer').toBeDefined()
+      expect(isJobsQueue(jobs?.queue ?? '')).toBe(true)
+      expect(consumers).toContain(jobs?.queue)
+      for (const queue of consumers) expect(isJobsQueue(queue)).toBe(true)
+    }
+  )
+})
+
+describe('API keys', () => {
+  it('are `<prefix><43 base64url>`, stored by hash with the first 20 characters as the handle', async () => {
+    const { key, keyHash, keyPrefix } = await generateApiKey()
+    expect(key).toMatch(/^rocketflare_[A-Za-z0-9_-]{43}$/)
+    expect(keyPrefix).toBe(key.slice(0, 20))
+    expect(keyPrefix.startsWith('rocketflare_')).toBe(true)
+    expect(keyHash).toBe(await hashToken(key))
+  })
+})
+
+describe('cookies', () => {
+  it('keep their brand-free names', () => {
+    expect(SESSION_COOKIE_NAME).toBe('__Host-session')
+    expect(OAUTH_STATE_COOKIE_NAME).toBe('__Host-oauth_state')
+    const local = { APP_ENV: 'development', APP_URL: 'http://localhost:3001' } as const
+    expect(cookieNameFor(local, SESSION_COOKIE_NAME)).toBe('dev-session-3001')
+  })
+})
+
+describe('traces', () => {
+  it('export under the kit scope and the kit attribute namespace', () => {
+    expect(SCOPE_NAME).toBe('rocketflare')
+    const kitAttrs = Object.entries(ATTR)
+      .filter(([, name]) => name.startsWith('rocketflare.'))
+      .sort(([a], [b]) => a.localeCompare(b))
+    expect(Object.fromEntries(kitAttrs)).toEqual({
+      decisionKey: 'rocketflare.decision.key',
+      decisionMethod: 'rocketflare.decision.method',
+      decisionMinConfidence: 'rocketflare.decision.min_confidence',
+      decisionQuestions: 'rocketflare.decision.questions',
+      decisionQuestionsHash: 'rocketflare.decision.questions_hash',
+      decisionReplayed: 'rocketflare.decision.replayed',
+      eval: 'rocketflare.eval',
+      feedbackRating: 'rocketflare.feedback.rating',
+      feedbackTarget: 'rocketflare.feedback.target',
+      provider: 'rocketflare.provider',
+      rfConversationId: 'rocketflare.conversation_id',
+      runId: 'rocketflare.run_id',
+      runPending: 'rocketflare.run.pending',
+      tags: 'rocketflare.tags',
+      tenantId: 'rocketflare.tenant_id',
+    })
+    expect(rootAttributes({ name: 'triage', metadata: { agent_version: 3 } })).toMatchObject({
+      'rocketflare.agent_version': 3,
+    })
+  })
+})
+
+describe('the database role', () => {
+  it('is the one the policies name', () => {
+    expect(APP_ROLE).toBe('rocketflare_app')
+  })
+})
+
+describe('signed state', () => {
+  const config = { OAUTH_ENCRYPTION_KEY: 'pinned-key-for-the-runtime-names-test' } as Parameters<
+    typeof signState
+  >[0]
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-01T12:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  // Recorded before the runtime names moved: a token issued by the release before still verifies.
+  const ISSUED =
+    'eyJ0ZW5hbnRJZCI6InQxIiwicCI6InBpbjpmbG93IiwiZXhwIjoxNzk2MTI3MDAwfQ.q3pN0PeO3XopERRvtsEzVoUkhw_CRO6VAyHo6Uon6yw'
+
+  it('signs exactly as it did, so a token in flight across a deploy still verifies', async () => {
+    const token = await signState(config, 'pin:flow', { tenantId: 't1' })
+    expect(token).toBe(ISSUED)
+    expect(await verifyState(config, 'pin:flow', ISSUED)).toEqual({ tenantId: 't1' })
+  })
+})
+
+describe('plugin ids', () => {
+  it("refuse the kit's name", () => {
+    expect(isPluginId('rocketflare-extra')).toBe(false)
+    expect(isPluginId('acme-extra')).toBe(true)
+  })
+})
+
+describe('config defaults', () => {
+  it('name the app when the env sets no APP_NAME or EMAIL_FROM', () => {
+    const env = createTestEnv()
+    const { APP_NAME: _name, EMAIL_FROM: _from, ...rest } = env as Record<string, unknown>
+    const cfg = loadConfig({ ...rest })
+    expect(cfg.APP_NAME).toBe('Rocketflare')
+    expect(cfg.EMAIL_FROM).toBe('Rocketflare <noreply@example.com>')
+  })
+})
