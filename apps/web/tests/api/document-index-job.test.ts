@@ -12,7 +12,7 @@ import { loadConfig } from '@/config'
 import { chunks, documents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -70,6 +70,7 @@ describe('document.index', () => {
     await processJobsBatch(batch([msg]), {
       env,
       config: loadConfig(env),
+      platform: testPlatform(env),
       logger,
       createDb: () => ({ db, close }),
     })
@@ -109,6 +110,7 @@ describe('document.index', () => {
     await processJobsBatch(batch([msg]), {
       env,
       config: loadConfig(env),
+      platform: testPlatform(env),
       logger,
       createDb: () => ({ db, close: async () => {} }),
     })
@@ -142,6 +144,7 @@ describe('document.index', () => {
     await processJobsBatch(batch([msg]), {
       env,
       config: loadConfig(env),
+      platform: testPlatform(env),
       logger: fakeLogger(),
       createDb: () => ({ db, close: async () => {} }),
     })

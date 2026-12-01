@@ -54,6 +54,7 @@ import { ApiError, BadRequestError, ServiceUnavailableError } from '../../api/ut
 import { groups } from '../../db/schema/groups'
 import type { AccessScope } from './access'
 import type { CronCtx, JobCtx } from './jobs'
+import { jobsOf } from './jobs-queue'
 import type { PluginContext } from './types'
 
 interface IngestCommon {
@@ -179,7 +180,7 @@ export async function ingestDocument(
       origin: 'integration',
       reviewerUserId: input.reviewerUserId ?? null,
     },
-    { jobs: ctx.env.JOBS_QUEUE, storage: optionalStorage(ctx) }
+    { jobs: jobsOf(ctx.env), storage: optionalStorage(ctx) }
   )
   return toResult(result)
 }
@@ -231,7 +232,7 @@ export async function ingestDocumentFile(
         origin: 'integration',
         reviewerUserId: input.reviewerUserId ?? null,
       },
-      { jobs: ctx.env.JOBS_QUEUE, storage }
+      { jobs: jobsOf(ctx.env), storage }
     )
     return toResult(result)
   } catch (err) {

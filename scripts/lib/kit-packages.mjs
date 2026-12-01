@@ -128,7 +128,6 @@ export const KIT_PACKAGES = Object.freeze([
       `${API}/middleware/**`,
       `${API}/utils/**`,
       `${API}/types.ts`,
-      `${API}/queue.ts`,
       `${API}/scheduled.ts`,
       // Inbound email dispatch, the `email` handler: dispatch like cron's, so core. It is a
       // Cloudflare-only capability (Email Routing) and the platform rule shows where it touches it.

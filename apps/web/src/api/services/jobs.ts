@@ -1,10 +1,11 @@
 /**
- * `JOBS_QUEUE` producer: `enqueueJob(env.JOBS_QUEUE, input)` validates the input against
+ * The jobs producer: `enqueueJob(platform.jobs, input)` validates the input against
  * `jobInputSchema`, stamps the envelope (`id`, `enqueuedAt`) and sends. Routes and services call
  * this instead of doing the work inline — "a route never runs long work; it enqueues".
  *
- * The queue binding is passed in (never read from a global) so the same service code runs from a
- * route (`c.env.JOBS_QUEUE`), a cron, a Workflow step or a test (`RecordingQueue`).
+ * The queue is passed in (never read from a global) so the same service code runs from a route
+ * (`platformOf(c).jobs`), a job (`ctx.platform.jobs`), a cron, a Workflow step or a test (the
+ * neutral `RecordingJobsQueue`, or `testPlatform(env).jobs` over the binding fake).
  */
 import {
   type JobEnvelope,

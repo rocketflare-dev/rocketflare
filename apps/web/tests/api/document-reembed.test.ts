@@ -36,7 +36,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const TODAY = '@cf/baai/bge-m3'
@@ -107,6 +107,7 @@ async function runReembed(env: TestEnv, tenantId: string, model = TODAY, logger 
   await processJobsBatch(batch, {
     env,
     config: loadConfig(env),
+    platform: testPlatform(env),
     logger,
     createDb: () => ({ db, close: async () => {} }),
   })
@@ -273,7 +274,7 @@ describe('document.reembed', () => {
           type: 'document.reembed',
           payload: { tenantId: a.tenant.id, model: TODAY },
         }) as Parameters<typeof handleDocumentReembed>[0],
-        { env, config: loadConfig(env), logger: fakeLogger(), db },
+        { env, config: loadConfig(env), logger: fakeLogger(), db, platform: testPlatform(env) },
         limits
       )
     await runBatch()

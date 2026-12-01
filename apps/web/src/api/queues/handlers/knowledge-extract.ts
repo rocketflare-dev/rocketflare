@@ -22,9 +22,9 @@ export async function handleKnowledgeExtract(
   ctx: JobContext
 ): Promise<void> {
   // A job has no `waitUntil`: the nudge is collected and sent before the handler returns.
-  const realtime = collectingRealtime(ctx.platform?.realtime ?? null)
+  const realtime = collectingRealtime(ctx.platform.realtime)
   const report = await extractDocumentFacts(ctx.db, ctx.config, ctx.env, job.payload, {
-    jobs: ctx.env.JOBS_QUEUE,
+    jobs: ctx.platform.jobs,
     tracer: ctx.tracer ?? noopTracer,
     logger: ctx.logger,
     realtime,

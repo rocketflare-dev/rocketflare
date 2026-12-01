@@ -9,6 +9,7 @@
 
 import { updateTenantSettingsRequestSchema } from '@rocketflare/shared/tenant-settings'
 import { deleteTenantRequestSchema, updateTenantRequestSchema } from '@rocketflare/shared/tenants'
+import { platformOf } from '../middleware/platform'
 import {
   deleteCurrentTenant,
   getCurrentTenant,
@@ -41,7 +42,7 @@ tenantRouter.delete('/', validate('json', deleteTenantRequestSchema), async c =>
     tenantId,
     auth,
     realtime,
-    jobs: c.env.JOBS_QUEUE,
+    jobs: platformOf(c).jobs,
     kv: c.env.RATE_LIMIT_KV,
   }
   await deleteCurrentTenant(deps, c.req.valid('json').confirm)

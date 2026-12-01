@@ -19,11 +19,11 @@
  */
 import { email } from './api/email'
 import { app } from './api/index'
-import { queue } from './api/queue'
 import { scheduled } from './api/scheduled'
 import type { AppBindings } from './env'
 import { host } from './host'
 import { createNotificationsHub } from './platform/cloudflare/notifications-hub'
+import { queueHandler } from './platform/cloudflare/queue'
 
 export class NotificationsHub extends createNotificationsHub<AppBindings>() {}
 export { AgentRunWorkflow } from './api/workflows/agent-run'
@@ -31,7 +31,7 @@ export * from './plugins/worker-exports'
 
 export default {
   fetch: app.fetch,
-  queue: (batch, env, ctx) => queue(batch, env, ctx, host),
+  queue: queueHandler(host),
   scheduled,
   email,
 } satisfies ExportedHandler<AppBindings>

@@ -22,7 +22,7 @@ import { aguiFrames, customEvent, FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 
@@ -96,7 +96,7 @@ async function thread(count: number, content = LONG) {
 }
 
 function jobContext(env: TestEnv): JobContext {
-  return { env, config: loadConfig(env), logger: fakeLogger(), db }
+  return { env, config: loadConfig(env), logger: fakeLogger(), db, platform: testPlatform(env) }
 }
 
 const compactJob = (tenantId: string, conversationId: string) =>
