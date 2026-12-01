@@ -668,10 +668,4 @@ export const SPLIT = Object.freeze([
     plan: '§8.2',
     reason: `page holds a reusable component: ${what}`,
   })),
-  {
-    file: `${W}/ui/lib/query-keys.ts`,
-    into: ['kit-ui', 'shell'],
-    plan: '§8.6',
-    reason: 'the kit’s families plus every unit’s; reads `@/app-ui` and the plugin barrel',
-  },
 ])

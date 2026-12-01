@@ -19,8 +19,10 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
 ## Shell
 
 - `kit.ts` — the app's UI assembly (`kitUi = createKitUi({ units, nav, quickLinks, settings,
-  brand })`), read through `useKitUi()`; `nav.ts` — the app's side nav, groups of `KIT_NAV` items by
-  id. A copy edits its nav there, never in `SideNav` (`docs/CONCEPTS.md` §7).
+  brand })`, plus `queryKeys` for the app's own query families beside the kit's), read through
+  `useKitUi()`; `kitUi.queryKeys` is every family merged, a root declared twice refused at start;
+  `nav.ts` — the app's side nav, groups of `KIT_NAV` items by id. A copy edits its nav there,
+  never in `SideNav` (`docs/CONCEPTS.md` §7).
 - `brand/` — the app's brand: `index.ts` (`brand`: `apps/web/src/brand.ts`'s name, tagline and
   dev-account domain, the default `loginPanelArt`, `Mark`, `LoginArt`), `BrandMark.tsx` (the mark
   `LogoMark` draws when no `APP_LOGO_URL` is set) and `LoginArt.tsx` (the sign-in panel's drawing,

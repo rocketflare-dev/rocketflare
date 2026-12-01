@@ -1,25 +1,18 @@
 /**
- * Query-key factory. Every `useQuery`/`invalidateQueries` uses a key from here — never
+ * The kit's query-key factory. Every `useQuery`/`invalidateQueries` uses a key from here — never
  * an inline array — so one invalidation reliably covers a family (`all` is the prefix of everything
  * beneath it). Filters are spread into the key as a plain object (TanStack hashes them stably).
  *
  * Families are deliberately independent (`members` is NOT under `tenant`) so a tenant rename does
  * not refetch the member list; switching tenant clears the whole client instead (useAuth).
+ *
+ * The kit's families only, imported from nothing of the app's. Each unit's families (`<id>:` roots)
+ * and the app's own are merged with these by the app's UI assembly (`createKitUi`, read as
+ * `kitUi.queryKeys`), which refuses a root two sources declare; a unit's hooks read its own keys.
  */
-import type { DeclaredBy } from '@rocketflare/shared/plugins'
-import type { APP_DOMAIN_UIS } from '@/app-ui'
-import type { UI_PLUGINS } from '@/plugins/ui'
-import { uiUnits } from '@/units/ui'
 
 /** Cleaned filters as they appear in a key. Callers pass any plain object (interfaces welcome). */
 export type Filters = Record<string, string | number | boolean>
-
-/** `A | B | C` → `A & B & C`. Distributes over the union, then collapses it by inference. */
-type UnionToIntersection<U> = (U extends unknown ? (u: U) => void : never) extends (
-  i: infer I
-) => void
-  ? I
-  : never
 
 const CORE_QUERY_KEYS = {
   /** `/api/health` — version + environment; effectively immutable for the tab's lifetime */
@@ -265,46 +258,11 @@ const CORE_QUERY_KEYS = {
   },
 } as const
 
-/**
- * Families contributed by installed plugins and the app's domains, merged in. Every root a unit
- * declares starts with `<id>:` — `tests/config/plugins.test.ts` is the check — so a plugin can no more collide with
- * a core family, or with another plugin's, than two plugins can share a table name.
- *
- * The cast is the price of merging objects core cannot know the shape of: at runtime this is
- * one spread, and at compile time it is the intersection of everything the barrel declares, which
- * is exactly what a plugin's own hooks need to see when they read `queryKeys`.
- */
-type DeclaredQueryKeys = UnionToIntersection<
-  NonNullable<
-    DeclaredBy<(typeof UI_PLUGINS)[number] | (typeof APP_DOMAIN_UIS)[number], 'queryKeys'>
-  >
->
-/** No plugins (or none with families) → `unknown`, which intersects away instead of erasing. */
-type PluginQueryKeys = [DeclaredQueryKeys] extends [never] ? unknown : DeclaredQueryKeys
+/** The kit's families: a plain object, read-only. */
+export const queryKeys = Object.freeze(CORE_QUERY_KEYS)
 
-/**
- * The units' families, merged on first read rather than at import. A unit's UI entry imports the
- * UI wiring, which reaches this module through the auth hook, so a module-scope read here could run
- * while the unit list is still evaluating (`units/lazy-list.ts` has the same reason).
- */
-let unitKeys: Record<string, unknown> | null = null
-const unitQueryKeys = (): Record<string, unknown> => {
-  unitKeys ??= Object.assign({}, ...uiUnits.map(p => p.queryKeys ?? {})) as Record<string, unknown>
-  return unitKeys
-}
-
-export const queryKeys = new Proxy({ ...CORE_QUERY_KEYS } as Record<string, unknown>, {
-  get: (core, key) =>
-    typeof key === 'string' && !Object.hasOwn(core, key)
-      ? unitQueryKeys()[key]
-      : Reflect.get(core, key),
-  has: (core, key) => Reflect.has(core, key) || Reflect.has(unitQueryKeys(), key),
-  ownKeys: core => [...new Set([...Reflect.ownKeys(core), ...Reflect.ownKeys(unitQueryKeys())])],
-  getOwnPropertyDescriptor: (core, key) =>
-    Reflect.getOwnPropertyDescriptor(core, key) ??
-    Reflect.getOwnPropertyDescriptor(unitQueryKeys(), key),
-  set: () => false,
-}) as typeof CORE_QUERY_KEYS & PluginQueryKeys
+/** The kit's families, as a type: what every app's `kitUi.queryKeys` holds at least. */
+export type KitQueryKeys = typeof queryKeys
 
 /** Drop undefined/empty filters so `{ q: '' }` and `{}` share one cache entry. */
 export function cleanFilters(filters: object): Filters {

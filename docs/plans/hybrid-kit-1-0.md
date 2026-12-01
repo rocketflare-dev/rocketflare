@@ -1304,7 +1304,7 @@ fourth.
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 17: 2 Cloudflare type names in `kit-mcp`, 15 that reach the shell (7 UI lines in flight); none upward |
+| Imports that cross a future package boundary | 645 | 13: 2 Cloudflare type names in `kit-mcp`, 11 that reach the shell (3 UI lines in flight, U3); none upward |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
@@ -1336,7 +1336,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 6 S9a: kit-core retyped to `KitDatabase` and `CoreConfig`; the measure (`hybrid-kit-1-0-step-6.md` §6) | `kit/s6-9a-core-retyped` |
-| Step 7 U2: query keys (`hybrid-kit-1-0-step-7.md` §1, §7) | `kit/s7-u2-query-keys` |
 | Step 7 U3: brand, `LogoMark` and dev accounts (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u3-brand` |
 | Step 7 U7: UI contracts, replacing step 6 S5 (`hybrid-kit-1-0-step-7.md` §7) | `kit/s7-u7-ui-contracts` |
 
@@ -1358,6 +1357,15 @@ The step 7 design's open questions are settled as it recommends: the forms regis
 a copy's own unprefixed query families are allowed, checked for collisions; one kit-ui entry per
 public module; `config.ts` reads the app's name and slug from `src/brand.ts`; the kit exports
 its nav items by id.
+
+Step 7 U2 is merged. **The UI build went from 78 to 92 chunks.** Removing the import from the
+kit's query keys to the app's unit list stopped the bundler folding 14 shared module groups into
+the main chunk; all 14 are preloaded at start, so the start now loads 21 files where it loaded 7
+(bytes: 644 KB → 647 KB, gzip 197 KB → 202 KB). Nothing moved to lazy loading and the CSS is
+byte-identical. U8 restores it: a grouping rule for the modules loaded at start in the app's
+Vite config, and a check on the number of files loaded at start in `check-ui-bundle`. A root
+declared twice across the kit, the app and the units now stops the app at start; before, one
+silently replaced the other.
 
 Step 7 U4 and U5 are merged (as built: `hybrid-kit-1-0-step-7.md` §11). No page is fat. The CSS
 split alone emits byte-identical CSS; the token fallbacks add 46 rules and reorder none; 20
@@ -1448,7 +1456,7 @@ The 28 shell crossings:
 
 | Crossings | Goes to |
 |---|---|
-| 7 in `kit-ui`: 4 from `query-keys.ts` (U2) and 3 to `LogoMark.tsx` (U3). Navigation, plugin extensions and the 2 sdk type imports of `home-links` went in step 7 U1 | Step 7 |
+| 3 in `kit-ui`, to `LogoMark.tsx` (U3). Navigation, plugin extensions and the 2 sdk type imports of `home-links` went in step 7 U1; the 4 from `query-keys.ts` in U2 | Step 7 |
 | 5 contracts composers in `packages/shared` reading `units.ts` (about 130 consumers), and `config.ts` | Step 6 |
 | `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Done by step 6 S2: the agents unit carries the directory (`agentDirectoryOf(units)`) |
 | ~~`knowledge/registry.ts` reading the app's bare entity types~~ | Done in step 6 S1 (decision 28); the replant renames a copy's rows (§18 "Replant") |

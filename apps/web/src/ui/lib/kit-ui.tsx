@@ -10,7 +10,9 @@
  *
  * `createKitUi` returns a value and sets nothing. It gates every door a unit offers with its
  * domain (`gateUnit`) and splices each unit's nav groups into the app's nav (`composeNav`); both
- * are read on every access, so a test that swaps the plugin barrel sees its own units.
+ * are read on every access, so a test that swaps the plugin barrel sees its own units. It merges
+ * the query families once, when it is called (`./query-key-merge`): the kit's, the app's own and
+ * every unit's, refusing a root two of them declare.
  */
 import type { LoginPanelArt } from '@rocketflare/shared/branding'
 import { type ComponentType, createContext, type ReactNode, useContext } from 'react'
@@ -23,6 +25,13 @@ import type {
 import type { NavGuard } from '@/ui/hooks/useNavGuard'
 import { type DevAccount, devAccounts, NEUTRAL_DEV_ACCOUNT_DOMAIN } from './dev-accounts'
 import { composeNav, type NavConfig, type PluginNavGroup } from './nav-config'
+import {
+  type AppQueryKeys,
+  type MergedQueryKeys,
+  mergeQueryKeys,
+  type QueryFamilies,
+} from './query-key-merge'
+import type { KitQueryKeys } from './query-keys'
 
 /** What the kit's UI reads of a unit: the doors it offers and its extensions. */
 export interface KitUiUnit {
@@ -41,6 +50,8 @@ export interface KitUiUnit {
     can: (action: string, subject: string) => boolean
   }) => PluginSettingsTab[]
   readonly extensions?: Readonly<Record<string, readonly unknown[]>>
+  /** The unit's query families, every root `<id>:`; merged into `kitUi.queryKeys`. */
+  readonly queryKeys?: QueryFamilies
 }
 
 /** One core `/settings?tab=` tab, as data: what the settings page and the navigation list show. */
@@ -82,7 +93,10 @@ export interface KitBrand {
 /** What `useBrand()` answers with no assembly mounted: no app's name, mark or drawing. */
 export const NEUTRAL_BRAND: KitBrand = Object.freeze({ name: 'App' })
 
-export interface KitUiInput<U extends readonly KitUiUnit[]> {
+export interface KitUiInput<
+  U extends readonly KitUiUnit[],
+  A extends AppQueryKeys = Record<never, never>,
+> {
   /** Every unit's UI half: the installed plugins, then the app's domains. */
   readonly units: U
   /** The app's nav (`ui/nav.ts`); each unit's groups are spliced in. */
@@ -92,9 +106,11 @@ export interface KitUiInput<U extends readonly KitUiUnit[]> {
   /** The settings page's guard and core tabs (`pages/settings/tabs.ts`). */
   readonly settings: KitSettings
   readonly brand?: KitBrand
+  /** The app's own query families, beside the kit's: any root no other source declares. */
+  readonly queryKeys?: A
 }
 
-export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[]> {
+export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[], Q = KitQueryKeys> {
   /** Every unit's UI half, each door gated by the unit's domain (`gateUnit`). */
   readonly units: U
   /** The app's nav with every unit's groups spliced in (`composeNav`): what `SideNav` renders. */
@@ -106,6 +122,8 @@ export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[]> {
   readonly brand: KitBrand
   /** The seeded development accounts (`devAccounts(brand.devAccountDomain)`): the quick logins. */
   readonly devAccounts: readonly DevAccount[]
+  /** The kit's query families, the app's and every unit's, merged once (`mergeQueryKeys`). */
+  readonly queryKeys: Q
 }
 
 /**
@@ -161,8 +179,18 @@ export function gateUnit<U extends KitUiUnit>(unit: U): U {
   }
 }
 
-/** Build the app's UI assembly. Returns a value; sets nothing. */
-export function createKitUi<const U extends readonly KitUiUnit[]>(input: KitUiInput<U>): KitUi<U> {
+/**
+ * Build the app's UI assembly. Returns a value; sets nothing. The query families are merged here,
+ * once, so a root two sources declare stops the app where it starts (`QueryKeyRootCollisionError`).
+ */
+export function createKitUi<
+  const U extends readonly KitUiUnit[],
+  const A extends AppQueryKeys = Record<never, never>,
+>(input: KitUiInput<U, A>): KitUi<U, MergedQueryKeys<A, U>> {
+  const queryKeys = mergeQueryKeys([
+    { name: 'the app (`createKitUi({ queryKeys })`)', families: input.queryKeys },
+    ...input.units.map(unit => ({ name: `the unit '${unit.id}'`, families: unit.queryKeys })),
+  ]) as MergedQueryKeys<A, U>
   // Gated once per unit object, so a unit's guard objects keep their identity across reads.
   const gated = new WeakMap<KitUiUnit, KitUiUnit>()
   const gate = (unit: KitUiUnit) => {
@@ -190,6 +218,7 @@ export function createKitUi<const U extends readonly KitUiUnit[]>(input: KitUiIn
     settings: input.settings,
     brand,
     devAccounts: devAccounts(brand.devAccountDomain ?? NEUTRAL_DEV_ACCOUNT_DOMAIN),
+    queryKeys,
   })
 }
 

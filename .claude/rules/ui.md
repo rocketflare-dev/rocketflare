@@ -115,7 +115,9 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
   the same `@rocketflare/shared/<module>` schema the server uses. No `hono/client` RPC (D13)
 - Server data lives ONLY in the query cache. One hook file per resource, `hooks/use<Resource>.ts`,
   exporting `xQueryOptions()` factories + `useX()` + mutation hooks; keys from the `queryKeys`
-  factory in `lib/query-keys.ts` — never inline key arrays. `lib/queryClient.ts` is the
+  factory in `lib/query-keys.ts` (the kit's families) or a unit's own `query-keys.ts` — never
+  inline key arrays. An app's own families outside a domain go to `createKitUi({ queryKeys })` in
+  `ui/kit.ts`; `kitUi.queryKeys` merges them all and refuses a root declared twice. `lib/queryClient.ts` is the
   module-level client
 - Mutations live in the resource hook and invalidate via `queryKeys`. Write methods toast errors by
   default (`showErrorToast`). **Toasts are for errors only**: success shows in the UI itself (the
@@ -151,7 +153,7 @@ TanStack Query owns server state — never add a store for it. zustand owns only
 - Realtime events never become state: `WebSocketProvider` invalidates query roots and the hooks
   re-fetch. The event → root map is **`REALTIME_INVALIDATIONS` / `invalidationsFor()` in
   `@rocketflare/shared/realtime`**; a new event type adds its roots there
-  (`tests/ui/websocket-provider.test.tsx` asserts each is a real `queryKeys` family)
+  (`tests/ui/websocket-provider.test.tsx` asserts each is a real family of `kitUi.queryKeys`)
 - **Convention: the `entity` string of an `entity.changed { entity, id }` nudge IS the query-key
   family root** (`entity: 'agent-run'` → `queryKeys.agentRuns.all` = `['agent-run']`). Adding a
   resource: pick the root first, use the same string in the service's nudge and `query-keys.ts`,
