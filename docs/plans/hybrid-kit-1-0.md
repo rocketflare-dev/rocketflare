@@ -821,7 +821,61 @@ that reaches a model.
    business choice. The replant is the design's test and comes last; the inventory is the part of
    it that needs no packages.
 
-### Spike 4, result: the busiest copy (2026-12-01)
+### Spike 3, result: members end to end (2026-12-01)
+
+Throwaway branch `spike/members-vertical` (and `-diverge`, `-two-reacts`): the members list
+through four real workspace packages and a thin shell, run under Postgres, wrangler dev, Vite dev
+and the built CLI. Only the list was sealed; the corners cut are in the branch's report.
+
+**The mechanics hold.** Packages as TypeScript source resolve in every tool with no config
+change. The registry augmentation works from a package. The app's database goes into a package
+service with no cast, and `drizzle-kit` sees tables in a package. A thin route, a thin page, nav
+as data, a CLI command factory and the conformance gate rule all work. A package's Tailwind
+classes are generated from an `@source` in its own stylesheet, imported by the app. Hot reload
+works for a file in a package. Rewriting the page, reordering the nav and deleting the route's
+test needed no edit under `packages/`. A copied-out component kept working.
+
+**What it gets wrong is enforcement.** Every guard looks only at `apps/web/src`, and the app's
+`@/` alias resolves inside a package under the app's typecheck and under vitest. Moved code
+would run unguarded. So, in order of rework prevented:
+
+1. **Before any code moves, widen every guard to `packages/kit-*`:** the boundary lint's scope,
+   the source scans (`unscoped-allowlist`, `driver-results` and the rest of `tests/config`),
+   the design lint, the manifest, `shared-imports`, the schema slices, and the plugin-surface
+   parser, which must follow `export *` into a package. This is the first task of steps 6 to 8.
+2. **Ban the app alias in packages**, and make each package's own typecheck a gate step. An
+   import of `@/db/client` from a package passed the app's typecheck and its tests; only the
+   package's own typecheck and the Worker build failed.
+3. **The codemod (Phase B)** leaves re-export stubs at the old paths; keeps one class identity
+   for errors (with a second copy of the error module a 403 became a 500, and a duck-typed
+   assertion did not notice); sets `"sideEffects": false` on every package; splits each
+   package's entries into server-only and pure (one pure helper from `kit-core`'s main entry
+   pulled 865 KB and drizzle into a browser bundle); and moves registry augmentations to the
+   declaring module in the package.
+4. **The ledger (step 8):** hash the type checker's printed signature, with repo-relative paths
+   and sorted members, over the package alone. A syntax-tree hash misses a return type inferred
+   through the body. Record each entry's named references, so a change to the actor type flags
+   every function that takes it. The actor rule (§14) judges a package's public entry, not every
+   export, reads types and not parameter names, and needs a platform actor for global-admin
+   services. Run over today's services it fails 265 exported functions in 72 files; many are
+   internal helpers that only need to leave the public entry, so that is an upper bound.
+5. **§8.11 needs metadata:** each package declares its contracts and sealed callers, a
+   conformance test carries a marker naming its contract, and conformance is strict: a response
+   with a key the contract does not name fails. Types cannot see a diverged route; the
+   conformance test is the only thing that does.
+6. **Dependencies (§16):** the one-copy check compares resolved paths and includes React's
+   peers. With two Reacts the typecheck and the build both passed, Vite's dedupe hid React, and
+   the bundle carried two copies of the query library; only runtime tests failed. The catalog
+   covers the query library, the icon set and the CLI's libraries too.
+7. **Tests (§12):** a package's database tests need the testkit below them or stay in the shell;
+   decide before Phase B. Nothing moved with the packages in the spike for this reason.
+8. **§14:** audit contracts for constants an app is told to edit (role labels) before moving
+   them. **§8.3:** `kit-cli` and `kit-tools` are Node-typed; "no ambient types" is for
+   neutral packages only.
+
+Nothing in the gate enforces the ban on Node-only APIs today, in `src` or in a package: it is
+convention plus resolution.
+
 
 A read-only inventory with the drift normaliser, over the copy with the most commits of its own
 to kit files (338, six of them to `agents/runtime.ts`). No copy is named here.
@@ -1158,12 +1212,12 @@ env object in kit code (53 when first measured, 11 now).
 | Slice | Local branch |
 |---|---|
 | The `kit.ts` rename; the last two routes (`agents-audit`, `agents-autonomy`) | `kit/rename-kit-ts` |
-| Spike 3, members end to end as real packages (throwaway) | `spike/members-vertical` |
 
 ### Next, in order
 
-0. From the second review: rename `src/host.ts` to `src/kit.ts` (decision 25); spike 3 (§18).
-   Spike 4 is done (§18): its seams table is new scope to agree, and its kit bugs go to the 0.51
+0. From the second review: rename `src/host.ts` to `src/kit.ts` (decision 25). Spikes 3 and 4 are
+   done (§18): spike 3 puts "widen every guard to `packages/kit-*`" first in steps 6 to 8.
+   For spike 4: its seams table is new scope to agree, and its kit bugs go to the 0.51
    line. The context groups inside `kit-ai` (decision 24) are in the lint: spend, inference,
    knowledge, conversation, with a third baseline of 5 imports that go the wrong way. The four
    contexts are real: no knowledge file imports conversation, and inference reaches knowledge in
