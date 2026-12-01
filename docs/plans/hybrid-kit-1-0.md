@@ -1309,7 +1309,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 6 S1: bare knowledge entity types retired (decision 28). Built and gated, awaiting merge; boundary baseline 29 → 28; owes a real facts-eval re-baseline (three runs per side). As built: `hybrid-kit-1-0-step-6.md` §11 | `kit/s6-1-entity-types` |
-| Step 6 S2: the agent directory read back from the units (decision 29) | `kit/s6-2-agent-directory` |
+| Step 6 S2: the agent directory read back from the units (decision 29). Built and gated with S1 merged in, awaiting merge; boundary baseline 29 → 27 alone, 26 with S1; plugins unmodified and a real `wrangler dev` run checked. As built: `hybrid-kit-1-0-step-6.md` §11 | `kit/s6-2-agent-directory` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
@@ -1337,7 +1337,7 @@ The 28 shell crossings:
 |---|---|
 | 12 in `kit-ui` (navigation, query keys, the logo mark, plugin extensions) and 2 sdk type imports of `ui/pages/*` (`home-links`; the agent-form type now comes from `components/agents/forms/types`) | Step 7 |
 | 5 contracts composers in `packages/shared` reading `units.ts` (about 130 consumers), and `config.ts` | Step 6 |
-| `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Step 6, with the contracts composers (decision 29) |
+| `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Done by step 6 S2: the agents unit carries the directory (`agentDirectoryOf(units)`) |
 | ~~`knowledge/registry.ts` reading the app's bare entity types~~ | Done in step 6 S1 (decision 28); the replant renames a copy's rows (§18 "Replant") |
 | `plugins/api/identity.ts` reading `units/sso.ts`; sign-in methods | Plugin-only slots a `CoreUnit` does not carry; with step 12 |
 | 3 type imports of the shared plugins barrel (cli, sdk, the example plugin's test) | With the contracts composers |
@@ -1363,6 +1363,9 @@ Also left:
 - A forced cancel announces no settled event.
 - A plugin context built without units is filled from `appUnits()`, which throws only when read
   before the app is assembled.
+- A plugin context built over a unit list of its own (`units: []`) that starts a run throws
+  `AgentDirectoryMissingError` since step 6 S2; before, it found the app's agents through the
+  registry. No published plugin's tests do it; step 11 should say so in the plugin guidance.
 - The demo seed says it restricts one document to Finance but restricts a conversation's key;
   no document is ever restricted. A kit bug, to fix before 1.0.
 - S15 and S16 each passed the published plugins alone; the two together have passed only the
