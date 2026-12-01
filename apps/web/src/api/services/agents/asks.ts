@@ -17,6 +17,7 @@ import { and, count, desc, eq, inArray, isNull, notInArray, or, type SQL, sql } 
 import type { Database } from '../../../db/client'
 import { agentRunInterrupts, agentRuns } from '../../../db/schema'
 import { isAdminLevel } from '../../middleware/permissions'
+import { assertCan, requireUuid } from '../../utils/core/ability'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../utils/core/errors'
 import { pageWindow } from '../../utils/routes/pagination'
 import type { Defer } from '../../utils/routes/route-helpers'
@@ -46,7 +47,7 @@ import {
   canAnswerRun,
   canSeeRun,
   isRunAdmin,
-  type RunViewer,
+  type RunCaller,
   visibleRunsSql,
 } from './visibility'
 
@@ -55,7 +56,8 @@ export interface AskScope {
   db: Database
   /** The auth context's tenant, never the request's. */
   tenantId: string
-  auth: RunViewer
+  /** Carries the ability each entry point asserts first (`read` / `update AgentRun`). */
+  auth: RunCaller
   agents: AgentDirectory
 }
 
@@ -70,6 +72,7 @@ export interface AnswerDeps extends AskScope {
  * Answer one of a run's asks. **Eight steps, and each is a precondition for the next** — the
  * order is the design, not an accident of writing:
  *
+ *  0. `update AgentRun` (403), then both ids' shape (404 `Not found: id` / `interruptId`)
  *  1. the run must exist and be visible → 404 (another tenant's, or another member's, never
  *     exists); an assignee of one of its asks may see it though it is not theirs
  *  2. the ask must exist on that run → 404 `Interrupt not found`
@@ -95,14 +98,17 @@ export interface AnswerDeps extends AskScope {
 export async function answerInterrupt(
   deps: AnswerDeps,
   answer: {
-    runId: string
-    interruptId: string
+    /** The raw path params: checked as UUIDs AFTER the ability, so the 403 comes first. */
+    runId: string | undefined
+    interruptId: string | undefined
     status: 'resolved' | 'cancelled'
     payload?: unknown
   }
 ): Promise<AgentRunInterrupt> {
   const { db, env, tenantId, auth, agents, realtime, defer } = deps
-  const { runId, interruptId } = answer
+  assertCan(auth.ability, 'update', 'AgentRun')
+  const runId = requireUuid(answer.runId, 'id')
+  const interruptId = requireUuid(answer.interruptId, 'interruptId')
   const userId = auth.user.id
 
   const run = await getRun(db, tenantId, runId)
@@ -250,6 +256,7 @@ export async function listInterruptInbox(
   query: InterruptInboxQuery
 ): Promise<{ items: InterruptInboxItem[]; total: number }> {
   const { db, tenantId, auth, agents } = scope
+  assertCan(auth.ability, 'read', 'AgentRun')
   const userId = auth.user.id
   const { limit, offset } = pageWindow(query)
   const runsWhere = and(eq(agentRuns.tenantId, tenantId), visibleRunsSql(auth))

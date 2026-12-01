@@ -3,7 +3,8 @@
  * and steering. Each function applies the access rules itself — the unit must be open to the
  * person (`assertMayStart`), a cancel or a note needs a run they can see (`canSeeRun`), and a
  * deduplicated start never reveals another member's run — so a route that calls it cannot skip
- * them. A route still guards the CASL action (`create` / `update AgentRun`) before calling.
+ * them. Each entry point also asserts its own CASL action from `auth.ability` before anything
+ * else — `read` / `create` / `update AgentRun` — so the route passes the ability and guards nothing.
  *
  * Starting enqueues and never runs (`enqueueRun` → the Workflow). Activity rows are written
  * through the caller's `defer`, after the response; realtime nudges go through `realtime`.
@@ -20,6 +21,7 @@ import { isRunActive } from '@rocketflare/shared/ai/agents'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
+import { assertCan, requireUuid } from '../../utils/core/ability'
 import { BadRequestError, ConflictError, NotFoundError } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
 import { recordActivity } from '../activity'
@@ -37,10 +39,10 @@ import {
   toAgentRunEvent,
 } from './runs'
 import { bindableAgents } from './triggers'
-import { type AgentDirectory, canSeeRun, type RunViewer } from './visibility'
+import { type AgentDirectory, canSeeRun, type RunCaller } from './visibility'
 
-/** The person acting: the run viewer plus the units open to them and their name. */
-export type RunActor = RunViewer & {
+/** The person acting: the run caller (viewer + ability) plus the units open to them and their name. */
+export type RunActor = RunCaller & {
   user: { id: string; name: string | null }
   /** `AuthContext.domains`: the installed units this person may open here. */
   domains: readonly string[]
@@ -83,12 +85,16 @@ export function assertMayStart(
   if (!mayOpenUnit(auth, unitId)) throw new DomainUnavailableError(unitId)
 }
 
-/** The agents of `list` this person may start: a unit closed to them lists none of its agents. */
+/**
+ * The agents of `list` this person may start (`GET /api/agents`): `read AgentRun` (403), then a
+ * unit closed to them lists none of its agents.
+ */
 export function agentsOpenTo<T extends { key: string }>(
-  auth: { domains: readonly string[] },
+  auth: Pick<RunActor, 'domains' | 'ability'>,
   agents: AgentDirectory,
   list: readonly T[]
 ): T[] {
+  assertCan(auth.ability, 'read', 'AgentRun')
   return list.filter(a => mayStartAgent(auth, agents, a.key))
 }
 
@@ -96,13 +102,14 @@ export function agentsOpenTo<T extends { key: string }>(
  * The agents that opt in (`bindable`) to being started by one plugin event, narrowed to those this
  * person may start — the list behind an editor's "On submit, start" picker. An undeclared event is
  * 400 `event_unknown`, so a typo in a plugin's UI is loud rather than an empty picker. Listing an
- * agent here grants nothing: the start re-checks it.
+ * agent here grants nothing: the start re-checks it. `read AgentRun` (403) comes first.
  */
 export function bindableAgentsOpenTo(
-  auth: { domains: readonly string[] },
+  auth: Pick<RunActor, 'domains' | 'ability'>,
   agents: AgentDirectory,
   event: string
 ): BindableAgent[] {
+  assertCan(auth.ability, 'read', 'AgentRun')
   if (!isEventName(event)) {
     throw new BadRequestError(`Unknown event: ${event}`, ERROR_CODES.eventUnknown, { event })
   }
@@ -122,6 +129,7 @@ export async function startRun(
 ): Promise<CreateAgentRunResponse> {
   const { db, cfg, env, tenantId, auth, realtime, defer, agents } = deps
   const { agentKey, input, strict } = request
+  assertCan(auth.ability, 'create', 'AgentRun')
   assertMayStart(auth, agents, agentKey)
   const { run, deduplicated } = await enqueueRun(db, cfg, env, {
     tenantId,
@@ -172,6 +180,7 @@ export async function startRunBatch(
 ): Promise<CreateAgentRunBatchResponse> {
   const { db, cfg, env, tenantId, auth, realtime, defer, agents } = deps
   const { agentKey, inputs } = request
+  assertCan(auth.ability, 'create', 'AgentRun')
   assertMayStart(auth, agents, agentKey)
   const { batchId, items } = await enqueueRunBatch(db, cfg, env, {
     tenantId,
@@ -208,15 +217,18 @@ export async function startRunBatch(
 }
 
 /**
- * Cancel a run this person can see (404 otherwise, the same as none): `requestCancel` — queued →
+ * Cancel a run this person can see: `update AgentRun` (403), the id's shape (404 `Not found: id`),
+ * then the run (404 unless visible, the same as none): `requestCancel` — queued →
  * cancelled, running → cancel requested, a second cancel forces it — then an
  * `agent_run.cancelled` / `agent_run.cancel_requested` activity row.
  */
 export async function cancelRunAs(
   deps: RunActionDeps & { env: AgentRunsEnv },
-  runId: string
+  rawRunId: string | undefined
 ): Promise<AgentRun> {
   const { db, env, tenantId, auth, realtime, defer } = deps
+  assertCan(auth.ability, 'update', 'AgentRun')
+  const runId = requireUuid(rawRunId, 'id')
   const row = await getRun(db, tenantId, runId)
   if (!row || !canSeeRun(auth, row)) throw new NotFoundError('Agent run not found')
   const run = (await requestCancel(db, tenantId, runId, realtime, env)) ?? row
@@ -234,7 +246,8 @@ export async function cancelRunAs(
 }
 
 /**
- * Send a note to a run in flight that this person can see (404 otherwise). It is an
+ * Send a note to a run in flight that this person can see: `update AgentRun` (403), the id's
+ * shape (404), then the run (404 unless visible). It is an
  * `agent_run_events` row rather than a table because a note is immutable, positional and per-run —
  * exactly what an append-only log is for — and the runtime's once-only delivery cursor is the
  * existing `agent_run_effects` ledger, so there is nothing else to store.
@@ -247,10 +260,12 @@ export async function cancelRunAs(
  */
 export async function steerRun(
   deps: Omit<RunActionDeps, 'defer'>,
-  runId: string,
+  rawRunId: string | undefined,
   note: { text: string }
 ): Promise<AgentRunEvent> {
   const { db, tenantId, auth, realtime } = deps
+  assertCan(auth.ability, 'update', 'AgentRun')
+  const runId = requireUuid(rawRunId, 'id')
   const run = await getRun(db, tenantId, runId)
   if (!run || !canSeeRun(auth, run)) throw new NotFoundError('Agent run not found')
   if (!isRunActive(run.status)) {

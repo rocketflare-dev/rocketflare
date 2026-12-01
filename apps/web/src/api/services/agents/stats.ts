@@ -3,7 +3,8 @@
  * mean duration over a window, plus each agent's newest run. Three grouped queries — counts,
  * spend, the last run — never one per agent, so the page costs the same with fifty agents as two.
  *
- * Scope is the caller's: `visible` (`visibleRunsSql`) narrows a member to the runs they may open,
+ * Scope is the caller's: `read AgentRun` is asserted from `auth.ability` first (403), then
+ * `visibleRunsSql(auth)` narrows a member to the runs they may open,
  * exactly as the runs list does, so a member's metrics never include work they cannot open. Child runs count as runs of
  * their own agent; `lastRun` is top-level only, since the page links straight to it.
  */
@@ -18,16 +19,22 @@ import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
 import { and, desc, eq, gte, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { agentRuns, aiUsage } from '../../../db/schema'
+import { assertCan } from '../../utils/core/ability'
 import { isAgentKey } from './registry'
+import { type RunCaller, visibleRunsSql } from './visibility'
 
 export async function agentStats(
   db: Database,
-  scope: { tenantId: string; visible?: SQL | undefined },
+  scope: { tenantId: string; auth: RunCaller },
   days: number,
   now: Date = new Date()
 ): Promise<AgentStatsResponse> {
+  assertCan(scope.auth.ability, 'read', 'AgentRun')
   const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
-  const visible: SQL | undefined = and(eq(agentRuns.tenantId, scope.tenantId), scope.visible)
+  const visible: SQL | undefined = and(
+    eq(agentRuns.tenantId, scope.tenantId),
+    visibleRunsSql(scope.auth)
+  )
   const inWindow = and(visible, gte(agentRuns.createdAt, since))
 
   const [counts, spend, last] = await Promise.all([

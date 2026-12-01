@@ -20,6 +20,7 @@ import { and, count, desc, eq, gte, isNull, lt } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { type AgentRunRow, agentRuns, users } from '../../../db/schema'
+import { assertCan, requireUuid } from '../../utils/core/ability'
 import { NotFoundError } from '../../utils/core/errors'
 import { pageWindow } from '../../utils/routes/pagination'
 import { runSpend } from '../ai/usage'
@@ -39,13 +40,16 @@ import {
   toAgentRunEvent,
 } from './runs'
 import { runTimeline } from './timeline'
-import { canSeeRun, type RunViewer, visibleRunsSql } from './visibility'
+import { canSeeRun, type RunCaller, visibleRunsSql } from './visibility'
 
-/** Who is reading, in which tenant. `tenantId` is the auth context's, never the request's. */
+/**
+ * Who is reading, in which tenant. `tenantId` is the auth context's, never the request's; `auth`
+ * carries the ability every read asserts (`read AgentRun`) before its first query.
+ */
 export interface RunReadScope {
   db: Database
   tenantId: string
-  auth: RunViewer
+  auth: RunCaller
 }
 
 /** What settling a stale run needs: the Workflow binding, and `realtime` for its nudges. */
@@ -62,10 +66,18 @@ export type RunReadDeps = RunReadScope & RunSettleDeps
  * Tenant-scoped lookup plus the ownership check: another member's run is the same 404 as none.
  * READ access also reaches an assignee of one of the run's asks — they were asked to decide, and
  * the run's timeline is what explains the question. Cancel and steer stay with `canSeeRun`.
+ *
+ * First `read AgentRun` (403), then the id's shape (404 `Not found: id` — the raw path param is
+ * accepted, so a caller without the permission sees the 403 whatever the id), then the row.
  */
-export async function requireRun(scope: RunReadScope, runId: string): Promise<AgentRunRow> {
+export async function requireRun(
+  scope: RunReadScope,
+  runId: string | undefined
+): Promise<AgentRunRow> {
   const { db, tenantId, auth } = scope
-  const row = await getRun(db, tenantId, runId)
+  assertCan(auth.ability, 'read', 'AgentRun')
+  const id = requireUuid(runId, 'id')
+  const row = await getRun(db, tenantId, id)
   if (!row) throw new NotFoundError('Agent run not found')
   if (!canSeeRun(auth, row) && !(await runAssignedTo(db, tenantId, row.id, auth.user.id))) {
     throw new NotFoundError('Agent run not found')
@@ -100,7 +112,7 @@ export async function settleOnRead(
  * The read path for one run in one call: tenant-scoped, ownership-checked, then reconciled — for a
  * caller with no events in hand to prove the run is alive (the live stream's open, `?events=0`).
  */
-export async function loadRun(deps: RunReadDeps, runId: string): Promise<AgentRunRow> {
+export async function loadRun(deps: RunReadDeps, runId: string | undefined): Promise<AgentRunRow> {
   return settleOnRead(deps, await requireRun(deps, runId))
 }
 
@@ -115,6 +127,7 @@ export async function listRuns(
   query: AgentRunListQuery
 ): Promise<{ items: AgentRunListItem[]; total: number }> {
   const { db, tenantId, auth } = scope
+  assertCan(auth.ability, 'read', 'AgentRun')
   const { limit, offset } = pageWindow(query)
   const where = and(
     eq(agentRuns.tenantId, tenantId),
@@ -156,7 +169,7 @@ export async function listRuns(
  * tailing the events over the stream that only wants the row the nudge refreshes. It has no events
  * to prove liveness with, so it reconciles unconditionally.
  */
-export async function getRunRow(deps: RunReadDeps, runId: string): Promise<AgentRun> {
+export async function getRunRow(deps: RunReadDeps, runId: string | undefined): Promise<AgentRun> {
   return toAgentRun(await loadRun(deps, runId))
 }
 
@@ -166,7 +179,10 @@ export async function getRunRow(deps: RunReadDeps, runId: string): Promise<Agent
  * the Workflow subrequest away; nothing is lost by that, since settling a run writes no event. The
  * asks are read AFTER it, because `expireParkedRun` is exactly the thing that rewrites them.
  */
-export async function getRunDetail(deps: RunReadDeps, runId: string): Promise<AgentRunWithEvents> {
+export async function getRunDetail(
+  deps: RunReadDeps,
+  runId: string | undefined
+): Promise<AgentRunWithEvents> {
   const { db, tenantId } = deps
   const row = await requireRun(deps, runId)
   const events = await listEvents(db, tenantId, row.id)
@@ -201,7 +217,10 @@ export async function getRunDetail(deps: RunReadDeps, runId: string): Promise<Ag
  * hands `?afterSeq=` to tail from here (AG-UI events carry no sequence of their own, so without it
  * every reconnect replays the whole run). Log first (it proves liveness), settle, then the asks.
  */
-export async function getRunAgui(deps: RunReadDeps, runId: string): Promise<AgentRunAguiResponse> {
+export async function getRunAgui(
+  deps: RunReadDeps,
+  runId: string | undefined
+): Promise<AgentRunAguiResponse> {
   const { db, tenantId } = deps
   const row = await requireRun(deps, runId)
   const events = await listEvents(db, tenantId, row.id)
@@ -225,7 +244,7 @@ export async function getRunAgui(deps: RunReadDeps, runId: string): Promise<Agen
  */
 export async function getRunTimeline(
   scope: RunReadScope & { cfg: AppConfig },
-  runId: string
+  runId: string | undefined
 ): Promise<AgentRunTimeline> {
   return runTimeline(scope.db, scope.cfg, await requireRun(scope, runId))
 }

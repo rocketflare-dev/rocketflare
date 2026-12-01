@@ -53,6 +53,7 @@ import { stream } from 'hono/streaming'
 import type { Database } from '../../../db/client'
 import { type AgentRunEventRow, type AgentRunRow, agentRunEvents } from '../../../db/schema'
 import type { AppContext } from '../../types'
+import { assertCan } from '../../utils/core/ability'
 import { ValidationError } from '../../utils/core/errors'
 import { streamDatabase, withAuthAndDb } from '../../utils/routes/route-helpers'
 import { createAguiEncoder } from '../ai/agui'
@@ -295,7 +296,10 @@ export function resolveStreamCursor(raw: { afterSeq?: string; lastEventId?: stri
  * run, `reconcileRun`, a garbage cursor — has already happened in the route, above this call.
  */
 export function streamRunAgui(c: AppContext, run: AgentRunRow, afterSeq: number): Response {
-  const { tenantId, logger } = withAuthAndDb(c)
+  const { tenantId, logger, auth } = withAuthAndDb(c)
+  // Its own check too, though `loadRun` already made it: this opens a stream on whatever run it is
+  // handed, so it must not rely on its caller having asked.
+  assertCan(auth.ability, 'read', 'AgentRun')
   const encoder = createAguiEncoder(c.req.header('Accept'))
   c.header('Content-Type', encoder.contentType)
   if (!encoder.binary) {
