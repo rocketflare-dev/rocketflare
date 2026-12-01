@@ -75,8 +75,9 @@ outside the app, acting as one person, so write every tool for it. In a plugin, 
   (`sideEffects`) or egress tool approved → `approve`; else `act`. An agent may assert
   `meta.maxAutonomy: 'suggest' | 'approve'`; a loop whose real tools compute above it is refused
   before its first turn (`agent_autonomy_exceeded`). Every loop is judged: `runToolLoop` requires
-  `admission: ctx.admission` (`ctx.toolLoop` in a plugin passes it), and one without it does not
-  compile and is refused at run time (`tool_loop_unadmitted`). Pass `journal: ctx.journal` too.
+  `admission: ctx.admission` (`ctx.toolLoop` in a plugin passes it, and judges a hand-built
+  context's loop itself the same way), and one without it does not compile and is refused at run
+  time (`tool_loop_unadmitted`). Pass `journal: ctx.journal` too.
 - **An organisation's autonomy limit reaches chat and MCP** for the tools of the limited unit:
   under `approve` or `suggest`, a tool with a handler that writes (`sideEffects`) or may egress is
   refused there (chat: an `autonomy_limited` result; MCP: a 403 `autonomy_limited` tool error),
