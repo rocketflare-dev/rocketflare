@@ -40,18 +40,22 @@ const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclud
   .split('\n')
   .filter(f => existsSync(path.join(REPO_ROOT, f)))
 
-/** Where a test lives: every package's `tests/`, a plugin's `tests/`, and the whole eval app. */
+/**
+ * Where a test lives: every app's `tests/`, a plugin's `tests/`, the whole eval app, and a
+ * workspace package's tests (`packages/kit-*`, `packages/plugin-*`: `tests/` or any `tests/` in
+ * its `src/`).
+ */
 const IN_SCOPE = [
   /^apps\/[^/]+\/tests\//,
   /^apps\/web\/src\/plugins\/[^/]+\/tests\//,
   /^apps\/evals\//,
+  /^packages\/(?:kit|plugin)-[^/]+\/(?:.+\/)?tests\//,
 ]
-const scanned = files.filter(
-  f =>
-    IN_SCOPE.some(re => re.test(f)) &&
-    !f.startsWith('apps/web/tests/kit-only/') &&
-    /\.(ts|tsx|mts|mjs|js|json|jsonl|md)$/.test(f)
-)
+const isScanned = (f: string) =>
+  IN_SCOPE.some(re => re.test(f)) &&
+  !f.startsWith('apps/web/tests/kit-only/') &&
+  /\.(ts|tsx|mts|mjs|js|json|jsonl|md)$/.test(f)
+const scanned = files.filter(isScanned)
 
 const EXAMPLE_AGENT_ANCHOR = /^apps\/web\/src\/api\/services\/agents\/examples\/([a-z0-9-]+)\.ts$/
 
@@ -136,6 +140,14 @@ describe('the helpers', () => {
       'apps/web/src/ui/pages/agents/forms',
       'apps/cli/tests/sibling',
     ])
+  })
+
+  it('scan a workspace package’s tests, and not its source', () => {
+    expect(isScanned('packages/kit-agents/tests/runs.test.ts')).toBe(true)
+    expect(isScanned('packages/kit-agents/src/runs/tests/runs.test.ts')).toBe(true)
+    expect(isScanned('packages/plugin-orders/tests/api/orders.test.ts')).toBe(true)
+    expect(isScanned('packages/kit-agents/src/runs/start.ts')).toBe(false)
+    expect(isScanned('packages/shared/tests/x.test.ts')).toBe(false)
   })
 })
 
