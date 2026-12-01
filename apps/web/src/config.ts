@@ -180,6 +180,11 @@ const coreConfigSchema = z.object({
    * mistaken batch, not to meter.
    */
   AGENT_MAX_ACTIVE_RUNS_PER_TENANT: optionalPositiveInt(50),
+  /** `admin_only`: only a global admin may `POST /api/tenants`; app code still creates them. */
+  TENANT_CREATION: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.enum(['self_service', 'admin_only']).default('self_service')
+  ),
   /** Organisations one person may own (403 `tenant_limit_reached` above it); global admins exempt. */
   MAX_OWNED_TENANTS_PER_USER: optionalPositiveInt(10),
   /** Invitation emails one person may queue per UTC day, across every tenant (429 above it). */
@@ -479,6 +484,21 @@ const configSchema = coreConfigSchema.extend(pluginConfigShape).superRefine((cfg
       code: z.ZodIssueCode.custom,
       path: ['OIDC_MANAGED_TENANCY'],
       message: 'OIDC_MANAGED_TENANCY=true needs OIDC_ISSUER and OIDC_CLIENT_ID',
+    })
+  }
+  // Open sign-up founds a personal organisation per person, which is what `admin_only` closes.
+  if (
+    cfg.TENANT_CREATION === 'admin_only' &&
+    cfg.SIGNUP_MODE === 'open' &&
+    cfg.TENANCY_MODE === 'multi'
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['TENANT_CREATION'],
+      message:
+        'TENANT_CREATION=admin_only cannot be combined with SIGNUP_MODE=open under ' +
+        'TENANCY_MODE=multi (open sign-up creates an organisation for each new person); ' +
+        'use SIGNUP_MODE=invite_only or approval',
     })
   }
   // One tenant per issuer org: single-tenant mode has exactly one, so the two cannot both hold.
