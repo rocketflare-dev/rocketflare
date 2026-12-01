@@ -27,6 +27,7 @@ import { requireAuth } from '../../middleware/permissions'
 import { noopTracer, type Tracer } from '../../observability/tracer'
 import type { Realtime } from '../../services/realtime'
 import type { AppContext, AuthContext } from '../../types'
+import { requireUuid } from '../../utils/core/ability'
 import { ForbiddenError, NotFoundError } from '../../utils/core/errors'
 
 export type Defer = (fn: () => Promise<unknown>) => void
@@ -121,13 +122,13 @@ export function requireMultiTenant(cfg: AppConfig): void {
   }
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/** A `:id`-style param that must be a UUID; anything else is a 404 (never a DB error). */
+/**
+ * A `:id`-style param that must be a UUID; anything else is a 404 (never a DB error). A service
+ * that asserts its own ability takes the RAW param and calls `requireUuid` after that check, so a
+ * caller without the permission still sees the 403 first.
+ */
 export function uuidParam(c: AppContext, name: string): string {
-  const value = c.req.param(name)
-  if (!value || !UUID_RE.test(value)) throw new NotFoundError(`Not found: ${name}`)
-  return value
+  return requireUuid(c.req.param(name), name)
 }
 
 /**

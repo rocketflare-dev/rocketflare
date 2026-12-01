@@ -8,7 +8,9 @@
  * - who may answer an ask (`canAnswerRun`, `answerInterrupt`) under `approvers: 'requester'` and
  *   `'admin'`, and which asks are in whose inbox (`listInterruptInbox`);
  * - who may start an agent (`assertMayStart`, `agentsOpenTo`);
- * - what an answer must look like (`validateAnswer`) and the stream cursor (`resolveStreamCursor`).
+ * - what an answer must look like (`validateAnswer`) and the stream cursor (`resolveStreamCursor`);
+ * - every entry point a route calls asserts its OWN CASL action from the ability it is handed, and
+ *   refuses a caller without it with the route's 403 — before it reads anything.
  *
  * The agent registry is passed in as a hand-built `AgentDirectory`, so nothing here depends on
  * which agents the kit ships.
@@ -16,18 +18,32 @@
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { answerInterrupt, listInterruptInbox } from '@/api/services/agents/asks'
 import { requestInterrupt, validateAnswer } from '@/api/services/agents/interrupts'
+import { tenantInventory } from '@/api/services/agents/inventory'
 import {
   agentsOpenTo,
   assertMayStart,
+  bindableAgentsOpenTo,
   cancelRunAs,
   type RunActor,
+  startRun,
+  startRunBatch,
   steerRun,
 } from '@/api/services/agents/run-actions'
-import { listRuns, requireRun } from '@/api/services/agents/run-reads'
+import {
+  getRunAgui,
+  getRunDetail,
+  getRunRow,
+  getRunTimeline,
+  listRuns,
+  loadRun,
+  requireRun,
+} from '@/api/services/agents/run-reads'
 import { resolveStreamCursor } from '@/api/services/agents/run-stream'
+import { agentStats } from '@/api/services/agents/stats'
 import {
   type AgentDirectory,
   approversFor,
@@ -37,6 +53,7 @@ import {
 import type { Realtime } from '@/api/services/realtime'
 import { agentRuns } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
+import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 
@@ -67,9 +84,19 @@ function actor(
     domainRoles: {},
     grantedDomains: [],
     domains: [],
+    // The real ability the session would carry for this role.
+    ability: buildAbility({
+      role,
+      isGlobalAdmin: false,
+      features: [],
+      domainRoles: extra.domainRoles ?? {},
+    }),
     ...extra,
   }
 }
+
+/** The same person with an ability that grants nothing: what a rewritten route must not let in. */
+const powerless = (who: RunActor): RunActor => ({ ...who, ability: emptyAbility() })
 
 /** A tenant with an owner, two members and an `hr` unit admin (a member raised by a grant). */
 async function org() {
@@ -154,14 +181,15 @@ describe('the pure rules', () => {
   })
 
   it('an agent starts only when its unit is open to the person; core always is', () => {
+    const open = (domains: string[]) => ({ domains, ability: actor('a', 'member').ability })
     expect(() => assertMayStart({ domains: [] }, agents, OPEN)).not.toThrow()
     expect(() => assertMayStart({ domains: ['hr'] }, agents, HR)).not.toThrow()
     expect(() => assertMayStart({ domains: [] }, agents, HR)).toThrow(
       expect.objectContaining({ statusCode: 404, code: ERROR_CODES.domainUnavailable })
     )
     const listed = [{ key: OPEN }, { key: HR }]
-    expect(agentsOpenTo({ domains: [] }, agents, listed)).toEqual([{ key: OPEN }])
-    expect(agentsOpenTo({ domains: ['hr'] }, agents, listed)).toEqual(listed)
+    expect(agentsOpenTo(open([]), agents, listed)).toEqual([{ key: OPEN }])
+    expect(agentsOpenTo(open(['hr']), agents, listed)).toEqual(listed)
   })
 
   it('validateAnswer refuses a malformed answer and an edit the ask did not offer', () => {
@@ -380,5 +408,114 @@ describe('answering and the inbox', () => {
     // Addressed to: the owner is asked by the admin agent only; alice by her open agent only.
     expect((await inbox(a.owner, true)).map(([id]) => id)).toEqual([guarded.ask.id])
     expect((await inbox(a.alice, true)).map(([id]) => id)).toEqual([own.ask.id])
+  })
+})
+
+describe('each entry point asserts its own CASL action', () => {
+  const forbidden = (action: string, subject: string) => ({
+    statusCode: 403,
+    code: ERROR_CODES.forbidden,
+    message: `You do not have permission to ${action} ${subject}`,
+  })
+  const page = { page: 1, pageSize: 50 }
+
+  it('every read refuses a caller without read AgentRun, before the id is even looked at', async () => {
+    const a = await org()
+    const run = await runOf(a.tenantId, OPEN, a.alice.user.id)
+    const auth = powerless(a.alice)
+    const deps = { db, tenantId: a.tenantId, auth, env: {}, realtime }
+    const refused = forbidden('read', 'AgentRun')
+    // A real run id and a malformed one alike: the 403 comes before the 404 `Not found: id`.
+    for (const id of [run.id, 'not-a-uuid']) {
+      await expect(requireRun(deps, id)).rejects.toMatchObject(refused)
+      await expect(loadRun(deps, id)).rejects.toMatchObject(refused)
+      await expect(getRunRow(deps, id)).rejects.toMatchObject(refused)
+      await expect(getRunDetail(deps, id)).rejects.toMatchObject(refused)
+      await expect(getRunAgui(deps, id)).rejects.toMatchObject(refused)
+      await expect(getRunTimeline({ ...deps, cfg: {} as never }, id)).rejects.toMatchObject(refused)
+    }
+    await expect(listRuns(deps, page as Parameters<typeof listRuns>[1])).rejects.toMatchObject(
+      refused
+    )
+    await expect(
+      listInterruptInbox({ ...deps, agents }, { ...page, status: 'pending' } as Parameters<
+        typeof listInterruptInbox
+      >[1])
+    ).rejects.toMatchObject(refused)
+    await expect(agentStats(db, { tenantId: a.tenantId, auth }, 30)).rejects.toMatchObject(refused)
+    expect(() => agentsOpenTo(auth, agents, [{ key: OPEN }])).toThrow(
+      expect.objectContaining(refused)
+    )
+    // Before the event check too: a forbidden caller never learns which events exist.
+    expect(() => bindableAgentsOpenTo(auth, agents, 'no.such.event')).toThrow(
+      expect.objectContaining(refused)
+    )
+  })
+
+  it('a caller with the ability still gets the 404 for a malformed id', async () => {
+    const a = await org()
+    await expect(
+      requireRun({ db, tenantId: a.tenantId, auth: a.alice }, 'not-a-uuid')
+    ).rejects.toMatchObject({ statusCode: 404, message: 'Not found: id' })
+  })
+
+  it('starting refuses a caller without create AgentRun, before the unit check or any row', async () => {
+    const a = await org()
+    const deps = {
+      db,
+      tenantId: a.tenantId,
+      auth: powerless(a.alice),
+      realtime,
+      defer: noDefer,
+      agents,
+      // Never reached: the check comes first.
+      cfg: {} as never,
+      env: {},
+    }
+    const refused = forbidden('create', 'AgentRun')
+    // HR's unit is closed to alice, so a later check would be a 404 `domain_unavailable`.
+    await expect(
+      startRun(deps, { agentKey: HR as AgentKey, input: {}, strict: false })
+    ).rejects.toMatchObject(refused)
+    await expect(
+      startRunBatch(deps, { agentKey: HR as AgentKey, inputs: [{}] })
+    ).rejects.toMatchObject(refused)
+  })
+
+  it('cancel, steer and answer refuse a caller without update AgentRun and change nothing', async () => {
+    const a = await org()
+    const run = await runOf(a.tenantId, OPEN, a.alice.user.id)
+    const ask = await requestInterrupt(db, {
+      tenantId: a.tenantId,
+      runId: run.id,
+      key: 'ask',
+      spec: approval,
+    })
+    const auth = powerless(a.alice)
+    const deps = { db, env: {}, tenantId: a.tenantId, auth, realtime, defer: noDefer, agents }
+    const refused = forbidden('update', 'AgentRun')
+
+    await expect(cancelRunAs(deps, run.id)).rejects.toMatchObject(refused)
+    await expect(steerRun(deps, run.id, { text: 'hi' })).rejects.toMatchObject(refused)
+    await expect(
+      answerInterrupt(deps, { runId: run.id, interruptId: ask.id, status: 'resolved', payload: {} })
+    ).rejects.toMatchObject(refused)
+    // Malformed ids: still the 403 first.
+    await expect(cancelRunAs(deps, 'x')).rejects.toMatchObject(refused)
+    await expect(
+      answerInterrupt(deps, { runId: 'x', interruptId: 'y', status: 'resolved', payload: {} })
+    ).rejects.toMatchObject(refused)
+
+    const [after] = await db.select().from(agentRuns).where(eq(agentRuns.id, run.id))
+    expect(after?.status).toBe('running')
+    expect(after?.cancelRequestedAt).toBeNull()
+  })
+
+  it('the inventory refuses a caller without manage Group (a member), whatever else they hold', async () => {
+    const a = await org()
+    const base = { db, cfg: {} as never, env: {} as never, tenantId: a.tenantId }
+    await expect(
+      tenantInventory({ ...base, userId: a.alice.user.id, ability: a.alice.ability })
+    ).rejects.toMatchObject(forbidden('manage', 'Group'))
   })
 })

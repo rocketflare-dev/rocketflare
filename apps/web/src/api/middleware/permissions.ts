@@ -8,6 +8,7 @@ import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { type DomainRoles, unitRoleOf } from '../../permissions/domains'
 import type { AppContext, AuthContext } from '../types'
+import { assertCan } from '../utils/core/ability'
 import { ForbiddenError, UnauthorizedError } from '../utils/core/errors'
 
 /** The auth context or a 401 — for helpers that must not run unauthenticated. */
@@ -28,9 +29,7 @@ export function can(c: AppContext, action: Actions, subject: Subjects): boolean 
  */
 export function guardPermission(c: AppContext, action: Actions, subject: Subjects): AuthContext {
   const auth = requireAuth(c)
-  if (!auth.ability.can(action, subject)) {
-    throw new ForbiddenError(`You do not have permission to ${action} ${subject}`)
-  }
+  assertCan(auth.ability, action, subject)
   return auth
 }
 

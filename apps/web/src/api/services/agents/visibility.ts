@@ -18,10 +18,17 @@
  */
 import type { AgentApprovers } from '@rocketflare/shared/ai/interrupts'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
+import type { AppAbility } from '@rocketflare/shared/permissions'
 import { and, eq, inArray, or, type SQL } from 'drizzle-orm'
 import { agentRuns } from '../../../db/schema'
 import { isAdminLevel } from '../../middleware/permissions'
 import type { AuthContext } from '../../types'
+
+/**
+ * A caller of the run services a route calls: the viewer plus the request's CASL ability, which
+ * each entry point asserts itself (`assertCan`) before any query. An `AuthContext` satisfies it.
+ */
+export type RunCaller = RunViewer & { ability: Pick<AppAbility, 'can'> }
 
 /** The parts of the session the run rules read; an `AuthContext` satisfies it. */
 export type RunViewer = Pick<AuthContext, 'isGlobalAdmin' | 'tenantUser' | 'domainRoles'> & {
