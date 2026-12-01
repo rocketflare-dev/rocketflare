@@ -1298,12 +1298,21 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Thin pages (§8.2): a measure that may only shrink, then the pages by family (built; 1 page left on a decision) | `kit/thin-pages` |
+| Step 6 S1: bare knowledge entity types retired (decision 28) | `kit/s6-1-entity-types` |
+| Step 6 S2: the agent directory read back from the units (decision 29) | `kit/s6-2-agent-directory` |
 
-When each reports: merge `--no-ff`, run `pnpm kit:boundaries` and
+When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
-gated, update this section, remove its worktree and branches. Thin pages merges the integration
-branch (now holding the guard widening) in before its final gate.
+gated, update this section, remove its worktree and branches. Then step 6's S3 onward, in the
+order of `hybrid-kit-1-0-step-6.md` §8.
+
+Thin pages is merged: 78 of 79 page files are thin by the measure (`pnpm kit:thin-pages`, a
+baseline that may only shrink). The one left is `pages/agents/RunAgentModal.tsx`: it picks an
+agent's form from the app's forms registry. It becomes a block in step 7, with the registry
+handed in through the UI assembly, not moved into `kit-ui`. Not checked: real clicks and
+submissions in a browser (pages were mounted and their data loaded through the built bundle, as
+owner, member and global admin); pages behind a feature flag or needing a model; two auth
+mutants no test can observe (the run-once guard on `?as=`, the already-signed-in guard).
 
 The guard widening is merged. Every proof uses a fixture tree, since no package exists yet; the
 codemod's share is in §18 B1. To confirm before the plugin API doc names packages: the
