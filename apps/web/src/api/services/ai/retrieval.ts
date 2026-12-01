@@ -37,9 +37,10 @@ import type {
 } from '@rocketflare/shared/ai/embeddings'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import { and, eq, gte, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
-import { rows } from '../../../db/client'
+import { type KitDatabase, rows } from '../../../db/client'
 import { chunks, documents } from '../../../db/schema/pkg/ai'
 import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
+import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
 import { traceEmbed, traceStep } from '../../observability/context'
 import { rerankOutcomeAttributes } from '../../observability/genai-attributes'
 import type { AccessScope } from '../access'
@@ -352,7 +353,7 @@ async function rerankFused(
  * stopworded it — `and`, `because` are english stopwords, so a query of only those is empty. One
  * tiny statement, run alongside the search legs; no terms at all costs nothing.
  */
-async function lexicalHasTerms(db: AiKnowledgeDatabase, terms: string | null): Promise<boolean> {
+async function lexicalHasTerms(db: KitDatabase, terms: string | null): Promise<boolean> {
   if (!terms) return false
   const [row] = rows<{ n: number }>(
     await db.execute(sql`select numnode(to_tsquery(${SEARCH_TEXT_CONFIG}, ${terms}))::int as n`)
@@ -617,7 +618,7 @@ async function runSearch(
  * trip. `recordKnowledgeUsage` never throws.
  */
 function writeUsage(
-  db: AiKnowledgeDatabase,
+  db: AiSpendDatabase,
   request: SearchChunksRequest,
   usage: KnowledgeUsageInput[]
 ): Promise<void> {

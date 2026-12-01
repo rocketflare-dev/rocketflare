@@ -40,6 +40,7 @@ import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/shared/groups'
 import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
+import type { KitDatabase } from '../../../db/client'
 import {
   chunks,
   type DocumentOrigin,
@@ -766,7 +767,7 @@ async function upsertExternal(
 
 /** Best-effort removal of a replaced original — the new row no longer points at it. */
 async function dropStoredFile(
-  db: AiKnowledgeDatabase,
+  db: KitDatabase,
   storage: StorageService,
   tenantId: string,
   fileId: string

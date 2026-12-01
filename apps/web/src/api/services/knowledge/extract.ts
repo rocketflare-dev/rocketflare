@@ -59,6 +59,7 @@ import {
   knowledgeFacts,
 } from '../../../db/schema/pkg/ai'
 import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
+import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
 import { tenants } from '../../../db/schema/pkg/core'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceStep } from '../../observability/context'
@@ -1443,7 +1444,7 @@ function resolveValidity(
 
 /** One `knowledge.extraction` row per section call; never fails the extraction. */
 async function recordExtractionUsage(
-  db: AiKnowledgeDatabase,
+  db: AiSpendDatabase,
   tenantId: string,
   userId: string | null,
   chat: ResolvedChat,

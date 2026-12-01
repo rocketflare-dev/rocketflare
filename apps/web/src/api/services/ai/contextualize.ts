@@ -36,6 +36,7 @@ import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { chunks, documents } from '../../../db/schema/pkg/ai'
 import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
+import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
@@ -422,7 +423,7 @@ async function writeWindow(
 }
 
 async function recordContextUsage(
-  db: AiKnowledgeDatabase,
+  db: AiSpendDatabase,
   who: { tenantId: string; userId: string | null },
   chat: ResolvedChat,
   usage: TokenUsage

@@ -20,6 +20,7 @@
  */
 import { filePath, isEmbeddableMimeType, isInlineMimeType } from '@rocketflare/shared/files'
 import { and, eq } from 'drizzle-orm'
+import type { KitDatabase } from '../../../db/client'
 import { documents } from '../../../db/schema/documents'
 import { type FileRow, files } from '../../../db/schema/files'
 import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
@@ -71,11 +72,7 @@ function requireStorage(storage: StorageService | null): StorageService {
 }
 
 /** The tenant's row, or 404. */
-async function findTenantFile(
-  db: AiKnowledgeDatabase,
-  tenantId: string,
-  id: string
-): Promise<FileRow> {
+async function findTenantFile(db: KitDatabase, tenantId: string, id: string): Promise<FileRow> {
   const row = await db.query.files.findFirst({
     where: and(eq(files.id, id), eq(files.tenantId, tenantId)),
   })

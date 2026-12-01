@@ -6,7 +6,7 @@
 import type { CoreJobType, JobEnvelope } from '@rocketflare/shared/kit/jobs'
 import { and, eq } from 'drizzle-orm'
 import { documents } from '../../../db/schema/documents'
-import type { AiDatabase } from '../../../db/schema/pkg/ai-database'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { handleChatCompact } from '../../queues/handlers/chat-compact'
 import { handleDocumentContextualize } from '../../queues/handlers/document-contextualize'
 import { handleDocumentConvert } from '../../queues/handlers/document-convert'
@@ -43,7 +43,7 @@ const jobHandlers: { [T in KitAiJobType]: JobHandler<T> } = {
  * A dropped index or conversion leaves its document `failed` rather than `pending` for ever, so
  * the document's Retry picks it up once the tenant is active again. Only a `pending` row moves.
  */
-export async function documentJobDropped(db: AiDatabase, job: JobEnvelope): Promise<void> {
+export async function documentJobDropped(db: AiKnowledgeDatabase, job: JobEnvelope): Promise<void> {
   if (job.type !== 'document.index' && job.type !== 'document.convert') return
   const { tenantId, documentId } = job.payload
   await db
