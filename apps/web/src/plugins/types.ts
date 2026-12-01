@@ -43,11 +43,14 @@ import type { Database } from '../db/client'
 import type { Tenant } from '../db/schema/pkg/core'
 import type { RoleGrant } from '../permissions/abilities'
 import type { AgentForm } from '../ui/components/agents/forms/types'
-import type { PluginHeaderItem, PluginHomeCard } from '../ui/components/plugin-slots'
-import type { PluginNavGroup } from '../ui/components/SideNav'
+import type {
+  PluginHeaderItem,
+  PluginHomeCard,
+  PluginSettingsTab,
+  QuickLink,
+} from '../ui/components/plugin-slots'
 import type { NavGuard } from '../ui/hooks/useNavGuard'
-import type { PluginSettingsTab } from '../ui/hooks/useNavigationEntries'
-import type { QuickLink } from '../ui/pages/home-links'
+import type { PluginNavGroup } from '../ui/lib/nav-config'
 import type { AgentToolContext } from './api/ai'
 import type { EmailHandler } from './api/email'
 import type { PluginUploadTarget } from './api/uploads'
@@ -62,15 +65,15 @@ export type {
   PublicSitesDeclaration,
 } from '../api/middleware/public-types'
 // The UI slot types are kit-ui's, declared where the code that renders them reads them (the header
-// slot and Home cards' `plugin-slots.ts`, the side nav, the navigation list), so rendering them
-// names no plugin type.
+// item, Home card and link and settings tab in `plugin-slots.ts`, the nav group in the nav model),
+// so rendering them names no plugin type.
 export type {
   PluginHeaderItem,
   PluginHeaderPlacement,
   PluginHomeCard,
+  PluginSettingsTab,
 } from '../ui/components/plugin-slots'
-export type { PluginNavGroup } from '../ui/components/SideNav'
-export type { PluginSettingsTab } from '../ui/hooks/useNavigationEntries'
+export type { PluginNavGroup } from '../ui/lib/nav-config'
 
 /** One entry of the mount table in `api/index.ts`: prefix, router, optional gate. */
 export type PluginMount = readonly [string, Hono<AppEnv>, MiddlewareHandler?]
@@ -538,7 +541,7 @@ export type ServerUnit = AnyServerPlugin & {
   readonly budget?: UnitBudget
 }
 
-/** The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`). */
+/** The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`). */
 export type UiUnit = AnyUiPlugin & { readonly id: string; readonly kind: 'plugin' | 'domain' }
 
 export type AnyServerDomain = ServerDomain<SharedPlugin>

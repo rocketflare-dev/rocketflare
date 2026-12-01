@@ -463,11 +463,13 @@ export const KIT_PACKAGES = Object.freeze([
     id: 'kit-sdk',
     files: [
       `${W}/plugins/api/**`,
-      // The two declared entries that read the app's assembled lists or its choice of runtime are
+      // The three declared entries that read the app's assembled lists or its choice of runtime are
       // the app's (plan step 5, H5): `@/plugins/api` re-exports the SDK's `sdk.ts` and adds
-      // `listAgents`, the Cloudflare `workflowCtx` and friends; `peers` reads the unit list.
+      // `listAgents`, the Cloudflare `workflowCtx` and friends; `peers` reads the unit list; `ui`
+      // re-exports `ui-kit.ts` and adds what reads the app's UI assembly (step 7 §1).
       `!${W}/plugins/api/index.ts`,
       `!${W}/plugins/api/peers.ts`,
+      `!${W}/plugins/api/ui.ts`,
       `${W}/plugins/types.ts`,
       // The declared entry `@/db/schema/kit`: build-time table symbols for a plugin's schema. Only
       // plugins import it, and it re-exports core and org tables, so it is facade, not core.
@@ -531,6 +533,7 @@ export const KIT_PACKAGES = Object.freeze([
 export const PLUGIN_SHELL_ENTRIES = Object.freeze([
   'apps/web/src/plugins/api/index.ts',
   'apps/web/src/plugins/api/peers.ts',
+  'apps/web/src/plugins/api/ui.ts',
 ])
 
 /** What stays the app's own (plan §7). App domains and plugin trees are discovered, not listed. */
@@ -550,13 +553,17 @@ export const SHELL = Object.freeze({
     `${SCHEMA}/index.ts`,
     `${SCHEMA}/relations.ts`,
     ...files(`${W}/plugins`, ['server', 'ui', 'schema', 'worker-exports']),
-    // The plugin API's barrel and its peers entry, over the SDK (H5; see kit-sdk above).
+    // The plugin API's barrel, its peers entry and its UI entry, over the SDK (H5; see kit-sdk).
     `${W}/plugins/api/index.ts`,
     `${W}/plugins/api/peers.ts`,
+    `${W}/plugins/api/ui.ts`,
     `${W}/units/**`,
     `${W}/shared/**`,
     `${W}/ui/App.tsx`,
     `${W}/ui/main.tsx`,
+    // The app's UI assembly (`createKitUi`, the UI twin of `kit.ts`) and its nav (step 7 §1).
+    `${W}/ui/kit.ts`,
+    `${W}/ui/nav.ts`,
     `${W}/ui/index.html`,
     // The app's stylesheet entry and its theme tokens (plan §8.7); the kit's is `ui/styles/`.
     `${W}/ui/index.css`,
@@ -666,11 +673,5 @@ export const SPLIT = Object.freeze([
     into: ['kit-ui', 'shell'],
     plan: '§8.6',
     reason: 'the kit’s families plus every unit’s; reads `@/app-ui` and the plugin barrel',
-  },
-  {
-    file: `${W}/ui/components/SideNav.tsx`,
-    into: ['kit-ui', 'shell'],
-    plan: '§8.6',
-    reason: 'the nav renderer stays sealed; the items become the app’s `nav.ts`',
   },
 ])

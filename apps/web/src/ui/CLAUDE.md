@@ -18,13 +18,16 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
 
 ## Shell
 
-- `App.tsx` — providers `ErrorBoundary` → `QueryClientProvider` → `AuthProvider` →
+- `kit.ts` — the app's UI assembly (`kitUi = createKitUi({ units, nav, quickLinks, settings })`),
+  read through `useKitUi()`; `nav.ts` — the app's side nav, groups of `KIT_NAV` items by id. A copy
+  edits its nav there, never in `SideNav` (`docs/CONCEPTS.md` §7).
+- `App.tsx` — providers `KitUiProvider` → `ErrorBoundary` → `QueryClientProvider` → `AuthProvider` →
   `AbilityProvider` → `WebSocketProvider` → `BrowserRouter`; dev-only `ReactQueryDevtools` in a
   `Suspense`. Route table in three tiers: public (`/login`, `/magic-link/sent`,
   `/magic-link/confirm`, `/invite/:token`), signed-in (`/cli/confirm`), signed-in-without-tenant (`/consent` — an AI client's OAuth consent, `/select-tenant`, `/pending`,
   `/no-access` — `ProtectedRoute requireTenant={false}`), and the shell (`/*` — `ProtectedRoute`,
   `Layout` mounted ONCE, nested `<Routes>` beneath it; each `<main>` has its own `ErrorBoundary`
-  reset on pathname). Installed plugins' routes are mapped per tier inside the same `Suspense`; a `workspace`-tier route lives in the shell, and `Layout`'s `workspace` prop gives it the rail, no padding and the full height.
+  reset on pathname). A kit page's `RequireGuard` is the const its `KIT_NAV` item carries (`lib/kit-nav.ts`). The units' routes (`kitUi.units`) are mapped per tier inside the same `Suspense`; a `workspace`-tier route lives in the shell, and `Layout`'s `workspace` prop gives it the rail, no padding and the full height.
 - The stylesheet: `index.css` is the app's entry (imports, the `@source` globs for pages, plugins
   and domains, then the app's own rules); `theme.css` the semantic tokens per theme, whose header
   comment is the rebrand instructions; `styles/kit.css` the kit's structure and primitives, the
@@ -47,8 +50,8 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
 - `components/` — the shell: `Layout` (slots `headerStart` = `OrgSwitcher`, `headerCenter` =
   the `center` plugin header items, `headerEnd` = the `end` plugin header items +
   `NotificationsBell` + `UserMenu`, `sidebarFooter`; `PluginHeaderSlot` renders a placement's
-  `UiPlugin.header` items, each guarded and isolated; `PluginHomeCards` renders `UiPlugin.homeCards` on Home the same way), `SideNav` (`CORE_NAVIGATION` composed with
-  plugin groups by `composeNav`, filtered by `filterNavConfig`; one item active, the closest match, `activeNavTarget`), guards (`ProtectedRoute`,
+  `UiPlugin.header` items, each guarded and isolated; `PluginHomeCards` renders `UiPlugin.homeCards` on Home the same way), `SideNav` (the assembly's `nav` — the app's `ui/nav.ts` composed with
+  the units' groups by `composeNav` — filtered by `filterNavConfig`; one item active, the closest match, `activeNavTarget`), guards (`ProtectedRoute`,
   `RequireGuard`, `AdminRoute`, `GlobalAdminRoute`), `permissions/` (`AbilityProvider` unpacks
   `session.permissions`; `IfCan`/`IfCannot`), realtime (`WebSocketProvider`, `WebSocketStatus`,
   `ConnectionBanner`), `shared/` (generic primitives + the visibility trio + `Provenance` /

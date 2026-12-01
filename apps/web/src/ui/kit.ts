@@ -1,0 +1,22 @@
+/**
+ * The app's UI assembly, handed to the kit's UI — the UI twin of `src/kit.ts`. `App.tsx` mounts it
+ * (`<KitUiProvider value={kitUi}>`) and reads its units for the route table and the header slots;
+ * the side nav, the navigation list and the extension hooks read it through `useKitUi()`, and a
+ * page outside React (the agent forms) imports it.
+ *
+ * App-owned: it names the app's units (`units/ui.ts`: the installed plugins, then the app's
+ * domains), its nav (`./nav`), its core quick links and settings tabs. Eager, in the main bundle:
+ * it must import no page — the two `pages/` modules here are data.
+ */
+import { createKitUi } from '@/ui/lib/kit-ui'
+import { uiUnits } from '@/units/ui'
+import { NAV } from './nav'
+import { CORE_QUICK_LINKS } from './pages/home-links'
+import { CORE_SETTINGS_TABS, SETTINGS_PAGE_GUARD } from './pages/settings/tabs'
+
+export const kitUi = createKitUi({
+  units: uiUnits,
+  nav: NAV,
+  quickLinks: CORE_QUICK_LINKS,
+  settings: { guard: SETTINGS_PAGE_GUARD, tabs: CORE_SETTINGS_TABS },
+})

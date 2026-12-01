@@ -1,43 +1,33 @@
 /**
  * The COMPONENTS half of the UI kit — for a plugin's PAGES, never for its `ui/index.ts`.
  *
- * The split is the whole design. `./ui-wiring` is what the UI entry may import, because that file
- * ships in the main bundle for every reader. This module is what a lazy PAGE imports, because a
- * page ships in its own chunk and only for the people who open it. `uiEntryIssues` in
- * `tests/helpers/plugins.ts` enforces the line.
+ * `./ui-wiring` is what the UI entry may import, because that file ships in the main bundle for
+ * every reader. This module is what a lazy PAGE imports, because a page ships in its own chunk and
+ * only for the people who open it. `uiEntryIssues` in `tests/helpers/plugins.ts` enforces the line.
  *
- * **Everything the core pages use is here on purpose.** All the exports of
- * `components/shared` are re-exported rather than a chosen subset, because the failure mode of a
- * short list is a plugin rebuilding `PaginationControls` or `ConfirmModal` slightly differently —
- * which looks subtly wrong on a page next to a core one, and is the sort of thing nobody files a
- * bug about.
+ * **This file is the APP's (shell), over the plugin SDK** (`./ui-kit`, whose members it re-exports
+ * one by one, unchanged), as `./index.ts` is on the server. What is written here reads the app's UI
+ * assembly (`ui/kit.ts`): `uiExtensions` and `uiExtensionSources` over its units, and
+ * `navigationEntries` defaulting to its nav, links and tabs. They stay plain functions on purpose:
+ * a plugin reads the extensions outside React (a command palette parses them once, on first open).
  *
- * `showToast` is exported once, from here. It is reachable in core by two public paths
- * (`components/shared` and a re-export from `lib/api-client`), and two paths are how two call sites
- * of the same function come to look like two different functions. One path.
+ * Named re-exports, not `export *`: a plugin module evaluated inside an import cycle sees only what
+ * is bound when it runs, and a star re-export binds nothing until the whole module has loaded.
  */
 
-/**
- * The spinner. It sits OUTSIDE `components/shared`, so it is re-exported from the shared barrel
- * and from here.
- */
-export { LoadingIndicator } from '../../ui/components/LoadingIndicator'
-/**
- * The core sidebar, for a plugin's own nav TEST.
- *
- * It is here rather than in `./ui-wiring` because it RENDERS — the wiring half must stay weightless,
- * and a plugin's `ui/index.ts` has no business importing a component. What needs it is the test that
- * proves a plugin's nav item obeys the core guards: a test written against a re-implementation of
- * the guard logic hides precisely the bug it is meant to catch. Driving the real `SideNav` is the whole value; anything that re-derives what
- * it does is worthless.
- */
-export { default as SideNav } from '../../ui/components/SideNav'
+// ---- The SDK's members, re-exported --------------------------------------------------------------
+
 export type {
   AccessPickerProps,
+  ApiRequestOptions,
   Breadcrumb,
   DocumentCardProps,
   DocumentLinkProps,
   ModalProps,
+  NavGuard,
+  NavigationChecks,
+  NavigationEntry,
+  NavigationSources,
   ProvenanceProps,
   ProvenanceSource,
   ProvenanceWork,
@@ -45,12 +35,13 @@ export type {
   Toast,
   ToastType,
   VisibilityModalProps,
-} from '../../ui/components/shared'
-// The `components/shared` exports, whole.
+} from './ui-kit'
 export {
   AccessBadge,
   AccessPicker,
   AlertModal,
+  ApiError,
+  api,
   Breadcrumbs,
   ConfirmModal,
   DocumentCard,
@@ -60,9 +51,16 @@ export {
   EmptyStateCard,
   FieldError,
   fieldErrorFor,
+  formatBytes,
+  formatDate,
+  formatDateTime,
+  formatDuration,
+  initials,
+  LoadingIndicator,
   LogoMark,
   MarkdownImageLink,
   Modal,
+  notifyUnauthorized,
   PageHeader,
   PaginationControls,
   Provenance,
@@ -75,56 +73,69 @@ export {
   SettingInput,
   SettingRow,
   SettingToggle,
+  SideNav,
   SkeletonRows,
+  setUnauthorizedHandler,
   showToast,
   sourceFromCard,
   sourceFromCitation,
   sourceFromFact,
   sourceTypeIcon,
   ToastContainer,
+  timeAgo,
+  UNLABELLED_NAV_GROUP,
   URLTabs,
+  useAuth,
+  useFeature,
+  useGroups,
+  useGroupTypes,
+  useMyGroups,
+  useNavigationEntries,
+  usePermissions,
+  useTenancyMode,
   useToastStore,
   VisibilityModal,
-} from '../../ui/components/shared'
-/** Who is signed in, what they may do, and which groups they are in. */
-export { useAuth, useTenancyMode } from '../../ui/hooks/useAuth'
-export { useGroups, useGroupTypes, useMyGroups } from '../../ui/hooks/useGroups'
-/**
- * Every destination the reader may open — the composed side nav, the settings tabs (core and
- * plugin) and the Home quick links — each already filtered by `useNavGuard`. For a "go to"
- * surface; `navigationEntries` is the pure half, for tests.
- */
-export type { NavigationChecks, NavigationEntry } from '../../ui/hooks/useNavigationEntries'
-export {
-  navigationEntries,
-  UNLABELLED_NAV_GROUP,
-  useNavigationEntries,
+} from './ui-kit'
+
+// ---- What reads the app's assembly ------------------------------------------------------------------
+
+import {
+  type NavigationChecks,
+  type NavigationEntry,
+  type NavigationSources,
+  type NavigationUnit,
+  navigationEntries as navigationEntriesOf,
 } from '../../ui/hooks/useNavigationEntries'
-export { useFeature, usePermissions } from '../../ui/hooks/usePermissions'
-export type { ApiRequestOptions } from '../../ui/lib/api-client'
-/** Every request goes through this: `credentials: 'include'`, the shared error envelope, and a
- * `schema` option that parses the response with the same contract the server validated with. */
-export {
-  ApiError,
-  api,
-  // A plugin embedding a third-party client with its OWN TanStack Query instance never
-  // reaches the app's global QueryCache.onError, so a 401 there would be silent. These two
-  // are how it routes one back into the app's single sign-out path.
-  notifyUnauthorized,
-  setUnauthorizedHandler,
-} from '../../ui/lib/api-client'
-export {
-  formatBytes,
-  formatDate,
-  formatDateTime,
-  formatDuration,
-  initials,
-  timeAgo,
-} from '../../ui/lib/format'
+import { kitUi } from '../../ui/kit'
+import { uiExtensionSourcesOf, uiExtensionsOf } from '../../ui/lib/plugin-extensions'
+
 /**
- * The UI twin of `extensions()` in `@/plugins/api/peers`: every installed plugin's
- * `UiPlugin.extensions[key]`, unparsed — the plugin owning the key narrows them.
+ * The UI twin of `extensions()` in `@/plugins/api/peers`: every unit's `UiPlugin.extensions[key]`
+ * (the installed plugins in barrel order, then the app's domains), unparsed — the plugin owning the
+ * key narrows them.
  */
-export { uiExtensionSources, uiExtensions } from '../../ui/lib/plugin-extensions'
-/** A page may also want the wiring vocabulary — a guard on a sub-route, say. */
-export type { NavGuard } from './ui-wiring'
+export function uiExtensions(key: string): readonly unknown[] {
+  return uiExtensionsOf(kitUi.units, key)
+}
+
+/** Which units contributed under a key — for the error message when one of them does not parse. */
+export function uiExtensionSources(key: string): readonly string[] {
+  return uiExtensionSourcesOf(kitUi.units, key)
+}
+
+/**
+ * The navigation list, pure: the units and the checks are passed in. The kit's entries (the app's
+ * nav, its core settings tabs and quick links) come from the app's assembly unless `sources` names
+ * others.
+ */
+export function navigationEntries(
+  plugins: readonly NavigationUnit[],
+  checks: NavigationChecks,
+  sources: NavigationSources = {
+    nav: kitUi.appNav,
+    quickLinks: kitUi.quickLinks,
+    settings: kitUi.settings,
+  }
+): NavigationEntry[] {
+  return navigationEntriesOf(plugins, checks, sources)
+}

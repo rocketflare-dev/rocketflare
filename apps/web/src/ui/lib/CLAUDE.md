@@ -35,6 +35,12 @@ The rules every UI edit follows (cache-only server data, realtime roots, SSE via
   `hooks/useRunStream.ts`, not here (`pages/agents/CLAUDE.md`).
 - `navigation.ts` — `NavigationBridge`, `navigateTo`, `hardNavigate` (full-page: OAuth,
   dev-login, logout), `loginUrl`, `safeReturnUrl`.
+- `kit-ui.tsx` — `createKitUi` (gates each unit's doors by its `{ domain }`, composes the nav),
+  `KitUiProvider`, `useKitUi` (throws `KitUiMissingError` with no provider), `useBrand` (neutral
+  fallback). `kit-nav.ts` — `KIT_NAV` and the guard consts the kit's routes share with their nav
+  items; `nav-config.ts` — the nav model (`composeNav`, `filterNavConfig`, `activeNavTarget`);
+  `plugin-extensions.ts` — `uiExtensionsOf(units, key)` and `useUiExtensions(key)`;
+  `settings-path.ts` — `settingsTabPath(id)`.
 - `feature-guards.ts` exports only `featureGuard`; core declares no flag consts here.
 - `notificationLink.ts`, `highlight.ts` (`<mark>` nodes, never HTML) — see `pages/agents/CLAUDE.md`
   and `pages/documents/CLAUDE.md`.

@@ -708,8 +708,9 @@ where it waited for S5. **U8** last.
 - Tailwind resolving `@rocketflare/kit-ui/styles.css` was proven through a workspace link only, not
   from a published package in `node_modules`.
 - That no published plugin's UI test renders a nav reader outside `renderWithProviders`: from the
-  imported names only; U1 runs them.
+  imported names only; U1 runs them. **Settled by U1 (§11): they pass unmodified.**
 - `@/plugins/api/ui` as a shell entry: the surface parser and `plugin check` were not run against it.
+  **Settled by U1 (§11): both accept it.**
 - The screenshot comparison is a design; the script does not exist yet, and the masks will need
   tuning on the first slice.
 - `KIT_TOKENS`' fallbacks: not written; that the five series fallbacks stay distinct and above the
@@ -848,6 +849,100 @@ Built as §3 says, with these differences:
 - Contrast: a light `--text-muted` moved to `oklch(0.8 …)` fails 7 of 140 contrast tests. The
   token test fails on a fallback line removed from `kit.css`, a new `var(--x)` in `kit.css`, a
   token removed from a theme block, a literal fallback, and a fallback under the floors.
+
+### U1. The UI assembly (`kit/s7-u1-assembly`)
+
+Built as §1 says, without query keys (U2), brand, `LogoMark` and dev accounts (U3) or contracts
+(U7): `createKitUi({ units, nav, quickLinks, settings, brand? })`, `KitUiProvider`, `useKitUi`
+(throws `KitUiMissingError`), `useBrand` (only the neutral `{ name: 'App' }` fallback until U3) in
+`ui/lib/kit-ui.tsx`; `gateUnit` moved there; `useUiExtensions` / `uiExtensionsOf`; `ui/kit.ts` and
+`ui/nav.ts` (groups of `KIT_NAV` items by id); `SideNav`, `useNavigationEntries`,
+`plugin-extensions`, `settingsTabPath` and `QuickLink` kit-ui; `@/plugins/api/ui` a shell entry
+over the SDK's `plugins/api/ui-kit.ts`; `App.tsx`, `Home`, `SettingsLayout` and
+`pages/agents/forms` read the assembly. Boundary lines 26 → 19 on the branch (18 after merging
+U5's removal), the 7 of the table above, removals only. Thin pages 0 of 78. Where it differed:
+
+- **The nav model is its own file, `ui/lib/nav-config.ts`** (`NavItem`, `NavGroup`, `NavConfig`,
+  `PluginNavGroup`, `composeNav`, `filterNavConfig`, `activeNavTarget`…), not `SideNav.tsx`:
+  `kit-ui.tsx` composes the nav and `SideNav` reads `useKitUi()`, so the model in `SideNav` would be
+  a cycle. `SideNav.tsx` re-exports every name, so no importer changed.
+- **The guard consts live in `ui/lib/kit-nav.ts` beside `KIT_NAV`**, not in `feature-guards.ts`:
+  that file exports only `featureGuard` by rule (`lib/CLAUDE.md`), and each const belongs with the
+  item that carries it. `CHAT_GUARD`, `AGENTS_GUARD`, `KNOWLEDGE_GUARD` (documents and search),
+  `SETTINGS_GUARD`, `ACTIVITY_GUARD`, `ADMIN_GUARD`; `App.tsx` guards those pages with them and
+  `SETTINGS_PAGE_GUARD` is `SETTINGS_GUARD`.
+- **`KitUi.appNav`**, the nav as handed in, beside the composed `nav`: `navigationEntries` splices
+  the units' groups itself (it records each entry's source), so handing it the composed nav would
+  list a unit's items twice.
+- **`navigationEntries(units, checks, sources)` takes the kit's entries as a third argument**, and
+  `@/plugins/api/ui` keeps the published two-argument form as a plain function defaulting
+  `sources` to the app's assembly (no published plugin calls it; the surface keeps its meaning).
+  `NavigationSources` is new on the entry.
+- **`TestApp.kitUi` is a lazy `kitUi(): Promise<KitUi>`**, not a value loaded with the app: the api
+  suites and the evals share the loader and must not import React and every UI entry.
+  `renderWithProviders` calls `needTestKitUi()` on import, `preloadTestApp` loads it, and
+  `testAppKitUi()` reads it synchronously. `testKitUi(overrides)` is on `@testkit/integration`.
+- **Extensions are not gated**, as today: `gateUnit` copies them. §1's design never gated them; a
+  key's owner reads every unit's.
+- **The `defineDomainUi`-first ordering in `ui-wiring.ts` stays**: `useAuth` still reaches
+  `query-keys.ts`, which reads `units/ui.ts`, until U2. The comment now says so.
+- **The main bundle grows by 1,808 bytes** (327,988 → 329,796): `CORE_QUICK_LINKS` was tree-shaken
+  before (no eager reader rendered it) and the assembly now carries it, with the provider and the
+  error. Chunks: the same 78 names; the CSS is byte-identical.
+- **Tests as built.** Pins first, passing on the base: `tests/ui/assembly-nav.test.tsx` (the side
+  nav per role, global admin with and without an organisation, a flagged member; the settings tabs
+  per role and with `mcp`; the destinations list), `tests/ui/assembly-units.test.tsx` (fixture
+  plugins and a domain through mocked barrels: extension order, unit groups in the nav, the domain
+  gate on every door and for a global admin, public and noTenant routes ungated, one guard object
+  per route and nav item, each kit page opening exactly where its nav item shows), and
+  `tests/example-hr/ui/leave-nav.test.tsx` (the real domain's item). After: `tests/ui/kit-ui.test.tsx`
+  (§1's `create-kit-ui` and `kit-ui-provider` cases, in one file, with `SideNav` and
+  `useUiExtensions` over `testKitUi()`). The composition pins stay in `tests/ui` (jsdom), filtered
+  to the kit's labels and sources, since `kit-only` cannot render.
+- **Mutations**, each run against the seven nav/assembly files; all 17 caught:
+
+  | Mutation | Tests that fail |
+  |---|---|
+  | `createKitUi` skips the gate | 8: the domain-gate pins, leave-nav |
+  | the gate leaves nav items alone | 7: the gate pins, leave-nav |
+  | public and noTenant routes gated | 3: the two route pins, kit-ui's gate case |
+  | `KIT_NAV.settings` loses its guard | 9: the nav and destinations pins |
+  | `KIT_NAV.admin` carries `SETTINGS_GUARD` | 10: the nav and destinations pins |
+  | `createKitUi` hands no units | 21 |
+  | extensions in reverse unit order | the extension pin, kit-ui's hook case |
+  | extensions drop the domains | the extension pin |
+  | `navigationEntries` ignores the settings guard | 4: destinations, navigation-entries |
+  | the quick links not listed | 5: destinations, navigation-entries |
+  | `Home` reads ungated `uiUnits` | the every-door gate pin |
+  | `SettingsLayout` reads ungated `uiUnits` | the settings-tab gate pin |
+  | the header slot reads ungated `uiUnits` | the every-door gate pin |
+  | `useKitUi` answers an empty default | kit-ui's provider case |
+  | the per-guard cache removed | the guard-identity pin, kit-ui's identity case |
+  | the per-unit cache removed | kit-ui's identity case |
+  | `SideNav` renders `appNav` (no unit groups) | 7: leave-nav, the unit-group and gate pins |
+
+- **Real run:** `pnpm web build:ui` on base (`kit/1.0-phase-a`) and branch, each served by
+  `wrangler dev` (`DEV_WORKERS_AI=off`) over one `pgvector/pgvector:pg17` database seeded with
+  `pnpm seed --demo`, headless Chrome over CDP. As owner and as member the side nav, its links, the
+  settings tabs (each opened, none errors), the Home links, the page each nav item lands on and the
+  refused pages are identical on base and branch. Owner: Home, Chat, Agents, Knowledge, Search,
+  Example feature, Leave, Leads · Organisation: Settings, Activity; tabs General, People, Groups,
+  Domains, API keys, AI, Prompts, Agent models, Usage; `/admin` → `/`. Member: the first group
+  only; `/settings`, `/activity`, `/admin` → `/`. Screenshots of Home and Settings at 1440 and 390
+  in both themes, 16 pairs: 10 differ by 0 pixels, the six 1440 Home pairs (a member's Settings is
+  Home) by 59 pixels each, one "sent 17m ago" against "18m ago" (the branch was shot a minute
+  later).
+- **Plugins, unmodified, on the final code** (the merge with `kit/1.0-phase-a` at S4 and U5),
+  installed as `kit.yml` does into a scratch clone: analytics 3.17.0, web-knowledge 3.17.0, inbox
+  3.16.0, connectors 3.16.0, guide 3.16.0, and the commercial sites 0.13.1 and sso 0.11.0 from the
+  local checkout at their tags. `plugin check` (8 plugins), typecheck, every plugin's `ui` (29
+  files, 355 tests) and `config` (36 files, 710 tests) tests and `build:ui` (229 chunks) pass. This
+  settles §10's two U1 claims: no published plugin's UI test needs the provider outside
+  `renderWithProviders`, and the surface parser and `plugin check` accept `ui.ts` as a shell entry.
+  The surface grows by two members (`NavigationSources`, `testKitUi`: 848 → 850), none removed.
+  Found on the way, not U1's: `pnpm kit:boundaries` with guide installed fails on its seeded
+  `src/host/guide/content.generated.ts` (unclassified; `kit-packages.mjs` has no rule for
+  `src/host/<id>/`), on the base too; it is not a gate step.
 
 ### U6. Fixed theme names (`kit/s7-u6-theme-names`)
 

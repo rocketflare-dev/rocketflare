@@ -1,8 +1,8 @@
 /**
  * Counts the SideNav renders beside an item.
  *
- * `navigationConfig` stays a plain const consumed by the pure, tested `filterNavConfig` — making it
- * a hook would put a React dependency inside the one piece of navigation that is currently data.
+ * The nav (`KIT_NAV` items in the app's `ui/nav.ts`) stays plain data consumed by the pure, tested
+ * `filterNavConfig` — making it a hook would put a React dependency inside the one piece of navigation that is currently data.
  * So a `NavItem` declares a `badgeKey` and this resolves it, once, in `SideNav`.
  *
  * Each entry is gated on the same guard as the item it decorates, so a member never fires a request

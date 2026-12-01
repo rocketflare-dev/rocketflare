@@ -163,8 +163,15 @@ export {
 // ---- the UI harness ----------------------------------------------------------------------------
 
 /**
- * `renderWithProviders` mounts the same provider tree `App.tsx` does — QueryClient → Auth → Ability
- * → Router — so a plugin's page and nav item are exercised through the kit's REAL guards.
+ * A UI assembly with no app (no units, the kit's nav items, the neutral brand), for a block tested
+ * on its own: `renderWithProviders(ui, { kitUi: testKitUi({ units: [myUnit] }) })`. Without the
+ * option, `renderWithProviders` mounts the app's assembly, the one the plugin is installed in.
+ */
+export { testKitUi } from '../helpers/kit-ui'
+/**
+ * `renderWithProviders` mounts the same provider tree `App.tsx` does — the app's UI assembly →
+ * QueryClient → Auth → Ability → Router — so a plugin's page and nav item are exercised through the
+ * kit's REAL guards and the app it is installed in.
  *
  * That is the point of re-exporting it rather than letting a plugin build its own: an app on this
  * kit once wrote a nav test against a re-implementation of the guard, and the re-implementation is

@@ -19,16 +19,17 @@
  */
 
 // biome-ignore-all assist/source/organizeImports: this export stays first, on purpose.
-// A domain's UI entry calls `defineDomainUi` while the hooks below are still loading (they reach
-// `units/ui.ts`, which lists every domain's UI entry), so it must be bound before them.
+// A domain's UI entry calls `defineDomainUi` while the hooks below are still loading (`useAuth`
+// reaches `lib/query-keys.ts`, which reads `units/ui.ts`, which lists every domain's UI entry), so
+// it must be bound before them.
 export { defineDomainUi } from './domain'
 
-export type { NavConfig, NavGroup, NavItem } from '../../ui/components/SideNav'
+export type { QuickLink } from '../../ui/components/plugin-slots'
 export type { TabConfig } from '../../ui/components/shared'
 export type { NavGuard } from '../../ui/hooks/useNavGuard'
 export { isGuardList, useNavGuard } from '../../ui/hooks/useNavGuard'
 export { featureGuard } from '../../ui/lib/feature-guards'
-export type { QuickLink } from '../../ui/pages/home-links'
+export type { NavConfig, NavGroup, NavItem } from '../../ui/lib/nav-config'
 export type {
   AnyUiDomain,
   AnyUiPlugin,

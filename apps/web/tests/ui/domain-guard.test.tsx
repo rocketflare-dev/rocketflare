@@ -7,7 +7,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type NavGuard, useNavGuard } from '@/ui/hooks/useNavGuard'
-import { uiUnits } from '@/units/ui'
+import { kitUi } from '@/ui/kit'
 import {
   makeSession,
   makeTenant,
@@ -64,7 +64,7 @@ describe('the domain guard', () => {
   })
 
   it('is on every shell route and nav item a unit offers', () => {
-    for (const unit of uiUnits) {
+    for (const unit of kitUi.units) {
       const own = (guard: NavGuard | undefined) =>
         JSON.stringify(guard).includes(JSON.stringify({ domain: unit.id }))
       for (const route of unit.routes) {

@@ -8,12 +8,11 @@
  */
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { ReactElement } from 'react'
-import type { AnyUiPlugin } from '@/plugins/types'
 import { PageHeader, type TabConfig, URLTabs } from '@/ui/components/shared'
 import { useAuth } from '@/ui/hooks/useAuth'
 import { useNavGuard } from '@/ui/hooks/useNavGuard'
 import { usePermissions } from '@/ui/hooks/usePermissions'
-import { uiUnits } from '@/units/ui'
+import { type KitUiUnit, useKitUi } from '@/ui/lib/kit-ui'
 import AgentModelsSettings from './AgentModels'
 import AiSettings from './AI'
 import ApiKeys from './ApiKeys'
@@ -39,12 +38,16 @@ const CONTENT: Record<CoreSettingsTabId, () => ReactElement> = {
   mcp: () => <McpSettings />,
 }
 
-/** `plugins` defaults to the installed ones; a test hands in fixtures instead of mocking the barrel. */
+/**
+ * `plugins` defaults to the app's units (the assembly's, each tab gated by its unit's domain); a
+ * test hands in fixtures instead of mocking the barrel.
+ */
 export default function SettingsLayout({
-  plugins = uiUnits,
+  plugins,
 }: {
-  plugins?: readonly AnyUiPlugin[]
+  plugins?: readonly Pick<KitUiUnit, 'settingsTabs'>[]
 } = {}) {
+  const { units } = useKitUi()
   const { tenant, tenancyMode } = useAuth()
   const { can } = usePermissions()
   const single = tenancyMode === 'single'
@@ -61,7 +64,7 @@ export default function SettingsLayout({
   // `can` is widened to strings on the way out, the same way a `NavGuard` pair is: a plugin's
   // subjects are not in the core union until it is installed, and the ability takes them anyway.
   // A tab's own `guard` (a feature, say) goes through the same `useNavGuard` as a core tab's.
-  const pluginTabs: TabConfig[] = plugins
+  const pluginTabs: TabConfig[] = (plugins ?? units)
     .flatMap(
       p =>
         p.settingsTabs?.({
