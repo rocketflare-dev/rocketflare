@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { entityTypeIssues } from '@/api/services/knowledge/registry'
-import type { Corpus } from '../kit/corpus'
+import { type Corpus, loadCorpus } from '../kit/corpus'
 import { corpusEntityTypes, type StoredFact, scoreConflicts } from '../kit/facts'
 
 const corpus = {
@@ -14,11 +14,11 @@ const corpus = {
   docs: [],
   retrieval: [],
   chat: [],
-  entities: [{ entityType: 'customer', name: 'Acme', aliases: ['Acme Ltd'] }],
+  entities: [{ entityType: 'example-sales.customer', name: 'Acme', aliases: ['Acme Ltd'] }],
   facts: [
     {
       id: 'fee-a',
-      entityType: 'customer',
+      entityType: 'example-sales.customer',
       entity: 'Acme',
       key: 'fee',
       value: 10,
@@ -29,7 +29,7 @@ const corpus = {
     },
     {
       id: 'fee-b',
-      entityType: 'customer',
+      entityType: 'example-sales.customer',
       entity: 'Acme',
       key: 'fee',
       value: 12,
@@ -40,7 +40,7 @@ const corpus = {
     },
     {
       id: 'who-a',
-      entityType: 'customer',
+      entityType: 'example-sales.customer',
       entity: 'Acme',
       key: 'who',
       value: 'Ann',
@@ -51,7 +51,7 @@ const corpus = {
     },
     {
       id: 'who-b',
-      entityType: 'customer',
+      entityType: 'example-sales.customer',
       entity: 'Acme',
       key: 'who',
       value: 'Bob',
@@ -64,7 +64,7 @@ const corpus = {
   conflicts: [
     {
       id: 'fee',
-      entityType: 'customer',
+      entityType: 'example-sales.customer',
       entity: 'Acme',
       key: 'fee',
       a: 'fee-a',
@@ -78,7 +78,7 @@ const corpus = {
 const fact = (
   over: Partial<StoredFact> & Pick<StoredFact, 'factId' | 'key' | 'value' | 'doc'>
 ): StoredFact => ({
-  entityType: 'customer',
+  entityType: 'example-sales.customer',
   entity: 'Acme Ltd',
   documentId: over.doc,
   state: 'accepted',
@@ -177,7 +177,14 @@ describe('scoreConflicts', () => {
 })
 
 describe('corpusEntityTypes', () => {
-  it('passes the registry rules an app type must', () => {
-    expect(entityTypeIssues([{ owner: null, types: corpusEntityTypes() }])).toEqual([])
+  it('passes the registry rules a domain type must', () => {
+    expect(entityTypeIssues([{ owner: 'example-sales', types: corpusEntityTypes() }])).toEqual([])
+  })
+
+  it('names every type the Brightside answer keys use', () => {
+    const registered = new Set(corpusEntityTypes().map(t => t.type))
+    const corpus = loadCorpus('kit-only/brightside')
+    const used = [...corpus.entities, ...corpus.facts, ...corpus.conflicts].map(x => x.entityType)
+    expect(used.filter(t => !registered.has(t))).toEqual([])
   })
 })
