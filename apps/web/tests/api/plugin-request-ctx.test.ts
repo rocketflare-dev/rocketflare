@@ -26,7 +26,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { testDatabaseMiddleware } from '../helpers/entry-points'
+import { testDatabaseMiddleware, testUnitsMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 
 const db = setupTestDatabase()
@@ -39,7 +39,8 @@ app.use(
   requestLogger,
   configMiddleware,
   securityHeaders,
-  testDatabaseMiddleware
+  testDatabaseMiddleware,
+  testUnitsMiddleware
 )
 app.use('/probe', authMiddleware)
 app.get('/probe', c => {

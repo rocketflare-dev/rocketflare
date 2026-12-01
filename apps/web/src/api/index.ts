@@ -5,7 +5,7 @@
  * without dragging Worker-only classes into Node.
  */
 
-import type { Hono, MiddlewareHandler } from 'hono'
+import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { host } from '../host'
 import { serverUnits } from '../units/server'
 import {
@@ -33,6 +33,7 @@ import { authRateLimit } from './middleware/rate-limit'
 import { requestIdMiddleware, requestLogger } from './middleware/request-logger'
 import { securityHeaders } from './middleware/security-headers'
 import { tracerMiddleware } from './middleware/tracing'
+import { unitsMiddleware, unitsOf } from './middleware/units'
 import { accessRequestsRouter } from './routes/access-requests'
 import { activityRouter } from './routes/activity'
 import { adminRouter } from './routes/admin'
@@ -102,13 +103,14 @@ app.notFound(notFoundHandler)
 app.all('/cdn-cgi/*', c => c.body(null, 404))
 
 // 2–4. Request id + logger → validated config → the request's platform (the host maps the
-//    bindings to it) → security headers (wraps everything below).
+//    bindings to it) and the app's units → security headers (wraps everything below).
 app.use('*', requestIdMiddleware, requestLogger)
 app.use('*', configMiddleware)
 app.use(
   '*',
   platformMiddleware(c => host.platform(c.env, c.get('config')))
 )
+app.use('*', unitsMiddleware(host.units))
 app.use('*', securityHeaders)
 
 // 5. Reject oversized bodies before any parsing or DB work. No core route takes a file (uploads
@@ -116,7 +118,8 @@ app.use('*', securityHeaders)
 //    its prefix; the Worker's own upload URL takes up to the largest target in development and
 //    `MAX_WORKER_UPLOAD_BYTES` deployed; a plugin's deprecated `uploadPaths` / `uploadLimits` keep
 //    their caps — see middleware/body-limit.ts.
-const LARGEST_UPLOAD_TARGET = Math.max(...[...uploadTargets().values()].map(t => t.maxBytes))
+const largestUploadTarget = (c: Context<AppEnv>) =>
+  Math.max(...[...uploadTargets(unitsOf(c)).values()].map(t => t.maxBytes))
 app.use(
   '/api/*',
   apiBodyLimit({
@@ -125,8 +128,8 @@ app.use(
       prefix: LOCAL_UPLOAD_PREFIX,
       maxBytes: c =>
         c.get('config').APP_ENV === 'development'
-          ? LARGEST_UPLOAD_TARGET
-          : Math.min(LARGEST_UPLOAD_TARGET, MAX_WORKER_UPLOAD_BYTES),
+          ? largestUploadTarget(c)
+          : Math.min(largestUploadTarget(c), MAX_WORKER_UPLOAD_BYTES),
     },
     pluginUploadPaths: serverUnits.flatMap(p => p.uploadPaths ?? []),
     uploadLimits: pluginUploadLimits(serverUnits),

@@ -23,7 +23,13 @@ import type { AuthContext } from '../types'
 import type { AccessScope } from './access-sql'
 import type { ToolRequester } from './agents/tools/search-knowledge'
 import { listUserDomainGrants } from './domain-grants'
-import { listDomainSettings, openDomainsFor, unitAccessDefaults, unitsOff } from './domain-settings'
+import {
+  installedUnits,
+  listDomainSettings,
+  openDomainsFor,
+  unitAccessDefaults,
+  unitsOff,
+} from './domain-settings'
 import { listFeatureFlagRows } from './features'
 import { listUserGroups } from './groups'
 
@@ -68,21 +74,22 @@ async function memberGrant(
     listUserDomainGrants(db, tenantId, userId),
     listDomainSettings(db, tenantId),
   ])
-  const features = await resolveFeatures(cfg, flagRows, { tenantId, userId })
+  // No unit list reaches these paths yet (a plugin context, an agent run's step): the installed
+  // plugins and domains, read at call time (`installedUnits`).
+  const units = installedUnits()
+  const features = await resolveFeatures(cfg, units, flagRows, { tenantId, userId })
   const domainRoles = resolveDomainRoles(row.role, grants)
-  const { domains } = openDomainsFor({
+  const { domains } = openDomainsFor(units, {
     tenantRole: row.role,
     bypass: isAdminLevel({ isGlobalAdmin: row.isGlobalAdmin, tenantUser: { role: row.role } }),
     grants,
     settings,
   })
   return {
-    ability: buildAbility({
-      role: row.role,
-      isGlobalAdmin: row.isGlobalAdmin,
-      features,
-      domainRoles,
-    }),
+    ability: buildAbility(
+      { role: row.role, isGlobalAdmin: row.isGlobalAdmin, features, domainRoles },
+      units
+    ),
     role: row.role,
     isGlobalAdmin: row.isGlobalAdmin,
     domainRoles,
@@ -116,7 +123,7 @@ export async function runRequester(
   if (!userId) {
     // Nobody's doors to ask: a system run reads every unit's collection except those turned off.
     const off = await unitsOff(db, tenantId)
-    const domains = unitAccessDefaults()
+    const domains = unitAccessDefaults(installedUnits())
       .map(u => u.id)
       .filter(id => !off.has(id))
     return {
@@ -176,6 +183,6 @@ function withDomainRoles(domainRoles: DomainRoles): { domainRoles?: DomainRoles 
 function withDomains(domains: readonly string[] | undefined): { domains?: readonly string[] } {
   // Undefined only from a hand-built auth context (a test's): read as every unit open.
   if (!domains) return {}
-  const all = unitAccessDefaults().every(unit => domains.includes(unit.id))
+  const all = unitAccessDefaults(installedUnits()).every(unit => domains.includes(unit.id))
   return all ? {} : { domains }
 }

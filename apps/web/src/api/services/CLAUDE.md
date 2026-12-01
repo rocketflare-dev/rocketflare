@@ -106,9 +106,12 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 
 ## Feature flags (`features.ts`, `../../permissions/features.ts`)
 
-- **One seam**: `resolveFeatures(cfg, flagRows, { tenantId, userId })` is the only place the two
-  layers combine — `FEATURES_ENABLED` (fail-closed, consulted only for an `environmentGated` flag)
-  and the `feature_flags` / `tenant_feature_overrides` rollout. A third source unions in there and
+- **One seam**: `resolveFeatures(cfg, units, flagRows, { tenantId, userId })` is the only place the
+  two layers combine — `deploymentFeatures(cfg, units)` (`FEATURES_ENABLED` plus each unit's own
+  `deploymentFeatures`; fail-closed, consulted only for an `environmentGated` flag) and the
+  `feature_flags` / `tenant_feature_overrides` rollout. `units` is the request's `unitsOf(c)`;
+  `tenantFeatures` and `platformFeatures`, called where no list is held yet, read
+  `installedUnits()` at call time. A third source unions in there and
   no consumer changes. `[]` without a tenant
 - **Keys are code**: `CORE_FEATURES` (`@rocketflare/shared/permissions`) + metadata in
   `CORE_FEATURE_FLAGS` (`@rocketflare/shared/features`). No migration; an orphaned row is inert;

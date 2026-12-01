@@ -99,7 +99,7 @@ Rules:
   Text-like types index inline ≤ 50 chunks else a `document.index` job; PDF/Office/HTML enqueue
   `document.convert` (`convertAndIndexDocument`). `indexDocument` is shared with the handlers.
   Everything that can 503 (`resolveEmbeddings`, `canConvert`) runs BEFORE any write — for an
-  upload, in the `documents` target's `prepare` (`services/uploads/targets.ts`), before the URL is
+  upload, in the `documents` target's `prepare` (`services/ai/upload-target.ts`, carried on kit-ai's unit), before the URL is
   signed (503 `conversion_not_configured`);
   `ConversionFailedError` is the permanent case. Inline indexing is ONE `ingest document` span
   (`IngestDeps.tracer` — the route's `withAuth` tracer; under the active span when one exists), so

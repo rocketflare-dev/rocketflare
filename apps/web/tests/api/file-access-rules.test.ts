@@ -11,6 +11,7 @@
  *   avatar it clears, and its activity row through a COLLECTING `defer`;
  * - which content types render inline or may be framed, and 503 only after the lookups.
  */
+
 import { filePath } from '@rocketflare/shared/files'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -28,6 +29,7 @@ import {
   users,
 } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
+import { host } from '@/host'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -72,7 +74,7 @@ function authFor(
     tenant,
     session: { id: 'test-session' },
     accessRequestStatus: null,
-    ability: buildAbility({ role, isGlobalAdmin: false, features, domainRoles: {} }),
+    ability: buildAbility({ role, isGlobalAdmin: false, features, domainRoles: {} }, host.units),
     isGlobalAdmin: false,
     features,
     groups: extra.groups ?? [],

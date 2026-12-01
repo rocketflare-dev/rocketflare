@@ -64,7 +64,11 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { dispatchScheduled, testDatabaseMiddleware } from '../helpers/entry-points'
+import {
+  dispatchScheduled,
+  testDatabaseMiddleware,
+  testUnitsMiddleware,
+} from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import {
@@ -180,6 +184,7 @@ const aPublicManage = definePublic(A, async (ctx: Pick<RequestCtx, 'db' | 'tenan
 const probe = new Hono<AppEnv>()
 probe.onError(errorHandler)
 probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
+probe.use('*', testUnitsMiddleware)
 // A's public mount, through the host's own wiring (the stamp `publicCtx` reads).
 mountPublicRoutes(probe, [[`/api/hooks/${A}`, hooks]])
 probe.use('/core/*', authMiddleware)

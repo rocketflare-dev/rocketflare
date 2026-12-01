@@ -30,6 +30,7 @@ import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { AgentToolContext } from '@/api/services/agents/tools'
 import { requesterUrlsFromTexts } from '@/api/services/agents/tools/requester-urls'
+import { installedUnits } from '@/api/services/domain-settings'
 import {
   BadRequestError,
   ConflictError,
@@ -201,7 +202,8 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   const role = options.role === undefined ? 'owner' : options.role
   const features = options.features ?? []
   const domainRoles = options.domainRoles ?? {}
-  const ability = buildAbility({ role, isGlobalAdmin, features, domainRoles })
+  // The installed plugins and domains: a kit unit declares no grants (`installedUnits`).
+  const ability = buildAbility({ role, isGlobalAdmin, features, domainRoles }, installedUnits())
   const isAdminRole = (r: MembershipRole | null) =>
     isGlobalAdmin || r === 'owner' || r === 'admin' || r === 'support'
   const isAdmin = isAdminRole(role)

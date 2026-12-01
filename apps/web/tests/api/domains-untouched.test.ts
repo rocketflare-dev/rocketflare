@@ -60,7 +60,11 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { dispatchScheduled, testDatabaseMiddleware } from '../helpers/entry-points'
+import {
+  dispatchScheduled,
+  testDatabaseMiddleware,
+  testUnitsMiddleware,
+} from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
@@ -132,6 +136,7 @@ hooks.get('/consent', async c => {
 const probe = new Hono<AppEnv>()
 probe.onError(errorHandler)
 probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
+probe.use('*', testUnitsMiddleware)
 mountPublicRoutes(probe, [[`/api/hooks/${U}`, hooks]])
 probe.use('/u/*', authMiddleware, unitMiddleware(U), unitDoorMiddleware(U))
 probe.get('/u/ctx', async c => {

@@ -29,6 +29,7 @@ import { deploymentFeatures } from '../../permissions/features'
 import { allowedOrigins } from '../middleware/cors'
 import { isAllowedOrigin } from '../middleware/csrf'
 import { platformOf } from '../middleware/platform'
+import { unitsOf } from '../middleware/units'
 import { noopTracer } from '../observability/tracer'
 import { McpChallengeError, resolveMcpCaller } from '../services/mcp/caller'
 import { buildMcpServer } from '../services/mcp/server'
@@ -78,7 +79,7 @@ function refuse(c: AppContext, status: 403 | 405, code: string, error: string) {
  * authorization server's routes and documents sit behind the same gate.
  */
 export const mcpDeploymentGate = createMiddleware<AppEnv>(async (c, next) => {
-  const deployed = await deploymentFeatures(c.get('config'))
+  const deployed = deploymentFeatures(c.get('config'), unitsOf(c))
   if (!deployed.includes('mcp')) {
     throw new NotFoundError(`Not found: ${c.req.path}`, ERROR_CODES.featureDisabled)
   }
@@ -144,6 +145,7 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
       cfg,
       authorization: c.req.header('Authorization'),
       resource,
+      units: unitsOf(c),
     })
   } catch (err) {
     if (err instanceof McpChallengeError) c.header('WWW-Authenticate', err.challenge)

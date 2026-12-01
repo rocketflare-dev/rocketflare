@@ -12,6 +12,7 @@
  * - each write records its activity row through the caller's `defer`, never inline, and nudges
  *   `entity.changed` tenant-wide plus `access.changed` to exactly the people whose access moved.
  */
+
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -43,6 +44,7 @@ import {
   groupTypes,
 } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
+import { host } from '@/host'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -55,7 +57,10 @@ type Actor = GroupAdminScope['auth']
 function actor(userId: string, role: MembershipRole): Actor {
   return {
     user: { id: userId },
-    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }),
+    ability: buildAbility(
+      { role, isGlobalAdmin: false, features: [], domainRoles: {} },
+      host.units
+    ),
   }
 }
 
@@ -199,12 +204,15 @@ describe('the CASL action, per entry point', () => {
   it('a member granted admin of a unit still may not manage groups (the tenant role decides)', async () => {
     const unitAdmin: Actor = {
       user: { id: memberAId },
-      ability: buildAbility({
-        role: 'member',
-        isGlobalAdmin: false,
-        features: [],
-        domainRoles: { 'some-unit': 'admin' },
-      }),
+      ability: buildAbility(
+        {
+          role: 'member',
+          isGlobalAdmin: false,
+          features: [],
+          domainRoles: { 'some-unit': 'admin' },
+        },
+        host.units
+      ),
     }
     await expect(listGroupsAs({ db, tenantId: tenantA, auth: unitAdmin })).rejects.toMatchObject({
       statusCode: 403,

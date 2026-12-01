@@ -29,6 +29,7 @@ import { cors } from 'hono/cors'
 import { resolveCookieAuth } from '../middleware/auth'
 import { platformOf } from '../middleware/platform'
 import { authRateLimit, rateLimit } from '../middleware/rate-limit'
+import { unitsOf } from '../middleware/units'
 import {
   consentDetails,
   decideConsent,
@@ -114,6 +115,7 @@ async function continuePending(c: AppContext, requestId: string): Promise<Respon
     return c.redirect(`/login?returnUrl=${encodeURIComponent(returnUrl)}`, 302)
   }
   const remembered = await rememberedConsent(db, cfg, {
+    units: unitsOf(c),
     userId: auth.user.id,
     request: pending.request,
   })
@@ -163,7 +165,7 @@ oauthRouter.get('/consent/:request', async c => {
     await consentDetails(
       db,
       c.get('config'),
-      { env: c.env, platform: platformOf(c) },
+      { env: c.env, platform: platformOf(c), units: unitsOf(c) },
       {
         userId: auth.user.id,
         request: pending.request,
@@ -183,6 +185,7 @@ oauthRouter.post('/consent', validate('json', consentDecisionSchema), async c =>
   }
   try {
     const redirectTo = await decideConsent(db, c.get('config'), {
+      units: unitsOf(c),
       userId: auth.user.id,
       request: pending.request,
       client: pending.client,

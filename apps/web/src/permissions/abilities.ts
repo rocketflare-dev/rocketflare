@@ -16,7 +16,7 @@ import {
   type Role,
   type Subjects,
 } from '@rocketflare/shared/permissions'
-import { serverUnits } from '../units/server'
+import { type CoreUnit, ownerUnitId } from '../api/units'
 import { type DomainRoles, unitRoleOf } from './domains'
 
 type Can = AbilityBuilder<AppAbility>['can']
@@ -150,18 +150,25 @@ export function getEffectiveRole(session: {
   return session.tenantUser?.role ?? session.role ?? null
 }
 
-export function buildAbility(ctx: AbilityContext): AppAbility {
+/**
+ * The ability for one person in one tenant: the core matrix, then each unit's `grants` in `units`
+ * order (the app's `host.units`, the kit's own first). Pure over what it is handed.
+ */
+export function buildAbility(ctx: AbilityContext, units: readonly CoreUnit[]): AppAbility {
   const { can, cannot, build } = new AbilityBuilder<AppAbility>(createMongoAbility)
   const effective = getEffectiveRole(ctx)
   if (effective) {
     rolePermissions[effective](can, cannot, ctx)
     // A unit's rules run AFTER core's, over its OWN subjects. Additive only: CASL has
     // no way to take a rule back except `cannot`, and a unit that revoked a core grant would
-    // change what every role may do by being installed. Each unit runs on the person's role IN
-    // THAT UNIT — a domain grant may raise it there — so a grant reaches that unit's subjects and
-    // nothing else; the core matrix above never sees it.
-    for (const unit of serverUnits) {
-      const unitRole = ctx.isGlobalAdmin ? ctx.role : unitRoleOf(ctx.role, ctx.domainRoles, unit.id)
+    // change what every role may do by being installed. Each governed unit runs on the person's
+    // role IN THAT UNIT — a domain grant may raise it there — so a grant reaches that unit's
+    // subjects and nothing else; the core matrix above never sees it. A kit unit is nobody's to
+    // grant (`ownerUnitId` answers undefined), so its rules always run on the tenant role.
+    for (const unit of units) {
+      const unitRole = ctx.isGlobalAdmin
+        ? ctx.role
+        : unitRoleOf(ctx.role, ctx.domainRoles, ownerUnitId(unit))
       if (unitRole === ctx.role) {
         unit.grants?.[effective]?.(can, cannot, ctx)
       } else if (unitRole) {

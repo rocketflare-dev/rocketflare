@@ -14,6 +14,7 @@
  *
  * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
  */
+
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -37,6 +38,7 @@ import {
   groupTypes,
 } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
+import { host } from '@/host'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
@@ -75,7 +77,7 @@ type Actor = DomainGrantAdminScope['auth']
 function actor(userId: string, role: MembershipRole, domainRoles = {}): Actor {
   return {
     user: { id: userId },
-    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles }),
+    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles }, host.units),
   }
 }
 
@@ -100,7 +102,7 @@ function writeDeps(tenantId: string, auth: Actor, audit: GovernanceAuditWriter =
   const env = createTestEnv()
   const realtime: Realtime = { defer: nudges.defer, hub: testHub(env) }
   return {
-    deps: { db, tenantId, auth, audit, defer: activity.defer, realtime, env },
+    deps: { db, tenantId, auth, units: host.units, audit, defer: activity.defer, realtime, env },
     activity,
     async broadcasts() {
       await nudges.flush()
@@ -175,7 +177,10 @@ beforeAll(async () => {
 
 describe('manage Group, per entry point', () => {
   const calls: Array<[string, (auth: Actor) => Promise<unknown>]> = [
-    ['listDomainGrantsAs', auth => listDomainGrantsAs({ db, tenantId: tenantA, auth })],
+    [
+      'listDomainGrantsAs',
+      auth => listDomainGrantsAs({ db, tenantId: tenantA, auth, units: host.units }),
+    ],
     [
       'updateDomainSettingsAs',
       // An unknown unit: the 403 must come before its 404.
@@ -239,7 +244,12 @@ describe('the tenant predicate, for an admin of two organisations', () => {
     await db
       .insert(domainGrants)
       .values({ tenantId: tenantB, domain: A, groupId: groupB, role: 'admin' })
-    const list = await listDomainGrantsAs({ db, tenantId: tenantA, auth: adminA })
+    const list = await listDomainGrantsAs({
+      db,
+      tenantId: tenantA,
+      auth: adminA,
+      units: host.units,
+    })
     expect(list.items.map(g => g.groupId)).not.toContain(groupB)
     expect(list.units.map(u => u.id)).toContain(A)
     expect(list.settings.find(s => s.domain === A)).toMatchObject({

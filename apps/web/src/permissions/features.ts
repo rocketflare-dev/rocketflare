@@ -15,6 +15,7 @@
  */
 import { evaluateFeatures, type FeatureFlagEvaluation } from '@rocketflare/shared/features'
 import type { FeatureName } from '@rocketflare/shared/permissions'
+import type { CoreUnit } from '../api/units'
 import type { AppConfig } from '../config'
 
 /**
@@ -36,17 +37,11 @@ export function hasFeature(features: readonly string[], name: FeatureName): bool
 }
 
 /**
- * The keys this deployment ships: `FEATURES_ENABLED` plus what each plugin's own config switches
- * on (`ServerPlugin.deploymentFeatures`).
- *
- * **The barrel is reached through a function-scope `import()`, and the static import is the trap.**
- * `plugins/api` reaches this file before it has evaluated `./http` (through `./ai` and `./auth`), so
- * a static import runs every plugin's routers while `createRouter` is still `undefined`. It shows
- * only with a second plugin installed, which is why `tests/config/plugins.test.ts` pins it.
+ * The keys this deployment ships: `FEATURES_ENABLED` plus what each unit's own config switches on
+ * (`deploymentFeatures` on a unit of `units`, the app's `host.units`). Pure over what it is handed.
  */
-export async function deploymentFeatures(cfg: AppConfig): Promise<readonly string[]> {
-  const { serverUnits } = await import('../units/server')
-  return [...cfg.FEATURES_ENABLED, ...serverUnits.flatMap(p => p.deploymentFeatures?.(cfg) ?? [])]
+export function deploymentFeatures(cfg: AppConfig, units: readonly CoreUnit[]): readonly string[] {
+  return [...cfg.FEATURES_ENABLED, ...units.flatMap(u => u.deploymentFeatures?.(cfg) ?? [])]
 }
 
 /** Who the flags are being resolved for. Either id may be absent (a session with no membership). */
@@ -64,6 +59,7 @@ export interface FeatureSubjectContext {
  */
 export async function resolveFeatures(
   cfg: AppConfig,
+  units: readonly CoreUnit[],
   rows: readonly FeatureFlagEvaluation[],
   subject: FeatureSubjectContext
 ): Promise<FeatureName[]> {
@@ -74,6 +70,6 @@ export async function resolveFeatures(
   return evaluateFeatures(rows, {
     tenantId: subject.tenantId,
     userId: subject.userId,
-    environmentEnabled: await deploymentFeatures(cfg),
+    environmentEnabled: deploymentFeatures(cfg, units),
   })
 }

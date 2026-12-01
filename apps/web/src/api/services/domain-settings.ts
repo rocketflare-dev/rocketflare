@@ -12,8 +12,9 @@
  * - creation of a run reads the unit's mode once (`unitPlacement`) and stamps the row's
  *   `visibility`, so a later change never widens it.
  *
- * Every query names the tenant. Units are read from `serverUnits` at CALL time, never at import
- * (the unit list reads every unit's module, and a unit's module may read this one).
+ * Every query names the tenant. The units come from the caller — on a request `unitsOf(c)`, the
+ * app's `host.units` — and only the governed ones (`isGovernedUnit`) are listed, opened, switched
+ * or defaulted here: the kit's own units are nobody's to restrict or turn off.
  */
 import type {
   DomainSettings,
@@ -21,6 +22,7 @@ import type {
   UpdateDomainSettingsRequest,
 } from '@rocketflare/shared/domain-grants'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
+import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { domainSettings } from '../../db/schema'
@@ -34,6 +36,7 @@ import {
 } from '../../permissions/domains'
 import { type ServerUnit, serverUnits } from '../../units/server'
 import type { AppBindings } from '../types'
+import { type CoreUnit, isGovernedUnit } from '../units'
 import type { Logger } from '../utils/core/logger'
 import { bumpPublicSiteSwitch } from './public-site-switch'
 
@@ -47,9 +50,26 @@ export {
   unitsOff,
 } from './domain-switch'
 
-/** Every installed unit with the access mode its code declares. */
-export function unitAccessDefaults(): UnitAccessDefault[] {
-  return serverUnits.map(unit => ({ id: unit.id, ...(unit.access && { access: unit.access }) }))
+/**
+ * Every governed unit of `units` with the access mode its code declares, in unit order. The kit's
+ * own units are left out: nothing restricts or turns one off.
+ */
+export function unitAccessDefaults(units: readonly CoreUnit[]): UnitAccessDefault[] {
+  return units
+    .filter(isGovernedUnit)
+    .map(unit => ({ id: unit.id, ...(unit.access && { access: unit.access }) }))
+}
+
+/**
+ * The installed plugins and domains, for the few paths that do not yet hold the app's unit list:
+ * an agent run's requester and step, a plugin context's `memberCan` and `features`, a kit job's
+ * feature check, a run's placement. Each still reads the plugin and domain barrels here, at call
+ * time, until its context carries `host.units`. Holds no kit unit, which none of those reads
+ * needs: a kit unit declares no grants, access mode or deployment features. Never call it where a
+ * request, an entry point or a caller hands the list in.
+ */
+export function installedUnits(): readonly CoreUnit[] {
+  return serverUnits
 }
 
 /** One organisation's stored rows. Empty for an organisation that never changed one. */
@@ -68,13 +88,16 @@ export async function listDomainSettings(
 }
 
 /** `auth.domains` and the units the person holds a grant in, for one membership. */
-export function openDomainsFor(input: {
-  tenantRole: Parameters<typeof resolveOpenDomains>[0]['tenantRole']
-  bypass: boolean
-  grants: readonly HeldDomainGrant[]
-  settings: readonly StoredDomainSetting[]
-}): OpenDomains {
-  return resolveOpenDomains({ units: unitAccessDefaults(), ...input })
+export function openDomainsFor(
+  units: readonly CoreUnit[],
+  input: {
+    tenantRole: MembershipRole | null
+    bypass: boolean
+    grants: readonly HeldDomainGrant[]
+    settings: readonly StoredDomainSetting[]
+  }
+): OpenDomains {
+  return resolveOpenDomains({ units: unitAccessDefaults(units), ...input })
 }
 
 /**
@@ -91,15 +114,19 @@ export async function unitPlacement(
     .select({ access: domainSettings.access, enabled: domainSettings.enabled })
     .from(domainSettings)
     .where(and(eq(domainSettings.tenantId, tenantId), eq(domainSettings.domain, unitId)))
-  const unit = unitAccessDefaults().find(u => u.id === unitId) ?? { id: unitId }
+  const unit = unitAccessDefaults(installedUnits()).find(u => u.id === unitId) ?? { id: unitId }
   const mode = accessModeOf(unit, row ? { domain: unitId, ...row } : undefined)
   return { enabled: row?.enabled !== false, visibility: mode }
 }
 
-/** Each installed unit's mode and switch in this organisation, in unit order, for the admin screen. */
-export async function unitSettingsView(db: Database, tenantId: string): Promise<DomainSettings[]> {
+/** Each governed unit's mode and switch in this organisation, in unit order, for the admin screen. */
+export async function unitSettingsView(
+  db: Database,
+  tenantId: string,
+  units: readonly CoreUnit[]
+): Promise<DomainSettings[]> {
   const stored = new Map((await listDomainSettings(db, tenantId)).map(s => [s.domain, s]))
-  return unitAccessDefaults().map(unit => {
+  return unitAccessDefaults(units).map(unit => {
     const setting = stored.get(unit.id)
     return {
       domain: unit.id,

@@ -15,6 +15,7 @@
  * The agent registry is passed in as a hand-built `AgentDirectory`, so nothing here depends on
  * which agents the kit ships.
  */
+
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
@@ -53,6 +54,7 @@ import {
 import type { Realtime } from '@/api/services/realtime'
 import { agentRuns } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
+import { host } from '@/host'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
@@ -86,12 +88,15 @@ function actor(
     grantedDomains: [],
     domains: [],
     // The real ability the session would carry for this role.
-    ability: buildAbility({
-      role,
-      isGlobalAdmin: false,
-      features: [],
-      domainRoles: extra.domainRoles ?? {},
-    }),
+    ability: buildAbility(
+      {
+        role,
+        isGlobalAdmin: false,
+        features: [],
+        domainRoles: extra.domainRoles ?? {},
+      },
+      host.units
+    ),
     ...extra,
   }
 }

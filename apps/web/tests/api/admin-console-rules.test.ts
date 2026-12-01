@@ -12,6 +12,7 @@
  *   path), the log line;
  * - `features.changed` nudged to exactly the tenant whose override moved.
  */
+
 import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { eq } from 'drizzle-orm'
@@ -40,6 +41,7 @@ import type { Realtime } from '@/api/services/realtime'
 import type { AuthContext } from '@/api/types'
 import { loadConfig } from '@/config'
 import { featureFlags, tenantFeatureOverrides, tenants, type User, users } from '@/db/schema'
+import { host } from '@/host'
 import { createTestGlobalAdmin, createTestTenant, createTestUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import {
@@ -166,8 +168,11 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
     ['getAdminUserAs', auth => getAdminUserAs({ db, auth }, 'x')],
     ['setGlobalAdminAs', auth => setGlobalAdminAs({ db, auth, realtime: rt() }, 'x', true)],
     ['setUserBlockedAs', auth => setUserBlockedAs({ db, auth, realtime: rt() }, 'x', true)],
-    ['listFeatureFlagsAs', auth => listFeatureFlagsAs({ db, cfg, auth })],
-    ['updateFeatureFlagAs', auth => updateFeatureFlagAs({ db, cfg, auth }, 'nope', {} as never)],
+    ['listFeatureFlagsAs', auth => listFeatureFlagsAs({ db, cfg, auth, units: host.units })],
+    [
+      'updateFeatureFlagAs',
+      auth => updateFeatureFlagAs({ db, cfg, auth, units: host.units }, 'nope', {} as never),
+    ],
     ['listFlagOverridesAs', auth => listFlagOverridesAs({ db, cfg: single, auth }, 'nope')],
     [
       'setTenantOverrideAs',
@@ -186,7 +191,9 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
   it('reads answer a global admin', async () => {
     await expect(listAdminUsersAs({ db, auth: admin }, page)).resolves.toHaveProperty('items')
     await expect(listAccessRequestsAs({ db, auth: admin }, page)).resolves.toHaveProperty('items')
-    await expect(listFeatureFlagsAs({ db, cfg, auth: admin })).resolves.toHaveProperty('items')
+    await expect(
+      listFeatureFlagsAs({ db, cfg, auth: admin, units: host.units })
+    ).resolves.toHaveProperty('items')
   })
 })
 
@@ -271,7 +278,9 @@ describe('ids and keys', () => {
 
   it('an unknown feature key is not found, and never created', async () => {
     await expect(
-      updateFeatureFlagAs({ db, cfg, auth: admin }, 'no-such-flag', { state: 'on' } as never)
+      updateFeatureFlagAs({ db, cfg, auth: admin, units: host.units }, 'no-such-flag', {
+        state: 'on',
+      } as never)
     ).rejects.toMatchObject({ statusCode: 404, message: 'Not found: no-such-flag' })
     await expect(
       setTenantOverrideAs(
@@ -310,7 +319,7 @@ describe('refusals', () => {
 
   it('a rollout counted in organisations is refused in single mode', async () => {
     await expect(
-      updateFeatureFlagAs({ db, cfg: single, auth: admin }, FLAG, {
+      updateFeatureFlagAs({ db, cfg: single, auth: admin, units: host.units }, FLAG, {
         state: 'rollout',
         rolloutPercent: 50,
         rolloutUnit: 'tenant',

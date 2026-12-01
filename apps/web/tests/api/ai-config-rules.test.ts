@@ -12,6 +12,7 @@
  *   stay inside the auth context's tenant;
  * - each write records its activity row through the caller's `defer`, never inline.
  */
+
 import {
   type UpsertAiConfigRequest,
   upsertAiConfigRequestSchema,
@@ -30,6 +31,7 @@ import {
 import { loadConfig } from '@/config'
 import { activityEvents, aiConfigs } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
+import { host } from '@/host'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -46,7 +48,10 @@ type Actor = AiConfigScope['auth']
 function actor(userId: string, role: MembershipRole): Actor {
   return {
     user: { id: userId },
-    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }),
+    ability: buildAbility(
+      { role, isGlobalAdmin: false, features: [], domainRoles: {} },
+      host.units
+    ),
   }
 }
 

@@ -31,6 +31,7 @@ import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import { featureFlags, tenantFeatureOverrides, tenants } from '../../db/schema'
 import { deploymentFeatures, resolveFeatures } from '../../permissions/features'
+import type { CoreUnit } from '../units'
 
 /** Is this key permitted in this deployment at all? */
 export function availableInEnvironment(deployed: readonly string[], key: FeatureName): boolean {
@@ -83,7 +84,11 @@ export async function tenantFeatures(
   tenantId: string
 ): Promise<FeatureName[]> {
   const rows = await listFeatureFlagRows(db, tenantId)
-  return resolveFeatures(cfg, rows, { tenantId, userId: null })
+  // Called from jobs, events, tools and plugin contexts that hold no unit list yet. Loaded at call
+  // time: `@/plugins/api` imports this file before the server barrel has finished loading
+  // (`tests/config/plugin-api-load-order.test.ts`), and `domain-settings` reads that barrel.
+  const { installedUnits } = await import('./domain-settings')
+  return resolveFeatures(cfg, installedUnits(), rows, { tenantId, userId: null })
 }
 
 /**
@@ -95,11 +100,18 @@ export async function tenantFeatures(
  */
 export async function platformFeatures(db: Database, cfg: AppConfig): Promise<FeatureName[]> {
   const rows = await listFeatureFlagRows(db, null)
-  return resolveFeatures(cfg, rows, { tenantId: null, userId: null })
+  // Reached from sign-in and tenant creation, which hand no unit list down yet; loaded at call
+  // time for the reason `tenantFeatures` gives.
+  const { installedUnits } = await import('./domain-settings')
+  return resolveFeatures(cfg, installedUnits(), rows, { tenantId: null, userId: null })
 }
 
 /** The admin list: every registry entry, its saved state (if any) and its override count. */
-export async function listFeatureFlags(db: Database, cfg: AppConfig): Promise<FeatureFlag[]> {
+export async function listFeatureFlags(
+  db: Database,
+  cfg: AppConfig,
+  units: readonly CoreUnit[]
+): Promise<FeatureFlag[]> {
   const saved = await db
     .select({
       key: featureFlags.key,
@@ -113,7 +125,7 @@ export async function listFeatureFlags(db: Database, cfg: AppConfig): Promise<Fe
     })
     .from(featureFlags)
   const byKey = new Map(saved.map(row => [row.key, row]))
-  const deployed = await deploymentFeatures(cfg)
+  const deployed = deploymentFeatures(cfg, units)
 
   return FEATURE_KEYS.map(key => {
     const definition = FEATURE_FLAGS[key]
@@ -140,6 +152,7 @@ export async function listFeatureFlags(db: Database, cfg: AppConfig): Promise<Fe
 export async function updateFeatureFlag(
   db: Database,
   cfg: AppConfig,
+  units: readonly CoreUnit[],
   key: FeatureName,
   patch: UpdateFeatureFlagRequest,
   updatedByUserId: string
@@ -158,7 +171,7 @@ export async function updateFeatureFlag(
       target: featureFlags.key,
       set: { ...next, updatedByUserId, updatedAt: new Date() },
     })
-  const [flag] = (await listFeatureFlags(db, cfg)).filter(f => f.key === key)
+  const [flag] = (await listFeatureFlags(db, cfg, units)).filter(f => f.key === key)
   if (!flag) throw new Error(`updateFeatureFlag: ${key} vanished from the registry`)
   return flag
 }

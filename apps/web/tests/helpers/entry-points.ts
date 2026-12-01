@@ -9,8 +9,10 @@
  * The units are the app's own (`host.units`), read when the test dispatches, so a fixture spliced
  * in with `withServerPlugins` is dispatched — and governed by its kill switch — as a real one is.
  */
+
 import { dispatchEmail as dispatchEmailFor, type EmailHandler } from '@/api/email'
 import { databaseMiddleware } from '@/api/middleware/database'
+import { unitsMiddleware } from '@/api/middleware/units'
 import {
   dispatchScheduled as dispatchScheduledFor,
   type ScheduledTask,
@@ -70,3 +72,9 @@ export function dispatchEmail(
 export const testDatabaseMiddleware = databaseMiddleware(c =>
   cloudflareDatabase(c.env, c.get('config'))
 )
+
+/**
+ * The app's unit list on the request (`host.units`), as `api/index.ts` mounts it, for a test that
+ * mounts a bare router with its own middleware chain instead of the app.
+ */
+export const testUnitsMiddleware = unitsMiddleware(host.units)

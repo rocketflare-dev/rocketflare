@@ -87,8 +87,8 @@ describe('the kit units', () => {
 
   it('appear in no list an app governs', () => {
     for (const id of KIT_IDS) {
-      expect(unitAccessDefaults().map(u => u.id)).not.toContain(id)
-      expect(grantableUnits().map(u => u.id)).not.toContain(id)
+      expect(unitAccessDefaults(host.units).map(u => u.id)).not.toContain(id)
+      expect(grantableUnits(host.units).map(u => u.id)).not.toContain(id)
     }
   })
 })

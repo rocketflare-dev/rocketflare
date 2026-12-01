@@ -5,8 +5,10 @@
  * activity log admin-level only (as `GET /api/activity`), spend admin-level and only against a
  * configured daily budget.
  *
- * `FEATURE_PARTS` is a registry: an optional feature contributes its part here (one line each),
- * and a copy that deletes the feature deletes its line. Core parts are below it.
+ * The chat, agents and knowledge parts are the kit packages' own, carried on their units as
+ * `homeSections` (`services/ai/home-sections.ts`, `services/agents/kit-unit.ts`) and read from the
+ * unit list the route hands in; a part no unit answers is `null`. Team, spend and activity are
+ * kit-core's, below.
  */
 import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
@@ -26,10 +28,7 @@ import { activityEvents, aiUsage, tenantUsers, users } from '../../db/schema'
 import type { Platform } from '../../platform/types'
 import { isAdminLevel } from '../middleware/permissions'
 import type { AuthContext } from '../types'
-import type { AgentDirectory } from './agents/definition'
-import { homeAgents } from './agents/home'
-import { homeKnowledge } from './ai/home-knowledge'
-import { readiness } from './ai/resolve'
+import type { CoreUnit } from '../units'
 import { listInvitations } from './invitations'
 
 type TenantAuth = AuthContext & { tenantId: string }
@@ -39,50 +38,51 @@ export interface HomeContext {
   cfg: AppConfig
   platform: Pick<Platform, 'ai'>
   auth: TenantAuth
-  /** The app's agents (`registry.ts` `agentDirectory`): the titles the agents part shows. */
-  agents: AgentDirectory
   now?: Date
 }
 
-/** The optional features' parts, one line per feature. */
-const FEATURE_PARTS = {
-  agents: (ctx: HomeContext) => homeAgents(ctx.db, ctx.agents, ctx.auth, ctx.now),
-  knowledge: (ctx: HomeContext) => homeKnowledge(ctx.db, ctx.auth),
-} satisfies Partial<Record<keyof HomeSummary, (ctx: HomeContext) => Promise<unknown>>>
+/** The parts of Home a unit answers; the rest are kit-core's own. */
+export type HomeUnitSection = keyof Pick<HomeSummary, 'chat' | 'agents' | 'knowledge'>
+
+/** A unit's Home parts: each loads its part for the reader, or `null` when they may not see it. */
+export type HomeSections = {
+  readonly [K in HomeUnitSection]?: (ctx: HomeContext) => Promise<HomeSummary[K]>
+}
+
+/**
+ * Each unit part's loader, from the first unit in `units` that declares it (the kit's units come
+ * first, so an app unit cannot replace a kit part).
+ */
+export function homeSectionsOf(units: readonly CoreUnit[]): HomeSections {
+  const out: { -readonly [K in keyof HomeSections]: HomeSections[K] } = {}
+  for (const unit of units) {
+    for (const [part, load] of Object.entries(unit.homeSections ?? {})) {
+      if (load && !Object.hasOwn(out, part)) Object.assign(out, { [part]: load })
+    }
+  }
+  return out
+}
 
 /** How many faces the team part carries. */
 export const HOME_TEAM_FACES = 6
 /** How many activity items Home shows. */
 export const HOME_ACTIVITY_ITEMS = 8
 
-export async function homeSummary(ctx: HomeContext): Promise<HomeSummary> {
-  const [chat, team, spend, activity, features] = await Promise.all([
-    homeChat(ctx),
+/** Home for one reader: the units' parts (from `units`, the app's `host.units`) and kit-core's. */
+export async function homeSummary(
+  ctx: HomeContext,
+  units: readonly CoreUnit[]
+): Promise<HomeSummary> {
+  const sections = homeSectionsOf(units)
+  const [chat, agents, knowledge, team, spend, activity] = await Promise.all([
+    sections.chat?.(ctx) ?? null,
+    sections.agents?.(ctx) ?? null,
+    sections.knowledge?.(ctx) ?? null,
     homeTeam(ctx),
     homeSpend(ctx),
     homeActivity(ctx),
-    Promise.all(
-      Object.entries(FEATURE_PARTS).map(async ([part, load]) => [part, await load(ctx)] as const)
-    ),
   ])
-  // A part whose feature is not installed has no line above, so it answers null.
-  const parts = Object.fromEntries(features) as Partial<
-    Pick<HomeSummary, keyof typeof FEATURE_PARTS>
-  >
-  return {
-    chat,
-    agents: parts.agents ?? null,
-    knowledge: parts.knowledge ?? null,
-    team,
-    spend,
-    activity,
-  }
-}
-
-async function homeChat({ db, cfg, platform, auth }: HomeContext): Promise<HomeSummary['chat']> {
-  if (!auth.ability.can('read', 'Conversation')) return null
-  const ready = await readiness(db, cfg, platform, auth.tenantId)
-  return { ready: ready.chat.ready }
+  return { chat, agents, knowledge, team, spend, activity }
 }
 
 async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {

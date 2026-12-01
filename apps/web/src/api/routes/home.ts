@@ -5,7 +5,7 @@
  */
 import { homeSummarySchema } from '@rocketflare/shared/home'
 import { platformOf } from '../middleware/platform'
-import { agentDirectory } from '../services/agents/registry'
+import { unitsOf } from '../middleware/units'
 import { homeSummary } from '../services/home'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
@@ -14,12 +14,9 @@ export const homeRouter = createRouter()
 
 homeRouter.get('/summary', async c => {
   const { db, cfg, tenantId, auth } = withAuthAndDb(c)
-  const summary = await homeSummary({
-    db,
-    cfg,
-    platform: platformOf(c),
-    auth: { ...auth, tenantId },
-    agents: agentDirectory,
-  })
+  const summary = await homeSummary(
+    { db, cfg, platform: platformOf(c), auth: { ...auth, tenantId } },
+    unitsOf(c)
+  )
   return c.json(homeSummarySchema.parse(summary))
 })

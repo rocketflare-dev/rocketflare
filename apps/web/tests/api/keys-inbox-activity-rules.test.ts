@@ -14,6 +14,7 @@
  *
  * Each tenant case uses one person who belongs to TWO tenants.
  */
+
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { listActivity } from '@/api/services/activity'
@@ -30,6 +31,7 @@ import {
 } from '@/api/services/notifications'
 import { activityEvents, apiKeys, notifications } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
+import { host } from '@/host'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import {
   createTestApiKey,
@@ -46,7 +48,10 @@ type Actor = ApiKeyAdminScope['auth']
 function actor(userId: string, role: MembershipRole): Actor {
   return {
     user: { id: userId },
-    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }),
+    ability: buildAbility(
+      { role, isGlobalAdmin: false, features: [], domainRoles: {} },
+      host.units
+    ),
   }
 }
 
