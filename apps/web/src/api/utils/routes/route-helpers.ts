@@ -19,7 +19,7 @@
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { PinoLogger } from 'hono-pino'
 import type { AppConfig } from '../../../config'
-import { type Database, type DatabaseHandle, openDatabase } from '../../../db/client'
+import type { Database, DatabaseHandle } from '../../../db/client'
 import type { User } from '../../../db/schema'
 import type { Defer } from '../../../platform/types'
 import { assertAccountSession } from '../../auth/api-key-session'
@@ -128,9 +128,11 @@ export function uuidParam(c: AppContext, name: string): string {
  * A SECOND database client for a streaming response (SSE). `databaseMiddleware` ends the request's
  * client in `waitUntil` as soon as the handler returns the Response — which for `streamSSE` is
  * before the stream body runs — so writes made while streaming need their own handle, closed in the
- * stream's `finally`. Same driver and URL as the middleware.
+ * stream's `finally`. Opened with the middleware's own opener (`host.database`), so the same driver
+ * and URL.
  */
 export function streamDatabase(c: AppContext): DatabaseHandle {
-  const cfg = c.get('config')
-  return openDatabase({ ...cfg, HYPERDRIVE: c.env.HYPERDRIVE })
+  const open = c.get('openDatabase')
+  if (!open) throw new Error('streamDatabase: no database opener (databaseMiddleware not mounted)')
+  return open()
 }

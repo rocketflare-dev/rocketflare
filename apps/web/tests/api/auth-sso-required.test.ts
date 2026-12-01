@@ -18,7 +18,6 @@ import {
   requestSignInEmail as sendSignInEmail,
 } from '@/api/auth/magic-link-sign-in'
 import { configMiddleware } from '@/api/middleware/config'
-import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
 import { createRouter } from '@/api/utils/routes/router'
@@ -29,6 +28,7 @@ import { identityFor } from '@/plugins/api'
 import { ssoDecisionFor } from '@/units/sso'
 import { createTestUser, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testDatabaseMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 
@@ -227,7 +227,7 @@ describe('dev login', () => {
 function idpApp(pluginId: string) {
   const app = createRouter()
   app.onError(errorHandler)
-  app.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+  app.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
   app.get('/sign-in', c =>
     identityFor(c, pluginId).signIn({
       subject: `fixture|${c.req.query('email')}`,

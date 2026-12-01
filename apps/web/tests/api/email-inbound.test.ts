@@ -5,14 +5,15 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import {
-  dispatchEmail,
   EMAIL_CATCH_ALL,
   type EmailHandler,
-  email,
   emailLocalPart,
   emailSubaddress,
   resolveEmailHandler,
 } from '@/api/email'
+import { host } from '@/host'
+import { emailHandler } from '@/platform/cloudflare/email'
+import { dispatchEmail } from '../helpers/entry-points'
 import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
 
 /** The slice of `ForwardableEmailMessage` the dispatcher touches, plus spies. */
@@ -39,6 +40,7 @@ function handler(localPart: string, name = localPart): EmailHandler & { seen: st
     async handle(message, ctx) {
       expect(ctx.db).toBeDefined()
       expect(ctx.config).toBeDefined()
+      expect(ctx.platform).toBeDefined()
       seen.push(message.to)
     },
   }
@@ -105,7 +107,7 @@ describe('email dispatcher', () => {
   it('the Worker handler rejects an address no installed plugin claims', async () => {
     const message = fakeMessage('definitely-unclaimed-address@example.com')
     const ctx = createExecutionContext()
-    await email(message, createTestEnv(), ctx)
+    await emailHandler(host)(message, createTestEnv(), ctx)
     await waitOnExecutionContext(ctx)
     expect(message.setReject).toHaveBeenCalledWith('Unknown recipient')
   })

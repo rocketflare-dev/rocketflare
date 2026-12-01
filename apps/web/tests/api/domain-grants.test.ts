@@ -15,7 +15,6 @@ import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { authMiddleware, unitMiddleware } from '@/api/middleware/auth'
 import { configMiddleware } from '@/api/middleware/config'
-import { databaseMiddleware } from '@/api/middleware/database'
 import { isAdminLevel } from '@/api/middleware/permissions'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
 import { pluginTools } from '@/api/services/agents/tools'
@@ -36,6 +35,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testDatabaseMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv } from '../mocks/bindings'
@@ -81,7 +81,7 @@ const cfg = loadConfig(env)
  * handler calling A's public function with its own ctx: A's rule is `ctx.can` on A's subject.
  */
 const probe = new Hono<AppEnv>()
-probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
 probe.use('/core/*', authMiddleware)
 probe.use('/a/*', authMiddleware, unitMiddleware(A))
 probe.use('/b/*', authMiddleware, unitMiddleware(B))

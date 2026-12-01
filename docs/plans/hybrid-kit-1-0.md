@@ -705,7 +705,7 @@ acceptance check on the new upgrader (§19).
 | A unit cron must be per-tenant or `allTenants`; app plugins find out from a failing test, and the scheduler refuses the task everywhere | The cron type makes the choice required, so it fails to compile. The scheduler skips the task for a tenant that turned the unit off; it does not refuse it for all. | 5, S9a |
 | The `definePublic` rule is checked only at the next plugin upgrade | The unit boundary check runs in every gate (§12, "always"). | 5, S12 |
 | An agent that builds its own tool loop without the journal is never admitted, so trifecta and autonomy checks never run | The loop moves into `kit-ai` sealed. Admission is not optional: a loop cannot be built without it. A security requirement, with a test. | 5, S11 |
-| A connection leaks when deferred work outlives the request (postgres.js 3.x); `scheduled` and `email` close directly | `host.database` closes a handle only after every deferred promise of that context has settled, at all three entry points. | 5, S8 |
+| A connection leaks when deferred work outlives the request (postgres.js 3.x); `scheduled` and `email` close directly | `host.database` closes a handle only after every deferred promise of that context has settled, at all three entry points. Done in S8 (`platform/deferred.ts`). | 5, S8 |
 | Kit tests assume `TENANCY_MODE=multi` | A test that runs in an app (conformance, composition smoke, example tests) states the modes it needs; none reads the app's `.env.test` for them. A kit-only check runs those tests under `single`. | 12 tests; S15 |
 | Kit tests encode the kit's permission model | Package tests never run in an app. Conformance tests take actors and roles from the app's own role matrix through the testkit. Example tests are the app's. | 12 tests; S15 |
 | `test-database.test.ts` fails when `DATABASE_URL` is supplied from outside | A kit-only test, or it says why. | S15 |
@@ -1013,8 +1013,8 @@ with `pnpm gate`, and merged in one at a time; the gate is re-run on the integra
 each merge. No per-slice pull requests.
 
 **The two measures.** `pnpm kit:boundaries` holds two baselines that may only shrink: imports that
-cross a future package boundary (645 when first measured, 368 now) and reads of a binding off an
-env object in kit code (53 when first measured, 28 now).
+cross a future package boundary (645 when first measured, 360 now) and reads of a binding off an
+env object in kit code (53 when first measured, 22 now).
 
 ### Done on the integration branch
 
@@ -1024,7 +1024,7 @@ env object in kit code (53 when first measured, 28 now).
 | 2 | The boundary lint, twelve packages, the binding-read ratchet. |
 | 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
 | 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
-| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S10 (agents registry split). |
+| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S10 (agents registry split). |
 | 10 | The Launch contract removed. |
 | Fixes from #290 | The seven listed in §16. The two first-deploy fixes also go to `main` as 0.51.3. |
 | Fixes found on the way | Domain UI Tailwind and hot reload (#295, on `main`); the db-roles deadlock; the suspended-tenant session wedge; logout of a blocked user; base test time limits raised to 20 s. |
@@ -1037,8 +1037,8 @@ env object in kit code (53 when first measured, 28 now).
 
 ### Next, in order
 
-1. Step 5: S7 run engine and Workflow factory, S8 remaining entry
-   points and database opening; then S9a–d units dispatch, S11 the ai/agents boundary, S12 the
+1. Step 5: S7 run engine and Workflow factory (it also moves the step's database onto
+   `host.database`); then S9a–d units dispatch, S11 the ai/agents boundary, S12 the
    plugin facade, S13 the schema barrel, S14 the `ai_usage` foreign key, S15 testkit and tools,
    S16 cleanup. S3–S8 share `host.ts` and `platform/types.ts`: at most two at a time, on disjoint
    call sites.
@@ -1063,9 +1063,11 @@ env object in kit code (53 when first measured, 28 now).
 - The integration branch has not been through the "Gate on a renamed copy" or "CI plugins" jobs,
   which run only in CI. Pushing it with one draft pull request would run them; not yet agreed.
 - No plugin from either plugin repository has been installed and compiled against the branch.
-- Left by S4: the upload prune cron still reads its bucket off `env` (S8 gives cron a platform; a
-  test guards it meanwhile, since the binding-read rule does not see a bare `env[name]`); plugin
-  upload targets still carry `R2Bucket` (S12).
+- Left by S4: plugin upload targets still carry `R2Bucket` (S12). (The upload prune cron reads its
+  buckets from the tick's platform since S8.)
+- Left by S8: the Workflow step and the plugin `workflowCtx` still open their database from `env`
+  (S7, S12); plugin cron and email contexts do not read `TaskContext.platform` yet (S12); cron and
+  email dispatch still read module-level unit lists (S9a).
 - Gaps recorded and left: the domain-grant audit writer is passed in by the route (goes with S9);
   the public-site kill switch still reads `RATE_LIMIT_KV` directly (goes with S12); `.claude/rules/testing.md`
   is 96 characters under the agent-docs size cap, so the next addition must trim it; a support

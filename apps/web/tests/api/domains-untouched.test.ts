@@ -24,12 +24,11 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '@/api/middleware/auth'
 import { configMiddleware } from '@/api/middleware/config'
-import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { mountPublicRoutes } from '@/api/middleware/public-mounts'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
 import { unitMayRun } from '@/api/queues/jobs'
-import { dispatchScheduled, type ScheduledTask } from '@/api/scheduled'
+import type { ScheduledTask } from '@/api/scheduled'
 import { budgetFor } from '@/api/services/agents/budget'
 import { agentDirectory } from '@/api/services/agents/registry'
 import { buildAgentTools } from '@/api/services/agents/tools'
@@ -60,6 +59,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { dispatchScheduled, testDatabaseMiddleware } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
@@ -125,7 +125,7 @@ hooks.get('/consent', async c => {
 
 const probe = new Hono<AppEnv>()
 probe.onError(errorHandler)
-probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
 mountPublicRoutes(probe, [[`/api/hooks/${U}`, hooks]])
 probe.use('/u/*', authMiddleware, unitMiddleware(U), unitDoorMiddleware(U))
 probe.get('/u/ctx', async c => {

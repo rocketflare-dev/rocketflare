@@ -49,7 +49,7 @@ import {
   putUpload,
   ticketOf,
 } from '../helpers/uploads'
-import { createTestEnv, MemoryR2Bucket, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, MemoryR2Bucket, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const confirmed: { key: string; state: Record<string, unknown>; size: number }[] = []
 const receipts: PluginUploadTarget<{ note: string }> = {
@@ -536,7 +536,7 @@ describe('the nightly prune', () => {
     const keptKey = (await pendingRow(kept.uploadId))?.key ?? ''
 
     await backdate(tenant.id)
-    await prunePendingUploads(db, env, new Date())
+    await prunePendingUploads(db, testPlatform(env), new Date())
 
     expect(stubs(env).files.objects.has(abandonedKey)).toBe(false)
     expect(stubs(env).files.objects.has(keptKey)).toBe(true)
@@ -565,7 +565,7 @@ describe('the nightly prune', () => {
     const pluginKey = ((await json(pluginRes)) as { key: string }).key
 
     await backdate(tenant.id)
-    await prunePendingUploads(db, env, new Date())
+    await prunePendingUploads(db, testPlatform(env), new Date())
     expect(stubs(env).files.objects.has(key)).toBe(false)
     expect(stubs(env).files.objects.has(pluginKey)).toBe(true)
   })
@@ -580,7 +580,7 @@ describe('the nightly prune', () => {
     expect((await pendingRow(t.uploadId))?.userId).toBeNull()
 
     await backdate(tenant.id)
-    await prunePendingUploads(db, env, new Date())
+    await prunePendingUploads(db, testPlatform(env), new Date())
     expect(stubs(env).files.objects.has(key)).toBe(false)
     expect(await pendingRow(t.uploadId)).toBeUndefined()
   })

@@ -45,7 +45,8 @@ Keep the classes out of `api/index.ts` — it lets tests drive `app.request(req,
    `/mcp`, `/oauth/token`, `/oauth/revoke` and the OAuth `.well-known` documents**, which answer
    their own: any origin, no credentials) → `csrf`
    (cookie-only, no DB)
-7. `databaseMiddleware` — one client per request from `openDatabase`, closed in `waitUntil`
+7. `databaseMiddleware(open)` — one client per request from `host.database`, closed in `waitUntil`
+   after everything the request deferred has settled
 8. `tracerMiddleware` on `/api/*` and `/mcp` — the request's span recorder, flushed after the handler
 9. Mounts, in order: `/api/health|ready` → `/auth` → `/api/identity` (signed events, no session) →
    `/api/invite` → `/mcp` (no `authMiddleware`: an OAuth access token is its only credential,

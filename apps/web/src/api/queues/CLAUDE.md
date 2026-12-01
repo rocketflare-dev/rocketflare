@@ -3,7 +3,7 @@
 Producer `enqueueJob(queue, input)` / `enqueueJobs` (`../services/jobs.ts`: validates
 `jobInputSchema` from `@rocketflare/shared/jobs`, stamps `{ id, enqueuedAt }`), over the
 platform's `JobsQueue` (`platform.jobs`: `platformOf(c).jobs` in a request, `ctx.platform.jobs` in a
-job). Consumer `processJobsBatch(batch, { env, config, logger, platform })` (`jobs.ts`), over the
+job). Consumer `processJobsBatch(batch, { env, config, logger, platform, createDb })` (`jobs.ts`), over the
 neutral `JobBatch` (`src/platform/types.ts`), dispatching on `type` to `handlers/*`. The Worker's
 entry is `queueHandler(host)` (`src/platform/cloudflare/queue.ts`): it routes `batch.queue` by
 prefix (`isJobsQueue`, because the name differs per environment), wraps the `MessageBatch`, and
