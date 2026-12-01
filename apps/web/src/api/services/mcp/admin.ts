@@ -176,7 +176,7 @@ export async function updateMcpSettingsAs(
 
 /** `GET /api/mcp/tools`: every tool, whether it can reach a client and whether it is exposed. */
 export async function listMcpToolsAs(
-  deps: McpAdminScope & { cfg: AppConfig; env: object; platform: Pick<Platform, 'ai'> }
+  deps: McpAdminScope & { cfg: AppConfig; env: object; platform: Pick<Platform, 'ai' | 'storage'> }
 ): Promise<McpToolListResponse> {
   const { db, tenantId, auth, cfg, env, platform } = deps
   admitAdmin(auth)
