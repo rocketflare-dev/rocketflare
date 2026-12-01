@@ -5,9 +5,9 @@
  */
 import type { OAuthProviderName } from '@rocketflare/shared/auth'
 import { and, eq } from 'drizzle-orm'
-import type { AppConfig } from '../../config'
 import { type Database, isUniqueViolation } from '../../db/client'
 import { oauthProviders } from '../../db/schema/pkg/core'
+import type { AppConfig } from '../../kit-config/registry'
 import { ConflictError } from '../utils/core/errors'
 import { encryptToken } from './oauth-encryption'
 import type { OAuthProfile, OAuthTokenSet } from './providers/types'

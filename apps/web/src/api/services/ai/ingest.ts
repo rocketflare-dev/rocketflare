@@ -40,7 +40,6 @@ import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/shared/groups'
 import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import {
   chunks,
@@ -50,6 +49,7 @@ import {
   documents,
 } from '../../../db/schema/pkg/ai'
 import { files } from '../../../db/schema/pkg/core'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'

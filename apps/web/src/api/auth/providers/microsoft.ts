@@ -11,7 +11,7 @@
  */
 import { decodeJwt } from 'jose'
 import { ClientSecretBasic, type Configuration, discovery } from 'openid-client'
-import type { AppConfig } from '../../../config'
+import type { AppConfig } from '../../../kit-config/registry'
 import { DISCOVERY_TTL_MS } from './oidc'
 import { openidOAuthClient } from './openid'
 import { fetchJson, type ProviderDefinition } from './types'

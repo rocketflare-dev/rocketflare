@@ -32,10 +32,10 @@ import {
 import type { RuntimeEnv } from '../../src/api/services/agents/runtime'
 import type { CoreUnit } from '../../src/api/units'
 import { loggerFor } from '../../src/api/utils/core/logger'
-import { type AppConfig, loadConfig } from '../../src/config'
 import { closeAllDatabases, type Database } from '../../src/db/client'
 import { agentRuns } from '../../src/db/schema/pkg/agents'
 import { tenants } from '../../src/db/schema/pkg/core'
+import type { AppConfig } from '../../src/kit-config/registry'
 import type { Platform } from '../../src/platform/types'
 
 /**
@@ -50,6 +50,8 @@ export interface ReplayApp {
   /** The app's contracts (`kit.contracts`): its agent keys, and what the runs it replays read. */
   readonly contracts: KitContracts
   openDatabase(url: string): Database
+  /** The app's config loader (`kit.config`): the script's env, validated as the Worker's is. */
+  config(env: RegisteredBindings): AppConfig
   platform(env: RegisteredBindings, config: AppConfig): Pick<Platform, 'ai'>
 }
 
@@ -207,7 +209,7 @@ export async function runAgentReplay(app: ReplayApp, argv: readonly string[]): P
     APP_URL: process.env.APP_URL ?? 'http://localhost:3001',
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
   } as unknown as RegisteredBindings
-  const cfg = loadConfig(env)
+  const cfg = app.config(env)
   const logger = loggerFor(cfg, { script: 'agent-replay' })
 
   const disposers: (() => Promise<void>)[] = []

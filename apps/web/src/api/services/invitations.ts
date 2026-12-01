@@ -13,7 +13,6 @@ import type {
   TenantRole,
 } from '@rocketflare/shared/tenants'
 import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import {
   INVITATION_ROLES,
@@ -27,6 +26,7 @@ import {
   userSessions,
   users,
 } from '../../db/schema/pkg/core'
+import type { AppConfig } from '../../kit-config/registry'
 import { isOwnerLevel, type RoleView } from '../middleware/permissions'
 import {
   ApiError,

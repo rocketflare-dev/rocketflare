@@ -12,8 +12,8 @@
  * `@/plugins/api` reaches — gains no static path to the plugin barrel the registry reads.
  */
 import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
+import type { AppConfig } from '../../../kit-config/registry'
 import { tenantFeatures } from '../features'
 import { enqueueJob, type ValidatedJobs } from '../jobs'
 import { type EntityTypeUnit, knowledgeEntityTypes } from './registry'

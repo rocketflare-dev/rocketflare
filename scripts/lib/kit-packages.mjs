@@ -118,8 +118,9 @@ export const KIT_PACKAGES = Object.freeze([
   {
     id: 'kit-core',
     files: [
-      // core: config, the platform interface, permissions, the database, middleware, dispatch
-      `${W}/config.ts`,
+      // core: the config builder and kit-core's slice, the platform interface, permissions, the
+      // database, middleware, dispatch. The app's composition, `config.ts`, is the shell's.
+      `${W}/kit-config/**`,
       `${W}/platform/**`,
       // The Cloudflare implementation of the interface sits beside it until the move.
       `!${W}/platform/cloudflare/**`,
@@ -283,6 +284,8 @@ export const KIT_PACKAGES = Object.freeze([
         id: 'spend',
         files: [
           `${SVC}/ai/budgets.ts`,
+          // kit-ai's config slice: its keys, read by every context, so it sits below them all.
+          `${SVC}/ai/config.ts`,
           // Home's spend part reads the ledger alone; the unit's Home sections carry it.
           `${SVC}/ai/home-spend.ts`,
           `${SVC}/ai/tokens.ts`,
@@ -542,6 +545,8 @@ export const SHELL = Object.freeze({
   files: [
     // `kit.ts`: the app's assembly of the kit, handed to the entry points (env → config, platform).
     ...files(W, ['app', 'app-ui', 'app-schema', 'worker', 'kit']),
+    // The app's config: the packages' slices, its own and its units' vars, composed (plan step 6).
+    `${W}/config.ts`,
     // The app's binding type and its registration in the kit's type registry: platform-specific,
     // so kit code sees it only as `RegisteredBindings`.
     `${W}/env.ts`,
@@ -606,12 +611,6 @@ export const SPLIT = Object.freeze([
     into: ['kit-ai', 'shell'],
     plan: '§7',
     reason: '`CORE_PROMPT_REGISTRY` holds the example agents’ three prompts, which are the app’s',
-  },
-  {
-    file: `${W}/config.ts`,
-    into: ['kit-core', 'shell'],
-    plan: '§7',
-    reason: 'the schema becomes a builder in kit-core; the app’s `config.ts` calls it',
   },
   // ---- the contracts built from the app's unit list (plan §8.4)
   // The builders are split out (`packages/shared/src/kit/`), the schemas embedding a composed one

@@ -24,6 +24,7 @@ try {
   const report = await toolEgressReport({
     units: kit.units,
     contracts: kit.contracts,
+    config: kit.config,
     agents: agentDirectory,
   })
   process.stdout.write(`${JSON.stringify(report)}\n`)

@@ -14,7 +14,7 @@
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { createMiddleware } from 'hono/factory'
-import type { AppConfig } from '../../config'
+import type { AppConfig } from '../../kit-config/registry'
 import { cookieJar, readSessionToken, SESSION_COOKIE_NAME } from '../auth/cookies'
 import type { AppContext, AppEnv } from '../types'
 import { ForbiddenError } from '../utils/core/errors'

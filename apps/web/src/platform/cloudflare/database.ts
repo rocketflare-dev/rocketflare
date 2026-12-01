@@ -5,13 +5,14 @@
  * kit code opens a handle through the app's `kit.database` (a request, a cron tick, an inbound
  * message, a job) and never sees the binding.
  */
-import type { AppConfig } from '../../config'
+
 import {
   type DatabaseEnv,
   type DatabaseHandle,
   type DatabaseSchema,
   openDatabase,
 } from '../../db/client'
+import type { AppConfig } from '../../kit-config/registry'
 
 /** The binding this file reads. */
 export interface DatabaseBindings {

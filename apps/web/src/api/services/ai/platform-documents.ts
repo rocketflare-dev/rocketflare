@@ -21,9 +21,9 @@
  */
 import { INGEST_TEXT_MAX_CHARS } from '@rocketflare/shared/ai/embeddings'
 import { and, eq, isNull, notInArray, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { chunks, documents } from '../../../db/schema/pkg/ai'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import { traceEmbed } from '../../observability/context'
 import { BadRequestError, ServiceUnavailableError } from '../../utils/core/errors'

@@ -7,7 +7,7 @@
  * backend is configured (`exporterSettings`) and the `ai_spans` store when a database is, the
  * no-op when neither.
  */
-import type { AppConfig } from '../../config'
+import type { AppConfig } from '../../kit-config/registry'
 import type { Logger } from '../utils/core/logger'
 import { withActiveSpan } from './context'
 import { createOtlpExporter, type OtlpProtocol } from './otlp-fetch'

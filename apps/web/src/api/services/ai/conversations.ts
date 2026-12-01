@@ -25,7 +25,6 @@ import type {
 } from '@rocketflare/shared/ai/chat'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import {
   type ConversationRow,
@@ -33,6 +32,7 @@ import {
   type MessageRow,
   messages,
 } from '../../../db/schema/pkg/ai'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import type { AuthContext } from '../../types'
 import { assertCan, requireUuid } from '../../utils/core/ability'

@@ -37,7 +37,7 @@ import {
   type ServerMetadata,
 } from 'openid-client'
 import { z } from 'zod'
-import type { AppConfig } from '../../../config'
+import type { AppConfig } from '../../../kit-config/registry'
 import { openidOAuthClient } from './openid'
 import { fetchJson, type OAuthProfile, type ProviderDefinition } from './types'
 

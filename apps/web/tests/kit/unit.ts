@@ -40,9 +40,9 @@ import {
 } from '@/api/utils/core/errors'
 import { createLogger, type Logger } from '@/api/utils/core/logger'
 import { paginated } from '@/api/utils/routes/pagination'
-import { type AppConfig, loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import type { User } from '@/db/schema/pkg/core'
+import type { AppConfig } from '@/kit-config/registry'
 import { buildAbility, type DomainRoles, unitRoleOf } from '@/permissions'
 import type { Step } from '@/platform/types'
 import type { AccessScope } from '@/plugins/api/access'
@@ -100,7 +100,7 @@ function silentLogger(): Logger {
 function baseParts(options: BaseOptions, builder: string) {
   assertRealDatabase(options.db, builder)
   const env = options.env ?? createTestEnv()
-  const config = options.config ?? loadConfig(env)
+  const config = options.config ?? testHost.config(env)
   const logger = options.logger ?? silentLogger()
   return { db: options.db, env, config, logger }
 }

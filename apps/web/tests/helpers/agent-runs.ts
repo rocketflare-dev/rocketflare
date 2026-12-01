@@ -12,7 +12,6 @@ import { enqueueRun, getRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { announceRunSettled } from '@/api/services/agents/settled'
 import { loggerFor } from '@/api/utils/core/logger'
-import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { testPlatform } from '../helpers/platform'
 import type { TestEnv } from '../mocks/bindings'
@@ -37,7 +36,7 @@ export interface RunAgentOptions {
 }
 
 export async function runAgent(env: TestEnv, db: Database, options: RunAgentOptions) {
-  const cfg = loadConfig(env)
+  const cfg = testHost.config(env)
   const logger = loggerFor(cfg, { test: 'runAgent' })
   // The app's directory (or a test's own) holds full definitions: the runtime calls `run`.
   const agents = (options.agents ??

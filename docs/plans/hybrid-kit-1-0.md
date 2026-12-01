@@ -1323,7 +1323,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 6 S7: the config builder (`hybrid-kit-1-0-step-6.md` §4) | `kit/s6-7-config-builder` |
+| Step 6 S7: the config builder (`hybrid-kit-1-0-step-6.md` §4), built, awaiting merge | `kit/s6-7-config-builder` |
 | Step 7 U2: query keys (`hybrid-kit-1-0-step-7.md` §1, §7) | `kit/s7-u2-query-keys` |
 | Step 7 U3: brand, `LogoMark` and dev accounts (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u3-brand` |
 | Step 7 U7: UI contracts, replacing step 6 S5 (`hybrid-kit-1-0-step-7.md` §7) | `kit/s7-u7-ui-contracts` |
@@ -1364,6 +1364,15 @@ translated them too; so the replant renames installed plugins' files with the co
 For S8: the runtime-names allowlist takes `KIT.fixed`. Not verified: `kit:upgrade` end to end on
 a copy renamed before the change (the porting note says to rename first); a browser on a deployed
 Worker (the browser check used `vite preview` with no API).
+
+Step 6 S7 (the config builder) is built on `kit/s6-7-config-builder`, awaiting merge (as built:
+`hybrid-kit-1-0-step-6.md` §11). Each kit package declares a config slice; `src/config.ts` is the
+app's composition and holds its own typed vars (`appConfig`); no kit package file imports it, and
+a kit-only test pins that. A golden recorded on the base over every key passes unchanged; the
+issues of an env invalid in several packages' keys are now listed slice by slice. The registry
+is filled in `env.ts`; `requestLogger`, `stubToolContext` and `buildInventory` take the loader.
+For S8: `APP_SLUG` goes into `coreConfig`'s defaults (`kit-config/core.ts`). For S9: every
+package function still takes the whole `AppConfig`.
 
 Step 6 S4 is merged (as built: `hybrid-kit-1-0-step-6.md` §11): the CLI's command
 context carries the app's contracts, handed in by `cli.ts`; no kit-cli file imports a composer,

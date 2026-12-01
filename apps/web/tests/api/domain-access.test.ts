@@ -192,7 +192,13 @@ const aPublicManage = definePublic(A, async (ctx: Pick<RequestCtx, 'db' | 'tenan
  */
 const probe = new Hono<AppEnv>()
 probe.onError(errorHandler)
-probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
+probe.use(
+  '*',
+  requestIdMiddleware,
+  requestLogger(loadConfig),
+  configMiddleware(loadConfig),
+  testDatabaseMiddleware
+)
 probe.use('*', testUnitsMiddleware, testContractsMiddleware)
 // A's public mount, through the host's own wiring (the stamp `publicCtx` reads).
 mountPublicRoutes(probe, [[`/api/hooks/${A}`, hooks]])

@@ -4,7 +4,7 @@
  * flag override — answers 404 `tenancy_mode_single` in `single` mode, wherever it is asked.
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import type { AppConfig } from '../../../config'
+import type { AppConfig } from '../../../kit-config/registry'
 import { NotFoundError } from './errors'
 
 /** 404 `tenancy_mode_single` unless `TENANCY_MODE` is `multi`. */

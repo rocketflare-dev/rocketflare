@@ -3,6 +3,7 @@ paths:
   - apps/web/src/api/**
   - apps/web/src/worker.ts
   - apps/web/src/config.ts
+  - apps/web/src/kit-config/**
   - packages/shared/src/**
 ---
 
@@ -30,7 +31,7 @@ Keep the classes out of `api/index.ts` — it lets tests drive `app.request(req,
 1. `app.onError(errorHandler)` / `app.notFound` — every later failure, config validation included,
    gets the JSON envelope; then `/cdn-cgi/*` → bare 404 before the logger
 2. `requestIdMiddleware` + `requestLogger` (hono-pino) — a request id for everything after
-3. `configMiddleware` — `loadConfig(c.env)`; everything below reads `c.get('config')`, **never
+3. `configMiddleware(kit.config)` — the app's loader over `c.env`; everything below reads `c.get('config')`, **never
    `c.env` for config**; then `platformMiddleware(c => kit.platform(c.env, c.get('config')))` —
    the request's `Platform` (`src/platform/types.ts`), read with `platformOf(c)`
 4. `securityHeaders` — **returns a 101 untouched**; the `embeddable` opt-in is for a route that has
@@ -157,8 +158,12 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
   `redactSecrets`). A prompt is a `CORE_PROMPT_REGISTRY` entry, never a string in a route
 - Services are plain modules `(db, cfg, logger, …args)` — dependencies are passed, never read from
   `c.env`, `process.env` or a module-level `config` (`src/api/services/CLAUDE.md`)
-- `apps/web/src/config.ts`: one zod schema over `Cloudflare.Env`; `loadConfig(env)` memoised per
-  isolate, called at the top of `fetch`, `queue` and `scheduled`. `APP_ENV` is the environment
+- `apps/web/src/config.ts` composes the packages' config slices (`kit-config/core.ts`,
+  `services/{ai,agents,mcp}/config.ts`), the app's own `appConfig` and the units' `config` shapes
+  into one schema over `Cloudflare.Env`; `loadConfig(env)` (`kit.config`) is memoised per env
+  object, called at the top of `fetch`, `queue` and `scheduled`. A new kit var goes in the slice of
+  the lowest package that reads it; an app's own in `appConfig`. Kit code types config as
+  `AppConfig` from `kit-config/registry.ts` and never imports `src/config.ts`. `APP_ENV` is the environment
   discriminator — `NODE_ENV` exists only in test scripts
 - **Module-evaluation order is the trap the type system cannot see.** A module that read the
   plugin barrel at module scope would, in a cycle, leave one side `undefined` — a crash at import,

@@ -9,7 +9,8 @@
  * Also the neutral recording producer with the app's job contracts, as `@testkit/unit` publishes
  * it: `new RecordingJobsQueue()`.
  */
-import type { JobContracts, Platform } from '@/platform/types'
+import { cloudflareStorage } from '@/platform/cloudflare/storage'
+import type { JobContracts, Platform, StorageService } from '@/platform/types'
 import type { TestEnv } from '../mocks/bindings'
 import { RecordingJobsQueue as NeutralRecordingJobsQueue } from '../mocks/jobs-queue'
 import { needTestApp, testApp } from './test-app'
@@ -20,6 +21,15 @@ needTestApp()
 export function testPlatform(env: TestEnv): Platform {
   const { kit } = testApp()
   return kit.platform(env, kit.config(env))
+}
+
+/**
+ * The file store the app builds over this env's `FILES` (`null` without it), with the app's config
+ * (`kit.config`): what a test hands a service that takes `platform.storage`, reading the objects
+ * back from `stubs(env).files`. Call it in a hook or a test, once the app has loaded.
+ */
+export function testStorage(env: TestEnv): StorageService | null {
+  return cloudflareStorage(env, testApp().kit.config(env))
 }
 
 /**

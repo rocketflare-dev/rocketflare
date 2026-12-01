@@ -7,7 +7,7 @@
  */
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { Hono } from 'hono'
-import type { AppConfig } from '../../config'
+import type { AppConfig } from '../../kit-config/registry'
 import type { AppEnv } from '../types'
 
 /**
