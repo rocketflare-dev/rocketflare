@@ -103,13 +103,11 @@ export type {
 } from './ai'
 export {
   AiNotConfiguredError,
-  agentCtx,
   anyTermTsquery,
   candidatePoolSize,
   defineTool,
   fuseByRank,
   recordUsage,
-  toolCtx,
   toolInputSchema,
 } from './ai'
 export type {
@@ -287,16 +285,22 @@ export { DuplicateStepNameError } from './workflow'
 // so it is requested only once `./http` and `./ai` have loaded.
 
 import type { WorkflowStep } from 'cloudflare:workers'
+import type { AgentContext } from '../../api/services/agents/definition'
 import type { AppConfig } from '../../config'
 import { cloudflareDatabase } from '../../platform/cloudflare/database'
 import { cloudflarePlatform } from '../../platform/cloudflare/platform'
 import { cloudflareRealtime } from '../../platform/cloudflare/realtime'
 import { cloudflareStep } from '../../platform/cloudflare/step'
 import {
+  type AgentCtx,
   type AgentSummary,
+  type AgentToolContext,
+  agentCtx as agentCtxIn,
   type ChatModelContext,
   chatModelAvailableWith,
   listAgentsIn,
+  type ToolCtx,
+  toolCtx as toolCtxIn,
 } from './ai'
 import { appAgents } from './app-agents'
 import type { PluginProvision } from './identity'
@@ -341,6 +345,35 @@ function platformFor(ctx: {
  */
 function withPlatform<C extends PluginContext>(ctx: C): C {
   return (ctx as Partial<PluginContext>).platform ? ctx : { ...ctx, platform: platformFor(ctx) }
+}
+
+/**
+ * Adapt the runtime's tool context for a plugin's tools (`./ai`). A context the kit built is used
+ * as it is; one a plugin assembled by hand without `platform` gets the app's.
+ */
+export function toolCtx(ctx: AgentToolContext): ToolCtx {
+  const platform = ctx.platform ?? cloudflarePlatform(ctx.env as PluginBindings, ctx.cfg)
+  return toolCtxIn({ ...ctx, platform })
+}
+
+/**
+ * Adapt the runtime's `AgentContext` for a plugin's agent (`./ai`). A context the runtime built is
+ * used as it is. One assembled by hand (a plugin's test) gets the app's platform when it has none,
+ * and — when it carries no admission — its tool loops are judged here exactly as the runtime
+ * judges a run's: the trifecta refused, the organisation's autonomy limit applied, every call
+ * audited (`admissionOutsideRuntime`). Never an open loop.
+ */
+export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
+  const given = ctx as Partial<AgentContext<Input>>
+  const own = given.platform
+    ? ctx
+    : { ...ctx, platform: cloudflarePlatform((given.env ?? {}) as PluginBindings, ctx.cfg) }
+  return agentCtxIn(own, {
+    admitOutsideRuntime: async () => {
+      const { admissionOutsideRuntime } = await import('../../api/services/agents/loop-admission')
+      return admissionOutsideRuntime(own, await appAgents())
+    },
+  })
 }
 
 /** Provision people into this plugin's organisations (`./identity`, over `withPlatform`). */

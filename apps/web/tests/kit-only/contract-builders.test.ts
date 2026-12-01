@@ -7,7 +7,9 @@
  * unions generic code sees are the same types.
  *
  * Kit-only because it names the kit's examples: a copy that deleted one has a different union,
- * and its own composition is proved by its own tests. What the contracts degrade to with nothing
+ * and its own composition is proved by its own tests. A plugin installed on top of the kit (the
+ * kit's CI plugins) adds its own keys to every union: they are expected too, read from the shared
+ * barrel, so the kit's own makeup is still pinned exactly. What the contracts degrade to with nothing
  * registered is `packages/shared/type-tests/kit-alone/`, compiled by the shared package's typecheck.
  */
 import {
@@ -69,6 +71,15 @@ import type {
   Subjects as RegisteredSubjects,
 } from '@rocketflare/shared/kit/permissions'
 import { FEATURES, type FeatureName, type Subjects } from '@rocketflare/shared/permissions'
+import {
+  type AgentKeyOf,
+  type FeatureKeyOf,
+  type JobTypeOf,
+  type SHARED_PLUGINS,
+  type SubjectOf,
+  sharedPlugins,
+} from '@rocketflare/shared/plugins'
+import type { exampleFeatureShared } from '@rocketflare/shared/plugins/example-feature/index'
 import { REALTIME_INVALIDATIONS } from '@rocketflare/shared/realtime'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
@@ -90,19 +101,35 @@ const CORE_JOBS = [
 const CORE_FEATURE_KEYS = ['knowledge-facts', 'mcp', 'knowledge-context'] as const
 const UNIT_FEATURES = ['example-feature', 'example-hr', 'example-sales'] as const
 
+/** The plugins installed beside the vendored `example-feature`: none in the kit as it ships. */
+type Installed = Exclude<(typeof SHARED_PLUGINS)[number], typeof exampleFeatureShared>
+const installed = sharedPlugins.filter(p => p.id !== 'example-feature')
+const installedIds = installed.map(p => p.id)
+const ofInstalled = (key: string) => installedIds.some(id => key.startsWith(`${id}.`))
+/** A list without the keys an installed plugin added, in the order it was composed. */
+const kitOwn = (keys: readonly string[], theirs: (key: string) => boolean = ofInstalled) =>
+  keys.filter(key => !theirs(key))
+
 describe('the composed contracts, as types', () => {
   it('names exactly the kit’s agent keys, job types, flags and subjects', () => {
     expectTypeOf<AgentKey>().toEqualTypeOf<
-      (typeof EXAMPLE_AGENTS)[number] | (typeof UNIT_AGENTS)[number]
+      (typeof EXAMPLE_AGENTS)[number] | (typeof UNIT_AGENTS)[number] | AgentKeyOf<Installed>
     >()
     expectTypeOf<z.infer<typeof agentKeySchema>>().toEqualTypeOf<AgentKey>()
-    expectTypeOf<JobType>().toEqualTypeOf<(typeof CORE_JOBS)[number] | 'example-feature.ping'>()
+    expectTypeOf<JobType>().toEqualTypeOf<
+      (typeof CORE_JOBS)[number] | 'example-feature.ping' | JobTypeOf<Installed>
+    >()
     expectTypeOf<FeatureName>().toEqualTypeOf<
-      (typeof CORE_FEATURE_KEYS)[number] | (typeof UNIT_FEATURES)[number]
+      (typeof CORE_FEATURE_KEYS)[number] | (typeof UNIT_FEATURES)[number] | FeatureKeyOf<Installed>
     >()
     expectTypeOf<z.infer<typeof featureNameSchema>>().toEqualTypeOf<FeatureName>()
     expectTypeOf<Subjects>().toEqualTypeOf<
-      CoreSubject | 'ExampleNote' | 'ExampleLeaveRequest' | 'ExampleLead' | FeatureSubject
+      | CoreSubject
+      | 'ExampleNote'
+      | 'ExampleLeaveRequest'
+      | 'ExampleLead'
+      | FeatureSubject
+      | SubjectOf<Installed>
     >()
   })
 
@@ -137,7 +164,7 @@ describe('the composed contracts, as types', () => {
 
 describe('the composed contracts, at run time', () => {
   it('lists the example agents first, then each unit’s, and accepts only those', () => {
-    expect(AGENT_KEYS).toEqual([...EXAMPLE_AGENTS, ...UNIT_AGENTS])
+    expect(kitOwn(AGENT_KEYS)).toEqual([...EXAMPLE_AGENTS, ...UNIT_AGENTS])
     for (const key of AGENT_KEYS) expect(agentKeySchema.safeParse(key).success, key).toBe(true)
     const refused = agentKeySchema.safeParse('no-such-agent')
     expect(refused.success).toBe(false)
@@ -182,11 +209,15 @@ describe('the composed contracts, at run time', () => {
   })
 
   it('lists the core job types first, then each unit’s', () => {
-    expect(JOB_TYPES).toEqual([...CORE_JOBS, 'example-feature.ping'])
+    expect(kitOwn(JOB_TYPES)).toEqual([...CORE_JOBS, 'example-feature.ping'])
   })
 
   it('merges every unit’s flags after the core ones', () => {
-    expect(FEATURES).toEqual([...CORE_FEATURE_KEYS, ...UNIT_FEATURES])
+    const theirFeatures = new Set(installed.flatMap(p => Object.keys(p.features ?? {})))
+    expect(kitOwn(FEATURES, key => theirFeatures.has(key))).toEqual([
+      ...CORE_FEATURE_KEYS,
+      ...UNIT_FEATURES,
+    ])
     expect(new Set(FEATURE_KEYS)).toEqual(new Set(FEATURES))
     expect(Object.keys(FEATURE_FLAGS)).toEqual(FEATURE_KEYS)
     expect(featureNameSchema.safeParse('example-hr').success).toBe(true)
@@ -194,7 +225,9 @@ describe('the composed contracts, at run time', () => {
   })
 
   it('adds no unit roots to access.changed: no kit unit declares one', () => {
-    expect(REALTIME_INVALIDATIONS['access.changed']).toEqual([
+    const theirRoot = (root: readonly unknown[]) =>
+      installedIds.some(id => String(root[0]).startsWith(`${id}:`))
+    expect(REALTIME_INVALIDATIONS['access.changed'].filter(root => !theirRoot(root))).toEqual([
       ['auth'],
       ['documents'],
       ['groups'],

@@ -54,7 +54,11 @@ new registry reads those, never the plugin barrel.
   `enqueue`, `storage()`, `nudge` and the helpers use, never `env` — `ctx.env` is for the plugin's
   own bindings. The files here are the plugin SDK and import nothing from `platform/cloudflare/`;
   `api/index.ts` and `api/peers.ts` are the app's, over them (the env-taking `createStepRealtimeFor`
-  and `workflowCtx`, `listAgents`, and the platform for a context assembled by hand). `ctx.apiKeyId` names the API
+  and `workflowCtx`, `listAgents`, and the platform for a context assembled by hand). A context a
+  plugin's test assembles by hand still works there: `toolCtx` supplies the platform a tool context
+  left out (`AgentToolContext.platform` is optional in the published type only, deprecated, required
+  at 1.0), and `agentCtx` judges the tool loop of an agent context with no admission exactly as the
+  runtime judges a run's (trifecta, autonomy limit, audit), never runs it open. `ctx.apiKeyId` names the API
   key a Bearer request came in on (`null` for a browser session; never the secret) — key a
   per-client limit or audit line on it, because `ctx.userId` is the key's CREATOR and every key
   one person made shares it.

@@ -47,7 +47,6 @@ import {
   InterruptRequested,
   StructuredOutputError,
   type ToolApproval,
-  ToolLoopAdmission,
   ToolLoopExhaustedError,
   ToolLoopNotAdmittedError,
 } from '../ai/agent-loop'
@@ -55,12 +54,7 @@ import { AiError, describeAiError, redactSecrets } from '../ai/errors'
 import { DECISIONS_FALLBACK_PROMPT_KEY, resolveChat, resolveDecisions } from '../ai/resolve'
 import { toolsFor } from '../ai/tools'
 import { ToolEgressUnansweredError } from '../ai/tools/egress-required'
-import {
-  AgentAutonomyExceededError,
-  AgentTrifectaError,
-  admitAgentTools,
-  tightenTools,
-} from '../ai/tools/governance'
+import { AgentAutonomyExceededError, AgentTrifectaError } from '../ai/tools/governance'
 import { requesterUrlsForRun } from '../ai/tools/requester-urls'
 import { traceChatClient } from '../ai/tracing'
 import { chainRunBudget, resolveBudgetChain } from '../budgets'
@@ -86,6 +80,7 @@ import { withFanout } from './fanout'
 import { askTiming, notifyApprovers } from './hitl'
 import { approvalsForRun, expireInterrupts, requestInterrupt } from './interrupts'
 import { attemptKeys, EffectKeyConflictError, effectKey } from './keys'
+import { runLoopAdmission } from './loop-admission'
 import { loopEventSink, recordingChatClient } from './recording'
 import {
   AgentCancelledError,
@@ -536,12 +531,7 @@ export async function executeRun(
           // Every tool loop, with a journal or without: refused above `maxAutonomy` (or the
           // organisation's limit), or holding the trifecta, before its first turn; under a limit,
           // every write or egress tool the loop runs asks a person first.
-          admission: new ToolLoopAdmission({
-            admit: tools => {
-              admitAgentTools(agent.meta, tools, logger.child({ runId }), tenantLimit)
-            },
-            auditTools: tools => tightenTools(auditedTools(tools, toolAudit), tenantLimit),
-          }),
+          admission: runLoopAdmission(agent.meta, tenantLimit, toolAudit, logger.child({ runId })),
           spawn: (key, agentKey, input) => spawnOf(spawner).spawn(key, agentKey, input),
           approvals,
           interrupt: async ask => {

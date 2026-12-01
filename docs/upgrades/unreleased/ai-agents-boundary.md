@@ -35,7 +35,7 @@ The tool list, the tracing wrapper and the budget arithmetic moved under `servic
 - `runToolLoop`'s options require `admission: ToolLoopAdmission` (`services/ai/agent-loop.ts`). The runtime builds one per run and hands it to the agent as `ctx.admission`; a fan-out scope inherits it. It judges the loop's REAL tools (`ctx.tools` plus the agent's own) before the first turn against `meta.maxAutonomy`, the organisation's autonomy limit and the trifecta, and wraps every handler it runs for the audit record. Until now only a loop handed `journal: ctx.journal` was judged, so an agent that built its own loop without a journal ran a read-and-egress set unchecked.
 - A loop without an admission does not compile. One that dodges the type (`as any`, or an object shaped like one) is refused before the model is called: the run settles `failed` with event code `tool_loop_unadmitted` (`ERROR_CODES.toolLoopUnadmitted`) and is never retried.
 - `ToolLoopJournal` lost `admit` and `auditTools` (they are the admission's now); it keeps `open`, `onEvent` and `requesterUrls`.
-- Plugins are unaffected: `ctx.toolLoop` (`agentCtx`) passes the admission itself, and the plugin API keeps every member (`ToolRequester` and `traceChatClient` are still exported from `@/plugins/api`).
+- Plugins are unaffected: `ctx.toolLoop` (`agentCtx`) passes the run's admission, and judges the loop of a context a plugin's test built by hand itself (`plugin-compat`), and the plugin API keeps every member (`ToolRequester` and `traceChatClient` are still exported from `@/plugins/api`).
 
 ## How to apply
 

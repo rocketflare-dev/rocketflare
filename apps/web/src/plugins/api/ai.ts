@@ -42,9 +42,14 @@ import type {
   Tool,
   ToolLoopResult,
 } from '../../api/services/ai/agent-loop'
-import { callStructuredTool, runToolLoop, toolInputSchema } from '../../api/services/ai/agent-loop'
+import {
+  callStructuredTool,
+  runToolLoop,
+  ToolLoopAdmission,
+  toolInputSchema,
+} from '../../api/services/ai/agent-loop'
 import { AiNotConfiguredError } from '../../api/services/ai/errors'
-import type { AgentToolContext } from '../../api/services/ai/tools'
+import type { AgentToolContext as CoreAgentToolContext } from '../../api/services/ai/tools'
 import { noRequesterUrls } from '../../api/services/ai/tools/requester-urls'
 import { recordUsage } from '../../api/services/ai/usage'
 import type { TenantEmit } from '../../api/services/events/types'
@@ -88,7 +93,21 @@ export type {
  */
 export type { FusedItem } from '../../api/services/ai/fusion'
 export { anyTermTsquery, candidatePoolSize, fuseByRank } from '../../api/services/ai/fusion'
-export type { AgentToolContext } from '../../api/services/ai/tools'
+/**
+ * What a unit's `tools(ctx)` builder is handed: the runtime's tool context, as the plugin surface
+ * publishes it. Every context the kit builds carries `platform`; a plugin that assembles one by
+ * hand (a test calling its own builder) may leave it out, and `toolCtx` from `@/plugins/api` then
+ * supplies the app's.
+ */
+export type AgentToolContext = Omit<CoreAgentToolContext, 'platform'> & {
+  /**
+   * What the kit's tools run on. Always present on a context the kit built.
+   *
+   * @deprecated Optional only so a hand-built context without it still compiles; pass it (the
+   * testkit's `makeToolCtx` does). It becomes required at 1.0.
+   */
+  platform?: CoreAgentToolContext['platform']
+}
 export type { ToolRequester } from '../../api/services/member-ability'
 /** A tool whose input schema failed to convert is a tool the model cannot see — fail loudly. */
 /** Ledger one model call (`ai_usage`). `feature` is `<plugin id>:<what>` or `agent:<key>`. */
@@ -164,8 +183,11 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
   }
 }
 
-/** Adapt the runtime's tool context. The only place a plugin's tools name a core internal. */
-export function toolCtx(ctx: AgentToolContext): ToolCtx {
+/**
+ * Adapt the runtime's tool context. The only place a plugin's tools name a core internal. The
+ * context must carry its `platform`: `toolCtx` from `@/plugins/api` fills a hand-built one's.
+ */
+export function toolCtx(ctx: CoreAgentToolContext): ToolCtx {
   return {
     db: ctx.db,
     config: ctx.cfg,
@@ -186,7 +208,7 @@ export function toolCtx(ctx: AgentToolContext): ToolCtx {
 }
 
 /** The requester's role in `ctx.unitId` (a requester's `isAdmin` already folds in a global admin). */
-function unitRoleFor(ctx: AgentToolContext): {
+function unitRoleFor(ctx: CoreAgentToolContext): {
   unitRole: MembershipRole | null
   isUnitAdmin: boolean
 } {
@@ -342,6 +364,16 @@ export type PluginStructuredOptions<T> = Omit<
   maxTokens?: number
 }
 
+/** What {@link agentCtx} does with a context the runtime did not build. */
+export interface AgentCtxOptions {
+  /**
+   * The admission for a context that carries none (`ctx.admission` is not one the runtime built):
+   * a real judgement of the loop's tools, never an open one. Without it such a loop is refused
+   * (`tool_loop_unadmitted`). The app's `agentCtx` (`@/plugins/api`) supplies it.
+   */
+  admitOutsideRuntime?: () => Promise<ToolLoopAdmission>
+}
+
 /**
  * Adapt the runtime's `AgentContext`.
  *
@@ -349,7 +381,17 @@ export type PluginStructuredOptions<T> = Omit<
  * and `cfg`. An agent that needs the raw client is an agent doing something the loop does not
  * cover, and that is a conversation to have rather than a field to expose by default.
  */
-export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
+export function agentCtx<Input>(
+  ctx: AgentContext<Input>,
+  options: AgentCtxOptions = {}
+): AgentCtx<Input> {
+  // The run's own admission when the runtime built this context; otherwise the caller's judgement
+  // of the loop, or none at all, which `runToolLoop` refuses before anything runs.
+  const admission = async (): Promise<ToolLoopAdmission> => {
+    const given: unknown = ctx.admission
+    if (ToolLoopAdmission.is(given) || !options.admitOutsideRuntime) return ctx.admission
+    return options.admitOutsideRuntime()
+  }
   return {
     db: ctx.db,
     config: ctx.cfg,
@@ -372,23 +414,23 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
     spawn: (key, agentKey, input) => ctx.spawn(key, agentKey, input),
     interrupt: ask => ctx.interrupt(ask),
     chatModel: { provider: ctx.chat.client.provider, model: ctx.chat.model },
-    toolLoop: options =>
+    toolLoop: async loop =>
       runToolLoop(ctx.chat.client, {
-        ...options,
+        ...loop,
         model: ctx.chat.model,
-        maxTokens: options.maxTokens ?? ctx.chat.maxOutputTokens,
+        maxTokens: loop.maxTokens ?? ctx.chat.maxOutputTokens,
         approvals: ctx.approvals,
         runApproved: ctx.once,
         journal: ctx.journal,
-        admission: ctx.admission,
-        signal: options.signal ?? ctx.signal,
+        admission: await admission(),
+        signal: loop.signal ?? ctx.signal,
       }),
-    structured: options =>
+    structured: call =>
       callStructuredTool(ctx.chat.client, {
-        ...options,
+        ...call,
         model: ctx.chat.model,
-        maxTokens: options.maxTokens ?? ctx.chat.maxOutputTokens,
-        signal: options.signal ?? ctx.signal,
+        maxTokens: call.maxTokens ?? ctx.chat.maxOutputTokens,
+        signal: call.signal ?? ctx.signal,
       }),
   }
 }
