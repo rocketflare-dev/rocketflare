@@ -349,6 +349,7 @@
     ".github/ci-plugins.json",
     "scripts/install.sh",
     "CONTRIBUTING.md",
+    ".claude/rules/kit-maintainer.md",
     "CODE_OF_CONDUCT.md",
     "docs/upgrades/unreleased.md",
     "docs/upgrades/unreleased/**"
