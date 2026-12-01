@@ -36,9 +36,9 @@ const org = (id: string, name: string, slug: string) => ({
   createdAt: '2025-01-01T00:00:00Z',
 })
 
-function renderAs(tenancyMode: 'multi' | 'single') {
+function renderAs(tenancyMode: 'multi' | 'single', req: typeof request = request) {
   const fetchMock = stubFetch({
-    '/api/admin/access-requests': paged([request]),
+    '/api/admin/access-requests': paged([req]),
     '/api/admin/tenants': paged([
       org(IDS.tenant, 'Acme', 'acme'),
       org(IDS.otherTenant, 'Beta', 'beta'),
@@ -89,6 +89,62 @@ describe('Admin → Access requests', () => {
         approve: { mode: 'join', tenantId: IDS.otherTenant, role: 'admin' },
       })
     )
+  })
+
+  it('join with no pick posts the first organisation as a member', async () => {
+    const fetchMock = renderAs('multi')
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await screen.findByRole('option', { name: 'Beta (@beta)' })
+    fireEvent.submit(document.getElementById('approve-form') as HTMLFormElement)
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `POST /api/admin/access-requests/${REQ_ID}/decide`)).toEqual({
+        decision: 'approve',
+        approve: { mode: 'join', tenantId: IDS.tenant, role: 'member' },
+      })
+    )
+  })
+
+  it('a request naming an organisation starts on it', async () => {
+    const fetchMock = renderAs('multi', {
+      ...request,
+      requestedTenantId: IDS.otherTenant,
+      requestedTenantName: 'Beta',
+    } as unknown as typeof request)
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await screen.findByRole('option', { name: 'Beta (@beta)' })
+    fireEvent.submit(document.getElementById('approve-form') as HTMLFormElement)
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `POST /api/admin/access-requests/${REQ_ID}/decide`)).toEqual({
+        decision: 'approve',
+        approve: { mode: 'join', tenantId: IDS.otherTenant, role: 'member' },
+      })
+    )
+  })
+
+  it('a new organisation is named after the requester until changed', async () => {
+    const fetchMock = renderAs('multi')
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'New organisation' }))
+    expect(screen.getByLabelText('Organisation name')).toHaveValue("newbie's organisation")
+    fireEvent.submit(document.getElementById('approve-form') as HTMLFormElement)
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `POST /api/admin/access-requests/${REQ_ID}/decide`)).toEqual({
+        decision: 'approve',
+        approve: { mode: 'new_org', name: "newbie's organisation", slug: 'newbie-s-organisation' },
+      })
+    )
+  })
+
+  it('a new organisation with no name is refused beside the field, and nothing is posted', async () => {
+    const fetchMock = renderAs('multi')
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'New organisation' }))
+    fireEvent.change(screen.getByLabelText('Organisation name'), { target: { value: '' } })
+    fireEvent.submit(document.getElementById('approve-form') as HTMLFormElement)
+    expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
+    expect(
+      requestBody(fetchMock, `POST /api/admin/access-requests/${REQ_ID}/decide`)
+    ).toBeUndefined()
   })
 
   it('single mode: the new_org branch is hidden', async () => {

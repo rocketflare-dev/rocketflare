@@ -92,6 +92,11 @@ export function invitationDetailsQueryOptions(token: string) {
   })
 }
 
+/** `GET /api/invite/:token`: the public invitation, before or after signing in. */
+export function useInvitationDetails(token: string) {
+  return useQuery(invitationDetailsQueryOptions(token))
+}
+
 /** `POST /api/invite/:token/accept` → the NEW session (member of the inviting tenant). */
 export function useAcceptInvitation() {
   return useMutation({

@@ -33,6 +33,10 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   lazy pages (documents, knowledge, chat via `ChatBubble`) import them. Hooks: `useKnowledge.ts`,
   all under `['knowledge']`, which the server nudges — except the nav badge's count,
   `['knowledge-review-count']`, nudged to the affected reviewers only.
+- `components/agents/` — the agent blocks pages compose (`RunTimeline` and its model, the
+  action panel and interrupts, `SchemaForm` / `JsonForm` / `FieldSet`, `RunsTable`,
+  `RunStatusBadge`, `RunInputSummary`); lazy pages only (the timeline renders `Markdown`).
+  `components/documents/` — Knowledge's add forms (`IngestTextForm`, `UploadDocumentForm`).
 - `components/` — the shell: `Layout` (slots `headerStart` = `OrgSwitcher`, `headerCenter` =
   the `center` plugin header items, `headerEnd` = the `end` plugin header items +
   `NotificationsBell` + `UserMenu`, `sidebarFooter`; `PluginHeaderSlot` renders a placement's
@@ -51,7 +55,8 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   `['groups']` family and `useMyGroups` is the only one a plain member may call; `useAiUsage` keys
   on the PRESET and derives the window in `queryFn`; `useSearch` is mutation-style.
 - `lib/` — see `lib/CLAUDE.md`. `stores/websocketStore.ts` — the one zustand store.
-- `pages/` — route components, lazy except Home/Login/NotFound. Home lays out
+- `pages/` — route components, lazy except Home/Login/NotFound: layout and choices (`.claude/rules/ui.md`
+  → Conventions), their logic in hooks, lib and components. Home lays out
   `home-sections.ts` (each feature's area: `chat/HomeComposer`, `agents/HomeRuns`,
   `documents/HomeDocuments`; core Team, AI spend, Activity in `home/`) over one `useHome()` query
   (`GET /api/home/summary`). `admin/` is nested routes under
@@ -78,7 +83,10 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   `navigateTo`s `/login?returnUrl=` unless already on a public path (D20). OAuth, dev-login and
   logout are full-page (`hardNavigate`) so the cookie round-trips cleanly; logout follows a
   `200 { endSessionUrl }`, else lands on `/login?signedOut=1`.
-- `Login.tsx`: `GET /auth/methods` drives the buttons; other methods are hidden, not disabled.
+- `Login.tsx` lays out what `GET /auth/methods` offers; its actions (dev login, `?as=`, OAuth,
+  magic link) are `hooks/useSignIn.ts`. The consent page's request and decision are
+  `hooks/useOAuthConsent.ts`, the CLI confirm's `hooks/useCliSignIn.ts` (its `loopbackPort` rule).
+  `GET /auth/methods` drives the buttons; other methods are hidden, not disabled.
   `methods.oidcOnly` shows the one SSO button and never redirects to `/auth/oidc` on its own —
   signing in is always a click. `?as=<email>` (what `pnpm bootstrap` opens) calls
   `POST /auth/dev-login` once on mount, ONLY when `methods.devLogin` is true AND the email is in

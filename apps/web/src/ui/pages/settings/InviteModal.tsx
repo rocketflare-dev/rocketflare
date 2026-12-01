@@ -8,12 +8,11 @@ import {
   inviteMemberRequestSchema,
   roleLabel,
   type TenantRole,
-  tenantRoleSchema,
 } from '@rocketflare/shared/tenants'
 import { useState } from 'react'
 import { FieldError, fieldErrorFor, Modal } from '@/ui/components/shared'
-import { useAuth } from '@/ui/hooks/useAuth'
 import { useBulkInvite, useInviteMember } from '@/ui/hooks/useInvitations'
+import { useMemberAccess } from '@/ui/hooks/useMemberAccess'
 
 /** Split a pasted list on commas, semicolons, whitespace and newlines; drop blanks and dupes. */
 export function parseEmailList(text: string): string[] {
@@ -28,7 +27,7 @@ export function parseEmailList(text: string): string[] {
 }
 
 export function InviteModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { tenant, isGlobalAdmin } = useAuth()
+  const { assignableRoles: roles } = useMemberAccess()
   const invite = useInviteMember()
   const bulk = useBulkInvite()
   const [mode, setMode] = useState<'single' | 'bulk'>('single')
@@ -37,8 +36,6 @@ export function InviteModal({ open, onClose }: { open: boolean; onClose: () => v
   const [role, setRole] = useState<TenantRole>('member')
   const [issues, setIssues] = useState<{ path: PropertyKey[]; message: string }[]>()
 
-  const canAssignOwner = tenant?.role === 'owner' || isGlobalAdmin
-  const roles = tenantRoleSchema.options.filter(r => r !== 'owner' || canAssignOwner)
   const pending = invite.isPending || bulk.isPending
 
   const reset = () => {

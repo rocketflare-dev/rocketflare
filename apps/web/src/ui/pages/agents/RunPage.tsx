@@ -30,26 +30,12 @@
 import { ChevronLeftIcon, ChevronRightIcon, CpuChipIcon } from '@heroicons/react/24/outline'
 import type { AgentInfo, AgentRunWithEvents } from '@rocketflare/shared/ai/agents'
 import { isRunActive } from '@rocketflare/shared/ai/agents'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { EmptyState, PageHeader, SectionPanel, SkeletonRows, URLTabs } from '@/ui/components/shared'
-import { useAgentList, useAgentRun, useCreateAgentRun } from '@/ui/hooks/useAgents'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { streamEnabled, useRunStream } from '@/ui/hooks/useRunStream'
-import { eventLabel, runWaitMs } from '@/ui/lib/format'
-import { outputFor } from './outputs'
-import { RunStatusBadge } from './RunStatusBadge'
-import { ActionRequiredPanel } from './run/ActionRequiredPanel'
-import { RunArtifactsTab } from './run/output/RunArtifactsTab'
-import { RunInspectTab } from './run/output/RunInspectTab'
-import { RunOutputTab } from './run/output/RunOutputTab'
-import { RunUsageTab } from './run/output/RunUsageTab'
-import { RunErrorAlert } from './run/RunErrorAlert'
-import { RunHeader } from './run/RunHeader'
-import { RunInputSummary } from './run/RunInputSummary'
-import { SteerComposer } from './run/SteerComposer'
-import { RunTimeline } from './run/timeline/RunTimeline'
+import { ActionRequiredPanel } from '@/ui/components/agents/interrupts/ActionRequiredPanel'
+import { RunInputSummary } from '@/ui/components/agents/RunInputSummary'
+import { RunStatusBadge } from '@/ui/components/agents/RunStatusBadge'
+import { RunTimeline } from '@/ui/components/agents/timeline/RunTimeline'
 import {
   buildTimeline,
   type RunLayoutSplit,
@@ -57,7 +43,22 @@ import {
   selectArtifacts,
   selectPendingInterrupts,
   selectWorkStats,
-} from './run/timeline/timelineModel'
+} from '@/ui/components/agents/timeline/timelineModel'
+import { EmptyState, PageHeader, SectionPanel, SkeletonRows, URLTabs } from '@/ui/components/shared'
+import { useAgentList, useAgentRun, useCreateAgentRun } from '@/ui/hooks/useAgents'
+import { useAuth } from '@/ui/hooks/useAuth'
+import { useLiveRun } from '@/ui/hooks/useLiveRun'
+import { useMayAnswer } from '@/ui/hooks/useMayAnswer'
+import { usePermissions } from '@/ui/hooks/usePermissions'
+import { eventLabel, runWaitMs } from '@/ui/lib/format'
+import { outputFor } from './outputs'
+import { RunArtifactsTab } from './run/output/RunArtifactsTab'
+import { RunInspectTab } from './run/output/RunInspectTab'
+import { RunOutputTab } from './run/output/RunOutputTab'
+import { RunUsageTab } from './run/output/RunUsageTab'
+import { RunErrorAlert } from './run/RunErrorAlert'
+import { RunHeader } from './run/RunHeader'
+import { SteerComposer } from './run/SteerComposer'
 
 /** The two splits as grid templates. Timeline left, output right, in both — only the share moves. */
 const LAYOUT_COLUMNS: Record<RunLayoutSplit, string> = {
@@ -181,10 +182,8 @@ function RunWorkspace({ run, agent }: { run: AgentRunWithEvents; agent?: AgentIn
         )
     : undefined
 
-  // The agent's approver policy, mirrored client-side so the panel can explain itself. The SERVER
-  // decides — a member under `approvers: 'admin'` gets a 403 either way — this only chooses between
-  // showing the form and showing one sentence.
-  const canAnswer = approvers === 'admin' ? isAdminLevel() : true
+  // Mirrored client-side so the panel can explain itself; the SERVER decides.
+  const canAnswer = useMayAnswer(approvers)
 
   const tabs = [
     {
@@ -265,37 +264,4 @@ function RunWorkspace({ run, agent }: { run: AgentRunWithEvents; agent?: AgentIn
       </div>
     </div>
   )
-}
-
-/**
- * The stream as a CADENCE upgrade over the poll, and nothing else.
- *
- * `useRunStream` owns `['agent-run-agui', id]` and never touches the run row — that rule is phase
- * 6's and it stays. Here we read only its cursor: when the server has written a `seq` this page has
- * not rendered, re-read the run. That keeps ONE representation of the log (the durable rows) rather
- * than a second, lossy one reconstructed from AG-UI, and an idle run makes no requests at all where
- * the poll made twenty a minute.
- *
- * The re-read is bursty by nature, which is why the SERVER holds the other half of the bargain:
- * `GET /runs/:id` hands `reconcileRun` the newest event's timestamp, so a run that is actively
- * writing rows costs no Workflow subrequest to re-read. Coalescing here is one fetch in flight at a
- * time and nothing more — a debounce would spend exactly the latency phase 6 was built to buy.
- *
- * Deleting this hook leaves `useAgentRun`'s own `refetchInterval`, which is a working page.
- */
-function useLiveRun(run: AgentRunWithEvents): boolean {
-  const stream = useRunStream(run.id, { enabled: streamEnabled(run.status) })
-  const seenSeq = run.events.at(-1)?.seq ?? 0
-  const refetch = useAgentRun(run.id).refetch
-  const inFlight = useRef(false)
-
-  useEffect(() => {
-    if (stream.lastSeq <= seenSeq || inFlight.current) return
-    inFlight.current = true
-    void refetch().finally(() => {
-      inFlight.current = false
-    })
-  }, [stream.lastSeq, seenSeq, refetch])
-
-  return stream.connected
 }

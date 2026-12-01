@@ -7,7 +7,7 @@
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { updateTenantSettingsRequestSchema } from '@rocketflare/shared/tenant-settings'
 import { updateTenantRequestSchema } from '@rocketflare/shared/tenants'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   FieldError,
   fieldErrorFor,
@@ -18,6 +18,8 @@ import {
   SettingToggle,
 } from '@/ui/components/shared'
 import { useAuth } from '@/ui/hooks/useAuth'
+import { useDraft } from '@/ui/hooks/useDraft'
+import { useMemberAccess } from '@/ui/hooks/useMemberAccess'
 import {
   useDeleteTenant,
   useTenant,
@@ -39,24 +41,16 @@ export default function General() {
 }
 
 function OrganisationPanel() {
-  const { tenant: sessionTenant, tenancyMode, isGlobalAdmin } = useAuth()
+  const { tenancyMode } = useAuth()
+  const { canEditSlug } = useMemberAccess()
   const { data: tenant, isLoading } = useTenant()
   const update = useUpdateTenant()
-  const [name, setName] = useState('')
-  const [slug, setSlug] = useState('')
+  const [name, setName] = useDraft(tenant, t => t.name, '')
+  const [slug, setSlug] = useDraft(tenant, t => t.slug, '')
   const [issues, setIssues] = useState<Issues>()
-
-  useEffect(() => {
-    if (tenant) {
-      setName(tenant.name)
-      setSlug(tenant.slug)
-    }
-  }, [tenant])
 
   if (isLoading || !tenant) return <SectionPanelSkeleton rows={2} />
 
-  // Explicit owner check: `manage Tenant` is also held by support and global admins
-  const canEditSlug = (sessionTenant?.role === 'owner' || isGlobalAdmin) && tenancyMode === 'multi'
   const dirty = name !== tenant.name || (canEditSlug && slug !== tenant.slug)
 
   const submit = (e: React.FormEvent) => {
@@ -118,12 +112,8 @@ function OrganisationPanel() {
 function PreferencesPanel() {
   const { data: settings, isLoading } = useTenantSettings()
   const update = useUpdateTenantSettings()
-  const [timezone, setTimezone] = useState('')
+  const [timezone, setTimezone] = useDraft(settings, s => s.timezone, '')
   const [issues, setIssues] = useState<Issues>()
-
-  useEffect(() => {
-    if (settings) setTimezone(settings.timezone)
-  }, [settings])
 
   if (isLoading || !settings) return <SectionPanelSkeleton rows={2} />
 
@@ -173,12 +163,13 @@ function PreferencesPanel() {
 
 /** Owner ONLY (explicit role) and multi mode ONLY. */
 function DangerZone() {
-  const { tenant, tenancyMode } = useAuth()
+  const { tenant } = useAuth()
+  const { canDeleteTenant } = useMemberAccess()
   const remove = useDeleteTenant()
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState('')
 
-  if (tenant?.role !== 'owner' || tenancyMode === 'single') return null
+  if (!tenant || !canDeleteTenant) return null
   const matches = confirm.trim() === tenant.slug
 
   return (

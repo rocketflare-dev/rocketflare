@@ -1055,6 +1055,15 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `SHELL_PAIRS` (rail text on the rail and its hover and active fills, the rail focus ring, each
   series ≥3:1 on a panel, ink on the selection and the active row, the flare on the rail) —
   which the test and the design pages share.
+- **Pages are layout and choices.** A file under `ui/pages/` holds route params, layout, copy and
+  which blocks to use; what a rewritten page would still want lives beside it: server calls and
+  their state in `ui/hooks/` (`useSignIn`, `useOAuthConsent`, `useMemberAccess`,
+  `useShareableGroups`, `useLiveRun`, `useMayAnswer`…), pure rules and models in `ui/lib/`
+  (`member-access.ts`, `knowledge-search.ts`, `home-runs.ts`…), reusable blocks in
+  `ui/components/` (`components/agents/` — the run timeline, the action panel, the schema form
+  builders, the runs table; `components/documents/` — the add forms; `components/ai/ChatStatsPanel`).
+  A block never imports a page; a page passes it what is the app's to choose. The forms registry
+  (`pages/agents/forms`) and the outputs registry stay in pages, as app-owned choices.
 - **Sign-in page**: a split screen — the form on the left (dev quick-login below it, marked as
   development-only), a rail-toned panel on the right that collapses on a narrow screen. The panel
   shows `components/LoginArt.tsx`, the rocket as tonal linework coloured from the rail and flare
@@ -1120,7 +1129,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `<Provenance sources work? layout="list"|"inline" />`, with the builders `sourceFromCard`,
   `sourceFromCitation` and `sourceFromFact` and the pieces `ProvenanceLink` / `ProvenanceQuote`.
   Chat answers (`ChatBubble`), `Markdown` document links (`DocumentLink` renders through
-  `ProvenanceLink`), agent outputs (`pages/agents/outputs/citationSources.ts`), the run timeline's
+  `ProvenanceLink`), agent outputs (`hooks/useCitationSources.ts`), the run timeline's
   tool results and Knowledge facts all use it. A plugin imports it from `@/plugins/api/ui`.
 - **Design pages** (`pnpm design:docs`, `scripts/design-docs.mjs`): renders `docs/design/*.md` (a
   numeric prefix orders them; the first is `index.html`) and inlines `docs/design/diagrams/*.svg`

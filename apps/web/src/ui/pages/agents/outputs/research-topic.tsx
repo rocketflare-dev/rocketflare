@@ -7,7 +7,7 @@ import { type ResearchTopicOutput, researchTopicOutputSchema } from '@rocketflar
 import type { AgentArtifact } from '@rocketflare/shared/ai/artifacts'
 import { Markdown } from '@/ui/components/ai/Markdown'
 import { Provenance } from '@/ui/components/shared'
-import { useCitationSources } from './citationSources'
+import { useCitationSources } from '@/ui/hooks/useCitationSources'
 import type { AgentOutput, AgentOutputProps } from './types'
 
 function ResearchTopicOutputView({ output }: AgentOutputProps<ResearchTopicOutput>) {

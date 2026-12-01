@@ -33,12 +33,9 @@ import {
 } from '@heroicons/react/24/outline'
 import {
   type Document,
-  type DocumentCard as DocumentCardData,
   type DocumentFacetValue,
-  documentCardFromDocument,
   documentPath,
   documentSourceLabel,
-  documentTypeLabel,
   type SearchHit,
   type SearchRequest,
   searchRequestSchema,
@@ -68,56 +65,21 @@ import { usePermissions } from '@/ui/hooks/usePermissions'
 import { KNOWLEDGE_FACTS_GUARD } from '@/ui/lib/feature-guards'
 import { formatDate } from '@/ui/lib/format'
 import { highlightMatches, stripMarkdown } from '@/ui/lib/highlight'
+import {
+  activeFilterCount,
+  cardFor,
+  type FilterOption,
+  groupHits,
+  type SearchUrlState,
+  searchRequestInput,
+  searchStateFromParams,
+  sourceOptions,
+  tooCommonMessage,
+  typeOptions,
+} from '@/ui/lib/knowledge-search'
 
 /** The URL parameters this page owns besides `q`. */
 const FILTER_PARAMS = ['documentId', 'source', 'type', 'from', 'to'] as const
-
-/** What the URL asks for, before validation. */
-export interface SearchUrlState {
-  query: string
-  documentId: string
-  sources: string[]
-  contentTypes: string[]
-  from: string
-  to: string
-}
-
-export function searchStateFromParams(params: URLSearchParams): SearchUrlState {
-  return {
-    query: params.get('q') ?? '',
-    documentId: params.get('documentId') ?? '',
-    sources: params.getAll('source').filter(Boolean),
-    contentTypes: params.getAll('type').filter(Boolean),
-    from: params.get('from') ?? '',
-    to: params.get('to') ?? '',
-  }
-}
-
-/** The request body the URL state means — absent parts omitted, so a plain search stays plain. */
-export function searchRequestInput(state: SearchUrlState, query = state.query) {
-  const filters = {
-    ...(state.sources.length ? { sources: state.sources } : {}),
-    ...(state.contentTypes.length ? { contentTypes: state.contentTypes } : {}),
-    ...(state.from ? { createdFrom: state.from } : {}),
-    ...(state.to ? { createdTo: state.to } : {}),
-  }
-  return {
-    query,
-    ...(state.documentId ? { documentId: state.documentId } : {}),
-    ...(Object.keys(filters).length ? { filters } : {}),
-  }
-}
-
-/** How many filters are set (the document counts as one). */
-export function activeFilterCount(state: SearchUrlState): number {
-  return (
-    (state.documentId ? 1 : 0) +
-    state.sources.length +
-    state.contentTypes.length +
-    (state.from ? 1 : 0) +
-    (state.to ? 1 : 0)
-  )
-}
 
 export default function SearchPage() {
   const [params, setParams] = useSearchParams()
@@ -263,44 +225,6 @@ export default function SearchPage() {
 }
 
 // ---- Filters ---------------------------------------------------------------------------------
-
-interface FilterOption {
-  key: string
-  label: string
-  /** The URL values this option stands for (one label may cover several media types). */
-  values: string[]
-  /** Documents carrying it; null for a value only the URL names. */
-  count: number | null
-}
-
-/** One option per source the reader can see, plus any the URL holds that the facets do not list. */
-export function sourceOptions(facets: DocumentFacetValue[], selected: string[]): FilterOption[] {
-  const out: FilterOption[] = facets.map(f => ({
-    key: f.value,
-    label: documentSourceLabel(f.value),
-    values: [f.value],
-    count: f.count,
-  }))
-  for (const value of selected)
-    if (!facets.some(f => f.value === value))
-      out.push({ key: value, label: documentSourceLabel(value), values: [value], count: null })
-  return out
-}
-
-/** Media types grouped under the label a person reads ("Excel" is two of them). */
-export function typeOptions(facets: DocumentFacetValue[], selected: string[]): FilterOption[] {
-  const byLabel = new Map<string, FilterOption>()
-  const add = (value: string, count: number | null) => {
-    const label = documentTypeLabel(value)
-    const option = byLabel.get(label) ?? { key: label, label, values: [], count: null }
-    if (!option.values.includes(value)) option.values.push(value)
-    if (count !== null) option.count = (option.count ?? 0) + count
-    byLabel.set(label, option)
-  }
-  for (const f of facets) add(f.value, f.count)
-  for (const value of selected) if (!facets.some(f => f.value === value)) add(value, null)
-  return [...byLabel.values()]
-}
 
 interface SearchFiltersProps {
   state: SearchUrlState
@@ -602,17 +526,6 @@ function SearchResults({
 }
 
 /**
- * Why a search with only stopwords found nothing — the server said so (`lexical: 'no_terms'`), so
- * there is no word list here. One word, or several, phrased to match.
- */
-export function tooCommonMessage(query: string): string {
-  const words = query.trim().split(/\s+/).filter(Boolean)
-  return words.length === 1
-    ? `“${query.trim()}” is too common a word to search for on its own — try a more specific word.`
-    : `Every word in “${query.trim()}” is too common to search for on its own — try a more specific word.`
-}
-
-/**
  * Documents embedded by another model than today's are invisible to meaning-based search until
  * re-embedded. Anyone sees the count (`/facets`, their visible documents); a reader who may
  * `manage Document` gets "Re-index now" (`POST /reembed`), and then the count falls as the facets
@@ -718,50 +631,6 @@ function MentionedFacts({ query }: { query: string }) {
       </div>
     </section>
   )
-}
-
-interface HitGroup {
-  documentId: string
-  title: string
-  documentPassages: number
-  hits: SearchHit[]
-}
-
-/** Hits in fused order, grouped under the document they came from (first appearance wins). */
-export function groupHits(hits: SearchHit[]): HitGroup[] {
-  const groups = new Map<string, HitGroup>()
-  for (const hit of hits) {
-    const group = groups.get(hit.documentId) ?? {
-      documentId: hit.documentId,
-      title: hit.title,
-      documentPassages: hit.documentPassages,
-      hits: [],
-    }
-    group.hits.push(hit)
-    groups.set(hit.documentId, group)
-  }
-  return [...groups.values()]
-}
-
-/**
- * The card for a group, built CLIENT-SIDE from the documents list this page already fetches for
- * its select — no request per hit. A document outside that page (the list is capped at 100)
- * degrades to what the hit itself carries, which is enough to render and to link.
- */
-function cardFor(group: HitGroup, doc: Document | undefined): DocumentCardData {
-  if (doc) return documentCardFromDocument(doc)
-  return {
-    id: group.documentId,
-    title: group.title,
-    typeLabel: null,
-    contentType: 'text/plain',
-    status: 'indexed',
-    excerpt: null,
-    passages: group.documentPassages,
-    sizeBytes: null,
-    fileId: null,
-    href: documentPath(group.documentId),
-  }
 }
 
 /** A passage longer than this many characters starts clamped to four lines, with "Show more". */

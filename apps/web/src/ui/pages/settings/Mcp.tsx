@@ -11,7 +11,7 @@
  */
 import type { McpConnectPolicy, McpExposure, McpToolListing } from '@rocketflare/shared/mcp'
 import { sharedUnits } from '@rocketflare/shared/units'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { McpConnectionsTable } from '@/ui/components/mcp/McpConnectionsTable'
 import {
   ConfirmModal,
@@ -21,6 +21,7 @@ import {
   SkeletonRows,
 } from '@/ui/components/shared'
 import { useAuth } from '@/ui/hooks/useAuth'
+import { useFlash } from '@/ui/hooks/useFlash'
 import { useGroups } from '@/ui/hooks/useGroups'
 import {
   useMcpConnections,
@@ -102,12 +103,7 @@ const CONNECT_OPTIONS: { value: McpConnectPolicy; label: string; description: st
 ]
 
 function CopyField({ id, label, value }: { id: string; label: string; value: string }) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const t = setTimeout(() => setCopied(false), 2000)
-    return () => clearTimeout(t)
-  }, [copied])
+  const [copied, setCopied] = useFlash<true>()
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-sm font-medium">

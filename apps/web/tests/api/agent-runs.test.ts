@@ -14,7 +14,7 @@ import {
   SUMMARY_TITLE_MAX_CHARS,
   summaryDocumentTitle,
 } from '@/api/services/agents/examples/summarize-text'
-import { fieldsFromJsonSchema } from '@/ui/pages/agents/fields/schemaFields'
+import { fieldsFromJsonSchema } from '@/ui/components/agents/fields/schemaFields'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'

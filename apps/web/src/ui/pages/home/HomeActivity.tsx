@@ -6,33 +6,12 @@
  * on the first render never move, and `prefers-reduced-motion` turns it off (`.activity-arrive`).
  */
 import { ClockIcon } from '@heroicons/react/24/outline'
-import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { EmptyState, SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
+import { useArrivals } from '@/ui/hooks/useArrivals'
 import { useHomeSummary } from '@/ui/hooks/useHome'
 import { activityGroupSentence, groupActivity } from '@/ui/lib/activity-words'
 import { timeAgoShort } from '@/ui/lib/format'
-
-/** The ids in `current` that `previous` did not have; nothing on the first render. Pure. */
-export function arrivedIds(
-  previous: ReadonlySet<string> | null,
-  current: readonly string[]
-): Set<string> {
-  if (previous === null) return new Set()
-  return new Set(current.filter(id => !previous.has(id)))
-}
-
-/** Which ids are new since the list was last committed. */
-function useArrivals(ids: readonly string[], loaded: boolean): Set<string> {
-  const seen = useRef<Set<string> | null>(null)
-  const arrived = arrivedIds(seen.current, ids)
-  const key = ids.join(',')
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` is `ids` by value
-  useEffect(() => {
-    if (loaded) seen.current = new Set(ids)
-  }, [key, loaded])
-  return arrived
-}
 
 export function HomeActivity() {
   const { data, isLoading } = useHomeSummary()

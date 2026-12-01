@@ -1,10 +1,7 @@
 /**
- * Add / edit one AI provider row. Provider → preset chips (`presetsFor`) fill base URL +
- * model; fields follow the catalog's `needsApiKey` / `needsBaseUrl` / `supportsThinking` /
- * `supportsServiceTier`; the API key is write-only ("leave blank to keep"); the body is validated
- * with `upsertAiConfigRequestSchema` plus the three provider rules the schema alone cannot state.
- * "Test connection" posts the inline candidate (or the saved row when the key is kept) so a wrong
- * key is caught while the admin is still looking at the field.
+ * Add / edit one AI provider row: the layout of `useAiConfigForm` (`hooks/useAiConfigForm.ts`,
+ * which holds the state and the rules — presets, the kept key, validation, Test connection). Fields
+ * follow the catalog's `needsApiKey` / `needsBaseUrl` / `supportsThinking` / `supportsServiceTier`.
  *
  * The label is the upsert key `(tenant, scope, label)`: it is read-only on edit — renaming would
  * create a second row rather than rename this one.
@@ -13,29 +10,14 @@ import {
   type AiConfig,
   type AiProvider,
   type AiScope,
-  defaultModelFor,
-  type ProviderPreset,
-  presetsFor,
-  sameAiEndpoint,
-  type TestAiConfigRequest,
   type TestAiConfigResponse,
   THINKING_ANSWER_HEADROOM,
   THINKING_MAX_BUDGET,
   THINKING_MIN_BUDGET,
-  type UpsertAiConfigRequest,
-  upsertAiConfigRequestSchema,
 } from '@rocketflare/shared/ai/config'
-import { modelTraits } from '@rocketflare/shared/ai/models'
-import { type FormEvent, useState } from 'react'
-import { FieldError, fieldErrorFor, Modal } from '@/ui/components/shared'
-import {
-  type AiProviderInfo,
-  providersForScope,
-  useTestAiConfig,
-  useUpsertAiConfig,
-} from '@/ui/hooks/useAiConfig'
-
-type Issue = { path: PropertyKey[]; message: string }
+import { FieldError, Modal } from '@/ui/components/shared'
+import type { AiProviderInfo } from '@/ui/hooks/useAiConfig'
+import { OTHER_MODEL, useAiConfigForm } from '@/ui/hooks/useAiConfigForm'
 
 const SCOPE_LABEL: Record<AiScope, string> = {
   chat: 'chat',
@@ -43,9 +25,6 @@ const SCOPE_LABEL: Record<AiScope, string> = {
   decisions: 'decisions',
   rerank: 'reranker',
 }
-
-/** The select's escape hatch to free text. A sentinel, because '' is itself a legal model id. */
-const OTHER_MODEL = '\u0000other'
 
 /** Per-provider vocabulary hint for the free-text tier (the server sends it verbatim). */
 const TIER_HINT: Partial<Record<AiProvider, string>> = {
@@ -96,165 +75,50 @@ function AiConfigForm({
   editing,
   scopeHasDefault,
 }: AiConfigModalProps) {
-  const offered = providersForScope(providers, scope)
-  const upsert = useUpsertAiConfig()
-  const test = useTestAiConfig()
-
-  const [provider, setProvider] = useState<AiProvider>(
-    editing?.provider ?? offered[0]?.id ?? 'anthropic'
-  )
-  const [label, setLabel] = useState(editing?.label ?? '')
-  const [baseUrl, setBaseUrl] = useState(editing?.baseUrl ?? '')
-  const [model, setModel] = useState(editing?.model ?? defaultModelFor(provider, scope))
-  /** The model field is free text rather than a pick from the list. */
-  const [freeModel, setFreeModel] = useState(false)
-  const [apiKey, setApiKey] = useState('')
-  const [isDefault, setIsDefault] = useState(editing?.isDefault ?? !scopeHasDefault)
-  const [thinkingEnabled, setThinkingEnabled] = useState(editing?.thinking.enabled ?? false)
-  const [thinkingBudget, setThinkingBudget] = useState(
-    editing?.thinking.budgetTokens ? String(editing.thinking.budgetTokens) : ''
-  )
-  const [serviceTier, setServiceTier] = useState(editing?.serviceTier ?? '')
-  const [preset, setPreset] = useState<ProviderPreset | null>(null)
-  const [issues, setIssues] = useState<Issue[]>()
-  const [verdict, setVerdict] = useState<TestAiConfigResponse | null>(null)
-
-  const info = infoFor(offered, provider)
-  // By scope too: a rerank preset (Fireworks, Cohere, Voyage `/rerank`) is no chat endpoint.
-  const presets = presetsFor(provider, scope)
-  const isChat = scope === 'chat'
-  const providerSwitched = editing !== null && editing.provider !== provider
-  const endpointChanged = editing !== null && !sameAiEndpoint(editing.baseUrl, baseUrl.trim())
-  const keepsKey = Boolean(editing?.hasCredential) && !providerSwitched && !endpointChanged
-  // By scope: a chat config must not offer an embeddings model, or the other way round.
-  const suggestions = info?.suggestedModels?.[scope] ?? []
-  const defaultModel = defaultModelFor(provider, scope)
-  // What the switch means depends on the MODEL: a budget only where it takes one (Claude ≤ 4.5,
-  // compatible vendors), and some models think whatever the switch says (Opus 5.5, Fable).
-  const traits = modelTraits(provider, model.trim() || defaultModel)
-  const offersThinking = isChat && Boolean(info?.supportsThinking) && traits.thinking !== 'none'
-  const takesBudget = traits.thinking === 'extended'
-  // A stored model that has since left the list stays selectable: an edit must never quietly move a
-  // config to a model its owner did not pick. Appended, so the catalog order is what people read.
-  const options =
-    model && suggestions.length > 0 && !suggestions.includes(model)
-      ? [...suggestions, model]
-      : suggestions
-
-  /** Pick a listed model, or switch the field to free text (`modelsFixed` providers have neither). */
-  const chooseModel = (next: string) => {
-    if (next === OTHER_MODEL) {
-      setFreeModel(true)
-      setModel('')
-      return
-    }
-    setFreeModel(false)
-    setModel(next)
-  }
-
-  const changeProvider = (next: AiProvider) => {
-    setProvider(next)
-    setPreset(null)
-    setBaseUrl('')
-    setFreeModel(false)
-    setModel(defaultModelFor(next, scope))
-    // Tiers and budgets are not portable between vendors: back to the safe defaults.
-    setServiceTier('')
-    setThinkingEnabled(false)
-    setThinkingBudget('')
-    setVerdict(null)
-  }
-
-  const applyPreset = (p: ProviderPreset) => {
-    setPreset(p)
-    setBaseUrl(p.baseUrl)
-    setFreeModel(false)
-    setModel(p.defaultModel)
-    if (!label) setLabel(p.name)
-  }
-
-  /** The request body as the contract expresses it; `undefined` fields are omitted. */
-  const buildBody = (): Record<string, unknown> => {
-    const body: Record<string, unknown> = {
-      scope,
-      label: label.trim(),
-      provider,
-      model: model.trim(),
-    }
-    if (baseUrl.trim()) body.baseUrl = baseUrl.trim()
-    if (apiKey) body.apiKey = apiKey
-    if (isDefault) body.isDefault = true
-    if (isChat && info?.supportsThinking) {
-      body.thinking = !thinkingEnabled
-        ? { enabled: false }
-        : takesBudget
-          ? { enabled: true, budgetTokens: Number.parseInt(thinkingBudget, 10) || undefined }
-          : { enabled: true }
-    }
-    // Always sent when the provider has tiers, '' included — that is how an edit CLEARS one.
-    if (isChat && info?.supportsServiceTier) body.serviceTier = serviceTier.trim()
-    return body
-  }
-
-  const validate = (body: Record<string, unknown>): UpsertAiConfigRequest | null => {
-    const parsed = upsertAiConfigRequestSchema.safeParse(body)
-    const found: Issue[] = parsed.success ? [] : [...parsed.error.issues]
-    if (info?.needsBaseUrl && !baseUrl.trim()) {
-      found.push({ path: ['baseUrl'], message: `${info.name} requires a base URL` })
-    }
-    if (info?.needsApiKey && !apiKey && !keepsKey) {
-      found.push({
-        path: ['apiKey'],
-        message: providerSwitched
-          ? `The stored key belongs to ${editing?.provider}; enter one for ${info.name}`
-          : endpointChanged
-            ? 'The stored key was entered for another base URL; enter it again for this one'
-            : 'An API key is required',
-      })
-    }
-    if (isChat && thinkingEnabled && !(Number.parseInt(thinkingBudget, 10) > 0)) {
-      found.push({ path: ['thinking'], message: 'Enter a token budget for extended thinking' })
-    }
-    if (found.length > 0) {
-      setIssues(found)
-      return null
-    }
-    setIssues(undefined)
-    return parsed.success ? parsed.data : null
-  }
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const body = validate(buildBody())
-    if (!body) return
-    upsert.mutate(body, { onSuccess: onClose })
-  }
-
-  /** Inline candidate when we hold a key (or none is needed); the saved row when the key is kept. */
-  const testRequest = (): TestAiConfigRequest | null => {
-    if (!model.trim()) return null
-    if (apiKey || !info?.needsApiKey) {
-      return {
-        scope,
-        provider,
-        baseUrl: baseUrl.trim() || undefined,
-        model: model.trim(),
-        apiKey: apiKey || undefined,
-      }
-    }
-    if (editing && keepsKey) return { configId: editing.id }
-    return null
-  }
-  const testable = testRequest()
-
-  const runTest = () => {
-    const body = testRequest()
-    if (!body) return
-    setVerdict(null)
-    test.mutate(body, { onSuccess: setVerdict })
-  }
-
-  const err = (field: string) => fieldErrorFor(issues, field)
+  const {
+    offered,
+    info,
+    presets,
+    preset,
+    isChat,
+    keepsKey,
+    defaultModel,
+    traits,
+    offersThinking,
+    takesBudget,
+    options,
+    fields,
+    chooseModel,
+    changeProvider,
+    applyPreset,
+    submit,
+    saving,
+    testable,
+    testing,
+    runTest,
+    verdict,
+    err,
+  } = useAiConfigForm({ scope, providers, editing, scopeHasDefault, onSaved: onClose })
+  const {
+    provider,
+    label,
+    setLabel,
+    baseUrl,
+    setBaseUrl,
+    model,
+    setModel,
+    freeModel,
+    apiKey,
+    setApiKey,
+    isDefault,
+    setIsDefault,
+    thinkingEnabled,
+    setThinkingEnabled,
+    thinkingBudget,
+    setThinkingBudget,
+    serviceTier,
+    setServiceTier,
+  } = fields
 
   return (
     // ui-allow reflex-modal: a provider is a short-lived edit from the settings table; the fields are one credential and leaving the table loses its context
@@ -269,10 +133,10 @@ function AiConfigForm({
             type="button"
             className="btn btn-sm btn-ghost mr-auto"
             onClick={runTest}
-            disabled={!testable || test.isPending}
+            disabled={!testable || testing}
             title={testable ? undefined : 'Enter a model and an API key to test'}
           >
-            {test.isPending ? 'Testing…' : 'Test connection'}
+            {testing ? 'Testing…' : 'Test connection'}
           </button>
           <button type="button" className="btn btn-sm" onClick={onClose}>
             Cancel
@@ -281,9 +145,9 @@ function AiConfigForm({
             type="submit"
             form="ai-config-form"
             className="btn btn-sm btn-primary"
-            disabled={upsert.isPending}
+            disabled={saving}
           >
-            {upsert.isPending ? 'Saving…' : editing ? 'Save changes' : 'Add provider'}
+            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add provider'}
           </button>
         </>
       }
@@ -532,8 +396,4 @@ function AiConfigForm({
       </form>
     </Modal>
   )
-}
-
-function infoFor(providers: AiProviderInfo[], id: AiProvider): AiProviderInfo | undefined {
-  return providers.find(p => p.id === id)
 }

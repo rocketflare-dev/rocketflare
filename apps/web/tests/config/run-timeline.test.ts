@@ -10,10 +10,9 @@ import {
   fieldsFromJsonSchema,
   initialValuesFor,
   submittableValues,
-} from '@/ui/pages/agents/fields/schemaFields'
-import { formFor, jsonForm } from '@/ui/pages/agents/forms'
-import { INPUT_VALUE_PREVIEW_CHARS, summariseInput } from '@/ui/pages/agents/run/inputSummary'
-import { expiryState } from '@/ui/pages/agents/run/interrupts/expiry'
+} from '@/ui/components/agents/fields/schemaFields'
+import { INPUT_VALUE_PREVIEW_CHARS, summariseInput } from '@/ui/components/agents/inputSummary'
+import { expiryState } from '@/ui/components/agents/interrupts/expiry'
 import {
   buildTimeline,
   defaultExpanded,
@@ -25,7 +24,8 @@ import {
   TAIL_KEY,
   type TimelineEvent,
   windowGroups,
-} from '@/ui/pages/agents/run/timeline/timelineModel'
+} from '@/ui/components/agents/timeline/timelineModel'
+import { formFor, jsonForm } from '@/ui/pages/agents/forms'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 
 const at = (s: number) => new Date(`2025-06-01T00:00:${String(s).padStart(2, '0')}Z`)

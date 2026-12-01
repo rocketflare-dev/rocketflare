@@ -12,6 +12,14 @@ per-directory `CLAUDE.md`, `docs/CONCEPTS.md`. A copy's upgrade ports those file
 tool it does not have arrives as a rejected patch. `tests/kit-only/kit-only-mentions.test.ts`
 fails on a new mention; the fix is to move the text, not to add to its allowlist.
 
+## Thin pages
+
+`pnpm kit:thin-pages` gives every file under `ui/pages/` a thin/fat verdict (`CONTRIBUTING.md`,
+"Thin pages"; plan §8.2). Its baseline, `scripts/kit-thin-pages-baseline.txt`, may only shrink:
+move the work into `ui/hooks`, `ui/lib` or `ui/components`, then `--update`. Never change a rule to
+make a line go away without saying so in the commit; a page that needs a decision goes in
+`AWAITING_DECISION` with the decision in words.
+
 ## Package boundaries
 
 `pnpm kit:boundaries` holds the kit to its future `packages/kit-*` boundaries

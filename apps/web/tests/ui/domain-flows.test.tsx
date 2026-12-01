@@ -7,8 +7,8 @@
 import type { DomainUnit } from '@rocketflare/shared/domain-grants'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { flowPath, layoutFlows } from '@/ui/lib/domain-flows'
 import { DomainFlows } from '@/ui/pages/settings/DomainFlows'
-import { flowPath, layoutFlows } from '@/ui/pages/settings/domain-flows'
 
 const unit = (id: string, kind: 'domain' | 'plugin', dependsOn: string[] = []): DomainUnit => ({
   id,

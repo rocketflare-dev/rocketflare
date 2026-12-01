@@ -14,7 +14,7 @@
 import type { DomainUnit } from '@rocketflare/shared/domain-grants'
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SectionPanel } from '@/ui/components/shared'
-import { type FlowEdge, flowPath, flowsOf, layoutFlows } from './domain-flows'
+import { type FlowEdge, flowPath, flowsOf, layoutFlows } from '@/ui/lib/domain-flows'
 
 interface DrawnEdge {
   edge: FlowEdge

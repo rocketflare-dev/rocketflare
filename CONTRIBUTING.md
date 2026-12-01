@@ -272,6 +272,23 @@ an explicit `types`, so a package cannot borrow the app's alias or Node's types.
 proven on a fixture tree in the OS temp directory; a checkout with no package scans what it did
 before.
 
+### <a name="kit-thin-pages"></a> Thin pages (`pnpm kit:thin-pages`)
+
+Kit-repository-only, like the boundaries tool (plan `docs/plans/hybrid-kit-1-0.md` §8.2). It reads
+every file under `apps/web/src/ui/pages/` and gives each a verdict: THIN, or FAT with its reasons —
+`api` (a server call or a stream transport; an error type or a toast does not count), `query` (the
+query library, keys or client), `access` (a role compared, or two access terms combined), `state`
+(a reducer, two effects, seven `useState` cells), `hook` (a hook declared), `logic` (25 lines of
+plain helpers) and `widget` (a component, hook or 5-line function another page or any file outside
+pages imports). The rules and thresholds are the header of `scripts/lib/kit-thin-pages.mjs`. The
+fat reasons are a ratchet, `scripts/kit-thin-pages-baseline.txt`, one line per file and reason,
+generated and never hand-edited: a new line fails, so does a recorded one that no longer occurs.
+A page left fat because it needs a decision is listed in `AWAITING_DECISION`, which writes the
+decision above its line. Run `pnpm kit:thin-pages [--report|--json|--update]`; the check runs in
+the kit-only suite (`tests/kit-only/kit-thin-pages.test.ts`). The rule an app developer follows is
+`.claude/rules/ui.md` → Conventions ("A page is layout and choices"), which says it without the
+tool.
+
 ### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
 
 A copy receives `CLAUDE.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly` or

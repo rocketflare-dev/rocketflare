@@ -7,8 +7,9 @@
 import type { HomeSummary } from '@rocketflare/shared/home'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { chartDays, runHeadline, runMeta } from '@/ui/lib/home-runs'
 import { queryKeys } from '@/ui/lib/query-keys'
-import HomeRuns, { chartDays, runHeadline, runMeta } from '@/ui/pages/agents/HomeRuns'
+import HomeRuns from '@/ui/pages/agents/HomeRuns'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import {
   IDS,

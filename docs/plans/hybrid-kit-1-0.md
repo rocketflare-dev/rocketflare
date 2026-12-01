@@ -269,6 +269,13 @@ settings widgets) are pulled out into components first. A page is then layout an
 import: public exports, never a package's private internals. This is what makes copy-out always
 possible (§9), and it proves the blocks are enough to build your own version.
 
+**As built (`kit/thin-pages`):** "layout and choices" is measured by `pnpm kit:thin-pages`
+(kit-only, `CONTRIBUTING.md` → "Thin pages"): a page is fat when it calls the server, holds the
+query cache, decides access beyond one check, runs a state machine, declares a hook, holds 25 lines
+of plain helpers, or exports a part other files reuse. Its baseline may only shrink. The CI rule
+above (a kit-ui block imports only public exports) is still the boundary lint's, unchanged: no
+block added here imports a page or the shell.
+
 ### 8.3 Narrow, explicit dependencies
 
 Today 23 kit files import `units/server.ts`, which imports the app's domain list, and five modules
@@ -1255,13 +1262,15 @@ up. It is rewritten, not appended to, when it goes stale.
 
 ### The measures
 
-`pnpm kit:boundaries` holds three baselines that may only shrink.
+`pnpm kit:boundaries` holds three baselines that may only shrink, and `pnpm kit:thin-pages` a
+fourth.
 
 | Baseline | First measured | Now |
 |---|---|---|
 | Imports that cross a future package boundary | 645 | 30: 2 Cloudflare type names in `kit-mcp`, 28 that reach the shell; none upward |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
+| Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 1: `RunAgentModal` [widget], awaiting a decision (below) |
 
 ### Phase A, step by step (§18)
 
@@ -1270,7 +1279,7 @@ up. It is rewritten, not appended to, when it goes stale.
 | Spikes 1 to 4 | Done. Results in §18: spike 3 (members end to end) and spike 4 (the busiest copy) each changed the plan. |
 | 1 Decision record | Not written. Settle "example" and "surface" first (open question 6a). |
 | 2 Boundary lint | Done: twelve packages, the binding-read ratchet, context groups inside `kit-ai`. |
-| 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). **Thin pages (§8.2) have not started.** |
+| 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). Pages: 78 of 79 files thin; the reusable parts are kit-ui blocks (`components/agents`, `components/documents`, `components/ai/ChatStatsPanel`) and the logic hooks and lib. Left: `RunAgentModal`, which needs the forms-registry decision below. |
 | 4 Shared inversion | Done. |
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. Designed in `hybrid-kit-1-0-step-6.md` (slices S1 to S9d); not started. |
@@ -1289,7 +1298,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Thin pages (§8.2): a measure that may only shrink, then the pages by family | `kit/thin-pages` |
+| Thin pages (§8.2): a measure that may only shrink, then the pages by family (built; 1 page left on a decision) | `kit/thin-pages` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
@@ -1307,7 +1316,7 @@ The 28 shell crossings:
 
 | Crossings | Goes to |
 |---|---|
-| 12 in `kit-ui` (navigation, query keys, the logo mark, plugin extensions) and 3 sdk type imports of `ui/pages/*` | Step 7 |
+| 12 in `kit-ui` (navigation, query keys, the logo mark, plugin extensions) and 2 sdk type imports of `ui/pages/*` (`home-links`; the agent-form type now comes from `components/agents/forms/types`) | Step 7 |
 | 5 contracts composers in `packages/shared` reading `units.ts` (about 130 consumers), and `config.ts` | Step 6 |
 | `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Step 6, with the contracts composers (decision 29) |
 | `knowledge/registry.ts` reading the app's bare entity types | Retire the bare types (decision 28); built in step 6, renamed by the replant |
@@ -1323,8 +1332,13 @@ Also left:
 - `@testkit/unit` builds its platform with `cloudflarePlatform` at six call sites.
 - Package database tests stay in the app's `api` projects, because a package's tables exist only
   in the app's migrated database; revisit when a package is extracted.
-- `SPLIT` still lists `abilities.ts`, `prompts.ts`, `config.ts`, the shared composers, and the
-  fat routes and pages.
+- `SPLIT` still lists `abilities.ts`, `prompts.ts`, `config.ts`, the shared composers, the fat
+  routes, `chat/ChatPage.tsx` and `documents/FactsBrowser.tsx` (both now thin by the §8.2
+  measure; the run timeline, form builders and runs table left it when they moved).
+- **Decision for thin pages:** `pages/agents/RunAgentModal.tsx` picks its form from the forms
+  registry (`pages/agents/forms`, app-owned, merging plugin forms). As a block it needs either the
+  registry handed in (each of the three callers and the modal's test pass `formFor`), or the
+  registry made kit-ui (a new crossing into `units/ui`). The baseline carries the question.
 - The event registry is built from the server units' `shared` half: a plugin with contracts and
   no server half would have no events. The plugin tooling writes every barrel, so none exists.
 - A forced cancel announces no settled event.
@@ -1341,7 +1355,7 @@ Also left:
 2. ~~**Widen every guard to `packages/kit-*`** and ban the app alias in packages.~~ Done; built on
    `kit/guards-packages`. The schema slices and the composition tests that name files cannot be
    widened before the files move; they are in the codemod's list (§18 B1).
-3. **Thin pages (§8.2)**, then steps 6 and 7.
+3. ~~Thin pages (§8.2)~~ built on `kit/thin-pages` (one page on a decision); then steps 6 and 7.
 4. **Step 12, roles as app data**, in its build order (§18).
 5. **Step 8**, the ledger and the actor rule (265 exported service functions fail it today; an
    upper bound). Then steps 9, 1 and 11.

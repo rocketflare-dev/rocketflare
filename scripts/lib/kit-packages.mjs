@@ -651,11 +651,7 @@ export const SPLIT = Object.freeze([
   },
   // ---- pages holding reusable components (plan §8.2)
   ...[
-    ['agents/run/timeline/RunTimeline.tsx', 'the run timeline'],
-    ['agents/fields/FieldSet.tsx', 'the schema form builders (fields/ and forms/)'],
-    ['agents/forms/SchemaForm.tsx', 'the schema form builders'],
     ['chat/ChatPage.tsx', 'the chat thread'],
-    ['agents/RunsTable.tsx', 'the runs table'],
     ['documents/FactsBrowser.tsx', 'the knowledge widgets'],
   ].map(([page, what]) => ({
     file: `${W}/ui/pages/${page}`,

@@ -11,11 +11,11 @@ import { type FormEvent, type KeyboardEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { SectionPanelSkeleton } from '@/ui/components/shared'
 import { useCreateConversation } from '@/ui/hooks/useChat'
+import { chatHandOverState } from '@/ui/hooks/useHandOver'
 import { useHomeSummary } from '@/ui/hooks/useHome'
 import { usePermissions } from '@/ui/hooks/usePermissions'
 import { isAiNotConfigured } from '@/ui/lib/aguiStream'
 import { settingsTabPath } from '../settings/tabs'
-import { chatHandOverState } from './handOver'
 
 const TEMPLATES = [
   (title: string) => `Summarise “${title}”`,

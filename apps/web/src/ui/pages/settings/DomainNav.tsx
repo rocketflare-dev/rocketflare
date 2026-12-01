@@ -19,8 +19,9 @@ import {
   WrenchScrewdriverIcon,
 } from '@heroicons/react/24/outline'
 import type { DomainUnit } from '@rocketflare/shared/domain-grants'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { SectionPanel } from '@/ui/components/shared'
+import { INVENTORY_VIEW, useUnitHref } from '@/ui/hooks/useUnitHref'
 
 /** What the nav shows beside a unit's name. */
 export interface UnitMarkers {
@@ -29,27 +30,8 @@ export interface UnitMarkers {
   budgetLowered: boolean
 }
 
-/** The `view` that shows the agents-and-tools inventory instead of a unit. */
-export const INVENTORY_VIEW = 'inventory'
 /** The select's value for the inventory: a unit id never holds a colon. */
 const INVENTORY_OPTION = 'view:inventory'
-
-/**
- * The search string that selects `unit` (null = the overview, `{ view: 'inventory' }` = the
- * agents-and-tools inventory), keeping the other params.
- */
-export function useUnitHref() {
-  const [params] = useSearchParams()
-  return (unit: string | null | { view: typeof INVENTORY_VIEW }) => {
-    const next = new URLSearchParams(params)
-    next.set('tab', 'domains')
-    next.delete('view')
-    if (typeof unit === 'string') next.set('unit', unit)
-    else next.delete('unit')
-    if (unit && typeof unit === 'object') next.set('view', unit.view)
-    return `?${next.toString()}`
-  }
-}
 
 export function DomainNav({
   units,

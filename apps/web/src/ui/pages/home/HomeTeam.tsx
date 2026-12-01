@@ -7,15 +7,13 @@
 import { UserPlusIcon } from '@heroicons/react/24/outline'
 import type { HomeTeam as Team } from '@rocketflare/shared/home'
 import { inviteMemberRequestSchema, roleLabel, type TenantRole } from '@rocketflare/shared/tenants'
-import { useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
 import { AvatarStack, FieldError, SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
-import { useHomeSummary } from '@/ui/hooks/useHome'
+import { useHomeSummary, useRefreshHome } from '@/ui/hooks/useHome'
 import { useInviteMember } from '@/ui/hooks/useInvitations'
 import { usePermissions } from '@/ui/hooks/usePermissions'
 import { timeAgo } from '@/ui/lib/format'
-import { queryKeys } from '@/ui/lib/query-keys'
 import { settingsTabPath } from '../settings/tabs'
 
 const ROLE_ORDER: TenantRole[] = ['owner', 'admin', 'member']
@@ -103,7 +101,7 @@ export function HomeTeam() {
 /** One email, one button — People has the rest (roles, many at once). */
 export function InviteField() {
   const invite = useInviteMember()
-  const queryClient = useQueryClient()
+  const refreshHome = useRefreshHome()
   const [email, setEmail] = useState('')
   const [error, setError] = useState<string | undefined>()
 
@@ -115,7 +113,7 @@ export function InviteField() {
     invite.mutate(parsed.data, {
       onSuccess: () => {
         setEmail('')
-        void queryClient.invalidateQueries({ queryKey: queryKeys.home.all })
+        refreshHome()
       },
     })
   }

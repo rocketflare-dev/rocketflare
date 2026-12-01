@@ -7,15 +7,13 @@
 import { ArrowUpTrayIcon } from '@heroicons/react/24/outline'
 import { DOCUMENT_UPLOAD_ACCEPT, documentPath } from '@rocketflare/shared/ai/embeddings'
 import type { HomeDocument } from '@rocketflare/shared/home'
-import { useQueryClient } from '@tanstack/react-query'
 import { type DragEvent, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { FieldError, SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
 import { useUploadDocument, validateDocumentUpload } from '@/ui/hooks/useDocuments'
-import { useHomeSummary } from '@/ui/hooks/useHome'
+import { useHomeSummary, useRefreshHome } from '@/ui/hooks/useHome'
 import { usePermissions } from '@/ui/hooks/usePermissions'
 import { timeAgoShort } from '@/ui/lib/format'
-import { queryKeys } from '@/ui/lib/query-keys'
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -96,7 +94,7 @@ export default function HomeDocuments() {
 /** Drop a file (or choose one): checked here first, then the Knowledge page's own upload. */
 export function DropZone() {
   const upload = useUploadDocument()
-  const queryClient = useQueryClient()
+  const refreshHome = useRefreshHome()
   const inputRef = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -107,10 +105,7 @@ export function DropZone() {
     const message = validateDocumentUpload(file)
     setProblem(message)
     if (message) return
-    upload.mutate(
-      { file },
-      { onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.home.all }) }
-    )
+    upload.mutate({ file }, { onSuccess: refreshHome })
   }
   const onDrop = (e: DragEvent<HTMLElement>) => {
     e.preventDefault()

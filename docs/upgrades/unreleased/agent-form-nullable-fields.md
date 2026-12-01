@@ -17,7 +17,7 @@ An agent whose input has a nullable field now gets the generated run form instea
 
 ## How to apply
 
-- Take `apps/web/src/ui/pages/agents/fields/schemaFields.ts` and the new `apps/web/tests/config/schema-fields-nullable.test.ts`.
+- Take `apps/web/src/ui/components/agents/fields/schemaFields.ts` (`pages/agents/fields/schemaFields.ts` before the thin-pages move in this release) and the new `apps/web/tests/config/schema-fields-nullable.test.ts`.
 - An app that registered a hand-written form, or changed an input from `.nullable()` to `.optional()`, only to avoid the JSON textarea can drop the form or restore the nullable.
 
 ## Conflicts to expect
