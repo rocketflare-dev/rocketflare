@@ -162,7 +162,9 @@ describe('an agent that builds its own tool loop without the journal', () => {
     })
     const { outcome, tenantId } = await runOnce(createTestEnv())
     expect(outcome.status).toBe('succeeded')
-    expect(calls).toEqual(['read_notes', 'fetch_page'])
+    // Both ran. One turn's calls run concurrently, each behind its own audit write, so the order
+    // they finish in is not the loop's promise.
+    expect([...calls].sort()).toEqual(['fetch_page', 'read_notes'])
     // The loop ran its own tools through the admission, journal or not: each call is audited.
     const audited = await db
       .select()
