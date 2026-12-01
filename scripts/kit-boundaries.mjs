@@ -70,15 +70,15 @@ function main(argv) {
 
   const baselinePath = path.join(ROOT, BASELINE_FILE)
   if (args.has('--update')) {
-    fs.writeFileSync(baselinePath, formatBaseline(result.violations))
-    console.log(`kit:boundaries: wrote ${BASELINE_FILE} (${result.violations.length} edges)`)
+    fs.writeFileSync(baselinePath, formatBaseline(result.ratcheted))
+    console.log(`kit:boundaries: wrote ${BASELINE_FILE} (${result.ratcheted.length} edges)`)
     return problemsExit(result)
   }
 
   const recorded = fs.existsSync(baselinePath)
     ? parseBaseline(fs.readFileSync(baselinePath, 'utf8'))
     : []
-  const { added, fixed } = compareBaseline(result.violations, recorded)
+  const { added, fixed } = compareBaseline(result.ratcheted, recorded)
   let failed = problemsExit(result) !== 0
   if (added.length > 0) {
     failed = true
@@ -98,7 +98,7 @@ function main(argv) {
   }
   if (!failed) {
     console.log(
-      `kit:boundaries: ok — ${result.files.length} files classified, ${result.violations.length} known violations (baseline)`
+      `kit:boundaries: ok — ${result.files.length} files classified, ${result.ratcheted.length} known violations (baseline)`
     )
   }
   return failed ? 1 : 0

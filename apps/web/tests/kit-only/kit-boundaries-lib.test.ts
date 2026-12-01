@@ -59,7 +59,12 @@ const map = compileMap({
   packages: PACKAGES,
   shell: {
     id: 'shell',
-    files: [`${SRC}/app.ts`, `${SRC}/high/ours.ts`, 'packages/shared/src/app.ts'],
+    files: [
+      `${SRC}/app.ts`,
+      `${SRC}/high/ours.ts`,
+      'packages/shared/src/app.ts',
+      `${SRC}/plugins/server.ts`,
+    ],
   },
 })
 
@@ -361,6 +366,78 @@ describe('the ratchet', () => {
     expect(compareBaseline([v('a.ts', 'c.ts', true), v('b.ts', 'c.ts')], baseline)).toEqual({
       added: ['a.ts -> c.ts [upward, type-only: low -> high]'],
       fixed: ['a.ts -> c.ts [upward: low -> high]'],
+    })
+  })
+})
+
+describe('plugins installed on top of the kit', () => {
+  // `demo` is vendored (its tree is kit code); `extra` is installed the way CI's plugin gate
+  // installs the published plugins: a tree in each of the three packages plus a barrel line.
+  const kit = {
+    'packages/shared/package.json': SHARED_PKG,
+    [`${SRC}/app.ts`]: 'export const app = 1',
+    [`${SRC}/low/a.ts`]: 'export const a = 1',
+    [`${SRC}/low/uses-barrel.ts`]: "import { all } from '@/plugins/server'\nexport const u = all",
+    [`${SRC}/plugins/demo/index.ts`]: "import { app } from '@/app'\nexport const demo = app",
+    [`${SRC}/plugins/server.ts`]: "import { demo } from './demo'\nexport const all = [demo]",
+  }
+  const installed = {
+    ...kit,
+    [`${SRC}/plugins/extra/index.ts`]: [
+      "import { app } from '@/app'",
+      "import { demo } from '@/plugins/demo'",
+      'let b: R2Bucket',
+      'export const extra = [app, demo]',
+    ].join('\n'),
+    'packages/shared/src/plugins/extra/index.ts': 'export const contract = 1',
+    'apps/cli/src/plugins/extra/index.ts': 'export const command = 1',
+    [`${SRC}/plugins/server.ts`]: [
+      "import { demo } from './demo'",
+      "import { extra } from './extra'",
+      'export const all = [demo, extra]',
+    ].join('\n'),
+  }
+  const opts = options({
+    vendored: ['demo'],
+    scope: [`${SRC}/`, 'packages/shared/src/', 'apps/cli/src/'],
+  })
+  const baselineOf = (files: Record<string, string>) =>
+    parseBaseline(formatBaseline(analyse(repo(files), opts).ratcheted))
+
+  it('classifies every tree of an installed plugin and reports its crossings, but never ratchets them', () => {
+    const baseline = baselineOf(kit)
+    const result = analyse(repo(installed), opts)
+    expect(result.problems).toEqual([])
+    expect(result.files.find(f => f.file === 'apps/cli/src/plugins/extra/index.ts')?.group).toBe(
+      'plugin:extra'
+    )
+    expect(lines(result.violations.filter(v => v.fromGroup === 'plugin:extra'))).toEqual([
+      `${SRC}/plugins/extra/index.ts -> ${SRC}/app.ts [shell: plugin:extra -> shell]`,
+      `${SRC}/plugins/extra/index.ts -> ${SRC}/plugins/demo/index.ts [plugin: plugin:extra -> plugin:demo]`,
+      `${SRC}/plugins/extra/index.ts -> global R2Bucket [cloudflare, type-only: plugin:extra]`,
+    ])
+    // The barrel line the install adds changes no edge FROM a kit file: the barrel is shell, and
+    // a kit file's edge to it is one line whatever the barrel imports.
+    expect(compareBaseline(result.ratcheted, baseline)).toEqual({ added: [], fixed: [] })
+  })
+
+  it('still ratchets a vendored plugin, and a kit file reaching into an installed one', () => {
+    const baseline = baselineOf(kit)
+    const result = analyse(
+      repo({
+        ...installed,
+        [`${SRC}/plugins/demo/index.ts`]:
+          "import { app } from '@/app'\nimport { a } from '@/low/a'\nlet b: R2Bucket\nexport const demo = [app, a]",
+        [`${SRC}/low/a.ts`]: "import { extra } from '@/plugins/extra'\nexport const a = extra",
+      }),
+      opts
+    )
+    expect(compareBaseline(result.ratcheted, baseline)).toEqual({
+      added: [
+        `${SRC}/low/a.ts -> ${SRC}/plugins/extra/index.ts [plugin: low -> plugin:extra]`,
+        `${SRC}/plugins/demo/index.ts -> global R2Bucket [cloudflare, type-only: plugin:demo]`,
+      ],
+      fixed: [],
     })
   })
 })

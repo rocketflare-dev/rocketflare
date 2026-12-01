@@ -61,6 +61,15 @@ const SHARED = 'packages/shared/src'
 const files = (dir, names, ext = '.ts') => names.map(n => `${dir}/${n}${ext}`)
 
 /**
+ * The plugins the kit VENDORS: their trees are kit files, so their crossings are in the baseline.
+ * Any other plugin installed on top (CI's plugin gate installs the published ones) is out of the
+ * kit ratchet's scope — its boundaries are its own repository's (`pnpm plugin check`) — so its
+ * edges are reported under `plugin:<id>` but never compared. Named here rather than read from
+ * `.rocketflare.json`, which `pnpm plugin add` extends with every installed plugin.
+ */
+export const VENDORED_PLUGINS = Object.freeze(['example-feature'])
+
+/**
  * The routers an outside specification fixes (plan §8.12). They sit in `routes/` but are package
  * code, and the shell's `routes/**` glob excludes them by name.
  */
@@ -68,7 +77,7 @@ export const PROTOCOL_ROUTERS = Object.freeze({
   [`${API}/routes/mcp.ts`]: 'kit-mcp',
   [`${API}/routes/oauth.ts`]: 'kit-mcp',
   [`${API}/routes/agui.ts`]: 'kit-ai',
-  [`${API}/routes/identity-events.ts`]: 'kit-identity',
+  [`${API}/routes/identity-events.ts`]: 'kit-core',
   [`${API}/routes/ws.ts`]: 'kit-core',
 })
 
@@ -78,10 +87,14 @@ const routersOf = id =>
     .map(([file]) => file)
 
 /**
- * The packages, lowest first; `files` claims today's paths. The order is the one the measured
- * import matrix supports (`pnpm kit:boundaries --matrix`): contracts import nothing, org sits below
- * identity (identity reads membership), kit-ui below the plugin facade that re-exports it, and the
- * tooling below the test kit that uses its database helpers.
+ * The packages, lowest first; `files` claims today's paths. Twelve, deliberately coarse: every
+ * import that crosses a package line becomes a public export someone has to keep, so a package is
+ * as large as the code that is always used together. `kit-core` therefore holds what no app runs
+ * without (observability, identity, org, uploads beside the core proper), `kit-ai` holds chat and
+ * knowledge (they import each other), and `kit-agents` stays separate because it is the block a
+ * copy edits, so a patch or eject of it stays small. Inside the merged packages the globs stay
+ * grouped under the sub-area they came from, so a later re-split is a cut along those comments.
+ * `pnpm kit:boundaries --matrix` shows the import counts the order rests on.
  */
 export const KIT_PACKAGES = Object.freeze([
   {
@@ -98,12 +111,9 @@ export const KIT_PACKAGES = Object.freeze([
     ],
   },
   {
-    id: 'kit-observability',
-    files: [`${API}/observability/**`, `${SCHEMA}/ai-spans.ts`],
-  },
-  {
     id: 'kit-core',
     files: [
+      // core: config, the platform interface, permissions, the database, middleware, dispatch
       `${W}/config.ts`,
       `${W}/platform/**`,
       `${W}/permissions/**`,
@@ -141,12 +151,12 @@ export const KIT_PACKAGES = Object.freeze([
       ]),
       `${SVC}/events/*.ts`,
       `!${SVC}/events/app-handlers.ts`,
-      ...routersOf('kit-core'),
-    ],
-  },
-  {
-    id: 'kit-org',
-    files: [
+
+      // observability: tracing and the span store
+      `${API}/observability/**`,
+      `${SCHEMA}/ai-spans.ts`,
+
+      // org: tenants, members, groups, invitations, grants, activity, notifications
       ...files(SVC, [
         'access',
         'access-sql',
@@ -179,28 +189,24 @@ export const KIT_PACKAGES = Object.freeze([
         'tenant-settings',
         'tenant-user-settings',
       ]),
-    ],
-  },
-  {
-    id: 'kit-identity',
-    files: [
+
+      // identity: sessions, API keys, magic links, OIDC, IdP-managed tenancy
       `${API}/auth/**`,
       ...files(SVC, ['auth', 'idp-tenancy']),
       ...files(SCHEMA, ['api-keys', 'user-sessions', 'magic-link-tokens', 'oauth-providers']),
-      ...routersOf('kit-identity'),
+
+      // uploads: presign, confirm, the upload targets
+      `${SVC}/uploads/**`,
+      `${SCHEMA}/pending-uploads.ts`,
+
+      ...routersOf('kit-core'),
     ],
-  },
-  {
-    id: 'kit-uploads',
-    files: [`${SVC}/uploads/**`, `${SCHEMA}/pending-uploads.ts`],
   },
   {
     id: 'kit-ai',
     files: [
+      // ai: model resolution, chat, prompts, evals and feedback
       `${SVC}/ai/**`,
-      // Retrieval, chunking and rerank are kit-knowledge's by the plan; `fusion` is retrieval's
-      // rank fusion and `home-knowledge` the knowledge part of Home.
-      ...files(`!${SVC}/ai`, ['chunking', 'retrieval', 'rerank', 'fusion', 'home-knowledge']),
       ...files(SVC, ['prompts', 'prompt-visibility', 'evals', 'feedback']),
       ...files(`${API}/queues/handlers`, [
         'chat-compact',
@@ -222,17 +228,15 @@ export const KIT_PACKAGES = Object.freeze([
         'messages',
         'prompt-overrides',
       ]),
-      ...routersOf('kit-ai'),
-    ],
-  },
-  {
-    id: 'kit-knowledge',
-    files: [
+
+      // knowledge: facts and entities (retrieval, chunking, rerank, fusion and the knowledge part of
+      // Home live in `services/ai/` today and are matched above)
       `${SVC}/knowledge/**`,
       `!${SVC}/knowledge/entity-types.ts`,
-      ...files(`${SVC}/ai`, ['chunking', 'retrieval', 'rerank', 'fusion', 'home-knowledge']),
       `${API}/queues/handlers/knowledge-extract.ts`,
       ...files(SCHEMA, ['knowledge-entities', 'knowledge-facts', 'knowledge-value-judgements']),
+
+      ...routersOf('kit-ai'),
     ],
   },
   {
@@ -354,26 +358,26 @@ export const SPLIT = Object.freeze([
   // ---- registries that name feature packages from below them (plan §6, §8.3)
   {
     file: `${API}/scheduled.ts`,
-    into: ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp', 'kit-uploads'],
+    into: ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'],
     plan: '§6',
     reason: 'cron dispatch names ai, agents, mcp and uploads tasks; each comes from its unit',
   },
   {
     file: `${API}/queues/jobs.ts`,
-    into: ['kit-core', 'kit-ai', 'kit-knowledge', 'kit-agents'],
+    into: ['kit-core', 'kit-ai', 'kit-agents'],
     plan: '§6',
     reason:
       'job dispatch names feature handlers; `afterDropped` updates `documents` (an `onDropped` hook)',
   },
   {
     file: `${W}/permissions/abilities.ts`,
-    into: ['kit-core', 'kit-org', 'kit-ai', 'kit-agents', 'kit-mcp'],
+    into: ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'],
     plan: '§6',
     reason: 'the CASL builder hardcodes ten feature subjects; each package unit carries its grants',
   },
   {
     file: `${SVC}/budgets.ts`,
-    into: ['kit-core', 'kit-ai', 'kit-knowledge', 'kit-agents'],
+    into: ['kit-core', 'kit-ai', 'kit-agents'],
     plan: '§6',
     reason: 'spans chat, knowledge extraction and agents; a neutral engine low, scopes per feature',
   },
@@ -392,7 +396,7 @@ export const SPLIT = Object.freeze([
   },
   {
     file: `${SVC}/access.ts`,
-    into: ['kit-org', 'shell'],
+    into: ['kit-core', 'shell'],
     plan: '§8.3',
     reason: 'reads the unit list at module load',
   },
@@ -404,13 +408,13 @@ export const SPLIT = Object.freeze([
   },
   {
     file: `${SVC}/home.ts`,
-    into: ['kit-org', 'kit-ai', 'kit-knowledge', 'kit-agents'],
+    into: ['kit-core', 'kit-ai', 'kit-agents'],
     plan: '§8.6',
     reason: '`FEATURE_PARTS` names agents and knowledge; each becomes a Home slot on its unit',
   },
   {
     file: `${SVC}/agents/tools/index.ts`,
-    into: ['kit-agents', 'kit-knowledge', 'shell'],
+    into: ['kit-agents', 'kit-ai', 'shell'],
     plan: '§6',
     reason: 'assembles built-in knowledge tools and every unit’s tools; chat and MCP call it',
   },
@@ -439,17 +443,17 @@ export const SPLIT = Object.freeze([
     ['agents', 'kit-agents', 'visibility, approvers, assertMayStart, validateAnswer, list queries'],
     ['ai-documents', 'kit-ai', 'findVisibleDocument, list query, ingest response'],
     ['ai-config', 'kit-ai', 'upsert transaction, stored-key retention, default handling'],
-    ['groups', 'kit-org', 'transactions, in-use refusal, realtime nudges'],
-    ['domain-grants', 'kit-org', 'transactions, in-use refusal, realtime nudges'],
-    ['auth/oauth', 'kit-identity', 'state cookie, account linking'],
-    ['auth/session', 'kit-identity', 'account linking, session response'],
-    ['auth/magic-link', 'kit-identity', 'magic-link issuing'],
-    ['auth/cli', 'kit-identity', 'CLI redirect validation'],
-    ['auth/helpers', 'kit-identity', 'login helpers the plugin API imports'],
+    ['groups', 'kit-core', 'transactions, in-use refusal, realtime nudges'],
+    ['domain-grants', 'kit-core', 'transactions, in-use refusal, realtime nudges'],
+    ['auth/oauth', 'kit-core', 'state cookie, account linking'],
+    ['auth/session', 'kit-core', 'account linking, session response'],
+    ['auth/magic-link', 'kit-core', 'magic-link issuing'],
+    ['auth/cli', 'kit-core', 'CLI redirect validation'],
+    ['auth/helpers', 'kit-core', 'login helpers the plugin API imports'],
     ['files', 'kit-ai', 'file access'],
-    ['keys', 'kit-identity', 'list and count queries'],
-    ['notifications', 'kit-org', 'list and count queries'],
-    ['activity', 'kit-org', 'list and count queries'],
+    ['keys', 'kit-core', 'list and count queries'],
+    ['notifications', 'kit-core', 'list and count queries'],
+    ['activity', 'kit-core', 'list and count queries'],
     ['chat', 'kit-ai', 'list and count queries'],
   ].map(([route, pkg, what]) => ({
     file: `${API}/routes/${route}.ts`,

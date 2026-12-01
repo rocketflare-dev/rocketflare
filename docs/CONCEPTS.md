@@ -2346,14 +2346,18 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
 - **The kit holds itself to its future package boundaries** (kit repository only, every file
   `kitOnly`; the plan is `docs/plans/hybrid-kit-1-0.md` §6–§7): `pnpm kit:boundaries` places every
   file of `apps/web/src`, `apps/cli/src`, `packages/shared/src`, `apps/evals/kit`, the test support
-  and the tooling in one future `packages/kit-*` package, the app's shell, a plugin's tree or a
+  and the tooling in one of twelve future `packages/kit-*` packages (coarse on purpose: every
+  import across a package line becomes a public export to keep), the app's shell, a plugin's tree or a
   domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first), parses every
   import with `oxc-parser`, and fails a package importing the shell, a package listed after it, a
   plugin, or a Cloudflare module or global type outside `kit-platform-cloudflare` — directly, or
   by importing a type that carries one (`AppBindings`, `AiEnv`; `cloudflare-alias`). Type-only
   imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
   fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries
-  --update` and commits the shorter file. `--report` (or `--json`) is the work inventory for the
+  --update` and commits the shorter file. The ratchet covers the kit's files and the plugins it
+  vendors (`VENDORED_PLUGINS`, `example-feature`); a plugin installed on top, as CI's plugin gate
+  installs the published ones, is classified and reported under `plugin:<id>`, but its own
+  crossings are its repository's business (`pnpm plugin check`) and never compared. `--report` (or `--json`) is the work inventory for the
   move; `--matrix` is every import between groups, legal and illegal (row imports column), the
   evidence for the order. The platform package sits above every platform-neutral server package
   (it implements kit-core's `Platform`; only the shell imports it). The gate runs it as

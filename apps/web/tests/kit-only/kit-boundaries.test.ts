@@ -58,7 +58,7 @@ describe('the package map over this checkout', () => {
 describe('the ratchet', () => {
   it('matches the committed baseline: no new crossing, and every fixed one removed', () => {
     const recorded = parseBaseline(readFileSync(path.join(REPO_ROOT, BASELINE_FILE), 'utf8'))
-    const { added, fixed } = compareBaseline(result.violations, recorded)
+    const { added, fixed } = compareBaseline(result.ratcheted, recorded)
     expect(
       { added, fixed },
       'new: import from an earlier package or move the code; fixed: run `pnpm kit:boundaries --update`'

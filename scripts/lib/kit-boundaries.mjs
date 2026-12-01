@@ -44,7 +44,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { globToRegExp } from './gate-changed.mjs'
-import { IGNORED, KIT_PACKAGES, SCOPE, SHELL, SPLIT } from './kit-packages.mjs'
+import { IGNORED, KIT_PACKAGES, SCOPE, SHELL, SPLIT, VENDORED_PLUGINS } from './kit-packages.mjs'
 import { pluginIdOfPath, unalias } from './surface.mjs'
 import { appDomainIds, DOMAIN_ROOTS } from './units.mjs'
 
@@ -612,6 +612,7 @@ const platformBound = where => where.kind !== 'shell' && where.group !== PLATFOR
  *   files: { file: string, group: string | null, kind: string | null, lines: number }[],
  *   problems: { file: string, error: string, claims: string[] }[],
  *   violations: Violation[],
+ *   ratcheted: Violation[],
  *   edges: { from: string, to: string, fromGroup: string, toGroup: string, typeOnly: boolean }[],
  *   unresolved: { file: string, specifier: string }[],
  *   computed: { file: string, line: number }[],
@@ -622,6 +623,7 @@ export function analyse(repoRoot, options = {}) {
   const domains = options.domains ?? appDomainIds(repoRoot)
   const cfNames = options.cfNames ?? cloudflareGlobalNames(repoRoot)
   const scope = options.scope ?? SCOPE
+  const vendored = new Set(options.vendored ?? VENDORED_PLUGINS)
   const resolve = createResolver(repoRoot)
 
   const classified = new Map()
@@ -735,7 +737,14 @@ export function analyse(repoRoot, options = {}) {
 
   const edges = [...byPair.values()]
   const violations = edges.filter(e => e.kind)
-  return { files, problems, violations, edges, unresolved, computed }
+  // The baseline covers the kit's own files and its vendored plugins; an edge FROM another
+  // installed plugin's tree is that plugin's business. An edge from a kit file into such a tree
+  // stays in: that is the kit breaking the plugin rule.
+  const ratcheted = violations.filter(v => {
+    const id = v.fromGroup.startsWith('plugin:') ? v.fromGroup.slice('plugin:'.length) : null
+    return id === null || vendored.has(id)
+  })
+  return { files, problems, violations, ratcheted, edges, unresolved, computed }
 }
 
 // ---------------------------------------------------------------- the ratchet
@@ -834,6 +843,7 @@ export function buildReport(result, { packages = KIT_PACKAGES, split = SPLIT } =
     })),
     totals: {
       violations: result.violations.length,
+      outsideRatchet: result.violations.length - result.ratcheted.length,
       byKind,
       problems: result.problems.length,
       unresolved: result.unresolved.length,
@@ -899,6 +909,11 @@ export function formatReport(report, { top = 25 } = {}) {
         k => `${k} ${t.byKind[k].value + t.byKind[k].typeOnly} (${t.byKind[k].typeOnly} type-only)`
       ).join(', ')
   )
+  if (t.outsideRatchet > 0) {
+    out.push(
+      `${t.outsideRatchet} of them from installed plugins the kit does not vendor: shown, never ratcheted`
+    )
+  }
   if (t.problems > 0) out.push(`${t.problems} file(s) not classified exactly once — see below`)
   out.push('')
   out.push('Packages, lowest first (may import only those above). "reached": files of the package')

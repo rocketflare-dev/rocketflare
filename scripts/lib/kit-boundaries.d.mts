@@ -48,6 +48,8 @@ export interface Analysis {
   files: { file: string; group: string | null; kind: GroupKind | null; lines: number }[]
   problems: { file: string; error: string; claims: string[] }[]
   violations: Violation[]
+  /** The violations the baseline holds: all but those FROM a non-vendored plugin tree. */
+  ratcheted: Violation[]
   edges: Edge[]
   unresolved: { file: string; specifier: string }[]
   computed: { file: string; line: number }[]
@@ -58,6 +60,8 @@ export interface AnalyseOptions {
   domains?: readonly string[]
   cfNames?: ReadonlySet<string>
   scope?: readonly string[]
+  /** Plugin ids whose trees the ratchet covers (default `VENDORED_PLUGINS`). */
+  vendored?: readonly string[]
 }
 
 export interface Dependencies {
@@ -94,6 +98,7 @@ export interface Report {
   }[]
   totals: {
     violations: number
+    outsideRatchet: number
     byKind: Record<ViolationKind, { value: number; typeOnly: number }>
     problems: number
     unresolved: number
