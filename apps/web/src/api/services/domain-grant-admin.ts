@@ -23,6 +23,7 @@ import type {
   UpdateDomainSettingsRequest,
 } from '@rocketflare/shared/domain-grants'
 import type { Database } from '../../db/client'
+import type { Platform } from '../../platform/types'
 import type { AppBindings, AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import { assertCan } from '../utils/core/ability'
@@ -83,6 +84,8 @@ export interface DomainGrantWriteDeps extends DomainGrantAdminScope {
 
 /** A settings write also tells the unit when its switch moved: its hooks take the bindings. */
 export interface DomainSettingsWriteDeps extends DomainGrantWriteDeps {
+  /** Where a public-site unit's kill switch is written when the unit is switched. */
+  platform: Pick<Platform, 'publicSiteSwitches'>
   env: AppBindings
   logger?: Pick<Logger, 'warn'>
 }
@@ -122,7 +125,7 @@ export async function updateDomainSettingsAs(
   domain: string,
   change: UpdateDomainSettingsRequest
 ): Promise<DomainSettings | undefined> {
-  const { db, tenantId, auth, audit, defer, realtime, env, logger, units } = deps
+  const { db, tenantId, auth, audit, defer, realtime, platform, env, logger, units } = deps
   assertCan(auth.ability, 'manage', 'Group')
   assertGrantableUnit(units, domain)
   // The change and its audit row commit together; the activity feed row may lag behind.
@@ -145,6 +148,7 @@ export async function updateDomainSettingsAs(
         db,
         { tenantId, unitId: domain, enabled: change.enabled === true },
         units,
+        platform,
         env,
         logger
       )

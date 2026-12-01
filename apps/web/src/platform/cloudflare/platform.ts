@@ -7,6 +7,7 @@ import type { AppConfig } from '../../config'
 import type { Platform } from '../types'
 import { type AiBindings, cloudflareAi, cloudflareConverter } from './ai'
 import { cloudflareJobs, type JobsBindings } from './jobs'
+import { cloudflarePublicSiteSwitches } from './public-site-switches'
 import { cloudflareLocks, cloudflareRateLimiter, type RateLimitBindings } from './rate-limits'
 import { cloudflareRealtime, type HubBindings } from './realtime'
 import { cloudflareRuns, cloudflareVersionId, type RunBindings } from './runs'
@@ -29,6 +30,7 @@ export function cloudflarePlatform(env: CloudflareBindings, config: AppConfig): 
     runs: cloudflareRuns(env),
     rateLimiter: cloudflareRateLimiter(env),
     locks: cloudflareLocks(env),
+    publicSiteSwitches: cloudflarePublicSiteSwitches(env),
     ai: cloudflareAi(env),
     converter: cloudflareConverter(env),
     versionId: cloudflareVersionId(env),

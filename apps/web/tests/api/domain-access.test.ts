@@ -639,6 +639,7 @@ describe('runUnitToggledHooks', () => {
   it('invalidates the kit’s public-site cache for a unit that declares one, then runs its hook, swallowing a failure', async () => {
     const o = await org()
     const kvEnv = createTestEnv()
+    const kvPlatform = testPlatform(kvEnv)
     const heard: boolean[] = []
     const site = {
       id: 'toggle-site',
@@ -660,15 +661,16 @@ describe('runUnitToggledHooks', () => {
     const units = [site, plain]
     const warn = vi.fn()
 
-    expect(await readPublicSiteSwitch(kvEnv, 'toggle-site')).toBeNull()
+    expect(await readPublicSiteSwitch(kvPlatform.publicSiteSwitches, 'toggle-site')).toBeNull()
     await runUnitToggledHooks(
       db,
       { tenantId: o.tenantId, unitId: 'toggle-site', enabled: false },
       units,
+      kvPlatform,
       kvEnv,
       { warn }
     )
-    const first = await readPublicSiteSwitch(kvEnv, 'toggle-site')
+    const first = await readPublicSiteSwitch(kvPlatform.publicSiteSwitches, 'toggle-site')
     expect(first).not.toBeNull()
     expect(heard).toEqual([false])
     expect(warn).toHaveBeenCalledWith(
@@ -680,10 +682,11 @@ describe('runUnitToggledHooks', () => {
       db,
       { tenantId: o.tenantId, unitId: 'toggle-site', enabled: true },
       units,
+      kvPlatform,
       kvEnv,
       { warn }
     )
-    expect(await readPublicSiteSwitch(kvEnv, 'toggle-site')).not.toBe(first)
+    expect(await readPublicSiteSwitch(kvPlatform.publicSiteSwitches, 'toggle-site')).not.toBe(first)
     expect(heard).toEqual([false, true])
 
     // A unit with no public-site cache writes nothing; an unknown unit is a no-op.
@@ -691,15 +694,17 @@ describe('runUnitToggledHooks', () => {
       db,
       { tenantId: o.tenantId, unitId: 'toggle-plain', enabled: false },
       units,
+      kvPlatform,
       kvEnv,
       { warn }
     )
-    expect(await readPublicSiteSwitch(kvEnv, 'toggle-plain')).toBeNull()
+    expect(await readPublicSiteSwitch(kvPlatform.publicSiteSwitches, 'toggle-plain')).toBeNull()
     await expect(
       runUnitToggledHooks(
         db,
         { tenantId: o.tenantId, unitId: 'nobody', enabled: false },
         units,
+        kvPlatform,
         kvEnv,
         { warn }
       )

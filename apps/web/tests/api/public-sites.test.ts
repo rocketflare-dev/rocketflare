@@ -15,7 +15,7 @@ import { bumpPublicSiteSwitch } from '@/api/services/public-site-switch'
 import type { AppEnv } from '@/api/types'
 import type { AnyServerPlugin, PublicSitesDeclaration } from '@/plugins/types'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs, testPlatform } from '../mocks/bindings'
 
 const state = vi.hoisted(() => ({
   hosts: ['www.example.test'] as readonly string[] | null,
@@ -423,7 +423,7 @@ describe('the cache', () => {
     expect(state.routerCalls).toBe(1)
     // Switched off (or on) for some organisation: the stored page is not served again, so the
     // router runs and proves the tenant (`requireOn`) before anything is answered.
-    await bumpPublicSiteSwitch(env, 'site-fixture')
+    await bumpPublicSiteSwitch(testPlatform(env).publicSiteSwitches, 'site-fixture')
     await request(`${SITE}/about`, {}, { env })
     expect(state.routerCalls).toBe(2)
     expect([...cache.store.keys()].at(-1)).toMatch(/\/g1\.[a-z0-9-]+\/about$/)
@@ -436,7 +436,7 @@ describe('the cache', () => {
     await stubs(env).kv.put('public-site-switch:site-fixture', 'earlier1')
     await request(`${SITE}/about`, {}, { env })
     expect([...cache.store.keys()].at(-1)).toMatch(/\/g1\.earlier1\/about$/)
-    await bumpPublicSiteSwitch(env, 'site-fixture')
+    await bumpPublicSiteSwitch(testPlatform(env).publicSiteSwitches, 'site-fixture')
     const value = await stubs(env).kv.get('public-site-switch:site-fixture')
     expect(value).toMatch(/^[0-9a-z]+[0-9a-f]{8}$/)
     expect(value).not.toBe('earlier1')
@@ -446,7 +446,7 @@ describe('the cache', () => {
 
   it('keys by the generation alone, and writes nothing, without the store', async () => {
     const env = createTestEnv({ RATE_LIMIT_KV: undefined })
-    await bumpPublicSiteSwitch(env, 'site-fixture')
+    await bumpPublicSiteSwitch(testPlatform(env).publicSiteSwitches, 'site-fixture')
     await request(`${SITE}/about`, {}, { env })
     expect([...cache.store.keys()].at(-1)).toMatch(/\/g1\/about$/)
   })

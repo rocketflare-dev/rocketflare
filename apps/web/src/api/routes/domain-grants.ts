@@ -20,6 +20,7 @@ import {
   setDomainGrantRequestSchema,
   updateDomainSettingsRequestSchema,
 } from '@rocketflare/shared/domain-grants'
+import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'
 import { recordAudit } from '../services/agents/audit'
 import {
@@ -54,6 +55,7 @@ domainGrantsRouter.patch(
         audit: recordAudit,
         defer,
         realtime,
+        platform: platformOf(c),
         env: c.env,
         logger,
       },

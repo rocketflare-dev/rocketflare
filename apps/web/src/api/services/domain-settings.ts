@@ -34,6 +34,7 @@ import {
   type StoredDomainSetting,
   type UnitAccessDefault,
 } from '../../permissions/domains'
+import type { Platform } from '../../platform/types'
 import type { AppBindings } from '../types'
 import { type CoreUnit, isGovernedUnit } from '../units'
 import type { Logger } from '../utils/core/logger'
@@ -160,6 +161,7 @@ export async function runUnitToggledHooks(
   db: Database,
   input: { tenantId: string; unitId: string; enabled: boolean },
   units: readonly ToggledUnit[],
+  platform: Pick<Platform, 'publicSiteSwitches'>,
   env: AppBindings,
   logger?: Pick<Logger, 'warn'>
 ): Promise<void> {
@@ -168,7 +170,7 @@ export async function runUnitToggledHooks(
   const log = { tenantId: input.tenantId, unit: input.unitId, enabled: input.enabled }
   if (unit.publicSites?.cache) {
     try {
-      await bumpPublicSiteSwitch(env, input.unitId)
+      await bumpPublicSiteSwitch(platform.publicSiteSwitches, input.unitId)
     } catch (err) {
       logger?.warn({ err, ...log }, 'domain switch: public-site cache invalidation failed')
     }
