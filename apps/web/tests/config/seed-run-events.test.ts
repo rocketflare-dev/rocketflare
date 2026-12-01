@@ -9,7 +9,7 @@ import {
   groupTimeline,
   selectWorkStats,
   type TimelineEvent,
-} from '@/ui/pages/agents/run/timeline/timelineModel'
+} from '@/ui/components/agents/timeline/timelineModel'
 import {
   modelCall,
   pastRunEvents,

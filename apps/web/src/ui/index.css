@@ -708,7 +708,7 @@
   color: var(--color-primary);
 }
 
-/* A whole-row link (`pages/agents/rowLink.ts` stretches the link's ::after over the row). Its
+/* A whole-row link (`components/agents/rowLink.ts` stretches the link's ::after over the row). Its
    outline sits outside the row, where the neighbouring rows paint over all but one edge: draw
    it inside instead, and tint the row. */
 tr:has(a:focus-visible) {

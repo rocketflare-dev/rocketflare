@@ -1120,7 +1120,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `<Provenance sources work? layout="list"|"inline" />`, with the builders `sourceFromCard`,
   `sourceFromCitation` and `sourceFromFact` and the pieces `ProvenanceLink` / `ProvenanceQuote`.
   Chat answers (`ChatBubble`), `Markdown` document links (`DocumentLink` renders through
-  `ProvenanceLink`), agent outputs (`pages/agents/outputs/citationSources.ts`), the run timeline's
+  `ProvenanceLink`), agent outputs (`hooks/useCitationSources.ts`), the run timeline's
   tool results and Knowledge facts all use it. A plugin imports it from `@/plugins/api/ui`.
 - **Design pages** (`pnpm design:docs`, `scripts/design-docs.mjs`): renders `docs/design/*.md` (a
   numeric prefix orders them; the first is `index.html`) and inlines `docs/design/diagrams/*.svg`

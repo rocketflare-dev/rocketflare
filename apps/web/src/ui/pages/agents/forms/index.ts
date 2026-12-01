@@ -14,12 +14,12 @@
  */
 import type { AgentInfo, AgentKey } from '@rocketflare/shared/ai/agents'
 import { z } from 'zod'
+import { JsonForm } from '@/ui/components/agents/forms/JsonForm'
+import { schemaForm } from '@/ui/components/agents/forms/SchemaForm'
+import type { AgentForm } from '@/ui/components/agents/forms/types'
 import { uiUnits } from '@/units/ui'
-import { JsonForm } from './JsonForm'
 import { researchTopicForm } from './research-topic'
-import { schemaForm } from './SchemaForm'
 import { summarizeTextForm } from './summarize-text'
-import type { AgentForm } from './types'
 
 /** Draft for the fallback: the raw JSON text; the schema turns it into the posted `input`. */
 export const jsonForm: AgentForm<string> = {
@@ -59,5 +59,5 @@ export function formFor(agent: Pick<AgentInfo, 'key' | 'inputJsonSchema'> | Agen
   return (schemaForm(agent.inputJsonSchema) as AgentForm | null) ?? (jsonForm as AgentForm)
 }
 
-export { schemaForm } from './SchemaForm'
-export type { AgentForm, AgentFormProps } from './types'
+export { schemaForm } from '@/ui/components/agents/forms/SchemaForm'
+export type { AgentForm, AgentFormProps } from '@/ui/components/agents/forms/types'

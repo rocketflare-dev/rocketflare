@@ -8,8 +8,8 @@
  */
 import type { AgentInterruptSpec, ApprovalTool } from '@rocketflare/shared/ai/interrupts'
 import { FieldError } from '@/ui/components/shared'
-import { FieldSet } from '../../fields/FieldSet'
-import type { Issue } from '../../issues'
+import { FieldSet } from '../fields/FieldSet'
+import type { Issue } from '../issues'
 import { ToolCallPreview } from './ToolCallPreview'
 
 /** The whole draft an ask can hold. One shape for four kinds keeps the panel's state flat. */

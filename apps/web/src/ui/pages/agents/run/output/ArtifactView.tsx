@@ -11,9 +11,9 @@ import type { AgentArtifact } from '@rocketflare/shared/ai/artifacts'
 import { documentPath } from '@rocketflare/shared/ai/embeddings'
 import { filePath } from '@rocketflare/shared/files'
 import { Link } from 'react-router'
+import { JsonDisclosure, pretty, truncate } from '@/ui/components/agents/timeline/toolResults'
 import { Markdown } from '@/ui/components/ai/Markdown'
 import { formatBytes } from '@/ui/lib/format'
-import { JsonDisclosure, pretty, truncate } from '../timeline/toolResults'
 
 export function ArtifactView({ artifact }: { artifact: AgentArtifact }) {
   return (

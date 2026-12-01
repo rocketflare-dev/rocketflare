@@ -701,6 +701,14 @@ describe('the action panel', () => {
     expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
   })
 
+  it("shows a member the form when the run's agent is no longer listed (the requester policy)", async () => {
+    mount(
+      { '/api/agents': { items: [] }, ...parked(APPROVAL) },
+      { session: { tenant: { id: IDS.tenant, name: 'Acme', slug: 'acme', role: 'member' } } }
+    )
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
+  })
+
   it('unmounts the moment the run is no longer parked', async () => {
     mount({
       [`/api/agents/runs/${RUN_ID}`]: run({

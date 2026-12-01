@@ -12,6 +12,14 @@ import { CpuChipIcon, PlayIcon } from '@heroicons/react/24/outline'
 import type { AgentInfo, AgentStats } from '@rocketflare/shared/ai/agents'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import {
+  formatAvgDuration,
+  formatTokens,
+  formatUsd,
+  runsSummary,
+} from '@/ui/components/agents/agentMetrics'
+import { RunStatusBadge } from '@/ui/components/agents/RunStatusBadge'
+import { ABOVE_ROW, LINK_ROW, ROW_LINK } from '@/ui/components/agents/rowLink'
 import { EmptyState, PageHeader, SectionPanel, SkeletonRows } from '@/ui/components/shared'
 import { useAgentList, useAgentStats, useAwaitingInterruptCount } from '@/ui/hooks/useAgents'
 import { timeAgo } from '@/ui/lib/format'
@@ -25,10 +33,7 @@ import {
   STACK_ROW,
   STACK_TABLE,
 } from '@/ui/lib/stacked-table'
-import { formatAvgDuration, formatTokens, formatUsd, runsSummary } from './agentMetrics'
 import { RunAgentModal } from './RunAgentModal'
-import { RunStatusBadge } from './RunStatusBadge'
-import { ABOVE_ROW, LINK_ROW, ROW_LINK } from './rowLink'
 
 export const STATS_DAYS = 30
 

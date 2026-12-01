@@ -14,7 +14,7 @@
  * hide. A half-described input is worse than a JSON blob, because it reads as complete.
  */
 import type { JsonSchema } from '@rocketflare/shared/ai/interrupts'
-import { fieldsFromJsonSchema } from '../fields/schemaFields'
+import { fieldsFromJsonSchema } from './fields/schemaFields'
 
 /** Past this a value is clipped behind a "Show more"; `research-topic`'s question is the case. */
 export const INPUT_VALUE_PREVIEW_CHARS = 240

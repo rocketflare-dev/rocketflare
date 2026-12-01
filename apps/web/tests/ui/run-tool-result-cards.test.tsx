@@ -6,7 +6,7 @@
 import { entityPath } from '@rocketflare/shared/ai/knowledge-facts'
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { ToolResultCards } from '@/ui/pages/agents/run/timeline/toolResults'
+import { ToolResultCards } from '@/ui/components/agents/timeline/toolResults'
 import { renderWithProviders } from './helpers/renderWithProviders'
 
 const entity = { kind: 'staging', type: 'customer', id: 'e-1', name: 'Harbour View Dental' }

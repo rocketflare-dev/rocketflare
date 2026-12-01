@@ -11,18 +11,13 @@
  * Research a topic", started from here.
  */
 import { CheckIcon, CpuChipIcon, PlayIcon, XMarkIcon } from '@heroicons/react/24/outline'
-import {
-  type AgentInfo,
-  type AgentRunStatus,
-  agentRunStatusSchema,
-} from '@rocketflare/shared/ai/agents'
-import type { HomeAgentLine, HomeAgents, HomeRun } from '@rocketflare/shared/home'
-import { useQuery } from '@tanstack/react-query'
+import type { AgentInfo } from '@rocketflare/shared/ai/agents'
+import type { HomeAgentLine, HomeRun } from '@rocketflare/shared/home'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { RunStatusBadge } from '@/ui/components/agents/RunStatusBadge'
 import {
   Avatar,
-  type ChartDay,
   ChartLegend,
   type ChartSeries,
   chartDayLabel,
@@ -33,12 +28,20 @@ import {
   SkeletonRows,
   TrendLine,
 } from '@/ui/components/shared'
-import { agentsQueryOptions, useAgentRuns } from '@/ui/hooks/useAgents'
+import { useAgentList, useAgentRuns } from '@/ui/hooks/useAgents'
 import { useHomeSummary } from '@/ui/hooks/useHome'
 import { usePermissions } from '@/ui/hooks/usePermissions'
-import { runDuration, timeAgoShort } from '@/ui/lib/format'
+import { timeAgoShort } from '@/ui/lib/format'
+import {
+  chartDays,
+  dayBounds,
+  plural,
+  runHeadline,
+  runMeta,
+  runSummary,
+  statusOf,
+} from '@/ui/lib/home-runs'
 import { RunAgentModal } from './RunAgentModal'
-import { RunStatusBadge } from './RunStatusBadge'
 
 /**
  * Bottom of the stack first. Success is a calm neutral (the muted text grey), never a brand step:
@@ -55,74 +58,6 @@ export const RUN_SERIES: readonly ChartSeries[] = [
 
 /** The agent an empty workspace is offered first. */
 export const STARTER_AGENT = 'research-topic'
-
-export function chartDays(days: HomeAgents['days']): ChartDay[] {
-  return days.map(({ date, ...values }) => ({ date, values }))
-}
-
-const statusOf = (status: string): AgentRunStatus => {
-  const parsed = agentRunStatusSchema.safeParse(status)
-  return parsed.success ? parsed.data : 'failed'
-}
-
-const dayBounds = (date: string) => {
-  const since = new Date(`${date}T00:00:00.000Z`)
-  return {
-    since: since.toISOString(),
-    until: new Date(since.getTime() + 86_400_000).toISOString(),
-  }
-}
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-
-/** The fortnight in figures, compared with the one before. Pure. */
-export function runHeadline(agents: Pick<HomeAgents, 'days' | 'previous'>) {
-  const runs = agents.days.reduce((n, d) => n + d.succeeded + d.failed + d.cancelled + d.active, 0)
-  const succeeded = agents.days.reduce((n, d) => n + d.succeeded, 0)
-  const failed = agents.days.reduce((n, d) => n + d.failed, 0)
-  const settled = runs - agents.days.reduce((n, d) => n + d.active, 0)
-  const successRate = settled > 0 ? Math.round((succeeded / settled) * 100) : null
-  const delta = runs - agents.previous.runs
-  const span = agents.days.length
-  const change =
-    agents.previous.runs === 0 && runs > 0
-      ? `none in the ${span} days before`
-      : delta === 0
-        ? `the same as the ${span} days before`
-        : `${Math.abs(delta)} ${delta > 0 ? 'more' : 'fewer'} than the ${span} days before`
-  return { runs, failed, successRate, delta, change }
-}
-
-/** "21 runs in 14 days · 81% succeeded · 3 failed · 4 more than the 14 days before". Pure. */
-export function runSummary(headline: ReturnType<typeof runHeadline>, span: number): string {
-  return [
-    `${plural(headline.runs, 'run')} in ${span} days`,
-    headline.successRate === null ? null : `${headline.successRate}% succeeded`,
-    headline.failed > 0 ? `${headline.failed} failed` : null,
-    headline.change,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
-/** "Olivia · 52s · 1.2k tokens · $0.004": what a settled run took. Pure. */
-export function runMeta(run: HomeRun): string {
-  const parts = [
-    run.requestedBy?.name.split(/\s+/)[0] ?? null,
-    runDuration(run),
-    run.tokens === null
-      ? null
-      : run.tokens >= 1000
-        ? `${(run.tokens / 1000).toFixed(1)}k tokens`
-        : `${run.tokens} tokens`,
-    run.costUsd === null || run.costUsd === 0
-      ? null
-      : run.costUsd < 0.01
-        ? `$${run.costUsd.toFixed(3)}`
-        : `$${run.costUsd.toFixed(2)}`,
-  ]
-  return parts.filter(Boolean).join(' · ')
-}
 
 export default function HomeRuns() {
   const { data, isLoading } = useHomeSummary()
@@ -188,7 +123,7 @@ function DayRuns({
   onClear: () => void
 }) {
   const runs = useAgentRuns({ ...dayBounds(day), pageSize: 6 })
-  const registry = useQuery(agentsQueryOptions())
+  const registry = useAgentList()
   const titleOf = (key: string) =>
     registry.data?.items.find(a => a.key === key)?.title ??
     titles.find(r => r.agentKey === key)?.agentTitle ??
@@ -352,7 +287,7 @@ function ByAgent({ lines }: { lines: readonly HomeAgentLine[] }) {
 function StartFirstRun() {
   const { can } = usePermissions()
   const navigate = useNavigate()
-  const registry = useQuery(agentsQueryOptions())
+  const registry = useAgentList()
   const [running, setRunning] = useState<AgentInfo | null>(null)
   const items = registry.data?.items ?? []
   const starter = items.find(a => a.key === STARTER_AGENT) ?? items[0]

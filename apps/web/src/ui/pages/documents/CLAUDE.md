@@ -96,7 +96,7 @@ All three are `guard read Document` and lazy. Hooks are `hooks/useDocuments.ts`,
 - All three are **markdown-free by construction**, so they sit in the eager barrel; `Markdown`
   renders an in-app `/documents/<uuid>` link as a `ProvenanceLink` (type icon, the link's words).
 - Agent outputs fill citations in from the cached document cards with `useCitationSources`
-  (`pages/agents/outputs/citationSources.ts`) — the same `documents.card(id)` entries `Markdown`
+  (`hooks/useCitationSources.ts`) — the same `documents.card(id)` entries `Markdown`
   reads.
 
 ## Search (`SearchPage.tsx`, nav "Search")

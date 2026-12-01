@@ -21,7 +21,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { RECONCILE_LIVENESS_MS } from '@/api/services/agents/runs'
 import { agentRunEvents, agentRuns } from '@/db/schema'
-import { fieldsFromJsonSchema } from '@/ui/pages/agents/fields/schemaFields'
+import { fieldsFromJsonSchema } from '@/ui/components/agents/fields/schemaFields'
 import {
   createTestSession,
   createTestTenantWithUser,

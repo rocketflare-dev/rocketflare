@@ -1,5 +1,12 @@
 # Agents UI (`/agents`, `/agents/:agentKey`, `/agents/runs`, `/agents/runs/:runId`)
 
+The pages here compose; the parts a rewritten page would still want are blocks: the run timeline,
+the action panel and its interrupts, the schema form builders, the runs table, the status badge and
+the input summary in `ui/components/agents/`, and `hooks/useLiveRun.ts` (the stream as a re-read
+cadence), `hooks/useMayAnswer.ts` (the approver policy), `hooks/useCitationSources.ts`,
+`lib/home-runs.ts` (Home's figures). The registries (`forms/index.ts`, `outputs/index.ts`), the
+example agents' forms and outputs, and the run page's own parts (`run/`) stay here.
+
 Four pages, each its own lazy chunk, all `read AgentRun`, all full width:
 - `AgentsPage` (`/agents`): ONE row per agent — title (→ its page), one-line description, badges,
   last run (status + time ago → the run), 30-day runs / tokens / avg time / cost, Run. Below `sm`
@@ -11,7 +18,7 @@ Four pages, each its own lazy chunk, all `read AgentRun`, all full width:
 - `AllRunsPage` (`/agents/runs`): `RunsTable` across agents, with the agent filter. The static
   `runs` segment outranks `:agentKey`, so no agent may be keyed `runs`.
 - `RunPage`: breadcrumbs Agents → the agent → the run.
-Metric formatting is `agentMetrics.tsx` (compact tokens; costs under $1 keep four decimals).
+Metric formatting is `components/agents/agentMetrics.tsx` (compact tokens; costs under $1 keep four decimals).
  Also
 covers `hooks/useAgents.ts`, `hooks/useRunStream.ts`, `hooks/useNavBadges.ts`,
 `lib/runAguiStream.ts`, `lib/notificationLink.ts`. Polling and the `['agent-run-agui']` cache rule
@@ -36,9 +43,9 @@ are in `.claude/rules/ui.md`.
   `AGENT_INTERRUPT_TIMEOUT`. `isRunActive` drives exclusivity copy and "can this still be
   cancelled/steered"; `runOwesAnswer` drives freshness.
 
-## Timeline (`RunPage.tsx` + `run/**`)
+## Timeline (`RunPage.tsx` + `components/agents/timeline/**`)
 
-- **Everything it decides is decided in `run/timeline/timelineModel.ts`, which is pure**
+- **Everything it decides is decided in `components/agents/timeline/timelineModel.ts`, which is pure**
   (`tests/config/run-timeline.test.ts`): `buildTimeline(events)` → rows, `groupTimeline(rows)` →
   stage groups, then `selectArtifacts`, `selectPendingInterrupts`, `selectWorkStats`,
   `defaultExpanded`, `windowGroups`. **Everything the right pane shows that is not `run.output` is
@@ -73,7 +80,7 @@ are in `.claude/rules/ui.md`.
 
 - **Do not write tool-result parsers.** `documentCardsFromToolResult(name, result)` in
   `@rocketflare/shared/ai/embeddings` is the one mapper (chat stream, AG-UI projection, persisted
-  message, `run/timeline/toolResults.tsx`); in the timeline it renders as an inline
+  message, `components/agents/timeline/toolResults.tsx`); in the timeline it renders as an inline
   `Provenance` (one line of sources), not cards. Every other tool keeps `<details><pre>` truncated at
   `TOOL_RESULT_MAX_CHARS` — a 200 KB result in the DOM is a real hang.
 - An agent should not emit tool frames for its TERMINAL tool: that call is the answer, which the
@@ -82,14 +89,14 @@ are in `.claude/rules/ui.md`.
   `Markdown-*.js`; `RunPage-*.js` its own chunk). `components/ai/StatRows.tsx` (`Row`, `Section`,
   `formatCost`, shared with the chat inspector) lives in `components/ai/` for the same reason.
 
-## Action panel (`run/ActionRequiredPanel.tsx`, `run/interrupts/*`)
+## Action panel (`components/agents/interrupts/*`)
 
 - Pinned ABOVE the timeline, unmounted the moment the run leaves `awaiting_input`. Kind dispatch
   is an exhaustive `switch` over the shared union, so a new kind is a type error until it has a
   branch.
 - **409 is information** (`isInterruptNotPending` → `alert-info`, "Someone else answered this",
   refetch — no toast, no red); **expiry ticks at the rate `expiryState` chooses**
-  (`run/interrupts/expiry.ts`); **a non-approver sees one sentence, not disabled buttons**; **focus
+  (`components/agents/interrupts/expiry.ts`); **a non-approver sees one sentence, not disabled buttons**; **focus
   lands on the heading, never Approve**.
 - No optimistic write. Validation is `interruptPayloadSchema(spec)`, the same function the route
   applies; the answer is `status: 'resolved' | 'cancelled'` — **there is no `approved` boolean
@@ -97,8 +104,8 @@ are in `.claude/rules/ui.md`.
 
 ## Input, output, forms
 
-- **The input is ONE block above both columns, not a tab** (`run/RunInputSummary.tsx` over the pure
-  `run/inputSummary.ts`): labelled values via the SAME `fieldsFromJsonSchema`, per-value "Show
+- **The input is ONE block above both columns, not a tab** (`components/agents/RunInputSummary.tsx` over the
+  pure `components/agents/inputSummary.ts`): labelled values via the SAME `fieldsFromJsonSchema`, per-value "Show
   more". It falls back to the JSON **whole** — never per field — when the schema is outside the
   closed set or the input carries an undeclared key (labelling the rest would hide it).
 - **The right pane is `URLTabs` (`?tab=output|artifacts|usage`); `run.error` sits above it,
@@ -111,16 +118,16 @@ are in `.claude/rules/ui.md`.
   ordered by their event rows, `outputFor().artifacts?.()` the fallback for an agent that declares
   none. Usage shows the run's timestamps (requested, by whom, started, finished) — only DURATION
   in the header — and **says in words** that model cost is not attributed per run, never `$0.00`.
-- **One field renderer, two callers.** `fields/schemaFields.ts` is pure: `fieldsFromJsonSchema`
+- **One field renderer, two callers.** `components/agents/fields/schemaFields.ts` is pure: `fieldsFromJsonSchema`
   supports a flat object of string / number / boolean / enum and **returns `null` for `$ref`,
   `allOf`/`anyOf`/`oneOf`, nested objects and arrays — the caller then falls back to the JSON
   textarea WHOLE, never per field** (a silently dropped required field is invisible until the run
   400s). The one `anyOf` it reads is a field-or-null pair (zod's `.nullable()`, or
-  `type: [X, 'null']`): the field X, `nullable`, sent as `null` when left empty. `fields/FieldInput.tsx` + `FieldSet.tsx` serve the `form` interrupt kind and `formFor`'s
+  `type: [X, 'null']`): the field X, `nullable`, sent as `null` when left empty. `components/agents/fields/FieldInput.tsx` + `FieldSet.tsx` serve the `form` interrupt kind and `formFor`'s
   middle rung. `submittableValues` drops empty optionals: `formValuesSchemaFor` is `.strict()`.
 - **`formFor(agentKey)` → `{ initial, schema, Component }` is three rungs**: a registered form
   (`forms/index.ts`: `CORE_AGENT_FORMS` + every plugin's) → `schemaForm(agent.inputJsonSchema)` →
-  `jsonForm`; the server's 400 `details` map back onto fields through the one `issues.ts`.
+  `jsonForm`; the server's 400 `details` map back onto fields through the one `components/agents/issues.ts`.
   Registered forms parse with the SAME schema the route applies (`summarizeTextInputSchema`,
   counted against `SUMMARIZE_TEXT_MAX_CHARS`; `research-topic` against `RESEARCH_TOPIC_MAX_CHARS`).
 
@@ -146,7 +153,7 @@ are in `.claude/rules/ui.md`.
   while active; the note is an event row. Requested-by is a NAME: `requestedBy { id, name }` rides
   on the list items and on `GET /runs/:id` (`agentRunListItemSchema`), shown with initials; "You"
   for the reader, the event in words (`eventLabel`) for an event-started run — never a user id.
-- `RunsTable` stacks below `sm` (agent, then status and when; `lib/stacked-table.ts`, one set of
+- `RunsTable` (`components/agents/`) stacks below `sm` (agent, then status and when; `lib/stacked-table.ts`, one set of
   DOM nodes) and takes no `title` where the page heading names the list — the filters are then its
   first line. Times are `timeAgoShort` with the absolute date as the title.
 - `RunsTable`'s filters live in `useSearchParams` (`/agents/runs?awaiting=1` has a chip), and every
