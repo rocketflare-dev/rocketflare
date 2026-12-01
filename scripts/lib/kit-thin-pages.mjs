@@ -444,12 +444,7 @@ export const BASELINE_HEADER = [
  * Pages left fat because thinning them needs a decision, not a move: written above their lines
  * in the baseline, so the file says what is left and why. Remove an entry when the page thins.
  */
-export const AWAITING_DECISION = Object.freeze({
-  [`${APP_SOURCE}/ui/pages/agents/RunAgentModal.tsx`]:
-    'the modal picks its form from the forms registry (pages/agents/forms, app-owned, merges plugin forms); ' +
-    'as a block it needs the registry handed in (every caller and its test pass formFor) or the registry ' +
-    'made kit-ui (a new crossing into units/ui) — pick one',
-})
+export const AWAITING_DECISION = Object.freeze({})
 
 /** One baseline line per file and reason. */
 export const baselineLines = pages =>

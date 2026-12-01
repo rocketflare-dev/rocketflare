@@ -1,17 +1,22 @@
 /**
  * "Run <agent>": which form an agent gets, what a submit posts, and what each failure shows.
  *
- * The form comes from the app's registry, three rungs in order: a REGISTERED form (here a
- * plugin's, contributed through `UiPlugin.agentForms` the way a published plugin does), a form
- * GENERATED from the agent's JSON Schema (`schemaForm`, the rung every agent without a hand-written
- * form lands on), and the JSON textarea. Typing must keep the same input mounted: `schemaForm`
+ * The modal reads the registry its caller hands in (`formFor`); every page passes the app's
+ * (`pages/agents/forms`), and so do these cases unless they say otherwise. Three rungs, in order:
+ * a REGISTERED form (here a plugin's, contributed through `UiPlugin.agentForms` the way a published
+ * plugin does), a form GENERATED from the agent's JSON Schema (`schemaForm`, the rung every agent
+ * without a hand-written form lands on), and the JSON textarea. Typing must keep the same input mounted: `schemaForm`
  * returns a new `Component` per call, so the modal builds the form once, and a regression here is
  * an input that loses focus after every keystroke.
  */
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { createFormFor, type FormFor } from '@/ui/components/agents/forms/registry'
+import type { AgentForm } from '@/ui/components/agents/forms/types'
+import { RunAgentModal } from '@/ui/components/agents/RunAgentModal'
 import { useToastStore } from '@/ui/components/shared/Toast'
-import { RunAgentModal } from '@/ui/pages/agents/RunAgentModal'
+import { formFor } from '@/ui/pages/agents/forms'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import {
   errorResponse,
@@ -106,14 +111,23 @@ const run = (agentKey: string, input: unknown) => ({
 })
 
 function mount(
-  props: { agent: typeof agent | typeof jsonAgent | typeof pluginAgent | null },
+  props: {
+    agent: typeof agent | typeof jsonAgent | typeof pluginAgent | null
+    /** The registry the caller hands in; the app's (`pages/agents/forms`) unless given. */
+    formFor?: FormFor
+  },
   routes: Parameters<typeof stubFetch>[0] = {}
 ) {
   const fetchMock = stubFetch(routes)
   const onStarted = vi.fn()
   const onClose = vi.fn()
   renderWithProviders(
-    <RunAgentModal agent={props.agent} onClose={onClose} onStarted={onStarted} />,
+    <RunAgentModal
+      agent={props.agent}
+      formFor={props.formFor ?? formFor}
+      onClose={onClose}
+      onStarted={onStarted}
+    />,
     { session: makeSession() }
   )
   return { fetchMock, onStarted, onClose }
@@ -134,9 +148,12 @@ describe('RunAgentModal with a schema-generated form', () => {
 
   it('keeps the same field mounted and focused while typing', async () => {
     stubFetch({})
-    renderWithProviders(<RunAgentModal agent={agent} onClose={() => {}} onStarted={() => {}} />, {
-      session: makeSession(),
-    })
+    renderWithProviders(
+      <RunAgentModal agent={agent} formFor={formFor} onClose={() => {}} onStarted={() => {}} />,
+      {
+        session: makeSession(),
+      }
+    )
     const field = (await screen.findByLabelText(/Question/)) as HTMLInputElement
     field.focus()
     fireEvent.change(field, { target: { value: 'H' } })
@@ -272,5 +289,26 @@ describe('RunAgentModal with the JSON fallback', () => {
       agentKey: FIXTURE_AGENT,
       input: { question: 'Why' },
     })
+  })
+})
+
+describe('RunAgentModal with a registry of its own', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("reads only the registry it is given: with an empty one the plugin's agent gets its schema form", async () => {
+    mount({ agent: pluginAgent, formFor: createFormFor({}) })
+    expect(await screen.findByLabelText(/Question/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Plugin topic')).toBeNull()
+  })
+
+  it("a hand-written form in the given registry wins over the agent's schema", async () => {
+    const handWritten: AgentForm = {
+      initial: '',
+      schema: z.string(),
+      Component: () => <p>A hand-written form</p>,
+    }
+    mount({ agent, formFor: createFormFor({ [FIXTURE_AGENT]: handWritten }) })
+    expect(await screen.findByText('A hand-written form')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Question/)).toBeNull()
   })
 })

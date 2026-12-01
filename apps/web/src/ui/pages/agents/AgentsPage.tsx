@@ -18,6 +18,7 @@ import {
   formatUsd,
   runsSummary,
 } from '@/ui/components/agents/agentMetrics'
+import { RunAgentModal } from '@/ui/components/agents/RunAgentModal'
 import { RunStatusBadge } from '@/ui/components/agents/RunStatusBadge'
 import { ABOVE_ROW, LINK_ROW, ROW_LINK } from '@/ui/components/agents/rowLink'
 import { EmptyState, PageHeader, SectionPanel, SkeletonRows } from '@/ui/components/shared'
@@ -33,7 +34,7 @@ import {
   STACK_ROW,
   STACK_TABLE,
 } from '@/ui/lib/stacked-table'
-import { RunAgentModal } from './RunAgentModal'
+import { formFor } from './forms'
 
 export const STATS_DAYS = 30
 
@@ -118,6 +119,7 @@ export default function AgentsPage() {
 
       <RunAgentModal
         agent={running}
+        formFor={formFor}
         onClose={() => setRunning(null)}
         onStarted={run => {
           setRunning(null)
