@@ -1279,7 +1279,7 @@ fourth.
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 26: 2 Cloudflare type names in `kit-mcp`, 24 that reach the shell; none upward |
+| Imports that cross a future package boundary | 645 | 25: 2 Cloudflare type names in `kit-mcp`, 23 that reach the shell; none upward |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
@@ -1311,7 +1311,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 7 U6: fixed theme names (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u6-theme-names` |
-| Step 6 S4: CLI contracts (`hybrid-kit-1-0-step-6.md` §8) | `kit/s6-4-cli-contracts` |
 | Step 7 U1: the UI assembly, without query keys, brand or contracts (`hybrid-kit-1-0-step-7.md` §1) | `kit/s7-u1-assembly` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
@@ -1339,6 +1338,14 @@ screenshot pairs differ by 0 pixels. Not verified: `kit:upgrade` end to end on a
 (the move of a copy's theme blocks to `theme.css` is proven by unit tests only); pixels with
 plugins installed; a browser without `color-mix`. For U3: `ui/brand/` must join the
 `ui-sources` exclusions, and the `.login-art` rules are still in `kit.css`.
+
+Step 6 S4 is merged (as built: `hybrid-kit-1-0-step-6.md` §11): the CLI's command
+context carries the app's contracts, handed in by `cli.ts`; no kit-cli file imports a composer,
+the contracts object or a barrel, and a kit-only test now pins that, and that no kit file but
+kit-ui's imports a composer (S3 had only surveyed it). `createContext` requires `contracts`;
+`CommandContext` grew one member (the plugin surface records neither type's members, so it is
+unchanged). Seven published plugins pass unmodified. Left from it: the server answers an unknown
+agent key with the message "Invalid json".
 
 Step 6 S3 is merged (as built: `hybrid-kit-1-0-step-6.md` §11). `kit.contracts` rides on
 requests and contexts; every enqueue is validated by the producer; no server-side kit file
@@ -1399,7 +1406,7 @@ The 28 shell crossings:
 | `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Done by step 6 S2: the agents unit carries the directory (`agentDirectoryOf(units)`) |
 | ~~`knowledge/registry.ts` reading the app's bare entity types~~ | Done in step 6 S1 (decision 28); the replant renames a copy's rows (§18 "Replant") |
 | `plugins/api/identity.ts` reading `units/sso.ts`; sign-in methods | Plugin-only slots a `CoreUnit` does not carry; with step 12 |
-| 3 type imports of the shared plugins barrel (cli, sdk, the example plugin's test) | With the contracts composers |
+| 3 type imports of the shared plugins barrel (cli, sdk, the example plugin's test) | The CLI's done in step 6 S4; the other two with the contracts composers |
 
 Also left:
 

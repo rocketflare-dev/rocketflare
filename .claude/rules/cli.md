@@ -14,10 +14,14 @@ The package is **private**; publishing it is an app decision (docs/DEPLOY.md).
 
 - `apps/cli/src/cli.ts` — `program` setup only: name/version from `package-info.ts`, global options
   (`--server <url>`, `--json`), one `.command()` per file, one catch that prints a `CliError` once and
-  sets `process.exitCode`. No business logic
+  sets `process.exitCode`. No business logic. It is the app's file: it hands the app's contracts
+  (`@rocketflare/shared/contracts`) to `createContext`, so every command's context carries them
 - `apps/cli/src/commands/<name>.ts` — one file per command, **thin**: options → `api.ts` → output.
   Each is an exported function taking a `CommandContext` (`context.ts`: config store, `fetch`, `open`,
-  output — all injectable) so tests run it in-process without spawning
+  output, `contracts` — all injectable) so tests run it in-process without spawning. A response
+  that embeds a closed set (an agent key, a flag) is parsed with the schema read from
+  `ctx.contracts` (typed with `KitContractsSlice<'agents'>`, say), never by importing a composer
+  (`@rocketflare/shared/ai/agents`, `features`…) for the value: those are the app's
 - `apps/cli/src/api.ts` — the only `fetch` call site (`createApiClient`). Adds `Authorization: Bearer
   <key>`, parses every response with the matching `@rocketflare/shared/<module>` schema (errors with the shared
   envelope), throws `CliApiError` with the exit code for the status. Never hand-write a response type
@@ -120,7 +124,8 @@ here (it is Node), but read it in `config.ts` only.
 ## Tests (`apps/cli/tests`)
 
 Vitest, Node, no database (`.claude/rules/testing.md`). Build a `CommandContext` with a fake `fetch`,
-a no-op `open`, a memory `Output` (`createMemoryOutput`) and a config store in a temp dir
+a no-op `open`, a memory `Output` (`createMemoryOutput`), the app's contracts (`testContext` defaults
+them; pass wider ones to test a unit the app lacks) and a config store in a temp dir
 (`ROCKETFLARE_CONFIG_DIR`); call the command function; assert the thrown `CliError.exitCode` and the parsed
 `--json` output. Never touch the real `~/.rocketflare`.
 
