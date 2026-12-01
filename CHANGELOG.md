@@ -8,6 +8,11 @@ If you are running a copy: `pnpm kit:upgrade` tells you which of these you are m
 Jumping a whole series at once? A roll-up in [`docs/upgrades/rollups/`](docs/upgrades/rollups/)
 orders its notes into one document: [0.47–0.49](docs/upgrades/rollups/0.47-0.49.md).
 
+## 0.52.0 — 2026-12-01
+
+`EMAIL_SENDER` names a deployment's email sender, `resend` (the default) or `cloudflare` through an `EMAIL` `send_email` binding with no key and no fallback, and mail subjects are sent on one line, with organisation names refusing control characters.
+[Porting note](docs/upgrades/0.52.0.md).
+
 ## 0.51.4 — 2026-12-01
 
 `kit:upgrade` no longer restores example entries a copy removed, `--apply` never records the new version so `--continue` is always the last step, and kit-only text about `pnpm kit:boundaries` no longer reaches copies.
