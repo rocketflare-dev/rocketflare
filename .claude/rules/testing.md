@@ -223,7 +223,7 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   `sends`, `closes`, `accepted`) and needs no Durable Object fake (`config/platform-realtime.test.ts`)
 - Workflow (`agent-run-workflow.test.ts`, a fake chat client through `overrideResolveChatForTests`):
   the step bodies are plain exported functions in `services/agents/runtime.ts` — `claimStep(db, env,
-  logger, params, { cfg?, hub? })`, `executeRun(db, cfg, env, logger, params, { round?, hub? })`,
+  logger, params, { cfg?, hub? })`, `executeRun(db, cfg, env, logger, params, { agents, round?, hub? })`,
   `finishStep(db, env, logger, params, outcome?, { cfg?, hub? })` — pass `hub: testHub(env)` to see
   their nudges — call them directly against Postgres, or instantiate `new AgentRunWorkflow(ctx, env)`
   with `createTestEnv()` and drive `run({ payload: { runId, tenantId } }, createFakeWorkflowStep().step)`;

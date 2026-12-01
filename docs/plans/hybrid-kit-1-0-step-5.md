@@ -419,6 +419,32 @@ Also in S9c/S9d:
 | `plugins/api/agent-runs.ts` | `EventName` (type) | `definition.ts` |
 | `apps/web/scripts/agent-replay.ts`, `apps/evals/kit/agent-target.ts`, `tests/helpers/fixture-{agents,events}.ts` | the registry | take a host/`AgentDirectory` argument from a shell entry (S15) |
 
+**As built (S10).** The directory is smaller than proposed above, and generic:
+
+```ts
+interface AgentDirectory<Def extends AnyAgentEntry = AnyAgentEntry> {
+  keys(): readonly string[]           // registry order
+  get(agentKey: string): Def | undefined
+  unitOf(agentKey: string): string
+}
+```
+
+`has` is `isInstalledAgent(agents, key)`, `approversOf` is `get(key)?.meta.approvers`, and `info()` was not needed: Home reads `get(key)?.meta.title`, and `listAgentInfo()` (with its cached JSON-schema conversion) stays in the shell for `GET /api/agents`. `AgentEntry` (`meta`, `triggers`, `bindable`) is what the services read; `AgentDefinition` extends it with `run`. Keeping `get` on the entry type keeps every importer of `AgentDirectory` off the `AgentContext → AgentRunEnv` chain, which would otherwise have added about 25 `cloudflare-alias` lines; only `executeRun` and the run body take `AgentDirectory<AnyAgentDefinition>`. A service takes the directory as a deps-object `agents` where it has one (`enqueueRun`'s input, `RunStartDeps`, `RunSettleDeps`, `SpawnDeps`, `StartContext`, `HomeContext`, `InventoryOptions`, `executeRun`'s options), else as a parameter right after `db`/`cfg`.
+
+Remaining `-> services/agents/registry.ts` edges, each with the slice that removes it:
+
+| Importer | Why it stays | Removed by |
+|---|---|---|
+| `api/scheduled.ts` | the cron tasks are a module-level table (`sweepRun`, the ask reminders) | S9a (the kit-agents cron task gets `agents` from its unit) |
+| `services/events/subscribers.ts` | the subscriber table is built from `serverUnits` and the app handlers, lazily, once per isolate | S9c |
+| `workflows/agent-run-body.ts` | `runAgentRun`'s `agents` defaults to it: `AgentRunWorkflow` is built with its bindings only | S7 (`createAgentRunWorkflow(host)`) |
+| `plugins/api/app-agents.ts` | the one door behind the zero-argument plugin API: `listAgents()`, `listBindableAgents(event)`, and `startAgentRun` / `startBoundAgent` on contexts built from core contexts that carry no directory (`JobContext`, `TaskContext`, `EventContext`, `EmailContext`, a public `AppContext`); `@testkit` `runAgent` defaults through it | S12 (H5 shell barrel), with S3/S9 carrying the directory on the core contexts |
+| `apps/web/scripts/agent-replay.ts`, `scripts/tool-egress.ts` | each script is its own entry | S15 |
+
+New baseline lines, each justified: ten `cloudflare-alias` lines are renames of existing ones (`registry.ts#X` → `definition.ts#X`); `definition.ts -> ai/types.ts#AiEnv` and `-> jobs.ts#JobsQueue` (alias), and `definition.ts -> AI` / `-> AGENT_RUN_WORKFLOW` (`binding-read`, type-only), are `AgentRunEnv`'s existing reads, which no longer sit in a shell file — S6 removes all four; `runtime.ts -> definition.ts#AnyAgentDefinition` types the directory `executeRun` runs from (S6); the four shell lines `subscribers.ts`, `agent-run-body.ts`, `scripts/tool-egress.ts` and `app-agents.ts` replace value imports that `triggers.ts`, `runtime.ts`, `inventory.ts`, `ai.ts` and `agent-runs.ts` held.
+
+The design missed one value import: `plugins/api/agent-runs.ts` imported `isAgentKey` (not only `EventName`) and calls `enqueueRun`, `bindableAgents` and `startBoundAgent`, all of which now need the directory; they reach it through the same door. Prompts: the example agents' prompts still sit in `CORE_PROMPT_REGISTRY` (`services/prompts.ts:229-275`), beside the kit's own; §7.8 moves them.
+
 ### 5. The schema barrel
 
 **Mechanical rule for Phase A (a codemod).** A package file imports each table and row type from the file that defines it (`db/schema/<file>.ts`). That file is in its own package or a lower one. Never `db/schema` (the barrel) and never `db/schema/kit` (the sdk facade). Phase B's codemod later rewrites deep imports to package entries.
@@ -478,7 +504,7 @@ Every slice passes the full `pnpm gate` and the plugin matrix, and strictly shri
 | Slice | Content | Depends on | Files | Edges removed (est.) | Risk |
 |---|---|---|---|---|---|
 | **S1. Bindings through the registry, plus the ratchet** (done) | `RegisteredBindings` in `packages/shared/src/kit/registry.ts`; new shell `src/env.ts` (concrete `AppBindings`, the AI augmentation, the registry augmentation); `api/types.ts`; `plugins/api/types.ts`; `worker.ts`; `binding-read` kind in `scripts/lib/kit-boundaries.mjs` with its own baseline; `kit-packages.mjs` (`env.ts` → shell) | — | 16 source and test files (+ 2 baselines, docs) | **170**: 168 alias, 2 direct (579 → 409). `binding-read` baseline: **53** lines (one per file and binding, not per call site) | low: types are identical in the app (`tests/config/bindings-registry.test.ts`) |
-| **S2. Pattern slice: Platform plus realtime end to end** (done) | Platform types; `platform/cloudflare/{platform,realtime,notifications-hub}.ts`; `createNotificationsHub()` factory; `platform/host.ts` (`EnvHost`); `host.ts` (`config`, `platform` fields); `platformMiddleware`; `Realtime = {defer, hub}`; `ws.ts` uses `accept`; `knowledge/{extract,review}.ts`; `plugins/api/realtime-step.ts`; the queue, Workflow and runtime hand-offs; testkit helpers; package map | S1 | 33 source and test files (+ 2 baselines, docs) | **17** (407 → 390): 2 upward, 4 direct, 11 alias — the alias lines are `JobsQueue`'s, which went neutral here rather than in S3. `binding-read`: **4** (53 → 49); `NOTIFICATIONS_HUB` 5 → 1 (`tests/mocks/bindings.ts` `stubs()`, S15) | medium (websocket path) |
+| **S2. Pattern slice: Platform plus realtime end to end** (done) | Platform types; `platform/cloudflare/{platform,realtime,notifications-hub}.ts`; `createNotificationsHub()` factory; `platform/host.ts` (`EnvHost`); `host.ts` (`config`, `platform` fields); `platformMiddleware`; `Realtime = {defer, hub}`; `ws.ts` uses `accept`; `knowledge/{extract,review}.ts`; `plugins/api/realtime-step.ts`; the queue, Workflow and runtime hand-offs; testkit helpers; package map | S1 | 33 source and test files (+ 2 baselines, docs) | **17** (407 → 390): 2 upward, 4 direct, 11 alias — the alias lines are `JobsQueue`'s, which went neutral here rather than in S3. `binding-read`: **4** (53 → 49); `NOTIFICATIONS_HUB` 5 → 1 (`tests/mocks/bindings.ts` `stubs()`, S15). Merged over S10 and the second org-routes batch: 400 → **379** (upward 44 → 42, cloudflare 59 → 55, alias 116 → 101, shell 181), binding reads 55 → **51** | medium (websocket path) |
 | S3. Jobs | `platform.jobs`; Rocketpod `JobsQueue`; `queueHandler(host)` (from `api/queue.ts`); `processJobsBatch(host, inv, batch)`; `JobContext.platform`; ~37 `JOBS_QUEUE` reads | S2 | ~40 | ~16; 39 reads | medium-low |
 | S4. Storage and uploads | `platform.storage`, `bucket()`, `presignPut`; `createR2Storage` and `sigv4` → CF; `uploads/service.ts:85,361,407`; `plugins/api/{storage,uploads}.ts`; handlers; routes | S2 | ~15 | ~10; ~16 reads | **high** (presign security) |
 | S5. Rate limits and locks | `rateLimiter`/`locks`; KV algorithm → CF; 7 call sites | S2 | ~10 | 7 reads | low |
@@ -489,7 +515,7 @@ Every slice passes the full `pnpm gate` and the plugin matrix, and strictly shri
 | S9b. Grants, features, home, upload targets | | S9a | ~12 | 7 upward, 2 shell | **high** (permissions) |
 | S9c. Hooks, subscribers, app registries | | S9a, S7 | ~12 | 6 upward, ~3 shell | medium |
 | S9d. Remaining units-list readers take `units` | | S9a, S10 | ~18 | ~15 shell | low |
-| S10. Agents registry split | | S1 (parallel with S2–S8) | ~25 | ~30 shell/alias | medium |
+| **S10. Agents registry split** (done) | `services/agents/definition.ts` (types, `AgentEntry`, `AgentDirectory`, `createAgentDirectory`); `registry.ts` keeps the list and `agentDirectory`; every agent service and `budgets.ts` take `agents`; `plugins/api/app-agents.ts` is the one door for the zero-argument members; `tests/helpers/agent-directory.ts`; `tests/config/agent-directory.test.ts` | S1 | 42 source, script and eval files, 37 test files | **13** net (407 → 394): shell −14 (196 → 182; −5 type-only), alias +1 (109 → 110: ten renames, three new). `-> registry.ts` lines 20 → 6. `binding-read` **+2** (53 → 55), see §4 | medium |
 | S11. AI/agents boundary | tools and loop → kit-ai; budgets split; evals and feedback → kit-agents; `ToolRequester`; tracing wrapper | S10, S6 | ~25 (moves) | 9 upward | medium |
 | S12. Plugin facade | shell barrel for `@/plugins/api`; `peers` → shell; `durableObject`; `workflowCtx`; sdk adapts upload targets; core and UI slot types | S3, S4, S10 | ~15 | ~60 (`plugins/api/index.ts` alone has 41) and 11 upward | **high** (plugin API) |
 | S13. Schema barrel, four parallel PRs | agents and mcp right after S1; ai after S11; core after S9c plus the `files.ts` reclassification; sdk/testkit/evals/tools last; `client.ts` takes schema; relation parts; `KitDatabase` | see left | 111 importers | 111 shell | low (mechanical); `KitDatabase` medium |

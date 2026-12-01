@@ -44,6 +44,7 @@ import {
 export type RunRealtime = Realtime
 
 import type { Realtime } from '../realtime'
+import type { AgentDirectory } from './definition'
 import { runTimeline } from './timeline'
 import { canSeeRun, type RunCaller, visibleRunsSql } from './visibility'
 
@@ -57,10 +58,14 @@ export interface RunReadScope {
   auth: RunCaller
 }
 
-/** What settling a stale run needs: the Workflow binding, and `realtime` for its nudges. */
+/**
+ * What settling a stale run needs: the Workflow binding, the app's agents (an expired ask under
+ * `hitl.onTimeout: 'reject'` is answered rather than cancelled), and `realtime` for its nudges.
+ */
 export interface RunSettleDeps {
   db: Database
   env: AgentRunsEnv
+  agents: AgentDirectory
   realtime?: RunRealtime
 }
 
@@ -109,8 +114,11 @@ export async function settleOnRead(
   row: AgentRunRow,
   options?: { lastEventAt?: Date | null }
 ): Promise<AgentRunRow> {
-  const { db, env, realtime } = deps
-  return expireParkedRun(db, await reconcileRun(db, env, row, options), realtime, new Date(), env)
+  const { db, env, agents, realtime } = deps
+  return expireParkedRun(db, await reconcileRun(db, env, row, options), realtime, new Date(), {
+    env,
+    agents,
+  })
 }
 
 /**
@@ -248,8 +256,8 @@ export async function getRunAgui(
  * run, so it shows the row as it is.
  */
 export async function getRunTimeline(
-  scope: RunReadScope & { cfg: AppConfig },
+  scope: RunReadScope & { cfg: AppConfig; agents: AgentDirectory },
   runId: string | undefined
 ): Promise<AgentRunTimeline> {
-  return runTimeline(scope.db, scope.cfg, await requireRun(scope, runId))
+  return runTimeline(scope.db, scope.cfg, scope.agents, await requireRun(scope, runId))
 }

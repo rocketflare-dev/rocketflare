@@ -54,6 +54,7 @@ import type { Realtime } from '@/api/services/realtime'
 import { agentRuns } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
+import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 
@@ -63,11 +64,11 @@ const OPEN = 'rules-open' // approvers: 'requester' (the default), core
 const GUARDED = 'rules-guarded' // approvers: 'admin', core
 const HR = 'rules-hr' // the `hr` unit's agent, approvers: 'admin'
 
-const agents: AgentDirectory = {
-  keys: () => [OPEN, GUARDED, HR],
-  approversOf: key => (key === GUARDED || key === HR ? 'admin' : undefined),
-  unitOf: key => (key === HR ? 'hr' : 'core'),
-}
+const agents: AgentDirectory = stubAgentDirectory({
+  [OPEN]: {},
+  [GUARDED]: { approvers: 'admin' },
+  [HR]: { approvers: 'admin', unit: 'hr' },
+})
 
 const realtime: Realtime = { defer: () => {}, hub: null }
 const noDefer = () => {}
@@ -448,7 +449,7 @@ describe('each entry point asserts its own CASL action', () => {
     const a = await org()
     const run = await runOf(a.tenantId, OPEN, a.alice.user.id)
     const auth = powerless(a.alice)
-    const deps = { db, tenantId: a.tenantId, auth, env: {}, realtime }
+    const deps = { db, tenantId: a.tenantId, auth, env: {}, agents, realtime }
     const refused = forbidden('read', 'AgentRun')
     // A real run id and a malformed one alike: the 403 comes before the 404 `Not found: id`.
     for (const id of [run.id, 'not-a-uuid']) {
@@ -467,7 +468,9 @@ describe('each entry point asserts its own CASL action', () => {
         typeof listInterruptInbox
       >[1])
     ).rejects.toMatchObject(refused)
-    await expect(agentStats(db, { tenantId: a.tenantId, auth }, 30)).rejects.toMatchObject(refused)
+    await expect(agentStats(db, { tenantId: a.tenantId, auth, agents }, 30)).rejects.toMatchObject(
+      refused
+    )
     expect(() => agentsOpenTo(auth, agents, [{ key: OPEN }])).toThrow(
       expect.objectContaining(refused)
     )
@@ -564,7 +567,7 @@ describe('each entry point asserts its own CASL action', () => {
     const a = await org()
     const base = { db, cfg: {} as never, env: {} as never, tenantId: a.tenantId }
     await expect(
-      tenantInventory({ ...base, userId: a.alice.user.id, ability: a.alice.ability })
+      tenantInventory({ ...base, userId: a.alice.user.id, ability: a.alice.ability, agents })
     ).rejects.toMatchObject(forbidden('manage', 'Group'))
   })
 })

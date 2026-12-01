@@ -19,7 +19,7 @@
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import type { SharedPlugin } from '@rocketflare/shared/plugins'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AnyAgentDefinition } from '@/api/services/agents/definition'
 import type { DeliveredEvent, EventContext, EventHandler } from '@/api/services/events/types'
 import type { AnyServerPlugin } from '@/plugins/server'
 

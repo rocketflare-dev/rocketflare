@@ -26,7 +26,7 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 - `utils/db/tenant-helpers.ts` `onTenantCreated` is post-commit: every installed plugin's hook, each
   best-effort in its own try/catch and handed `features`
 
-## Org entry points a route calls (`group-admin.ts`, `domain-grant-admin.ts`, `api-keys.ts`)
+## Org entry points a route calls (`group-admin.ts`, `domain-grant-admin.ts`, `api-keys.ts`, `members.ts`, `invitation-admin.ts`, `tenant-admin.ts`, `profile.ts`, `admin-console.ts`)
 
 - Each takes `{ db, tenantId, auth, … }` (never the Hono `Context`), asserts its CASL action
   from `auth.ability` FIRST, then `requireUuid` on a raw path id — so 403 before 404 — and returns
@@ -41,6 +41,23 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 - The inbox (`notifications.ts` `listMyNotifications` / `countMyUnread` /
   `markMyNotificationsRead`) and the feed (`activity.ts` `listActivity`, `isAdminLevel` on the
   tenant role) follow the same shape
+- `members.ts` asserts in place (`listMembers({ db, tenantId, auth }, query)`, `changeMemberRole`
+  / `removeMember` from `input.actor.ability`; `targetUserId` is the RAW path id). The invitation
+  and tenant entry points live beside their plain helpers (`invitation-admin.ts` over
+  `invitations.ts`, `tenant-admin.ts` over `tenants.ts`), which other callers (seeds, the session
+  answer, the accept flow) use unchecked. Owner-only is `isOwnerLevel`, admin-level `isAdminLevel`
+  with no unit — never a CASL action
+- What is about the whole account (`createTenantAs`, `listMyPendingInvitations`, `requestAccessAs`)
+  asserts `assertAccountSession` (`auth/api-key-session.ts`, 403 `insufficient_scope` for an API
+  key) itself, as well as the route's `withAccountAuth`
+- A lock is the `kv` binding passed in (`RATE_LIMIT_KV`); the service calls `operationLock` with
+  the key, so the key, the 409 and the release on every path are the service's
+- **`admin-console.ts` asserts `assertGlobalAdmin(auth)` FIRST in every entry point** — the same
+  403 as `globalAdminMiddleware`, so a remounted or rewritten admin router exposes nothing — then
+  `requireMultiTenant` (`utils/core/tenancy.ts`), `requireFeatureKey`, `requireUuid` and the
+  refusals. Support enter/leave take `refreshAuth` (the route's `() => resolveCookieAuth(c)`) to
+  answer the session the change produced. `admin.ts`, `features.ts` and `tenants.ts` stay the
+  unchecked operations seeds, evals and tests call
 
 ## Realtime (`realtime.ts`)
 
@@ -91,6 +108,7 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 - **`featureBucket` is a wire format** — changing the hash, separator or modulus reshuffles every
   live rollout (golden vectors in `tests/config/features.test.ts`). Never hash the percentage in:
   that is what keeps a rollout monotonic
-- Admin CRUD is `routes/admin.ts` behind `globalAdminMiddleware`; the override sub-routes call
-  `requireMultiTenant`, the list and `PATCH` do not. `GET /api/features` is the member-level
+- Admin CRUD is `routes/admin.ts` behind `globalAdminMiddleware`, over `admin-console.ts` (which
+  asserts the flag again); the override entry points call `requireMultiTenant`, the list and
+  `PATCH` do not. `GET /api/features` is the member-level
   effective list (and the CLI's — a Bearer key cannot reach `/api/admin/*`)

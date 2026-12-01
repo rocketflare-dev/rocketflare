@@ -25,12 +25,13 @@ import {
   type ToolAuditDeps,
   UNRECORDED_TOOL_CALL,
 } from '@/api/services/agents/audit'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import {
   expireInterrupts,
   requestInterrupt,
   resolveInterrupt,
 } from '@/api/services/agents/interrupts'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
@@ -109,6 +110,7 @@ const lookupTool: Tool<{ q: string }> = {
 async function runOnce(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: { topic: 'x' },
@@ -116,7 +118,9 @@ async function runOnce(env: TestEnv) {
   })
   const params = { runId: run.id, tenantId: tenant.id }
   expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
-  const result = await executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  const result = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    agents: agentDirectory,
+  })
   return { ...params, userId: user.id, status: result.status }
 }
 
@@ -271,6 +275,7 @@ describe('decisions and asks', () => {
     const env = createTestEnv()
     const { user, tenant } = await createTestTenantWithUser(db)
     const { run } = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
       input: {},

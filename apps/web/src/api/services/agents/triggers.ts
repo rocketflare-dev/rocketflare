@@ -26,7 +26,7 @@ import { recordActivity } from '../activity'
 import type { EventSubscriber } from '../events/subscribers'
 import type { AgentEventTrigger, DeliveredEvent } from '../events/types'
 import type { Realtime } from '../realtime'
-import { AGENTS, type AnyAgentDefinition, isAgentKey } from './registry'
+import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from './definition'
 import { enqueueRun } from './runs'
 
 /** What a started run answers — `StartedAgentRun` in the plugin API. */
@@ -41,6 +41,8 @@ interface StartContext {
   config: AppConfig
   env: AppBindings
   logger: Pick<Logger, 'warn'>
+  /** The app's agents (`registry.ts` `agentDirectory`). */
+  agents: AgentDirectory
   /** The delivery's platform: where the run's first nudge goes. Absent = no nudge. */
   platform?: Pick<Platform, 'realtime'>
 }
@@ -63,6 +65,7 @@ async function startForEvent(
     hub: ctx.platform?.realtime ?? null,
   }
   const { run, deduplicated } = await enqueueRun(ctx.db, ctx.config, ctx.env, {
+    agents: ctx.agents,
     tenantId: event.tenantId,
     agentKey,
     input,
@@ -89,16 +92,14 @@ async function startForEvent(
 }
 
 /** One subscriber per (agent, trigger), id `trigger:<agent key>:<index>`. */
-export function agentTriggerSubscribers(
-  agents: Readonly<Record<string, AnyAgentDefinition>> = AGENTS
-): EventSubscriber[] {
-  return Object.values(agents).flatMap(agent =>
+export function agentTriggerSubscribers(agents: AgentDirectory): EventSubscriber[] {
+  return agentDefinitions(agents).flatMap(agent =>
     (agent.triggers ?? []).map(
       (trigger, index): EventSubscriber => ({
         id: `trigger:${agent.meta.key}:${index}`,
         event: trigger.event,
         deliver: async (event, ctx) => {
-          await runTrigger(agent, trigger, event, ctx)
+          await runTrigger(agent, trigger, event, { ...ctx, agents })
         },
       })
     )
@@ -112,21 +113,18 @@ export function agentTriggerSubscribers(
  * job; a cap, a budget or a missing binding retries.
  */
 export async function runTrigger(
-  agent: AnyAgentDefinition,
+  agent: AnyAgentEntry,
   trigger: AgentEventTrigger,
   event: DeliveredEvent,
-  ctx: JobContext
+  ctx: JobContext & { agents: AgentDirectory }
 ): Promise<EventRunResult | null> {
   if (trigger.where && !trigger.where(event.payload)) return null
   return startForEvent(ctx, agent.meta.key, event, trigger.input(event.payload), 'trigger')
 }
 
 /** The agents that opt in to being started by `event` — the "On submit, start" picker's list. */
-export function bindableAgents(
-  event: string,
-  agents: Readonly<Record<string, AnyAgentDefinition>> = AGENTS
-): BindableAgent[] {
-  return Object.values(agents)
+export function bindableAgents(event: string, agents: AgentDirectory): BindableAgent[] {
+  return agentDefinitions(agents)
     .filter(agent => (agent.bindable ?? []).some(b => b.event === event))
     .map(agent => ({
       key: agent.meta.key,
@@ -147,9 +145,7 @@ export async function startBoundAgent(
   event: DeliveredEvent,
   agentKey: string
 ): Promise<EventRunResult> {
-  const binding = isAgentKey(agentKey)
-    ? AGENTS[agentKey].bindable?.find(b => b.event === event.name)
-    : undefined
+  const binding = ctx.agents.get(agentKey)?.bindable?.find(b => b.event === event.name)
   if (!binding) {
     throw new ForbiddenError(
       `That agent cannot be started by ${event.name}`,

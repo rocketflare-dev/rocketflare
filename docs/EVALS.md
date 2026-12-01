@@ -45,10 +45,11 @@ The targets import `apps/web` source in-process through the same `@/` alias.
 ```ts
 // apps/evals/suites/agents/triage-ticket.eval.ts
 import { triageTicketOutputSchema } from '@rocketflare/shared/ai/agents'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { agentHarness, ContainsJudge, describeCases, loadDataset, RubricJudge, SchemaJudge } from '../../kit'
 
 describeCases('agent · triage-ticket', {
-  harness: agentHarness('triage-ticket'),
+  harness: agentHarness('triage-ticket', agentDirectory), // the app's agents, handed to the kit
   judges: [SchemaJudge(triageTicketOutputSchema), ContainsJudge(), RubricJudge()],
   cases: loadDataset('triage-ticket'),
   threshold: 0.7, // mean judge score a case must reach

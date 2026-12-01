@@ -159,6 +159,7 @@ export const KIT_PACKAGES = Object.freeze([
         'access-sql',
         'activity',
         'admin',
+        'admin-console',
         'domain-grant-admin',
         'domain-grants',
         'domain-settings',
@@ -166,10 +167,12 @@ export const KIT_PACKAGES = Object.freeze([
         'group-admin',
         'groups',
         'home',
+        'invitation-admin',
         'invitations',
         'member-ability',
         'members',
         'notifications',
+        'tenant-admin',
         'tenant-tasks',
         'tenants',
       ]),
@@ -191,7 +194,7 @@ export const KIT_PACKAGES = Object.freeze([
 
       // identity: sessions, API keys, magic links, OIDC, IdP-managed tenancy
       `${API}/auth/**`,
-      ...files(SVC, ['api-keys', 'auth', 'idp-tenancy']),
+      ...files(SVC, ['api-keys', 'auth', 'idp-tenancy', 'profile']),
       ...files(SCHEMA, ['api-keys', 'user-sessions', 'magic-link-tokens', 'oauth-providers']),
 
       // uploads: presign, confirm, the upload targets
@@ -241,6 +244,8 @@ export const KIT_PACKAGES = Object.freeze([
   {
     id: 'kit-agents',
     files: [
+      // `definition.ts` (what an agent is, and the `AgentDirectory` the services take) is matched
+      // here; the app's list of agents (`registry.ts`) and its examples are the shell's.
       `${SVC}/agents/**`,
       `!${SVC}/agents/registry.ts`,
       `!${SVC}/agents/examples/**`,

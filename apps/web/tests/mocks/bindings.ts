@@ -612,8 +612,8 @@ export function createTestEnv(overrides: Partial<TestEnv> = {}): TestEnv {
  * The hub the app builds over this env's `NOTIFICATIONS_HUB` (`null` without one): what a test puts
  * in a hand-built `Realtime` when it reads the calls back from `stubs(env).hub`.
  */
-export function testHub(env: object): RealtimeHub | null {
-  return cloudflareRealtime(env as Parameters<typeof cloudflareRealtime>[0])
+export function testHub(env: TestEnv): RealtimeHub | null {
+  return cloudflareRealtime(env)
 }
 
 /** Typed access to the in-memory stubs behind a `createTestEnv()` env. */

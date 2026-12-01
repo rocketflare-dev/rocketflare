@@ -17,7 +17,7 @@ import { and, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { agentRuns, aiUsage, users } from '../../../db/schema'
 import type { AuthContext } from '../../types'
-import { isAgentKey, listAgentInfo } from './registry'
+import type { AgentDirectory } from './definition'
 import { visibleRunsSql } from './visibility'
 
 /** How many runs the list under the chart shows. */
@@ -27,6 +27,7 @@ const DAY_MS = 86_400_000
 
 export async function homeAgents(
   db: Database,
+  agents: AgentDirectory,
   auth: AuthContext & { tenantId: string },
   now: Date = new Date()
 ): Promise<HomeAgents | null> {
@@ -103,8 +104,7 @@ export async function homeAgents(
           .groupBy(aiUsage.agentRunId)
   const usageOf = new Map(usage.map(u => [u.runId, u]))
 
-  const titles = new Map(listAgentInfo().map(info => [info.key as string, info.title]))
-  const titleOf = (key: string) => (isAgentKey(key) && titles.get(key)) || key
+  const titleOf = (key: string) => agents.get(key)?.meta.title || key
 
   const index = new Map(keys.map((k, i) => [k, i]))
   const days = keys.map(date => ({ date, succeeded: 0, failed: 0, cancelled: 0, active: 0 }))

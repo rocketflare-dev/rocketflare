@@ -25,6 +25,7 @@ import type { Database } from '../../db/client'
 import { activityEvents, aiUsage, tenantUsers, users } from '../../db/schema'
 import { isAdminLevel } from '../middleware/permissions'
 import type { AuthContext } from '../types'
+import type { AgentDirectory } from './agents/definition'
 import { homeAgents } from './agents/home'
 import { homeKnowledge } from './ai/home-knowledge'
 import { readiness } from './ai/resolve'
@@ -38,12 +39,14 @@ export interface HomeContext {
   cfg: AppConfig
   env: AiEnv
   auth: TenantAuth
+  /** The app's agents (`registry.ts` `agentDirectory`): the titles the agents part shows. */
+  agents: AgentDirectory
   now?: Date
 }
 
 /** The optional features' parts, one line per feature. */
 const FEATURE_PARTS = {
-  agents: (ctx: HomeContext) => homeAgents(ctx.db, ctx.auth, ctx.now),
+  agents: (ctx: HomeContext) => homeAgents(ctx.db, ctx.agents, ctx.auth, ctx.now),
   knowledge: (ctx: HomeContext) => homeKnowledge(ctx.db, ctx.auth),
 } satisfies Partial<Record<keyof HomeSummary, (ctx: HomeContext) => Promise<unknown>>>
 

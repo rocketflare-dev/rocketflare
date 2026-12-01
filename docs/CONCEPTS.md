@@ -67,7 +67,7 @@ suites on vitest 4, §9 — never part of the gate).
   Inside one unit a domain grant may raise a member to admin ("Domain grants" below); the tenant
   role, and every core check, is unchanged by it.
 - **Admin area.** `/admin` + `/api/admin/*` behind `globalAdminMiddleware` is the only cross-tenant
-  surface. A global admin with no membership can still reach it, so there is always someone to
+  surface, and every service it calls (`services/admin-console.ts`) asserts the flag again. A global admin with no membership can still reach it, so there is always someone to
   approve the first request. Entering a tenant creates a real `support` membership; it lasts only
   as long as the role: when `is_global_admin` clears, by demotion, a claim going or a suspension,
   every `support` row of that person goes in the same transaction.
@@ -172,7 +172,7 @@ suites on vitest 4, §9 — never part of the gate).
   everyone keeps their organisation role. The query key `['groups', 'domain-grants']` sits under the groups
   root, so group changes and `access.changed` refresh it.
 - **The unit a run or a thread belongs to.** `agent_runs.domain` is the unit that owns the agent
-  (`unitOfAgent(key)`: the plugin's or domain's id, else `core`), stamped at enqueue and never
+  (`agents.unitOf(key)` on the app's `agentDirectory`: the plugin's or domain's id, else `core`), stamped at enqueue and never
   re-derived, so a run keeps the unit it started in; `conversations.domain` is `core` for the app's
   chat (every thread today). Both are NOT NULL with default `core`, so a fixture that inserts a row
   needs nothing, and both are on the wire (`AgentRun.domain`, `Conversation.domain`, optional so an
@@ -327,12 +327,34 @@ suites on vitest 4, §9 — never part of the gate).
   admin-level on the tenant role). Lists return `{ items, total }`. They are pinned without HTTP by
   `tests/api/group-admin-rules.test.ts`, `domain-grant-admin-rules.test.ts` and
   `keys-inbox-activity-rules.test.ts`.
+- **The member, invitation, tenant, profile, access-request and admin routes are thin too.**
+  `routes/members.ts`, `invitations.ts`, `tenant.ts`, `tenants.ts`, `me.ts`, `access-requests.ts`
+  and `admin.ts` hold no permission check, query or transaction. `services/members.ts`
+  (`listMembers`, `changeMemberRole`, `removeMember`) asserts `read` / `manage TenantMember`, then
+  the raw `:userId`; `services/invitation-admin.ts` asserts `read` / `manage Invitation` and records
+  the four activity rows through `defer`; `services/tenant-admin.ts` owns the admin-level rename and
+  settings checks, the owner-only slug change and delete, the 409 `idp_managed` slug, the slug
+  confirmation, the `tenant:delete:<id>` and `tenant:create:<userId>` locks, an API key's
+  one-organisation list and the selection after a create; `services/profile.ts` is `/api/me`
+  (every query names the caller). What is about the whole account (create an organisation, my
+  pending invitations, an access request) asserts a signed-in session in the service as well as in
+  `withAccountAuth` (`assertAccountSession`, 403 `insufficient_scope`). **`services/admin-console.ts`
+  asserts the global-admin flag in every entry point** (`assertGlobalAdmin`, the middleware's
+  403), so an app that remounts the admin router without `globalAdminMiddleware` exposes nothing;
+  it also owns `requireMultiTenant` (now `utils/core/tenancy.ts`), the feature-key registry
+  check, the self-block refusal, the single-mode rollout refusal and the `features.changed`
+  nudges. Pinned without HTTP by `tests/api/org-admin-rules.test.ts` and
+  `admin-console-rules.test.ts`.
 - **Isolation = predicates + inert RLS (D1)** — §4, `docs/RLS.md`.
 
 **Known gaps:** a domain grant or settings change takes its audit writer as an argument (the audit
 record belongs to the agents layer, above the org services), so a rewritten
 `routes/domain-grants.ts` could hand in a writer that records nothing — the `manage Group` check
-and the transaction stay in the service; the activity feed is refused to members although the
+and the transaction stay in the service; the same holds for the effects the org services take as
+arguments — `defer` (activity rows), `realtime` (nudges), `jobs` (invitation email, `tenant.purge`,
+which fails closed without it), `kv` (the operation locks: without one the work simply runs, as in
+local dev) and, for support enter/leave, `refreshAuth` (the session re-read): a rewritten route
+can starve them, never widen a check; the activity feed is refused to members although the
 role matrix lists `read ActivityEvent` for them (the service decides on `isAdminLevel`); no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
 inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility
 (`scope.bypass`) stay on the tenant role, and per-row or per-person app roles are the app's own
@@ -387,7 +409,7 @@ the operator's record of what it spent is lost with the organisation.
   within its organisation, plus its creator's own profile (`GET`/`PATCH /api/me`): `GET
   /api/tenants` lists that one organisation, and the routes about the person's whole account —
   `POST /api/tenants`, `GET /api/invitations/pending`, `POST /api/access-requests` — answer 403
-  `insufficient_scope` to a key (`withAccountAuth`).
+  `insufficient_scope` to a key (`withAccountAuth`, and `assertAccountSession` in the service).
 - **Magic link** is the zero-credential path: a 256-bit, 15-minute, single-use, SHA-256-hashed
   token. With no `RESEND_API_KEY` the URL is logged, except when `APP_ENV=production`, where it is
   never written to the logs. Past five sign-in mails to one mailbox in 15 minutes the route still
@@ -1295,7 +1317,18 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   effects (a DB unique index; at-least-once with a recorded result).
 - **The agents routes are thin; the rules are services.** `routes/agents.ts` only validates and
   calls one service with the caller's `auth` (its CASL `ability` included), handing in the
-  registry as `agentDirectory`; it guards nothing. Each service entry point asserts its own CASL
+  registry as `agentDirectory`; it guards nothing. **No agent service imports the app's list of
+  agents**: `services/agents/definition.ts` says what an agent is (`AgentDefinition`,
+  `AgentContext`, and `AgentDirectory` — `keys()`, `get(key)`, `unitOf(key)`), and
+  `services/agents/registry.ts` (the app's, like the examples it lists) builds `agentDirectory`
+  from `CORE_AGENTS` and every unit's agents. A route, the cron, the Workflow body and a script hand
+  it to the services they call (`enqueueRun({ agents, … })`, `executeRun(…, { agents })`, a deps
+  object's `agents`, or an `agents` argument after `db`/`cfg`); a test builds its own with
+  `createAgentDirectory` (`tests/helpers/agent-directory.ts`). Known gap: four modules still read
+  the registry themselves until the host hands it in — `scheduled.ts`, `events/subscribers.ts`,
+  the Workflow body (`agents` defaults there) and `plugins/api/app-agents.ts`, the door behind the
+  zero-argument plugin API members (`listAgents()`, `listBindableAgents()`, and the
+  `startAgentRun` / `startBoundAgent` a background context carries). Each service entry point asserts its own CASL
   action first (`assertCan`, `api/utils/core/ability.ts` — the same 403 `guardPermission` throws),
   then a path id's shape (`requireUuid`), so the 403-before-404 order holds. Who sees a run, who may
   start, cancel, steer or answer, answer validation, the list queries and the stream cursor live in

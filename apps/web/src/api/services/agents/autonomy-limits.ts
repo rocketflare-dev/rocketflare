@@ -28,17 +28,21 @@ import type { Database } from '../../../db/client'
 import { autonomyLimits } from '../../../db/schema'
 import { serverUnits } from '../../../units/server'
 import { BadRequestError, NotFoundError } from '../../utils/core/errors'
-import { getAgent, isAgentKey, unitOfAgent } from './registry'
+import type { AgentDirectory } from './definition'
 
 function toLimit(row: typeof autonomyLimits.$inferSelect): AutonomyLimit {
   return { scope: row.scope, key: row.key, maxAutonomy: row.maxAutonomy, updatedAt: row.updatedAt }
 }
 
 /** 404 `autonomy_target_not_found` for an agent or unit that is not installed. */
-export function assertAutonomyTarget(scope: AutonomyLimitScope, key: string): void {
+export function assertAutonomyTarget(
+  agents: AgentDirectory,
+  scope: AutonomyLimitScope,
+  key: string
+): void {
   const known =
     scope === 'agent'
-      ? isAgentKey(key)
+      ? agents.get(key) !== undefined
       : key === CORE_UNIT_ID || serverUnits.some(unit => unit.id === key)
   if (!known) {
     throw new NotFoundError(
@@ -63,13 +67,15 @@ export async function listAutonomyLimits(db: Database, tenantId: string): Promis
  */
 export async function setAutonomyLimit(
   db: Database,
+  agents: AgentDirectory,
   tenantId: string,
   input: { scope: AutonomyLimitScope; key: string; maxAutonomy: MaxAutonomy; userId: string }
 ): Promise<{ limit: AutonomyLimit; previous: MaxAutonomy | null }> {
   const { scope, key, maxAutonomy } = input
-  assertAutonomyTarget(scope, key)
-  if (scope === 'agent' && isAgentKey(key)) {
-    const ceiling = getAgent(key).meta.maxAutonomy
+  assertAutonomyTarget(agents, scope, key)
+  const agent = scope === 'agent' ? agents.get(key) : undefined
+  if (agent) {
+    const ceiling = agent.meta.maxAutonomy
     if (ceiling && exceedsAutonomy(maxAutonomy, ceiling)) {
       throw new BadRequestError(
         `A limit may only lower an agent's autonomy: '${key}' already asserts maxAutonomy '${ceiling}'`,
@@ -132,6 +138,7 @@ export async function removeAutonomyLimit(
  */
 export async function tenantAutonomyFor(
   db: Database,
+  agents: AgentDirectory,
   tenantId: string,
   agentKey: string
 ): Promise<MaxAutonomy | undefined> {
@@ -143,7 +150,7 @@ export async function tenantAutonomyFor(
         eq(autonomyLimits.tenantId, tenantId),
         or(
           and(eq(autonomyLimits.scope, 'agent'), eq(autonomyLimits.key, agentKey)),
-          and(eq(autonomyLimits.scope, 'domain'), eq(autonomyLimits.key, unitOfAgent(agentKey)))
+          and(eq(autonomyLimits.scope, 'domain'), eq(autonomyLimits.key, agents.unitOf(agentKey)))
         )
       )
     )

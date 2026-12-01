@@ -83,7 +83,15 @@ agentsRouter.get('/', async c => {
 agentsRouter.get('/inventory', async c => {
   const { db, tenantId, user, cfg, auth } = withAuthAndDb(c)
   return c.json(
-    await tenantInventory({ db, cfg, env: c.env, tenantId, userId: user.id, ability: auth.ability })
+    await tenantInventory({
+      db,
+      cfg,
+      env: c.env,
+      tenantId,
+      userId: user.id,
+      ability: auth.ability,
+      agents: agentDirectory,
+    })
   )
 })
 
@@ -108,7 +116,7 @@ agentsRouter.get('/bindable', validate('query', bindableAgentListQuerySchema), a
 agentsRouter.get('/stats', validate('query', agentStatsQuerySchema), async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
   const { days } = c.req.valid('query')
-  return c.json(await agentStats(db, { tenantId, auth }, days))
+  return c.json(await agentStats(db, { tenantId, auth, agents: agentDirectory }, days))
 })
 
 // ---- GET /api/agents/runs -------------------------------------------------------------------------
@@ -153,7 +161,7 @@ agentsRouter.post('/runs/batch', validate('json', createAgentRunBatchRequestSche
 /** The run with its events, asks, artifacts, decisions and spend; `?events=0` is the bare row. */
 agentsRouter.get('/runs/:id', async c => {
   const { db, tenantId, auth, realtime } = withAuthAndDb(c)
-  const deps = { db, tenantId, auth, env: c.env, realtime }
+  const deps = { db, tenantId, auth, env: c.env, agents: agentDirectory, realtime }
   const id = c.req.param('id')
   return c.json(
     c.req.query('events') === '0' ? await getRunRow(deps, id) : await getRunDetail(deps, id)
@@ -165,7 +173,9 @@ agentsRouter.get('/runs/:id', async c => {
 /** The inspector: every record of the run merged by time. Read-only: it never settles a run. */
 agentsRouter.get('/runs/:id/timeline', async c => {
   const { db, tenantId, auth, cfg } = withAuthAndDb(c)
-  return c.json(await getRunTimeline({ db, tenantId, auth, cfg }, c.req.param('id')))
+  return c.json(
+    await getRunTimeline({ db, tenantId, auth, cfg, agents: agentDirectory }, c.req.param('id'))
+  )
 })
 
 // ---- GET /api/agents/runs/:id/agui ----------------------------------------------------------------
@@ -176,7 +186,12 @@ agentsRouter.get('/runs/:id/timeline', async c => {
  */
 agentsRouter.get('/runs/:id/agui', async c => {
   const { db, tenantId, auth, realtime } = withAuthAndDb(c)
-  return c.json(await getRunAgui({ db, tenantId, auth, env: c.env, realtime }, c.req.param('id')))
+  return c.json(
+    await getRunAgui(
+      { db, tenantId, auth, env: c.env, agents: agentDirectory, realtime },
+      c.req.param('id')
+    )
+  )
 })
 
 // ---- GET /api/agents/runs/:id/agui/stream ---------------------------------------------------------
@@ -194,7 +209,10 @@ agentsRouter.get('/runs/:id/agui', async c => {
  */
 agentsRouter.get('/runs/:id/agui/stream', async c => {
   const { db, tenantId, auth, realtime } = withAuthAndDb(c)
-  const run = await loadRun({ db, tenantId, auth, env: c.env, realtime }, c.req.param('id'))
+  const run = await loadRun(
+    { db, tenantId, auth, env: c.env, agents: agentDirectory, realtime },
+    c.req.param('id')
+  )
   const cursor = resolveStreamCursor({
     afterSeq: c.req.query('afterSeq'),
     lastEventId: c.req.header('Last-Event-ID'),

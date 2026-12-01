@@ -303,8 +303,10 @@ A model you leave out shows "—" on Settings → Usage rather than a wrong numb
    `runApproved: ctx.once` or the gate is re-asked and the approved call runs twice. Record what the
    run produced with `ctx.artifact({ key, title, data })`, and read what a person typed at it with
    `ctx.steering()` inside `beforeTurn`.
-4. Registry — one entry in `CORE_AGENTS` (`services/agents/registry.ts`); `GET /api/agents` lists
-   it. In a plugin it is `ServerPlugin.agents` instead, checked for exhaustiveness against the keys
+4. Registry — one entry in `CORE_AGENTS` (`services/agents/registry.ts`, the app's list); `GET
+   /api/agents` lists it. The agent's file imports its types (`AgentDefinition`, `AgentContext`)
+   from `services/agents/definition.ts`; nothing else names the registry but the callers that hand
+   its `agentDirectory` to the kit. In a plugin it is `ServerPlugin.agents` instead, checked for exhaustiveness against the keys
    that plugin's `SharedPlugin.agentKeys` declared.
 5. UI — **an agent in this kit is one shared input schema + one `forms/` entry + one `outputs/`
    entry.** There is no per-agent run page to write: `RunPage` is generic, and it renders the

@@ -5,14 +5,18 @@
  * agent needs nothing else; an agent that calls a model needs a scripted client
  * (`scriptPlatformChat`).
  */
+import type { AgentDirectory, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { enqueueRun, getRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { loggerFor } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
+import { appAgents } from '@/plugins/api/app-agents'
 import type { TestEnv } from '../mocks/bindings'
 
 export interface RunAgentOptions {
+  /** The agents to run against. Default: the app's (`registry.ts` `agentDirectory`). */
+  agents?: AgentDirectory
   tenantId: string
   agentKey: string
   input: unknown
@@ -23,7 +27,10 @@ export interface RunAgentOptions {
 export async function runAgent(env: TestEnv, db: Database, options: RunAgentOptions) {
   const cfg = loadConfig(env)
   const logger = loggerFor(cfg, { test: 'runAgent' })
+  // The app's directory (or a test's own) holds full definitions: the runtime calls `run`.
+  const agents = (options.agents ?? (await appAgents())) as AgentDirectory<AnyAgentDefinition>
   const { run } = await enqueueRun(db, cfg, env, {
+    agents,
     tenantId: options.tenantId,
     agentKey: options.agentKey as never,
     input: options.input,
@@ -31,7 +38,7 @@ export async function runAgent(env: TestEnv, db: Database, options: RunAgentOpti
   })
   const params = { runId: run.id, tenantId: options.tenantId }
   await claimStep(db, env, logger, params)
-  const outcome = await executeRun(db, cfg, env, logger, params)
+  const outcome = await executeRun(db, cfg, env, logger, params, { agents })
   const row = await getRun(db, options.tenantId, run.id)
   if (!row) throw new Error('runAgent: the run vanished')
   return { outcome, run: row }

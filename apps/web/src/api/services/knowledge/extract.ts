@@ -610,7 +610,7 @@ export interface ExtractDeps {
   now?: () => Date
   /**
    * Where the nudges go once the run has written (`notify.ts`: `knowledge` tenant-wide, the badge
-   * count to the reviewers it moved; a job passes `collectingRealtime(env)` and awaits its
+   * count to the reviewers it moved; a job passes `collectingRealtime(hub)` and awaits its
    * flush). Omitted: no nudge, and no reviewer reads.
    */
   realtime?: Realtime

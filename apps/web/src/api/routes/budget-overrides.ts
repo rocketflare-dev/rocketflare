@@ -21,6 +21,7 @@ import {
 import { guardPermission } from '../middleware/permissions'
 import { recordActivity } from '../services/activity'
 import { recordAudit } from '../services/agents/audit'
+import { agentDirectory } from '../services/agents/registry'
 import { budgetOverview, removeBudgetOverride, setBudgetOverride } from '../services/budgets'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
@@ -31,7 +32,7 @@ export const budgetOverridesRouter = createRouter()
 budgetOverridesRouter.get('/', async c => {
   const { db, cfg, tenantId } = withAuthAndDb(c)
   guardPermission(c, 'manage', 'AiConfig')
-  const body: BudgetOverview = await budgetOverview(db, cfg, tenantId)
+  const body: BudgetOverview = await budgetOverview(db, cfg, agentDirectory, tenantId)
   return c.json(body)
 })
 
@@ -46,7 +47,7 @@ budgetOverridesRouter.put(
     const values = c.req.valid('json')
     // The change and its audit row commit together; the activity feed row may lag behind.
     const row = await db.transaction(async tx => {
-      const saved = await setBudgetOverride(tx, cfg, tenantId, {
+      const saved = await setBudgetOverride(tx, cfg, agentDirectory, tenantId, {
         scope,
         key,
         values,

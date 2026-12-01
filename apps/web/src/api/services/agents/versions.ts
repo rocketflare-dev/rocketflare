@@ -23,6 +23,7 @@ import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { type AgentRunRow, agentRuns } from '../../../db/schema'
 import type { Logger } from '../../utils/core/logger'
+import type { AgentDirectory } from './definition'
 import { expireInterrupts } from './interrupts'
 import { type AgentRunsEnv, agentVersionOf, cancelRun, enqueueRun, failRun } from './runs'
 
@@ -65,6 +66,7 @@ export async function checkRunVersion(
   cfg: AppConfig,
   env: AgentRunsEnv & { CF_VERSION_METADATA?: { id: string } },
   logger: Logger,
+  agents: AgentDirectory,
   run: AgentRunRow,
   meta: AgentMeta,
   emit: Emit
@@ -105,6 +107,7 @@ export async function checkRunVersion(
   let rerunRunId: string | undefined
   try {
     const { run: next } = await enqueueRun(db, cfg, env, {
+      agents,
       tenantId: run.tenantId,
       agentKey: meta.key,
       input: run.input,

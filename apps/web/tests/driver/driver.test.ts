@@ -16,7 +16,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { resolveSession } from '@/api/auth/sessions'
 import { fullAccessScope } from '@/api/services/access'
-import { AGENTS } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { ingestText } from '@/api/services/ai/ingest'
 import { ingestPlatformText, prunePlatformText } from '@/api/services/ai/platform-documents'
 import { searchKnowledgeChunks } from '@/api/services/ai/retrieval'
@@ -295,7 +295,7 @@ describe(`database driver: ${driver}`, () => {
     const { user, tenant } = await createTestTenantWithUser(fixtures, 'admin')
     const agentKey = Object.keys(AGENTS)[0] as AgentKey
     const set = (values: { dailyCostUsd?: number; maxActiveRuns?: number }) =>
-      setBudgetOverride(db, cfg, tenant.id, {
+      setBudgetOverride(db, cfg, agentDirectory, tenant.id, {
         scope: 'agent',
         key: agentKey,
         values,
@@ -309,7 +309,7 @@ describe(`database driver: ${driver}`, () => {
       dailyCostUsd: 1.25,
       maxActiveRuns: null,
     })
-    const chain = await resolveBudgetChain(db, cfg, tenant.id, agentKey, 'core')
+    const chain = await resolveBudgetChain(db, cfg, agentDirectory, tenant.id, agentKey, 'core')
     expect(chain.agent).toEqual({
       key: agentKey,
       dailyMicrocents: 125_000_000,
@@ -329,7 +329,7 @@ describe(`database driver: ${driver}`, () => {
     })
     // Sums are bigints on the wire: both drivers hand them back as the same number.
     expect(await agentSpendToday(db, tenant.id, agentKey)).toBe(9_007_199_254)
-    const overview = await budgetOverview(db, cfg, tenant.id)
+    const overview = await budgetOverview(db, cfg, agentDirectory, tenant.id)
     expect(overview.targets.find(t => t.scope === 'agent' && t.key === agentKey)).toMatchObject({
       effective: { dailyCostUsd: 1.25, maxActiveRuns: cfg.AGENT_MAX_ACTIVE_RUNS_PER_TENANT },
       spentTodayUsd: 9_007_199_254 / MICROCENTS_PER_USD,

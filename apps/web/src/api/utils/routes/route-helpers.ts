@@ -22,7 +22,7 @@ import type { AppConfig } from '../../../config'
 import { type Database, type DatabaseHandle, openDatabase } from '../../../db/client'
 import type { User } from '../../../db/schema'
 import type { Defer } from '../../../platform/types'
-import { isApiKeySession } from '../../auth/api-key-session'
+import { assertAccountSession } from '../../auth/api-key-session'
 import { deferOrAwait } from '../../middleware/database'
 import { requireAuth } from '../../middleware/permissions'
 import { platformOf } from '../../middleware/platform'
@@ -30,7 +30,7 @@ import { noopTracer, type Tracer } from '../../observability/tracer'
 import type { Realtime } from '../../services/realtime'
 import type { AppContext, AuthContext } from '../../types'
 import { requireUuid } from '../../utils/core/ability'
-import { ForbiddenError, NotFoundError } from '../../utils/core/errors'
+import { ForbiddenError } from '../../utils/core/errors'
 
 export type { Defer } from '../../../platform/types'
 
@@ -85,12 +85,7 @@ export function withAuth(c: AppContext): TenantFreeRouteContext {
  */
 export function withAccountAuth(c: AppContext): TenantFreeRouteContext {
   const ctx = withAuth(c)
-  if (isApiKeySession(ctx.auth)) {
-    throw new ForbiddenError(
-      'An API key acts only within its own organisation; sign in to do this',
-      ERROR_CODES.insufficientScope
-    )
-  }
+  assertAccountSession(ctx.auth)
   return ctx
 }
 
@@ -118,11 +113,7 @@ export function withAuthAndDb(c: AppContext): RouteContext {
 }
 
 /** Routes that only make sense multi-tenant answer 404 `tenancy_mode_single` in `single`. */
-export function requireMultiTenant(cfg: AppConfig): void {
-  if (cfg.TENANCY_MODE === 'single') {
-    throw new NotFoundError('Not available in single-tenant mode', ERROR_CODES.tenancyModeSingle)
-  }
-}
+export { requireMultiTenant } from '../core/tenancy'
 
 /**
  * A `:id`-style param that must be a UUID; anything else is a 404 (never a DB error). A service

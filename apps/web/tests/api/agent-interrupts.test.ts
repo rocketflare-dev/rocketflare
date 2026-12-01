@@ -22,6 +22,7 @@ import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { listArtifacts } from '@/api/services/agents/artifacts'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import {
   approvalsForRun,
   expireInterrupts,
@@ -31,7 +32,7 @@ import {
   requestInterrupt,
   resolveInterrupt,
 } from '@/api/services/agents/interrupts'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import {
   appendEventAtomic,
   claimEffect,
@@ -132,6 +133,7 @@ const CHECKPOINT = {
 async function claimedRun(env: TestEnv, role: 'owner' | 'member' = 'member') {
   const { user, tenant } = await createTestTenantWithUser(db, role)
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: { text: 'anything' },
@@ -148,7 +150,7 @@ function execute(env: TestEnv, runId: string, tenantId: string) {
     env,
     fakeLogger(),
     { runId, tenantId },
-    { hub: testHub(env) }
+    { agents: agentDirectory, hub: testHub(env) }
   )
 }
 
@@ -505,6 +507,7 @@ describe('the lifecycle around a park', () => {
     const { run, tenant, user } = await claimedRun(env)
     await parkRun(db, tenant.id, run.id)
     const second = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
       input: { text: 'again' },

@@ -17,7 +17,11 @@ import { and, asc, eq } from 'drizzle-orm'
 import { createHarness, type Harness, type JsonValue } from 'vitest-evals'
 import { withEvalScope } from '@/api/observability/context'
 import { listDecisions } from '@/api/services/agents/decisions'
-import { getAgent } from '@/api/services/agents/registry'
+import {
+  type AgentDirectory,
+  type AnyAgentDefinition,
+  agentOf,
+} from '@/api/services/agents/definition'
 import { enqueueRun, getRun } from '@/api/services/agents/runs'
 import {
   claimStep,
@@ -34,16 +38,21 @@ import type { RecordedDecisions } from './scoring'
 import { promptHash, tenantSpend } from './spend'
 import { transcriptFromRunEvents } from './transcript'
 
-export function agentHarness(agentKey: AgentKey): Harness<EvalCase, JsonValue | undefined> {
+/** `agents` is the app's directory (`registry.ts` `agentDirectory`), handed in by the suite. */
+export function agentHarness(
+  agentKey: AgentKey,
+  agents: AgentDirectory<AnyAgentDefinition>
+): Harness<EvalCase, JsonValue | undefined> {
   return createHarness<EvalCase, JsonValue | undefined>({
     name: `rocketflare-agent:${agentKey}`,
     run: async ({ input: evalCase }) => {
-      const agent = getAgent(agentKey)
+      const agent = agentOf(agents, agentKey)
       const world = await caseWorld(evalCase, [agent.meta.promptKey])
       const logger = loggerFor(world.cfg, { eval: evalCase.id })
       const started = Date.now()
       const runId = await withEvalScope(async () => {
         const { run } = await enqueueRun(world.db, world.cfg, world.env, {
+          agents,
           tenantId: world.tenantId,
           agentKey,
           input: evalCase.input,
@@ -55,6 +64,7 @@ export function agentHarness(agentKey: AgentKey): Harness<EvalCase, JsonValue | 
           for (let attempt = 0; attempt <= EXECUTE_RETRIES && !outcome; attempt++) {
             try {
               outcome = await executeRun(world.db, world.cfg, world.env, logger, params, {
+                agents,
                 round: 0,
               })
             } catch (err) {

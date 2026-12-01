@@ -3,7 +3,9 @@
  * parse (`Schema`), keep the facts that matter (`Contains`), follow the requested style and add
  * nothing (`Rubric`), and stay cheap (`Budget` — it is a single model call).
  */
+
 import { summarizeTextOutputSchema } from '@rocketflare/shared/ai/agents'
+import { agentDirectory } from '@/api/services/agents/registry'
 import {
   agentHarness,
   BudgetJudge,
@@ -15,7 +17,7 @@ import {
 } from '../../kit'
 
 describeCases('agent · summarize-text', {
-  harness: agentHarness('summarize-text'),
+  harness: agentHarness('summarize-text', agentDirectory),
   judges: [
     SchemaJudge(summarizeTextOutputSchema),
     ContainsJudge(),

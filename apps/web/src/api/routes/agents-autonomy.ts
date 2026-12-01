@@ -21,6 +21,7 @@ import { guardPermission } from '../middleware/permissions'
 import { recordActivity } from '../services/activity'
 import { recordAudit } from '../services/agents/audit'
 import { removeAutonomyLimit, setAutonomyLimit } from '../services/agents/autonomy-limits'
+import { agentDirectory } from '../services/agents/registry'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
 import { validate } from '../utils/routes/validate'
@@ -37,7 +38,7 @@ agentsAutonomyRouter.put(
     const { scope, key } = c.req.valid('param')
     const { maxAutonomy } = c.req.valid('json')
     const limit: AutonomyLimit = await db.transaction(async tx => {
-      const saved = await setAutonomyLimit(tx, tenantId, {
+      const saved = await setAutonomyLimit(tx, agentDirectory, tenantId, {
         scope,
         key,
         maxAutonomy,
