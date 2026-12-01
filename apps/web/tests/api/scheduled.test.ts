@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { dispatchScheduled, SCHEDULED_TASKS, type ScheduledTask, scheduled } from '@/api/scheduled'
+import { SCHEDULED_TASKS, type ScheduledTask } from '@/api/scheduled'
+import { host } from '@/host'
+import { scheduledHandler } from '@/platform/cloudflare/scheduled'
+import { dispatchScheduled } from '../helpers/entry-points'
 import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
 
 describe('scheduled dispatcher', () => {
@@ -32,9 +35,10 @@ describe('scheduled dispatcher', () => {
     const ran: string[] = []
     const after: ScheduledTask = {
       name: 'after',
-      run: async ({ db, logger }) => {
+      run: async ({ db, logger, platform }) => {
         expect(db).toBeDefined()
         expect(logger).toBeDefined()
+        expect(platform.jobs).not.toBeNull()
         ran.push('after')
       },
     }
@@ -55,7 +59,7 @@ describe('scheduled dispatcher', () => {
   it('the Worker handler accepts a ScheduledController', async () => {
     const ctx = createExecutionContext()
     await expect(
-      scheduled(
+      scheduledHandler(host)(
         { cron: '0 4 * * *', scheduledTime: Date.now(), noRetry() {} },
         createTestEnv(),
         ctx

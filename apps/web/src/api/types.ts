@@ -11,9 +11,10 @@ import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { Context } from 'hono'
 import type { PinoLogger } from 'hono-pino'
 import type { AppConfig } from '../config'
-import type { Database } from '../db/client'
+import type { Database, DatabaseHandle } from '../db/client'
 import type { User } from '../db/schema'
 import type { DomainRoles } from '../permissions/domains'
+import type { DeferredWork } from '../platform/deferred'
 import type { Platform } from '../platform/types'
 import type { Tracer } from './observability/tracer'
 
@@ -85,6 +86,16 @@ export interface AppVariables {
   db: Database
   /** Ends the request's DB client; the database middleware schedules it in `waitUntil`. */
   dbClose?: () => Promise<void>
+  /**
+   * Opens ANOTHER handle with the request's opener (`host.database`): `streamDatabase(c)` for a
+   * stream, the tracer's span store. The caller closes it. Set by `databaseMiddleware`.
+   */
+  openDatabase?: () => DatabaseHandle
+  /**
+   * The work this request deferred (`platform/deferred.ts`): `deferOrAwait` records every promise
+   * here, and the database middleware closes `db` only once all of them have settled.
+   */
+  deferred?: DeferredWork
   logger: PinoLogger
   requestId: string
   /** Per-request tracer: Langfuse batcher when keys are set, else no-op. Set by `tracerMiddleware`. */

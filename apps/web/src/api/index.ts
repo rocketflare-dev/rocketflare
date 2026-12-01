@@ -146,7 +146,10 @@ app.use('*', corsMiddleware)
 app.use('*', csrfProtection)
 
 // 8. Per-request DB client — last of the globals because it is the first thing with real cost.
-app.use('*', databaseMiddleware)
+app.use(
+  '*',
+  databaseMiddleware(c => host.database(c.env, c.get('config')))
+)
 
 // 9. Public site hosts: on a host a plugin claims, its router answers everything, so none of the
 //    mounts below is reachable there. Unconditional pass-through with no `publicSites` plugin.

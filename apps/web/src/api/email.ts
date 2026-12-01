@@ -7,22 +7,21 @@
  * address bounces rather than vanishing.
  *
  * The context is the cron's `TaskContext` shape on purpose — config validated as `fetch` does it,
- * one DB client per message closed in `waitUntil`, a logger tagged with the handler — so a
+ * the message's platform, one DB client per message closed after everything the handler deferred,
+ * a logger tagged with the handler — so a
  * plugin adapts it with `emailCtx` exactly as it adapts a cron with `cronCtx`. Keep the handler
  * itself short: store the raw message, write a row, enqueue the real work. Email Workers run under
  * the ordinary CPU limit, and a message the handler throws on is retried by the sending server
  * (a temporary failure), never silently dropped.
  *
- * Local testing against `wrangler dev` (port 3001):
- *   curl -X POST 'http://localhost:3001/cdn-cgi/handler/email?from=me@example.com&to=receipts@example.com' \
- *     --data-binary @message.eml
+ * The Worker's `email` entry (`platform/cloudflare/email.ts`) builds the invocation and calls
+ * `dispatchEmail`; the dispatch reads only the neutral `InboundEmail`.
  */
-import { loadConfig } from '../config'
-import { openDatabase } from '../db/client'
+import type { Invocation } from '../platform/host'
+import type { InboundEmail } from '../platform/types'
 import { serverUnits } from '../units/server'
 import { EMAIL_CATCH_ALL, emailLocalPart } from './email-address'
 import type { TaskContext } from './scheduled'
-import type { AppBindings } from './types'
 import { loggerFor } from './utils/core/logger'
 
 export { EMAIL_CATCH_ALL, emailLocalPart, emailSubaddress } from './email-address'
@@ -30,7 +29,12 @@ export { EMAIL_CATCH_ALL, emailLocalPart, emailSubaddress } from './email-addres
 /** What an email handler is given — the cron's context, for the same reasons. */
 export type EmailContext = TaskContext
 
-export interface EmailHandler {
+/**
+ * One handler, generic over the message type it is written against: kit-core dispatches the
+ * neutral `InboundEmail`; a plugin's handler (`plugins/api/email.ts`) is typed against the
+ * runtime's message, which is one. `handle` is a METHOD so such a handler still fits here.
+ */
+export interface EmailHandler<M extends InboundEmail = InboundEmail> {
   /**
    * The recipient's local part this handler owns, lower-case and without a `+tag` (`receipts`), or
    * `*` for every address no other handler claims. Two plugins claiming one local part is a
@@ -39,7 +43,7 @@ export interface EmailHandler {
   localPart: string
   /** A name for the logs. */
   name: string
-  handle(message: ForwardableEmailMessage, ctx: EmailContext): Promise<void>
+  handle(message: M, ctx: EmailContext): Promise<void>
 }
 
 /** The handler for `to`: an exact local-part match first, then the catch-all, else undefined. */
@@ -58,14 +62,16 @@ export const EMAIL_HANDLERS: readonly EmailHandler[] = serverUnits.flatMap(
   p => p.emailHandlers ?? []
 )
 
-/** Routes one message. Exported with an injectable registry for tests. */
+/**
+ * Routes one message in one invocation. Exported with an injectable registry for tests. The handle
+ * is opened only once a handler claims the message, and closed through `closeWhenSettled`.
+ */
 export async function dispatchEmail(
-  message: ForwardableEmailMessage,
-  env: AppBindings,
-  ctx: Pick<ExecutionContext, 'waitUntil'>,
+  inv: Invocation,
+  message: InboundEmail,
   registry: readonly EmailHandler[] = EMAIL_HANDLERS
 ): Promise<void> {
-  const config = loadConfig(env)
+  const { env, config, platform } = inv
   const logger = loggerFor(config, { handler: 'email' })
   const handler = resolveEmailHandler(message.to, registry)
   if (!handler) {
@@ -75,7 +81,7 @@ export async function dispatchEmail(
     return
   }
 
-  const handle = openDatabase({ ...config, HYPERDRIVE: env.HYPERDRIVE })
+  const handle = inv.openDatabase()
   const handlerLogger = logger.child({ emailHandler: handler.name })
   try {
     await handler.handle(message, {
@@ -83,7 +89,8 @@ export async function dispatchEmail(
       config,
       db: handle.db,
       logger: handlerLogger,
-      waitUntil: p => ctx.waitUntil(p),
+      platform,
+      waitUntil: p => inv.waitUntil(p),
     })
   } catch (error) {
     // Rethrown: an exception is a temporary failure, so the sending server retries. Rejecting here
@@ -91,15 +98,6 @@ export async function dispatchEmail(
     handlerLogger.error({ err: error, to: message.to }, 'email: handler failed')
     throw error
   } finally {
-    ctx.waitUntil(handle.close())
+    await inv.closeWhenSettled(handle.close)
   }
-}
-
-/** The Worker `email` handler (src/worker.ts). */
-export async function email(
-  message: ForwardableEmailMessage,
-  env: AppBindings,
-  ctx: ExecutionContext
-): Promise<void> {
-  await dispatchEmail(message, env, ctx)
 }

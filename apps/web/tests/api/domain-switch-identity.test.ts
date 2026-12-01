@@ -19,7 +19,6 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
 import { requestSignInEmail as sendSignInEmail } from '@/api/auth/magic-link-sign-in'
 import { configMiddleware } from '@/api/middleware/config'
-import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
 import { createLogger } from '@/api/utils/core/logger'
@@ -33,6 +32,7 @@ import type { AnyServerPlugin } from '@/plugins/server'
 import { ssoDecisionFor } from '@/units/sso'
 import { createTestTenant, createTestUser, linkUserToTenant, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testDatabaseMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv } from '../mocks/bindings'
@@ -79,7 +79,7 @@ const logger = createLogger({ level: 'silent' })
 /** The plugin's ACS, on the kit's own middleware: the "assertion" is the query string. */
 const idp = createRouter()
 idp.onError(errorHandler)
-idp.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+idp.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
 idp.get('/acs', c => {
   const q = c.req.query()
   return identityFor(c, PLUGIN).signIn({

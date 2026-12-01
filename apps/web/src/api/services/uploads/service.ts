@@ -369,7 +369,7 @@ const CORE_TARGET_IDS: readonly string[] = CORE_UPLOAD_TARGETS
  */
 export async function prunePendingUploads(
   db: Database,
-  env: Cloudflare.Env,
+  platform: Pick<Platform, 'bucket'>,
   now = new Date()
 ): Promise<{ objects: number; rows: number }> {
   const cutoff = new Date(now.getTime() - UPLOAD_CONFIRM_GRACE_SECONDS * 1000)
@@ -415,12 +415,12 @@ export async function prunePendingUploads(
     byBucket.set(bucket, [...(byBucket.get(bucket) ?? []), key])
   }
   for (const [binding, keys] of byBucket) {
-    // The one bucket read left off the platform: a cron task is handed bindings, not a platform,
-    // until the scheduled entry point builds one. Each page is non-empty, as `deleteMany` needs.
-    const bucket = (env as unknown as Record<string, R2Bucket | undefined>)[binding]
+    // The row records the store's binding name; a store no longer bound is skipped. Each page is
+    // non-empty, as `deleteMany` needs.
+    const bucket = platform.bucket(binding)
     if (!bucket) continue
     for (let i = 0; i < keys.length; i += PURGE_PAGE_SIZE) {
-      await bucket.delete(keys.slice(i, i + PURGE_PAGE_SIZE))
+      await bucket.deleteMany(keys.slice(i, i + PURGE_PAGE_SIZE))
     }
   }
   return { objects: stale.length + unrecorded.length, rows: stale.length + confirmed.length }

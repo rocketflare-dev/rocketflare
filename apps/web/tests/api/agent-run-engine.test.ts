@@ -294,7 +294,7 @@ describe('createAgentRunWorkflow(host)', () => {
     const engine = new RecordingRunEngine()
     const config = vi.fn((e: TestEnv) => host.config(e))
     const platform = vi.fn((e: TestEnv, _config: AppConfig) => platformWith(e, engine))
-    const testHost: EnvHost<TestEnv> = { config, platform }
+    const testHost: EnvHost<TestEnv> = { config, platform, database: host.database }
     class Workflow extends createAgentRunWorkflow(testHost) {}
 
     // A queued run, then its instance: the ask is answered before the instance waits, so the
@@ -323,7 +323,8 @@ describe('createAgentRunWorkflow(host)', () => {
         instanceId: run.id,
         workflowName: 'rocketflare-agent-run',
       },
-      step as unknown as Parameters<Workflow['run']>[1]
+      // The fake step is the neutral recorder; the class's parameter is Cloudflare's `WorkflowStep`.
+      step as never
     )
     expect(outcome.status).toBe('succeeded')
     expect(names).toEqual(['claim', 'execute#0', 'resume#0', 'execute#1', 'finish'])

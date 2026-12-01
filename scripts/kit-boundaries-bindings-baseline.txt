@@ -3,14 +3,7 @@
 # and so does a line that no longer occurs: take the capability from the platform instead, then
 # run --update so this file shrinks. Rule: scripts/lib/kit-boundaries.mjs ("Binding reads").
 apps/web/scripts/agent-replay.ts -> AI [binding-read: kit-tools]
-apps/web/src/api/email.ts -> HYPERDRIVE [binding-read: kit-core]
-apps/web/src/api/middleware/database.ts -> HYPERDRIVE [binding-read: kit-core]
-apps/web/src/api/observability/span-store.ts -> HYPERDRIVE [binding-read: kit-core]
-apps/web/src/api/queues/jobs.ts -> HYPERDRIVE [binding-read: kit-core]
-apps/web/src/api/scheduled.ts -> AGENT_RUN_WORKFLOW [binding-read: kit-core]
-apps/web/src/api/scheduled.ts -> HYPERDRIVE [binding-read: kit-core]
 apps/web/src/api/services/public-site-switch.ts -> RATE_LIMIT_KV [binding-read: kit-core]
-apps/web/src/api/utils/routes/route-helpers.ts -> HYPERDRIVE [binding-read: kit-core]
 apps/web/src/api/workflows/agent-run-body.ts -> HYPERDRIVE [binding-read: kit-agents]
 apps/web/src/db/client.ts -> HYPERDRIVE [binding-read: kit-core]
 apps/web/src/plugins/api/workflow.ts -> HYPERDRIVE [binding-read: kit-sdk]

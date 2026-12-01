@@ -1,8 +1,9 @@
 /**
  * Cloudflare Worker entry: `export default { fetch, queue, scheduled, email }` plus the in-script
  * Durable Object class (`NotificationsHub`) and the Workflow class (`AgentRunWorkflow`). The app's
- * `host` (`./host.ts`) is handed to the entry points and the Workflow class, which build a platform
- * per invocation.
+ * `host` (`./host.ts`) is handed to every entry point but `fetch` (whose middleware reads it in
+ * `api/index.ts`) and to the Workflow class: each builds the invocation's config, platform and
+ * database from it.
  *
  * A class the platform constructs comes from a factory and is exported as a CLASS declaration,
  * `export class X extends createX() {}` — never `export const X = createX()`, which turns the
@@ -18,14 +19,14 @@
  * `pnpm plugin add` and deleted by `pnpm plugin remove`. Nothing about installing a plugin edits
  * this file.
  */
-import { email } from './api/email'
 import { app } from './api/index'
-import { scheduled } from './api/scheduled'
 import { createAgentRunWorkflow } from './api/workflows/agent-run'
 import type { AppBindings } from './env'
 import { host } from './host'
+import { emailHandler } from './platform/cloudflare/email'
 import { createNotificationsHub } from './platform/cloudflare/notifications-hub'
 import { queueHandler } from './platform/cloudflare/queue'
+import { scheduledHandler } from './platform/cloudflare/scheduled'
 
 export class NotificationsHub extends createNotificationsHub<AppBindings>() {}
 export class AgentRunWorkflow extends createAgentRunWorkflow(host) {}
@@ -34,6 +35,6 @@ export * from './plugins/worker-exports'
 export default {
   fetch: app.fetch,
   queue: queueHandler(host),
-  scheduled,
-  email,
+  scheduled: scheduledHandler(host),
+  email: emailHandler(host),
 } satisfies ExportedHandler<AppBindings>

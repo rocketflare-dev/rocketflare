@@ -341,6 +341,25 @@ export interface WaitUntil {
   waitUntil(promise: Promise<unknown>): void
 }
 
+// ---- Inbound email --------------------------------------------------------------------------
+
+/**
+ * One inbound message, as the kit's email dispatch reads it: the envelope, the headers and the raw
+ * RFC 822 bytes, and the two answers a receiver gives (bounce it, or forward it).
+ */
+export interface InboundEmail {
+  /** The envelope sender. */
+  readonly from: string
+  /** The envelope recipient: the address the handler is chosen by. */
+  readonly to: string
+  readonly headers: Headers
+  readonly raw: ReadableStream<Uint8Array>
+  readonly rawSize: number
+  /** Bounce the message with a permanent SMTP error carrying `reason`. */
+  setReject(reason: string): void
+  forward(rcptTo: string, headers?: Headers): Promise<unknown>
+}
+
 // ---- The bundle -----------------------------------------------------------------------------
 
 /**

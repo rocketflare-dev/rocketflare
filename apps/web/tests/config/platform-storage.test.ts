@@ -189,11 +189,11 @@ describe('the neutral in-memory store', () => {
 
 describe('the neutral side names no R2', () => {
   // These hold the upload policy and its callers; only `src/platform/cloudflare/` may know it is
-  // R2. `services/uploads/service.ts` is checked apart: its nightly prune is the one bucket read
-  // left, until a cron task is handed a platform.
+  // R2. The upload service's nightly prune reaches its buckets through the cron's platform too.
   const NEUTRAL = [
     'platform/types.ts',
     'api/services/storage.ts',
+    'api/services/uploads/service.ts',
     'api/services/uploads/targets.ts',
     'api/routes/files.ts',
     'api/routes/ai-documents.ts',
@@ -208,17 +208,10 @@ describe('the neutral side names no R2', () => {
     const text = source(file)
     expect(text).not.toMatch(/\bR2(Bucket|Object|Objects|ObjectBody|Conditional)\b/)
     expect(text).not.toMatch(/\.FILES\b/)
-    expect(text).not.toMatch(/\bcreateR2Storage\b|\bpresignUrl\b/)
+    expect(text).not.toMatch(/\bcreateR2Storage\b|\bpresignUrl\b|\bonlyIf\b/)
     expect(text).not.toMatch(/from '[^']*platform\/cloudflare\//)
-  })
-
-  it('the upload service signs and writes only through the store', () => {
-    const text = source('api/services/uploads/service.ts')
-    expect(text).not.toMatch(/\bcreateR2Storage\b|\bpresignUrl\b|\bonlyIf\b|\.FILES\b/)
-    expect(text).not.toMatch(/from '[^']*platform\/cloudflare\//)
-    // The prune's bucket read is the only R2 name left, inside `prunePendingUploads`.
-    const prune = text.slice(text.indexOf('export async function prunePendingUploads'))
-    expect(text.replace(prune, '')).not.toMatch(/\bR2Bucket\b/)
+    // No binding read by name and no runtime env type: a store comes from the platform.
+    expect(text).not.toMatch(/\bCloudflare\.Env\b|\benv\[/)
   })
 
   it('the R2 implementation loads outside the Workers runtime', () => {

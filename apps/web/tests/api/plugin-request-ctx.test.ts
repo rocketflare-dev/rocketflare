@@ -9,7 +9,6 @@ import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { authMiddleware } from '@/api/middleware/auth'
 import { configMiddleware } from '@/api/middleware/config'
-import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
 import {
@@ -27,6 +26,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testDatabaseMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 
 const db = setupTestDatabase()
@@ -39,7 +39,7 @@ app.use(
   requestLogger,
   configMiddleware,
   securityHeaders,
-  databaseMiddleware
+  testDatabaseMiddleware
 )
 app.use('/probe', authMiddleware)
 app.get('/probe', c => {

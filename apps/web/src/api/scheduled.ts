@@ -1,17 +1,15 @@
 /**
- * Cron dispatcher: tasks are registered per cron EXPRESSION and looked up by `event.cron`,
+ * Cron dispatcher: tasks are registered per cron EXPRESSION and looked up by the tick's cron,
  * so adding a schedule is one entry in `[triggers] crons` (wrangler.toml — both files) and one
  * entry here. Every task is try/caught and logged individually; one failing task never blocks
- * the others. Config is validated the same way `fetch` does.
- *
- * Local testing against `wrangler dev` (port 3001):
- *   curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=0+4+*+*+*"
- * (`wrangler dev --test-scheduled` additionally exposes the same thing at `/__scheduled`).
+ * the others. The Worker's `scheduled` entry (`platform/cloudflare/scheduled.ts`) builds the
+ * invocation — config validated the same way `fetch` does it, the platform, the database opener —
+ * and calls `dispatchScheduled`; the tick's handle closes after everything a task deferred.
  */
 import { ACTIVE_RUN_STATUSES } from '@rocketflare/shared/ai/agents'
 import { and, asc, eq, exists, inArray, isNull, lt, sql } from 'drizzle-orm'
-import { type AppConfig, loadConfig } from '../config'
-import { affected, type Database, openDatabase } from '../db/client'
+import type { AppConfig } from '../config'
+import { affected, type Database } from '../db/client'
 import {
   agentRunEvents,
   agentRunInterrupts,
@@ -22,6 +20,8 @@ import {
   pluginEvents,
   userSessions,
 } from '../db/schema'
+import type { Invocation } from '../platform/host'
+import type { Platform } from '../platform/types'
 import { serverUnits } from '../units/server'
 import { pruneMagicLinkTokens } from './auth/magic-link'
 import { claimReminder, notifyApprovers } from './services/agents/hitl'
@@ -41,7 +41,15 @@ export interface TaskContext {
   config: AppConfig
   db: Database
   logger: Logger
-  /** `ctx.waitUntil` — for fire-and-forget side effects that must outlive the task. */
+  /**
+   * The tick's platform (`src/platform/types.ts`), built once per tick by the app's host: a task
+   * reaches every runtime capability through it, never through `env`.
+   */
+  platform: Platform
+  /**
+   * `ctx.waitUntil` — for fire-and-forget side effects that must outlive the task. Recorded: the
+   * tick's database handle closes only after every promise handed here has settled.
+   */
   waitUntil: (p: Promise<unknown>) => void
   /**
    * The organisations where this task's unit is turned off (Settings → Domains). A task made with
@@ -288,10 +296,8 @@ export const sendReminders: ScheduledTask = {
 /** Hourly (:16): settle agent runs whose Workflow instance ended without settling them. */
 export const sweepLostRuns: ScheduledTask = {
   name: 'sweepLostRuns',
-  async run({ db, env, logger }) {
-    // A cron task is handed bindings, not a platform, until the cron entry builds one per tick:
-    // this is the one read of the run engine's binding outside the Cloudflare platform.
-    const result = await runSweepLostRuns(db, env.AGENT_RUN_WORKFLOW ?? null, logger)
+  async run({ db, platform, logger }) {
+    const result = await runSweepLostRuns(db, platform.runs, logger)
     if (result.checked > 0) logger.info(result, 'sweepLostRuns: checked stale active runs')
   },
 }
@@ -352,8 +358,8 @@ export const pruneEvents: ScheduledTask = {
  */
 export const prunePendingUploadsTask: ScheduledTask = {
   name: 'prunePendingUploads',
-  async run({ db, env, logger }) {
-    const result = await prunePendingUploads(db, env)
+  async run({ db, platform, logger }) {
+    const result = await prunePendingUploads(db, platform)
     logger.info(result, 'prunePendingUploads: removed expired direct uploads')
   },
 }
@@ -405,14 +411,17 @@ function unitOfTask(task: ScheduledTask): string | undefined {
   )?.id
 }
 
-/** Runs every task registered for `cron` and returns a per-task report (used by tests). */
+/**
+ * Runs every task registered for `cron` in one invocation and returns a per-task report. The
+ * invocation's handle is opened here and closed through `closeWhenSettled`, so a task's deferred
+ * work (`ctx.waitUntil`) still has it.
+ */
 export async function dispatchScheduled(
+  inv: Invocation,
   cron: string,
-  env: AppBindings,
-  ctx: Pick<ExecutionContext, 'waitUntil'>,
   registry: Record<string, ScheduledTask[]> = SCHEDULED_TASKS
 ): Promise<TaskReport[]> {
-  const config = loadConfig(env)
+  const { env, config, platform } = inv
   const logger = loggerFor(config, { handler: 'scheduled', cron })
   const tasks = registry[cron]
   if (!tasks || tasks.length === 0) {
@@ -420,7 +429,7 @@ export async function dispatchScheduled(
     return []
   }
 
-  const handle = openDatabase({ ...config, HYPERDRIVE: env.HYPERDRIVE })
+  const handle = inv.openDatabase()
   const reports: TaskReport[] = []
   try {
     for (const task of tasks) {
@@ -439,7 +448,8 @@ export async function dispatchScheduled(
           config,
           db: handle.db,
           logger: taskLogger,
-          waitUntil: p => ctx.waitUntil(p),
+          platform,
+          waitUntil: p => inv.waitUntil(p),
           ...(tenantsOff && { tenantsOff }),
         })
         reports.push({ cron, task: task.name, status: 'ok', durationMs: Date.now() - started })
@@ -455,17 +465,8 @@ export async function dispatchScheduled(
       }
     }
   } finally {
-    ctx.waitUntil(handle.close())
+    await inv.closeWhenSettled(handle.close)
   }
   logger.info({ tasks: reports.map(r => `${r.task}:${r.status}`) }, 'scheduled run complete')
   return reports
-}
-
-/** The Worker `scheduled` handler (src/worker.ts). */
-export async function scheduled(
-  event: ScheduledController,
-  env: AppBindings,
-  ctx: ExecutionContext
-): Promise<void> {
-  await dispatchScheduled(event.cron, env, ctx)
 }

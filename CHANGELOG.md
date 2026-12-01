@@ -8,6 +8,11 @@ If you are running a copy: `pnpm kit:upgrade` tells you which of these you are m
 Jumping a whole series at once? A roll-up in [`docs/upgrades/rollups/`](docs/upgrades/rollups/)
 orders its notes into one document: [0.47–0.49](docs/upgrades/rollups/0.47-0.49.md).
 
+## 0.51.3 — 2026-12-01
+
+A first deploy no longer fails on the `NotificationsHub` migration or on a Neon organisation API key, and Tailwind and hot reload now cover every app domain's `ui/` folder.
+[Porting note](docs/upgrades/0.51.3.md).
+
 ## 0.51.2 — 2026-11-30
 
 `pnpm db:generate` now catches an index a DROP COLUMN silently loses, and `kit:upgrade` no longer turns a generated file or a skipped example-plugin file into a reject.

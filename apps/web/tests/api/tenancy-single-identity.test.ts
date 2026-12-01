@@ -20,7 +20,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
 import { requestMagicLink } from '@/api/auth/magic-link-sign-in'
 import { configMiddleware } from '@/api/middleware/config'
-import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
 import { createLogger } from '@/api/utils/core/logger'
@@ -41,6 +40,7 @@ import {
   uniqueId,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testDatabaseMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 
@@ -102,7 +102,7 @@ function sessionCookieFrom(res: Response): string | undefined {
 function idpApp(pluginId: string) {
   const app = createRouter()
   app.onError(errorHandler)
-  app.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+  app.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
   app.get('/sign-in', c => {
     const q = c.req.query()
     return identityFor(c, pluginId).signIn({

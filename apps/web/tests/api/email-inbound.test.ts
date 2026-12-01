@@ -5,14 +5,16 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import {
-  dispatchEmail,
   EMAIL_CATCH_ALL,
   type EmailHandler,
-  email,
   emailLocalPart,
   emailSubaddress,
   resolveEmailHandler,
 } from '@/api/email'
+import { host } from '@/host'
+import { emailHandler } from '@/platform/cloudflare/email'
+import type { EmailHandler as PluginEmailHandler } from '@/plugins/api'
+import { dispatchEmail } from '../helpers/entry-points'
 import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
 
 /** The slice of `ForwardableEmailMessage` the dispatcher touches, plus spies. */
@@ -39,6 +41,7 @@ function handler(localPart: string, name = localPart): EmailHandler & { seen: st
     async handle(message, ctx) {
       expect(ctx.db).toBeDefined()
       expect(ctx.config).toBeDefined()
+      expect(ctx.platform).toBeDefined()
       seen.push(message.to)
     },
   }
@@ -105,8 +108,28 @@ describe('email dispatcher', () => {
   it('the Worker handler rejects an address no installed plugin claims', async () => {
     const message = fakeMessage('definitely-unclaimed-address@example.com')
     const ctx = createExecutionContext()
-    await email(message, createTestEnv(), ctx)
+    await emailHandler(host)(message, createTestEnv(), ctx)
     await waitOnExecutionContext(ctx)
     expect(message.setReject).toHaveBeenCalledWith('Unknown recipient')
+  })
+
+  it("hands a plugin's handler the runtime message itself, typed as the runtime's", async () => {
+    // A plugin passes the message on as Cloudflare's type (inbox's `receiveMessage`), with the
+    // parameter typed by the slot: this must compile, and must receive the same object.
+    let received: ForwardableEmailMessage | undefined
+    const keep = async (message: ForwardableEmailMessage) => {
+      received = message
+    }
+    const plugin: PluginEmailHandler = {
+      localPart: 'receipts',
+      name: 'plugin',
+      handle: async message => keep(message),
+    }
+    const asCore: EmailHandler = plugin
+    const message = fakeMessage('receipts@example.com')
+    const ctx = createExecutionContext()
+    await dispatchEmail(message, createTestEnv(), ctx, [asCore])
+    await waitOnExecutionContext(ctx)
+    expect(received).toBe(message)
   })
 })

@@ -462,6 +462,7 @@ export function makeCronCtx(options: CronCtxOptions): FakeCronCtx {
       env,
       config,
       logger: logger as Logger,
+      platform: cloudflarePlatform(env, config),
       waitUntil: options.waitUntil ?? (p => pending.push(p)),
     }),
     options.startAgentRun
@@ -478,6 +479,7 @@ export function makeEmailCtx(options: CronCtxOptions): FakeEmailCtx {
       env,
       config,
       logger: logger as Logger,
+      platform: cloudflarePlatform(env, config),
       waitUntil: options.waitUntil ?? (p => pending.push(p)),
     }),
     options.startAgentRun
