@@ -29,7 +29,13 @@ import { AGENT_KEYS, type AgentKey } from '@rocketflare/shared/ai/agents'
 import { count, desc, eq, or } from 'drizzle-orm'
 import { devWorkersAiMode } from '../../../scripts/lib/dev-ai.mjs'
 import { readDevVarsFile } from '../../../scripts/lib/dev-ports.mjs'
-import { type AnyAgentDefinition, getAgent, isAgentKey } from '../src/api/services/agents/registry'
+import {
+  type AnyAgentDefinition,
+  agentOf,
+  isInstalledAgent,
+} from '../src/api/services/agents/definition'
+// The script is its own entry: it reads the app's agents here and hands them to the kit.
+import { agentDirectory } from '../src/api/services/agents/registry'
 import {
   exportRunRecording,
   listReplayableRuns,
@@ -171,7 +177,7 @@ async function main() {
   if (flags.help) usage()
   const agentKey = positional[0]
   if (!agentKey) usage('Which agent?')
-  if (!isAgentKey(agentKey)) usage(`Unknown agent "${agentKey}"`)
+  if (!isInstalledAgent(agentDirectory, agentKey)) usage(`Unknown agent "${agentKey}"`)
 
   const url = typeof flags['db-url'] === 'string' ? flags['db-url'] : process.env.DATABASE_URL
   if (!url) usage('No DATABASE_URL (apps/web/.dev.vars) and no --db-url')
@@ -214,7 +220,7 @@ async function main() {
     const agent =
       typeof flags.candidate === 'string'
         ? await loadCandidate(flags.candidate, agentKey)
-        : getAgent(agentKey)
+        : agentOf(agentDirectory, agentKey)
     const mode: ReplayMode = flags.live ? 'live' : 'strict'
     if (mode === 'live') {
       const hasAi = workerHasAi()

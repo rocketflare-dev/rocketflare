@@ -11,12 +11,8 @@
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import {
-  AGENTS,
-  type AgentContext,
-  type AnyAgentDefinition,
-  unitOfAgent,
-} from '@/api/services/agents/registry'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory, unitOfAgent } from '@/api/services/agents/registry'
 import { enqueueRun, listEvents } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
@@ -97,6 +93,7 @@ async function runIn(
   logger = fakeLogger()
 ) {
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId,
     agentKey: FIXTURE_AGENT,
     input: {},
@@ -104,7 +101,9 @@ async function runIn(
   })
   const params = { runId: run.id, tenantId }
   expect(await claimStep(db, env, logger, params)).toBe(true)
-  const outcome = await executeRun(db, loadConfig(env), env, logger, params)
+  const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+    agents: agentDirectory,
+  })
   return { outcome, events: await listEvents(db, tenantId, run.id) }
 }
 

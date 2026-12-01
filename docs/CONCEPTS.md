@@ -172,7 +172,7 @@ suites on vitest 4, §9 — never part of the gate).
   everyone keeps their organisation role. The query key `['groups', 'domain-grants']` sits under the groups
   root, so group changes and `access.changed` refresh it.
 - **The unit a run or a thread belongs to.** `agent_runs.domain` is the unit that owns the agent
-  (`unitOfAgent(key)`: the plugin's or domain's id, else `core`), stamped at enqueue and never
+  (`agents.unitOf(key)` on the app's `agentDirectory`: the plugin's or domain's id, else `core`), stamped at enqueue and never
   re-derived, so a run keeps the unit it started in; `conversations.domain` is `core` for the app's
   chat (every thread today). Both are NOT NULL with default `core`, so a fixture that inserts a row
   needs nothing, and both are on the wire (`AgentRun.domain`, `Conversation.domain`, optional so an
@@ -1279,7 +1279,18 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   effects (a DB unique index; at-least-once with a recorded result).
 - **The agents routes are thin; the rules are services.** `routes/agents.ts` only validates and
   calls one service with the caller's `auth` (its CASL `ability` included), handing in the
-  registry as `agentDirectory`; it guards nothing. Each service entry point asserts its own CASL
+  registry as `agentDirectory`; it guards nothing. **No agent service imports the app's list of
+  agents**: `services/agents/definition.ts` says what an agent is (`AgentDefinition`,
+  `AgentContext`, and `AgentDirectory` — `keys()`, `get(key)`, `unitOf(key)`), and
+  `services/agents/registry.ts` (the app's, like the examples it lists) builds `agentDirectory`
+  from `CORE_AGENTS` and every unit's agents. A route, the cron, the Workflow body and a script hand
+  it to the services they call (`enqueueRun({ agents, … })`, `executeRun(…, { agents })`, a deps
+  object's `agents`, or an `agents` argument after `db`/`cfg`); a test builds its own with
+  `createAgentDirectory` (`tests/helpers/agent-directory.ts`). Known gap: four modules still read
+  the registry themselves until the host hands it in — `scheduled.ts`, `events/subscribers.ts`,
+  the Workflow body (`agents` defaults there) and `plugins/api/app-agents.ts`, the door behind the
+  zero-argument plugin API members (`listAgents()`, `listBindableAgents()`, and the
+  `startAgentRun` / `startBoundAgent` a background context carries). Each service entry point asserts its own CASL
   action first (`assertCan`, `api/utils/core/ability.ts` — the same 403 `guardPermission` throws),
   then a path id's shape (`requireUuid`), so the 403-before-404 order holds. Who sees a run, who may
   start, cancel, steer or answer, answer validation, the list queries and the stream cursor live in

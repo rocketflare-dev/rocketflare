@@ -34,6 +34,7 @@ import { type AgentRunRow, agentRuns } from '../../../db/schema'
 import type { Logger } from '../../utils/core/logger'
 import type { Realtime } from '../realtime'
 import { type RunMeter, remainingBudget } from './budget'
+import type { AgentDirectory } from './definition'
 import {
   type AgentRunsEnv,
   enqueueRun,
@@ -74,6 +75,8 @@ export interface SpawnDeps {
   db: Database
   cfg: AppConfig
   env: AgentRunsEnv
+  /** The app's agents, which the child is enqueued against. */
+  agents: AgentDirectory
   run: AgentRunRow
   meter: RunMeter
   logger: Logger
@@ -102,6 +105,7 @@ export function createSpawn(deps: SpawnDeps) {
         await meter.check()
         child = (
           await enqueueRun(db, cfg, env, {
+            agents: deps.agents,
             tenantId: run.tenantId,
             agentKey,
             input,

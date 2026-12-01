@@ -25,7 +25,8 @@ import {
 import { serverUnits } from '../units/server'
 import { pruneMagicLinkTokens } from './auth/magic-link'
 import { claimReminder, notifyApprovers } from './services/agents/hitl'
-import { getAgent, isAgentKey } from './services/agents/registry'
+// The app's agents, until each task receives them from the host instead of this module's import.
+import { agentDirectory } from './services/agents/registry'
 import { sweepRun } from './services/agents/runs'
 import { tenantsWithUnitOff } from './services/domain-switch'
 import { pruneInvitationSendCounters, pruneInvitations } from './services/invitations'
@@ -218,7 +219,7 @@ export async function runSweepLostRuns(
   for (const { run, lastEventAt } of candidates) {
     try {
       const at = lastEventAt ? new Date(lastEventAt) : null
-      const { action } = await sweepRun(db, env, run, { lastEventAt: at })
+      const { action } = await sweepRun(db, env, run, { agents: agentDirectory, lastEventAt: at })
       if (action !== 'none') counts[action]++
     } catch (err) {
       counts.failed++
@@ -255,7 +256,7 @@ export async function runSendReminders(db: Database, logger: Logger, now = new D
   for (const { ask, run } of due) {
     try {
       if (!(await claimReminder(db, ask))) continue
-      const meta = isAgentKey(run.agentKey) ? getAgent(run.agentKey).meta : undefined
+      const meta = agentDirectory.get(run.agentKey)?.meta
       await notifyApprovers(
         db,
         run,

@@ -113,7 +113,7 @@ export function bindableAgentsOpenTo(
   if (!isEventName(event)) {
     throw new BadRequestError(`Unknown event: ${event}`, ERROR_CODES.eventUnknown, { event })
   }
-  return agentsOpenTo(auth, agents, bindableAgents(event))
+  return agentsOpenTo(auth, agents, bindableAgents(event, agents))
 }
 
 /**
@@ -132,6 +132,7 @@ export async function startRun(
   assertCan(auth.ability, 'create', 'AgentRun')
   assertMayStart(auth, agents, agentKey)
   const { run, deduplicated } = await enqueueRun(db, cfg, env, {
+    agents,
     tenantId,
     agentKey,
     input,
@@ -183,6 +184,7 @@ export async function startRunBatch(
   assertCan(auth.ability, 'create', 'AgentRun')
   assertMayStart(auth, agents, agentKey)
   const { batchId, items } = await enqueueRunBatch(db, cfg, env, {
+    agents,
     tenantId,
     agentKey,
     inputs,

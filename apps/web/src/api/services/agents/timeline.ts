@@ -16,8 +16,8 @@ import { type AgentRunRow, agentRunEffects, agentRuns, agentRunTurns } from '../
 import { type RunSpend, runSpend } from '../ai/usage'
 import { budgetFor } from './budget'
 import { listDecisions } from './decisions'
+import type { AgentDirectory } from './definition'
 import { listInterrupts } from './interrupts'
-import { getAgent, isAgentKey } from './registry'
 import { agentVersionOf, listEvents, toAgentRun } from './runs'
 
 /** Runtime bookkeeping effects are shown as what they are, not as an agent's `once`. */
@@ -34,6 +34,7 @@ function spendOf(spend: RunSpend) {
 export async function runTimeline(
   db: Database,
   cfg: AppConfig,
+  agents: AgentDirectory,
   run: AgentRunRow
 ): Promise<AgentRunTimeline> {
   const { tenantId, id: runId } = run
@@ -152,7 +153,7 @@ export async function runTimeline(
   // Stable: two records in the same millisecond keep the order their sources gave them.
   entries.sort((a, b) => a.at.getTime() - b.at.getTime())
 
-  const meta = isAgentKey(run.agentKey) ? getAgent(run.agentKey).meta : undefined
+  const meta = agents.get(run.agentKey)?.meta
   const budget = budgetFor(cfg, meta?.budget, run.budget)
   return {
     run: toAgentRun(run),

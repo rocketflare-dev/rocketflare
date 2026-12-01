@@ -12,6 +12,9 @@
  */
 import { serverUnits } from '../../../units/server'
 import type { JobContext } from '../../queues/jobs'
+// The app's agents, read with the units and app handlers this table is built from — until the
+// host hands all three in.
+import { agentDirectory } from '../agents/registry'
 import { agentTriggerSubscribers } from '../agents/triggers'
 import { APP_EVENT_HANDLERS } from './app-handlers'
 import type { DeliveredEvent, EventHandler } from './types'
@@ -42,7 +45,7 @@ export function eventSubscribers(): readonly EventSubscriber[] {
       (p.eventHandlers ?? []).map(h => handlerSubscriber(`handler:${p.shared.id}`, h, p.id))
     ),
     ...APP_EVENT_HANDLERS.map(h => handlerSubscriber('app', h)),
-    ...agentTriggerSubscribers(),
+    ...agentTriggerSubscribers(agentDirectory),
   ]
   return table
 }

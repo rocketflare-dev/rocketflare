@@ -28,12 +28,13 @@ import type { PromptKey } from '@rocketflare/shared/ai/prompts'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { AccessScope } from '../../api/services/access-sql'
 import type { AgentDecide } from '../../api/services/agents/decisions'
-import type {
-  AgentContext,
-  AgentDefinition,
-  AgentInterruptAnswer,
-  AgentInterruptAsk,
-} from '../../api/services/agents/registry'
+import {
+  type AgentContext,
+  type AgentDefinition,
+  type AgentInterruptAnswer,
+  type AgentInterruptAsk,
+  agentDefinitions,
+} from '../../api/services/agents/definition'
 import type { AgentToolContext, ToolRequester } from '../../api/services/agents/tools'
 import { noRequesterUrls } from '../../api/services/agents/tools/requester-urls'
 import type {
@@ -49,6 +50,7 @@ import type { TenantEmit } from '../../api/services/events/types'
 import { tenantFeatures } from '../../api/services/features'
 import type { StorageService } from '../../api/services/storage'
 import { unitRoleOf } from '../../permissions/domains'
+import { appAgents } from './app-agents'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
 import { filesStorage } from './storage'
@@ -67,7 +69,7 @@ export type {
   AgentDefinition,
   AgentInterruptAnswer,
   AgentInterruptAsk,
-} from '../../api/services/agents/registry'
+} from '../../api/services/agents/definition'
 export type { AgentToolContext, ToolRequester } from '../../api/services/agents/tools'
 export type {
   McpToolAnnotations,
@@ -422,10 +424,13 @@ export interface AgentSummary {
  * the same catalogue `GET /api/agents` serves. For a plugin that lists or searches agents (a
  * command palette); the caller decides who may see it (`read AgentRun` is the kit's guard).
  *
- * Loaded at CALL time: the registry reads the server barrel, which must stay off `@/plugins/api`'s
- * load path (`tests/config/plugin-api-load-order.test.ts`).
+ * Loaded at CALL time, through `./app-agents`: the registry reads the server barrel, which must stay
+ * off `@/plugins/api`'s load path (`tests/config/plugin-api-load-order.test.ts`).
  */
 export async function listAgents(): Promise<readonly AgentSummary[]> {
-  const { listAgentInfo } = await import('../../api/services/agents/registry')
-  return listAgentInfo().map(a => ({ key: a.key, title: a.title, description: a.description }))
+  return agentDefinitions(await appAgents()).map(({ meta }) => ({
+    key: meta.key,
+    title: meta.title,
+    description: meta.description,
+  }))
 }

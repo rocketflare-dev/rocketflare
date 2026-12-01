@@ -28,7 +28,7 @@ import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
 import type { SharedPlugin } from '@rocketflare/shared/plugins'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AnyAgentDefinition } from '@/api/services/agents/definition'
 import type { AnyServerPlugin } from '@/plugins/server'
 
 const KEY_A = 'fixture-agent'

@@ -22,8 +22,9 @@ import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { rootSpanIdForRun, traceIdForRun } from '@/api/observability/trace-ids'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { listInterrupts, resolveInterrupt } from '@/api/services/agents/interrupts'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import {
   enqueueRun,
   getRun,
@@ -88,6 +89,7 @@ async function queuedRun(
 ) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input,

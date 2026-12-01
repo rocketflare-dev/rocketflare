@@ -15,6 +15,7 @@ import { paginatedResponse } from '@rocketflare/shared/pagination'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { requestInterrupt } from '@/api/services/agents/interrupts'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import type { Logger } from '@/api/utils/core/logger'
@@ -165,6 +166,7 @@ describe('a unit turned off', () => {
     const env = createTestEnv()
     await expect(
       enqueueRun(db, loadConfig(env), env, {
+        agents: agentDirectory,
         tenantId: o.tenantId,
         agentKey: FIXTURE_AGENT,
         input: { text: 'x' },
@@ -178,6 +180,7 @@ describe('a unit turned off', () => {
     const member = await o.person('member')
     const env = createTestEnv()
     const { run } = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
       tenantId: o.tenantId,
       agentKey: FIXTURE_AGENT,
       input: { text: 'x' },
@@ -186,7 +189,9 @@ describe('a unit turned off', () => {
     const params = { runId: run.id, tenantId: o.tenantId }
     expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
     await o.set({ enabled: false })
-    const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params)
+    const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+      agents: agentDirectory,
+    })
     expect(outcome).toMatchObject({ status: 'cancelled' })
     const [row] = await db.select().from(agentRuns).where(eq(agentRuns.id, run.id))
     expect(row?.status).toBe('cancelled')
@@ -202,6 +207,7 @@ describe('"waiting on you"', () => {
     await o.grantTo(unitMember.userId, 'member')
     const env = createTestEnv()
     const { run } = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
       tenantId: o.tenantId,
       agentKey: FIXTURE_AGENT,
       input: { text: 'x' },

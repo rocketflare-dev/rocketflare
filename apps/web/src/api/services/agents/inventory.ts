@@ -33,7 +33,7 @@ import { assertCan } from '../../utils/core/ability'
 import { TOOL_SURFACES, type Tool } from '../ai/agent-loop'
 import { egressAcceptedReason } from '../ai/egress-guard'
 import { listAutonomyLimits } from './autonomy-limits'
-import { AGENTS, type AnyAgentDefinition, unitOfAgent } from './registry'
+import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from './definition'
 import type { AgentToolContext } from './tools'
 import { buildUnitTools, installedToolUnits, stubToolContext } from './tools/egress'
 import { approvedAlways, assessToolSet, surfaceToolSet } from './tools/governance'
@@ -57,7 +57,7 @@ export function inventoryTool(tool: Tool): InventoryTool {
 
 /** One agent against the tools it is offered (`ctx.tools`: every unit's agents-surface tools). */
 export function inventoryAgent(
-  agent: AnyAgentDefinition,
+  agent: AnyAgentEntry,
   offered: readonly Tool[],
   tenantMaxAutonomy: InventoryAgent['tenantMaxAutonomy'] = null
 ): InventoryAgent {
@@ -103,18 +103,16 @@ export interface InventoryOptions {
   ctx?: AgentToolContext
   /** The units to read. Default: every installed one. */
   units?: readonly ServerUnit[]
-  /** The agents to list, by key. Default: the registry. */
-  agents?: Readonly<Record<string, AnyAgentDefinition>>
+  /** The app's agents (`registry.ts` `agentDirectory`), each listed under the unit that owns it. */
+  agents: AgentDirectory
   /** This organisation's autonomy limits (`autonomy_limits`). Default: none (the gate). */
   limits?: readonly AutonomyLimit[]
 }
 
 /** The whole inventory, every set judged. */
-export async function buildInventory(
-  options: InventoryOptions = {}
-): Promise<UnitInventoryResponse> {
+export async function buildInventory(options: InventoryOptions): Promise<UnitInventoryResponse> {
   const units = options.units ?? serverUnits
-  const agents = options.agents ?? AGENTS
+  const agents = options.agents
   const built = await buildUnitTools(installedToolUnits(units), options.ctx ?? stubToolContext())
   const byUnit = new Map(built.map(b => [b.unit.id, b]))
   const all = built.flatMap(b => b.tools ?? [])
@@ -122,8 +120,8 @@ export async function buildInventory(
   const limitOf = (scope: AutonomyLimit['scope'], key: string) =>
     options.limits?.find(l => l.scope === scope && l.key === key)?.maxAutonomy ?? null
   const agentsOf = (id: string) =>
-    Object.values(agents)
-      .filter(a => unitOfAgent(a.meta.key) === id)
+    agentDefinitions(agents)
+      .filter(a => agents.unitOf(a.meta.key) === id)
       .map(a => inventoryAgent(a, offered, limitOf('agent', a.meta.key)))
   const readBy = (id: string) => units.filter(u => (u.dependsOn ?? []).includes(id)).map(u => u.id)
 
@@ -200,10 +198,14 @@ export function inventoryToolContext(
  * first (403), the subject Settings → Domains is guarded by.
  */
 export async function tenantInventory(
-  base: Parameters<typeof inventoryToolContext>[0] & { ability: Pick<AppAbility, 'can'> }
+  base: Parameters<typeof inventoryToolContext>[0] & {
+    ability: Pick<AppAbility, 'can'>
+    agents: AgentDirectory
+  }
 ): Promise<UnitInventoryResponse> {
   assertCan(base.ability, 'manage', 'Group')
   return buildInventory({
+    agents: base.agents,
     ctx: inventoryToolContext(base),
     limits: await listAutonomyLimits(base.db, base.tenantId),
   })

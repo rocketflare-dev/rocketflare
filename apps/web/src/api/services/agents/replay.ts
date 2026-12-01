@@ -96,17 +96,17 @@ import { addUsage, type ChatClient, ZERO_USAGE } from '../ai/types'
 import { runRequester } from '../member-ability'
 import { type RegistryPromptKey, resolvePrompt } from '../prompts'
 import { type Decision, decideWithShapes, questionsHash, toDecision } from './decisions'
+import type {
+  AgentContext,
+  AgentDirectory,
+  AgentEvent,
+  AgentInterruptAnswer,
+  AnyAgentDefinition,
+} from './definition'
 import { withFanout } from './fanout'
 import { approvalsForRun } from './interrupts'
 import { attemptKeys, effectKey } from './keys'
 import { loopEventSink } from './recording'
-import {
-  type AgentContext,
-  type AgentEvent,
-  type AgentInterruptAnswer,
-  type AnyAgentDefinition,
-  unitOfAgent,
-} from './registry'
 import { AgentCancelledError, errorMessage } from './runs'
 import type { RuntimeEnv } from './runtime'
 import { toolsFor } from './tools'
@@ -844,9 +844,11 @@ const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
 /**
  * The row a recording replays as: a fresh id inside `tenantId` (the test's own), the recorded
  * status, input and output, requested by `userId` — a user of `run.requesterRole` there, so the
- * tools offered are the ones the run was offered. Nothing of the recording tenant is read.
+ * tools offered are the ones the run was offered. Nothing of the recording tenant is read. Its
+ * unit is the one `agents` says owns the agent today.
  */
 export function recordingRunRow(
+  agents: AgentDirectory,
   recording: RunRecording,
   tenantId: string,
   userId: string | null
@@ -877,7 +879,7 @@ export function recordingRunRow(
     workerVersionId: null,
     parentRunId: null,
     budget: null,
-    domain: unitOfAgent(recording.agentKey),
+    domain: agents.unitOf(recording.agentKey),
     visibility: 'tenant',
     createdAt: now,
     updatedAt: now,

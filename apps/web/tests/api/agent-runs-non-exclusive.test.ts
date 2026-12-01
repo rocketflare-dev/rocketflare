@@ -15,7 +15,7 @@
 import { createAgentRunResponseSchema } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { AGENTS } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun } from '@/api/services/agents/runs'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
@@ -103,6 +103,7 @@ describe('per-key slots (enqueueRun({ concurrencyKey }))', () => {
     const env = createTestEnv()
     const enqueue = (concurrencyKey: string, text: string) =>
       enqueueRun(db, loadConfig(env), env, {
+        agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT,
         input: { text },
@@ -126,6 +127,7 @@ describe('per-key slots (enqueueRun({ concurrencyKey }))', () => {
     const env = createTestEnv()
     const enqueue = (concurrencyKey: string | undefined, topic: string) =>
       enqueueRun(db, loadConfig(env), env, {
+        agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT_B,
         input: { topic },

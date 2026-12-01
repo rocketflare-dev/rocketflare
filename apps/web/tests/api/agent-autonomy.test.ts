@@ -11,7 +11,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, listEvents } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
@@ -98,6 +99,7 @@ function loopAgent(tools: Tool[], meta: Partial<AnyAgentDefinition['meta']> = {}
 async function runOnce(env: TestEnv, logger = fakeLogger()) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: {},
@@ -105,7 +107,9 @@ async function runOnce(env: TestEnv, logger = fakeLogger()) {
   })
   const params = { runId: run.id, tenantId: tenant.id }
   expect(await claimStep(db, env, logger, params)).toBe(true)
-  const outcome = await executeRun(db, loadConfig(env), env, logger, params)
+  const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+    agents: agentDirectory,
+  })
   return { outcome, events: await listEvents(db, tenant.id, run.id), logger }
 }
 

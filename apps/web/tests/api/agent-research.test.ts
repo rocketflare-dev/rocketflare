@@ -23,6 +23,7 @@ import { and, eq, isNotNull } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { listArtifacts } from '@/api/services/agents/artifacts'
 import { listInterrupts, resolveInterrupt } from '@/api/services/agents/interrupts'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, listEvents, resumeRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { parseToolLoopCheckpoint } from '@/api/services/ai/agent-loop'
@@ -75,6 +76,7 @@ async function tenantWithDocument(env: TestEnv) {
 /** Enqueue and run the agent through claim → execute (the workflow steps' bodies). */
 async function runResearch(env: TestEnv, tenantId: string, userId: string, topic: string) {
   const params = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId,
     agentKey: 'research-topic',
     input: { topic },
@@ -82,7 +84,9 @@ async function runResearch(env: TestEnv, tenantId: string, userId: string, topic
   }).then(r => ({ runId: r.run.id, tenantId }))
   const logger = fakeLogger()
   expect(await claimStep(db, env, logger, params)).toBe(true)
-  const outcome = await executeRun(db, loadConfig(env), env, logger, params)
+  const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+    agents: agentDirectory,
+  })
   return { outcome, runId: params.runId }
 }
 
@@ -114,7 +118,14 @@ async function answerAndReExecute(
   await resumeRun(db, tenantId, runId)
   return {
     pending,
-    outcome: await executeRun(db, loadConfig(env), env, fakeLogger(), { runId, tenantId }),
+    outcome: await executeRun(
+      db,
+      loadConfig(env),
+      env,
+      fakeLogger(),
+      { runId, tenantId },
+      { agents: agentDirectory }
+    ),
   }
 }
 
@@ -285,6 +296,7 @@ describe('research-topic agent', () => {
       { error: new AiError('unavailable', 'anthropic_compatible', 'provider overloaded') },
     ])
     const { run } = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: 'research-topic',
       input: { topic: 'Who reviews access requests?' },
@@ -292,7 +304,9 @@ describe('research-topic agent', () => {
     })
     const params = { runId: run.id, tenantId: tenant.id }
     expect(await claimStep(db, env, logger, params)).toBe(true)
-    await expect(executeRun(db, loadConfig(env), env, logger, params)).rejects.toThrow(/overloaded/)
+    await expect(
+      executeRun(db, loadConfig(env), env, logger, params, { agents: agentDirectory })
+    ).rejects.toThrow(/overloaded/)
     expect(first.calls).toHaveLength(2)
 
     // The row is still active and now carries the resume point for the one completed turn.
@@ -317,7 +331,9 @@ describe('research-topic agent', () => {
         usage: { inputTokens: 60, outputTokens: 20 },
       },
     ])
-    const outcome = await executeRun(db, loadConfig(env), env, logger, params)
+    const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+      agents: agentDirectory,
+    })
     expect(outcome.status).toBe('succeeded')
 
     // It did NOT replay turn 1: the very first request already carries the stored transcript.
@@ -368,6 +384,7 @@ describe('research-topic agent', () => {
       },
     ])
     const { run } = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: 'research-topic',
       input: { topic: 'Anything?' },
@@ -381,7 +398,9 @@ describe('research-topic agent', () => {
       .set({ checkpoint: { nonsense: true } })
       .where(eq(agentRuns.id, run.id))
 
-    const outcome = await executeRun(db, loadConfig(env), env, logger, params)
+    const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+      agents: agentDirectory,
+    })
     expect(outcome.status).toBe('succeeded')
     // Fresh start = the seed only, not a resumed transcript.
     expect(client.calls[0]?.messages.slice(0, 1)).toEqual([

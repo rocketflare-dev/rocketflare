@@ -25,6 +25,7 @@ import type { Realtime } from '@/api/services/realtime'
 import { loadConfig } from '@/config'
 import { activityEvents, agentRuns } from '@/db/schema'
 import { buildAbility } from '@/permissions/abilities'
+import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
@@ -41,11 +42,9 @@ afterAll(() => {
 const db = setupTestDatabase()
 
 // The fixture agent's unit is open to everyone here: this file is about the rows, not the gate.
-const agents: AgentDirectory = {
-  keys: () => [FIXTURE_AGENT],
-  approversOf: () => undefined,
-  unitOf: () => 'core',
-}
+const agents: AgentDirectory = stubAgentDirectory({
+  [FIXTURE_AGENT]: { definition: () => AGENTS[FIXTURE_AGENT] },
+})
 
 /** A `defer` that collects the deferred work, and a way to run it, as `waitUntil` would. */
 function collectingDefer() {

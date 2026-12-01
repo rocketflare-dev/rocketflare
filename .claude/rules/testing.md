@@ -218,7 +218,7 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   the method and the event `type`; `realtime-nudges.test.ts` covers the kit's emitters
 - Workflow (`agent-run-workflow.test.ts`, a fake chat client through `overrideResolveChatForTests`):
   the step bodies are plain exported functions in `services/agents/runtime.ts` — `claimStep(db, env,
-  logger, params)`, `executeRun(db, cfg, env, logger, params)`, `finishStep(db, env, logger, params,
+  logger, params)`, `executeRun(db, cfg, env, logger, params, { agents })`, `finishStep(db, env, logger, params,
   outcome?)` — call them directly against Postgres, or instantiate `new AgentRunWorkflow(ctx, env)`
   with `createTestEnv()` and drive `run({ payload: { runId, tenantId } }, createFakeWorkflowStep().step)`;
   assert on `calls` (`claim`, `execute#0` with its `retries`/`timeout` config, then `resume#0` /

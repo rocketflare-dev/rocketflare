@@ -7,7 +7,7 @@
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AGENTS } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, enqueueRunBatch, getRun, listEvents } from '@/api/services/agents/runs'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import { AgentRunWorkflow } from '@/api/workflows/agent-run'
@@ -84,6 +84,7 @@ describe('starting a run for a suspended organisation', () => {
     await suspend(tenant.id)
     await expect(
       enqueueRun(db, cfg, env, {
+        agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT,
         input: { text: 'Some text.' },
@@ -94,6 +95,7 @@ describe('starting a run for a suspended organisation', () => {
     AGENTS[FIXTURE_AGENT_B] = { ...originalB, meta: { ...originalB.meta, exclusive: false } }
     await expect(
       enqueueRunBatch(db, cfg, env, {
+        agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT_B,
         inputs: [{ topic: 'volcanoes' }],
@@ -109,6 +111,7 @@ describe('a run queued before the suspension', () => {
     const env = createTestEnv()
     const { user, tenant } = await createTestTenantWithUser(db, 'owner')
     const { run } = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
       input: { text: 'Some text.' },
@@ -135,6 +138,7 @@ describe('a run queued before the suspension', () => {
     const env = createTestEnv()
     const { user, tenant } = await createTestTenantWithUser(db, 'owner')
     const { run } = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
       input: { text: 'Some text.' },
@@ -153,6 +157,7 @@ describe('a run queued before the suspension', () => {
 
     expect((await suspendRoute(false)).status).toBe(200)
     const again = await enqueueRun(db, loadConfig(env), env, {
+      agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
       input: { text: 'Some text.' },

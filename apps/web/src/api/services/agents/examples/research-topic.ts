@@ -47,7 +47,7 @@ import { z } from 'zod'
 import { runToolLoop, type Tool } from '../../ai/agent-loop'
 import { ingestText } from '../../ai/ingest'
 import type { ChatMessage } from '../../ai/types'
-import type { AgentContext, AgentDefinition } from '../registry'
+import type { AgentContext, AgentDefinition } from '../definition'
 import { summariseToolResult } from '../tools'
 
 export const SUBMIT_ANSWER_TOOL = 'submit_answer'

@@ -26,7 +26,8 @@ import {
   budgetFor,
   createRunMeter,
 } from '@/api/services/agents/budget'
-import { AGENTS, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun } from '@/api/services/agents/runs'
 import { assertDomainSpend, chainRunBudget, resolveBudgetChain } from '@/api/services/budgets'
 import type { Logger } from '@/api/utils/core/logger'
@@ -139,6 +140,7 @@ const spend = (
 
 const enqueue = (env: TestEnv, tenantId: string, agentKey = FIXTURE_AGENT) =>
   enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId,
     agentKey,
     input: agentKey === FIXTURE_AGENT_B ? { topic: 'x' } : { text: 'x' },
@@ -160,7 +162,7 @@ describe('with no ceilings and no overrides', () => {
     const a = await actor()
     const env = createTestEnv()
     const cfg = loadConfig(env)
-    const chain = await resolveBudgetChain(db, cfg, a.tenant.id, FIXTURE_AGENT)
+    const chain = await resolveBudgetChain(db, cfg, agentDirectory, a.tenant.id, FIXTURE_AGENT)
     expect(chain.agent).toEqual({
       key: FIXTURE_AGENT,
       dailyMicrocents: undefined,
@@ -180,7 +182,14 @@ describe('with no ceilings and no overrides', () => {
   it('a core run has no domain level at all', async () => {
     const a = await actor()
     const cfg = loadConfig(createTestEnv())
-    const chain = await resolveBudgetChain(db, cfg, a.tenant.id, FIXTURE_AGENT, 'core')
+    const chain = await resolveBudgetChain(
+      db,
+      cfg,
+      agentDirectory,
+      a.tenant.id,
+      FIXTURE_AGENT,
+      'core'
+    )
     expect(chain.domain).toBeNull()
   })
 })
@@ -193,7 +202,7 @@ describe('the chain: the lower of code and override, tightest first', () => {
     const a = await actor()
     const cfg = loadConfig(createTestEnv())
     await override(a.tenant.id, 'agent', FIXTURE_AGENT, { dailyUsd: 2, maxActiveRuns: 10 })
-    const chain = await resolveBudgetChain(db, cfg, a.tenant.id, FIXTURE_AGENT)
+    const chain = await resolveBudgetChain(db, cfg, agentDirectory, a.tenant.id, FIXTURE_AGENT)
     expect(chain.agent).toMatchObject({ dailyMicrocents: usd(2), maxActiveRuns: 3 })
   })
 
@@ -201,7 +210,7 @@ describe('the chain: the lower of code and override, tightest first', () => {
     const a = await actor()
     const cfg = loadConfig(createTestEnv())
     await override(a.tenant.id, 'domain', FIXTURE_UNIT, { maxActiveRuns: 4 })
-    const chain = await resolveBudgetChain(db, cfg, a.tenant.id, FIXTURE_AGENT)
+    const chain = await resolveBudgetChain(db, cfg, agentDirectory, a.tenant.id, FIXTURE_AGENT)
     expect(chain.domain).toMatchObject({ maxActiveRuns: 4, dailyMicrocents: undefined })
   })
 
@@ -247,7 +256,7 @@ describe('the chain: the lower of code and override, tightest first', () => {
       domain: run.domain,
       budget: chainRunBudget(
         budgetFor(cfg),
-        await resolveBudgetChain(db, cfg, a.tenant.id, FIXTURE_AGENT, run.domain)
+        await resolveBudgetChain(db, cfg, agentDirectory, a.tenant.id, FIXTURE_AGENT, run.domain)
       ),
       billedToPlatform: false,
       logger,
@@ -304,7 +313,7 @@ describe("a domain's cap stops that domain only", () => {
         domain,
         budget: chainRunBudget(
           budgetFor(cfg),
-          await resolveBudgetChain(db, cfg, a.tenant.id, FIXTURE_AGENT, domain)
+          await resolveBudgetChain(db, cfg, agentDirectory, a.tenant.id, FIXTURE_AGENT, domain)
         ),
         billedToPlatform: false,
         logger,

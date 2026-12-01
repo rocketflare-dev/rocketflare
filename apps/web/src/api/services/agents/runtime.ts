@@ -68,13 +68,12 @@ import {
   wakeParent,
 } from './children'
 import { createDecide } from './decisions'
+import type { AgentDirectory, AgentEvent, AgentRunEnv, AnyAgentDefinition } from './definition'
 import { withFanout } from './fanout'
 import { askTiming, notifyApprovers } from './hitl'
 import { approvalsForRun, expireInterrupts, requestInterrupt } from './interrupts'
 import { attemptKeys, EffectKeyConflictError, effectKey } from './keys'
 import { loopEventSink, recordingChatClient } from './recording'
-import type { AgentEvent, AgentRunEnv } from './registry'
-import { getAgent } from './registry'
 import {
   AgentCancelledError,
   type AgentRunParams,
@@ -301,12 +300,14 @@ export async function executeRun(
   env: RuntimeEnv,
   logger: Logger,
   params: AgentRunParams,
-  /** The Workflow round (`execute#N`) — names this step's span. */
   options: {
+    /** The app's agents (`registry.ts` `agentDirectory`): the run's definition, its children's. */
+    agents: AgentDirectory<AnyAgentDefinition>
+    /** The Workflow round (`execute#N`) — names this step's span. */
     round?: number
     /** How often the attempt reads its row for a cancel; `CANCEL_POLL_MS` unless a test lowers it. */
     cancelPollMs?: number
-  } = {}
+  }
 ): Promise<ExecuteOutcome> {
   const { tenantId, runId } = params
   const run = await getRun(db, tenantId, runId)
@@ -314,7 +315,10 @@ export async function executeRun(
   if (run.status !== 'running') {
     return { runId, status: run.status === 'queued' ? 'skipped' : run.status }
   }
-  const agent = getAgent(run.agentKey)
+  const { agents } = options
+  // A key no installed unit declares (a removed plugin's run) fails the run inside the `try`
+  // below, on its first read of `agent.meta`, as it always has.
+  const agent = agents.get(run.agentKey) as AnyAgentDefinition
   const { realtime, settle } = createStepRealtime(env, logger)
   const emit = await createEmitter(db, params, realtime, logger)
   // Flushed in `finally`, while this step's client is still open — no `waitUntil` in a step.
@@ -354,7 +358,7 @@ export async function executeRun(
     await checkCancelled()
     // Before anything is asked: a run that recorded another `meta.version` meets the agent's
     // `onVersionChange` here, and `fail` / `rerun` settle it without running the agent.
-    const version = await checkRunVersion(db, cfg, env, logger, run, agent.meta, emit)
+    const version = await checkRunVersion(db, cfg, env, logger, agents, run, agent.meta, emit)
     if (version.settled) return { runId, ...version.settled }
     const input = agent.meta.inputSchema.parse(run.input)
     const resolved = await resolveChat(db, cfg, env, tenantId, { promptKey: agent.meta.promptKey })
@@ -379,12 +383,12 @@ export async function executeRun(
       // the run, the agent's and its domain's daily caps (overrides included) join the chain.
       budget: chainRunBudget(
         budgetFor(cfg, agent.meta.budget, run.budget),
-        await resolveBudgetChain(db, cfg, tenantId, agent.meta.key, run.domain)
+        await resolveBudgetChain(db, cfg, agents, tenantId, agent.meta.key, run.domain)
       ),
       billedToPlatform: resolved.billedToPlatform,
       logger,
     })
-    spawner = createSpawn({ db, cfg, env, run, meter, logger })
+    spawner = createSpawn({ db, cfg, env, agents, run, meter, logger })
     const output = await withAgentTrace(
       agent.meta.key,
       {
@@ -427,7 +431,7 @@ export async function executeRun(
         )
         // The organisation's autonomy limit on this agent (its own row or its unit's), read at
         // every attempt so a change reaches a resumed run too.
-        const tenantLimit = await tenantAutonomyFor(db, tenantId, agent.meta.key)
+        const tenantLimit = await tenantAutonomyFor(db, agents, tenantId, agent.meta.key)
         const toolAudit: ToolAuditDeps = {
           db,
           tenantId,

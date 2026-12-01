@@ -13,7 +13,8 @@ import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, idempotentRunId, listEvents } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { assertVersionMeta } from '@/api/services/agents/versions'
@@ -62,6 +63,7 @@ function install(
 async function startedRun(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: { text: 'hello' },
@@ -73,7 +75,7 @@ async function startedRun(env: TestEnv) {
 }
 
 const execute = (env: TestEnv, params: { runId: string; tenantId: string }) =>
-  executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  executeRun(db, loadConfig(env), env, fakeLogger(), params, { agents: agentDirectory })
 
 describe('version pinning', () => {
   it('records meta.version at enqueue and the Worker deployment on execute', async () => {

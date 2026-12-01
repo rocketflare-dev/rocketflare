@@ -18,7 +18,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { runPruneAgentTurns } from '@/api/scheduled'
 import { abortableChatClient, watchCancel } from '@/api/services/agents/cancel'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { replayRun } from '@/api/services/agents/replay'
 import {
   AgentCancelledError,
@@ -79,6 +80,7 @@ function script(turns: FakeScript) {
 async function enqueueAndClaim(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), env, {
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: {},
@@ -91,7 +93,7 @@ async function enqueueAndClaim(env: TestEnv) {
 
 /** A retried `execute` step: claimed again through the row, then run. */
 async function attempt(env: TestEnv, params: { runId: string; tenantId: string }) {
-  return executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  return executeRun(db, loadConfig(env), env, fakeLogger(), params, { agents: agentDirectory })
 }
 
 const answerTool: Tool<{ answer: string }> = {
@@ -414,6 +416,7 @@ describe('cancel reaches the call in flight', () => {
     })
     const params = await enqueueAndClaim(env)
     const running = executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+      agents: agentDirectory,
       cancelPollMs: 20,
     })
     await vi.waitFor(() => expect(sawSignal).toBeDefined())

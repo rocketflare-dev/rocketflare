@@ -31,6 +31,7 @@ import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-log
 import { unitMayRun } from '@/api/queues/jobs'
 import { dispatchScheduled, type ScheduledTask } from '@/api/scheduled'
 import { budgetFor } from '@/api/services/agents/budget'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { buildAgentTools } from '@/api/services/agents/tools'
 import { chainRunBudget, resolveBudgetChain } from '@/api/services/budgets'
 import { runRequester } from '@/api/services/member-ability'
@@ -220,7 +221,7 @@ describe('with every domain table empty', () => {
     expect(tools.map(t => t.name)).toContain('untouched_fixture_lookup')
 
     // No agent or domain cap in the chain: a run's budget is the tenant's, as it was.
-    const chain = await resolveBudgetChain(db, cfg, tenantId, FIXTURE_AGENT)
+    const chain = await resolveBudgetChain(db, cfg, agentDirectory, tenantId, FIXTURE_AGENT)
     expect(chain.agent.dailyMicrocents).toBeUndefined()
     expect(chain.domain?.dailyMicrocents).toBeUndefined()
     expect(chainRunBudget(budgetFor(cfg), chain)).toEqual(budgetFor(cfg))

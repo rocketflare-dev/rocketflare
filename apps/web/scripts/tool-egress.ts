@@ -19,9 +19,11 @@ try {
   const { buildInventory, governanceFindings } = await import(
     '../src/api/services/agents/inventory'
   )
+  // The script is its own entry: it reads the app's agents here and hands them to the kit.
+  const { agentDirectory } = await import('../src/api/services/agents/registry')
   const report = await readToolEgress(installedToolUnits())
   // The trifecta and each agent's `maxAutonomy`, over the same values (`inventory.ts`).
-  const governance = governanceFindings(await buildInventory())
+  const governance = governanceFindings(await buildInventory({ agents: agentDirectory }))
   process.stdout.write(`${JSON.stringify({ ...report, governance })}\n`)
 } catch (err) {
   console.error(err)

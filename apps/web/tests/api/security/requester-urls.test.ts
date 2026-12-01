@@ -9,7 +9,8 @@ import { conversationSchema } from '@rocketflare/shared/ai/chat'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import type { AgentToolContext } from '@/api/services/agents/tools'
 import { AiNotConfiguredError } from '@/api/services/ai/errors'
@@ -129,7 +130,14 @@ describe('chat: the requester URLs are the person’s own turns', () => {
 describe('agent runs: only input a person submitted counts', () => {
   const runAndCapture = async (env: TestEnv, runId: string, tenantId: string) => {
     expect(await claimStep(db, env, logger(), { runId, tenantId })).toBe(true)
-    await executeRun(db, loadConfig(env), env, logger(), { runId, tenantId })
+    await executeRun(
+      db,
+      loadConfig(env),
+      env,
+      logger(),
+      { runId, tenantId },
+      { agents: agentDirectory }
+    )
     return lastUrls()
   }
 

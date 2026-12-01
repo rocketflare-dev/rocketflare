@@ -1,6 +1,6 @@
 # Workflows
 
-Two files, one seam. `agent-run-body.ts` — `runAgentRun(params, step, { env, maxInterruptRounds })`,
+Two files, one seam. `agent-run-body.ts` — `runAgentRun(params, step, { env, agents?, maxInterruptRounds })` (`agents` defaults to the app's `agentDirectory`, the body's one import of `services/agents/registry.ts` until the host hands it in),
 the run's durable body, written against the neutral `Step` in `src/platform/types.ts` (Rocketpod's
 types, kept identical so the body ports to its OpenWorkflow adapter unchanged). `agent-run.ts` —
 the Cloudflare adapter: `cloudflareStep(step)` (a `WorkflowStep` as a `Step`) and
