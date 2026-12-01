@@ -5,6 +5,7 @@
  * gets: the single tenant, a personal workspace, or nothing (→ /pending or /select-tenant).
  * `buildSessionResponse` is `/auth/session`'s body, also returned by select-tenant and accept.
  */
+import type { CreateAccessRequest } from '@rocketflare/shared/access-requests'
 import type { SessionResponse, TenantSummary } from '@rocketflare/shared/auth'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
@@ -18,6 +19,7 @@ import {
   users,
 } from '../../db/schema'
 import { packRules } from '../../permissions'
+import { assertAccountSession } from '../auth/api-key-session'
 import type { AuthContext } from '../types'
 import type { Logger } from '../utils/core/logger'
 import { createTenantForUser, getSingleTenant } from '../utils/db/tenant-helpers'
@@ -254,6 +256,36 @@ export async function ensureAccessRequest(
     .returning()
   if (!row) throw new Error('ensureAccessRequest: insert returned no row')
   return row
+}
+
+/**
+ * A signed-in person with no organisation asks to be let in (`POST /api/access-requests`). A
+ * session only (403 `insufficient_scope` for an API key); the email is ALWAYS the caller's, never
+ * the body's. Creates or updates the one pending request for that address.
+ */
+export async function requestAccessAs(
+  scope: { db: Database; auth: Pick<AuthContext, 'session' | 'user'> },
+  input: Pick<CreateAccessRequest, 'message' | 'requestedTenantId'>
+) {
+  const { db, auth } = scope
+  assertAccountSession(auth)
+  const row = await ensureAccessRequest(db, {
+    email: auth.user.email,
+    userId: auth.user.id,
+    message: input.message ?? null,
+    requestedTenantId: input.requestedTenantId ?? null,
+  })
+  return {
+    id: row.id,
+    email: row.email,
+    userId: row.userId,
+    requestedTenantId: row.requestedTenantId,
+    message: row.message,
+    status: row.status,
+    decidedByUserId: row.decidedByUserId,
+    decidedAt: row.decidedAt,
+    createdAt: row.createdAt,
+  }
 }
 
 /**

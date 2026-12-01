@@ -4,15 +4,24 @@
  * never be demoted or removed, `support` rows are managed only from /admin, and `idp` rows
  * (`source = 'idp'`, IdP-managed tenancy) are managed only by the OIDC issuer — 409 `idp_managed`
  * on both role change and removal.
+ *
+ * Each entry point a route calls asserts its own CASL action from the caller's `ability` first —
+ * `read TenantMember` (every member) for the list, `manage TenantMember` (admin+) for a role change
+ * or removal — then the raw target id's shape (`requireUuid`), so the 403 comes before the 404 and
+ * a rewritten `routes/members.ts` cannot drop the check.
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import type { Member, TenantRole } from '@rocketflare/shared/tenants'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { tenantUserSettings, tenantUsers, userSessions, users } from '../../db/schema'
+import { tenantUserSettings } from '../../db/schema/tenant-user-settings'
+import { tenantUsers } from '../../db/schema/tenant-users'
+import { userSessions } from '../../db/schema/user-sessions'
+import { users } from '../../db/schema/users'
 import { isOwnerLevel } from '../middleware/permissions'
 import type { AuthContext } from '../types'
+import { assertCan, requireUuid } from '../utils/core/ability'
 import { ConflictError, ForbiddenError, NotFoundError } from '../utils/core/errors'
 import { assertMayOwnAnother } from '../utils/db/tenant-helpers'
 import { asCount, pageWindow } from '../utils/routes/pagination'
@@ -22,7 +31,21 @@ import { revokeInvitationsIssuedBy, rolesNotIssuableBy } from './invitations'
 import { revokeMcpGrantsOf } from './mcp/connections'
 import { closeUserSockets, nudge, type Realtime, realtimeEvent } from './realtime'
 
-export async function listMembers(db: Database, tenantId: string, query: PaginationQuery) {
+/** Who reads the member list, in which tenant. `tenantId` is the auth context's, never the request's. */
+export interface MemberListScope {
+  db: Database
+  tenantId: string
+  /** Only its `ability`, asserted for `read TenantMember`. */
+  auth: Pick<AuthContext, 'ability'>
+}
+
+/** One page of the tenant's members, oldest first, `support` rows included (`GET /api/members`). */
+export async function listMembers(
+  scope: MemberListScope,
+  query: PaginationQuery
+): Promise<{ items: Member[]; total: number }> {
+  const { db, tenantId, auth } = scope
+  assertCan(auth.ability, 'read', 'TenantMember')
   const { limit, offset } = pageWindow(query)
   const [rows, [count]] = await Promise.all([
     db
@@ -82,11 +105,16 @@ function assertNotIdpManaged(target: { source: string }) {
   }
 }
 
+/**
+ * Change a member's role (`PATCH /api/members/:userId`): `manage TenantMember`, then the raw id's
+ * shape, then the target in THIS tenant (404), then the invariants above.
+ */
 export async function changeMemberRole(
   db: Database,
   input: {
     tenantId: string
-    targetUserId: string
+    /** The raw path id; a non-UUID is 404 `Not found: userId`, after the permission. */
+    targetUserId: string | undefined
     role: TenantRole
     actor: AuthContext
     realtime?: Realtime
@@ -97,7 +125,9 @@ export async function changeMemberRole(
     maxOwnedTenants?: number
   }
 ) {
-  const target = await getMembership(db, input.tenantId, input.targetUserId)
+  assertCan(input.actor.ability, 'manage', 'TenantMember')
+  const targetUserId = requireUuid(input.targetUserId, 'userId')
+  const target = await getMembership(db, input.tenantId, targetUserId)
   if (target.role === 'support') {
     throw new ForbiddenError(
       'Support access is managed from the admin console',
@@ -117,23 +147,17 @@ export async function changeMemberRole(
   if (target.role === input.role) return target
   const { updated, revokedInvitations } = await db.transaction(async tx => {
     if (input.role === 'owner' && input.maxOwnedTenants !== undefined) {
-      await assertMayOwnAnother(
-        tx as unknown as Database,
-        input.targetUserId,
-        input.maxOwnedTenants
-      )
+      await assertMayOwnAnother(tx as unknown as Database, targetUserId, input.maxOwnedTenants)
     }
     const [updated] = await tx
       .update(tenantUsers)
       .set({ role: input.role })
-      .where(
-        and(eq(tenantUsers.tenantId, input.tenantId), eq(tenantUsers.userId, input.targetUserId))
-      )
+      .where(and(eq(tenantUsers.tenantId, input.tenantId), eq(tenantUsers.userId, targetUserId)))
       .returning()
     // The target's pending invitations last only as far as the new role could issue them.
     const revokedInvitations = await revokeInvitationsIssuedBy(tx as unknown as Database, {
       tenantId: input.tenantId,
-      userId: input.targetUserId,
+      userId: targetUserId,
       roles: rolesNotIssuableBy(input.role),
     })
     return { updated, revokedInvitations }
@@ -143,10 +167,10 @@ export async function changeMemberRole(
     userId: input.actor.user.id,
     type: 'member.role_changed',
     subjectType: 'TenantMember',
-    subjectId: input.targetUserId,
+    subjectId: targetUserId,
     metadata: { from: target.role, to: input.role },
   })
-  nudge(input.realtime, realtimeEvent('member.changed', input.tenantId, { id: input.targetUserId }))
+  nudge(input.realtime, realtimeEvent('member.changed', input.tenantId, { id: targetUserId }))
   if (revokedInvitations.length > 0) {
     nudge(input.realtime, realtimeEvent('invitation.changed', input.tenantId))
   }
@@ -187,11 +211,23 @@ export async function endSupportMemberships(
   return tenantIds
 }
 
+/**
+ * Remove a member, or leave (`DELETE /api/members/:userId`): `manage TenantMember`, then the raw
+ * id's shape, then the target in THIS tenant (404), then the invariants above.
+ */
 export async function removeMember(
   db: Database,
-  input: { tenantId: string; targetUserId: string; actor: AuthContext; realtime?: Realtime }
+  input: {
+    tenantId: string
+    /** The raw path id; a non-UUID is 404 `Not found: userId`, after the permission. */
+    targetUserId: string | undefined
+    actor: AuthContext
+    realtime?: Realtime
+  }
 ) {
-  const target = await getMembership(db, input.tenantId, input.targetUserId)
+  assertCan(input.actor.ability, 'manage', 'TenantMember')
+  const targetUserId = requireUuid(input.targetUserId, 'userId')
+  const target = await getMembership(db, input.tenantId, targetUserId)
   if (target.role === 'support') {
     throw new ForbiddenError(
       'Support access is managed from the admin console',
@@ -208,15 +244,13 @@ export async function removeMember(
   const revokedInvitations = await db.transaction(async tx => {
     await tx
       .delete(tenantUsers)
-      .where(
-        and(eq(tenantUsers.tenantId, input.tenantId), eq(tenantUsers.userId, input.targetUserId))
-      )
+      .where(and(eq(tenantUsers.tenantId, input.tenantId), eq(tenantUsers.userId, targetUserId)))
     await tx
       .delete(tenantUserSettings)
       .where(
         and(
           eq(tenantUserSettings.tenantId, input.tenantId),
-          eq(tenantUserSettings.userId, input.targetUserId)
+          eq(tenantUserSettings.userId, targetUserId)
         )
       )
     // Sessions pinned to this tenant fall back to another membership on the next request.
@@ -225,32 +259,32 @@ export async function removeMember(
       .set({ selectedTenantId: null })
       .where(
         and(
-          eq(userSessions.userId, input.targetUserId),
+          eq(userSessions.userId, targetUserId),
           eq(userSessions.selectedTenantId, input.tenantId)
         )
       )
     // Their AI-client connections here end with the membership, in the same transaction.
     await revokeMcpGrantsOf(tx as unknown as Database, {
-      userId: input.targetUserId,
+      userId: targetUserId,
       tenantId: input.tenantId,
       reason: 'member_removed',
       actorUserId: input.actor.user.id,
     })
     return revokeInvitationsIssuedBy(tx as unknown as Database, {
       tenantId: input.tenantId,
-      userId: input.targetUserId,
+      userId: targetUserId,
     })
   })
-  closeUserSockets(input.realtime, input.tenantId, input.targetUserId)
+  closeUserSockets(input.realtime, input.tenantId, targetUserId)
   await recordActivity(db, {
     tenantId: input.tenantId,
     userId: input.actor.user.id,
     type: 'member.removed',
     subjectType: 'TenantMember',
-    subjectId: input.targetUserId,
-    metadata: { role: target.role, self: input.actor.user.id === input.targetUserId },
+    subjectId: targetUserId,
+    metadata: { role: target.role, self: input.actor.user.id === targetUserId },
   })
-  nudge(input.realtime, realtimeEvent('member.changed', input.tenantId, { id: input.targetUserId }))
+  nudge(input.realtime, realtimeEvent('member.changed', input.tenantId, { id: targetUserId }))
   if (revokedInvitations.length > 0) {
     nudge(input.realtime, realtimeEvent('invitation.changed', input.tenantId))
   }

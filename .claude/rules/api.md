@@ -81,14 +81,15 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   action from the `ability` it is passed (`assertCan(auth.ability, action, subject)`,
   `utils/core/ability.ts`, the same 403), and the route passes `auth` and guards nothing**, so a
   rewritten route cannot drop the check. Such a service takes a raw path id and checks it with
-  `requireUuid` AFTER the ability, keeping the 403-before-404 order (`routes/agents.ts`, `ai-documents.ts`, `ai-config.ts`, `files.ts`, `groups.ts`, `domain-grants.ts` and `keys.ts` are the models; an effect from a HIGHER layer — the agents audit writer — is passed in like `defer`). Owner-only actions use `guardOwner(c)` / `isOwnerLevel(auth)` — an explicit
+  `requireUuid` AFTER the ability, keeping the 403-before-404 order (`routes/agents.ts`, `ai-documents.ts`, `ai-config.ts`, `files.ts`, `groups.ts`, `domain-grants.ts`, `keys.ts`, `members.ts`, `invitations.ts`, `tenant.ts` and `admin.ts` are the models — the admin services assert the global-admin flag themselves, `assertGlobalAdmin`; an effect from a HIGHER layer — the agents audit writer — is passed in like `defer`). Owner-only actions use `guardOwner(c)` / `isOwnerLevel(auth)` — an explicit
   `role === 'owner'`, never `manage Tenant`
 - Throw typed errors from `utils/core/errors.ts`; never `c.json({ error }, 4xx)` by hand. The
   envelope is `{ error, statusCode, code?, details? }`, owned by `middleware/error-handler.ts`
 - Lists: `paginationQuerySchema` → `{ items, pagination: { page, pageSize, total, totalPages } }`
   (`@rocketflare/shared/pagination`); success bodies are bare domain objects
-- `TENANCY_MODE=single`: multi-tenant-only routes (`create-org`, `delete-org`, `/select-tenant`,
-  `/admin/tenants` list) call `requireMultiTenant` → 404 `tenancy_mode_single`; don't inline it
+- `TENANCY_MODE=single`: multi-tenant-only operations (`create-org`, `delete-org`, `/select-tenant`,
+  `/admin/tenants` list) call `requireMultiTenant` (`utils/core/tenancy.ts`, in the service when
+  there is one) → 404 `tenancy_mode_single`; don't inline it
 - `uuidParam(c, 'id')` for a `:id` — a non-UUID is a 404, never a DB error
 - **Feature flags gate at the MOUNT, and never through CASL.** `requireFeature('x')` is the optional
   third element of a mount entry (`['/api/thing', thingRouter, requireFeature('thing')]`) → **404

@@ -1,0 +1,397 @@
+/**
+ * The admin console's entry points — everything `routes/admin.ts` answers, the only cross-tenant
+ * surface. **Every one asserts the global-admin flag itself, first** (`assertGlobalAdmin`, the same
+ * 403 `Global admin access required` as `globalAdminMiddleware`), so an app that remounts or
+ * rewrites the admin routes without that middleware still cannot expose one. Then, in the order the
+ * routes always made them: `requireMultiTenant` where one organisation makes the question
+ * meaningless (the tenant list, the issuer-org link, deleting an organisation, a `new_org`
+ * approval, per-organisation flag overrides — 404 `tenancy_mode_single`), the feature key against
+ * the registry (an unknown key is 404 `Not found: <key>`, never created), a raw path id's shape
+ * (`requireUuid`, 404), and the refusals: blocking yourself (403), a rollout counted in
+ * organisations under single-tenant mode (400).
+ *
+ * The plain operations they call (`admin.ts`, `features.ts`, `tenants.ts`) assert nothing and stay
+ * `(db, …)` for seeds, evals and tests. Effects arrive as arguments: `realtime` for the nudges
+ * (`features.changed` to the one tenant whose override moved), `jobs` and `kv` for a deletion,
+ * `env` for the suspension hooks, and `refreshAuth` — the caller's re-resolved session after
+ * support enter/leave changed it.
+ */
+import type {
+  AccessRequest,
+  AccessRequestListQuery,
+  DecideAccessRequest,
+} from '@rocketflare/shared/access-requests'
+import type {
+  AdminTenantDetail,
+  AdminTenantListItem,
+  AdminTenantListQuery,
+  AdminUserDetail,
+  AdminUserListItem,
+  AdminUserListQuery,
+} from '@rocketflare/shared/admin'
+import type { SessionResponse } from '@rocketflare/shared/auth'
+import {
+  type FeatureFlag,
+  isFeatureName,
+  type TenantFeatureOverride,
+  type UpdateFeatureFlagRequest,
+} from '@rocketflare/shared/features'
+import type { FeatureName } from '@rocketflare/shared/permissions'
+import type { AppConfig } from '../../config'
+import type { Database } from '../../db/client'
+import type { AppBindings, AuthContext } from '../types'
+import { requireUuid } from '../utils/core/ability'
+import {
+  ForbiddenError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from '../utils/core/errors'
+import type { Logger } from '../utils/core/logger'
+import { requireMultiTenant } from '../utils/core/tenancy'
+import {
+  decideAccessRequest,
+  enterSupport,
+  getAdminTenant,
+  getAdminUser,
+  leaveSupport,
+  listAccessRequests,
+  listAdminTenants,
+  listAdminUsers,
+  setGlobalAdmin,
+  setTenantExternalOrg,
+  setTenantSuspended,
+  setUserBlocked,
+} from './admin'
+import { buildSessionResponse } from './auth'
+import {
+  clearTenantOverride,
+  listFeatureFlags,
+  listFlagOverrides,
+  setTenantOverride,
+  updateFeatureFlag,
+} from './features'
+import type { JobsQueue } from './jobs'
+import { nudge, type Realtime, realtimeEvent } from './realtime'
+import { deleteTenantConfirmed, type OperationLockKv } from './tenant-admin'
+
+type AdminLogger = Pick<Logger, 'info' | 'warn' | 'error'>
+
+/** The caller: the platform flag (asserted) and the person, for the records they leave. */
+type AdminActor = Pick<AuthContext, 'isGlobalAdmin' | 'user'>
+
+/** Who acts. There is no tenant: the console reaches across them. */
+export interface AdminConsoleScope {
+  db: Database
+  auth: AdminActor
+}
+
+/** A scope whose answer depends on the deployment's config (tenancy mode, IdP-managed tenancy). */
+export interface AdminConsoleConfigScope extends AdminConsoleScope {
+  cfg: AppConfig
+}
+
+/** Re-resolves the caller's session after support enter/leave moved it; null = signed out. */
+export type RefreshAuth = () => Promise<AuthContext | null>
+
+/** 403 `Global admin access required` unless the platform flag is set — the console's own door. */
+export function assertGlobalAdmin(auth: Pick<AuthContext, 'isGlobalAdmin'>): void {
+  if (!auth.isGlobalAdmin) throw new ForbiddenError('Global admin access required')
+}
+
+/**
+ * A feature key from the shared registry, never from the request: a flag that no code reads does
+ * nothing, so there is no "create" and an unknown key is simply not found.
+ */
+export function requireFeatureKey(key: string | undefined): FeatureName {
+  if (!key || !isFeatureName(key)) throw new NotFoundError(`Not found: ${key ?? 'feature'}`)
+  return key
+}
+
+// ---- Access requests ------------------------------------------------------------------------
+
+/** Every access request, pending first (`GET /access-requests`). */
+export async function listAccessRequestsAs(
+  scope: AdminConsoleScope,
+  query: AccessRequestListQuery
+): Promise<{ items: AccessRequest[]; total: number }> {
+  assertGlobalAdmin(scope.auth)
+  return listAccessRequests(scope.db, query)
+}
+
+/** Approve or reject one (`POST /access-requests/:id/decide`); a new organisation needs multi mode. */
+export async function decideAccessRequestAs(
+  deps: AdminConsoleConfigScope & { logger: AdminLogger; jobs: JobsQueue },
+  requestId: string | undefined,
+  decision: DecideAccessRequest
+): Promise<AccessRequest> {
+  const { db, cfg, logger, jobs, auth } = deps
+  assertGlobalAdmin(auth)
+  if (decision.decision === 'approve' && decision.approve.mode === 'new_org') {
+    requireMultiTenant(cfg)
+  }
+  const id = requireUuid(requestId, 'id')
+  return decideAccessRequest(db, cfg, logger, jobs, { id, decision, admin: auth.user })
+}
+
+// ---- Tenants --------------------------------------------------------------------------------
+
+/** Every organisation (`GET /tenants`); 404 `tenancy_mode_single` with one. */
+export async function listAdminTenantsAs(
+  scope: AdminConsoleConfigScope,
+  query: AdminTenantListQuery
+): Promise<{ items: AdminTenantListItem[]; total: number }> {
+  assertGlobalAdmin(scope.auth)
+  requireMultiTenant(scope.cfg)
+  return listAdminTenants(scope.db, query)
+}
+
+/** One organisation with its members (`GET /tenants/:id`) — in single mode too. */
+export async function getAdminTenantAs(
+  scope: AdminConsoleConfigScope,
+  tenantId: string | undefined
+): Promise<AdminTenantDetail> {
+  const { db, cfg, auth } = scope
+  assertGlobalAdmin(auth)
+  return getAdminTenant(db, cfg, requireUuid(tenantId, 'id'), auth.user.id)
+}
+
+/**
+ * Link an organisation to the OIDC issuer's org, or unlink it (`PUT /tenants/:id/external-org`).
+ * The link only means something under IdP-managed tenancy, which needs multi mode.
+ */
+export async function setTenantExternalOrgAs(
+  scope: AdminConsoleConfigScope,
+  tenantId: string | undefined,
+  externalOrgId: string | null
+): Promise<{ id: string; externalOrgId: string | null }> {
+  const { db, cfg, auth } = scope
+  assertGlobalAdmin(auth)
+  requireMultiTenant(cfg)
+  const row = await setTenantExternalOrg(db, requireUuid(tenantId, 'id'), externalOrgId, auth.user)
+  return { id: row.id, externalOrgId: row.externalOrgId }
+}
+
+/**
+ * Delete an organisation as its owner could (`DELETE /tenants/:id`): the slug typed back, the
+ * cascade and `tenant.purge` under the `tenant:delete:<id>` lock. For a tenant no owner can reach
+ * (one IdP-managed tenancy created) this is the only way to remove it. Its activity log goes with
+ * it, so the deletion is logged here instead.
+ */
+export async function deleteTenantAsAdmin(
+  deps: AdminConsoleConfigScope & {
+    logger: AdminLogger
+    jobs: JobsQueue | undefined | null
+    kv: OperationLockKv
+    realtime: Realtime
+  },
+  tenantId: string | undefined,
+  confirm: string
+): Promise<void> {
+  const { db, cfg, logger, auth } = deps
+  assertGlobalAdmin(auth)
+  requireMultiTenant(cfg)
+  const id = requireUuid(tenantId, 'id')
+  const tenant = await deleteTenantConfirmed(db, id, confirm, deps)
+  logger.info(
+    { tenantId: id, tenantSlug: tenant.slug, adminUserId: auth.user.id },
+    'organisation deleted by a global admin'
+  )
+}
+
+/** Suspend or reactivate an organisation (`POST /tenants/:id/suspend`). */
+export async function setTenantSuspendedAs(
+  deps: AdminConsoleScope & { env: AppBindings; logger: AdminLogger; realtime: Realtime },
+  tenantId: string | undefined,
+  suspended: boolean
+): Promise<{ id: string; status: string }> {
+  const { db, auth, env, logger, realtime } = deps
+  assertGlobalAdmin(auth)
+  const row = await setTenantSuspended(db, {
+    tenantId: requireUuid(tenantId, 'id'),
+    suspended,
+    admin: auth.user,
+    env,
+    logger,
+    realtime,
+  })
+  return { id: row.id, status: row.status }
+}
+
+/** The caller's session answer once support enter/leave has moved it; 401 if it is gone. */
+async function refreshedSession(
+  db: Database,
+  cfg: AppConfig,
+  refreshAuth: RefreshAuth
+): Promise<SessionResponse> {
+  const refreshed = await refreshAuth()
+  if (!refreshed) throw new UnauthorizedError()
+  return buildSessionResponse(db, cfg, refreshed)
+}
+
+/**
+ * Enter an organisation as support (`POST /tenants/:id/support/enter`): a REAL `support`
+ * membership row, the session pointed at it, and the refreshed session as the answer.
+ */
+export async function enterSupportAs(
+  deps: AdminConsoleConfigScope & { auth: AdminActor & Pick<AuthContext, 'session'> },
+  tenantId: string | undefined,
+  refreshAuth: RefreshAuth
+): Promise<SessionResponse> {
+  const { db, cfg, auth } = deps
+  assertGlobalAdmin(auth)
+  await enterSupport(db, requireUuid(tenantId, 'id'), auth.user, auth.session.id)
+  return refreshedSession(db, cfg, refreshAuth)
+}
+
+/** Leave support (`POST /tenants/:id/support/leave`): the `support` row removed, session unpinned. */
+export async function leaveSupportAs(
+  deps: AdminConsoleConfigScope & {
+    auth: AdminActor & Pick<AuthContext, 'session'>
+    realtime: Realtime
+  },
+  tenantId: string | undefined,
+  refreshAuth: RefreshAuth
+): Promise<SessionResponse> {
+  const { db, cfg, auth, realtime } = deps
+  assertGlobalAdmin(auth)
+  await leaveSupport(db, requireUuid(tenantId, 'id'), auth.user, auth.session.id, realtime)
+  return refreshedSession(db, cfg, refreshAuth)
+}
+
+// ---- Users ----------------------------------------------------------------------------------
+
+/** Every person, newest first (`GET /users`). */
+export async function listAdminUsersAs(
+  scope: AdminConsoleScope,
+  query: AdminUserListQuery
+): Promise<{ items: AdminUserListItem[]; total: number }> {
+  assertGlobalAdmin(scope.auth)
+  return listAdminUsers(scope.db, query)
+}
+
+/** One person with their memberships and linked providers (`GET /users/:id`). */
+export async function getAdminUserAs(
+  scope: AdminConsoleScope,
+  userId: string | undefined
+): Promise<AdminUserDetail> {
+  assertGlobalAdmin(scope.auth)
+  return getAdminUser(scope.db, requireUuid(userId, 'id'))
+}
+
+/** Grant or take away the platform flag (`POST /users/:id/global-admin`); the last one stays. */
+export async function setGlobalAdminAs(
+  deps: AdminConsoleScope & { realtime: Realtime },
+  userId: string | undefined,
+  isGlobalAdmin: boolean
+): Promise<{ id: string; isGlobalAdmin: boolean }> {
+  const { db, auth, realtime } = deps
+  assertGlobalAdmin(auth)
+  const updated = await setGlobalAdmin(db, {
+    userId: requireUuid(userId, 'id'),
+    isGlobalAdmin,
+    actor: auth.user,
+    realtime,
+  })
+  return { id: updated.id, isGlobalAdmin: updated.isGlobalAdmin }
+}
+
+/** Block or unblock a person (`POST /users/:id/block`); never yourself (403). */
+export async function setUserBlockedAs(
+  deps: AdminConsoleScope & { realtime: Realtime },
+  userId: string | undefined,
+  blocked: boolean
+): Promise<{ id: string; blockedAt: Date | null }> {
+  const { db, auth, realtime } = deps
+  assertGlobalAdmin(auth)
+  const id = requireUuid(userId, 'id')
+  if (id === auth.user.id) throw new ForbiddenError('You cannot block yourself')
+  const updated = await setUserBlocked(db, { userId: id, blocked, realtime })
+  return { id: updated.id, blockedAt: updated.blockedAt }
+}
+
+// ---- Feature flags --------------------------------------------------------------------------
+
+/** Every registry flag with its platform state (`GET /feature-flags`). */
+export async function listFeatureFlagsAs(
+  scope: AdminConsoleConfigScope
+): Promise<{ items: FeatureFlag[]; total: number }> {
+  assertGlobalAdmin(scope.auth)
+  const items = await listFeatureFlags(scope.db, scope.cfg)
+  return { items, total: items.length }
+}
+
+/**
+ * Change a flag's platform state (`PATCH /feature-flags/:key`). Under single-tenant mode a
+ * rollout must count people: a percentage over ONE organisation is all-or-nothing decided by an
+ * opaque hash, which reads as a bug rather than a rollout, so it fails loud (400).
+ */
+export async function updateFeatureFlagAs(
+  scope: AdminConsoleConfigScope,
+  rawKey: string | undefined,
+  patch: UpdateFeatureFlagRequest
+): Promise<FeatureFlag> {
+  const { db, cfg, auth } = scope
+  assertGlobalAdmin(auth)
+  const key = requireFeatureKey(rawKey)
+  if (cfg.TENANCY_MODE === 'single') {
+    const unit = patch.rolloutUnit
+    if (patch.state === 'rollout' && unit !== 'user') {
+      throw new ValidationError(
+        { rolloutUnit: 'Must be "user" in single-tenant mode.' },
+        'There is only one organisation, so a rollout counted in organisations is all-or-nothing. Count people instead.'
+      )
+    }
+  }
+  return updateFeatureFlag(db, cfg, key, patch, auth.user.id)
+}
+
+/**
+ * The organisations overriding a flag (`GET /feature-flags/:key/overrides`); with one
+ * organisation the platform state already IS its answer, so 404 `tenancy_mode_single`.
+ */
+export async function listFlagOverridesAs(
+  scope: AdminConsoleConfigScope,
+  rawKey: string | undefined
+): Promise<{ items: TenantFeatureOverride[]; total: number }> {
+  assertGlobalAdmin(scope.auth)
+  requireMultiTenant(scope.cfg)
+  const items = await listFlagOverrides(scope.db, requireFeatureKey(rawKey))
+  return { items, total: items.length }
+}
+
+/**
+ * Set one organisation's override (`PUT /feature-flags/:key/overrides/:tenantId`), then nudge
+ * `features.changed` to that organisation: features ride the session, so the nudge invalidates
+ * auth. Only the affected tenant is touched — a platform change would be one RPC per tenant, which
+ * is why that is left to the next session fetch.
+ */
+export async function setTenantOverrideAs(
+  deps: AdminConsoleConfigScope & { realtime: Realtime },
+  rawKey: string | undefined,
+  rawTenantId: string | undefined,
+  enabled: boolean
+): Promise<void> {
+  const { db, cfg, auth, realtime } = deps
+  assertGlobalAdmin(auth)
+  requireMultiTenant(cfg)
+  const key = requireFeatureKey(rawKey)
+  const tenantId = requireUuid(rawTenantId, 'tenantId')
+  await setTenantOverride(db, key, tenantId, enabled, auth.user.id)
+  nudge(realtime, realtimeEvent('features.changed', tenantId))
+}
+
+/** Drop one organisation's override (`DELETE …/overrides/:tenantId`), nudging it the same way. */
+export async function clearTenantOverrideAs(
+  deps: AdminConsoleConfigScope & { realtime: Realtime },
+  rawKey: string | undefined,
+  rawTenantId: string | undefined
+): Promise<void> {
+  const { db, cfg, auth, realtime } = deps
+  assertGlobalAdmin(auth)
+  requireMultiTenant(cfg)
+  const key = requireFeatureKey(rawKey)
+  const tenantId = requireUuid(rawTenantId, 'tenantId')
+  await clearTenantOverride(db, key, tenantId)
+  nudge(realtime, realtimeEvent('features.changed', tenantId))
+}

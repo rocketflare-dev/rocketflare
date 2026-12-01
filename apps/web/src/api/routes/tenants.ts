@@ -6,43 +6,25 @@
  * which organisations exist, so self-service creation answers 409 `idp_managed`. A person's owned
  * organisations stop at `MAX_OWNED_TENANTS_PER_USER`. An API key lists only its own organisation
  * and cannot create one (403 `insufficient_scope`): a key acts within the organisation it belongs to.
+ *
+ * Thin: every rule above is `services/tenant-admin.ts` (`listMyTenants`, `createTenantAs`).
  */
 import { createTenantRequestSchema } from '@rocketflare/shared/tenants'
-import { updateSelectedTenant } from '../auth/sessions'
-import { isApiKeySession } from '../middleware/auth'
-import { operationLock } from '../middleware/rate-limit'
-import { listTenantSummaries } from '../services/auth'
-import { tenantCreationRefusal, toTenantDto } from '../services/tenants'
-import { createTenantForUser } from '../utils/db/tenant-helpers'
-import { requireMultiTenant, withAccountAuth, withAuth } from '../utils/routes/route-helpers'
+import { createTenantAs, listMyTenants } from '../services/tenant-admin'
+import { withAccountAuth, withAuth } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
 import { validate } from '../utils/routes/validate'
 
 export const tenantsRouter = createRouter()
 
 tenantsRouter.get('/', async c => {
-  const { db, user, auth } = withAuth(c)
-  const summaries = await listTenantSummaries(db, user.id)
-  if (isApiKeySession(auth)) return c.json(summaries.filter(t => t.id === auth.tenantId))
-  return c.json(summaries)
+  const { db, auth } = withAuth(c)
+  const { items } = await listMyTenants({ db, auth })
+  return c.json(items)
 })
 
 tenantsRouter.post('/', validate('json', createTenantRequestSchema), async c => {
-  const { db, cfg, user, auth } = withAccountAuth(c)
-  requireMultiTenant(cfg)
-  const refusal = tenantCreationRefusal(cfg, auth)
-  if (refusal) throw refusal
-  const { name, slug } = c.req.valid('json')
-  const tenant = await operationLock(c.env.RATE_LIMIT_KV, `tenant:create:${user.id}`, () =>
-    createTenantForUser(db, {
-      name,
-      slug,
-      userId: user.id,
-      role: 'owner',
-      features: auth.features,
-      maxOwnedTenants: auth.isGlobalAdmin ? undefined : cfg.MAX_OWNED_TENANTS_PER_USER,
-    })
-  )
-  await updateSelectedTenant(db, auth.session.id, tenant.id)
-  return c.json(toTenantDto(tenant), 201)
+  const { db, cfg, auth } = withAccountAuth(c)
+  const deps = { db, cfg, auth, kv: c.env.RATE_LIMIT_KV }
+  return c.json(await createTenantAs(deps, c.req.valid('json')), 201)
 })
