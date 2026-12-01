@@ -177,6 +177,14 @@ TanStack Query owns server state — never add a store for it. zustand owns only
 
 ## Conventions
 
+- **A page is layout and choices.** Route params, layout, copy, and which blocks and hooks it
+  uses. A server call or its loading/error state goes in a resource hook (`hooks/use<Resource>.ts`),
+  never `api` or `useQuery` in the page; a role or permission rule beyond one `can()` goes in a
+  hook over a pure `lib/` function (`useMemberAccess` over `lib/member-access.ts`), so it can be
+  tested without a screen; a form's rules and state go in a hook beside it; a pure model or
+  formatter longer than a few lines goes in `lib/`; a part another page reuses goes in
+  `components/<area>/`. A component never imports a page: it takes what is the app's to choose
+  (a registry, a callback) as a prop
 - Check `components/shared/` before writing a modal, empty state, toast, pagination control or
   section panel
 - **A surface somebody is asked to ACT on is a page, not a modal** (own route and lazy chunk, no
