@@ -12,6 +12,38 @@ response with the same schema. `pnpm web test:config` covers the pure parts.
 - Timestamps are `z.coerce.date()` (JSON carries strings); nullable columns are `.nullable()`, not `.optional()`
 - jsonb columns are typed from here (`TenantSettingsJson`, `UserPreferences`, `NotificationData`, `ActivityMetadata`)
 
+## The kit's contracts and the app's composition (`src/kit/`, `units.ts`)
+
+Five sets are the kit's members plus every unit's: agent keys, job variants, CASL subjects, feature
+keys and the `access.changed` realtime roots. They are built in two halves.
+
+- **`src/kit/` — generic, imports nothing app-owned.** `units.ts` (`ContractUnit`, the fields a
+  builder reads; `DeclaredBy`, `KeysOfEach`, `JobVariant`), `registry.ts` (`KitRegistry`,
+  `RegisteredUnits`), and one module per set: `jobs.ts` (every core payload schema,
+  `CORE_JOB_VARIANTS`, `buildJobSchemas(units)`, `JobSchemasFrom<U>` / `JobEnvelopeFrom<U>` /
+  `JobInputFrom<U>`, `jobEnvelopeBaseSchema`), `agents.ts` (`buildAgentContracts(units)` →
+  `AGENT_KEYS`, `isAgentKey`, `agentKeySchema`; `AgentKeyFrom<U>`, `agentKeyBaseSchema`),
+  `features.ts` (`FeatureDefinition`, states, `CORE_FEATURES`, `CORE_FEATURE_FLAGS`,
+  `buildFeatures(units)`, `FeatureNameFrom<U>`, `featureNameBaseSchema`), `permissions.ts` (`ACTIONS`,
+  `CORE_SUBJECTS`, `FeatureSubject`, `SubjectsFrom<U>`, `AppAbilityFrom<U>` — types only, a packed
+  rule is loose strings on the wire), `realtime.ts` (the event schemas, `buildRealtime(units)`).
+  Each module also exports the REGISTERED union (`JobType`, `JobEnvelope`, `JobOf`,
+  `JobEnvelopeSchema`, `AgentKey`, `FeatureName`, `Subjects`, `AppAbility`) — the same `…From<U>`
+  over `RegisteredUnits` — for generic code. Not re-exported from `index.ts` (the names would
+  collide with the composers'); import `@rocketflare/shared/kit/<module>`.
+- **The app composes.** `units.ts` builds `CONTRACT_UNITS` = the example agents' unit
+  (`ai/example-agents.ts`, where `CORE_AGENT_KEYS` lives) + `SHARED_UNITS`, and registers it ONCE:
+  `declare module './kit/registry' { interface KitRegistry { units: typeof CONTRACT_UNITS } }`
+  (augment the module that DECLARES the interface — a re-export is TS2664). The five composers call
+  the builders with `CONTRACT_UNITS` and export the names they always did; their closed types are
+  `…From<typeof CONTRACT_UNITS>`, so `JobType` here and `JobType` in `kit/jobs.ts` are one type.
+- **Compiled twice more.** `typecheck` also runs `tsconfig.kit.json` (`src/kit/` alone, nothing
+  registered: core members only, `AgentKey` is `never` — `type-tests/kit-alone/`) and
+  `tsconfig.kit-fixture.json` (against a one-unit fixture registry — `type-tests/kit-fixture/`).
+  The type tests sit outside `src/` so the app's registered program never sees them.
+- `agentKeySchema` is a refined `z.string()`, not a `z.enum`: the kit owns no agent, so the list may
+  be empty. Nothing derives JSON Schema from it (tool input schemas never embed it).
+
 ## Files
 
 `auth.ts` session/login · `tenants.ts` roles, slugs, members, invitations · `access-requests.ts` ·
@@ -21,11 +53,10 @@ response with the same schema. `pnpm web test:config` covers the pure parts.
 `branding.ts` — `brandingSchema` (the branding half of `GET /api/health`), `LOGIN_PANEL_ARTS`,
 `taglineSchema` (one line, ≤ 160), `brandAssetUrlSchema` (`https:` or root-relative only);
 `config.ts` validates the `[vars]` with the same schemas ·
-`features.ts` — the feature-flag registry (`CORE_FEATURE_FLAGS` — one core flag,
-`knowledge-facts`, default OFF (D43); the demo flag is the `example-feature` PLUGIN — merged with
-each plugin's `SharedPlugin.features` into `FEATURE_FLAGS`, keyed on `FEATURES`/`FeatureName` from
-`permissions.ts`, where `CORE_FEATURES` lists the same keys; `featureNameSchema` stays a refined
-`z.string()` over the runtime list, because the plugin keys are only known at runtime), `featureBucket` (**a wire format — changing it reshuffles every live
+`features.ts` — the composed feature-flag registry (`CORE_FEATURE_FLAGS` and `CORE_FEATURES` live
+in `kit/features.ts`; the demo flag is the `example-feature` PLUGIN — `buildFeatures` merges each
+unit's `features` into `FEATURE_FLAGS`, keyed on `FEATURES`/`FeatureName` from `permissions.ts`;
+`featureNameSchema` is a refined `z.string()` over the runtime list), `featureBucket` (**a wire format — changing it reshuffles every live
 rollout**), `evaluateFlag`/`evaluateFeatures` (the one implementation of the environment-then-rollout
 precedence), and the admin contracts. A flag is CONFIGURATION, not a permission: nothing here
 touches CASL · `groups.ts` — `groupTypeSchema`/`groupSchema` (with `typeName` and `memberCount`)/`groupDetailSchema`,
@@ -35,19 +66,19 @@ touches CASL · `groups.ts` — `groupTypeSchema`/`groupSchema` (with `typeName`
 and `isPrivateSelection()` (a `groups` selection with nothing in it means owner-and-admins only — the
 UI warns, it does not block) · server ⇄ UI, no HTTP:
 `realtime.ts` — `realtimeEventSchema` `{ type, tenantId, at, payload? }`, `realtimeEventTypeSchema`,
-`REALTIME_INVALIDATIONS` (event type → TanStack query-key roots) + `invalidationsFor()` (it is
-one of the five composers — it unions each plugin's `realtimeRoots` into `access.changed`) ·
+`REALTIME_INVALIDATIONS` (event type → TanStack query-key roots) + `invalidationsFor()` (one of
+the five composers: `buildRealtime` unions each unit's `realtimeRoots` into `access.changed`) ·
 `plugins/types.ts` + `plugins/index.ts` — `SharedPlugin`, `PLUGIN_ID_RE`/`isPluginId`, the
 `SHARED_PLUGINS` barrel one line per installed plugin is written into, and the per-plugin
-derivations the composers read — `DeclaredBy<P, K>` first, which narrows the barrel union to the
+derivations — `DeclaredBy<P, K>` first (declared in `kit/units.ts`, re-exported here), which narrows the barrel union to the
 plugins that actually DECLARE an optional field (indexing `as const` literals directly is a compile
 error for a plugin that omits one, and `never` is exactly the empty contribution wanted), then
 `JobTypeOf`, `AgentKeyOf`, `PromptKeyOf`, `SubjectOf`, `FeatureKeyOf` on top of it;
 **no runtime import of a composer, see Rules**. A plugin's own contracts live in
 `plugins/<id>/index.ts`, which is its ONE published shared surface — nothing outside the plugin may
 import a deeper path, and `tests/config/plugins.test.ts` is the check ·
-`jobs.ts` — per-type payload schemas and `CORE_JOB_VARIANTS`, the ONE list everything else is
-DERIVED from: `JOB_VARIANTS` = core + every plugin's, `jobInputSchema` (what `enqueueJob`
+`jobs.ts` — re-exports the per-type payload schemas and `CORE_JOB_VARIANTS` (`kit/jobs.ts`), the
+ONE list everything else is DERIVED from: `JOB_VARIANTS` = core + every unit's, `jobInputSchema` (what `enqueueJob`
 takes), `jobEnvelopeSchema` (`+ id, enqueuedAt, attempt?`, what the consumer parses), `JobType` /
 `CoreJobType` / `JOB_TYPES`, `JobOf<T>` ·
 `files.ts` — `FILE_SCOPES`/`fileScopeSchema`, `MAX_UPLOAD_BYTES`, `AVATAR_MIME_TYPES`/`isAvatarMimeType`,
@@ -86,9 +117,9 @@ feedback (`FEEDBACK_TARGETS` `message|agent_run`, `feedbackRatingSchema` `1|-1`,
 `MAX_MESSAGE_LENGTH`, `CONVERSATION_TITLE_LENGTH`, `CHAT_MAX_TOOL_TURNS`, and the history budget
 (`CHAT_HISTORY_MAX_MESSAGES` backstop, `CHAT_SUMMARY_MAX_CHARS`, `CHAT_COMPACTION_MIN_CHARS`; the
 real budget is the `CHAT_HISTORY_MAX_CHARS` var) — the DB-shaped half; the wire protocol is `agui.ts` ·
-`agents.ts` — `CORE_AGENT_KEYS` (what you append to) leading `AGENT_KEYS` = core + every plugin's
-`agentKeys`, and `agentKeySchema` over it (never empty — it is a `z.enum`, and CORE is what keeps it
-non-empty), `AgentMeta<Input, Output>`
+`agents.ts` — re-exports `CORE_AGENT_KEYS` (the example agents' keys, declared in
+`example-agents.ts` as a unit) leading `AGENT_KEYS` = those + every unit's `agentKeys`, and
+`agentKeySchema` over it (a refined `z.string()`; the list may be empty), `AgentMeta<Input, Output>`
 (the server attaches `run()`), `agentInfoSchema`, `agentRunStatusSchema` + `isRunActive`, `agentRunSchema`,
 `createAgentRunRequest/ResponseSchema` (`deduplicated`), `agentRunListQuerySchema`, `AGENT_RUN_EVENT_TYPES`,
 `agentRunEventSchema` + `AGENT_RUN_EVENT_DATA` (type → payload schema; `tool.*`/`text`/`status`/`error`
@@ -157,10 +188,10 @@ where its contracts live too: `@rocketflare/shared/plugins/analytics/index`). Kn
 Adding an interrupt kind: the literal in `AGENT_INTERRUPT_KINDS` + an ask variant in
 `agentInterruptSpecSchema` + a payload schema + arms in `INTERRUPT_REJECTION`, `AGUI_REASON_FOR_KIND`
 and `interruptPayloadSchema` (all four are exhaustive, so the compiler is the checklist) + one UI
-branch. Adding a job type: a payload schema + ONE variant in `CORE_JOB_VARIANTS` (both unions and both
-type lists follow from it) + an entry in `coreHandlers` (`apps/web/src/api/queues/jobs.ts`); there
+branch. Adding a job type: a payload schema + ONE variant in `CORE_JOB_VARIANTS` (`kit/jobs.ts`; both
+unions and both type lists follow from it) + an entry in `coreHandlers` (`apps/web/src/api/queues/jobs.ts`); there
 is no `runHandler` switch to keep in step, because the handler table's mapped type is the check. Adding an
-agent: the key in `CORE_AGENT_KEYS` + its input/output schemas in `ai/agents.ts` (then the prompt, the
+agent: the key in `CORE_AGENT_KEYS` (`ai/example-agents.ts`) + its input/output schemas in `ai/agents.ts` (then the prompt, the
 definition and the `CORE_AGENTS` entry server-side — `docs/ADAPTING.md` §3). **Each of those is a
 PLUGIN slot too**: a job type is `SharedPlugin.jobs` + `ServerPlugin.jobHandlers`, an agent
 `SharedPlugin.agentKeys` + `ServerPlugin.agents`, a flag `SharedPlugin.features`, a subject
@@ -199,5 +230,21 @@ in `api/services/access.ts` (a plugin: its `visibilityResources`) — never infe
   specifier leaves an empty import clause, and whether that survives as a bare side-effect import is
   the bundler's decision rather than ours. `apps/web/tests/config/shared-imports.test.ts` checks all
   three spellings
+- **`src/kit/` never reaches the app.** Its files import `zod`, type-only `@casl/ability`, each
+  other and leaf siblings (`activity.ts`, `pagination.ts`), and their whole import closure — type-only
+  edges included — stays clear of `units.ts`, `app.ts`, the plugin barrel, a plugin's or domain's
+  tree, `ai/example-agents.ts` and the five composers. Need something app-shaped? Take it as an
+  argument or a type parameter. `shared-imports.test.ts` checks the closure; `tsconfig.kit.json`
+  proves it compiles alone
+- **A unit's contract never imports a type derived from the unit list** — the registered unions in
+  `src/kit/` (`AgentKey`, `JobType`, `Subjects`…) or the composers' (`JobType` from `jobs.ts`, through
+  `plugins/api.ts` too). The unit tuple would refer to itself: TS2456, or the list collapsing to
+  `any`. Use the plain contracts (`FeatureDefinition`, `JobVariant`, the `…BaseSchema`s).
+  `shared-imports.test.ts` checks plugin trees, domain trees and the example-agents unit
+- **Generic code never switches exhaustively over a registered union; it takes a table keyed by
+  it.** No guard can see this one yet. A `switch` that is exhaustive with nothing registered (or
+  under one app's units) is not exhaustive under another app's, and package source is re-checked
+  under each app's registry; `{ [T in JobType]: Handler<T> }` asks the app that ASSEMBLES the table
+  for every member instead (`JobHandlers` in `apps/web/src/api/queues/jobs.ts`)
 - `tenantRoleSchema` (assignable) on every input; `membershipRoleSchema` (+`support`) on outputs only
 - Server code imports via `@rocketflare/shared/*`; UI too. Re-export every file from `index.ts`

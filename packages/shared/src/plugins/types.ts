@@ -13,22 +13,21 @@
  * holding `undefined` at module-evaluation time.
  *
  * A RUNTIME import is the only kind that can do that, so a whole-declaration `import type` is
- * fine — which is why `FeatureDefinition` is imported from `../features` below rather than
- * restated: one definition of what a feature flag is, and no copy to drift. `import { type X }
+ * fine. `FeatureDefinition`, `JobVariant` and `DeclaredBy` come from the kit's generic contracts
+ * (`../kit/`), which import nothing app-owned: one definition of each, and no copy to drift. `import { type X }
  * from` is NOT fine: eliding every specifier leaves an empty import clause, and whether that
  * survives as a bare side-effect import is the bundler's decision rather than ours.
  * `apps/web/tests/config/shared-imports.test.ts` checks all three spellings.
- *
- * `JobVariant` is spelled locally, and not because of that rule: zod's own
- * `ZodObject<{ type: ZodTypeAny } & ZodRawShape>` IS the constraint `jobInputSchema` puts on a variant, so
- * naming it here rejects a malformed one where the plugin author is looking.
  *
  * Everything a plugin keys is namespaced with its `id` (tables `<id>_*`, job types `<id>.x`,
  * subjects, prompt/agent/feature keys, query-key roots `<id>:…`, the API prefix `/api/<id>`), so
  * two plugins installed in one app cannot collide and the host can always say which one owns a row.
  */
-import type { TypeOf, ZodObject, ZodRawShape, ZodTypeAny } from 'zod'
-import type { FeatureDefinition } from '../features'
+import type { TypeOf, ZodRawShape, ZodTypeAny } from 'zod'
+import type { FeatureDefinition } from '../kit/features'
+import type { DeclaredBy, JobVariant } from '../kit/units'
+
+export type { DeclaredBy, JobVariant } from '../kit/units'
 
 /**
  * `^[a-z][a-z0-9-]*$` and never containing `rocketflare`: an id carrying the app's
@@ -63,13 +62,6 @@ export function pluginNamespace(id: string): string {
   return `${id}:`
 }
 
-/**
- * One job envelope variant: a zod object whose `type` is the discriminant. Spelled as zod's own
- * discriminated-union option type, so a variant that would not compose into `jobInputSchema` is
- * rejected here, where the plugin author is looking.
- */
-export type JobVariant = ZodObject<{ type: ZodTypeAny } & ZodRawShape>
-
 export interface SharedPlugin {
   /** Matches `PLUGIN_ID_RE`; the namespace for everything below. */
   readonly id: string
@@ -78,10 +70,10 @@ export interface SharedPlugin {
   /** The plugin's own semver, mirrored from its `rocketflare-plugin.json`. */
   readonly version?: string
   /**
-   * Agent keys this plugin registers — `AGENT_KEYS = [...CORE_AGENT_KEYS, ...plugins]`. Declared
-   * here rather than server-side because the UI and the CLI validate agent input against the same
-   * enum. Write it `as const` (the barrel is `as const satisfies …`), or the keys widen to `string`
-   * and `agentKeySchema` stops naming them.
+   * Agent keys this plugin registers — `AGENT_KEYS` is the example agents' keys, then every
+   * unit's. Declared here rather than server-side because the UI and the CLI validate agent input
+   * against the same schema. Write it `as const` (the barrel is `as const satisfies …`), or the keys
+   * widen to `string` and `AgentKey` stops naming them.
    */
   readonly agentKeys?: readonly string[]
   /** Prompt registry keys this plugin owns; `ServerPlugin.prompts` must cover exactly these. */
@@ -147,23 +139,8 @@ export function eventNameProblem(pluginId: string, name: string): string | null 
 
 // ---- Derivations the host's closed sets read ------------------------------------------------
 
-/**
- * The value of an OPTIONAL `SharedPlugin` field across the whole barrel, skipping the plugins that
- * do not declare it.
- *
- * Why not `(typeof SHARED_PLUGINS)[number]['agentKeys']`: the barrel holds `as const satisfies
- * SharedPlugin` LITERALS, and a literal that omits an optional field genuinely has no such
- * property — so the indexed access is a compile error rather than `undefined`, and installing a
- * plugin with no agents would break the agent-key derivation for every other plugin. `Extract`
- * narrows the union to the members that DO declare the field first; with none, it is `never`, and
- * `never` is exactly the empty contribution every one of these derivations wants.
- */
-export type DeclaredBy<P, K extends PropertyKey> =
-  Extract<P, Record<K, unknown>> extends infer Declaring
-    ? Declaring extends Record<K, unknown>
-      ? Declaring[K]
-      : never
-    : never
+// `DeclaredBy<P, K>` (`../kit/units.ts`, re-exported above) narrows a union of unit literals to the
+// ones that DECLARE an optional field; every derivation below starts from it.
 
 /** The agent keys one plugin declares — what its `ServerPlugin.agents` must cover, exhaustively. */
 export type AgentKeyOf<S extends SharedPlugin> = NonNullable<DeclaredBy<S, 'agentKeys'>>[number]

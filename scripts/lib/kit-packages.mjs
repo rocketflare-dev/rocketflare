@@ -95,10 +95,14 @@ export const KIT_PACKAGES = Object.freeze([
     files: [
       `${SHARED}/*.ts`,
       `${SHARED}/ai/**`,
+      // The kit's generic contract builders and registry: they import nothing app-owned.
+      `${SHARED}/kit/**`,
       `${SHARED}/plugins/api.ts`,
       `${SHARED}/plugins/types.ts`,
       `!${SHARED}/app.ts`,
       `!${SHARED}/units.ts`,
+      // The example agents' keys are a unit the app owns, like a domain's contracts.
+      `!${SHARED}/ai/example-agents.ts`,
     ],
   },
   {
@@ -337,6 +341,7 @@ export const SHELL = Object.freeze({
     ...files(CLI, ['cli', 'app']),
     `${CLI}/plugins/index.ts`,
     ...files(SHARED, ['app', 'units']),
+    `${SHARED}/ai/example-agents.ts`,
     `${SHARED}/plugins/index.ts`,
   ],
 })
@@ -423,11 +428,22 @@ export const SPLIT = Object.freeze([
     reason: 'the schema becomes a builder in kit-core; the app’s `config.ts` calls it',
   },
   // ---- the contracts built from the app's unit list (plan §8.4)
-  ...['permissions', 'jobs', 'features', 'realtime', 'ai/agents'].map(m => ({
+  // The builders are split out (`packages/shared/src/kit/`); each composer is left holding the
+  // app's builder call, which goes to the shell once consumers import the generic names from kit/.
+  ...[
+    ['jobs', 'only the builder call and re-exports remain; consumers re-point to kit/jobs'],
+    ['realtime', 'only the builder call and re-exports remain; consumers re-point to kit/realtime'],
+    ['permissions', 'the builder call, plus `roleSchema` and the packed-rule schemas still here'],
+    [
+      'features',
+      'the builder call, plus the schemas embedding `featureNameSchema` and `evaluateFlag`',
+    ],
+    ['ai/agents', 'the builder call, plus the ~15 schemas embedding `agentKeySchema`'],
+  ].map(([m, reason]) => ({
     file: `${SHARED}/${m}.ts`,
     into: ['kit-contracts', 'shell'],
     plan: '§8.4',
-    reason: 'composes its closed set from the units tuple; builders in kit-contracts, call in app',
+    reason,
   })),
   // ---- fat routes (plan §8.1): the logic moves down, the route stays an example
   ...[

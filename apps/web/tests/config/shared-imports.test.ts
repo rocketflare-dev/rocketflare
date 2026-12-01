@@ -268,3 +268,355 @@ describe('packages/shared/src/plugins never imports a composer at runtime', () =
     )
   })
 })
+
+// ---- the kit's generic contracts (`src/kit/`) --------------------------------------------------
+//
+// Two rules keep the kit's contracts separable from the app that composes them (CONCEPTS §16,
+// `packages/shared/CLAUDE.md`):
+//
+// 1. A generic contract file never reaches the app's unit lists. `src/kit/**` imports `zod`,
+//    type-only `@casl/ability`, its own files and leaf siblings — and its whole relative import
+//    closure must stay clear of `units.ts`, `app.ts`, the plugin barrel, a plugin's or a domain's
+//    tree, the example-agents unit and the five composers (which read the unit lists).
+// 2. A unit's contract literal never imports a type derived from the unit list — the kit's
+//    registry-derived unions (`AgentKey`, `JobType`… in `src/kit/`) or the composers' own (the same
+//    types over `CONTRACT_UNITS`). The unit tuple would then refer to itself: TS2456, or the list
+//    silently widening to `any`.
+//
+// A third rule no scan can see is documented instead: generic code never switches exhaustively over
+// a registered union; it takes tables keyed by it.
+
+/** `src/x` → the file it names: `src/x.ts` or `src/x/index.ts`, whichever exists in `files`. */
+function resolveIn(files: ReadonlySet<string>, target: string): string | null {
+  const bare = target.replace(/\.ts$/, '')
+  for (const candidate of [`${bare}.ts`, `${bare}/index.ts`]) {
+    if (files.has(candidate)) return candidate
+  }
+  return null
+}
+
+/** The top-level directories of `src/` that are app DOMAINS (anything but the kit's own folders). */
+const KIT_DIRS = new Set(['ai', 'kit', 'plugins'])
+
+/** App-owned shared files: the unit lists, the units themselves, and the composers that read them. */
+function isAppOwned(file: string): boolean {
+  if (
+    ['src/units.ts', 'src/app.ts', 'src/plugins/index.ts', 'src/ai/example-agents.ts'].includes(
+      file
+    )
+  )
+    return true
+  if (COMPOSERS.some(c => file === `src/${c}`)) return true
+  if (/^src\/plugins\/[^/]+\//.test(file)) return true
+  const top = /^src\/([^/]+)\//.exec(file)?.[1]
+  return top !== undefined && !KIT_DIRS.has(top)
+}
+
+/** A unit's contract files: a plugin's tree, a domain's tree, the example-agents unit. */
+function isUnitContract(file: string): boolean {
+  if (file === 'src/ai/example-agents.ts') return true
+  if (/^src\/plugins\/[^/]+\//.test(file)) return true
+  const top = /^src\/([^/]+)\//.exec(file)?.[1]
+  return top !== undefined && !KIT_DIRS.has(top)
+}
+
+/**
+ * The relative import closure of `roots` over `sources` (file → text): every file reachable,
+ * type-only imports included — a type-only edge still puts the app's registry in the program.
+ */
+function closureOf(sources: ReadonlyMap<string, string>, roots: readonly string[]): Set<string> {
+  const files = new Set(sources.keys())
+  const seen = new Set<string>()
+  const queue = [...roots]
+  while (queue.length > 0) {
+    const file = queue.pop() as string
+    if (seen.has(file)) continue
+    seen.add(file)
+    for (const i of relativeImports(file, sources.get(file) ?? '')) {
+      const next = resolveIn(files, i.target)
+      if (next && !seen.has(next)) queue.push(next)
+    }
+  }
+  return seen
+}
+
+/** `<kit file> reaches <app file>` for every app-owned file in the kit's import closure. */
+function kitClosureOffenders(sources: ReadonlyMap<string, string>): string[] {
+  const kit = [...sources.keys()].filter(f => f.startsWith('src/kit/'))
+  return kit.flatMap(root =>
+    [...closureOf(sources, [root])].filter(isAppOwned).map(f => `${root} reaches ${f}`)
+  )
+}
+
+interface ModuleSummary {
+  /** Local declarations → the identifiers their declaration mentions. */
+  locals: Map<string, Set<string>>
+  /** Local name → where an import binds it from. */
+  imports: Map<string, { from: string; name: string }>
+  /** Exported name → its source: a local declaration, or a re-export. */
+  exports: Map<string, { local: string } | { from: string; name: string }>
+  /** `export * from` targets. */
+  stars: string[]
+}
+
+function identifiersIn(node: ts.Node, into: Set<string>): Set<string> {
+  if (ts.isIdentifier(node)) into.add(node.text)
+  ts.forEachChild(node, child => {
+    identifiersIn(child, into)
+  })
+  return into
+}
+
+function bindingNames(name: ts.BindingName): string[] {
+  if (ts.isIdentifier(name)) return [name.text]
+  return name.elements.flatMap(e => (ts.isOmittedExpression(e) ? [] : bindingNames(e.name)))
+}
+
+/** What one module declares, imports and exports, by name. Relative specifiers only. */
+function summarise(file: string, text: string, files: ReadonlySet<string>): ModuleSummary {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  const summary: ModuleSummary = {
+    locals: new Map(),
+    imports: new Map(),
+    exports: new Map(),
+    stars: [],
+  }
+  const target = (spec: ts.Expression | undefined) => {
+    if (!spec || !ts.isStringLiteral(spec) || !spec.text.startsWith('.')) return null
+    return resolveIn(
+      files,
+      path.posix.normalize(path.posix.join(path.posix.dirname(file), spec.text))
+    )
+  }
+  const isExported = (node: ts.Node) =>
+    ts.canHaveModifiers(node) &&
+    (ts.getModifiers(node) ?? []).some(m => m.kind === ts.SyntaxKind.ExportKeyword)
+  for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      const from = target(statement.moduleSpecifier)
+      const bindings = statement.importClause?.namedBindings
+      if (from && bindings && ts.isNamedImports(bindings)) {
+        for (const el of bindings.elements) {
+          summary.imports.set(el.name.text, { from, name: (el.propertyName ?? el.name).text })
+        }
+      }
+    } else if (ts.isExportDeclaration(statement)) {
+      const from = target(statement.moduleSpecifier)
+      const clause = statement.exportClause
+      if (!clause && from) summary.stars.push(from)
+      if (clause && ts.isNamedExports(clause)) {
+        for (const el of clause.elements) {
+          const name = (el.propertyName ?? el.name).text
+          summary.exports.set(el.name.text, from ? { from, name } : { local: name })
+        }
+      }
+    } else {
+      const declared: [string, ts.Node][] = []
+      if (
+        (ts.isTypeAliasDeclaration(statement) ||
+          ts.isInterfaceDeclaration(statement) ||
+          ts.isFunctionDeclaration(statement) ||
+          ts.isClassDeclaration(statement)) &&
+        statement.name
+      ) {
+        declared.push([statement.name.text, statement])
+      } else if (ts.isVariableStatement(statement)) {
+        for (const d of statement.declarationList.declarations) {
+          for (const name of bindingNames(d.name)) declared.push([name, d])
+        }
+      } else if (ts.isModuleDeclaration(statement)) {
+        continue
+      }
+      for (const [name, node] of declared) {
+        const refs = identifiersIn(node, new Set())
+        refs.delete(name)
+        summary.locals.set(name, refs)
+        if (isExported(statement)) summary.exports.set(name, { local: name })
+      }
+    }
+  }
+  return summary
+}
+
+/**
+ * Every `(module, exported name)` whose type or value is derived from a unit list: seeded by the
+ * registry (`RegisteredUnits`) and by the lists the composers read, then closed over local
+ * references, imports and re-exports until nothing changes.
+ */
+const UNIT_LIST_SEEDS = new Set([
+  'RegisteredUnits',
+  'KitRegistry',
+  'CONTRACT_UNITS',
+  'SHARED_UNITS',
+  'sharedUnits',
+  'SHARED_PLUGINS',
+  'sharedPlugins',
+  'SHARED_DOMAINS',
+  'sharedDomains',
+])
+
+function unitDerivedNames(sources: ReadonlyMap<string, string>): Map<string, Set<string>> {
+  const files = new Set(sources.keys())
+  const summaries = new Map([...sources].map(([f, t]) => [f, summarise(f, t, files)]))
+  const tainted = new Map([...summaries.keys()].map(f => [f, new Set<string>()]))
+  // Local declarations first; exported names are read through `exportedTaint`.
+  const localTaint = new Map([...summaries.keys()].map(f => [f, new Set<string>()]))
+  const exportedTaint = (file: string, name: string, depth = 0): boolean => {
+    const s = summaries.get(file)
+    if (!s || depth > 20) return false
+    const e = s.exports.get(name)
+    if (e && 'local' in e) return refTainted(file, e.local, depth + 1)
+    if (e && 'from' in e) return exportedTaint(e.from, e.name, depth + 1)
+    return s.stars.some(star => exportedTaint(star, name, depth + 1))
+  }
+  const refTainted = (file: string, name: string, depth: number): boolean => {
+    if (UNIT_LIST_SEEDS.has(name)) return true
+    if (localTaint.get(file)?.has(name)) return true
+    const imported = summaries.get(file)?.imports.get(name)
+    return imported ? exportedTaint(imported.from, imported.name, depth + 1) : false
+  }
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const [file, s] of summaries) {
+      for (const [name, refs] of s.locals) {
+        if (localTaint.get(file)?.has(name)) continue
+        if ([...refs].some(ref => refTainted(file, ref, 0))) {
+          localTaint.get(file)?.add(name)
+          changed = true
+        }
+      }
+    }
+  }
+  for (const [file, s] of summaries) {
+    for (const name of s.exports.keys()) if (exportedTaint(file, name)) tainted.get(file)?.add(name)
+  }
+  return tainted
+}
+
+/** `<unit file> imports <name> from <module>` for every unit-derived name a unit file imports. */
+function unitContractOffenders(sources: ReadonlyMap<string, string>): string[] {
+  const files = new Set(sources.keys())
+  const derived = unitDerivedNames(sources)
+  return [...sources]
+    .filter(([file]) => isUnitContract(file))
+    .flatMap(([file, text]) => {
+      const { imports } = summarise(file, text, files)
+      return [...imports.values()]
+        .filter(i => i.from === 'src/kit/registry.ts' || derived.get(i.from)?.has(i.name))
+        .map(i => `${file} imports ${i.name} from ${i.from}`)
+    })
+}
+
+function realSources(): Map<string, string> {
+  return new Map(sharedSources().map(f => [f, readFileSync(path.join(SHARED_ROOT, f), 'utf8')]))
+}
+
+describe('src/kit — the generic contracts never reach the app', () => {
+  it('finds the kit files and follows their imports', () => {
+    const sources = realSources()
+    const kit = [...sources.keys()].filter(f => f.startsWith('src/kit/'))
+    expect(kit).toContain('src/kit/registry.ts')
+    expect(kit).toContain('src/kit/jobs.ts')
+    // `jobs.ts` reaches a leaf sibling: the walk really leaves the folder.
+    expect(closureOf(sources, ['src/kit/jobs.ts'])).toContain('src/activity.ts')
+  })
+
+  it('names only zod and type-only @casl/ability from src/kit', () => {
+    const offenders = specifiers()
+      .filter(s => s.file.startsWith('src/kit/'))
+      .filter(s => !(s.module === 'zod' || (s.module === '@casl/ability' && s.typeOnly)))
+      .map(s => `${s.file} imports ${s.module}`)
+    expect(offenders).toEqual([])
+  })
+
+  it('classifies the app-owned files', () => {
+    for (const f of ['src/units.ts', 'src/app.ts', 'src/plugins/index.ts', 'src/jobs.ts'])
+      expect(isAppOwned(f), f).toBe(true)
+    expect(isAppOwned('src/plugins/orders/index.ts')).toBe(true)
+    expect(isAppOwned('src/expenses/index.ts')).toBe(true)
+    expect(isAppOwned('src/ai/example-agents.ts')).toBe(true)
+    for (const f of [
+      'src/kit/jobs.ts',
+      'src/activity.ts',
+      'src/plugins/types.ts',
+      'src/ai/prompts.ts',
+    ])
+      expect(isAppOwned(f), f).toBe(false)
+  })
+
+  it('refuses a kit file that reaches the unit list, even through a sibling and type-only', () => {
+    const sources = new Map([
+      ['src/kit/a.ts', "import type { X } from '../leaf'"],
+      ['src/leaf.ts', "import type { SHARED_UNITS } from './units'"],
+      ['src/units.ts', ''],
+    ])
+    expect(kitClosureOffenders(sources)).toEqual(['src/kit/a.ts reaches src/units.ts'])
+  })
+
+  it('holds for every kit file that exists', () => {
+    expect(
+      kitClosureOffenders(realSources()),
+      'A file under packages/shared/src/kit/ is the kit’s generic contract code: it must compile ' +
+        'with no app registered, so it may not import the unit lists, a unit, or a composer — even ' +
+        'type-only and even through a sibling. Take what you need as an argument or a type parameter.'
+    ).toEqual([])
+  })
+})
+
+describe('a unit’s contract never imports a type derived from the unit list', () => {
+  it('derives the registry and composer unions, and leaves the plain contracts alone', () => {
+    const derived = unitDerivedNames(realSources())
+    for (const name of ['AgentKey', 'JobType', 'JobEnvelope', 'JobOf', 'Subjects', 'AppAbility'])
+      expect(
+        [...derived.values()].some(names => names.has(name)),
+        name
+      ).toBe(true)
+    expect(derived.get('src/kit/agents.ts')).toContain('AgentKey')
+    expect(derived.get('src/kit/jobs.ts')).toContain('JobType')
+    expect(derived.get('src/kit/features.ts')).toContain('FeatureName')
+    expect(derived.get('src/kit/permissions.ts')).toContain('Subjects')
+    expect(derived.get('src/jobs.ts')).toContain('JobType')
+    expect(derived.get('src/permissions.ts')).toContain('FeatureName')
+    expect(derived.get('src/ai/agents.ts')).toContain('agentKeySchema')
+    // Re-exported through the plugin API: still the composed union.
+    expect(derived.get('src/plugins/api.ts')).toContain('JobType')
+    for (const name of ['FeatureDefinition', 'JobVariant', 'ContractUnit', 'CORE_JOB_VARIANTS'])
+      for (const [file, names] of derived) expect(names.has(name), `${file} ${name}`).toBe(false)
+  })
+
+  it('refuses a unit importing a registry type, directly or through a composer', () => {
+    const sources = new Map([
+      ['src/kit/registry.ts', 'export interface KitRegistry {}\nexport type RegisteredUnits = []'],
+      [
+        'src/kit/agents.ts',
+        "import type { RegisteredUnits } from './registry'\nexport type AgentKey = RegisteredUnits[number]\nexport type Plain = string",
+      ],
+      ['src/units.ts', 'export const CONTRACT_UNITS = []'],
+      [
+        'src/jobs.ts',
+        "import { CONTRACT_UNITS } from './units'\nexport type JobType = (typeof CONTRACT_UNITS)[number]",
+      ],
+      [
+        'src/plugins/orders/index.ts',
+        "import type { AgentKey, Plain } from '../../kit/agents'\nimport type { JobType } from '../../jobs'",
+      ],
+      ['src/expenses/index.ts', "import type { RegisteredUnits } from '../kit/registry'"],
+    ])
+    expect(unitContractOffenders(sources)).toEqual([
+      'src/plugins/orders/index.ts imports AgentKey from src/kit/agents.ts',
+      'src/plugins/orders/index.ts imports JobType from src/jobs.ts',
+      'src/expenses/index.ts imports RegisteredUnits from src/kit/registry.ts',
+    ])
+  })
+
+  it('holds for every plugin, domain and example unit that exists', () => {
+    expect(
+      unitContractOffenders(realSources()),
+      'A unit’s contract literal is part of the unit tuple every closed union is derived from; ' +
+        'mentioning one of those unions makes the tuple refer to itself (TS2456, or a list that ' +
+        'widens to `any`). Use the plain contracts (`FeatureDefinition`, `JobVariant`, the base ' +
+        'schemas) instead.'
+    ).toEqual([])
+  })
+})

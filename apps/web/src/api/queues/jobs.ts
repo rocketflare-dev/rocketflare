@@ -5,6 +5,10 @@
  * delaySeconds })` with exponential backoff on failure (the platform stops after the toml's
  * `max_retries`). Each message gets its own DB client, closed in `finally` — there is no
  * `waitUntil` in a queue consumer, everything is awaited.
+ *
+ * That loop is `dispatchJobMessage`, which takes the composed envelope schema and the handler
+ * table as ARGUMENTS (a host slice) and reads no module-level app list; `processMessage` is this
+ * app's host for it.
  */
 import {
   type CoreJobType,
@@ -12,6 +16,12 @@ import {
   type JobType,
   jobEnvelopeSchema,
 } from '@rocketflare/shared/jobs'
+import type {
+  JobEnvelopeSchema,
+  JobOf,
+  JobEnvelope as RegisteredJobEnvelope,
+  JobType as RegisteredJobType,
+} from '@rocketflare/shared/kit/jobs'
 import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
 import { type DatabaseHandle, openDatabase } from '../../db/client'
@@ -183,15 +193,59 @@ export async function processJobsBatch(
   }
 }
 
-async function processMessage(
-  message: Message<unknown>,
-  deps: JobsConsumerDeps,
-  createDb: () => DatabaseHandle
+/** The part of a platform queue message the dispatch touches. */
+export interface QueueMessage {
+  readonly id: string
+  readonly body: unknown
+  readonly attempts: number
+  ack(): void
+  retry(options?: { delaySeconds?: number }): void
+}
+
+/**
+ * One handler per job type the app knows, over a context the host chooses. Typed with the kit's
+ * REGISTERED unions (`@rocketflare/shared/kit/jobs`), which inside this app are exactly the composed
+ * ones — so a missing handler is a compile error where the host ASSEMBLES the table, and the
+ * dispatch below never switches over types it cannot know.
+ */
+export type JobHandlers<Ctx> = {
+  [T in RegisteredJobType]: (job: JobOf<T>, ctx: Ctx) => Promise<void>
+}
+
+/** What one message's run needs from the host, opened after a successful parse. */
+export interface JobSession<Ctx> {
+  readonly ctx: Ctx
+  /** `null` to run the job; otherwise the reason it is acknowledged without running. */
+  dropReason(): Promise<string | null>
+  /** Always called, last: flush the tracer, close the database. */
+  finish(): Promise<void>
+}
+
+/**
+ * The host slice the dispatch runs on. The COMPOSED envelope schema and the handler table arrive as
+ * arguments: `dispatchJobMessage` reads none of the app's unit lists, so it is the part of this
+ * file a sealed package can hold.
+ */
+export interface JobsDispatchHost<Ctx> {
+  readonly jobEnvelopeSchema: JobEnvelopeSchema
+  readonly handlers: JobHandlers<Ctx>
+  readonly logger: Logger
+  openSession(job: RegisteredJobEnvelope, logger: Logger): JobSession<Ctx>
+}
+
+/**
+ * One message: parse the envelope (invalid → log + `ack()`, a poison message must never retry), let
+ * the host's session decide whether the job may run, dispatch on `type`, `ack()` on success,
+ * `retry({ delaySeconds })` with backoff on failure, and always finish the session.
+ */
+export async function dispatchJobMessage<Ctx>(
+  message: QueueMessage,
+  host: JobsDispatchHost<Ctx>
 ): Promise<void> {
-  const parsed = jobEnvelopeSchema.safeParse(message.body)
+  const parsed = host.jobEnvelopeSchema.safeParse(message.body)
   if (!parsed.success) {
     // Poison: retrying cannot make it valid. Ack so it leaves the queue; the log is the record.
-    deps.logger.error(
+    host.logger.error(
       { messageId: message.id, attempts: message.attempts, issues: parsed.error.issues },
       'jobs: invalid envelope, acknowledging without processing'
     )
@@ -200,30 +254,19 @@ async function processMessage(
   }
 
   const job = parsed.data
-  const logger = deps.logger.child({ jobId: job.id, jobType: job.type, attempts: message.attempts })
-  const handle = createDb()
-  const tracer = tracerFor(deps.config, { logger, store: databaseSpanStore(handle.db) })
+  const logger = host.logger.child({ jobId: job.id, jobType: job.type, attempts: message.attempts })
+  const session = host.openSession(job, logger)
   try {
-    if (!(await tenantMayRun(handle.db, job))) {
-      // Dropped, not deferred: every chain restarts from its own state once the tenant is active
-      // again (a re-embed from the stale count, a document from Retry, compaction on the next turn).
-      await afterDropped(handle.db, job)
+    const reason = await session.dropReason()
+    if (reason) {
       message.ack()
-      logger.info('jobs: tenant not active, acknowledged without running')
+      logger.info(reason)
       return
     }
-    if (!(await unitMayRun(handle.db, job))) {
-      // Dropped, not deferred, like a suspended tenant's: off means the unit's code does not run,
-      // and the unit restarts its own work from its own state when it is turned back on.
-      message.ack()
-      logger.info('jobs: the job’s unit is off for this organisation, acknowledged without running')
-      return
-    }
-    const ctx: JobContext = { env: deps.env, config: deps.config, logger, db: handle.db, tracer }
     // `job` is the union and `handlers[job.type]` the matching handler, but TypeScript pairs them
     // only by widening both to their union — which makes the CALL the intersection of every
     // handler's parameter. The table's mapped type is what keeps the pairing honest.
-    await handlers[job.type](job as never, ctx)
+    await host.handlers[job.type](job as never, session.ctx)
     message.ack()
     logger.info('jobs: done')
   } catch (err) {
@@ -231,8 +274,47 @@ async function processMessage(
     logger.warn({ err, delaySeconds }, 'jobs: handler failed, retrying')
     message.retry({ delaySeconds })
   } finally {
-    // Awaited, and BEFORE the close: a consumer has no `waitUntil`, and the store writes on `db`.
-    await tracer.flush()
-    await handle.close()
+    await session.finish()
   }
+}
+
+/** This app's host: its composed schema, its handler table, a database and a tracer per message. */
+async function processMessage(
+  message: Message<unknown>,
+  deps: JobsConsumerDeps,
+  createDb: () => DatabaseHandle
+): Promise<void> {
+  await dispatchJobMessage<JobContext>(message, {
+    jobEnvelopeSchema,
+    handlers,
+    logger: deps.logger,
+    openSession(job, logger) {
+      const handle = createDb()
+      const tracer = tracerFor(deps.config, { logger, store: databaseSpanStore(handle.db) })
+      return {
+        ctx: { env: deps.env, config: deps.config, logger, db: handle.db, tracer },
+        async dropReason() {
+          if (!(await tenantMayRun(handle.db, job))) {
+            // Dropped, not deferred: every chain restarts from its own state once the tenant is
+            // active again (a re-embed from the stale count, a document from Retry, compaction on
+            // the next turn).
+            await afterDropped(handle.db, job)
+            return 'jobs: tenant not active, acknowledged without running'
+          }
+          if (!(await unitMayRun(handle.db, job))) {
+            // Dropped, not deferred, like a suspended tenant's: off means the unit's code does not
+            // run, and the unit restarts its own work from its own state when it is turned back on.
+            return 'jobs: the job’s unit is off for this organisation, acknowledged without running'
+          }
+          return null
+        },
+        async finish() {
+          // Awaited, and BEFORE the close: a consumer has no `waitUntil`, and the store writes on
+          // `db`.
+          await tracer.flush()
+          await handle.close()
+        },
+      }
+    },
+  })
 }
