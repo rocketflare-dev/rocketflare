@@ -108,7 +108,7 @@ adminRouter.delete('/tenants/:id', validate('json', deleteTenantRequestSchema), 
 
 adminRouter.post('/tenants/:id/suspend', validate('json', suspendTenantRequestSchema), async c => {
   const { db, auth, logger, realtime } = withAuth(c)
-  const deps = { db, auth, logger, realtime, env: c.env }
+  const deps = { db, auth, logger, realtime, env: c.env, runs: platformOf(c).runs }
   return c.json(await setTenantSuspendedAs(deps, c.req.param('id'), c.req.valid('json').suspended))
 })
 

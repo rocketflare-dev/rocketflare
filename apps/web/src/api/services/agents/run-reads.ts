@@ -31,7 +31,7 @@ import { listDecisions } from './decisions'
 import { runAssignedTo } from './hitl'
 import { listInterrupts, toAgentRunInterrupt } from './interrupts'
 import {
-  type AgentRunsEnv,
+  type AgentRunEngine,
   expireParkedRun,
   getRun,
   listEvents,
@@ -59,12 +59,12 @@ export interface RunReadScope {
 }
 
 /**
- * What settling a stale run needs: the Workflow binding, the app's agents (an expired ask under
+ * What settling a stale run needs: the run engine (`platform.runs`), the app's agents (an expired ask under
  * `hitl.onTimeout: 'reject'` is answered rather than cancelled), and `realtime` for its nudges.
  */
 export interface RunSettleDeps {
   db: Database
-  env: AgentRunsEnv
+  runs: AgentRunEngine | null
   agents: AgentDirectory
   realtime?: RunRealtime
 }
@@ -114,9 +114,9 @@ export async function settleOnRead(
   row: AgentRunRow,
   options?: { lastEventAt?: Date | null }
 ): Promise<AgentRunRow> {
-  const { db, env, agents, realtime } = deps
-  return expireParkedRun(db, await reconcileRun(db, env, row, options), realtime, new Date(), {
-    env,
+  const { db, runs, agents, realtime } = deps
+  return expireParkedRun(db, await reconcileRun(db, runs, row, options), realtime, new Date(), {
+    runs,
     agents,
   })
 }

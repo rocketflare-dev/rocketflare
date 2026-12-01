@@ -1,7 +1,7 @@
 /**
  * The agent target: one case → one real agent run, IN-PROCESS, through the real runtime —
  * `enqueueRun` (the row, validated input), then the three Workflow step bodies inline (`claimStep` →
- * `executeRun` → `finishStep`) exactly as `AgentRunWorkflow` calls them, with no Workflow binding.
+ * `executeRun` → `finishStep`) exactly as `AgentRunWorkflow` calls them, over the test platform.
  * `executeRun` throws only to ask for a step retry, so it is retried here up to the same limit the
  * Workflow gives it (`EXECUTE_RETRIES`).
  *
@@ -51,8 +51,10 @@ export function agentHarness(
       const world = await caseWorld(evalCase, [agent.meta.promptKey])
       const logger = loggerFor(world.cfg, { eval: evalCase.id })
       const started = Date.now()
+      // One platform for the run, as the Workflow builds one per `run()` and shares it.
+      const platform = testPlatform(world.env)
       const runId = await withEvalScope(async () => {
-        const { run } = await enqueueRun(world.db, world.cfg, world.env, {
+        const { run } = await enqueueRun(world.db, world.cfg, platform.runs, {
           agents,
           tenantId: world.tenantId,
           agentKey,
@@ -61,11 +63,11 @@ export function agentHarness(
         })
         const params = { runId: run.id, tenantId: world.tenantId }
         let outcome: ExecuteOutcome | undefined
-        if (await claimStep(world.db, world.env, logger, params)) {
+        if (await claimStep(world.db, platform, logger, params)) {
           for (let attempt = 0; attempt <= EXECUTE_RETRIES && !outcome; attempt++) {
             try {
               outcome = await executeRun(world.db, world.cfg, world.env, logger, params, {
-                platform: testPlatform(world.env),
+                platform,
                 agents,
                 round: 0,
               })
@@ -74,7 +76,7 @@ export function agentHarness(
             }
           }
         }
-        await finishStep(world.db, world.env, logger, params, outcome, { cfg: world.cfg })
+        await finishStep(world.db, platform, logger, params, outcome, { cfg: world.cfg })
         return run.id
       })
       const totalMs = Date.now() - started

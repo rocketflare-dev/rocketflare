@@ -26,7 +26,7 @@ import { agentRunDecisions } from '@/db/schema'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 
@@ -114,7 +114,7 @@ async function startFor(
   agentKey: 'triage-research',
   input: unknown
 ) {
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
     agents: agentDirectory,
     tenantId,
     agentKey,
@@ -122,7 +122,7 @@ async function startFor(
     userId,
   })
   const params = { runId: run.id, tenantId }
-  expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
     platform: testPlatform(env),
     agents: agentDirectory,

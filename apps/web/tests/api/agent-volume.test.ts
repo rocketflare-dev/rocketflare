@@ -48,7 +48,7 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null; asks: number } = { client: null, asks: 0 }
 
@@ -133,7 +133,7 @@ async function enqueueAndClaim(
   userId: string,
   input: unknown = {}
 ) {
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
     agents: agentDirectory,
     tenantId,
     agentKey: FIXTURE_AGENT,
@@ -141,7 +141,7 @@ async function enqueueAndClaim(
     userId,
   })
   const params = { runId: run.id, tenantId }
-  expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
   return params
 }
 
@@ -184,12 +184,12 @@ describe('exclusive vs non-exclusive', () => {
     const env = createTestEnv()
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const input = { tenantId: tenant.id, agentKey: FIXTURE_AGENT, userId: user.id }
-    const first = await enqueueRun(db, loadConfig(env), env, {
+    const first = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       ...input,
       input: { text: 'one' },
     })
-    const second = await enqueueRun(db, loadConfig(env), env, {
+    const second = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       ...input,
       input: { text: 'two' },
@@ -203,12 +203,12 @@ describe('exclusive vs non-exclusive', () => {
     installAgent(async () => ({}), { exclusive: false })
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const base = { tenantId: tenant.id, agentKey: FIXTURE_AGENT, userId: user.id }
-    const a = await enqueueRun(db, loadConfig(env), env, {
+    const a = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       ...base,
       input: { n: 1 },
     })
-    const b = await enqueueRun(db, loadConfig(env), env, {
+    const b = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       ...base,
       input: { n: 2 },
@@ -283,7 +283,7 @@ describe('enqueue gates', () => {
     const env = createTestEnv({ AGENT_TENANT_DAILY_COST_USD: '5' })
     installBatchable()
     const a = await actor()
-    const first = await enqueueRun(db, loadConfig(env), env, {
+    const first = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       tenantId: a.tenant.id,
       agentKey: FIXTURE_AGENT,
@@ -832,7 +832,7 @@ describe('policy and per-turn usage', () => {
         maxTurns: 10,
         onStep: async () => {
           turns += 1
-          if (turns === 2) await requestCancel(db, tenant.id, ctx.runId)
+          if (turns === 2) await requestCancel(db, tenant.id, ctx.runId, undefined, null)
           await ctx.checkCancelled()
         },
       })

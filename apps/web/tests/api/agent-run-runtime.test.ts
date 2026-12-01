@@ -40,16 +40,27 @@ import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import type { ChatClient, ChatParams } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import * as workflowModule from '@/api/workflows/agent-run'
-import { AgentRunWorkflow } from '@/api/workflows/agent-run'
+import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import * as dbClient from '@/db/client'
 import { agentRuns, aiSpans, aiUsage } from '@/db/schema'
+import { host } from '@/host'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createExecutionContext, createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import {
+  createExecutionContext,
+  createTestEnv,
+  stubs,
+  type TestEnv,
+  testPlatform,
+  testRuns,
+} from '../mocks/bindings'
 import { createFakeWorkflowStep, type FakeWorkflowStepOptions } from '../mocks/cloudflare-workers'
+
+/** The app's Workflow class, declared as `worker.ts` declares it. */
+class AgentRunWorkflow extends createAgentRunWorkflow(host) {}
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -88,7 +99,7 @@ async function queuedRun(
   input: Record<string, unknown> = { text: 'Volcanoes erupt.' }
 ) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
@@ -543,7 +554,7 @@ describe('the suspend/resume loop', () => {
     const parked = await parkRun(db, tenant.id, run.id)
     expect(parked?.status).toBe('awaiting_input')
 
-    const outcome = await finishStep(db, env, fakeLogger(), {
+    const outcome = await finishStep(db, testPlatform(env), fakeLogger(), {
       runId: run.id,
       tenantId: tenant.id,
     })

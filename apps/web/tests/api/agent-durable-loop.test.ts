@@ -40,7 +40,7 @@ import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -79,7 +79,7 @@ function script(turns: FakeScript) {
 
 async function enqueueAndClaim(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
@@ -87,7 +87,7 @@ async function enqueueAndClaim(env: TestEnv) {
     userId: user.id,
   })
   const params = { runId: run.id, tenantId: tenant.id }
-  expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
   return params
 }
 
@@ -173,7 +173,7 @@ describe('the durable tool loop', () => {
 
     await expect(attempt(env, params)).rejects.toThrow(/connection reset/)
     expect(client.calls).toHaveLength(1)
-    expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
     const outcome = await attempt(env, params)
 
     expect(outcome.status).toBe('succeeded')
@@ -268,7 +268,7 @@ describe('the durable tool loop', () => {
     ])
     const params = await enqueueAndClaim(env)
     await expect(attempt(env, params)).rejects.toThrow(/overloaded/)
-    expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
     expect((await attempt(env, params)).status).toBe('succeeded')
 
     // Both turns were recorded by attempt 1 (turn 2 before `onStep` threw); attempt 2 was served
@@ -328,7 +328,7 @@ describe('ctx.once key safety', () => {
     })
     const params = await enqueueAndClaim(env)
     await expect(attempt(env, params)).rejects.toThrow(/slow down/)
-    expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
     expect((await attempt(env, params)).status).toBe('succeeded')
 
     expect((await getRun(db, params.tenantId, params.runId))?.output).toEqual(['ALPHA', 'BETA'])
@@ -426,7 +426,7 @@ describe('cancel reaches the call in flight', () => {
       cancelPollMs: 20,
     })
     await vi.waitFor(() => expect(sawSignal).toBeDefined())
-    await requestCancel(db, params.tenantId, params.runId)
+    await requestCancel(db, params.tenantId, params.runId, undefined, null)
 
     const outcome = await running
     expect(outcome.status).toBe('cancelled')

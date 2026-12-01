@@ -308,7 +308,7 @@ describe('reading runs', () => {
   it('cancel and steer need a run the person can see', async () => {
     const a = await org()
     const run = await runOf(a.tenantId, OPEN, a.alice.user.id)
-    const deps = (auth: RunActor) => ({ db, env: {}, tenantId: a.tenantId, auth, realtime })
+    const deps = (auth: RunActor) => ({ db, runs: null, tenantId: a.tenantId, auth, realtime })
 
     await expect(cancelRunAs({ ...deps(a.bob), defer: noDefer }, run.id)).rejects.toMatchObject({
       statusCode: 404,
@@ -325,7 +325,7 @@ describe('reading runs', () => {
 describe('answering and the inbox', () => {
   const answer = (tenantId: string, auth: RunActor, runId: string, interruptId: string) =>
     answerInterrupt(
-      { db, env: {}, tenantId, auth, agents, realtime, defer: noDefer },
+      { db, runs: null, tenantId, auth, agents, realtime, defer: noDefer },
       { runId, interruptId, status: 'resolved', payload: {} }
     )
 
@@ -449,7 +449,7 @@ describe('each entry point asserts its own CASL action', () => {
     const a = await org()
     const run = await runOf(a.tenantId, OPEN, a.alice.user.id)
     const auth = powerless(a.alice)
-    const deps = { db, tenantId: a.tenantId, auth, env: {}, agents, realtime }
+    const deps = { db, tenantId: a.tenantId, auth, runs: null, agents, realtime }
     const refused = forbidden('read', 'AgentRun')
     // A real run id and a malformed one alike: the 403 comes before the 404 `Not found: id`.
     for (const id of [run.id, 'not-a-uuid']) {
@@ -498,7 +498,7 @@ describe('each entry point asserts its own CASL action', () => {
       agents,
       // Never reached: the check comes first.
       cfg: {} as never,
-      env: {},
+      runs: null,
     }
     const refused = forbidden('create', 'AgentRun')
     // HR's unit is closed to alice, so a later check would be a 404 `domain_unavailable`.
@@ -521,7 +521,7 @@ describe('each entry point asserts its own CASL action', () => {
       agents,
       // Never reached: the unit check comes first.
       cfg: {} as never,
-      env: {},
+      runs: null,
     }
     expect(a.alice.ability.can('create', 'AgentRun')).toBe(true)
     const closed = { statusCode: 404, code: ERROR_CODES.domainUnavailable }
@@ -543,7 +543,7 @@ describe('each entry point asserts its own CASL action', () => {
       spec: approval,
     })
     const auth = powerless(a.alice)
-    const deps = { db, env: {}, tenantId: a.tenantId, auth, realtime, defer: noDefer, agents }
+    const deps = { db, runs: null, tenantId: a.tenantId, auth, realtime, defer: noDefer, agents }
     const refused = forbidden('update', 'AgentRun')
 
     await expect(cancelRunAs(deps, run.id)).rejects.toMatchObject(refused)

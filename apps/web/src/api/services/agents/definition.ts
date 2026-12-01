@@ -28,7 +28,6 @@ import type { RegistryPromptKey } from '../prompts'
 import type { MeteredCall } from './budget'
 import type { AgentDecide } from './decisions'
 import type { MapOptions } from './fanout'
-import type { AgentRunsEnv } from './runs'
 
 /** Emitted by the run into `agent_run_events` (and nudged to viewers). */
 export interface AgentEvent {
@@ -36,13 +35,13 @@ export interface AgentEvent {
   data: unknown
 }
 
-/** The bindings a run may touch — structural slices, so tests hand in stubs. */
+/**
+ * The bindings a run hands its agent as `ctx.env` — structural slices, so tests hand in stubs. The
+ * run engine and the version id are not here: the runtime takes them from the run's platform
+ * (`platform.runs`, `platform.versionId`).
+ */
 export interface AgentRunEnv {
   JOBS_QUEUE?: JobsQueue | null
-  /** For `ctx.spawn` and a version `rerun`: a run starting another run. */
-  AGENT_RUN_WORKFLOW?: AgentRunsEnv['AGENT_RUN_WORKFLOW']
-  /** The Worker deployment the attempt runs on (`[version_metadata]`). */
-  CF_VERSION_METADATA?: { id: string }
 }
 
 /** What an agent asks a person through {@link AgentContext.interrupt}. */

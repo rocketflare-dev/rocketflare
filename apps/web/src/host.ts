@@ -17,12 +17,17 @@ import type { AppBindings } from './env'
 import { cloudflareDatabase } from './platform/cloudflare/database'
 import { cloudflarePlatform } from './platform/cloudflare/platform'
 import type { EnvHost } from './platform/host'
+import type { Platform } from './platform/types'
 
 export const host = {
   /** Validated config for one invocation (memoised per isolate by `loadConfig`). */
   config: (env: AppBindings) => loadConfig(env),
-  /** The runtime's capabilities for one invocation: this app runs on Cloudflare. */
-  platform: (env: AppBindings, config: AppConfig) => cloudflarePlatform(env, config),
+  /**
+   * The runtime's capabilities for one invocation: this app runs on Cloudflare. The return type is
+   * written out because the Workflow class `worker.ts` builds from this host is part of
+   * `AppBindings`' own type (`AGENT_RUN_WORKFLOW`): inferred, it would be circular.
+   */
+  platform: (env: AppBindings, config: AppConfig): Platform => cloudflarePlatform(env, config),
   /** A database handle for one invocation: the driver `DATABASE_DRIVER` picks, over Hyperdrive. */
   database: (env: AppBindings, config: AppConfig) => cloudflareDatabase(env, config),
 } satisfies EnvHost<AppBindings>

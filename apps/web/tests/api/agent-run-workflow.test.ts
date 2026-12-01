@@ -11,9 +11,10 @@ import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import { searchChunks } from '@/api/services/ai/retrieval'
 import type { ChatClient, ChatParams } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
-import { AgentRunWorkflow } from '@/api/workflows/agent-run'
+import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRunEffects, agentRuns, aiUsage, chunks, documents } from '@/db/schema'
+import { host } from '@/host'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -22,8 +23,12 @@ import {
   createTestEnv,
   type TestEnv,
   testPlatform,
+  testRuns,
 } from '../mocks/bindings'
 import { createFakeWorkflowStep, type FakeWorkflowStepOptions } from '../mocks/cloudflare-workers'
+
+/** The app's Workflow class, declared as `worker.ts` declares it. */
+class AgentRunWorkflow extends createAgentRunWorkflow(host) {}
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -67,7 +72,7 @@ async function queuedRun(
   input: Record<string, unknown> = { text: 'Volcanoes erupt.' }
 ) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: 'summarize-text',
@@ -370,7 +375,7 @@ describe('AgentRunWorkflow', () => {
     const { run, tenant } = await queuedRun(env)
     const cfg = loadConfig(env)
     const params = { runId: run.id, tenantId: tenant.id }
-    await claimStep(db, env, fakeLogger(), params)
+    await claimStep(db, testPlatform(env), fakeLogger(), params)
     // The step retry, as Workflows runs it: the same round again, `run.attempt` unchanged.
     await expect(
       executeRun(db, cfg, env, fakeLogger(), params, {

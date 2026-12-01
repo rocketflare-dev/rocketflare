@@ -33,7 +33,7 @@ import {
 } from './interrupts'
 import type { RunRealtime } from './run-reads'
 import {
-  type AgentRunsEnv,
+  type AgentRunEngine,
   appendEventAtomic,
   getRun,
   nudgeInterrupts,
@@ -62,9 +62,9 @@ export interface AskScope {
   agents: AgentDirectory
 }
 
-/** What answering needs on top: the Workflow binding, nudges, and `defer` for the activity row. */
+/** What answering needs on top: the run engine (`platform.runs`), nudges, and `defer` for the activity row. */
 export interface AnswerDeps extends AskScope {
-  env: AgentRunsEnv
+  runs: AgentRunEngine | null
   realtime: RunRealtime
   defer: Defer
 }
@@ -106,7 +106,7 @@ export async function answerInterrupt(
     payload?: unknown
   }
 ): Promise<AgentRunInterrupt> {
-  const { db, env, tenantId, auth, agents, realtime, defer } = deps
+  const { db, runs, tenantId, auth, agents, realtime, defer } = deps
   assertCan(auth.ability, 'update', 'AgentRun')
   const runId = requireUuid(answer.runId, 'id')
   const interruptId = requireUuid(answer.interruptId, 'interruptId')
@@ -171,7 +171,7 @@ export async function answerInterrupt(
     // Null means the row was not parked — the answer beat the park, or the run was cancelled
     // underneath it. Either way there is no instance of ours to wake: the execute step that is
     // still running will read this answer as a row, which is the whole point.
-    if (resumedRow) await nudgeOrRestartInstance(db, env, resumedRow, { interruptId })
+    if (resumedRow) await nudgeOrRestartInstance(db, runs, resumedRow, { interruptId })
   }
 
   defer(() =>

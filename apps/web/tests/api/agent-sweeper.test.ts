@@ -28,7 +28,7 @@ import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { itSweeps } from '../helpers/sweeps'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 // Every case backdates a run past the sweep's staleness: one sweep at a time across files.
@@ -47,7 +47,7 @@ function workflowStub(env: TestEnv) {
 
 async function staleRun(env: TestEnv, options: { claim?: boolean } = { claim: true }) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
@@ -92,7 +92,7 @@ describe('sweepLostRuns', () => {
     workflowStub(env).setStatus(waiting.run.id, { status: 'waiting' })
     workflowStub(env).setStatus(fresh.run.id, { status: 'errored' })
 
-    const result = await runSweepLostRuns(db, env, fakeLogger())
+    const result = await runSweepLostRuns(db, testRuns(env), fakeLogger())
 
     expect(await statusOf(errored.tenant.id, errored.run.id)).toBe('failed')
     expect((await getRun(db, errored.tenant.id, errored.run.id))?.error).toBe('boom')
@@ -109,7 +109,7 @@ describe('sweepLostRuns', () => {
     await db.update(agentRuns).set({ instanceId: null }).where(eq(agentRuns.id, run.id))
     await backdate(run.id)
 
-    const result = await runSweepLostRuns(db, env, fakeLogger())
+    const result = await runSweepLostRuns(db, testRuns(env), fakeLogger())
 
     expect(result.dispatched).toBeGreaterThanOrEqual(1)
     expect((await getRun(db, tenant.id, run.id))?.instanceId).toBe(run.id)
@@ -133,7 +133,7 @@ describe('sweepLostRuns', () => {
       await backdate(run.id)
     }
 
-    await runSweepLostRuns(db, env, fakeLogger())
+    await runSweepLostRuns(db, testRuns(env), fakeLogger())
 
     expect(await statusOf(expired.tenant.id, expired.run.id)).toBe('cancelled')
     expect(await statusOf(inDate.tenant.id, inDate.run.id)).toBe('awaiting_input')
@@ -157,7 +157,7 @@ describe('cancel without a live attempt', () => {
     async () => {
       const { run, tenant } = await staleRun(env)
       await silence(run.id)
-      const settled = await requestCancel(db, tenant.id, run.id, undefined, env)
+      const settled = await requestCancel(db, tenant.id, run.id, undefined, testRuns(env))
       expect(settled?.status).toBe('cancelled')
       expect((await statusEvents(tenant.id, run.id)).at(-1)).toEqual({
         status: 'cancelled',
@@ -171,9 +171,13 @@ describe('cancel without a live attempt', () => {
     async () => {
       const { run, tenant } = await staleRun(env)
       await db.update(agentRuns).set({ updatedAt: new Date() }).where(eq(agentRuns.id, run.id))
-      expect((await requestCancel(db, tenant.id, run.id, undefined, env))?.status).toBe('running')
+      expect((await requestCancel(db, tenant.id, run.id, undefined, testRuns(env)))?.status).toBe(
+        'running'
+      )
       expect(await statusEvents(tenant.id, run.id)).toEqual([])
-      expect((await requestCancel(db, tenant.id, run.id, undefined, env))?.status).toBe('cancelled')
+      expect((await requestCancel(db, tenant.id, run.id, undefined, testRuns(env)))?.status).toBe(
+        'cancelled'
+      )
       expect((await statusEvents(tenant.id, run.id)).at(-1)).toEqual({
         status: 'cancelled',
         reason: 'forced',
@@ -184,7 +188,7 @@ describe('cancel without a live attempt', () => {
   sweepIt('a settle found by reconciling with the engine ends the log too', async () => {
     const { run, tenant } = await staleRun(env)
     workflowStub(env).setStatus(run.id, { status: 'terminated' })
-    await runSweepLostRuns(db, env, fakeLogger())
+    await runSweepLostRuns(db, testRuns(env), fakeLogger())
     expect((await statusEvents(tenant.id, run.id)).at(-1)).toEqual({
       status: 'cancelled',
       reason: 'reconciled',

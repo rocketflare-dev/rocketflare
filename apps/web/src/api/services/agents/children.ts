@@ -36,7 +36,7 @@ import type { Realtime } from '../realtime'
 import { type RunMeter, remainingBudget } from './budget'
 import type { AgentDirectory } from './definition'
 import {
-  type AgentRunsEnv,
+  type AgentRunEngine,
   enqueueRun,
   getRun,
   idempotentRunId,
@@ -74,7 +74,8 @@ export class ChildRunFailedError extends Error {
 export interface SpawnDeps {
   db: Database
   cfg: AppConfig
-  env: AgentRunsEnv
+  /** The run's engine, which the child is started on (`null`: the spawn is a 503). */
+  runs: AgentRunEngine | null
   /** The app's agents, which the child is enqueued against. */
   agents: AgentDirectory
   run: AgentRunRow
@@ -88,7 +89,7 @@ export interface SpawnDeps {
  * would otherwise park while the others are still being created).
  */
 export function createSpawn(deps: SpawnDeps) {
-  const { db, cfg, env, run, meter } = deps
+  const { db, cfg, runs, run, meter } = deps
   const inflight: Promise<unknown>[] = []
   const spawn = async <Output = unknown>(
     key: string,
@@ -104,7 +105,7 @@ export function createSpawn(deps: SpawnDeps) {
         // nothing — the child would fail on its first call anyway, having cost a run.
         await meter.check()
         child = (
-          await enqueueRun(db, cfg, env, {
+          await enqueueRun(db, cfg, runs, {
             agents: deps.agents,
             tenantId: run.tenantId,
             agentKey,
@@ -152,12 +153,12 @@ export async function activeChildren(
 /** Cancel every active child of a run (and, through `requestCancel`, theirs). */
 export async function cancelChildren(
   db: Database,
-  env: AgentRunsEnv,
+  runs: AgentRunEngine | null,
   tenantId: string,
   parentRunId: string,
   realtime?: Realtime
 ): Promise<number> {
   const children = await activeChildren(db, tenantId, parentRunId)
-  for (const child of children) await requestCancel(db, tenantId, child.id, realtime, env)
+  for (const child of children) await requestCancel(db, tenantId, child.id, realtime, runs)
   return children.length
 }

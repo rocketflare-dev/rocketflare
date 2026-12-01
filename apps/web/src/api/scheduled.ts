@@ -27,7 +27,7 @@ import { pruneMagicLinkTokens } from './auth/magic-link'
 import { claimReminder, notifyApprovers } from './services/agents/hitl'
 // The app's agents, until each task receives them from the host instead of this module's import.
 import { agentDirectory } from './services/agents/registry'
-import { sweepRun } from './services/agents/runs'
+import { type AgentRunEngine, sweepRun } from './services/agents/runs'
 import { tenantsWithUnitOff } from './services/domain-switch'
 import { pruneInvitationSendCounters, pruneInvitations } from './services/invitations'
 import { runPruneMcp } from './services/mcp/retention'
@@ -206,7 +206,7 @@ export const SWEEP_BATCH = 100
  */
 export async function runSweepLostRuns(
   db: Database,
-  env: AppBindings,
+  runs: AgentRunEngine | null,
   logger: Logger,
   now = new Date()
 ) {
@@ -227,7 +227,7 @@ export async function runSweepLostRuns(
   for (const { run, lastEventAt } of candidates) {
     try {
       const at = lastEventAt ? new Date(lastEventAt) : null
-      const { action } = await sweepRun(db, env, run, { agents: agentDirectory, lastEventAt: at })
+      const { action } = await sweepRun(db, runs, run, { agents: agentDirectory, lastEventAt: at })
       if (action !== 'none') counts[action]++
     } catch (err) {
       counts.failed++
@@ -296,8 +296,8 @@ export const sendReminders: ScheduledTask = {
 /** Hourly (:16): settle agent runs whose Workflow instance ended without settling them. */
 export const sweepLostRuns: ScheduledTask = {
   name: 'sweepLostRuns',
-  async run({ db, env, logger }) {
-    const result = await runSweepLostRuns(db, env, logger)
+  async run({ db, platform, logger }) {
+    const result = await runSweepLostRuns(db, platform.runs, logger)
     if (result.checked > 0) logger.info(result, 'sweepLostRuns: checked stale active runs')
   },
 }

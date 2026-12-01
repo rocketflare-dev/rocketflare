@@ -23,7 +23,7 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs, testRuns } from '../mocks/bindings'
 
 // The fixture agent, non-exclusive for this file only: the registry is shared with later files.
 const original = AGENTS[FIXTURE_AGENT]
@@ -102,7 +102,7 @@ describe('per-key slots (enqueueRun({ concurrencyKey }))', () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const env = createTestEnv()
     const enqueue = (concurrencyKey: string, text: string) =>
-      enqueueRun(db, loadConfig(env), env, {
+      enqueueRun(db, loadConfig(env), testRuns(env), {
         agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT,
@@ -126,7 +126,7 @@ describe('per-key slots (enqueueRun({ concurrencyKey }))', () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const env = createTestEnv()
     const enqueue = (concurrencyKey: string | undefined, topic: string) =>
-      enqueueRun(db, loadConfig(env), env, {
+      enqueueRun(db, loadConfig(env), testRuns(env), {
         agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT_B,
