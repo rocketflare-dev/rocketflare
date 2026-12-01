@@ -402,13 +402,20 @@ export function missingAppLists(exists) {
 }
 
 /**
- * The `kind: "example"` surfaces the target release has and this copy's manifest has never heard
- * of. An example teaches by being in a FRESH copy; an existing app gets the note, never the files:
+ * The `kind: "example"` surfaces the target release ADDS: in the target's manifest, not in the
+ * kit's manifest at the release this copy upgrades from (`baseManifest`), and not in this copy's.
+ * An example teaches by being in a FRESH copy; an existing app gets the note, never the files:
  * each is classified absent for the run and recorded, absent, in the copy's manifest at the stamp,
  * so every later upgrade skips it too.
+ *
+ * The base decides "new" because the copy's own list cannot: an entry the copy DELETED (its files
+ * gone, then the entry, so its own checks report nothing absent) is missing there exactly like one
+ * the release adds. The base kit had the deleted one, so it stays deleted. With no readable base,
+ * every example the copy lacks is arriving, as before the base was read.
  */
-export function arrivingExamples(localManifest, targetManifest) {
+export function arrivingExamples(localManifest, targetManifest, baseManifest = null) {
   const known = new Set((localManifest?.surfaces ?? []).map(s => s.id))
+  for (const s of baseManifest?.surfaces ?? []) known.add(s.id)
   return (targetManifest?.surfaces ?? []).filter(s => s.kind === 'example' && !known.has(s.id))
 }
 

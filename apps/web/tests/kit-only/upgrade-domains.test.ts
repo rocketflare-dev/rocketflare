@@ -249,3 +249,80 @@ describe('a copy with domains of its own', () => {
     expect(r.stdout).toMatch(/Skipped 2 change\(s\) to the app's own domain lists/)
   })
 })
+
+/**
+ * A copy made from a release that already HAD the examples, which deleted them — the files, then
+ * their entries, so its own checks report nothing absent. The next upgrade must not write the
+ * entries back: the target manifest lists them and the copy's does not, but the kit's manifest at
+ * the release the copy upgrades from lists them too, so they are not new. A copy that never had
+ * them reads the same way. (A release that ADDS an example is the first describe above.)
+ */
+describe('a copy without the example entries the kit already had', () => {
+  /** A copy made from 0.2.0, the examples' files gone, recording `surfaces`. */
+  function makeCopyAt020(name: string, surfaces: unknown[]) {
+    const app = path.join(tmp, name)
+    mkdirSync(app)
+    for (const f of ['scripts/upgrade.mjs', 'scripts/lib']) {
+      cpSync(path.join(REPO, f), path.join(app, f), { recursive: true })
+    }
+    const manifest = {
+      ...newManifest,
+      kit: {
+        ...newManifest.kit,
+        repo: kit,
+        version: '0.2.0',
+        commit: git(kit, ['rev-parse', '0.2.0']),
+      },
+      app: { slug: 'acme', display: 'Acme', domain: 'acme.example.com' },
+      history: [],
+      surfaces,
+    }
+    writeAt(app, MANIFEST ?? '', `${JSON.stringify(manifest, null, 2)}\n`)
+    writeAt(app, CORE, "import { APP_DOMAINS } from '../app'\nexport const units = APP_DOMAINS\n")
+    writeAt(app, APP, EMPTY_APP_LISTS[APP])
+    writeAt(app, 'docs/upgrades/0.2.0.md', note('0.2.0', '0.1.0'))
+    writeAt(app, '.gitignore', '.upgrade/\n')
+    git(app, ['init', '-q', '-b', 'main'])
+    git(app, ['add', '-A'])
+    git(app, ['commit', '-q', '-m', 'Start'])
+    return app
+  }
+
+  const withoutExamples = () => newManifest.surfaces.filter((s: any) => !isExampleDomain(s))
+  const recorded = (app: string) => JSON.parse(readFileSync(path.join(app, MANIFEST ?? ''), 'utf8'))
+  const exampleIds = (app: string) =>
+    recorded(app)
+      .surfaces.filter(isExampleDomain)
+      .map((s: any) => s.id)
+
+  it('keeps entries the copy deleted deleted, and does not report them available', () => {
+    const app = makeCopyAt020('removed', newManifest.surfaces)
+    writeAt(
+      app,
+      MANIFEST ?? '',
+      `${JSON.stringify({ ...recorded(app), surfaces: withoutExamples() }, null, 2)}\n`
+    )
+    git(app, ['commit', '-q', '-am', 'Remove the example domains'])
+    const r = run(app, '0.3.0', ['--apply'])
+    expect(r.status, r.stderr + r.stdout).toBe(0)
+    expect(r.stdout).not.toContain('Available, not applied')
+    expect(existsSync(path.join(app, HR))).toBe(false)
+    expect(recorded(app).kit.version).toBe('0.3.0')
+    expect(exampleIds(app)).toEqual([])
+  })
+
+  it('adds nothing to a copy that never had the entries', () => {
+    const app = makeCopyAt020('never', withoutExamples())
+    const r = run(app, '0.3.0', ['--apply'])
+    expect(r.status, r.stderr + r.stdout).toBe(0)
+    expect(recorded(app).kit.version).toBe('0.3.0')
+    expect(exampleIds(app)).toEqual([])
+  })
+
+  it('leaves entries a copy kept, absent, as they are', () => {
+    const app = makeCopyAt020('kept', newManifest.surfaces)
+    const r = run(app, '0.3.0', ['--apply'])
+    expect(r.status, r.stderr + r.stdout).toBe(0)
+    expect(exampleIds(app)).toEqual(['example-hr', 'example-sales'])
+  })
+})

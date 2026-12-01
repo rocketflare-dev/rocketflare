@@ -3459,7 +3459,9 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
 - **Upgrades** (§13): the five lists are `skipped-app-owned` — a kit change to one never lands, and
   `kit:upgrade` creates each, empty, only where it is missing. A `kind: "example"` surface a later
   release adds is classified absent, reported "available, not applied", and recorded absent in the
-  copy's manifest at the stamp.
+  copy's manifest at the stamp. "Adds" means the kit's manifest at the release the copy upgrades
+  from does not list it (`arrivingExamples`): an example a copy deleted, files and entry, is in
+  that base and stays deleted.
 
 **Adopting an app-owned plugin as a domain.** A copy made before domains existed may hold its own
 processes as in-tree plugins. They keep working as plugins, and each one is already a unit. Move one

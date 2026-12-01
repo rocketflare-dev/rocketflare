@@ -651,7 +651,18 @@ function main(argv) {
   // The same reason: an EXAMPLE the target release adds is a surface this copy's manifest has
   // never heard of, so its files would classify as new core and be ported. They are absent here —
   // reported as available, recorded absent at the stamp — because an example is for a fresh copy.
-  const arriving = arrivingExamples(manifest, target)
+  // "Adds" is read against the kit's manifest at `from`: an example that release already had and
+  // this copy's list lacks is one the copy deleted, entry and all, and it stays deleted.
+  const baseManifest = kit.tryShow(from, MANIFEST)
+  let base = null
+  if (baseManifest.ok) {
+    try {
+      base = JSON.parse(baseManifest.out)
+    } catch {
+      base = null
+    }
+  }
+  const arriving = arrivingExamples(manifest, target, base)
   const classifyAbsent = [...absent, ...arriving.map(s => s.id)]
   const classifyManifest = { ...manifest, surfaces: [...manifest.surfaces, ...arriving] }
   // The app's unit lists, which the core this run ports imports: created empty where missing.
