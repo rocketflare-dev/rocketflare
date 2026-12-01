@@ -13,6 +13,8 @@ export interface KitNames {
   /** Global: the kit's own website, the apex `rocketflare.dev` with no subdomain or `@` before it. */
   readonly sitePattern: RegExp
   readonly preserved: readonly string[]
+  /** The kit's names in every app (the two theme names): kept verbatim, like `preserved`. */
+  readonly fixed: readonly string[]
 }
 export const KIT: KitNames
 
@@ -62,7 +64,7 @@ export interface ReplacementResult {
   text: string
   counts: Record<ClassId, number>
   total: number
-  /** Occurrences of `KIT.preservedPattern` and `KIT.preserved` literals that were protected. */
+  /** Occurrences of `KIT.preservedPattern` and the `KIT.preserved` / `KIT.fixed` literals protected. */
   preserved: number
 }
 export function applyReplacements(text: string, names: Names): ReplacementResult

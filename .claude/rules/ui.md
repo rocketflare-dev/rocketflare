@@ -30,7 +30,9 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
   structure and primitives and no colour: never edit it to rebrand. A token the kit reads is in
   `KIT_TOKENS` (`ui/lib/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
   blocks of `theme.css`; `tests/ui/kit-tokens.test.ts` fails when the three drift
-- Theme state is `data-theme` on `<html>` (`ThemeToggle`), mirrored to `localStorage['theme']`
+- Theme state is `data-theme` on `<html>` (`ThemeToggle`), mirrored to `localStorage['theme']`.
+  The two names are fixed in every app (the rename keeps them); `THEMES` is the list, and a new
+  theme name or a file naming one fails `tests/config/theme-names.test.ts`
 - Tailwind scanning is scoped (`source(none)` + explicit `@source` lines in `index.css`, including
   `../plugins/**/ui/**` and `../*/ui/**` for every app domain, without which a plugin or domain page
   renders unstyled; the kit's stylesheet scans the kit's own folders itself, relative to

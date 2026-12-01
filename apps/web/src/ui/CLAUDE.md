@@ -29,7 +29,10 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   and domains, then the app's own rules); `theme.css` the semantic tokens per theme, whose header
   comment is the rebrand instructions; `styles/kit.css` the kit's structure and primitives, the
   token fallbacks (`lib/tokens.ts` `KIT_TOKENS`), its own `@source` lines and the safelist. A
-  rebrand edits `theme.css` and `../shared/theme-tokens.css`, never `styles/kit.css`.
+  rebrand edits `theme.css` and `../shared/theme-tokens.css`, never `styles/kit.css`. The two theme
+  names (`rocketflare-light`, `rocketflare-dark`) are fixed in every app: `THEMES` in
+  `components/ThemeToggle.tsx` is the list, and `tests/config/theme-names.test.ts` holds
+  `index.html`, `public/assets/theme-init.js` and both stylesheets to it.
 - `components/knowledge/` — knowledge facts (D43): `FactParts` (`FactStateBadge`, `FactItem`,
   `FactDoubt` — the inline "Is this still right?" —, `useCanSettle`), `PossibleMatch`,
   `ReviewItem`, `EntityFactsCard` (the chat card). Markdown-free, NOT in the eager barrel: only

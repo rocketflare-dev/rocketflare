@@ -11,7 +11,8 @@
  * `text-secondary` utility must mean the token).
  *
  * Pure: it takes CSS text and returns data. A theme is found by its name's `-light` / `-dark`
- * suffix, so a renamed copy's `<slug>-light` matches without a code change.
+ * suffix, so any prefix matches: the fixed `rocketflare-light`, or `<slug>-light` in an app renamed
+ * before the theme names were fixed.
  */
 
 /** CSS without its comments. */
