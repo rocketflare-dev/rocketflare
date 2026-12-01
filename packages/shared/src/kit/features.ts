@@ -1,8 +1,10 @@
 /**
  * Feature flags, the generic half: what a flag IS (`FeatureDefinition`, its states and rollout
- * units), the kit's own flags, and `buildFeatures(units)`, which merges every unit's flags in and
- * answers the composed registry. `../features.ts` and `../permissions.ts` call it with the app's
- * unit tuple; evaluation (`evaluateFlag`) stays there because it reads the composed registry.
+ * units), the kit's own flags, `featureBucket`, the evaluator over a registry it is HANDED
+ * (`evaluateFlagIn` / `evaluateFeaturesIn`), and two builders. `buildFeatures(units)` merges every
+ * unit's flags in and answers the composed registry and `featureNameSchema` (`../permissions.ts`
+ * calls it for `FEATURES`); `buildFeatureContracts(units)` adds every contract that embeds
+ * `featureNameSchema` and the evaluator bound to that registry (`../features.ts` calls it).
  *
  * A flag is configuration, not a permission: nothing here touches CASL.
  */
@@ -149,17 +151,265 @@ export function buildFeatures<const U extends readonly ContractUnit[]>(units: U)
   return { FEATURES, FEATURE_FLAGS, FEATURE_KEYS, isFeatureName, featureNameSchema }
 }
 
-/** What `buildFeatures` returns for a unit tuple. */
-export type FeatureContractsFrom<U extends readonly ContractUnit[]> = ReturnType<
+/** What `buildFeatures` returns for a unit tuple: the merged registry, its keys and their schema. */
+export type FeatureRegistryFrom<U extends readonly ContractUnit[]> = ReturnType<
   typeof buildFeatures<U>
 >
 export type FeatureNameFrom<U extends readonly ContractUnit[]> =
-  FeatureContractsFrom<U>['FEATURES'][number]
+  FeatureRegistryFrom<U>['FEATURES'][number]
 
 /** A feature key carried without checking it against an app's registry (a row, a log line). */
 export const featureNameBaseSchema = z.string().min(1)
 
+// ---- The bucket ---------------------------------------------------------------------------------
+
+/**
+ * FNV-1a 32-bit over `"<key>:<unitId>"`, reduced to 0..99.
+ *
+ * **This is a wire format.** Changing the hash, the separator or the modulus reshuffles every live
+ * rollout — tenants already inside one would fall out of it. Treat it as frozen;
+ * `tests/config/features.test.ts` pins golden vectors for exactly that reason.
+ *
+ * Three properties the rest of the design leans on:
+ *
+ *   - MONOTONIC. The bucket depends only on `(key, unitId)` — never on the percentage — and the
+ *     test is `bucket < rolloutPercent`. So raising the percentage only ever ADDS units; nobody is
+ *     ever dropped from a rollout that grows. This is the whole reason the percentage is not part
+ *     of the hashed string, and why it must never be.
+ *   - INDEPENDENT ACROSS FLAGS. `key` is in the string, so flag A's 10% cohort is uncorrelated with
+ *     flag B's. Hashing the unit id alone would inflict every early rollout on the same unlucky few.
+ *   - The modulo bias is real and negligible: 2^32 % 100 = 96, so buckets 0..95 are favoured by
+ *     ~2.3e-8 relative. Not worth "fixing" — a different hash would silently reshuffle production.
+ */
+export function featureBucket(key: string, unitId: string): number {
+  let hash = 0x811c9dc5
+  const input = `${key}:${unitId}`
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i)
+    // `Math.imul` keeps the 32-bit multiply exact; `>>> 0` returns it to unsigned each round.
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash % 100
+}
+
+// ---- Evaluation ---------------------------------------------------------------------------------
+
+/** A flag's stored state, without its key: the platform row plus this tenant's override. */
+const featureFlagEvaluationFields = {
+  state: featureFlagStateSchema,
+  rolloutPercent: z.number().int().min(0).max(100),
+  rolloutUnit: featureRolloutUnitSchema,
+  /** `null` = no override row; the platform state decides. */
+  override: z.boolean().nullable(),
+}
+
+/**
+ * One flag's stored state with its key CARRIED, not checked — what the evaluator reads. The app's
+ * `featureFlagEvaluationSchema` (built by `buildFeatureContracts`) is the same row over the closed
+ * key set.
+ */
+export const featureFlagEvaluationBaseSchema = z.object({
+  key: featureNameBaseSchema,
+  ...featureFlagEvaluationFields,
+})
+export type FeatureFlagEvaluationBase = z.infer<typeof featureFlagEvaluationBaseSchema>
+
+/** Who is asking. Either id may be absent — a session with no membership, or an unauthenticated read. */
+export interface FeatureEvaluationContext {
+  tenantId: string | null
+  userId: string | null
+  /** Keys this deployment permits at all (`FEATURES_ENABLED`). Only consulted for gated flags. */
+  environmentEnabled: readonly string[]
+}
+
+/** The unit a percentage rollout counts; `null` means the rollout cannot apply and answers false. */
+function unitIdFor(unit: FeatureRolloutUnit, ctx: FeatureEvaluationContext): string | null {
+  return unit === 'user' ? ctx.userId : ctx.tenantId
+}
+
+/**
+ * Is `key` on for this request, in the flag registry `flags`? `row` is the stored state, or `null`
+ * when nothing has been saved. Every branch fails closed, so an unknown or half-configured flag is
+ * off rather than exposed.
+ *
+ * The ONE implementation of the precedence; an app calls the `evaluateFlag` its
+ * `buildFeatureContracts` call bound to its own registry. Two layers, in this order, because they
+ * answer two different questions:
+ *
+ *   1. ENVIRONMENT — does this surface exist in this deployment at all? A `[vars]` decision
+ *      (`FEATURES_ENABLED`), fail-closed, no database. This is what lets half-built code be
+ *      released to production dark, and it is settled before any row is read.
+ *   2. ROLLOUT — among deployments where it exists, which tenants (or users) have it yet? A
+ *      database decision a global admin drives from `/admin`: on, off, or a percentage.
+ *
+ * The composition is total and is written once, here:
+ *
+ *   environmentGated && key not in FEATURES_ENABLED  -> false          (layer 1 wins outright)
+ *   a tenant override row exists                     -> override.enabled
+ *   state 'on' / 'off'                               -> true / false
+ *   state 'rollout'                                  -> bucket(key, unitId) < rolloutPercent
+ *   no row at all                                    -> the registry default
+ *
+ * The override beats the rollout because that is what it is FOR: the design-partner allow-list and
+ * the "this customer must never get it" block-list. Its `enabled` column is the decision and the
+ * row's presence is merely the exception — the same "a column, not the presence of rows" rule that
+ * `visibility` follows in the schema helpers.
+ */
+export function evaluateFlagIn<Name extends string>(
+  flags: Readonly<Record<Name, FeatureDefinition>>,
+  key: Name,
+  row: FeatureFlagEvaluationBase | null,
+  ctx: FeatureEvaluationContext
+): boolean {
+  const definition: FeatureDefinition | undefined = flags[key]
+  if (!definition) return false
+  // Layer 1. An environment that has not opted in never reaches the database state at all.
+  if (definition.environmentGated && !ctx.environmentEnabled.includes(key)) return false
+  // Layer 2.
+  if (!row) return definition.defaultState === 'on'
+  if (row.override !== null) return row.override
+  if (row.state === 'on') return true
+  if (row.state === 'off') return false
+  const unitId = unitIdFor(row.rolloutUnit, ctx)
+  if (!unitId) return false
+  return featureBucket(key, unitId) < row.rolloutPercent
+}
+
+/** Every feature of `flags` on for this request, in the registry's key order. */
+export function evaluateFeaturesIn<Name extends string>(
+  flags: Readonly<Record<Name, FeatureDefinition>>,
+  rows: readonly FeatureFlagEvaluationBase[],
+  ctx: FeatureEvaluationContext
+): Name[] {
+  const byKey = new Map(rows.map(row => [row.key, row]))
+  const on: Name[] = []
+  for (const key in flags) if (evaluateFlagIn(flags, key, byKey.get(key) ?? null, ctx)) on.push(key)
+  return on
+}
+
+// ---- API contracts ------------------------------------------------------------------------------
+
+export const updateFeatureFlagRequestSchema = z
+  .object({
+    state: featureFlagStateSchema,
+    rolloutPercent: z.number().int().min(0).max(100),
+    rolloutUnit: featureRolloutUnitSchema,
+  })
+  .partial()
+  .refine(body => Object.keys(body).length > 0, { message: 'Nothing to update' })
+export type UpdateFeatureFlagRequest = z.infer<typeof updateFeatureFlagRequestSchema>
+
+export const setTenantOverrideRequestSchema = z.object({ enabled: z.boolean() })
+export type SetTenantOverrideRequest = z.infer<typeof setTenantOverrideRequestSchema>
+
+// ---- The contracts that embed the closed key set ---------------------------------------------
+
+/**
+ * Everything `buildFeatures` answers, plus every contract that embeds `featureNameSchema` and the
+ * evaluator bound to this registry: `evaluateFlag(key, row, ctx)` and `evaluateFeatures(rows, ctx)`
+ * (in `FEATURE_KEYS` order, so tests can compare arrays).
+ *
+ * Each embedded schema validates the CLOSED set, as it always has: `/admin` naming a flag this
+ * deployment does not have is refused, and a response parses to `FeatureName`, not `string`.
+ */
+export function buildFeatureContracts<const U extends readonly ContractUnit[]>(units: U) {
+  const registry = buildFeatures(units)
+  const { FEATURE_FLAGS, featureNameSchema } = registry
+  type Name = FeatureNameFrom<U>
+
+  /** One flag's stored state as the auth path reads it: the platform row plus this tenant's override. */
+  const featureFlagEvaluationSchema = z.object({
+    key: featureNameSchema,
+    ...featureFlagEvaluationFields,
+  })
+  type Evaluation = z.infer<typeof featureFlagEvaluationSchema>
+
+  /** Is `key` on for this request? `row` is the stored state, or `null` when nothing was saved. */
+  const evaluateFlag = (
+    key: Name,
+    row: Evaluation | null,
+    ctx: FeatureEvaluationContext
+  ): boolean => evaluateFlagIn(FEATURE_FLAGS, key, row, ctx)
+
+  /** Every feature on for this request, in `FEATURE_KEYS` order so tests can compare arrays. */
+  const evaluateFeatures = (rows: readonly Evaluation[], ctx: FeatureEvaluationContext): Name[] =>
+    evaluateFeaturesIn(FEATURE_FLAGS, rows, ctx)
+
+  /** One flag as `/admin` sees it: the registry, the stored state, and how many tenants override it. */
+  const featureFlagSchema = z.object({
+    key: featureNameSchema,
+    label: z.string(),
+    description: z.string(),
+    state: featureFlagStateSchema,
+    rolloutPercent: z.number().int().min(0).max(100),
+    rolloutUnit: featureRolloutUnitSchema,
+    environmentGated: z.boolean(),
+    /** False when `environmentGated` and this deployment does not list the key — off for everyone. */
+    availableInEnvironment: z.boolean(),
+    overrideCount: z.number().int().min(0),
+    updatedAt: z.coerce.date().nullable(),
+  })
+
+  const featureFlagListResponseSchema = z.object({ items: z.array(featureFlagSchema) })
+
+  const tenantFeatureOverrideSchema = z.object({
+    tenantId: z.string().uuid(),
+    tenantName: z.string(),
+    flagKey: featureNameSchema,
+    enabled: z.boolean(),
+    updatedAt: z.coerce.date(),
+  })
+
+  const tenantFeatureOverrideListResponseSchema = z.object({
+    items: z.array(tenantFeatureOverrideSchema),
+  })
+
+  /** `GET /api/features` — what the active tenant actually has, for the CLI and for debugging. */
+  const effectiveFeatureSchema = z.object({
+    key: featureNameSchema,
+    label: z.string(),
+    enabled: z.boolean(),
+  })
+
+  const effectiveFeaturesResponseSchema = z.object({
+    features: z.array(featureNameSchema),
+    items: z.array(effectiveFeatureSchema),
+  })
+
+  return {
+    ...registry,
+    featureFlagEvaluationSchema,
+    evaluateFlag,
+    evaluateFeatures,
+    featureFlagSchema,
+    featureFlagListResponseSchema,
+    tenantFeatureOverrideSchema,
+    tenantFeatureOverrideListResponseSchema,
+    effectiveFeatureSchema,
+    effectiveFeaturesResponseSchema,
+  }
+}
+
+/** What `buildFeatureContracts` returns for a unit tuple. */
+export type FeatureContractsFrom<U extends readonly ContractUnit[]> = ReturnType<
+  typeof buildFeatureContracts<U>
+>
+
 // ---- The registered app's closed set, for generic code -------------------------------------
+//
+// The core keys only when nothing is registered. Generic code is handed the composed SCHEMAS and
+// the bound evaluator by its host, never imports the app's.
 
 /** The app's feature names; the core keys only when nothing is registered. */
 export type FeatureName = FeatureNameFrom<RegisteredUnits>
+
+type Registered = FeatureContractsFrom<RegisteredUnits>
+export type FeatureFlagEvaluation = z.infer<Registered['featureFlagEvaluationSchema']>
+export type FeatureFlag = z.infer<Registered['featureFlagSchema']>
+export type FeatureFlagListResponse = z.infer<Registered['featureFlagListResponseSchema']>
+export type TenantFeatureOverride = z.infer<Registered['tenantFeatureOverrideSchema']>
+export type TenantFeatureOverrideListResponse = z.infer<
+  Registered['tenantFeatureOverrideListResponseSchema']
+>
+export type EffectiveFeature = z.infer<Registered['effectiveFeatureSchema']>
+export type EffectiveFeaturesResponse = z.infer<Registered['effectiveFeaturesResponseSchema']>

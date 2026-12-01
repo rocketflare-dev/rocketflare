@@ -2199,15 +2199,22 @@ queue consumer's `dispatchJobMessage` does. Compiled alone (`tsconfig.kit.json`,
 package's `typecheck`) the unions are the kit's members only and agent keys are `never`, because
 every agent the kit ships is an example the app owns; `tsconfig.kit-fixture.json` compiles the same
 files against a one-unit fixture registry. `agentKeySchema` is therefore a refined `z.string()`,
-not a `z.enum`: nothing derives JSON Schema from it. Rules: `src/kit/` never reaches the unit lists,
-a unit's contract never imports a unit-derived type (both in `shared-imports.test.ts`), and generic
+not a `z.enum`: nothing derives JSON Schema from it. A contract that EMBEDS a composed schema is a
+builder output too: `buildAgentContracts` returns the run row, the roster, the run requests, the
+stats and the run timeline beside the key set, and `buildFeatureContracts` the flag contracts and
+`evaluateFlag` / `evaluateFeatures` bound to the app's registry (the generic evaluator,
+`evaluateFlagIn`, takes the registry as an argument). Each keeps validating the CLOSED set, so a
+request naming an agent or flag the app lacks is refused where it always was; code that only
+carries a key uses `agentKeyBaseSchema` / `featureNameBaseSchema`. So every file in
+`packages/shared/src` outside the app side — the unit lists and units, the five composers, the two
+barrels and `ai/agent-timeline.ts`, which only re-export what a composer built — could move into
+`src/kit/` unchanged. Rules: `src/kit/` and every other non-app file never reach the unit lists, a
+unit's contract never imports a unit-derived type (both in `shared-imports.test.ts`), and generic
 code takes tables keyed by a registered union rather than switching over it.
 
 **Known gaps:** no own test suite; no OpenAPI; no contract versioning between web and CLI. The
-contracts that EMBED a composed schema (`agentRunSchema`, `featureFlagSchema` and the rest that use
-`agentKeySchema` / `featureNameSchema`) still live in the composers, not in builders, so generic
-code cannot take them as arguments yet; `evaluateFlag` still reads the composed `FEATURE_FLAGS` at
-module scope.
+composers are still where `apps/web`, `apps/cli` and the plugins import the contracts from, so
+moving `src/kit/` into a package also re-points those imports.
 
 ## 13. Upgrading a copy
 

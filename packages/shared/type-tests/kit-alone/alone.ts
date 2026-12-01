@@ -7,10 +7,24 @@
  * subjects. Agent keys are `never`, because every agent the kit ships is an example the app owns.
  * This file is outside `src/`, so the app's program (which registers its units) never sees it.
  */
-import type { AgentKey } from '../../src/kit/agents'
+import type {
+  AgentInfo,
+  AgentKey,
+  AgentRun,
+  AgentRunTimeline,
+  AgentStats,
+  CreateAgentRunRequest,
+} from '../../src/kit/agents'
 import { buildAgentContracts } from '../../src/kit/agents'
-import type { CoreFeatureName, FeatureName } from '../../src/kit/features'
-import { buildFeatures } from '../../src/kit/features'
+import type {
+  CoreFeatureName,
+  EffectiveFeaturesResponse,
+  FeatureFlag,
+  FeatureFlagEvaluation,
+  FeatureName,
+  TenantFeatureOverride,
+} from '../../src/kit/features'
+import { buildFeatureContracts, buildFeatures } from '../../src/kit/features'
 import type { CoreJobType, JobEnvelope, JobOf, JobType } from '../../src/kit/jobs'
 import { buildJobSchemas } from '../../src/kit/jobs'
 import type { CoreSubject, FeatureSubject, Subjects } from '../../src/kit/permissions'
@@ -27,6 +41,17 @@ export type Checks = [
   Assert<Equal<Subjects, CoreSubject | FeatureSubject>>,
   // A kit narrowing over a CORE type works alone: core variants are always registered members.
   Assert<Equal<JobOf<'document.index'>['payload']['documentId'], string>>,
+  // The contracts that embed a key degrade with it: no agent key at all, the core flags only.
+  Assert<Equal<AgentRun['agentKey'], never>>,
+  Assert<Equal<AgentInfo['key'], never>>,
+  Assert<Equal<CreateAgentRunRequest['agentKey'], never>>,
+  Assert<Equal<AgentStats['agentKey'], never>>,
+  Assert<Equal<AgentRunTimeline['children'][number]['agentKey'], never>>,
+  Assert<Equal<AgentRunTimeline['run'], AgentRun>>,
+  Assert<Equal<FeatureFlag['key'], CoreFeatureName>>,
+  Assert<Equal<FeatureFlagEvaluation['key'], CoreFeatureName>>,
+  Assert<Equal<TenantFeatureOverride['flagKey'], CoreFeatureName>>,
+  Assert<Equal<EffectiveFeaturesResponse['features'], CoreFeatureName[]>>,
 ]
 
 // The builders run over an empty tuple: the job union is still non-empty (core leads it), the
@@ -37,6 +62,12 @@ const agents = buildAgentContracts([])
 export const noKeys: readonly never[] = agents.AGENT_KEYS
 const features = buildFeatures([])
 export const coreFlags: readonly CoreFeatureName[] = features.FEATURE_KEYS
+// The bound evaluator answers the core flags, and takes only a core key.
+const featureContracts = buildFeatureContracts([])
+const nobody = { tenantId: null, userId: null, environmentEnabled: [] }
+export const on: CoreFeatureName[] = featureContracts.evaluateFeatures([], nobody)
+// @ts-expect-error — not a flag this registry has
+featureContracts.evaluateFlag('orders-beta', null, nobody)
 export const accessRoots: string[][] = buildRealtime([]).REALTIME_INVALIDATIONS['access.changed']
 
 // Generic code takes a TABLE keyed by the registered union, never a switch: alone it covers the

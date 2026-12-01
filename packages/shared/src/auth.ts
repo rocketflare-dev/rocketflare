@@ -5,8 +5,8 @@
  */
 import { z } from 'zod'
 import { sessionAccessRequestSchema } from './access-requests'
+import { packedRulesSchema } from './kit/permissions'
 import { isSameOriginPath } from './paths'
-import { packedRulesSchema } from './permissions'
 import { membershipRoleSchema } from './tenants'
 
 export const userSchema = z.object({

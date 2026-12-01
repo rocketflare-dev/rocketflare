@@ -21,22 +21,41 @@ keys and the `access.changed` realtime roots. They are built in two halves.
   builder reads; `DeclaredBy`, `KeysOfEach`, `JobVariant`), `registry.ts` (`KitRegistry`,
   `RegisteredUnits`), and one module per set: `jobs.ts` (every core payload schema,
   `CORE_JOB_VARIANTS`, `buildJobSchemas(units)`, `JobSchemasFrom<U>` / `JobEnvelopeFrom<U>` /
-  `JobInputFrom<U>`, `jobEnvelopeBaseSchema`), `agents.ts` (`buildAgentContracts(units)` →
-  `AGENT_KEYS`, `isAgentKey`, `agentKeySchema`; `AgentKeyFrom<U>`, `agentKeyBaseSchema`),
-  `features.ts` (`FeatureDefinition`, states, `CORE_FEATURES`, `CORE_FEATURE_FLAGS`,
-  `buildFeatures(units)`, `FeatureNameFrom<U>`, `featureNameBaseSchema`), `permissions.ts` (`ACTIONS`,
-  `CORE_SUBJECTS`, `FeatureSubject`, `SubjectsFrom<U>`, `AppAbilityFrom<U>` — types only, a packed
-  rule is loose strings on the wire), `realtime.ts` (the event schemas, `buildRealtime(units)`).
-  Each module also exports the REGISTERED union (`JobType`, `JobEnvelope`, `JobOf`,
-  `JobEnvelopeSchema`, `AgentKey`, `FeatureName`, `Subjects`, `AppAbility`) — the same `…From<U>`
-  over `RegisteredUnits` — for generic code. Not re-exported from `index.ts` (the names would
-  collide with the composers'); import `@rocketflare/shared/kit/<module>`.
+  `JobInputFrom<U>`, `jobEnvelopeBaseSchema`), `agents.ts` (the run lifecycle, the event schemas,
+  `AgentMeta`, the policy and stream constants as plain exports; `buildAgentContracts(units)` →
+  `AGENT_KEYS`, `isAgentKey`, `agentKeySchema` AND every schema embedding it — the roster, the run
+  row and its list/create/batch/with-events shapes, bindable agents, stats, `agentRunTimelineSchema`;
+  `AgentKeyFrom<U>`, `AgentContractsFrom<U>`, `agentKeyBaseSchema`), `agent-timeline.ts` (the
+  timeline's entry kinds and entry schema), `features.ts` (`FeatureDefinition`, states,
+  `CORE_FEATURES`, `CORE_FEATURE_FLAGS`, `featureBucket`, `evaluateFlagIn` / `evaluateFeaturesIn`
+  over a registry they are HANDED, the two request schemas; `buildFeatures(units)` → the registry
+  and `featureNameSchema`; `buildFeatureContracts(units)` → that plus every flag contract embedding
+  it and `evaluateFlag` / `evaluateFeatures` bound to the registry; `FeatureNameFrom<U>`,
+  `FeatureContractsFrom<U>`, `featureNameBaseSchema`, `featureFlagEvaluationBaseSchema`),
+  `permissions.ts` (`ACTIONS`, `CORE_SUBJECTS`, `FeatureSubject`, `SubjectsFrom<U>`,
+  `AppAbilityFrom<U>`, `roleSchema`, the packed-rule schemas — types only where units are
+  concerned, a packed rule is loose strings on the wire), `realtime.ts` (the event schemas,
+  `buildRealtime(units)`). Each module also exports the REGISTERED types (`JobType`, `JobEnvelope`,
+  `JobOf`, `JobEnvelopeSchema`, `AgentKey`, `AgentRun`, `AgentInfo`, `AgentRunTimeline`…,
+  `FeatureName`, `FeatureFlag`, `FeatureFlagEvaluation`…, `Subjects`, `AppAbility`, `PackedRule`) —
+  the same `…From<U>` over `RegisteredUnits` — for generic code. Not re-exported from `index.ts`
+  (the names would collide with the composers'); import `@rocketflare/shared/kit/<module>`.
+- **A contract that embeds a composed schema is a builder output**, never a module importing a
+  composer. Decide per field: a contract on an API boundary (a request, a response, a row the UI
+  parses) embeds the CLOSED schema the builder made, so an unknown agent or flag is refused where
+  it always was; code that only carries a key (a row it does not validate, a log line, the
+  evaluator's input) takes the `…BaseSchema`.
 - **The app composes.** `units.ts` builds `CONTRACT_UNITS` = the example agents' unit
   (`ai/example-agents.ts`, where `CORE_AGENT_KEYS` lives) + `SHARED_UNITS`, and registers it ONCE:
   `declare module './kit/registry' { interface KitRegistry { units: typeof CONTRACT_UNITS } }`
-  (augment the module that DECLARES the interface — a re-export is TS2664). The five composers call
-  the builders with `CONTRACT_UNITS` and export the names they always did; their closed types are
-  `…From<typeof CONTRACT_UNITS>`, so `JobType` here and `JobType` in `kit/jobs.ts` are one type.
+  (augment the module that DECLARES the interface — a re-export is TS2664). The five composers are
+  a builder call plus re-exports: they call the builders with `CONTRACT_UNITS` and export the names
+  they always did; their closed types are `…From<typeof CONTRACT_UNITS>` (or `z.infer` of the
+  schema they destructured), so `JobType` here and `JobType` in `kit/jobs.ts` are one type.
+  `ai/agent-timeline.ts` and the two barrels only re-export; they are app-side for that reason, and
+  `shared-imports.test.ts` checks that nothing else in `src/` reaches the unit lists. The example
+  agents' input/output schemas live with their keys in `ai/example-agents.ts`; `ai/agents.ts`
+  publishes them through `units.ts`.
 - **Compiled twice more.** `typecheck` also runs `tsconfig.kit.json` (`src/kit/` alone, nothing
   registered: core members only, `AgentKey` is `never` — `type-tests/kit-alone/`) and
   `tsconfig.kit-fixture.json` (against a one-unit fixture registry — `type-tests/kit-fixture/`).
@@ -54,11 +73,12 @@ keys and the `access.changed` realtime roots. They are built in two halves.
 `taglineSchema` (one line, ≤ 160), `brandAssetUrlSchema` (`https:` or root-relative only);
 `config.ts` validates the `[vars]` with the same schemas ·
 `features.ts` — the composed feature-flag registry (`CORE_FEATURE_FLAGS` and `CORE_FEATURES` live
-in `kit/features.ts`; the demo flag is the `example-feature` PLUGIN — `buildFeatures` merges each
+in `kit/features.ts`; the demo flag is the `example-feature` PLUGIN — `buildFeatureContracts` merges each
 unit's `features` into `FEATURE_FLAGS`, keyed on `FEATURES`/`FeatureName` from `permissions.ts`;
 `featureNameSchema` is a refined `z.string()` over the runtime list), `featureBucket` (**a wire format — changing it reshuffles every live
-rollout**), `evaluateFlag`/`evaluateFeatures` (the one implementation of the environment-then-rollout
-precedence), and the admin contracts. A flag is CONFIGURATION, not a permission: nothing here
+rollout**; `kit/features.ts`), `evaluateFlag`/`evaluateFeatures` (bound to the app's registry; the one
+implementation of the environment-then-rollout precedence is `evaluateFlagIn` in `kit/features.ts`),
+and the admin contracts. A flag is CONFIGURATION, not a permission: nothing here
 touches CASL · `groups.ts` — `groupTypeSchema`/`groupSchema` (with `typeName` and `memberCount`)/`groupDetailSchema`,
 `groupRefSchema` (what the auth context, a member row and a restricted resource all carry),
 `myGroupsSchema`, the create/update/`addGroupMembers`/`setMemberGroups` request schemas,
@@ -117,7 +137,7 @@ feedback (`FEEDBACK_TARGETS` `message|agent_run`, `feedbackRatingSchema` `1|-1`,
 `MAX_MESSAGE_LENGTH`, `CONVERSATION_TITLE_LENGTH`, `CHAT_MAX_TOOL_TURNS`, and the history budget
 (`CHAT_HISTORY_MAX_MESSAGES` backstop, `CHAT_SUMMARY_MAX_CHARS`, `CHAT_COMPACTION_MIN_CHARS`; the
 real budget is the `CHAT_HISTORY_MAX_CHARS` var) — the DB-shaped half; the wire protocol is `agui.ts` ·
-`agents.ts` — re-exports `CORE_AGENT_KEYS` (the example agents' keys, declared in
+`agents.ts` — the composer: re-exports the generic half (`kit/agents.ts`) and `CORE_AGENT_KEYS` (the example agents' keys, declared in
 `example-agents.ts` as a unit) leading `AGENT_KEYS` = those + every unit's `agentKeys`, and
 `agentKeySchema` over it (a refined `z.string()`; the list may be empty), `AgentMeta<Input, Output>`
 (the server attaches `run()`), `agentInfoSchema`, `agentRunStatusSchema` + `isRunActive`, `agentRunSchema`,
@@ -128,7 +148,8 @@ were conventional and are now contracts), `agentRunWithEventsSchema` (`+ interru
 claimable — the resolve route flips it back to `running` first), `AGENT_RESUME_EVENT` +
 `WORKFLOW_EVENT_TYPE_PATTERN` (Workflows event names allow only letters, digits, `-`, `_`; a `.` is
 `workflow.invalid_event_type`, which no Node test would catch), `MAX_INTERRUPT_ROUNDS`, the
-`RUN_STREAM_*` cadence constants, the example's `summarizeTextInput/OutputSchema` ·
+`RUN_STREAM_*` cadence constants, and the examples' `summarizeTextInput/OutputSchema` and the rest (declared in `example-agents.ts`) ·
+`agent-timeline.ts` — publishes `agentRunTimelineSchema` (built by `buildAgentContracts`) and the entry schema (`kit/agent-timeline.ts`) ·
 `interrupts.ts` — human-in-the-loop: `AGENT_INTERRUPT_KINDS` (`approval · choice · input ·
 form`, closed), `agentInterruptSpecSchema` (the TYPED `spec` column — an untyped jsonb blob called
 `metadata` is where render bugs live), the four payload schemas + `interruptPayloadSchema(spec)` and
@@ -191,7 +212,7 @@ and `interruptPayloadSchema` (all four are exhaustive, so the compiler is the ch
 branch. Adding a job type: a payload schema + ONE variant in `CORE_JOB_VARIANTS` (`kit/jobs.ts`; both
 unions and both type lists follow from it) + an entry in `coreHandlers` (`apps/web/src/api/queues/jobs.ts`); there
 is no `runHandler` switch to keep in step, because the handler table's mapped type is the check. Adding an
-agent: the key in `CORE_AGENT_KEYS` (`ai/example-agents.ts`) + its input/output schemas in `ai/agents.ts` (then the prompt, the
+agent: the key in `CORE_AGENT_KEYS` + its input/output schemas, both in `ai/example-agents.ts` (re-exported by `ai/agents.ts`; then the prompt, the
 definition and the `CORE_AGENTS` entry server-side — `docs/ADAPTING.md` §3). **Each of those is a
 PLUGIN slot too**: a job type is `SharedPlugin.jobs` + `ServerPlugin.jobHandlers`, an agent
 `SharedPlugin.agentKeys` + `ServerPlugin.agents`, a flag `SharedPlugin.features`, a subject
