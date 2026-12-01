@@ -1311,11 +1311,27 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 6 S3: the contracts object, server side (`hybrid-kit-1-0-step-6.md` §1, §8) | `kit/s6-3-contracts-server` |
+| Step 7 U4: `RunAgentModal` as a block, the forms registry a prop (`hybrid-kit-1-0-step-7.md` §2) | `kit/s7-u4-run-agent-modal` |
+| Step 7 U5: the CSS split, emitted CSS byte-identical (`hybrid-kit-1-0-step-7.md` §3) | `kit/s7-u5-css-split` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
-gated, update this section, remove its worktree and branches. Then step 6's S3 onward, in the
-order of `hybrid-kit-1-0-step-6.md` §8.
+gated, update this section, remove its worktree and branches.
+
+Order from here, from the two step documents (§8 of step 6, §7 of step 7):
+
+- After S3: step 6 S4 (CLI contracts) and step 7 U1 (the assembly; it touches the test helpers S3
+  owns, so it starts after S3 merges, and after U4).
+- After U1: U2 (query keys), U7 (UI contracts, which replaces step 6 S5; needs S3). After U1 and
+  U5: U3 (brand and dev accounts). After U5: U6 (fixed theme names).
+- After S4 and U7: step 6 S6 (composers to the shell). Then S7 (config builder). S8 (runtime
+  names) after S7, U3 and U6. S9a to S9d (retyping) after S7, in turn.
+- U8 (kit-ui entries, the `internal` lint, the single-copy test) last in step 7.
+
+The step 7 design's open questions are settled as it recommends: the forms registry is a prop;
+a copy's own unprefixed query families are allowed, checked for collisions; one kit-ui entry per
+public module; `config.ts` reads the app's name and slug from `src/brand.ts`; the kit exports
+its nav items by id.
 
 Step 6 S2 is merged. A context built by hand over its own unit list with no agents unit (say
 `units: []`) that then starts a run now throws `AgentDirectoryMissingError`; it used to find
