@@ -1,0 +1,612 @@
+# Rocketflare 1.0: copied examples assembled from sealed building blocks
+
+Status: **proposal, for consideration.** Nothing here is built. Written 2026-12-01 against `main`
+at `636d5d4e` (0.51.2), after a round of upgrades across real copies and a design interview that
+settled eleven decisions (§17).
+
+## 1. Summary
+
+Rocketflare's founding rule is "copy, don't import": an app is a copy of the kit, and it takes
+later kit releases by porting diffs. That rule gives an app full freedom, and it makes every kit
+release land as a diff in every copy, including in code the copy has never touched.
+
+This plan keeps the freedom and removes most of the porting. It splits the kit into two kinds of
+code:
+
+- **Building blocks**: engines, services, middleware, hooks, components, table definitions. They
+  live in workspace packages under `packages/kit-*`, vendored into each app, identical in every
+  app, and replaced whole on upgrade. An app calls them and does not normally edit them.
+- **Examples**: every route, every page, and the files that assemble the app. They are copied, as
+  today, and the app owns them outright.
+
+An app can still open any block: copy one piece out, patch it, or take the whole package over. An
+app that takes everything over is left with a plain pnpm monorepo that no longer needs Rocketflare.
+
+The packaged release is **1.0**: the first release with a declared API and a stability promise.
+
+## 2. Why: what the upgrades showed
+
+Sources: issues #178, #273, #276, #290; PRs #179, #218, #219, #235, #257, #274, #275, #289.
+
+**Where the kit changes.** Between 0.40.0 and 0.51.2 (937 files):
+
+| Area | Lines changed |
+|---|---|
+| `apps/web/tests` | 31,930 |
+| `scripts/` | 17,489 |
+| `apps/web/src/api/services` | 10,556 (agents 3,043 · mcp 2,524 · ai 1,672 · uploads 930 · knowledge 704) |
+| `ui/pages` | 5,709 |
+| `api/routes` | 1,975 |
+| `packages/shared/src` | 1,843 |
+
+**What copies change.** Counting each copy's own commits to kit-owned files (upgrade, release and
+rename commits left out), across eight copies:
+
+- **Often:** registries and wiring (`prompts.ts`, `query-keys.ts`, `App.tsx`, `SideNav.tsx`,
+  `abilities.ts`, the schema barrel and `relations.ts`, `api/index.ts`, `agents/registry.ts`,
+  `config.ts`, jobs, `scheduled.ts`), the per-directory `CLAUDE.md` files, and branding.
+- **Almost never:** the infrastructure. No copy touched `mcp/*`, `uploads/*`, `observability/*`,
+  `budgets.ts` or the units machinery. The busiest copy (about 700 commits) touched
+  `agents/runtime.ts` six times and a few `ai/*` files once or twice.
+- **Kit tables:** essentially untouched. Copies add their own tables beside them.
+
+So the code that changes most in the kit is the code copies don't edit, and the code copies do
+edit is where kit lines and app lines share a file.
+
+**Where the pain comes from.** Most upgrade rejects are mechanical, not real conflicts:
+
+| Cause | Evidence |
+|---|---|
+| Rename and format drift | #178: 58 rejects, nearly all import order. #273: every reject identical to the formatted base. |
+| The copy's old upgrader runs the hop | #178, #273 (a forced stop at 0.44.1), #290 |
+| Generated files patched, not regenerated | #276 |
+| The app's look leaking through a merge | #273, #290 |
+| Kit tests that encode the kit's permission model | #290: dozens of failing tests in a copy |
+| New registry keys breaking hand-written lists | #290 |
+| Migrations ported by hand | #273: `pg_trgm`, backfills, column order |
+
+`localEdits` in `.rocketflare.json` is empty in every copy, so it is not evidence of anything yet.
+
+## 3. Principles
+
+1. **Sealed packages hold building blocks only.** A package never exports a route, a page, a
+   mount table, a fixed middleware stack or an assembled app.
+2. **Every route and page is a copied, editable example.** That includes chat, agents, settings,
+   members, the auth screens and the MCP wiring. No default page is expected to survive in a real
+   app. The copied `api/index.ts`, `App.tsx`, `worker.ts` and `cli.ts` do the assembling, in plain
+   sight.
+3. **Security-relevant logic lives in the blocks.** Access predicates, redirect and Origin
+   validation, OAuth state, secret handling, transactions and realtime nudges move out of routes
+   and into packages, so rewriting a route cannot weaken a check.
+4. **You pay for what you change.** Ownership is per package and per piece (§9), and the cost of
+   testing and upgrading follows it.
+5. **Dependencies point one way.** The app imports packages. A package never imports the app.
+6. **Nothing hidden.** No global configuration; the app assembles its blocks in a visible file.
+7. **The database has one owner: the app.**
+8. **Vendored, npm-shaped.** Packages are in the repository as source and laid out to be
+   publishable. Publishing to npm later changes only how a folder arrives.
+9. **Kit names inside packages.** A package keeps the kit's names (`@rocketflare/kit-*`) and is
+   byte-identical in every app. The rename touches only the app's own code. Brand and app names
+   are read at runtime.
+
+## 4. Vocabulary
+
+| Term | Meaning |
+|---|---|
+| **Block** | A sealed package: `packages/kit-*` or `packages/plugin-*`. |
+| **Sealed** | Matches the hash recorded for its kit version, after recorded patches. Swapped on upgrade. |
+| **Example** | A route, page, their test, or an assembly file. Shipped by the kit, owned by the app. |
+| **Shell** | Everything in the app that is not a block: examples, domains, config, theme, migrations. |
+| **Domain** | An app-owned unit under `apps/web/src/<id>/` (CONCEPTS §20). Written by hand or scaffolded by a plugin. |
+| **Copy out** | Take one piece of a block into the shell and own it. The block stays sealed. |
+| **Patch** | A recorded diff against a block, re-applied after each swap. |
+| **Eject** | Mark a block as app-owned, in place. It stops being swapped. |
+| **Ledger** | The generated record of every export of every block, with a signature hash. |
+| **Replant** | Moving an existing pre-1.0 copy onto 1.0 by re-creating it (§15). |
+
+## 5. What an app looks like
+
+```
+acme-ops/
+├─ packages/
+│  ├─ kit-core/ kit-identity/ kit-org/ kit-ui/          sealed
+│  ├─ kit-ai/ kit-knowledge/ kit-agents/ kit-mcp/       sealed
+│  ├─ kit-uploads/ kit-observability/ kit-contracts/    sealed
+│  ├─ kit-cli/ kit-testkit/ kit-tools/ kit-evals/       sealed
+│  ├─ plugin-analytics/                                 sealed: a plugin's engine
+│  └─ shared/                                           the app's contracts
+├─ apps/web/
+│  ├─ src/
+│  │  ├─ host.ts                where the app assembles the blocks
+│  │  ├─ app.ts                 the app's list of domains
+│  │  ├─ config.ts  worker.ts
+│  │  ├─ api/index.ts           middleware order and every mount, written out
+│  │  ├─ api/routes/            every route: thin callers
+│  │  ├─ ui/App.tsx  ui/pages/  every screen
+│  │  ├─ ui/nav.ts  ui/theme.css  ui/brand/
+│  │  ├─ quotes/                a domain the app wrote
+│  │  ├─ analytics/             a domain a plugin scaffolded; the app's from then on
+│  │  ├─ db/schema/index.ts  relations.ts
+│  │  └─ plugins/server.ts ui.ts schema.ts              generated wiring
+│  ├─ migrations/               one journal
+│  └─ wrangler.toml  wrangler.staging.toml
+├─ patches/                     recorded patches to blocks, if any
+└─ .rocketflare.json            kit version, block hashes, example hashes, ownership records
+```
+
+A picture of this, with the request flow, the ownership dial and the upgrade lanes, was drawn
+during the design session (`hybrid-kit-future-state.html`, kept outside the repository for now).
+
+## 6. The packages
+
+Listed lowest first. Each may depend only on packages above it in the list, so there are no
+cycles. All share the kit's version; there is no per-package version.
+
+| Package | Holds | Comes from |
+|---|---|---|
+| `kit-observability` | tracer, OTLP export, the `ai_spans` table | `api/observability` (1.7k lines) |
+| `kit-contracts` | the kit's zod contracts; generic builders for permissions, jobs, features, realtime, agents | about 6.9k lines of `packages/shared/src` |
+| `kit-core` | host types, `KitDatabase`, db client, RLS and tenant scope, config schema builder, errors, router and validation helpers, each middleware as its own export, CASL builder, flags resolver, realtime hub and its Durable Object class, job and cron dispatch, email transport, storage, events, core tables | middleware (1.7k), utils (1.0k), db (3.9k), permissions (0.4k), platform services (1.2k), `config.ts` |
+| `kit-identity` | session and API-key engines, OAuth/OIDC providers, magic-link issuing, SSO policy, IdP-managed tenancy | `api/auth` (1.9k) and logic now in `routes/auth` |
+| `kit-org` | services for members, invitations, tenants, groups, domain grants and settings, access, activity, notifications, access requests, admin queries | about 4.3k lines of services |
+| `kit-uploads` | presigning, Worker fallback, upload targets | `services/uploads` |
+| `kit-ai` | model resolution, egress guard, contextualising, AG-UI streaming, documents and files, AI configs, prompt engines, feedback, evals | `services/ai` (11.2k) and others |
+| `kit-knowledge` | retrieval, chunking, rerank, facts | `services/knowledge` (6.0k) |
+| `kit-agents` | runtime, agent loop, decisions, run access and queries, budgets, audit, the AgentRun workflow class | `services/agents` (11.5k), without `registry.ts` and the examples |
+| `kit-mcp` | MCP request handling, the OAuth authorization server, CIMD | `services/mcp` (2.5k) |
+| `kit-sdk` | the plugin facade over everything above | `plugins/api` and `plugins/types.ts` (5.2k) |
+| `kit-ui` | primitives, shell renderers (layout, guards, the nav renderer, user and org menus), hooks, API client, SSE, AG-UI and websocket clients, stores, feature components (chat thread, run timeline, form builders, knowledge and MCP widgets), `styles.css` | about 9k lines of `ui/` plus components pulled out of pages |
+| `kit-cli` | the CLI framework and the 17 generic commands as registrable command factories | `apps/cli/src` (3.2k) |
+| `kit-testkit` | `@testkit/*`, helpers, mocks, a vitest config builder | about 4.5k lines |
+| `kit-tools` | bins for upgrade, plugin, units, bootstrap, rename, guard, gate, kit-check, design lint, dev database, migrate, roles, provision, and the seed library | about 34k lines of `scripts/` and `apps/web/scripts/` |
+| `kit-evals` | the eval harness | `apps/evals/kit` (3.2k) |
+
+**Registry entries come from units, including the kit's own.** Each feature package exports a
+unit-shaped object (`kind: 'kit'`) carrying its `jobHandlers`, `scheduledTasks`, `prompts`,
+`grants`, `features` and `loginMethods`. `kit-core` dispatches over the units it is given and
+never imports a feature package. Today `scheduled.ts` and `queues/jobs.ts` break that rule by
+naming handlers from ai, agents, mcp and uploads directly.
+
+**Granularity.** Because versions are in lockstep, having many packages costs little, and finer
+packages make an eject smaller.
+
+## 7. What stays in the shell
+
+- **Server:** every route file; `api/index.ts`; `worker.ts` (re-exports the Durable Object and
+  Workflow classes from packages); `config.ts` (calls the config schema builder); `host.ts`;
+  `units/*`; `app*.ts`; domains; the plugin barrels; the schema barrel and `relations.ts`;
+  `agents/registry.ts` and the example agents.
+- **UI:** every page; `App.tsx`; `nav.ts`; `theme.css` (tokens, themes, fonts); the brand
+  components; `index.html`; `main.tsx`.
+- **CLI:** the entry file, `app.ts`, the plugin barrel.
+- **Contracts:** `packages/shared` stays the app's own. It holds `units.ts`, `app.ts`, and the
+  app's permission, job and agent unions, built with `kit-contracts` builders.
+- **Data and deploy:** `migrations/`, both wrangler tomls and their cron expressions, the app's
+  seed entry and provision config.
+- **Tests:** tests for the app's routes, pages and domains; conformance tests over the composed
+  app (§12).
+- **Guidance:** the app's rules, skills and `CLAUDE.md` files (§13).
+
+## 8. Seams that have to exist first
+
+These are the real engineering. None of them needs packages to exist, so all can be built in
+place on `main`.
+
+### 8.1 Thin routes
+
+All 48 route files stay copied. About 1.7k lines of them are already thin (validate, call a
+service, respond). About 3.7k lines carry logic that must move down first:
+
+| Route | Lines | What moves | To |
+|---|---|---|---|
+| `agents.ts` | 886 | visibility, approvers, `assertMayStart`, `validateAnswer`, list queries, stream cursor | `kit-agents` |
+| `ai-documents.ts` | 542 | `findVisibleDocument`, list query, ingest response | `kit-ai` |
+| `oauth.ts` (MCP) | 354 | authorize, token, discovery, error mapping | `kit-mcp` |
+| `ai-config.ts` | 323 | upsert transaction, stored-key retention, default handling | `kit-ai` |
+| `groups.ts`, `domain-grants.ts` | 488 | transactions, in-use refusal, realtime nudges | `kit-org` |
+| `auth/oauth.ts`, `session.ts`, `magic-link.ts`, `cli.ts` | 671 | state cookie, account linking, magic-link issuing, CLI redirect validation | `kit-identity` |
+| `mcp.ts` | 212 | request handling, deployment gate | `kit-mcp` |
+| `files.ts`, `agui.ts` | 332 | file access, thread resolution | `kit-ai` |
+
+Smaller leaks: `keys`, `notifications`, `activity` and `chat` build their own list and count
+queries; they become `list*` services returning `{ items, total }`.
+
+Two layering faults this fixes:
+- `plugins/api/identity.ts:68` imports login helpers from `routes/auth/helpers.ts`, so the plugin
+  API depends on code apps are meant to edit.
+- Three api tests import helpers from route files.
+
+`kit-core` exports each middleware separately. It may also export a helper that applies them in
+the security-relevant order; the copied `api/index.ts` either calls it or writes the order out,
+and always owns the list of mounts.
+
+### 8.2 Thin pages
+
+Pages are examples, so the reusable parts inside them (chat thread, run timeline, form builders,
+settings widgets) are pulled out into components first. A page is then layout and choices.
+
+**Rule, checked in CI:** a feature component in `kit-ui` imports only what an app could also
+import: public exports, never a package's private internals. This is what makes copy-out always
+possible (§9), and it proves the blocks are enough to build your own version.
+
+### 8.3 Narrow, explicit dependencies
+
+Today 23 kit files import `units/server.ts`, which imports the app's domain list, and five modules
+(`queues/jobs.ts`, `scheduled.ts`, `api/email.ts`, `prompts.ts`, `access.ts`) read it at module
+load.
+
+After: each exported function declares only what it needs, for example
+`listMembers({ db, ability }, query)`. The app builds a host object in `src/host.ts` and passes it,
+or a slice of it. There is no `configureKit()` and no module-level singleton. Hono middleware still
+sets `db` and `config` on the request context; each middleware is its own export and the app
+chooses which to apply.
+
+### 8.4 Type inversion in shared (the critical path)
+
+Kit contracts currently import the app's composed unions: `auth.ts` imports `packedRulesSchema`
+from `permissions`, `ai/agent-timeline.ts` imports `agentKeySchema` from `ai/agents`, and both
+derive from a units tuple that includes `app.ts`. A sealed package cannot import the app.
+
+Proposed: generic builders in `kit-contracts` (`buildPermissions<Units>()` and similar), plus a
+registry interface the app fills by module augmentation, so packages see the app's closed unions
+(job types, agent keys, CASL subjects) at compile time without importing the app. This is the only
+shared registry, and it holds no runtime state.
+
+**Unproven.** Module augmentation may sit badly with zod schemas built from those unions. Prototype
+this before fixing the order of the rest.
+
+### 8.5 Database typing
+
+`db/client.ts` types `Database` over the whole schema barrel, which includes app and plugin tables.
+Packages instead type against `KitDatabase`: their own tables plus core's. The app passes its full
+client. There are 74 relational `db.query.*` uses to check, and drizzle's types may need one cast
+at the point of handover.
+
+`relations.ts` (69 lines, `users` and `tenants`) stays in the shell, because drizzle allows one
+`relations()` call per table and apps add their own. `kit-core` exports the kit's relation fields
+as spreadable parts.
+
+### 8.6 UI assembly
+
+Only 11 of about 225 UI code files import app-owned code, all through `@/units/ui` and
+`@/plugins/types`.
+
+- A `createKitUi({ units, brand, queryKeys })` call replaces those imports.
+- The contract types (`NavItem`, `TabConfig`, `NavGuard`) move into `kit-ui`, which breaks the
+  current cycle between `units/ui.ts` and `ui/`.
+- Navigation becomes data the app owns (`nav.ts`) and the package renders. The kit's items are
+  exported by id, so an app reorders, hides or relabels them without editing a kit file.
+- Home sections become a slot on a UI unit.
+- The 457 `@/ui/...` imports become package subpaths.
+
+### 8.7 CSS
+
+`index.css` (792 lines) mixes the app's look with the kit's primitives. Split it:
+
+- `kit-ui/styles.css`, sealed: base layer, density modes, component primitives, its own `@source`.
+- `theme.css`, the app's: tokens, the DaisyUI theme blocks, fonts. `design-docs --apply-brand`
+  writes here.
+- A generated `@source` list covers kit packages, plugins and domain `ui/` folders.
+
+**To check now, independent of this plan:** domain UI folders (`src/example-hr/ui`,
+`src/example-sales/ui`) appear not to be scanned by Tailwind today. This was inferred from the
+`@source` lines and has not been checked against the built CSS.
+
+### 8.8 Runtime names
+
+The rename currently writes brand and app names into kit files. Blocks must instead read them from
+`.rocketflare.json` and config, so a block's bytes never differ between apps.
+
+### 8.9 Opt-out instead of deletion
+
+Today a copy removes an optional surface (chat, knowledge, core CLI commands) by deleting kit
+files. After: the app doesn't list the unit in `host.ts`, and deletes the example page, route and
+command registration it owns.
+
+### 8.10 The CLI
+
+The same split applies. In the copies checked, none had a commit of its own to any of the 17
+generic commands.
+
+- **Sealed, `kit-cli`:** the framework (API client, login and key storage, config, output
+  formatting, errors) and the 17 generic commands, each exported as a command factory.
+- **Shell:** the entry file `cli.ts`, which lists the commands this app registers, as
+  `api/index.ts` lists mounts; the app's domain commands (`app.ts`); the generated plugin barrel.
+- Leaving a command out means not registering it. Changing one means copying it out. Commands are
+  held to the public-imports-only rule so that copy-out always works.
+- A plugin's engine exports its command factories; the barrel registers them.
+- The brand and binary names are read at runtime.
+
+### 8.11 Sealed callers and example routes (proposed, not yet decided)
+
+A sealed command (`members list`) or hook (`useMembers()`) calls an example route the app is free
+to rewrite. If the app changes that route's path or response shape, the sealed caller breaks.
+
+Proposed rule:
+
+- The kit's contracts are the fixed point. A route that still honours the kit contract keeps every
+  sealed hook and command working, whatever its internals.
+- An app that changes a route's contract owns its callers too: it copies out or replaces the
+  matching hook and command.
+- A conformance test per kit contract ("this app's `/api/members` still answers with the kit's
+  shape") catches accidental divergence. An app deletes it when it diverges on purpose.
+
+## 9. Ownership: four levels
+
+| Level | Command | What the app maintains | Upgrades |
+|---|---|---|---|
+| Use | none | nothing | block swapped whole |
+| Copy out one piece | `kit:copy-out kit-ui/RunTimeline` | that one file, now in the shell | block still swapped; the kit's change to the original shown as an optional note |
+| Patch | `kit:patch kit-ai` | a recorded diff in `patches/`, with a reason | block swapped, patch re-applied; a conflict stops and shows both sides; a `fix` patch is dropped when the kit ships it |
+| Eject | `kit:eject kit-agents` | the whole package | not swapped; the kit's diff shown as a porting note, as today |
+
+- **Eject unseals in place.** The package stays where it is and no import changes. A flag in
+  `.rocketflare.json` records it and the kit version it left at.
+- **Partial eject is allowed at any layer.** Sealed packages above an ejected one still upgrade and
+  typecheck against it. Keeping it compatible is the app's job, helped by the porting note.
+- **`kit:eject --all`** leaves a plain monorepo. Kit CI proves that a fully ejected scratch app
+  passes the gate.
+- **Re-sealing** is possible when a package's diff against the kit is empty.
+- Copy-out is offered for UI first, and for server exports only where the public-imports-only rule
+  holds.
+- The patch record reuses the existing `localEdits` shape (`kind: fix | change`, a reason).
+
+## 10. The export surface
+
+Once routes and pages are thin callers, every app calls package exports from code only it
+understands. A changed signature breaks that code with nothing for an upgrader to port. The export
+surface is therefore the product.
+
+- Packages expose only named entry points through `package.json` `exports`. Deep imports don't
+  resolve.
+- A generated ledger extends `docs/plugin-surface.json` (819 members today, names only) with a
+  signature hash per export. `scripts/lib/surface.mjs` already has the scanning (`usesOf`,
+  `missingFrom`).
+- Kit CI fails a change to an existing signature unless the PR marks it breaking.
+- A breaking change keeps the old export, marked deprecated, for at least one minor release.
+- Before applying an upgrade, the upgrader scans the app and reports every changed or deprecated
+  export it calls.
+- The plugin API and the app API are the same surface. `kit-sdk` stops being a special case.
+- Each package gets generated API documentation from the ledger, so an agent working in an app can
+  find the blocks.
+
+The cost: the kit's freedom to refactor shrinks to what sits behind the entry points. The surface
+must be kept deliberately small (§14).
+
+## 11. Database
+
+- Kit table **definitions** live in the packages.
+- **Migrations stay in the app's single journal.** After a swap the upgrader runs `db:generate`
+  and the DDL lands in the app's own history, as it does today.
+- For steps drizzle cannot generate (extensions, backfills, index drops), each kit release ships
+  named **SQL supplements**. The upgrader writes them into the app's journal as custom migration
+  files in the right order. This replaces hand-porting from a reference folder.
+- No second journal, no baseline step for existing databases. Patch and eject work normally,
+  because the history has one owner.
+
+Accepted cost: each app's migration files differ from the kit's, and generated DDL can differ in
+detail between apps (column order, for example). Both are already true.
+
+## 12. Tests
+
+What an app's gate runs follows ownership:
+
+| Situation | What runs |
+|---|---|
+| Sealed, hash-verified package | `kit:verify` only. The kit tested that exact tree. |
+| Patched or ejected package | its full test suite |
+| Always | conformance over the composed app: tenant isolation and RLS coverage, unit boundaries, wrangler parity, driver conformance, shared imports |
+| Always | a short composition smoke each package exports, run against the app's own host and database |
+| Always | the app's own tests |
+
+Tests for example routes and pages are examples too. They ship beside what they test, and an app
+that rewrites a route rewrites or deletes its test. This is safe only because §8.1 has already
+moved every security-relevant check into the packages.
+
+`tests/config` (79 files) splits three ways: kit unit tests move with their packages; conformance
+tests stay and run in the shell; the rest is rewritten. Tests that pin the kit's own composition
+stay kit-only.
+
+## 13. Guidance for agents
+
+Copies edit guidance heavily (one copy's `ui/CLAUDE.md` has 82 commits of its own), and the kit
+keeps changing the same files.
+
+- `.claude/rules/kit/*.md` and the `rf-*` skills are replaced whole on upgrade.
+- `.claude/rules/app/*.md` holds the app's conventions.
+- Each per-directory `CLAUDE.md` belongs to the app and opens with `@KIT.md`. The kit's text lives
+  in a sibling `KIT.md`, replaced whole.
+- `.claude/settings.json` hooks call `kit-tools` bins.
+- The guard's sealed tier covers `packages/kit-*/**` and `packages/plugin-*/**`; its refusal names
+  copy-out, patch and eject.
+
+## 14. What may enter a package
+
+New features land as example code in the shell: a route, a page, and their logic in a plain service
+file. A piece is promoted into a package, in its own PR with a ledger entry, only when:
+
+1. **It encodes no business choice.** Labels, workflow, layout and policy defaults stay in the
+   shell.
+2. **It has a narrow, explicit interface** and uses only public exports.
+3. **Its signature has been stable** for two minor releases.
+4. **Or it guards an invariant** (tenant isolation, access predicates, secret handling, egress,
+   budget enforcement). Then it is promoted immediately.
+
+An export that apps keep patching or copying out encoded a business choice after all, and is
+demoted back to the shell.
+
+Accepted cost: a new feature reaches apps as a porting note for its first releases, as today.
+
+## 15. Plugins
+
+Plugin UI is a starting point, often not a finished feature, so the kit's rule applies unchanged.
+
+- **Engine, sealed:** `packages/plugin-<id>` holds tables, services, tools, job handlers, hooks and
+  UI components. Kit-named, identical everywhere, swapped by `plugin upgrade`. Its public surface
+  is on the ledger.
+- **Screens, the app's:** `plugin add` scaffolds the plugin's example routes, pages, nav and tests
+  as an ordinary domain under `apps/web/src/<id>/`, listed in `src/app.ts`.
+- **Upgrade:** swap the engine; report the changed exports the app calls; show changed examples as
+  optional notes; offer to refresh a scaffolded file the app has not touched.
+- **Building on a plugin:** any domain imports the plugin's public entry along a `dependsOn` edge
+  (CONCEPTS §20). No new mechanism.
+- The six barrels wire only the engine. Routes, pages and nav arrive through the domain.
+- `plugin check` enforces thin pages and public-imports-only.
+- Compatibility is checked against signature hashes, which answers #176 ("the ledger checks names,
+  not signatures").
+- Engine-only plugins scaffold little or nothing.
+
+This leaves two kinds of thing in an app: sealed blocks (kit or plugin) and app-owned domains
+(hand-written or scaffolded).
+
+Every existing plugin must be restructured into engine and examples for 1.0, not merely moved.
+
+## 16. Upgrades after 1.0
+
+The upgrader never merges.
+
+| Kind of file | On upgrade |
+|---|---|
+| Sealed blocks | swapped whole; patches re-applied; hashes verified |
+| Generated files | regenerated |
+| Example the app has not touched (hash matches what shipped) | replaced whole |
+| Example the app changed | left alone; the kit's change reported |
+| App-owned files | never touched; reported if the kit needs an addition |
+| Database | `db:generate` into the app's journal, plus supplements |
+
+- `.rocketflare.json` records a hash for each example file as shipped, and for each block.
+- **The first step of every upgrade swaps `packages/kit-tools` to the target release and re-runs
+  from it.** This ends the "old upgrader runs the hop" class of bug.
+- No three-way merge, no reject files, no translation of hunks, no half-applied tree. Most of
+  `upgrade.mjs` (1.9k lines) and `upgrade-lib.mjs` (1.5k) is deleted.
+- **The report is written for an agent.** One structured item per change: the file, the kit's
+  diff, why it changed, its class (security, behaviour, cosmetic), and the exports involved.
+  `/rf-upgrade` reads it and walks the person through the decisions.
+- Security fixes never depend on reaching a file the app changed.
+
+Accepted costs:
+- An example the app has changed never receives improvements automatically. Porting notes become
+  the only channel for shell changes, so they must be good.
+- Tooling can no longer be patched in place by a copy. That needs a fast kit patch-release path,
+  or `kit:patch` on `kit-tools`.
+
+## 17. Decisions taken, and what was rejected
+
+| # | Question | Decision | Rejected, and why |
+|---|---|---|---|
+| — | Delivery | Vendored, npm-shaped | Real npm now: needs a build, a registry and coordinated releases. Both: two mechanisms to keep. |
+| — | Names inside packages | Kit names | Translating them: every app's packages would differ, and drift returns. |
+| — | Routes and pages | Never sealed | Mountable route modules: routes are what an app changes most. |
+| 1 | Exit | Eject unseals in place; partial eject at any layer | Cascade upward: makes a low-level eject cost everything. All-or-nothing: too blunt. |
+| 2 | Export stability | Ledger with signature hashes, one-minor deprecation, lockstep version | No contract: breaks every app each release. Per-package semver: a framework-maintainer burden. |
+| 3 | Passing context | Narrow explicit dependencies, a copied `host.ts` | A global: hidden state and load-order faults. One big host object: everything depends on everything. |
+| 4 | Database history | One journal, the app's; supplements from the kit | Two journals: unproven in drizzle-kit, needs a baseline on live databases, splits ownership. |
+| 5 | Changing one component | Copy-out, with public-imports-only | Patch or eject the whole UI package: too coarse. Sealing less UI: keeps the churn. |
+| 6 | Crossing to 1.0 | Big bang, and existing copies replant | Incremental sealing with an in-place upgrader: months of half-and-half, and a large one-off tool. |
+| 7 | How the kit gets there | Prepare in place on `main`, then a scripted move | A long-lived branch: the classic way a rewrite dies. A freeze: fixes and features wait. |
+| 8 | Plugins | Sealed engine plus a scaffolded domain | Sealing plugin pages: plugin UI is nearly always modified. Leaving plugins as they are: keeps every upgrade problem. |
+| 9 | Tests in an app | Tiered by ownership | Run everything: slow and re-proves identical code. Run nothing: misses composition. |
+| 10 | Admission to a package | Incubate in the shell, promote when stable | Package-first: freezes APIs nobody has used yet. Judgment alone: drifts. |
+| 11 | Merging on upgrade | Never | Keeping the three-way merge: keeps the machinery behind the field reports. |
+
+## 18. Getting there
+
+### Phase A: prepare in place on `main`
+
+Ordinary PRs through the ordinary gate, released as 0.52 onward, with feature work continuing.
+
+1. The decision record: the next D-number, `docs/CONCEPTS.md` §13, `POSITIONING.md`, `ADAPTING.md`.
+2. A boundary lint. Declare the future packages as folder groups with `index.ts` entry points, and
+   fail any import that would be illegal between packages or that reaches from a package into the
+   shell. From then on every PR respects the 1.0 boundaries.
+3. Thin the routes (§8.1) and pages (§8.2).
+4. The type inversion in shared (§8.4).
+5. Narrow dependencies, `host.ts`, dispatch over units (§8.3).
+6. Database typing, the config builder, spreadable relations, runtime names (§8.5, §8.8).
+7. UI assembly and the CSS split (§8.6, §8.7).
+8. The ledger with signature hashes and the deprecation rule in kit CI (§10).
+9. The guidance split (§13).
+
+Existing copies take none of this. They stay on a `0.51` maintenance branch that receives security
+and serious fixes only.
+
+### Phase B: the move
+
+On a short-lived branch, re-runnable against current `main`.
+
+10. A scripted codemod moves the folders into `packages/kit-*`, rewrites imports, and generates
+    each `package.json` and hash record. The same codemod is the core of the replant's import
+    rewriting, so the kit tests it on itself first.
+11. `kit:verify`, `kit:copy-out`, `kit:patch`, `kit:eject`; the guard's sealed tier; the new
+    upgrader (§16); SQL supplements.
+12. Restructure every plugin into engine and examples (§15).
+13. `/rf-replant`, piloted on the lightest copy.
+14. Release 1.0.
+
+Afterwards: npm publishing as an option (see #201).
+
+### Replant: how an existing copy crosses
+
+There is no in-place upgrader for the hop to 1.0.
+
+1. In the same repository, on a new branch, a fresh 1.0 tree replaces the old one. History, CI and
+   deploy setup stay.
+2. The copy's `migrations/` folder carries over whole. `db:generate` emits one migration for the
+   difference from the 1.0 schema. No production data moves.
+3. A shipped `/rf-replant` skill inventories the old copy with the drift normaliser
+   (`scripts/upgrade-drift.mjs`):
+   - identical to the kit: dropped;
+   - the app's own: carried over, imports rewritten;
+   - a kit file the app edited: listed with its diff, to re-apply against the new shell or turn
+     into a copy-out, patch or eject.
+4. Tomls, bindings and `.rocketflare.json` names carry over mechanically.
+5. Acceptance is the app's own tests and a deployed staging check, before the branch replaces main.
+6. The lightest copy goes first; the most-edited goes last.
+
+The replant is also the design's test: if an app's functionality cannot be lifted onto the blocks
+cleanly, the blocks are wrong, and the first copy will show it.
+
+## 19. How we will know it works
+
+- `pnpm gate` green at every step; `kit:verify` included from Phase B.
+- **Shell freedom:** in a scratch app, delete the chat page and route, rewrite the members page,
+  reorder the nav. The gate passes with no edit under `packages/`.
+- **Tamper:** a hand edit to a sealed file fails `kit:verify`; an agent edit is refused by the
+  guard.
+- **Exit:** a fully ejected scratch app passes the gate with the kit tooling removed.
+- **Upgrade:** a scratch app with touched and untouched examples, one patch, one copy-out and one
+  ejected package takes a release with no merge, and the report lists exactly the touched items.
+- **Database:** an existing copy's database takes the replant migration without data loss;
+  supplements land in order.
+- **Plugins:** the plugin matrix passes; the commercial SSO plugin compiles against the ledger.
+- **Replant:** one real copy crosses, its own tests pass, and it runs on staging.
+
+## 20. Risks and things not yet proven
+
+| Risk | Note |
+|---|---|
+| Type inversion in shared | The critical path, untried. Prototype first (§8.4). |
+| Database typing across packages | 74 relational queries; may need a cast (§8.5). |
+| The surface grows or freezes too early | The admission rule (§14) and the ledger are the controls. |
+| Routes get fat again | Needs a lint or review rule, not yet designed. |
+| An app deletes a test for a route it kept | Accepted; the invariants are in the blocks (§12). |
+| Replant effort on a heavily edited copy | Unknown until the pilot. Likely a day or more of agent-driven work. |
+| Plugin restructuring | Every plugin, including commercial ones, before 1.0. |
+| Phase A length | Many PRs across the whole tree while features continue. The boundary lint keeps new work from adding to it. |
+| Copies parked on 0.51 | They miss features until they replant. A maintenance branch must be kept alive. |
+| Launch contract | `launch.kit.json` and `scripts/kit-check.mjs` must learn about sealed packages. |
+
+## 21. Open questions
+
+1. Does the type inversion work with zod? (Prototype.)
+2. How is "routes stay thin" enforced after 1.0, in the kit and in apps?
+3. Does copy-out make sense for any server export, or is it UI only?
+4. What exactly does a package's composition smoke contain, and how long may it take?
+5. How does `kit:patch` handle a patch that touches a table definition?
+6. Should a copied-out file be offered a refresh when the app has not changed it since copying?
+7. What is the maintenance policy for the 0.51 line, and for how long?
+8. How do apps the maintainers cannot see report which exports they patch or copy out, so the
+   demotion signal in §14 works?
+9. Positioning: how is "copy, don't import" restated publicly?
+10. Is the Tailwind scanning gap for domain UI real today? (Check the built CSS.)
+11. Is §8.11 the right rule for sealed hooks and commands that call example routes?
