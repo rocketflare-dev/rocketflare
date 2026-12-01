@@ -1453,7 +1453,8 @@ Built as S9a, with these differences:
 - **Found, not changed:** `runSpend` (`usage.ts`, spend) reads `agent_runs` by raw SQL for a run's
   descendants. A kit-agents table read by name from kit-ai's lowest context; no type sees it.
 
-**Bundles** against `kit/1.0-phase-a` at 7024b8f9 (the branch merged to the same commit): the UI
+**Bundles**, base `kit/1.0-phase-a` against the branch merged to the same commit, measured at
+7024b8f9 and again on the final merge (fe672709 against 75dc3257), with the same result: the UI
 (every file) and `dist/cli.js` byte-identical; `worker.js` 346 bytes larger in both configs, and
 identical once the seven identity calls (`asAppDatabase` ×6, `asAppConfig` ×1), the three
 `init_client()` and one `init_registry2()` calls they add, one comment and whitespace are
