@@ -3,7 +3,8 @@
 Status: **proposal, for consideration.** Nothing here is built. Written 2026-12-01 against `main`
 at `636d5d4e` (0.51.2), after a round of upgrades across real copies and a design interview that
 settled eleven decisions. Revised the same day after an outside review
-(`hybrid-kit-1-0-review.md`), which added four decisions and several corrections (§17).
+(`hybrid-kit-1-0-review.md`), which added four decisions and several corrections (§17). Revised
+again after the two spikes that gate Phase A; both passed, and what they changed is in §18.
 
 ## 1. Summary
 
@@ -113,10 +114,10 @@ edit is where kit lines and app lines share a file.
 ```
 acme-ops/
 ├─ packages/
-│  ├─ kit-core/ kit-identity/ kit-org/ kit-ui/          sealed
-│  ├─ kit-ai/ kit-knowledge/ kit-agents/ kit-mcp/       sealed
-│  ├─ kit-uploads/ kit-observability/ kit-contracts/    sealed
-│  ├─ kit-cli/ kit-testkit/ kit-tools/ kit-evals/       sealed
+│  ├─ kit-contracts/ kit-core/ kit-ai/ kit-agents/     sealed
+│  ├─ kit-mcp/ kit-platform-cloudflare/ kit-ui/        sealed
+│  ├─ kit-sdk/ kit-cli/ kit-tools/ kit-testkit/        sealed
+│  ├─ kit-evals/                                       sealed
 │  ├─ plugin-analytics/                                 sealed: a plugin's engine
 │  └─ shared/                                           the app's contracts
 ├─ apps/web/
@@ -148,22 +149,17 @@ cycles. All share the kit's version; there is no per-package version.
 
 | Package | Holds | Comes from |
 |---|---|---|
-| `kit-platform-cloudflare` | the Cloudflare implementation of the platform interface: Queues, R2, KV, the Durable Object class, the Workflow class factory, Workers AI | `durable-objects/`, `workflows/agent-run.ts`, binding access now spread across services |
-| `kit-observability` | tracer, OTLP export, the `ai_spans` table | `api/observability` (1.7k lines) |
 | `kit-contracts` | the kit's zod contracts; generic builders for permissions, jobs, features, realtime, agents | about 6.9k lines of `packages/shared/src` |
-| `kit-core` | host types, the `Platform` interface, `KitDatabase`, db client, RLS and tenant scope, config schema builder, errors, router and validation helpers, each middleware as its own export, CASL builder, flags resolver, realtime hub, job and cron dispatch, email transport, storage, events, core tables | middleware (1.7k), utils (1.0k), db (3.9k), permissions (0.4k), platform services (1.2k), `config.ts` |
-| `kit-identity` | session and API-key engines, OAuth/OIDC providers, magic-link issuing, SSO policy, IdP-managed tenancy | `api/auth` (1.9k) and logic now in `routes/auth` |
-| `kit-org` | services for members, invitations, tenants, groups, domain grants and settings, access, activity, notifications, access requests, admin queries | about 4.3k lines of services |
-| `kit-uploads` | presigning, Worker fallback, upload targets | `services/uploads` |
-| `kit-ai` | model resolution, egress guard, contextualising, AG-UI streaming, documents and files, AI configs, prompt engines, feedback, evals | `services/ai` (11.2k) and others |
-| `kit-knowledge` | retrieval, chunking, rerank, facts | `services/knowledge` (6.0k) |
+| `kit-core` | host types, the `Platform` interface, `KitDatabase`, db client, RLS and tenant scope, config schema builder, errors, router and validation helpers, each middleware as its own export, CASL builder, flags resolver, realtime hub, job and cron dispatch, email transport, storage, events, core tables; **observability** (tracer, OTLP export, the `ai_spans` table); **identity** (session and API-key engines, OAuth/OIDC providers, magic-link issuing, SSO policy, IdP-managed tenancy); **org** (members, invitations, tenants, groups, domain grants and settings, access, activity, notifications, access requests, admin queries); **uploads** (presigning, Worker fallback, upload targets) | middleware (1.7k), utils (1.0k), db (3.9k), permissions (0.4k), platform services (1.2k), `config.ts`, `api/observability` (1.7k), `api/auth` (1.9k) and logic now in `routes/auth`, about 4.3k lines of org services, `services/uploads` |
+| `kit-ai` | model resolution, egress guard, contextualising, AG-UI streaming, documents and files, AI configs, prompt engines, feedback, evals; **knowledge** (retrieval, chunking, rerank, facts) | `services/ai` (11.2k) and others, `services/knowledge` (6.0k) |
 | `kit-agents` | runtime, agent loop, decisions, run access and queries, budgets, audit, the engine-neutral run body | `services/agents` (11.5k), without `registry.ts` and the examples |
 | `kit-mcp` | MCP request handling, the OAuth authorization server, CIMD | `services/mcp` (2.5k) |
-| `kit-sdk` | the plugin facade over everything above | `plugins/api` and `plugins/types.ts` (5.2k) |
+| `kit-platform-cloudflare` | the Cloudflare implementation of the platform interface: Queues, R2, KV, the Durable Object class, the Workflow class factory, Workers AI | `durable-objects/`, `workflows/agent-run.ts`, binding access now spread across services |
 | `kit-ui` | primitives, shell renderers (layout, guards, the nav renderer, user and org menus), hooks, API client, SSE, AG-UI and websocket clients, stores, feature components (chat thread, run timeline, form builders, knowledge and MCP widgets), `styles.css` | about 9k lines of `ui/` plus components pulled out of pages |
+| `kit-sdk` | the plugin facade over everything above | `plugins/api` and `plugins/types.ts` (5.2k) |
 | `kit-cli` | the CLI framework and the 17 generic commands as registrable command factories | `apps/cli/src` (3.2k) |
-| `kit-testkit` | `@testkit/*`, helpers, mocks, a vitest config builder | about 4.5k lines |
 | `kit-tools` | bins for upgrade, plugin, units, bootstrap, rename, guard, gate, kit-check, design lint, dev database, migrate, roles, provision, and the seed library | about 34k lines of `scripts/` and `apps/web/scripts/` |
+| `kit-testkit` | `@testkit/*`, helpers, mocks, a vitest config builder | about 4.5k lines |
 | `kit-evals` | the eval harness | `apps/evals/kit` (3.2k) |
 
 **Registry entries come from units, including the kit's own.** Each feature package exports a
@@ -172,20 +168,43 @@ unit-shaped object (`kind: 'kit'`) carrying its `jobHandlers`, `scheduledTasks`,
 never imports a feature package. Today `scheduled.ts` and `queues/jobs.ts` break that rule by
 naming handlers from ai, agents, mcp and uploads directly.
 
-**Granularity.** Because versions are in lockstep, having many packages costs little, and finer
-packages make an eject smaller.
+**Twelve packages, not seventeen.** The first draft split core further (observability, identity,
+org, uploads) and kept knowledge apart from ai. The boundary lint's import counts argued against
+it:
 
-**The order is a target, not yet a fact.** The review found imports that cross it today. Each needs
-its fix before the boundary lint (§18, step 2) can pass, and the lint is what proves the order:
+- Every import that crosses a package line becomes a public export on the ledger (§10). Fine
+  packages turn hundreds of internal imports into API the kit must then keep stable.
+- Core already holds `users`, `tenants` and the auth middleware. No app runs it without identity
+  and org, and the lint found core, identity, org and observability importing each other.
+- ai and knowledge import each other (10 one way, 19 the other).
+
+`kit-agents` stays apart because it is the block copies have actually edited, so a patch or an
+eject of it should stay small. The cost of the wider `kit-core` (about 17k lines) is a larger
+eject; the copies' history says that code is not edited.
+
+**The order was corrected by the same lint** (§18, step 2):
+
+- `kit-contracts` is lowest: it imports nothing.
+- `kit-platform-cloudflare` sits above every platform-neutral server package, because it implements
+  `kit-core`'s `Platform` interface. Only the shell imports it.
+- `kit-ui` is below `kit-sdk`, whose UI half re-exports it; `kit-tools` is below `kit-testkit`,
+  which uses its database helpers.
+
+**The order is still a target, not yet a fact.** The lint's baseline lists every import that
+crosses it today (`pnpm kit:boundaries --report`), and the baseline can only shrink. The main
+crossings and their intended fixes:
 
 | Crossing today | Where | Intended fix |
 |---|---|---|
 | core → ai | `queues/jobs.ts` `afterDropped` updates the `documents` table when a tenant is suspended | an `onDropped` hook on the job handler, owned by `kit-ai` |
-| ai → agents | `services/evals.ts` and `feedback.ts` query `agentRuns` | move both to `kit-agents`, or to a small package above it |
-| ai ↔ knowledge | `ai/ingest.ts` enqueues `knowledge.extract`; `chat-turn.ts` calls knowledge tools; knowledge uses `documents`, `chunks` and the model resolver | enqueue by job name and take tools from units, so `kit-ai` never imports knowledge; if that fails, merge the two packages |
+| ai → agents | `services/evals.ts` and `feedback.ts` query `agentRuns` | move both to `kit-agents` |
 | budgets | `services/budgets.ts` spans chat, knowledge extraction and agents | a neutral budget engine low in the stack, with each feature contributing its scope |
-| core registries | `abilities.ts` hardcodes ten feature subjects; likewise `CORE_SUBJECTS`, `CORE_FEATURES`, `CORE_JOB_VARIANTS`, `CORE_REALTIME_INVALIDATIONS`, `CORE_QUERY_KEYS`, `RLS_REVOKED_TABLES` | each feature package's `kind: 'kit'` unit carries its own entries |
+| core registries | `abilities.ts` hardcodes ten feature subjects; likewise `CORE_SUBJECTS`, `CORE_FEATURES`, `CORE_JOB_VARIANTS`, `CORE_REALTIME_INVALIDATIONS`, `CORE_QUERY_KEYS`, `RLS_REVOKED_TABLES` | each feature package's `kind: 'kit'` unit carries its own entries; the job-envelope builder then has no guaranteed first variant and needs a runtime-checked union |
+| contracts → examples | `CORE_AGENT_KEYS` names the three example agents | the keys move to the app as a unit's `agentKeys` (§8.4) |
 | sdk → app | `plugins/api/peers.ts` imports the whole schema barrel and `serverUnits` | `allTables()` and `extensions()` come from the host |
+| core → ai, agents, mcp | `admin.ts`, `members.ts`, `home.ts`, `member-ability.ts`, `uploads/targets.ts`; `scheduled.ts` and `queues/jobs.ts` naming feature handlers | counts, home sections, upload targets and handlers contributed by each feature's unit |
+| core → platform | `routes/ws.ts` takes `HUB_HEADERS` from the Durable Object file; `services/realtime.ts` imports its type | the header names and the hub's interface are declared in core; the platform package implements them |
+| Cloudflare types everywhere | 61 direct uses and 267 through `AppBindings`, `AppEnv`, `AiEnv` and the plugin context types | narrow structural bindings and the `Platform` interface (§8.3, §8.13) |
 
 ## 7. What stays in the shell
 
@@ -220,8 +239,8 @@ service, respond). About 3.7k lines carry logic that must move down first:
 | `ai-documents.ts` | 542 | `findVisibleDocument`, list query, ingest response | `kit-ai` |
 | `oauth.ts` (MCP) | 354 | authorize, token, discovery, error mapping | `kit-mcp` |
 | `ai-config.ts` | 323 | upsert transaction, stored-key retention, default handling | `kit-ai` |
-| `groups.ts`, `domain-grants.ts` | 488 | transactions, in-use refusal, realtime nudges | `kit-org` |
-| `auth/oauth.ts`, `session.ts`, `magic-link.ts`, `cli.ts` | 671 | state cookie, account linking, magic-link issuing, CLI redirect validation | `kit-identity` |
+| `groups.ts`, `domain-grants.ts` | 488 | transactions, in-use refusal, realtime nudges | `kit-core` |
+| `auth/oauth.ts`, `session.ts`, `magic-link.ts`, `cli.ts` | 671 | state cookie, account linking, magic-link issuing, CLI redirect validation | `kit-core` |
 | `mcp.ts` | 212 | request handling, deployment gate | `kit-mcp` |
 | `files.ts`, `agui.ts` | 332 | file access, thread resolution | `kit-ai` |
 
@@ -261,16 +280,28 @@ chooses which to apply.
 **Classes the platform constructs.** Cloudflare builds `AgentRunWorkflow` and the Durable Object
 with `(ctx, env)` only, so there is no place to pass a host. The platform package therefore exports
 a class factory, and the app's `worker.ts` calls it:
-`export class AgentRunWorkflow extends createAgentRunWorkflow(host) {}`. Whether Cloudflare's
-export analysis accepts a factory-made `WorkflowEntrypoint` subclass must be checked early under
-`wrangler deploy --dry-run` and Miniflare.
+`export class AgentRunWorkflow extends createAgentRunWorkflow(host) {}`. The second spike proved
+this for the Workflow and the Durable Object: `wrangler deploy --dry-run` accepts both tomls, the
+generated binding types are unchanged, and under Miniflare a run executed its steps and the hub
+answered on `/ws`.
+
+- Use the `class … extends` form. `export const X = createX(host)` also runs, but the generated
+  `worker-configuration.d.ts` names the export as a type, so with a const the bindings silently
+  become `any`.
+- Cloudflare matches a binding on the export name. The names don't change, so no Durable Object
+  migration is needed; renaming one later would need a `renamed_classes` migration.
+- Tests import the classes from `worker.ts`.
 
 **Bindings.** 18 files import `AppBindings`, which is the app's generated `Cloudflare.Env`. A
 package cannot import a file `wrangler types` generates per app. Each package declares the narrow
-structural bindings it needs, as `AiEnv`, `HubEnv` and `AgentRunEnv` already do. Still to settle:
-where the ambient Workers types (`R2Bucket`, `KVNamespace`, `Queue`, `DurableObjectState` and the
-rest) come from when a package typechecks alone, without colliding with the app's generated ones.
-Confining Cloudflare types to the platform package (§8.13) shrinks this to one package.
+structural bindings it needs, as `AiEnv`, `HubEnv` and `AgentRunEnv` already do.
+
+**Ambient Workers types.** Only the platform package (§8.13) needs them. It carries its own runtime
+types file, generated by `wrangler types --include-env=false` at the app's compatibility date and
+included from its `tsconfig.json`, and `wrangler types --check` keeps it fresh. No source file may
+reference that file or `@cloudflare/workers-types`: one reference pulls a second set of globals
+into the app's compile and breaks it (234 errors in the spike). The boundary lint enforces this.
+Every other package typechecks alone with `"types": []`.
 
 ### 8.4 Inverting shared (the critical path)
 
@@ -286,26 +317,57 @@ cannot fill a zod schema. The schemas that block are:
 
 `packedRulesSchema` does not block: it is a tuple of strings and holds no app data.
 
-Proposed: `kit-contracts` exports base schemas (plain strings where a package only needs to carry
-a key) and schema-builder factories. The app's `packages/shared` calls the builders with its
-units, and the composed schemas reach packages through the host. A registry interface filled by
-module augmentation gives packages the closed union types at compile time; it holds no runtime
-state.
+The first spike proved the design below. `apps/web` and `apps/cli` compiled unchanged, the types
+were asserted equal to today's, and the real queue path ran through a package function.
 
-Each package must also pass `tsc --noEmit` alone, with the augmentation empty.
+- **Builders.** `kit-contracts` exports one builder per composer module, generic over the unit
+  tuple (`buildJobSchemas(units)`, `buildAgentContracts(units)`, `buildFeatureContracts(units)`,
+  `buildRealtime(units)`), and a matching type for each, computed from the builder's return type
+  (`JobSchemasFrom<U>`). It also exports base schemas (plain strings) for code that only carries a
+  key.
+- **The app composes.** `packages/shared` calls the builders with its units and re-exports the
+  same names as today, so nothing that imports shared changes until its code moves into a package.
+- **One registry entry.** The app registers its unit tuple, once, by augmenting
+  `@rocketflare/kit-contracts/registry` (the module that declares the interface; augmenting a
+  re-export fails). Every closed union a package sees is derived from that tuple by the same type
+  functions the builders use, so types and schemas cannot disagree. The registry holds no runtime
+  state.
+- **Schemas arrive as arguments.** A package function receives the composed schemas in the host
+  slice it is passed, typed with the `…From<RegisteredUnits>` aliases.
+- **Alone, with nothing registered,** each union is the kit's own members only. Agent keys are
+  `never`: the built-in agents are examples, so their keys belong to the app.
 
-**Unproven.** This is the first spike (§18).
+More than the three schemas above must move into builders: `realtime.ts` composes at runtime too,
+and about 14 other kit schemas embed `agentKeySchema` or `featureNameSchema`.
+
+Three rules follow, each checked in kit CI:
+
+- **A package never switches exhaustively over a registered union.** Package source is raw `.ts`,
+  so every app's `tsc` checks it again under that app's registry, and a switch that is exhaustive
+  alone is not exhaustive there. Packages take tables keyed by the union. Each package is
+  typechecked twice: alone, and against a fixture registry.
+- **A unit's contract literal never mentions a registry type**, or the unit tuple refers to itself
+  and collapses to `any`.
+- **`kit-contracts` holds no example keys.**
+
+One behaviour change: `agentKeySchema` becomes a refined string, because `z.enum` needs a non-empty
+list and a kit with no agents has none. Check anything that derives JSON Schema from it (MCP tool
+inputs) before this ships.
 
 ### 8.5 Database typing
 
 `db/client.ts` types `Database` over the whole schema barrel, which includes app and plugin tables.
 Packages instead type against `KitDatabase`: their own tables plus core's. The app passes its full
-client. There are 74 relational `db.query.*` uses to check, and drizzle's types may need one cast
-at the point of handover.
+client, and no cast is needed when `KitDatabase` is shaped as the second spike found: drizzle's
+database type without `_`, with `query` picked from the narrow schema and `transaction` declared
+again over the narrow type. Schema maps are type aliases, not interfaces. There are 74 relational
+`db.query.*` uses to move onto it.
 
 `relations.ts` (69 lines, `users` and `tenants`) stays in the shell, because drizzle allows one
 `relations()` call per table and apps add their own. `kit-core` exports the kit's relation fields
-as spreadable parts.
+as spreadable parts. A table's own `one()` relations live beside it in its package and are part of
+that package's schema type. A package cannot use `with:` over a relation only the shell declares:
+it compiles and the result is typed `never`, so the rule needs a test, not a reviewer.
 
 ### 8.6 UI assembly
 
@@ -476,8 +538,14 @@ must be kept deliberately small (§14).
   Postgres server would share the role. One app per server. If that proves too tight, an opt-in
   override can be added later with the fixed name as the default.
 - `kit:upgrade` warns when a supplement touches a table in a patched package.
-- **To check in the second spike:** that `drizzle-kit` resolves workspace packages whose `exports`
-  point at raw `.ts`, across several packages.
+- **Proven in the second spike:** `drizzle-kit` follows imports from the app's schema barrel into
+  workspace packages whose `exports` point at raw `.ts`, including one package importing another.
+  `drizzle.config.ts` does not change, and the exported DDL was identical before and after,
+  policies and role included.
+- `drizzle-orm` is a peer dependency of every package, and a test checks it resolves to one copy.
+- The source-scanning guards (`driver-results`, `unscoped-allowlist` and the others in
+  `tests/config/`) walk `apps/web/src` only. They must cover `packages/kit-*` before any query
+  moves.
 
 Accepted cost: each app's migration files differ from the kit's, and generated DDL can differ in
 detail between apps (column order, for example). Both are already true.
@@ -630,18 +698,26 @@ Accepted costs:
 | 17 | Plugin versions | Each plugin versioned on its own, checked against the ledger | Lockstep with the kit: ties every plugin release to a kit release (#176). |
 | 18 | Plugin dashboards and similar content | Examples, so scaffolded and app-owned | Sealing them in the engine: they are app content. |
 | 19 | Plugin package scope | The author's scope; an app is the author of a plugin it builds | The installing app's scope: the name would differ per app and need translating. |
+| 20 | Package granularity | Twelve packages: one wide `kit-core`, knowledge inside `kit-ai`, `kit-agents` apart | Seventeen: every cross-package import becomes ledgered API, and the lint found the fine packages importing each other. Fewer still: an eject of agents should stay small. |
 
 ## 18. Getting there
 
-### Before Phase A: two spikes
+### Before Phase A: two spikes (done, 2026-12-01)
 
-Either could change the plan, so both run first, in worktrees.
+Both ran in worktrees and both passed. The prototypes are throwaway branches
+(`spike/shared-inversion`, `spike/tooling`); nothing from them is merged.
 
-1. **Shared.** Schema-builder factories in a prototype `kit-contracts`, the type registry, and a
-   package that typechecks alone (§8.4).
-2. **Tooling.** `drizzle-kit generate` loading tables from workspace packages that export raw
-   `.ts`; and a factory-made `AgentRunWorkflow` under `wrangler deploy --dry-run` and Miniflare
-   (§8.3).
+1. **Shared: works, with changes.** Builders, a one-entry type registry and schemas passed as
+   arguments hold up at runtime and in types, and a package typechecks alone. The changes are in
+   §8.4: more schemas to move than the three first named, two rules for package code, and agent
+   keys leaving the kit's contracts.
+2. **Tooling: works.** `drizzle-kit` reads tables from workspace packages with no config change
+   (§11). Factory-made Workflow and Durable Object classes deploy (dry run) and run under Miniflare
+   (§8.3). `KitDatabase` needs no cast (§8.5). The platform package generates its own Workers
+   types (§8.3).
+
+Not covered by either: a full gate on the prototypes, the driver suite under neon, and an agent run
+that reaches a model.
 
 ### Phase A: prepare in place on `main`
 
@@ -652,7 +728,11 @@ Ordinary PRs through the ordinary gate, released as 0.52 onward, with feature wo
    fail any import that would be illegal between packages or that reaches from a package into the
    shell. From then on every PR respects the 1.0 boundaries.
 3. Thin the routes (§8.1) and pages (§8.2).
-4. The type inversion in shared (§8.4).
+4. The type inversion in shared (§8.4), in two PRs: first `kit-contracts` with the builders, the
+   registry and the five composer modules, with no name an app sees changing; then the schemas
+   that embed a composed one. The first also updates `shared-imports`, the kit manifest and the
+   plugin-surface parser (which must follow re-exports into workspace packages), and adds the
+   per-package typecheck, alone and against a fixture registry.
 5. Narrow dependencies, `host.ts`, dispatch over units, narrow bindings, the platform interface
    and the Cloudflare-only folder group (§8.3, §8.13). Fix the crossings listed in §6.
 6. Database typing, the config builder, spreadable relations, runtime names (§8.5, §8.8).
@@ -828,11 +908,11 @@ plugin out of an app for reuse is *export*.
 
 | Risk | Note |
 |---|---|
-| Inverting shared | The critical path, untried; runtime zod as well as types. First spike. |
-| Factory-made workflow class | Cloudflare's export analysis may reject it. Second spike. |
-| Package order | Six known crossings (§6). The lint proves the order, or packages merge. |
+| Inverting shared | Prototyped (§8.4). Left: about 14 embedded schemas to move, and the plugin-surface parser. |
+| Package source checked under each app's registry | A package can typecheck in the kit and fail in an app. The fixture-registry typecheck is the control (§8.4). |
+| Package order | Corrected once already by the lint (§6). About 650 crossing imports are baselined, half of them Cloudflare types reached through `AppBindings`. |
 | Platform interface leaks | Kept to what Rocketpod already matches (§8.13). |
-| Database typing across packages | 74 relational queries; may need a cast (§8.5). |
+| Database typing across packages | No cast needed (§8.5). A `with:` over a shell-only relation fails silently. |
 | The surface grows or freezes too early | The admission rule (§14) and the ledger are the controls. |
 | Routes get fat again | Needs a lint or review rule, not yet designed. |
 | An app deletes a test for a route it kept | Accepted; the invariants are in the blocks (§12). |
@@ -845,7 +925,7 @@ plugin out of an app for reuse is *export*.
 
 ## 21. Open questions
 
-1. Does the shared inversion work, at runtime and in types? (First spike.)
+1. ~~Does the shared inversion work?~~ Yes, with the changes in §8.4.
 2. How is "routes stay thin" enforced after 1.0, in the kit and in apps?
 3. Does copy-out make sense for any server export, or is it UI only?
 4. What exactly does a package's composition smoke contain, and how long may it take?
@@ -862,5 +942,7 @@ plugin out of an app for reuse is *export*.
     independent of this plan.
 11. ~~§8.11~~ The review supports it. The conformance tests are opt-out per route and live beside
     the example route's tests.
-12. Where do ambient Workers types come from when a package typechecks alone (§8.3)?
-13. Which of ai, knowledge and budgets merge if the crossings in §6 can't be inverted?
+12. ~~Ambient Workers types~~ Answered: the platform package generates its own runtime types
+    file, and no source file references it (§8.3).
+13. ~~Which of ai, knowledge and budgets merge?~~ Answered: knowledge is part of `kit-ai` (§6).
+    Budgets still needs its neutral engine.
