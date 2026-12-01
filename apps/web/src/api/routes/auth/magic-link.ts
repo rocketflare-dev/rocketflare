@@ -16,6 +16,7 @@ import {
   verifyMagicLinkSignIn,
 } from '../../auth/magic-link-sign-in'
 import { platformOf } from '../../middleware/platform'
+import { unitsOf } from '../../middleware/units'
 import type { AppContext } from '../../types'
 import { createRouter } from '../../utils/routes/router'
 import { validate } from '../../utils/routes/validate'
@@ -26,7 +27,13 @@ function magicLinkDeps(c: AppContext): MagicLinkDeps {
   const db = c.get('db')
   const config = c.get('config')
   const logger = c.get('logger')
-  return { db, config, logger, sso: emails => ssoDecisionFor(db, config, emails, logger) }
+  return {
+    db,
+    config,
+    logger,
+    sso: emails => ssoDecisionFor(db, config, emails, logger),
+    units: unitsOf(c),
+  }
 }
 
 magicLinkRouter.post('/request', validate('json', magicLinkRequestSchema), async c => {

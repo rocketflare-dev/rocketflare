@@ -21,7 +21,6 @@
 
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import type { JobEnvelope, JobInput } from '@rocketflare/shared/jobs'
-import { emitEvent } from '../../api/services/events/emit'
 import type {
   DeliveredEvent,
   Emit,
@@ -31,6 +30,7 @@ import type {
 import { tenantFeatures } from '../../api/services/features'
 import { enqueueJob, enqueueJobs } from '../../api/services/jobs'
 import type { StorageService } from '../../api/services/storage'
+import { emitEvent } from '../../units/plugin-doors'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
 import { appAgents } from './app-agents'
 import { jobsOf } from './jobs-queue'

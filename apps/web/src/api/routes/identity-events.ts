@@ -19,6 +19,7 @@ import { identityEventEnvelopeSchema, identityEventSchema } from '@rocketflare/s
 import { isIdpManaged } from '../../config'
 import { verifyStandardWebhook, webhookHeaders } from '../auth/standard-webhooks'
 import { platformOf } from '../middleware/platform'
+import { unitsOf } from '../middleware/units'
 import { applyIdentityEvent } from '../services/idp-tenancy'
 import { NotFoundError, UnauthorizedError, ValidationError } from '../utils/core/errors'
 import { makeDefer } from '../utils/routes/route-helpers'
@@ -59,7 +60,7 @@ identityEventsRouter.post('/events', async c => {
     throw new ValidationError(parsed.error.issues)
   }
 
-  const outcome = await applyIdentityEvent(c.get('db'), cfg, parsed.data, {
+  const outcome = await applyIdentityEvent(c.get('db'), cfg, unitsOf(c), parsed.data, {
     defer: makeDefer(c),
     hub: platformOf(c).realtime,
   })

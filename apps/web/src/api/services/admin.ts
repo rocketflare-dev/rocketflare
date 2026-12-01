@@ -24,7 +24,6 @@ import { type AppConfig, isIdpManaged } from '../../config'
 import type { Database } from '../../db/client'
 import {
   accessRequests,
-  agentRuns,
   oauthProviders,
   tenants,
   tenantUsers,
@@ -32,21 +31,20 @@ import {
   userSessions,
   users,
 } from '../../db/schema'
-import type { RunEngine } from '../../platform/types'
+import type { Platform } from '../../platform/types'
 import { deleteUserSessions, updateSelectedTenant, userTenantIds } from '../auth/sessions'
 import type { AppBindings } from '../types'
+import type { CoreUnit } from '../units'
 import { ConflictError, isUniqueViolation, NotFoundError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
 import { createTenantForUser, runTenantStatusChangedHooks } from '../utils/db/tenant-helpers'
 import { asCount, pageWindow } from '../utils/routes/pagination'
 import { recordActivity } from './activity'
-import { requestCancel } from './agents/runs'
 import { nameFromEmail } from './auth'
 import { accessRequestDecidedEmail } from './email'
 import { platformFeatures } from './features'
 import { revokeEveryInvitationIssuedBy } from './invitations'
 import { enqueueJob, type JobsQueue } from './jobs'
-import { revokeMcpGrantsOf } from './mcp/connections'
 import { endSupportMemberships } from './members'
 import { notify } from './notifications'
 import {
@@ -56,6 +54,7 @@ import {
   type Realtime,
   realtimeEvent,
 } from './realtime'
+import { runMembershipEndedHooks, runTenantSuspendedHooks } from './unit-hooks'
 
 type AdminLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 
@@ -107,7 +106,13 @@ export async function decideAccessRequest(
   cfg: AppConfig,
   logger: AdminLogger,
   jobs: JobsQueue | null,
-  input: { id: string; decision: DecideAccessRequest; admin: User }
+  input: {
+    id: string
+    decision: DecideAccessRequest
+    admin: User
+    /** Every unit (`host.units`): a new organisation's `onTenantCreated` hooks. */
+    units: readonly CoreUnit[]
+  }
 ): Promise<AccessRequest> {
   const request = await db.query.accessRequests.findFirst({
     where: eq(accessRequests.id, input.id),
@@ -159,6 +164,7 @@ export async function decideAccessRequest(
         userId,
         role: 'owner',
         features: await platformFeatures(db, cfg),
+        units: input.units,
       })
       tenantId = tenant.id
       tenantName = tenant.name
@@ -359,17 +365,19 @@ export interface SetTenantSuspendedInput {
   suspended: boolean
   admin: User
   env: AppBindings
-  /** The run engine a cancelled run's instance is woken or terminated on (`platform.runs`). */
-  runs: RunEngine | null
+  /** The request's platform, handed to each unit's `onTenantSuspended`. */
+  platform: Platform
+  /** Every unit (`host.units`), whose suspension and status hooks run, in list order. */
+  units: readonly CoreUnit[]
   logger: AdminLogger
   realtime?: Realtime
 }
 
 /**
- * Suspend or reactivate an organisation. Suspending also ends the runs that are not executing —
- * `queued` and `awaiting_input` settle `cancelled` — and a running one stops at its next cancel
- * poll, so a suspended organisation runs no agents. Either way every plugin's
- * `onTenantStatusChanged` runs last, best-effort.
+ * Suspend or reactivate an organisation. Suspending closes the tenant's sockets and then runs
+ * every unit's `onTenantSuspended` — part of the suspend, so a throw fails it (the status stays
+ * written): the kit's agents end the runs that are not executing, so a suspended organisation runs
+ * no agents. Either way every unit's `onTenantStatusChanged` runs last, best-effort.
  */
 export async function setTenantSuspended(db: Database, input: SetTenantSuspendedInput) {
   const { tenantId, suspended } = input
@@ -381,7 +389,11 @@ export async function setTenantSuspended(db: Database, input: SetTenantSuspended
   if (!row) throw new NotFoundError('Organisation not found')
   if (suspended) {
     closeTenantSockets(input.realtime, tenantId)
-    await cancelIdleRuns(db, tenantId, input)
+    await runTenantSuspendedHooks(db, tenantId, input.units, {
+      platform: input.platform,
+      realtime: input.realtime,
+      logger: input.logger,
+    })
   }
   await recordActivity(db, {
     tenantId,
@@ -390,29 +402,8 @@ export async function setTenantSuspended(db: Database, input: SetTenantSuspended
     subjectType: 'Tenant',
     subjectId: tenantId,
   })
-  await runTenantStatusChangedHooks(db, tenantId, row.status, input.env, input.logger)
+  await runTenantStatusChangedHooks(db, tenantId, row.status, input.units, input.env, input.logger)
   return row
-}
-
-/** Cancel the tenant's queued and parked runs. Best effort per run: the runtime re-checks anyway. */
-async function cancelIdleRuns(
-  db: Database,
-  tenantId: string,
-  input: Pick<SetTenantSuspendedInput, 'runs' | 'logger' | 'realtime'>
-) {
-  const idle = await db
-    .select({ id: agentRuns.id })
-    .from(agentRuns)
-    .where(
-      and(eq(agentRuns.tenantId, tenantId), inArray(agentRuns.status, ['queued', 'awaiting_input']))
-    )
-  for (const run of idle) {
-    try {
-      await requestCancel(db, tenantId, run.id, input.realtime, input.runs)
-    } catch (err) {
-      input.logger.warn({ err, tenantId, runId: run.id }, 'suspend: could not cancel a run')
-    }
-  }
 }
 
 /** Mint (or keep) a `support` membership and point the admin's session at the tenant. */
@@ -601,7 +592,13 @@ export async function setGlobalAdmin(
  */
 export async function setUserBlocked(
   db: Database,
-  input: { userId: string; blocked: boolean; realtime?: Realtime }
+  input: {
+    userId: string
+    blocked: boolean
+    /** Every unit (`host.units`): a block runs their `onMembershipEnded` in its transaction. */
+    units: readonly CoreUnit[]
+    realtime?: Realtime
+  }
 ) {
   const { updated, revoked } = await db.transaction(async tx => {
     const [row] = await tx
@@ -618,9 +615,10 @@ export async function setUserBlocked(
     const revoked = input.blocked
       ? await revokeEveryInvitationIssuedBy(tx as unknown as Database, input.userId)
       : []
-    // ...and so do their AI-client connections, in every organisation. Unblocking restores none.
+    // ...and so does whatever the units end with a membership (the kit's MCP: every AI-client
+    // connection of theirs, in every organisation). Unblocking restores none.
     if (input.blocked) {
-      await revokeMcpGrantsOf(tx as unknown as Database, {
+      await runMembershipEndedHooks(tx as unknown as Database, input.units, {
         userId: input.userId,
         reason: 'blocked',
       })

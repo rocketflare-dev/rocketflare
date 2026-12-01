@@ -28,8 +28,12 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 - **Deleting a tenant**: `deleteTenant` proves the queue binding (`requireJobsQueue`) BEFORE the
   `DELETE` — a deployment that cannot purge must fail while the tenant still exists — then enqueues
   `tenant.purge` with the id and slug (`../queues/CLAUDE.md`)
-- `utils/db/tenant-helpers.ts` `onTenantCreated` is post-commit: every installed plugin's hook, each
-  best-effort in its own try/catch and handed `features`
+- `utils/db/tenant-helpers.ts` `onTenantCreated` is post-commit: every unit's hook in the list it is
+  handed (`units`, required — the route's `unitsOf(c)`, a job's `ctx.units`), each best-effort in
+  its own try/catch and handed `features`. The hooks that are PART of an operation —
+  `onTenantSuspended`, `onMembershipEnded` — run through `unit-hooks.ts` with no try/catch, at a
+  fixed point (after the suspension's status write; inside the membership's transaction): that is
+  how a core service reaches the agents' runs and the MCP connections without importing them
 
 ## Org entry points a route calls (`group-admin.ts`, `domain-grant-admin.ts`, `api-keys.ts`, `members.ts`, `invitation-admin.ts`, `tenant-admin.ts`, `profile.ts`, `admin-console.ts`)
 

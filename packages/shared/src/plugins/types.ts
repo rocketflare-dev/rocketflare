@@ -109,7 +109,7 @@ export interface SharedPlugin {
    * Events this plugin EMITS (D42), name → payload schema. Every name is `<id>.<name>` — this
    * plugin's id, a dot, then lower-case segments (`sites.form.submitted`) — and never `kit.`.
    * `ctx.emit(name, …)` validates the payload against the schema and records the event;
-   * `ServerPlugin.eventHandlers`, the app's own `APP_EVENT_HANDLERS` and an agent's `triggers` /
+   * `ServerPlugin.eventHandlers`, a domain's `eventHandlers` and an agent's `triggers` /
    * `bindable` subscribe to it by name. A payload may hold personal data (a form's fields): it is
    * kept for `EVENTS_RETENTION_DAYS` and never logged. Write it `as const` so the names stay
    * literals. The name is the version seam, as a job type is: a breaking payload change is a new

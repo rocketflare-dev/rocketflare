@@ -21,6 +21,7 @@ import { userSessions } from '../../db/schema/user-sessions'
 import { users } from '../../db/schema/users'
 import { isOwnerLevel } from '../middleware/permissions'
 import type { AuthContext } from '../types'
+import type { CoreUnit } from '../units'
 import { assertCan, requireUuid } from '../utils/core/ability'
 import { ConflictError, ForbiddenError, NotFoundError } from '../utils/core/errors'
 import { assertMayOwnAnother } from '../utils/db/tenant-helpers'
@@ -28,8 +29,8 @@ import { asCount, pageWindow } from '../utils/routes/pagination'
 import { recordActivity } from './activity'
 import { groupsForMembers } from './groups'
 import { revokeInvitationsIssuedBy, rolesNotIssuableBy } from './invitations'
-import { revokeMcpGrantsOf } from './mcp/connections'
 import { closeUserSockets, nudge, type Realtime, realtimeEvent } from './realtime'
+import { runMembershipEndedHooks } from './unit-hooks'
 
 /** Who reads the member list, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface MemberListScope {
@@ -222,6 +223,8 @@ export async function removeMember(
     /** The raw path id; a non-UUID is 404 `Not found: userId`, after the permission. */
     targetUserId: string | undefined
     actor: AuthContext
+    /** Every unit (`unitsOf(c)`): their `onMembershipEnded` runs in the removal's transaction. */
+    units: readonly CoreUnit[]
     realtime?: Realtime
   }
 ) {
@@ -263,8 +266,9 @@ export async function removeMember(
           eq(userSessions.selectedTenantId, input.tenantId)
         )
       )
-    // Their AI-client connections here end with the membership, in the same transaction.
-    await revokeMcpGrantsOf(tx as unknown as Database, {
+    // What the units end with the membership (the kit's MCP: their AI-client connections here),
+    // in the same transaction.
+    await runMembershipEndedHooks(tx as unknown as Database, input.units, {
       userId: targetUserId,
       tenantId: input.tenantId,
       reason: 'member_removed',

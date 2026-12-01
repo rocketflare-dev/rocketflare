@@ -8,6 +8,7 @@ import { cookieJar } from '../../auth/cookies'
 import { devSignIn } from '../../auth/dev-login'
 import { loginRequestMeta } from '../../auth/login'
 import { resolveCookieAuth } from '../../middleware/auth'
+import { unitsOf } from '../../middleware/units'
 import { buildSessionResponse } from '../../services/auth'
 import { UnauthorizedError } from '../../utils/core/errors'
 import { createRouter } from '../../utils/routes/router'
@@ -20,7 +21,13 @@ devLoginRouter.post('/dev-login', validate('json', devLoginRequestSchema), async
   const cfg = c.get('config')
   const logger = c.get('logger')
   const { token } = await devSignIn(
-    { db, config: cfg, logger, sso: emails => ssoDecisionFor(db, cfg, emails, logger) },
+    {
+      db,
+      config: cfg,
+      logger,
+      sso: emails => ssoDecisionFor(db, cfg, emails, logger),
+      units: unitsOf(c),
+    },
     cookieJar(c),
     loginRequestMeta(c.req.raw.headers),
     { ...c.req.valid('json'), path: c.req.path }

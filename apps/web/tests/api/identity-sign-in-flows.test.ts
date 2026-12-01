@@ -34,6 +34,7 @@ import type { AuthContext } from '@/api/types'
 import { createLogger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { magicLinkTokens, oauthProviders, userSessions, users } from '@/db/schema'
+import { host } from '@/host'
 import { createTestTenant, createTestUser, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { createTestEnv, testHub } from '../mocks/bindings'
@@ -70,7 +71,7 @@ function memoryJar(initial: Record<string, string> = {}) {
 
 const sameOriginHeaders = () => new Headers({ Origin: APP, 'Sec-Fetch-Site': 'same-origin' })
 const noSso = async () => NOT_REQUIRED
-const deps = (cfg = openCfg) => ({ db, config: cfg, logger, sso: noSso })
+const deps = (cfg = openCfg) => ({ db, config: cfg, logger, sso: noSso, units: host.units })
 
 describe('assertSameOrigin', () => {
   const cfg = loadConfig(createTestEnv())

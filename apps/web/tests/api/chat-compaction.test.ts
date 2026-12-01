@@ -18,6 +18,7 @@ import { AiNotConfiguredError } from '@/api/services/ai/errors'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import { loadConfig } from '@/config'
 import { conversations, messages } from '@/db/schema'
+import { host } from '@/host'
 import { aguiFrames, customEvent, FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -96,7 +97,14 @@ async function thread(count: number, content = LONG) {
 }
 
 function jobContext(env: TestEnv): JobContext {
-  return { env, config: loadConfig(env), logger: fakeLogger(), db, platform: testPlatform(env) }
+  return {
+    env,
+    config: loadConfig(env),
+    logger: fakeLogger(),
+    db,
+    platform: testPlatform(env),
+    units: host.units,
+  }
 }
 
 const compactJob = (tenantId: string, conversationId: string) =>

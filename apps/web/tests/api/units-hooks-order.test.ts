@@ -13,7 +13,7 @@
  * The database handle is wrapped in a journal that records every write and read by table, and
  * whether it ran on a transaction, and can make one of them throw.
  */
-import { eq, getTableName, type Table } from 'drizzle-orm'
+import { eq, getTableName, sql, type Table } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setTenantSuspended, setUserBlocked } from '@/api/services/admin'
 import { agentDirectory } from '@/api/services/agents/registry'
@@ -31,13 +31,16 @@ import { createTestTenantWithUser, createTestUser, linkUserToTenant } from '../h
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, testRuns } from '../mocks/bindings'
+import { createTestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
 const cfg = loadConfig(env)
 
-/** What the journal saw, in order: `<op>:<table>` with `@tx` inside a transaction, and hooks. */
+/**
+ * What the journal saw, in order: `<op>:<table>` with `@tx` inside a transaction, `activity:<type>`
+ * for each activity row written, and hooks.
+ */
 const seen: string[] = []
 
 withServerPlugins([
@@ -46,6 +49,14 @@ withServerPlugins([
     hooks: {
       onTenantStatusChanged: async () => {
         seen.push('hook:order-probe')
+      },
+    },
+  },
+  {
+    shared: { id: 'order-probe-2' },
+    hooks: {
+      onTenantStatusChanged: async () => {
+        seen.push('hook:order-probe-2')
       },
     },
   },
@@ -76,7 +87,15 @@ function journal(base: Database, fail?: (op: Op, table: string, inTx: boolean) =
         if (prop === 'insert' || prop === 'update' || prop === 'delete') {
           return (table: Table) => {
             note(prop, table, inTx)
-            return value.call(t, table)
+            const builder = value.call(t, table) as Record<string, unknown>
+            if (prop !== 'insert' || getTableName(table) !== 'activity_events') return builder
+            const values = builder.values as (v: unknown) => unknown
+            return Object.assign(Object.create(builder), {
+              values: (v: { type?: string } | { type?: string }[]) => {
+                for (const row of [v].flat()) seen.push(`activity:${row.type}`)
+                return values.call(builder, v)
+              },
+            })
           }
         }
         if (prop === 'select') {
@@ -111,7 +130,8 @@ function suspend(
       ...input,
       admin,
       env,
-      runs: testRuns(env),
+      platform: testPlatform(env),
+      units: host.units,
     })
   )
 }
@@ -143,10 +163,18 @@ describe('suspending an organisation', () => {
     expect((await getRun(db, tenant.id, run.id))?.status).toBe('cancelled')
     expect(at('update:tenants')).toBeLessThan(at('select:agent_runs'))
     expect(at('select:agent_runs')).toBeLessThan(at('update:agent_runs@tx'))
-    expect(at('update:agent_runs@tx')).toBeLessThan(seen.lastIndexOf('insert:activity_events'))
-    expect(seen.lastIndexOf('insert:activity_events')).toBeLessThan(at('hook:order-probe'))
-    expect(seen.at(-1)).toBe('hook:order-probe')
+    expect(at('update:agent_runs@tx')).toBeLessThan(at('activity:tenant.suspended'))
+    expect(at('activity:tenant.suspended')).toBeLessThan(at('hook:order-probe'))
+    // The units' status hooks, last and in unit order.
+    expect(seen.slice(-2)).toEqual(['hook:order-probe', 'hook:order-probe-2'])
     expect(logger.warn).not.toHaveBeenCalled()
+  })
+
+  it('cancels a run parked on a question too', async () => {
+    const { tenant, run } = await tenantWithQueuedRun()
+    await db.execute(sql`update agent_runs set status = 'awaiting_input' where id = ${run.id}`)
+    await suspend(journal(db), { tenantId: tenant.id, suspended: true, logger: fakeLogger() })
+    expect((await getRun(db, tenant.id, run.id))?.status).toBe('cancelled')
   })
 
   it('fails when the runs cannot be read: the status stands, no activity row, no hook', async () => {
@@ -181,8 +209,8 @@ describe('suspending an organisation', () => {
       expect.objectContaining({ tenantId: tenant.id, runId: run.id }),
       'suspend: could not cancel a run'
     )
-    expect(seen).toContain('insert:activity_events')
-    expect(seen.at(-1)).toBe('hook:order-probe')
+    expect(seen).toContain('activity:tenant.suspended')
+    expect(seen.at(-1)).toBe('hook:order-probe-2')
   })
 
   it('reads no runs when reactivating', async () => {
@@ -190,7 +218,7 @@ describe('suspending an organisation', () => {
     await suspend(journal(db), { tenantId: tenant.id, suspended: false, logger: fakeLogger() })
     expect(seen).not.toContain('select:agent_runs')
     expect((await getRun(db, tenant.id, run.id))?.status).toBe('queued')
-    expect(seen.at(-1)).toBe('hook:order-probe')
+    expect(seen.at(-1)).toBe('hook:order-probe-2')
   })
 })
 
@@ -249,6 +277,7 @@ describe('ending a membership revokes the connections in the same transaction', 
         tenantId: tenant.id,
         targetUserId: member.id,
         actor: ownerAuth(owner, tenant),
+        units: host.units,
       })
 
     await expect(remove(journal(db, failRevoke))).rejects.toThrow('journal: update mcp_grants')
@@ -268,7 +297,7 @@ describe('ending a membership revokes the connections in the same transaction', 
   it('an identity provider removing an idp membership', async () => {
     const { tenant, member } = await connectedMember('idp')
     const remove = (handle: Database) =>
-      removeIdpMembership(handle, { tenantId: tenant.id, userId: member.id })
+      removeIdpMembership(handle, { tenantId: tenant.id, userId: member.id, units: host.units })
 
     await expect(remove(journal(db, failRevoke))).rejects.toThrow('journal: update mcp_grants')
     expect(await membershipOf(member.id)).toBeDefined()
@@ -287,7 +316,8 @@ describe('ending a membership revokes the connections in the same transaction', 
 describe('blocking a person revokes every connection in the same transaction', () => {
   it('a global admin’s block', async () => {
     const { member } = await connectedMember()
-    const block = (handle: Database) => setUserBlocked(handle, { userId: member.id, blocked: true })
+    const block = (handle: Database) =>
+      setUserBlocked(handle, { userId: member.id, blocked: true, units: host.units })
 
     await expect(block(journal(db, failRevoke))).rejects.toThrow('journal: update mcp_grants')
     const [unblocked] = await db.select().from(users).where(eq(users.id, member.id))
@@ -302,7 +332,7 @@ describe('blocking a person revokes every connection in the same transaction', (
 
   it('unblocking revokes nothing and restores nothing', async () => {
     const { member } = await connectedMember()
-    await setUserBlocked(journal(db), { userId: member.id, blocked: false })
+    await setUserBlocked(journal(db), { userId: member.id, blocked: false, units: host.units })
     expect(seen).not.toContain('update:mcp_grants@tx')
     expect((await grantOf(member.id))?.revokedAt).toBeNull()
   })
@@ -310,7 +340,11 @@ describe('blocking a person revokes every connection in the same transaction', (
   it('an identity provider’s block (single tenancy)', async () => {
     const { member } = await connectedMember('idp')
     const block = (handle: Database) =>
-      blockDeprovisioned(handle, { userId: member.id, source: 'plugin:order-probe' })
+      blockDeprovisioned(handle, {
+        userId: member.id,
+        source: 'plugin:order-probe',
+        units: host.units,
+      })
 
     await expect(block(journal(db, failRevoke))).rejects.toThrow('journal: update mcp_grants')
     const [unblocked] = await db.select().from(users).where(eq(users.id, member.id))

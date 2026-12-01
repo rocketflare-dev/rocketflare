@@ -20,10 +20,9 @@ import {
   tenantUsers,
   users,
 } from '../../../db/schema'
-import type { AnyServerPlugin } from '../../../plugins/server'
-import { serverUnits } from '../../../units/server'
 import { recordActivity } from '../../services/activity'
 import type { AppBindings } from '../../types'
+import type { CoreUnit } from '../../units'
 import { ConflictError, ForbiddenError } from '../core/errors'
 import { randomToken } from '../core/ids'
 import type { Logger } from '../core/logger'
@@ -78,6 +77,8 @@ export interface CreateTenantForUserInput {
    * is counted (sign-up, the admin paths, IdP-managed tenancy).
    */
   maxOwnedTenants?: number
+  /** Every unit (`host.units`): their `onTenantCreated` hooks run once the tenant has committed. */
+  units: readonly CoreUnit[]
 }
 
 function tenantLimitReached(): ForbiddenError {
@@ -179,7 +180,7 @@ export async function createTenantForUser(
     })
     return tenant
   })
-  await onTenantCreated(db, tenant, input.userId, input.features ?? [])
+  await onTenantCreated(db, input.units, tenant, input.userId, input.features ?? [])
   return tenant
 }
 
@@ -187,22 +188,23 @@ export async function createTenantForUser(
  * Post-commit hooks for a new organisation. Best-effort and OUTSIDE the transaction — nothing here
  * may break sign-up or invite accept.
  *
- * Core contributes none: every hook is an
- * installed plugin's, each in its OWN try/catch, so one plugin's bad hook costs neither the next
- * plugin its rows nor anybody a sign-up. The contract each must keep:
+ * The kit's own units contribute none: every hook is a plugin's or a domain's, run in unit order,
+ * each in its OWN try/catch, so one unit's bad hook costs neither the next its rows nor anybody a
+ * sign-up. The contract each must keep:
  * post-commit, idempotent, and with a lazy repair path of its own (the
  * analytics plugin's is `ensureDefaultDashboards` on every `GET /api/analytics/pages`), because a
  * swallowed failure here is a tenant that quietly starts life half-seeded.
  */
 async function onTenantCreated(
   db: Database,
+  units: readonly CoreUnit[],
   tenant: Tenant,
   userId: string,
   features: readonly string[]
 ): Promise<void> {
-  for (const plugin of serverUnits) {
+  for (const unit of units) {
     try {
-      await plugin.hooks?.onTenantCreated?.(db, tenant, userId, features)
+      await unit.hooks?.onTenantCreated?.(db, tenant, userId, features)
     } catch {
       // Best-effort: the plugin owns its repair path.
     }
@@ -216,22 +218,21 @@ async function onTenantCreated(
  * is logged rather than swallowed silently, and the job still acks. A plugin whose hook throws must
  * not make the purge retry for ever, because every retry re-runs core's own deletion too.
  *
- * `plugins` is injectable so the hook contract can be tested against fixtures rather than against
- * whatever happens to be installed.
+ * `units` is the job's (`host.units`), in list order.
  */
 export async function runTenantDeletedHooks(
   db: Database,
   tenantId: string,
+  units: readonly CoreUnit[],
   env: AppBindings,
-  logger?: Logger,
-  plugins: readonly AnyServerPlugin[] = serverUnits
+  logger?: Logger
 ): Promise<void> {
-  for (const plugin of plugins) {
+  for (const unit of units) {
     try {
-      await plugin.hooks?.onTenantDeleted?.(db, tenantId, env)
+      await unit.hooks?.onTenantDeleted?.(db, tenantId, env)
     } catch (err) {
       logger?.warn(
-        { err, tenantId, plugin: plugin.shared.id },
+        { err, tenantId, plugin: unit.id },
         'tenant.purge: plugin onTenantDeleted hook failed'
       )
     }
@@ -239,24 +240,24 @@ export async function runTenantDeletedHooks(
 }
 
 /**
- * After a tenant's status changed (`setTenantSuspended`): every plugin's `onTenantStatusChanged`,
- * each in its own try/catch, a failure logged and swallowed — the status change has committed and
- * stands whatever a plugin does. `plugins` is injectable, as for `runTenantDeletedHooks`.
+ * After a tenant's status changed (`setTenantSuspended`): every unit's `onTenantStatusChanged`, in
+ * unit order, each in its own try/catch, a failure logged and swallowed — the status change has
+ * committed and stands whatever a unit does.
  */
 export async function runTenantStatusChangedHooks(
   db: Database,
   tenantId: string,
   status: 'active' | 'suspended',
+  units: readonly CoreUnit[],
   env: AppBindings,
-  logger?: Pick<Logger, 'warn'>,
-  plugins: readonly AnyServerPlugin[] = serverUnits
+  logger?: Pick<Logger, 'warn'>
 ): Promise<void> {
-  for (const plugin of plugins) {
+  for (const unit of units) {
     try {
-      await plugin.hooks?.onTenantStatusChanged?.(db, tenantId, status, env)
+      await unit.hooks?.onTenantStatusChanged?.(db, tenantId, status, env)
     } catch (err) {
       logger?.warn(
-        { err, tenantId, status, plugin: plugin.shared.id },
+        { err, tenantId, status, plugin: unit.id },
         'tenant status: plugin onTenantStatusChanged hook failed'
       )
     }

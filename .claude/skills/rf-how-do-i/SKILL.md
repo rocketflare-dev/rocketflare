@@ -209,8 +209,8 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
     listed in `plugin.json` `"events"`), then `await ctx.emit(name, { payload, idempotencyKey:
     '<thing>:<id>' })` after the row is stored. Keep the payload to ids and what subscribers need —
     it is kept 7 days (`EVENTS_RETENTION_DAYS`) and may hold personal data; never log it.
-  - A domain subscribes with its own `eventHandlers`; code outside any unit subscribes in
-    `apps/web/src/api/services/events/app-handlers.ts`. Worked examples: `example-hr` emits
+  - A domain subscribes with its own `eventHandlers`; code outside any unit becomes a domain to
+    subscribe (`docs/CONCEPTS.md` §20). Worked examples: `example-hr` emits
     `example-hr.leave.approved` and `example-sales` handles it; `example-feature` (`POST /notes`
     emits, `events/note-created.ts` handles, `agents/note-stats.ts` is triggered).
     `docs/CONCEPTS.md` §16 "Plugin events".

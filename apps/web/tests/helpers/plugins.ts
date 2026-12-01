@@ -333,7 +333,7 @@ export function emailHandlerIssues(
 export interface EventDeclarations {
   /** Each plugin's declared names (`SharedPlugin.events` keys). */
   declared: readonly { id: string; events: readonly string[] }[]
-  /** Each subscription: `owner` is a plugin id, or `app` for `APP_EVENT_HANDLERS`. */
+  /** Each subscription: `owner` is the id of the unit that declares the handler. */
   handlers: readonly { owner: string; event: string; name: string }[]
   /** Each agent's `triggers` and `bindable` entries. */
   agentEvents: readonly { agentKey: string; event: string; kind: 'trigger' | 'bindable' }[]

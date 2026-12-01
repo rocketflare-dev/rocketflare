@@ -16,7 +16,7 @@ and `../../routes/oauth.ts` (OAuth endpoints and discovery). How it works and it
 | `authorization.ts` | The OAuth 2.1 server: authorize → `/login` → consent → code → token (`authorization_code`, rotating `refresh_token` with reuse detection and `MCP_REFRESH_RETRY_GRACE_MS`), revoke, remembered consent |
 | `cimd.ts` | Client ID Metadata Documents: the guarded fetch, validation and the `oauth_clients` cache. `CIMD_UNUSABLE` |
 | `seal.ts` | Seals a spent refresh token's successor pair under a key derived from that token's plaintext (the retry grace) |
-| `connections.ts` | Lists and revokes connections (admin: the organisation's; a person: their own). `revokeMcpGrantsOf` (member removal and block) |
+| `connections.ts` | Lists and revokes connections (admin: the organisation's; a person: their own). `revokeMcpGrantsOf` (member removal and block, through `kit-unit.ts`'s `onMembershipEnded`) |
 | `retention.ts` | `runPruneMcp` — the nightly sweep: old calls, expired tokens, requests and codes, unredeemed grants, stale client documents |
 
 ## Invariants — each has a test; keep it passing, never loosen it
@@ -36,8 +36,10 @@ and `../../routes/oauth.ts` (OAuth endpoints and discovery). How it works and it
   the sign-in loop again. Tests: `mcp-server.test.ts` ("the 403s"),
   `tests/api/mcp-oauth-admission.test.ts`.
 - **Removing a member or blocking a person revokes their grants in the same transaction.** Any new
-  path that deletes a `tenant_users` row or sets `users.blocked_at` calls `revokeMcpGrantsOf(tx,
-  …)`. The callers today: `services/members.ts`, `services/admin.ts`, `services/idp-tenancy.ts`.
+  path that deletes a `tenant_users` row or sets `users.blocked_at` calls
+  `runMembershipEndedHooks(tx, units, …)` (`services/unit-hooks.ts`) inside its transaction; this
+  directory's `kit-unit.ts` answers it with `revokeMcpGrantsOf`. The callers today:
+  `services/members.ts`, `services/admin.ts`, `services/idp-tenancy.ts`.
   Test: `mcp-oauth-admission.test.ts` ("what ends a connection").
 - **One call per request.** A JSON-RPC batch is refused (400, -32600) before the SDK sees it, in
   both protocol eras. `capabilities.tools.listChanged` stays false, so no request is held open.

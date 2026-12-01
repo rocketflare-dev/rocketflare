@@ -628,6 +628,8 @@ describe('runUnitToggledHooks', () => {
     const kvEnv = createTestEnv()
     const heard: boolean[] = []
     const site = {
+      id: 'toggle-site',
+      kind: 'plugin',
       shared: { id: 'toggle-site' },
       publicSites: { cache: { generation: async () => 'g', ttlSeconds: 60 } },
       hooks: {
@@ -637,7 +639,11 @@ describe('runUnitToggledHooks', () => {
         },
       },
     } as unknown as ServerUnit
-    const plain = { shared: { id: 'toggle-plain' } } as unknown as ServerUnit
+    const plain = {
+      id: 'toggle-plain',
+      kind: 'plugin',
+      shared: { id: 'toggle-plain' },
+    } as unknown as ServerUnit
     const units = [site, plain]
     const warn = vi.fn()
 
@@ -645,9 +651,9 @@ describe('runUnitToggledHooks', () => {
     await runUnitToggledHooks(
       db,
       { tenantId: o.tenantId, unitId: 'toggle-site', enabled: false },
+      units,
       kvEnv,
-      { warn },
-      units
+      { warn }
     )
     const first = await readPublicSiteSwitch(kvEnv, 'toggle-site')
     expect(first).not.toBeNull()
@@ -660,9 +666,9 @@ describe('runUnitToggledHooks', () => {
     await runUnitToggledHooks(
       db,
       { tenantId: o.tenantId, unitId: 'toggle-site', enabled: true },
+      units,
       kvEnv,
-      { warn },
-      units
+      { warn }
     )
     expect(await readPublicSiteSwitch(kvEnv, 'toggle-site')).not.toBe(first)
     expect(heard).toEqual([false, true])
@@ -671,18 +677,18 @@ describe('runUnitToggledHooks', () => {
     await runUnitToggledHooks(
       db,
       { tenantId: o.tenantId, unitId: 'toggle-plain', enabled: false },
+      units,
       kvEnv,
-      { warn },
-      units
+      { warn }
     )
     expect(await readPublicSiteSwitch(kvEnv, 'toggle-plain')).toBeNull()
     await expect(
       runUnitToggledHooks(
         db,
         { tenantId: o.tenantId, unitId: 'nobody', enabled: false },
+        units,
         kvEnv,
-        { warn },
-        units
+        { warn }
       )
     ).resolves.toBeUndefined()
   })

@@ -6,8 +6,9 @@
  * crashed with "Cannot read properties of undefined (reading 'shared')". Two halves:
  *
  * - no module on the job, cron or email path — the kit's, the app's host and its registries — nor
- *   on the grants, features, Home and upload-target path reads a unit list when it is imported:
- *   they are imported here while reading the list throws;
+ *   on the grants, features, Home and upload-target path, nor on the hooks and event-subscriber
+ *   path, reads a unit list when it is imported: they are imported here while reading the list
+ *   throws;
  * - a list with an `undefined` entry fails where the list is read, naming the list and the
  *   position (`UnitListError`), not in whichever registry reads it first.
  */
@@ -76,6 +77,37 @@ describe('the grants, features, Home and upload-target path', () => {
         import('@/api/routes/domain-grants'),
       ])
     ).resolves.toHaveLength(17)
+  })
+})
+
+describe('the hooks and event-subscriber path', () => {
+  it('reads no unit list at import', async () => {
+    state.readAtImport = true
+    await expect(
+      Promise.all([
+        import('@/api/services/events/subscribers'),
+        import('@/api/services/events/emit'),
+        import('@/api/queues/handlers/event-deliver'),
+        import('@/api/queues/handlers/tenant-purge'),
+        import('@/api/services/unit-hooks'),
+        import('@/api/utils/db/tenant-helpers'),
+        import('@/api/services/admin'),
+        import('@/api/services/admin-console'),
+        import('@/api/services/members'),
+        import('@/api/services/idp-tenancy'),
+        import('@/api/services/auth'),
+        import('@/api/services/tenant-admin'),
+        import('@/api/services/agents/triggers'),
+        import('@/api/auth/oauth-sign-in'),
+        import('@/api/auth/magic-link-sign-in'),
+        import('@/api/auth/dev-login'),
+        import('@/api/routes/admin'),
+        import('@/api/routes/members'),
+        import('@/api/routes/tenants'),
+        import('@/api/routes/identity-events'),
+        import('@/units/plugin-doors'),
+      ])
+    ).resolves.toHaveLength(21)
   })
 })
 

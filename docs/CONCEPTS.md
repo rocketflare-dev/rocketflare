@@ -3175,8 +3175,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   re-validated under the tenant predicate on delivery, and never logged. **Subscribe** with
   `ServerPlugin.eventHandlers: [{ event, name, handle(event, ctx) }]` (adapt with `eventCtx(ctx)`:
   tenant-bound `emit`, `enqueue`, `nudge`, `features()`, `storage()`, `startAgentRun`,
-  `startBoundAgent`) or, for a copy's own code, `APP_EVENT_HANDLERS` in
-  `apps/web/src/api/services/events/app-handlers.ts` (app-owned: `kit:upgrade` never ports it).
+  `startBoundAgent`); a copy's own code subscribes the same way, from a domain's `eventHandlers`
+  (§20). The subscribers are read from the units the caller holds (`host.units`): every unit's
+  `eventHandlers` in unit order, then the agents' triggers, which the kit's agents unit derives.
   A throw retries that subscriber alone (the jobs backoff); a 4xx `ApiError` is logged and acked.
   **Agent triggers**: `AgentDefinition.triggers: [eventTrigger(event, { where?, input })]` starts
   a run per matching event through `enqueueRun` (input schema, exclusive slot, active-run cap,
@@ -3253,8 +3254,8 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   (`apps/web/scripts/lib/seed-features.ts`). DO state is purgeable only through instance
   names **derived** from the tenant id. `onTenantStatusChanged(db, tenantId, status, env)` runs
   after a global admin suspends (`'suspended'`) or reactivates (`'active'`) a tenant, from
-  `setTenantSuspended` (`runTenantStatusChangedHooks`), each failure logged as a warning and
-  swallowed: it is how a plugin that caches or publishes a tenant's content outside the auth
+  `setTenantSuspended` (`runTenantStatusChangedHooks`, after the kit's own suspension work), each
+  failure logged as a warning and swallowed: it is how a plugin that caches or publishes a tenant's content outside the auth
   middleware's reach (a public page, an edge cache) stops serving it.
 - **Traps measured, now rules**: registries a plugin composes into are FUNCTIONS, not consts
   (module-evaluation order); a value a plugin needs moves to a leaf module; browser-read registries
@@ -3308,8 +3309,8 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 | 6 | A bound start is a method on the DELIVERED event's context, so neither the event nor its tenant can be forged, and the opt-in is re-checked there |
 | 7 | A subscriber's 4xx refusal is acked; anything else retries that subscriber only |
 
-**Plugin events known gaps (D42):** an app's code outside a domain cannot DECLARE events (it only
-subscribes, through `APP_EVENT_HANDLERS`) — to declare one, make that code a domain (§20), whose
+**Plugin events known gaps (D42):** an app's code outside a domain can neither DECLARE nor subscribe to
+events — make that code a domain (§20), whose
 `SharedDomain` declares `events` exactly as a plugin's shared entry does (the registry reads
 `sharedUnits`, plugins and domains alike; `example-hr` declares `example-hr.leave.approved`);
 emit is not transactional with the caller's write (emit after the row is stored, with a key naming
@@ -3492,7 +3493,7 @@ tool and connecting a client; `.claude/rules/tools.md` is the checklist for a sa
   IPs — take 600/min per IP plus 30/min per connection.
 - **Lifecycle**: removing a member (by an admin or the IdP) revokes their grants there, and blocking
   someone (manually or by IdP deprovisioning) revokes all of theirs, in the same transaction
-  (`revokeMcpGrantsOf`). Role, group and policy changes need nothing: every call re-reads them.
+  (`revokeMcpGrantsOf`, the kit MCP unit's `onMembershipEnded` hook). Role, group and policy changes need nothing: every call re-reads them.
   Turning MCP off suspends connections (403) without revoking them.
 - **Connections**: `/api/mcp/connections` lists the organisation's (`manage McpSettings`) with
   revoke and `POST /revoke-all`; `/api/mcp-connections` lists a person's own across organisations
@@ -3585,7 +3586,15 @@ what the deployment's features (`deploymentFeatures`), who may open which unit
 (`unitAccessDefaults`), the grantable units, Home and the upload targets are derived from. A kit
 unit is never governed: every list an admin sees, and everything a grant, an access mode or the
 kill switch may name, filters it out (`isGovernedUnit`), and its grants always run on the tenant
-role. Dispatch
+role. A unit also carries the hooks the org services call (`CoreUnit.hooks`): the best-effort
+tenant hooks a plugin or domain declares, and two that are part of an operation and only the
+kit's units declare — `onTenantSuspended` (the kit's agents end the runs nothing is executing,
+after the status write and before the activity row and every `onTenantStatusChanged`; a failure
+to read them fails the suspension, one run's failure is logged) and `onMembershipEnded` (the kit's
+MCP server revokes the person's connections inside the transaction that removed the membership or
+set the block; a throw rolls it back). The org services take the list as a required argument and
+run its hooks in list order (`services/unit-hooks.ts`), so kit-core never imports the agents or
+MCP code it triggers. Dispatch
 derives its tables from the list on every batch, tick or message, never at import, and an entry
 still `undefined` when the list is read (an import cycle: a module imported a plugin or domain
 entry before its barrel) fails there with the list and position named (`UnitListError`). A
@@ -3779,10 +3788,12 @@ its call, not by the id it is handed (the config test compares that at runtime);
 OBJECTS imported across units, not raw SQL naming another unit's table; a domain's own migration
 is generated with the kit's (`pnpm db:generate`), so removing a domain leaves a drop migration to
 write by hand. Job, cron and email dispatch, and on a request the grants, features, access
-defaults, grantable units, Home and upload targets read `host.units`; the paths that hold no unit
+defaults, grantable units, Home, upload targets, tenant hooks and event subscribers read
+`host.units`; the plugin API's identity and emit methods reach it through
+`units/plugin-doors.ts` until a plugin context carries the list; the paths that hold no unit
 list yet — an agent run's requester and placement, a plugin context's `memberCan` and `features`, a
 kit job's feature check, the features a new organisation is seeded with — read the installed
 plugins and domains through `installedUnits()` (`services/domain-settings.ts`) at call time; the
-tenant hooks, event subscribers and the other registries still read `serverUnits` themselves
+other registries still read `serverUnits` themselves
 (several at module load: the route mounts and `API_PREFIXES`), and the agent registry memoises its
 first read, so a fixture spliced in later is not seen there.

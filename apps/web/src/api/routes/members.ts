@@ -13,6 +13,7 @@
 import { setMemberGroupsRequestSchema } from '@rocketflare/shared/groups'
 import { paginationQuerySchema } from '@rocketflare/shared/pagination'
 import { updateMemberRoleRequestSchema } from '@rocketflare/shared/tenants'
+import { unitsOf } from '../middleware/units'
 import { setMemberGroupsAs } from '../services/group-admin'
 import { changeMemberRole, listMembers, removeMember } from '../services/members'
 import { paginated } from '../utils/routes/pagination'
@@ -48,6 +49,7 @@ membersRouter.delete('/:userId', async c => {
     tenantId,
     targetUserId: c.req.param('userId'),
     actor: auth,
+    units: unitsOf(c),
     realtime,
   })
   return c.body(null, 204)

@@ -1,19 +1,22 @@
 /**
- * kit-agents as a unit of the app's `host.units` (`api/units.ts`): the agents' cron tasks and the
- * agents part of Home. A factory, because the sweep, the reminders and Home read the app's agents,
- * which only the app assembles (`services/agents/registry.ts`'s `agentDirectory`); `src/host.ts`
- * calls it once.
+ * kit-agents as a unit of the app's `host.units` (`api/units.ts`): the agents' cron tasks, the
+ * agents part of Home, one event subscriber per agent trigger, and what suspending an organisation
+ * does to its runs. A factory, because the sweep, the reminders, Home and the triggers read the
+ * app's agents, which only the app assembles (`services/agents/registry.ts`'s `agentDirectory`);
+ * `src/host.ts` calls it once.
  */
 import type { ScheduledTask } from '../../scheduled'
 import { type CoreUnit, KIT_UNIT_IDS } from '../../units'
 import type { AgentDirectory } from './definition'
 import { homeAgents } from './home'
+import { cancelIdleRuns } from './runs'
 import {
   runPruneAgentTurns,
   runPruneAuditEvents,
   runSendReminders,
   runSweepLostRuns,
 } from './sweeps'
+import { agentTriggerSubscribers } from './triggers'
 
 /** Nightly retention for the tool-loop journal. */
 export const pruneAgentTurns: ScheduledTask = {
@@ -70,6 +73,12 @@ export function createKitAgentsUnit(agents: AgentDirectory) {
     },
     homeSections: {
       agents: ({ db, auth, now }) => homeAgents(db, agents, auth, now),
+    },
+    eventSubscribers: () => agentTriggerSubscribers(agents),
+    hooks: {
+      // A suspended organisation runs no agents: what is queued or parked ends now.
+      onTenantSuspended: (db, tenantId, { platform, realtime, logger }) =>
+        cancelIdleRuns(db, tenantId, { runs: platform.runs, realtime, logger }),
     },
   } as const satisfies CoreUnit
 }
