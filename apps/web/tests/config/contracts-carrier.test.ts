@@ -18,9 +18,12 @@ import type { AppEnv } from '@/api/types'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { resolveFeatures } from '@/permissions/features'
+import { testContractsMiddleware, testHost } from '../helpers/entry-points'
 import { createTestEnv } from '../mocks/bindings'
 
-const coreOnly = buildKitContracts([] as const)
+// The kit alone. Its closed sets are narrower than the app's, so the compiler refuses it where the
+// app's contracts are expected (the exact unions); the runtime cases pass it `as never` on purpose.
+const coreOnly = buildKitContracts([] as const) as never
 const cfg = loadConfig(createTestEnv())
 /** A row turning `example-hr` on for the tenant: the feature exists only in the app's contracts. */
 const hrOn = [
@@ -48,6 +51,16 @@ describe('the request contracts', () => {
   })
 })
 
+describe("the test kit's contracts", () => {
+  it("are the app's: the test host and the bare-router middleware hand kit.contracts", async () => {
+    expect(testHost.contracts).toBe(kit.contracts)
+    const app = new Hono<AppEnv>()
+    app.use('*', testContractsMiddleware)
+    app.get('/', c => c.json(contractsOf(c) === kit.contracts))
+    expect(await (await app.request('/')).json()).toBe(true)
+  })
+})
+
 describe('the consumers read the contracts they are handed', () => {
   const subject = { tenantId: 't', userId: 'u' }
 
@@ -69,6 +82,6 @@ describe('the consumers read the contracts they are handed', () => {
     const features = (contracts: typeof kit.contracts) =>
       stubToolContext(kit.units, contracts).features
     expect(features(kit.contracts)).toContain('example-hr')
-    expect(features(coreOnly as never)).not.toContain('example-hr')
+    expect(features(coreOnly)).not.toContain('example-hr')
   })
 })
