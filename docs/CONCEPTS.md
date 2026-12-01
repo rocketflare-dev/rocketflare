@@ -2260,7 +2260,9 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   `formatText` — so a line a shorter name let Biome join, or an import it re-sorted, is not a
   conflict; a copy file equal to the formatted base simply takes the formatted target); a clean
   merge is taken and staged, a conflicting one becomes a `*.rej`, or conflict markers in place
-  under `--3way`. A `manual` file the kit changed gets the same merge as a starting point under
+  under `--3way`. A rejected hunk that only removes lines, none of them still in the copy's file,
+  is dropped from the reject as already applied (`dropAppliedRemovals`): the copy never took that
+  text, so there is nothing to remove. A `manual` file the kit changed gets the same merge as a starting point under
   `.upgrade/work/<v>/merged/`, never written into the tree; its kit-website links are repaired
   first, as the tree's are, `launch.kit.json` keeps its `kit` block untranslated, as the rename
   leaves it, and `.claude/settings.json` and the `package.json` files lose every hook and script
@@ -2347,30 +2349,6 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   (root `package.json` version changed → update rocketflare.dev after tagging). Both answer with
   `hookSpecificOutput.additionalContext`, because a `PreToolUse` hook's plain stdout reaches only
   the debug log.
-- **The kit holds itself to its future package boundaries** (kit repository only, every file
-  `kitOnly`; the plan is `docs/plans/hybrid-kit-1-0.md` §6–§7): `pnpm kit:boundaries` places every
-  file of `apps/web/src`, `apps/cli/src`, `packages/shared/src`, `apps/evals/kit`, the test support
-  and the tooling in one of twelve future `packages/kit-*` packages (coarse on purpose: every
-  import across a package line becomes a public export to keep), the app's shell, a plugin's tree or a
-  domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first), parses every
-  import with `oxc-parser`, and fails a package importing the shell, a package listed after it, a
-  plugin, or a Cloudflare module or global type outside `kit-platform-cloudflare` — directly, or
-  by importing a type that carries one (`AppBindings`, `AiEnv`; `cloudflare-alias`). Type-only
-  imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
-  fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries
-  --update` and commits the shorter file. The ratchet covers the kit's files and the plugins it
-  vendors (a plugin surface whose source is the kit repository itself, the rule `pnpm plugin`
-  uses: `example-feature`); a plugin installed on top, as CI's plugin gate installs the published
-  ones, is classified and reported under `plugin:<id>`, but its own crossings are its
-  repository's business (`pnpm plugin check`) and never compared. `--report` (or `--json`) is the
-  work inventory for the move; `--matrix` is every import between groups, legal and illegal (row imports column), the
-  evidence for the order. The platform package sits above every platform-neutral server package
-  (it implements kit-core's `Platform`; only the shell imports it). The gate runs it as
-  `tests/kit-only/kit-boundaries.test.ts`, which reads the tree, so `pnpm gate --changed` selects it
-  for any change in the map's scope (a test there pins that). Known gaps: entry points
-  (`index.ts` per package, no deep imports) are not checked yet, only measured ("reached" in the
-  report); a Cloudflare type reached through a value's inferred type or a namespace import is not
-  followed; a dynamic import with a computed specifier is listed, not checked.
 - **The security audit travels** (§18): `/rf-security`, its runner and the sandbox are `core`, so
   a copy keeps them; the rename moves its runs root with the config directory
   (`~/.<slug>/security-runs`) and the guard hook with it. `docs/THREAT-MODEL.md` is the copy's

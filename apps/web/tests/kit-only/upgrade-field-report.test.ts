@@ -320,6 +320,49 @@ describe('--continue on a copy whose kit.commit is null', () => {
   })
 })
 
+/**
+ * A copy that never took a release's kit-only line (its hunk rejected and the person dropped it)
+ * and rewrote the lines around it: the next release removes the line, and that removal can neither
+ * apply nor merge, because the copy changed its neighbours. It is already applied — no reject.
+ */
+describe('a kit removal of text the copy never took', () => {
+  it('drops the hunk instead of rejecting it, and applies the rest of the file', () => {
+    const doc = (lines: string[]) => `${lines.join('\n')}\n`
+    // Ten untouched lines between the two changes, so the kit's diff has two hunks.
+    const middle = Array.from({ length: 10 }, (_, i) => `line ${i}`)
+    const kit = makeKit(
+      'kit-removal',
+      {
+        'docs/GUIDE.md': doc([
+          '# Guide',
+          'pnpm lint',
+          'pnpm kit:only-tool  # kit only',
+          '```',
+          ...middle,
+          'tail',
+        ]),
+      },
+      { 'docs/GUIDE.md': doc(['# Guide', 'pnpm lint', '```', ...middle, 'tail, changed']) }
+    )
+    const app = makeApp('app-removal', kit, {
+      'docs/GUIDE.md': doc([
+        '# Guide',
+        'pnpm lint  # our own wording',
+        'pnpm dev',
+        '```',
+        ...middle,
+        'tail',
+      ]),
+    })
+    const r = run(app, ['--apply'])
+    expect(r.status, r.stderr + r.stdout).toBe(0)
+    expect(existsSync(path.join(app, 'docs/GUIDE.md.rej'))).toBe(false)
+    expect(read(app, 'docs/GUIDE.md')).toContain('tail, changed')
+    expect(read(app, 'docs/GUIDE.md')).toContain('our own wording')
+    expect(r.stdout).toContain('already     docs/GUIDE.md')
+  })
+})
+
 describe('stopBefore', () => {
   it('stops a copy below 0.44.0 at 0.44.1, and nothing else', () => {
     expect(stopBefore('0.36.1', '0.51.0')?.at).toBe('0.44.1')

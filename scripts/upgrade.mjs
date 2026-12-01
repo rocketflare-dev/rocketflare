@@ -96,6 +96,7 @@ import {
   classifyPath,
   compareVersions,
   countLines,
+  dropAppliedRemovals,
   keepOwnLookTokens,
   kitOnlyGlobs,
   kitSiteRepairs,
@@ -985,6 +986,8 @@ function main(argv) {
   const conflictedFiles = []
   // Generated files whose patch did not fit: no reject, their generator rewrites them.
   const leftToGenerator = []
+  // Files where the kit removed text this copy does not have: those hunks were dropped.
+  const alreadyRemoved = []
   const removed = []
   const keptDeletes = []
   let regenerated = { written: [], failed: [] }
@@ -1056,8 +1059,24 @@ function main(argv) {
             conflictedFiles.push(f.path)
           } else if (applyOne(one, ['--reject']).ok) toStage.push(f.path)
           else {
-            rejected += 1
-            rejectedFiles.push(f.path)
+            // A hunk removing only text this copy never took (it rejected the release that added
+            // it) is already applied: dropped from the reject, and a reject left with none goes.
+            const rej = path.join(REPO_ROOT, `${f.path}.rej`)
+            const left = existsSync(rej)
+              ? dropAppliedRemovals(
+                  readFileSync(rej, 'utf8'),
+                  readFileSync(path.join(REPO_ROOT, f.path), 'utf8')
+                )
+              : { text: '', dropped: 0 }
+            if (left.dropped > 0) alreadyRemoved.push(f.path)
+            if (left.text === null) {
+              rmSync(rej)
+              toStage.push(f.path)
+            } else {
+              if (left.dropped > 0) writeFileSync(rej, left.text)
+              rejected += 1
+              rejectedFiles.push(f.path)
+            }
           }
         }
       }
@@ -1137,6 +1156,8 @@ function main(argv) {
     }
     for (const m of mergedFiles)
       out(`  merged      ${m} — the patch did not apply; a 3-way merge did`)
+    for (const a of alreadyRemoved)
+      out(`  already     ${a} — the kit removed text this copy does not have; that hunk is dropped`)
     for (const c of conflictedFiles) {
       warn(`conflict: ${c} — resolve the <<<<<<< / >>>>>>> blocks, then \`git add\` it`)
     }

@@ -199,6 +199,11 @@ export interface DiffBlock {
   raw: string
 }
 export function splitDiff(patchText: string): DiffBlock[]
+/** A reject without its hunks that only remove lines the copy no longer has; null text = none left. */
+export function dropAppliedRemovals(
+  rejText: string,
+  fileText: string
+): { text: string | null; dropped: number }
 export class BinaryPatchError extends Error {}
 export function translateBlock(
   block: DiffBlock,

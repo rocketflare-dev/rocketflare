@@ -23,6 +23,7 @@ import {
   defaultPluginEntries,
   defaultPluginEntryProblems,
   defaultPluginProblems,
+  dropAppliedRemovals,
   globToRegExp,
   isDeployable,
   isKitManifest,
@@ -841,5 +842,39 @@ describe('localEditFor', () => {
     expect(localEditFor(manifest, 'apps/web/src/api/middleware/cors.ts')?.kind).toBe('change')
     expect(localEditFor(manifest, 'apps/web/src/api/index.ts')).toBeNull()
     expect(localEditFor({}, 'x')).toBeNull()
+  })
+})
+
+describe('dropAppliedRemovals', () => {
+  const header = 'diff a/CLAUDE.md b/CLAUDE.md\t(rejected hunks)'
+  const removal = [
+    '@@ -94,3 +94,2 @@ pnpm lint',
+    ' pnpm web <script>',
+    '-pnpm kit:boundaries  # kit repo only',
+    ' ```',
+  ].join('\n')
+  const change = ['@@ -10,2 +10,2 @@', ' keep', '-old line', '+new line'].join('\n')
+
+  it('drops a removal of text the copy does not have, and the whole reject with it', () => {
+    const rej = `${header}\n${removal}\n`
+    expect(dropAppliedRemovals(rej, 'pnpm web <script>\n```\n')).toEqual({ text: null, dropped: 1 })
+  })
+
+  it('keeps a removal whose text is still in the file', () => {
+    const rej = `${header}\n${removal}\n`
+    const file = 'pnpm web <script>\npnpm kit:boundaries  # kit repo only\n'
+    expect(dropAppliedRemovals(rej, file)).toEqual({ text: rej, dropped: 0 })
+  })
+
+  it('keeps any hunk that adds lines, and rewrites the reject without the dropped one', () => {
+    const rej = `${header}\n${removal}\n${change}\n`
+    const left = dropAppliedRemovals(rej, 'keep\nold line\n')
+    expect(left.dropped).toBe(1)
+    expect(left.text).toBe(`${header}\n${change}\n`)
+  })
+
+  it('never treats a removal of blank lines alone as applied', () => {
+    const rej = `${header}\n@@ -1,2 +1,1 @@\n context\n-\n`
+    expect(dropAppliedRemovals(rej, 'context\n').text).toBe(rej)
   })
 })

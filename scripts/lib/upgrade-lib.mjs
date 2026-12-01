@@ -580,6 +580,37 @@ export function splitDiff(patchText) {
   return blocks.map(b => ({ header: b.header, raw: `${b.lines.join('\n').replace(/\n+$/, '')}\n` }))
 }
 
+/**
+ * A `*.rej` without the hunks the copy already has: a hunk that only REMOVES lines, none of which
+ * is still in `fileText`, removes text this copy never took (it rejected the release that added
+ * it, or deleted it by hand) — rejecting it again only asks a person to delete nothing. Blank
+ * removed lines are not evidence either way. `{ text, dropped }`: `text` is the reject left (its
+ * header line and the hunks kept), null when no hunk is left.
+ */
+export function dropAppliedRemovals(rejText, fileText) {
+  const lines = rejText.split('\n')
+  const header = []
+  const hunks = []
+  for (const line of lines) {
+    if (line.startsWith('@@')) hunks.push([line])
+    else if (hunks.length > 0) hunks.at(-1).push(line)
+    else header.push(line)
+  }
+  const present = new Set(fileText.split('\n').map(l => l.trim()))
+  const applied = hunk => {
+    const body = hunk.slice(1)
+    if (body.some(l => l.startsWith('+'))) return false
+    const removed = body.filter(l => l.startsWith('-')).map(l => l.slice(1).trim())
+    const evidence = removed.filter(l => l !== '')
+    return evidence.length > 0 && evidence.every(l => !present.has(l))
+  }
+  const kept = hunks.filter(h => !applied(h))
+  const dropped = hunks.length - kept.length
+  if (kept.length === 0) return { text: null, dropped }
+  if (dropped === 0) return { text: rejText, dropped }
+  return { text: `${[...header, ...kept.flat()].join('\n').replace(/\n*$/, '')}\n`, dropped }
+}
+
 /** Thrown when a diff carries bytes a text substitution must not touch. */
 export class BinaryPatchError extends Error {
   constructor(header) {
