@@ -8,68 +8,69 @@
  * - `mcpTenantConnectionsRouter` under `/api/mcp/connections` — every connection in the current
  *   organisation, for whoever may `manage McpSettings`: `GET /`, `DELETE /:id` and
  *   `POST /revoke-all`.
+ *
+ * Thin: every gate — the deployment or the tenant's `mcp` flag, the session, the action, the raw
+ * id — is `services/mcp/admin.ts`'s.
  */
 import {
   type McpConnectionListResponse,
   type McpRevokeAllResponse,
   mcpConnectionListQuerySchema,
 } from '@rocketflare/shared/oauth'
-import { guardPermission } from '../middleware/permissions'
+import { unitsOf } from '../middleware/units'
 import {
-  listMcpConnections,
-  revokeAllTenantConnections,
-  revokeOwnConnection,
-  revokeTenantConnection,
-} from '../services/mcp/connections'
-import { uuidParam, withAccountAuth, withAuthAndDb } from '../utils/routes/route-helpers'
+  listMyMcpConnectionsAs,
+  listTenantMcpConnectionsAs,
+  revokeAllTenantMcpConnectionsAs,
+  revokeMyMcpConnectionAs,
+  revokeTenantMcpConnectionAs,
+} from '../services/mcp/admin'
+import { withAuth, withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
 import { validate } from '../utils/routes/validate'
 
 export const mcpConnectionsRouter = createRouter()
 
 mcpConnectionsRouter.get('/', validate('query', mcpConnectionListQuerySchema), async c => {
-  const { db, cfg, auth } = withAccountAuth(c)
-  const { status } = c.req.valid('query')
+  const { db, cfg, auth } = withAuth(c)
   const body: McpConnectionListResponse = {
-    items: await listMcpConnections(db, cfg, { userId: auth.user.id, status }),
+    items: await listMyMcpConnectionsAs(
+      { db, cfg, auth, units: unitsOf(c) },
+      c.req.valid('query').status
+    ),
   }
   return c.json(body)
 })
 
 mcpConnectionsRouter.delete('/:id', async c => {
-  const { db, auth } = withAccountAuth(c)
-  await revokeOwnConnection(db, { userId: auth.user.id, grantId: uuidParam(c, 'id') })
+  const { db, cfg, auth } = withAuth(c)
+  await revokeMyMcpConnectionAs({ db, cfg, auth, units: unitsOf(c) }, c.req.param('id'))
   return c.body(null, 204)
 })
 
 export const mcpTenantConnectionsRouter = createRouter()
 
 mcpTenantConnectionsRouter.get('/', validate('query', mcpConnectionListQuerySchema), async c => {
-  const { db, cfg, tenantId } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'McpSettings')
-  const { status } = c.req.valid('query')
+  const { db, cfg, tenantId, auth } = withAuthAndDb(c)
   const body: McpConnectionListResponse = {
-    items: await listMcpConnections(db, cfg, { tenantId, status }),
+    items: await listTenantMcpConnectionsAs(
+      { db, cfg, tenantId, auth },
+      c.req.valid('query').status
+    ),
   }
   return c.json(body)
 })
 
 mcpTenantConnectionsRouter.delete('/:id', async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'McpSettings')
-  await revokeTenantConnection(db, {
-    tenantId,
-    grantId: uuidParam(c, 'id'),
-    actorUserId: auth.user.id,
-  })
+  await revokeTenantMcpConnectionAs({ db, tenantId, auth }, c.req.param('id'))
   return c.body(null, 204)
 })
 
 mcpTenantConnectionsRouter.post('/revoke-all', async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'McpSettings')
   const body: McpRevokeAllResponse = {
-    revoked: await revokeAllTenantConnections(db, { tenantId, actorUserId: auth.user.id }),
+    revoked: await revokeAllTenantMcpConnectionsAs({ db, tenantId, auth }),
   }
   return c.json(body)
 })

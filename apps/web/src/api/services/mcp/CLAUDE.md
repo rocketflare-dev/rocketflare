@@ -17,6 +17,7 @@ and `../../routes/oauth.ts` (OAuth endpoints and discovery). How it works and it
 | `cimd.ts` | Client ID Metadata Documents: the guarded fetch, validation and the `oauth_clients` cache. `CIMD_UNUSABLE` |
 | `seal.ts` | Seals a spent refresh token's successor pair under a key derived from that token's plaintext (the retry grace) |
 | `connections.ts` | Lists and revokes connections (admin: the organisation's; a person: their own). `revokeMcpGrantsOf` (member removal and block, through `kit-unit.ts`'s `onMembershipEnded`) |
+| `admin.ts` | The entry points `routes/mcp-settings.ts` and `routes/mcp-connections.ts` call. An organisation's (`getMcpSettingsAs`, `updateMcpSettingsAs`, `listMcpToolsAs`, `listMcpToolCallsAs`, `listTenantMcpConnectionsAs`, `revokeTenantMcpConnectionAs`, `revokeAllTenantMcpConnectionsAs`): the tenant's `mcp` flag first (404 `feature_disabled`), then `manage McpSettings`, then the raw id. A person's own (`listMyMcpConnectionsAs`, `revokeMyMcpConnectionAs`): the deployment ships `mcp` (`deploymentFeatures(cfg, units)`, the units handed in), then `assertAccountSession`, then the raw id. `mcpSettingsEvents` names the activity rows a settings change records |
 | `retention.ts` | `runPruneMcp` — the nightly sweep: old calls, expired tokens, requests and codes, unredeemed grants, stale client documents |
 
 ## Invariants — each has a test; keep it passing, never loosen it

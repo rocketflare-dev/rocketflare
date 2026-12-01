@@ -5,13 +5,19 @@
  * proven. A trace's status is its ROOT's when the root has been recorded (a tool that answered an
  * error inside a run that recovered is not a failed run), otherwise "any span errored" — which is
  * how a run still in flight, whose root `finishStep` has not written yet, reads.
+ *
+ * A person reads through `listTracesAs` / `getTraceAs`, which assert `read Trace` first (owner,
+ * admin, support; never a member, even for their own run: a span carries other people's prompts
+ * and tool results). Another tenant's id is the same 404 `trace_not_found` as an unknown one.
  */
-import type {
-  TraceDetail,
-  TraceListQuery,
-  TraceListResponse,
-  TraceSpan,
-  TraceSummary,
+import {
+  type TraceDetail,
+  type TraceListQuery,
+  type TraceListResponse,
+  type TraceSpan,
+  type TraceSummary,
+  traceDetailSchema,
+  traceListResponseSchema,
 } from '@rocketflare/shared/ai/traces'
 import { paginationMeta } from '@rocketflare/shared/pagination'
 import { and, asc, eq, type SQL, sql } from 'drizzle-orm'
@@ -22,6 +28,8 @@ import { messages } from '../../db/schema/pkg/ai'
 import { aiSpans } from '../../db/schema/pkg/core'
 import { isTraceId, traceIdForRun } from '../observability/trace-ids'
 import { traceUrlFor } from '../observability/tracing'
+import type { AuthContext } from '../types'
+import { assertCan } from '../utils/core/ability'
 import { NotFoundError } from '../utils/core/errors'
 
 interface TraceAggregateRow extends Record<string, unknown> {
@@ -204,4 +212,27 @@ export async function getTrace(
     content: row.content,
   }))
   return { trace: toSummary(cfg, summary), spans }
+}
+
+/** Who reads, in which tenant. `tenantId` is the auth context's, never the request's. */
+export interface TraceReader {
+  db: Database
+  cfg: AppConfig
+  tenantId: string
+  auth: Pick<AuthContext, 'ability'>
+}
+
+/** `GET /api/traces`: `read Trace` (403), then the tenant's traces. */
+export async function listTracesAs(
+  deps: TraceReader,
+  query: TraceListQuery
+): Promise<TraceListResponse> {
+  assertCan(deps.auth.ability, 'read', 'Trace')
+  return traceListResponseSchema.parse(await listTraces(deps.db, deps.cfg, deps.tenantId, query))
+}
+
+/** `GET /api/traces/:id`: `read Trace` (403), then one trace by trace, run or message id (404). */
+export async function getTraceAs(deps: TraceReader, id: string): Promise<TraceDetail> {
+  assertCan(deps.auth.ability, 'read', 'Trace')
+  return traceDetailSchema.parse(await getTrace(deps.db, deps.cfg, deps.tenantId, id))
 }

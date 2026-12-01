@@ -99,7 +99,9 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   third element of a mount entry (`['/api/thing', thingRouter, requireFeature('thing')]`) → **404
   `feature_disabled`** (a 403 confirms it exists). Never `access Feature:x` — a global admin's
   `manage all` satisfies it. **The nav is not the only door**: a surface with no nav entry, and
-  above all a hook that CREATES rows, gates on `features` itself
+  above all a hook that CREATES rows, gates on `features` itself. A service behind a gated mount checks the
+  flag again BEFORE its CASL action (`hasFeature(auth.features, …)` → the same 404:
+  `knowledge/facts-admin.ts`, `mcp/admin.ts`), so a remounted router exposes nothing
 
 ## Tenancy and visibility
 

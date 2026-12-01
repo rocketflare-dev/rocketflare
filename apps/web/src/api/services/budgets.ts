@@ -19,6 +19,11 @@
  * A level with no cap reads nothing, so with no ceilings and no overrides every check is what it
  * was before this file existed: the tenant's two caps, in the same order. `core` (the kit's own
  * agents and chat) is no domain for these purposes: its runs meet the agent and tenant caps.
+ *
+ * An organisation administers its overrides through `budgetOverviewAs`, `setBudgetOverrideAs` and
+ * `removeBudgetOverrideAs` (`/api/budget-overrides`): each asserts `manage AiConfig` (admin-level —
+ * spending caps are AI settings) from the `auth.ability` it is handed, first; a change and its
+ * audit row commit in one transaction, and the activity row follows through the caller's `defer`.
  */
 import { ACTIVE_RUN_STATUSES, type AgentKey } from '@rocketflare/shared/ai/agents'
 import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
@@ -38,7 +43,12 @@ import type { Database } from '../../db/client'
 import { agentRuns, budgetOverrides } from '../../db/schema/pkg/agents'
 import { aiUsage } from '../../db/schema/pkg/ai'
 import { serverUnits } from '../../units/server'
+import type { AuthContext } from '../types'
+import { assertCan } from '../utils/core/ability'
 import { ApiError, BadRequestError, NotFoundError } from '../utils/core/errors'
+import type { Defer } from '../utils/routes/route-helpers'
+import { recordActivity } from './activity'
+import { recordAudit } from './agents/audit'
 import type { RunBudget } from './agents/budget'
 import type { AgentDirectory } from './agents/definition'
 import { BudgetExceededError, microcentsOf } from './ai/budgets'
@@ -493,3 +503,95 @@ const activeRunsOf = (tenantId: string) =>
 /** Start of the UTC day `now` falls in. */
 const utcDayStart = (now: Date) =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+
+/** Who administers the overrides, in which tenant. `tenantId` is the auth context's. */
+export interface BudgetAdminScope {
+  db: Database
+  cfg: AppConfig
+  tenantId: string
+  /** The app's agents (`agentDirectory`): what an agent override may name, and its ceiling. */
+  agents: AgentDirectory
+  /** Its `ability` (asserted) and, for a change's audit and activity rows, `user.id`. */
+  auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
+}
+
+/** `GET /api/budget-overrides`: `manage AiConfig`, then every unit and agent with its caps. */
+export async function budgetOverviewAs(deps: BudgetAdminScope): Promise<BudgetOverview> {
+  assertCan(deps.auth.ability, 'manage', 'AiConfig')
+  return budgetOverview(deps.db, deps.cfg, deps.agents, deps.tenantId)
+}
+
+/**
+ * `PUT /api/budget-overrides/:scope/:key`: `manage AiConfig`, then the target (404
+ * `budget_target_not_found`) and the ceiling (400 `budget_above_ceiling`); the row and its audit
+ * record commit together, the activity row may lag behind.
+ */
+export async function setBudgetOverrideAs(
+  deps: BudgetAdminScope & { defer: Defer },
+  target: { scope: BudgetOverrideScope; key: string },
+  values: SetBudgetOverrideRequest
+): Promise<BudgetOverride> {
+  const { db, cfg, agents, tenantId, auth, defer } = deps
+  assertCan(auth.ability, 'manage', 'AiConfig')
+  const { scope, key } = target
+  const row = await db.transaction(async tx => {
+    const saved = await setBudgetOverride(tx, cfg, agents, tenantId, {
+      scope,
+      key,
+      values,
+      userId: auth.user.id,
+    })
+    await recordAudit(tx, {
+      tenantId,
+      type: 'budget_override.set',
+      actorUserId: auth.user.id,
+      ...(scope === 'domain' ? { domain: key } : { agentKey: key }),
+      data: { scope, key, dailyCostUsd: saved.dailyCostUsd, maxActiveRuns: saved.maxActiveRuns },
+    })
+    return saved
+  })
+  defer(() =>
+    recordActivity(db, {
+      tenantId,
+      userId: auth.user.id,
+      type: 'budget_override.set',
+      subjectType: 'AiConfig',
+      subjectId: null,
+      metadata: { scope, key, dailyCostUsd: row.dailyCostUsd, maxActiveRuns: row.maxActiveRuns },
+    })
+  )
+  return row
+}
+
+/**
+ * `DELETE /api/budget-overrides/:scope/:key`: `manage AiConfig`, then the row (404
+ * `budget_override_not_found`) and its audit record in one transaction.
+ */
+export async function removeBudgetOverrideAs(
+  deps: Omit<BudgetAdminScope, 'cfg' | 'agents'> & { defer: Defer },
+  target: { scope: BudgetOverrideScope; key: string }
+): Promise<void> {
+  const { db, tenantId, auth, defer } = deps
+  assertCan(auth.ability, 'manage', 'AiConfig')
+  const { scope, key } = target
+  await db.transaction(async tx => {
+    await removeBudgetOverride(tx, tenantId, scope, key)
+    await recordAudit(tx, {
+      tenantId,
+      type: 'budget_override.removed',
+      actorUserId: auth.user.id,
+      ...(scope === 'domain' ? { domain: key } : { agentKey: key }),
+      data: { scope, key },
+    })
+  })
+  defer(() =>
+    recordActivity(db, {
+      tenantId,
+      userId: auth.user.id,
+      type: 'budget_override.removed',
+      subjectType: 'AiConfig',
+      subjectId: null,
+      metadata: { scope, key },
+    })
+  )
+}
