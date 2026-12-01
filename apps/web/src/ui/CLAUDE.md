@@ -72,6 +72,13 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   `['groups']` family and `useMyGroups` is the only one a plain member may call; `useAiUsage` keys
   on the PRESET and derives the window in `queryFn`; `useSearch` is mutation-style.
 - `lib/` — see `lib/CLAUDE.md`. `stores/websocketStore.ts` — the one zustand store.
+- What the rest of the app imports of `components/`, `hooks/`, `lib/` and `stores/` is the module
+  a block or area offers (the `components/shared` barrel, a hook, a component, a `lib/` module for
+  callers), never a block's parts: each such module is one subpath of the kit's UI package in
+  1.0. A test of the kit's own UI may reach a part; a page may not.
+- `main.tsx` is the entry. What it imports statically is the start-up set, which `vite.config.ts`
+  groups into the entry and a `vendor` chunk (`.claude/rules/ui.md`, chunk discipline);
+  `scripts/check-ui-bundle.mjs` holds it to the ceilings in `vite.config.ts`.
 - `pages/` — route components, lazy except Home/Login/NotFound: layout and choices (`.claude/rules/ui.md`
   → Conventions), their logic in hooks, lib and components. Home lays out
   `home-sections.ts` (each feature's area: `chat/HomeComposer`, `agents/HomeRuns`,

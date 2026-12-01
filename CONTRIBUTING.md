@@ -239,6 +239,16 @@ package: its unit, its Home sections, its schema slice). An import of a pure `ex
 `<barrel>#<name>`, because the barrel re-exports every context. Context crossings are kept apart
 from the package-level counts, which do not change when a package gains contexts; `--report`
 and `--matrix` add a matrix between the contexts, and `--json` lists them as `contextLines`.
+A package may also list its public modules (`PACKAGE_ENTRIES`; only kit-ui, `KIT_UI_ENTRIES`:
+the 118 modules a page, the shell, another package or a plugin imports, grouped by what each is
+for). An import from outside the package into any other of its files is an `internal` crossing,
+ratcheted in a fourth baseline, `scripts/kit-boundaries-internal-baseline.txt` (empty): import the
+public module that offers it, or, if callers are meant to use the module, list it with the group
+it belongs to. Phase B turns the list into the package's `exports`, one subpath each, so the lint
+fails before the move would. `--json` lists them as `internalLines`, `--report` prints them. A
+test (`kit-boundaries.test.ts`) also holds the published plugin UI entries (`@/plugins/api/ui`,
+`ui-kit`, `ui-wiring`) to listed modules only; kit-ui's own tests (`tests/ui/`, outside the
+lint's scope) may reach a part, since they move with the package.
 The ratchet covers the kit's files and the plugins it
 vendors (a plugin surface whose source is the kit repository itself, the rule `pnpm plugin`
 uses: `example-feature`); a plugin installed on top, as CI's plugin gate installs the published
@@ -249,8 +259,8 @@ evidence for the order. The platform package sits above every platform-neutral s
 (it implements kit-core's `Platform`; only the shell imports it). The gate runs it as
 `tests/kit-only/kit-boundaries.test.ts`, which reads the tree, so `pnpm gate --changed` selects it
 for any change in the map's scope (a test there pins that). Known gaps: entry points
-(`index.ts` per package, no deep imports) are not checked yet, only measured ("reached" in the
-report); a Cloudflare type reached through a value's inferred type or a namespace import is not
+are checked for kit-ui alone (`internal`); every other package is only measured ("reached" in
+the report); a Cloudflare type reached through a value's inferred type or a namespace import is not
 followed; a dynamic import with a computed specifier is listed, not checked; a binding read off
 an object under another name (`const e = c.env; e.FILES`) is not seen.
 
