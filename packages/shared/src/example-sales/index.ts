@@ -22,6 +22,13 @@ export const EXAMPLE_LEAD_SUBJECT = 'ExampleLead'
 export const EXAMPLE_QUALIFY_LEAD_AGENT = 'example-sales.qualify-lead'
 export const EXAMPLE_QUALIFY_LEAD_PROMPT = 'example-sales-qualify-lead'
 
+/**
+ * The follow-up agent: started by the kit when a qualify run about a lead succeeds (a trigger on
+ * `kit.agent-run.settled`), as the same person, about the same lead.
+ */
+export const EXAMPLE_LEAD_FOLLOW_UP_AGENT = 'example-sales.lead-follow-up'
+export const EXAMPLE_LEAD_FOLLOW_UP_PROMPT = 'example-sales-lead-follow-up'
+
 /** Emitted when the agent scores a lead. */
 export const EXAMPLE_LEAD_QUALIFIED_EVENT = 'example-sales.lead.qualified'
 
@@ -77,6 +84,14 @@ export const qualifyLeadOutputSchema = z.object({
 })
 export type QualifyLeadOutput = z.infer<typeof qualifyLeadOutputSchema>
 
+export const leadFollowUpInputSchema = z.object({ leadId: z.string().uuid() })
+export const leadFollowUpOutputSchema = z.object({
+  leadId: z.string().uuid(),
+  /** What to do next: call a qualified lead, keep the rest warm. */
+  nextStep: z.enum(['call', 'nurture']),
+})
+export type LeadFollowUpOutput = z.infer<typeof leadFollowUpOutputSchema>
+
 export const leadQualifiedPayloadSchema = z.object({
   leadId: z.string().uuid(),
   score: z.number().int().min(0).max(100),
@@ -88,8 +103,8 @@ export const exampleSalesShared = {
   id: EXAMPLE_SALES_ID,
   label: 'Sales (example)',
   subjects: [EXAMPLE_LEAD_SUBJECT],
-  agentKeys: [EXAMPLE_QUALIFY_LEAD_AGENT],
-  promptKeys: [EXAMPLE_QUALIFY_LEAD_PROMPT],
+  agentKeys: [EXAMPLE_QUALIFY_LEAD_AGENT, EXAMPLE_LEAD_FOLLOW_UP_AGENT],
+  promptKeys: [EXAMPLE_QUALIFY_LEAD_PROMPT, EXAMPLE_LEAD_FOLLOW_UP_PROMPT],
   events: { [EXAMPLE_LEAD_QUALIFIED_EVENT]: leadQualifiedPayloadSchema },
   features: {
     [EXAMPLE_SALES_FLAG]: {

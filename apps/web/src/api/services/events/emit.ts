@@ -16,6 +16,9 @@
  *   is why every subscriber must be idempotent on `event.id`.
  * - No subscriber is not an error: the row is still the record (and what a later `bindable` start
  *   would need), and it is pruned like any other.
+ * - A `kit.` event is the kit's alone: `emitEvent` (every unit's `ctx.emit`) refuses one with 400
+ *   `event_unknown`, so no unit can forge a run's settle. The kit emits through `emitKitEvent`,
+ *   which also narrows WHO hears it (`accepts`) and records nothing when nobody does.
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { JobInput } from '@rocketflare/shared/jobs'
@@ -26,8 +29,8 @@ import type { CoreUnit } from '../../units'
 import { BadRequestError, ValidationError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import { enqueueJobs, type JobsQueue, requireJobsQueue } from '../jobs'
-import { eventDefinition } from './registry'
-import { subscribersFor } from './subscribers'
+import { eventDefinition, isKitEventName } from './registry'
+import { type EventSubscriber, subscribersFor } from './subscribers'
 import type { EmittedEvent } from './types'
 
 export interface EmitEventInput {
@@ -43,6 +46,39 @@ export async function emitEvent(
   jobs: JobsQueue | null | undefined,
   /** Every unit (`host.units`): the subscribers are theirs, one delivery each, in their order. */
   units: readonly CoreUnit[],
+  input: EmitEventInput,
+  logger?: Pick<Logger, 'info'>
+): Promise<EmittedEvent> {
+  if (isKitEventName(input.name)) {
+    throw new BadRequestError(`Only the kit emits ${input.name}`, ERROR_CODES.eventUnknown, {
+      event: input.name,
+    })
+  }
+  return record(db, jobs, subscribersFor(units, input.name), input, logger)
+}
+
+/**
+ * The kit's own emit (`kit.…` only): delivered to the subscribers `accepts` admits, and not
+ * recorded at all when it admits none — a kit event nobody hears is not worth a row per run.
+ */
+export async function emitKitEvent(
+  db: Database,
+  jobs: JobsQueue | null | undefined,
+  units: readonly CoreUnit[],
+  input: EmitEventInput,
+  accepts: (subscriber: EventSubscriber) => boolean,
+  logger?: Pick<Logger, 'info'>
+): Promise<EmittedEvent | null> {
+  if (!isKitEventName(input.name)) throw new Error(`emitKitEvent: ${input.name} is not a kit event`)
+  const hearers = subscribersFor(units, input.name).filter(accepts)
+  if (hearers.length === 0) return null
+  return record(db, jobs, hearers, input, logger)
+}
+
+async function record(
+  db: Database,
+  jobs: JobsQueue | null | undefined,
+  subscribers: readonly EventSubscriber[],
   input: EmitEventInput,
   logger?: Pick<Logger, 'info'>
 ): Promise<EmittedEvent> {
@@ -83,7 +119,6 @@ export async function emitEvent(
   if (!row) throw new Error('plugin_events: insert returned no row')
   if (deduplicated && row.dispatchedAt) return { eventId: row.id, deduplicated, deliveries: 0 }
 
-  const subscribers = subscribersFor(units, definition.name)
   const deliveries: JobInput[] = subscribers.map(s => ({
     type: 'event.deliver',
     payload: { tenantId: input.tenantId, eventId: row.id, subscriber: s.id },

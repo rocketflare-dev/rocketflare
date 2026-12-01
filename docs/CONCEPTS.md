@@ -1389,7 +1389,8 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
 - **A run's subject**: a run may name the record it is about, `subject: { type, id }` — `type` a
   unit entity name `<unit id>:<name>` (`unitEntityProblem`, the rule a unit's query-key roots
   follow), `id` opaque (≤ `RUN_SUBJECT_ID_MAX`). Set by `POST /api/agents/runs`, `rocketflare
-  agents run --subject <type>:<id>` and `startAgentRun({ subject })`; a child run (`ctx.spawn`) inherits its parent's. Stored on `agent_runs`
+  agents run --subject <type>:<id>`, `startAgentRun({ subject })` and an event trigger's
+  `subject(payload)`; a child run (`ctx.spawn`) inherits its parent's. Stored on `agent_runs`
   (`subject_type`, `subject_id`, indexed per tenant), returned on every run read, listed by
   `?subjectType=&subjectId=` THROUGH the run visibility rule (a filter never reveals a run its
   caller cannot see), shown in the timeline's run. Each state change of such a run — enqueue,
@@ -1401,6 +1402,25 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   The agent reads it as `ctx.subject`. Inside a run, `ctx.nudge(entity, id?)` sends the agent's
   own unit's entity tenant-wide, as a plugin route's `ctx.nudge` does; an entity outside the
   agent's unit's `<unit id>:` names throws. The example: `example-sales`' qualify agent.
+- **A run's settle is an event**: when a run settles (`succeeded`, `failed`, `cancelled`) the
+  Workflow's `finish` step — or its `claim`, for a run cancelled while queued — emits the kit's
+  `kit.agent-run.settled` (`KIT_RUN_SETTLED_EVENT`) through the plugin event seam (§16):
+  identifiers only (`runSettledPayloadSchema`: id, agent, unit, status, requester, subject,
+  parent, trigger, `depth`), never the input, output or error. ONCE per run — keyed `run:<id>`,
+  so a retried `finish` and a restarted instance add nothing — and never at the run's expense
+  (`announceRunSettled` logs and swallows every failure; with nobody subscribed it reads
+  nothing). Heard by the kit's own subscribers and by the run's unit or a unit that `dependsOn`
+  it — a run nobody may hear records no event. Subscribe as to any event: a unit's
+  `eventHandlers`, or an agent's `triggers` — `eventTrigger(KIT_RUN_SETTLED_EVENT, { where,
+  input, subject? })` is "after A, run B" with no code. Such a FOLLOW-UP starts as the settled
+  run's requester (a system run stays one), about its subject unless `subject(payload)` says
+  otherwise, through `enqueueRun` (the budget chain, the active-run cap, the unit's switch), and
+  is refused as that person's own start would be: no longer a member or unable to start runs
+  (403), the agent's unit closed to them (404 `domain_unavailable`) — acknowledged, not retried.
+  Once per settle per trigger (`event:<event id>`). The loop guard: a follow-up is one deeper
+  than the run it follows (a child as deep as its parent), and a trigger refuses at
+  `RUN_FOLLOW_UP_MAX_DEPTH` (8), so A → A or A → B → A stops. Only the kit emits a `kit.` event:
+  a unit's `emit` of one is 400 `event_unknown`. The example: `example-sales`' lead follow-up.
 - **The agents routes are thin; the rules are services.** `routes/agents.ts` only validates and
   calls one service with the caller's `auth` (its CASL `ability` included), handing in the
   registry as `agentDirectory`; it guards nothing. **No agent service imports the app's list of
@@ -2152,7 +2172,10 @@ not derived from the model; sliding window defeats prompt caching on long thread
 a builder the stub context cannot call is judged for the trifecta only from its literal
 `defineTool` facts; a source rule sees only the chat window's stored tool calls (a search that
 fell out of the window, or another loop of the same run, is no source) and a guarded call in the
-same turn as the search that returned its URL asks (or, in chat, is refused); a batch of runs
+same turn as the search that returned its URL asks (or, in chat, is refused); a run settled
+with no Workflow step to hand (a forced cancel, a settle on read or by the sweeper after its
+instance ended) announces no `kit.agent-run.settled`; a follow-up a HANDLER starts
+(`startAgentRun`) carries no lineage, so the depth guard sees only triggers; a batch of runs
 carries no subject (`--subject` is refused with `--batch`), and a subject's `type` is checked for
 its form, not that the unit holds such a record; a guarded tool is
 refused on MCP whatever the URL; there is no tenant domain allowlist for a source rule; a tool loop NOT handed `ctx.journal` is not
@@ -3215,7 +3238,10 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `EventCtx.startBoundAgent(key)` starts one for the DELIVERED event and re-checks the opt-in on
   the server — an unknown key, a plain agent and a merely triggered one are all 403
   `agent_not_bindable`, so a forged key starts nothing. `@testkit/integration`'s
-  `deliverEvents(env, db)` runs the queued deliveries through the real consumer. Worked example:
+  `deliverEvents(env, db)` runs the queued deliveries through the real consumer. **The kit's
+  own events** (`kit.…`, today `kit.agent-run.settled`, §9) are subscribed to the same way and
+  never emitted by a unit: `Emit` takes a plugin's names only, and `emitEvent` refuses a `kit.`
+  name; `plugin_events.source` is `kit:agents`. Worked example:
   `example-feature` (`POST /notes` emits `example-feature.note.created`, `events/note-created.ts`
   audits it, `agents/note-stats.ts` is triggered unless the title starts "draft", and bindable).
 - **Knowledge ingest (D34)**: `ingestDocument` / `ingestDocumentFile` / `deleteIngestedDocument`
@@ -3700,7 +3726,9 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
 - **Examples**: `example-hr` (leave requests, an approval event, a policy knowledge collection, the
   `example_hr_availability` tool) and `example-sales` (leads, assignment refused through
   `example-hr/public.ts` while the owner is on leave, the approval event releasing leads, a
-  model-free qualify agent using both domains' tools). Flags default off; `pnpm seed` turns them on
+  model-free qualify agent using both domains' tools, run about its lead as a subject, and a
+  follow-up agent triggered by the qualify run's `kit.agent-run.settled` — §9). A domain hears the
+  settles of its own runs and of the units it `dependsOn`, the same edge as `public.ts`. Flags default off; `pnpm seed` turns them on
   and `--demo` adds rows. `kind: "example"` surfaces in `.rocketflare.json`: they reach FRESH copies
   only.
 - **Upgrades** (§13): the five lists are `skipped-app-owned` — a kit change to one never lands, and

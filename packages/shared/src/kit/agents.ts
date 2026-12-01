@@ -290,6 +290,45 @@ export function parseRunSubject(value: string): RunSubject | null {
   return parsed.success ? parsed.data : null
 }
 
+// ---- The kit's own events ----------------------------------------------------------------------
+
+/**
+ * Emitted by the kit, once, when a run settles (`succeeded`, `failed` or `cancelled`). A unit
+ * subscribes as to any event: an `eventHandlers` entry, or an agent's `triggers` — which is how
+ * "run B after run A succeeds" is declared with no code. Only the kit emits a `kit.` event.
+ */
+export const KIT_RUN_SETTLED_EVENT = 'kit.agent-run.settled'
+
+/**
+ * How many settled-event follow-ups may chain before the kit stops starting more: a run started
+ * by a trigger on another run's settle is one deeper than it, a child as deep as its parent.
+ */
+export const RUN_FOLLOW_UP_MAX_DEPTH = 8
+
+/**
+ * What a run's settle carries. Identifiers only — never the run's input, output or error, which
+ * stay behind the run's own visibility rule: a subscriber in the run's unit reads the run by id.
+ */
+export const runSettledPayloadSchema = z.object({
+  runId: z.string().uuid(),
+  agentKey: z.string().min(1),
+  /** The unit that owns the agent (`core`, a plugin's or a domain's id). */
+  domain: z.string().min(1),
+  status: z.enum(['succeeded', 'failed', 'cancelled']),
+  /** Who asked; null for a run nobody asked for. A follow-up trigger starts as this person. */
+  requestedByUserId: z.string().uuid().nullable(),
+  subject: runSubjectSchema.nullable(),
+  parentRunId: z.string().uuid().nullable(),
+  /** The event that started the run, when one did. */
+  trigger: z.object({ event: z.string(), eventId: z.string().uuid() }).nullable(),
+  /** Follow-ups between this run and the first run of its chain (0 for a run nobody chained). */
+  depth: z.number().int().nonnegative(),
+})
+export type RunSettledPayload = z.infer<typeof runSettledPayloadSchema>
+
+/** Every event the kit emits, name → payload schema: the `kit.` namespace's whole content. */
+export const KIT_EVENTS = { [KIT_RUN_SETTLED_EVENT]: runSettledPayloadSchema } as const
+
 // ---- Bindable agents (D42) -------------------------------------------------------------------
 
 /**

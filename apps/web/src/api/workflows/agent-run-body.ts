@@ -13,7 +13,11 @@
  *                 resolve route flips the row `awaiting_input → running` and THEN wakes us, so the
  *                 next `execute#N+1` re-enters `run()` from the top and finds the answer as a row
  *   expire#N    → nobody answered inside `AGENT_INTERRUPT_TIMEOUT`: settle `cancelled`, `error` NULL
- *   finish      → backstop settle + final nudge
+ *   finish      → backstop settle + final nudge, then the settle is announced
+ *                 (`kit.agent-run.settled`, `announceRunSettled` — once per run, keyed on its id,
+ *                 so a retried `finish` or a restarted instance announces nothing new; a failure
+ *                 to announce is logged, never the run's). A run settled before its claim (a
+ *                 cancel while queued) is announced by the `claim` step that finds it so.
  * **Every step name carries its round.** A step name is its identity to the platform: a fixed
  * `'execute'` called twice replays the first call's result, and the bug reads as "the agent ignored
  * my approval". `MAX_INTERRUPT_ROUNDS` bounds the loop — a correctness guard, not a capacity one
@@ -48,7 +52,9 @@ import {
   finishStep,
   type RunPlatform,
 } from '../services/agents/runtime'
+import { announceRunSettled } from '../services/agents/settled'
 import type { AppBindings } from '../types'
+import type { CoreUnit } from '../units'
 import { loggerFor } from '../utils/core/logger'
 
 /** One DB client per step, closed whatever happens (rule: `.claude/rules/cloudflare.md`). */
@@ -83,6 +89,11 @@ export interface AgentRunDeps {
    */
   platform: RunPlatform
   /**
+   * The app's units (`host.units`): who hears the run's settle (`kit.agent-run.settled`).
+   * Required: a caller with none passes `[]`, and the settle is announced to nobody.
+   */
+  units: readonly CoreUnit[]
+  /**
    * The runaway guard's round count. Overridable so a test can lower it: the behaviour under test
    * is what happens AT the cap, and 32 rounds of real queries is latency-bound on a slow link.
    */
@@ -97,13 +108,21 @@ export async function runAgentRun(
     config: cfg,
     agents = agentDirectory,
     platform,
+    units,
     maxInterruptRounds = MAX_INTERRUPT_ROUNDS,
   }: AgentRunDeps
 ): Promise<ExecuteOutcome> {
   const logger = loggerFor(cfg, { handler: 'workflow', workflow: 'agent-run', ...params })
+  const settled = { jobs: platform.jobs, units, logger }
 
   const claimed = await step.do('claim', () =>
-    withStepDatabase(env, cfg, db => claimStep(db, platform, logger, params, { cfg }))
+    withStepDatabase(env, cfg, async db => {
+      const ok = await claimStep(db, platform, logger, params, { cfg })
+      // Not claimable: settled before it ran (a cancel while queued) — or gone, which announces
+      // nothing. Inside the step, so a replayed claim does not announce again.
+      if (!ok) await announceRunSettled(db, settled, params)
+      return ok
+    })
   )
   if (!claimed) return { runId: params.runId, status: 'skipped' }
 
@@ -184,6 +203,10 @@ export async function runAgentRun(
   }
 
   return step.do('finish', () =>
-    withStepDatabase(env, cfg, db => finishStep(db, platform, logger, params, outcome, { cfg }))
+    withStepDatabase(env, cfg, async db => {
+      const finished = await finishStep(db, platform, logger, params, outcome, { cfg })
+      await announceRunSettled(db, settled, params)
+      return finished
+    })
   )
 }

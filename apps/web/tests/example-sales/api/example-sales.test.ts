@@ -6,6 +6,7 @@
  */
 import { EXAMPLE_HR_FLAG, EXAMPLE_LEAVE_APPROVED_EVENT } from '@rocketflare/shared/example-hr/index'
 import {
+  EXAMPLE_LEAD_FOLLOW_UP_AGENT,
   EXAMPLE_QUALIFY_LEAD_AGENT,
   EXAMPLE_SALES_FLAG,
   EXAMPLE_SALES_LEADS_ENTITY,
@@ -202,6 +203,60 @@ describe('the qualify agent', () => {
     // The kit's, to the run's audience (claim, execute's exit), and the agent's own, tenant-wide.
     expect(leadNudges.filter(m => m === 'broadcastToUsers')).toHaveLength(2)
     expect(leadNudges.filter(m => m === 'broadcast')).toHaveLength(1)
+  })
+
+  it('is followed up once its run succeeds: as the same person, about the same lead, once', async () => {
+    const o = await org()
+    const lead = await newLead(o, {
+      name: 'Ada',
+      company: 'Engines',
+      notes: 'Wants a computing mill',
+    })
+    const env = createTestEnv()
+    const { run } = await runAgent(env, db, {
+      tenantId: o.tenantId,
+      agentKey: EXAMPLE_QUALIFY_LEAD_AGENT,
+      input: { leadId: lead.id },
+      userId: o.memberId,
+      subject: { type: EXAMPLE_SALES_LEADS_ENTITY, id: lead.id },
+      announce: true,
+    })
+    expect(run.status).toBe('succeeded')
+    const delivered = await deliverEvents(env, db)
+    expect(delivered.map(d => [d.subscriber, d.outcome])).toContainEqual([
+      `trigger:${EXAMPLE_LEAD_FOLLOW_UP_AGENT}:0`,
+      'ack',
+    ])
+    const { agentRuns } = allTables()
+    const followUps = await db
+      .select()
+      .from(agentRuns)
+      .where(
+        and(
+          eq(agentRuns.tenantId, o.tenantId),
+          eq(agentRuns.agentKey, EXAMPLE_LEAD_FOLLOW_UP_AGENT)
+        )
+      )
+    expect(followUps).toHaveLength(1)
+    expect(followUps[0]).toMatchObject({
+      requestedByUserId: o.memberId,
+      subjectType: EXAMPLE_SALES_LEADS_ENTITY,
+      subjectId: lead.id,
+      input: { leadId: lead.id },
+    })
+    // The same settle again (a retried finish) and a redelivery start nothing more.
+    await deliverEvents(env, db)
+    expect(
+      await db
+        .select()
+        .from(agentRuns)
+        .where(
+          and(
+            eq(agentRuns.tenantId, o.tenantId),
+            eq(agentRuns.agentKey, EXAMPLE_LEAD_FOLLOW_UP_AGENT)
+          )
+        )
+    ).toHaveLength(1)
   })
 
   it('fails rather than guessing for a system run, which may read neither domain', async () => {

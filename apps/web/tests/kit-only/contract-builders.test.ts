@@ -85,7 +85,11 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
 
 const EXAMPLE_AGENTS = ['summarize-text', 'research-topic', 'triage-research'] as const
-const UNIT_AGENTS = ['example-feature.note-stats', 'example-sales.qualify-lead'] as const
+const UNIT_AGENTS = [
+  'example-feature.note-stats',
+  'example-sales.qualify-lead',
+  'example-sales.lead-follow-up',
+] as const
 const CORE_JOBS = [
   'email.send',
   'activity.record',

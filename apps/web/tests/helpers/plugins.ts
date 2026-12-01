@@ -8,6 +8,7 @@
  * the default state.
  */
 
+import { KIT_EVENTS } from '@rocketflare/shared/kit/agents'
 import { eventNameProblem } from '@rocketflare/shared/plugins'
 import { unitEntityProblem } from '@rocketflare/shared/realtime'
 import { UPLOAD_TARGET_PATTERN } from '@rocketflare/shared/uploads'
@@ -350,11 +351,12 @@ const HANDLER_NAME_RE = /^[a-z][a-z0-9-]*$/
  * the first, so the second plugin's emits would validate against the other's schema. A handler, a
  * trigger or a binding naming an event nobody declares never fires: that is the "undeclared" case,
  * and it is only visible here. Handler names are part of each delivery's id, so they are unique
- * per owner and well formed.
+ * per owner and well formed. The kit's own events (`KIT_EVENTS`) are declared too: a unit
+ * subscribes to them, never declares one.
  */
 export function eventDeclarationIssues(d: EventDeclarations): string[] {
   const issues: string[] = []
-  const owner = new Map<string, string>()
+  const owner = new Map<string, string>(Object.keys(KIT_EVENTS).map(name => [name, 'the kit']))
   for (const { id, events } of d.declared) {
     for (const name of events) {
       const problem = eventNameProblem(id, name)

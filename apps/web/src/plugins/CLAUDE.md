@@ -177,6 +177,14 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `subject: { type: '<id>:<name>', id }` (the type your query-key root uses): the kit then nudges
   that root on each of the run's state changes, to the people who may see the run. One active
   run per record is `concurrencyKey: '<type>:<id>'` — a subject alone locks nothing.
+- **"After this run, run that one" is a trigger on the kit's `KIT_RUN_SETTLED_EVENT`**
+  (`@rocketflare/shared/plugins/api`): `eventTrigger(KIT_RUN_SETTLED_EVENT, { where: run =>
+  run.agentKey === … && run.status === 'succeeded', input: run => …, subject? })`. The kit
+  starts it as the settled run's requester, about its subject, once per settle, refused as that
+  person's own start would be, and stops a chain at `RUN_FOLLOW_UP_MAX_DEPTH`. You hear the
+  settles of your own unit's runs and of the units you `dependsOn`; the payload is identifiers
+  only (read the run by id for more). Never emit a `kit.` event: it is refused. Worked example:
+  `example-sales/server/lead-follow-up-agent.ts`.
 - **Inside an agent, `ctx.nudge('<id>:<name>', id?)`** tells open tabs a record the run changed
   moved (tenant-wide, like `RequestCtx.nudge`); a name outside your `<id>:` throws. `ctx.subject`
   is the record the run is about, or `null`.

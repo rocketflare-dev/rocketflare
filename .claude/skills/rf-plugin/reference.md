@@ -60,6 +60,7 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Make a side effect happen once per run | `AgentCtx.once` | `@/plugins/api` |
 | Tell open tabs a record an agent changed | `AgentCtx.nudge` | `@/plugins/api` |
 | Say which record a run is about (nudged on each state change, listed by) | `StartAgentRunInput.subject` | `@/plugins/api` |
+| Run an agent after another run settles (a follow-up, as the same person) | `eventTrigger` on `KIT_RUN_SETTLED_EVENT` | `@/plugins/api` |
 | Ledger a model call | `recordUsage` | `@/plugins/api` |
 | Trace a model call | `withAgentTrace` | `@/plugins/api` |
 | Restrict a row to groups | `sharedWithMyGroups` | `@/plugins/api` |

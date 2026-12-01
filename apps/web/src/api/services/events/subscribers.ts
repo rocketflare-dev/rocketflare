@@ -20,6 +20,12 @@ export interface EventSubscriber {
   event: string
   /** The unit whose handler this is; a delivery to a unit turned off for the tenant is dropped. */
   unit?: string
+  /**
+   * The unit whose code hears the event: a handler's unit, a trigger's agent's unit (`core` for
+   * the kit's own agents); absent for the kit's own subscribers. What decides who hears a kit
+   * event about another unit's record (`runSettledAudience`).
+   */
+  owner?: string
   deliver(event: DeliveredEvent, ctx: JobContext): Promise<void>
 }
 
@@ -27,7 +33,7 @@ function handlerSubscriber(prefix: string, handler: EventHandler, unit?: string)
   return {
     id: `${prefix}:${handler.name}`,
     event: handler.event,
-    ...(unit && { unit }),
+    ...(unit && { unit, owner: unit }),
     deliver: (event, ctx) => handler.handle(event, { ...ctx, event }),
   }
 }
