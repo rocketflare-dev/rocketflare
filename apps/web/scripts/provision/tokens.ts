@@ -189,8 +189,7 @@ export async function tokensPhase(flags: { skipEmail: boolean; debug: boolean })
     await askToken(
       'NEON_API_KEY',
       async value => {
-        const me = await new NeonClient(value, fetch, flags.debug).me()
-        return `neon ${me.email}`
+        return `neon ${await new NeonClient(value, fetch, flags.debug).identify()}`
       },
       updates
     )
