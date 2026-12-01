@@ -124,6 +124,12 @@ export const deleteTenantRequestSchema = z.object({
 })
 export type DeleteTenantRequest = z.infer<typeof deleteTenantRequestSchema>
 
+/** `force` skips units whose `onTenantDeleting` hook failed; it never overrides a refusal. */
+export const adminDeleteTenantRequestSchema = deleteTenantRequestSchema.extend({
+  force: z.boolean().optional(),
+})
+export type AdminDeleteTenantRequest = z.infer<typeof adminDeleteTenantRequestSchema>
+
 // ---- Members ------------------------------------------------------------------------------
 
 export const memberSchema = z.object({

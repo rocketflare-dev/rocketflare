@@ -12,7 +12,7 @@ import {
 } from '@rocketflare/shared/admin'
 import { sessionResponseSchema } from '@rocketflare/shared/auth'
 import { paginatedResponse } from '@rocketflare/shared/pagination'
-import type { TenantStatus } from '@rocketflare/shared/tenants'
+import type { AdminDeleteTenantRequest, TenantStatus } from '@rocketflare/shared/tenants'
 import {
   keepPreviousData,
   queryOptions,
@@ -76,8 +76,8 @@ export function useSuspendTenant(id: string) {
 export function useAdminDeleteTenant(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (confirm: string) =>
-      api.delete(`/api/admin/tenants/${id}`, { confirm }, { showErrorToast: true }),
+    mutationFn: (request: AdminDeleteTenantRequest) =>
+      api.delete(`/api/admin/tenants/${id}`, request, { showErrorToast: true }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.tenants.all })
       navigateTo('/admin/tenants', { replace: true })

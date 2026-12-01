@@ -118,6 +118,18 @@ suites on vitest 4, §9 — never part of the gate).
 - **Deleting a tenant has two halves.** The `tenantRef()` FK cascade removes everything in
   Postgres; the **`tenant.purge`** job (§5) removes the R2 prefix and runs each plugin's
   `onTenantDeleted`. The queue binding is checked *before* the `DELETE`.
+- **A unit is asked before the delete** (`onTenantDeleting`, §16). Both delete routes
+  (`DELETE /api/tenant`, `DELETE /api/admin/tenants/:id`) await every unit's hook, plugins and app
+  domains alike, with the organisation's rows still there. Two outcomes stop the delete, and they
+  are different. A hook that **returns a refusal** (`{ refuse: reason }`) is a domain rule: 409
+  `tenant_deletion_refused` with the unit's reason, from both routes, and no override reaches it.
+  A hook that **throws or outlives 10 s** is a fault: 409 `tenant_deletion_hook_failed` naming the
+  unit (never its error text). A global admin may send `force: true` on the admin route to skip
+  the units that failed; the owner's route has no force. In every stopped case nothing is deleted
+  and nothing is queued. Three limits: a hook that timed out is abandoned, not cancelled, so it may
+  still be running; nothing locks the organisation's rows between the hooks and the delete; and a
+  forced delete is recorded in the Worker's log (the admin, the skipped units), because
+  `audit_events` goes with the organisation.
 - **Groups and visibility (D29).** Tenants declare group types → groups → members;
   `AuthContext.groups` is resolved with the membership (a Bearer key uses its **creator's** groups, looked up on
   every request). A restrictable resource has an explicit `visibility` column (`tenant | groups`)
@@ -3032,6 +3044,17 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `setTenantSuspended` (`runTenantStatusChangedHooks`), each failure logged as a warning and
   swallowed: it is how a plugin that caches or publishes a tenant's content outside the auth
   middleware's reach (a public page, an edge cache) stops serving it.
+  `onTenantDeleting(db, tenant, env)` is the one hook that is **not** best-effort: it is awaited
+  before the cascade (`runTenantDeletingHooks`, from `deleteTenant`), unit by unit in order, with
+  the tenant's rows intact — to export or archive the unit's records, or clean up what the cascade
+  will not reach and `onTenantDeleted` could no longer find (rows keyed by something other than
+  the tenant id). Returning `{ refuse: reason }` refuses the delete on purpose (409
+  `tenant_deletion_refused`); a throw or a hook slower than `TENANT_DELETING_HOOK_TIMEOUT_MS`
+  (10 s) blocks it (409 `tenant_deletion_hook_failed`) unless a global admin forces it, which
+  skips the failed units only. The run stops at the first unit that objects, so a later unit may
+  still stop a delete an earlier one prepared for: the hook is idempotent, and anything that
+  cannot be taken back (telling an outside system the organisation is gone) belongs in
+  `onTenantDeleted`.
 - **Traps measured, now rules**: registries a plugin composes into are FUNCTIONS, not consts
   (module-evaluation order); a value a plugin needs moves to a leaf module; browser-read registries
   are separate files from composing ones; plugins declare `relations()` for their own tables only

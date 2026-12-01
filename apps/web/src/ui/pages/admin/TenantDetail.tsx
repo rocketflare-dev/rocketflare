@@ -10,6 +10,7 @@ import {
   BuildingOffice2Icon,
   ExclamationTriangleIcon,
 } from '@heroicons/react/24/outline'
+import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { RoleBadge } from '@/ui/components/RoleBadge'
@@ -30,6 +31,7 @@ import {
   useSuspendTenant,
 } from '@/ui/hooks/useAdminTenants'
 import { useAuth } from '@/ui/hooks/useAuth'
+import { ApiError } from '@/ui/lib/api-client'
 import { formatDate, timeAgo } from '@/ui/lib/format'
 
 export default function TenantDetail() {
@@ -258,6 +260,14 @@ function DeleteTenantPanel({
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState('')
   const matches = confirm.trim() === slug
+  const hookFailure =
+    remove.error instanceof ApiError && remove.error.code === ERROR_CODES.tenantDeletionHookFailed
+      ? remove.error
+      : null
+  const close = () => {
+    setOpen(false)
+    remove.reset()
+  }
 
   return (
     <SectionPanel
@@ -276,14 +286,14 @@ function DeleteTenantPanel({
       </div>
       <Modal
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
         title={`Delete ${name}?`}
         actions={
           <>
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => setOpen(false)}
+              onClick={close}
               disabled={remove.isPending}
             >
               Cancel
@@ -292,10 +302,14 @@ function DeleteTenantPanel({
               type="button"
               className="btn btn-sm btn-error"
               disabled={!matches || remove.isPending}
-              onClick={() => remove.mutate(confirm.trim())}
+              onClick={() =>
+                remove.mutate({ confirm: confirm.trim(), force: hookFailure !== null })
+              }
             >
               {remove.isPending ? (
                 <span className="loading loading-spinner loading-xs" />
+              ) : hookFailure ? (
+                'Delete anyway'
               ) : (
                 'Delete forever'
               )}
@@ -311,6 +325,15 @@ function DeleteTenantPanel({
               ' It is linked to an identity provider org: the next sign-in with that org creates a new organisation unless you link another one to it.'}
           </span>
         </div>
+        {hookFailure && (
+          <div className="alert alert-error text-sm mb-4" role="alert">
+            <ExclamationTriangleIcon className="w-5 h-5 shrink-0" />
+            <span>
+              {hookFailure.message} Deleting anyway skips that step, so what it would have exported
+              or cleaned up is lost.
+            </span>
+          </div>
+        )}
         <label htmlFor="admin-delete-confirm" className="label text-sm">
           Type <code className="font-mono">{slug}</code> to confirm
         </label>
