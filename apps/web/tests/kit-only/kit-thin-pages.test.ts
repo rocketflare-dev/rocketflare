@@ -52,6 +52,8 @@ describe('the rules', () => {
     expect(reasonsOf(`import { ApiError, showToast } from '@/ui/lib/api-client'`)).toEqual([])
     expect(reasonsOf(`import { ApiError, api } from '@/ui/lib/api-client'`)).toEqual(['api'])
     expect(reasonsOf(`import * as client from '@/ui/lib/api-client'`)).toEqual(['api'])
+    expect(reasonsOf(`import { isAiNotConfigured } from '@/ui/lib/aguiStream'`)).toEqual([])
+    expect(reasonsOf(`import { runChatTurn } from '@/ui/lib/aguiStream'`)).toEqual(['api'])
   })
 
   it('flags a value import of the query library, keys or client as query; a type import is not', () => {

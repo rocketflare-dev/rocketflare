@@ -13,6 +13,7 @@
  *             (`lib/sse`, `lib/aguiStream`, `lib/runAguiStream`, `lib/websocketClient`,
  *             `@ag-ui/*`), or calls `fetch` / `new EventSource` / `new WebSocket`. Server calls
  *             live in a resource hook.
+ *             Reading an error (`ApiError`, `isAiNotConfigured`) or raising a toast is not.
  * - `query`   it defines cache behaviour: a value import from `@tanstack/react-query`, or of the
  *             query keys or the module-level client (`lib/query-keys`, `lib/queryClient`). Queries,
  *             mutations and invalidation live in a resource hook.
@@ -61,13 +62,16 @@ const API_MODULES = [
   'apps/web/src/ui/lib/runAguiStream.ts',
   'apps/web/src/ui/lib/websocketClient.ts',
 ]
-/** What `lib/api-client` exports that calls nothing: reading an error, raising a toast. */
-const API_CLIENT_PASSIVE = new Set([
-  'ApiError',
-  'isApiError',
-  'parseErrorBody',
-  'showToast',
-  'showErrorToast',
+/**
+ * What a transport exports that calls nothing: reading an error, raising a toast. A page may
+ * import these; anything else of an API module is a server call.
+ */
+const API_PASSIVE = new Map([
+  [
+    'apps/web/src/ui/lib/api-client.ts',
+    new Set(['ApiError', 'isApiError', 'parseErrorBody', 'showToast', 'showErrorToast']),
+  ],
+  ['apps/web/src/ui/lib/aguiStream.ts', new Set(['AiNotConfiguredError', 'isAiNotConfigured'])],
 ])
 const QUERY_MODULES = ['apps/web/src/ui/lib/query-keys.ts', 'apps/web/src/ui/lib/queryClient.ts']
 const ROLE_LITERALS = new Set(['owner', 'admin', 'member', 'support'])
@@ -299,10 +303,9 @@ export function pageReasons({ file, text, program, resolve, importers = [] }) {
     const spec = imp.specifier
     const target = resolve(file, spec)
     const to = target?.file ?? null
-    // The API client's error type and toast are not a server call: only its callers are.
-    const callsServer =
-      to !== 'apps/web/src/ui/lib/api-client.ts' ||
-      [...imp.names].some(n => !API_CLIENT_PASSIVE.has(n))
+    // An error type, an error reader or a toast is not a server call: only the callers are.
+    const passive = (to && API_PASSIVE.get(to)) || new Set()
+    const callsServer = [...imp.names].some(n => !passive.has(n))
     if (to && API_MODULES.includes(to) && callsServer) add('api', `imports ${spec}`)
     if (spec.startsWith('@ag-ui/')) add('api', `imports ${spec}`)
     if (to && QUERY_MODULES.includes(to)) add('query', `imports ${spec}`)
