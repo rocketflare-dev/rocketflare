@@ -25,7 +25,6 @@ import type { CoreUnit } from '../units'
 import type { Logger } from '../utils/core/logger'
 import { createTenantForUser, getSingleTenant } from '../utils/db/tenant-helpers'
 import { recordActivity } from './activity'
-import { platformFeatures } from './features'
 import { issuerMayIssue } from './invitations'
 import { tenantCreationRefusal } from './tenants'
 
@@ -314,7 +313,7 @@ export async function onNoTenant(
         slug: 'default',
         userId: user.id,
         role: 'owner',
-        features: await platformFeatures(db, cfg),
+        config: cfg,
         units,
       })
       logger.warn(
@@ -342,7 +341,7 @@ export async function onNoTenant(
       name: `${user.name}'s workspace`,
       userId: user.id,
       role: 'owner',
-      features: await platformFeatures(db, cfg),
+      config: cfg,
       units,
     })
     return tenant.id

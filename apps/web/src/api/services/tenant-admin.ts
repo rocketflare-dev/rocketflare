@@ -225,10 +225,9 @@ export async function createTenantAs(
   deps: {
     db: Database
     cfg: AppConfig
-    auth: Pick<
-      AuthContext,
-      'session' | 'isGlobalAdmin' | 'tenantId' | 'accessRequestStatus' | 'features'
-    > & { user: { id: string } }
+    auth: Pick<AuthContext, 'session' | 'isGlobalAdmin' | 'tenantId' | 'accessRequestStatus'> & {
+      user: { id: string }
+    }
     /** `platform.locks`; `null` (no lock store bound) = the create simply runs. */
     locks: Locks | null
     /** The app's units (`unitsOf(c)`): the new organisation's `onTenantCreated` hooks. */
@@ -248,7 +247,7 @@ export async function createTenantAs(
       slug,
       userId: auth.user.id,
       role: 'owner',
-      features: auth.features,
+      config: cfg,
       maxOwnedTenants: auth.isGlobalAdmin ? undefined : cfg.MAX_OWNED_TENANTS_PER_USER,
       units,
     })

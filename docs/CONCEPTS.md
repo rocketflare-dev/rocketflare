@@ -3256,7 +3256,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   and only its own id's (`tests/helpers/plugins.ts`). **Known gap:** `plugin export` does not write
   host files back to `from` — they are the app's content, not the plugin's.
 - **Hooks** (`onTenantCreated`, `onTenantDeleted`, `onTenantStatusChanged`, `seed`, `seedDemo`) run
-  post-commit, are idempotent, and are try/caught. `seed` runs on EVERY `pnpm seed` (demo or not)
+  post-commit, are idempotent, and are try/caught. `onTenantCreated`'s `features` are the new
+  organisation's own (the deployment's flags resolved for it), on every path that creates one:
+  sign-up, "create organisation", an admin's approval and IdP-managed tenancy. `seed` runs on EVERY `pnpm seed` (demo or not)
   for reference data a plugin needs to be usable, `seedDemo` only with `--demo`; both get
   `ctx.setFeature(key, enabled?, tenantId?)`, a per-organisation override (unknown key throws), and
   `pnpm seed --feature <key>[=on|off][@<slug>]` writes the same row afterwards

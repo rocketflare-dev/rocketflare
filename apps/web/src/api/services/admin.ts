@@ -43,7 +43,6 @@ import { asCount, pageWindow } from '../utils/routes/pagination'
 import { recordActivity } from './activity'
 import { nameFromEmail } from './auth'
 import { accessRequestDecidedEmail } from './email'
-import { platformFeatures } from './features'
 import { revokeEveryInvitationIssuedBy } from './invitations'
 import { enqueueJob, type JobsQueue } from './jobs'
 import { endSupportMemberships } from './members'
@@ -164,7 +163,7 @@ export async function decideAccessRequest(
         slug: approve.slug,
         userId,
         role: 'owner',
-        features: await platformFeatures(db, cfg),
+        config: cfg,
         units: input.units,
       })
       tenantId = tenant.id
