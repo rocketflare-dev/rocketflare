@@ -1308,7 +1308,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 6 S3: the contracts object, server side (`hybrid-kit-1-0-step-6.md` §1, §8) | `kit/s6-3-contracts-server` |
+| Step 6 S3: the contracts object, server side (`hybrid-kit-1-0-step-6.md` §1, §8, §11 "S3"). Built and reported: `kit.contracts` carried on requests and contexts, every enqueue validated by the producer, no server-side kit file imports a composer; `PluginContext.contracts` grows the plugin surface. Gate green; seven plugins pass | `kit/s6-3-contracts-server` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
