@@ -1172,14 +1172,21 @@ composer, a re-export, the contracts object, a unit list or the plugins barrel. 
 - **Baselines.** Boundary edges 18 → 17 on the branch (the `query-keys.ts → plugins/index.ts`
   line), 16 after merging S7's; bindings 0, contexts 1; `kit:thin-pages` 0 of 78. The composers'
   five `units.ts` lines stay (S6).
-- **Bundle.** 78 chunks, the main stylesheet byte-identical. Main bundle 329,757 → 329,690 bytes.
-  One shared lazy chunk changes name, `schemaFields-*` → `agents-*` (5,512 → 6,020 bytes): no
-  eager module imports the `ai/agents` composer any more, so its destructuring of
-  `contracts.agents` left the main bundle for the chunk the run page and the agent forms share.
-  The contracts object itself was already in the main bundle (every composer imports `units.ts`,
-  which builds it); nothing server-only joined it (no `postgres`, `drizzle` or `hono` in the main
-  bundle, before or after).
-- **Real look** (base `kit/1.0-phase-a` at S7 merged, plus this branch; built bundle served by
+- **Bundle: 92 → 82 chunk names against the merged base (U2 in); the stylesheet byte-identical;
+  nothing becomes eager.** Not the "same 92 names" acceptance: on the branch no eager module
+  imports the `ai/agents` composer, so it moves to a lazy chunk (`schemaFields-*` → `agents-*`, the
+  chunk the run page and the agent forms share), and Rolldown then folds 10 of U2's 14 preloaded
+  common chunks (`units`, `AbilityContext`, `useInvitations`, `activity`, `knowledge-facts`, five
+  icons) back into main. Bisected: restoring only `useAgents.ts`'s composer import gives 92
+  again; `ui/kit.ts`'s import of the contracts object does not matter (83 without it). Measured
+  over source maps, the start-up set (what `index.html` loads) gains no module and loses two
+  (`ai/agents.ts`, `realtime.ts`, the latter and `features.ts` gone from the bundle entirely).
+  Main 321,269 → 368,242 bytes; start-up 23 → 13 files, 881,407 → 879,337 bytes (239,140 →
+  235,703 gzip); all JS 1,261,203 → 1,258,482. Forcing 92 would mean an eager composer import, the
+  thing this slice removes; U8 owns the chunk shape. Nothing server-only in main (`drizzle`,
+  `postgres`, `hono` 0 before and after; the job-envelope contract moved from the preloaded
+  `units` chunk into main).
+- **Real look** (this branch on `kit/1.0-phase-a` at S7 merged, before U2; built bundle served by
   `node apps/web/scripts/wrangler-dev.mjs --port 38777`, `DEV_WORKERS_AI=off`, its own
   `pgvector/pgvector:pg17` on 55777, `db:migrate`, `pnpm seed --demo`; headless Chrome over raw
   CDP). As owner and as member: the agents list links all six agents (three examples,
