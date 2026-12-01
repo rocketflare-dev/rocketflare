@@ -48,6 +48,12 @@ describe('the rules', () => {
     expect(reasonsOf(`const s = new EventSource('/x')`)).toEqual(['api'])
   })
 
+  it("does not count reading the API client's error type or raising a toast as api", () => {
+    expect(reasonsOf(`import { ApiError, showToast } from '@/ui/lib/api-client'`)).toEqual([])
+    expect(reasonsOf(`import { ApiError, api } from '@/ui/lib/api-client'`)).toEqual(['api'])
+    expect(reasonsOf(`import * as client from '@/ui/lib/api-client'`)).toEqual(['api'])
+  })
+
   it('flags a value import of the query library, keys or client as query; a type import is not', () => {
     expect(reasonsOf(`import { useQuery } from '@tanstack/react-query'`)).toEqual(['query'])
     expect(reasonsOf(`import { queryKeys } from '@/ui/lib/query-keys'`)).toEqual(['query'])

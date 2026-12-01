@@ -8,10 +8,11 @@
  * params, composition, wiring of the page's components and hooks, copy. This reads every file under
  * the pages folder with a parser and names what makes it FAT, one reason per kind:
  *
- * - `api`     it talks to the server itself: imports the API client, a stream or socket transport
- *             (`lib/api-client`, `lib/sse`, `lib/aguiStream`, `lib/runAguiStream`,
- *             `lib/websocketClient`, `@ag-ui/*`), or calls `fetch` / `new EventSource` /
- *             `new WebSocket`. Server calls live in a resource hook.
+ * - `api`     it talks to the server itself: imports the API client's callers (anything of
+ *             `lib/api-client` but its error type and toasts), a stream or socket transport
+ *             (`lib/sse`, `lib/aguiStream`, `lib/runAguiStream`, `lib/websocketClient`,
+ *             `@ag-ui/*`), or calls `fetch` / `new EventSource` / `new WebSocket`. Server calls
+ *             live in a resource hook.
  * - `query`   it defines cache behaviour: a value import from `@tanstack/react-query`, or of the
  *             query keys or the module-level client (`lib/query-keys`, `lib/queryClient`). Queries,
  *             mutations and invalidation live in a resource hook.
@@ -60,6 +61,14 @@ const API_MODULES = [
   'apps/web/src/ui/lib/runAguiStream.ts',
   'apps/web/src/ui/lib/websocketClient.ts',
 ]
+/** What `lib/api-client` exports that calls nothing: reading an error, raising a toast. */
+const API_CLIENT_PASSIVE = new Set([
+  'ApiError',
+  'isApiError',
+  'parseErrorBody',
+  'showToast',
+  'showErrorToast',
+])
 const QUERY_MODULES = ['apps/web/src/ui/lib/query-keys.ts', 'apps/web/src/ui/lib/queryClient.ts']
 const ROLE_LITERALS = new Set(['owner', 'admin', 'member', 'support'])
 const ACCESS_CALLS = new Set(['can', 'cannot', 'isAdminLevel'])
@@ -290,7 +299,11 @@ export function pageReasons({ file, text, program, resolve, importers = [] }) {
     const spec = imp.specifier
     const target = resolve(file, spec)
     const to = target?.file ?? null
-    if (to && API_MODULES.includes(to)) add('api', `imports ${spec}`)
+    // The API client's error type and toast are not a server call: only its callers are.
+    const callsServer =
+      to !== 'apps/web/src/ui/lib/api-client.ts' ||
+      [...imp.names].some(n => !API_CLIENT_PASSIVE.has(n))
+    if (to && API_MODULES.includes(to) && callsServer) add('api', `imports ${spec}`)
     if (spec.startsWith('@ag-ui/')) add('api', `imports ${spec}`)
     if (to && QUERY_MODULES.includes(to)) add('query', `imports ${spec}`)
     if (spec === '@tanstack/react-query') {
