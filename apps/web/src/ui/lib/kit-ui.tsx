@@ -14,6 +14,7 @@
  * the query families once, when it is called (`./query-key-merge`): the kit's, the app's own and
  * every unit's, refusing a root two of them declare.
  */
+import type { LoginPanelArt } from '@rocketflare/shared/branding'
 import { type ComponentType, createContext, type ReactNode, useContext } from 'react'
 import type {
   PluginHeaderItem,
@@ -22,6 +23,7 @@ import type {
   QuickLink,
 } from '@/ui/components/plugin-slots'
 import type { NavGuard } from '@/ui/hooks/useNavGuard'
+import { type DevAccount, devAccounts, NEUTRAL_DEV_ACCOUNT_DOMAIN } from './dev-accounts'
 import { composeNav, type NavConfig, type PluginNavGroup } from './nav-config'
 import {
   type AppQueryKeys,
@@ -69,13 +71,26 @@ export interface KitSettings {
   readonly tabs: readonly SettingsTabInfo[]
 }
 
-/** The app's brand, as the kit's leaf components read it before `/api/health` answers. */
+/**
+ * The app's brand (`ui/brand/`), as the kit's chrome reads it. Every value is the fallback the
+ * deployment's `[vars]` replace once `/api/health` answers (`useAppInfo`).
+ */
 export interface KitBrand {
   /** The name shown before the deployment's `APP_NAME` arrives. */
   readonly name: string
+  /** The sign-in panel's line under the name (`type` layout), before `APP_TAGLINE` arrives. */
+  readonly tagline?: string
+  /** The sign-in panel's layout before `LOGIN_PANEL_ART` arrives; none given = no panel. */
+  readonly loginPanelArt?: LoginPanelArt
+  /** The app's mark, drawn by `LogoMark` unless the deployment sets `APP_LOGO_URL`. */
+  readonly Mark?: ComponentType<{ className?: string }>
+  /** The sign-in panel's drawing for `rocket`; none = the panel stays empty. */
+  readonly LoginArt?: ComponentType<{ className?: string }>
+  /** The seeded global admin's domain (`admin@<domain>`): `devAccounts(domain)`. */
+  readonly devAccountDomain?: string
 }
 
-/** What `useBrand()` answers with no assembly mounted: no app's name. */
+/** What `useBrand()` answers with no assembly mounted: no app's name, mark or drawing. */
 export const NEUTRAL_BRAND: KitBrand = Object.freeze({ name: 'App' })
 
 export interface KitUiInput<
@@ -105,6 +120,8 @@ export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[], Q 
   readonly quickLinks: readonly QuickLink[]
   readonly settings: KitSettings
   readonly brand: KitBrand
+  /** The seeded development accounts (`devAccounts(brand.devAccountDomain)`): the quick logins. */
+  readonly devAccounts: readonly DevAccount[]
   /** The kit's query families, the app's and every unit's, merged once (`mergeQueryKeys`). */
   readonly queryKeys: Q
 }
@@ -185,6 +202,7 @@ export function createKitUi<
     return out
   }
   const units = () => input.units.map(gate) as unknown as U
+  const brand = input.brand ?? NEUTRAL_BRAND
   return Object.freeze({
     get units() {
       return units()
@@ -198,7 +216,8 @@ export function createKitUi<
     appNav: input.nav,
     quickLinks: input.quickLinks,
     settings: input.settings,
-    brand: input.brand ?? NEUTRAL_BRAND,
+    brand,
+    devAccounts: devAccounts(brand.devAccountDomain ?? NEUTRAL_DEV_ACCOUNT_DOMAIN),
     queryKeys,
   })
 }

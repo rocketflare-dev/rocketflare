@@ -1083,3 +1083,81 @@ Thin pages 0 of 78. Where it differed:
   navigation and the same document. The socket carried `entity.changed` for `agent-run` and
   `example-sales:leads`. A member's role changed from one tab (`PATCH /api/members/:id`) showed in
   the People list of another tab in 150 ms, again with no reload, and the change back did too.
+
+### U3. Brand and dev accounts (`kit/s7-u3-brand`)
+
+Built as §4 says (themes apart), with these differences:
+
+- **The neutral brand is `{ name: 'App' }` alone**: no `Mark`, no `LoginArt`, no tagline. With no
+  `KitUiProvider`, `LogoMark` draws an empty box of the mark's size (`aria-hidden`) and `AuthCard`
+  no panel, so a leaf rendered alone shows no kit artwork and nothing throws. The `rocket`
+  default lives in the app's `ui/brand/index.ts` (`loginPanelArt`), not in kit-ui; `useAppInfo`
+  falls back to `brand.loginPanelArt ?? 'none'`. The neutral dev-account domain is `example.test`.
+- **`src/brand.ts` is `BRAND`**: `name`, `tagline`, `devAccountDomain`, frozen, importing nothing.
+  The rename writes it (`applyBrand` in `rename-lib.mjs`, three `<field>: '<text>'` lines) and
+  its token pass skips the file; it is NOT in `EXCLUDED_PATHS`, so `kit:upgrade` still
+  translates the kit's version of it like any other. `KIT.fixed` and the preserve loop merged
+  unchanged. `units.mjs` gained `brand` among the kit's root names.
+- **The seed library takes the accounts and the name**: `SeedApp` gains `appName` (the single
+  tenant's name when `APP_NAME` is unset; it was the UI's `APP_NAME`) and `devAccounts`;
+  `seedAccounts(accounts)` splits them into members, owner and global admin and throws with no
+  owner. The entry passes `appName: BRAND.name, devAccounts: devAccounts(BRAND.devAccountDomain)`.
+  `tests/config/seed-accounts.test.ts` holds the entry's source to that and the library to no
+  `src/ui` import.
+- **`devAccountLabel` moved to `ui/lib/dev-account-label.ts`.** The assembly builds the list at
+  start, so `dev-accounts.ts` is in the main bundle; its `roleLabel` import folded the `groups`
+  and `tenants` chunks into `LogoMark` (92 → 91 chunk names against the merged base). The label
+  is the lazy login page's; a test holds `dev-accounts.ts` to type imports.
+- **Tests**: `tests/ui/brand-pins.test.tsx` (12, written and passing on the base first: the card's
+  name and mark, `APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL`, the three panels, health failing and
+  slow, the side nav, the dev buttons with and without dev login); `brand-assembly.test.tsx`
+  (a fixture brand, "Harbour Ops", through every fallback, and a bare render); `dev-accounts.test.ts`
+  over `devAccounts('acme.example.com')`; kit-only `brand-values.test.ts` (no kit-ui file holds
+  the kit's brand values), `rename-lib.test.ts` (`applyBrand`) and `agent-docs-renamed.test.ts`
+  (a renamed copy's `brand.ts` and the rename's report line). `branding.test.tsx` is unchanged.
+- **Mutations, each caught** (tests failing): the fallback name hard-coded (4), the tagline
+  fallback hard-coded (2), the art fallback ignoring the brand (8), `LogoMark` ignoring the
+  configured URL (7), `LogoMark` ignoring `brand.Mark` (10), `AuthCard` ignoring
+  `brand.LoginArt` (5), the assembly's accounts at a fixed domain (2), a fixed domain inside
+  `devAccounts` (5), the seed entry passing a fixed domain (1), the seed library ignoring the
+  accounts (1), `Login` ignoring the `?as=` allow-list (1), the dev buttons shown in production
+  (3), dev login offered by the server in production (1), the rename translating `brand.ts`
+  instead of writing it (1), a value import in `dev-accounts.ts` (1).
+- **The `.login-art*` rules moved** to the end of `ui/index.css`, after the app's-own marker.
+  The emitted stylesheet has the same 1,798 rules; the 281-byte block is byte-identical and the
+  text outside it is identical; it moved past `.main-gradient`, `toast-in`, `activity-arrive`
+  and its reduced-motion `@media`, none of which can match the drawing's elements. Computed
+  styles of the panel and the drawing's four classes are equal on base and branch, in both
+  themes at 1280 and 390 px.
+- **Bundle**, against a build of the merged base (U2 in): the same 92 chunk names; the
+  stylesheet the same size (233,400 bytes), its only change the block's move; `index` 321,269 →
+  319,496 bytes; the `LogoMark` chunk (where kit-ui's shared code lands) 191,252 → 193,641.
+- **Boundary baseline**: the three `LogoMark` lines removed (`AuthCard.tsx`, `SideNav.tsx`,
+  `shared/index.ts -> shared/LogoMark.tsx`), 13 → 10 after U2; the UI's lines are zero.
+- **A renamed copy** (`rename.mjs my-app --domain example.com`, install, `plugin-api-doc`,
+  `lint:fix`): `brand.ts` reads `name: 'My App'`, the kit's tagline, `devAccountDomain:
+  'example.com'`; the rename reports "the seeded global admin is admin@example.com"; the seed
+  entry reads `BRAND`; no `rocketflare.local` left under `apps/web/src` or `scripts`; `ui` (90
+  files, 859 tests) and `config` (115 files, 1,694 passed, 3 skipped), typecheck and `build:ui`
+  pass (before the U2 merge).
+- **In a browser** (headless Chrome over CDP, each built bundle served by `wrangler-dev.mjs`,
+  `DEV_WORKERS_AI=off`, over one seeded demo database): base and branch show the same sign-in
+  page (Rocketflare, the mark, the rocket panel, four quick logins with the global admin at
+  `admin@rocketflare.local`), the Owner button lands on Home signed in, the side nav shows the
+  name and mark, the title is `Rocketflare` then `[dev] Rocketflare`. Sixteen screenshot pairs
+  (login and Home, both themes, 1280 and 390 px; then again with `APP_NAME=Harbour Ops` and
+  `LOGIN_PANEL_ART=none`, which shows the name on the card and the nav and no panel) differ by 0
+  pixels. The document title stays `Rocketflare` under `APP_NAME` on both: it is the built
+  `index.html`'s, outside this slice.
+- **Plugins, unmodified**, on the merged branch (U2 in), installed from their tags into a scratch
+  clone as `kit.yml` does (`plugin add … --apply --allow-dirty`, then `db:generate --name
+  plugin-<id>` for the four with tables): `analytics@3.17.0`, `web-knowledge@3.17.0`,
+  `guide@3.16.0`, and the commercial `sites@0.13.1` and `sso@0.11.0` from the local checkout.
+  `plugin check` passes (6 plugins), typecheck passes, `ui` (126 files, 1,234 tests) and `config`
+  (150 files passed, 1 skipped; 2,425 tests passed, 11 skipped) pass, `build:ui` passes. No plugin
+  imports `LogoMark`'s old SVG, the dev accounts or the login panel. `kit:boundaries` there fails
+  only on guide's `src/host/guide/content.generated.ts` (unclassified), as on the base (U1).
+- **Not verified**: `kit:upgrade` end to end on a rebranded copy (the porting note's moves are
+  by hand); the browser check and the renamed copy ran before the U2 merge and the label split
+  (neither changes what renders; the unit and pin tests ran after both); a copy whose old
+  `LogoMark.tsx` held a different mark (the note covers it, nothing ran it).

@@ -1,0 +1,26 @@
+/**
+ * The app's brand, as the kit's UI reads it (`createKitUi({ brand })` in `ui/kit.ts`, then
+ * `useBrand()`): the name, tagline and dev-account domain from `src/brand.ts`, the mark and the
+ * sign-in panel's drawing from this folder, and the panel's default layout. The app's own files:
+ * a rebrand edits them, never the kit's components.
+ *
+ * Each value is a FALLBACK. The deployment's `[vars]` win once `GET /api/health` answers:
+ * `APP_NAME` over `name`, `APP_TAGLINE` over `tagline`, `LOGIN_PANEL_ART` over `loginPanelArt`,
+ * `APP_LOGO_URL` over `Mark`. `loginPanelArt` is what the sign-in page's right-hand panel shows:
+ *
+ * - `'rocket'`: the drawing, `LoginArt` (`./LoginArt.tsx`), coloured from the rail and flare
+ *   tokens, so it follows a new palette until someone replaces it.
+ * - `'type'`: the app's name and `tagline` set large on the panel, no picture.
+ * - `'none'`: no panel at all, the form alone, centred. The choice for an app with no artwork.
+ */
+import { BRAND } from '@/brand'
+import type { KitBrand } from '@/ui/lib/kit-ui'
+import { BrandMark } from './BrandMark'
+import { LoginArt } from './LoginArt'
+
+export const brand: KitBrand = {
+  ...BRAND,
+  loginPanelArt: 'rocket',
+  Mark: BrandMark,
+  LoginArt,
+}

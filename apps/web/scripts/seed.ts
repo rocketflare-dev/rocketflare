@@ -3,8 +3,9 @@
  * tenant `Acme` (`acme`) with owner/admin/member `*@example.test` (verified), a pending invitation
  * for `invited@example.test`, one API key printed ONCE on a line labelled `api key:` (only its hash
  * is stored; both it and the invite link are labelled as local demo values) and a global
- * admin `admin@rocketflare.local`. `TENANCY_MODE=single`: the single tenant is named after `APP_NAME`
- * with slug `default` instead. Node-only script; the Worker never imports it.
+ * admin `admin@<devAccountDomain>` (`src/brand.ts`; `admin@rocketflare.local` in the kit) — the
+ * accounts the login page's quick-login buttons show, `devAccounts(domain)`. `TENANCY_MODE=single`:
+ * the single tenant is named after `APP_NAME` (else the brand's name) with slug `default` instead. Node-only script; the Worker never imports it.
  *
  * `pnpm seed --demo` (or `SEED_DEMO=1`) additionally fills the workspace with a realistic picture
  * of a logistics company in use — more members, two sibling tenants, two weeks of activity,
@@ -27,15 +28,18 @@ import {
   summarizeTextInputSchema,
   summarizeTextOutputSchema,
 } from '@rocketflare/shared/ai/example-agents'
+import { BRAND } from '../src/brand'
 import { getScriptDatabase } from '../src/db/client'
 import * as schema from '../src/db/schema'
 import { kit } from '../src/kit'
+import { devAccounts } from '../src/ui/lib/dev-accounts'
 import { serverUnits } from '../src/units/server'
 import { runSeed } from './lib/seed'
 
 // The app's entry: its database over its whole schema (plugins' and domains' tables included) and
 // its installed plugins and domains, whose tenant and seed hooks run, its contracts (the flag
-// registry `--feature` writes to) and its example agents' schemas, handed to the seed library.
+// registry `--feature` writes to), its example agents' schemas, and its brand's name and dev
+// accounts (the domain the login page's quick-login buttons use too), handed to the seed library.
 void runSeed({
   openDatabase: url => getScriptDatabase(url, process.env, schema),
   units: serverUnits,
@@ -48,4 +52,6 @@ void runSeed({
     },
     researchTopic: { input: researchTopicInputSchema, output: researchTopicOutputSchema },
   },
+  appName: BRAND.name,
+  devAccounts: devAccounts(BRAND.devAccountDomain),
 })

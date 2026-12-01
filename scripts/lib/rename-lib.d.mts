@@ -108,6 +108,11 @@ export function rewritePrefixComments(source: string, prefix: string, margin: nu
 export function hexToRgb(hex: string): string
 export function designTagline(designJson: unknown): string | null
 export function applyTagline(source: string, tagline: string): string | null
+export const BRAND_TS: string
+export function applyBrand(
+  source: string,
+  fields: { name?: string; tagline?: string; devAccountDomain?: string }
+): { source: string; missing: string[] }
 export function colourProblem(colour: string): string | null
 export interface ColourResult {
   tokensCss: string

@@ -81,6 +81,7 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'api',
   'app-schema',
   'app-ui',
+  'brand',
   'config',
   'db',
   'env',

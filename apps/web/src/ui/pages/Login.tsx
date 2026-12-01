@@ -28,7 +28,9 @@
  * `?as=<email>` (what `pnpm bootstrap` opens) signs in through the same dev-login call once on
  * mount. Threat model: this is login-CSRF against a dev-only route that already 404s outside
  * `APP_ENV=development`; the page honours it ONLY when the server reports `devLogin` AND the email
- * is one of `DEV_ACCOUNTS` (`ui/lib/dev-accounts.ts`, the list `pnpm seed` creates) — an arbitrary address in the URL does nothing.
+ * is one of the assembly's `devAccounts` (`devAccounts(domain)` in `ui/lib/dev-accounts.ts` over the
+ * app's `src/brand.ts` domain, the list `pnpm seed` creates) — an arbitrary address in the URL does
+ * nothing.
  */
 
 import { EnvelopeIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
@@ -48,7 +50,9 @@ import { FieldError, SkeletonRows } from '@/ui/components/shared'
 import { useAuth } from '@/ui/hooks/useAuth'
 import { useAuthMethods } from '@/ui/hooks/useAuthMethods'
 import { useSignIn } from '@/ui/hooks/useSignIn'
-import { DEV_ACCOUNTS, devAccountLabel, isDevAccount } from '@/ui/lib/dev-accounts'
+import { devAccountLabel } from '@/ui/lib/dev-account-label'
+import { isDevAccount } from '@/ui/lib/dev-accounts'
+import { useKitUi } from '@/ui/lib/kit-ui'
 import { hardNavigate, safeReturnUrl } from '@/ui/lib/navigation'
 
 /** Friendly copy per `?error=` code the auth routes redirect with. */
@@ -78,8 +82,9 @@ export default function Login() {
 
   // `?as=` fires once and only for an allow-listed account on a server that offers dev login —
   // see the header comment.
+  const { devAccounts } = useKitUi()
   const asEmail = searchParams.get('as')
-  const autoLoginEmail = methods?.devLogin && isDevAccount(asEmail) ? asEmail : null
+  const autoLoginEmail = methods?.devLogin && isDevAccount(asEmail, devAccounts) ? asEmail : null
   const {
     email,
     setEmail,
@@ -269,7 +274,7 @@ export default function Login() {
             The seeded accounts. Offered only while the server runs in development.
           </p>
           <div className="grid grid-cols-2 gap-2">
-            {DEV_ACCOUNTS.map(account => (
+            {devAccounts.map(account => (
               <button
                 key={account.email}
                 type="button"

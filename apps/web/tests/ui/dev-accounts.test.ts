@@ -1,33 +1,68 @@
 /**
- * The one seeded-account list (`ui/lib/dev-accounts.ts`) and the role labels it shows: the
- * quick-login buttons are named from `ROLE_LABELS`, the `?as=` allow-list is exactly the list,
- * and the seed script reads the same constant rather than a copy.
+ * The one seeded-account list (`devAccounts(domain)` in `ui/lib/dev-accounts.ts`) and the role
+ * labels it shows: the quick-login buttons are named from `ROLE_LABELS`, the `?as=` allow-list is
+ * exactly the list, the global admin sits at the app's domain, and the app's assembly builds the
+ * list from its brand's domain (`src/brand.ts`), the same one the seed's entry hands the seed.
  */
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import path from 'node:path'
 import { ROLE_LABELS, roleLabel } from '@rocketflare/shared/tenants'
 import { describe, expect, it } from 'vitest'
-import { DEV_ACCOUNTS, devAccountLabel, isDevAccount } from '@/ui/lib/dev-accounts'
+import { BRAND } from '@/brand'
+import { kitUi } from '@/ui/kit'
+import { devAccountLabel } from '@/ui/lib/dev-account-label'
+import { devAccounts, isDevAccount, NEUTRAL_DEV_ACCOUNT_DOMAIN } from '@/ui/lib/dev-accounts'
+import { createKitUi } from '@/ui/lib/kit-ui'
 
-describe('DEV_ACCOUNTS', () => {
+const ACME = devAccounts('acme.example.com')
+
+describe('devAccounts', () => {
+  it('seeds the tenant roles at example.test and the global admin at the domain', () => {
+    expect(ACME.map(a => a.email)).toEqual([
+      'owner@example.test',
+      'admin@example.test',
+      'member@example.test',
+      'admin@acme.example.com',
+    ])
+    expect(ACME.filter(a => a.isGlobalAdmin).map(a => a.role)).toEqual([null])
+    expect(ACME.filter(a => a.role === 'owner')).toHaveLength(1)
+  })
+
   it('labels each tenant account by its role label, and the platform account "Global admin"', () => {
-    expect(DEV_ACCOUNTS.map(devAccountLabel)).toEqual(['Owner', 'Admin', 'Member', 'Global admin'])
-    for (const account of DEV_ACCOUNTS) {
+    expect(ACME.map(devAccountLabel)).toEqual(['Owner', 'Admin', 'Member', 'Global admin'])
+    for (const account of ACME) {
       if (account.role) expect(devAccountLabel(account)).toBe(ROLE_LABELS[account.role])
     }
   })
 
   it('allows exactly the listed addresses, case-insensitively', () => {
-    expect(isDevAccount('OWNER@example.test')).toBe(true)
-    expect(isDevAccount('someone@example.test')).toBe(false)
-    expect(isDevAccount(null)).toBe(false)
+    expect(isDevAccount('OWNER@example.test', ACME)).toBe(true)
+    expect(isDevAccount('Admin@Acme.Example.com', ACME)).toBe(true)
+    expect(isDevAccount('admin@rocketflare.example', ACME)).toBe(false)
+    expect(isDevAccount('someone@example.test', ACME)).toBe(false)
+    expect(isDevAccount(null, ACME)).toBe(false)
+  })
+})
+
+describe("the assembly's accounts", () => {
+  it("are the app's brand domain's: the global admin is admin@<devAccountDomain>", () => {
+    expect(kitUi.devAccounts).toEqual(devAccounts(BRAND.devAccountDomain))
+    expect(kitUi.devAccounts.at(-1)?.email).toBe(`admin@${BRAND.devAccountDomain}`)
   })
 
-  it('has one owner and is what the seed script reads', () => {
-    expect(DEV_ACCOUNTS.filter(a => a.role === 'owner')).toHaveLength(1)
-    const seed = readFileSync(resolve(__dirname, '../../scripts/lib/seed.ts'), 'utf8')
-    expect(seed).toContain("import { DEV_ACCOUNTS } from '../../src/ui/lib/dev-accounts'")
-    expect(seed).not.toMatch(/email: 'member@example\.test', name:/)
+  it('follow the brand handed in, and the neutral domain with none', () => {
+    const base = {
+      units: [],
+      nav: [],
+      quickLinks: [],
+      settings: { guard: 'admin' as const, tabs: [] },
+    }
+    const acme = createKitUi({
+      ...base,
+      brand: { name: 'Acme', devAccountDomain: 'acme.example.com' },
+    })
+    expect(acme.devAccounts).toEqual(ACME)
+    expect(createKitUi(base).devAccounts.at(-1)?.email).toBe(`admin@${NEUTRAL_DEV_ACCOUNT_DOMAIN}`)
   })
 })
 
@@ -35,5 +70,15 @@ describe('roleLabel', () => {
   it('names every role', () => {
     expect(roleLabel('owner')).toBe('Owner')
     expect(roleLabel('support')).toBe('Support')
+  })
+})
+
+describe('dev-accounts.ts in the main bundle', () => {
+  // The assembly builds the list at start, so this module is in the main bundle: a value import
+  // (the role labels' contracts) would pull its module into the main bundle too.
+  it('imports types only', () => {
+    const source = readFileSync(path.resolve(__dirname, '../../src/ui/lib/dev-accounts.ts'), 'utf8')
+    const imports = source.match(/^import .*$/gm) ?? []
+    expect(imports.filter(line => !line.startsWith('import type '))).toEqual([])
   })
 })

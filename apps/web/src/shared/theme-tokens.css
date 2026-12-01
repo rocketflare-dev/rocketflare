@@ -109,7 +109,7 @@
 
 /* ------------------------------------------------------------------- Logo */
 :root {
-  /* The logo mark's illustration colours (`ui/components/shared/LogoMark.tsx`): one set for
+  /* The logo mark's illustration colours (`ui/brand/BrandMark.tsx`): one set for
      both themes, because a mark keeps its colours. */
   --logo-body: #3B82C4;
   --logo-gold: #F2C94C;

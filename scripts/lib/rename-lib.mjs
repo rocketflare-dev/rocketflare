@@ -21,6 +21,8 @@
  * `domain` runs before `cfgdir` because `app.rocketflare.dev` contains `.rocketflare`; `dbuser`
  * runs before `bare` for the identifier reason above. Case-sensitive throughout. The theme names
  * (`rocketflare-light`, `rocketflare-dark`) are fixed: `KIT.fixed` keeps them out of `kebab`.
+ * The app's brand file (`BRAND_TS`, `src/brand.ts`) is not translated: the rename writes its
+ * values from the names it was given (`applyBrand`).
  */
 import { applyHue, hueOf } from './brand.mjs'
 
@@ -399,6 +401,40 @@ export function applyTagline(source, tagline) {
   return source.replace(re, (_m, head) => `${head}${JSON.stringify(tagline)}`)
 }
 
+/** The app's brand file: plain data the rename writes rather than translates (`applyBrand`). */
+export const BRAND_TS = 'apps/web/src/brand.ts'
+
+/** A TypeScript string literal for `value`: single-quoted, unless the text holds a `'`. */
+function tsString(value) {
+  if (!value.includes("'")) return `'${value.replaceAll('\\', '\\\\')}'`
+  return JSON.stringify(value)
+}
+
+/**
+ * `src/brand.ts` with each given field's value set: `name`, `tagline`, `devAccountDomain`. The
+ * rename writes the file this way instead of through the token pass, so the brand is the names it
+ * was given (the display name, the design's tagline, the `--domain`), not whatever the kit's
+ * values translate to. Fields left undefined keep their value. Returns `{ source, missing }`:
+ * `missing` names each field the file does not declare as `<field>: '<text>'`.
+ */
+export function applyBrand(source, fields) {
+  const missing = []
+  let out = source
+  for (const [field, value] of Object.entries(fields)) {
+    if (value === undefined) continue
+    const re = new RegExp(
+      `^(\\s*${field}:[ \\t]*)(?:'(?:[^'\\\\\\n]|\\\\.)*'|"(?:[^"\\\\\\n]|\\\\.)*")`,
+      'm'
+    )
+    if (!re.test(out)) {
+      missing.push(field)
+      continue
+    }
+    out = out.replace(re, (_m, head) => `${head}${tsString(value)}`)
+  }
+  return { source: out, missing }
+}
+
 /** `#2563eb` → `37, 99, 235`. */
 export function hexToRgb(hex) {
   const n = Number.parseInt(hex.slice(1), 16)
@@ -435,7 +471,7 @@ export function applyColour({ tokensCss, themeCss, html }, colour) {
     manual: [
       'an exact primary (its own lightness or chroma): set `--color-primary` and its derived tones in docs/design/brand.css (`/rf-design`)',
       `the comments in both files that name the kit's hue ${r.from} (now stale)`,
-      'shared/LogoMark.tsx, public/logo.svg and favicon.svg keep their own colours (row f)',
+      'ui/brand/BrandMark.tsx, public/logo.svg and favicon.svg keep their own colours (row f)',
     ],
   }
 }

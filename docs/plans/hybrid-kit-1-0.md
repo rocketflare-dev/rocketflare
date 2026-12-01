@@ -1085,6 +1085,18 @@ There is no in-place upgrader for the hop to 1.0.
      with the 1.0 tooling. `grep -rn "<slug>-light\|<slug>-dark"` over `apps/web` finds every
      one; `tests/config/theme-names.test.ts` then holds them. `docs/design/brand.css` matches by
      suffix and needs nothing. People's saved theme falls back to their OS preference once.
+   - The brand becomes the copy's own files (step 7 U3). `apps/web/src/brand.ts` is written from
+     the old copy: `name` its display name (the old `APP_NAME` in `ui/hooks/useAppInfo.ts`),
+     `tagline` its `LOGIN_PANEL.tagline` (`ui/lib/login-panel.ts`), `devAccountDomain` the domain
+     of its `admin@…` entry in `ui/lib/dev-accounts.ts`, so its seeded global admin keeps
+     matching. The mark the copy drew inside `ui/components/shared/LogoMark.tsx` goes to
+     `ui/brand/BrandMark.tsx`; its `ui/components/LoginArt.tsx` to `ui/brand/LoginArt.tsx`; its
+     `.login-art*` rules to the end of `ui/index.css`; a copy whose `LOGIN_PANEL.art` was not
+     `rocket` sets `loginPanelArt` in `ui/brand/index.ts`. `LogoMark.tsx`, `useAppInfo.ts`,
+     `dev-accounts.ts` and `AuthCard.tsx` come from kit-ui unedited; `login-panel.ts` is gone. The
+     old copy's `.rocketflare.json` `manual` entry for `LogoMark.tsx` becomes `src/brand.ts` and
+     `ui/brand/**`. A drift-normaliser hit on any of the four kit files is a brand value to move,
+     not a local edit to keep.
 5. Acceptance is the app's own tests and a deployed staging check, before the branch replaces main.
 6. The lightest copy goes first; the most-edited goes last.
 
@@ -1357,6 +1369,17 @@ byte-identical. U8 restores it: a grouping rule for the modules loaded at start 
 Vite config, and a check on the number of files loaded at start in `check-ui-bundle`. A root
 declared twice across the kit, the app and the units now stops the app at start; before, one
 silently replaced the other.
+
+Step 7 U3 (brand and dev accounts) is built on `kit/s7-u3-brand`, awaiting merge (as built: step
+7 §11). The brand is the app's: `src/brand.ts` (name, tagline, dev-account domain, written by the
+rename) and `ui/brand/` (the mark, the sign-in drawing and its `.login-art` rules, now at the end
+of `index.css`); `LogoMark` is kit-ui, and kit-ui holds none of the kit's brand values. One
+`devAccounts(domain)` feeds the quick logins and, through the seed's entry, the seed, whose
+library no longer imports the UI. The UI's boundary lines are zero. The chunk names match the
+merged base (92); 16 screenshot pairs differ by 0 pixels. For S8: `config.ts` reads `APP_NAME`
+from `BRAND.name` (the server's default is still the literal in `config.ts`'s `coreConfig` call), and the
+names guard's allowlist needs no `rocketflare.local` in code outside `src/brand.ts` (one seed comment names it). Not
+verified: `kit:upgrade` end to end on a rebranded copy.
 
 Step 7 U4 and U5 are merged (as built: `hybrid-kit-1-0-step-7.md` §11). No page is fat. The CSS
 split alone emits byte-identical CSS; the token fallbacks add 46 rules and reorder none; 20

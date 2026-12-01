@@ -207,8 +207,10 @@ pnpm seed --feature hotel=off@other-org   # off for the tenant with that slug (r
 ```
 `pnpm seed` creates the tenant `Acme` (`acme`), `owner@` / `admin@` / `member@example.test`, a
 pending invitation for `invited@example.test`, the global admin `admin@rocketflare.local` and one API
-key. The accounts are `DEV_ACCOUNTS` in `apps/web/src/ui/lib/dev-accounts.ts` — the same list the
-login page's **Dev quick login** buttons read, so an app edits its accounts there once. The API key
+key. The accounts are `devAccounts(domain)` in `apps/web/src/ui/lib/dev-accounts.ts`, over the
+app's `devAccountDomain` in `apps/web/src/brand.ts` (the global admin is `admin@<that domain>`) —
+the same list the login page's **Dev quick login** buttons read, so an app edits its accounts there
+once. The API key
 prints on a line labelled `api key:` and the invite link as a `local demo link`: both are values
 for this machine's database only, safe to discard. Each installed plugin's `hooks.seed` runs on
 every `pnpm seed` (its reference data, and the per-organisation flag that shows it); `--feature
@@ -260,7 +262,7 @@ http://localhost:3000 renders the shell. Sign in: enter the seeded owner email, 
 URL from the **wrangler dev console** (no `RESEND_API_KEY` → links are logged, not sent), open it,
 press **Sign in** on the confirm page, land on Home. Shortcut (dev only): `http://localhost:3000/login?as=owner@example.test` signs in
 through `/auth/dev-login` on load — honoured only when the server reports `devLogin`
-(`APP_ENV=development`). The page's shortcut acts only for the seeded `DEV_ACCOUNTS`, but the
+(`APP_ENV=development`). The page's shortcut acts only for the seeded accounts, but the
 endpoint itself has no such list: in development, `POST /auth/dev-login` signs in ANY email
 address, with no password or link, and creates the user if it does not exist. It answers 404
 everywhere `APP_ENV` is not `development`.

@@ -136,13 +136,15 @@ unsettled name or mark is no reason to postpone the rename.
 are set. The script never sets them.
 
 Beside them, the sign-in page's right-hand panel:
-- **the image:** `LOGIN_PANEL_ART` — `rocket` is `apps/web/src/ui/components/LoginArt.tsx`, the
-  kit's rocket as tonal linework. It takes its colours from the rail and flare tokens, so it
+- **the image:** `LOGIN_PANEL_ART` — `rocket` is `apps/web/src/ui/brand/LoginArt.tsx` (the app's
+  own file, like the mark beside it, `BrandMark.tsx`), the kit's rocket as tonal linework. It takes its colours from the rail and flare tokens, so it
   already wears the new hue, but it is still the kit's picture; `type` shows the name and tagline;
   `none` drops the panel and centres the form;
 - **the tagline:** `APP_TAGLINE`. The rename set it in both tomls from
   `docs/design/design.json` `app.tagline` when the design has one (the report says which);
-  otherwise it is still the kit's neutral line.
+  otherwise it is still the kit's neutral line. The rename also wrote `apps/web/src/brand.ts`
+  (the name and tagline the UI shows before the deployment's answer arrives, and the dev
+  accounts' domain, `admin@<--domain>`): check it reads as the app.
 
 **How to check.**
 ```
@@ -157,8 +159,9 @@ example `brand/logo.svg` and `brand/favicon.svg`) and set `APP_LOGO_URL = "/bran
 `APP_FAVICON_URL = "/brand/favicon.svg"` in both tomls, or point them at an `https://` URL. The
 logo is shown as one image in both themes, so it must read on a light and a dark ground. For the
 panel, do what `docs/design/06-brand.md` recorded, or ask: keep the rocket in their colours,
-replace the SVG in `LoginArt.tsx` with imagery they own (colours from `currentColor` and the
-`.login-art*` classes, so it follows the theme), set `LOGIN_PANEL_ART = "type"` for the name
+replace the SVG in `apps/web/src/ui/brand/LoginArt.tsx` with imagery they own (colours from
+`currentColor` and the `.login-art*` rules at the end of `apps/web/src/ui/index.css`, so it follows
+the theme), set `LOGIN_PANEL_ART = "type"` for the name
 and tagline alone, or `LOGIN_PANEL_ART = "none"` for no panel — the choice for an app with no
 artwork of its own. Write `APP_TAGLINE` in their words if the rename did not. Locally the same
 names go in `apps/web/.dev.vars`.
