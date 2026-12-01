@@ -409,6 +409,31 @@ describe('answering and the inbox', () => {
     expect((await inbox(a.owner, true)).map(([id]) => id)).toEqual([guarded.ask.id])
     expect((await inbox(a.alice, true)).map(([id]) => id)).toEqual([own.ask.id])
   })
+  it('an ask assigned to a person in another of their tenants stays out of this tenant’s inbox', async () => {
+    const a = await org()
+    const b = await org()
+    // Bob belongs to both tenants, and is the named assignee of an ask on a run in B.
+    await linkUserToTenant(db, a.bob.user.id, b.tenantId, 'member')
+    const run = await runOf(b.tenantId, OPEN, b.owner.user.id)
+    const ask = await requestInterrupt(db, {
+      tenantId: b.tenantId,
+      runId: run.id,
+      key: 'ask',
+      spec: { ...approval, assignees: { userIds: [a.bob.user.id], groupIds: [] } },
+    })
+    const inbox = async (tenantId: string) =>
+      (
+        await listInterruptInbox({ db, tenantId, auth: a.bob, agents }, {
+          page: 1,
+          pageSize: 50,
+          status: 'pending',
+          mine: false,
+        } as Parameters<typeof listInterruptInbox>[1])
+      ).items.map(item => item.id)
+
+    expect(await inbox(b.tenantId)).toEqual([ask.id])
+    expect(await inbox(a.tenantId)).toEqual([])
+  })
 })
 
 describe('each entry point asserts its own CASL action', () => {
@@ -482,6 +507,29 @@ describe('each entry point asserts its own CASL action', () => {
     ).rejects.toMatchObject(refused)
   })
 
+  it('a batch, like one run, refuses an agent whose unit is closed to a caller who may create', async () => {
+    const a = await org()
+    const deps = {
+      db,
+      tenantId: a.tenantId,
+      auth: a.alice,
+      realtime,
+      defer: noDefer,
+      agents,
+      // Never reached: the unit check comes first.
+      cfg: {} as never,
+      env: {},
+    }
+    expect(a.alice.ability.can('create', 'AgentRun')).toBe(true)
+    const closed = { statusCode: 404, code: ERROR_CODES.domainUnavailable }
+    await expect(
+      startRun(deps, { agentKey: HR as AgentKey, input: {}, strict: false })
+    ).rejects.toMatchObject(closed)
+    await expect(
+      startRunBatch(deps, { agentKey: HR as AgentKey, inputs: [{}] })
+    ).rejects.toMatchObject(closed)
+  })
+
   it('cancel, steer and answer refuse a caller without update AgentRun and change nothing', async () => {
     const a = await org()
     const run = await runOf(a.tenantId, OPEN, a.alice.user.id)
@@ -502,6 +550,7 @@ describe('each entry point asserts its own CASL action', () => {
     ).rejects.toMatchObject(refused)
     // Malformed ids: still the 403 first.
     await expect(cancelRunAs(deps, 'x')).rejects.toMatchObject(refused)
+    await expect(steerRun(deps, 'x', { text: 'hi' })).rejects.toMatchObject(refused)
     await expect(
       answerInterrupt(deps, { runId: 'x', interruptId: 'y', status: 'resolved', payload: {} })
     ).rejects.toMatchObject(refused)
