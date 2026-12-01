@@ -97,7 +97,7 @@ pnpm kit:upgrade [--to X.Y.Z] [--apply]  # port a later kit release into this ap
 ```
 
 `wrangler` lives in `apps/web`: `pnpm --filter @rocketflare/web exec wrangler …`, never at the root. No
-`RESEND_API_KEY` → magic-link URLs are logged; no AI key → chat/agents 503; zero creds locally.
+`RESEND_API_KEY` → magic-link URLs are logged; no AI key → chat 503, and an agent run fails at its first model call (a model-free one runs); zero creds locally.
 
 ## Architecture
 

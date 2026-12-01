@@ -52,13 +52,14 @@ import {
   ToolLoopExhaustedError,
   ToolLoopNotAdmittedError,
 } from '../ai/agent-loop'
-import { AiError, describeAiError, redactSecrets } from '../ai/errors'
+import { AiError, AiNotConfiguredError, describeAiError, redactSecrets } from '../ai/errors'
 import { DECISIONS_FALLBACK_PROMPT_KEY, resolveChat, resolveDecisions } from '../ai/resolve'
 import { toolsFor } from '../ai/tools'
 import { ToolEgressUnansweredError } from '../ai/tools/egress-required'
 import { AgentAutonomyExceededError, AgentTrifectaError } from '../ai/tools/governance'
 import { requesterUrlsForRun } from '../ai/tools/requester-urls'
 import { traceChatClient } from '../ai/tracing'
+import type { ChatClient } from '../ai/types'
 import { chainRunBudget, resolveBudgetChain } from '../budgets'
 import { isUnitOff, unitsOff } from '../domain-switch'
 import { runRequester } from '../member-ability'
@@ -77,7 +78,13 @@ import {
   wakeParent,
 } from './children'
 import { createDecide } from './decisions'
-import type { AgentDirectory, AgentEvent, AgentRunEnv, AnyAgentDefinition } from './definition'
+import type {
+  AgentContext,
+  AgentDirectory,
+  AgentEvent,
+  AgentRunEnv,
+  AnyAgentDefinition,
+} from './definition'
 import { withFanout } from './fanout'
 import { askTiming, notifyApprovers } from './hitl'
 import { approvalsForRun, expireInterrupts, requestInterrupt } from './interrupts'
@@ -279,6 +286,39 @@ export function describeRunError(err: unknown): string {
 }
 
 /**
+ * `ctx.chat` for a run whose tenant has no chat provider. Reading the model or the provider, or
+ * calling the client, throws the resolver's own `AiNotConfiguredError` — the run fails with the
+ * sentence it always did — while an agent that never touches them runs. The per-call cap is
+ * configuration, so it reads normally. Unwrapped: no call is recorded, metered or traced, because
+ * none is made.
+ */
+export function unconfiguredChat(
+  err: AiNotConfiguredError,
+  maxOutputTokens: number
+): AgentContext['chat'] {
+  const refuse = (): never => {
+    throw err
+  }
+  const client: ChatClient = {
+    get provider() {
+      return refuse()
+    },
+    complete: async () => refuse(),
+    // biome-ignore lint/correctness/useYield: it refuses before the first delta
+    stream: async function* () {
+      refuse()
+    },
+  }
+  return {
+    client,
+    get model() {
+      return refuse()
+    },
+    maxOutputTokens,
+  }
+}
+
+/**
  * Steering notes this run has not been handed yet, in the order they were sent, marked delivered as
  * they are read. The cursor is the EXISTING `agent_run_effects` ledger keyed `steering:<eventId>`,
  * which is why steering needs no table of its own: the note is an `agent_run_events`
@@ -402,8 +442,13 @@ export async function executeRun(
     )
     if (version.settled) return { runId, ...version.settled }
     const input = agent.meta.inputSchema.parse(run.input)
+    // An agent that calls no model needs no provider: with none, the run goes on and `ctx.chat`
+    // answers the resolver's own 503 at its first use, so an agent that does call it fails as before.
     const resolved = await resolveChat(db, cfg, options.platform, tenantId, {
       promptKey: agent.meta.promptKey,
+    }).catch((err: unknown) => {
+      if (err instanceof AiNotConfiguredError) return err
+      throw err
     })
     const requester = await runRequester(db, cfg, units, tenantId, run.requestedByUserId)
     const toolScope = requester.scope
@@ -428,7 +473,7 @@ export async function executeRun(
         budgetFor(cfg, agent.meta.budget, run.budget),
         await resolveBudgetChain(db, cfg, agents, units, tenantId, agent.meta.key, run.domain)
       ),
-      billedToPlatform: resolved.billedToPlatform,
+      billedToPlatform: !(resolved instanceof AiNotConfiguredError) && resolved.billedToPlatform,
       logger,
     })
     spawner = createSpawn({
@@ -451,7 +496,7 @@ export async function executeRun(
         tags: ['agent', agent.meta.key],
         metadata: {
           attempt: run.attempt,
-          model: resolved.model,
+          ...(!(resolved instanceof AiNotConfiguredError) && { model: resolved.model }),
           // A child's trace says whose it is: the parent run and the parent's trace.
           ...(run.parentRunId && {
             parent_run_id: run.parentRunId,
@@ -470,17 +515,29 @@ export async function executeRun(
         trace.setAttributes(runConversation(runId))
         // Metered OUTSIDE the trace wrapper, so a call the budget refuses opens no span; recorded
         // outside the meter, so a refused call still shows on the timeline as the failure it was.
-        const client = abortableChatClient(
-          recordingChatClient(
-            meterChatClient(
-              traceChatClient(resolved.client, trace, { provider: resolved.provider }, tracer),
-              meter
-            ),
-            emit,
-            { invocation: `${options.round ?? 0}.${crypto.randomUUID().slice(0, 8)}` }
-          ),
-          cancel.signal
-        )
+        const chat =
+          resolved instanceof AiNotConfiguredError
+            ? unconfiguredChat(resolved, cfg.AGENT_MAX_OUTPUT_TOKENS)
+            : {
+                client: abortableChatClient(
+                  recordingChatClient(
+                    meterChatClient(
+                      traceChatClient(
+                        resolved.client,
+                        trace,
+                        { provider: resolved.provider },
+                        tracer
+                      ),
+                      meter
+                    ),
+                    emit,
+                    { invocation: `${options.round ?? 0}.${crypto.randomUUID().slice(0, 8)}` }
+                  ),
+                  cancel.signal
+                ),
+                model: resolved.model,
+                maxOutputTokens: resolved.maxOutputTokens,
+              }
         // The organisation's autonomy limit on this agent (its own row or its unit's), read at
         // every attempt so a change reaches a resumed run too.
         const tenantLimit = await tenantAutonomyFor(db, agents, tenantId, agent.meta.key)
@@ -520,7 +577,7 @@ export async function executeRun(
           },
           checkCancelled,
           signal: cancel.signal,
-          chat: { client, model: resolved.model, maxOutputTokens: resolved.maxOutputTokens },
+          chat,
           // Built here, at EXECUTE time, from the run's requester — current membership, not
           // a snapshot taken when the run was enqueued. No requester ("system") reads tenant-wide
           // documents only, never an owner's restricted ones.

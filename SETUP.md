@@ -568,8 +568,9 @@ cost line before relying on it, then pick any of these:
    `summarize-text` agent and the usage table all work against it. Verify: `/chat` streams a reply.
 
 Absent everywhere (no `[ai]` binding, no key, no tenant provider): `/chat` shows "configure AI";
-`POST /api/chat/conversations` and the agent's `execute` step answer 503 `ai_not_configured` (the
-agent enqueue itself still returns 202 and the run settles `failed`). Thinking is OFF unless a config
+`POST /api/chat/conversations` answers 503 `ai_not_configured`, and so does an agent run at its
+first model call (the enqueue still returns 202 and the run settles `failed`). An agent that calls
+no model — the example sales domain's `qualify-lead` — runs to `succeeded`. Thinking is OFF unless a config
 enables it with a budget (cost decision).
 
 **Embeddings** (documents / hybrid search, `index: true` on the example agent): the `AI` Workers AI
