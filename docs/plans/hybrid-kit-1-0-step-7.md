@@ -1186,7 +1186,7 @@ composer, a re-export, the contracts object, a unit list or the plugins barrel. 
   thing this slice removes; U8 owns the chunk shape. Nothing server-only in main (`drizzle`,
   `postgres`, `hono` 0 before and after; the job-envelope contract moved from the preloaded
   `units` chunk into main).
-- **Real look** (this branch on `kit/1.0-phase-a` at S7 merged, before U2; built bundle served by
+- **Real look** (the final code, U2 and S7 merged; run before the U2 merge too, same result; built bundle served by
   `node apps/web/scripts/wrangler-dev.mjs --port 38777`, `DEV_WORKERS_AI=off`, its own
   `pgvector/pgvector:pg17` on 55777, `db:migrate`, `pnpm seed --demo`; headless Chrome over raw
   CDP). As owner and as member: the agents list links all six agents (three examples,
@@ -1199,6 +1199,17 @@ composer, a re-export, the contracts object, a unit list or the plugins barrel. 
   `example-feature`, `example-hr`, `example-sales`. No console error or exception (the one log line
   is the signed-out `/auth/session` 401 before dev login), no `ZodError` or response-validation
   message, no `ERROR` in the wrangler log.
+- **Plugins unmodified, on the final code** (`26ecfd74`, U2 and S7 merged): a scratch clone of the
+  branch, installed as `kit.yml`'s plugins job does (`pnpm plugin add <repo>@<id>-v<ver> --subdir
+  plugins/<id> --apply --allow-dirty`, then `db:generate --name plugin-<id>-<ver>` for each with
+  tables): `Plugin analytics@3.17.0`, `Plugin web-knowledge@3.17.0`, `Plugin inbox@3.16.0`,
+  `Plugin connectors@3.16.0`, `Plugin guide@3.16.0` (no tables), and from the local commercial
+  checkout `Plugin sites@0.13.1` (its UI parses a composed agent-list schema through the composer
+  path, which this slice leaves alone) and `Plugin sso@0.11.0`. `plugin check`: 8 plugins check
+  out. Typecheck passes. Every plugin's ui tests (7 plugins with ui tests, 31 files, 363 tests)
+  and config tests (39 files, 723 passed, 8 skipped, sites' own) pass, which confirms the throw:
+  no plugin test renders a contracts reader. `pnpm web build:ui`: 244 chunks, discipline holds,
+  exit 0.
 - **Published plugins: nothing changes.** `@/plugins/api/ui` re-exports nothing that reads the
   contracts; `useContracts` is not published (step 11). `node scripts/plugin-api-doc.mjs`: up to
   date, 850 members, none added or removed.
