@@ -14,7 +14,7 @@ import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import type { Member, TenantRole } from '@rocketflare/shared/tenants'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { tenantUserSettings } from '../../db/schema/tenant-user-settings'
 import { tenantUsers } from '../../db/schema/tenant-users'
 import { userSessions } from '../../db/schema/user-sessions'
@@ -34,7 +34,7 @@ import { runMembershipEndedHooks } from './unit-hooks'
 
 /** Who reads the member list, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface MemberListScope {
-  db: Database
+  db: KitDatabase
   tenantId: string
   /** Only its `ability`, asserted for `read TenantMember`. */
   auth: Pick<AuthContext, 'ability'>
@@ -80,7 +80,7 @@ export async function listMembers(
   return { items, total: asCount(count?.count) }
 }
 
-export async function countOwners(db: Database, tenantId: string): Promise<number> {
+export async function countOwners(db: KitDatabase, tenantId: string): Promise<number> {
   const [row] = await db
     .select({ count: sql`count(*)` })
     .from(tenantUsers)
@@ -88,7 +88,7 @@ export async function countOwners(db: Database, tenantId: string): Promise<numbe
   return asCount(row?.count)
 }
 
-async function getMembership(db: Database, tenantId: string, userId: string) {
+async function getMembership(db: KitDatabase, tenantId: string, userId: string) {
   const row = await db.query.tenantUsers.findFirst({
     where: and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)),
   })
@@ -111,7 +111,7 @@ function assertNotIdpManaged(target: { source: string }) {
  * shape, then the target in THIS tenant (404), then the invariants above.
  */
 export async function changeMemberRole(
-  db: Database,
+  db: KitDatabase,
   input: {
     tenantId: string
     /** The raw path id; a non-UUID is 404 `Not found: userId`, after the permission. */
@@ -148,7 +148,7 @@ export async function changeMemberRole(
   if (target.role === input.role) return target
   const { updated, revokedInvitations } = await db.transaction(async tx => {
     if (input.role === 'owner' && input.maxOwnedTenants !== undefined) {
-      await assertMayOwnAnother(tx as unknown as Database, targetUserId, input.maxOwnedTenants)
+      await assertMayOwnAnother(tx, targetUserId, input.maxOwnedTenants)
     }
     const [updated] = await tx
       .update(tenantUsers)
@@ -156,7 +156,7 @@ export async function changeMemberRole(
       .where(and(eq(tenantUsers.tenantId, input.tenantId), eq(tenantUsers.userId, targetUserId)))
       .returning()
     // The target's pending invitations last only as far as the new role could issue them.
-    const revokedInvitations = await revokeInvitationsIssuedBy(tx as unknown as Database, {
+    const revokedInvitations = await revokeInvitationsIssuedBy(tx, {
       tenantId: input.tenantId,
       userId: targetUserId,
       roles: rolesNotIssuableBy(input.role),
@@ -184,7 +184,7 @@ export async function changeMemberRole(
  * minted under the row stop with it, because `validateApiKey` joins the membership.
  */
 export async function endSupportMemberships(
-  tx: Database,
+  tx: KitDatabase,
   input: { userId: string; actorUserId: string }
 ): Promise<string[]> {
   const ended = await tx
@@ -217,7 +217,7 @@ export async function endSupportMemberships(
  * id's shape, then the target in THIS tenant (404), then the invariants above.
  */
 export async function removeMember(
-  db: Database,
+  db: KitDatabase,
   input: {
     tenantId: string
     /** The raw path id; a non-UUID is 404 `Not found: userId`, after the permission. */
@@ -268,13 +268,13 @@ export async function removeMember(
       )
     // What the units end with the membership (the kit's MCP: their AI-client connections here),
     // in the same transaction.
-    await runMembershipEndedHooks(tx as unknown as Database, input.units, {
+    await runMembershipEndedHooks(tx, input.units, {
       userId: targetUserId,
       tenantId: input.tenantId,
       reason: 'member_removed',
       actorUserId: input.actor.user.id,
     })
-    return revokeInvitationsIssuedBy(tx as unknown as Database, {
+    return revokeInvitationsIssuedBy(tx, {
       tenantId: input.tenantId,
       userId: targetUserId,
     })

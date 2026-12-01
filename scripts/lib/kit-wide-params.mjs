@@ -45,7 +45,7 @@ export const WIDE_TYPES = Object.freeze(['Database', 'AppConfig'])
  */
 export const CEILINGS = Object.freeze({
   Database: Object.freeze({
-    'kit-core': 129,
+    'kit-core': 89,
     'kit-ai': 144,
     'kit-agents': 129,
     'kit-mcp': 36,
@@ -54,7 +54,7 @@ export const CEILINGS = Object.freeze({
     'kit-evals': 4,
   }),
   AppConfig: Object.freeze({
-    'kit-core': 51,
+    'kit-core': 41,
     'kit-ai': 48,
     'kit-agents': 26,
     'kit-mcp': 25,
