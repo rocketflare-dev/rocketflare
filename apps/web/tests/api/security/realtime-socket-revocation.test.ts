@@ -21,6 +21,9 @@ import { setupTestDatabase } from '../../helpers/db'
 import { request } from '../../helpers/request'
 import { createTestEnv, testHub } from '../../mocks/bindings'
 
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
+
 /** The class the app exports, made the way `worker.ts` makes it. */
 class NotificationsHub extends createNotificationsHub() {}
 

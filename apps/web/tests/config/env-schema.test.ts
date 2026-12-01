@@ -31,7 +31,8 @@ describe('loadConfig', () => {
     const cfg = loadConfig(process.env)
     expect(cfg.APP_URL).toBe('http://localhost:3001')
     expect(cfg.LOG_LEVEL).toBe('silent')
-    expect(cfg.TENANCY_MODE).toBe('multi')
+    // A copy's .env.test may say single; either is the .env.test shape.
+    expect(['multi', 'single']).toContain(cfg.TENANCY_MODE)
     expect(cfg.SIGNUP_MODE).toBe('invite_only')
     expect(cfg.TENANT_SCOPE_MODE).toBe('off')
     expect(configuredOAuthProviders(cfg)).toEqual(['google', 'microsoft'])

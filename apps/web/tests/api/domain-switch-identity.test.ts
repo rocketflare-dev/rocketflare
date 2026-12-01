@@ -15,7 +15,7 @@
  * The plugin is a fixture (`withServerPlugins`), not an installed one.
  */
 import { and, eq } from 'drizzle-orm'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
 import { requestSignInEmail as sendSignInEmail } from '@/api/auth/magic-link-sign-in'
 import { configMiddleware } from '@/api/middleware/config'
@@ -36,6 +36,9 @@ import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv } from '../mocks/bindings'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const PLUGIN = 'switch-sso'
 /** Email domain → the organisation whose connection claims it (`null`: a claim with no tenant). */

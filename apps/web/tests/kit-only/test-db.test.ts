@@ -92,6 +92,7 @@ describe('the per-checkout test database', () => {
     const picked = { DATABASE_URL: 'postgresql://test:test@localhost:5433/scratch' }
     expect(applyCheckoutDatabase(picked, { envTestText: ENV_TEST })).toBeNull()
     expect(picked.DATABASE_URL).toBe('postgresql://test:test@localhost:5433/scratch')
+    expect(picked).toMatchObject({ TEST_DATABASE_GIVEN: 'scratch' })
   })
 
   it('prunes only labelled databases whose checkout is gone', () => {

@@ -4,7 +4,7 @@
  */
 import type { SessionResponse } from '@rocketflare/shared/auth'
 import { and, eq, ne, sql } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { setGlobalAdmin } from '@/api/services/admin'
 import { ensureAccessRequest } from '@/api/services/auth'
 import type { Database } from '@/db/client'
@@ -28,6 +28,9 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { createTestEnv } from '../mocks/bindings'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 
