@@ -1305,7 +1305,7 @@ ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 13: 2 Cloudflare type names in `kit-mcp`, 11 that reach the shell (3 UI lines in flight, U3); none upward |
+| Imports that cross a future package boundary | 645 | 10: 2 Cloudflare type names in `kit-mcp`; the 5 contracts composers and 2 plugin-barrel imports (step 6 S6); the SSO policy line (step 12). None upward, none in the UI |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
@@ -1339,7 +1339,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 6 S9b: kit-ai retyped to `AiDatabase` and `AiConfig` (`hybrid-kit-1-0-step-6.md` §6, §11 "S9a") | `kit/s6-9b-ai-retyped` |
-| Step 7 U3: brand, `LogoMark` and dev accounts (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u3-brand` |
+| Step 6 S8: runtime names, `APP_SLUG`, the server name from `src/brand.ts` (`hybrid-kit-1-0-step-6.md` §5) | `kit/s6-8-runtime-names` |
 | Step 7 U7: UI contracts, replacing step 6 S5 (`hybrid-kit-1-0-step-7.md` §7) | `kit/s7-u7-ui-contracts` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
