@@ -40,6 +40,7 @@ import type {
   WorkflowCtx,
 } from '@/plugins/api'
 import type { DurableObjectBindings } from '@/plugins/api/events'
+import type { PluginConfirmedUpload } from '@/plugins/api/uploads'
 import type { AnyServerPlugin } from '@/plugins/types'
 
 /** What `AppBindings` was before it moved to `src/env.ts`, spelled out again here. */
@@ -108,6 +109,10 @@ describe('the registered bindings', () => {
     type Slot = NonNullable<AnyServerPlugin['emailHandlers']>[number]
     expectTypeOf(handler).toExtend<Slot>()
     expectTypeOf<Parameters<Slot['handle']>[0]>().toEqualTypeOf<ForwardableEmailMessage>()
+  })
+
+  it('hand a plugin upload target’s deprecated raw bucket over as the runtime’s', () => {
+    expectTypeOf<PluginConfirmedUpload['bucket']>().toEqualTypeOf<R2Bucket>()
   })
 
   it('are registered in every program that compiles the app’s code', () => {
