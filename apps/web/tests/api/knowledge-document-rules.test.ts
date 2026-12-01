@@ -56,7 +56,8 @@ import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv, stubs, testHub, testPlatform, testStorage } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, stubs, testHub, testStorage } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -257,7 +258,7 @@ beforeAll(async () => {
         source: 'rules-b-only-source',
         contentType: 'text/x-b-only',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
   ).document
 })
@@ -265,6 +266,7 @@ beforeAll(async () => {
 const scopeOf = (auth: AuthContext) => ({
   db,
   units: testHost.units,
+  contracts: testHost.contracts,
   tenantId: auth.tenantId ?? '',
   auth,
 })
@@ -283,7 +285,7 @@ describe('every entry point asserts its own CASL action first', () => {
             cfg,
             platform: testPlatform(env),
             defer: noDefer,
-            jobs: env.JOBS_QUEUE,
+            jobs: testPlatform(env).jobs,
           },
           { title: 't', text: 'x' }
         ),
@@ -317,14 +319,14 @@ describe('every entry point asserts its own CASL action first', () => {
           cfg,
           platform: testPlatform(env),
           defer: noDefer,
-          jobs: env.JOBS_QUEUE,
+          jobs: testPlatform(env).jobs,
         }),
     ],
     [
       'requestContextualizeBackfill',
       auth =>
         requestContextualizeBackfill(
-          { ...scopeOf(auth), defer: noDefer, jobs: env.JOBS_QUEUE },
+          { ...scopeOf(auth), defer: noDefer, jobs: testPlatform(env).jobs },
           { path: '/x' }
         ),
     ],
@@ -338,7 +340,8 @@ describe('every entry point asserts its own CASL action first', () => {
     ],
     [
       'retryDocument',
-      auth => retryDocument({ ...scopeOf(auth), defer: noDefer, jobs: env.JOBS_QUEUE }, 'x'),
+      auth =>
+        retryDocument({ ...scopeOf(auth), defer: noDefer, jobs: testPlatform(env).jobs }, 'x'),
     ],
     [
       'setDocumentVisibility',
@@ -373,11 +376,11 @@ describe('every entry point asserts its own CASL action first', () => {
           cfg,
           platform: testPlatform(env),
           defer: noDefer,
-          jobs: env.JOBS_QUEUE,
+          jobs: testPlatform(env).jobs,
         }),
       () =>
         requestContextualizeBackfill(
-          { ...scopeOf(owner), defer: noDefer, jobs: env.JOBS_QUEUE },
+          { ...scopeOf(owner), defer: noDefer, jobs: testPlatform(env).jobs },
           { path: '/x' }
         ),
     ]) {
@@ -419,7 +422,7 @@ describe('the tenant predicate holds for a person in two tenants', () => {
       deleteDocument({ ...a, defer: noDefer, logger: quietLogger, storage }, bDoc.id)
     ).rejects.toMatchObject(notFound)
     await expect(
-      retryDocument({ ...a, defer: noDefer, jobs: env.JOBS_QUEUE }, bDoc.id)
+      retryDocument({ ...a, defer: noDefer, jobs: testPlatform(env).jobs }, bDoc.id)
     ).rejects.toMatchObject(notFound)
     await expect(
       setDocumentVisibility(
@@ -531,10 +534,13 @@ describe('who may delete, retry or re-share a document', () => {
       error: 'boom',
     })
     await expect(
-      retryDocument({ ...scopeOf(inGroup), defer: noDefer, jobs: env.JOBS_QUEUE }, doc.id)
+      retryDocument({ ...scopeOf(inGroup), defer: noDefer, jobs: testPlatform(env).jobs }, doc.id)
     ).rejects.toMatchObject({ statusCode: 403, message: 'You can only retry documents you added' })
     const { defer, flush } = collectingDefer()
-    const body = await retryDocument({ ...scopeOf(owner), defer, jobs: env.JOBS_QUEUE }, doc.id)
+    const body = await retryDocument(
+      { ...scopeOf(owner), defer, jobs: testPlatform(env).jobs },
+      doc.id
+    )
     expect(body).toMatchObject({ id: doc.id, status: 'pending', job: 'document.index' })
     expect(
       stubs(env).queue.messages.filter(
@@ -542,7 +548,7 @@ describe('who may delete, retry or re-share a document', () => {
       )
     ).toHaveLength(1)
     await expect(
-      retryDocument({ ...scopeOf(owner), defer: noDefer, jobs: env.JOBS_QUEUE }, doc.id)
+      retryDocument({ ...scopeOf(owner), defer: noDefer, jobs: testPlatform(env).jobs }, doc.id)
     ).rejects.toMatchObject({ statusCode: 409, code: 'document_not_failed' })
     expect(await activityOf(tenantA.id, 'document.retried', doc.id)).toHaveLength(0)
     await flush()
@@ -594,7 +600,13 @@ describe('activity rows go through the caller defer', () => {
     await linkUserToTenant(db, user.id, tenant.id, 'member')
     const auth = authFor(user, tenant, 'member')
     const { defer, flush, pending } = collectingDefer()
-    const deps = { ...scopeOf(auth), cfg, platform: testPlatform(env), defer, jobs: env.JOBS_QUEUE }
+    const deps = {
+      ...scopeOf(auth),
+      cfg,
+      platform: testPlatform(env),
+      defer,
+      jobs: testPlatform(env).jobs,
+    }
     const first = await ingestDocumentText(deps, { title: 'Note', text: 'A short note.' })
     expect(first).toMatchObject({ deduplicated: false, ownerUserId: user.id })
     const again = await ingestDocumentText(deps, { title: 'Note', text: 'A short note.' })
@@ -621,14 +633,14 @@ describe('activity rows go through the caller defer', () => {
         title: 'Indexed',
         text: 'Something worth embedding.',
       },
-      { units: testHost.units }
+      { units: testHost.units, contracts: testHost.contracts }
     )
     const deps = (auth: AuthContext, defer: (fn: () => Promise<unknown>) => void) => ({
       ...scopeOf(auth),
       cfg,
       platform: testPlatform(env),
       defer,
-      jobs: env.JOBS_QUEUE,
+      jobs: testPlatform(env).jobs,
     })
 
     // Nothing stale yet: no job, no row.

@@ -6,8 +6,10 @@
  * fixture was written once, before the change, by the same reads over the old signatures; every
  * one here passes `kit.units`.
  */
+
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { contracts } from '@rocketflare/shared/contracts'
 import { FEATURE_KEYS } from '@rocketflare/shared/features'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
@@ -74,7 +76,7 @@ async function compose() {
         }
       })
     )
-  const stub = { ...stubToolContext(units), db }
+  const stub = { ...stubToolContext(units, contracts), db }
   const built = await buildAgentTools(stub)
   const surfaces: Record<string, unknown> = {}
   for (const surface of ['chat', 'agents', 'mcp'] as const) {
@@ -140,12 +142,13 @@ async function compose() {
     inventory: await buildInventory({
       agents: agentDirectory,
       units,
+      contracts,
       publicFunctions: doors.units,
     }),
-    egress: await readToolEgress(installedToolUnits(units), stubToolContext(units)),
+    egress: await readToolEgress(installedToolUnits(units), stubToolContext(units, contracts)),
     requester: {
-      system: (await runRequester(db, cfg, units, 't', null)).scope,
-      member: await runRequester(db, cfg, units, 't', 'u'),
+      system: (await runRequester(db, cfg, units, contracts, 't', null)).scope,
+      member: await runRequester(db, cfg, units, contracts, 't', 'u'),
       allOpen: member(unitIds),
       someClosed: member(unitIds.slice(0, -1)),
     },
@@ -154,12 +157,15 @@ async function compose() {
     ),
     // An added plugin's flag on by default resolves from the flag registry, not the list.
     tenantFeatures: {
-      none: shipped(await tenantFeatures(db, { ...cfg, FEATURES_ENABLED: [] }, units, 't')),
+      none: shipped(
+        await tenantFeatures(db, { ...cfg, FEATURES_ENABLED: [] }, units, contracts, 't')
+      ),
       all: shipped(
         await tenantFeatures(
           db,
           { ...cfg, FEATURES_ENABLED: [...SHIPPED_FEATURE_KEYS] },
           units,
+          contracts,
           't'
         )
       ),

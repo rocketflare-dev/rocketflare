@@ -2,12 +2,14 @@
  * `POST /auth/dev-login`: password-less login for local development ONLY (404 unless
  * `APP_ENV === 'development'`, `api/auth/dev-login.ts`); answers the session response + cookie.
  */
+
 import { devLoginRequestSchema } from '@rocketflare/shared/auth'
 import { ssoDecisionFor } from '../../../units/sso'
 import { cookieJar } from '../../auth/cookies'
 import { devSignIn } from '../../auth/dev-login'
 import { loginRequestMeta } from '../../auth/login'
 import { resolveCookieAuth } from '../../middleware/auth'
+import { contractsOf } from '../../middleware/contracts'
 import { unitsOf } from '../../middleware/units'
 import { buildSessionResponse } from '../../services/auth'
 import { UnauthorizedError } from '../../utils/core/errors'
@@ -27,6 +29,7 @@ devLoginRouter.post('/dev-login', validate('json', devLoginRequestSchema), async
       logger,
       sso: emails => ssoDecisionFor(db, cfg, emails, logger),
       units: unitsOf(c),
+      contracts: contractsOf(c),
     },
     cookieJar(c),
     loginRequestMeta(c.req.raw.headers),

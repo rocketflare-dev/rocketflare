@@ -1,17 +1,10 @@
 /**
  * The development seed (`pnpm seed`), over the app its entry hands it (`SeedApp`: the database
- * opener over the app's schema, and the units): nothing here imports the app. What it writes is
+ * opener over the app's schema, the units, the contracts and the example agents' schemas): nothing
+ * here imports the app. What it writes is
  * described on the entry, `scripts/seed.ts`.
  */
 import { createHash } from 'node:crypto'
-import {
-  agentStepEventDataSchema,
-  researchTopicInputSchema,
-  researchTopicOutputSchema,
-  SUMMARIZE_TEXT_MAX_CHARS,
-  summarizeTextInputSchema,
-  summarizeTextOutputSchema,
-} from '@rocketflare/shared/ai/agents'
 import { type TokenUsage, tokenUsageSchema } from '@rocketflare/shared/ai/chat'
 import {
   type AiProvider,
@@ -19,6 +12,8 @@ import {
   WORKERS_AI_CHAT_MODEL,
 } from '@rocketflare/shared/ai/config'
 import { estimateCostMicrocents } from '@rocketflare/shared/ai/pricing'
+import { agentStepEventDataSchema } from '@rocketflare/shared/kit/agents'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { and, count, eq, gt, isNull, sql } from 'drizzle-orm'
 import { databaseUrlTarget } from '../../../../scripts/lib/bootstrap-lib.mjs'
 import { devPorts } from '../../../../scripts/lib/dev-ports.mjs'
@@ -137,6 +132,31 @@ async function ensureMembership(
 export interface SeedApp {
   openDatabase(url: string): Database
   readonly units: readonly (CoreUnit & SeedUnit)[]
+  /** The app's contracts (`kit.contracts`): the flag registry `--feature` and `setFeature` write to. */
+  readonly contracts: KitContracts
+  /** The example agents' schemas, for the demo's recorded runs of them (`--demo`). */
+  readonly exampleAgents: SeedExampleAgents
+}
+
+/** A schema the demo parses its fixtures with: what it reads back is all it relies on. */
+interface Parses<Output> {
+  parse(value: unknown): Output
+}
+
+/**
+ * The example agents the demo records a run of — the app's own (`ai/example-agents.ts`), handed
+ * in by the entry so this library names no app contract.
+ */
+export interface SeedExampleAgents {
+  summarizeText: {
+    maxChars: number
+    input: Parses<unknown>
+    output: Parses<{ summary: string; keyPoints: string[] }>
+  }
+  researchTopic: {
+    input: Parses<unknown>
+    output: Parses<unknown>
+  }
 }
 
 /**
@@ -156,6 +176,7 @@ export function runSeed(app: SeedApp): Promise<void> {
 
 async function main(app: SeedApp) {
   const serverUnits = app.units
+  const { contracts } = app
   if (!DATABASE_URL) throw new Error('DATABASE_URL is required (pnpm seed loads .dev.vars)')
   // Always say where the rows are going — `pnpm bootstrap --db-url` points this at a remote
   // branch. Host and database only: the user and password never reach the terminal.
@@ -180,6 +201,7 @@ async function main(app: SeedApp) {
         userId: owner.id,
         role: 'owner',
         units: serverUnits,
+        contracts,
         config: null,
       }))
   } else {
@@ -192,6 +214,7 @@ async function main(app: SeedApp) {
         userId: owner.id,
         role: 'owner',
         units: serverUnits,
+        contracts,
         config: null,
       }))
   }
@@ -274,21 +297,23 @@ async function main(app: SeedApp) {
     serverUnits,
     'seed',
     db,
-    plugin => pluginSeedContext(db, plugin, tenant.id, owner.id, log),
+    plugin => pluginSeedContext(db, contracts, plugin, tenant.id, owner.id, log),
     log
   )
 
-  if (DEMO) await seedDemo(db, tenant, owner, log, serverUnits)
+  if (DEMO) await seedDemo(db, tenant, owner, log, app)
 
   if (FEATURE_REQUESTS.length > 0) {
     log('')
-    for (const line of await applySeedFeatures(db, FEATURE_REQUESTS, tenant, owner.id)) log(line)
+    for (const line of await applySeedFeatures(db, contracts, FEATURE_REQUESTS, tenant, owner.id))
+      log(line)
   }
 }
 
 /** What a plugin's `seed` / `seedDemo` hook is handed: ids namespaced with its id, a log prefix. */
 function pluginSeedContext(
   db: Database,
+  contracts: KitContracts,
   plugin: { shared: { id: string } },
   tenantId: string,
   ownerId: string,
@@ -299,7 +324,7 @@ function pluginSeedContext(
     ownerId,
     demoId: (key: string) => demoId(`${plugin.shared.id}:${key}`),
     log: (line: string) => log(`  ${plugin.shared.id.padEnd(7)} ${line}`),
-    setFeature: seedFeatureSetter(db, tenantId, ownerId),
+    setFeature: seedFeatureSetter(db, contracts, tenantId, ownerId),
   }
 }
 
@@ -1135,8 +1160,9 @@ async function seedDemo(
   tenant: typeof tenants.$inferSelect,
   owner: DemoUser,
   log: (s: string) => void,
-  serverUnits: SeedApp['units']
+  app: SeedApp
 ) {
+  const { units: serverUnits, contracts, exampleAgents } = app
   log('')
   log('Demo data (--demo)…')
   const tenantId = tenant.id
@@ -1213,6 +1239,7 @@ async function seedDemo(
           userId: tenantOwner.id,
           role: 'owner',
           units: serverUnits,
+          contracts,
           config: null,
         }))
       await db
@@ -1393,7 +1420,7 @@ async function seedDemo(
   const customsHitOffset = customs.text.indexOf(customsHit.text)
   if (customsHitOffset < 0)
     throw new Error('seed: customs passage is not locatable in its document')
-  if (audit.text.length > SUMMARIZE_TEXT_MAX_CHARS) {
+  if (audit.text.length > exampleAgents.summarizeText.maxChars) {
     throw new Error(
       `seed: the audit document (${audit.text.length} chars) exceeds SUMMARIZE_TEXT_MAX_CHARS — it is the summarize-text run's input`
     )
@@ -1406,12 +1433,12 @@ async function seedDemo(
     offsetSeconds,
   })
 
-  const summaryInput = summarizeTextInputSchema.parse({
+  const summaryInput = exampleAgents.summarizeText.input.parse({
     text: audit.text,
     style: 'bullets',
     index: false,
   })
-  const summaryOutput = summarizeTextOutputSchema.parse({
+  const summaryOutput = exampleAgents.summarizeText.output.parse({
     summary:
       'The Q3 audit of the Leeds distribution centre rated the site amber: two major findings (racking damage in aisles 7–11 and an unprotected pedestrian crossing at the loading doors) and five minor ones, with no immediate-danger findings. Both major actions have owners and dates, and the regional lead will re-audit them within 30 days of closure.',
     keyPoints: [
@@ -1474,10 +1501,10 @@ async function seedDemo(
     ],
   }
 
-  const researchInput = researchTopicInputSchema.parse({
+  const researchInput = exampleAgents.researchTopic.input.parse({
     topic: 'What documents do we need for an EU shipment from the UK, and who signs each one?',
   })
-  const researchOutput = researchTopicOutputSchema.parse({
+  const researchOutput = exampleAgents.researchTopic.output.parse({
     answer: `Every EU shipment from a UK site needs five documents, and two more depending on the goods (*Customs paperwork: EU shipments*):
 
 1. **Commercial invoice** — prepared by the customer service desk from the sales order, with both parties’ EORI numbers, the Incoterm, commodity codes and origin per line; signed by the **customer service lead**.
@@ -2082,7 +2109,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
     serverUnits,
     'seedDemo',
     db,
-    plugin => pluginSeedContext(db, plugin, tenantId, owner.id, log),
+    plugin => pluginSeedContext(db, contracts, plugin, tenantId, owner.id, log),
     log
   )
 

@@ -24,9 +24,10 @@
  * - **Traces link** by attribute: the child's spans carry `rocketflare.parent_run_id` and
  *   `rocketflare.parent_trace_id`.
  */
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import { isRunActive } from '@rocketflare/shared/ai/agents'
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { AgentKey } from '@rocketflare/shared/kit/agents'
+import { isRunActive } from '@rocketflare/shared/kit/agents'
 import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'

@@ -21,7 +21,11 @@ try {
   const { toolEgressReport } = await import('./lib/tool-egress')
   const { agentDirectory } = await import('../src/api/services/agents/registry')
   const { kit } = await import('../src/kit')
-  const report = await toolEgressReport({ units: kit.units, agents: agentDirectory })
+  const report = await toolEgressReport({
+    units: kit.units,
+    contracts: kit.contracts,
+    agents: agentDirectory,
+  })
   process.stdout.write(`${JSON.stringify(report)}\n`)
 } catch (err) {
   console.error(err)

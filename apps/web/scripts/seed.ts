@@ -20,14 +20,32 @@
  * the real provider the dense half of the hybrid search is noise, so it is the lexical half
  * (`websearch_to_tsquery`) that finds a seeded passage from `/search` or `search_knowledge`.
  */
+import {
+  researchTopicInputSchema,
+  researchTopicOutputSchema,
+  SUMMARIZE_TEXT_MAX_CHARS,
+  summarizeTextInputSchema,
+  summarizeTextOutputSchema,
+} from '@rocketflare/shared/ai/example-agents'
 import { getScriptDatabase } from '../src/db/client'
 import * as schema from '../src/db/schema'
+import { kit } from '../src/kit'
 import { serverUnits } from '../src/units/server'
 import { runSeed } from './lib/seed'
 
 // The app's entry: its database over its whole schema (plugins' and domains' tables included) and
-// its installed plugins and domains, whose tenant and seed hooks run, handed to the seed library.
+// its installed plugins and domains, whose tenant and seed hooks run, its contracts (the flag
+// registry `--feature` writes to) and its example agents' schemas, handed to the seed library.
 void runSeed({
   openDatabase: url => getScriptDatabase(url, process.env, schema),
   units: serverUnits,
+  contracts: kit.contracts,
+  exampleAgents: {
+    summarizeText: {
+      maxChars: SUMMARIZE_TEXT_MAX_CHARS,
+      input: summarizeTextInputSchema,
+      output: summarizeTextOutputSchema,
+    },
+    researchTopic: { input: researchTopicInputSchema, output: researchTopicOutputSchema },
+  },
 })

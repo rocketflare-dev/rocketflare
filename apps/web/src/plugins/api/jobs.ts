@@ -16,7 +16,7 @@
  * which is exactly the mistake the missing field prevents. Every method that needs one takes it.
  */
 
-import type { JobEnvelope, JobInput } from '@rocketflare/shared/jobs'
+import type { JobEnvelope, JobInput } from '@rocketflare/shared/kit/jobs'
 import type { JobContext } from '../../api/queues/jobs'
 import type { ScheduledTask, TaskContext } from '../../api/scheduled'
 import { tenantFeatures } from '../../api/services/features'
@@ -30,7 +30,7 @@ import { stepRealtime } from './realtime-step'
 import { filesStorage } from './storage'
 import type { PluginContext } from './types'
 
-export type { JobEnvelope, JobInput, JobOf, JobType } from '@rocketflare/shared/jobs'
+export type { JobEnvelope, JobInput, JobOf, JobType } from '@rocketflare/shared/kit/jobs'
 export type { JobContext, JobHandler } from '../../api/queues/jobs'
 export type { ScheduledTask, TaskContext } from '../../api/scheduled'
 export type { StartAgentRun, StartAgentRunInput, StartedAgentRun } from './agent-runs'
@@ -126,7 +126,7 @@ export function backgroundMethods(ctx: PluginContext): BackgroundMethods {
     },
     durableObject: (namespace, tenantId, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),
-    features: tenantId => tenantFeatures(db, config, ctx.units, tenantId),
+    features: tenantId => tenantFeatures(db, config, ctx.units, ctx.contracts, tenantId),
     storage: () => filesStorage(platform.storage),
     startAgentRun: agentRunStarter(ctx),
     emit: eventEmitter(ctx),
@@ -143,6 +143,7 @@ export function jobCtx(ctx: JobContext): JobCtx {
     env: ctx.env,
     platform: ctx.platform,
     units: ctx.units,
+    contracts: ctx.contracts,
     ...backgroundMethods(ctx),
   }
 }
@@ -178,6 +179,7 @@ export function cronCtx(ctx: TaskContext): CronCtx {
     env: ctx.env,
     platform: ctx.platform,
     units: ctx.units,
+    contracts: ctx.contracts,
     waitUntil: ctx.waitUntil,
     ...backgroundMethods(ctx),
   }

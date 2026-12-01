@@ -14,7 +14,7 @@
  */
 
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers'
-import { MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
+import { MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/kit/agents'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { cloudflareStep } from '../../platform/cloudflare/step'
 import type { CoreHost, EnvHost } from '../../platform/host'
@@ -46,6 +46,7 @@ export function createAgentRunWorkflow<E extends RegisteredBindings>(host: EnvHo
         config,
         platform: host.platform(this.env, config),
         units: host.units,
+        contracts: host.contracts,
         maxInterruptRounds: this.maxInterruptRounds,
       })
     }

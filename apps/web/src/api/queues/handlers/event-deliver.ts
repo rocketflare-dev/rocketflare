@@ -13,7 +13,7 @@
  * Log lines carry the event's name and id and the subscriber's id — never the payload, which may
  * hold a form's personal data.
  */
-import type { JobOf } from '@rocketflare/shared/jobs'
+import type { JobOf } from '@rocketflare/shared/kit/jobs'
 import { and, eq } from 'drizzle-orm'
 import { pluginEvents } from '../../../db/schema/plugin-events'
 import { isUnitOff } from '../../services/domain-switch'

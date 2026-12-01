@@ -16,7 +16,7 @@
  *
  * Imported from inside `vi.mock` factories, so it imports nothing at runtime but `zod`.
  */
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
+import type { AgentKey } from '@rocketflare/shared/kit/agents'
 import type { SharedPlugin } from '@rocketflare/shared/plugins/types'
 import { z } from 'zod'
 import type { AnyAgentDefinition } from '@/api/services/agents/definition'

@@ -29,9 +29,10 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
+import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
 import { withServerPlugins } from '../../helpers/server-plugins'
-import { createTestEnv, type TestEnv, testPlatform } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv } from '../../mocks/bindings'
 
 const state: { client: FakeChatClient | null; built: AgentToolContext[] } = {
   client: null,
@@ -137,7 +138,12 @@ describe('agent runs: only input a person submitted counts', () => {
       env,
       logger(),
       { runId, tenantId },
-      { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
+      {
+        units: testHost.units,
+        contracts: testHost.contracts,
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      }
     )
     return lastUrls()
   }
@@ -162,6 +168,7 @@ describe('agent runs: only input a person submitted counts', () => {
     const { user, tenant } = await actor()
     const start = agentRunStarter({
       units: testHost.units,
+      contracts: testHost.contracts,
       db,
       config: loadConfig(env),
       env,

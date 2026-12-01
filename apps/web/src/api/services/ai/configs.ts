@@ -38,7 +38,7 @@ import { BadRequestError, NotFoundError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import type { Defer } from '../../utils/routes/route-helpers'
 import { recordActivity } from '../activity'
-import type { JobsQueue } from '../jobs'
+import type { ValidatedJobs } from '../jobs'
 import { testConfig } from './connection-test'
 import { PROVIDERS, providerInfo, providerSupportsScope } from './providers'
 import { reembedAfterEmbeddingsChange } from './reindex'
@@ -62,7 +62,7 @@ export interface AiConfigResolveDeps extends AiConfigScope {
 export interface AiConfigWriteDeps extends AiConfigResolveDeps {
   defer: Defer
   logger: Pick<Logger, 'warn'>
-  jobs: JobsQueue | undefined | null
+  jobs: ValidatedJobs | undefined | null
 }
 
 /** The row as it may leave the server: `hasCredential`, never the encrypted key. */

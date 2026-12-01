@@ -17,7 +17,9 @@
  * A settings change records one activity row per changed switch, exposure or policy through the
  * caller's `defer`.
  */
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type {
   McpSettings,
   McpSettingsResponse,
@@ -183,9 +185,11 @@ export async function listMcpToolsAs(
     platform: Pick<Platform, 'ai' | 'storage'>
     /** The app's units (`unitsOf(c)`): whose tools are listed. */
     units: readonly ToolSourceUnit[]
+    /** The app's contracts (`contractsOf(c)`), beside `units`. */
+    contracts: KitContracts
   }
 ): Promise<McpToolListResponse> {
-  const { db, tenantId, auth, cfg, env, platform, units } = deps
+  const { db, tenantId, auth, cfg, env, platform, units, contracts } = deps
   admitAdmin(auth)
   const settings = await getMcpSettings(db, tenantId)
   const tools = await listMcpTools(
@@ -196,6 +200,7 @@ export async function listMcpToolsAs(
       env,
       platform,
       units,
+      contracts,
       scope: accessScopeOf(auth),
       can: (action, subject) => auth.ability.can(action, subject),
       features: auth.features,

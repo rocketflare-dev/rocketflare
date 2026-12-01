@@ -35,8 +35,9 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
+import { testPlatform } from '../../helpers/platform'
 import { request } from '../../helpers/request'
-import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv, testRuns } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 function fakeLogger() {
@@ -234,6 +235,7 @@ describe("ctx.decide's chat fallback under the run meter", () => {
     expect(await claimStep(db, testPlatform(testEnv), logger, params)).toBe(true)
     const outcome = await executeRun(db, cfg, testEnv, logger, params, {
       units: testHost.units,
+      contracts: testHost.contracts,
       platform: testPlatform(testEnv),
       agents: agentDirectory,
     })

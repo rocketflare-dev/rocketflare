@@ -961,3 +961,120 @@ its name and signature (`node scripts/plugin-api-doc.mjs`: up to date). Where it
   fails only the six known kit-only tests. Only the commercial sites plugin's tests start or list
   agents.
 - Baseline 29 → 27 on the branch (26 with S1 merged in).
+
+### S3. The contracts object, server side (`kit/s6-3-contracts-server`)
+
+Built as §1 says: `buildKitContracts(units)` in `kit/contracts.ts` (with `KitContractsFrom<U>`,
+the registered `KitContracts`, and `KitContractsSlice<K>`, which always carries `units`), the
+composers destructure from one `contracts` object and keep every export name and path, the
+server hands it on as `kit.contracts`, and every enqueue validates through the producer.
+Where it differed:
+
+- **The enqueue design held (§9 q1).** `jobsWithContracts(queue, contracts.jobs)` returns a
+  `ValidatedJobs`; `Platform.jobs` is typed `ValidatedJobs | null`; `kit.platform`, the test
+  kit's `testPlatform(env)` and `RecordingJobsQueue` apply it, so no enqueue call site changed.
+  The pin (`tests/config/enqueue-behaviour.test.ts`, written and passing on the base first) passed
+  unchanged apart from its imports. Details that the design did not settle:
+  - One parse per send. `buildJobEnvelope` now only stamps, and `enqueueJob`/`enqueueJobs` leave
+    validation to the producer. `send` forwards the parsed value (a stray key is stripped, as
+    before) and returns it. A batch is parsed whole before any of it is sent, then sent in chunks
+    of 100, each message keeping its delay; the chunking moved from `enqueueJobs` into the
+    producer.
+  - `Platform` is generic, `Platform<Jobs extends JobsQueue = ValidatedJobs>`. `cloudflarePlatform`
+    returns `Platform<JobsQueue>` (the raw binding) and `platformWithContracts` turns it into a
+    `Platform`, so a runtime cannot hand kit code an unvalidated producer by accident (a type
+    test pins that). Rocketpod's platform must make the same change.
+  - `testPlatform` moved from `tests/mocks/bindings.ts` (platform-cloudflare) to
+    `tests/helpers/platform.ts` (testkit): it is `kit.platform` over the test env, which a mock may
+    not import. 86 test and eval imports were re-pointed.
+  - `RecordingJobsQueue`'s constructor takes the job contracts (a value or a thunk); the testkit
+    subclass defaults to the app's. This grows `@testkit/unit`'s surface.
+  - The example agents enqueue through `ctx.platform.jobs`, not `env.JOBS_QUEUE`.
+- **The contracts object is built in `units.ts`, not `contracts.ts`.** `contracts.ts` importing
+  `units.ts` while the composers (imported by `units.ts`'s consumers) import `contracts.ts` was a
+  cycle; `contracts.ts` re-exports it. It is not in the `index.ts` barrel. `contracts.ts` is
+  classified with the shell (`kit-packages.mjs`), and `units.mjs`'s `KIT_ROOT_NAMES` gained
+  `contracts`.
+- **The features path was far wider than "10 consumers".** The 10 runtime consumers the design
+  counted were right (`survey`: 25 server-side files imported a composer for a value; 15 of
+  those imported only uncomposed constants such as `isRunActive`, re-pointed to `kit/agents`), but
+  `FEATURE_FLAGS` is read at the bottom of a deep chain: `resolveFeatures` ← `memberAbility`,
+  `runRequester`, `tenantFeatures`, `newTenantFeatures` ← `createTenantForUser` ← every sign-in
+  path, the IdP tenancy, access-request approval, MCP caller resolution, knowledge extraction and
+  contextualising, ingest and the agent runtime. `contracts` was threaded beside `units` (next
+  positional argument, or a field next to it) through about 110 `src` files. The alternative,
+  reading `kit.contracts` inside `features.ts`, would have been a kit-core import of the app.
+- **Carriers.** `contractsMiddleware(kit.contracts)` mounts after `unitsMiddleware`; `contractsOf(c)`
+  throws `ContractsNotMountedError` on a router without it, as `unitsOf` does (a missing registry
+  would silently switch every flag off). `CoreHost`, `JobContext`, `TaskContext`,
+  `JobsConsumerDeps` (the consumer's envelope schema comes from `deps.contracts.jobs`),
+  `AgentContext`, `AgentToolContext`, `AgentRunDeps`, `WorkflowInvocation` and `PluginContext`
+  carry `contracts`. The tools scripts (seed, agent replay, tool egress) take it from their shell
+  entry; `SeedApp` also takes `exampleAgents`, the demo's schemas, so `scripts/lib/seed.ts` names
+  no app contract.
+- **Published hand-built contexts keep compiling.** On the published `AgentToolContext` (what a
+  plugin's `tools(ctx)` builder is typed with) `contracts` is optional and deprecated, as
+  `platform` and `units` are; `toolCtx`, `agentCtx`, `withHost` and `withHostUnits` in
+  `@/plugins/api` default it to the app's. The kit's own types require it. `PluginContext.contracts`
+  is a new required member (`docs/plugin-surface.json` grew by it; nothing removed); no published
+  plugin builds a `PluginContext` literal (checked by the install run below, not by search).
+- **`listFeatureFlagRows` no longer filters to known keys.** A row whose key no unit declares is
+  inert in the evaluator, as the design already said of orphaned rows.
+- **Type imports.** 69 server-side kit files had their composer type imports re-pointed to
+  `@rocketflare/shared/kit/<module>` (66 by a throwaway AST script, 3 re-exports by hand), in
+  core, ai, agents, sdk, testkit, evals and platform-cloudflare, plus the files touched while
+  threading. After it, no server-side kit file imports a composer (`kit:boundaries` survey; the
+  remaining importers are 17 kit-ui files and 2 CLI commands, S4 and S5). `src/plugins/types.ts`
+  was among them, a re-point §8 gave to S6.
+- **Type equalities** (`tests/config/contracts-object.test.ts`, `packages/shared/type-tests/`):
+  `JobType`/`JobEnvelope`/`JobInput`, `FeatureName`, `Subjects` and `AgentKey` from the composers
+  equal the `kit/*` registered types and the `…From<typeof CONTRACT_UNITS>` types, each exact
+  union (never `string`); the contracts object's members are the composers' runtime values
+  (`toBe`). The compiler also refuses a core-only contracts object where the app's slice is
+  expected (`contracts-carrier.test.ts` has to cast it).
+- **Pins and tests.** `tests/kit-only/contracts-composition.test.ts` (the closed sets, their order
+  and the schemas' members, against a fixture written on the base); `platform-jobs.test.ts`
+  (each producer refuses an outsider envelope, singly and in a batch, nothing sent; parsed value
+  sent; chunks `[100, 50]`; one parse); `contracts-carrier.test.ts` (the middleware and its throw,
+  the test kit's contracts, three consumers answering from the contracts handed);
+  `jobs-consumer.test.ts` (a unit's job parsed with the contracts handed reaches its handler);
+  `plugin-hand-built-contexts.test.ts` (a hand-built tool context and `memberCan` read the app's
+  flags). `units-readers-before.json` gained one `ALL /*` row: the new middleware.
+- **Mutations**, each reverted. All 13 were caught; four needed a new test after the first run
+  (M5, M7, M8, M13):
+
+  | Mutation | Caught by |
+  |---|---|
+  | M1 `send` forwards the body unparsed | 14 config tests (enqueue pin, platform-jobs) |
+  | M2 `sendBatch` skips the parse | 6 config tests |
+  | M3 contracts built from a subset of the units | contracts-carrier (3), contracts-composition (2) |
+  | M4 `kit.platform` hands out the raw transport | platform-jobs (4) |
+  | M5 the consumer parses with a core-only envelope schema | jobs-consumer (1) |
+  | M6 `RecordingJobsQueue` sends without the contracts | platform-jobs (1) |
+  | M7 `toolCtx`'s fallback gives core-only contracts | plugin-hand-built-contexts (1) |
+  | M8 `withHost`'s fallback gives core-only contracts | plugin-hand-built-contexts (1) |
+  | M9 `resolveFeatures` reads an empty registry | contracts-carrier (1), feature-flags (5) |
+  | M10 the tool-egress stub lists no features | contracts-carrier (1), tool-egress (1) |
+  | M11 `requireFeatureKey` ignores the contracts | contracts-carrier (1), feature-flags, admin-console-rules |
+  | M12 `contractsMiddleware` not mounted | auth-session and feature-flags (26) |
+  | M13 the test host hands core-only contracts | contracts-carrier (1) |
+
+- **Real run** (merged with the model-free-run fix): `wrangler dev` with `DEV_WORKERS_AI=off` on
+  its own `pgvector/pgvector:pg17`, `pnpm seed --demo` (the example flags set through
+  `kit.contracts`). `/api/features` answered `mcp`, `example-hr`, `example-sales`; an invitation
+  enqueued `email.send` and the consumer ran it (`jobs: done`); the `16 * * * *` and `0 4 * * *`
+  ticks completed every task; the example qualify agent, with NO AI config at all, settled
+  `succeeded`; a `/ws` socket received the run's and the lead's `entity.changed` nudges. No
+  `ERROR` or `ZodError` in the log. `pnpm web build:ui` and the CLI build pass.
+- Baselines unchanged: `kit:boundaries` 26 edges, 0 binding reads, 1 context; `kit:thin-pages`
+  1 of 79 (no line moves in S3, as §8 says).
+- **Plugins**, from their tags into a scratch clone of the branch (merged with the model-free-run
+  fix): analytics 3.17.0, web-knowledge 3.17.0, inbox, connectors and guide 3.16.0, and the two
+  commercial plugins. `plugin check` (8 plugins), typecheck, and every plugin's api, ui and config
+  tests pass, the commercial sites plugin's agent tests included. The full web suite failed the
+  six known kit-only tests and one more of this slice's own: `tests/driver/identity.test.ts`
+  builds a bare Hono context with `units` and no `contracts` (the driver project, which I had not
+  run before). Fixed in the test; the driver suite and every plugin's tests were re-run on that
+  final commit and pass.
+- **Left for later slices:** the CLI (2 commands) and kit-ui (17 files) still import composers
+  (S4, S5). No CLI or UI file was touched.

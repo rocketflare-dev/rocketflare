@@ -37,7 +37,12 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { testDatabaseMiddleware, testHost, testUnitsMiddleware } from '../helpers/entry-points'
+import {
+  testContractsMiddleware,
+  testDatabaseMiddleware,
+  testHost,
+  testUnitsMiddleware,
+} from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv } from '../mocks/bindings'
@@ -84,7 +89,7 @@ const cfg = loadConfig(env)
  */
 const probe = new Hono<AppEnv>()
 probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
-probe.use('*', testUnitsMiddleware)
+probe.use('*', testUnitsMiddleware, testContractsMiddleware)
 probe.use('/core/*', authMiddleware)
 probe.use('/a/*', authMiddleware, unitMiddleware(A))
 probe.use('/b/*', authMiddleware, unitMiddleware(B))
@@ -264,7 +269,14 @@ describe('a grant', () => {
     const o = await org()
     const hr = await o.person('member')
     await grant(o.tenantId, A, await o.group('HR', [hr.userId]), 'admin')
-    const run = await runRequester(db, cfg, testHost.units, o.tenantId, hr.userId)
+    const run = await runRequester(
+      db,
+      cfg,
+      testHost.units,
+      testHost.contracts,
+      o.tenantId,
+      hr.userId
+    )
     expect(run.can('manage', A_SUBJECT as never)).toBe(true)
     expect(run.can('manage', B_SUBJECT as never)).toBe(false)
     expect(run.requester?.isAdmin).toBe(false)

@@ -7,11 +7,11 @@
  */
 
 import type Anthropic from '@anthropic-ai/sdk'
-import type { AgentPolicy } from '@rocketflare/shared/ai/agents'
 import { type TokenUsage, tokenUsageSchema } from '@rocketflare/shared/ai/chat'
 import { aiProviderSchema } from '@rocketflare/shared/ai/config'
 import type { AgentInterruptSpec, JsonSchema } from '@rocketflare/shared/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { AgentPolicy } from '@rocketflare/shared/kit/agents'
 import { type ZodType, z } from 'zod'
 import { traceToolCall } from '../../observability/context'
 import { hashToken } from '../../utils/core/hash'

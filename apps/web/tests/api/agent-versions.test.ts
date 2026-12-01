@@ -28,7 +28,8 @@ import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient } = { client: new FakeChatClient([], 'anthropic') }
 overrideResolveChatForTests(async () => ({
@@ -79,6 +80,7 @@ async function startedRun(env: TestEnv) {
 const execute = (env: TestEnv, params: { runId: string; tenantId: string }) =>
   executeRun(db, loadConfig(env), env, fakeLogger(), params, {
     units: testHost.units,
+    contracts: testHost.contracts,
     platform: testPlatform(env),
     agents: agentDirectory,
   })

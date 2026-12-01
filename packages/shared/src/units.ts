@@ -3,15 +3,16 @@
  * the app's ONE entry in the kit's type registry.
  *
  * The five composers (`ai/agents.ts`, `jobs.ts`, `permissions.ts`, `features.ts`, `realtime.ts`)
- * call the kit's generic builders (`kit/*.ts`) with `CONTRACT_UNITS` — the example agents' unit,
- * then `SHARED_UNITS` — so a domain's job types, agent keys, subjects, flags and realtime roots
+ * publish `contracts`, which the kit's generic builders (`kit/*.ts`) build from `CONTRACT_UNITS`
+ * — the example agents' unit, then `SHARED_UNITS` — so a domain's job types, agent keys, subjects, flags and realtime roots
  * join the closed sets exactly as a plugin's do, and the kit's contracts never import this file.
  *
  * Plugins first, so a collision (which the boundary check refuses) resolves the way it did before
- * domains existed. Like the barrels it reads, this module never imports a composer.
+ * domains existed. Like the barrels it reads, this module never imports a composer (it builds what they publish).
  */
 import { exampleAgentsUnit } from './ai/example-agents'
 import { SHARED_DOMAINS, sharedDomains } from './app'
+import { buildKitContracts } from './kit/contracts'
 import type { ContractUnit } from './kit/units'
 import { SHARED_PLUGINS } from './plugins/index'
 import type { SharedPlugin } from './plugins/types'
@@ -39,6 +40,15 @@ export const CONTRACT_UNITS = [
   exampleAgentsUnit,
   ...SHARED_UNITS,
 ] as const satisfies readonly ContractUnit[]
+
+/**
+ * The app's contracts, built ONCE from `CONTRACT_UNITS`: the closed job, agent, feature and realtime
+ * sets (`buildKitContracts`, `./kit/contracts.ts`). The five composers publish their names from it,
+ * and the server hands it to the kit as `kit.contracts`; `./contracts.ts` is its public path. Built
+ * here, beside the tuple, because `contracts.ts` importing this module while this module imported
+ * it would read `CONTRACT_UNITS` before it is initialised.
+ */
+export const contracts = buildKitContracts(CONTRACT_UNITS)
 
 /**
  * The app's ONE entry in the kit's type registry. Every closed union generic code sees (agent keys,

@@ -62,19 +62,16 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import {
   runCron,
+  testContractsMiddleware,
   testDatabaseMiddleware,
   testHost,
   testUnitsMiddleware,
 } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import {
-  createExecutionContext,
-  createTestEnv,
-  testPlatform,
-  waitOnExecutionContext,
-} from '../mocks/bindings'
+import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
 
 const U = 'untouched-fixture'
 const SUBJECT = 'UntouchedFixture'
@@ -137,7 +134,7 @@ hooks.get('/consent', async c => {
 const probe = new Hono<AppEnv>()
 probe.onError(errorHandler)
 probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
-probe.use('*', testUnitsMiddleware)
+probe.use('*', testUnitsMiddleware, testContractsMiddleware)
 mountPublicRoutes(probe, [[`/api/hooks/${U}`, hooks]])
 probe.use('/u/*', authMiddleware, unitMiddleware(U), unitDoorMiddleware(U))
 probe.get('/u/ctx', async c => {
@@ -219,10 +216,18 @@ describe('with every domain table empty', () => {
     expect(await listed(other.cookie)).toEqual([])
 
     // Every unit's tools, and a requester with no unit list.
-    const requester = await runRequester(db, cfg, testHost.units, tenantId, member.userId)
+    const requester = await runRequester(
+      db,
+      cfg,
+      testHost.units,
+      testHost.contracts,
+      tenantId,
+      member.userId
+    )
     expect(requester.requester).not.toHaveProperty('domains')
     const tools = await buildAgentTools({
       units: testHost.units,
+      contracts: testHost.contracts,
       db,
       cfg,
       env,

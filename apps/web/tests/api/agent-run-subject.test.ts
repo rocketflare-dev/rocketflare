@@ -54,13 +54,13 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import {
   createExecutionContext,
   createTestEnv,
   stubs,
   type TestEnv,
-  testPlatform,
   testRuns,
 } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
@@ -361,6 +361,7 @@ describe('inside a run', () => {
     await claimStep(db, testPlatform(env), fakeLogger(), params)
     const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
       units: testHost.units,
+      contracts: testHost.contracts,
       agents: agentDirectory,
       platform: testPlatform(env),
     })

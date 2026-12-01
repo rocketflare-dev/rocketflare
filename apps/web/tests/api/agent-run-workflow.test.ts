@@ -19,13 +19,8 @@ import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import {
-  createExecutionContext,
-  createTestEnv,
-  type TestEnv,
-  testPlatform,
-  testRuns,
-} from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createExecutionContext, createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 import { createFakeWorkflowStep, type FakeWorkflowStepOptions } from '../mocks/cloudflare-workers'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
@@ -343,7 +338,12 @@ describe('AgentRunWorkflow', () => {
         runId: run.id,
         tenantId: tenant.id,
       },
-      { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
+      {
+        units: testHost.units,
+        contracts: testHost.contracts,
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      }
     )
     expect(second.status).toBe('succeeded')
 
@@ -382,6 +382,7 @@ describe('AgentRunWorkflow', () => {
     await expect(
       executeRun(db, cfg, env, fakeLogger(), params, {
         units: testHost.units,
+        contracts: testHost.contracts,
         platform: testPlatform(env),
         agents: agentDirectory,
       })
@@ -390,6 +391,7 @@ describe('AgentRunWorkflow', () => {
       (
         await executeRun(db, cfg, env, fakeLogger(), params, {
           units: testHost.units,
+          contracts: testHost.contracts,
           platform: testPlatform(env),
           agents: agentDirectory,
         })

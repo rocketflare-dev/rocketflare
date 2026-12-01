@@ -1,9 +1,10 @@
 /**
- * What the kit needs the app's host (`src/kit.ts`) to provide: its unit list (`CoreHost`), and per
- * invocation the env → config, env → platform and env → database mappings (`EnvHost`). The kit
- * declares the shapes; only the app, which knows its runtime and its units, fills them, and passes
- * the host to each entry point.
+ * What the kit needs the app's host (`src/kit.ts`) to provide: its units and contracts
+ * (`CoreHost`), and per invocation the env → config, env → platform and env → database mappings
+ * (`EnvHost`). The kit declares the shapes; only the app, which knows its runtime and its units,
+ * fills them, and passes the host to each entry point.
  */
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { CoreUnit } from '../api/units'
 import type { AppConfig } from '../config'
@@ -23,10 +24,14 @@ export type DatabaseFactory<E = RegisteredBindings> = (env: E, config: AppConfig
 
 /**
  * The app's static choices kit-core reads. `units` is every unit, the kit's own first: what job,
- * cron and email dispatch derive their tables from, at call time — never at import.
+ * cron and email dispatch derive their tables from, at call time — never at import. `contracts`
+ * is the app's contracts object (`@rocketflare/shared/contracts`): the closed job, agent, feature
+ * and realtime sets those units open, which the job consumer parses with and every invocation's
+ * context carries.
  */
 export interface CoreHost {
   readonly units: readonly CoreUnit[]
+  readonly contracts: KitContracts
 }
 
 export interface EnvHost<E = RegisteredBindings> {

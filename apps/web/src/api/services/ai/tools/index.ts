@@ -100,7 +100,8 @@ export async function assembleAgentTools(
   )
   // Knowledge facts (D43) ride on the tenant's flag: `lookup_facts` and search's facts block.
   const features =
-    ctx.features ?? (await tenantFeatures(ctx.db, ctx.cfg, ctx.units, ctx.scope.tenantId))
+    ctx.features ??
+    (await tenantFeatures(ctx.db, ctx.cfg, ctx.units, ctx.contracts, ctx.scope.tenantId))
   const facts = features.includes('knowledge-facts')
   const tools = [
     searchKnowledgeTool(ctx, { platformSources, facts }) as Tool,

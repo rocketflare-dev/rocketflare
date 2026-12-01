@@ -46,7 +46,7 @@
  * The agent is the one in the working tree (`getAgent`), or a candidate a caller hands in — the
  * hook `rf-agent-tune` uses to prove a compiled variant against the full agent's history.
  */
-import type { AgentKey, AgentRunStatus } from '@rocketflare/shared/ai/agents'
+
 import type { AgentArtifact } from '@rocketflare/shared/ai/artifacts'
 import { agentArtifactInputSchema } from '@rocketflare/shared/ai/artifacts'
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
@@ -57,7 +57,9 @@ import {
   decisionRequestSchema,
 } from '@rocketflare/shared/ai/decisions'
 import { rejectionFor, steeringNoteDataSchema } from '@rocketflare/shared/ai/interrupts'
-import { unitEntityProblem } from '@rocketflare/shared/realtime'
+import type { AgentKey, AgentRunStatus } from '@rocketflare/shared/kit/agents'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import { unitEntityProblem } from '@rocketflare/shared/kit/realtime'
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import { type Database, pgErrorCode } from '../../../db/client'
@@ -241,6 +243,8 @@ export interface ReplayOptions {
    * the prompts. Required — a replay over a different list is a different run.
    */
   units: readonly CoreUnit[]
+  /** The app's contracts (`kit.contracts`), beside `units`. */
+  contracts: KitContracts
   /** Replay these rows (a recording's) instead of reading the run's from the database. */
   rows?: RecordRows
   logger: Logger
@@ -401,13 +405,21 @@ async function replayInside(
       : null
   // The real tool list either way — a strict replay keeps the names and schemas an agent looks
   // up (`ctx.tools.find(...)`), and only the handlers become misses.
-  const requester = await runRequester(db, cfg, options.units, tenantId, run.requestedByUserId)
+  const requester = await runRequester(
+    db,
+    cfg,
+    options.units,
+    options.contracts,
+    tenantId,
+    run.requestedByUserId
+  )
   const builtTools = await toolsFor('agents', {
     db,
     cfg,
     env,
     platform: options.platform,
     units: options.units,
+    contracts: options.contracts,
     scope: requester.scope,
     can: requester.can,
     ...(requester.requester && { requester: requester.requester }),
@@ -473,6 +485,7 @@ async function replayInside(
     env,
     platform: options.platform,
     units: options.units,
+    contracts: options.contracts,
     logger: options.logger.child({ runId, agentKey: agent.meta.key, replay: mode }),
     tracer: noopTracer,
     tenantId,

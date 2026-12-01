@@ -109,6 +109,8 @@ export const KIT_PACKAGES = Object.freeze([
       `${SHARED}/plugins/types.ts`,
       `!${SHARED}/app.ts`,
       `!${SHARED}/units.ts`,
+      // The app's contracts object, built from its units: the app's, like `units.ts`.
+      `!${SHARED}/contracts.ts`,
       // The example agents' keys are a unit the app owns, like a domain's contracts.
       `!${SHARED}/ai/example-agents.ts`,
     ],
@@ -560,7 +562,7 @@ export const SHELL = Object.freeze({
     `${W}/ui/components/shared/LogoMark.tsx`,
     ...files(CLI, ['cli', 'app']),
     `${CLI}/plugins/index.ts`,
-    ...files(SHARED, ['app', 'units']),
+    ...files(SHARED, ['app', 'units', 'contracts']),
     `${SHARED}/ai/example-agents.ts`,
     `${SHARED}/plugins/index.ts`,
     // The test kit's side of the app (plan step 5, S15). `tests/test-app.ts` hands the app to the

@@ -287,6 +287,7 @@ export { DuplicateStepNameError } from './workflow'
 
 import type { WorkflowStep } from 'cloudflare:workers'
 import type { BindableAgent } from '@rocketflare/shared/ai/agents'
+import { contracts } from '@rocketflare/shared/contracts'
 import type {
   AgentContext,
   AgentDirectory,
@@ -298,6 +299,7 @@ import type { AppConfig } from '../../config'
 import { cloudflarePlatform } from '../../platform/cloudflare/platform'
 import { cloudflareRealtime } from '../../platform/cloudflare/realtime'
 import { cloudflareStep } from '../../platform/cloudflare/step'
+import { platformWithContracts } from '../../platform/validated-jobs'
 import { appEnvHost, appUnits } from '../../units/app-units'
 import {
   type AgentCtx,
@@ -347,6 +349,14 @@ async function appAgentDirectory(): Promise<AgentDirectory<AnyAgentDefinition>> 
 }
 
 /**
+ * The app's platform over a plugin's bindings, built as the host builds every invocation's
+ * (`kit.platform`): the runtime's, with the app's job contracts on its jobs producer.
+ */
+function appPlatform(env: PluginBindings, config: PluginConfig): PluginPlatform {
+  return platformWithContracts(cloudflarePlatform(env, config), contracts)
+}
+
+/**
  * The context's own platform, or — for one a plugin assembled by hand, which has none — the app's,
  * built from its bindings as the host builds every invocation's.
  */
@@ -355,22 +365,23 @@ function platformFor(ctx: {
   config: PluginConfig
   platform?: PluginPlatform
 }): PluginPlatform {
-  return ctx.platform ?? cloudflarePlatform(ctx.env, ctx.config)
+  return ctx.platform ?? appPlatform(ctx.env, ctx.config)
 }
 
 /**
- * The context itself when the kit built it; a copy carrying the app's platform and unit list when
- * a plugin assembled it by hand (a test's `{ db, config, logger, env }`), so the declared functions
- * below that read `ctx.platform` and `ctx.units` behave as they did when they read `ctx.env` and
- * the barrels.
+ * The context itself when the kit built it; a copy carrying the app's platform, unit list and
+ * contracts when a plugin assembled it by hand (a test's `{ db, config, logger, env }`), so the
+ * declared functions below that read `ctx.platform`, `ctx.units` and `ctx.contracts` behave as
+ * they did when they read `ctx.env` and the barrels.
  */
 function withHost<C extends PluginContext>(ctx: C): C {
   const given = ctx as Partial<PluginContext>
-  if (given.platform && given.units) return ctx
+  if (given.platform && given.units && given.contracts) return ctx
   return {
     ...ctx,
     platform: platformFor(ctx),
     units: given.units ?? appUnits(),
+    contracts: given.contracts ?? contracts,
   }
 }
 
@@ -379,8 +390,13 @@ function withHost<C extends PluginContext>(ctx: C): C {
  * as it is; one a plugin assembled by hand without `platform` gets the app's.
  */
 export function toolCtx(ctx: AgentToolContext): ToolCtx {
-  const platform = ctx.platform ?? cloudflarePlatform(ctx.env as PluginBindings, ctx.cfg)
-  return toolCtxIn({ ...ctx, platform, units: ctx.units ?? appUnits() })
+  const platform = ctx.platform ?? appPlatform(ctx.env as PluginBindings, ctx.cfg)
+  return toolCtxIn({
+    ...ctx,
+    platform,
+    units: ctx.units ?? appUnits(),
+    contracts: ctx.contracts ?? contracts,
+  })
 }
 
 /**
@@ -393,13 +409,13 @@ export function toolCtx(ctx: AgentToolContext): ToolCtx {
 export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
   const given = ctx as Partial<AgentContext<Input>>
   const own =
-    given.platform && given.units
+    given.platform && given.units && given.contracts
       ? ctx
       : {
           ...ctx,
-          platform:
-            given.platform ?? cloudflarePlatform((given.env ?? {}) as PluginBindings, ctx.cfg),
+          platform: given.platform ?? appPlatform((given.env ?? {}) as PluginBindings, ctx.cfg),
           units: given.units ?? appUnits(),
+          contracts: given.contracts ?? contracts,
         }
   return agentCtxIn(own, {
     admitOutsideRuntime: async () => {
@@ -416,6 +432,7 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
  */
 function withHostUnits(c: AppContext): AppContext {
   if (!c.get('units')) c.set('units', appUnits())
+  if (!c.get('contracts')) c.set('contracts', contracts)
   return c
 }
 
@@ -560,6 +577,7 @@ export function workflowCtx(
     logger,
     platform: host.platform(env, config),
     units: appUnits(),
+    contracts,
     openDatabase: () => host.database(env, config),
   })
 }

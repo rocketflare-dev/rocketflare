@@ -8,14 +8,15 @@
  * exactly as the runs list does, so a member's metrics never include work they cannot open. Child runs count as runs of
  * their own agent; `lastRun` is top-level only, since the page links straight to it.
  */
+
+import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
 import {
   ACTIVE_RUN_STATUSES,
-  AGENT_KEYS,
   type AgentKey,
   type AgentStats,
   type AgentStatsResponse,
-} from '@rocketflare/shared/ai/agents'
-import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
+} from '@rocketflare/shared/kit/agents'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, desc, eq, gte, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { agentRuns } from '../../../db/schema/pkg/agents'
@@ -26,7 +27,13 @@ import { type RunCaller, visibleRunsSql } from './visibility'
 
 export async function agentStats(
   db: Database,
-  scope: { tenantId: string; auth: RunCaller; agents: AgentDirectory },
+  scope: {
+    tenantId: string
+    auth: RunCaller
+    agents: AgentDirectory
+    /** The app's contracts (`contractsOf(c)`): every agent key gets a row, runs or not. */
+    contracts: KitContractsSlice<'agents'>
+  },
   days: number,
   now: Date = new Date()
 ): Promise<AgentStatsResponse> {
@@ -77,7 +84,7 @@ export async function agentStats(
   ])
 
   const byKey = new Map<AgentKey, AgentStats>(
-    AGENT_KEYS.map(agentKey => [
+    scope.contracts.agents.AGENT_KEYS.map(agentKey => [
       agentKey,
       {
         agentKey,

@@ -10,14 +10,13 @@
  * can drain them; this is how the per-request DB close (middleware/database.ts) is awaited.
  *
  * This file is the Cloudflare platform's testing entry, not the test kit's: every binding a test
- * env carries is faked and read HERE (`stubs(env)`, the platform built over the fakes, and
+ * env carries is faked and read HERE (`stubs(env)`, the members built over the fakes, and
  * `scriptPlatformChat`, which scripts the Workers AI fake). The test kit hands these on and reads
  * no binding itself; the neutral fakes it builds on are kit-core's (`./runs`, `./storage`, …).
  */
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { deterministicEmbedding } from '@/api/services/ai/deterministic-embedding'
 import { loadConfig } from '@/config'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
 import { cloudflareRuns } from '@/platform/cloudflare/runs'
@@ -25,7 +24,6 @@ import { cloudflareStorage } from '@/platform/cloudflare/storage'
 import type {
   Locks,
   ModelRuntime,
-  Platform,
   RateLimiter,
   RealtimeHub,
   RunEngine,
@@ -586,16 +584,6 @@ export function testHub(env: TestEnv): RealtimeHub | null {
  */
 export function testRuns(env: TestEnv): RunEngine | null {
   return cloudflareRuns(env)
-}
-
-/**
- * The platform the app builds over this env (`kit.platform`): what a test hands a hand-built
- * `JobContext` or the jobs consumer. Its `jobs` IS `stubs(env).queue` (`null` without
- * `JOBS_QUEUE`), its `realtime` sends to `stubs(env).hub`, its `rateLimiter` and `locks` write
- * `stubs(env).kv` (`null` without `RATE_LIMIT_KV`), its `runs` is `stubs(env).workflow`.
- */
-export function testPlatform(env: TestEnv): Platform {
-  return cloudflarePlatform(env, loadConfig(env))
 }
 
 /**

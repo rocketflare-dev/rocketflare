@@ -11,22 +11,24 @@
  * Ingest loads this module lazily (`await import`), so `services/ai/ingest.ts` — which
  * `@/plugins/api` reaches — gains no static path to the plugin barrel the registry reads.
  */
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { tenantFeatures } from '../features'
-import { enqueueJob, type JobsQueue } from '../jobs'
+import { enqueueJob, type ValidatedJobs } from '../jobs'
 import { type EntityTypeUnit, knowledgeEntityTypes } from './registry'
 
 export async function enqueueKnowledgeExtraction(
   db: Database,
   cfg: AppConfig,
-  jobs: JobsQueue | null | undefined,
+  jobs: ValidatedJobs | null | undefined,
   units: readonly EntityTypeUnit[],
+  contracts: KitContractsSlice<'features'>,
   input: { tenantId: string; documentId: string; contentHash: string | null }
 ): Promise<boolean> {
   try {
     if (knowledgeEntityTypes(units).length === 0) return false
-    const features = await tenantFeatures(db, cfg, units, input.tenantId)
+    const features = await tenantFeatures(db, cfg, units, contracts, input.tenantId)
     if (!features.includes('knowledge-facts')) return false
     if (!jobs) {
       console.warn(

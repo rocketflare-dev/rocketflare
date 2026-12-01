@@ -13,8 +13,9 @@
  * Inside `feature-agents`: an app that deletes the agent runtime deletes this file and the
  * `agentTriggerSubscribers` line in `services/events/subscribers.ts` (`.rocketflare.json`).
  */
-import type { AgentKey, BindableAgent } from '@rocketflare/shared/ai/agents'
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { AgentKey, BindableAgent } from '@rocketflare/shared/kit/agents'
 import {
   KIT_RUN_SETTLED_EVENT,
   RUN_FOLLOW_UP_MAX_DEPTH,
@@ -180,6 +181,7 @@ async function startFollowUp(
       ctx.db,
       ctx.config,
       ctx.units,
+      ctx.contracts,
       event.tenantId,
       userId
     )

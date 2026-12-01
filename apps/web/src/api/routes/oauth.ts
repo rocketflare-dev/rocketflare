@@ -19,6 +19,7 @@
  * servers — one IP for every person of every organisation using that client — so they get a
  * generous per-IP backstop and a per-connection limit instead.
  */
+
 import { MCP_SCOPES } from '@rocketflare/shared/mcp'
 import {
   type ConsentDecisionResponse,
@@ -27,6 +28,7 @@ import {
 } from '@rocketflare/shared/oauth'
 import { cors } from 'hono/cors'
 import { resolveCookieAuth } from '../middleware/auth'
+import { contractsOf } from '../middleware/contracts'
 import { platformOf } from '../middleware/platform'
 import { authRateLimit, rateLimit } from '../middleware/rate-limit'
 import { unitsOf } from '../middleware/units'
@@ -116,6 +118,7 @@ async function continuePending(c: AppContext, requestId: string): Promise<Respon
   }
   const remembered = await rememberedConsent(db, cfg, {
     units: unitsOf(c),
+    contracts: contractsOf(c),
     userId: auth.user.id,
     request: pending.request,
   })
@@ -165,7 +168,7 @@ oauthRouter.get('/consent/:request', async c => {
     await consentDetails(
       db,
       c.get('config'),
-      { env: c.env, platform: platformOf(c), units: unitsOf(c) },
+      { env: c.env, platform: platformOf(c), units: unitsOf(c), contracts: contractsOf(c) },
       {
         userId: auth.user.id,
         request: pending.request,
@@ -186,6 +189,7 @@ oauthRouter.post('/consent', validate('json', consentDecisionSchema), async c =>
   try {
     const redirectTo = await decideConsent(db, c.get('config'), {
       units: unitsOf(c),
+      contracts: contractsOf(c),
       userId: auth.user.id,
       request: pending.request,
       client: pending.client,

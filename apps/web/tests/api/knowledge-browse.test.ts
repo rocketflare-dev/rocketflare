@@ -9,10 +9,12 @@
  * visible facts only, and another tenant's entities never appear. With the flag off both are the
  * 404 every `/api/knowledge` route is.
  */
+
 import {
   documentFactsResponseSchema,
   knowledgeEntityListSchema,
 } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { setTenantOverride } from '@/api/services/features'
 import { groupMembers, groups, groupTypes } from '@/db/schema'
@@ -78,8 +80,8 @@ beforeAll(async () => {
   inGroup = await person(tenantId, 'member')
   stranger = await person(otherTenantId, 'member')
   unflagged = await person(noFlagTenantId, 'member')
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, outsider.userId)
-  await setTenantOverride(db, 'knowledge-facts', otherTenantId, true, stranger.userId)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, outsider.userId)
+  await setTenantOverride(db, contracts, 'knowledge-facts', otherTenantId, true, stranger.userId)
 
   const [type] = await db.insert(groupTypes).values({ tenantId, name: 'Department' }).returning()
   const [group] = await db

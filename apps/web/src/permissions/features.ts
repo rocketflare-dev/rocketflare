@@ -13,8 +13,12 @@
  * `cubesFor`, `listTemplates`, the nav — reads the array it returns. A third source (a per-plan
  * entitlement, say) would be unioned in here and nothing else would change.
  */
-import { evaluateFeatures, type FeatureFlagEvaluation } from '@rocketflare/shared/features'
-import type { FeatureName } from '@rocketflare/shared/permissions'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import {
+  evaluateFeaturesIn,
+  type FeatureFlagEvaluationBase,
+  type FeatureName,
+} from '@rocketflare/shared/kit/features'
 import type { CoreUnit } from '../api/units'
 import type { AppConfig } from '../config'
 
@@ -53,21 +57,24 @@ export interface FeatureSubjectContext {
 /**
  * The features this request may use. `rows` is the stored rollout state for the active tenant, as
  * the auth path read it; an empty array is correct rather than an error — a flag with no row falls
- * back to its registry default, so a fresh database is simply every flag at its default.
+ * back to its registry default, so a fresh database is simply every flag at its default. A row
+ * whose key has left the registry is inert: evaluation iterates the registry, not the rows.
  *
+ * The registry is the app's (`contracts.features`, `kit.contracts`), handed in like `units`.
  * Order is stable (`FEATURE_KEYS`) so tests can compare arrays.
  */
 export async function resolveFeatures(
   cfg: AppConfig,
   units: readonly CoreUnit[],
-  rows: readonly FeatureFlagEvaluation[],
+  contracts: KitContractsSlice<'features'>,
+  rows: readonly FeatureFlagEvaluationBase[],
   subject: FeatureSubjectContext
 ): Promise<FeatureName[]> {
   // No organisation, no answer. Every gated surface is tenant-scoped, so a session that has not
   // chosen one has nothing a feature could be on FOR — and this keeps "no membership means no
   // permissions" literally true, which `auth-session` asserts on the packed rules.
   if (!subject.tenantId) return []
-  return evaluateFeatures(rows, {
+  return evaluateFeaturesIn(contracts.features.FEATURE_FLAGS, rows, {
     tenantId: subject.tenantId,
     userId: subject.userId,
     environmentEnabled: deploymentFeatures(cfg, units),

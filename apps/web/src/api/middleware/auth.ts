@@ -16,8 +16,9 @@
  * by design — the only cross-tenant auth path.
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import type { FeatureFlagEvaluation } from '@rocketflare/shared/features'
 import type { GroupRef } from '@rocketflare/shared/groups'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import type { FeatureFlagEvaluationBase } from '@rocketflare/shared/kit/features'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { createMiddleware } from 'hono/factory'
 import type { AppConfig } from '../../config'
@@ -50,6 +51,7 @@ import { listUserGroups } from '../services/groups'
 import type { AppContext, AppEnv, AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import { ForbiddenError, UnauthorizedError } from '../utils/core/errors'
+import { contractsOf } from './contracts'
 import { deferOrAwait } from './database'
 import { isAdminLevel } from './permissions'
 import { unitsOf } from './units'
@@ -145,7 +147,7 @@ async function resolveCookie(
     ? resolved.flagRows.map(row => ({ ...row, override: null }))
     : resolved.flagRows
   const units = unitsOf(c)
-  const features = await resolveFeatures(c.get('config'), units, flagRows, {
+  const features = await resolveFeatures(c.get('config'), units, contractsOf(c), flagRows, {
     tenantId: membership?.tenantId ?? null,
     userId: user.id,
   })
@@ -218,6 +220,7 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
   // API-key callers on their next request too.
   return tenantAuthContext(c.get('config'), {
     units: unitsOf(c),
+    contracts: contractsOf(c),
     user: result.user,
     tenant: result.tenant,
     role: result.role,
@@ -233,11 +236,13 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
 export interface TenantAuthInput {
   /** The app's units (`unitsOf(c)`): their grants, deployment features and access modes. */
   units: readonly CoreUnit[]
+  /** The app's contracts (`contractsOf(c)`): the flag registry the features are resolved over. */
+  contracts: KitContractsSlice<'features'>
   user: User
   tenant: { id: string; name: string; slug: string }
   role: MembershipRole
   groups: GroupRef[]
-  flagRows: readonly FeatureFlagEvaluation[]
+  flagRows: readonly FeatureFlagEvaluationBase[]
   /** The domain grants `groups` hold (`listUserDomainGrants`) — `[]` when the tenant has none. */
   domainGrants: readonly HeldDomainGrant[]
   /** The tenant's `domain_settings` rows (`listDomainSettings`) — `[]` when it has none. */
@@ -257,7 +262,7 @@ export async function tenantAuthContext(
   cfg: AppConfig,
   input: TenantAuthInput
 ): Promise<AuthContext> {
-  const features = await resolveFeatures(cfg, input.units, input.flagRows, {
+  const features = await resolveFeatures(cfg, input.units, input.contracts, input.flagRows, {
     tenantId: input.tenant.id,
     userId: input.user.id,
   })

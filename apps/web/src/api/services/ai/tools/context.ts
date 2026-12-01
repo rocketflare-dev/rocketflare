@@ -3,7 +3,8 @@
  * unit (`ToolSourceUnit`). The inference context's: the tool loop, the egress check and every tool
  * builder name it, so it sits below the knowledge tools that use it.
  */
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { AppConfig } from '../../../../config'
 import type { Database } from '../../../../db/client'
 import type { Platform } from '../../../../platform/types'
@@ -74,6 +75,8 @@ export interface AgentToolContext {
    * (`buildAgentTools`), whose deployment features count, and what a plugin's tool context reads.
    */
   units: readonly ToolSourceUnit[]
+  /** The app's contracts (`kit.contracts`), held beside `units`: the flag registry features resolve over. */
+  contracts: KitContracts
 }
 
 /** What the tool list reads from a unit: its builders and the platform sources it adds. */

@@ -22,6 +22,7 @@ import {
 } from '@rocketflare/shared/ai/embeddings'
 import { setVisibilityRequestSchema } from '@rocketflare/shared/groups'
 import { paginationQuerySchema } from '@rocketflare/shared/pagination'
+import { contractsOf } from '../middleware/contracts'
 import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'
 import {
@@ -57,6 +58,7 @@ aiDocumentsRouter.post('/ingest', validate('json', ingestTextRequestSchema), asy
       cfg,
       platform: platformOf(c),
       units: unitsOf(c),
+      contracts: contractsOf(c),
       tenantId,
       auth,
       defer,

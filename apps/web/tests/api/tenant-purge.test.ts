@@ -18,8 +18,9 @@ import { tenants } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 import { MemoryStorage } from '../mocks/storage'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
@@ -61,6 +62,7 @@ function deps(env: TestEnv) {
       logger,
       platform: testPlatform(env),
       units: kit.units,
+      contracts: kit.contracts,
       createDb: () => ({ db, close: async () => {} }),
     },
     logger,

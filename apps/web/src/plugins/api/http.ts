@@ -28,10 +28,11 @@
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/shared/files'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/shared/groups'
-import type { JobEnvelope, JobInput } from '@rocketflare/shared/jobs'
+import type { JobEnvelope, JobInput } from '@rocketflare/shared/kit/jobs'
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { PaginationMeta, PaginationQuery } from '@rocketflare/shared/pagination'
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import { apiKeyIdOf } from '../../api/auth/api-key-session'
+import { contractsOf } from '../../api/middleware/contracts'
 import { can as canDo, guardPermission } from '../../api/middleware/permissions'
 import { platformOf } from '../../api/middleware/platform'
 import { unitsOf } from '../../api/middleware/units'
@@ -284,6 +285,7 @@ export function requestCtx(c: AppContext): RequestCtx {
   const isUnitAdmin = isAdminLevel(auth, unitId)
   const platform = platformOf(c)
   const units = unitsOf(c)
+  const contracts = contractsOf(c)
 
   const ctx: RequestCtx = {
     db: route.db,
@@ -292,6 +294,7 @@ export function requestCtx(c: AppContext): RequestCtx {
     env: c.env,
     platform,
     units,
+    contracts,
 
     user: route.user,
     userId: route.user.id,
@@ -401,6 +404,7 @@ export function requestCtx(c: AppContext): RequestCtx {
       env: c.env,
       platform,
       units,
+      contracts,
       tenantId: route.tenantId,
       userId: route.user.id,
       role,

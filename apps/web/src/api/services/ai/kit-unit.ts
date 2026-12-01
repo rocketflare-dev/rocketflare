@@ -3,7 +3,7 @@
  * job handlers, what happens to a document whose job is dropped, the `documents` upload target,
  * the documents as a restrictable resource, and the chat, knowledge and spend parts of Home.
  */
-import type { CoreJobType, JobEnvelope } from '@rocketflare/shared/jobs'
+import type { CoreJobType, JobEnvelope } from '@rocketflare/shared/kit/jobs'
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { documents } from '../../../db/schema/documents'

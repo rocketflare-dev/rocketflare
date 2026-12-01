@@ -21,6 +21,7 @@ import {
   createConversationRequestSchema,
   sendMessageRequestSchema,
 } from '@rocketflare/shared/ai/chat'
+import { contractsOf } from '../middleware/contracts'
 import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'
 import { prepareChatTurn, streamChatTurn } from '../services/ai/chat-turn'
@@ -65,7 +66,12 @@ chatRouter.get('/conversations/:id', async c => {
 // about their own thread, never WHOSE threads are visible.
 chatRouter.get('/conversations/:id/stats', async c => {
   const { db, tenantId, auth, cfg } = withAuthAndDb(c)
-  const invocation = { env: c.env, platform: platformOf(c), units: unitsOf(c) }
+  const invocation = {
+    env: c.env,
+    platform: platformOf(c),
+    units: unitsOf(c),
+    contracts: contractsOf(c),
+  }
   return c.json(
     await conversationStatsAs({ db, tenantId, auth, cfg, invocation }, c.req.param('id'))
   )

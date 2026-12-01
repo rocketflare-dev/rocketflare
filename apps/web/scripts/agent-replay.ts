@@ -29,12 +29,13 @@ import * as schema from '../src/db/schema'
 import { kit } from '../src/kit'
 import { runAgentReplay } from './lib/agent-replay'
 
-// The app's entry: its agents, units, database (over its whole schema, plugins' tables included)
+// The app's entry: its agents, units, contracts, database (over its whole schema, plugins' tables included)
 // and platform, handed to the replay, which imports none of them.
 runAgentReplay(
   {
     agents: agentDirectory,
     units: kit.units,
+    contracts: kit.contracts,
     openDatabase: url => getScriptDatabase(url, process.env, schema),
     platform: (env, config) => kit.platform(env, config),
   },
