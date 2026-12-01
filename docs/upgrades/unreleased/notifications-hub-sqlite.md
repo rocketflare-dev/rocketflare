@@ -4,7 +4,7 @@ migrations: []
 areas: [config, docs]
 touches_surfaces: []
 requires_surfaces: []
-manual: true
+manual: false
 ---
 
 ## What changed
@@ -14,21 +14,18 @@ The `NotificationsHub` Durable Object migration is now `new_sqlite_classes`, bec
 - `apps/web/wrangler.toml` and `apps/web/wrangler.staging.toml`: `[[migrations]] tag = "v1"` declares `new_sqlite_classes = ["NotificationsHub"]` instead of `new_classes`.
 - The hub keeps no storage, so the backend changes nothing at run time.
 - `docs/DEPLOY.md` (bindings table) and `.claude/rules/cloudflare.md` say the same.
-- Cloudflare's documentation: a namespace's storage backend cannot change once it exists, and `new_sqlite_classes` cannot be set on a class already deployed. The only route between the two is deleting the class and creating it again.
-- Accounts that already have a key-value namespace can still create more. An account without one cannot.
+- An environment that has already deployed is unaffected. Wrangler compares the deployed Worker's migration tag with the toml and sends only the migrations after it; with `v1` applied it sends none, so the line is never read there again. Its namespace stays key-value backed, which makes no difference to a hub with no storage.
 
 ## How to apply
 
-- Decide per Cloudflare account. Has a Worker from either toml been deployed with the `v1` migration as `new_classes` on that account?
-- If no environment has ever deployed, take the change: set `new_sqlite_classes = ["NotificationsHub"]` under `tag = "v1"` in both tomls.
-- If an environment has already deployed, keep `new_classes = ["NotificationsHub"]` in both tomls and do not take this change. Its namespace is key-value backed and stays so. The account can still create key-value namespaces, so an environment you deploy later on the same account works too. Record the kept line as a `localEdits` entry in `.rocketflare.json` so later upgrades do not offer it again.
-- If production has deployed but staging lives on a different account that has no key-value namespace, staging cannot deploy `new_classes`. Keep both tomls identical (the parity test requires it) and move staging to production's account, or replace the hub's namespace everywhere, as below.
-- Do not edit `tag = "v1"` in place on an environment that has deployed it in order to change the backend. Cloudflare applies a tag once, so the edit is not a conversion. If you want SQLite there, add a later migration that deletes the class (`deleted_classes`), and one that creates it again under a new class name with `new_sqlite_classes`, updating `class_name` and the `worker.ts` export. The hub holds only live WebSocket connections, so the cost is that connected clients reconnect.
-- A copy that already patched this by hand with a comment of its own: keep your line and drop the comment if you like. The upgrade will show it as drift once, or not at all if the line now matches.
+- Take the change in both tomls, whether or not an environment has deployed: `new_sqlite_classes = ["NotificationsHub"]` under `tag = "v1"`. Keep the tag name `v1`.
+- Nothing else to do in an environment that already deployed. Do not add a migration to convert it: Cloudflare cannot change an existing namespace's storage, and the hub has no use for it.
+- A copy that already made this change by hand keeps its line, with its own comment or the kit's.
+- A copy that renamed the tag, or added later migrations of its own, changes only the `new_classes` line of the migration that creates `NotificationsHub`.
 
 ## Conflicts to expect
 
-A copy that already changed the line to `new_sqlite_classes` by hand sees no conflict. A copy that kept `new_classes` on purpose sees a one-line conflict in each toml: keep `new_classes`.
+None in a copy that left the migration alone. A copy that already patched the line by hand sees a conflict in the comment above it, in each toml: keep either comment.
 
 ## Verify
 

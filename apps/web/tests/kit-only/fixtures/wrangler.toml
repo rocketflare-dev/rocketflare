@@ -190,8 +190,8 @@ dead_letter_queue = "rocketflare-jobs-dlq"
 name = "NOTIFICATIONS_HUB"
 class_name = "NotificationsHub"
 
-# SQLite-backed: Cloudflare no longer creates key-value namespaces. A namespace already deployed
-# as `new_classes` keeps that line (its storage cannot change; docs/DEPLOY.md).
+# SQLite-backed: Cloudflare no longer creates key-value namespaces. An environment that already
+# applied `v1` is untouched: wrangler sends only the migrations after the deployed tag.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["NotificationsHub"]
