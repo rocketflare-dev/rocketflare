@@ -741,7 +741,7 @@ describe('parseBootstrapSkip', () => {
 
 describe('bootstrap.mjs with steps skipped', () => {
   const BOOTSTRAP = path.resolve(WEB_DIR, '../../scripts/bootstrap.mjs')
-  // The child allows root: a coding sandbox runs this suite as uid 0 (Launch's ship gate), and
+  // The child allows root: a coding sandbox may run this suite as uid 0, and
   // the root refusal is not what these runs are about. The refusal has its own tests below.
   const runBootstrap = (args: string[], env: Record<string, string>, nodeArgs: string[] = []) =>
     spawnSync(process.execPath, [...nodeArgs, BOOTSTRAP, ...args], {

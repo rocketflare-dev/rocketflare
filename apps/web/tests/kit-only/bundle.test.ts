@@ -256,7 +256,7 @@ async function stage() {
   return attach
 }
 
-/** Somebody (Launch, or a person in GitHub) publishes the draft. */
+/** Somebody (a promoter, or a person in GitHub) publishes the draft. */
 function publish() {
   for (const r of releases) if (r.tag_name === TAG) r.draft = false
 }

@@ -106,8 +106,8 @@ jobs:
         run: node scripts/release-check.mjs --deployable
 
   # Has this exact commit already passed CI? A deploy is usually of a commit that was pushed to
-  # main a minute earlier (a tag on the release commit, or Launch dispatching right after its
-  # scaffold push), and gating it again here was the whole suite twice for one commit.
+  # main a minute earlier (a tag on the release commit), and gating it again here was the whole
+  # suite twice for one commit.
   #
   # Only a COMPLETED, SUCCESSFUL run of ci.yml counts, from a `push` or a `pull_request` on
   # `github.sha` (a PR run reports its head sha, which is what GitHub's own required checks attach
@@ -119,7 +119,7 @@ jobs:
   #
   # Or a VERSION-ONLY bump over a green parent: the commit has exactly one parent, the diff to it
   # touches only the root package.json `"version"` (`release-check.mjs --version-only HEAD^`), and
-  # the PARENT has a completed, successful CI run on its exact sha. That is Launch's `release: X.Y.Z`
+  # the PARENT has a completed, successful CI run on its exact sha. That is a `release: X.Y.Z`
   # commit, whose own CI is still running (or `[skip ci]`) when the tag deploys; the gate would
   # re-test code its parent's run already passed. In-progress still does not count, for either.
   # The decision is `gatedDecision` in scripts/release-check.mjs, tested in the kit.
@@ -160,12 +160,10 @@ jobs:
         (github.event_name == 'push' && github.ref_type == 'tag') ||
         (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
       )
-    # ci.yml's `Gate` job declares these; a called workflow may not ask for more than its caller
-    # grants, so without them the call fails to start (the job itself answers false on a tag).
+    # ci.yml's `Gate` job declares this; a called workflow may not ask for more than its caller
+    # grants, so without it the call fails to start.
     permissions:
       contents: read
-      checks: read
-      pull-requests: read
     uses: ./.github/workflows/ci.yml
 
   # `!cancelled()` because a skipped `ci` would otherwise skip this job too. The last clause is
@@ -467,7 +465,7 @@ jobs:
         run: pnpm --filter @rocketflare/web exec wrangler deploy --dry-run --outdir dist/deploy
 
       # `DEPLOYER_SOURCE=bundle` tells the deployer these are staging's bytes, so it may refuse a
-      # digest that differs from the staging deploy's (Launch: 409); `build` is only warned about.
+      # digest that differs from the staging deploy's (with a 409); `build` is only warned about.
       - name: Hand the build to the deployer
         if: vars.DEPLOYER_URL != ''
         run: node scripts/deployer.mjs upload

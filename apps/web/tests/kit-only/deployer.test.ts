@@ -187,8 +187,7 @@ function run(command: string, extra: Record<string, string | undefined> = {}) {
 }
 
 /**
- * The digest a deployer recomputes from the body it received — Launch's `deployArtifactDigest`,
- * written out independently: `<sha256>  <bundle path>` lines, byte-sorted, sha256 over them.
+ * The digest a deployer recomputes from the body it received, written out independently: `<sha256>  <bundle path>` lines, byte-sorted, sha256 over them.
  */
 function launchDigest(body: { modules: Record<string, string>; assets: Record<string, string> }) {
   const sha = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex')

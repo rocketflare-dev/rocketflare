@@ -634,8 +634,8 @@ path); no per-PR previews.
   carries a budget of its own.
 - **The gate** (`pnpm gate`, `scripts/lib/gate-lib.mjs`): lint → typecheck → test → build,
   stopping at the first failure (`--keep-going` runs all; `pnpm gate <step…>` and `--skip` are for
-  iterating locally — no workflow passes `--skip`). It is the pre-commit gate, a copy's one CI job
-  and Launch's ship gate. `pnpm gate --list --json` is the contract a step-by-step runner reads:
+  iterating locally — no workflow passes `--skip`). It is the pre-commit gate and a copy's one CI
+  job. `pnpm gate --list --json` is the contract a step-by-step runner reads:
   `{ schema: 1, steps: [{ id, command, database }] }` in run order, validated by
   `packages/shared/src/gate.ts`; `schema` rises only when an existing field changes meaning, so a
   reader tolerates a new step or field. There is no generated-files step: `typecheck` regenerates
@@ -653,16 +653,6 @@ path); no per-PR previews.
   compiler, lint or vitest config, a toml, a migration, the test harness or the gate itself makes
   it the full gate. It is for local commits only: run the full `pnpm gate` before a push, and no
   workflow passes `--changed`.
-- **Verified once (opt-in, for an app Launch ships).** After a green sandbox gate Launch's GitHub
-  App posts a `launch/gate` check run keyed by the tree (`external_id: tree:<sha>`). With the
-  repository variable `LAUNCH_GATE_APP_ID` set to that App's id, the first step of `ci.yml`'s
-  `Gate` job (`scripts/gate-verified.mjs`, rules in `scripts/lib/gate-verified-lib.mjs`) looks for one from
-  THAT app, `success`, for the tree CI is about to test — on a pull request the merge commit's tree,
-  found on the PR head (so it holds only while the branch contains main's tip); on a push to main
-  the pushed commit's tree, found on the commit or its PRs' heads. Found, `Gate` runs gitleaks and
-  `pnpm gate build` only; anything else — unset, another app, another tree, an API error — runs the
-  full gate. Unset, no lookup runs at all. Trust is the app id: anyone with `checks: write` can name
-  a check `launch/gate`, only Launch's App can post one under its id.
 - **CI runners are a variable.** Every workflow job runs on `${{ vars.RF_RUNNER || 'ubuntu-latest' }}`:
   unset, GitHub's hosted runners; set (repository or organisation variable), any runner label —
   Blacksmith, larger runners, self-hosted. A called workflow reads the caller's `vars`, so a plugin
@@ -695,7 +685,7 @@ path); no per-PR previews.
   checkout, so one database, as before. Two runs in the SAME checkout still share one.
 - **Remote target — an ephemeral test database** (`pnpm test` with `TEST_DATABASE_BRANCH` set): the
   whole gate's tests where there is no Docker and only 443 out — a coding sandbox, whose
-  orchestrator (Launch) creates a throwaway Neon branch per gate attempt and passes its owner
+  orchestrator creates a throwaway Neon branch per gate attempt and passes its owner
   connection string. The runner sets `TEST_DATABASE_EPHEMERAL=1`, `DATABASE_DRIVER=neon`, an empty
   `APP_DATABASE_URL` (the app role stays NOLOGIN) and runs every web project; the postgres half of
   the conformance pass is skipped (no TCP) and said so. `TEST_DATABASE_EPHEMERAL=1` without a
@@ -2147,8 +2137,7 @@ Account-scoped names carry `-staging`. Neon uses one project with a branch and r
 environment; under `postgres` Hyperdrive points at the direct host, under `neon` the Worker's
 `DATABASE_URL` secret holds the pooled one (D35). Tagging `X.Y.Z` (which must equal the root
 version) deploys staging; publishing the Release deploys production. `ci.yml` is ONE gate job — the
-secrets scan, then `pnpm gate` (§4), narrowed to `pnpm gate build` only on a tree Launch already
-gated when `LAUNCH_GATE_APP_ID` is set (§4, "Verified once") — which `deploy.yml` calls only when there is something to
+secrets scan, then `pnpm gate` (§4) — which `deploy.yml` calls only when there is something to
 deploy (`guard`) and the commit has no successful CI run yet — nor, for a version-only bump (the root
 `package.json` `"version"` and nothing else, `release-check.mjs --version-only`), does its one parent:
 a commit is gated once, and the kit's
@@ -2184,7 +2173,7 @@ dispatched while the pushed commit's CI run is still in progress gates again rat
 for it. Build once covers only the deployer path, and only a promotion that PUBLISHES the staging
 draft: a new release created for the tag instead has no bundle, so production rebuilds. Every
 upload carries its `digest` and `source` (`bundle` | `build`), but comparing production's digest
-with staging's is the deployer's job (Launch refuses a `bundle` upload that differs), not the
+with staging's is the deployer's job (it may refuse a `bundle` upload that differs), not the
 kit's; a staging dispatch from a branch packs nothing. A failed attach is a warning on a green run, not a
 red one (staging is live), and leaves that tag to build at promotion; unpromoted bundle drafts are
 pruned to the newest `BUNDLE_KEEP_DRAFTS` (5) after each attach.
@@ -2268,7 +2257,7 @@ moving `src/kit/` into a package also re-points those imports.
 - **Kit-only files** (`kitOnly`): what is true of the kit repository and of nothing made from it.
   Its tests (`apps/web/tests/kit-only/**`, vitest project `kit-only`) — porting notes and the root
   version being the kit's, the release/rename machinery, the maintainer hooks, plugin CI, the
-  manifest's kit-state claims, the Launch conformance checker's own tests, the kit's doc guards,
+  manifest's kit-state claims, the kit's doc guards,
   and the tests of the kit's tooling (`scripts/**`, the rf-security runner: a copy runs it, never
   writes it, and receives it already tested) —
   which the kit's gate runs (`pnpm test` names the project only while its directory exists); its
@@ -2284,30 +2273,9 @@ moving `src/kit/` into a package also re-points those imports.
   floor for a pre-0.15.8 manifest); `tests/config/kit-manifest.test.ts` fails a copy that carries
   one or a script or hook that calls one, and `kit.yml`'s renamed-copy gate asserts none survive
   and passes at an app version (`1.2.3`).
-- **The Launch kit contract** (`launch.kit.json`, D36): what the kit calls things and how Launch
-  drives an app made from it — the scaffold (`rename.mjs`, `kitOnly`, `postInit`, the app manifest
-  `.rocketflare.json` whose `kit.id` Launch reads), the two tomls and the `{slug}-{suffix}` naming
-  (with `worker.titles`: `RATE_LIMIT_KV` is titled `<slug>-rate-limit`), the vars and secrets Launch
-  provides, the database roles and migrate command, the health routes, the gate (`Gate`,
-  `pnpm gate --list --json`, `LAUNCH_GATE_APP_ID`, `TEST_DATABASE_*`), `deploy.yml` (deployer
-  protocol v1), the session commands (the bootstrap with `--db-url`, the dev server, its ports and
-  sandbox switches), the upgrade command and skill, and `plugins.defaults` — a MIRROR of
-  `defaultPlugins` above, which stays the source the bootstrap and `kit.yml` read (a kit-only test
-  holds them equal). Its shape is Launch's zod schema (`@launch/shared/kit-manifest`), mirrored in
-  plain JS by `scripts/lib/kit-manifest.mjs`. **A copy keeps it**: Launch reads the app's own for
-  its sessions, gate and releases, so the rename rewrites it through the token map EXCEPT its `kit`
-  block (`renameKitManifest`), and `kit:upgrade` treats it as `manual`. `scripts/kit-check.mjs`
-  (`--exec` also runs the gate list) is the static conformance check Launch applies before a kit
-  can be picked — shared byte for byte with the meta-kit `rocketflare-dev/launch-kit` (one change
-  lands in both) — run by `kit.yml` on the kit and on the renamed `my-app` copy. Its ids rule knows
-  which it is looking at: the kit's KV ids are `<PLACEHOLDER>`s; a copy's may be placeholders or
-  the real ids Launch's `write_config` commits; `--provisioned` (deploy.yml) wants real ids
-  everywhere. **No test judges the checkout it runs in** — config tests travel into every copy,
-  which Launch renames and provisions: the checker's and the manifest shape's tests run on a fixture
-  kit (`tests/kit-only/fixtures/kit-fixture.mjs`, shared with the meta-kit, which also provisions it
-  the way `write_config` does), the toml patcher's on a snapshot of the shipped tomls; the kit's
-  own files are judged by `kit.yml` and `tests/kit-only/` (`launch-kit-manifest.test.ts` checks the
-  VALUES against the bootstrap, the dev server, the tomls and the RLS role).
+- **No test judges the checkout it runs in**: config tests travel into every copy, which is renamed
+  and then provisioned with real ids, so the toml patcher's tests run on a snapshot of the shipped
+  tomls, and the kit's own files are judged by `kit.yml` and `tests/kit-only/`.
 - **A copy's version is its own**: the rename restarts the root `package.json` version at `0.1.0`
   and empties `CHANGELOG.md` (`restartAppVersion`, only while the root version is still the kit's),
   so an app's releases never read as kit releases. Which kit it came from lives in one place,
@@ -2357,11 +2325,13 @@ moving `src/kit/` into a package also re-points those imports.
   merge is taken and staged, a conflicting one becomes a `*.rej`, or conflict markers in place
   under `--3way`. A `manual` file the kit changed gets the same merge as a starting point under
   `.upgrade/work/<v>/merged/`, never written into the tree; its kit-website links are repaired
-  first, as the tree's are, `launch.kit.json` keeps its `kit` block untranslated, as the rename
-  leaves it, and `.claude/settings.json` and the `package.json` files lose every hook and script
+  first, as the tree's are, and `.claude/settings.json` and the `package.json` files lose every hook and script
   naming a `kitOnly` file on both kit sides first, as the rename removed them. A migration file
   gets no merge (only its `reference/` copy), and a move whose target is `kitOnly` is not listed
-  as one to carry edits across. The blobs of both ends are fetched in one round trip before the
+  as one to carry edits across. A `manual` entry the kit's own manifest dropped between the two
+  ends (`retiredManual`) stops counting as manual for the run, though the copy's list still names
+  it (`.rocketflare.json` is never ported): a file the kit deleted with its entry is a plain
+  deletion, removed under `--apply-deletes`. The blobs of both ends are fetched in one round trip before the
   plan reads them (`prefetchTrees`, missing blobs only); fetched lazily, one request each, a
   first plan took minutes. `--continue` resolves a `kit.commit` of null (or a tag) to the commit
   the plan run resolved, and the stamp adds the top-level manifest keys a copy older than them
@@ -2511,11 +2481,7 @@ its kit-only tests by hand once (its upgrader predates `kitOnly`); a copy rename
 keeps the maintainer scripts, `CONTRIBUTING.md`/`CODE_OF_CONDUCT.md` and the two nudge hooks until
 it deletes them by hand (`kit:upgrade` stops porting a `kitOnly` file but never deletes one — that
 release's note lists them); the rename script itself and `rf-adapt` stay in a copy (`neverPort`),
-because Launch's scaffold runs the rename and nothing is left to rename after it; `kit:upgrade` shows
-`launch.kit.json` as a `manual` diff translated through the token map, so a hunk touching its `kit`
-block reads as renamed (keep the kit's id and name); a copy that predates the contract gets
-`kit.id` only by following that release's porting note; `plugins.add` cannot express an entry
-without a `subdir` (`--subdir` refuses an empty value), which no default plugin has today. A copy
+because the rename runs once, when a copy is born, and nothing is left to rename after it. A copy
 below 0.44.0 cannot be stopped by code, only told by a note: an agent or person that skips the
 notes and applies a far jump with the old upgrader still gets the old result (repaired on the next
 upgrade, from 0.44.1 on); a vendored-plugin file with local edits matches no release and is only

@@ -53,11 +53,6 @@ export interface Surface {
   history?: HistoryEntry[]
 }
 export interface KitBlock {
-  /**
-   * The kit's id in the Launch kit contract (`launch.kit.json` `kit.id`, D36) — what Launch
-   * reads from a copy's app manifest. Absent from a manifest written before the contract.
-   */
-  id?: string
   name: string
   repo: string
   version: string
@@ -164,6 +159,11 @@ export const CLASSES: readonly FileClass[]
 export const APP_OWNED_PATHS: readonly string[]
 export const EMPTY_APP_LISTS: Readonly<Record<string, string>>
 export function missingAppLists(exists: (path: string) => boolean): Array<{ path: string; text: string }>
+/** The `manual` globs the kit's own manifest dropped between `from` and the target release. */
+export function retiredManual(
+  fromManifest: { manual?: string[] } | null | undefined,
+  targetManifest: { manual?: string[] } | null | undefined
+): string[]
 /** Example surfaces in the target manifest that the copy's manifest has never recorded. */
 export function arrivingExamples(
   localManifest: Pick<Manifest, 'surfaces'> | null | undefined,

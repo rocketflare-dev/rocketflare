@@ -36,9 +36,8 @@ test belongs there when it is true of the kit repository and of nothing made fro
 notes and the root version being the kit's (`upgrade-notes`), the release and rename machinery
 (`release-lib`, `release-root`, `rename-lib`, `rename-safe-identifiers`), the maintainer nudge hooks,
 the plugin CI that plugin repositories call from the kit, the manifest's kit-state claims
-(`kit-only/kit-manifest.test.ts`), the Launch conformance checker and its parsers (`kit-check`,
-`kit-check-parsers`, `launch-kit-schema` — the kit keeps them in step with the meta-kit), and the
-kit's own doc guards (`gate-string`) — and the kit's TOOLING: every test whose subject is
+(`kit-only/kit-manifest.test.ts`), the dependency-free toml/YAML readers (`lite-parsers`,
+`kit-files-parse`), and the kit's own doc guards (`gate-string`) — and the kit's TOOLING: every test whose subject is
 `scripts/**` machinery or the rf-security runner (`plugin-*`, `upgrade-*`, `manifest-lib`,
 `surface`, `repo-paths`, `bundle*`, `deployer`, `release-version-only`, `gate*`,
 `bootstrap-lib`, `prereqs-sh`, the dev-tooling and `provision-*` helpers, `patch-toml`,
@@ -50,12 +49,10 @@ hooks — when a copy is born and unwires `--project kit-only`; the project is r
 `kit:upgrade` never ports one; `tests/config/kit-manifest.test.ts` fails a copy that carries one.
 A test of anything the APP ships — its config, its composition (plugins well-formed, the MCP
 seam, wrangler parity), its code's pure halves — stays in `config`; the copy's gate is where it earns
-its keep. Such a test never judges the checkout's own state — its tomls, `launch.kit.json`, version or
-provisioning — because a copy's differ by design (renamed, then provisioned by Launch, which
-commits real KV ids). Build a fixture (`tests/kit-only/fixtures/`: the toml snapshots feed the
-patcher's tests; `tests/kit-only/fixtures/kit-fixture.mjs` makes a whole kit, fresh or provisioned
-like Launch's `write_config`, for the kit-only conformance tests), and put the claim about THIS
-checkout in `kit-only`.
+its keep. Such a test never judges the checkout's own state — its tomls, version or provisioning —
+because a copy's differ by design (renamed, then provisioned with real KV ids). Build a fixture
+(`tests/kit-only/fixtures/`: the toml snapshots feed the patcher's tests), and put the claim about
+THIS checkout in `kit-only`.
 
 **The security audit's runner** (`.claude/skills/rf-security/tools/`, `docs/SECURITY-AUDIT.md`) is
 tested in `kit-only` by `tests/kit-only/rf-security/`: child-process runs of `audit.mjs` and

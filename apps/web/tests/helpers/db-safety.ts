@@ -7,8 +7,7 @@
  * "localhost" is refused).
  *
  * **A remote one only as a throwaway gate branch** — the one case allowed, for a coding
- * sandbox that has no Docker and only 443 out (Launch's ship gate: `pnpm test` with the variables
- * below). Every
+ * sandbox that has no Docker and only 443 out (`pnpm test` with the variables below). Every
  * condition must hold, and each one closes a different accident:
  *
  * - `TEST_DATABASE_EPHEMERAL=1` — the run says it is the ephemeral profile (`scripts/test.mjs`

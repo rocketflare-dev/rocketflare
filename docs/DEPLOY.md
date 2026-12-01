@@ -426,15 +426,12 @@ All steps run at the repository root; the root scripts fan out with `pnpm -r` / 
 `working-directory` is set anywhere.
 
 ```
- pull request / push to main ─► ci.yml ─► gate (the ONE job and required check): first, only with
-                                  │         LAUNCH_GATE_APP_ID set — did Launch's App post a successful
-                                  │         `launch/gate` for this tree? (`checks: read`)
-                                  │         → pre-pull the test images (background)
+ pull request / push to main ─► ci.yml ─► gate (the ONE job and required check):
+                                  │         pre-pull the test images (background)
                                   │         → pnpm install --frozen-lockfile → gitleaks
                                   │         → pnpm gate: lint → typecheck → test → build
                                   │           (test: compose Postgres + Neon proxy; every package; the web
                                   │            suite under postgres, then the `driver` project under neon)
-                                  │           — or, verified, `pnpm gate build` only
                                   │
                                   └─► kit.yml (the kit only — `kitOnly`, so a copy has no such file)
                                         ├─ kit-checks → porting note → plugin surface diff → plugin check
@@ -483,7 +480,7 @@ doubt (the API errors, the answer is not a count) means "gate here".
 one parent, `node scripts/release-check.mjs --version-only HEAD^` passes — the diff touches only
 the root `package.json`, and in it only the top-level `"version"` value, byte for byte (a reformat,
 any other key or any other file fails) — and that PARENT has a completed, successful `CI` run on
-its exact sha. That is Launch's release commit (`release: X.Y.Z` straight to main, then the tag):
+its exact sha. That is a release commit (`release: X.Y.Z` straight to main, then the tag):
 its own CI is still running, or skipped (`[skip ci]`), when the tag's deploy asks, and the tree it
 deploys is the parent's plus one version string. The job checks out with `fetch-depth: 2` for the
 diff; a parent whose CI is still running counts as none, so the deploy gates itself. A person's own
@@ -506,39 +503,15 @@ if: |
 ```
 
 **A copy's CI is one job, and it is the gate.** `ci.yml` adds nothing to `pnpm gate` but the
-secrets scan, so a green PR means exactly what a green `pnpm gate` on a laptop means, and what
-Launch's ship gate runs in a sandbox. Keep it that way: no second test job, no `services:`
-database beside the compose file, no `--skip`. The kit pins its own `ci.yml` to that shape, and
-`scripts/kit-check.mjs` checks a copy's against the Launch contract. A copy's
+secrets scan, so a green PR means exactly what a green `pnpm gate` on a laptop means. Keep it
+that way: no second test job, no `services:` database beside the compose file, no `--skip`. The
+kit pins its own `ci.yml` to that shape. `Gate` holds `contents: read` only, and deploy.yml's `ci`
+job grants the same — a called workflow may not ask for more than its caller grants. A copy's
 plugins are installed and committed, so the one gate covers them. What proves the KIT — what a
 rename does to it, what a fresh clone installs, whether its published plugin API moved — is
 `kit.yml`, which is `kitOnly`: the rename deletes it and `kit:upgrade` never ports it. It is a
 required pull-request check in the kit and never a deploy precondition; the kit does not deploy,
 and `guard` ends its tag runs in seconds with a summary saying so.
-
-**Verified once, for an app Launch ships (off by default).** Launch runs `pnpm gate` in its
-sandbox before it pushes, then its GitHub App posts a `launch/gate` check run on the pushed commit:
-`conclusion: success`, `external_id: tree:<tree sha>`, `output.text` JSON
-`{ tree, sessionId, attempt, steps }`. Set the repository variable **`LAUNCH_GATE_APP_ID`** to that
-App's numeric id and the first step of `ci.yml`'s `Gate` job ("Verified by Launch?") looks for it;
-when it finds one for the tree under test, `Gate` runs gitleaks and `pnpm gate build` only. The rule (`scripts/lib/gate-verified-lib.mjs`):
-
-| event | tree compared | where the attestation is looked for |
-|---|---|---|
-| `pull_request` | the checked-out MERGE commit's — what the gate would test | the PR head (what Launch attested), and the merge commit |
-| `push` to main | the pushed commit's | the commit, then the head of every PR `GET /commits/{sha}/pulls` returns |
-| anything else (deploy.yml's `workflow_call` on a tag or dispatch) | — | nothing: `verified=false` |
-
-A pull request whose branch does not contain main's tip has a merge tree Launch never tested, so it
-gets the full gate; so does a push whose tree moved past the PR head. Only a check run whose
-`app.id` is `LAUNCH_GATE_APP_ID` counts — a `launch/gate` from any other app is ignored — and it
-must be `completed`/`success` with that exact `external_id`. Any API error is `verified=false`.
-The lookup reads the tree from the same checkout the gate then tests, and only an explicit
-`verified=true` narrows the gate: a skipped step, `false`, or an empty output runs the full gate.
-With the variable unset the step is skipped (no API call) and `Gate` is exactly the job above. It
-was a separate `verified` job through 0.17.1; one job means one runner to queue for, not two in
-sequence. `Gate` holds `contents`, `checks` and `pull-requests: read`, so deploy.yml's `ci` job
-grants those three — a called workflow may not ask for more than its caller grants.
 
 **CI runners (`RF_RUNNER`, unset = `ubuntu-latest`).** Every job in every workflow says
 `runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}`, so a repository with no variable runs on

@@ -218,7 +218,7 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
         [
           // Only switch OFF what is on. On Postgres 16+ only a role that HAS CREATEDB may change
           // CREATEDB at all — even to NOCREATEDB — so an owner without it (a least-privilege
-          // migration role, e.g. Launch's `migrator`) failed here on a role CREATE ROLE had just
+          // migration role, e.g. a managed platform's `migrator`) failed here on a role CREATE ROLE had just
           // made without either attribute. The post-check below still proves the result.
           'role attributes',
           `DO $do$ BEGIN

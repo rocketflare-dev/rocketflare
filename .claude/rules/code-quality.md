@@ -14,8 +14,8 @@ paths:
 pnpm gate
 ```
 
-Lint, typecheck, test, build — the same command a copy's CI runs as its one job and Launch's ship
-gate runs in a sandbox (`pnpm gate --list` for the steps, `pnpm gate test` for one of them,
+Lint, typecheck, test, build — the same command a copy's CI runs as its one job (`pnpm gate
+--list` for the steps, `pnpm gate test` for one of them,
 `--keep-going` to see every failure at once). `pnpm test` inside it starts the test database
 itself and runs the driver conformance pass under both drivers (docs/CONCEPTS.md §4).
 `typecheck` regenerates `apps/web/worker-configuration.d.ts` (`wrangler types`); commit the file
