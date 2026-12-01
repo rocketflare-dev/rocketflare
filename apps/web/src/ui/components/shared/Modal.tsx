@@ -1,5 +1,6 @@
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import { type ReactNode, useEffect, useRef } from 'react'
+import { modalClosed, modalOpened } from './modal-stack'
 
 export interface ModalProps {
   open: boolean
@@ -58,12 +59,22 @@ export function Modal({
     if (open && !dialog.open) {
       if (typeof dialog.showModal === 'function') dialog.showModal()
       else dialog.setAttribute('open', '')
+      modalOpened(dialog)
       autoFocusTarget(dialog)?.focus()
     } else if (!open && dialog.open) {
       if (typeof dialog.close === 'function') dialog.close()
       else dialog.removeAttribute('open')
+      modalClosed(dialog)
     }
   }, [open])
+
+  // Unmounted while open: it leaves the top layer with its element.
+  useEffect(() => {
+    const dialog = ref.current
+    return () => {
+      if (dialog) modalClosed(dialog)
+    }
+  }, [])
 
   return (
     <dialog
@@ -79,7 +90,10 @@ export function Modal({
         if (dismissable) onClose()
       }}
       onClose={e => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target !== e.currentTarget) return
+        // Closed by the browser (the backdrop's form): it has left the top layer already.
+        modalClosed(e.currentTarget)
+        onClose()
       }}
     >
       {/* Column layout with a bounded height: the BODY scrolls, the title and actions stay put —
