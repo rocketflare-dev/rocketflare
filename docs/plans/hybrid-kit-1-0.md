@@ -1305,7 +1305,12 @@ gated, update this section, remove its worktree and branches.
   mistake passes every test. Never ports 3000 or 3001, never the shared test database.
 - **A slice may not say "plugins are unaffected" from a search for callers.** It installs
   published plugins from their tags into a scratch clone, unmodified, and runs `plugin check`,
-  typecheck and their tests. S6 and S11 each broke one that way.
+  typecheck and their tests. S6 and S11 each broke one that way. It installs by the published
+  tag from the repository URL and quotes the plan's `Plugin <id>@<version>` line: a local
+  checkout once gave the working tree for a named tag (fixed), and a wrong "refused" was
+  reported from it.
+- A kit-only test that pins what the app composes compares it without added plugins
+  (`tests/kit-only/added-plugins.ts`); the kit's own CI runs those tests with plugins installed.
 - A change to access-control or once-only code proves its tests with mutations and reports the
   table. A refactor pins today's behaviour with tests written against the base first.
 - Import a type by name; never derive it with `Parameters<typeof fn>` to keep it out of the lint.
@@ -1329,6 +1334,11 @@ gated, update this section, remove its worktree and branches.
 
 - **Not yet agreed:** pushing the integration branch with one draft pull request so the
   "Gate on a renamed copy" and "CI plugins" jobs run. Nothing is pushed without the owner's say.
+- **Unverified:** the whole suite under `neon` with the two CI plugins installed, as the kit's
+  CI runs it. Locally the Neon proxy answered `Control plane request failed` for 183 unrelated
+  tests; nobody has chased it. The same run with inbox and the two commercial plugins added
+  fails five kit-only tests that are unchanged from `main` (cron lists, the host-seams fixture,
+  two plugin docs naming a kit-only script); they matter only if one of those joins the CI list.
 - **Unexplained:** one kit-only test failed once during the rename slice and passed on the rerun
   and both gates; nobody captured which. Watch for it.
 - **To re-check, then correct:** S7 saw wrangler dev keep a parked Workflow instance across a
