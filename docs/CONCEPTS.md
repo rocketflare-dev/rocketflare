@@ -197,8 +197,8 @@ suites on vitest 4, §9 — never part of the gate).
   the units they hold any grant in. It is read like `features` — an array, never CASL, so
   `manage all` opens nothing. **The doors**: a unit's API mounts answer 404 `domain_unavailable`
   (`unitDoorMiddleware`, after the unit stamp; one code for "not yours" and "off"); the session
-  carries `domains`, and the unit list ANDs `{ domain: <id> }` into every guard a unit's UI offers
-  (routes, nav, Home links and cards, header items, settings tabs; `units/ui.ts`), so its pages
+  carries `domains`, and the UI assembly ANDs `{ domain: <id> }` into every guard a unit's UI offers
+  (routes, nav, Home links and cards, header items, settings tabs; `createKitUi`), so its pages
   vanish; `GET /api/agents` and `/bindable` list none of its agents and `POST /runs` refuses them;
   the tool list for chat, agent runs and MCP leaves out its tools and knowledge sources
   (`openUnits`: the requester's `domains`, which `ToolRequester` carries only when some unit is
@@ -1054,6 +1054,12 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `:where(:root)` block, so the app's `[data-theme]` blocks always win and a token a theme leaves
   out degrades instead of breaking. `tests/ui/kit-tokens.test.ts` holds the list, the block and
   `theme.css` in step, and holds the fallbacks alone to the contrast floors.
+  **The theme names are fixed**: `rocketflare-light` and `rocketflare-dark` in every app, like a
+  role name. `THEMES` (`ui/components/ThemeToggle.tsx`) is the list; the rename, `--colour` and
+  `design:docs --adopt-default-look` keep the names; `tests/config/theme-names.test.ts` holds the
+  other four files that name them (`index.html`, `public/assets/theme-init.js`, `theme.css`,
+  `theme-tokens.css`) to it and fails on a sixth. A saved `localStorage['theme']` naming any
+  other theme falls back to the OS preference, and the toggle then saves a fixed name.
   The default look is ember: a warm rust hue (35) with quiet neutrals, IBM Plex Sans, and the
   logo's gold as the flare. It is a tinted shell on ONE hue at low chroma, a default any brand
   recolours from that one hue: every hued colour is a literal `oklch(L C 35)` — the tinted canvas
@@ -1089,6 +1095,18 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   to choose. The forms registry (`pages/agents/forms`) and the outputs registry stay in pages, as
   app-owned choices: each page that opens `RunAgentModal` passes it the app's `formFor`, which
   `createFormFor` (`components/agents/forms/registry.ts`) builds over the registered forms.
+- **The UI assembly** is `ui/kit.ts`, the browser twin of `src/kit.ts`: `createKitUi({ units, nav,
+  quickLinks, settings })` (`ui/lib/kit-ui.tsx`) over the app's units (`units/ui.ts`), its nav
+  (`ui/nav.ts`: groups of `KIT_NAV` items, picked by id, `ui/lib/kit-nav.ts`), the Home quick links
+  (`pages/home-links.ts`) and the core settings tabs with their guard (`pages/settings/tabs.ts`).
+  It ANDs each unit's `{ domain }` into its doors and composes the nav with the units' groups.
+  `App.tsx` mounts it outermost (`KitUiProvider`); the kit's chrome reads it with `useKitUi()`
+  (`SideNav`, `Home`, `SettingsLayout`, `useNavigationEntries`, `useUiExtensions`), which throws
+  `KitUiMissingError` with no provider; `useBrand()` falls back to a neutral name. A kit page's
+  route guard is the const its `KIT_NAV` item carries (`CHAT_GUARD`, `SETTINGS_GUARD`…), so a link
+  never points at a page its reader cannot open. A copy edits its nav in `ui/nav.ts` (order, groups,
+  dropping an item) and adds pages in `App.tsx`; tests mount the app's assembly through
+  `renderWithProviders`, or `testKitUi()` (`@testkit/integration`) for a block on its own.
 - **Sign-in page**: a split screen — the form on the left (dev quick-login below it, marked as
   development-only), a rail-toned panel on the right that collapses on a narrow screen. The panel
   shows `components/LoginArt.tsx`, the rocket as tonal linework coloured from the rail and flare
@@ -3182,7 +3200,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   envelope as every other call. They stay until a release that only removes deprecated API.
 - **Destinations (`useNavigationEntries()`)**, from `@/plugins/api/ui`: every place the reader may
   open as one flat list of `{ id, label, to, group, icon?, keywords?, source }` — the side nav as
-  `SideNav` composes it (`composeNav` over `CORE_NAVIGATION` and every plugin's `nav`), the
+  `SideNav` composes it (`composeNav` over the app's nav, `ui/nav.ts`, and every unit's `nav`), the
   `/settings?tab=` tabs (the core list in `pages/settings/tabs.ts`, which `SettingsLayout` renders,
   plus every plugin's `settingsTabs({ can })` — each tab may carry a `guard` (`PluginSettingsTab`,
   the same `NavGuard` as a nav item, so `{ feature }` hides it where the organisation lacks the

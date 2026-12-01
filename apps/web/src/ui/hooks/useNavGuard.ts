@@ -28,7 +28,7 @@ export type NavGuard =
   /**
    * A unit (app domain or plugin) the reader may open here: satisfied by `session.domains`, never
    * by the ability — so a global admin's `manage all` does not open a unit restricted to groups or
-   * turned off. The unit list ANDs it into every door a unit's UI offers (`units/ui.ts`); a unit
+   * turned off. The UI assembly ANDs it into every door a unit's UI offers (`createKitUi`, `lib/kit-ui.tsx`); a unit
    * page need not write it. An older server's session without `domains` opens every unit.
    */
   | { domain: string }

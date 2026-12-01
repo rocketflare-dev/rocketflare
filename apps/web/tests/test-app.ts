@@ -3,7 +3,8 @@
  * file of every test project (`vitest.config.ts`, and the eval suites' `apps/evals/setup.ts`). The
  * test kit imports nothing of the app's (`tests/helpers/test-app.ts` says why, and when this
  * loads): its unit list and database opener (`kit`), the schema the harness's pooled handle is
- * opened over, the Hono app, and the two barrels a fixture is spliced into.
+ * opened over, the Hono app, the two barrels a fixture is spliced into, and its UI assembly
+ * (`ui/kit.ts`), which `renderWithProviders` mounts.
  *
  * Registering the loader imports nothing, so a test file's `vi.mock` still applies to the app.
  */
@@ -26,6 +27,8 @@ provideTestApp(async () => {
     },
     plugins: serverPlugins as unknown[],
     domains: APP_DOMAINS as unknown as unknown[],
+    // The browser half, imported on the first call: only a file rendering through it loads it.
+    kitUi: async () => (await import('@/ui/kit')).kitUi,
   }
 })
 

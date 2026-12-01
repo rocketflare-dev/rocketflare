@@ -1,10 +1,12 @@
 /**
- * The top-bar and Home-card slot types, as the components that render them read them
- * (`PluginHeaderSlot`, `PluginHomeCards`). Types only, so the plugin SDK's `UiPlugin` can name them
+ * The slot types a unit fills — top-bar items, Home cards and links, settings tabs — as the code
+ * that renders them reads them (`PluginHeaderSlot`, `PluginHomeCards`, the assembly, the navigation
+ * list). Types only, so the plugin SDK's `UiPlugin` can name them
  * without loading a component; `@/plugins/types` re-exports each under the same name, which is
  * where a plugin imports them from.
  */
 import type { ComponentType, LazyExoticComponent } from 'react'
+import type { TabConfig } from '@/ui/components/shared/URLTabs'
 import type { NavGuard } from '@/ui/hooks/useNavGuard'
 
 /** Where in the top bar a plugin header item sits. */
@@ -63,4 +65,23 @@ export interface PluginHomeCard {
 export interface HomeCardsUnit {
   readonly shared: { readonly id: string }
   readonly homeCards?: readonly PluginHomeCard[]
+}
+
+/**
+ * A Home quick link (`UiPlugin.homeLinks`, and the app's own core links in `pages/home-links.ts`):
+ * a destination with a line saying what it is for. Behind the SAME guard as its route, so Home and
+ * the navigation list never offer a door the page refuses.
+ */
+export interface QuickLink {
+  to: string
+  label: string
+  description: string
+  icon: ComponentType<{ className?: string }>
+  guard?: NavGuard
+}
+
+/** One unit settings tab: a `TabConfig`, plus the guard the host checks before showing it. */
+export interface PluginSettingsTab extends TabConfig {
+  /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
+  guard?: NavGuard
 }

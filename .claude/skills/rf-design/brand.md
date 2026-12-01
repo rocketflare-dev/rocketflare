@@ -91,7 +91,8 @@ where each came from ("the button colour on your booking page").
 [data-theme="any-dark"] { --color-primary: oklch(0.76 0.12 25); }
 ```
 
-- A block matches by its name's `-light` / `-dark` ending, so any prefix works.
+- A block matches by its name's `-light` / `-dark` ending, so any prefix works. The app's own
+  themes keep the fixed names `rocketflare-light` / `rocketflare-dark`; never rename them.
 - `--brand-hue` is applied first; every other property lands on top of the turned palette.
 - A brand may set any token the two files define: colours, the rail (`--rail-*`), the chart
   series (`--series-1` to `-5`), the selection, depth, and in `@theme` the fonts and radii. A

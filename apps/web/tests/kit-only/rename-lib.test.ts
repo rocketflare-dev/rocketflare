@@ -103,7 +103,7 @@ const SAMPLE = [
   'POSTGRES_USER: rocketflare',
   'pg_isready -U rocketflare -d rocketflare_dev',
   'rocketflare_app rocketflare_test rocketflare_ab12cd34',
-  'rocketflare-agent-run-staging rocketflare-jobs rocketflare-files-staging rocketflare-light',
+  'rocketflare-agent-run-staging rocketflare-jobs rocketflare-files-staging rocketflare-light rocketflare-dark',
   'APP_NAME=Rocketflare Test <title>Rocketflare</title>',
   'name = "rocketflare" bin rocketflare, cfld.name rocketflare; container rocketflare-dev-postgres',
   'https://github.com/rocketflare-dev/rocketflare.git stays',
@@ -123,7 +123,7 @@ describe('applyReplacements', () => {
         'POSTGRES_USER: my_app',
         'pg_isready -U my_app -d my_app_dev',
         'my_app_app my_app_test my_app_ab12cd34',
-        'my-app-agent-run-staging my-app-jobs my-app-files-staging my-app-light',
+        'my-app-agent-run-staging my-app-jobs my-app-files-staging rocketflare-light rocketflare-dark',
         'APP_NAME=My App Test <title>My App</title>',
         'name = "my-app" bin my-app, cfld.name my-app; container my-app-dev-postgres',
         'https://github.com/rocketflare-dev/rocketflare.git stays',
@@ -132,7 +132,7 @@ describe('applyReplacements', () => {
     // The classic mismatches: scope/env must not pick up the hyphenated or snake forms.
     expect(text).not.toMatch(/my-app_|@my_app\/|MY-APP|my_app-|\.my_app\b/)
     expect(text).toContain('-staging')
-    expect(preserved).toBe(1)
+    expect(preserved).toBe(3)
     expect(counts).toEqual({
       scope: 2,
       env: 3,
@@ -140,7 +140,7 @@ describe('applyReplacements', () => {
       cfgdir: 3,
       dbuser: 3,
       snake: 6,
-      kebab: 5,
+      kebab: 4,
       display: 2,
       bare: 3,
     })
@@ -156,7 +156,9 @@ describe('applyReplacements', () => {
     expect(text).toContain('acme_app')
     expect(text).toContain('acme-agent-run-staging')
     expect(text).toContain('APP_NAME=Acme Ops Test')
-    expect(text.replace(KIT.preservedPattern, '')).not.toMatch(/[Rr]ocketflare/)
+    expect(
+      text.replace(KIT.preservedPattern, '').replace(/rocketflare-(light|dark)/g, '')
+    ).not.toMatch(/[Rr]ocketflare/)
   })
 
   /**
@@ -229,6 +231,34 @@ describe('applyReplacements', () => {
     expect(text).toContain('acme-web and @acme/shared still move')
     expect(text).not.toMatch(/\.acme\.json|acme-plugin\.json|acme\.example\.com\.json/)
     expect(preserved).toBe(4)
+  })
+
+  /**
+   * The theme names are the kit's in every app (`THEMES`, `tests/config/theme-names.test.ts`).
+   * Rewritten, a copy's stylesheets and toggle said `acme-light` while the kit's own UI and the
+   * plugins said `rocketflare-light`. Only the whole name is kept: a longer kebab name moves.
+   */
+  it('keeps the two theme names in every shape they are written, and only those', () => {
+    const input = [
+      '@plugin "daisyui/theme" { name: "rocketflare-light"; default: true; }',
+      '[data-theme="rocketflare-dark"] { --surface-app: #000; }',
+      '<html lang="en" data-theme="rocketflare-light">',
+      "export const THEMES = ['rocketflare-light', 'rocketflare-dark'] as const",
+      ":root[data-theme='rocketflare-dark'] .x {}",
+      'rocketflare-lightbox rocketflare-dark-mode rocketflare-light_x rocketflare-jobs',
+    ].join('\n')
+    const { text, preserved, counts } = applyReplacements(input, deriveNames('acme', 'Acme'))
+    expect(text.split('\n')).toEqual([
+      '@plugin "daisyui/theme" { name: "rocketflare-light"; default: true; }',
+      '[data-theme="rocketflare-dark"] { --surface-app: #000; }',
+      '<html lang="en" data-theme="rocketflare-light">',
+      "export const THEMES = ['rocketflare-light', 'rocketflare-dark'] as const",
+      ":root[data-theme='rocketflare-dark'] .x {}",
+      'acme-lightbox acme-dark-mode acme-light_x acme-jobs',
+    ])
+    expect(KIT.fixed).toEqual(['rocketflare-light', 'rocketflare-dark'])
+    expect(preserved).toBe(6)
+    expect(counts.kebab).toBe(4)
   })
 
   it('never rewrites the published plugin catalogue page, while the app domain still moves', () => {

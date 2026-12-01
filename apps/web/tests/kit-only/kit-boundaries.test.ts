@@ -99,7 +99,7 @@ describe("kit-ai's lower contexts", () => {
 describe('the plugin API barrel is the app’s', () => {
   const entries = new Set<string>(PLUGIN_SHELL_ENTRIES)
 
-  it('classifies the two declared entries as shell and every other plugins/api file as the SDK', () => {
+  it('classifies the declared shell entries as shell and every other plugins/api file as the SDK', () => {
     for (const file of PLUGIN_SHELL_ENTRIES) {
       expect(result.files.find(f => f.file === file)?.group, file).toBe('shell')
     }

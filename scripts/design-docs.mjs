@@ -324,8 +324,8 @@ function readDefaults(root, { from, kitRef }) {
     readFile = rel => kit.show(ref, rel)
     source = `the kit at ${ref.length === 40 ? ref.slice(0, 12) : ref}`
   }
-  // In a copy the kit's files speak the kit's names (`rocketflare-light`): translate them as the
-  // rename translated this app, so the theme blocks match.
+  // In a copy the kit's files speak the kit's names: translate them as the rename translated this
+  // app. The theme names are fixed (`KIT.fixed`), so the theme blocks keep them.
   const names = manifest?.app
     ? deriveNames(manifest.app.slug, manifest.app.display, { domain: manifest.app.domain })
     : null

@@ -1,6 +1,7 @@
 /**
- * Test harness for the UI (06 §12). Wraps `QueryClientProvider` → `AuthProvider` → `AbilityProvider`
- * → `MemoryRouter`, mirroring App.tsx. The `session` option seeds the query cache AND stubs `fetch`
+ * Test harness for the UI (06 §12). Wraps `KitUiProvider` (the app's UI assembly, or the `kitUi`
+ * option) → `QueryClientProvider` → `AuthProvider` → `AbilityProvider` → `MemoryRouter`, mirroring
+ * App.tsx. The `session` option seeds the query cache AND stubs `fetch`
  * for `/auth/session` (composing with whatever the test already stubbed) so a test never builds
  * the auth stack by hand. Fixtures are post-parse shapes (real `Date`s), built by `makeSession`.
  */
@@ -15,8 +16,13 @@ import { kit } from '@/kit'
 import { buildAbility, packRules } from '@/permissions'
 import { AbilityProvider } from '@/ui/components/permissions/AbilityContext'
 import { AuthProvider } from '@/ui/hooks/useAuth'
+import { type KitUi, KitUiProvider } from '@/ui/lib/kit-ui'
 import { NavigationBridge } from '@/ui/lib/navigation'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { needTestKitUi, testAppKitUi } from '../../helpers/test-app'
+
+// The app's UI assembly is what every render mounts: load it before the file's tests run.
+needTestKitUi()
 
 interface ProviderOptions extends Omit<RenderOptions, 'wrapper'> {
   /** Initial router location (default `/`) */
@@ -31,6 +37,11 @@ interface ProviderOptions extends Omit<RenderOptions, 'wrapper'> {
    * file's environment is torn down ("window is not defined" from react-dom, failing the run).
    */
   session?: SessionResponse | null
+  /**
+   * The UI assembly to mount; default the app's (`ui/kit.ts`). `testKitUi()` from
+   * `@testkit/integration` is one with no app, for a block tested on its own.
+   */
+  kitUi?: KitUi
 }
 
 /** Every client a render used since the last `settleTestQueryClients()`. */
@@ -60,7 +71,13 @@ export function createTestQueryClient() {
 
 export function renderWithProviders(
   ui: ReactElement,
-  { route = '/', queryClient = createTestQueryClient(), session, ...options }: ProviderOptions = {}
+  {
+    route = '/',
+    queryClient = createTestQueryClient(),
+    session,
+    kitUi = testAppKitUi(),
+    ...options
+  }: ProviderOptions = {}
 ) {
   liveClients.add(queryClient)
   if (session !== undefined) {
@@ -76,16 +93,18 @@ export function renderWithProviders(
 
   function Wrapper({ children }: { children: ReactNode }) {
     return (
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <AbilityProvider>
-            <MemoryRouter initialEntries={[route]}>
-              <NavigationBridge />
-              {children}
-            </MemoryRouter>
-          </AbilityProvider>
-        </AuthProvider>
-      </QueryClientProvider>
+      <KitUiProvider value={kitUi}>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <AbilityProvider>
+              <MemoryRouter initialEntries={[route]}>
+                <NavigationBridge />
+                {children}
+              </MemoryRouter>
+            </AbilityProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      </KitUiProvider>
     )
   }
   return { queryClient, ...render(ui, { wrapper: Wrapper, ...options }) }

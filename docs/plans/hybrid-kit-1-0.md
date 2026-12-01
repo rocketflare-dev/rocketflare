@@ -1072,6 +1072,19 @@ There is no in-place upgrader for the hop to 1.0.
      `tests/kit-only/replant-entity-types.test.ts` runs it on real rows
      (`hybrid-kit-1-0-step-6.md` §3). Saved entity links and the entity cards in old transcripts
      keep the bare name and open on a 400.
+   - The theme names go back to the fixed `rocketflare-light` / `rocketflare-dark` (step 7 U6;
+     the rename wrote `<slug>-light` / `<slug>-dark` before). Mechanical, in the copy's own
+     files: the two `name:` lines of `apps/web/src/shared/theme-tokens.css`, the two
+     `[data-theme]` selectors of `apps/web/src/ui/theme.css` (of `ui/index.css` in a copy older
+     than the CSS split), `data-theme` on `<html>` in `apps/web/src/ui/index.html`, and the
+     names in `apps/web/tests/ui/theme-toggle.test.tsx`; `ThemeToggle.tsx` and
+     `public/assets/theme-init.js` come from kit-ui and the new shell. **Installed plugins too:**
+     `pnpm plugin add` translated a plugin's text into the copy's names, so the analytics plugin
+     carries `<slug>-light` / `<slug>-dark` in `ui/drizzle-cube-theme.css`,
+     `ui/components/CubeClientProvider.tsx` and a ui test; rename those or reinstall the plugin
+     with the 1.0 tooling. `grep -rn "<slug>-light\|<slug>-dark"` over `apps/web` finds every
+     one; `tests/config/theme-names.test.ts` then holds them. `docs/design/brand.css` matches by
+     suffix and needs nothing. People's saved theme falls back to their OS preference once.
 5. Acceptance is the app's own tests and a deployed staging check, before the branch replaces main.
 6. The lightest copy goes first; the most-edited goes last.
 
@@ -1279,7 +1292,7 @@ fourth.
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 25: 2 Cloudflare type names in `kit-mcp`, 23 that reach the shell; none upward |
+| Imports that cross a future package boundary | 645 | 18: 2 Cloudflare type names in `kit-mcp`, 16 that reach the shell; none upward (step 7 U1 removed 7) |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
@@ -1310,8 +1323,10 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 7 U6: fixed theme names (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u6-theme-names` |
-| Step 7 U1: the UI assembly, without query keys, brand or contracts (`hybrid-kit-1-0-step-7.md` §1) | `kit/s7-u1-assembly` |
+| Step 6 S7: the config builder (`hybrid-kit-1-0-step-6.md` §4) | `kit/s6-7-config-builder` |
+| Step 7 U2: query keys (`hybrid-kit-1-0-step-7.md` §1, §7) | `kit/s7-u2-query-keys` |
+| Step 7 U3: brand, `LogoMark` and dev accounts (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u3-brand` |
+| Step 7 U7: UI contracts, replacing step 6 S5 (`hybrid-kit-1-0-step-7.md` §7) | `kit/s7-u7-ui-contracts` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
@@ -1338,6 +1353,17 @@ screenshot pairs differ by 0 pixels. Not verified: `kit:upgrade` end to end on a
 (the move of a copy's theme blocks to `theme.css` is proven by unit tests only); pixels with
 plugins installed; a browser without `color-mix`. For U3: `ui/brand/` must join the
 `ui-sources` exclusions, and the `.login-art` rules are still in `kit.css`.
+
+Step 7 U6 (fixed theme names) is built on `kit/s7-u6-theme-names` (as built: step 7 §11).
+`KIT.fixed` in `rename-lib.mjs` keeps `rocketflare-light` / `rocketflare-dark` through every
+translation (rename, `kit:upgrade`, `plugin add`, adopt-look); `theme-names.test.ts` holds the
+five files to `THEMES`. A renamed copy now emits the kit's stylesheet byte for byte. Corrected:
+a renamed copy did not break the analytics plugin's theme selectors, because `plugin add`
+translated them too; so the replant renames installed plugins' files with the copy's own (§18
+"Replant"). For U3: its `rename-lib.mjs` edit merges over `KIT.fixed` and the preserve loop.
+For S8: the runtime-names allowlist takes `KIT.fixed`. Not verified: `kit:upgrade` end to end on
+a copy renamed before the change (the porting note says to rename first); a browser on a deployed
+Worker (the browser check used `vite preview` with no API).
 
 Step 6 S4 is merged (as built: `hybrid-kit-1-0-step-6.md` §11): the CLI's command
 context carries the app's contracts, handed in by `cli.ts`; no kit-cli file imports a composer,
@@ -1401,7 +1427,7 @@ The 28 shell crossings:
 
 | Crossings | Goes to |
 |---|---|
-| 12 in `kit-ui` (navigation, query keys, the logo mark, plugin extensions) and 2 sdk type imports of `ui/pages/*` (`home-links`; the agent-form type now comes from `components/agents/forms/types`) | Step 7 |
+| 7 in `kit-ui`: 4 from `query-keys.ts` (U2) and 3 to `LogoMark.tsx` (U3). Navigation, plugin extensions and the 2 sdk type imports of `home-links` went in step 7 U1 | Step 7 |
 | 5 contracts composers in `packages/shared` reading `units.ts` (about 130 consumers), and `config.ts` | Step 6 |
 | `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Done by step 6 S2: the agents unit carries the directory (`agentDirectoryOf(units)`) |
 | ~~`knowledge/registry.ts` reading the app's bare entity types~~ | Done in step 6 S1 (decision 28); the replant renames a copy's rows (§18 "Replant") |
