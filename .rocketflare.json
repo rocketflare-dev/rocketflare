@@ -345,6 +345,8 @@
     "scripts/plugin-matrix.d.mts",
     "scripts/upgrade-drift.mjs",
     "scripts/upgrade-drift.d.mts",
+    "scripts/lib/replant-entity-types.mjs",
+    "scripts/lib/replant-entity-types.d.mts",
     "scripts/kit-boundaries.mjs",
     "scripts/kit-boundaries-baseline.txt",
     "scripts/kit-boundaries-bindings-baseline.txt",
