@@ -996,14 +996,14 @@ and serious fixes only.
 
 On a short-lived branch, re-runnable against current `main`.
 
-B1. A scripted codemod moves the folders into `packages/kit-*`, rewrites imports, and generates
-    each `package.json` and hash record. The same codemod is the core of the replant's import
-    rewriting, so the kit tests it on itself first.
-B2. `kit:verify`, `kit:copy-out`, `kit:patch`, `kit:eject`; the guard's sealed tier; the new
-    upgrader (§16); SQL supplements.
-B3. Move the plugins in both repositories ("Plugins: moving the two repositories", below).
-B4. `/rf-replant`, piloted on the lightest copy.
-B5. Release 1.0.
+- **B1.** A scripted codemod moves the folders into `packages/kit-*`, rewrites imports, and generates
+  each `package.json` and hash record. The same codemod is the core of the replant's import
+  rewriting, so the kit tests it on itself first.
+- **B2.** `kit:verify`, `kit:copy-out`, `kit:patch`, `kit:eject`; the guard's sealed tier; the new
+  upgrader (§16); SQL supplements.
+- **B3.** Move the plugins in both repositories ("Plugins: moving the two repositories", below).
+- **B4.** `/rf-replant`, piloted on the lightest copy.
+- **B5.** Release 1.0.
 
 Afterwards: npm publishing as an option (see #201).
 
