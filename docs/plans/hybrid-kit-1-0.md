@@ -1,7 +1,8 @@
 # Rocketflare 1.0: copied examples assembled from sealed building blocks
 
 Status: **in progress.** Phase A is under way on the local branch `kit/1.0-phase-a`; §22 says
-what is built and what is next. The rest of this paragraph is the plan's history. Written 2026-12-01 against `main`
+what is built and what is next. The rest of this paragraph is the plan's history.
+Written 2026-12-01 against `main`
 at `636d5d4e` (0.51.2), after a round of upgrades across real copies and a design interview that
 settled eleven decisions. Revised the same day after an outside review
 (`hybrid-kit-1-0-review.md`), which added four decisions and several corrections (§17). Revised
