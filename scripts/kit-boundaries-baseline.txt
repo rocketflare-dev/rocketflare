@@ -13,8 +13,6 @@ apps/web/scripts/seed.ts -> apps/web/src/units/server.ts [shell: kit-tools -> sh
 apps/web/scripts/tool-egress.ts -> apps/web/src/api/services/agents/registry.ts [shell: kit-tools -> shell]
 apps/web/scripts/tool-egress.ts -> apps/web/src/kit.ts [shell: kit-tools -> shell]
 apps/web/src/api/services/agents/inventory.ts -> apps/web/src/units/public-functions.json [shell: kit-agents -> shell]
-apps/web/src/api/services/events/registry.ts -> packages/shared/src/plugins/index.ts [shell: kit-core -> shell]
-apps/web/src/api/services/events/registry.ts -> packages/shared/src/units.ts [shell: kit-core -> shell]
 apps/web/src/api/services/knowledge/registry.ts -> apps/web/src/api/services/knowledge/entity-types.ts [shell: kit-ai -> shell]
 apps/web/src/api/services/mcp/authorization.ts -> global Cloudflare [cloudflare, type-only: kit-mcp]
 apps/web/src/api/services/mcp/tools.ts -> global Cloudflare [cloudflare, type-only: kit-mcp]

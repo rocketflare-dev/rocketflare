@@ -498,7 +498,7 @@ describe('each entry point asserts its own CASL action', () => {
       expect.objectContaining(refused)
     )
     // Before the event check too: a forbidden caller never learns which events exist.
-    expect(() => bindableAgentsOpenTo(auth, agents, 'no.such.event')).toThrow(
+    expect(() => bindableAgentsOpenTo(auth, agents, testHost.units, 'no.such.event')).toThrow(
       expect.objectContaining(refused)
     )
   })
