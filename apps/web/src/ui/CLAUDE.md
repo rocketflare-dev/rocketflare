@@ -93,6 +93,10 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   `useNavGuard` allows ONLY `'globalAdmin'` guards, `OrgSwitcher` reads "No organisation",
   `NotificationsBell` and the Profile / Notifications menu links render nothing, and
   `WebSocketProvider` never connects (it needs a tenant id).
+- A session whose selected organisation is suspended arrives with `tenant: null` and
+  `suspendedTenant` (`useAuth().suspendedTenant`), so it lands on `/select-tenant`, which says
+  why, disables that row and offers the rest — in single mode too, where the page otherwise
+  redirects home.
 - "Create organisation" (`OrgSwitcher`, `/select-tenant`, its `?create=1` link) renders only when
   `canCreateTenant` (from the session — `tenantCreationRefusal` server-side) is true: never under
   IdP-managed tenancy or while an access request is pending or rejected.

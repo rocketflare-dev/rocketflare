@@ -100,7 +100,13 @@ suites on vitest 4, §9 — never part of the gate).
 - **A suspended tenant is closed to its members and runs no agents.** `POST
   /api/admin/tenants/:id/suspend` sets `tenants.status`; every authenticating path (cookie, API
   key, `/ws`, the identity seam's tenant-taking methods) then answers 403 `tenant_suspended`, and
-  the tenant's sockets close. `enqueueRun` / `enqueueRunBatch` refuse it the same way whoever asks
+  the tenant's sockets close. A member is never stuck in one: `POST /auth/select-tenant` refuses a
+  suspended organisation (403 `tenant_suspended`, the selection unchanged); a session whose
+  selected organisation is suspended later still reads `GET /auth/session` — no organisation, no
+  permissions, `suspendedTenant` naming it, so `/select-tenant` says why — and may select another
+  active membership; a fresh sign-in picks the oldest ACTIVE membership (`defaultTenantFor`).
+  Only those two routes read such a session (`resolveCookieAuthAllowingSuspended`); every other
+  route keeps the refusal. `enqueueRun` / `enqueueRunBatch` refuse it the same way whoever asks
   (a plugin, an event trigger — `event.deliver` acknowledges the 403 rather than retrying). The
   suspension cancels the runs nothing is executing (`queued`, `awaiting_input`); a run already
   executing stops at its next cancel poll, and one whose Workflow reaches `execute` afterwards
@@ -337,7 +343,8 @@ the operator's record of what it spent is lost with the organisation.
   functions: `oauth-sign-in.ts` (the flow cookie, the state check, account linking, IdP-managed
   tenancy), `magic-link-sign-in.ts` (the request policy, the Origin check, single use),
   `cli-login.ts` (the loopback rule, the key), `dev-login.ts` (the development gate),
-  `session-actions.ts` (methods offered, select-tenant's membership check, sign-out),
+  `session-actions.ts` (methods offered, select-tenant's membership and suspension check,
+  sign-out),
   `login.ts` (`establishSession`, the session cookie) and `login-redirects.ts`
   (`safeRedirectPath`, `/login?error=`). Two patterns hold throughout: cookies go through a
   `CookieJar` (`cookieJar(c)` in a route) and the jar's caller never chooses a name or an
@@ -496,7 +503,12 @@ the operator's record of what it spent is lost with the organisation.
   and the CLI ignores a callback without it. Details: `.claude/rules/api.md`.
 
 **Known gaps:** `identityFor().signIn` still reaches the app's `units/sso.ts` (a function-scope
-import) for its SSO check, until the app passes a host object; no provider token refresh; the rate limit is approximate; no session management UI
+import) for its SSO check, until the app passes a host object; a global admin who enters support
+in a SUSPENDED organisation (`/api/admin/tenants/:id/support/enter`) points their session at it,
+and `globalAdminMiddleware` then refuses `/api/admin/*` with `tenant_suspended` until they switch
+to another membership or sign out — support cannot see a suspended tenant's data, by design, but
+the entry is not refused up front; a session with no stored selection falls back to the oldest
+membership, suspended or not, and then reads as suspended until the person switches; no provider token refresh; the rate limit is approximate; no session management UI
 beyond "log out everywhere"; a personal Microsoft account cannot sign up or be matched by address
 — it signs in only after being linked from account settings, and a directory's verified domains
 are read on each sign-in, never cached; CLI keys differ from other keys only by name. OIDC: one issuer per

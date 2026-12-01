@@ -311,13 +311,17 @@ export async function onNoTenant(
   return null
 }
 
-/** Oldest membership → the tenant a fresh session selects. */
+/**
+ * The tenant a fresh session selects: the oldest ACTIVE membership, else the oldest suspended one
+ * (the session then answers `suspendedTenant`, and the person has nowhere else to go).
+ */
 export async function defaultTenantFor(db: Database, userId: string): Promise<string | null> {
   const [row] = await db
     .select({ tenantId: tenantUsers.tenantId })
     .from(tenantUsers)
+    .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
     .where(eq(tenantUsers.userId, userId))
-    .orderBy(tenantUsers.joinedAt)
+    .orderBy(sql`${tenants.status} = 'suspended'`, tenantUsers.joinedAt)
     .limit(1)
   return row?.tenantId ?? null
 }
@@ -343,10 +347,18 @@ export function toPublicUser(user: User): SessionResponse['user'] {
   }
 }
 
+/** `suspendedTenant`, present only when there is one, so every other answer is unchanged. */
+function suspendedTenantField(summaries: TenantSummary[], id: string | null | undefined) {
+  const suspended = id ? summaries.find(t => t.id === id) : undefined
+  return suspended ? { suspendedTenant: suspended } : {}
+}
+
 export async function buildSessionResponse(
   db: Database,
   cfg: AppConfig,
-  auth: AuthContext
+  auth: AuthContext,
+  /** The session's selected organisation when it is suspended (`auth` then has no tenant). */
+  options: { suspendedTenantId?: string | null } = {}
 ): Promise<SessionResponse> {
   const summaries = await listTenantSummaries(db, auth.user.id)
   const current = auth.tenantId ? (summaries.find(t => t.id === auth.tenantId) ?? null) : null
@@ -367,6 +379,7 @@ export async function buildSessionResponse(
     features: auth.features,
     domains: auth.domains,
     accessRequest,
+    ...suspendedTenantField(summaries, options.suspendedTenantId),
     tenancyMode: cfg.TENANCY_MODE,
     signupMode: cfg.SIGNUP_MODE,
     canCreateTenant: cfg.TENANCY_MODE === 'multi' && tenantCreationRefusal(cfg, auth) === null,

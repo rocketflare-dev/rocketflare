@@ -4,10 +4,12 @@
  * and signing out (`POST /auth/logout`).
  */
 import type { AuthMethods } from '@rocketflare/shared/auth'
+import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq } from 'drizzle-orm'
 import { type AppConfig, hasOidc, isOidcOnly } from '../../config'
 import type { Database } from '../../db/client'
 import { tenantUsers } from '../../db/schema/tenant-users'
+import { tenants } from '../../db/schema/tenants'
 import { unitsOff } from '../services/domain-switch'
 import { closeSessionSockets, type Realtime } from '../services/realtime'
 import { ForbiddenError } from '../utils/core/errors'
@@ -60,18 +62,26 @@ export async function authMethods(
 }
 
 /**
- * Point the session at `tenantId`, which must be one of the person's memberships (403 otherwise).
- * The caller re-resolves the session afterwards for the response.
+ * Point the session at `tenantId`, which must be one of the person's memberships (403 otherwise)
+ * and not suspended (403 `tenant_suspended`, the selection left as it was: a suspended selection
+ * would refuse every later request). The caller re-resolves the session afterwards for the
+ * response.
  */
 export async function selectSessionTenant(
   db: Database,
   session: { sessionId: string; userId: string },
   tenantId: string
 ): Promise<void> {
-  const membership = await db.query.tenantUsers.findFirst({
-    where: and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, session.userId)),
-  })
+  const [membership] = await db
+    .select({ status: tenants.status })
+    .from(tenantUsers)
+    .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
+    .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, session.userId)))
+    .limit(1)
   if (!membership) throw new ForbiddenError('You are not a member of that organisation')
+  if (membership.status === 'suspended') {
+    throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
+  }
   await updateSelectedTenant(db, session.sessionId, tenantId)
 }
 

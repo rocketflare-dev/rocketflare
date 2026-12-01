@@ -5,11 +5,11 @@
 import type { SessionResponse } from '@rocketflare/shared/auth'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { FEATURE_FLAGS, FEATURE_KEYS } from '@rocketflare/shared/features'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { describe, expect, inject, it } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
 import { hashToken } from '@/api/utils/core/hash'
-import { tenants, userSessions } from '@/db/schema'
+import { tenants, tenantUsers, userSessions } from '@/db/schema'
 import {
   bearerHeader,
   createTestApiKey,
@@ -252,6 +252,100 @@ describe('POST /auth/logout', () => {
 
   it('204 even without a session', async () => {
     expect((await request('/auth/logout', { method: 'POST' })).status).toBe(204)
+  })
+})
+
+describe('a suspended organisation in the session', () => {
+  /** A person in `suspended` (the older membership) and `active` (the newer one). */
+  async function memberOfBoth() {
+    const user = await createTestUser(db)
+    const suspended = await createTestTenant(db, { status: 'suspended' })
+    const active = await createTestTenant(db)
+    await linkUserToTenant(db, user.id, suspended.id, 'member')
+    await linkUserToTenant(db, user.id, active.id, 'member')
+    await db
+      .update(tenantUsers)
+      .set({ joinedAt: new Date(Date.now() - 60_000) })
+      .where(and(eq(tenantUsers.userId, user.id), eq(tenantUsers.tenantId, suspended.id)))
+    return { user, suspended, active }
+  }
+
+  async function selectedTenantOf(token: string) {
+    const [row] = await db
+      .select({ selected: userSessions.selectedTenantId })
+      .from(userSessions)
+      .where(eq(userSessions.tokenHash, await hashToken(token)))
+    return row?.selected
+  }
+
+  const selectTenant = (token: string, tenantId: string) =>
+    request(
+      '/auth/select-tenant',
+      { method: 'POST', headers: sessionCookieHeader(token) },
+      { json: { tenantId } }
+    )
+
+  it('selecting a suspended organisation is refused and leaves the selection alone', async () => {
+    const { user, suspended, active } = await memberOfBoth()
+    const token = await createTestSession(db, user.id, active.id)
+    const res = await selectTenant(token, suspended.id)
+    expect(res.status).toBe(403)
+    expect(await json(res)).toMatchObject({ code: ERROR_CODES.tenantSuspended })
+    expect(await selectedTenantOf(token)).toBe(active.id)
+    expect((await request('/api/tenant', { headers: sessionCookieHeader(token) })).status).toBe(200)
+  })
+
+  it('a session whose organisation is suspended after selection can switch away', async () => {
+    const { user, suspended, active } = await memberOfBoth()
+    const token = await createTestSession(db, user.id, suspended.id)
+    const cookie = sessionCookieHeader(token)
+
+    // Its data stays unreachable…
+    const denied = await request('/api/tenant', { headers: cookie })
+    expect(denied.status).toBe(403)
+    expect(await json(denied)).toMatchObject({ code: ERROR_CODES.tenantSuspended })
+
+    // …but the session says why, with no organisation and no permissions, and lists the others.
+    const session = await request('/auth/session', { headers: cookie })
+    expect(session.status).toBe(200)
+    const body = await json<SessionResponse>(session)
+    expect(body.tenant).toBeNull()
+    expect(body.permissions).toEqual([])
+    expect(body.suspendedTenant).toMatchObject({ id: suspended.id, slug: suspended.slug })
+    expect(body.tenants.map(t => t.id).sort()).toEqual([suspended.id, active.id].sort())
+    expect(await selectedTenantOf(token)).toBe(suspended.id)
+
+    const switched = await selectTenant(token, active.id)
+    expect(switched.status).toBe(200)
+    const after = await json<SessionResponse>(switched)
+    expect(after.tenant?.id).toBe(active.id)
+    expect(after.suspendedTenant).toBeUndefined()
+    expect((await request('/api/tenant', { headers: cookie })).status).toBe(200)
+  })
+
+  it('a session whose organisation is suspended cannot select it again', async () => {
+    const { user, suspended } = await memberOfBoth()
+    const token = await createTestSession(db, user.id, suspended.id)
+    const res = await selectTenant(token, suspended.id)
+    expect(res.status).toBe(403)
+    expect(await json(res)).toMatchObject({ code: ERROR_CODES.tenantSuspended })
+  })
+
+  it('a fresh sign-in lands on the active membership, not the older suspended one', async () => {
+    const { user, active } = await memberOfBoth()
+    const res = await request(
+      '/auth/dev-login',
+      { method: 'POST' },
+      { json: { email: user.email } }
+    )
+    expect(res.status).toBe(200)
+    const token = res.headers
+      .getSetCookie()
+      .find(c => c.startsWith(`${SESSION_COOKIE_NAME}=`))
+      ?.split(';')[0]
+      ?.split('=')[1] as string
+    expect(await selectedTenantOf(token)).toBe(active.id)
+    expect((await request('/api/tenant', { headers: sessionCookieHeader(token) })).status).toBe(200)
   })
 })
 

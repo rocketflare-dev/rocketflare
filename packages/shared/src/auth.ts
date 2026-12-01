@@ -52,6 +52,13 @@ export const sessionResponseSchema = z.object({
    */
   domains: z.array(z.string()).optional(),
   accessRequest: sessionAccessRequestSchema.nullable(),
+  /**
+   * Present only when the organisation this session had selected is suspended: `tenant` is then
+   * null and `permissions` empty, and the UI offers the person's other memberships (`tenants`) —
+   * `POST /auth/select-tenant` to an active one works, every tenant route answers 403
+   * `tenant_suspended` until they switch.
+   */
+  suspendedTenant: tenantSummarySchema.optional(),
   tenancyMode: tenancyModeSchema,
   signupMode: signupModeSchema,
   /**

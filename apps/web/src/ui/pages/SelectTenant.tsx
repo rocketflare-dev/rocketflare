@@ -1,7 +1,9 @@
 /**
  * `/select-tenant` (multi mode only): pick which organisation to work in, or create a new one
  * (`createTenantRequestSchema`; slug derived with the shared `slugify`) when the session's
- * `canCreateTenant` allows it. Disabled in single mode.
+ * `canCreateTenant` allows it. Disabled in single mode — except to say that the organisation is
+ * suspended. A session whose selected organisation is suspended lands here (`suspendedTenant`): the
+ * page says so, marks that row and leaves the person's other memberships to choose from.
  */
 
 import { BuildingOffice2Icon, ChevronRightIcon, PlusIcon } from '@heroicons/react/24/outline'
@@ -21,11 +23,28 @@ import { useCreateTenant } from '@/ui/hooks/useTenant'
 export default function SelectTenant() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { user, tenant, tenants, tenancyMode, canCreateTenant, selectTenant, logout } = useAuth()
+  const {
+    user,
+    tenant,
+    tenants,
+    suspendedTenant,
+    tenancyMode,
+    canCreateTenant,
+    selectTenant,
+    logout,
+  } = useAuth()
   const [switching, setSwitching] = useState<string | null>(null)
   const [creating, setCreating] = useState(canCreateTenant && searchParams.get('create') === '1')
 
-  if (tenancyMode === 'single') return <Navigate to="/" replace />
+  // Single mode has nothing to choose, except when its one organisation is suspended: say so.
+  if (tenancyMode === 'single') {
+    if (!suspendedTenant) return <Navigate to="/" replace />
+    return (
+      <AuthCard footer={user ? <SignedInAs email={user.email} onSignOut={() => logout()} /> : null}>
+        <SuspendedNotice name={suspendedTenant.name} hasOthers={false} />
+      </AuthCard>
+    )
+  }
 
   const choose = async (id: string) => {
     if (id === tenant?.id) return navigate('/', { replace: true })
@@ -49,6 +68,12 @@ export default function SelectTenant() {
         <>
           <h1 className="text-lg font-semibold mb-1">Choose an organisation</h1>
           <p className="text-sm text-secondary mb-5">Pick where to continue.</p>
+          {suspendedTenant && (
+            <SuspendedNotice
+              name={suspendedTenant.name}
+              hasOthers={tenants.some(t => t.id !== suspendedTenant.id)}
+            />
+          )}
 
           {tenants.length === 0 ? (
             <EmptyState
@@ -68,7 +93,7 @@ export default function SelectTenant() {
                     type="button"
                     className="w-full flex items-center gap-3 surface-inset px-4 py-3 text-left hover:border-[color:var(--border-strong)] disabled:opacity-60"
                     onClick={() => choose(t.id)}
-                    disabled={switching !== null}
+                    disabled={switching !== null || t.id === suspendedTenant?.id}
                   >
                     <div className="flex-1 min-w-0">
                       <div className="font-medium truncate">{t.name}</div>
@@ -77,6 +102,9 @@ export default function SelectTenant() {
                         <span className="text-muted font-mono">@{t.slug}</span>
                         {t.id === tenant?.id && (
                           <span className="badge badge-sm badge-ghost">current</span>
+                        )}
+                        {t.id === suspendedTenant?.id && (
+                          <span className="badge badge-sm badge-warning">suspended</span>
                         )}
                       </div>
                     </div>
@@ -104,6 +132,19 @@ export default function SelectTenant() {
         </>
       )}
     </AuthCard>
+  )
+}
+
+/** The session's organisation was suspended: say so, and where to go instead. */
+function SuspendedNotice({ name, hasOthers }: { name: string; hasOthers: boolean }) {
+  return (
+    <div role="alert" className="alert alert-warning text-sm mb-5">
+      <span>
+        <span className="font-medium">{name}</span> is suspended, so its work is unavailable until a
+        platform administrator restores it.
+        {hasOthers && ' Choose another organisation to continue.'}
+      </span>
+    </div>
   )
 }
 

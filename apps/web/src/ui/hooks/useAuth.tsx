@@ -41,6 +41,8 @@ export interface AuthContextValue {
   /** The active tenant — null when the user belongs to none (see `noTenantRoute`) */
   tenant: TenantSummary | null
   tenants: TenantSummary[]
+  /** The selected organisation when it is suspended (`tenant` is then null) — `/select-tenant` says so */
+  suspendedTenant: TenantSummary | null
   isGlobalAdmin: boolean
   tenancyMode: TenancyMode
   signupMode: SignupMode
@@ -190,6 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       tenant: session?.tenant ?? null,
       tenants: session?.tenants ?? [],
+      suspendedTenant: session?.suspendedTenant ?? null,
       isGlobalAdmin: session?.user.isGlobalAdmin ?? false,
       tenancyMode: session?.tenancyMode ?? 'multi',
       signupMode: session?.signupMode ?? 'invite_only',
