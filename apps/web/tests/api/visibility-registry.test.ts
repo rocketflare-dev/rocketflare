@@ -70,4 +70,28 @@ describe("the app's visibility resources", () => {
       .where(and(eq(documentGroups.tenantId, tenant.id), eq(documentGroups.documentId, docId)))
     expect(left).toEqual([])
   })
+
+  it('reads back only the tenant’s own grant rows, even on a row naming its document', async () => {
+    const a = await createTestTenantWithUser(db, 'owner')
+    const b = await createTestTenantWithUser(db, 'owner')
+    const [doc] = await db
+      .insert(documents)
+      .values({ tenantId: a.tenant.id, title: 'Theirs to name' })
+      .returning()
+    const [type] = await db
+      .insert(groupTypes)
+      .values({ tenantId: b.tenant.id, name: 'B type' })
+      .returning()
+    const [group] = await db
+      .insert(groups)
+      .values({ tenantId: b.tenant.id, groupTypeId: type?.id ?? '', name: 'B group' })
+      .returning()
+    const docId = doc?.id ?? ''
+    // A row only a bug could write: tenant B's grant on tenant A's document.
+    await db
+      .insert(documentGroups)
+      .values({ tenantId: b.tenant.id, documentId: docId, groupId: group?.id ?? '' })
+    const grants = await grantsForResources(db, testHost.units, a.tenant.id, 'document', [docId])
+    expect(grants.get(docId)).toBeUndefined()
+  })
 })
