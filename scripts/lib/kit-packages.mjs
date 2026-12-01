@@ -215,6 +215,19 @@ export const KIT_PACKAGES = Object.freeze([
       ...files(SCHEMA, ['files', 'pending-uploads']),
 
       ...routersOf('kit-core'),
+
+      // testing: the neutral fakes of the `Platform` interface kit-core declares (a recording jobs
+      // queue, hub and run engine; memory storage, rate limiter and locks; a recording model
+      // runtime). A fake ships with the interface it fakes, so the Cloudflare binding fakes above
+      // kit-core and the test kit can both build on them (Phase B: kit-core's testing entry).
+      ...files('apps/web/tests/mocks', [
+        'jobs-queue',
+        'limits',
+        'models',
+        'realtime-hub',
+        'runs',
+        'storage',
+      ]),
     ],
   },
   {
@@ -418,7 +431,15 @@ export const KIT_PACKAGES = Object.freeze([
     // and wraps their engines (the run body, the hub), and only the shell (`worker.ts`, `kit.ts`)
     // imports it, so the `upward` rule keeps every neutral package off it.
     id: 'kit-platform-cloudflare',
-    files: [`${W}/platform/cloudflare/**`, `${API}/workflows/agent-run.ts`],
+    files: [
+      `${W}/platform/cloudflare/**`,
+      `${API}/workflows/agent-run.ts`,
+      // Its testing entry (plan step 5, §1): the fakes of the Cloudflare bindings a test env carries
+      // (`createTestEnv`, `stubs`, the platform built over them), and the `cloudflare:workers`
+      // module the test runner aliases. The test kit's integration entry re-exports them (H8).
+      'apps/web/tests/mocks/bindings.ts',
+      'apps/web/tests/mocks/cloudflare-workers.ts',
+    ],
   },
   {
     id: 'kit-ui',
@@ -468,6 +489,17 @@ export const KIT_PACKAGES = Object.freeze([
       'apps/web/tests/kit/**',
       'apps/web/tests/helpers/**',
       'apps/web/tests/mocks/**',
+      // The binding fakes are the Cloudflare package's testing entry, the neutral fakes kit-core's.
+      '!apps/web/tests/mocks/bindings.ts',
+      '!apps/web/tests/mocks/cloudflare-workers.ts',
+      ...files('apps/web/tests/mocks', [
+        'jobs-queue',
+        'limits',
+        'models',
+        'realtime-hub',
+        'runs',
+        'storage',
+      ]).map(f => `!${f}`),
       'apps/web/tests/setup.ts',
       'apps/web/tests/api-setup.ts',
       'apps/web/tests/api-fixtures-setup.ts',
