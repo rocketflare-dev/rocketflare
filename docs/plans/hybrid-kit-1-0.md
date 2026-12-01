@@ -960,8 +960,8 @@ with `pnpm gate`, and merged in one at a time; the gate is re-run on the integra
 each merge. No per-slice pull requests.
 
 **The two measures.** `pnpm kit:boundaries` holds two baselines that may only shrink: imports that
-cross a future package boundary (645 when first measured, 379 now) and reads of a binding off an
-env object in kit code (53 when first measured, 51 now).
+cross a future package boundary (645 when first measured, 374 now) and reads of a binding off an
+env object in kit code (53 when first measured, 37 now).
 
 ### Done on the integration branch
 
@@ -971,7 +971,7 @@ env object in kit code (53 when first measured, 51 now).
 | 2 | The boundary lint, twelve packages, the binding-read ratchet. |
 | 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
 | 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
-| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S10 (agents registry split). |
+| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S10 (agents registry split). |
 | 10 | The Launch contract removed. |
 | Fixes found on the way | Domain UI Tailwind and hot reload (#295, on `main`); the db-roles deadlock; the suspended-tenant session wedge; logout of a blocked user; base test time limits raised to 20 s. |
 
@@ -979,7 +979,6 @@ env object in kit code (53 when first measured, 51 now).
 
 | Slice | Local branch |
 |---|---|
-| S3, jobs on the platform | `kit/s3-platform-jobs` |
 | S5, rate limits and locks | `kit/s5-platform-rate-limits` |
 
 ### Next, in order
