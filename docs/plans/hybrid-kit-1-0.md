@@ -1338,7 +1338,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 6 S9b: kit-ai retyped to its context views and `AiConfig`: built and gated, awaiting merge (`hybrid-kit-1-0-step-6.md` §11 "S9b") | `kit/s6-9b-ai-retyped` |
+| Step 6 S9c: kit-agents and kit-mcp retyped (`hybrid-kit-1-0-step-6.md` §6, §11 "S9a", "S9b") | `kit/s6-9c-agents-mcp-retyped` |
 | Step 6 S8: runtime names, `APP_SLUG`, the server name from `src/brand.ts` (`hybrid-kit-1-0-step-6.md` §5) | `kit/s6-8-runtime-names` |
 | Step 6 S6: the composers to the shell; the last contracts and plugin-barrel lines (`hybrid-kit-1-0-step-6.md` §8) | `kit/s6-6-composers-shell` |
 | Step 7 U8: kit-ui entries, the `internal` lint, one copy of each shared library, the start-up file count (`hybrid-kit-1-0-step-7.md` §5) | `kit/s7-u8-entries` |
@@ -1361,6 +1361,12 @@ The step 7 design's open questions are settled as it recommends: the forms regis
 a copy's own unprefixed query families are allowed, checked for collisions; one kit-ui entry per
 public module; `config.ts` reads the app's name and slug from `src/brand.ts`; the kit exports
 its nav items by id.
+
+Step 6 S9a and S9b are merged: kit-core and kit-ai take their own database view and config
+slice (kit-ai has a view per context: spend, inference, knowledge, then `AiDatabase`). Found and
+left: `runSpend` in kit-ai's `usage.ts` reads `agent_runs`, a kit-agents table, by raw SQL to
+find a run's descendants; no type or lint sees it. It is an upward dependency to remove before
+the packages are cut (step 8, with the ledger, or sooner).
 
 Step 7 U3 and U7 are merged. The UI has no boundary line left. With U7 the build is 82 chunks
 and the start loads 13 files: the agents composer left the eager set, so the bundler folded ten
