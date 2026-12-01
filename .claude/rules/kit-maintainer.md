@@ -1,0 +1,51 @@
+# Maintaining the kit
+
+This file exists only in the kit repository. The rename deletes it (`kitOnly` in
+`.rocketflare.json`), so an app built from the kit never loads it. It has no `paths:` front
+matter on purpose: it is always loaded here.
+
+## Kit-only guidance goes in kit-only files
+
+Text about a tool or step that only the kit has belongs here, in `CONTRIBUTING.md` or under
+`docs/plans/`. Never in a file a copy receives: `CLAUDE.md`, the other `.claude/rules/*.md`, a
+per-directory `CLAUDE.md`, `docs/CONCEPTS.md`. A copy's upgrade ports those files, and text about a
+tool it does not have arrives as a rejected patch. `tests/kit-only/kit-only-mentions.test.ts`
+fails on a new mention; the fix is to move the text, not to add to its allowlist.
+
+## Package boundaries
+
+`pnpm kit:boundaries` holds the kit to its future `packages/kit-*` boundaries
+(`CONTRIBUTING.md`, "Package boundaries"; the plan is `docs/plans/hybrid-kit-1-0.md`).
+
+- Two baselines, and both may only shrink: imports that cross a package line
+  (`scripts/kit-boundaries-baseline.txt`) and reads of a binding off an env object in kit code
+  (`scripts/kit-boundaries-bindings-baseline.txt`).
+- After removing a crossing or a read, run `pnpm kit:boundaries --update` and commit the shorter
+  file. Never edit a baseline by hand, and never hand-merge one: resolve the source, run
+  `--update`, and check the result holds no line that neither parent had.
+- `--report` lists what is left by package and kind; `--matrix` shows every import between
+  groups.
+- Import a type by name. Deriving it with `Parameters<typeof fn>` or `ReturnType<typeof fn>` to
+  keep an import out of the lint hides the dependency and is not accepted.
+- The package map is `scripts/lib/kit-packages.mjs`. Moving a file between packages usually means
+  changing the map, not the path.
+
+## The 1.0 programme
+
+- `docs/plans/hybrid-kit-1-0.md` §22 is the handover: what is done, what is in flight, what is
+  next, and the rules learned. Read it before starting a slice; update it when one lands.
+- `docs/plans/hybrid-kit-1-0-step-5.md` holds the platform and units design with an "as built"
+  note per slice.
+- A slice that touches the platform seam is verified on the real artefact as well as by tests:
+  `pnpm seed` under plain Node, and `node scripts/wrangler-dev.mjs` on a free port. The test
+  runner aliases `cloudflare:workers`, so an import mistake passes every test.
+- A change to access-control code proves its tests with mutations and reports the table.
+
+## Releases and the 0.51 line
+
+- Copies upgrade by reading porting notes. A change with no fragment in
+  `docs/upgrades/unreleased/` never reaches them (`docs/upgrades/README.md`).
+- The upgrader that plans a jump is the target release's; the one that runs `--continue` is the
+  copy's own. A note says what a copy must do by hand on the jump that delivers a fix.
+- Once the 1.0 branch merges, `main` no longer cuts 0.51 releases. They come from a `0.51`
+  maintenance branch cut from the last 0.51 tag, and take security and serious fixes only.

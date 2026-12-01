@@ -1063,9 +1063,10 @@ env object in kit code (53 when first measured, 12 now).
 - **Phase A text must not reach copies.** 0.51.3 was cut from `main` and carried the boundary
   lint's prose in `CLAUDE.md` and CONCEPTS §13 into copies, where it rejected: a kit-only tool
   described in files every copy receives. Two consequences. Text about kit-only tooling lives in
-  kit-only files, with a test (being fixed on `main`, with two more upgrader bugs from the same
-  upgrades: `--continue` restoring removed example surfaces, and `--apply` writing the version
-  stamp early). And once this branch merges, `main` can no longer cut a 0.51 release: the first
+  kit-only files, with a test: `CONTRIBUTING.md`, and `.claude/rules/kit-maintainer.md`, which is
+  kit-only and always loaded. Released as 0.51.4 with two more upgrader fixes from the same
+  upgrades (`--continue` restoring removed example surfaces; `--apply` writing the version stamp
+  early, so `--continue` is now always the last step). And once this branch merges, `main` can no longer cut a 0.51 release: the first
   step of that merge is a `0.51` maintenance branch from the last 0.51 tag, and every later 0.51
   fix is cut from it (§18 says copies stay on one; it does not exist yet).
 
@@ -1096,8 +1097,8 @@ env object in kit code (53 when first measured, 12 now).
   replay runs with a no-op admission, as its journal did; the tools left the `feature-agents`
   surface and are core now. The 23 upward edges left: S12 ten, S9b seven, S9c five, S14 one.
 - Before 1.0 an agent could build its own tool loop without the journal and run an egress tool
-  unchecked. S11 closes it here; whether the 0.51 line gets the fix is open (it stops such a
-  loop compiling, so it is breaking for an app that has one).
+  unchecked. S11 closes it here. Decided 2026-12-01: no backport to the 0.51 line; it ships
+  with 1.0 (it stops such a loop compiling, so it is breaking for an app that has one).
 - Left by S9b: paths with no unit list yet (the run requester, `unitPlacement`, tenant and
   platform features, the testkit request context) read the old list through `installedUnits()`.
   That equals `host.units` only while no kit unit declares grants or deployment features; a test
