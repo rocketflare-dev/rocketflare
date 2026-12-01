@@ -16,7 +16,9 @@
  *
  * Record NAMES are mixed: `send` and `<hash>._domainkey` are relative to the domain while the
  * Tracking record already comes back fully qualified (`links.example.com`), so
- * `resendRecordsToDns` qualifies only what is not already under the domain
+ * `resendRecordsToDns` qualifies only what is not already under the domain. For a subdomain the
+ * names are relative to the registered domain (`send.mail` for `mail.example.com`), which
+ * `qualifyRecordName` places under that parent
  * (https://resend.com/docs/dashboard/domains/cloudflare: "omit your domain from the record …
  * DKIM: Proxy status DNS only").
  */
@@ -112,11 +114,22 @@ export class ResendClient {
 
 // ---- pure helpers (unit-tested) -------------------------------------------------------------
 
-/** `send` + `mail.example.com` → `send.mail.example.com`; an already-qualified name is kept. */
+/**
+ * `send` + `mail.example.com` → `send.mail.example.com`; an already-qualified name is kept. For a
+ * sending domain below the registered one Resend names records relative to the REGISTERED domain
+ * (`send.mail` for `mail.example.com`), so a name that ends in the labels the sending domain adds
+ * to one of its parents is qualified under that parent, not the sending domain — longest such
+ * suffix first, so `send.mail.app` for `mail.app.example.com` lands under `example.com`.
+ */
 export function qualifyRecordName(name: string, domain: string): string {
   const n = name.trim().replace(/\.$/, '')
   if (n === '' || n === '@' || n === domain) return domain
   if (n.endsWith(`.${domain}`)) return n
+  for (const parent of zoneCandidates(domain).slice(1).reverse()) {
+    const below = domain.slice(0, -(parent.length + 1))
+    if (n === below) return domain
+    if (n.endsWith(`.${below}`)) return `${n}.${parent}`
+  }
   return `${n}.${domain}`
 }
 
