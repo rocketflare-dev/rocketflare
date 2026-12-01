@@ -23,6 +23,7 @@
     "kit:upgrade": "node scripts/upgrade.mjs",
     "kit:release": "node scripts/release.mjs",
     "kit:boundaries": "node scripts/kit-boundaries.mjs",
+    "kit:thin-pages": "node scripts/kit-thin-pages.mjs",
     "plugin": "node scripts/plugin.mjs",
     "preflight": "node scripts/bootstrap.mjs --check",
     "security:sandbox": "node scripts/security-sandbox.mjs",
