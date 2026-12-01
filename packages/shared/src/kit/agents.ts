@@ -36,6 +36,7 @@ import { promptKeySchema } from '../ai/prompts'
 import { rowVisibilitySchema } from '../domain-grants'
 import { paginationQuerySchema } from '../pagination'
 import { agentTimelineEntrySchema, agentTimelineSpendSchema as spendSchema } from './agent-timeline'
+import { UNIT_ENTITY_MAX, UNIT_ENTITY_RE } from './realtime'
 import type { RegisteredUnits } from './registry'
 import type { ContractUnit, DeclaredBy } from './units'
 
@@ -246,6 +247,87 @@ export const agentRunRequesterSchema = z.object({
   name: z.string(),
 })
 export type AgentRunRequester = z.infer<typeof agentRunRequesterSchema>
+
+// ---- The run's subject -----------------------------------------------------------------------
+
+/** The longest subject id accepted: an app keys its records as it likes (a uuid, a slug, a path). */
+export const RUN_SUBJECT_ID_MAX = 200
+
+/**
+ * A subject's `type`: a unit's entity name, `<unit id>:<name>` (`example-sales:leads`) — the rule a
+ * unit's query-key roots and `entity.changed` nudges share (`./realtime.ts`). Name it after the
+ * query-key root of the record's screens and every nudge the run sends refreshes them.
+ */
+export const runSubjectTypeSchema = z
+  .string()
+  .max(UNIT_ENTITY_MAX)
+  .regex(UNIT_ENTITY_RE, 'A subject type is <unit id>:<name>, lower-case')
+
+/** A subject's `id`: opaque, the app's own key for the record. */
+export const runSubjectIdSchema = z.string().trim().min(1).max(RUN_SUBJECT_ID_MAX)
+
+/**
+ * The record a run is ABOUT: a label, stored and indexed on the run, listed by
+ * (`GET /api/agents/runs?subjectType=&subjectId=`) and nudged on each state change of the run, to the
+ * people who may see the run. It grants nothing: the run's own visibility rule still decides who
+ * sees it, and listing by a subject goes through that rule.
+ */
+export const runSubjectSchema = z.object({ type: runSubjectTypeSchema, id: runSubjectIdSchema })
+export type RunSubject = z.infer<typeof runSubjectSchema>
+
+/**
+ * `type:id` (the CLI's `--subject`) → a subject, or `null`. The type is the first two
+ * colon-separated parts (a type holds exactly one colon), the id everything after the second colon.
+ */
+export function parseRunSubject(value: string): RunSubject | null {
+  const first = value.indexOf(':')
+  const second = first < 0 ? -1 : value.indexOf(':', first + 1)
+  if (second < 0) return null
+  const parsed = runSubjectSchema.safeParse({
+    type: value.slice(0, second),
+    id: value.slice(second + 1),
+  })
+  return parsed.success ? parsed.data : null
+}
+
+// ---- The kit's own events ----------------------------------------------------------------------
+
+/**
+ * Emitted by the kit, once, when a run settles (`succeeded`, `failed` or `cancelled`). A unit
+ * subscribes as to any event: an `eventHandlers` entry, or an agent's `triggers` — which is how
+ * "run B after run A succeeds" is declared with no code. Only the kit emits a `kit.` event.
+ */
+export const KIT_RUN_SETTLED_EVENT = 'kit.agent-run.settled'
+
+/**
+ * How many settled-event follow-ups may chain before the kit stops starting more: a run started
+ * by a trigger on another run's settle is one deeper than it, a child as deep as its parent.
+ */
+export const RUN_FOLLOW_UP_MAX_DEPTH = 8
+
+/**
+ * What a run's settle carries. Identifiers only — never the run's input, output or error, which
+ * stay behind the run's own visibility rule: a subscriber in the run's unit reads the run by id.
+ */
+export const runSettledPayloadSchema = z.object({
+  runId: z.string().uuid(),
+  agentKey: z.string().min(1),
+  /** The unit that owns the agent (`core`, a plugin's or a domain's id). */
+  domain: z.string().min(1),
+  status: z.enum(['succeeded', 'failed', 'cancelled']),
+  /** Who asked; null for a run nobody asked for. A follow-up trigger starts as this person. */
+  requestedByUserId: z.string().uuid().nullable(),
+  subject: runSubjectSchema.nullable(),
+  parentRunId: z.string().uuid().nullable(),
+  /** The event that started the run, when one did. */
+  trigger: z.object({ event: z.string(), eventId: z.string().uuid() }).nullable(),
+  /** Follow-ups between this run and the first run of its chain (0 for a run nobody chained). */
+  depth: z.number().int().nonnegative(),
+})
+export type RunSettledPayload = z.infer<typeof runSettledPayloadSchema>
+
+/** Every event the kit emits, name → payload schema: the `kit.` namespace's whole content. */
+export const KIT_EVENTS = { [KIT_RUN_SETTLED_EVENT]: runSettledPayloadSchema } as const
 
 // ---- Bindable agents (D42) -------------------------------------------------------------------
 
@@ -562,6 +644,11 @@ export function buildAgentContracts<const U extends readonly ContractUnit[]>(uni
      * (`@rocketflare/shared/domain-grants`). Optional like `domain`: absent means `tenant`.
      */
     visibility: rowVisibilitySchema.optional(),
+    /**
+     * The record the run is about (`runSubjectSchema`); null for none. This server always sends
+     * it; optional like `domain`, so an older server's response and an existing fixture still parse.
+     */
+    subject: runSubjectSchema.nullable().optional(),
   })
 
   /** A `GET /api/agents/runs` item: the run and its requester's name. Defaulted for an older server. */
@@ -589,12 +676,18 @@ export function buildAgentContracts<const U extends readonly ContractUnit[]>(uni
     agentVersion: z.coerce.number().int().positive().optional(),
     /** Only the runs of one unit's agents (`core`, a plugin's or a domain's id). */
     domain: z.string().min(1).max(64).optional(),
+    /** Only the runs about records of this type; through the same visibility rule as every list. */
+    subjectType: runSubjectTypeSchema.optional(),
+    /** Only the runs about this record (with `subjectType`, one record). */
+    subjectId: runSubjectIdSchema.optional(),
   })
 
   /** `input` is validated a second time against the agent's own `inputSchema` in the service. */
   const createAgentRunRequestSchema = z.object({
     agentKey: agentKeySchema,
     input: z.unknown(),
+    /** The record the run is about; stored on the run, never checked against the record. */
+    subject: runSubjectSchema.optional(),
   })
 
   const bindableAgentSchema = z.object({

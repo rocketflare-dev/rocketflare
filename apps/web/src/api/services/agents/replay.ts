@@ -57,6 +57,7 @@ import {
   decisionRequestSchema,
 } from '@rocketflare/shared/ai/decisions'
 import { rejectionFor, steeringNoteDataSchema } from '@rocketflare/shared/ai/interrupts'
+import { unitEntityProblem } from '@rocketflare/shared/realtime'
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import { type Database, pgErrorCode } from '../../../db/client'
@@ -112,6 +113,7 @@ import { attemptKeys, effectKey } from './keys'
 import { loopEventSink } from './recording'
 import { AgentCancelledError, errorMessage } from './runs'
 import type { RuntimeEnv } from './runtime'
+import { subjectOf } from './subject'
 import { groupRunTurns, type LoopRows } from './turns'
 
 /** `strict`: the record or nothing. `live`: what the record cannot answer is asked for real. */
@@ -466,9 +468,15 @@ async function replayInside(
     tenantId,
     runId,
     userId: run.requestedByUserId,
+    subject: subjectOf(run),
     input: parsedInput.data,
     emit: async event => {
       events.push(event)
+    },
+    // A replay sends nothing, but refuses what the run would have refused.
+    nudge: entity => {
+      const problem = unitEntityProblem(run.domain, entity)
+      if (problem) throw new Error(`ctx.nudge: ${problem}`)
     },
     checkCancelled: async () => {},
     // A replay is never cancelled from outside.
@@ -880,6 +888,8 @@ export function recordingRunRow(
     error: recording.run.error,
     requestedByUserId: userId,
     instanceId: null,
+    subjectType: null,
+    subjectId: null,
     attempt: 1,
     startedAt: now,
     finishedAt: now,

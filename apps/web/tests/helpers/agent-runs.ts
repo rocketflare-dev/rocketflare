@@ -5,9 +5,11 @@
  * agent needs nothing else; an agent that calls a model needs a scripted client
  * (`scriptPlatformChat`).
  */
+import type { RunSubject } from '@rocketflare/shared/ai/agents'
 import type { AgentDirectory, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { enqueueRun, getRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
+import { announceRunSettled } from '@/api/services/agents/settled'
 import { loggerFor } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
@@ -23,6 +25,13 @@ export interface RunAgentOptions {
   input: unknown
   /** Who the run is for; its tools answer what this person may read. Null = a system run. */
   userId?: string | null
+  /** The record the run is about (`{ type: '<unit id>:<name>', id }`); none by default. */
+  subject?: RunSubject | null
+  /**
+   * Announce the settle as the Workflow's `finish` does (`kit.agent-run.settled`): its deliveries
+   * are queued on `stubs(env).queue`, for `deliverEvents` to run. Off by default.
+   */
+  announce?: boolean
 }
 
 export async function runAgent(env: TestEnv, db: Database, options: RunAgentOptions) {
@@ -36,6 +45,7 @@ export async function runAgent(env: TestEnv, db: Database, options: RunAgentOpti
     agentKey: options.agentKey as never,
     input: options.input,
     userId: options.userId ?? null,
+    subject: options.subject ?? null,
   })
   const params = { runId: run.id, tenantId: options.tenantId }
   await claimStep(db, testPlatform(env), logger, params)
@@ -43,6 +53,11 @@ export async function runAgent(env: TestEnv, db: Database, options: RunAgentOpti
     platform: testPlatform(env),
     agents,
   })
+  if (options.announce) {
+    const platform = testPlatform(env)
+    const { testHost } = await import('./entry-points')
+    await announceRunSettled(db, { jobs: platform.jobs, units: testHost.units, logger }, params)
+  }
   const row = await getRun(db, options.tenantId, run.id)
   if (!row) throw new Error('runAgent: the run vanished')
   return { outcome, run: row }

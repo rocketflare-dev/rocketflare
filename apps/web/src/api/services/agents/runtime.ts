@@ -30,6 +30,7 @@ import { type AgentRunStatus, isRunActive } from '@rocketflare/shared/ai/agents'
 import type { AgentSteeringNote } from '@rocketflare/shared/ai/interrupts'
 import { rejectionFor, steeringNoteDataSchema } from '@rocketflare/shared/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { unitEntityProblem } from '@rocketflare/shared/realtime'
 import { and, asc, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
@@ -61,7 +62,7 @@ import { chainRunBudget, resolveBudgetChain } from '../budgets'
 import { isUnitOff, unitsOff } from '../domain-switch'
 import { runRequester } from '../member-ability'
 import { type RegistryPromptKey, resolvePrompt } from '../prompts'
-import type { Realtime } from '../realtime'
+import { nudge, type Realtime, realtimeEvent } from '../realtime'
 import { toAgentArtifact, upsertArtifact } from './artifacts'
 import { auditedTools, type ToolAuditDeps } from './audit'
 import { tenantAutonomyFor } from './autonomy-limits'
@@ -101,6 +102,7 @@ import {
   runOnce,
   saveCheckpoint,
 } from './runs'
+import { nudgeSubject, subjectOf } from './subject'
 import { createTurnJournal } from './turns'
 import { checkRunVersion } from './versions'
 
@@ -192,6 +194,7 @@ export async function claimStep(
   const { realtime, settle } = createStepRealtime(platform.realtime, logger)
   const emit = await createEmitter(db, params, realtime, logger)
   await emit({ type: 'status', data: { status: 'running', attempt: row.attempt } })
+  nudgeSubject(db, realtime, row)
   await settle()
   if (options.cfg && row.attempt === 1) await recordRunStarted(db, options.cfg, logger, row)
   return true
@@ -486,8 +489,18 @@ export async function executeRun(
           tenantId,
           runId,
           userId: run.requestedByUserId,
+          subject: subjectOf(run),
           input,
           emit,
+          nudge: (entity, id) => {
+            // The agent's own unit's entities only: one unit never invalidates another's screens.
+            const problem = unitEntityProblem(run.domain, entity)
+            if (problem) throw new Error(`ctx.nudge: ${problem}`)
+            nudge(
+              realtime,
+              realtimeEvent('entity.changed', tenantId, { entity, ...(id && { id }) })
+            )
+          },
           checkCancelled,
           signal: cancel.signal,
           chat: { client, model: resolved.model, maxOutputTokens: resolved.maxOutputTokens },
@@ -885,6 +898,8 @@ export async function executeRun(
     return { runId, status: 'failed', error: message }
   } finally {
     cancel.stop()
+    // Every exit of the step — a settle, a park, a retry — is a state change its subject hears.
+    nudgeSubject(db, realtime, run)
     await settle()
     await tracer.flush()
   }
@@ -943,6 +958,7 @@ export async function finishStep(
     await emit({ type: 'status', data: { status: 'cancelled', reason: 'expired' } })
   }
   nudgeRun(realtime, tenantId, runId)
+  if (row) nudgeSubject(db, realtime, row)
   if (row && !isRunActive(row.status)) {
     // A run that did not succeed takes its active children with it; one that did has none left.
     if (row.status !== 'succeeded')

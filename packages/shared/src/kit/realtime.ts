@@ -33,6 +33,30 @@ export const entityChangedPayloadSchema = z.object({
 })
 export type EntityChangedPayload = z.infer<typeof entityChangedPayloadSchema>
 
+/**
+ * A unit's own entity name: `<unit id>:<name>` — the unit's id, one colon, then a name of
+ * lower-case letters, digits, `.`, `_` and `-`. A unit's query-key roots, the `entity` of the
+ * `entity.changed` nudges its code sends, and the `type` of an agent run's subject all take it, so
+ * one unit's nudge can never invalidate another's screens.
+ */
+export const UNIT_ENTITY_RE = /^[a-z][a-z0-9-]*:[a-z0-9][a-z0-9._-]*$/
+
+/** The longest unit entity name accepted (a run subject's `type`, an agent's `ctx.nudge`). */
+export const UNIT_ENTITY_MAX = 120
+
+/**
+ * `null` when `entity` is in unit `unitId`'s namespace, else the sentence saying why not. The ONE
+ * rule for a unit's entity names: the query-key root check, an agent's `ctx.nudge` and the run
+ * subject read it.
+ */
+export function unitEntityProblem(unitId: string, entity: string): string | null {
+  if (!entity.startsWith(`${unitId}:`)) return `'${entity}' must start with '${unitId}:'`
+  if (entity.length > UNIT_ENTITY_MAX || !UNIT_ENTITY_RE.test(entity)) {
+    return `'${entity}' must be '${unitId}:' then lower-case letters, digits, '.', '_' or '-'`
+  }
+  return null
+}
+
 /** What travels over the socket, `JSON.stringify`-ed. `at` is an ISO timestamp set by the emitter. */
 export const realtimeEventSchema = z.object({
   type: realtimeEventTypeSchema,

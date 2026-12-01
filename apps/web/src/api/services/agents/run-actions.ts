@@ -16,6 +16,7 @@ import type {
   BindableAgent,
   CreateAgentRunBatchResponse,
   CreateAgentRunResponse,
+  RunSubject,
 } from '@rocketflare/shared/ai/agents'
 import { isRunActive } from '@rocketflare/shared/ai/agents'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
@@ -125,10 +126,10 @@ export function bindableAgentsOpenTo(
  */
 export async function startRun(
   deps: RunStartDeps,
-  request: { agentKey: AgentKey; input: unknown; strict: boolean }
+  request: { agentKey: AgentKey; input: unknown; subject?: RunSubject | null; strict: boolean }
 ): Promise<CreateAgentRunResponse> {
   const { db, cfg, runs, tenantId, auth, realtime, defer, agents } = deps
-  const { agentKey, input, strict } = request
+  const { agentKey, input, subject, strict } = request
   assertCan(auth.ability, 'create', 'AgentRun')
   assertMayStart(auth, agents, agentKey)
   const { run, deduplicated } = await enqueueRun(db, cfg, runs, {
@@ -139,6 +140,7 @@ export async function startRun(
     userId: auth.user.id,
     inputFromRequester: true,
     realtime,
+    subject,
   })
   if (deduplicated && !canSeeRun(auth, run)) {
     // Another member holds the exclusive slot: it is busy, and which run that is stays theirs.

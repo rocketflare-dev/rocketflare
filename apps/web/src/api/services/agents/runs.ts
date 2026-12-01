@@ -33,6 +33,7 @@ import type {
   AgentRun,
   AgentRunEvent,
   AgentRunEventType,
+  RunSubject,
 } from '@rocketflare/shared/ai/agents'
 import {
   ACTIVE_RUN_STATUSES,
@@ -72,6 +73,7 @@ import { assertTenantDailyBudget } from './budget'
 import { type AgentDirectory, agentOf } from './definition'
 import { TIMEOUT_REJECTION_NOTE } from './hitl'
 import { expireInterrupts, listInterrupts, resolveInterrupt } from './interrupts'
+import { nudgeSubject, subjectColumns, subjectOf } from './subject'
 
 /** `{ runId, tenantId }` — everything else is re-read from the row (a retry must not trust a message). */
 export interface AgentRunParams {
@@ -135,6 +137,7 @@ export function toAgentRun(row: AgentRunRow): AgentRun {
     parentRunId: row.parentRunId,
     domain: row.domain,
     visibility: row.visibility,
+    subject: subjectOf(row),
   }
 }
 
@@ -222,6 +225,13 @@ export interface EnqueueRunInput {
   parentRunId?: string
   /** A cap below the agent's own `meta.budget`: a child's share of its parent's remainder. */
   budget?: { maxTokens?: number; maxCostUsd?: number }
+  /**
+   * The record the run is about (`runSubjectSchema`, validated by the caller's contract). A label:
+   * stored, listed by and nudged on each state change, to the people who may see the run. It does
+   * not narrow the exclusive slot — pass `concurrencyKey: \`${type}:${id}\`` for one active run of
+   * this agent per record.
+   */
+  subject?: RunSubject | null
 }
 
 export interface EnqueueRunResult {
@@ -420,6 +430,7 @@ export async function enqueueRun(
         visibility: placement.visibility,
         parentRunId: input.parentRunId ?? null,
         budget: input.budget ?? null,
+        ...subjectColumns(input.subject),
         ...(input.trigger && {
           triggerEvent: input.trigger.event,
           triggerEventId: input.trigger.eventId,
@@ -466,6 +477,7 @@ export async function enqueueRun(
     }
   }
   nudgeRun(input.realtime, input.tenantId, row.id)
+  nudgeSubject(db, input.realtime, row)
   return { run: row, deduplicated: false }
 }
 
@@ -879,6 +891,7 @@ async function requestCancelOne(
     }
     if (updated) await recordOutOfBandSettle(db, updated, 'cancel_requested', realtime)
     nudgeRun(realtime, tenantId, runId)
+    nudgeSubject(db, realtime, updated ?? row)
     return updated ?? getRun(db, tenantId, runId)
   }
   if (row.status !== 'running') return row
@@ -891,6 +904,7 @@ async function requestCancelOne(
     const settled = await cancelRun(db, tenantId, runId)
     if (settled) await recordOutOfBandSettle(db, settled, 'no_live_attempt', realtime)
     nudgeRun(realtime, tenantId, runId)
+    nudgeSubject(db, realtime, settled ?? row)
     return settled ?? getRun(db, tenantId, runId)
   }
 
@@ -901,6 +915,7 @@ async function requestCancelOne(
       .where(and(eq(agentRuns.id, runId), eq(agentRuns.tenantId, tenantId)))
       .returning()
     nudgeRun(realtime, tenantId, runId)
+    nudgeSubject(db, realtime, updated ?? row)
     return updated ?? row
   }
 
@@ -908,6 +923,7 @@ async function requestCancelOne(
   const forced = await cancelRun(db, tenantId, runId)
   if (forced) await recordOutOfBandSettle(db, forced, 'forced', realtime)
   nudgeRun(realtime, tenantId, runId)
+  nudgeSubject(db, realtime, forced ?? row)
   return forced ?? row
 }
 
@@ -1081,6 +1097,7 @@ export async function expireParkedRun(
   await expireInterrupts(db, run.tenantId, run.id, realtime)
   const settled = (await cancelRun(db, run.tenantId, run.id)) ?? run
   nudgeRun(realtime, run.tenantId, run.id)
+  nudgeSubject(db, realtime, settled)
   return settled
 }
 
@@ -1301,6 +1318,8 @@ export async function sweepRun(
   })
   if (settled.status === run.status) return { run: settled, action: 'none' }
   nudgeRun(options.realtime, run.tenantId, run.id)
+  // A park the sweep expired has nudged its subject already (`expireParkedRun`).
+  if (reconciled.status !== run.status) nudgeSubject(db, options.realtime, settled)
   return { run: settled, action: 'settled' }
 }
 

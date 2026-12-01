@@ -38,7 +38,7 @@ import { runAgentRun } from '@/api/workflows/agent-run-body'
 import { type AppConfig, loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
-import type { EnvHost } from '@/platform/host'
+import type { CoreHost, EnvHost } from '@/platform/host'
 import type { Platform, Step } from '@/platform/types'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
@@ -172,6 +172,7 @@ describe('the run engine seam: start → park → resume → finish', () => {
       env,
       config: loadConfig(env),
       platform: platformWith(env, engine),
+      units: kit.units,
     })
 
     expect(parkedAs).toBe('awaiting_input')
@@ -294,7 +295,12 @@ describe('createAgentRunWorkflow(kit)', () => {
     const engine = new RecordingRunEngine()
     const config = vi.fn((e: TestEnv) => kit.config(e))
     const platform = vi.fn((e: TestEnv, _config: AppConfig) => platformWith(e, engine))
-    const testHost: EnvHost<TestEnv> = { config, platform, database: kit.database }
+    const testHost: EnvHost<TestEnv> & CoreHost = {
+      config,
+      platform,
+      database: kit.database,
+      units: kit.units,
+    }
     class Workflow extends createAgentRunWorkflow(testHost) {}
 
     // A queued run, then its instance: the ask is answered before the instance waits, so the

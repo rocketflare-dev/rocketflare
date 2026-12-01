@@ -24,11 +24,20 @@ const before = JSON.parse(
 
 const units = kit.units
 
+/**
+ * Subscribers the kit has gained since the fixture was written, appended in delivery order — the
+ * fixture stays the record of the move: the example sales domain's follow-up, a trigger on the
+ * kit's run-settled event.
+ */
+const ADDED_SINCE = [
+  { id: 'trigger:example-sales.lead-follow-up:0', event: 'kit.agent-run.settled', unit: null },
+]
+
 describe('the kit composition of hooks and event subscribers', () => {
   it('lists the same subscribers, for the same events, in the same order', () => {
     expect(
       eventSubscribersOf(units).map(s => ({ id: s.id, event: s.event, unit: s.unit ?? null }))
-    ).toEqual(before.subscribers)
+    ).toEqual([...before.subscribers, ...ADDED_SINCE])
   })
 
   it('runs the same units’ best-effort tenant hooks, in the same order', () => {

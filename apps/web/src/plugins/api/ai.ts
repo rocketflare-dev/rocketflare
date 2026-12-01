@@ -22,7 +22,7 @@
  * shape a plugin can get subtly wrong.
  */
 
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
+import type { AgentKey, RunSubject } from '@rocketflare/shared/ai/agents'
 import type { AiProvider } from '@rocketflare/shared/ai/config'
 import type { PromptKey } from '@rocketflare/shared/ai/prompts'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
@@ -264,8 +264,19 @@ export interface AgentCtx<Input = unknown> {
   runId: string
   /** Who asked; null for a system-triggered run. */
   userId: string | null
+  /**
+   * The record the run is about (`{ type, id }`), named when it was started; null for none. The
+   * kit nudges it on each state change of the run, to the people who may see the run.
+   */
+  subject: RunSubject | null
   /** Already validated against the agent's own `inputSchema`, twice: at enqueue and before `run()`. */
   input: Input
+  /**
+   * Refresh this organisation's screens of one of YOUR entities — `entity.changed { entity, id }`,
+   * sent at once. `entity` is in your unit's namespace (`<id>:<name>`, the query-key root); any
+   * other throws, as a bug. Carries no data: the screens re-query.
+   */
+  nudge(entity: string, id?: string): void
   /** The built-in knowledge tools plus every installed plugin's, bound to this run's scope. */
   tools: Tool[]
   /**
@@ -400,7 +411,9 @@ export function agentCtx<Input>(
     tenantId: ctx.tenantId,
     runId: ctx.runId,
     userId: ctx.userId,
+    subject: ctx.subject ?? null,
     input: ctx.input,
+    nudge: (entity, id) => ctx.nudge(entity, id),
     tools: ctx.tools,
     storage: () => filesStorage(ctx.platform.storage),
     emit: tenantEmitter({ db: ctx.db, logger: ctx.logger, platform: ctx.platform }, ctx.tenantId),

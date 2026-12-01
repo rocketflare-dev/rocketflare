@@ -45,6 +45,7 @@ export type RunRealtime = Realtime
 
 import type { Realtime } from '../realtime'
 import type { AgentDirectory } from './definition'
+import { nudgeSubject } from './subject'
 import { runTimeline } from './timeline'
 import { canSeeRun, type RunCaller, visibleRunsSql } from './visibility'
 
@@ -115,10 +116,10 @@ export async function settleOnRead(
   options?: { lastEventAt?: Date | null }
 ): Promise<AgentRunRow> {
   const { db, runs, agents, realtime } = deps
-  return expireParkedRun(db, await reconcileRun(db, runs, row, options), realtime, new Date(), {
-    runs,
-    agents,
-  })
+  const reconciled = await reconcileRun(db, runs, row, options)
+  // Settled here, from the engine's answer: the people on the run's subject hear of it too.
+  if (reconciled.status !== row.status) nudgeSubject(db, realtime, reconciled)
+  return expireParkedRun(db, reconciled, realtime, new Date(), { runs, agents })
 }
 
 /**
@@ -154,7 +155,11 @@ export async function listRuns(
       : isNull(agentRuns.parentRunId),
     query.since ? gte(agentRuns.createdAt, query.since) : undefined,
     query.until ? lt(agentRuns.createdAt, query.until) : undefined,
-    query.agentVersion ? eq(agentRuns.agentVersion, query.agentVersion) : undefined
+    query.agentVersion ? eq(agentRuns.agentVersion, query.agentVersion) : undefined,
+    // A label filter, ANDed with `visibleRunsSql` above: it narrows what this viewer sees, never
+    // widens it, so filtering on a record says nothing about runs about it they may not see.
+    query.subjectType ? eq(agentRuns.subjectType, query.subjectType) : undefined,
+    query.subjectId ? eq(agentRuns.subjectId, query.subjectId) : undefined
   )
   const [rows, [total]] = await Promise.all([
     db

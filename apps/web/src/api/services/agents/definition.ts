@@ -10,7 +10,12 @@
  * service below as an {@link AgentDirectory} its caller hands in. Nothing in this directory but
  * `registry.ts` imports the list.
  */
-import type { AgentKey, AgentMeta, AgentRunEventType } from '@rocketflare/shared/ai/agents'
+import type {
+  AgentKey,
+  AgentMeta,
+  AgentRunEventType,
+  RunSubject,
+} from '@rocketflare/shared/ai/agents'
 import type { AgentArtifact, AgentArtifactInput } from '@rocketflare/shared/ai/artifacts'
 import type { AgentInterruptSpec, AgentSteeringNote } from '@rocketflare/shared/ai/interrupts'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
@@ -115,10 +120,22 @@ export interface AgentContext<Input = unknown> {
   runId: string
   /** Who asked (attached to usage and the trace); null for a system-triggered run. */
   userId: string | null
+  /**
+   * The record the run is about (`{ type, id }`), set when it was started; null for none. A child
+   * run has its parent's. The kit nudges it on each state change of the run.
+   */
+  subject: RunSubject | null
   /** Validated against `meta.inputSchema` at enqueue AND before `run()`. */
   input: Input
   /** Append a durable progress event (+ realtime nudge). Never throws. */
   emit(event: AgentEvent): Promise<void>
+  /**
+   * Tell this organisation's open screens that one of THIS unit's entities changed —
+   * `entity.changed { entity, id }`, sent at once (the step awaits it before it ends). `entity` is
+   * in the agent's unit's namespace (`<unit id>:<name>`, the query-key root of the screens to
+   * refresh); another is a bug, and throws. A nudge carries no data: the screens re-query.
+   */
+  nudge(entity: string, id?: string): void
   /** Throws `AgentCancelledError` when the run was asked to stop — call between model turns. */
   checkCancelled(): Promise<void>
   /**

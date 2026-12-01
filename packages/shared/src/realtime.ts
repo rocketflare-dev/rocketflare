@@ -15,6 +15,9 @@ export {
   type RealtimeEventType,
   realtimeEventSchema,
   realtimeEventTypeSchema,
+  UNIT_ENTITY_MAX,
+  UNIT_ENTITY_RE,
+  unitEntityProblem,
 } from './kit/realtime'
 
 /**

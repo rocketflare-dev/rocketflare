@@ -330,6 +330,13 @@
       "when": 1796133294225,
       "tag": "0046_kit-ai-usage-run-fk",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796140419393,
+      "tag": "0047_kit-agent-run-subject",
+      "breakpoints": true
     }
   ]
 }

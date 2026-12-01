@@ -140,6 +140,13 @@ export const agentRuns = pgTable(
      * grant in `domain` (admins as before). Defaulted so a fixture that inserts one needs nothing.
      */
     visibility: text('visibility').$type<RowVisibility>().notNull().default('tenant'),
+    /**
+     * The record the run is ABOUT (`runSubjectSchema`): a unit's entity name (`example-sales:leads`)
+     * and the app's own key for the record — opaque text, not a uuid. Both NULL for a run about
+     * nothing. A label: it grants nothing, and every read of it goes through the run's visibility.
+     */
+    subjectType: text('subject_type'),
+    subjectId: text('subject_id'),
     ...timestamps(),
   },
   table => [
@@ -165,6 +172,10 @@ export const agentRuns = pgTable(
     index('agent_runs_tenant_parent_idx')
       .on(table.tenantId, table.parentRunId)
       .where(sql`${table.parentRunId} IS NOT NULL`),
+    // `GET /runs?subjectType=&subjectId=`, and a record's page listing the runs about it.
+    index('agent_runs_tenant_subject_idx')
+      .on(table.tenantId, table.subjectType, table.subjectId)
+      .where(sql`${table.subjectType} IS NOT NULL`),
     tenantIsolation('agent_runs'),
   ]
 )

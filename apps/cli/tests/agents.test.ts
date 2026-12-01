@@ -385,3 +385,64 @@ describe('agents inspect', () => {
     expect(out.content()).toContain('domain acme-hr')
   })
 })
+
+describe('a run subject', () => {
+  const LEAD = '00000000-0000-4000-8000-00000000abcd'
+
+  it('run --subject posts it, runs list --subject filters by it, inspect prints it', async () => {
+    const { store, dir } = await setup()
+    const file = join(dir, 'input.json')
+    await writeFile(file, JSON.stringify({ leadId: LEAD }))
+    const subject = { type: 'fixture:leads', id: LEAD }
+    const about = run({ status: 'succeeded', subject })
+    const { fetch, calls } = mockFetch({
+      '/api/agents/runs': (_url, init) =>
+        init.method === 'POST'
+          ? jsonResponse({ ...about, deduplicated: false }, 202)
+          : jsonResponse({
+              items: [about],
+              pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+            }),
+      [`/api/agents/runs/${about.id}/timeline`]: () =>
+        jsonResponse({
+          run: about,
+          versions: { agentVersion: 1, currentAgentVersion: 1, workerVersionId: null },
+          spend: {
+            own: { calls: 0, tokens: 0, costUsd: 0 },
+            tree: { calls: 0, tokens: 0, costUsd: 0 },
+            budget: {},
+          },
+          children: [],
+          entries: [],
+        }),
+    })
+    const { ctx, out } = await testContext({ store, fetch })
+    await runAgentsRun(ctx, 'fixture-agent', { input: file, subject: `fixture:leads:${LEAD}` })
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      agentKey: 'fixture-agent',
+      input: { leadId: LEAD },
+      subject,
+    })
+    await runAgentRunsList(ctx, { subject: `fixture:leads:${LEAD}` })
+    expect(calls[1]?.url.searchParams.get('subjectType')).toBe('fixture:leads')
+    expect(calls[1]?.url.searchParams.get('subjectId')).toBe(LEAD)
+    await runAgentRunsList(ctx, { subject: 'fixture:leads' })
+    expect(calls[2]?.url.searchParams.get('subjectType')).toBe('fixture:leads')
+    expect(calls[2]?.url.searchParams.has('subjectId')).toBe(false)
+    await runAgentsInspect(ctx, about.id)
+    expect(out.content()).toContain(`about fixture:leads ${LEAD}`)
+  })
+
+  it('refuses a malformed subject, and a subject with --batch, before any request', async () => {
+    const { store } = await setup()
+    const { fetch, calls } = batchServer()
+    const { ctx } = await testContext({ store, fetch })
+    const bad = await captureError(runAgentsRun(ctx, 'x', { input: 'a.json', subject: 'Leads:1' }))
+    expect(bad.message).toMatch(/--subject must be <unit id>:<name>:<id>/)
+    const batch = await captureError(
+      runAgentsRun(ctx, 'x', { batch: 'b.jsonl', subject: 'fixture:leads:1' })
+    )
+    expect(batch.message).toMatch(/cannot go with --batch/)
+    expect(calls).toHaveLength(0)
+  })
+})

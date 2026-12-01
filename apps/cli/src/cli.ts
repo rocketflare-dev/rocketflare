@@ -192,6 +192,7 @@ agents
   .description('start a run from a JSON file, or one run per line of a JSONL file')
   .option('--input <file>', 'a JSON file holding one input')
   .option('--batch <file>', 'a JSONL file, one input per line (non-exclusive agents only)')
+  .option('--subject <type:id>', 'the record the run is about, e.g. example-sales:leads:<id>')
   .action(action((ctx, cmd) => runAgentsRun(ctx, cmd.args[0] ?? '', cmd.opts())))
 const agentRuns = agents.command('runs').description('agent runs')
 agentRuns
@@ -208,6 +209,7 @@ agentRuns
     'only runs recorded under this meta.version',
     positiveInt('--agent-version')
   )
+  .option('--subject <type[:id]>', 'only runs about one record, or about records of one type')
   .option('--page <n>', 'page number', positiveInt('--page'))
   .option('--page-size <n>', 'items per page (max 200)', positiveInt('--page-size'))
   .action(action((ctx, cmd) => runAgentRunsList(ctx, cmd.opts())))

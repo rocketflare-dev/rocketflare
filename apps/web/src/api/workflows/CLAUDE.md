@@ -1,14 +1,17 @@
 # Workflows
 
 Two files, one seam. `agent-run-body.ts` — `runAgentRun(params, step, { env, config, platform,
-agents?, maxInterruptRounds })` (`platform` REQUIRED: `realtime` takes the nudges, `ai` the hosted
+units, agents?, maxInterruptRounds })` (`units` REQUIRED — `host.units`, who hears the run's
+settle: `finish`, and `claim` for a run already settled, call `announceRunSettled` inside the
+step, so a replay announces nothing new; `platform` REQUIRED: `realtime` takes the nudges, `ai` the hosted
 models, `runs` starts and wakes other runs, `versionId` is recorded; `agents` defaults to the app's
 `agentDirectory`, the body's one import of `services/agents/registry.ts` until the host hands it in),
 the run's durable body, written against the neutral `Step` in `src/platform/types.ts` (Rocketpod's
 types, kept identical so the body ports to its OpenWorkflow adapter unchanged). `agent-run.ts` —
 the Cloudflare adapter: `cloudflareStep(step)` (a `WorkflowStep` as a `Step`, `src/platform/cloudflare/step.ts`) and the class factory
-`createAgentRunWorkflow(host)` → `class extends WorkflowEntrypoint<E, AgentRunParams>`, whose
-`run()` builds `host.config(env)` and `host.platform(env, config)` ONCE and hands both to the body.
+`createAgentRunWorkflow(host)` (an `EnvHost & CoreHost`) → `class extends
+WorkflowEntrypoint<E, AgentRunParams>`, whose `run()` builds `host.config(env)` and
+`host.platform(env, config)` ONCE and hands both, with `host.units`, to the body.
 `src/worker.ts` declares `export class AgentRunWorkflow extends createAgentRunWorkflow(host) {}` — a
 class, never `export const` (the generated binding type would become `any`) — bound as
 `AGENT_RUN_WORKFLOW` in BOTH tomls (`name` is account-scoped: `rocketflare-agent-run` /

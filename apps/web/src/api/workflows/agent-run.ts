@@ -17,7 +17,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 import { MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { cloudflareStep } from '../../platform/cloudflare/step'
-import type { EnvHost } from '../../platform/host'
+import type { CoreHost, EnvHost } from '../../platform/host'
 import type { AgentRunParams } from '../services/agents/runs'
 import type { ExecuteOutcome } from '../services/agents/runtime'
 import { runAgentRun } from './agent-run-body'
@@ -29,7 +29,7 @@ export { withStepDatabase } from './agent-run-body'
  * once (`host.config`, `host.platform`) and shares them across the run's steps; nothing is cached
  * across calls.
  */
-export function createAgentRunWorkflow<E extends RegisteredBindings>(host: EnvHost<E>) {
+export function createAgentRunWorkflow<E extends RegisteredBindings>(host: EnvHost<E> & CoreHost) {
   return class AgentRunWorkflow extends WorkflowEntrypoint<E, AgentRunParams> {
     /**
      * The runaway guard's round count. An instance field so the test can lower it: the behaviour
@@ -44,6 +44,7 @@ export function createAgentRunWorkflow<E extends RegisteredBindings>(host: EnvHo
         env: this.env,
         config,
         platform: host.platform(this.env, config),
+        units: host.units,
         maxInterruptRounds: this.maxInterruptRounds,
       })
     }

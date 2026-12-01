@@ -18,6 +18,8 @@ import {
   type CreateAgentRunBatchResponse,
   createAgentRunBatchResponseSchema,
   createAgentRunResponseSchema,
+  parseRunSubject,
+  type RunSubject,
 } from '@rocketflare/shared/ai/agents'
 import { unitInventoryResponseSchema } from '@rocketflare/shared/ai/governance'
 import { paginatedResponse } from '@rocketflare/shared/pagination'
@@ -138,6 +140,19 @@ export interface AgentsRunOptions {
   input?: string
   /** A JSONL file, one input per line. */
   batch?: string
+  /** `<type>:<id>` — the record the run is about (one run only, not a batch). */
+  subject?: string
+}
+
+/** `--subject <type>:<id>` → the subject, or the reason it is not one. */
+function subjectOption(value: string): RunSubject {
+  const subject = parseRunSubject(value)
+  if (!subject) {
+    throw new CliError(
+      `--subject must be <unit id>:<name>:<id>, e.g. example-sales:leads:<lead id> (got '${value}')`
+    )
+  }
+  return subject
 }
 
 export async function runAgentsRun(
@@ -148,14 +163,23 @@ export async function runAgentsRun(
   if (Boolean(options.input) === Boolean(options.batch)) {
     throw new CliError('Give exactly one of --input <file.json> or --batch <file.jsonl>')
   }
-  if (options.input) return runOne(ctx, agentKey, await readJsonFile(options.input))
+  if (options.subject && options.batch) {
+    throw new CliError('--subject names the record ONE run is about; it cannot go with --batch')
+  }
+  const subject = options.subject ? subjectOption(options.subject) : undefined
+  if (options.input) return runOne(ctx, agentKey, await readJsonFile(options.input), subject)
   return runBatch(ctx, agentKey, await readJsonLines(options.batch as string))
 }
 
-async function runOne(ctx: CommandContext, agentKey: string, input: unknown): Promise<void> {
+async function runOne(
+  ctx: CommandContext,
+  agentKey: string,
+  input: unknown,
+  subject?: RunSubject
+): Promise<void> {
   const { data, raw } = await requireClient(ctx).request('POST', '/api/agents/runs', {
     schema: createAgentRunResponseSchema,
-    body: { agentKey, input },
+    body: { agentKey, input, ...(subject && { subject }) },
   })
   ctx.out.data(raw, () =>
     renderTable(
@@ -259,6 +283,8 @@ export interface AgentRunsListOptions {
   since?: string
   /** Runs recorded under this `meta.version`. */
   agentVersion?: number
+  /** `<type>:<id>` — only the runs about one record (`<type>` alone: about any of that type). */
+  subject?: string
   page?: number
   pageSize?: number
 }
@@ -277,6 +303,7 @@ export async function runAgentRunsList(
       domain: options.domain,
       since: options.since,
       agentVersion: options.agentVersion,
+      ...subjectQuery(options.subject),
       page: options.page,
       pageSize: options.pageSize,
     },
@@ -296,6 +323,14 @@ export async function runAgentRunsList(
     ])
   )
   ctx.out.text(formatPagination(data.pagination))
+}
+
+/** `--subject` on a list: a whole subject, or a bare type (`example-sales:leads`). */
+function subjectQuery(value: string | undefined): { subjectType?: string; subjectId?: string } {
+  if (!value) return {}
+  if (value.split(':').length === 2) return { subjectType: value }
+  const subject = subjectOption(value)
+  return { subjectType: subject.type, subjectId: subject.id }
 }
 
 const usd = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`
@@ -331,6 +366,7 @@ export async function runAgentsInspect(ctx: CommandContext, runId: string): Prom
         (spend.budget.maxTokens !== undefined ? `  / max ${spend.budget.maxTokens} tokens` : '') +
         (spend.budget.maxCostUsd !== undefined ? `  / max ${usd(spend.budget.maxCostUsd)}` : ''),
     ]
+    if (run.subject) lines.push(`about ${run.subject.type} ${run.subject.id}`)
     if (run.error) lines.push(chalk.red(`error: ${run.error}`))
     lines.push('')
     const start = entries[0]?.at.getTime() ?? 0
