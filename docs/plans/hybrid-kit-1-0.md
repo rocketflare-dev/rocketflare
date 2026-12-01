@@ -821,6 +821,75 @@ that reaches a model.
    business choice. The replant is the design's test and comes last; the inventory is the part of
    it that needs no packages.
 
+### Spike 4, result: the busiest copy (2026-12-01)
+
+A read-only inventory with the drift normaliser, over the copy with the most commits of its own
+to kit files (338, six of them to `agents/runtime.ts`). No copy is named here.
+
+**The design holds where it was expected to.** Of 1,500 files present in both, 610 are identical
+and 557 differ only by rename or format, which a whole-file swap removes. There is no edit to MCP,
+uploads, observability, budgets or the CLI commands, and none to the internals of the agent loop.
+No block needs an eject. Every route, nav item, settings tab and registry edit has a unit slot.
+
+**Three things the plan had wrong or missing.**
+
+1. **The replant is a re-homing job, not a port.** The copy predates domains: about 300 of its own
+   files sit inside kit folders (146 under UI paths the package map would sweep into `kit-ui`),
+   and its agents are registered as core agents. `/rf-replant` needs a "move the app into a
+   domain" step first, and it must decide what is the app's by provenance (was the file in the kit
+   at the copy's base version?), never by path.
+2. **Thin routes moved policy into blocks, and blocks cannot be narrowed.** The copy restricts the
+   built-in member role (a member who only chats). Before, it edited routes it owned. Now the
+   services assert their own action, and unit grants only add. Narrowing a built-in role cannot
+   be expressed. This is the price of §14's actor rule, and it needs an answer before 1.0: the
+   core role matrix as app data, or `cannot` rules from the app's unit, with owner rules as CASL
+   conditions and not code.
+3. **Four things the model cannot express at all:** an app column on a kit table; narrowing a
+   built-in role; a sealed plugin engine that depends on an app domain (so an app-owned plugin
+   that reaches into the app is a domain, as CONCEPTS §20 already says); an app value in a closed
+   kit enum (roles, file scopes).
+
+**Seams to add before 1.0, by edits removed from this copy.**
+
+| # | Seam | Removes |
+|---|---|---|
+| 1 | The core role matrix as app data (or `cannot` from a unit); owner and readiness rules as CASL conditions | about 4 source edits and 21 test edits; otherwise a standing patch on `kit-core` |
+| 2 | Extensible tenant roles | about 10 source files, 6 tests |
+| 3 | A run-settled hook: start follow-up runs once when a run succeeds | about 6 files, 3 tests |
+| 4 | A run subject: stored, indexed, listed by, and nudged on each state change | about 5 files; needs a kit column |
+| 5 | Role-aware feature evaluation (cohorts ahead of a rollout) | about 5 files, 4 tests |
+| 6 | A feature-flag or environment gate on a unit's agents | about 5 files |
+| 7 | Smaller: realtime on the agent context, a prompt-transform hook, a tool result summariser, a source prefix on search, unit file scopes, streamed and ranged storage, a constraint-aware unique-violation check, a per-unit notification link, a kill switch and cadence for kit cron tasks | one to three files each |
+
+With seams 3 and 4 and realtime on the context, the copy's diff against `kit-agents` is zero;
+without them it is a standing patch over six files and a sealed table.
+
+**Business choices to demote from blocks (§14):** the member role's defaults; the owner rules in
+the documents service; who may read AI readiness; the default model; the kit's default chat
+prompt; which roster fields a member sees; the security header set; kit cron cadences; brand
+rendering in the sign-in card and the nav; the nav badge guard.
+
+**Kit bugs the copy had fixed for itself, unfixed in the kit** (to verify and fix on the 0.51
+line): session cookie scoping when two apps share a host; platform features always empty at
+tenant creation; the feature middleware answering 404 where `no_tenant` is 403; unescaped LIKE
+wildcards in admin search; hosted-model "capacity" errors treated as terminal; a missing
+organisation id in Neon provisioning; doubled DNS record names for a mail subdomain; the UI
+bundle check's entry detection; and six component bugs (toast behind a modal, focus on the
+destructive button, search input, page header truncation, a nullable field degrading an agent
+form, Escape in a modal).
+
+**Tests:** of 83 kit test files the copy edited, about 30 to 35 edits become unnecessary (package
+tests never run in an app), about 35 survive as the app's own example tests with no upgrade
+conflict, and the rest wait on a seam or a bug fix.
+
+**Also found:** §13 does not say who owns `docs/CONCEPTS.md`, `SETUP.md`, `DEPLOY.md` and the
+rules files, and this copy rewrote them as its own (thousands of lines); the normaliser needs a
+"matches an older kit release" mode, because text the upgrader never replaced reads as an edit;
+the replant must ignore files an old upgrader never added.
+
+Not established: whether domain access plus grants reproduce the copy's per-agent rule exactly;
+whether upload targets match its 50 MB streamed upload. Nothing was executed against the copy.
+
 ### Phase A: prepare in place on `main`
 
 Ordinary PRs through the ordinary gate, released as 0.52 onward, with feature work continuing.
@@ -1093,8 +1162,9 @@ env object in kit code (53 when first measured, 11 now).
 
 ### Next, in order
 
-0. From the second review: rename `src/host.ts` to `src/kit.ts` (decision 25); spikes 3 and 4
-   (§18). The context groups inside `kit-ai` (decision 24) are in the lint: spend, inference,
+0. From the second review: rename `src/host.ts` to `src/kit.ts` (decision 25); spike 3 (§18).
+   Spike 4 is done (§18): its seams table is new scope to agree, and its kit bugs go to the 0.51
+   line. The context groups inside `kit-ai` (decision 24) are in the lint: spend, inference,
    knowledge, conversation, with a third baseline of 5 imports that go the wrong way. The four
    contexts are real: no knowledge file imports conversation, and inference reaches knowledge in
    three places, one of which (re-embed when the embeddings model changes) should be an event.
