@@ -37,6 +37,7 @@ import type { Database } from '../../db/client'
 import { admitUser, findUserByEmail } from '../services/auth'
 import { platformFeatures } from '../services/features'
 import { idpClaimsAdmit, readIdpClaims, reconcileIdpClaims } from '../services/idp-tenancy'
+import type { Realtime } from '../services/realtime'
 import { ConflictError, NotFoundError, UnauthorizedError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
 import {
@@ -171,9 +172,6 @@ export async function startOAuthSignIn(
   return { location: url.toString(), status: 302 }
 }
 
-/** The realtime handle `reconcileIdpClaims` nudges through (`{ defer, env }` from the route). */
-type RealtimeHandle = NonNullable<Parameters<typeof reconcileIdpClaims>[5]>
-
 /** What the callback leg needs beyond the cookie jar. */
 export interface OAuthCallbackDeps {
   db: Database
@@ -181,7 +179,7 @@ export interface OAuthCallbackDeps {
   logger: Pick<Logger, 'info' | 'warn' | 'error'>
   sso: SsoCheck
   /** Realtime nudges for IdP-managed tenancy's membership changes. */
-  realtime: RealtimeHandle
+  realtime: Realtime
 }
 
 /**

@@ -9,7 +9,7 @@ import { type AppConfig, hasOidc, isOidcOnly } from '../../config'
 import type { Database } from '../../db/client'
 import { tenantUsers } from '../../db/schema/tenant-users'
 import { unitsOff } from '../services/domain-switch'
-import { closeSessionSockets } from '../services/realtime'
+import { closeSessionSockets, type Realtime } from '../services/realtime'
 import { ForbiddenError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
 import { getSingleTenant } from '../utils/db/tenant-helpers'
@@ -17,9 +17,6 @@ import { type CookieJar, clearSessionCookie } from './cookies'
 import { type LoginMethodSource, pluginLoginMethods } from './plugin-login-methods'
 import { configuredProviders, oidcEndSessionUrl } from './providers'
 import { deleteSession, updateSelectedTenant, userTenantIds } from './sessions'
-
-/** The realtime handle `closeSessionSockets` takes (`{ defer, env }` from the route). */
-type RealtimeHandle = NonNullable<Parameters<typeof closeSessionSockets>[0]>
 
 /**
  * A plugin's methods, less those of a plugin turned off for THE tenant under `TENANCY_MODE=single`
@@ -90,7 +87,7 @@ export async function signOut(
     db: Database
     config: AppConfig
     logger: Pick<Logger, 'warn'>
-    realtime: RealtimeHandle
+    realtime: Realtime
   },
   jar: CookieJar,
   auth: { session: { id: string }; user: { id: string } } | null
