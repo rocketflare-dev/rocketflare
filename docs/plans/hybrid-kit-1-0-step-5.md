@@ -548,6 +548,14 @@ S1 is the smallest precondition. S2 is the smallest slice that shows every patte
 
 ### 8. Decisions a human should take before work starts
 
+
+**Decided 2026-12-01.** H1 (the registry), H2 (Rocketpod's names) and H9 (the `Realtime` and `Step`
+shape changes) were taken as slices S1 and S2 were built. The user then chose: H3 a narrow `ai`
+member with the adapters staying in kit-ai; H4 the foreign key restored by a kit-agents SQL
+supplement; H6 one `host.units` list with `kind: 'kit'`; H7 tools, the tool loop and the budget
+engine in kit-ai; H8 the test kit's integration entry may depend on the Cloudflare package for
+1.0. **H5 is still open.**
+
 | # | Question | Options | Recommendation |
 |---|---|---|---|
 | H1 | How plugin-facing `env` is typed | Registry key `bindings`, the same type as today; or `Readonly<Record<string, unknown>>`, which breaks `sites-publishing.test.ts:757` | Registry. It extends §8.4's single entry to a second augmentation site in the app. |
