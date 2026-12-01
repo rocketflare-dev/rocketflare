@@ -1,8 +1,8 @@
 /**
  * Providers + route table.
  *
- * Provider order: ErrorBoundary → QueryClientProvider → AuthProvider → AbilityProvider →
- * WebSocketProvider (connects once authenticated with a tenant, invalidates queries on events)
+ * Provider order: KitUiProvider (the app's UI assembly, `./kit`) → ErrorBoundary →
+ * QueryClientProvider → AuthProvider → AbilityProvider → WebSocketProvider (connects once authenticated with a tenant, invalidates queries on events)
  * → BrowserRouter (NavigationBridge, ScrollToTop, routes, ToastContainer).
  *
  * Route tiers: public (`/login`, `/magic-link/sent`, `/magic-link/confirm`, `/invite/:token`);
@@ -10,6 +10,10 @@
  * requireTenant={false}`); the shell (`/*` — `ProtectedRoute`, `Layout` mounted ONCE, nested
  * routes swap beneath it), which also renders a plugin's `workspace` routes: the same guards, but
  * `Layout` is told to give the page the whole space under the header.
+ *
+ * Every kit page is guarded with the const its nav item carries (`KIT_NAV`, `@/ui/lib/kit-nav`),
+ * so a link never points at a page its reader cannot open. Unit routes and header items come
+ * from the assembly's units, each already gated by its domain.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
@@ -34,13 +38,22 @@ import { UserMenu } from '@/ui/components/UserMenu'
 import { WebSocketProvider } from '@/ui/components/WebSocketProvider'
 import { WebSocketStatus } from '@/ui/components/WebSocketStatus'
 import { AuthProvider, useAuth } from '@/ui/hooks/useAuth'
+import { kitUi } from '@/ui/kit'
 import { KNOWLEDGE_FACTS_GUARD } from '@/ui/lib/feature-guards'
+import {
+  ACTIVITY_GUARD,
+  ADMIN_GUARD,
+  AGENTS_GUARD,
+  CHAT_GUARD,
+  KNOWLEDGE_GUARD,
+  SETTINGS_GUARD,
+} from '@/ui/lib/kit-nav'
+import { KitUiProvider } from '@/ui/lib/kit-ui'
 import { NavigationBridge } from '@/ui/lib/navigation'
 import { queryClient } from '@/ui/lib/queryClient'
 import Home from '@/ui/pages/Home'
 import Login from '@/ui/pages/Login'
 import NotFound from '@/ui/pages/NotFound'
-import { uiUnits } from '@/units/ui'
 
 // Public / no-tenant pages
 const MagicLinkSent = lazy(() => import('@/ui/pages/MagicLinkSent'))
@@ -90,13 +103,13 @@ const ReactQueryDevtools =
     : null
 
 /**
- * Routes contributed by installed plugins, for one tier. Rendered from the SAME `RequireGuard`
+ * Routes contributed by the units (installed plugins and the app's domains), for one tier. Rendered from the SAME `RequireGuard`
  * the nav item uses, so a plugin link can no more point at a page its reader cannot open than a
  * core one can. `Component` is always a `lazy()` wrapper — checked in the source by
  * `tests/config/plugins.test.ts` — so a plugin's pages never reach the main bundle.
  */
 function pluginRoutes(tier: PluginRouteTier) {
-  return uiUnits
+  return kitUi.units
     .flatMap(p => p.routes)
     .filter(r => (r.tier ?? 'shell') === tier)
     .map(r => {
@@ -127,7 +140,7 @@ function pluginRoutes(tier: PluginRouteTier) {
  * `Layout` renders (`shell` and `workspace`) with the router's own ranking, so a shell route that
  * out-ranks a dynamic workspace path stays a shell route.
  */
-const SHELL_PLUGIN_ROUTES = uiUnits
+const SHELL_PLUGIN_ROUTES = kitUi.units
   .flatMap(p => p.routes)
   .filter(r => r.tier === undefined || r.tier === 'shell' || r.tier === 'workspace')
   .map(r => ({ path: r.path, tier: r.tier ?? 'shell' }))
@@ -160,10 +173,10 @@ function ShellRoutes() {
     <Layout
       workspace={workspace}
       headerStart={<OrgSwitcher />}
-      headerCenter={<PluginHeaderSlot plugins={uiUnits} placement="center" />}
+      headerCenter={<PluginHeaderSlot plugins={kitUi.units} placement="center" />}
       headerEnd={
         <>
-          <PluginHeaderSlot plugins={uiUnits} placement="end" />
+          <PluginHeaderSlot plugins={kitUi.units} placement="end" />
           <WebSocketStatus />
           <NotificationsBell />
           <UserMenu />
@@ -181,7 +194,7 @@ function ShellRoutes() {
           <Route
             path="/chat/:conversationId?"
             element={
-              <RequireGuard guard={{ action: 'read', subject: 'Conversation' }}>
+              <RequireGuard guard={CHAT_GUARD}>
                 <ChatPage />
               </RequireGuard>
             }
@@ -192,7 +205,7 @@ function ShellRoutes() {
           <Route
             path="/agents"
             element={
-              <RequireGuard guard={{ action: 'read', subject: 'AgentRun' }}>
+              <RequireGuard guard={AGENTS_GUARD}>
                 <AgentsPage />
               </RequireGuard>
             }
@@ -201,7 +214,7 @@ function ShellRoutes() {
           <Route
             path="/agents/runs"
             element={
-              <RequireGuard guard={{ action: 'read', subject: 'AgentRun' }}>
+              <RequireGuard guard={AGENTS_GUARD}>
                 <AllRunsPage />
               </RequireGuard>
             }
@@ -209,7 +222,7 @@ function ShellRoutes() {
           <Route
             path="/agents/:agentKey"
             element={
-              <RequireGuard guard={{ action: 'read', subject: 'AgentRun' }}>
+              <RequireGuard guard={AGENTS_GUARD}>
                 <AgentPage />
               </RequireGuard>
             }
@@ -217,7 +230,7 @@ function ShellRoutes() {
           <Route
             path="/agents/runs/:runId"
             element={
-              <RequireGuard guard={{ action: 'read', subject: 'AgentRun' }}>
+              <RequireGuard guard={AGENTS_GUARD}>
                 <RunPage />
               </RequireGuard>
             }
@@ -225,7 +238,7 @@ function ShellRoutes() {
           <Route
             path="/documents"
             element={
-              <RequireGuard guard={{ action: 'read', subject: 'Document' }}>
+              <RequireGuard guard={KNOWLEDGE_GUARD}>
                 <DocumentsPage />
               </RequireGuard>
             }
@@ -237,7 +250,7 @@ function ShellRoutes() {
           <Route
             path="/documents/:documentId"
             element={
-              <RequireGuard guard={{ action: 'read', subject: 'Document' }}>
+              <RequireGuard guard={KNOWLEDGE_GUARD}>
                 <DocumentViewPage />
               </RequireGuard>
             }
@@ -253,7 +266,7 @@ function ShellRoutes() {
           <Route
             path="/search"
             element={
-              <RequireGuard guard={{ action: 'read', subject: 'Document' }}>
+              <RequireGuard guard={KNOWLEDGE_GUARD}>
                 <SearchPage />
               </RequireGuard>
             }
@@ -261,7 +274,7 @@ function ShellRoutes() {
           <Route
             path="/activity"
             element={
-              <RequireGuard guard="admin">
+              <RequireGuard guard={ACTIVITY_GUARD}>
                 <Activity />
               </RequireGuard>
             }
@@ -269,7 +282,7 @@ function ShellRoutes() {
           <Route
             path="/settings"
             element={
-              <RequireGuard guard="admin">
+              <RequireGuard guard={SETTINGS_GUARD}>
                 <SettingsLayout />
               </RequireGuard>
             }
@@ -277,7 +290,7 @@ function ShellRoutes() {
           <Route
             path="/admin"
             element={
-              <RequireGuard guard="globalAdmin">
+              <RequireGuard guard={ADMIN_GUARD}>
                 <AdminLayout />
               </RequireGuard>
             }
@@ -406,31 +419,33 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <ErrorBoundary fullPage>
-      <QueryClientProvider client={queryClient}>
-        <BrandFavicon />
-        <AuthProvider>
-          <AbilityProvider>
-            <WebSocketProvider>
-              <BrowserRouter>
-                <NavigationBridge />
-                <ScrollToTop />
-                <AppRoutes />
-                <ToastContainer />
-              </BrowserRouter>
-            </WebSocketProvider>
-          </AbilityProvider>
-        </AuthProvider>
-        {ReactQueryDevtools && (
-          <Suspense fallback={null}>
-            <ReactQueryDevtools
-              initialIsOpen={false}
-              buttonPosition="bottom-right"
-              position="right"
-            />
-          </Suspense>
-        )}
-      </QueryClientProvider>
-    </ErrorBoundary>
+    <KitUiProvider value={kitUi}>
+      <ErrorBoundary fullPage>
+        <QueryClientProvider client={queryClient}>
+          <BrandFavicon />
+          <AuthProvider>
+            <AbilityProvider>
+              <WebSocketProvider>
+                <BrowserRouter>
+                  <NavigationBridge />
+                  <ScrollToTop />
+                  <AppRoutes />
+                  <ToastContainer />
+                </BrowserRouter>
+              </WebSocketProvider>
+            </AbilityProvider>
+          </AuthProvider>
+          {ReactQueryDevtools && (
+            <Suspense fallback={null}>
+              <ReactQueryDevtools
+                initialIsOpen={false}
+                buttonPosition="bottom-right"
+                position="right"
+              />
+            </Suspense>
+          )}
+        </QueryClientProvider>
+      </ErrorBoundary>
+    </KitUiProvider>
   )
 }

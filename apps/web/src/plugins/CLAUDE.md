@@ -12,7 +12,7 @@ host ever names a plugin.
 |---|---|---|
 | `packages/shared/src/plugins/index.ts` | `SHARED_PLUGINS` / `sharedPlugins` | `packages/shared/src/units.ts` (`SHARED_UNITS`: plugins, then the app's domains; `CONTRACT_UNITS`: the example agents' unit, then those), which the five composers hand to the kit's builders and `config.ts` and `prompts.ts` read |
 | `server.ts` | `SERVER_PLUGINS` / `serverPlugins` | `src/units/server.ts` (`serverUnits`), composed into `kit.units` (`src/kit.ts`), which every reader is handed — never `db/schema/rls.ts` (a cycle) |
-| `ui.ts` | `UI_PLUGINS` / `uiPlugins` | `src/units/ui.ts` (`uiUnits`), read by `App.tsx`, `SideNav.tsx`, `SettingsLayout.tsx`, `Home.tsx`, `lib/query-keys.ts`, `agents/forms/index.ts` |
+| `ui.ts` | `UI_PLUGINS` / `uiPlugins` | `src/units/ui.ts` (`uiUnits`), assembled by `src/ui/kit.ts` (`kitUi`, gated by domain) and read through it — `useKitUi()` in `SideNav`, `SettingsLayout`, `Home`; `kitUi.units` in `App.tsx`, `agents/forms/index.ts`; `lib/query-keys.ts` reads `uiUnits` |
 | `schema.ts` | one `export *` per plugin | `db/schema/index.ts` (a duplicated name is TS2308) |
 | `worker-exports.ts` | one `export *` per plugin | `src/worker.ts`, the only place Cloudflare resolves a `class_name` from |
 | `apps/cli/src/plugins/index.ts` | `CLI_PLUGINS` / `cliPlugins` | `cli.ts` |
@@ -34,7 +34,7 @@ stays a plugin unless its owner moves it with the recipe in `docs/CONCEPTS.md` �
 (`scripts/lib/units.mjs`) — a plugin never imports a domain, never shares a domain's id, and never
 defines a table in a domain's namespace. A reader takes the server list as a required
 argument (`unitsOf(c)` on a request, `ctx.units` elsewhere — a plugin context carries it as
-`PluginContext.units`), the UI reads `uiUnits`; a new registry does the same, never the plugin barrel.
+`PluginContext.units`), the UI reads the assembly's units (`useKitUi().units`, `kitUi.units`); a new registry does the same, never the plugin barrel.
 The closed sets (job variants, agent keys, flags) come the same way, as `PluginContext.contracts`
 (`contractsOf(c)` on a request); a context a plugin builds by hand without it gets the app's from
 the `@/plugins/api` wrappers, as it gets `platform` and `units`.
@@ -335,8 +335,8 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
 ## UI (`UiPlugin`, entry `src/plugins/<id>/ui/index.ts`)
 
 - **Nothing in the shell names a plugin** — `App.tsx` (routes and `PluginHeaderSlot`), `SideNav`,
-  `SettingsLayout`, `Home.tsx`, `queryKeys` and `agents/forms` (`CORE_AGENT_FORMS` + each plugin's
-  `agentForms`) read `uiPlugins`.
+  `SettingsLayout`, `Home.tsx` and `agents/forms` (`CORE_AGENT_FORMS` + each plugin's
+  `agentForms`) read the app's UI assembly (`ui/kit.ts`, `useKitUi()`); `queryKeys` reads `uiUnits`.
 - **The UI entry ships in the MAIN bundle**, so it wires and nothing else. `routes` are per tier
   (`shell`, `noTenant`, `public`, and `workspace`: inside `Layout`, tenant and `guard` still
   enforced, icon-rail nav, no padding, the page fills the viewport under the header with `h-full`)
@@ -349,7 +349,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `TabConfig`, `QuickLink`, `useNavGuard`, `featureGuard`) is the entry's kit module;
   `@/plugins/api/ui` (`components/shared`, `showToast`, `SideNav` for a REAL-nav test…) is for a
   lazy PAGE.
-- **`nav` is a list of GROUPS** spliced by `composeNav(CORE_NAVIGATION, …)`: `before: '<label>'`
+- **`nav` is a list of GROUPS** spliced by `composeNav` into the app's nav (`ui/nav.ts`, built from `KIT_NAV`): `before: '<label>'`
   inserts before that core group, no `before` lands above "Organisation", an unknown label appends;
   `filterNavConfig` applies the same guards. Entries may nest (`/<id>`, `/<id>/stock`): one item
   is active at a time, the visible one with the longest matching path (`activeNavTarget`), so a

@@ -1,8 +1,9 @@
 /**
- * The core quick links as data. `useNavigationEntries` lists them as destinations; Home no longer
- * renders them (its body is work areas, `home-sections.ts`), only a plugin's `homeLinks`. A leaf module, like `settings/tabs.ts`: the
- * plugin UI API (`@/plugins/api/ui`) reaches it through `useNavigationEntries`, and importing the
- * PAGE from there pulled Home's whole import graph into anything that compiles the plugin UI kit —
+ * The core quick links as data, handed to the assembly (`ui/kit.ts`, `quickLinks`):
+ * `useNavigationEntries` lists them as destinations; Home no longer renders them (its body is work
+ * areas, `home-sections.ts`), only a unit's `homeLinks`. A leaf module, like `settings/tabs.ts`:
+ * the assembly is eager and reaches the plugin UI API (`@/plugins/api/ui`), and importing the PAGE
+ * from there pulled Home's whole import graph into anything that compiles the plugin UI kit —
  * `apps/evals` included, which has no Vite client types for a component reading `import.meta.env`.
  */
 import {
@@ -12,16 +13,10 @@ import {
   ShieldCheckIcon,
   UserCircleIcon,
 } from '@heroicons/react/24/outline'
-import type { ComponentType } from 'react'
-import type { NavGuard } from '@/ui/hooks/useNavGuard'
+import type { QuickLink } from '@/ui/components/plugin-slots'
+import { ACTIVITY_GUARD, ADMIN_GUARD, SETTINGS_GUARD } from '@/ui/lib/kit-nav'
 
-export interface QuickLink {
-  to: string
-  label: string
-  description: string
-  icon: ComponentType<{ className?: string }>
-  guard?: NavGuard
-}
+export type { QuickLink } from '@/ui/components/plugin-slots'
 
 export const CORE_QUICK_LINKS: QuickLink[] = [
   {
@@ -41,20 +36,20 @@ export const CORE_QUICK_LINKS: QuickLink[] = [
     label: 'Settings',
     description: 'People, API keys, organisation',
     icon: Cog6ToothIcon,
-    guard: 'admin',
+    guard: SETTINGS_GUARD,
   },
   {
     to: '/activity',
     label: 'Activity',
     description: 'The audit log',
     icon: ClockIcon,
-    guard: 'admin',
+    guard: ACTIVITY_GUARD,
   },
   {
     to: '/admin',
     label: 'Admin',
     description: 'Every organisation and user',
     icon: ShieldCheckIcon,
-    guard: 'globalAdmin',
+    guard: ADMIN_GUARD,
   },
 ]

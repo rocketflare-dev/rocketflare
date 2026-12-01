@@ -1,0 +1,210 @@
+/**
+ * The UI assembly: what the kit's UI reads of the app, built once by the app and handed in.
+ *
+ * The app calls `createKitUi(...)` in ONE file of its own (`ui/kit.ts`, the UI twin of `src/kit.ts`)
+ * with its units (installed plugins and its domains), its nav, its quick links and its settings
+ * tabs, and `App.tsx` mounts the value with `<KitUiProvider>`. The kit's chrome reads it through
+ * `useKitUi()`: `SideNav` the nav, the navigation list the nav, tabs and links, the extension
+ * hooks the units. No kit UI module imports the app's lists, so the kit's UI is a package the app
+ * configures rather than files that read the app.
+ *
+ * `createKitUi` returns a value and sets nothing. It gates every door a unit offers with its
+ * domain (`gateUnit`) and splices each unit's nav groups into the app's nav (`composeNav`); both
+ * are read on every access, so a test that swaps the plugin barrel sees its own units.
+ */
+import { type ComponentType, createContext, type ReactNode, useContext } from 'react'
+import type {
+  PluginHeaderItem,
+  PluginHomeCard,
+  PluginSettingsTab,
+  QuickLink,
+} from '@/ui/components/plugin-slots'
+import type { NavGuard } from '@/ui/hooks/useNavGuard'
+import { composeNav, type NavConfig, type PluginNavGroup } from './nav-config'
+
+/** What the kit's UI reads of a unit: the doors it offers and its extensions. */
+export interface KitUiUnit {
+  readonly id: string
+  readonly shared: { readonly id: string }
+  readonly routes: readonly {
+    readonly path: string
+    readonly guard?: NavGuard
+    readonly tier?: string
+  }[]
+  readonly nav?: readonly PluginNavGroup[]
+  readonly homeLinks?: readonly QuickLink[]
+  readonly homeCards?: readonly PluginHomeCard[]
+  readonly header?: readonly PluginHeaderItem[]
+  readonly settingsTabs?: (ctx: {
+    can: (action: string, subject: string) => boolean
+  }) => PluginSettingsTab[]
+  readonly extensions?: Readonly<Record<string, readonly unknown[]>>
+}
+
+/** One core `/settings?tab=` tab, as data: what the settings page and the navigation list show. */
+export interface SettingsTabInfo<Id extends string = string> {
+  id: Id
+  label: string
+  icon: ComponentType<{ className?: string }>
+  /** Beyond the page's own guard: the tab is hidden unless this passes too. */
+  guard?: NavGuard
+  /** Words a search should also match (the tab's contents, in a reader's terms). */
+  keywords?: readonly string[]
+}
+
+/** The settings page: its guard, and the core tabs in their order on screen. */
+export interface KitSettings {
+  readonly guard: NavGuard
+  readonly tabs: readonly SettingsTabInfo[]
+}
+
+/** The app's brand, as the kit's leaf components read it before `/api/health` answers. */
+export interface KitBrand {
+  /** The name shown before the deployment's `APP_NAME` arrives. */
+  readonly name: string
+}
+
+/** What `useBrand()` answers with no assembly mounted: no app's name. */
+export const NEUTRAL_BRAND: KitBrand = Object.freeze({ name: 'App' })
+
+export interface KitUiInput<U extends readonly KitUiUnit[]> {
+  /** Every unit's UI half: the installed plugins, then the app's domains. */
+  readonly units: U
+  /** The app's nav (`ui/nav.ts`); each unit's groups are spliced in. */
+  readonly nav: NavConfig
+  /** The core quick links (`pages/home-links.ts`), listed after every unit's. */
+  readonly quickLinks: readonly QuickLink[]
+  /** The settings page's guard and core tabs (`pages/settings/tabs.ts`). */
+  readonly settings: KitSettings
+  readonly brand?: KitBrand
+}
+
+export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[]> {
+  /** Every unit's UI half, each door gated by the unit's domain (`gateUnit`). */
+  readonly units: U
+  /** The app's nav with every unit's groups spliced in (`composeNav`): what `SideNav` renders. */
+  readonly nav: NavConfig
+  /** The app's nav as handed in, before the units' groups: what the navigation list composes. */
+  readonly appNav: NavConfig
+  readonly quickLinks: readonly QuickLink[]
+  readonly settings: KitSettings
+  readonly brand: KitBrand
+}
+
+/**
+ * Every door a unit's UI offers — routes, nav items, Home links and cards, header items, settings
+ * tabs — ANDs `{ domain: <id> }` into its own guard, so a unit the reader may not open here
+ * (restricted to groups they are not in, or turned off: `session.domains`) shows nothing and its
+ * pages do not open. One guard object per (unit, guard), so a route and the link that carries the
+ * same guard still share one. `noTenant` and `public` routes are left as they are: there is no
+ * organisation to ask. Extensions are data another unit reads, not doors, and are left alone.
+ * Cosmetic like every guard: the server refuses the same doors.
+ */
+export function gateUnit<U extends KitUiUnit>(unit: U): U {
+  const own: NavGuard = { domain: unit.id }
+  const cache = new Map<NavGuard, NavGuard>()
+  const gate = (guard: NavGuard | undefined): NavGuard => {
+    if (!guard) return own
+    let gated = cache.get(guard)
+    if (!gated) {
+      gated = [own, guard]
+      cache.set(guard, gated)
+    }
+    return gated
+  }
+  const settingsTabs = unit.settingsTabs
+  return {
+    ...unit,
+    ...(unit.routes && {
+      routes: unit.routes.map(route =>
+        route.tier === 'noTenant' || route.tier === 'public'
+          ? route
+          : { ...route, guard: gate(route.guard) }
+      ),
+    }),
+    ...(unit.nav && {
+      nav: unit.nav.map(group => ({
+        ...group,
+        items: group.items.map(item => ({ ...item, guard: gate(item.guard) })),
+      })),
+    }),
+    ...(unit.homeLinks && {
+      homeLinks: unit.homeLinks.map(link => ({ ...link, guard: gate(link.guard) })),
+    }),
+    ...(unit.homeCards && {
+      homeCards: unit.homeCards.map(card => ({ ...card, guard: gate(card.guard) })),
+    }),
+    ...(unit.header && {
+      header: unit.header.map(item => ({ ...item, guard: gate(item.guard) })),
+    }),
+    ...(settingsTabs && {
+      settingsTabs: (ctx: { can: (action: string, subject: string) => boolean }) =>
+        settingsTabs(ctx).map(tab => ({ ...tab, guard: gate(tab.guard) })),
+    }),
+  }
+}
+
+/** Build the app's UI assembly. Returns a value; sets nothing. */
+export function createKitUi<const U extends readonly KitUiUnit[]>(input: KitUiInput<U>): KitUi<U> {
+  // Gated once per unit object, so a unit's guard objects keep their identity across reads.
+  const gated = new WeakMap<KitUiUnit, KitUiUnit>()
+  const gate = (unit: KitUiUnit) => {
+    let out = gated.get(unit)
+    if (!out) {
+      out = gateUnit(unit)
+      gated.set(unit, out)
+    }
+    return out
+  }
+  const units = () => input.units.map(gate) as unknown as U
+  return Object.freeze({
+    get units() {
+      return units()
+    },
+    get nav() {
+      return composeNav(
+        input.nav,
+        units().flatMap(u => u.nav ?? [])
+      )
+    },
+    appNav: input.nav,
+    quickLinks: input.quickLinks,
+    settings: input.settings,
+    brand: input.brand ?? NEUTRAL_BRAND,
+  })
+}
+
+/** `useKitUi()` with no `<KitUiProvider>` above it. */
+export class KitUiMissingError extends Error {
+  constructor() {
+    super(
+      'No UI assembly: mount `<KitUiProvider value={kitUi}>` (App.tsx does), or render with ' +
+        '`renderWithProviders` from `@testkit/integration`, which mounts the app’s.'
+    )
+    this.name = 'KitUiMissingError'
+  }
+}
+
+const KitUiContext = createContext<KitUi | null>(null)
+
+export function KitUiProvider({ value, children }: { value: KitUi; children: ReactNode }) {
+  return <KitUiContext.Provider value={value}>{children}</KitUiContext.Provider>
+}
+
+/**
+ * The app's assembly. Throws `KitUiMissingError` with no provider: a nav or a unit list silently
+ * empty would hide the bug.
+ */
+export function useKitUi(): KitUi {
+  const kitUi = useContext(KitUiContext)
+  if (!kitUi) throw new KitUiMissingError()
+  return kitUi
+}
+
+/**
+ * The app's brand, or a neutral one with no provider: a leaf component (a logo, a sign-in card) is
+ * often rendered alone in a test.
+ */
+export function useBrand(): KitBrand {
+  return useContext(KitUiContext)?.brand ?? NEUTRAL_BRAND
+}

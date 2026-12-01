@@ -19,8 +19,8 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { uiExtensionSources, uiExtensions } from '@/plugins/api/ui'
 import App from '@/ui/App'
+import { kitUi } from '@/ui/kit'
 import { queryClient } from '@/ui/lib/queryClient'
-import { uiUnits } from '@/units/ui'
 import {
   makeSession,
   makeTenant,
@@ -212,8 +212,8 @@ describe('the domain gate', () => {
   })
 
   it('gives a route and the nav item carrying the same guard one guard object', () => {
-    const delta = uiUnits.find(u => u.id === 'delta')
-    const beta = uiUnits.find(u => u.id === 'beta')
+    const delta = kitUi.units.find(u => u.id === 'delta')
+    const beta = kitUi.units.find(u => u.id === 'beta')
     expect(delta?.routes[0]?.guard).toEqual({ domain: 'delta' })
     expect(beta?.routes[0]?.guard).toEqual([{ domain: 'beta' }, 'admin'])
     expect(beta?.routes[0]?.guard).toBe(beta?.nav?.[0]?.items[0]?.guard)

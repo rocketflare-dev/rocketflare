@@ -195,7 +195,7 @@ TanStack Query owns server state — never add a store for it. zustand owns only
   hour, 1 min under a day, `null` beyond). **A growing list windows; it does not virtualise**, and
   auto-scroll fires only when the reader is at the bottom AND the last row's **id** changed
 - **A live count in the nav is `NavItem.badgeKey` resolved in `SideNav`**, never a hook inside
-  `navigationConfig` (plain data for the pure, tested `filterNavConfig`); fed from a root the
+  the nav (`KIT_NAV` items in `ui/nav.ts`, plain data for the pure, tested `filterNavConfig`); fed from a root the
   server already nudges — **never a poll** — with **a dot on the icon when the nav is
   collapsed**
 - **A notification's `data` is its deep link** (`lib/notificationLink.ts`, unknown → `null`),
@@ -219,7 +219,8 @@ TanStack Query owns server state — never add a store for it. zustand owns only
 ## Tests
 
 `tests/ui/` (jsdom + Testing Library; `fetch` via `stubFetch()` route tables, no MSW) — run with
-`pnpm web test:ui`. Wrap with `renderWithProviders(ui, { session })`; `makeSession()` builds a
+`pnpm web test:ui`. Wrap with `renderWithProviders(ui, { session })` — it mounts the app's UI assembly
+(`ui/kit.ts`; `{ kitUi: testKitUi(...) }` for a block on its own); `makeSession()` builds a
 post-parse session whose `permissions` come from the real matrix via `packRules(buildAbility(...))`.
 
 ## Plugins (D31)
@@ -233,5 +234,5 @@ so a header item that throws must render nothing rather than break the shell. A 
 `UiPlugin.homeCards` entry rendered by `PluginHomeCards` the same way, never an edit to `Home.tsx`.
 Home's work areas are `pages/home-sections.ts` entries, each owned by its feature and fed by one
 `GET /api/home/summary`; an app adds its own area there. The core quick links are data in
-`pages/home-links.ts` (destinations, no longer rendered on Home), which hooks import instead of the
-page.
+`pages/home-links.ts` (destinations, no longer rendered on Home), handed to the UI assembly
+(`ui/kit.ts`) and read from it (`useKitUi().quickLinks`), never from the page.

@@ -17,11 +17,17 @@
  *
  * Async readers (`request`, `withServerPlugins`, the cron and email dispatchers) await
  * {@link loadTestApp} themselves, so they work wherever the loader was registered.
+ *
+ * **The UI assembly is loaded on demand.** `kitUi()` imports the app's `ui/kit.ts` (React, every
+ * unit's UI entry) only for a file that renders through the harness: `renderWithProviders` asks for
+ * it on import ({@link needTestKitUi}), {@link preloadTestApp} loads it, and
+ * {@link testAppKitUi} reads it. An api test never loads the browser half.
  */
 import type { Hono } from 'hono'
 import type { AppEnv } from '@/api/types'
 import type { RegisteredSchema } from '@/db/client'
 import type { CoreHost, EnvHost } from '@/platform/host'
+import type { KitUi } from '@/ui/lib/kit-ui'
 
 /** What the app hands the test kit (see the file header). */
 export interface TestApp {
@@ -42,6 +48,8 @@ export interface TestApp {
    */
   readonly plugins: unknown[]
   readonly domains: unknown[]
+  /** The app's UI assembly (`ui/kit.ts`), imported on the first call. */
+  kitUi(): Promise<KitUi>
 }
 
 export type TestAppLoader = () => Promise<TestApp>
@@ -50,6 +58,8 @@ let loader: TestAppLoader | null = null
 let loading: Promise<TestApp> | null = null
 let loaded: TestApp | null = null
 let wanted = false
+let loadedKitUi: KitUi | null = null
+let wantedKitUi = false
 
 /**
  * Called by the app's `tests/test-app.ts`. Registering imports nothing. A setup file runs again for
@@ -93,10 +103,29 @@ export function needTestApp(): void {
   wanted = true
 }
 
+/** A test kit module that renders through the app's UI assembly calls this on import. */
+export function needTestKitUi(): void {
+  wanted = true
+  wantedKitUi = true
+}
+
 /**
  * For each project's setup file, as a `beforeAll`: load the app when a test kit module the test
- * file imported reads it synchronously.
+ * file imported reads it synchronously, and its UI assembly when one renders through it.
  */
 export async function preloadTestApp(): Promise<void> {
-  if (wanted && loader) await loadTestApp()
+  if (!wanted || !loader) return
+  const app = await loadTestApp()
+  if (wantedKitUi) loadedKitUi ??= await app.kitUi()
+}
+
+/** The app's UI assembly, for a synchronous reader (`renderWithProviders`). */
+export function testAppKitUi(): KitUi {
+  if (loadedKitUi) return loadedKitUi
+  throw new Error(
+    loader
+      ? 'The app’s UI assembly was read before it loaded: render inside a hook or a test, and ' +
+          'import the harness (`renderWithProviders`) at the top of the file.'
+      : NOT_PROVIDED
+  )
 }

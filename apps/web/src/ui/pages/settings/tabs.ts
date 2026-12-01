@@ -1,8 +1,9 @@
 /**
  * The core `/settings?tab=` tabs as data: id, label, icon and the guard each needs on top of the
- * page's own `admin`. `SettingsLayout` renders them (pairing each id with its component) and
- * `useNavigationEntries` lists them as destinations, so a tab can never be offered to someone the
- * page would not show it to. Order is the order on screen.
+ * page's own guard. `SettingsLayout` renders them (pairing each id with its component), and the
+ * assembly (`ui/kit.ts`, `settings`) hands them to `useNavigationEntries`, which lists them as
+ * destinations, so a tab can never be offered to someone the page would not show it to. Order is
+ * the order on screen.
  */
 import {
   ChartBarIcon,
@@ -16,8 +17,11 @@ import {
   SparklesIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline'
-import type { ComponentType } from 'react'
-import type { NavGuard } from '@/ui/hooks/useNavGuard'
+import { SETTINGS_GUARD } from '@/ui/lib/kit-nav'
+import type { SettingsTabInfo } from '@/ui/lib/kit-ui'
+
+export type { SettingsTabInfo } from '@/ui/lib/kit-ui'
+export { settingsTabPath } from '@/ui/lib/settings-path'
 
 export type CoreSettingsTabId =
   | 'general'
@@ -31,20 +35,8 @@ export type CoreSettingsTabId =
   | 'usage'
   | 'mcp'
 
-export interface SettingsTabInfo<Id extends string = string> {
-  id: Id
-  label: string
-  icon: ComponentType<{ className?: string }>
-  /** Beyond the page's `admin`: the tab is hidden unless this passes too. */
-  guard?: NavGuard
-  /** Words a search should also match (the tab's contents, in a reader's terms). */
-  keywords?: readonly string[]
-}
-
-/** Every role on the page: `/settings` itself is behind `RequireGuard guard="admin"`. */
-export const SETTINGS_PAGE_GUARD: NavGuard = 'admin'
-
-export const settingsTabPath = (id: string) => `/settings?tab=${encodeURIComponent(id)}`
+/** Who may open the page at all: the route's own guard (`App.tsx`), and the nav item's. */
+export const SETTINGS_PAGE_GUARD = SETTINGS_GUARD
 
 export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] = [
   { id: 'general', label: 'General', icon: Cog6ToothIcon, keywords: ['organisation', 'name'] },

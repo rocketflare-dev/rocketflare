@@ -11,7 +11,7 @@
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { createFormFor } from '@/ui/components/agents/forms/registry'
 import type { AgentForm } from '@/ui/components/agents/forms/types'
-import { uiUnits } from '@/units/ui'
+import { kitUi } from '@/ui/kit'
 import { researchTopicForm } from './research-topic'
 import { summarizeTextForm } from './summarize-text'
 
@@ -21,13 +21,13 @@ const CORE_AGENT_FORMS: Partial<Record<AgentKey, AgentForm>> = {
 }
 
 /**
- * Core forms plus every installed plugin's. A plugin's agent needs no entry — `formFor`
+ * Core forms plus every unit's (the app's assembly, `ui/kit.ts`). A plugin's agent needs no entry — `formFor`
  * falls through to a form generated from its own JSON Schema — so this merge is the first rung
  * only, and a plugin that registers one keeps it in its own lazy chunk.
  */
 const AGENT_FORMS: Partial<Record<AgentKey, AgentForm>> = {
   ...CORE_AGENT_FORMS,
-  ...(Object.assign({}, ...uiUnits.map(p => p.agentForms ?? {})) as Partial<
+  ...(Object.assign({}, ...kitUi.units.map(p => p.agentForms ?? {})) as Partial<
     Record<AgentKey, AgentForm>
   >),
 }

@@ -9,7 +9,8 @@
  * The areas are data (`./home-sections`): a feature contributes its own section there, core's are
  * in `./home/`, and each reads its part of ONE request (`useHomeSummary`). Installed plugins add
  * "what needs doing" cards under the composer (`UiPlugin.homeCards`) and any shortcuts of their own
- * (`homeLinks`) in the side column; Home never names a plugin. The core quick links are data in
+ * (`homeLinks`) in the side column, read from the app's assembly (`useKitUi().units`, each door
+ * gated by its unit's domain); Home never names a plugin. The core quick links are data in
  * `./home-links`, which the navigation search lists.
  */
 import { type ComponentType, Suspense } from 'react'
@@ -19,11 +20,9 @@ import { PluginHomeCards } from '@/ui/components/PluginHomeCards'
 import { SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
 import { useAuth } from '@/ui/hooks/useAuth'
 import { useNavGuard } from '@/ui/hooks/useNavGuard'
-import { uiUnits } from '@/units/ui'
+import { useKitUi } from '@/ui/lib/kit-ui'
 import type { QuickLink } from './home-links'
 import { HOME_SECTIONS, type HomePlacement, type HomeSection, sectionsFor } from './home-sections'
-
-const PLUGIN_LINKS: QuickLink[] = uiUnits.flatMap(p => p.homeLinks ?? [])
 
 export default function Home({
   sections = HOME_SECTIONS,
@@ -32,11 +31,12 @@ export default function Home({
   sections?: readonly HomeSection[]
 }) {
   const { user } = useAuth()
+  const { units } = useKitUi()
   const canAccess = useNavGuard()
   const visible = sections.filter(s => canAccess(s.guard))
   const placed = (placement: HomePlacement) =>
     sectionsFor(visible, placement).map(s => <PlacedSection key={s.id} section={s} />)
-  const links = PLUGIN_LINKS.filter(l => canAccess(l.guard))
+  const links = units.flatMap(p => p.homeLinks ?? []).filter(l => canAccess(l.guard))
 
   return (
     // One measure for the whole page, centred: the columns keep their 2 : 1 proportion from
@@ -46,7 +46,7 @@ export default function Home({
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6">{placed('lead')}</div>
 
-      <PluginHomeCards plugins={uiUnits} />
+      <PluginHomeCards plugins={units} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)] items-start">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6">{placed('main')}</div>
@@ -90,7 +90,7 @@ function PlacedSection({ section }: { section: HomeSection }) {
   )
 }
 
-function Shortcuts({ links }: { links: QuickLink[] }) {
+function Shortcuts({ links }: { links: readonly QuickLink[] }) {
   return (
     <SectionPanel title="Shortcuts">
       <ul className="-my-1">
