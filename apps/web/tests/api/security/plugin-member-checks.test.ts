@@ -27,7 +27,7 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
 import { withServerPlugins } from '../../helpers/server-plugins'
-import { createTestEnv, type TestEnv } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../../mocks/bindings'
 
 const FIXTURE_SUBJECT = 'MemberChecksFixtureNote'
 const SUBJECT = FIXTURE_SUBJECT as never
@@ -117,8 +117,8 @@ describe('a plugin tool sees the requester’s grant', () => {
   it('`toolCtx` answers false when the runtime passed no ability', async () => {
     const { tenant } = await createTestTenantWithUser(db)
     const scope = await accessScopeForUser(db, tenant.id, null)
-    await buildAgentTools({ db, cfg: config, env, scope })
-    const built = toolCtx({ db, cfg: config, env, scope })
+    await buildAgentTools({ db, cfg: config, env, platform: testPlatform(env), scope })
+    const built = toolCtx({ db, cfg: config, env, platform: testPlatform(env), scope })
     expect(built.can('read', SUBJECT)).toBe(false)
   })
 })

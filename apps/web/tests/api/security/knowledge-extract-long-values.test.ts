@@ -20,7 +20,7 @@ import { loadConfig } from '@/config'
 import { FakeChatClient } from '../../helpers/ai'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
-import { createTestEnv } from '../../mocks/bindings'
+import { createTestEnv, testPlatform } from '../../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 
@@ -64,7 +64,7 @@ describe('a long string in a submitted fact', () => {
     const { document } = await ingestText(
       db,
       cfg,
-      env,
+      testPlatform(env),
       { tenantId: tenant.id, userId: user.id, title: 'Harbour Bakery', text: TEXT },
       { jobs: env.JOBS_QUEUE }
     )
@@ -109,7 +109,7 @@ describe('a long string in a submitted fact', () => {
     const report = await extractDocumentFacts(
       db,
       cfg,
-      env,
+      testPlatform(env),
       { tenantId: tenant.id, documentId: document.id },
       { jobs: env.JOBS_QUEUE }
     )

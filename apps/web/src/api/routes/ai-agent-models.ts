@@ -13,6 +13,7 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { type AgentModelRow, agentModels } from '../../db/schema'
 import { guardPermission } from '../middleware/permissions'
+import { platformOf } from '../middleware/platform'
 import { recordActivity } from '../services/activity'
 import { findChatConfigById, planChat, platformChat } from '../services/ai/resolve'
 import {
@@ -47,7 +48,7 @@ export function toAssignment(row: AgentModelRow): AgentModelAssignment {
 aiAgentModelsRouter.get('/', async c => {
   const { db, tenantId, cfg } = withAuthAndDb(c)
   guardPermission(c, 'read', 'AiConfig')
-  const platform = platformChat(cfg, c.env)
+  const platform = platformChat(cfg, platformOf(c))
   const items: AgentModelEntry[] = []
   for (const key of PROMPT_KEYS) {
     const { assignment, config, model } = await planChat(db, tenantId, key)

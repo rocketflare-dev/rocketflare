@@ -565,7 +565,13 @@ describe('each entry point asserts its own CASL action', () => {
 
   it('the inventory refuses a caller without manage Group (a member), whatever else they hold', async () => {
     const a = await org()
-    const base = { db, cfg: {} as never, env: {} as never, tenantId: a.tenantId }
+    const base = {
+      db,
+      cfg: {} as never,
+      env: {} as never,
+      platform: { ai: null },
+      tenantId: a.tenantId,
+    }
     await expect(
       tenantInventory({ ...base, userId: a.alice.user.id, ability: a.alice.ability, agents })
     ).rejects.toMatchObject(forbidden('manage', 'Group'))

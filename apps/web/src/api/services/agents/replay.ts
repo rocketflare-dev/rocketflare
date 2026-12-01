@@ -75,6 +75,7 @@ import {
   tenants,
   tenantUsers,
 } from '../../../db/schema'
+import type { Platform } from '../../../platform/types'
 import { noopTracer } from '../../observability/tracer'
 import type { Logger } from '../../utils/core/logger'
 import {
@@ -226,6 +227,8 @@ export interface ReplayResult {
 export interface ReplayOptions {
   /** Default `strict`: never resolves a model, never calls one. */
   mode?: ReplayMode
+  /** The hosted models a live replay resolves through, as the Worker would; `{ ai: null }` = none. */
+  platform: Pick<Platform, 'ai'>
   /** Replay these rows (a recording's) instead of reading the run's from the database. */
   rows?: RecordRows
   logger: Logger
@@ -248,13 +251,13 @@ const TERMINAL: AgentRunStatus[] = ['succeeded', 'failed', 'cancelled']
 export async function liveReplayWarnings(
   db: Database,
   cfg: AppConfig,
-  env: RuntimeEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: { workerHasAi: boolean }
 ): Promise<string[]> {
   try {
-    const embeddings = await resolveEmbeddings(db, cfg, env, tenantId)
-    if (embeddings.source === 'platform' && !env.AI && options.workerHasAi) {
+    const embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)
+    if (embeddings.source === 'platform' && !platform.ai && options.workerHasAi) {
       return [
         `knowledge search embeds with ${embeddings.provider}/${embeddings.model} here, but the Worker embeds with Workers AI — dense search will compare two models' vectors; answers that depend on the knowledge base are not comparable (run \`wrangler login\` so the replay can borrow the AI binding)`,
       ]
@@ -380,7 +383,8 @@ async function replayInside(
     columns: { name: true },
     where: eq(tenants.id, tenantId),
   })
-  const live = mode === 'live' ? await liveSeams(db, cfg, env, run, agent, tally) : null
+  const live =
+    mode === 'live' ? await liveSeams(db, cfg, options.platform, run, agent, tally) : null
   // The real tool list either way — a strict replay keeps the names and schemas an agent looks
   // up (`ctx.tools.find(...)`), and only the handlers become misses.
   const requester = await runRequester(db, cfg, tenantId, run.requestedByUserId)
@@ -388,6 +392,7 @@ async function replayInside(
     db,
     cfg,
     env,
+    platform: options.platform,
     scope: requester.scope,
     can: requester.can,
     ...(requester.requester && { requester: requester.requester }),
@@ -451,6 +456,7 @@ async function replayInside(
     db,
     cfg,
     env,
+    platform: options.platform,
     logger: options.logger.child({ runId, agentKey: agent.meta.key, replay: mode }),
     tracer: noopTracer,
     tenantId,
@@ -941,12 +947,12 @@ function answerFrom(
 async function liveSeams(
   db: Database,
   cfg: AppConfig,
-  env: RuntimeEnv,
+  platform: Pick<Platform, 'ai'>,
   run: AgentRunRow,
   agent: AnyAgentDefinition,
   tally: (usage: TokenUsage) => void
 ) {
-  const resolved = await resolveChat(db, cfg, env, run.tenantId, {
+  const resolved = await resolveChat(db, cfg, platform, run.tenantId, {
     promptKey: agent.meta.promptKey,
   })
   let engine: ReturnType<typeof resolveDecisions> | undefined
@@ -958,7 +964,7 @@ async function liveSeams(
     },
     ask: async (request: DecisionRequest) => {
       engine ??= (async () =>
-        resolveDecisions(db, cfg, env, run.tenantId, {
+        resolveDecisions(db, cfg, platform, run.tenantId, {
           fallbackSystem: await resolvePrompt(db, run.tenantId, DECISIONS_FALLBACK_PROMPT_KEY, {
             appName: cfg.APP_NAME,
             tenantName: '',

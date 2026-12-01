@@ -9,7 +9,7 @@
  * `@rocketflare/shared/ai/models`; each adapter recovers once from a refusal the traits misjudged.
  * Reasoning (Claude thinking blocks, OpenAI reasoning items) rides the transcript as opaque
  * `reasoning` blocks and goes back to the provider that produced it, unmodified.
- *   - `workers_ai` → `env.AI.run(model, …)`: `{ text }` for embeddings, `{ messages, tools, stream }`
+ *   - `workers_ai` → `platform.ai.run(model, …)` (Workers AI on Cloudflare): `{ text }` for embeddings, `{ messages, tools, stream }`
  *     for chat (zero key; the binding proxies to the account, so every call is billed to it).
  *     Only the newer Workers AI models take `tool_choice` (`WORKERS_AI_TOOL_CHOICE_MODELS` in
  *     `providers.ts`, which is also the picker's list); for the rest a forced tool becomes a system
@@ -34,11 +34,11 @@ import {
   openAiLowestEffort,
   openAiModelTraits,
 } from '@rocketflare/shared/ai/models'
+import type { ModelRuntime } from '../../../platform/types'
 import { cachedSystem, withRollingCacheBreakpoints } from './agent-loop'
 import { AiError, normalizeAiError } from './errors'
 import { DEFAULT_BASE_URLS, WORKERS_AI_TOOL_CHOICE_MODELS } from './providers'
 import type {
-  AiEnv,
   ChatClient,
   ChatDelta,
   ChatMessage,
@@ -49,7 +49,6 @@ import type {
   EmbedResult,
   RequestDefaults,
   StopReason,
-  WorkersAiBinding,
 } from './types'
 import { textOf } from './types'
 
@@ -60,11 +59,11 @@ export interface ChatClientOptions {
   apiKey?: string | null
   baseUrl?: string | null
   defaults?: RequestDefaults
-  /** The `AI` binding, for `workers_ai`. */
-  ai?: AiEnv['AI']
+  /** The platform's hosted models (`platform.ai`), for `workers_ai`. */
+  ai?: ModelRuntime | null
   /** Injected for tests; defaults to the global `fetch`. */
   fetch?: FetchLike
-  /** `workers_ai` only: how long to wait for `env.AI.run` (it cannot be aborted). */
+  /** `workers_ai` only: how long to wait for `ai.run` (it cannot be aborted). */
   timeoutMs?: number
 }
 
@@ -73,8 +72,8 @@ export interface EmbeddingsClientOptions {
   model: string
   apiKey?: string | null
   baseUrl?: string | null
-  /** The `AI` binding, for `workers_ai`. */
-  ai?: AiEnv['AI']
+  /** The platform's hosted models (`platform.ai`), for `workers_ai`. */
+  ai?: ModelRuntime | null
   fetch?: FetchLike
 }
 
@@ -1258,7 +1257,7 @@ export function isWorkersAiSchemaError(err: unknown): boolean {
 }
 
 /**
- * The `env.AI.run` inputs for a chat call — OpenAI-shaped messages and tools, plus `tool_choice`
+ * The `ai.run` inputs for a chat call — OpenAI-shaped messages and tools, plus `tool_choice`
  * for the models that declare it.
  * `flatten` drops to the lowest common schema (see `flattenWorkersAiMessages`).
  */
@@ -1507,7 +1506,7 @@ export function recoverForcedToolCall(params: ChatParams, result: ChatResult): C
 }
 
 /**
- * How long a single `env.AI.run` chat call may take. `AiOptions` carries no `signal`, so a Workers
+ * How long a single `ai.run` chat call may take. `AiOptions` carries no `signal`, so a Workers
  * AI call cannot be aborted — an unanswered one would otherwise hold a Workflow step until its
  * 10-minute timeout with nothing to show, which reads to a person as "the agent is stuck". Waiting
  * stops here instead: the call becomes an `unavailable` `AiError`, which the agent runtime already
@@ -1553,7 +1552,7 @@ export async function withDeadline<T>(
 }
 
 function createWorkersAiChatClient(opts: ChatClientOptions): ChatClient {
-  const ai = opts.ai as WorkersAiBinding | undefined
+  const ai = opts.ai
   if (!ai) throw new AiError('unavailable', 'workers_ai', 'The AI binding is not configured')
   const timeoutMs = opts.timeoutMs ?? WORKERS_AI_TIMEOUT_MS
 
@@ -1705,7 +1704,7 @@ function createOpenAiEmbeddings(opts: EmbeddingsClientOptions): EmbeddingsClient
 }
 
 function createWorkersAiEmbeddings(opts: EmbeddingsClientOptions): EmbeddingsClient {
-  const ai = opts.ai as WorkersAiBinding | undefined
+  const ai = opts.ai
   if (!ai) throw new AiError('unavailable', 'workers_ai', 'The AI binding is not configured')
   const embed = async (texts: string[]): Promise<number[][]> => {
     if (texts.length === 0) return []

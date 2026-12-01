@@ -55,12 +55,15 @@ describe('cloudflarePlatform', () => {
     const platform = cloudflarePlatform(env, loadConfig(env))
     expect(platform.realtime).not.toBeNull()
     // `jobs` (`platform-jobs.test.ts`), `rateLimiter` and `locks` (`platform-rate-limits.test.ts`),
-    // `storage` and `bucket()` (`platform-storage.test.ts`) are filled too.
+    // `storage` and `bucket()` (`platform-storage.test.ts`), `ai` and `converter`
+    // (`platform-ai.test.ts`) are filled too.
     const {
       realtime: _realtime,
       jobs: _jobs,
       rateLimiter: _rl,
       locks: _locks,
+      ai: _ai,
+      converter: _converter,
       storage: _storage,
       bucket: _bucket,
       ...rest
@@ -70,6 +73,8 @@ describe('cloudflarePlatform', () => {
       jobs: _emptyJobs,
       rateLimiter: _emptyRl,
       locks: _emptyLocks,
+      ai: _emptyAi,
+      converter: _emptyConverter,
       storage: _emptyStorage,
       bucket: _emptyBucket,
       ...empty

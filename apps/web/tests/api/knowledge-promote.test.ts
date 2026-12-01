@@ -33,7 +33,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const team: EntityTypeRegistration = {
   type: 'team',
@@ -154,6 +154,7 @@ describe('promote', () => {
       db,
       cfg,
       env,
+      platform: testPlatform(env),
       scope: { tenantId, userId: adminId, groupIds: [], bypass: true },
       features: ['knowledge-facts'],
     })

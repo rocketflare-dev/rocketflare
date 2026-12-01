@@ -169,12 +169,12 @@ export async function buildInventory(options: InventoryOptions): Promise<UnitInv
 }
 
 /**
- * The context the inventory route builds with: the admin's own database, configuration and
- * bindings, so a builder that reads its settings row answers, but every flag on and every
+ * The context the inventory route builds with: the admin's own database, configuration, bindings
+ * and platform, so a builder that reads its settings row answers, but every flag on and every
  * permission granted, so each returns the most it ever would. The tools are built, never run.
  */
 export function inventoryToolContext(
-  base: Pick<AgentToolContext, 'db' | 'cfg' | 'env'> & {
+  base: Pick<AgentToolContext, 'db' | 'cfg' | 'env' | 'platform'> & {
     tenantId: string
     userId: string
   }
@@ -183,6 +183,7 @@ export function inventoryToolContext(
     db: base.db,
     cfg: base.cfg,
     env: base.env,
+    platform: base.platform,
     scope: { tenantId: base.tenantId, userId: base.userId, groupIds: [], bypass: true },
     can: () => true,
     features: [...FEATURE_KEYS],

@@ -27,13 +27,13 @@ import { and, asc, count, eq, exists, isNotNull, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { chunks, type DocumentRow, documents } from '../../../db/schema'
+import type { Platform } from '../../../platform/types'
 import type { Logger } from '../../utils/core/logger'
 import { type AccessScope, visibleDocuments } from '../access'
 import { enqueueJob, type JobsQueue, JobsQueueNotConfiguredError, requireJobsQueue } from '../jobs'
 import { normalizeAiError } from './errors'
 import { indexDocument, markDocumentFailed } from './ingest'
 import { resolveEmbeddings, resolveEmbeddingsModel } from './resolve'
-import type { AiEnv } from './types'
 
 /** All this module logs: a warning. Both the job's logger and a route's satisfy it. */
 type WarnLogger = Pick<Logger, 'warn'>
@@ -125,11 +125,11 @@ export async function countStaleEmbeddings(
 export async function documentsHealth(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string
 ): Promise<DocumentsHealth> {
   const [model, byStatus] = await Promise.all([
-    resolveEmbeddingsModel(db, cfg, env, tenantId),
+    resolveEmbeddingsModel(db, cfg, platform, tenantId),
     db
       .select({ status: documents.status, n: count() })
       .from(documents)
@@ -167,15 +167,15 @@ export interface ReembedBatchResult {
 export async function reembedBatch(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   logger: WarnLogger,
   tenantId: string,
   model: string,
   limits: ReembedLimits = DEFAULT_REEMBED_LIMITS
 ): Promise<ReembedBatchResult> {
-  const current = await resolveEmbeddingsModel(db, cfg, env, tenantId)
+  const current = await resolveEmbeddingsModel(db, cfg, platform, tenantId)
   if (current !== model) return { status: 'superseded', reembedded: 0, failed: 0 }
-  const embeddings = await resolveEmbeddings(db, cfg, env, tenantId)
+  const embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)
   const candidates = await db
     .select({ id: documents.id, chunkCount: documents.chunkCount })
     .from(documents)
@@ -190,7 +190,10 @@ export async function reembedBatch(
     if (reembedded + failed > 0 && budget + doc.chunkCount > limits.chunks) break
     budget += doc.chunkCount
     try {
-      await indexDocument(db, cfg, env, tenantId, doc.id, { embeddings, markFailedOnError: false })
+      await indexDocument(db, cfg, platform, tenantId, doc.id, {
+        embeddings,
+        markFailedOnError: false,
+      })
       reembedded++
     } catch (err) {
       // The provider refused THIS document (too long, bad input): retrying cannot help, and it
@@ -214,13 +217,13 @@ export async function reembedBatch(
 export async function reembedAfterEmbeddingsChange(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   logger: WarnLogger,
   jobs: JobsQueue | undefined | null,
   tenantId: string,
   before: string | null
 ): Promise<'unchanged' | 'nothing_stale' | 'enqueued' | 'not_enqueued'> {
-  const after = await resolveEmbeddingsModel(db, cfg, env, tenantId)
+  const after = await resolveEmbeddingsModel(db, cfg, platform, tenantId)
   if (!after || after === before) return 'unchanged'
   const { staleEmbeddings } = await countStaleEmbeddings(db, tenantId, after)
   if (staleEmbeddings === 0) return 'nothing_stale'

@@ -33,7 +33,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -100,7 +100,7 @@ beforeAll(async () => {
   groupId = group?.id ?? ''
   await db.insert(groupMembers).values({ tenantId, groupId, userId: inGroup.userId })
 
-  const restricted = await ingestText(db, cfg, env, {
+  const restricted = await ingestText(db, cfg, testPlatform(env), {
     tenantId,
     userId: owner.userId,
     title: 'Payroll handbook',
@@ -110,7 +110,7 @@ beforeAll(async () => {
   })
   restrictedId = restricted.document.id
 
-  const open = await ingestText(db, cfg, env, {
+  const open = await ingestText(db, cfg, testPlatform(env), {
     tenantId,
     userId: owner.userId,
     title: 'Office handbook',
@@ -224,7 +224,13 @@ describe('the knowledge tools see exactly what their requester sees', () => {
 
   async function toolsFor(userId: string | null) {
     const scope = await accessScopeForUser(db, tenantId, userId)
-    const [search, get, list] = await buildAgentTools({ db, cfg, env, scope })
+    const [search, get, list] = await buildAgentTools({
+      db,
+      cfg,
+      env,
+      platform: testPlatform(env),
+      scope,
+    })
     return {
       search: (input: unknown) => search?.handler?.(input as never) ?? Promise.resolve('{}'),
       get: (input: unknown) => get?.handler?.(input as never) ?? Promise.resolve('{}'),
@@ -283,7 +289,7 @@ describe('the knowledge tools see exactly what their requester sees', () => {
 
 describe('an EMPTY grant list is private, not public', () => {
   it('hides the document from everyone but its owner and admins', async () => {
-    const { document } = await ingestText(db, cfg, env, {
+    const { document } = await ingestText(db, cfg, testPlatform(env), {
       tenantId,
       userId: owner.userId,
       title: 'Orphaned',
@@ -305,7 +311,7 @@ describe('an EMPTY grant list is private, not public', () => {
 
 describe('who may restrict what', () => {
   it('a member may only share with groups they belong to; an admin with any', async () => {
-    const { document } = await ingestText(db, cfg, env, {
+    const { document } = await ingestText(db, cfg, testPlatform(env), {
       tenantId,
       userId: outsider.userId,
       title: 'Mine',
@@ -360,7 +366,7 @@ describe('retrieval recall under a restrictive scope', () => {
     for (let batch = 0; batch < 6; batch++) {
       await Promise.all(
         Array.from({ length: 10 }, (_, j) =>
-          ingestText(db, cfg, env, {
+          ingestText(db, cfg, testPlatform(env), {
             tenantId: tenant.id,
             userId: null,
             title: `Hidden payroll ${batch * 10 + j}`,
@@ -371,7 +377,7 @@ describe('retrieval recall under a restrictive scope', () => {
         )
       )
     }
-    const { document } = await ingestText(db, cfg, env, {
+    const { document } = await ingestText(db, cfg, testPlatform(env), {
       tenantId: tenant.id,
       userId: null,
       title: 'The one visible payroll note',
@@ -379,7 +385,10 @@ describe('retrieval recall under a restrictive scope', () => {
     })
 
     const scope = await accessScopeForUser(db, tenant.id, user.id)
-    const hits = await searchChunks(db, cfg, env, scope, { query: 'payroll', limit: 5 })
+    const hits = await searchChunks(db, cfg, testPlatform(env), scope, {
+      query: 'payroll',
+      limit: 5,
+    })
     expect(hits.map(h => h.documentId)).toContain(document.id)
   })
 })
@@ -443,7 +452,7 @@ describe('ctx.visibility: the published helpers', () => {
 
   it('writes grants through the registry, and clears them when it goes back to tenant', async () => {
     // Its own document, so the matrix above cannot depend on the order this file runs in.
-    const { document } = await ingestText(db, cfg, env, {
+    const { document } = await ingestText(db, cfg, testPlatform(env), {
       tenantId,
       userId: owner.userId,
       title: 'Shift rota',

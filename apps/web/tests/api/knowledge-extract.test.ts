@@ -157,7 +157,7 @@ async function addDoc(
   const { document } = await ingestText(
     db,
     cfg,
-    env,
+    testPlatform(env),
     {
       tenantId: w.tenantId,
       userId: w.userId,
@@ -181,7 +181,7 @@ const extract = (w: { tenantId: string }, documentId: string, extra = {}) =>
   extractDocumentFacts(
     db,
     cfg,
-    env,
+    testPlatform(env),
     { tenantId: w.tenantId, documentId },
     { jobs: env.JOBS_QUEUE, ...extra }
   )
@@ -235,7 +235,7 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
       ingestText(
         db,
         cfg,
-        env,
+        testPlatform(env),
         { tenantId: w.tenantId, userId: w.userId, title: 't', text, source, externalId },
         { jobs: env.JOBS_QUEUE }
       )
@@ -291,7 +291,7 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
     state.types = []
     expect(await extract(w, id)).toMatchObject({ status: 'skipped', reason: 'no_entity_types' })
     state.types = [customer]
-    const report = await extractDocumentFacts(db, cfg, env, {
+    const report = await extractDocumentFacts(db, cfg, testPlatform(env), {
       tenantId: w.tenantId,
       documentId: id,
       contentHash: 'not-the-current-hash',
@@ -378,7 +378,7 @@ describe('the pass: prompt, verifier, values, dates, provenance', () => {
     const { document } = await ingestText(
       db,
       cfg,
-      env,
+      testPlatform(env),
       {
         tenantId: w.tenantId,
         userId: null,

@@ -28,7 +28,7 @@ export async function handleDocumentReembed(
       spanName: 'invoke_workflow document.reembed',
       metadata: { model },
     },
-    () => reembedBatch(ctx.db, ctx.config, ctx.env, ctx.logger, tenantId, model, limits)
+    () => reembedBatch(ctx.db, ctx.config, ctx.platform, ctx.logger, tenantId, model, limits)
   )
   if (result.status === 'more') await enqueueReembed(ctx.platform.jobs, tenantId, model)
   ctx.logger.info({ tenantId, model, ...result }, 'document.reembed: batch done')

@@ -27,7 +27,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { seedEntity, seedFact } from '../helpers/knowledge-facts'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -75,7 +75,7 @@ async function seed(
   input: { source: string; contentType: string; createdAt: string; groupIds?: string[] }
 ) {
   const cfg = loadConfig(env)
-  const { document } = await ingestText(db, cfg, env, {
+  const { document } = await ingestText(db, cfg, testPlatform(env), {
     tenantId: tenant,
     userId: owner.userId,
     title: `Warehouse ${key}`,

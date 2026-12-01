@@ -46,6 +46,7 @@ import { type ExtractionReport, extractDocumentFacts } from '@/api/services/know
 import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
 import { getPrompt } from '@/api/services/prompts'
 import { knowledgeEntities, knowledgeFacts, tenants } from '@/db/schema'
+import { testPlatform } from '../../web/tests/mocks/bindings'
 import type { Corpus } from './corpus'
 import { EVAL_PROVIDER } from './env'
 import { corpusWorld } from './fixtures'
@@ -225,7 +226,7 @@ export function factsRun(corpus: Corpus): Promise<FactsRun> {
         extractDocumentFacts(
           world.db,
           world.cfg,
-          world.env,
+          testPlatform(world.env),
           { tenantId: world.tenantId, documentId },
           { types }
         )

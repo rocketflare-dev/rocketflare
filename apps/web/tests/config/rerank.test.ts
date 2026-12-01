@@ -374,6 +374,6 @@ describe('the Workers AI reranker', () => {
   })
 
   it('refuses to build without the binding', () => {
-    expect(() => createWorkersAiRerankClient({ ai: undefined })).toThrow(RerankError)
+    expect(() => createWorkersAiRerankClient({ ai: null })).toThrow(RerankError)
   })
 })

@@ -19,6 +19,7 @@ import {
 import { and, desc, eq } from 'drizzle-orm'
 import { mcpToolCalls } from '../../db/schema'
 import { guardPermission } from '../middleware/permissions'
+import { platformOf } from '../middleware/platform'
 import { accessScopeOf } from '../services/access'
 import { recordActivity } from '../services/activity'
 import { assertGroupsInTenant } from '../services/groups'
@@ -109,6 +110,7 @@ mcpSettingsRouter.get('/tools', async c => {
       db,
       cfg,
       env: c.env,
+      platform: platformOf(c),
       scope: accessScopeOf(auth),
       can: (action, subject) => auth.ability.can(action, subject),
       features: auth.features,

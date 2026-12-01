@@ -65,14 +65,15 @@ export async function withStepDatabase<T>(
 }
 
 export interface AgentRunDeps {
-  /** Vars (for `loadConfig`), the database binding and what the run touches: realtime, AI, jobs. */
+  /** Vars (for `loadConfig`), the database binding and what the run touches: jobs, runs, version. */
   env: AppBindings
   /** The app's agents. Default: the app's registry (`agentDirectory`). */
   agents?: AgentDirectory<AnyAgentDefinition>
   /**
    * The run's platform, built once per `run()` call by the engine's adapter and shared by its
-   * steps. Today only its `realtime` is read (each step's nudges). Absent = the empty platform:
-   * no nudges (an eval or a test driving the body directly).
+   * steps. Its `realtime` takes each step's nudges and its `ai` answers the agent's models when no
+   * keyed provider does. Absent = the empty platform: no nudges and no hosted models (an eval or a
+   * test driving the body directly).
    */
   platform?: Platform
   /**
@@ -116,7 +117,7 @@ export async function runAgentRun(
         },
         () =>
           withStepDatabase(env, cfg, db =>
-            executeRun(db, cfg, env, logger, params, { agents, round, hub })
+            executeRun(db, cfg, env, logger, params, { agents, platform, round, hub })
           )
       )
     } catch (err) {

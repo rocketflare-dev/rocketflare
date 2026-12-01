@@ -70,7 +70,7 @@ async function indexedDoc(
   title: string,
   model: string | null = TODAY
 ) {
-  const { document } = await ingestText(db, loadConfig(env), env, {
+  const { document } = await ingestText(db, loadConfig(env), testPlatform(env), {
     tenantId,
     userId,
     title,
@@ -526,7 +526,7 @@ describe('inline ingest is traced', () => {
     const { document, mode } = await ingestText(
       db,
       loadConfig(env),
-      env,
+      testPlatform(env),
       { tenantId: a.tenant.id, userId: a.user.id, title: 'Traced', text: 'A short traced text.' },
       { tracer }
     )
@@ -548,7 +548,7 @@ describe('inline ingest is traced', () => {
     const env = createTestEnv()
     const { tracer, spans } = collectingTracer()
     await withAgentTrace('fixture', { tracer, tenantId: a.tenant.id }, () =>
-      ingestText(db, loadConfig(env), env, {
+      ingestText(db, loadConfig(env), testPlatform(env), {
         tenantId: a.tenant.id,
         userId: a.user.id,
         title: 'Nested',

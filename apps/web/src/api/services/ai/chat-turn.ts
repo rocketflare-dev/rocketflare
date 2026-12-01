@@ -332,7 +332,7 @@ export async function prepareChatTurn(
   const scope = accessScopeOf(auth)
   if (!options.budgetChecked) await assertChatBudget(db, cfg, tenantId, user.id)
   const resolved =
-    options.resolved ?? (await resolveChat(db, cfg, c.env, tenantId, { promptKey: 'chat' }))
+    options.resolved ?? (await resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' }))
   const system = await resolvePrompt(db, tenantId, 'chat', {
     appName: cfg.APP_NAME,
     tenantName: auth.tenant?.name ?? '',
@@ -428,6 +428,7 @@ export async function prepareChatTurn(
             db: sdb,
             cfg,
             env: c.env,
+            platform: platformOf(c),
             // The chatting person's own visibility — chat cannot surface a document its
             // reader could not open on the Knowledge page.
             scope,

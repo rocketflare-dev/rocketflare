@@ -42,6 +42,7 @@ import {
   tenantUsers,
 } from '../../../db/schema'
 import { withTenantScope } from '../../../db/tenant-scope'
+import type { Platform } from '../../../platform/types'
 import { hashToken, safeEqual } from '../../utils/core/hash'
 import { randomToken, toBase64Url } from '../../utils/core/ids'
 import { recordActivity } from '../activity'
@@ -304,6 +305,12 @@ async function candidateTenants(db: Database, userId: string, fixedTenantId?: st
     .orderBy(tenants.name)
 }
 
+/** What the tools an organisation would expose are built with: the request's bindings and models. */
+export interface McpToolsInvocation {
+  env: Cloudflare.Env
+  platform: Pick<Platform, 'ai'>
+}
+
 /**
  * Every organisation the person may connect this request's client to, with the tools it would see
  * there. An organisation where `resolveMcpMember` refuses them is simply not offered.
@@ -311,7 +318,7 @@ async function candidateTenants(db: Database, userId: string, fixedTenantId?: st
 export async function eligibleOrganisations(
   db: Database,
   cfg: AppConfig,
-  env: Cloudflare.Env,
+  invocation: McpToolsInvocation,
   input: { userId: string; request: OAuthRequestRow },
   now = new Date()
 ): Promise<ConsentOrganisation[]> {
@@ -326,7 +333,7 @@ export async function eligibleOrganisations(
     }).catch(() => null)
     if (!member) continue
     const tools = await withTenantScope(db, tenant.id, cfg.TENANT_SCOPE_MODE, sdb =>
-      mcpToolsFor({ db: sdb, cfg, env, auth: member.auth, settings: member.settings })
+      mcpToolsFor({ db: sdb, cfg, ...invocation, auth: member.auth, settings: member.settings })
     )
     const live = await liveGrantFor(
       db,
@@ -352,7 +359,7 @@ export async function eligibleOrganisations(
 export async function consentDetails(
   db: Database,
   cfg: AppConfig,
-  env: Cloudflare.Env,
+  invocation: McpToolsInvocation,
   input: { userId: string; request: OAuthRequestRow; client: OAuthClientRow }
 ): Promise<ConsentDetails> {
   const { request, client } = input
@@ -369,7 +376,10 @@ export async function consentDetails(
     redirectHost: new URL(request.redirectUri).host,
     loopbackOnly: client.redirectUris.every(isLoopbackRedirect),
     scopes: request.scopes,
-    organisations: await eligibleOrganisations(db, cfg, env, { userId: input.userId, request }),
+    organisations: await eligibleOrganisations(db, cfg, invocation, {
+      userId: input.userId,
+      request,
+    }),
     organisationFixed: Boolean(target?.tenantId),
     singleTenant: cfg.TENANCY_MODE === 'single',
   }

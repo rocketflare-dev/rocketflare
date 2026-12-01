@@ -4,6 +4,7 @@
  * not see is `null`.
  */
 import { homeSummarySchema } from '@rocketflare/shared/home'
+import { platformOf } from '../middleware/platform'
 import { agentDirectory } from '../services/agents/registry'
 import { homeSummary } from '../services/home'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
@@ -16,7 +17,7 @@ homeRouter.get('/summary', async c => {
   const summary = await homeSummary({
     db,
     cfg,
-    env: c.env,
+    platform: platformOf(c),
     auth: { ...auth, tenantId },
     agents: agentDirectory,
   })

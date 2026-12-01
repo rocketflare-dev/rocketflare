@@ -27,7 +27,7 @@ import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const state: { client: ChatClient } = { client: new FakeChatClient([], 'anthropic') }
 overrideResolveChatForTests(async () => ({
@@ -75,7 +75,10 @@ async function startedRun(env: TestEnv) {
 }
 
 const execute = (env: TestEnv, params: { runId: string; tenantId: string }) =>
-  executeRun(db, loadConfig(env), env, fakeLogger(), params, { agents: agentDirectory })
+  executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    platform: testPlatform(env),
+    agents: agentDirectory,
+  })
 
 describe('version pinning', () => {
   it('records meta.version at enqueue and the Worker deployment on execute', async () => {

@@ -25,7 +25,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -546,7 +546,9 @@ describe('resolveDecisions', () => {
   it('tenant row → platform TypeSafe key → the chat-model fallback → 503', async () => {
     const a = await actor()
     const resolve = (env: ReturnType<typeof createTestEnv>) =>
-      resolveDecisions(db, loadConfig(env), env, a.tenant.id, { fallbackSystem: 'judge' })
+      resolveDecisions(db, loadConfig(env), testPlatform(env), a.tenant.id, {
+        fallbackSystem: 'judge',
+      })
 
     const chatOnly = createTestEnv({
       ANTHROPIC_API_KEY: 'sk-ant-platform-0123456789',

@@ -46,7 +46,7 @@ export async function handleDocumentConvert(
         spanName: 'invoke_workflow document.convert',
         metadata: { documentId },
       },
-      () => convertAndIndexDocument(ctx.db, ctx.config, ctx.env, storage, tenantId, documentId)
+      () => convertAndIndexDocument(ctx.db, ctx.config, ctx.platform, storage, tenantId, documentId)
     )
     ctx.logger.info(
       { tenantId, documentId, chunkCount: indexed.chunkCount, model: indexed.embeddingModel },

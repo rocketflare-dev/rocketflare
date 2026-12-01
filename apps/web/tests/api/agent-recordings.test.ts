@@ -27,7 +27,7 @@ import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const DIR = join(__dirname, '..', 'agent-recordings')
@@ -64,7 +64,7 @@ describe('recorded runs still replay under their meta.version', () => {
           recording.run.requesterRole ? user.id : null
         ),
         agent,
-        { logger, rows: recording.rows }
+        { platform: testPlatform(env), logger, rows: recording.rows }
       )
       const problem = versionBumpNeeded(recording, agentVersionOf(agent.meta), result)
       expect(problem, problem ?? '').toBeNull()

@@ -39,7 +39,7 @@ import { withTenantScope } from '@/db/tenant-scope'
 import { runMigrations } from '../../scripts/migrate'
 import { createTestSession, createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase, testDatabaseUrl } from '../helpers/db'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const env: DatabaseEnv = {
   DATABASE_DRIVER: process.env.DATABASE_DRIVER,
@@ -350,7 +350,7 @@ describe(`database driver: ${driver}`, () => {
     const cfg = loadConfig(testEnv)
     const { tenant, user } = await createTestTenantWithUser(fixtures)
     const source = `example-feature:driver-${crypto.randomUUID().slice(0, 8)}`
-    const platform = await ingestPlatformText(db, cfg, testEnv, {
+    const platform = await ingestPlatformText(db, cfg, testPlatform(testEnv), {
       source,
       externalId: 'members/invite',
       title: 'Inviting a teammate',
@@ -359,7 +359,7 @@ describe(`database driver: ${driver}`, () => {
     // Idempotent re-ingest: one read, no write.
     expect(
       (
-        await ingestPlatformText(db, cfg, testEnv, {
+        await ingestPlatformText(db, cfg, testPlatform(testEnv), {
           source,
           externalId: 'members/invite',
           title: 'Inviting a teammate',
@@ -367,7 +367,7 @@ describe(`database driver: ${driver}`, () => {
         })
       ).status
     ).toBe('unchanged')
-    await ingestText(db, cfg, testEnv, {
+    await ingestText(db, cfg, testPlatform(testEnv), {
       tenantId: tenant.id,
       userId: user.id,
       title: 'Our onboarding',
@@ -379,10 +379,10 @@ describe(`database driver: ${driver}`, () => {
       r.hits.map(h => [h.title, h.platform]).sort()
 
     // The tenant-only shape (no platform sources) — unchanged.
-    const tenantOnly = await searchKnowledgeChunks(db, cfg, testEnv, scope, query)
+    const tenantOnly = await searchKnowledgeChunks(db, cfg, testPlatform(testEnv), scope, query)
     expect(titles(tenantOnly)).toEqual([['Our onboarding', false]])
     // One shared dense leg over both corpora (same model), in a transaction.
-    const both = await searchKnowledgeChunks(db, cfg, testEnv, scope, {
+    const both = await searchKnowledgeChunks(db, cfg, testPlatform(testEnv), scope, {
       ...query,
       platformSources: [source],
     })
@@ -392,7 +392,7 @@ describe(`database driver: ${driver}`, () => {
     ])
     expect(both.semantic).toBe('used')
     // The platform corpus alone (its own dense leg), located at offset 0.
-    const platformOnly = await searchKnowledgeChunks(db, cfg, testEnv, scope, {
+    const platformOnly = await searchKnowledgeChunks(db, cfg, testPlatform(testEnv), scope, {
       ...query,
       sources: [],
       platformSources: [source],

@@ -65,7 +65,7 @@ const skipped = (logger: ReturnType<typeof fakeLogger>) =>
 async function suspendedTenantWithDocument(env: ReturnType<typeof createTestEnv>) {
   const { user, tenant } = await createTestTenantWithUser(db, 'owner')
   const cfg = loadConfig(env)
-  const { document } = await ingestText(db, cfg, env, {
+  const { document } = await ingestText(db, cfg, testPlatform(env), {
     tenantId: tenant.id,
     userId: user.id,
     title: 'Handbook',
@@ -90,7 +90,7 @@ describe('a suspended tenant’s queued jobs', () => {
   it('a re-embed makes no model call, is acked, and runs again once reactivated', async () => {
     const env = createTestEnv()
     const { tenant, document, suspend } = await suspendedTenantWithDocument(env)
-    const model = await resolveEmbeddingsModel(db, loadConfig(env), env, tenant.id)
+    const model = await resolveEmbeddingsModel(db, loadConfig(env), testPlatform(env), tenant.id)
     if (!model) throw new Error('the test env resolves an embeddings model')
     await db
       .update(chunks)

@@ -45,7 +45,7 @@ aiConfigRouter.get('/providers', async c => {
 
 aiConfigRouter.get('/readiness', async c => {
   const { db, tenantId, cfg, auth } = withAuthAndDb(c)
-  return c.json(await aiReadinessFor({ db, cfg, env: c.env, tenantId, auth }))
+  return c.json(await aiReadinessFor({ db, cfg, platform: platformOf(c), tenantId, auth }))
 })
 
 // ---- POST /api/ai/config/test --------------------------------------------------------------------
@@ -57,7 +57,7 @@ aiConfigRouter.post('/test', validate('json', testAiConfigRequestSchema), async 
       {
         db,
         cfg,
-        env: c.env,
+        platform: platformOf(c),
         tenantId,
         auth,
         rateLimiter: platformOf(c).rateLimiter,
@@ -73,7 +73,7 @@ aiConfigRouter.post('/test', validate('json', testAiConfigRequestSchema), async 
 aiConfigRouter.post('/', validate('json', upsertAiConfigRequestSchema), async c => {
   const { db, tenantId, cfg, auth, defer, logger } = withAuthAndDb(c)
   const { config, created } = await saveAiConfig(
-    { db, cfg, env: c.env, tenantId, auth, defer, logger, jobs: platformOf(c).jobs },
+    { db, cfg, platform: platformOf(c), tenantId, auth, defer, logger, jobs: platformOf(c).jobs },
     c.req.valid('json')
   )
   return c.json(config, created ? 201 : 200)
@@ -84,7 +84,7 @@ aiConfigRouter.post('/', validate('json', upsertAiConfigRequestSchema), async c 
 aiConfigRouter.delete('/:id', async c => {
   const { db, tenantId, cfg, auth, defer, logger } = withAuthAndDb(c)
   await deleteAiConfig(
-    { db, cfg, env: c.env, tenantId, auth, defer, logger, jobs: platformOf(c).jobs },
+    { db, cfg, platform: platformOf(c), tenantId, auth, defer, logger, jobs: platformOf(c).jobs },
     c.req.param('id')
   )
   return c.body(null, 204)

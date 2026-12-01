@@ -63,7 +63,12 @@ import { dispatchScheduled, testDatabaseMiddleware } from '../helpers/entry-poin
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
+import {
+  createExecutionContext,
+  createTestEnv,
+  testPlatform,
+  waitOnExecutionContext,
+} from '../mocks/bindings'
 
 const U = 'untouched-fixture'
 const SUBJECT = 'UntouchedFixture'
@@ -213,6 +218,7 @@ describe('with every domain table empty', () => {
       db,
       cfg,
       env,
+      platform: testPlatform(env),
       scope: requester.scope,
       can: requester.can,
       features: [],

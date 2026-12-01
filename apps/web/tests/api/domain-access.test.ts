@@ -66,7 +66,12 @@ import { setupTestDatabase } from '../helpers/db'
 import { dispatchScheduled, testDatabaseMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
+import {
+  createExecutionContext,
+  createTestEnv,
+  testPlatform,
+  waitOnExecutionContext,
+} from '../mocks/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -231,6 +236,7 @@ const toolNames = async (tenantId: string, userId: string) => {
     db,
     cfg,
     env,
+    platform: testPlatform(env),
     scope: run.scope,
     can: run.can,
     features: [],
@@ -344,6 +350,7 @@ describe('the kill switch', () => {
       db,
       cfg,
       env,
+      platform: testPlatform(env),
       scope: { tenantId: o.tenantId, userId: null, groupIds: [], bypass: false },
       can: () => false,
       features: [],

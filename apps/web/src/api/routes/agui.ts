@@ -48,6 +48,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { type ConversationRow, conversations, type MessageRow, messages } from '../../db/schema'
 import { guardPermission } from '../middleware/permissions'
+import { platformOf } from '../middleware/platform'
 import { HISTORY_FETCH_LIMIT, prepareChatTurn, streamChatTurn } from '../services/ai/chat-turn'
 import { resolveChat } from '../services/ai/resolve'
 import { assertChatBudget } from '../services/budgets'
@@ -132,7 +133,7 @@ aguiRouter.post('/run', validate('json', kitRunAgentInputSchema), async c => {
   // cap gets the 429 envelope, a tenant with no provider the 503, and the adopted conversation
   // freezes the same provider/model a `/api/chat` thread would.
   await assertChatBudget(db, cfg, tenantId, user.id)
-  const resolved = await resolveChat(db, cfg, c.env, tenantId, { promptKey: 'chat' })
+  const resolved = await resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' })
   const conversation = await resolveThread(
     db,
     tenantId,

@@ -36,7 +36,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 overrideResolveChatForTests(async () => {
@@ -120,7 +120,7 @@ async function org() {
     text: 'Annual leave is 25 days a year.',
   })
   // A core document beside it, which everyone reads: proof the paths below do return rows.
-  const core = await ingestText(db, cfg, env, {
+  const core = await ingestText(db, cfg, testPlatform(env), {
     tenantId,
     userId: owner.userId,
     title: 'Leave the office tidy',
@@ -154,6 +154,7 @@ async function agentTools(o: Org, who: Who) {
     db,
     cfg,
     env,
+    platform: testPlatform(env),
     scope: requester.scope,
     can: requester.can,
     ...(requester.requester && { requester: requester.requester }),

@@ -35,7 +35,7 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
 import { request } from '../../helpers/request'
-import { createTestEnv, type TestEnv } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 function fakeLogger() {
@@ -134,7 +134,9 @@ describe('a cost cap and a model the price table cannot cost', () => {
       { env, json: { model: UNPRICED } }
     )
     expect(put.status).toBe(200)
-    const resolved = await resolveChat(db, cfg, env, tenant.id, { promptKey: PROMPT_KEY })
+    const resolved = await resolveChat(db, cfg, testPlatform(env), tenant.id, {
+      promptKey: PROMPT_KEY,
+    })
     expect(resolved.model).toBe(UNPRICED)
     expect(resolved.billedToPlatform).toBe(true)
 
@@ -162,7 +164,7 @@ describe('a cost cap and a model the price table cannot cost', () => {
       }
     )
     expect(created.status).toBe(201)
-    const resolved = await resolveChat(db, cfg, env, tenant.id)
+    const resolved = await resolveChat(db, cfg, testPlatform(env), tenant.id)
     expect(resolved.model).toBe(UNPRICED)
     expect(resolved.billedToPlatform).toBe(false)
 
@@ -228,7 +230,10 @@ describe("ctx.decide's chat fallback under the run meter", () => {
     })
     const params = { runId: run.id, tenantId: tenant.id }
     expect(await claimStep(db, testEnv, logger, params)).toBe(true)
-    const outcome = await executeRun(db, cfg, testEnv, logger, params, { agents: agentDirectory })
+    const outcome = await executeRun(db, cfg, testEnv, logger, params, {
+      platform: testPlatform(testEnv),
+      agents: agentDirectory,
+    })
     const usage = await db
       .select()
       .from(aiUsage)

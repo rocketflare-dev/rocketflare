@@ -26,7 +26,7 @@ import { setupTestDatabase } from '../../helpers/db'
 import { seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { connectMcp, enableMcp, mcpClient, mcpTestEnv, toolJson } from '../../helpers/mcp'
 import { json, request } from '../../helpers/request'
-import { stubs } from '../../mocks/bindings'
+import { stubs, testPlatform } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -100,6 +100,7 @@ async function inChat(who: Reader, name: string, args: unknown): Promise<unknown
     db,
     cfg,
     env,
+    platform: testPlatform(env),
     scope: await accessScopeForUser(db, tenantId, who.userId),
     features: ['knowledge-facts', 'mcp'],
     maxDocumentChars: MCP_GET_DOCUMENT_MAX_CHARS,

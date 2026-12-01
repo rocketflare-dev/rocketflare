@@ -25,13 +25,13 @@ import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import type { ConversationRow, MessageRow } from '../../../db/schema'
 import { fullAccessScope } from '../access'
-import { toolsFor } from '../agents/tools'
+import { type AgentToolContext, toolsFor } from '../agents/tools'
 import { resolvePrompt } from '../prompts'
 import { toToolDefinition } from './agent-loop'
 import { pendingCompaction, selectHistoryWindow, withSummary } from './chat-history'
 import { CHARS_PER_TOKEN } from './chunking'
 import { readiness } from './resolve'
-import type { AiEnv, SystemPrompt } from './types'
+import type { SystemPrompt } from './types'
 
 const ZERO: TokenUsage = { inputTokens: 0, outputTokens: 0 }
 
@@ -93,12 +93,13 @@ export interface ConversationStatsInput {
 export async function buildConversationStats(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  /** What the next turn's tools are built with: the request's bindings and its platform. */
+  invocation: Pick<AgentToolContext, 'env' | 'platform'>,
   tenantId: string,
   input: ConversationStatsInput
 ): Promise<ConversationStats> {
   const { conversation, rows } = input
-  const ready = await readiness(db, cfg, env, tenantId)
+  const ready = await readiness(db, cfg, invocation.platform, tenantId)
   const chat = ready.chat
 
   // The same pure window the route and the compaction job use, so the panel cannot claim a
@@ -129,7 +130,13 @@ export async function buildConversationStats(
   // Only their SCHEMAS are measured here, so a full-access scope is right: the panel reports what
   // the next turn will send, and the tool definitions do not vary by reader.
   const tools = cfg.CHAT_KNOWLEDGE_TOOLS
-    ? await toolsFor('chat', { db, cfg, env, scope: fullAccessScope(tenantId), can: () => true })
+    ? await toolsFor('chat', {
+        db,
+        cfg,
+        ...invocation,
+        scope: fullAccessScope(tenantId),
+        can: () => true,
+      })
     : []
   const knowledgeTools = tools.map(t => t.name)
   const toolSchemaChars = tools.reduce(

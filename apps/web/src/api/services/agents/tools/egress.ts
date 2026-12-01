@@ -24,11 +24,11 @@
 import { FEATURE_KEYS } from '@rocketflare/shared/features'
 import { loadConfig } from '../../../../config'
 import type { Database } from '../../../../db/client'
+import { EMPTY_PLATFORM } from '../../../../platform/types'
 import type { AnyServerPlugin } from '../../../../plugins/server'
 import { type ServerUnit, serverUnits } from '../../../../units/server'
 import type { Tool } from '../../ai/agent-loop'
 import { answersTrifecta } from '../../ai/egress-guard'
-import type { AiEnv } from '../../ai/types'
 import { assembleAgentTools, pluginTools } from './index'
 import type { AgentToolContext } from './search-knowledge'
 
@@ -111,7 +111,8 @@ export function stubToolContext(): AgentToolContext {
   return {
     db: noDatabase(),
     cfg: loadConfig(env),
-    env: env as unknown as AiEnv,
+    env,
+    platform: EMPTY_PLATFORM,
     scope: { tenantId: STUB_TENANT, userId: STUB_USER, groupIds: [], bypass: true },
     can: () => true,
     features: [...FEATURE_KEYS],

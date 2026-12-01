@@ -40,7 +40,7 @@ import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -93,7 +93,10 @@ async function enqueueAndClaim(env: TestEnv) {
 
 /** A retried `execute` step: claimed again through the row, then run. */
 async function attempt(env: TestEnv, params: { runId: string; tenantId: string }) {
-  return executeRun(db, loadConfig(env), env, fakeLogger(), params, { agents: agentDirectory })
+  return executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    platform: testPlatform(env),
+    agents: agentDirectory,
+  })
 }
 
 const answerTool: Tool<{ answer: string }> = {
@@ -202,6 +205,7 @@ describe('the durable tool loop', () => {
     const replayClient = script([])
     if (!row) throw new Error('run vanished')
     const replay = await replayRun(db, loadConfig(env), env, row, AGENTS[FIXTURE_AGENT], {
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(replay).toMatchObject({ verdict: 'match', replayStatus: 'succeeded', misses: [] })
@@ -223,6 +227,7 @@ describe('the durable tool loop', () => {
       return loop.terminalInput
     })
     const drift = await replayRun(db, loadConfig(env), env, row, reworded, {
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(drift.verdict).toBe('differs')
@@ -416,6 +421,7 @@ describe('cancel reaches the call in flight', () => {
     })
     const params = await enqueueAndClaim(env)
     const running = executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+      platform: testPlatform(env),
       agents: agentDirectory,
       cancelPollMs: 20,
     })

@@ -31,10 +31,10 @@ import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import type { ValueVerdict } from '../../../db/schema'
+import type { Platform } from '../../../platform/types'
 import { traceStep } from '../../observability/context'
 import { AiNotConfiguredError } from '../ai/errors'
 import { type ResolvedDecisions, resolveDecisions } from '../ai/resolve'
-import type { AiEnv } from '../ai/types'
 import { recordUsage } from '../ai/usage'
 import { resolvePrompt } from '../prompts'
 
@@ -287,7 +287,7 @@ export function createKnowledgeJudge(deps: JudgeDeps): KnowledgeJudge {
 export function knowledgeJudgeFor(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   userId: string | null,
   tenantName: string,
@@ -300,7 +300,7 @@ export function knowledgeJudgeFor(
     logger,
     resolve: async () => {
       try {
-        return await resolveDecisions(db, cfg, env, tenantId, {
+        return await resolveDecisions(db, cfg, platform, tenantId, {
           fallbackPromptKey: KNOWLEDGE_DECIDE_PROMPT_KEY,
           fallbackSystem: await resolvePrompt(db, tenantId, KNOWLEDGE_DECIDE_PROMPT_KEY, {
             appName: cfg.APP_NAME,
