@@ -925,8 +925,13 @@ the documents service; who may read AI readiness; the default model; the kit's d
 prompt; which roster fields a member sees; the security header set; kit cron cadences; brand
 rendering in the sign-in card and the nav; the nav badge guard.
 
-**Kit bugs the copy had fixed for itself, unfixed in the kit** (decided 2026-12-01: no 0.51.5;
-each is reproduced and fixed on this branch and ships in 1.0.0): session cookie scoping when two apps share a host; platform features always empty at
+**Kit bugs the copy had fixed for itself** (decided 2026-12-01: no 0.51.5; they ship in 1.0.0).
+All fourteen were tested against this branch: thirteen were real and are fixed here, each with a
+test seen to fail first. One is not a bug: the feature middleware answers 404 on purpose, because
+a 403 would confirm a dark feature exists. The session-cookie fix adds one optional variable,
+`DEV_COOKIE_SCOPE`; the deployed cookie is unchanged. Unverified against the real services: the
+Neon and Resend provisioning fixes, the Workers AI error codes, and the two UI fixes that depend
+on a browser's top layer and a phone's width. The list as reported: session cookie scoping when two apps share a host; platform features always empty at
 tenant creation; the feature middleware answering 404 where `no_tenant` is 403; unescaped LIKE
 wildcards in admin search; hosted-model "capacity" errors treated as terminal; a missing
 organisation id in Neon provisioning; doubled DNS record names for a mail subdomain; the UI
@@ -1229,7 +1234,6 @@ env object in kit code (53 when first measured, 11 now).
 | Slice | Local branch |
 |---|---|
 | A run-settled hook and a run subject (decision 26) | `kit/run-hook-subject` |
-| The kit bugs from spike 4, reproduced then fixed | `kit/bugs-from-inventory` |
 
 ### Next, in order
 
