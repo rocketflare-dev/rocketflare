@@ -6,7 +6,9 @@
  * package, a file claimed by no group or by two is a problem, the ratchet fails in both
  * directions, and a package file reading a binding off `env` is recorded for its own ratchet while
  * one passing `env` along is not; inside a package with contexts, an import of a later context is
- * a `context` crossing with its own ratchet, followed through an `export *` barrel. The check over THIS checkout is `kit-boundaries.test.ts`.
+ * a `context` crossing with its own ratchet, followed through an `export *` barrel; an import from
+ * outside a package with a list of public modules into any other of its files is an `internal`
+ * crossing with its own ratchet. The check over THIS checkout is `kit-boundaries.test.ts`.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -28,7 +30,9 @@ import {
   formatBaseline,
   formatBindingBaseline,
   formatContextBaseline,
+  formatInternalBaseline,
   formatReport,
+  isPackageEntry,
   parseBaseline,
   readDependencies,
   type Violation,
@@ -926,5 +930,131 @@ describe('a file that lives in packages/kit-* or packages/plugin-*', () => {
     ])
     // Not an edge as well: `--update` writes `ratcheted`, which cannot hold one.
     expect(result.ratcheted.filter(v => v.from.startsWith('packages/'))).toEqual([])
+  })
+})
+
+describe('internal imports: a package file that is not one of its public modules', () => {
+  // `ui` lists two public modules: a barrel (its `index.ts`) and a hook. Its other files are its
+  // own business; the shell, another package and a plugin reach it through the two alone.
+  const UI_PACKAGES = [
+    { id: 'ui', files: [`${SRC}/ui/kit/**`] },
+    { id: 'low', files: [`${SRC}/low/**`] },
+    { id: 'sdk', files: [`${SRC}/sdk/**`] },
+  ]
+  const uiMap = compileMap({
+    packages: UI_PACKAGES,
+    shell: { id: 'shell', files: [`${SRC}/ui/pages/**`] },
+  })
+  const ENTRIES = {
+    ui: { root: `${SRC}/ui/kit`, entries: ['components/shared', 'hooks/useThing'] },
+  }
+  const tree: Record<string, string> = {
+    [`${SRC}/ui/kit/components/shared/index.ts`]: "export { Panel } from './Panel'",
+    [`${SRC}/ui/kit/components/shared/Panel.tsx`]: 'export const Panel = 1',
+    [`${SRC}/ui/kit/components/shared/helpers.ts`]: 'export const help = 1',
+    [`${SRC}/ui/kit/hooks/useThing.ts`]:
+      "import { help } from '../components/shared/helpers'\nexport const useThing = help",
+    [`${SRC}/ui/pages/Good.tsx`]: [
+      "import { Panel } from '@/ui/kit/components/shared'",
+      "import { useThing } from '@/ui/kit/hooks/useThing'",
+      'export const Good = [Panel, useThing]',
+    ].join('\n'),
+    [`${SRC}/sdk/entry.ts`]: "export { Panel } from '../ui/kit/components/shared'",
+  }
+  const run = (files: Record<string, string>, extra: Partial<AnalyseOptions> = {}) =>
+    analyse(repo(files), options({ map: uiMap, scope: [`${SRC}/`], entries: ENTRIES, ...extra }))
+
+  it('names a public module by its path under the root, an area barrel by its folder', () => {
+    const list = ENTRIES.ui
+    expect(isPackageEntry(`${SRC}/ui/kit/components/shared/index.ts`, list)).toBe(true)
+    expect(isPackageEntry(`${SRC}/ui/kit/hooks/useThing.ts`, list)).toBe(true)
+    expect(isPackageEntry(`${SRC}/ui/kit/components/shared/Panel.tsx`, list)).toBe(false)
+    expect(isPackageEntry(`${SRC}/ui/kit/hooks/useThingy.ts`, list)).toBe(false)
+    expect(isPackageEntry(`${SRC}/elsewhere/hooks/useThing.ts`, list)).toBe(false)
+  })
+
+  it('lets the outside reach the listed modules and the package reach its own files', () => {
+    const result = run(tree)
+    expect(result.problems).toEqual([])
+    expect(result.internalViolations).toEqual([])
+    // The hook's import of a private helper is inside the package: not an internal import.
+    expect(result.edges.map(e => `${e.from} -> ${e.to}`)).toContain(
+      `${SRC}/ui/kit/hooks/useThing.ts -> ${SRC}/ui/kit/components/shared/helpers.ts`
+    )
+  })
+
+  it('flags a page, another package and a plugin reaching past the list, type-only included', () => {
+    const result = run({
+      ...tree,
+      [`${SRC}/ui/pages/Deep.tsx`]: [
+        "import { Panel } from '@/ui/kit/components/shared/Panel'",
+        "import type { X } from '../kit/components/shared/helpers'",
+        'export const Deep = Panel',
+      ].join('\n'),
+      [`${SRC}/low/reach.ts`]:
+        "import { help } from '@/ui/kit/components/shared/helpers'\nexport const r = help",
+      [`${SRC}/plugins/demo/ui.ts`]:
+        "import { Panel } from '@/ui/kit/components/shared/Panel'\nexport const d = Panel",
+    })
+    expect(result.internalViolations.map(violationLine)).toEqual([
+      `${SRC}/low/reach.ts -> ${SRC}/ui/kit/components/shared/helpers.ts [internal: low -> ui]`,
+      `${SRC}/plugins/demo/ui.ts -> ${SRC}/ui/kit/components/shared/Panel.tsx [internal: plugin:demo -> ui]`,
+      `${SRC}/ui/pages/Deep.tsx -> ${SRC}/ui/kit/components/shared/helpers.ts [internal, type-only: shell -> ui]`,
+      `${SRC}/ui/pages/Deep.tsx -> ${SRC}/ui/kit/components/shared/Panel.tsx [internal: shell -> ui]`,
+    ])
+    // Its own kind and list: the package-level violations do not move (`low` sits above `ui`).
+    expect(result.violations.filter(v => v.toGroup === 'ui')).toEqual([])
+    // A plugin installed on top is its own repository's business; a vendored one is the kit's.
+    expect(result.internalRatcheted.map(v => v.from)).not.toContain(`${SRC}/plugins/demo/ui.ts`)
+    expect(
+      run(
+        {
+          ...tree,
+          [`${SRC}/plugins/demo/ui.ts`]:
+            "import { Panel } from '@/ui/kit/components/shared/Panel'\nexport const d = Panel",
+        },
+        { vendored: ['demo'] }
+      ).internalRatcheted.map(v => v.from)
+    ).toEqual([`${SRC}/plugins/demo/ui.ts`])
+  })
+
+  it('ratchets in its own baseline: --update writes it, a new line and a fixed one both fail', () => {
+    const deep = {
+      ...tree,
+      [`${SRC}/ui/pages/Deep.tsx`]:
+        "import { Panel } from '@/ui/kit/components/shared/Panel'\nexport const D = Panel",
+    }
+    const written = formatInternalBaseline(run(deep).internalRatcheted)
+    expect(written.startsWith('# Kit internal-import baseline')).toBe(true)
+    const baseline = parseBaseline(written)
+    expect(baseline).toEqual([
+      `${SRC}/ui/pages/Deep.tsx -> ${SRC}/ui/kit/components/shared/Panel.tsx [internal: shell -> ui]`,
+    ])
+    expect(compareBaseline(run(deep).internalRatcheted, baseline)).toEqual({ added: [], fixed: [] })
+    // The page fixed to the public barrel: the recorded line must go, so the file only shrinks.
+    expect(compareBaseline(run(tree).internalRatcheted, baseline)).toEqual({
+      added: [],
+      fixed: baseline,
+    })
+    // A second page reaching in: a new line.
+    const more = run({
+      ...deep,
+      [`${SRC}/ui/pages/More.tsx`]:
+        "import { help } from '@/ui/kit/components/shared/helpers'\nexport const M = help",
+    })
+    expect(compareBaseline(more.internalRatcheted, baseline).added).toEqual([
+      `${SRC}/ui/pages/More.tsx -> ${SRC}/ui/kit/components/shared/helpers.ts [internal: shell -> ui]`,
+    ])
+  })
+
+  it('applies to no package without a list', () => {
+    const result = run(
+      {
+        ...tree,
+        [`${SRC}/ui/pages/Deep.tsx`]: "import { x } from '@/sdk/entry'\nexport const D = x",
+      },
+      { entries: {} }
+    )
+    expect(result.internalViolations).toEqual([])
   })
 })

@@ -26,3 +26,13 @@ export const SHELL: MapGroup
 export const SPLIT: readonly SplitEntry[]
 /** The declared plugin API entries that are shell files over the SDK; a plugin may import them. */
 export const PLUGIN_SHELL_ENTRIES: readonly string[]
+/** Where kit-ui's files sit today. */
+export const KIT_UI_ROOT: string
+/** kit-ui's public modules: paths under `KIT_UI_ROOT` without extension (`components/shared`). */
+export const KIT_UI_ENTRIES: readonly string[]
+/** kit-ui's stylesheet, under `KIT_UI_ROOT`. */
+export const KIT_UI_STYLESHEET: string
+/** Per package with a list: where its files sit and its public modules under that root. */
+export const PACKAGE_ENTRIES: Readonly<
+  Record<string, { root: string; entries: readonly string[] }>
+>

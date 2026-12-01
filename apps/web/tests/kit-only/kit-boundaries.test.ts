@@ -1,8 +1,10 @@
 /**
  * The boundary lint over THIS checkout (`pnpm kit:boundaries`, docs/plans/hybrid-kit-1-0.md §18
  * Phase A step 2): every file in scope is placed exactly once, the import graph and the binding
- * reads and the imports between kit-ai's contexts each match their committed baseline in both directions (no new crossing, no fixed one left
- * recorded), and the map's own lists name files that exist. The checker's behaviour on fixtures is
+ * reads, the imports between kit-ai's contexts and the imports past kit-ui's public modules each
+ * match their committed baseline in both directions (no new crossing, no fixed one left
+ * recorded), the published plugin UI entries re-export only kit-ui's public modules, and the
+ * map's own lists name files that exist. The checker's behaviour on fixtures is
  * `kit-boundaries-lib.test.ts`.
  */
 import { existsSync, readFileSync } from 'node:fs'
@@ -20,11 +22,17 @@ import {
   CONTEXT_BASELINE_FILE,
   cloudflareGlobalNames,
   compareBaseline,
+  INTERNAL_BASELINE_FILE,
+  isPackageEntry,
   parseBaseline,
   vendoredPlugins,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
 import {
   KIT_PACKAGES,
+  KIT_UI_ENTRIES,
+  KIT_UI_ROOT,
+  KIT_UI_STYLESHEET,
+  PACKAGE_ENTRIES,
   PLUGIN_SHELL_ENTRIES,
   PROTOCOL_ROUTERS,
   SCOPE,
@@ -115,6 +123,45 @@ describe('the plugin API barrel is the app’s', () => {
     ).toEqual([])
     const kit = new Set(KIT_PACKAGES.map(p => p.id))
     expect(into.filter(e => kit.has(e.fromGroup)).map(e => `${e.from} -> ${e.to}`)).toEqual([])
+  })
+})
+
+describe("kit-ui's public modules", () => {
+  const kitUi = PACKAGE_ENTRIES['kit-ui']
+  const fileOf = (entry: string) =>
+    ['.ts', '.tsx', '/index.ts', '/index.tsx']
+      .map(ext => `${KIT_UI_ROOT}/${entry}${ext}`)
+      .find(f => existsSync(path.join(REPO_ROOT, f)))
+
+  it('each names one kit-ui file, listed once, and the stylesheet exists', () => {
+    expect(kitUi.entries).toBe(KIT_UI_ENTRIES)
+    expect(new Set(KIT_UI_ENTRIES).size).toBe(KIT_UI_ENTRIES.length)
+    for (const entry of KIT_UI_ENTRIES) {
+      const file = fileOf(entry)
+      expect(file, `${entry} names no file`).toBeDefined()
+      expect(result.files.find(f => f.file === file)?.group, entry).toBe('kit-ui')
+    }
+    expect(existsSync(path.join(REPO_ROOT, KIT_UI_ROOT, KIT_UI_STYLESHEET))).toBe(true)
+  })
+
+  it('are what the published plugin UI entries re-export from kit-ui, and nothing else', () => {
+    // `@/plugins/api/ui` (the app's), `ui-kit` and `ui-wiring` (the SDK's): what a plugin's UI
+    // sees of kit-ui. An import past the list there would publish an internal to every plugin.
+    const published = ['ui', 'ui-kit', 'ui-wiring'].map(n => `apps/web/src/plugins/api/${n}.ts`)
+    const reached = result.edges.filter(e => published.includes(e.from) && e.toGroup === 'kit-ui')
+    expect(reached.length).toBeGreaterThan(0)
+    expect(reached.filter(e => !isPackageEntry(e.to, kitUi)).map(e => e.to)).toEqual([])
+  })
+
+  it('every module imported from outside kit-ui is listed or recorded in the internal baseline', () => {
+    const recorded = parseBaseline(
+      readFileSync(path.join(REPO_ROOT, INTERNAL_BASELINE_FILE), 'utf8')
+    )
+    const { added, fixed } = compareBaseline(result.internalRatcheted, recorded)
+    expect(
+      { added, fixed },
+      'new: import the public module, or list it in KIT_UI_ENTRIES if callers are meant to use it; fixed: run `pnpm kit:boundaries --update`'
+    ).toEqual({ added: [], fixed: [] })
   })
 })
 

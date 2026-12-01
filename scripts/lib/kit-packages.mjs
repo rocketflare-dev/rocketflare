@@ -669,3 +669,169 @@ export const SPLIT = Object.freeze([
     reason: `page holds a reusable component: ${what}`,
   })),
 ])
+
+/** Where kit-ui's files sit today; an entry below is a module path under it, without extension. */
+export const KIT_UI_ROOT = `${W}/ui`
+
+/**
+ * kit-ui's public modules (step 7 §5): what a page, the app's shell, a domain, a plugin's UI or
+ * another package may import. Each becomes one subpath of `@rocketflare/kit-ui` in Phase B
+ * (`./components/shared`, `./hooks/useAuth`…), listed one for one in `exports`: no `./*` wildcard,
+ * so a module missing here is not importable from outside. An area barrel is one entry
+ * (`components/shared` is its `index.ts`); a module two folders deep is listed by its own path.
+ * Any other kit-ui file is internal, and an import of one from outside kit-ui is an `internal`
+ * crossing (`./kit-boundaries.mjs`), ratcheted in its own baseline. Taken from what was imported
+ * from outside when the rule was written, then reviewed file by file; step 8 narrows it.
+ */
+export const KIT_UI_ENTRIES = Object.freeze([
+  // The assembly the app builds (`createKitUi`), the nav model and its guard consts, the slot
+  // types a unit fills, and the readers of the assembled lists.
+  'lib/kit-ui',
+  'lib/kit-nav',
+  'lib/nav-config',
+  'lib/settings-path',
+  'lib/plugin-extensions',
+  'lib/feature-guards',
+  'components/plugin-slots',
+  'components/SideNav',
+  'hooks/useNavigationEntries',
+  'hooks/useNavGuard',
+
+  // The frame `App.tsx` mounts: providers, guards, the header's parts and the query client.
+  'components/BrandFavicon',
+  'components/ConnectionBanner',
+  'components/ErrorBoundary',
+  'components/Layout',
+  'components/LoadingIndicator',
+  'components/NotificationsBell',
+  'components/OrgSwitcher',
+  'components/PendingInvitationsBanner',
+  'components/PluginHeaderSlot',
+  'components/PluginHomeCards',
+  'components/ProtectedRoute',
+  'components/RequireGuard',
+  'components/ScrollToTop',
+  'components/UserMenu',
+  'components/WebSocketProvider',
+  'components/WebSocketStatus',
+  'components/permissions/AbilityContext',
+  'lib/queryClient',
+  'lib/navigation',
+
+  // The primitives every page is built from: the eager barrel and the small shared helpers.
+  'components/shared',
+  'components/RoleBadge',
+  'components/icons/ProviderIcons',
+  'lib/api-client',
+  'lib/format',
+  'lib/highlight',
+  'lib/stacked-table',
+
+  // Signing in: the card the auth pages share, the dev accounts (the seed reads them too) and the
+  // session hooks.
+  'components/AuthCard',
+  'components/MagicLinkSentCard',
+  'lib/dev-accounts',
+  'lib/dev-account-label',
+  'hooks/useAuth',
+  'hooks/useAuthMethods',
+  'hooks/useSignIn',
+  'hooks/useCliSignIn',
+  'hooks/useOAuthConsent',
+
+  // The organisation: people, groups, access, invitations, activity, Home's data, admin.
+  'hooks/useAccessRequests',
+  'hooks/useActivity',
+  'hooks/useAdminAccessRequests',
+  'hooks/useAdminTenants',
+  'hooks/useAdminUsers',
+  'hooks/useApiKeys',
+  'hooks/useArrivals',
+  'hooks/useBudgetOverrides',
+  'hooks/useDomainGrants',
+  'hooks/useFeatureFlags',
+  'hooks/useGroups',
+  'hooks/useHome',
+  'hooks/useInvitations',
+  'hooks/useMemberAccess',
+  'hooks/useMembers',
+  'hooks/useNotifications',
+  'hooks/usePermissions',
+  'hooks/useProfile',
+  'hooks/useShareableGroups',
+  'hooks/useTenant',
+  'hooks/useUnitHref',
+  'hooks/useUnitInventory',
+  'lib/activity-words',
+  'lib/domain-flows',
+  'lib/group-in-use',
+  'lib/notificationLink',
+
+  // Form and page plumbing a settings or admin page composes with.
+  'hooks/useDebounce',
+  'hooks/useDraft',
+  'hooks/useFlash',
+  'hooks/useInUseDelete',
+
+  // Agents: the run modal and its form lookup (the app owns the registry), the run workspace's
+  // timeline and its model, the runs table and badges, and the hooks over runs.
+  'components/agents/RunAgentModal',
+  'components/agents/RunInputSummary',
+  'components/agents/RunStatusBadge',
+  'components/agents/RunsTable',
+  'components/agents/agentMetrics',
+  'components/agents/rowLink',
+  'components/agents/forms/SchemaForm',
+  'components/agents/forms/registry',
+  'components/agents/forms/types',
+  'components/agents/interrupts/ActionRequiredPanel',
+  'components/agents/timeline/RunTimeline',
+  'components/agents/timeline/timelineModel',
+  'components/agents/timeline/toolResults',
+  'hooks/useAgentModels',
+  'hooks/useAgents',
+  'hooks/useLiveRun',
+  'hooks/useMayAnswer',
+  'lib/home-runs',
+
+  // AI: chat, its stream, the inspectors' rows, feedback, model settings, prompts, MCP.
+  'components/ai/ChatBubble',
+  'components/ai/ChatStatsPanel',
+  'components/ai/FeedbackThumbs',
+  'components/ai/Markdown',
+  'components/ai/StatRows',
+  'components/mcp/McpConnectionsTable',
+  'hooks/useAiConfig',
+  'hooks/useAiConfigForm',
+  'hooks/useAiUsage',
+  'hooks/useChat',
+  'hooks/useCitationSources',
+  'hooks/useFeedback',
+  'hooks/useHandOver',
+  'hooks/useMcp',
+  'hooks/usePrompts',
+  'lib/aguiStream',
+
+  // Knowledge: documents, the upload and ingest forms, facts and entities, search.
+  'components/documents/IngestTextForm',
+  'components/documents/UploadDocumentForm',
+  'components/knowledge/EntityFactsCard',
+  'components/knowledge/FactParts',
+  'components/knowledge/PossibleMatch',
+  'components/knowledge/ReviewItem',
+  'hooks/useDocuments',
+  'hooks/useKnowledge',
+  'lib/knowledge-search',
+])
+
+/** kit-ui's stylesheet, imported by the app's `index.css`; Phase B exports it as `./styles.css`. */
+export const KIT_UI_STYLESHEET = 'styles/kit.css'
+
+/**
+ * The packages whose public modules are listed: `root` is where the package's files sit today,
+ * `entries` its public modules under it. An import from outside the package into any other of its
+ * files is an `internal` crossing. Only kit-ui has a list so far.
+ */
+export const PACKAGE_ENTRIES = Object.freeze({
+  'kit-ui': { root: KIT_UI_ROOT, entries: KIT_UI_ENTRIES },
+})
