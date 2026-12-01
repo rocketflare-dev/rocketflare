@@ -11,6 +11,7 @@
 import { ADAPTIVE_THINKING_MIN_MAX_TOKENS, defaultModelFor } from '@rocketflare/shared/ai/config'
 import { priceFor } from '@rocketflare/shared/ai/pricing'
 import { describe, expect, it } from 'vitest'
+import { isRetryableRunError } from '@/api/services/agents/runtime'
 import {
   createChatClient,
   createEmbeddingsClient,
@@ -498,6 +499,43 @@ describe('error helpers', () => {
       ).code
     ).toBe('auth')
     expect(normalizeAiError(new Error('weird'), 'openai').code).toBe('unknown')
+  })
+})
+
+describe('Workers AI binding errors', () => {
+  // The binding throws a plain Error whose message carries the platform's internal code and no
+  // HTTP status (developers.cloudflare.com/workers-ai/platform/errors/).
+  const binding = (message: string) => normalizeAiError(new Error(message), 'workers_ai')
+
+  it('reads "capacity temporarily exceeded" (3040) as a rate limit, so a run retries', () => {
+    const err = binding('3040: Capacity temporarily exceeded, please try again.')
+    expect(err.code).toBe('rate_limit')
+    expect(err.status).toBe(429)
+    expect(isRetryableRunError(err)).toBe(true)
+    expect(binding('AiError: 3040: Capacity temporarily exceeded, please try again.').code).toBe(
+      'rate_limit'
+    )
+  })
+
+  it('reads its internal server error (3043) as unavailable, so a run retries', () => {
+    const err = binding('3043: Internal server error')
+    expect(err.code).toBe('unavailable')
+    expect(isRetryableRunError(err)).toBe(true)
+  })
+
+  it('keeps every other status-less failure terminal', () => {
+    // A model that does not exist, the account's daily allocation, an unnumbered message, and the
+    // same words from a provider that is not Workers AI.
+    expect(isRetryableRunError(binding('5007: No such model @cf/x/y or task'))).toBe(false)
+    expect(isRetryableRunError(binding('3036: You have used up your daily free allocation'))).toBe(
+      false
+    )
+    expect(isRetryableRunError(binding('Internal server error'))).toBe(false)
+    expect(
+      isRetryableRunError(
+        normalizeAiError(new Error('3040: Capacity temporarily exceeded'), 'openai')
+      )
+    ).toBe(false)
   })
 })
 
