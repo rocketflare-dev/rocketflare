@@ -35,18 +35,15 @@ import {
   expireParkedRun,
   getRun,
   listEvents,
-  type nudgeRun,
   reconcileRun,
   toAgentRun,
   toAgentRunEvent,
 } from './runs'
 
-/**
- * The realtime handle these services only forward, typed from the runtime that consumes it — so
- * they name no Cloudflare-carrying type of their own, and follow it when that type changes.
- */
-export type RunRealtime = NonNullable<Parameters<typeof nudgeRun>[0]>
+/** The realtime handle these services forward to the run runtime. */
+export type RunRealtime = Realtime
 
+import type { Realtime } from '../realtime'
 import { runTimeline } from './timeline'
 import { canSeeRun, type RunCaller, visibleRunsSql } from './visibility'
 
