@@ -684,6 +684,23 @@ describe('the action panel', () => {
     )
   })
 
+  it('shows an administrator the form when the agent wants an administrator', async () => {
+    mount(
+      { '/api/agents': agents({ approvers: 'admin' }), ...parked(APPROVAL) },
+      { session: { tenant: { id: IDS.tenant, name: 'Acme', slug: 'acme', role: 'admin' } } }
+    )
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
+    expect(screen.queryByText('Waiting for an administrator to answer.')).not.toBeInTheDocument()
+  })
+
+  it('shows a member the form when the requester may answer', async () => {
+    mount(
+      { '/api/agents': agents({ approvers: 'requester' }), ...parked(APPROVAL) },
+      { session: { tenant: { id: IDS.tenant, name: 'Acme', slug: 'acme', role: 'member' } } }
+    )
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
+  })
+
   it('unmounts the moment the run is no longer parked', async () => {
     mount({
       [`/api/agents/runs/${RUN_ID}`]: run({
