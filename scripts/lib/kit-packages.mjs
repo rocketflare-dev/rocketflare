@@ -78,18 +78,12 @@ const routersOf = id =>
     .map(([file]) => file)
 
 /**
- * The packages, lowest first. `files` claims today's paths; `enforce: false` classifies a package
- * without checking its imports (none today).
+ * The packages, lowest first; `files` claims today's paths. The order is the one the measured
+ * import matrix supports (`pnpm kit:boundaries --matrix`): contracts import nothing, org sits below
+ * identity (identity reads membership), kit-ui below the plugin facade that re-exports it, and the
+ * tooling below the test kit that uses its database helpers.
  */
 export const KIT_PACKAGES = Object.freeze([
-  {
-    id: 'kit-platform-cloudflare',
-    files: [`${API}/durable-objects/**`, `${API}/workflows/agent-run.ts`],
-  },
-  {
-    id: 'kit-observability',
-    files: [`${API}/observability/**`, `${SCHEMA}/ai-spans.ts`],
-  },
   {
     id: 'kit-contracts',
     // Not `**`: an app domain's contracts (`packages/shared/src/<domain>/`) and a plugin's must
@@ -102,6 +96,10 @@ export const KIT_PACKAGES = Object.freeze([
       `!${SHARED}/app.ts`,
       `!${SHARED}/units.ts`,
     ],
+  },
+  {
+    id: 'kit-observability',
+    files: [`${API}/observability/**`, `${SCHEMA}/ai-spans.ts`],
   },
   {
     id: 'kit-core',
@@ -147,15 +145,6 @@ export const KIT_PACKAGES = Object.freeze([
     ],
   },
   {
-    id: 'kit-identity',
-    files: [
-      `${API}/auth/**`,
-      ...files(SVC, ['auth', 'idp-tenancy']),
-      ...files(SCHEMA, ['api-keys', 'user-sessions', 'magic-link-tokens', 'oauth-providers']),
-      ...routersOf('kit-identity'),
-    ],
-  },
-  {
     id: 'kit-org',
     files: [
       ...files(SVC, [
@@ -190,6 +179,15 @@ export const KIT_PACKAGES = Object.freeze([
         'tenant-settings',
         'tenant-user-settings',
       ]),
+    ],
+  },
+  {
+    id: 'kit-identity',
+    files: [
+      `${API}/auth/**`,
+      ...files(SVC, ['auth', 'idp-tenancy']),
+      ...files(SCHEMA, ['api-keys', 'user-sessions', 'magic-link-tokens', 'oauth-providers']),
+      ...routersOf('kit-identity'),
     ],
   },
   {
@@ -256,14 +254,11 @@ export const KIT_PACKAGES = Object.freeze([
     files: [`${SVC}/mcp/**`, ...files(SCHEMA, ['mcp', 'oauth']), ...routersOf('kit-mcp')],
   },
   {
-    id: 'kit-sdk',
-    files: [
-      `${W}/plugins/api/**`,
-      `${W}/plugins/types.ts`,
-      // The declared entry `@/db/schema/kit`: build-time table symbols for a plugin's schema. Only
-      // plugins import it, and it re-exports core and org tables, so it is facade, not core.
-      `${SCHEMA}/kit.ts`,
-    ],
+    // Above every platform-neutral server package: it IMPLEMENTS kit-core's `Platform` interface
+    // and wraps their engines (the run body, the hub), and only the shell (`worker.ts`, `host.ts`)
+    // imports it, so the `upward` rule keeps every neutral package off it.
+    id: 'kit-platform-cloudflare',
+    files: [`${API}/durable-objects/**`, `${API}/workflows/agent-run.ts`],
   },
   {
     id: 'kit-ui',
@@ -274,6 +269,16 @@ export const KIT_PACKAGES = Object.freeze([
       `${W}/ui/hooks/**`,
       `${W}/ui/lib/**`,
       `${W}/ui/stores/**`,
+    ],
+  },
+  {
+    id: 'kit-sdk',
+    files: [
+      `${W}/plugins/api/**`,
+      `${W}/plugins/types.ts`,
+      // The declared entry `@/db/schema/kit`: build-time table symbols for a plugin's schema. Only
+      // plugins import it, and it re-exports core and org tables, so it is facade, not core.
+      `${SCHEMA}/kit.ts`,
     ],
   },
   {
@@ -289,6 +294,10 @@ export const KIT_PACKAGES = Object.freeze([
     ],
   },
   {
+    id: 'kit-tools',
+    files: ['scripts/**', 'apps/web/scripts/**'],
+  },
+  {
     id: 'kit-testkit',
     files: [
       'apps/web/tests/kit/**',
@@ -298,10 +307,6 @@ export const KIT_PACKAGES = Object.freeze([
       'apps/web/tests/api-setup.ts',
       'apps/web/tests/api-fixtures-setup.ts',
     ],
-  },
-  {
-    id: 'kit-tools',
-    files: ['scripts/**', 'apps/web/scripts/**'],
   },
   {
     id: 'kit-evals',

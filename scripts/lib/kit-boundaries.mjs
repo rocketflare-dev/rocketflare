@@ -855,7 +855,33 @@ export function buildReport(result, { packages = KIT_PACKAGES, split = SPLIT } =
     problems: result.problems,
     unresolved: result.unresolved,
     computed: result.computed,
+    matrix: buildMatrix(result, packages),
   }
+}
+
+/**
+ * Every file-to-file import between groups, legal and illegal together: `cells[i][j]` counts the
+ * edges from `groups[i]` to `groups[j]` (rows import columns), `illegal` whether any of them
+ * breaks a rule. Read against the order: a package row should have counts only at or left of its
+ * own column. Cloudflare edges have no column; the totals carry them.
+ */
+export function buildMatrix(result, packages = KIT_PACKAGES) {
+  const plugins = [
+    ...new Set(result.files.filter(f => f.kind === 'plugin').map(f => f.group)),
+  ].sort()
+  const groups = [...packages.map(p => p.id), 'shell', ...plugins]
+  const index = new Map(groups.map((g, i) => [g, i]))
+  const cells = groups.map(() => groups.map(() => ({ count: 0, typeOnly: 0, illegal: false })))
+  for (const e of result.edges) {
+    const i = index.get(e.fromGroup)
+    const j = index.get(e.toGroup)
+    if (i === undefined || j === undefined) continue
+    const cell = cells[i][j]
+    cell.count++
+    if (e.typeOnly) cell.typeOnly++
+    if (e.kind) cell.illegal = true
+  }
+  return { groups, cells }
 }
 
 const pad = (s, n) => String(s).padEnd(n)
@@ -897,6 +923,8 @@ export function formatReport(report, { top = 25 } = {}) {
     )
   }
   out.push('')
+  out.push(formatMatrix(report.matrix).trimEnd())
+  out.push('')
   out.push(`Files with the most violating imports (top ${top} of ${report.offenders.length})`)
   for (const o of report.offenders.slice(0, top)) out.push(`  ${padL(o.count, 4)}  ${o.file}`)
   out.push('')
@@ -927,5 +955,24 @@ export function formatReport(report, { top = 25 } = {}) {
     out.push(`In-repo imports that resolve to no file (${report.unresolved.length}, not checked):`)
     for (const u of report.unresolved.slice(0, top)) out.push(`  ${u.file}: '${u.specifier}'`)
   }
+  return `${out.join('\n')}\n`
+}
+
+/** The matrix as a grid: row imports column, `!` marks a cell holding an illegal edge. */
+export function formatMatrix(matrix) {
+  const { groups, cells } = matrix
+  const label = Math.max(...groups.map(g => g.length)) + 5
+  const width = Math.max(5, ...cells.flat().map(c => String(c.count).length + 2))
+  const out = [
+    'Imports between groups (row imports column; ! = illegal; . = none). Lowest package first.',
+    '',
+    `${pad('', label)}${groups.map((_, j) => padL(j + 1, width)).join('')}`,
+  ]
+  groups.forEach((g, i) => {
+    const row = cells[i].map(c =>
+      padL(c.count === 0 ? '.' : `${c.count}${c.illegal ? '!' : ''}`, width)
+    )
+    out.push(`${pad(`${padL(i + 1, 2)}  ${g}`, label)}${row.join('')}`)
+  })
   return `${out.join('\n')}\n`
 }

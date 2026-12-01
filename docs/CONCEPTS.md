@@ -2354,7 +2354,11 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
   fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries
   --update` and commits the shorter file. `--report` (or `--json`) is the work inventory for the
-  move. The gate runs it as `tests/kit-only/kit-boundaries.test.ts`. Known gaps: entry points
+  move; `--matrix` is every import between groups, legal and illegal (row imports column), the
+  evidence for the order. The platform package sits above every platform-neutral server package
+  (it implements kit-core's `Platform`; only the shell imports it). The gate runs it as
+  `tests/kit-only/kit-boundaries.test.ts`, which reads the tree, so `pnpm gate --changed` selects it
+  for any change in the map's scope (a test there pins that). Known gaps: entry points
   (`index.ts` per package, no deep imports) are not checked yet, only measured ("reached" in the
   report); a Cloudflare type reached through a value's inferred type or a namespace import is not
   followed; a dynamic import with a computed specifier is listed, not checked.

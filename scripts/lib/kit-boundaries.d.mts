@@ -106,6 +106,13 @@ export interface Report {
   problems: Analysis['problems']
   unresolved: Analysis['unresolved']
   computed: Analysis['computed']
+  matrix: Matrix
+}
+
+/** Imports between groups: `cells[row][column]`, rows importing columns. */
+export interface Matrix {
+  groups: string[]
+  cells: { count: number; typeOnly: number; illegal: boolean }[][]
 }
 
 export function compileMap(options?: {
@@ -147,4 +154,6 @@ export function buildReport(
   result: Analysis,
   options?: { packages?: readonly MapGroup[]; split?: readonly SplitEntry[] }
 ): Report
+export function buildMatrix(result: Analysis, packages?: readonly MapGroup[]): Matrix
+export function formatMatrix(matrix: Matrix): string
 export function formatReport(report: Report, options?: { top?: number }): string

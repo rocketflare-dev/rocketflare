@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   type AnalyseOptions,
   analyse,
+  buildMatrix,
   classifyFile,
   compareBaseline,
   compileMap,
@@ -42,16 +43,20 @@ function repo(files: Record<string, string>): string {
 
 const SRC = 'apps/web/src'
 
-/** Three packages, lowest first, and a shell. `low` stands in for the platform package. */
+/**
+ * Three packages, lowest first, and a shell. As in the real map, the platform package sits above the
+ * platform-neutral `low` it implements, so `low` importing it is upward.
+ */
+const PACKAGES = [
+  {
+    id: 'low',
+    files: [`${SRC}/low/**`, 'packages/shared/src/*.ts', '!packages/shared/src/app.ts'],
+  },
+  { id: 'kit-platform-cloudflare', files: [`${SRC}/platform/**`] },
+  { id: 'high', files: [`${SRC}/high/**`, `!${SRC}/high/ours.ts`, 'apps/web/tests/kit/**'] },
+]
 const map = compileMap({
-  packages: [
-    { id: 'kit-platform-cloudflare', files: [`${SRC}/platform/**`] },
-    {
-      id: 'low',
-      files: [`${SRC}/low/**`, 'packages/shared/src/*.ts', '!packages/shared/src/app.ts'],
-    },
-    { id: 'high', files: [`${SRC}/high/**`, `!${SRC}/high/ours.ts`, 'apps/web/tests/kit/**'] },
-  ],
+  packages: PACKAGES,
   shell: {
     id: 'shell',
     files: [`${SRC}/app.ts`, `${SRC}/high/ours.ts`, 'packages/shared/src/app.ts'],
@@ -241,7 +246,8 @@ describe('the edges', () => {
     [`${SRC}/high/uses-plugin.ts`]: "import { demo } from '@/plugins/demo'\nexport const x = demo",
     [`${SRC}/plugins/demo/index.ts`]: "import { app } from '@/app'\nexport const demo = app",
     [`${SRC}/platform/hub.ts`]:
-      "import { DurableObject } from 'cloudflare:workers'\nlet b: R2Bucket",
+      "import { DurableObject } from 'cloudflare:workers'\nlet b: R2Bucket\nexport const hub = 1",
+    [`${SRC}/low/uses-platform.ts`]: "import { hub } from '@/platform/hub'\nexport const u = hub",
     [`${SRC}/low/edge.ts`]:
       "import type { WorkflowStep } from 'cloudflare:workers'\nlet b: R2Bucket",
     'apps/web/tests/kit/unit.ts': "import { a } from '@/low/a'\nexport const unit = a",
@@ -256,6 +262,7 @@ describe('the edges', () => {
       `${SRC}/low/a.ts -> ${SRC}/high/b.ts [upward: low -> high]`,
       `${SRC}/low/edge.ts -> cloudflare:workers [cloudflare, type-only: low]`,
       `${SRC}/low/edge.ts -> global R2Bucket [cloudflare, type-only: low]`,
+      `${SRC}/low/uses-platform.ts -> ${SRC}/platform/hub.ts [upward: low -> kit-platform-cloudflare]`,
       `${SRC}/plugins/demo/index.ts -> ${SRC}/app.ts [shell: plugin:demo -> shell]`,
       'packages/shared/src/jobs.ts -> packages/shared/src/app.ts [shell: low -> shell]',
     ])
@@ -273,6 +280,19 @@ describe('the edges', () => {
         'apps/web/tests/kit/unit.ts -> apps/web/src/low/a.ts',
       ])
     )
+  })
+
+  it('counts every edge between groups, rows importing columns, and marks the illegal cells', () => {
+    const result = analyse(repo(tree), options())
+    const { groups, cells } = buildMatrix(result, PACKAGES)
+    expect(groups).toEqual(['low', 'kit-platform-cloudflare', 'high', 'shell', 'plugin:demo'])
+    const cell = (from: string, to: string) => cells[groups.indexOf(from)][groups.indexOf(to)]
+    expect(cell('high', 'low')).toEqual({ count: 2, typeOnly: 0, illegal: false })
+    expect(cell('low', 'high')).toEqual({ count: 1, typeOnly: 0, illegal: true })
+    expect(cell('low', 'shell')).toEqual({ count: 2, typeOnly: 1, illegal: true })
+    expect(cell('low', 'kit-platform-cloudflare').illegal).toBe(true)
+    expect(cell('shell', 'high')).toEqual({ count: 1, typeOnly: 0, illegal: false })
+    expect(cell('high', 'high').count).toBe(0)
   })
 })
 

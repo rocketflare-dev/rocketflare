@@ -9,6 +9,8 @@
  *                                  with a reviewed reason for a new one)
  *   pnpm kit:boundaries --report   the work inventory: sizes, edges by pair, top offenders, the
  *                                  split list (--top <n> lengthens the lists)
+ *   pnpm kit:boundaries --matrix   the group-by-group import counts alone, legal and illegal (row
+ *                                  imports column): what shows whether the order is right
  *   pnpm kit:boundaries --json     the same report as JSON, plus every violation
  *
  * The map is `scripts/lib/kit-packages.mjs`, the rules `scripts/lib/kit-boundaries.mjs`, the
@@ -23,13 +25,14 @@ import {
   buildReport,
   compareBaseline,
   formatBaseline,
+  formatMatrix,
   formatReport,
   parseBaseline,
   violationLine,
 } from './lib/kit-boundaries.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
-const USAGE = 'usage: pnpm kit:boundaries [--update | --report [--top <n>] | --json]'
+const USAGE = 'usage: pnpm kit:boundaries [--update | --report [--top <n>] | --matrix | --json]'
 
 function main(argv) {
   const args = new Set(argv)
@@ -39,7 +42,7 @@ function main(argv) {
   }
   const topAt = argv.indexOf('--top')
   const top = topAt >= 0 ? Number(argv[topAt + 1]) : 25
-  const known = new Set(['--update', '--report', '--json', '--top'])
+  const known = new Set(['--update', '--report', '--matrix', '--json', '--top'])
   const unknown = argv.filter(
     (a, i) => a.startsWith('-') && !known.has(a) && argv[i - 1] !== '--top'
   )
@@ -54,6 +57,10 @@ function main(argv) {
     console.log(
       JSON.stringify({ ...report, violations: result.violations.map(violationLine) }, null, 2)
     )
+    return 0
+  }
+  if (args.has('--matrix')) {
+    process.stdout.write(formatMatrix(buildReport(result).matrix))
     return 0
   }
   if (args.has('--report')) {
