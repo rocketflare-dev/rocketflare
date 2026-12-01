@@ -104,7 +104,9 @@ edit is where kit lines and app lines share a file.
 | **Sealed** | Matches the hash recorded for its kit version, after recorded patches. Swapped on upgrade. |
 | **Example** | A route, page, their test, or an assembly file. Shipped by the kit, owned by the app. |
 | **Shell** | Everything in the app that is not a block: examples, domains, config, theme, migrations. |
-| **Domain** | An app-owned unit under `apps/web/src/<id>/` (CONCEPTS §20). Written by hand or scaffolded by a plugin. |
+| **Unit** | One id with two parts: an **engine** (model, tables, services, invariants) and **screens** (routes, pages, nav, their tests). The id carries the grants, the kill switch, the table prefix and the `agent_runs.domain` stamp (§15). |
+| **Plugin** | A unit whose engine is sealed: `packages/plugin-<id>`. Its screens are the app's. |
+| **Domain** | A unit whose engine is the app's own (CONCEPTS §20): engine and screens both under `apps/web/src/<id>/`. |
 | **Copy out** | Take one piece of a block into the shell and own it. The block stays sealed. |
 | **Patch** | A recorded diff against a block, re-applied after each swap. |
 | **Eject** | Mark a block as app-owned, in place. It stops being swapped. |
@@ -435,6 +437,10 @@ Proposed rule:
   matching hook and command.
 - A conformance test per kit contract ("this app's `/api/members` still answers with the kit's
   shape") catches accidental divergence. An app deletes it when it diverges on purpose.
+- The two are tied together, so a deliberate divergence cannot break a sealed caller silently:
+  the gate fails when a contract's conformance test is missing while a sealed hook or command
+  that calls it is still imported or registered. Diverging means removing or replacing the
+  caller in the same change.
 
 ### 8.12 Protocol routers: the one exception to "no sealed routes"
 
@@ -601,11 +607,37 @@ file. A piece is promoted into a package, in its own PR with a ledger entry, onl
 An export that apps keep patching or copying out encoded a business choice after all, and is
 demoted back to the shell.
 
+**No export touches tenant data without an actor.** A package function that reads or writes a
+tenant's rows takes the actor (the ability, or the auth context it is built from) and asserts its
+own action first; there is no unguarded variant beside it for a rewritten route to call by
+mistake. Work with no person behind it (a job, a cron task, a hook) passes an explicit system
+actor, so "nobody checked" and "the system did this" are different in the code. The ledger tooling
+(step 8) checks it mechanically: an exported function whose parameters include a database handle
+and a tenant, and no actor, fails. This is how "routes stay thin" is enforced after 1.0 (open
+question 2): a route cannot skip a check that the only available function performs.
+
 Accepted cost: a new feature reaches apps as a porting note for its first releases, as today.
 
 ## 15. Plugins
 
 Plugin UI is a starting point, often not a finished feature, so the kit's rule applies unchanged.
+
+**One unit, two parts.** A plugin and a domain are the same thing with one difference. Each is a
+unit with one id, an engine and screens (§4). A plugin's engine is sealed in
+`packages/plugin-<id>`; a domain's engine is the app's own. The screens are the app's in both
+cases and live at `apps/web/src/<id>/`. "The scaffolded domain" below means a plugin unit's
+screens folder, not a second unit.
+
+- There is one id. Grants, the kill switch, the table prefix, job types and the
+  `agent_runs.domain` stamp all carry it. A plugin and a domain still never share an id, because
+  a plugin's screens are not a domain.
+- The unit's declaration belongs to its engine. So a plugin unit may declare `loginMethods`,
+  `ssoPolicy`, `publicSites` and `apiPrefixes` as today, with the routes that serve them in
+  its screens folder; a domain still may not.
+- The boundary check treats engine and screens as one unit: screens reach their own engine
+  through its public entry, and another unit only along a `dependsOn` edge.
+- Promoting a domain and exporting a plugin are one operation on the engine: seal it, or take it
+  out. The screens stay where they are.
 
 - **Engine, sealed:** `packages/plugin-<id>` holds tables, services, tools, job handlers, hooks and
   UI components. Kit-named, identical everywhere, swapped by `plugin upgrade`. Its public surface
@@ -754,6 +786,11 @@ line. None waits for the packages.
 | 18 | Plugin dashboards and similar content | Examples, so scaffolded and app-owned | Sealing them in the engine: they are app content. |
 | 19 | Plugin package scope | The author's scope; an app is the author of a plugin it builds | The installing app's scope: the name would differ per app and need translating. |
 | 20 | Package granularity | Twelve packages: one wide `kit-core`, knowledge inside `kit-ai`, `kit-agents` apart | Seventeen: every cross-package import becomes ledgered API, and the lint found the fine packages importing each other. Fewer still: an eject of agents should stay small. |
+| 21 | Plugin and domain | One unit per id, with an engine and screens; a plugin's engine is sealed, a domain's is the app's | A plugin scaffolding a separate domain: two ids for one capability, and the rules for domains forbid what SSO and sites declare. |
+| 22 | Contracts, UI and CLI per context | Stay horizontal (`kit-contracts`, `kit-ui`, `kit-cli`) | Vertical subpaths per context (`kit-agents/contracts`, `/ui`, `/cli`): a smaller eject, but it forces `kit-ui` to split into primitives below every context, and copies almost never touch the infrastructure (§2). Accepted cost: ejecting a context leaves its contracts and components sealed. |
+| 23 | Coupling between kit contexts | Events where a queued delivery is enough; hooks where the call is part of the operation | Events only: a hook that rolls back the transaction (membership ended) or fails the operation (suspend) cannot be a queued event. |
+| 24 | Contexts inside `kit-ai` | Named groups in the boundary lint (inference, knowledge, conversation, spend), not more packages | Re-cutting into five packages: reverses decision 20. |
+| 25 | The composition file | `src/kit.ts`, exporting `kit` | `host.ts`: collides with the declared plugin entry `@/host/<id>/*`. |
 
 ## 18. Getting there
 
@@ -773,6 +810,16 @@ Both ran in worktrees and both passed. The prototypes are throwaway branches
 
 Not covered by either: a full gate on the prototypes, the driver suite under neon, and an agent run
 that reaches a model.
+
+**Two more, added after the second review, before steps 6 to 8:**
+
+3. **One context end to end: members.** The block's service (done in step 3), a thin route, the
+   UI hook and page over `kit-ui`, the CLI command as a factory, and the conformance test of
+   §8.11 with its gate rule. Steps 6 to 8 assume this vertical works; nothing has shown it.
+4. **The drift inventory, now.** Run the normaliser over the busiest copy and classify each of
+   its edits to kit files, starting with `agents/runtime.ts`: a missing seam, a patch, or a
+   business choice. The replant is the design's test and comes last; the inventory is the part of
+   it that needs no packages.
 
 ### Phase A: prepare in place on `main`
 
@@ -910,7 +957,9 @@ as the kit's maintenance branch.
 2. keeps the plugin's tables: prefixes don't change, so `db:generate` emits nothing for them;
 3. takes the copy's edits to plugin files, found by the same inventory, and re-applies them in the
    scaffolded domain, which the copy now owns;
-4. turns an app-owned plugin (one the copy wrote, with no upstream) into a plain domain.
+4. keeps an app-owned plugin (one the copy wrote, with no upstream) as a unit with an unsealed
+   engine: `packages/plugin-<id>` in the app's scope plus its screens, as "A plugin that starts
+   life inside an app" describes. It already follows the plugin rules, so nothing is flattened.
 
 **Scope names.** A plugin's package takes its author's scope. Kit plugins are
 `@rocketflare/plugin-*`; a vendor's are `@vendor/plugin-*`. The name is the same in every app that
@@ -921,9 +970,9 @@ installs it, so the package stays byte-identical.
 An app builder will often build a capability in their own app first and only later take it out for
 use elsewhere. The model has to make that a small step, not a rewrite.
 
-- **In the app,** the capability is an app-owned package, `packages/plugin-<id>`, named in the
-  app's scope (`@acme/plugin-quoting`), plus a domain under `apps/web/src/<id>/` for its routes and
-  pages. The app is the author, so the app's scope is the author's scope. The package is not
+- **In the app,** the capability is one unit: an app-owned package, `packages/plugin-<id>`, named
+  in the app's scope (`@acme/plugin-quoting`), as its engine, plus its screens under
+  `apps/web/src/<id>/`. The app is the author, so the app's scope is the author's scope. The package is not
   sealed: the app edits it freely.
 - **It follows the plugin rules from the start,** checked by `plugin check` and the boundary lint
   even though it has no upstream: it imports the kit's packages and never the app's shell, its
@@ -981,12 +1030,16 @@ plugin out of an app for reuse is *export*.
 ## 21. Open questions
 
 1. ~~Does the shared inversion work?~~ Yes, with the changes in §8.4.
-2. How is "routes stay thin" enforced after 1.0, in the kit and in apps?
+2. ~~How is "routes stay thin" enforced after 1.0~~ Answered: no export touches tenant data
+   without an actor (§14), checked by the ledger tooling.
 3. Does copy-out make sense for any server export, or is it UI only?
 4. What exactly does a package's composition smoke contain, and how long may it take?
 5. ~~`kit:patch` on a table definition~~ Answered: `db:generate` diffs against the patched
    schema; the upgrader warns when a supplement touches a patched package's table (§11).
 6. Should a copied-out file be offered a refresh when the app has not changed it since copying?
+6a. "Example" already means the `kind: "example"` surfaces (`example-hr`), and "surface" means both a
+    manifest surface and the export surface. Settle both words before the decision record and the
+    guidance split are written (steps 1 and 9).
 7. What is the maintenance policy for the 0.51 line, and for how long?
 8. How do apps the maintainers cannot see report which exports they patch or copy out, so the
    demotion signal in §14 works?
@@ -1007,7 +1060,9 @@ plugin out of an app for reuse is *export*.
 Updated 2026-12-01. This section is the handover: read it first when picking the work up.
 
 **Where the work is.** One local branch, `kit/1.0-phase-a`, in the worktree `~/work/rf-phase-a`,
-cut from `origin/main` after the boundary lint merged (#296). Nothing on it is pushed. Each slice
+cut from `origin/main` after the boundary lint merged (#296). Two reviews shaped the plan and both
+are in this folder: `hybrid-kit-1-0-review.md` (technical blockers, before Phase A) and
+`hybrid-kit-1-0-review-ddd.md` (a domain-driven-design read, 2026-12-01; decisions 21 to 25). Nothing on it is pushed. Each slice
 is built by a sub-agent on its own local branch cut from the integration branch, gated locally
 with `pnpm gate`, and merged in one at a time; the gate is re-run on the integration branch after
 each merge. No per-slice pull requests.
@@ -1038,6 +1093,8 @@ env object in kit code (53 when first measured, 11 now).
 
 ### Next, in order
 
+0. From the second review: rename `src/host.ts` to `src/kit.ts` (decision 25); context groups
+   inside `kit-ai` in the lint (decision 24); spikes 3 and 4 (§18).
 1. Step 5: S9d the remaining units-list readers (and the `installedUnits()` door S9b left), S11 the ai/agents boundary, S12 the
    plugin facade, S13 the schema barrel, S14 the `ai_usage` foreign key, S15 testkit and tools,
    S16 cleanup. S3–S8 share `host.ts` and `platform/types.ts`: at most two at a time, on disjoint
