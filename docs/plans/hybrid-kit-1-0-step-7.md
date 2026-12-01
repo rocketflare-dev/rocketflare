@@ -1,0 +1,718 @@
+# Rocketflare 1.0, Phase A step 7: UI assembly and the CSS split
+
+The working design for step 7 of `hybrid-kit-1-0.md` (§18). Written 2026-12-01 from a read of
+`kit/1.0-phase-a` at `46b94e9f`. It covers six items: the UI assembly (§8.6), `RunAgentModal` as a
+block, the CSS split (§8.7), the theme names, the UI name fallback and the dev accounts (step 6 §5
+and §9 q4–q5), what `kit-ui` exports before Phase B, and the tests.
+
+**Paths** are relative to the repository root. UI paths under `apps/web/src/ui/` are written from
+`ui/` where the context is plain.
+
+**Counts** come from throwaway scripts run with the boundary lint's own `analyse()`
+(`scripts/lib/kit-boundaries.mjs`). **The prototypes** are throwaway and not committed; their
+results are quoted where a design rests on them (§3 and §1, "The prototype").
+
+**The baseline** (`scripts/kit-boundaries-baseline.txt`) has 26 lines today. Fourteen are step 7's:
+
+| Lines | Item |
+|---|---|
+| `ui/components/SideNav.tsx -> units/ui.ts` | §1 nav |
+| `ui/hooks/useNavigationEntries.ts -> units/ui.ts`, `-> ui/pages/home-links.ts`, `-> ui/pages/settings/tabs.ts` (3) | §1 nav |
+| `ui/lib/plugin-extensions.ts -> units/ui.ts` | §1 extensions |
+| `plugins/api/ui-wiring.ts -> ui/pages/home-links.ts`, `plugins/types.ts -> ui/pages/home-links.ts` (2, sdk, type-only) | §1 nav types |
+| `ui/lib/query-keys.ts -> units/ui.ts`, `-> app-ui.ts`, `-> plugins/ui.ts`, `-> packages/shared/src/plugins/index.ts` (4) | §1 query keys |
+| `ui/components/AuthCard.tsx`, `ui/components/SideNav.tsx`, `ui/components/shared/index.ts -> ui/components/shared/LogoMark.tsx` (3) | §4 brand |
+
+When step 7 is done none is left. The thin-pages baseline (`scripts/kit-thin-pages-baseline.txt`)
+has one line, `RunAgentModal`; it goes to zero (§2).
+
+---
+
+## 1. The UI assembly
+
+### What is there
+
+Every unit's UI half reaches `kit-ui` through module imports of shell files:
+
+- `units/ui.ts` joins the plugin barrel (`plugins/ui.ts`, generated) and the app's domains
+  (`app-ui.ts`, by hand) into `uiUnits`, a live list, and ANDs `{ domain: <id> }` into every door a
+  unit offers (`gateUnit`).
+- `SideNav.tsx` builds `navigationConfig` at module scope from `CORE_NAVIGATION` and `uiUnits`.
+- `useNavigationEntries.ts` reads `uiUnits`, `CORE_QUICK_LINKS` (`pages/home-links.ts`) and
+  `CORE_SETTINGS_TABS`, `SETTINGS_PAGE_GUARD`, `settingsTabPath` (`pages/settings/tabs.ts`).
+- `plugin-extensions.ts` reads `uiUnits` for `uiExtensions(key)`, a plain function on the published
+  `@/plugins/api/ui`.
+- `query-keys.ts` merges every unit's families into `queryKeys` behind a Proxy, and types the merge
+  from the two barrels.
+- The shell reads `uiUnits` directly in `App.tsx` (routes per tier, header slots), `Home.tsx`,
+  `SettingsLayout.tsx` and `pages/agents/forms/index.ts`.
+
+Two facts make the design simple:
+
+- **Nothing reads a unit's query family through the merged `queryKeys`.** Every plugin and domain
+  hook imports its own keys (`example-feature/ui/query-keys.ts` says so on purpose). The merge
+  serves the host only: its type, and `websocket-provider.test.tsx`, which checks every realtime
+  root is a real family.
+- **Only the shell chrome needs the units.** `SideNav`, `useNavigationEntries` and the extension
+  read are the only kit-ui readers. Every other kit-ui component a plugin page renders (`PageHeader`,
+  `Modal`, `EmptyState`, `api`…) reads no assembly.
+
+### The design: `createKitUi`, one provider, one visible file
+
+The name in the plan and in step 6 holds: `createKitUi`. It mirrors `src/kit.ts` (the app builds a
+value and hands it in), and it is not a configure call: it returns a value and sets nothing.
+
+**`kit-ui` (in place: `ui/lib/kit-ui.tsx`, new).**
+
+```ts
+export interface KitUi {
+  /** Every unit's UI half, each door gated by its domain (gateUnit moves here). */
+  readonly units: readonly UiUnit[]
+  /** The app's nav (ui/nav.ts), with every unit's groups spliced in by composeNav. */
+  readonly nav: NavConfig
+  /** Core quick links and settings tabs: what useNavigationEntries lists. */
+  readonly quickLinks: readonly QuickLink[]
+  readonly settings: { readonly guard: NavGuard; readonly tabs: readonly SettingsTabInfo[] }
+  /** The kit's families, the app's own and every unit's, merged once. */
+  readonly queryKeys: object
+  readonly brand: KitBrand
+  /** The seeded accounts the sign-in page offers, built from brand.devAccountDomain. */
+  readonly devAccounts: readonly DevAccount[]
+  /** Step 6's contracts object, the UI's slice (folds step 6 S5; slice U7). */
+  readonly contracts: UiContracts
+}
+
+export interface KitBrand {
+  readonly name: string                 // the fallback before /api/health answers
+  readonly tagline: string              // the sign-in panel's fallback line
+  readonly loginPanelArt: LoginPanelArt // the fallback when LOGIN_PANEL_ART is unset
+  readonly devAccountDomain: string     // admin@<this> is the seeded global admin
+  readonly Mark: ComponentType<{ className: string }>       // the bundled logo mark
+  readonly LoginArt?: ComponentType<{ className?: string }> // what 'rocket' draws
+}
+
+export function createKitUi<const U extends readonly UiUnit[], A extends object>(input: {
+  units: U; nav: NavConfig; quickLinks: …; settings: …; brand: KitBrand
+  queryKeys?: A          // the app's own families (replant: a copy's unprefixed roots)
+  contracts: UiContracts
+}): KitUi & { readonly units: U; readonly queryKeys: MergedQueryKeys<A, U> }
+
+export function KitUiProvider(props: { value: KitUi; children: ReactNode }): JSX.Element
+export function useKitUi(): KitUi        // throws KitUiMissingError with no provider
+export function useBrand(): KitBrand     // falls back to a neutral brand with no provider
+export function useUiExtensions(key: string): readonly unknown[]
+export function uiExtensionsOf(units: readonly UiUnit[], key: string): readonly unknown[]
+```
+
+- **What `createKitUi` does:** gates each unit (today's `gateUnit`, cached by identity, read on
+  each access so a test that swaps the barrel still works, as `liveList` does today), splices unit
+  nav groups into the app's nav (`composeNav`), merges query families once and refuses a root two
+  sources declare (a startup error naming both), builds `devAccounts`. Nothing else.
+- **Two hooks, two behaviours, on purpose.** `useKitUi()` throws `KitUiMissingError` ("mount
+  `<KitUiProvider>` (App.tsx), or render with `renderWithProviders` from `@testkit/integration`"):
+  a nav or a unit list silently empty would hide the bug. `useBrand()` falls back to a neutral
+  brand (`name: 'App'`, no mark), because brand is read by leaf components (`LogoMark`,
+  `AuthCard`, `useAppInfo`) that a plugin test may render with a plain `render()`. Twenty-two of the
+  sites plugin's UI tests use a plain `render()` with their own wrapper; none renders a nav reader,
+  by the import list (to confirm by running them, below).
+- **Not carried:** the route table (it is `App.tsx`'s JSX), the agent forms registry (a prop, §2),
+  the theme (CSS and fixed names, §3, §4), the API client (a kit-ui module the app does not own).
+
+**The shell (in place).**
+
+| File | What it holds |
+|---|---|
+| `ui/kit.ts` (new) | `export const kitUi = createKitUi({ units: uiUnits, nav, quickLinks: CORE_QUICK_LINKS, settings: { guard: SETTINGS_PAGE_GUARD, tabs: CORE_SETTINGS_TABS }, brand, contracts })`. The UI twin of `src/kit.ts`. |
+| `ui/nav.ts` (new) | The app's nav: today's `CORE_NAVIGATION`, built from `KIT_NAV` items by id (plan §8.6, as spike 3 built it). |
+| `ui/brand/` (new) | `BrandMark.tsx` (today's bundled SVG), `LoginArt.tsx` (moved from `components/`), `index.ts` exporting the `KitBrand` value. |
+| `src/brand.ts` (new) | Plain data, no React: `{ name, tagline, devAccountDomain }`. Read by `ui/brand/index.ts` and by the seed's shell entry (§4). The rename writes it. |
+| `units/ui.ts` | The join only; `gateUnit` leaves for kit-ui. |
+| `App.tsx` | Mounts `<KitUiProvider value={kitUi}>` outermost; reads `kitUi.units` for unit routes and header slots. |
+| `Home.tsx`, `SettingsLayout.tsx`, `pages/agents/forms/index.ts` | Read `kitUi.units` instead of `uiUnits`. |
+
+**`KIT_NAV` items carry the route's guard by name.** kit-ui exports the guard consts the kit's
+routes use (`CHAT_GUARD`, `AGENTS_GUARD`, `KNOWLEDGE_GUARD`…, beside `KNOWLEDGE_FACTS_GUARD`), and
+both `KIT_NAV` and `App.tsx` use them, so a relabelled or reordered item keeps its page's guard.
+
+**How a plugin's and a domain's UI half join:** unchanged. A plugin's `ui/index.ts` is a line in
+the generated `plugins/ui.ts`; a domain's is a line in `app-ui.ts`; `units/ui.ts` joins them;
+`ui/kit.ts` hands the list to `createKitUi`. No new barrel.
+
+**The import cycle goes.** Today a unit's UI entry imports `ui-wiring`, whose hooks reach
+`units/ui.ts`, which lists that entry; `ui-wiring` exports `defineDomainUi` first and
+`query-keys.ts` merges on first read to survive it. Once no kit-ui file imports the shell, the
+cycle is gone. The comments go; `liveList` stays for tests that swap the barrel.
+
+### The published entries stay source-compatible
+
+`docs/plugin-api.md` declares `@/plugins/api/ui-wiring` and `@/plugins/api/ui`. Published plugins
+use 41 names from them (both repositories counted); every one keeps its name and meaning.
+
+- **`ui-wiring`** stays kit-sdk. Its `QuickLink` re-export points at kit-ui, where the type moves
+  (`ui/components/plugin-slots.ts`, beside `PluginHomeCard`); `pages/home-links.ts` re-exports it.
+- **`@/plugins/api/ui`** becomes a shell entry over the SDK, the way `@/plugins/api/index.ts` is on
+  the server: the SDK half moves to `plugins/api/ui-kit.ts` (kit-sdk) and `ui.ts` re-exports its
+  names one by one, adding the two that need the app: `uiExtensions(key)` and
+  `uiExtensionSources(key)`, bound to `kitUi.units`. They must stay plain functions:
+  global-search calls them outside React (`readCommands()`, and its test). `ui.ts` joins
+  `PLUGIN_SHELL_ENTRIES` in `kit-packages.mjs`. Named re-exports, not `export *` (§22: `export *`
+  hid the server SDK from a plugin evaluated inside the barrel cycle).
+- `SideNav` and `useNavigationEntries` stay on `ui` and now read the provider. The example plugin's
+  nav test and global-search's palette test already render through `renderWithProviders`, which
+  will mount it (§6).
+
+Rejected:
+
+- **A module-level registry set by `createKitUi`** (`setKitUi()`): a hidden global (decision 3,
+  principle 6), and a test that forgets it reads an empty list.
+- **Moving `uiExtensions` to a hook only:** breaks global-search, a published plugin.
+- **One provider per concern** (`NavProvider`, `BrandProvider`, `QueryKeysProvider`…): five
+  providers to mount in the same order in `App.tsx`, `renderWithProviders` and every block test, for
+  values that are built together.
+- **Routes in the assembly:** the route table is the app's most-edited file (§2 of the plan); it
+  stays JSX in `App.tsx`. The 25-line `pluginRoutes(tier)` helper stays there too.
+
+### The prototype (throwaway, `ui/lib/s7-create-kit-ui.ts` and `ui/s7-kit.ts`)
+
+A kit-ui `createKitUi` importing nothing of the app's, and an app assembly over the real
+`UI_PLUGINS` and `APP_DOMAIN_UIS`, under the app's `tsc`:
+
+```ts
+export const a: readonly ['agent-run'] = kitUi.queryKeys.agentRuns.all     // a kit family
+export const b = kitUi.queryKeys['example-feature:notes'].all            // a unit family
+// @ts-expect-error not a family of any unit
+export const c = kitUi.queryKeys['nope:missing']
+```
+
+It compiles, with one finding: the merge must use `DeclaredBy` (`@rocketflare/shared/kit/units`),
+not `NonNullable<U[number]['queryKeys']>`. With the latter the optional field widens to
+`Record<string, unknown>` and the `@ts-expect-error` line goes unused (any key is accepted). Today's
+`query-keys.ts` already uses `DeclaredBy`; the prototype confirms why.
+
+### What each baseline line becomes
+
+| Line | How it goes | Slice |
+|---|---|---|
+| `SideNav.tsx -> units/ui.ts` | `items` defaults to `useKitUi().nav`; the module-scope `navigationConfig` is deleted. `CORE_NAVIGATION` moves to the app's `ui/nav.ts`. | U1 |
+| `useNavigationEntries.ts -> units/ui.ts` | Reads `useKitUi().units`. The pure `navigationEntries(units, checks, sources)` takes the nav, links and tabs as arguments. | U1 |
+| `useNavigationEntries.ts -> pages/home-links.ts` | `CORE_QUICK_LINKS` arrives as `kitUi.quickLinks`; the `QuickLink` type is kit-ui's. | U1 |
+| `useNavigationEntries.ts -> pages/settings/tabs.ts` | Tabs and the page guard arrive as `kitUi.settings`; `settingsTabPath` (a URL form, used by four pages) moves to kit-ui `lib/settings-path.ts`, re-exported by `tabs.ts`. | U1 |
+| `plugin-extensions.ts -> units/ui.ts` | Becomes `uiExtensionsOf(units, key)` and `useUiExtensions(key)`; the bound `uiExtensions(key)` is the shell entry's (above). | U1 |
+| `plugins/api/ui-wiring.ts -> pages/home-links.ts` | `QuickLink` from kit-ui. | U1 |
+| `plugins/types.ts -> pages/home-links.ts` | `QuickLink` from kit-ui. | U1 |
+| `query-keys.ts -> units/ui.ts`, `-> app-ui.ts`, `-> plugins/ui.ts`, `-> plugins/index.ts` | kit-ui's `queryKeys` is `CORE_QUERY_KEYS` only: a plain object, no Proxy. The merge and its type move to `createKitUi` (typed with `DeclaredBy` from `kit/units`, as proven). 31 files import `queryKeys`; none reads a unit family, so none changes. `SPLIT` loses the entry. | U2 |
+| `AuthCard.tsx`, `SideNav.tsx`, `shared/index.ts -> LogoMark.tsx` | `LogoMark.tsx` becomes kit-ui (the `!` exclusion goes): a configured `logoUrl` as `<img data-brand-logo>`, else `useBrand().Mark`. The SVG moves to `ui/brand/BrandMark.tsx`. `LogoMark` stays on `@/plugins/api/ui`. | U3 |
+
+### What a published plugin sees
+
+Nothing, if the provider is mounted by the test harness (§6). Every name on `ui-wiring` and `ui`
+keeps its path and meaning. Two things to prove in U1, not assume: the published plugins' UI tests
+pass unmodified from their tags (twenty-two sites tests use a plain `render()`), and `plugin check`
+accepts `ui.ts` as a shell entry (the surface parser follows the re-exports; the doc is regenerated
+and must not change).
+
+### What a copy sees at replant
+
+This is where copies differ most: they edit `App.tsx`, `SideNav.tsx`'s item list, `query-keys.ts`
+and the logo. The replant maps each:
+
+- **Nav items** a copy added to `CORE_NAVIGATION` go to `ui/nav.ts`, beside the `KIT_NAV` items.
+  `SideNav.tsx` is then a sealed renderer the copy never edits.
+- **Query families** a copy added to `CORE_QUERY_KEYS` go to its own `ui/query-keys.ts`, passed as
+  `createKitUi({ queryKeys })`. They keep their roots: a root is also the server's nudge entity, so
+  renaming one to `<id>:` would change the server too. A clash with a kit root fails at startup.
+  Families that belong to a domain the replant creates move to that domain's `queryKeys`.
+- **`App.tsx`** stays the copy's; the replant re-applies its route edits over the new file, which
+  differs only by the provider and `kitUi.units`.
+- **A copy's logo** (`LogoMark.tsx` is a `manual` surface today) moves to `ui/brand/BrandMark.tsx`;
+  `.rocketflare.json` `manual` names the new path.
+
+### Tests
+
+- **Before, on the base:** `sidenav.test.tsx`, `navigation-entries.test.tsx`,
+  `domain-guard.test.tsx`, `plugin-route-tiers.test.tsx`, `plugin-header.test.tsx`,
+  `plugin-settings-tabs.test.tsx`, `plugin-home-cards.test.tsx`, `websocket-provider.test.tsx`, the
+  example plugin's `feature-flag-nav.test.tsx`, and global-search's palette test from its tag. Add a
+  pin that `uiExtensions` returns every unit's entries in barrel order, and one that a domain's nav
+  item, route, home link, header item and settings tab are all hidden for a reader without the
+  domain (the gate).
+- **After:** `create-kit-ui.test.ts`: the gate (mutations: drop the domain AND; gate a `noTenant`
+  route; gate a `public` route; cache per guard object), nav splicing, a duplicate query root
+  refused, dev accounts from the domain. `kit-ui-provider.test.tsx`: `useKitUi()` without a
+  provider throws the named error; `useBrand()` falls back. `SideNav` rendered over a fixture
+  assembly with no app (§6).
+
+### Baseline lines removed
+
+Seven in U1, four in U2, three in U3: **14 → 0**.
+
+---
+
+## 2. `RunAgentModal` becomes a block
+
+### What is there
+
+`pages/agents/RunAgentModal.tsx` is fat for one reason, `[widget]`: three pages reuse it
+(`AgentPage`, `AgentsPage`, `HomeRuns`). It picks its form with `formFor(agent)` from
+`pages/agents/forms/index.ts` (shell), which merges the core forms with every unit's `agentForms`
+and falls back to `schemaForm`, then `jsonForm`.
+
+### The design: a prop
+
+The block moves to `ui/components/agents/RunAgentModal.tsx` and takes the registry as a prop:
+
+```tsx
+export function RunAgentModal(props: {
+  agent: AgentInfo | null
+  /** The app's forms registry: `formFor` from `pages/agents/forms`. */
+  formFor: (agent: Pick<AgentInfo, 'key' | 'inputJsonSchema'>) => AgentForm
+  onClose: () => void
+  onStarted: (run: CreateAgentRunResponse) => void
+})
+```
+
+The three rungs split along ownership. kit-ui gets `createFormFor(registered)` and `jsonForm`
+(`ui/components/agents/forms/registry.ts`): rungs two and three, which are generic. The shell keeps
+the registry: `pages/agents/forms/index.ts` becomes
+`export const formFor = createFormFor({ ...CORE_AGENT_FORMS, ...unitAgentForms(kitUi.units) })`.
+
+| Caller | Change |
+|---|---|
+| `pages/agents/AgentPage.tsx` | import the block from kit-ui; pass `formFor` from `./forms` |
+| `pages/agents/AgentsPage.tsx` | the same |
+| `pages/agents/HomeRuns.tsx` | the same |
+| `tests/ui/run-agent-modal.test.tsx` | passes `formFor={createFormFor({})}` (the schema rung it tests); a second case passes a registry with a hand-written form and asserts it wins |
+
+`kit-thin-pages.mjs` loses the `AWAITING_DECISION` entry; the baseline goes **1 → 0**.
+
+**Why a prop and not the assembly.** §22 says the registry is "handed in through the UI assembly".
+The assembly is eager: `ui/kit.ts` is imported by `App.tsx`. The forms registry is lazy today: the
+modal is reached only from the agents pages and from `HomeRuns`, itself a `lazy()` Home section.
+Carrying the registry on `kitUi` would put every hand-written form in the main bundle. A prop keeps
+the chunks exactly as they are, and is what the baseline's own note proposes ("each of the three
+callers and the modal's test pass `formFor`"). Open question 1 asks the owner to confirm.
+
+Rejected as well: the registry made kit-ui (a kit file importing `units/ui`, a new crossing), and a
+lazy loader on the assembly (`agentForms: () => import(…)`), which makes a synchronous `useState`
+initialiser asynchronous for no gain.
+
+### What a published plugin sees
+
+Nothing. `UiPlugin.agentForms` keeps its type; the shell still merges it.
+
+### What a copy sees at replant
+
+A copy that added forms keeps them in `pages/agents/forms/`. A copy that edited the modal (none of
+the copies checked) re-applies its edit as a copy-out of the block.
+
+### Visual check
+
+The modal opened from each of the three callers, as owner and member, both widths and themes (§7).
+
+---
+
+## 3. The CSS split
+
+### What is there
+
+- `ui/index.css` (796 lines) holds, in order: the imports (`tailwindcss source(none)`,
+  `../shared/theme-tokens.css`), the two plugins (daisyui, typography), the `@source` lines (the UI
+  tree, plugin `ui/`, domain `ui/`), the prop-built safelist, the rebrand header, **the two
+  `[data-theme]` token blocks** (lines 100–228: surfaces, borders, text, rail, series, flare, focus,
+  selection, bubble, overlay, shadows, tones), then **the kit's structure**: spacing, density and
+  motion in `:root`, `@layer base`, density modes, `@layer components` primitives, and the unlayered
+  DaisyUI fixes and small rules (lines 230–796).
+- `shared/theme-tokens.css` (121 lines) holds the brand: `@theme` (fonts, radii), the two DaisyUI
+  themes, the logo colours. It is imported by `index.css` **and by the sites plugin's public
+  stylesheet** (`../../../shared/theme-tokens.css`), which has its own Tailwind build and a size
+  budget.
+- Tooling reads these two files by path: `contrast.test.ts` and `scripts/lib/contrast.mjs`,
+  `scripts/lib/brand.mjs` and `design-docs.mjs --apply-brand`, `rename.mjs`, `kit-guard-rules.mjs`
+  (`index.css` is `steer`, `theme-tokens.css` `open`), `ui-lint.mjs` (`TOKEN_FILES`), the kit-only
+  look tests, `docs/ADAPTING.md`.
+- A copy rebrands by editing `theme-tokens.css` and the token blocks of `index.css` (or writing
+  `docs/design/brand.css` and applying it), the logo, `index.html`'s theme colour and `main.tsx`'s
+  font imports.
+
+### The design: three files of the app's, one of the kit's
+
+```
+ui/index.css            the app's entry: imports, plugins, @source, the app's own rules
+  @import "tailwindcss" source(none);
+  @import "../shared/theme-tokens.css";   brand: fonts, radii, DaisyUI themes, logo colours (app's)
+  @import "./theme.css";                  semantic tokens per theme (app's; the token blocks today)
+  @import "./styles/kit.css";             the kit's (Phase B: "@rocketflare/kit-ui/styles.css")
+  @plugin "daisyui";
+  @plugin "@tailwindcss/typography";
+  @source "./index.html";
+  @source "./**/*.{ts,tsx}";
+  @source "../plugins/**/ui/**/*.{ts,tsx}";
+  @source "../*/ui/**/*.{ts,tsx}";
+  (Phase B adds: @source "../../../../packages/plugin-*/src/ui/**/*.{ts,tsx}";)
+  … the app's own rules, which come after the kit's and so win at equal specificity
+```
+
+- **`ui/styles/kit.css` (kit-ui):** today's lines 230–796 unchanged, plus its own `@source` lines
+  for its folders (`../components/**`, `../hooks/**`, `../lib/**`) and the prop-built safelist
+  (those classes are built from kit components' props). No colour literal, no theme name. It
+  answers "what does a primitive look like", never "in which colours".
+- **`ui/theme.css` (shell, new):** the two token blocks, with today's rebrand header. This is the
+  plan's `theme.css` (§8.7), and the prototype says why it must be its own file: see below.
+- **`shared/theme-tokens.css` (shell) stays where it is and as it is.** A published plugin imports
+  it by path, and its public bundle must not grow by the admin's token blocks.
+- The `.login-art*` rules move from the kit's part to the app's `index.css` with the drawing
+  (§4). Order changes only between rules with different selectors.
+
+**The tokens kit-ui reads are declared once** (the #290 row for step 7). `ui/lib/tokens.ts`
+(kit-ui) exports `KIT_TOKENS`, each name with a fallback built from DaisyUI's variables
+(`--surface-panel: var(--color-base-100)`, `--rail-surface: var(--color-neutral)`, five series
+that differ from each other). `kit.css` opens with one `:where(:root) { … }` block declaring them:
+zero specificity, so the app's `[data-theme]` blocks always win and a token the app does not
+declare degrades to its fallback instead of breaking. A test holds the three in step: every
+`var(--x)` in `kit.css` and kit-ui sources is in `KIT_TOKENS` (or is DaisyUI's or Tailwind's);
+`kit.css`'s defaults are exactly `KIT_TOKENS`; the kit's own `theme.css` declares every one, so the
+kit never shows a fallback. The upgrader's report in Phase B reads the same list and writes nothing.
+
+**Where Tailwind finds classes inside a package.** Each UI package's stylesheet carries `@source`
+lines relative to itself (spike 3; proven again below). The app's `index.css` covers its own tree,
+plugin trees and domain `ui/` folders by glob, so a plugin install needs no edit. The plan's
+"generated `@source` list" (§8.7) is not needed: globs already cover every case, and a generated
+CSS file would be a seventh barrel. `ui-sources.test.ts` gains the package case: every file of a UI
+package (`UI_PACKAGES`, and in place every kit-ui file) is under one of that package's own
+`@source` globs. This is the check the codemod list (§18 B1) asks for, and it can be written now.
+
+**Plugin UI CSS** joins as today. A plugin's own `.css` files imported from its components go
+through Vite. A plugin's classes are scanned by the plugin glob (Phase A) or the plugin-package
+glob (Phase B). Its public bundle (the sites plugin) keeps importing `theme-tokens.css`.
+
+**`pnpm design:lint`** reads every UI path and every package already (`UI_ROOTS`, `UI_DIRS`). With
+the prototype's files in place it reported 264 files, 0 bans: raw colours in `theme.css` are
+custom-property definitions, which the rule allows. **The bundle check** (`check-ui-bundle.mjs`)
+reported 78 chunks, discipline holding, in every prototype build: CSS does not touch chunks.
+
+### The prototype (throwaway: `packages/kit-ui/`, a split `index.css`, `vite.proto.config.ts`)
+
+Built through the real `apps/web/vite.config.ts` (a wrapper merged one plugin into it that lists
+the distinct installed copy of each shared library among the bundle's module ids).
+
+1. **The split in place is lossless.** `index.css` split into `index.css` + `theme.css` +
+   `styles/kit.css` exactly as above. The emitted stylesheet is **byte-identical** to the base
+   (`cmp`: identical, 227,817 bytes).
+2. **The order of the imports is forced.** With the token blocks left in `index.css` and the kit's
+   stylesheet imported above them, 32 shared rules came out in a different order (the token
+   blocks after the primitives). Moving the kit's `@import` below the token blocks is refused:
+   `@import statements must precede all other statements`, and the emitted CSS is broken. Hence a
+   separate `theme.css`, imported before the kit's.
+3. **A package's classes come from its own `@source`.** A fixture `packages/kit-ui` (exports
+   `./components/ProtoPanel` and `./styles.css`, React as a peer), linked into `apps/web`, its
+   stylesheet imported as `@import "@rocketflare/kit-ui/styles.css"`, one component rendered from
+   `main.tsx` with classes used nowhere else. The build emitted
+   `.grid-cols-\[7\.25rem_1fr\]`, `.tracking-\[0\.137em\]`, `.gap-\[13px\]`, DaisyUI's `.btn-accent`
+   and the package's `.kit-proto-panel`. Against the base (907 rules against 911): the only additions are those rules, 0 removed, **0 of
+   906 shared rules reordered**, +328 bytes. With the package's `@source` line removed, the
+   arbitrary-value class was **not** emitted, and the `@layer components` rule still was: the
+   `@source` is load-bearing, and the app's globs do not reach a package.
+4. **One React.** With React a peer of the package: one copy each of `react`, `react-dom`,
+   `@tanstack/react-query`, `react-router`, `zustand` and `zod` in the bundle. With the package
+   given its own `react@18.3.1` (spike 3's case): still **one** in the bundle, because Vite's
+   `resolve.dedupe: ['react', 'react-dom']` hides it; with `dedupe` emptied, **two**
+   (`react@19.3.1` and `react@18.3.1`). Resolving from the two folders shows it plainly:
+   `react` from `apps/web` is 19.3.1, from `packages/kit-ui` 18.3.1.
+
+### The dedupe rule, and where it is enforced
+
+The bundle cannot be the check: `dedupe` hides React there, and spike 3 found a second query
+library that `dedupe` does not cover. So:
+
+- **Rule:** a library the app and a UI package share is a `peerDependency` of the package (and a
+  dev dependency, for its own typecheck), never a `dependency`, on the kit's catalog version. The
+  list: `react`, `react-dom`, `@tanstack/react-query`, `react-router`, `zustand`, `zod`,
+  `@heroicons/react`, `@ag-ui/core`.
+- **Enforced** by `tests/config/ui-single-copy.test.ts`: for each UI package and each shared
+  library it declares, the realpath resolved from the package's folder equals the one resolved
+  from `apps/web`. Proven on fixtures now (as the guard widening did); live once packages exist.
+- **Reported** by `check-ui-bundle.mjs`: the count of distinct copies among the bundle's module
+  ids for the same list (the prototype's plugin), failing above one. A second net, for a library
+  `dedupe` does not name.
+- `resolve.dedupe` stays as it is: it protects production, it is not the check.
+
+### What a published plugin sees
+
+Nothing in Phase A. The sites plugin's `@import` of `theme-tokens.css` keeps its path and contents.
+In Phase B a plugin package with UI ships a stylesheet only if it has classes the plugin glob does
+not reach; the scaffolded screens are domain folders, already scanned.
+
+### What a copy sees at replant
+
+The look is where copies diverge most, and it lands in exactly three files of theirs:
+
+- `theme-tokens.css`: carried over whole.
+- The copy's token blocks (its `index.css` lines between the header and `:root`): written to
+  `theme.css`, with the selectors renamed to the fixed theme names (§4).
+- The copy's edits to the kit's part of `index.css`: listed by the replant's inventory against the
+  kit release it started from. Each becomes a rule in the copy's own `index.css` after the imports
+  (it wins at equal specificity, and the kit's file stays sealed), or a patch to `kit-ui` when it
+  must change a primitive in place. `kit.css` is never edited to rebrand.
+
+What a copy edits to rebrand after step 7: `theme-tokens.css`, `theme.css`, `ui/brand/`,
+`src/brand.ts`, `index.html`'s `theme-color`, `main.tsx`'s font imports, and `public/`. `brand.css`
+plus `--apply-brand` writes the first two.
+
+### Tests and tooling to re-point
+
+- `contrast.test.ts` and `contrast.mjs` read `theme-tokens.css` + `theme.css` for tokens, and
+  `styles/kit.css` for the unlayered-override check (the prototype left them reading `index.css`:
+  112 of 140 contrast tests failed, which is the expected signal, not a regression).
+- `brand.mjs`, `design-docs.mjs`, `rename.mjs`, `upgrade-lib.mjs`: the token blocks' file becomes
+  `theme.css`.
+- `kit-guard-rules.mjs`: `styles/kit.css` is `steer` (Phase B: sealed); `theme.css` and
+  `index.css` are `open`.
+- `kit-packages.mjs`: `ui/styles/**` joins kit-ui; `ui/theme.css` joins the shell; the
+  `ui/index.css` `SPLIT` entry goes.
+- `ui-sources.test.ts`: the package `@source` case above.
+- Docs: `docs/ADAPTING.md` (the rebrand and theme rows), `docs/CONCEPTS.md` (the default look),
+  `.claude/rules/ui.md`, `apps/web/src/ui/CLAUDE.md`.
+- Before: save the emitted stylesheet of the base. After: `cmp` equal (U5's acceptance is this
+  byte comparison, plus the screenshots).
+
+---
+
+## 4. Theme names, the UI name fallback, dev-account e-mails
+
+### Theme names (decided: fixed kit names)
+
+`rocketflare-light` and `rocketflare-dark` become fixed, like the role name (decision 13).
+
+- `ui/components/ThemeToggle.tsx` (kit-ui) exports `THEMES`, already its name; it is the one list.
+- `theme-init.js` (shell, a classic script that cannot import), `index.html`'s `data-theme`,
+  `theme-tokens.css`'s two `name:` lines and `theme.css`'s two selectors must agree with it:
+  `tests/config/theme-names.test.ts` reads all five.
+- `rename-lib.mjs` stops rewriting the two names (they join the fixed list step 6 S8's
+  runtime-names guard allowlists); `tests/kit-only/rename-lib.test.ts` line 106 changes with it;
+  `brand.mjs`'s adopt-look path (`brand-look.test.ts` expects `acme-light`) writes the fixed names.
+- **A copy at replant:** its selectors and `name:` lines are renamed back (mechanical). A browser's
+  saved `<slug>-light` falls back to the OS preference once: `theme-init.js` and
+  `getInitialTheme()` already accept only the two known names. A copy that wants more than two
+  themes is out of scope; the toggle is binary today.
+
+### The UI name fallback
+
+`useAppInfo.ts:10` (`APP_NAME = 'Rocketflare'`) and `lib/login-panel.ts` (the tagline and the
+`rocket` default) are brand text inside kit-ui. Both become `useBrand()` fields: `name`,
+`tagline`, `loginPanelArt`. `LoginArt.tsx` (the drawing) moves to `ui/brand/`; `AuthCard` draws
+`brand.LoginArt` when the art is `rocket`, and nothing when the brand has none. This also answers
+spike 4's "brand rendering in the sign-in card and the nav" as a business choice inside a block.
+
+### Dev-account e-mails (decided: the app's domain)
+
+Only the global admin's address carries a brand (`admin@rocketflare.local`, `lib/dev-accounts.ts`
+line 28); the three tenant accounts are `@example.test`. The rename writes the domain
+(`rocketflare.local` → the copy's `--domain`).
+
+- kit-ui `lib/dev-accounts.ts` exports `devAccounts(domain)` and `isDevAccount(email, accounts)`;
+  `DEV_ACCOUNTS` goes.
+- `src/brand.ts` (shell) holds `devAccountDomain`; the rename writes it there and nowhere else.
+- **The UI:** `createKitUi` builds `kitUi.devAccounts` from the brand; `Login.tsx` (shell) reads
+  them from `useKitUi()` for the buttons and the `?as=` allow-list.
+- **The seed:** `apps/web/scripts/seed.ts` (shell entry) passes `devAccounts(BRAND.devAccountDomain)`
+  to `scripts/lib/seed.ts`, which stops importing `src/ui/lib/dev-accounts` (today the one kit-tools
+  → kit-ui import). A copy's existing dev users keep matching: the domain is the one its rename
+  wrote.
+- Docs: `SETUP.md` and `rf-setup` keep naming `admin@rocketflare.local` (true in the kit).
+
+`src/brand.ts` is plain data so the seed (Node) and the UI read one value. Step 6 S8 adds
+`APP_SLUG` to `coreConfig(defaults)` in `config.ts`; whether `config.ts` also reads `APP_NAME` from
+`brand.ts` is open question 4.
+
+### What a published plugin sees
+
+Nothing. No plugin reads the theme names, the name fallback or the dev accounts.
+
+### Tests
+
+Before: `theme-toggle.test.tsx`, `branding.test.tsx`, `login.test.tsx`, `dev-accounts.test.ts`,
+the seed's account list. After: `theme-names.test.ts`; `dev-accounts.test.ts` over
+`devAccounts('acme.example.com')`; `branding.test.tsx` over a fixture brand; a seed test that the
+entry passes the domain through.
+
+---
+
+## 5. What kit-ui exports, and how it is consumed before Phase B
+
+### Today, measured
+
+kit-ui has 167 files. **114 of them are imported from outside kit-ui** (342 imports from the
+shell, 19 from kit-sdk, 1 from kit-tools). Only 7 of the 114 sit two folders deep
+(`components/agents/{forms,interrupts,timeline}/*`). So almost everything kit-ui has is already used
+as if public.
+
+### The design: one subpath per public module, listed
+
+- **Entries are modules, not one barrel.** `@rocketflare/kit-ui/hooks/useAuth`,
+  `/components/shared`, `/lib/format`, `/components/agents/RunTimeline`, `/styles.css`: the same
+  paths the shell imports today with `@/ui/` replaced. The module graph is unchanged, so every lazy
+  chunk is unchanged. A single barrel would merge eager and lazy modules into one graph and lean on
+  `sideEffects` to split them again; the markdown rule (`components/ai` never in the eager barrel)
+  exists because that is fragile. Area barrels that exist (`components/shared`) stay as entries.
+- **The list is explicit:** `KIT_UI_ENTRIES` in `scripts/lib/kit-packages.mjs`, generated once from
+  today's 114 targets and reviewed. In Phase B it becomes the package's `exports` keys one for one
+  (no `./*` wildcard, or every file is public), with `"sideEffects": ["**/*.css"]`: `false` would let
+  a bundler drop the stylesheet import.
+- **The rule that stops a deep import:** a new boundary-lint kind, `internal`: an import from
+  outside a package into one of its files that is not on its entry list. It gets its own baseline,
+  which starts empty because the list starts as what is imported. From then on a page that reaches
+  into a block's internals fails the lint, before Phase B makes the import fail to resolve. `plugin
+  check` already holds plugins to the declared entries.
+- **Before Phase B** nothing moves and the imports stay `@/ui/…`; the codemod rewrites them to the
+  entries (§18 B1) and rewrites the CSS `@import` of `./styles/kit.css`. The kit stylesheet's own
+  contents and `@source` lines survive the move unchanged, because the folders inside kit-ui keep
+  their layout (`ui/components` → `src/components`, `ui/styles/kit.css` → `src/styles/kit.css`).
+
+Step 8 (the ledger) decides which of the 114 narrow; 114 is a measured start, not a target (§14:
+keep the surface small).
+
+Rejected: `exports: { "./*": … }` (every file public, so nothing to ledger narrowly); one barrel
+per area (`/agents`, `/hooks`: re-merges chunk graphs, and a new hook joins the eager graph by
+accident).
+
+---
+
+## 6. Tests
+
+### The harness today
+
+`tests/ui/` runs in the `ui` and `ui-isolated` projects (jsdom, `stubFetch` route tables).
+`renderWithProviders` (`tests/ui/helpers/renderWithProviders.tsx`) mirrors `App.tsx`'s providers;
+`@testkit/integration` re-exports it, `makeSession` and the fetch stubs to plugins. It imports
+`@/kit` for the ability matrix. Plugin tests render plugin pages through it, or with a plain
+`render()` and their own wrapper.
+
+### The design
+
+- **`TestApp` gains `kitUi`.** `tests/test-app.ts` (the app's side, S15's pattern) loads
+  `@/ui/kit` in its loader beside `@/kit`. `renderWithProviders` mounts
+  `<KitUiProvider value={testApp.kitUi}>` outermost, so a page test supplies the app's assembly with
+  no code of its own, and a plugin's UI test sees the app it is installed in.
+- **`renderWithProviders(ui, { kitUi })`**: an override for a test that wants a different assembly.
+- **`testKitUi(overrides)`** on `@testkit/integration`: a fixture assembly with no app (no units,
+  a fixture nav, a neutral brand, the kit's query keys, the kit's contracts). This is the UI twin of
+  `makeAgentToolContext`: a block (`SideNav`, `RunAgentModal`, `AuthCard`) is tested without the
+  app, and a plugin tests its own block against a plain kit. Both new names go on the testkit
+  surface, regenerating `docs/plugin-api.md`.
+- **Block tests vs page tests.** A block test renders the block over `testKitUi()`; it is a kit
+  test and moves with kit-ui. A page test renders the page through `renderWithProviders` with the
+  app's assembly; it is the app's example test.
+- Vitest's `resolve.dedupe` (if set) mirrors Vite's; the single-copy test (§3) covers both.
+
+### Visual equivalence (new for this step)
+
+Tests mount components; they do not prove a page looks the same. Each slice that changes what
+renders (U1, U3, U4, U5, U6) proves it on the built bundle:
+
+- **Setup:** `pnpm web build:ui` on the base and on the branch; each served by
+  `node scripts/wrangler-dev.mjs --port <free>` (never 3000 or 3001) over its own
+  `pgvector/pgvector:pg17` container seeded with `pnpm seed --demo`, `DEV_WORKERS_AI=off`.
+- **Matrix:** every page family (`/login`, the auth holding pages, `/consent`, `/cli/confirm`,
+  Home, Profile, Notifications, Activity, each Settings tab, Chat, the agents list, an agent, all
+  runs, a run, Knowledge, a document, Search, the entity page, the five admin pages, the example
+  plugin's page, the two domains' pages), as owner and member (global admin for `/admin`), at
+  1280 and 390 pixels wide, in both themes (`localStorage.theme` set before load).
+- **Comparison:** a throwaway Playwright script outside the repository takes full-page screenshots
+  of both builds and compares them with `pixelmatch`, masking what changes by itself (relative
+  times, the release number, run ids). Expected difference: **zero pixels** for every slice; any
+  difference is listed with its cause. For U5 the stylesheet `cmp` comes first: byte-identical CSS
+  makes the screenshots a check of the JavaScript side only.
+- The modal (§2) is opened from its three callers; the nav is checked collapsed and expanded.
+
+---
+
+## 7. Slices
+
+Every slice passes the full `pnpm gate`, `pnpm kit:boundaries` and `pnpm kit:thin-pages` at the
+expected counts, and `node scripts/release-check.mjs --unreleased --base kit/1.0-phase-a`. Each
+installs the published plugins with UI from their tags into a scratch clone, unmodified (analytics,
+global-search, guide, inbox, issue-reports, web-knowledge, and the commercial sites and sso), runs
+`plugin check`, typecheck and their `ui` and `config` tests, and quotes each
+`Plugin <id>@<version>` line. Every page family is loaded through the built bundle as owner and
+member, and the visual check (§6) runs where the slice changes what renders. A refactor pins
+today's behaviour on the base first.
+
+The **UI lines** column counts the fourteen step 7 lines; the whole baseline also moves with step 6.
+
+| Slice | Scope | Files it owns | Depends on | Conflicts with | UI lines after |
+|---|---|---|---|---|---|
+| **U1. The assembly** | §1 without query keys and brand: `createKitUi`, `KitUiProvider`, `useKitUi`, `useBrand` (neutral only), `useUiExtensions`; `gateUnit` into kit-ui; `ui/kit.ts`, `ui/nav.ts` with `KIT_NAV` and the guard consts; `SideNav`, `useNavigationEntries`, `plugin-extensions`, `settingsTabPath`, `QuickLink`; `@/plugins/api/ui` as a shell entry over `ui-kit.ts`; `App.tsx`, `Home`, `SettingsLayout`, `pages/agents/forms` read `kitUi.units`; `TestApp.kitUi`, `renderWithProviders`, `testKitUi`; plugin API doc | `ui/lib/kit-ui.tsx`, `ui/kit.ts`, `ui/nav.ts`, `units/ui.ts`, `ui/components/SideNav.tsx`, `ui/hooks/useNavigationEntries.ts`, `ui/lib/plugin-extensions.ts`, `plugins/api/{ui,ui-kit,ui-wiring}.ts`, `plugins/types.ts`, `ui/App.tsx`, three pages, `tests/ui/helpers/renderWithProviders.tsx`, `tests/test-app.ts`, `tests/helpers/test-app.ts`, `tests/kit/integration.ts`, `kit-packages.mjs` | — | step 6 S3 (`tests/helpers/*`: merge S3 first, or merge it in before the final gate); U4 (`pages/agents/forms`) | 14 → **7** |
+| **U2. Query keys** | kit-ui `queryKeys` = core only, no Proxy; the merge and its `DeclaredBy` type in `createKitUi`; the app's own families option; the duplicate-root check; `websocket-provider.test.tsx` reads `kitUi.queryKeys` | `ui/lib/query-keys.ts`, `ui/lib/kit-ui.tsx`, `ui/kit.ts`, the test | U1 | — | 7 → **4** |
+| **U3. Brand and dev accounts** | §4 except themes: `LogoMark` kit-ui, `ui/brand/{BrandMark,LoginArt,index}`, `src/brand.ts`, `useAppInfo` and `login-panel.ts` fallbacks from the brand, `AuthCard`, `devAccounts(domain)`, `Login.tsx`, the seed entry and library, `.rocketflare.json` `manual`, `.login-art` rules to the app's CSS, rename writes `src/brand.ts`, docs | `ui/components/{shared/LogoMark,AuthCard,LoginArt}.tsx`, `ui/hooks/useAppInfo.ts`, `ui/lib/{login-panel,dev-accounts}.ts`, `ui/brand/**`, `src/brand.ts`, `ui/pages/Login.tsx`, `apps/web/scripts/seed.ts`, `apps/web/scripts/lib/seed.ts`, `scripts/lib/rename-lib.mjs` | U1; after U5 (the `.login-art` rules) | step 6 S8 (rename, the names guard): run U3 first | 4 → **0** |
+| **U4. `RunAgentModal` as a block** | §2 | `ui/components/agents/{RunAgentModal.tsx,forms/registry.ts}`, `ui/pages/agents/{RunAgentModal,forms/index,AgentPage,AgentsPage,HomeRuns}.tsx`, `tests/ui/run-agent-modal.test.tsx`, `scripts/lib/kit-thin-pages.mjs` | — | U1 (`pages/agents/forms/index.ts`, one line) | thin pages 1 → **0** |
+| **U5. The CSS split** | §3: `styles/kit.css`, `theme.css`, `index.css` as the entry, `KIT_TOKENS` and the `:where(:root)` defaults, the tooling and tests re-pointed, `ui-sources` package case, `kit-packages.mjs` map and `SPLIT`, guard tiers, docs | `ui/{index,theme}.css`, `ui/styles/kit.css`, `ui/lib/tokens.ts`, `tests/ui/contrast.test.ts`, `tests/config/ui-sources.test.ts`, `scripts/lib/{contrast,brand,design-docs-lib,kit-guard-rules,ui-lint,upgrade-lib}.mjs`, `scripts/{design-docs,rename}.mjs`, kit-only look tests, `docs/ADAPTING.md`, `docs/CONCEPTS.md`, `.claude/rules/ui.md`, `ui/CLAUDE.md` | — | U3 (`index.css`), U6 (`theme.css`, `theme-tokens.css`) | unchanged; emitted CSS byte-identical |
+| **U6. Fixed theme names** | §4 themes: `THEMES` the one list, `theme-names.test.ts`, rename and adopt-look stop rewriting them, the replant note | `ui/components/ThemeToggle.tsx`, `ui/public/assets/theme-init.js`, `ui/index.html`, `scripts/lib/{rename-lib,brand}.mjs`, kit-only rename and look tests | U5 | U3 (`rename-lib.mjs`): either order, merge in before the final gate; step 6 S8 (its allowlist) | unchanged |
+| **U7. UI contracts (step 6 S5)** | `contracts` on `createKitUi`; `useContracts()`; `WebSocketProvider`, `useAgents`, `useFeatureFlags` read it; re-point the 11 kit-ui type imports; the tests step 6 §1 lists | `ui/lib/kit-ui.tsx`, `ui/kit.ts`, the three readers, 11 kit-ui files (imports), UI tests | step 6 S3; U1 | step 6 S6 (merge U7 first) | unchanged |
+| **U8. Entries and one copy** | §5 and §3's rule: `KIT_UI_ENTRIES`, the `internal` boundary kind and its baseline, the single-copy resolution test on fixtures, the copy count in `check-ui-bundle.mjs`, the codemod notes in §18 B1 | `scripts/lib/{kit-packages,kit-boundaries}.mjs`, a new baseline, `tests/config/ui-single-copy.test.ts`, `apps/web/scripts/check-ui-bundle.mjs`, `CONTRIBUTING.md` | U1–U4 (the entry list is taken after the moves) | step 6 S6, S7 (`kit-packages.mjs`): rebase, `--update`, never hand-merge | unchanged; `internal` baseline 0 |
+
+**Order.** Three can start now, in parallel with step 6 S3: **U1, U4, U5** (they share one line,
+`pages/agents/forms/index.ts`; merge U4 first). Then **U2** and **U3** after U1 (U3 also after
+U5), and **U6** after U5. **U7** after S3 and U1; it replaces step 6 S5, so step 6 S6 waits for U7
+where it waited for S5. **U8** last.
+
+**With step 6's remaining slices:**
+
+| Step 6 slice | Runs in parallel with | Waits for, or is waited for by |
+|---|---|---|
+| S3 server contracts (running) | U1, U4, U5 | U7 waits for S3; U1 merges after S3 (`tests/helpers/*`) |
+| S4 CLI contracts | every U slice | — |
+| S5 UI contracts | — | folded into U7 |
+| S6 composers to shell | U2, U3, U6 | waits for U7 (as it waited for S5); U8 rebases over it |
+| S7 config builder | every U slice | `kit-packages.mjs` merge order only |
+| S8 runtime names | U2, U7 | U3 and U6 first, so its guard's allowlist holds only the truly fixed names (theme names, not `Rocketflare` or `rocketflare.local`) |
+| S9a–d retyping | every U slice | — |
+
+---
+
+## 8. Departures from the plan's text
+
+- **§8.7 "a generated `@source` list"**: not generated. Static globs cover packages, plugins and
+  domains; the kit's stylesheet scans itself.
+- **§8.7 `theme.css` "tokens, the DaisyUI theme blocks, fonts"**: the DaisyUI themes and fonts stay
+  in `shared/theme-tokens.css` (a published plugin imports it by path, and its public bundle has a
+  budget); `theme.css` holds the semantic token blocks.
+- **§22 "the registry handed in through the UI assembly"**: handed in as a prop (§2), because the
+  assembly is eager. Open question 1.
+
+---
+
+## 9. Open questions
+
+1. **`RunAgentModal`'s forms: a prop (this design) or a field of the assembly?** Recommend the
+   prop: the assembly is in the main bundle and the forms are not; the three callers already import
+   from `./forms`.
+2. **A copy's unprefixed query families: allowed through `createKitUi({ queryKeys })`?** Recommend
+   yes, checked only against collisions with the kit's roots and the units'. Forcing `<id>:` roots on
+   a replant renames the server's nudge entities too.
+3. **kit-ui's entries: one per public module (114 today) or fewer, coarser barrels?** Recommend one
+   per module for Phase B, because it keeps every lazy chunk as it is; step 8 narrows the list.
+4. **`src/brand.ts` and step 6 S8:** should `config.ts`'s `coreConfig(defaults)` read `APP_NAME`
+   (and `APP_SLUG`) from `src/brand.ts`, so the rename writes one shell file for names? Recommend
+   yes, decided in S8 with this file in front of it.
+5. **`KIT_NAV` labels:** the plan exports the kit's nav items by id (§8.6), which seals their labels
+   and icons in kit-ui (§14 says labels stay in the shell). Recommend keeping the plan's design:
+   `ui/nav.ts` relabels by spreading (`{ ...KIT_NAV.chat, label: 'Ask' }`), and the item carries the
+   route's guard const, which is the part worth sealing.
+
+---
+
+## 10. Claims not verified
+
+- `:where(:root)` token defaults losing to the app's `[data-theme]` blocks in a browser: reasoned
+  from specificity (0 against 0,1,0), not rendered.
+- Tailwind resolving `@rocketflare/kit-ui/styles.css` was proven through a workspace link only, not
+  from a published package in `node_modules`.
+- That no published plugin's UI test renders a nav reader outside `renderWithProviders`: from the
+  imported names only; U1 runs them.
+- `@/plugins/api/ui` as a shell entry: the surface parser and `plugin check` were not run against it.
+- The screenshot comparison is a design; the script does not exist yet, and the masks will need
+  tuning on the first slice.
+- `KIT_TOKENS`' fallbacks: not written; that the five series fallbacks stay distinct and above the
+  contrast floors is a requirement, not a result.
+- The 114-entry count includes test-kit-facing and SDK re-export targets; how many are pages'
+  deep imports of block internals (as against intended entries) was not reviewed file by file.
