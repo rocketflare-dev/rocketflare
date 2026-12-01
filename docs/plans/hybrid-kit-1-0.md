@@ -1158,7 +1158,6 @@ env object in kit code (53 when first measured, 11 now).
 | Slice | Local branch |
 |---|---|
 | Step 3, the remaining AI, budget and MCP routes | `kit/thin-ai-routes` |
-| Plugin compatibility: two published plugins fail unmodified | `kit/plugin-compat` |
 
 ### Next, in order
 
@@ -1205,8 +1204,13 @@ env object in kit code (53 when first measured, 11 now).
 - S12 installed nine published plugins, unmodified, from their tags. Seven pass. Two do not,
   and neither failure is S12's: the sites page builder fails with `ToolLoopNotAdmittedError`
   (S11 reported the plugin tool loop passed its own admission; for this plugin it does not), and
-  a web-knowledge test fails typecheck on `AgentToolContext.platform` (required since S6). Being
-  fixed kit-side, without weakening admission. Lesson: a slice that says "plugins are unaffected"
+  a web-knowledge test fails typecheck on `AgentToolContext.platform` (required since S6). Both
+  are fixed kit-side and all seven re-tested plugins pass unmodified. Production was never
+  broken: a run the runtime starts was always admitted; only a context a plugin's test builds by
+  hand was refused. Such a context is now judged for real by the plugin facade (the run's agent
+  limit if it names a run, else the organisation's strictest limit) and never admitted
+  unchecked. The published tool-context type takes `platform` as optional and deprecated until
+  1.0. Before 1.0 makes it required, the testkit needs a helper that builds an agent context. Lesson: a slice that says "plugins are unaffected"
   must install them and run their tests, not grep for callers.
 - Left by S12: the public-site kill switch still reads `RATE_LIMIT_KV` (S16); the sdk
   `EmailHandler` still names Cloudflare's message type; chat stats and MCP consent keep `env`,
