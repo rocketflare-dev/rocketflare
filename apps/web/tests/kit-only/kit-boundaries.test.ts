@@ -186,12 +186,14 @@ describe('pnpm gate --changed', () => {
   // The check reads the whole tree, so vitest's import graph never links it to the file that
   // changed. It runs because a change in SCOPE always reaches the web tests (or makes the gate
   // full), and this file reads the repository (`node:fs`), which `selectTests` always runs.
-  it("selects this check for a change anywhere in the map's SCOPE", () => {
+  it("selects this check for a change anywhere in the map's SCOPE or in a package folder", () => {
     const self = path.relative(REPO_ROOT, import.meta.filename)
     const all = [{ file: self, project: 'kit-only' }]
     const sources = { [self]: readFileSync(import.meta.filename, 'utf8') }
     const packages = workspacePackages(REPO_ROOT)
-    for (const root of SCOPE) {
+    // A package folder joins the scope the moment it exists (`checkoutScope`), before or after
+    // it has a `package.json` the plan knows.
+    for (const root of [...SCOPE, 'packages/kit-probe/', 'packages/plugin-probe/']) {
       const changed = [root.endsWith('/') ? `${root}x.ts` : root]
       const plan = planChanged({ changed, existing: changed, packages })
       if ('full' in plan) continue

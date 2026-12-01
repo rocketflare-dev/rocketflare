@@ -169,13 +169,22 @@ function main(argv) {
 }
 
 function problemsExit(result) {
-  if (result.problems.length === 0) return 0
-  console.error(`kit:boundaries: ${result.problems.length} file(s) not classified exactly once:`)
-  for (const p of result.problems) {
-    console.error(`  ${p.file}: ${p.error}${p.claims.length ? ` (${p.claims.join(', ')})` : ''}`)
+  let failed = false
+  if (result.problems.length > 0) {
+    failed = true
+    console.error(`kit:boundaries: ${result.problems.length} file(s) not classified exactly once:`)
+    for (const p of result.problems) {
+      console.error(`  ${p.file}: ${p.error}${p.claims.length ? ` (${p.claims.join(', ')})` : ''}`)
+    }
+    console.error('  Place each in scripts/lib/kit-packages.mjs.')
   }
-  console.error('  Place each in scripts/lib/kit-packages.mjs.')
-  return 1
+  // Never baselined: a package that reaches the app does not compile on its own.
+  if (result.escapes.length > 0) {
+    failed = true
+    console.error(`kit:boundaries: ${result.escapes.length} import(s) leave a package:`)
+    for (const e of result.escapes) console.error(`  ${e.file}:${e.line} ${e.problem}`)
+  }
+  return failed ? 1 : 0
 }
 
 process.exitCode = main(process.argv.slice(2))

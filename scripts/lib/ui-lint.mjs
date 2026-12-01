@@ -1,7 +1,7 @@
 /**
  * The UI lint: deterministic checks over TSX and CSS text for the visual-quality rules in
- * `.claude/rules/ui.md` ("Visual quality"). Pure — text in, findings out; no filesystem, no
- * imports — so the `pnpm design:lint` CLI (`scripts/design-lint.mjs`), the Claude Code guard
+ * `.claude/rules/ui.md` ("Visual quality"). Pure — text in, findings out; no filesystem, and no
+ * import but the list of where source lives (`./source-roots.mjs`) — so the `pnpm design:lint` CLI (`scripts/design-lint.mjs`), the Claude Code guard
  * (`scripts/kit-guard.mjs`) and the tests all read one implementation.
  *
  * Two severities:
@@ -27,6 +27,8 @@
  * tag stack, say) reports nothing rather than guessing. A false positive costs every later agent
  * an `ui-allow`; a miss costs one review comment.
  */
+
+import { APP_SOURCE, PACKAGES_DIR, UI_PACKAGES } from './source-roots.mjs'
 
 /** The rules, with what each one costs and what replaces it. */
 export const UI_RULES = {
@@ -133,12 +135,19 @@ export const RULE_IDS = Object.keys(UI_RULES)
 /** The token file, where raw colours are the point. */
 export const TOKEN_FILES = ['apps/web/src/shared/theme-tokens.css']
 
-// The kit's UI, each plugin's `ui/`, and each app domain's `apps/web/src/<id>/ui/`.
+// The kit's UI, each plugin's `ui/`, and each app domain's `apps/web/src/<id>/ui/`; and in a
+// workspace package (`./source-roots.mjs`), all of a UI package's source (`packages/kit-ui/src/`)
+// and a plugin package's `src/ui/`.
 const UI_DIRS = [
   /^apps\/web\/src\/ui\//,
   /^apps\/web\/src\/plugins\/[^/]+\/ui\//,
   /^apps\/web\/src\/[a-z][a-z0-9-]*\/ui\//,
+  ...UI_PACKAGES.map(name => new RegExp(`^${PACKAGES_DIR}/${name}/src/`)),
+  new RegExp(`^${PACKAGES_DIR}/plugin-[a-z][a-z0-9-]*/src/ui/`),
 ]
+
+/** Where `pnpm design:lint` looks when no path is given: the app's source and every package. */
+export const UI_ROOTS = Object.freeze([APP_SOURCE, PACKAGES_DIR])
 const UI_EXT = /\.(tsx|ts|jsx|css)$/
 
 /** `true` for a repository-relative path the UI lint reads. */

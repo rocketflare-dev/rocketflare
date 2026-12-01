@@ -44,23 +44,26 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { createResolver } from './kit-boundaries.mjs'
+import { APP_SOURCE } from './source-roots.mjs'
 
 export const BASELINE_FILE = 'scripts/kit-thin-pages-baseline.txt'
 /** The folder measured. The plan's pages are the kit's; a domain's or plugin's are its own. */
-export const PAGES_ROOT = 'apps/web/src/ui/pages/'
+export const PAGES_ROOT = `${APP_SOURCE}/ui/pages/`
+/** The UI's transports and cache: where the `api` and `query` rules look. */
+const UI_LIB = `${APP_SOURCE}/ui/lib/`
 /** The source scanned for importers of a page file (tests excluded on purpose). */
-export const SOURCE_ROOT = 'apps/web/src/'
+export const SOURCE_ROOT = `${APP_SOURCE}/`
 /** The route table: importing a page from it is what a page is for, not reuse. */
-export const ROUTE_TABLE = 'apps/web/src/ui/App.tsx'
+export const ROUTE_TABLE = `${APP_SOURCE}/ui/App.tsx`
 
 export const REASONS = Object.freeze(['api', 'query', 'access', 'state', 'hook', 'logic', 'widget'])
 
 const API_MODULES = [
-  'apps/web/src/ui/lib/api-client.ts',
-  'apps/web/src/ui/lib/sse.ts',
-  'apps/web/src/ui/lib/aguiStream.ts',
-  'apps/web/src/ui/lib/runAguiStream.ts',
-  'apps/web/src/ui/lib/websocketClient.ts',
+  `${UI_LIB}api-client.ts`,
+  `${UI_LIB}sse.ts`,
+  `${UI_LIB}aguiStream.ts`,
+  `${UI_LIB}runAguiStream.ts`,
+  `${UI_LIB}websocketClient.ts`,
 ]
 /**
  * What a transport exports that calls nothing: reading an error, raising a toast. A page may
@@ -68,12 +71,12 @@ const API_MODULES = [
  */
 const API_PASSIVE = new Map([
   [
-    'apps/web/src/ui/lib/api-client.ts',
+    `${UI_LIB}api-client.ts`,
     new Set(['ApiError', 'isApiError', 'parseErrorBody', 'showToast', 'showErrorToast']),
   ],
-  ['apps/web/src/ui/lib/aguiStream.ts', new Set(['AiNotConfiguredError', 'isAiNotConfigured'])],
+  [`${UI_LIB}aguiStream.ts`, new Set(['AiNotConfiguredError', 'isAiNotConfigured'])],
 ])
-const QUERY_MODULES = ['apps/web/src/ui/lib/query-keys.ts', 'apps/web/src/ui/lib/queryClient.ts']
+const QUERY_MODULES = [`${UI_LIB}query-keys.ts`, `${UI_LIB}queryClient.ts`]
 const ROLE_LITERALS = new Set(['owner', 'admin', 'member', 'support'])
 const ACCESS_CALLS = new Set(['can', 'cannot', 'isAdminLevel'])
 export const LIMITS = Object.freeze({
@@ -442,7 +445,7 @@ export const BASELINE_HEADER = [
  * in the baseline, so the file says what is left and why. Remove an entry when the page thins.
  */
 export const AWAITING_DECISION = Object.freeze({
-  'apps/web/src/ui/pages/agents/RunAgentModal.tsx':
+  [`${APP_SOURCE}/ui/pages/agents/RunAgentModal.tsx`]:
     'the modal picks its form from the forms registry (pages/agents/forms, app-owned, merges plugin forms); ' +
     'as a block it needs the registry handed in (every caller and its test pass formFor) or the registry ' +
     'made kit-ui (a new crossing into units/ui) — pick one',

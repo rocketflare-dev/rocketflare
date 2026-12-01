@@ -26,6 +26,7 @@ export interface CssBlock {
 export const UI_RULES: Record<string, UiRule>
 export const RULE_IDS: string[]
 export const TOKEN_FILES: string[]
+export const UI_ROOTS: readonly string[]
 export function isUiPath(rel: unknown): boolean
 export function blankComments(text: string, options?: { css?: boolean }): string
 export function shadowProblems(value: unknown): Array<'glow' | 'hard'>

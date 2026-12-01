@@ -19,7 +19,10 @@ export const SURFACE_ALIASES: Readonly<Record<string, string>>
 /** `specifier` with its alias applied, or unchanged. */
 export function unalias(specifier: string, aliases?: Readonly<Record<string, string>>): string
 
+export function pluginEntriesUnder(root: string, id: string): string[]
 export const PLUGIN_ROOTS: readonly string[]
+export const DECLARED_PACKAGE_ENTRIES: readonly string[]
+export function isDeclaredEntry(normalised: string): boolean
 export const DECLARED_ENTRIES: readonly string[]
 export const RESERVED_PLUGIN_IDS: ReadonlySet<string>
 export const SUGGESTED_ENTRY: ReadonlyArray<readonly [string, string]>

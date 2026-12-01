@@ -4,6 +4,7 @@ import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defaultClientConditions } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { packageBoundaryPlugin } from '../../scripts/lib/source-roots.mjs'
 import { applyCheckoutDatabase } from '../../scripts/lib/test-db.mjs'
 import {
   isMarkedFixtureAgents,
@@ -125,7 +126,9 @@ function splitTestFiles(kind: 'ui' | 'config', isolated: boolean): string[] {
 
 const uiProject = (name: 'ui' | 'ui-isolated') => ({
   extends: true as const,
-  plugins: [react()],
+  // A file in a workspace package may not reach the app (`@/…`, `@testkit/…`, or a relative
+  // path out of its package): refused at resolution, as its own typecheck refuses it.
+  plugins: [packageBoundaryPlugin(path.resolve(import.meta.dirname, '../..')), react()],
   test: {
     name,
     environment: 'jsdom' as const,

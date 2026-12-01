@@ -184,4 +184,24 @@ describe('coverage', () => {
       'add these to a surface, neverPort, kitOnly, manual or core in .rocketflare.json'
     ).toEqual([])
   })
+
+  it('places every file of a kit package in core, and none of a plugin package', () => {
+    // A kit package is the kit's code moved out of `apps/web/src` (`scripts/lib/source-roots.mjs`),
+    // so a move keeps it ported. A plugin package is a surface's, recorded when it is installed.
+    for (const f of [
+      'packages/kit-core/src/db/client.ts',
+      'packages/kit-ui/src/styles.css',
+      'packages/kit-core/tsconfig.json',
+    ]) {
+      expect(matchesAny(f, manifest.core), f).toBe(true)
+      expect(
+        matchesAny(
+          f,
+          manifest.core.filter(g => g !== 'packages/kit-*/**')
+        ),
+        f
+      ).toBe(false)
+    }
+    expect(matchesAny('packages/plugin-orders/src/index.ts', manifest.core)).toBe(false)
+  })
 })
