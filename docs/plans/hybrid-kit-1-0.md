@@ -551,9 +551,9 @@ must be kept deliberately small (§14).
   `drizzle.config.ts` does not change, and the exported DDL was identical before and after,
   policies and role included.
 - `drizzle-orm` is a peer dependency of every package, and a test checks it resolves to one copy.
-- The source-scanning guards (`driver-results`, `unscoped-allowlist` and the others in
-  `tests/config/`) walk `apps/web/src` only. They must cover `packages/kit-*` before any query
-  moves.
+- The source-scanning guards (`driver-results`, `unscoped-allowlist`, `testkit-alias`,
+  `shared-imports`) read every package's `src/` as well as `apps/web/src`
+  (`scripts/lib/source-roots.mjs`, `tests/helpers/source-files.ts`), each proven on a fixture.
 
 Accepted cost: each app's migration files differ from the kit's, and generated DDL can differ in
 detail between apps (column order, for example). Both are already true.
@@ -1002,7 +1002,31 @@ On a short-lived branch, re-runnable against current `main`.
 
 - **B1.** A scripted codemod moves the folders into `packages/kit-*`, rewrites imports, and generates
   each `package.json` and hash record. The same codemod is the core of the replant's import
-  rewriting, so the kit tests it on itself first.
+  rewriting, so the kit tests it on itself first. The guards already read packages (step "widen
+  every guard", §22); what the codemod must still do for them:
+  - Each package: `package.json` named `@rocketflare/kit-<name>` with `typecheck: "tsc --noEmit"`,
+    and a tsconfig extending `tsconfig.base.json` with no `paths`, no `baseUrl` and an explicit
+    `types` (`[]`; the Workers types only in `kit-platform-cloudflare`). `package-typecheck.test.ts`
+    fails anything else. Exports follow the entry rule `source-roots.mjs` resolves
+    (`@rocketflare/kit-x/y` → `src/y.ts` or `src/y/index.ts`).
+  - Rewrite every `@/`, `@testkit` and relative import that leaves a package: the Vite/Vitest
+    boundary plugin and the lint's `escapes` refuse them. A package's own tests reach the harness
+    through the test kit's package name, not `@testkit`.
+  - Rewrite the path-keyed guards, which name files rather than scan roots: the package map's
+    globs and `kit-ai`'s context globs (`kit-packages.mjs`; a package file is already placed by
+    its directory, its context still by glob); `driver-results`' exempt `src/db/client.ts`; the
+    `unscoped-allowlist` keys; `schema-slices` (`db/schema/pkg/*.ts` and the barrel's lines); the
+    composition tests that read named files (`platform-ai`, `platform-jobs`, `agent-directory`,
+    `plugin-context-platform`); `ui-sources`' `@source` globs, one per UI package (step 7).
+  - The surface parser's `DECLARED_PACKAGE_ENTRIES` (`kit-sdk`, `kit-contracts`, `kit-testkit`
+    `src/`) are a guess at the plugin-facing packages: settle them, and whether the published
+    names become package names, before the plugin API doc is regenerated.
+  - `UI_PACKAGES` (`kit-ui`) and `CONTRACT_PACKAGES` (`kit-contracts`) in `source-roots.mjs` name
+    the packages the design lint and `shared-imports` treat specially; change them there if the
+    split differs.
+  - B3: a plugin package's anchor (`packages/plugin-<id>/plugin.json`) — the plugin tooling still
+    writes `apps/web/src/plugins/<id>/plugin.json`; the installed-plugin check, the surface parser
+    and the units check already read `packages/plugin-*`.
 - **B2.** `kit:verify`, `kit:copy-out`, `kit:patch`, `kit:eject`; the guard's sealed tier; the new
   upgrader (§16); SQL supplements.
 - **B3.** Move the plugins in both repositories ("Plugins: moving the two repositories", below).
@@ -1264,7 +1288,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Widen every guard to `packages/kit-*`, the app alias ban, each package's typecheck as a gate step; it starts by running the published plugins on the merged head | `kit/guards-packages` |
+| Widen every guard to `packages/kit-*`, the app alias ban, each package's typecheck as a gate step. **Built, gated, awaiting merge**: every guard reads `scripts/lib/source-roots.mjs`; the codemod's share is in §18 B1 | `kit/guards-packages` |
 | Thin pages (§8.2): a measure that may only shrink, then the pages by family | `kit/thin-pages` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries` and
@@ -1309,10 +1333,9 @@ Also left:
 ### Next, in order
 
 1. ~~Finish step 5.~~ Done.
-2. **Widen every guard to `packages/kit-*`** and ban the app alias in packages (spike 3): the
-   boundary lint's scope, the source scans in `tests/config`, the design lint, the manifest,
-   `shared-imports`, the schema slices, the plugin-surface parser; each package's own typecheck
-   as a gate step. Nothing moves into a package before this.
+2. ~~**Widen every guard to `packages/kit-*`** and ban the app alias in packages.~~ Built on
+   `kit/guards-packages`. The schema slices and the composition tests that name files cannot be
+   widened before the files move; they are in the codemod's list (§18 B1).
 3. **Thin pages (§8.2)**, then steps 6 and 7.
 4. **Step 12, roles as app data**, in its build order (§18).
 5. **Step 8**, the ledger and the actor rule (265 exported service functions fail it today; an
