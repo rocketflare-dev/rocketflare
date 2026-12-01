@@ -1,0 +1,859 @@
+# Rocketflare 1.0, Phase A step 6: contracts, config, database typing and runtime names
+
+The working design for step 6 of `hybrid-kit-1-0.md` (§18). Written 2026-12-01 from a read of
+`kit/1.0-phase-a` at `7b047b33`. It covers seven items: the contracts composers and the agent
+registry (decision 29), the bare knowledge entity types (decision 28), the config builder, the
+database typing, runtime names, and the rest of what step 5 left for step 6.
+
+**Paths** are relative to the repository root. Server paths under `apps/web/src/` are written
+from `src/` where the context is plain.
+
+**Counts** come from throwaway scripts run over the tree with the boundary lint's own classifier
+(`scripts/lib/kit-boundaries.mjs`: `compileMap`, `classifyFile`, `scopeFiles`) and `oxc-parser`.
+The scripts and the type prototypes are not committed. The prototypes are quoted below where a
+result rests on them.
+
+**The baseline** (`scripts/kit-boundaries-baseline.txt`) has 30 lines today. Twelve of them are
+step 6's:
+
+| Lines | Item |
+|---|---|
+| `packages/shared/src/{ai/agents,features,jobs,permissions,realtime}.ts -> packages/shared/src/units.ts` (5) | §1 contracts composers |
+| `apps/web/src/api/workflows/agent-run-body.ts -> …/services/agents/registry.ts` | §2 agent registry |
+| `apps/web/src/plugins/api/app-agents.ts -> …/services/agents/registry.ts` | §2 agent registry |
+| `apps/web/src/api/services/knowledge/registry.ts -> …/knowledge/entity-types.ts` | §3 knowledge types |
+| `apps/web/src/config.ts -> packages/shared/src/units.ts` | §4 config builder |
+| `apps/cli/src/plugins/types.ts -> packages/shared/src/plugins/index.ts` (type-only) | §7 the rest |
+| `apps/web/src/plugins/types.ts -> packages/shared/src/plugins/index.ts` (type-only) | §7 the rest |
+| `apps/web/src/plugins/example-feature/tests/config/contracts.test.ts -> packages/shared/src/plugins/index.ts` | §7 the rest |
+
+When step 6 is done the baseline holds **18** lines: step 7's fifteen (twelve `kit-ui` lines and
+three sdk type imports of `ui/pages/*`, including `ui/lib/query-keys.ts -> plugins/index.ts`),
+step 12's `plugins/api/identity.ts -> units/sso.ts`, and the two `mcp/{authorization,tools}.ts`
+Cloudflare lines that stay by design.
+
+---
+
+## 1. The contracts composers (decision 29)
+
+### What is there
+
+`packages/shared/src/units.ts` builds `CONTRACT_UNITS` (the example agents' unit plus every
+plugin and domain) and registers it once in `KitRegistry.units`. Five composers call a builder
+with that list and export the results under the names they always had:
+
+| Composer | Builder | Runtime names it exports |
+|---|---|---|
+| `jobs.ts` | `buildJobSchemas` | `JOB_VARIANTS`, `jobInputSchema`, `jobEnvelopeSchema`, `JOB_TYPES` |
+| `features.ts` | `buildFeatures` + `buildFeatureContracts` | `FEATURE_FLAGS`, `FEATURE_KEYS`, `isFeatureName`, `featureNameSchema`, `evaluateFlag`, `evaluateFeatures`, the flag request and response schemas |
+| `permissions.ts` | `buildFeatures` (for `FEATURES`) | `FEATURES`; the rest are types (`Subjects`, `AppAbility`, `PackedRule`) |
+| `realtime.ts` | `buildRealtime` | `REALTIME_INVALIDATIONS`, `invalidationsFor` |
+| `ai/agents.ts` | `buildAgentContracts` | `AGENT_KEYS`, `agentKeySchema` and 16 schemas that embed it, plus the example agents' schemas |
+
+`ai/agent-timeline.ts` re-exports `agentRunTimelineSchema`. The barrels `index.ts` and
+`ai/index.ts` re-export everything; nothing outside them imports the barrels.
+
+The registered types already exist in `src/kit/*`: `JobType`, `JobEnvelope`, `JobOf`,
+`AgentKey`, `AgentRun`, `FeatureName`, `Subjects`, `AppAbility` and the rest. They are
+`…From<RegisteredUnits>`. So the TYPE half of the problem is already solved. What is left is the
+runtime VALUES: closed lists and closed schemas that only exist once the app's units are known.
+
+### Consumers, counted
+
+Files outside `packages/shared/src` that import each composer:
+
+| Composer | Files | Kit-package files | Tests | Shell, examples, eval suites |
+|---|---|---|---|---|
+| `ai/agents` | 91 | 36 | 29 | 26 |
+| `ai/agent-timeline` | 7 | 4 | 2 | 1 |
+| `jobs` | 31 | 22 | 7 | 2 |
+| `permissions` | 38 | 26 | 10 | 2 |
+| `features` | 25 | 10 | 10 | 5 |
+| `realtime` | 20 | 11 | 9 | 0 |
+
+Over the five (and the timeline) that is **181 distinct files**:
+
+- **93 kit-package files:** kit-core 25, kit-ai 10, kit-agents 25, kit-sdk 9, kit-ui 11,
+  kit-testkit 5, kit-cli 2, kit-tools 3, kit-evals 1, kit-platform-cloudflare 2.
+- 29 shell files, 2 in `example-feature`, 3 eval suites, 54 tests.
+- Inside `packages/shared/src`: `ai/agent-timeline.ts`, both barrels, and the `index.ts` of
+  `example-hr`, `example-sales` and `plugins/example-feature`.
+
+Only **15 of the 93 kit files use a composed runtime value**. The other 78 import types, or names
+that are not composed (`isRunActive`, `AGENT_RUN_EVENT_TYPES`, payload schemas), and only need
+their import re-pointed to `@rocketflare/shared/kit/<module>`.
+
+| Package | File | Composed values it uses |
+|---|---|---|
+| kit-core | `api/queues/jobs.ts` | `jobEnvelopeSchema`, passed into `JobsDispatchHost` (line 266) |
+| kit-core | `api/services/jobs.ts` | `jobInputSchema`, `jobEnvelopeSchema` (`buildJobEnvelope`) |
+| kit-core | `api/services/features.ts` | `FEATURE_FLAGS`, `FEATURE_KEYS` |
+| kit-core | `api/services/admin-console.ts` | `isFeatureName` |
+| kit-core | `permissions/features.ts` | `evaluateFeatures` |
+| kit-agents | `api/services/agents/inventory.ts` | `FEATURE_KEYS` |
+| kit-agents | `api/services/agents/stats.ts` | `AGENT_KEYS` |
+| kit-ai | `api/services/ai/tools/egress.ts` | `FEATURE_KEYS` |
+| kit-tools | `scripts/lib/agent-replay.ts` | `AGENT_KEYS` |
+| kit-tools | `scripts/lib/seed-features.ts` | `FEATURE_KEYS` |
+| kit-cli | `apps/cli/src/commands/agents.ts` | `agentRunTimelineSchema`, `agentListResponseSchema`, `agentRunSchema`, `createAgentRunBatchResponseSchema`, `createAgentRunResponseSchema` |
+| kit-cli | `apps/cli/src/commands/features.ts` | `effectiveFeaturesResponseSchema` |
+| kit-ui | `ui/components/WebSocketProvider.tsx` | `invalidationsFor` |
+| kit-ui | `ui/hooks/useAgents.ts` | six agent schemas and the timeline |
+| kit-ui | `ui/hooks/useFeatureFlags.ts` | two flag schemas |
+
+One more: `scripts/lib/seed.ts` (kit-tools) imports the example agents' input schemas through
+`ai/agents`. That is seed DATA about the app's agents, and it moves to the shell seed entry
+(`scripts/seed.ts`).
+
+Published plugins import composers directly, at these paths (both plugin repositories checked):
+
+- `@rocketflare/shared/jobs` for the type `JobOf`: guide, connectors, inbox, freeagent,
+  analytics, sites, sso.
+- `@rocketflare/shared/ai/agents`: `isRunActive`, `AgentRun`, `AgentRunWithEvents`
+  (issue-reports); `bindableAgentListResponseSchema` at runtime (the sites UI and CLI).
+
+So **the composers stay where they are, under the same names.** They become shell files.
+
+### The design: one contracts object, built by the app, handed to packages
+
+1. **`packages/shared/src/kit/contracts.ts` (new, kit-contracts).** One builder over all five:
+
+   ```ts
+   export function buildKitContracts<const U extends readonly ContractUnit[]>(units: U) {
+     return {
+       units,
+       jobs: buildJobSchemas(units),
+       agents: buildAgentContracts(units),
+       features: { ...buildFeatures(units), ...buildFeatureContracts(units) },
+       realtime: buildRealtime(units),
+     }
+   }
+   export type KitContractsFrom<U extends readonly ContractUnit[]> =
+     ReturnType<typeof buildKitContracts<U>>
+   export type KitContracts = KitContractsFrom<RegisteredUnits>
+   /** What a package function takes. ALWAYS includes `units`: see the failure cases. */
+   export type KitContractsSlice<K extends Exclude<keyof KitContracts, 'units'>> =
+     Pick<KitContracts, 'units' | K>
+   ```
+
+2. **`packages/shared/src/contracts.ts` (new, shell).** The app builds the object once:
+   `export const contracts = buildKitContracts(CONTRACT_UNITS)`. It sits beside `units.ts`.
+
+3. **The five composers destructure from it** and keep every export name. They, `ai/agent-
+   timeline.ts` and the two barrels are reclassified to the shell in `scripts/lib/kit-packages.mjs`
+   (the `SPLIT` entries for them go). Published plugins see the same paths and names.
+
+4. **Packages receive a slice, never import the object.** Where each consumer gets it:
+
+   | Where | Carrier | Notes |
+   |---|---|---|
+   | Request | `kit.contracts`, put on the context by `contractsMiddleware(kit.contracts)`, read with `contractsOf(c)` | The same shape as `unitsMiddleware` / `unitsOf(c)` |
+   | Job, cron, email, Workflow step | `JobContext.contracts`, `TaskContext.contracts`, the run's invocation | Filled from `kit.contracts` where `units` is filled today |
+   | Enqueue (about 20 sites, all pass `platform.jobs`) | The jobs capability carries the job schemas | See below |
+   | Job consumer | `JobsDispatchHost` takes `contracts.jobs.jobEnvelopeSchema` from `kit` | Today it is imported |
+   | CLI | `CommandContext.contracts`, set by `apps/cli/src/cli.ts` (shell) | `createContext` (kit-cli) gains the field |
+   | UI | A `ContractsProvider` fed by `App.tsx` (shell); `useContracts()` in kit-ui | Folded into step 7's `createKitUi` |
+   | Tools scripts | Their shell entries pass `kit.contracts` into `scripts/lib/*` | As S15 did for the platform |
+
+   **The enqueue path.** `enqueueJob(jobs, input)` parses `jobInputSchema` and builds the
+   envelope with `jobEnvelopeSchema`. All about 20 call sites already pass `platform.jobs`
+   (`tenants.ts`, `invitations.ts`, `admin.ts`, `knowledge/{extract,enqueue}.ts`,
+   `ai/{conversations,contextualize,reindex,chat-turn,ingest}.ts`, `events/emit.ts`,
+   `plugins/api/{jobs,emit,http}.ts`). So the schemas ride on the capability:
+   `jobsWithContracts(queue, contracts.jobs)` (kit-core) returns a `ValidatedJobs`, which
+   validates on `send`. `Platform.jobs` is typed `ValidatedJobs`, so a raw queue does not type
+   where a platform is expected. `kit.platform` applies it; so do the test kit's
+   `testPlatform(env)` and `RecordingJobsQueue`. No call site changes.
+   Rejected: a `contracts` parameter on `enqueueJob`. It touches every call site and every plugin
+   helper for a value that is the same on every call.
+
+5. **The other 78 kit files** re-point their imports to `@rocketflare/shared/kit/<module>`.
+   This is mechanical; the type is the same type (proven below).
+
+### The prototype (throwaway, in `packages/shared/type-tests/s6proto/`)
+
+Three programs, each with its own tsconfig:
+
+- **App program** (a fixture registry with two plugin units). `AgentKey` equals the exact union.
+  `Equal<typeof contracts, KitContracts>`. A run parsed with `contracts.agents.agentRunSchema` has
+  `agentKey: AgentKey`. A package function `statsKeys(c: Pick<KitContracts,'units'|'agents'>):
+  readonly AgentKey[]` returns `c.agents.AGENT_KEYS` with no cast.
+- **Alone program** (nothing registered). `AgentKey` is `never`; `JobType` equals
+  `CoreJobType`; empty contracts equal `KitContracts`. The package files compile.
+- **Real program** (`real.ts` over the real `src/units.ts`):
+
+  ```ts
+  export const contracts = buildKitContracts(CONTRACT_UNITS)
+  export type Checks = [
+    Assert<Equal<typeof contracts, KitContracts>>,
+    Assert<Equal<AgentKey, ComposedAgentKey>>,          // kit/agents vs ai/agents
+    Assert<Equal<JobEnvelope, ComposedEnvelope>>,       // kit/jobs vs jobs
+    Assert<Equal<FeatureName, ComposedFeature>>,        // kit/features vs permissions
+    Assert<Equal<(typeof contracts.agents.AGENT_KEYS)[number], ComposedAgentKey>>,
+  ]
+  ```
+
+  It passes. So re-pointing a type import from a composer to `kit/*` changes no type.
+
+**Failure cases, measured:**
+
+| Case | Result |
+|---|---|
+| Contracts built from a SUBSET of the units, passed where `Pick<KitContracts,'agents'>` is wanted | **Accepted, silently.** Keys and variants are covariant: a shorter tuple fits a longer one. |
+| The same, where `Pick<KitContracts,'units'\|'agents'>` or the whole `KitContracts` is wanted | Refused (`@ts-expect-error` needed). This is why `KitContractsSlice` always includes `units`. |
+| A kit `switch` exhaustive over the kit's job types, once the app registers `orders.sync` | Fails at `const never: never = job`. The existing rule (tables keyed by the union, not switches) holds. |
+| A handler table `{ [T in JobType]?: … }` given an unknown key | Refused. |
+| A unit literal typed with `z.custom<AgentKey>()` | TS2456 ("circularly references itself"), with TS7022 and TS2502. The existing rule (a unit never mentions a registry type) holds. |
+
+### Alternatives rejected
+
+- **Generic functions (`<U>` on every package function).** It spreads through every signature,
+  and module-scope types cannot be generic: the table columns typed `$type<AgentKey>()` need one
+  closed type.
+- **A factory per package (`createKitAgents(contracts)`).** It still needs the registry for the
+  types, and grows into one large host object, the shape step 5 avoided.
+- **A runtime singleton set at load (`setContracts()`).** A hidden global, against decision 3 and
+  principle 6. A test that forgets to set it gets an empty list, not an error.
+- **Deriving at call time from the server units.** The UI and the CLI do not have them, the
+  example agents are not a server unit, and the result needs a cast back to the registered type.
+
+### What a published plugin sees
+
+Nothing. The composers keep their paths and names. Their `JobOf` and `AgentRun` imports resolve
+to the same types. Step 11 re-points them to `kit/*`; `docs/plugin-api.md` gains a sentence
+naming `@rocketflare/shared/kit/<module>` as the home of the registered types. The sites
+plugin's runtime use of `bindableAgentListResponseSchema` keeps the composer path; see open
+question 2.
+
+### What a copy sees at replant
+
+The composers and `contracts.ts` are shell files the replant writes. A copy that edited a
+composer (none of the copies checked did) keeps its edit in the shell file. A copy's own code
+that imports a composer keeps working.
+
+### Tests
+
+- Before: `tests/kit-only/contract-builders.test.ts` already pins what the composers export.
+  Add a type test in `packages/shared/type-tests/` that the composers' exports equal
+  `contracts.*` and the `kit/*` registered types (the prototype's `real.ts`).
+- After: the alone and fixture programs compile `kit/contracts.ts` (`tsconfig.kit.json`,
+  `tsconfig.kit-fixture.json`), with the failure cases above as `@ts-expect-error` lines.
+- `shared-imports.test.ts`: `kit/contracts.ts` is in the kit closure; `contracts.ts` is app-side.
+- `ValidatedJobs`: a test that an envelope outside the registered variants is refused on `send`,
+  through `kit.platform`, `testPlatform(env)` and a plugin context.
+- A CLI test that `CommandContext.contracts` is the app's; a UI test that the provider feeds
+  `invalidationsFor` (`websocket-provider.test.tsx`, `run-stream.test.tsx`).
+
+### Baseline lines removed
+
+The five `… -> packages/shared/src/units.ts [shell: kit-contracts -> shell]` lines, when the
+composers are reclassified. Reclassifying without re-pointing the 93 kit files would ADD 93 lines,
+so the reclassification is the last slice of this item.
+
+---
+
+## 2. The agent registry (decision 29)
+
+### What is there
+
+`services/agents/registry.ts` (shell) holds `CORE_AGENTS`, merges the server units' agents and
+exports `agentDirectory = createAgentDirectory(AGENTS, unitOfAgent)`. Two package files read it:
+
+- `api/workflows/agent-run-body.ts:46` (kit-agents) imports `agentDirectory` as the default of
+  `runAgentRun(params, step, { …, agents = agentDirectory, … })`.
+  `createAgentRunWorkflow(host)` passes `units: host.units` and no `agents`.
+- `plugins/api/app-agents.ts` (kit-sdk): `appAgents()` imports the registry dynamically. It is
+  called from `plugins/api/emit.ts:153` and `plugins/api/agent-runs.ts:112,190` (both have
+  `units` in scope) and from `plugins/api/index.ts:391,476` (shell).
+
+`kit.ts` already passes the directory into the agents unit:
+`createKitAgentsUnit(agentDirectory)` (`services/agents/kit-unit.ts`).
+
+### The design
+
+The agents unit is the carrier. The unit holds its directory; kit-agents reads it back:
+
+```ts
+// services/agents/kit-unit.ts (kit-agents)
+export function agentDirectoryOf(units: readonly CoreUnit[]): AgentDirectory
+```
+
+It finds the `kit-agents` unit in the list and returns its directory, and throws a named error
+when the list has no agents unit.
+
+- `runAgentRun`'s default becomes `agents = agentDirectoryOf(units)`.
+- `app-agents.ts` is deleted. `emit.ts` and `agent-runs.ts` call `agentDirectoryOf(ctx.units)`;
+  `plugins/api/index.ts` (shell) imports `agentDirectory` directly.
+- `AgentKey` typing is unchanged: the directory is typed over the registered `AgentKey` today.
+- **`kit.ts` passes nothing new.** It already hands the directory to the unit.
+
+This is the "same pattern as the composers" in the sense that matters: the app builds the value
+once and hands it to the package through something already carried. The contracts object would
+not fit, because the directory holds server code (prompts, `run()`), which cannot sit in
+`packages/shared`.
+
+Rejected: a `kit.agents` field (a new field under the four-part rule, for a value the units list
+already carries); a module-level setter (a global).
+
+### Risk
+
+Tests that build a `units` list without the kit-agents unit and then start a run. The named
+error makes them fail loudly. Before the slice, list them by running the api suite with
+`agentDirectoryOf` throwing.
+
+### What a published plugin sees
+
+Nothing. `appAgents()` is not on the declared surface (`docs/plugin-surface.json` has no entry).
+
+### What a copy sees at replant
+
+Nothing beyond the package bytes. A copy that added agents to `CORE_AGENTS` keeps them: the
+registry is shell.
+
+### Tests
+
+- Before: `tests/config/agent-directory.test.ts` pins the directory; add a test that a run
+  started through the Workflow factory with no `agents` option resolves an agent a PLUGIN
+  declares (the path that read the registry).
+- After: `agentDirectoryOf` with and without the agents unit; the plugin `emit` and
+  `agent-runs` paths in `tests/api/plugin-*.test.ts` still resolve a plugin agent.
+
+### Baseline lines removed
+
+Two: `agent-run-body.ts -> registry.ts` and `app-agents.ts -> registry.ts`.
+
+---
+
+## 3. Retire the bare knowledge entity types (decision 28)
+
+### Where a bare type lives today
+
+**Accepted:**
+
+- `ENTITY_TYPE_RE = /^(?:[a-z][a-z0-9-]*\.)?[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/` and
+  `entityTypeNameSchema` (message "an entity type is `name` or `<plugin id>.name`") in
+  `packages/shared/src/ai/knowledge-facts.ts:21-33`. The prefix is optional. `entityTypeSchema.refs`
+  uses the same schema.
+- `services/knowledge/registry.ts`: `entityTypeIssues` requires owner `null` to have no dot, and
+  a unit to use `<id>.`; `knowledgeEntityTypes(units)` composes `{ owner: null, types:
+  APP_ENTITY_TYPES }` with the governed units. `overrideKnowledgeEntityTypesForTests`.
+- `services/knowledge/entity-types.ts` (shell, a `manual` surface in `.rocketflare.json`):
+  `APP_ENTITY_TYPES = []`.
+
+**Stored** in five columns: `knowledge_entities.type`, `knowledge_entities.promoted_type`,
+`knowledge_facts.entity_type`, `knowledge_value_judgements.entity_type`, and the middle segment of
+`knowledge_facts.value_ref` (`<kind>:<type>:<id>`). The entity page's URL carries it too
+(`entityPath(type, id)`).
+
+**Documented** in `ui/pages/documents/DocumentFactsPanel.tsx:57` (an empty-state message naming
+`APP_ENTITY_TYPES`), `docs/CONCEPTS.md` (the knowledge-facts section and §16),
+`docs/ADAPTING.md:213`, `.claude/skills/rf-how-do-i/SKILL.md:229-230`, `src/plugins/types.ts:193`,
+`api/services/knowledge/CLAUDE.md` and `packages/shared/CLAUDE.md`. The 0.37.0 and 0.38.0 porting
+notes name it; released notes are history and stay.
+
+**Tested** with bare types: `tests/config/knowledge-entity-types.test.ts` (an `ENTITY_TYPE_RE`
+case and `APP_ENTITY_TYPES` imports), `tests/kit-only/kit-makeup.test.ts:9-13`, and the
+knowledge api tests using `customer`, `account`, `person`, `client` and `team`
+(`knowledge-extract`, `knowledge-promote`, `knowledge-facts-schema`,
+`security/knowledge-extract-long-values`, `security/knowledge-visibility-producer`,
+`ui/knowledge-browse` and other UI tests). The facts eval corpus
+(`apps/evals/datasets/kit-only/brightside/*.jsonl`, `entityType: "customer"`) is passed straight
+in as `deps.types` (`apps/evals/kit/facts.ts`) and bypasses composition.
+
+Domains are governed units, so a domain's types are already `<domain>.x`. The examples declare
+none; `example-feature` declares `example-feature.note`. No published plugin declares an entity
+type; the one prefixed literal found is a test (`sites.ref`).
+
+### The design
+
+- `ENTITY_TYPE_RE` requires the prefix: `/^[a-z][a-z0-9-]*\.[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/`.
+  The message becomes "an entity type is `<unit id>.name`".
+- `knowledgeEntityTypes(units)` composes the governed units only. `entityTypeIssues` loses the
+  `owner: null` branch.
+- `services/knowledge/entity-types.ts` is deleted, and removed from the `manual` list in
+  `.rocketflare.json`.
+- The empty-state message says "a domain or plugin registers them (`knowledgeEntityTypes`)".
+- Docs and skills say "an app registers its entity types in a domain".
+- Tests rename `customer` to `example-feature.customer` where they register through a fixture
+  unit, or register through the test fixture unit's id. The `kit-makeup` assertion goes.
+- **The facts eval corpus:** prefix it (`example-sales.customer`) and re-baseline, over three
+  runs per side (the eval is noisy). It never ran through composition, so leaving it would also
+  work, but it would then teach a type the kit no longer accepts. Recommend: prefix it.
+
+### Data
+
+The kit ships no bare types and writes no knowledge rows: `APP_ENTITY_TYPES` is empty, the
+seed writes none (checked: `scripts/lib/seed.ts` writes no `knowledge_*` row; the demo seed only
+writes a chat transcript naming `search_knowledge`), and no migration inserts any. **The kit's
+own data needs no migration.**
+
+### What a published plugin sees
+
+Nothing. Plugins already must prefix.
+
+### What a copy sees at replant (the note)
+
+> **Knowledge entity types must be prefixed.** A type registered in `APP_ENTITY_TYPES` (for
+> example `customer`) now belongs to a domain: register it in that domain's
+> `knowledgeEntityTypes` as `<domain id>.customer`. Then run one supplement per renamed type, in
+> one transaction:
+>
+> ```sql
+> UPDATE knowledge_entities SET type = '<d>.customer' WHERE type = 'customer';
+> UPDATE knowledge_entities SET promoted_type = '<d>.customer' WHERE promoted_type = 'customer';
+> UPDATE knowledge_facts SET entity_type = '<d>.customer' WHERE entity_type = 'customer';
+> UPDATE knowledge_value_judgements SET entity_type = '<d>.customer' WHERE entity_type = 'customer';
+> UPDATE knowledge_facts SET value_ref = regexp_replace(value_ref, '^([^:]+):customer:', '\1:<d>.customer:')
+>   WHERE value_ref LIKE '%:customer:%';
+> ```
+>
+> Saved links to `/knowledge/entities/customer/<id>` stop resolving. An entity type's `refs`
+> naming a bare type must be prefixed too. `/rf-replant` generates these lines from the copy's
+> `APP_ENTITY_TYPES`.
+
+The `value_ref` line must be checked against the real format before it ships (see "Claims not
+verified").
+
+### Tests
+
+- Before: pin the registry's composition with a unit-prefixed type and the refusal of a type
+  prefixed with ANOTHER unit's id (both exist in `knowledge-entity-types.test.ts`; keep them).
+- After: a bare type is refused by `entityTypeNameSchema` and by `entityTypeIssues`; the entity
+  card route refuses a bare `:type` (400); the replant supplement is tested on a fixture database
+  with a bare type in all five places (a kit-only test, since the replant is kit tooling).
+
+### Baseline lines removed
+
+One: `knowledge/registry.ts -> knowledge/entity-types.ts`.
+
+---
+
+## 4. The config builder
+
+### What is there
+
+`apps/web/src/config.ts` (574 lines, `SPLIT` kit-core/shell): `coreConfigSchema` (86 keys), the
+units' `config` shapes merged in (`Object.assign({}, ...sharedUnits.map(p => p.config ?? {}))`,
+the crossing), four refinements (`AUTH_OIDC_ONLY`; `neon` needs `DATABASE_URL`; two
+`OIDC_MANAGED_TENANCY` checks), a cast back to the core type, `AppConfig = z.infer<typeof
+coreConfigSchema>`, `loadConfig` memoised on a `WeakMap`, `ConfigError`, and helpers
+(`isIdpManaged`, `isOidcOnly`, `hasOidc`, `oauthRedirectUri`, `r2SigningCredentials`,
+`configuredOAuthProviders`, `hasEmail`).
+
+**237 files import it**: kit-core 45, kit-ai 20, kit-agents 16, kit-mcp 7, platform-cloudflare 4,
+kit-sdk 3, kit-testkit 6, kit-evals 2, kit-tools 1, shell 3, tests 130. By name: `loadConfig` 138,
+`AppConfig` 105, `isIdpManaged` 8, `isOidcOnly` 5, the rest one or two each. Kit callers of
+`loadConfig`: `middleware/config.ts`, `middleware/request-logger.ts`, `ai/tools/egress.ts:112`,
+`apps/evals/kit/env.ts`, `scripts/lib/agent-replay.ts`, the test kit helpers and
+`tests/mocks/bindings.ts`.
+
+**The vars, by the lowest package that reads them** (word search over package source):
+
+| Package | Vars |
+|---|---|
+| kit-core | about 60, including branding, auth, tenancy, email, uploads and the R2 keys |
+| kit-ai (13) | `AGENT_MAX_OUTPUT_TOKENS`, `AGENT_MAX_TURNS`, `AGENT_TENANT_DAILY_COST_USD`, `CHAT_TENANT_DAILY_COST_USD`, `CHAT_USER_DAILY_COST_USD`, `KNOWLEDGE_TENANT_DAILY_COST_USD`, `RERANK_CANDIDATES`, `RERANK_MIN_SCORE`, `CHAT_KNOWLEDGE_TOOLS`, `CHAT_HISTORY_MAX_CHARS`, `ANTHROPIC_API_KEY`, `EMBEDDINGS_API_KEY`, `TYPESAFE_API_KEY` |
+| kit-agents (7) | `AGENT_TRANSCRIPT_RETENTION_DAYS`, `AGENT_AUDIT_RETENTION_DAYS`, `AGENT_AUDIT_FULL_ARGS`, `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`, `AGENT_RUN_MAX_TOKENS`, `AGENT_RUN_MAX_COST_USD`, `AGENT_INTERRUPT_TIMEOUT` |
+| kit-mcp (6) | `MCP_GRANT_IDLE_DAYS`, `MCP_GRANT_MAX_DAYS`, `MCP_CALL_RETENTION_DAYS`, `MCP_CALLS_PER_GRANT_PER_MINUTE`, `MCP_CALLS_PER_USER_PER_MINUTE`, `MCP_CALLS_PER_TENANT_PER_MINUTE` |
+
+### The design
+
+**Each package owns a config slice; the app composes them in its own `config.ts`.**
+
+- **`apps/web/src/kit-config/` (new, kit-core):**
+  - `build.ts`: `configSlice(shape, refine?)`, `buildConfig({ slices, units })` → `{ schema,
+    loadConfig }` (memoised on the env object, as today), `ConfigError`.
+  - `core.ts`: `coreConfig(defaults)` (the 60-odd core keys, the four refinements, the helpers),
+    and `CoreConfig`. `defaults` carries the app's names (§5): `APP_SLUG`, `APP_NAME`,
+    `EMAIL_FROM`.
+  - `registry.ts`: `ConfigRegistry` (an interface the app augments, like `DatabaseRegistry`),
+    `AppConfig` = the registered type, falling back to `CoreConfig`.
+- **`services/ai/config.ts`, `services/agents/config.ts`, `services/mcp/config.ts` (new):**
+  `aiConfig`, `agentsConfig`, `mcpConfig` slices and the types `AiConfig = CoreConfig & …`,
+  `AgentsConfig = AiConfig & …`, `McpConfig = CoreConfig & …` (each package's slice plus the
+  slices of the packages it depends on, exactly like the database views).
+- **`apps/web/src/config.ts` (becomes shell)** is a short, visible composition:
+
+  ```ts
+  export const { schema: configSchema, loadConfig } = buildConfig({
+    slices: [
+      coreConfig({ APP_SLUG: 'rocketflare', APP_NAME: 'Rocketflare',
+                   EMAIL_FROM: 'Rocketflare <noreply@example.com>' }),
+      aiConfig, agentsConfig, mcpConfig,
+      appConfig, // this app's own vars, typed
+    ] as const,
+    units: sharedUnits, // plugin and domain `config` shapes: validated, not typed
+  })
+  declare module '@/kit-config/registry' {
+    interface ConfigRegistry { config: ReturnType<typeof loadConfig> }
+  }
+  export type { AppConfig } from '@/kit-config/registry'
+  export { isIdpManaged, isOidcOnly, … } from '@/kit-config/core' // tests keep `@/config`
+  ```
+
+- **Package code imports from kit-core**, never `@/config`: the 107 kit files re-point
+  `AppConfig` and the helpers to `@/kit-config/*`. The 7 kit callers of `loadConfig` take the
+  loader: `configMiddleware(kit.config)` (`kit.config` already exists), `requestLogger` reads
+  `c.get('config')`, `egress.ts` and the replay script take a config argument from their shell
+  entries, the test kit gets `kit.config` through the lazy test app (S15's loader).
+- **The 130 test files keep `import { loadConfig } from '@/config'`.** Tests are not a package.
+- **Package functions take their slice type**, like the database views: a kit-ai function takes
+  `AiConfig`, not `AppConfig`. This is done in the same slices as the database retyping (§6),
+  file by file. Carriers (`c.get('config')`, job and task contexts, `PluginContext.config`) stay
+  `AppConfig`.
+- **Plugin and domain `vars`** join at run time through `units`, untyped, as today: a plugin
+  parses its own keys with its own shape (`PluginConfig`). A domain's vars may instead be added
+  to `appConfig` if the app wants them typed.
+
+### The prototype (throwaway, `s6proto/config.ts`)
+
+Four slices (core, ai, agents, an app slice with `ACME_REGION: z.enum(['eu','us'])`) and one
+untyped plugin shape. Results:
+
+- `AppConfig['ACME_REGION']` is `'eu' | 'us'`; the kit keys keep their types.
+- The whole config passes into a function taking `AiConfig` with no cast; a core-only config is
+  refused there (`@ts-expect-error`).
+- A plugin's key is not on `AppConfig` (`@ts-expect-error`), as today.
+- **The type must be built per slice, then intersected.** Merging the SHAPES first and inferring
+  once widens to an index signature, which is the trap today's `config.ts` casts around:
+
+  ```ts
+  type ConfigOf<L extends readonly AnySlice[]> = UnionToIntersection<
+    { [I in keyof L]: z.infer<z.ZodObject<L[I]['shape']>> }[number]
+  >
+  ```
+
+  A slice list is typed with `refine?: (cfg: never, ctx) => void`, so each slice's own typed
+  refinement fits.
+
+### Alternatives rejected
+
+- **One schema in kit-core with every key** (today's shape, moved): kit-core would name the AI,
+  agents and MCP vars, and an app could not add a typed var without editing a package.
+- **Units' shapes typed into `AppConfig`.** Every plugin would need to be in the type, which is
+  the composer problem again, for keys only the plugin reads.
+- **Config read from a global set at load.** A hidden global.
+
+### What a published plugin sees
+
+Nothing. `PluginConfig` (`@/plugins/api`) is unchanged; plugins never import `@/config` (checked:
+none of the published plugins does).
+
+### What a copy sees at replant
+
+`config.ts` becomes a shell file the replant writes. A copy's own changes to the old
+`coreConfigSchema` are carried like this:
+
+1. The replant diffs the copy's `coreConfigSchema` keys against the kit release it came from.
+2. A key the kit does not have moves, with its schema and comment, into the copy's `appConfig`.
+3. A kit key whose default the copy changed: `APP_SLUG`, `APP_NAME` and `EMAIL_FROM` go into
+   `coreConfig(defaults)`; any other is listed for a human (it is a `localEdits` entry).
+4. A refinement the copy added moves into `appConfig`'s `refine`.
+
+The tomls and `.dev.vars` are untouched: the var names do not change.
+
+### Tests
+
+- Before: pin `loadConfig` over the test env with a snapshot of its keys and defaults
+  (`tests/config/config.test.ts` and friends cover parts; add one golden over every key) and the
+  four refinements' messages.
+- After: the same golden; a type test that `AppConfig` equals the intersection of the slices
+  plus `appConfig`; one that a kit-ai function refuses a `CoreConfig`; one that a unit's
+  `config` key is validated (a bad value throws `ConfigError`) and absent from the type.
+
+### Baseline lines removed
+
+One: `config.ts -> packages/shared/src/units.ts`. The `config.ts` `SPLIT` entry goes.
+
+---
+
+## 5. Runtime names
+
+§8.8: a package's bytes must not differ between apps. Today the rename writes the app's names
+into kit files through nine token classes (`scripts/lib/rename-lib.mjs`: scope, env, domain,
+cfgdir, dbuser, snake, kebab, display, bare).
+
+### The fixed strings in kit packages, and what each becomes
+
+| String | Where | Becomes |
+|---|---|---|
+| `rocketflare.*` span attributes, `SCOPE_NAME = 'rocketflare'` | `observability/genai-attributes.ts`, `otlp-fetch.ts:79`, `recorder.ts`, `agents/decisions.ts:219`, `ai/retrieval.ts:239`, `services/traces.ts:134`, `apps/cli/src/commands/traces.ts:90` | **Fixed kit name.** A wire format read by `rocketflare traces` and by trace backends. |
+| `Symbol.for('rocketflare.publicUnit')`, the test kit's `Symbol.for('rocketflare.tests…')` | `domain-switch.ts:71`, testkit | **Fixed.** Process-internal. |
+| `APP_ROLE = 'rocketflare_app'` | `db/schema/rls.ts:15` | **Fixed** (decision 13, already decided; the replant renames the role). |
+| `STATE_KEY_INFO = 'rocketflare:signed-state:v1'` | `plugins/api/secrets.ts:65` | **Fixed.** An HKDF label. |
+| `isPluginId` refuses ids containing `rocketflare` | `src/plugins/types.ts:39` | **Fixed.** The kit's name is reserved in every app. |
+| Eval target names `rocketflare-*` | `apps/evals/kit/*` | **Fixed.** They name the kit's targets. |
+| `rocketflare_test`, `'Rocketflare Test'` | `tests/mocks/bindings.ts` | **Fixed.** The test database is per checkout already. |
+| `JOBS_QUEUE_NAME_PREFIX = 'rocketflare-jobs'` | `services/jobs.ts:25`, `platform/cloudflare/queue.ts` | **The app passes it:** `${cfg.APP_SLUG}-jobs`. It must match the queue the toml names. |
+| `API_KEY_PREFIX = 'rocketflare_'`, `API_KEY_PREFIX_LENGTH = 20` | `utils/core/hash.ts:32-34`, called from `auth/api-keys.ts:102` | **The app passes it:** `${snake(APP_SLUG)}_`; the stored `keyPrefix` length becomes `prefix.length + 8`. |
+| `APP_NAME` default `'Rocketflare'`, `EMAIL_FROM` default | `config.ts:90,107` | **The app passes them**, as `coreConfig(defaults)` (§4). |
+| CLI `ENV_PREFIX = 'ROCKETFLARE'`, `CONFIG_DIR_NAME = '.rocketflare'`, `BIN_NAME` fallback, the `ROCKETFLARE_URL` hints, the message at `commands/agents.ts:343` | `apps/cli/src/{config,package-info,api}.ts` | **The app passes them** from `cli.ts` (shell): `createCli({ names: { bin, envPrefix, configDir } })`. The hints are built from `envPrefix`. |
+| UI `APP_NAME = 'Rocketflare'` (fallback before `/api/health` answers) | `ui/hooks/useAppInfo.ts:10` | **Step 7:** the brand passed to `createKitUi`. |
+| Theme names `rocketflare-light`, `rocketflare-dark` | `ui/components/ThemeToggle.tsx`, `index.css`, `theme-init.js` | **Step 7, with the CSS split.** Recommend fixed names. |
+| Dev accounts `admin@rocketflare.local` | `ui/lib/dev-accounts.ts:28`, the seed | **Step 7** for the UI list; the seed (kit-tools) takes the domain from its shell entry. See open question 4. |
+| `.rocketflare.json`, `rocketflare-plugin.json` | kit-tools scripts | **Fixed.** Already preserved names. |
+| `ROCKETFLARE_BOOTSTRAP_SKIP`, `ROCKETFLARE_GUARD`, `ROCKETFLARE_UPDATE_CHECK`, `ROCKETFLARE_ALLOW_ROOT` | kit-tools scripts | **Fixed.** Kit tooling switches. |
+
+Already brand-free, no change: cookie names (`__Host-session`, `__Host-oauth_state`, the local
+`dev-session-<port>`), the `theme` storage key, the hub headers, every binding name and Durable
+Object or Workflow class name. Toml resource names (worker, queues, bucket, workflow) are in the
+tomls, which are app files.
+
+### `APP_SLUG`
+
+One new core var, `APP_SLUG`, with **no kit default**: the app's `config.ts` supplies it through
+`coreConfig(defaults)`. A missing default would make the queue prefix wrong and every job
+unhandled, so `coreConfig` requires it at the type level. The rename writes it in `config.ts`
+(shell), where it already writes `APP_NAME`.
+
+### Alternatives rejected
+
+- **Read `.rocketflare.json` at run time.** The Worker would bundle a repository file, and the
+  CLI would need to find it on disk.
+- **A `kit.names` field.** A second carrier for three strings, when config is carried everywhere
+  already.
+- **Keep the rename writing package files.** It is what §8.8 removes: a package's bytes would
+  differ between apps, so no patch or ledger hash could match.
+
+### What a published plugin sees
+
+Nothing. No plugin reads these names.
+
+### What a copy sees at replant
+
+- `APP_SLUG` goes into `coreConfig(defaults)`, from `.rocketflare.json`.
+- API keys already issued keep working: verification hashes the whole key. New keys carry the
+  same prefix as before (the copy's slug).
+- **Span attributes go from `<slug>.*` to `rocketflare.*`.** Spans recorded before the replant
+  no longer match an agent filter in `rocketflare traces`. They age out with span retention
+  (`scheduled.ts:174`); no data change. A trace backend's saved queries on `<slug>.name` need
+  editing.
+- The HKDF label goes from `<slug>:signed-state:v1` to the fixed one, so a signed state issued
+  just before the deploy fails verification: an OAuth or SAML round trip in flight at deploy time
+  (10 to 30 minutes of validity) has to be started again.
+- The eval baselines keyed on `<slug>-*` targets are re-recorded.
+- The CLI keeps the copy's env prefix and config directory: `cli.ts` passes them.
+
+### Tests
+
+- A new guard (`tests/config/runtime-names.test.ts`): no kit-package source file contains
+  `rocketflare` or `Rocketflare` except on an allowlist of the fixed names above. This is what
+  proves §8.8 for these packages. It follows the guard widening, so it covers `packages/kit-*`
+  after the move.
+- `node scripts/rename.mjs --dry-run` against a scratch clone reports no replacement inside a
+  kit-package file except the allowlisted ones (kept as a kit-only test over `rename-lib`).
+- Before: pin `isJobsQueue` over `rocketflare-jobs`, `rocketflare-jobs-staging` and a DLQ name,
+  and the generated key's prefix and stored `keyPrefix`. After: the same, driven by `APP_SLUG`.
+
+### Baseline lines removed
+
+None: these are names, not imports. The new guard is the measure.
+
+---
+
+## 6. Database typing
+
+### What is there
+
+S13 made the client take the schema. `KitDatabase<S>` (drizzle's database type minus `_`, with
+`query` narrowed and `transaction` declared again over the narrow type) exists with a view per
+package: the core view is `KitDatabase` (default `S = CoreSchema`), then `AiDatabase`,
+`AgentsDatabase`, `McpDatabase` (`db/schema/pkg/*-database.ts`). `Database` is
+`SchemaDatabase<RegisteredSchema>`, the app's whole schema. `tests/config/kit-database.test.ts`
+proves the app database fits each view, a higher view fits a lower one, a lower one does not fit
+a higher one, and `with: { memberships }` on the core view is typed `never`.
+
+**Spreadable relations are done.** `pkg/core-relations.ts`, `pkg/ai-relations.ts` and
+`pkg/agents-relations.ts` export relation parts; the shell's `relations.ts` spreads them into the
+one `relations()` call per table (`users`, `tenants`, `aiUsage`). MCP declares no relation on a
+shared table. Nothing is left for step 6 here except the guard below.
+
+### The size
+
+| Package | Files importing `Database` | Functions whose parameters name `Database` (files) | `db.query.*` uses |
+|---|---|---|---|
+| kit-core | 44 | 203 (39) | 34 |
+| kit-ai | 38 | 145 (32) | 29 |
+| kit-agents | 31 | 132 (26) | 11 |
+| kit-mcp | 11 | 36 (9) | 0 |
+| kit-sdk | 2 | 6 (1) | 5 |
+| kit-tools | 3 | 12 (2) | 12 |
+| kit-testkit | 9 | 22 (8) | 0 |
+| kit-evals | 2 | 4 (2) | 0 |
+| **Total** | 140 | **560** (119) | 91 |
+
+No kit source uses `with:`. Only the three `pkg/*-database.ts` files name a view today. There are
+24 `tx as unknown as Database` casts in kit source: `tenant-helpers.ts` (2), `invitations.ts`
+(5), `admin.ts` (3), `members.ts` (4), `access.ts` (1), `idp-tenancy.ts` (4), `agents/replay.ts`
+(2), `mcp/authorization.ts` (3); plus `ai/tools/egress.ts:90` (`new Proxy({} as Database, …)`).
+
+### The design
+
+**Bottom-up, one package per slice.** A function typed with a narrow view cannot pass its
+database into a function still typed `Database` (lower into higher fails, which is the point).
+So kit-core goes first, then ai, then agents and mcp, then sdk, tools, testkit and evals.
+
+1. **Inward parameters take the narrowest view the function reads.** A kit-core function takes
+   `KitDatabase`; a kit-ai one `AiDatabase`; and so on. In the same pass, each function takes its
+   config slice type (§4). One file at a time; the change is a type and an import.
+2. **Carriers stay `Database`**: `c.get('db')`, `JobContext.db`, `TaskContext.db`,
+   `PluginContext.db`, the handle `openDatabase` returns. The app's database fits every view.
+3. **Anything handed outward stays `Database`.** A unit hook (`onMembershipEnded`, a visibility
+   resource's `setGroups`, an event handler) is code an app or plugin writes against its own
+   tables. When the kit holds a narrow transaction and calls such a hook, it widens with ONE named
+   function, `asAppDatabase(tx)` (kit-core), instead of a cast at each site. Expected left: the
+   hook sites in `admin.ts`, `members.ts`, `idp-tenancy.ts` and `access.ts`. The other casts go,
+   because the view's `transaction` hands back the view.
+4. **The `with:` rule.** A package may not use `with:` over a relation only the shell declares:
+   it compiles and the result is `never`. A guard test (`tests/config/kit-with.test.ts`) fails
+   any `with:` in a kit-package `db.query` call unless the relation is in that package's
+   relation parts or a lower package's. Today it passes with an empty allowlist.
+
+### The carrier caveat (for Phase B)
+
+In the app program, `Database` is the full schema, so every carrier fits every view. When a
+package is compiled ALONE (Phase B's per-package typecheck), `RegisteredSchema` falls back to
+`CoreSchema`, so a kit-ai file that reads `c.get('db')` gets a core-only database and cannot pass
+it to an `AiDatabase` function. Two ways out, to settle in Phase B:
+
+- **Recommended:** the alone program of each package above core registers that package's view
+  in a test-only `declare module` (as the fixture registry does for units). The kit-ai alone
+  program then sees `Database = AiDatabase`.
+- A typed accessor per package (`aiDb(c)`). It reads as a cast.
+
+Seventeen files read `c.get('db')`: thirteen shell routes, three kit-core files
+(`middleware/auth.ts`, `utils/routes/route-helpers.ts`, `services/uploads/service.ts`) and two
+kit-sdk files (`plugins/api/identity.ts`, `public.ts`). None is above kit-core in what it reads,
+so the caveat does not bite yet.
+
+### Alternatives rejected
+
+- **Retype everything to `KitDatabase<RegisteredSchema>`.** Changes nothing: still the app's
+  schema.
+- **Top-down (agents first).** Every call into a core function would need a cast until core is
+  done.
+- **Making carriers narrow.** Every app and plugin `db.query.<own table>` would break.
+
+### What a published plugin sees
+
+Nothing. `Database` on `@/plugins/api` is unchanged; plugin API functions only widen their
+parameters, which every caller still satisfies. Each slice runs the published plugins to prove
+it, because a function a plugin hands a callback to is the one place a narrowing could reach them.
+
+### What a copy sees at replant
+
+Nothing beyond the package bytes. A copy's own code keeps `Database`.
+
+### Tests
+
+- Before: `kit-database.test.ts` as it is.
+- After, per slice: the measure below; the casts gone or replaced by `asAppDatabase`; the
+  `with:` guard. The driver conformance suite (`tests/driver/`) is unaffected and runs as always.
+
+### The measure
+
+"Functions in kit packages whose parameters name the full `Database`": **560** today. It may only
+shrink. Expected after each slice: core 203 → 0 (560 → 357), ai (357 → 212), agents (212 → 80),
+mcp (80 → 44), the rest (44 → 0). A carrier field typed `Database` is not a function parameter
+and does not count. The script is added to `scripts/lib/` beside the boundary lint and reported by
+`pnpm kit:boundaries` (not a baseline file: a number with a ceiling).
+
+### Baseline lines removed
+
+None. These are types inside packages.
+
+---
+
+## 7. The rest of "Left by step 5"
+
+- **`config.ts`**: §4.
+- **The three type imports of the shared plugins barrel** (`apps/cli/src/plugins/types.ts`,
+  `apps/web/src/plugins/types.ts`, the example plugin's `tests/config/contracts.test.ts`). Each
+  wants only the types and helpers that `plugins/index.ts` re-exports from `./types`
+  (`SharedPlugin`, `AgentKeyOf`, `JobTypeOf`, `PromptKeyOf`, `UnitKind`, `DeclaredBy`,
+  `pluginNamespace`). They import `@rocketflare/shared/plugins/types` (kit-contracts) instead.
+  The example plugin's test may import `@rocketflare/shared/plugins/api` (its declared entry) if
+  every name it uses is there; otherwise `plugins/types`. **Three lines removed.**
+- **`ui/lib/query-keys.ts -> plugins/index.ts`** (`DeclaredBy`) is step 7's, with the query keys.
+
+---
+
+## 8. Slices
+
+Every slice passes the full `pnpm gate`, `pnpm kit:boundaries` (with the expected baseline), and
+installs the published plugins from their tags into a scratch clone, unmodified, and runs
+`plugin check`, typecheck and their tests (quoting each `Plugin <id>@<version>` line). A
+refactor pins today's behaviour on the base first.
+
+**Flag `ui/**`:** S1 (one message in `ui/pages/documents/`) and S5 (three hooks and components,
+the provider and eleven re-pointed imports) touch `apps/web/src/ui/**`, which the thin-pages
+slice and step 7 also touch. S1's edit is one string; S5 should run after thin pages merges, or
+be folded into step 7.
+
+| Slice | Scope | Files it owns | Depends on | Conflicts with | Baseline after |
+|---|---|---|---|---|---|
+| **S1. Bare entity types retired** | §3: regex, registry, delete `entity-types.ts`, `.rocketflare.json` manual list, docs, skill, UI message, tests, eval corpus (prefixed, re-baselined), the replant supplement and its kit-only test | `packages/shared/src/ai/knowledge-facts.ts`, `services/knowledge/{registry,entity-types}.ts`, `DocumentFactsPanel.tsx`, knowledge tests, `apps/evals/datasets/kit-only/brightside/*`, docs | — | Thin pages (the panel, one string) | 30 → **29** |
+| **S2. Agent directory from the units** | §2: `agentDirectoryOf`, `runAgentRun` default, `app-agents.ts` deleted, three callers | `services/agents/kit-unit.ts`, `api/workflows/agent-run-body.ts`, `plugins/api/{app-agents,emit,agent-runs,index}.ts`, tests | — | S3 (`plugins/api/emit.ts` imports) | 29 → **27** |
+| **S3. The contracts object, server side** | §1: `kit/contracts.ts`, `contracts.ts`, composers destructure, `contractsMiddleware`/`contractsOf`, `JobContext`/`TaskContext.contracts`, `jobsWithContracts`/`ValidatedJobs` in `kit.platform` and the test kit, the 10 server and tools runtime consumers, `seed.ts`'s example data to the shell entry, the type tests; re-point the type imports of the 72 server-side kit files (core, ai, agents, sdk, testkit, tools, evals, platform-cloudflare) | `packages/shared/src/{kit/contracts,contracts,jobs,features,permissions,realtime,ai/agents}.ts`, `api/index.ts`, `kit.ts`, `api/types.ts`, `services/jobs.ts`, `queues/jobs.ts`, the listed consumers, `tests/helpers/*`, `scripts/lib/*` | S2 (merge order only) | S2; S6 (same files' imports) | **27** (no line moves: the composers are still kit-contracts) |
+| **S4. CLI contracts** | `CommandContext.contracts` set in `cli.ts`; `commands/{agents,features}.ts`; the CLI plugin-barrel type import (§7) | `apps/cli/src/{context,cli}.ts`, `commands/{agents,features}.ts`, `plugins/types.ts`, CLI tests (8 files build contexts) | S3 | — | 27 → **26** |
+| **S5. UI contracts** (flag `ui/**`) | `ContractsProvider`/`useContracts()` in kit-ui, fed by `App.tsx`; `WebSocketProvider.tsx`, `useAgents.ts`, `useFeatureFlags.ts`; re-point the 11 kit-ui files' type imports | `ui/` (14 files), `App.tsx`, UI tests | S3; after thin pages | Thin pages, step 7 | **26** |
+| **S6. Composers to the shell** | Reclassify the five composers, `ai/agent-timeline.ts`, both barrels; drop their `SPLIT` entries; re-point `example-feature` (2 files) and `src/plugins/types.ts` (§7); `shared-imports.test.ts`; `packages/shared/CLAUDE.md`; a sentence in `docs/plugin-api.md` | `scripts/lib/kit-packages.mjs`, `scripts/kit-boundaries-baseline.txt`, the example plugin, docs | S3, S4, S5 | — | 26 → **19** |
+| **S7. The config builder** | §4: `kit-config/{build,core,registry}.ts`, the ai/agents/mcp slices, `config.ts` as composition, re-point the 107 kit files, `configMiddleware(kit.config)`, the 7 `loadConfig` callers, the golden | `apps/web/src/config.ts`, `kit-config/*`, `services/{ai,agents,mcp}/config.ts`, about 110 kit files (imports only), `kit-packages.mjs` | S6 (or rebase over it: both rewrite import lines) | S3, S6, S8 | 19 → **18** |
+| **S8. Runtime names** | §5: `APP_SLUG`, the queue prefix, the key prefix, the CLI names through `cli.ts`, the guard and its allowlist, the rename dry-run test, the replant notes | `services/jobs.ts`, `platform/cloudflare/queue.ts`, `utils/core/hash.ts`, `auth/api-keys.ts`, `kit-config/core.ts`, `apps/cli/src/{config,package-info,api,cli}.ts`, a new guard | S7 | S7 (`kit-config/core.ts`) | **18** |
+| **S9a. Core retyped** | §6 for kit-core: `KitDatabase` and `CoreConfig` parameters, `asAppDatabase`, casts removed, the `with:` guard, the measure added | kit-core's 39 files | S7 | S9b–d (strictly after) | **18**; measure 560 → 357 |
+| **S9b. AI retyped** | The same for kit-ai (`AiDatabase`, `AiConfig`) | kit-ai's 32 files | S9a | — | measure → 212 |
+| **S9c. Agents and MCP retyped** | `AgentsDatabase`/`McpDatabase` and their configs | 35 files | S9b | — | measure → 44 |
+| **S9d. The rest retyped** | sdk, tools, testkit, evals | 13 files | S9c | — | measure → 0 |
+
+**Order.** S1 and S2 first, in parallel (they share no files). Then S3; S4 and S5 in parallel
+after it (S5 waits for thin pages); S6; S7; S8 and S9a in parallel (S8 touches
+`kit-config/core.ts`, which S9a does not need to edit); then S9b, S9c, S9d in turn.
+
+---
+
+## 9. Open questions
+
+1. **Does the enqueue validation move into the jobs capability (`ValidatedJobs`), or stay in
+   `enqueueJob` with a contracts argument?** Recommend the capability: no call site changes, and
+   every implementation (Cloudflare, Rocketpod, the test kit) gets one conformance test. To prove
+   in S3 before the rest of the slice.
+2. **Does a plugin's UI that parses a composed schema at run time (the sites plugin's
+   `bindableAgentListResponseSchema`) keep importing the composer, or read `useContracts()`?**
+   Recommend: keep the composer path for 1.0 (it is the app's, stable, and the plugin is copied
+   into the app it runs in); add `useContracts` to the plugin UI entry in step 11 and move the
+   plugin then.
+3. **The facts eval corpus: prefix it, or leave it bypassing composition?** Recommend prefix
+   and re-baseline over three runs per side.
+4. **Dev account e-mails (`admin@<slug>.local`): a fixed kit domain, or the app's?** Recommend
+   the app's, passed to the seed by its shell entry and to the UI through step 7's brand. A fixed
+   domain would make every copy's existing dev users stop matching the login buttons.
+5. **Theme names: fixed (`rocketflare-light`/`-dark`) or the app's?** Recommend fixed, decided
+   in step 7 with the CSS split. A copy's saved `<slug>-light` value then falls back to the OS
+   preference once: `theme-init.js` and `ThemeToggle.tsx` already accept only the two known
+   names.
+6. **Should S9a–d also narrow the sdk's published function parameters?** Recommend yes: widening
+   a parameter cannot break a caller, and the plugin run in each slice proves it.
+
+---
+
+## 10. Claims not verified
+
+- The `value_ref` format (`<kind>:<type>:<id>`) and the exact `regexp_replace` in the replant
+  supplement: read from the knowledge-facts code, not run against a database.
+- The line numbers of the `tx as unknown as Database` casts are from a search at `7b047b33`; which
+  of them feed a unit hook (and so stay as `asAppDatabase`) is an expectation, not a measurement.
+- The function counts in §6 count every function or method signature whose parameter types
+  mention `Database` (an AST walk); a function with two such parameters counts once, and a few may
+  be carriers' callback types. The per-slice targets are therefore approximate.
+- "The demo seed writes no knowledge rows": from a search of `scripts/lib/seed.ts`; the demo
+  path was not run.
+- `ValidatedJobs` is not prototyped; the contracts object and the config builder are.
+- That `ROCKETFLARE_*` tooling switches and `rocketflare_test` can stay fixed in every copy:
+  reasoned, not tried in a renamed scratch copy.
+- The cookie module was read only at its names; no other brand-bearing string in it was checked.
+
+---
+
+## 11. As built
+
+(One note per slice, added when it merges.)
