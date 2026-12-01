@@ -27,7 +27,7 @@ import { configMiddleware } from '@/api/middleware/config'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { mountPublicRoutes } from '@/api/middleware/public-mounts'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { unitMayRun } from '@/api/queues/jobs'
+import { jobDispatchOf, unitMayRun } from '@/api/queues/jobs'
 import { type ScheduledTask, UnitTaskUndeclaredError } from '@/api/scheduled'
 import { recipientsFor } from '@/api/services/agents/hitl'
 import { buildAgentTools } from '@/api/services/agents/tools'
@@ -38,6 +38,7 @@ import type { AppEnv } from '@/api/types'
 import { loggerFor } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
+import { host } from '@/host'
 import { resolveOpenDomains } from '@/permissions'
 import {
   createRouter,
@@ -93,13 +94,18 @@ const A_TASK: ScheduledTask = {
   },
 }
 const plainRan: string[] = []
-/** Neither per-tenant nor `allTenants`: refused while A is off anywhere. */
-const A_PLAIN: ScheduledTask = {
+/**
+ * Neither per-tenant nor `allTenants` — which the type refuses, so only a cast (or an untyped
+ * JavaScript unit) can make one: refused while A is off anywhere.
+ */
+const A_PLAIN = {
   name: 'access-fixture-a-plain',
   async run() {
     plainRan.push('ran')
   },
-}
+} as unknown as ScheduledTask
+/** The job dispatch over the app's units, fixtures included, as the consumer builds it. */
+const jobs = () => jobDispatchOf(host.units)
 const perTenantRan: string[] = []
 const A_PER_TENANT = perTenantTask('access-fixture-a-each', async ({ tenantId }) => {
   perTenantRan.push(tenantId)
@@ -364,11 +370,15 @@ describe('the kill switch', () => {
     const off = await org()
     await off.set(A, { enabled: false })
     const job = (tenantId: string) => ({ type: A_JOB, payload: { tenantId } }) as never
-    expect(await unitMayRun(db, job(on.tenantId))).toBe(true)
-    expect(await unitMayRun(db, job(off.tenantId))).toBe(false)
+    expect(await unitMayRun(db, job(on.tenantId), jobs())).toBe(true)
+    expect(await unitMayRun(db, job(off.tenantId), jobs())).toBe(false)
     // A core job type is never the switch's business.
     expect(
-      await unitMayRun(db, { type: 'email.send', payload: { tenantId: off.tenantId } } as never)
+      await unitMayRun(
+        db,
+        { type: 'email.send', payload: { tenantId: off.tenantId } } as never,
+        jobs()
+      )
     ).toBe(true)
 
     cronRan.length = 0
@@ -386,6 +396,28 @@ describe('the kill switch', () => {
     // …and the per-organisation one is never called for the organisation where A is off.
     expect(perTenantRan).toContain(on.tenantId)
     expect(perTenantRan).not.toContain(off.tenantId)
+  })
+
+  it('skips the unit’s per-tenant task only for the organisation that turned it off', async () => {
+    // No registry handed in: the tick derives its table from `host.units`, which sees this file's
+    // fixture units exactly as it sees an installed plugin.
+    await db.delete(domainSettings).where(eq(domainSettings.domain, A))
+    const on = await org()
+    const off = await org()
+    await off.set(A, { enabled: false })
+    cronRan.length = 0
+    perTenantRan.length = 0
+    const ctx = createExecutionContext()
+    const reports = await dispatchScheduled('* * * * *', env, ctx)
+    await waitOnExecutionContext(ctx)
+    const status = Object.fromEntries(reports.map(r => [r.task, r.status]))
+    // The per-tenant task and the all-tenants one both run: one organisation's switch refuses
+    // neither for every organisation.
+    expect(status[A_PER_TENANT.name]).toBe('ok')
+    expect(status[A_TASK.name]).toBe('ok')
+    expect(perTenantRan).toContain(on.tenantId)
+    expect(perTenantRan).not.toContain(off.tenantId)
+    expect(cronRan[0]?.split(',')).toEqual([off.tenantId])
   })
 
   it('refuses a plain cron task of the unit while it is off for any organisation', async () => {

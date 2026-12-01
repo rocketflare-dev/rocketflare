@@ -133,7 +133,7 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 |---|---|
 | fire-and-forget, < 30 s | `enqueueJob` / `enqueueJobs` (`services/jobs.ts`) over `platformOf(c).jobs` — in a job, `ctx.platform.jobs` |
 | multi-step, retries, minutes+ | `AGENT_RUN_WORKFLOW` via `enqueueRun` — never an agent's `run()` |
-| periodic | `[triggers] crons` → `SCHEDULED_TASKS` (`api/scheduled.ts`) |
+| periodic | `[triggers] crons` → a unit's `scheduledTasks`, dispatched over `host.units` (`api/scheduled.ts`) |
 
 - Cron: each task try/caught, one DB client per run. A plugin declares the TASK, the kit's tomls
   the EXPRESSION — a task under an expression no toml carries never runs
@@ -158,10 +158,11 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 - `apps/web/src/config.ts`: one zod schema over `Cloudflare.Env`; `loadConfig(env)` memoised per
   isolate, called at the top of `fetch`, `queue` and `scheduled`. `APP_ENV` is the environment
   discriminator — `NODE_ENV` exists only in test scripts
-- **Module-evaluation order is the trap the type system cannot see.** `queues/jobs.ts`,
-  `services/agents/registry.ts`, `services/prompts.ts`, `scheduled.ts`,
+- **Module-evaluation order is the trap the type system cannot see.** `api/index.ts`,
   `utils/routes/api-prefixes.ts` and `services/access.ts` read the plugin barrel at module scope; a
-  cycle through one leaves one side `undefined` — a crash at import, not a compile error. So a
+  cycle through one leaves one side `undefined` — a crash at import, not a compile error. Job, cron
+  and email dispatch read `host.units` per call instead, and an `undefined` entry fails there as
+  `UnitListError` naming the list and position (`tests/config/units-import-order.test.ts`). So a
   registry a plugin's code imports back is a FUNCTION, not a const (`visibilityResources()`), and a
   value a plugin needs moves to a leaf (`services/access-sql.ts`) and is re-exported. `@/plugins/api`
   itself reaches the barrel only through the modules `tests/config/plugin-api-load-order.test.ts`

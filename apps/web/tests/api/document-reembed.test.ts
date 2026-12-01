@@ -27,6 +27,7 @@ import { buildJobEnvelope } from '@/api/services/jobs'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { aiConfigs, chunks, documents } from '@/db/schema'
+import { host } from '@/host'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -109,6 +110,7 @@ async function runReembed(env: TestEnv, tenantId: string, model = TODAY, logger 
     config: loadConfig(env),
     platform: testPlatform(env),
     logger,
+    units: host.units,
     createDb: () => ({ db, close: async () => {} }),
   })
   return { msg, logger }

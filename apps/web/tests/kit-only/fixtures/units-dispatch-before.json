@@ -1,0 +1,28 @@
+{
+  "source": "Generated from kit/1.0-phase-a at 446916ae (before units dispatch): the consumer's merged handler table (job type -> handler function name) and SCHEDULED_TASKS (cron -> task names, in run order).",
+  "jobs": {
+    "activity.record": "handleActivityRecord",
+    "chat.compact": "handleChatCompact",
+    "document.contextualize": "handleDocumentContextualize",
+    "document.convert": "handleDocumentConvert",
+    "document.index": "handleDocumentIndex",
+    "document.reembed": "handleDocumentReembed",
+    "email.send": "handleEmailSend",
+    "event.deliver": "handleEventDeliver",
+    "example-feature.ping": "handleExamplePing",
+    "knowledge.extract": "handleKnowledgeExtract",
+    "tenant.purge": "handleTenantPurge"
+  },
+  "crons": {
+    "0 4 * * *": [
+      "pruneExpired",
+      "pruneAiSpans",
+      "pruneEvents",
+      "pruneAgentTurns",
+      "pruneAuditEvents",
+      "pruneMcp",
+      "prunePendingUploads"
+    ],
+    "16 * * * *": ["sweepLostRuns", "sendReminders"]
+  }
+}

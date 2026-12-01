@@ -10,6 +10,8 @@
  *
  * Plugins first, so a collision the boundary check refuses resolves the way it did before domains.
  */
+
+import { checkedUnits } from '../api/units'
 import { APP_DOMAINS } from '../app'
 import { serverPlugins } from '../plugins/server'
 import type { AnyServerPlugin, ServerUnit } from '../plugins/types'
@@ -29,8 +31,13 @@ export function pluginUnit(plugin: AnyServerPlugin): ServerUnit {
   return unit
 }
 
-/** Joined on every read, never at import (`live-list.ts` says why). */
+/**
+ * Joined on every read, never at import (`live-list.ts` says why). An entry still `undefined` when
+ * read — a module imported a plugin or domain entry before its barrel — fails here, naming the
+ * barrel and the position (`UnitListError`), rather than in whichever registry reads it first.
+ */
 export const serverUnits: readonly ServerUnit[] = liveList(() => {
-  const appDomains: readonly ServerUnit[] = APP_DOMAINS
-  return [...serverPlugins.map(pluginUnit), ...appDomains]
+  const plugins = checkedUnits('serverPlugins (src/plugins/server.ts)', serverPlugins)
+  const appDomains: readonly ServerUnit[] = checkedUnits('APP_DOMAINS (src/app.ts)', APP_DOMAINS)
+  return [...plugins.map(pluginUnit), ...appDomains]
 })

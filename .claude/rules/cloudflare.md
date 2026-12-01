@@ -138,7 +138,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   in a consumer**. Plain function so tests call it (`.claude/rules/testing.md`)
 - `scheduledHandler(host)` (`src/platform/cloudflare/scheduled.ts`): `invocationOf(host, env, ctx)`
   (config, platform, `host.database`, a recorded `waitUntil`) → kit-core
-  `dispatchScheduled(inv, controller.cron)`, `SCHEDULED_TASKS` keyed on the cron (`'0 4 * * *'` →
+  `dispatchScheduled(host, inv, controller.cron)`, the tasks of `host.units` keyed on the cron (`'0 4 * * *'` →
   `pruneExpired` + `pruneAiSpans` (D32 — `ai_spans` past `OBSERVABILITY_SPAN_RETENTION_DAYS`, ONE
   DELETE for every tenant, answered from the `(tenant_id, started_at)` index — never a round trip per tenant); plus every installed plugin's `scheduledTasks` (the analytics plugin's
   `'15 * * * *'` — every registered fact table, per tenant,
@@ -155,10 +155,10 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   suspends. Pick a fixed minute (`17 * * * *`). `pnpm plugin check` warns on a plugin's; a domain's
   fails `tests/config/units.test.ts`. `plugin upgrade` / `remove` take a cron the plugin stops
   declaring out of both tomls, unless another plugin, an app domain or the kit still declares it
-- `emailHandler(host)` (`src/platform/cloudflare/email.ts`) → `dispatchEmail(inv, message)`
+- `emailHandler(host)` (`src/platform/cloudflare/email.ts`) → `dispatchEmail(host, inv, message)`
   (`apps/web/src/api/email.ts`, over the neutral `InboundEmail`; the message is passed as it arrived,
   so a plugin handler typed `ForwardableEmailMessage` keeps `reply`): Cloudflare Email Routing's "Send to a
-  Worker" action. Config from the host, then `resolveEmailHandler(message.to, EMAIL_HANDLERS)` — every
+  Worker" action. Config from the host, then `resolveEmailHandler(message.to, emailHandlersOf(host.units))` — every
   installed plugin's `emailHandlers`, matched on the recipient's lower-cased local part without its
   `+tag`, `*` as the catch-all. No handler → `message.setReject('Unknown recipient')` (a permanent
   bounce); a handler that throws is logged and RETHROWN (a temporary failure the sender retries).

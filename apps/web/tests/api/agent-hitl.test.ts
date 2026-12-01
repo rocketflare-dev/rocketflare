@@ -14,12 +14,12 @@ import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { runSendReminders, runSweepLostRuns, SWEEP_STALE_MS } from '@/api/scheduled'
 import type { AnyAgentDefinition } from '@/api/services/agents/definition'
 import { askTiming, TIMEOUT_REJECTION_NOTE } from '@/api/services/agents/hitl'
 import { listInterrupts, requestInterrupt } from '@/api/services/agents/interrupts'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, parkRun } from '@/api/services/agents/runs'
+import { runSendReminders, runSweepLostRuns, SWEEP_STALE_MS } from '@/api/services/agents/sweeps'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import {
@@ -214,8 +214,8 @@ describe('reminders', () => {
       .set({ assigneeUserIds: [assignee.user.id] })
       .where(eq(agentRunInterrupts.id, ask.id))
 
-    await runSendReminders(db, fakeLogger())
-    await runSendReminders(db, fakeLogger())
+    await runSendReminders(db, agentDirectory, fakeLogger())
+    await runSendReminders(db, agentDirectory, fakeLogger())
     const sent = await db
       .select()
       .from(notifications)
@@ -241,7 +241,7 @@ describe("onTimeout: 'reject'", () => {
       .set({ updatedAt: new Date(Date.now() - SWEEP_STALE_MS - 60_000) })
       .where(eq(agentRuns.id, run.id))
 
-    await runSweepLostRuns(db, env, fakeLogger())
+    await runSweepLostRuns(db, env, agentDirectory, fakeLogger())
 
     const [settled] = await listInterrupts(db, tenant.id, run.id)
     expect(settled).toMatchObject({ id: ask.id, status: 'cancelled', resolvedByUserId: null })
@@ -266,7 +266,7 @@ describe("onTimeout: 'reject'", () => {
       .update(agentRuns)
       .set({ updatedAt: new Date(Date.now() - SWEEP_STALE_MS - 60_000) })
       .where(eq(agentRuns.id, run.id))
-    await runSweepLostRuns(db, env, fakeLogger())
+    await runSweepLostRuns(db, env, agentDirectory, fakeLogger())
     expect((await getRun(db, tenant.id, run.id))?.status).toBe('cancelled')
   })
 })

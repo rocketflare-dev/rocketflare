@@ -12,17 +12,38 @@
  *   4. not derivable from `units`: a dispatch table is derived inside the package that uses it.
  * A field that does not meet all four needs its reason written beside it.
  */
+import { kitCoreUnit } from './api/kit-unit'
+import { createKitAgentsUnit } from './api/services/agents/kit-unit'
+import { agentDirectory } from './api/services/agents/registry'
+import { kitAiUnit } from './api/services/ai/kit-unit'
+import { kitMcpUnit } from './api/services/mcp/kit-unit'
+import { type CoreUnit, checkedUnits } from './api/units'
 import { type AppConfig, loadConfig } from './config'
 import type { AppBindings } from './env'
 import { cloudflareDatabase } from './platform/cloudflare/database'
 import { cloudflarePlatform } from './platform/cloudflare/platform'
-import type { EnvHost } from './platform/host'
+import type { CoreHost, EnvHost } from './platform/host'
+import { liveList } from './units/live-list'
+import { serverUnits } from './units/server'
+
+/** The kit's own units, lowest package first. Their tasks run before any plugin's or domain's. */
+const kitUnits = [kitCoreUnit, kitAiUnit, createKitAgentsUnit(agentDirectory), kitMcpUnit] as const
 
 export const host = {
+  /**
+   * Every unit, the kit's first, then the installed plugins and the app's domains
+   * (`units/server.ts`): what job, cron and email dispatch derive their tables from. Joined on
+   * every read, never at import (`units/live-list.ts` says why); an entry still `undefined` when
+   * read fails with its list and position named (`UnitListError`).
+   */
+  units: liveList<CoreUnit>(() => [
+    ...checkedUnits<CoreUnit>('kitUnits (src/host.ts)', kitUnits),
+    ...serverUnits,
+  ]),
   /** Validated config for one invocation (memoised per isolate by `loadConfig`). */
   config: (env: AppBindings) => loadConfig(env),
   /** The runtime's capabilities for one invocation: this app runs on Cloudflare. */
   platform: (env: AppBindings, config: AppConfig) => cloudflarePlatform(env, config),
   /** A database handle for one invocation: the driver `DATABASE_DRIVER` picks, over Hyperdrive. */
   database: (env: AppBindings, config: AppConfig) => cloudflareDatabase(env, config),
-} satisfies EnvHost<AppBindings>
+} satisfies CoreHost & EnvHost<AppBindings>

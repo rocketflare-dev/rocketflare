@@ -129,6 +129,10 @@ export const KIT_PACKAGES = Object.freeze([
       `${API}/utils/**`,
       `${API}/types.ts`,
       `${API}/scheduled.ts`,
+      // The unit types every dispatch reads, and kit-core's own unit (its jobs and crons). The other
+      // kit packages' units sit in their own folders (`services/{ai,agents,mcp}/kit-unit.ts`).
+      `${API}/units.ts`,
+      `${API}/kit-unit.ts`,
       // Inbound email dispatch, the `email` handler: dispatch like cron's, so core. It is a
       // Cloudflare-only capability (Email Routing) and the platform rule shows where it touches it.
       `${API}/email.ts`,

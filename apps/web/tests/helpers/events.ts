@@ -13,6 +13,7 @@ import { createLogger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { testHost } from './entry-points'
 
 export interface EventDelivery {
   /** `handler:<plugin id>:<name>`, `app:<name>` or `trigger:<agent key>:<index>`. */
@@ -51,6 +52,7 @@ export async function deliverEvents(env: TestEnv, db: Database): Promise<EventDe
         config,
         logger: createLogger({ level: 'silent' }),
         platform: testPlatform(env),
+        units: testHost.units,
         createDb: () => ({ db, close: async () => {} }),
       }
     )
