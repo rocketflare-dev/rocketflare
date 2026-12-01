@@ -70,6 +70,8 @@ export type {
   PublicSiteFormPath,
   PublicSitesDeclaration,
 } from '../types'
+// For the upload-target adapter, which reaches this module (and no other here) lazily.
+export { pluginUploadBucket } from './storage'
 /**
  * The three things a plugin builds a router out of. They are functions rather than context methods
  * because they run at MODULE scope, when the router is defined and no request exists yet.
@@ -369,7 +371,7 @@ export function requestCtx(c: AppContext): RequestCtx {
       await enqueueJobs(platformOf(c).jobs, inputs, options)
     },
     nudge: (entity, id) => nudgeEntity(route.realtime, route.tenantId, entity, id),
-    storage: () => filesStorage(c.env),
+    storage: () => filesStorage(platformOf(c).storage),
     emit: tenantEmitter(
       { db: route.db, config: route.cfg, logger: route.logger, env: c.env },
       route.tenantId

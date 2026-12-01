@@ -11,13 +11,13 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { backoffSeconds, processJobsBatch } from '@/api/queues/jobs'
 import { buildJobEnvelope } from '@/api/services/jobs'
-import { createR2Storage, storeUploadedFile } from '@/api/services/storage'
+import { type StorageService, storeUploadedFile } from '@/api/services/storage'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { chunks, documents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform, testStorage } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -53,7 +53,7 @@ async function pendingUpload(
   userId: string,
   text = 'The volcano erupted. Bananas are yellow.'
 ) {
-  const storage = createR2Storage(env.FILES as R2Bucket)
+  const storage = testStorage(env) as StorageService
   const file = await storeUploadedFile(db, storage, {
     tenantId,
     ownerUserId: userId,

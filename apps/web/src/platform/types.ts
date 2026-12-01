@@ -65,6 +65,20 @@ export interface PutOptions {
   contentType: string
   /** Free-form key/value pairs stored with the object. */
   metadata?: Record<string, string>
+  /**
+   * Write only if NO object is at the key (S3's `If-None-Match: *`), checked by the store at the
+   * write itself, so two concurrent writes cannot both land. One already there →
+   * `StorageObjectExistsError`, and nothing is written.
+   */
+  ifAbsent?: boolean
+}
+
+/** A conditional write (`ifAbsent`) found an object already at the key: nothing was written. */
+export class StorageObjectExistsError extends Error {
+  constructor(readonly key: string) {
+    super(`storage: an object already exists at ${key}`)
+    this.name = 'StorageObjectExistsError'
+  }
 }
 
 export interface StoredObjectMeta {

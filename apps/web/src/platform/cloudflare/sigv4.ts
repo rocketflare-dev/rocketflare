@@ -7,7 +7,7 @@
  * and `x-amz-content-sha256` is never signed — R2 refuses a query-signed request that signs it.
  *
  * Verified against the presigned-URL example in the AWS S3 documentation
- * (`tests/api/uploads-sigv4.test.ts`).
+ * (`tests/api/uploads-sigv4.test.ts`). Only the R2 store (`./storage.ts`) signs with it.
  */
 
 export interface PresignInput {

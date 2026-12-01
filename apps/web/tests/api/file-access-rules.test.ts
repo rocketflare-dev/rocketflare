@@ -15,7 +15,7 @@ import { filePath } from '@rocketflare/shared/files'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { deleteFile, openFile } from '@/api/services/ai/files'
-import { createR2Storage } from '@/api/services/storage'
+import type { StorageService } from '@/api/services/storage'
 import type { AuthContext } from '@/api/types'
 import {
   activityEvents,
@@ -31,11 +31,11 @@ import type { MembershipRole } from '@/db/schema/tenant-users'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testStorage } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
-const storage = createR2Storage(env.FILES as NonNullable<typeof env.FILES>)
+const storage = testStorage(env) as StorageService
 const ABSENT = '00000000-0000-4000-8000-000000000000'
 const noDefer = () => {}
 const quietLogger = { warn: () => {} }

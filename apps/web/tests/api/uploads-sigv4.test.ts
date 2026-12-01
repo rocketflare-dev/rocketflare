@@ -1,10 +1,10 @@
 /**
- * The presigner (`services/uploads/sigv4.ts`) against the presigned-URL example in the AWS S3
+ * The presigner (`platform/cloudflare/sigv4.ts`) against the presigned-URL example in the AWS S3
  * documentation ("Authenticating Requests: Using Query Parameters", GET examplebucket/test.txt on
  * 2013-05-24): if the canonical request, scope or HMAC chain drift, the signature differs.
  */
 import { describe, expect, it } from 'vitest'
-import { presignUrl, uriEncode } from '@/api/services/uploads/sigv4'
+import { presignUrl, uriEncode } from '@/platform/cloudflare/sigv4'
 
 describe('presignUrl', () => {
   it('reproduces the AWS documented signature', async () => {

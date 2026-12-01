@@ -13,8 +13,9 @@
  * `middleware/security-headers.ts`) BEFORE the 304 return, so a revalidation from inside the
  * viewer's `<object>` carries the relaxed framing headers too.
  */
+
+import { platformOf } from '../middleware/platform'
 import { deleteFile, openFile } from '../services/ai/files'
-import { createR2Storage } from '../services/storage'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
 
@@ -24,7 +25,7 @@ export const filesRouter = createRouter()
 
 filesRouter.get('/:id', async c => {
   const { db, tenantId, auth, logger } = withAuthAndDb(c)
-  const storage = c.env.FILES ? createR2Storage(c.env.FILES) : null
+  const storage = platformOf(c).storage
   const file = await openFile({ db, tenantId, auth, storage, logger }, c.req.param('id'))
   if (file.embeddable) c.set('embeddable', true)
   if (c.req.header('If-None-Match') === file.etag) {
@@ -38,7 +39,7 @@ filesRouter.get('/:id', async c => {
 
 filesRouter.delete('/:id', async c => {
   const { db, tenantId, auth, defer } = withAuthAndDb(c)
-  const storage = c.env.FILES ? createR2Storage(c.env.FILES) : null
+  const storage = platformOf(c).storage
   await deleteFile({ db, tenantId, auth, storage, defer }, c.req.param('id'))
   return c.body(null, 204)
 })

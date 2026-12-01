@@ -1,13 +1,13 @@
 /**
- * Object storage seam over the native `FILES` R2 binding. Routes and services depend on
- * `StorageService`, never on `R2Bucket`, so a test can pass an in-memory bucket and an app can
- * swap the backend without touching callers. Keys are tenant-prefixed
+ * What the kit does with its file store: keys, the tenant purge, the `files` row beside each
+ * object. The store itself is the platform's `StorageService` (`platform.storage`, `FILES` on
+ * Cloudflare — `platform/cloudflare/storage.ts`); routes take it from `platformOf(c)` and hand it
+ * in, so nothing here names a bucket. Keys are tenant-prefixed
  * (`tenants/<tenantId>/<scope>/<uuid>-<name>`) so one prefix scopes a whole tenant for listing
  * or bulk deletion; the UUID makes every key unique regardless of the client's filename.
  *
- * Uploads go straight to storage (`services/uploads`: a presigned `PUT` over R2's S3 API — the
- * binding cannot mint one); downloads stream THROUGH the Worker over the binding.
- * `wrangler dev` emulates R2 locally, so there is no filesystem adapter.
+ * Uploads go straight to storage (`services/uploads`: the store's `presignPut`, or the Worker's
+ * own upload URL when it cannot sign); downloads stream THROUGH the Worker.
  */
 import {
   AVATAR_MIME_TYPES,
@@ -20,79 +20,20 @@ import {
 import { eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { type FileRow, files } from '../../db/schema'
-import type { StorageListPage, StorageService, StoredObjectMeta } from '../../platform/types'
+import type { StorageListPage, StorageService } from '../../platform/types'
 import { newId } from '../utils/core/ids'
 
 // The seam types are the platform's; re-exported so callers keep importing them from here.
-export type {
-  PutOptions,
-  StorageBody,
-  StorageListPage,
-  StorageService,
-  StoredObject,
-  StoredObjectMeta,
+export {
+  type PutOptions,
+  type StorageBody,
+  type StorageListPage,
+  StorageObjectExistsError,
+  type StorageService,
+  type StoredObject,
+  type StoredObjectMeta,
 } from '../../platform/types'
 export { AVATAR_MIME_TYPES, isAvatarMimeType, MAX_UPLOAD_BYTES }
-
-const DEFAULT_CONTENT_TYPE = 'application/octet-stream'
-
-function toMeta(obj: R2Object): StoredObjectMeta {
-  return {
-    key: obj.key,
-    size: obj.size,
-    contentType: obj.httpMetadata?.contentType ?? DEFAULT_CONTENT_TYPE,
-    etag: obj.httpEtag,
-    uploaded: obj.uploaded,
-    metadata: obj.customMetadata ?? {},
-  }
-}
-
-/** The built-in `StorageService`: a thin adapter over the R2 binding. */
-export function createR2Storage(bucket: R2Bucket): StorageService {
-  return {
-    async put(key, body, options) {
-      const obj = await bucket.put(key, body, {
-        httpMetadata: { contentType: options.contentType },
-        customMetadata: options.metadata,
-      })
-      if (!obj) throw new Error(`storage.put: R2 returned no object for ${key}`)
-      return toMeta(obj)
-    },
-    async get(key) {
-      const obj = await bucket.get(key)
-      if (!obj) return null
-      return { ...toMeta(obj), body: obj.body }
-    },
-    async head(key) {
-      const obj = await bucket.head(key)
-      return obj ? toMeta(obj) : null
-    },
-    async delete(key) {
-      await bucket.delete(key)
-    },
-    async deleteMany(keys) {
-      if (keys.length === 0) return
-      await bucket.delete([...keys])
-    },
-    async listPage(prefix, options) {
-      const page = await bucket.list({ prefix, cursor: options?.cursor, limit: options?.limit })
-      return {
-        objects: page.objects.map(toMeta),
-        cursor: page.truncated ? page.cursor : undefined,
-      }
-    },
-    async list(prefix) {
-      const out: StoredObjectMeta[] = []
-      let cursor: string | undefined
-      do {
-        const page = await bucket.list({ prefix, cursor })
-        for (const obj of page.objects) out.push(toMeta(obj))
-        cursor = page.truncated ? page.cursor : undefined
-      } while (cursor)
-      return out
-    },
-  }
-}
 
 // ---- Keys --------------------------------------------------------------------------------
 
