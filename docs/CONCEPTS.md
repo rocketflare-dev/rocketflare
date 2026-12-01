@@ -662,7 +662,7 @@ path); no per-PR previews.
   Hyperdrive — any Postgres). A missing var means `postgres`; the kit's tomls say `neon`;
   `.dev.vars` and `.env.test` say `postgres`, so local work and the suite run postgres.js; the seam
   below is what makes that a safe stand-in for the deployed driver.
-  `openDatabase(env)` (`db/client.ts`) is the one resolver — URL `PREVIEW_DATABASE_URL ??
+  `openDatabase(env, schema)` (`db/client.ts`) is the one resolver — URL `PREVIEW_DATABASE_URL ??
   DATABASE_URL` under `neon`, `?? HYPERDRIVE.connectionString ??` in between under `postgres` — and
   the client is built per request / consumer message / step / cron run and closed in `waitUntil` or
   `finally`. The entry points open it through the app's `kit.database(env, config)`

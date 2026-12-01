@@ -6,7 +6,7 @@
  */
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { magicLinkTokens } from '../../db/schema'
+import { magicLinkTokens } from '../../db/schema/pkg/core'
 import { hashToken } from '../utils/core/hash'
 import { randomToken } from '../utils/core/ids'
 

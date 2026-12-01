@@ -54,7 +54,7 @@ import {
   type User,
   userSessions,
   users,
-} from '../../db/schema'
+} from '../../db/schema/pkg/core'
 import { findProviderLink } from '../auth/oauth-providers'
 import { deleteUserSessions, deleteUserSessionsInTenant, userTenantIds } from '../auth/sessions'
 import type { CoreUnit } from '../units'

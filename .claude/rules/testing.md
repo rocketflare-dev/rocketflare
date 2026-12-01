@@ -144,7 +144,7 @@ behaviour rather than the attack.
   scripts and the suite run postgres.js; `pnpm test` then runs the `driver` project under `neon`
   through the proxy on :4433 (compose profile `neon`). App code does not branch on the driver, so
   the conformance pass is what proves the deployed path (`apps/web/src/db/CLAUDE.md`). Fixture
-  handles (`setupTestDatabase` → `getScriptDatabase(url, process.env)`) follow the same var and
+  handles (`setupTestDatabase` → `getScriptDatabase(url, env, schema)`) follow the same var and
   use the WebSocket pool under `neon`; the request path is neon-http, as deployed. A raw result is
   read with `rows()` / `affected()` in tests too
 

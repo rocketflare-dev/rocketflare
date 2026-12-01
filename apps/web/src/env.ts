@@ -1,6 +1,7 @@
 /**
  * The app's runtime bindings: the one place the web app names its platform's binding type, and
- * the entry that hands it to the kit through the type registry.
+ * the entry that hands it to the kit through the type registry. It registers the app's schema
+ * type for `db/client.ts` the same way, at the end.
  *
  * Kit code types `env` as `RegisteredBindings` (`@rocketflare/shared/kit/registry`), which is this
  * file's `AppBindings` in the app and a read-only record of unknowns in a package compiled alone.
@@ -39,5 +40,13 @@ export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive }
 declare module '@rocketflare/shared/kit/registry' {
   interface KitRegistry {
     bindings: AppBindings
+  }
+}
+
+// The app's whole schema, for `Database` (`db/client.ts`): the kit's tables, the app's domains' and
+// the installed plugins'. The value itself is handed to the openers (`kit.database`).
+declare module './db/client' {
+  interface DatabaseRegistry {
+    schema: typeof import('./db/schema')
   }
 }

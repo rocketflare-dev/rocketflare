@@ -13,7 +13,7 @@
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq } from 'drizzle-orm'
-import { tenants, tenantUsers } from '../../db/schema'
+import { tenants, tenantUsers } from '../../db/schema/pkg/core'
 import { resolveCookieAuth } from '../middleware/auth'
 import { allowedOrigins } from '../middleware/cors'
 import { isAllowedOrigin } from '../middleware/csrf'

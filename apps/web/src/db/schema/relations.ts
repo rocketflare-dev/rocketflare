@@ -6,55 +6,29 @@
  *
  * The shell's file: drizzle allows one `relations()` call per table, and an app adds its own fields.
  * Each kit package exports the fields it contributes as a part (`pkg/<package>-relations.ts`), and
- * the call here spreads them. kit-core's fields (and `files`, which moves to kit-core) are still
- * written inline. `aiUsageRelations` is composed here too: its `agentRun` field is kit-agents'.
+ * the call here spreads them, so this file only composes parts (and holds the app's own fields, if it
+ * adds any). `aiUsageRelations` is composed here too: its `agentRun` field is kit-agents'.
  */
 import { relations } from 'drizzle-orm'
-import { accessRequests } from './access-requests'
-import { activityEvents } from './activity-events'
 import { aiUsage } from './ai-usage'
-import { apiKeys } from './api-keys'
-import { files } from './files'
-import { notifications } from './notifications'
-import { oauthProviders } from './oauth-providers'
 import {
   agentsAiUsageRelations,
   agentsTenantRelations,
   agentsUserRelations,
 } from './pkg/agents-relations'
 import { aiTenantRelations, aiUsageOwnRelations, aiUserRelations } from './pkg/ai-relations'
-import { teamInvitations } from './team-invitations'
-import { tenantSettings } from './tenant-settings'
-import { tenantUserSettings } from './tenant-user-settings'
-import { tenantUsers } from './tenant-users'
+import { coreTenantRelations, coreUserRelations } from './pkg/core-relations'
 import { tenants } from './tenants'
-import { userSessions } from './user-sessions'
 import { users } from './users'
 
 export const usersRelations = relations(users, helpers => ({
-  memberships: helpers.many(tenantUsers),
-  sessions: helpers.many(userSessions),
-  oauthProviders: helpers.many(oauthProviders),
-  apiKeys: helpers.many(apiKeys),
-  notifications: helpers.many(notifications),
-  accessRequests: helpers.many(accessRequests, { relationName: 'requester' }),
-  tenantUserSettings: helpers.many(tenantUserSettings),
-  files: helpers.many(files),
+  ...coreUserRelations(helpers),
   ...aiUserRelations(helpers),
   ...agentsUserRelations(helpers),
 }))
 
 export const tenantsRelations = relations(tenants, helpers => ({
-  members: helpers.many(tenantUsers),
-  invitations: helpers.many(teamInvitations),
-  apiKeys: helpers.many(apiKeys),
-  settings: helpers.one(tenantSettings, {
-    fields: [tenants.id],
-    references: [tenantSettings.tenantId],
-  }),
-  notifications: helpers.many(notifications),
-  activityEvents: helpers.many(activityEvents),
-  files: helpers.many(files),
+  ...coreTenantRelations(helpers),
   ...aiTenantRelations(helpers),
   ...agentsTenantRelations(helpers),
 }))

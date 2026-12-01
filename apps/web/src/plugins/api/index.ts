@@ -289,6 +289,7 @@ import type { WorkflowStep } from 'cloudflare:workers'
 import type { AgentContext } from '../../api/services/agents/definition'
 import type { AppContext } from '../../api/types'
 import type { AppConfig } from '../../config'
+import * as schema from '../../db/schema'
 import { cloudflareDatabase } from '../../platform/cloudflare/database'
 import { cloudflarePlatform } from '../../platform/cloudflare/platform'
 import { cloudflareRealtime } from '../../platform/cloudflare/realtime'
@@ -530,6 +531,6 @@ export function workflowCtx(
     logger,
     platform: cloudflarePlatform(env, config),
     units: appUnits(),
-    openDatabase: () => cloudflareDatabase(env, config),
+    openDatabase: () => cloudflareDatabase(env, config, schema),
   })
 }

@@ -12,7 +12,7 @@ import { and, eq } from 'drizzle-orm'
 import { contextualizeDocument } from '@/api/services/ai/contextualize'
 import { ingestText } from '@/api/services/ai/ingest'
 import { setTenantOverride } from '@/api/services/features'
-import { agentModels, documents, messages } from '@/db/schema'
+import { agentModels, documents, messages } from '@/db/schema/pkg/ai'
 import {
   createTestSession,
   createTestTenantWithUser,

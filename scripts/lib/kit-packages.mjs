@@ -131,8 +131,9 @@ export const KIT_PACKAGES = Object.freeze([
         'feature-flags',
         'plugin-events',
       ]),
-      // Each package's schema slice (`pkg/<package>.ts`): the entry its files import tables from.
-      `${SCHEMA}/pkg/core.ts`,
+      // Each package's schema slice (`pkg/<package>.ts`): the entry its files import tables from;
+      // and kit-core's fields on `users` and `tenants`, which the shell's `relations()` calls spread.
+      ...files(`${SCHEMA}/pkg`, ['core', 'core-relations']),
       `${API}/middleware/**`,
       `${API}/utils/**`,
       `${API}/types.ts`,
@@ -208,9 +209,10 @@ export const KIT_PACKAGES = Object.freeze([
       ...files(SVC, ['api-keys', 'auth', 'idp-tenancy', 'profile']),
       ...files(SCHEMA, ['api-keys', 'user-sessions', 'magic-link-tokens', 'oauth-providers']),
 
-      // uploads: presign, confirm, the upload targets
+      // uploads: presign, confirm, the upload targets, and the index of stored objects (`files`:
+      // avatars and uploads are core's; a knowledge document's original is a `files` row too)
       `${SVC}/uploads/**`,
-      `${SCHEMA}/pending-uploads.ts`,
+      ...files(SCHEMA, ['files', 'pending-uploads']),
 
       ...routersOf('kit-core'),
     ],
@@ -240,12 +242,11 @@ export const KIT_PACKAGES = Object.freeze([
         'conversations',
         'document-groups',
         'documents',
-        'files',
         'messages',
         'prompt-overrides',
       ]),
-      // The slice, and the fields kit-ai adds to the shell's `relations()` calls.
-      ...files(`${SCHEMA}/pkg`, ['ai', 'ai-relations']),
+      // The slice, its database type, and the fields kit-ai adds to the shell's `relations()` calls.
+      ...files(`${SCHEMA}/pkg`, ['ai', 'ai-database', 'ai-relations']),
 
       // knowledge: facts and entities (retrieval, chunking, rerank, fusion and the knowledge part of
       // Home live in `services/ai/` today and are matched above)
@@ -350,7 +351,6 @@ export const KIT_PACKAGES = Object.freeze([
             'chunks',
             'document-groups',
             'documents',
-            'files',
             'knowledge-entities',
             'knowledge-facts',
             'knowledge-value-judgements',
@@ -373,7 +373,7 @@ export const KIT_PACKAGES = Object.freeze([
           ]),
           `${API}/queues/handlers/chat-compact.ts`,
           ...files(SCHEMA, ['conversations', 'messages']),
-          ...files(`${SCHEMA}/pkg`, ['ai', 'ai-relations']),
+          ...files(`${SCHEMA}/pkg`, ['ai', 'ai-database', 'ai-relations']),
           ...routersOf('kit-ai'),
         ],
       },
@@ -396,7 +396,12 @@ export const KIT_PACKAGES = Object.freeze([
       `${API}/workflows/agent-run-body.ts`,
       `${SCHEMA}/agent-run-*.ts`,
       ...files(SCHEMA, ['agent-runs', 'ai-feedback', 'audit-events', 'budget-overrides']),
-      ...files(`${SCHEMA}/pkg`, ['agents', 'agents-relations', 'agents-supplements']),
+      ...files(`${SCHEMA}/pkg`, [
+        'agents',
+        'agents-database',
+        'agents-relations',
+        'agents-supplements',
+      ]),
     ],
   },
   {
@@ -404,7 +409,7 @@ export const KIT_PACKAGES = Object.freeze([
     files: [
       `${SVC}/mcp/**`,
       ...files(SCHEMA, ['mcp', 'oauth']),
-      `${SCHEMA}/pkg/mcp.ts`,
+      ...files(`${SCHEMA}/pkg`, ['mcp', 'mcp-database']),
       ...routersOf('kit-mcp'),
     ],
   },

@@ -1,0 +1,48 @@
+/**
+ * The plugins installed on top of the kit's own makeup: every plugin surface in `.rocketflare.json`
+ * and `.rocketflare.local.json` but the vendored `example-feature`. Empty in a kit checkout; kit.yml's
+ * "Gate with the CI plugins" job installs published plugins and runs these tests too.
+ *
+ * A test that pins the kit's exact makeup (its fixtures were recorded with no plugin added) compares
+ * what the kit composes WITHOUT these, so an added plugin's own jobs, crons, tables and grants never
+ * read as a change to the kit, and the kit's part is still pinned exactly.
+ */
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { sharedUnits } from '@rocketflare/shared/units'
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
+
+const VENDORED_PLUGINS = new Set(['example-feature'])
+
+export const ADDED_PLUGINS: ReadonlySet<string> = new Set(
+  ['.rocketflare.json', '.rocketflare.local.json']
+    .map(f => path.join(REPO_ROOT, f))
+    .filter(f => existsSync(f))
+    .flatMap(
+      f => (JSON.parse(readFileSync(f, 'utf8')).surfaces ?? []) as { id: string; kind?: string }[]
+    )
+    .filter(s => s.kind === 'plugin' && !VENDORED_PLUGINS.has(s.id))
+    .map(s => s.id)
+)
+
+/** `units` without the added plugins' units (a plugin's unit id is its plugin id). */
+export function shippedUnits<T extends { id: string }>(units: readonly T[]): T[] {
+  return units.filter(u => !ADDED_PLUGINS.has(u.id))
+}
+
+/**
+ * The repository-relative schema entry of each added plugin that has one, as its barrel line
+ * (`export * from './<id>/db/schema'`) resolves it.
+ */
+export function addedPluginSchemaFiles(): string[] {
+  return [...ADDED_PLUGINS].flatMap(id => {
+    const base = `apps/web/src/plugins/${id}/db/schema`
+    return [`${base}.ts`, `${base}/index.ts`].filter(f => existsSync(path.join(REPO_ROOT, f)))
+  })
+}
+
+/** The feature keys the added plugins declare (a plugin's flags join the app's registry). */
+export const ADDED_FEATURE_KEYS: ReadonlySet<string> = new Set(
+  sharedUnits.filter(u => ADDED_PLUGINS.has(u.id)).flatMap(u => Object.keys(u.features ?? {}))
+)

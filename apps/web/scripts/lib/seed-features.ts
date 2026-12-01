@@ -16,7 +16,7 @@ import type { FeatureName } from '@rocketflare/shared/permissions'
 import { eq } from 'drizzle-orm'
 import { setTenantOverride } from '../../src/api/services/features'
 import type { Database } from '../../src/db/client'
-import { tenants } from '../../src/db/schema'
+import { tenants } from '../../src/db/schema/pkg/core'
 import type { AnyServerPlugin, PluginSeedContext } from '../../src/plugins/types'
 
 export interface SeedFeatureRequest {

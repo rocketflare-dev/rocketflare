@@ -32,7 +32,7 @@ import {
 } from '@rocketflare/shared/uploads'
 import { and, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { files, type PendingUploadRow, pendingUploads } from '../../../db/schema'
+import { files, type PendingUploadRow, pendingUploads } from '../../../db/schema/pkg/core'
 import { type Platform, StorageObjectExistsError } from '../../../platform/types'
 import { platformOf } from '../../middleware/platform'
 import { unitsOf } from '../../middleware/units'

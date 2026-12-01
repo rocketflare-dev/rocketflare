@@ -16,6 +16,10 @@ import {
   aiUsage,
   type ConversationRow,
   conversations,
+  type DocumentRow,
+  documents,
+  type FileRow,
+  files,
   type Tenant,
   tenants,
   type User,
@@ -100,5 +104,64 @@ describe('relations across kit packages', () => {
     })
     expectTypeOf(runRow?.tenant).toEqualTypeOf<Tenant | undefined>()
     expect(runRow?.tenant.id).toBe(tenant.id)
+  })
+
+  it('a kit-ai document reads its kit-core file, and core owners read their files back', async () => {
+    const { tenant, user } = await seed()
+    const [file] = await db
+      .insert(files)
+      .values({
+        tenantId: tenant.id,
+        ownerUserId: user.id,
+        scope: 'documents',
+        key: `tenants/${tenant.id}/documents/${crypto.randomUUID()}-probe.txt`,
+        filename: 'probe.txt',
+        contentType: 'text/plain',
+        sizeBytes: 5,
+      })
+      .returning()
+    if (!file) throw new Error('no file')
+    const [doc] = await db
+      .insert(documents)
+      .values({
+        tenantId: tenant.id,
+        ownerUserId: user.id,
+        title: 'probe',
+        contentType: 'text/plain',
+        sizeBytes: 5,
+        fileId: file.id,
+      })
+      .returning()
+    if (!doc) throw new Error('no document')
+
+    // kit-ai's `documents` reaching kit-core's `files` through its own `one()`.
+    const row = await db.query.documents.findFirst({
+      where: eq(documents.id, doc.id),
+      columns: { id: true },
+      with: { file: true, owner: { columns: { id: true } } },
+    })
+    expectTypeOf(row?.file).toEqualTypeOf<FileRow | null | undefined>()
+    expectTypeOf(row?.owner).toEqualTypeOf<{ id: string } | null | undefined>()
+    expect(row?.file?.id).toBe(file.id)
+    expect(row?.owner?.id).toBe(user.id)
+
+    // kit-core's part on `users` and `tenants` carries `files`, beside kit-ai's `documents`.
+    const owner = await db.query.users.findFirst({
+      where: eq(users.id, user.id),
+      columns: { id: true },
+      with: { files: { columns: { id: true } }, documents: { columns: { id: true } } },
+    })
+    expectTypeOf(owner?.files).toEqualTypeOf<{ id: string }[] | undefined>()
+    expectTypeOf(owner?.documents).toEqualTypeOf<Pick<DocumentRow, 'id'>[] | undefined>()
+    expect(owner?.files).toEqual([{ id: file.id }])
+    expect(owner?.documents).toEqual([{ id: doc.id }])
+
+    const org = await db.query.tenants.findFirst({
+      where: eq(tenants.id, tenant.id),
+      columns: { id: true },
+      with: { files: { columns: { id: true } } },
+    })
+    expectTypeOf(org?.files).toEqualTypeOf<{ id: string }[] | undefined>()
+    expect(org?.files).toEqual([{ id: file.id }])
   })
 })

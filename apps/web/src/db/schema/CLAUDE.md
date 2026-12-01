@@ -2,10 +2,12 @@
 
 Drizzle table definitions, one file per table, re-exported by the slice of the kit package that
 owns it (`pkg/{core,ai,agents,mcp}.ts`), which `index.ts`
-composes (`drizzle.config.ts`, `src/db/client.ts` and the RLS coverage test all read `index.ts`).
+composes (`drizzle.config.ts`, `kit.database` — which hands it to `src/db/client.ts` — and the RLS
+coverage test all read `index.ts`; `src/env.ts` registers its type as `Database`'s).
 `many()` relations live in `relations.ts` (the hub tables `users`/`tenants` must not import their
-dependents — `tenantRef(tenants)` is eager); a kit package's fields there come from its part,
-`pkg/<package>-relations.ts`, spread into the one `relations()` call per table.
+dependents — `tenantRef(tenants)` is eager); every kit package's fields there, core's included, come
+from its part, `pkg/<package>-relations.ts`, spread into the one `relations()` call per table, so
+the file itself only composes parts and adds the app's own fields.
 
 **`index.ts` carries `export * from '../../plugins/schema'`** (Biome sorts these lines, so
 it sits where the sorter puts it; its position decides nothing, because a name exported twice is
@@ -83,7 +85,7 @@ closes a cycle back through `plugins/schema.ts`.
 - Timestamps: `...timestamps()` from `_helpers.ts` — `created_at`/`updated_at` as **`timestamptz`**. Never a naive `timestamp`.
 - extraConfig is the **array** form: `table => [index(...), tenantIsolation('x')]` (required for `pgPolicy`).
 - An installed PLUGIN's tables are here too, through one `export * from '../../plugins/schema'`
-  line — so drizzle-kit, `typeof schema` and `rls-coverage.test.ts` see them exactly like a core
+  line — so drizzle-kit, `Database` and `rls-coverage.test.ts` see them exactly like a core
   table, and a name exported twice is TS2308 rather than a silent shadow. They are prefixed
   from the plugin's id; the analytics plugin's are `analytics_pages`, `analytics_page_groups` and
   `analytics_tenant_activity_daily_facts`, and `example-feature`'s is `example_notes`. A duplicated

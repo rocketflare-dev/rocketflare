@@ -170,9 +170,11 @@ describe('the run engine seam: start → park → resume → finish', () => {
       await nudgeOrRestartInstance(db, engine, resumed, { interruptId: ask.id })
     })
 
+    const config = loadConfig(env)
     const outcome = await runAgentRun({ runId: run.id, tenantId: tenant.id }, step, {
       env,
-      config: loadConfig(env),
+      openDatabase: () => kit.database(env, config),
+      config,
       platform: platformWith(env, engine),
       units: kit.units,
     })

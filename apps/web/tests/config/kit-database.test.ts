@@ -1,0 +1,101 @@
+/**
+ * The database seam between the app and the kit's packages (`db/client.ts`).
+ *
+ * - The client takes its schema from the caller: it imports no table, so what `db.query` reaches is
+ *   exactly the schema handed in (the app hands its barrel in through `kit.database`).
+ * - `Database` is the app's whole schema through `DatabaseRegistry`, which `src/env.ts` fills.
+ * - `KitDatabase<S>` is a package's view: the app's `Database`, a transaction's `tx`, and a higher
+ *   package's view are all assignable to a lower one's with no cast. A `with:` over a relation only
+ *   the shell composes is typed `never` on a package's view.
+ *
+ * The type half is checked by `pnpm typecheck` (`expectTypeOf`, `@ts-expect-error`); the functions
+ * holding it are never called.
+ */
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import {
+  type CoreSchema,
+  createDatabase,
+  type Database,
+  type KitDatabase,
+  type RegisteredSchema,
+} from '@/db/client'
+import type * as appSchema from '@/db/schema'
+import type { AgentsDatabase } from '@/db/schema/pkg/agents-database'
+import { documents } from '@/db/schema/pkg/ai'
+import type { AiDatabase } from '@/db/schema/pkg/ai-database'
+import { users } from '@/db/schema/pkg/core'
+import type { McpDatabase } from '@/db/schema/pkg/mcp-database'
+
+describe('the database seam', () => {
+  it('queries exactly the schema it was handed', async () => {
+    // postgres.js connects lazily: nothing here reaches a server.
+    const handle = createDatabase('postgres://nobody@127.0.0.1:9/none', { users })
+    const query = handle.db.query as Record<string, unknown>
+    expect(Object.keys(query)).toEqual(['users'])
+    expect(query.documents).toBeUndefined()
+    await handle.close()
+  })
+
+  it('registers the app schema, and keeps documents reachable from kit-ai', () => {
+    expectTypeOf<RegisteredSchema>().toEqualTypeOf<typeof appSchema>()
+    expect(documents).toBeDefined()
+  })
+})
+
+// ---- Types only: never called -----------------------------------------------------------------
+
+function core(db: KitDatabase<CoreSchema>) {
+  return db.query.users.findFirst({ columns: { id: true } })
+}
+function ai(db: AiDatabase) {
+  // kit-ai's own `one()` into kit-core's `files` is part of its view.
+  return db.query.documents.findFirst({ columns: { id: true }, with: { file: true } })
+}
+function agents(db: AgentsDatabase) {
+  return db.query.agentRuns.findFirst({ columns: { id: true }, with: { tenant: true } })
+}
+function mcp(db: McpDatabase) {
+  return db.query.mcpGrants.findFirst({ columns: { id: true } })
+}
+
+/** The app's database into every package's view, and down the chain, with no cast. */
+async function appDatabaseIntoPackages(db: Database) {
+  await Promise.all([core(db), ai(db), agents(db), mcp(db)])
+  await db.transaction(async tx => {
+    await Promise.all([core(tx), ai(tx), agents(tx), mcp(tx)])
+  })
+}
+
+async function higherIntoLower(db: McpDatabase) {
+  await Promise.all([core(db), ai(db), agents(db)])
+  await db.transaction(async tx => {
+    expectTypeOf(tx).toEqualTypeOf<McpDatabase>()
+    await Promise.all([core(tx), ai(tx), agents(tx), mcp(tx)])
+  })
+}
+
+async function lowerIntoHigherFails(db: AiDatabase) {
+  // @ts-expect-error a kit-ai view has no kit-agents tables
+  await agents(db)
+}
+
+async function shellRelationsAreNotAPackagesView(db: KitDatabase<CoreSchema>, app: Database) {
+  // The shell composes `users`' `many()` fields (`relations.ts`), so the app's database has them…
+  const full = await app.query.users.findFirst({ with: { memberships: true, agentRuns: true } })
+  expectTypeOf<NonNullable<typeof full>['memberships']>().not.toBeNever()
+  // …and kit-core's own view does not: the relation is the shell's, not the slice's. drizzle still
+  // accepts the call and types the field `never`, so it is asserted here rather than left to a
+  // reviewer.
+  const row = await db.query.users.findFirst({ with: { memberships: true } })
+  expectTypeOf<NonNullable<typeof row>['memberships']>().toBeNever()
+}
+
+it('holds the type checks above (checked by `pnpm typecheck`)', () => {
+  const checks = [
+    appDatabaseIntoPackages,
+    higherIntoLower,
+    lowerIntoHigherFails,
+    shellRelationsAreNotAPackagesView,
+  ]
+  expect(checks).toHaveLength(4)
+})

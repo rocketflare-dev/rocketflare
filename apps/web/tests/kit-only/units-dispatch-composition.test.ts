@@ -3,7 +3,8 @@
  * handler runs for each job type, and which tasks run for each cron expression, in which order.
  * The fixture was generated from the code BEFORE the move (the consumer's merged handler table and
  * `SCHEDULED_TASKS`), so a difference here is a behaviour change, never a refactor. Kit-only: it
- * pins the kit's exact makeup (the example plugin and domains included), which an app changes.
+ * pins the kit's exact makeup (the example plugin and domains included), which an app changes, and
+ * reads it without the plugins kit.yml's CI job adds (`./added-plugins.ts`).
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -11,6 +12,7 @@ import { describe, expect, it } from 'vitest'
 import { jobDispatchOf } from '@/api/queues/jobs'
 import { scheduledTasksOf } from '@/api/scheduled'
 import { kit } from '@/kit'
+import { shippedUnits } from './added-plugins'
 
 interface Composition {
   jobs: Record<string, string>
@@ -23,17 +25,15 @@ const before: Composition = JSON.parse(
 
 /** The composition as the dispatchers derive it from the app's units today. */
 function composedNow(): Composition {
-  const { handlers } = jobDispatchOf(kit.units)
+  const units = shippedUnits(kit.units)
+  const { handlers } = jobDispatchOf(units)
   const jobs = Object.fromEntries(
     Object.entries(handlers)
       .map(([type, handler]) => [type, handler.name] as const)
       .sort(([a], [b]) => a.localeCompare(b))
   )
   const crons = Object.fromEntries(
-    Object.entries(scheduledTasksOf(kit.units)).map(([cron, tasks]) => [
-      cron,
-      tasks.map(t => t.name),
-    ])
+    Object.entries(scheduledTasksOf(units)).map(([cron, tasks]) => [cron, tasks.map(t => t.name)])
   )
   return { jobs, crons }
 }

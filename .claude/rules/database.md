@@ -168,10 +168,14 @@ predicate**, not SQL injection — the app role can `set_config` itself.
 
 ## Connection
 
-- `apps/web/src/db/client.ts`: `openDatabase(env) → { db, close }` — the ONLY way the Worker opens a
-  database (middleware, `streamDatabase`, queue consumer, cron, workflow steps, the span store).
-  `env` is `{ ...config, HYPERDRIVE }`. `Database = PgDatabase<PgQueryResultHKT, typeof schema>`,
-  the base both drivers share, and a transaction `tx` IS a `Database` — no cast
+- `apps/web/src/db/client.ts`: `openDatabase(env, schema) → { db, close }` — the ONLY way the Worker
+  opens a database (middleware, `streamDatabase`, queue consumer, cron, workflow steps, the span
+  store), always through the app's `kit.database(env, config)`, which hands in the barrel: the
+  client imports no table. `env` is `{ ...config, HYPERDRIVE }`. `Database` is
+  `PgDatabase<PgQueryResultHKT, …>` over the app's whole schema (registered by `src/env.ts`), the
+  base both drivers share. Kit code that reads only its package's tables may take
+  `KitDatabase<S>` (`CoreSchema`, `AiDatabase`, `AgentsDatabase`, `McpDatabase` in
+  `db/schema/pkg/*-database.ts`); a `Database` or a `tx` passes to it with no cast
 - Driver: `DATABASE_DRIVER` (`neon | postgres`, missing = `postgres`; `loadConfig` refuses `neon`
   without `DATABASE_URL`). URL: `neon` → `PREVIEW_DATABASE_URL ?? DATABASE_URL` (the pooled Neon URI);
   `postgres` → `PREVIEW_DATABASE_URL ?? HYPERDRIVE.connectionString ?? DATABASE_URL`
@@ -284,7 +288,7 @@ An installed plugin owns tables exactly like the kit's, in `src/plugins/<id>/db/
   one `DROP TABLE` takes the other plugin's data
 - **One `export * from './<id>/db/schema'` in `apps/web/src/plugins/schema.ts`**, which is
   re-exported by one `export *` line in `db/schema/index.ts` — the one surface `drizzle.config.ts`,
-  `db/client.ts` (`typeof schema`) and `rls-coverage.test.ts` read. So a plugin table is migrated,
+  `kit.database` (the schema the client is handed) and `rls-coverage.test.ts` read. So a plugin table is migrated,
   typed and RLS-checked like any other, and a duplicated export name is a TS2308 error rather than
   a silent shadow
 - **`tenantIsolation('<table>')` is as mandatory here as anywhere**; a plugin table with no

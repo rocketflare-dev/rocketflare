@@ -22,7 +22,6 @@ import {
 import { liveRecord } from '@/api/utils/core/live-record'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { cloudflareDatabase } from '@/platform/cloudflare/database'
 import { invocationOf } from '@/platform/cloudflare/invocation'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import type { CoreHost, EnvHost } from '@/platform/host'
@@ -34,7 +33,7 @@ export const testHost: CoreHost & EnvHost<TestEnv> = {
   units: kit.units,
   config: env => loadConfig(env),
   platform: (env, config) => cloudflarePlatform(env, config),
-  database: (env, config) => cloudflareDatabase(env, config),
+  database: (env, config) => kit.database(env, config),
 }
 
 /**
@@ -69,9 +68,7 @@ export function dispatchEmail(
  * The request's database middleware over the same opener, for a test that mounts a bare router
  * with its own middleware chain instead of the app.
  */
-export const testDatabaseMiddleware = databaseMiddleware(c =>
-  cloudflareDatabase(c.env, c.get('config'))
-)
+export const testDatabaseMiddleware = databaseMiddleware(c => kit.database(c.env, c.get('config')))
 
 /**
  * The app's unit list on the request (`kit.units`), as `api/index.ts` mounts it, for a test that

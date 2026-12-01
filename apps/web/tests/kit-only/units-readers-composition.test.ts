@@ -13,8 +13,9 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
 import { visibilityResources } from '@/api/services/access'
 import { assertAutonomyTarget } from '@/api/services/agents/autonomy-limits'
+import { createAgentDirectory } from '@/api/services/agents/definition'
 import { buildInventory } from '@/api/services/agents/inventory'
-import { agentDirectory } from '@/api/services/agents/registry'
+import { agentDirectory as appAgents } from '@/api/services/agents/registry'
 import {
   buildAgentTools,
   offeredOn,
@@ -35,14 +36,27 @@ import { apiPrefixes, workerFirstPatternsOf } from '@/api/utils/routes/api-prefi
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { createTestEnv } from '../mocks/bindings'
+import { ADDED_FEATURE_KEYS, ADDED_PLUGINS, shippedUnits } from './added-plugins'
 import { emptyDatabase } from './fixtures/empty-database'
 
 const BEFORE = JSON.parse(
   readFileSync(path.join(import.meta.dirname, 'fixtures/units-readers-before.json'), 'utf8')
 ) as Record<string, unknown>
 
+// The kit's part only: an added plugin's units, agents and flags are its own, not a change here.
+const agentDirectory = createAgentDirectory(
+  Object.fromEntries(
+    appAgents
+      .keys()
+      .filter(key => !ADDED_PLUGINS.has(appAgents.unitOf(key)))
+      .map(key => [key, appAgents.get(key) as NonNullable<ReturnType<typeof appAgents.get>>])
+  ),
+  appAgents.unitOf
+)
+const SHIPPED_FEATURE_KEYS = FEATURE_KEYS.filter(key => !ADDED_FEATURE_KEYS.has(key))
+
 async function compose() {
-  const units = kit.units
+  const units = shippedUnits(kit.units)
   const env = createTestEnv()
   const cfg = loadConfig(env)
   const db = emptyDatabase()
@@ -134,7 +148,12 @@ async function compose() {
     ),
     tenantFeatures: {
       none: await tenantFeatures(db, { ...cfg, FEATURES_ENABLED: [] }, units, 't'),
-      all: await tenantFeatures(db, { ...cfg, FEATURES_ENABLED: [...FEATURE_KEYS] }, units, 't'),
+      all: await tenantFeatures(
+        db,
+        { ...cfg, FEATURES_ENABLED: [...SHIPPED_FEATURE_KEYS] },
+        units,
+        't'
+      ),
     },
   }
 }

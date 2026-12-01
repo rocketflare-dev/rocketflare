@@ -12,7 +12,7 @@ import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
-import { tenants, tenantUsers, users } from '../../db/schema'
+import { tenants, tenantUsers, users } from '../../db/schema/pkg/core'
 import {
   buildAbility,
   type DomainRoles,

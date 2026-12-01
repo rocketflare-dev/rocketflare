@@ -18,7 +18,7 @@ import {
   tenantUsers,
   userSessions,
   users,
-} from '@/db/schema'
+} from '@/db/schema/pkg/core'
 
 /** The session cookie's name — the auth module's export, re-exported for test convenience. */
 export { SESSION_COOKIE_NAME }

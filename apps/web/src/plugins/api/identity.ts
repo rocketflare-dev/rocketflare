@@ -81,7 +81,7 @@ import { collectingRealtime } from '../../api/services/realtime'
 import type { AppContext } from '../../api/types'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../api/utils/core/errors'
 import { getSingleTenant } from '../../api/utils/db/tenant-helpers'
-import { oauthProviders, tenants, tenantUsers, type User, users } from '../../db/schema'
+import { oauthProviders, tenants, tenantUsers, type User, users } from '../../db/schema/pkg/core'
 import type { MembershipRole } from './auth'
 import type { PluginContext } from './types'
 

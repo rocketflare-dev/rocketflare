@@ -19,7 +19,7 @@ import {
 } from '@rocketflare/shared/files'
 import { eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { type FileRow, files } from '../../db/schema'
+import { type FileRow, files } from '../../db/schema/pkg/core'
 import type { StorageListPage, StorageService } from '../../platform/types'
 import { newId } from '../utils/core/ids'
 
