@@ -187,7 +187,13 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    since its tomls hold placeholders, and the tag runs `plugin-matrix.yml` against itself: every
    published plugin's latest release, plus all of them together. A red run is the report; its
    summary names each plugin's failing step and warning count. Nothing opens an issue.
-3. **Update the site's changelog**, which never happens automatically. `rocketflare-www` stores
+3. **Publish the GitHub Release**, with the porting note as its body:
+   `gh release create X.Y.Z --title X.Y.Z --verify-tag --notes-file <(awk 'f>=2; /^---$/{f++}' docs/upgrades/X.Y.Z.md)`.
+   The `awk` drops the note's frontmatter. Nothing reads the Release (copies find a version by its
+   tag) but it is what GitHub shows as "Latest". Publishing runs `deploy.yml` again, which skips
+   deployment for the same reason as the tag, so the kit never has a draft Release to publish
+   instead (`SETUP.md` 3.7 covers a copy that deploys).
+4. **Update the site's changelog**, which never happens automatically. `rocketflare-www` stores
    the release list as committed data (`src/data/releases.ts`) so it can build without the kit. In a
    checkout next to this one, on a branch (a push to its `main` deploys):
    `npm run sync:releases` adds the entry from the new porting note's frontmatter with a `TODO`
@@ -195,7 +201,7 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    `npm run check:releases && npm run build` and open a PR. Merging deploys rocketflare.dev.
    In a Claude Code session you are reminded of this step: `scripts/release-site-nudge.mjs` fires
    on the release commit (any commit that changes the root `package.json` version). The plugins
-   monorepo carries the same hook, and there step 3 also means updating `src/data/plugins.ts`.
+   monorepo carries the same hook, and there step 4 also means updating `src/data/plugins.ts`.
 
 ### <a name="kit-boundaries"></a> Package boundaries (`pnpm kit:boundaries`)
 
