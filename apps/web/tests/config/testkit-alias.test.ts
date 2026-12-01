@@ -20,10 +20,12 @@
  * plugin needs.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { staticImports } from '../helpers/plugins'
+import { sourceFiles } from '../helpers/source-files'
 
 const WEB_ROOT = path.resolve(__dirname, '../..')
 const read = (rel: string) => readFileSync(path.join(WEB_ROOT, rel), 'utf8')
@@ -51,32 +53,51 @@ describe('the @testkit alias', () => {
   })
 })
 
-describe('nothing under src/ imports it', () => {
-  it('has no @testkit import in any tracked source file', () => {
-    const files = execFileSync('git', ['ls-files', '--', 'src'], {
-      cwd: WEB_ROOT,
-      encoding: 'utf8',
-    })
-      .split('\n')
-      .filter(f => /\.tsx?$/.test(f))
-      // A plugin keeps its own tests INSIDE its directory (`src/plugins/<id>/tests/**`), so `src/`
-      // is not all shipped code. Those are tests and `@testkit` is exactly what they should import;
-      // what must never import it is code that reaches a bundle.
-      .filter(f => !/(^|\/)tests\//.test(f))
-      // `git ls-files` reads the INDEX, so a file removed on disk and not yet staged is listed.
-      .filter(f => existsSync(path.join(WEB_ROOT, f)))
-
-    const offenders: string[] = []
-    for (const file of files) {
-      for (const { specifier, line } of staticImports(read(file))) {
-        if (specifier === '@testkit' || specifier.startsWith('@testkit/')) {
-          offenders.push(
-            `${file}:${line} imports '${specifier}' — the test kit is for tests. Move the ` +
-              'helper into the plugin, or take the value as an argument; src/ must never import it.'
-          )
-        }
+/**
+ * Every `@testkit` import in shipped code under `root` (`apps/web`): `src/**` and every workspace
+ * package's `src/**` (`sourceFiles`). A plugin keeps its own tests INSIDE its directory
+ * (`src/plugins/<id>/tests/**`), so `src/` is not all shipped code. Those are tests and `@testkit`
+ * is exactly what they should import; what must never import it is code that reaches a bundle.
+ */
+function testkitImports(root: string = WEB_ROOT): string[] {
+  const offenders: string[] = []
+  for (const file of sourceFiles(root).filter(f => !/(^|\/)tests\//.test(f))) {
+    for (const { specifier, line } of staticImports(readFileSync(path.join(root, file), 'utf8'))) {
+      if (specifier === '@testkit' || specifier.startsWith('@testkit/')) {
+        offenders.push(
+          `${file}:${line} imports '${specifier}' — the test kit is for tests. Move the ` +
+            'helper into the plugin, or take the value as an argument; src/ must never import it.'
+        )
       }
     }
-    expect(offenders).toEqual([])
+  }
+  return offenders
+}
+
+describe('nothing under src/ imports it', () => {
+  it('has no @testkit import in any tracked source file, a workspace package’s included', () => {
+    expect(testkitImports()).toEqual([])
+  })
+
+  it('finds one in packages/kit-*/src, and none in a package’s tests', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'testkit-alias-'))
+    try {
+      const write = (rel: string, text: string) => {
+        mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+        writeFileSync(path.join(root, rel), text)
+      }
+      execFileSync('git', ['init', '-q'], { cwd: root })
+      write('apps/web/src/ok.ts', 'export const ok = 1\n')
+      write('packages/kit-ai/src/x.ts', "import { request } from '@testkit/integration'\n")
+      write(
+        'packages/kit-ai/src/tests/y.test.ts',
+        "import { request } from '@testkit/integration'\n"
+      )
+      const found = testkitImports(path.join(root, 'apps/web'))
+      expect(found).toHaveLength(1)
+      expect(found[0]).toMatch(/^\.\.\/\.\.\/packages\/kit-ai\/src\/x\.ts:1 /)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

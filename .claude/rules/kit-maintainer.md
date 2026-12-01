@@ -33,6 +33,11 @@ fails on a new mention; the fix is to move the text, not to add to its allowlist
   keep an import out of the lint hides the dependency and is not accepted.
 - The package map is `scripts/lib/kit-packages.mjs`. Moving a file between packages usually means
   changing the map, not the path.
+- Where source lives is `scripts/lib/source-roots.mjs`, and every guard reads it: a new guard that
+  scans source takes its roots from there (`sourceRoots()`, or `sourceFiles()` in tests) and
+  proves the package case on a fixture tree, never a hard-coded `apps/web/src`.
+- A package file never imports `@/`, `@testkit` or a path out of its package: the lint reports it
+  as a leaving import, and the Vite/Vitest plugin and the package's own typecheck refuse it.
 
 ## The 1.0 programme
 

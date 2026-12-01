@@ -254,6 +254,24 @@ report); a Cloudflare type reached through a value's inferred type or a namespac
 followed; a dynamic import with a computed specifier is listed, not checked; a binding read off
 an object under another name (`const e = c.env; e.FILES`) is not seen.
 
+**Every guard already reads `packages/kit-*` and `packages/plugin-*`**, so moving a file into a
+package never takes it out of a check. Where source lives is one list, `scripts/lib/source-roots.mjs`
+(`APP_SOURCE`, the package prefixes, `CONTRACT_PACKAGES`, `UI_PACKAGES`, `sourceRoots()`), and the
+guards read it rather than spelling paths: `pnpm kit:boundaries` (a package file belongs to its
+package by its directory, and an import that leaves its package — the app alias `@/`, `@testkit`,
+or a relative climb out — is an error of its own, never baselined), the source scans in
+`tests/config/` through `tests/helpers/source-files.ts` (the driver seam, the tenant-query scan, the
+`@testkit` scan; `shared-imports` holds `kit-contracts` to the contract allow-list), the plugin
+surface parser and `pnpm plugin check` (`surface.mjs`, `units.mjs`), `pnpm design:lint` and the edit
+guard (`packages/kit-*/**` is steered like core), and `.rocketflare.json` (`packages/kit-*/**` is
+core). The app alias is refused twice: `packageBoundaryPlugin` in `vite.config.ts` and
+`vitest.config.ts` fails a package file importing it, at build and in tests, and each package
+typechecks on its own in the gate (`pnpm -r typecheck`): `tests/config/package-typecheck.test.ts`
+requires a `typecheck` script of `tsc --noEmit` over a tsconfig with no `paths`, no `baseUrl` and
+an explicit `types`, so a package cannot borrow the app's alias or Node's types. Every widening is
+proven on a fixture tree in the OS temp directory; a checkout with no package scans what it did
+before.
+
 ### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
 
 A copy receives `CLAUDE.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly` or

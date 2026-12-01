@@ -20,6 +20,7 @@ import {
   bindingReadLine,
   buildMatrix,
   buildReport,
+  checkoutScope,
   classifyFile,
   compareBaseline,
   compileMap,
@@ -778,5 +779,152 @@ describe('contexts inside a package', () => {
     // chat → spend: the turn's budget, and the barrel's own `export *` of the usage table.
     expect(ai.matrix.cells[2][0]).toMatchObject({ count: 2, illegal: false })
     expect(formatReport(report)).toContain('Contexts inside ai, lowest first')
+  })
+})
+
+describe('a file that lives in packages/kit-* or packages/plugin-*', () => {
+  // The same rules as for a file classified in place: the folder is the claim. `kit-low` sits
+  // below the platform package and `kit-high` above it; `kit-ai` has two contexts, by package path.
+  const PKG_PACKAGES = [
+    { id: 'kit-low', files: [`${SRC}/low/**`] },
+    {
+      id: 'kit-ai',
+      files: [`${SRC}/ai/**`],
+      contexts: [
+        { id: 'spend', files: ['packages/kit-ai/src/spend/**'] },
+        { id: 'chat', files: ['packages/kit-ai/src/chat/**'] },
+      ],
+    },
+    { id: 'kit-platform-cloudflare', files: [`${SRC}/platform/**`] },
+    { id: 'kit-high', files: [] },
+  ]
+  const pkgMap = compileMap({
+    packages: PKG_PACKAGES,
+    shell: { id: 'shell', files: [`${SRC}/app.ts`, `${SRC}/db/**`] },
+  })
+  const BASE = {
+    [`${SRC}/app.ts`]: "import { high } from '@rocketflare/kit-high'\nexport const app = high",
+    [`${SRC}/db/client.ts`]: 'export const db = 1',
+    'packages/kit-low/src/index.ts': 'export const low = 1',
+    'packages/kit-high/src/index.ts':
+      "import { low } from '@rocketflare/kit-low'\nexport const high = low",
+    'packages/kit-ai/src/spend/budget.ts': 'export const budget = 1',
+    'packages/kit-ai/src/chat/turn.ts':
+      "import { budget } from '../spend/budget'\nexport const t = budget",
+  }
+  const run = (extra: Record<string, string> = {}) => {
+    const root = repo({ ...BASE, ...extra })
+    return analyse(
+      root,
+      options({
+        map: pkgMap,
+        scope: checkoutScope(root, [`${SRC}/`]),
+        bindingNames: new Set(['JOBS_QUEUE']),
+      })
+    )
+  }
+
+  it('is read: the scope grows by every package folder present, and by none without them', () => {
+    const root = repo(BASE)
+    expect(checkoutScope(root, [`${SRC}/`])).toEqual([
+      `${SRC}/`,
+      'packages/kit-ai/',
+      'packages/kit-high/',
+      'packages/kit-low/',
+    ])
+    expect(checkoutScope(repo({ [`${SRC}/app.ts`]: '' }), [`${SRC}/`])).toEqual([`${SRC}/`])
+  })
+
+  it('is classified as its package, its plugin, or an error for a package the map lacks', () => {
+    const at = (file: string) => classifyFile(file, { map: pkgMap, domains: [] })
+    expect(at('packages/kit-low/src/index.ts')).toMatchObject({ group: 'kit-low', kind: 'package' })
+    expect(at('packages/kit-ai/src/chat/turn.ts')).toMatchObject({
+      group: 'kit-ai',
+      context: 'chat',
+    })
+    expect(at('packages/plugin-orders/src/index.ts')).toMatchObject({
+      group: 'plugin:orders',
+      kind: 'plugin',
+    })
+    expect(at('packages/kit-nope/src/x.ts')).toMatchObject({ error: expect.stringMatching(/map/) })
+    expect(at('packages/kit-ai/src/other/x.ts')).toMatchObject({ error: 'in no kit-ai context' })
+  })
+
+  it('passes a clean tree: package-name imports resolve and allowed edges are not crossings', () => {
+    const result = run()
+    expect(result.problems).toEqual([])
+    expect(result.escapes).toEqual([])
+    expect(result.unresolved).toEqual([])
+    expect(result.violations).toEqual([])
+    expect(result.edges.map(e => `${e.from} -> ${e.to}`)).toEqual(
+      expect.arrayContaining([
+        `${SRC}/app.ts -> packages/kit-high/src/index.ts`,
+        'packages/kit-high/src/index.ts -> packages/kit-low/src/index.ts',
+      ])
+    )
+  })
+
+  it('applies the edge rules: upward by package name, and into a plugin package', () => {
+    const result = run({
+      'packages/kit-low/src/up.ts':
+        "import { high } from '@rocketflare/kit-high'\nexport const u = high",
+      'packages/plugin-orders/src/index.ts': 'export const orders = 1',
+      'packages/kit-low/src/plug.ts':
+        "import { orders } from '@rocketflare/plugin-orders'\nexport const p = orders",
+    })
+    expect(lines(result.violations)).toEqual([
+      'packages/kit-low/src/plug.ts -> packages/plugin-orders/src/index.ts [plugin: kit-low -> plugin:orders]',
+      'packages/kit-low/src/up.ts -> packages/kit-high/src/index.ts [upward: kit-low -> kit-high]',
+    ])
+  })
+
+  it('applies the Cloudflare rule and the binding-read rule', () => {
+    const result = run({
+      'packages/kit-low/src/cf.ts': [
+        "import { DurableObject } from 'cloudflare:workers'",
+        'export const b: R2Bucket | null = null',
+        'export { DurableObject }',
+      ].join('\n'),
+      'packages/kit-low/src/reads.ts':
+        'export const q = (env: { JOBS_QUEUE: unknown }) => env.JOBS_QUEUE',
+    })
+    expect(lines(result.violations)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^packages\/kit-low\/src\/cf\.ts -> cloudflare:workers \[cloudflare/),
+        expect.stringMatching(/^packages\/kit-low\/src\/cf\.ts -> global R2Bucket \[cloudflare/),
+      ])
+    )
+    expect(result.bindingReads.map(bindingReadLine)).toEqual([
+      'packages/kit-low/src/reads.ts -> JOBS_QUEUE [binding-read: kit-low]',
+    ])
+  })
+
+  it('applies the context rule inside kit-ai', () => {
+    const result = run({
+      'packages/kit-ai/src/spend/late.ts': "import { t } from '../chat/turn'\nexport const l = t",
+    })
+    expect(result.contextViolations.map(violationLine)).toEqual([
+      'packages/kit-ai/src/spend/late.ts -> packages/kit-ai/src/chat/turn.ts [context: kit-ai spend -> chat]',
+    ])
+  })
+
+  it('fails the app alias and a relative path out of the package, never as a baseline line', () => {
+    const result = run({
+      'packages/kit-low/src/alias.ts': "import { db } from '@/db/client'\nexport const a = db",
+      'packages/kit-low/src/climb.ts':
+        "import { db } from '../../../apps/web/src/db/client'\nexport const c = db",
+      'packages/kit-low/src/sibling.ts':
+        "import { high } from '../../kit-high/src/index'\nexport const s = high",
+      'packages/kit-low/src/testkit.ts':
+        "import type { X } from '@testkit/unit'\nexport type T = X",
+    })
+    expect(result.escapes.map(e => `${e.file}:${e.line} ${e.specifier}`)).toEqual([
+      'packages/kit-low/src/alias.ts:1 @/db/client',
+      'packages/kit-low/src/climb.ts:1 ../../../apps/web/src/db/client',
+      'packages/kit-low/src/sibling.ts:1 ../../kit-high/src/index',
+      'packages/kit-low/src/testkit.ts:1 @testkit/unit',
+    ])
+    // Not an edge as well: `--update` writes `ratcheted`, which cannot hold one.
+    expect(result.ratcheted.filter(v => v.from.startsWith('packages/'))).toEqual([])
   })
 })

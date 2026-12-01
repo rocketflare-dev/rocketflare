@@ -601,6 +601,35 @@ describe('the plugin boundary', () => {
   })
 })
 
+describe('a plugin or kit code built as a workspace package (packages/plugin-*, packages/kit-*)', () => {
+  const PKG_ROUTE = 'packages/plugin-orders/src/api/routes.ts'
+
+  it('is the same plugin, reached only through its entries', () => {
+    expect(isPluginFile(PKG_ROUTE)).toBe(true)
+    expect(isPluginEntry('packages/plugin-orders/src/index.ts')).toBe(true)
+    expect(isPluginEntry('packages/plugin-orders/src/ui/index.ts')).toBe(true)
+    expect(isPluginEntry('packages/plugin-orders/src/api/routes.ts')).toBe(false)
+    expect(
+      deepImportIssue('apps/web/src/ui/pages/Home.tsx', '@rocketflare/plugin-orders/api/routes')
+    ).toMatch(/reach a plugin only through its entry/)
+    expect(deepImportIssue('apps/web/src/ui/App.tsx', '@rocketflare/plugin-orders/ui')).toBeNull()
+    expect(deepImportIssue(PKG_ROUTE, './service')).toBeNull()
+  })
+
+  it('reaches the kit only through a declared package, never another kit package', () => {
+    expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-core/members/list')).toMatch(
+      /replace with/
+    )
+    expect(
+      pluginImportIssue('apps/web/src/plugins/orders/api/routes.ts', '@rocketflare/kit-core')
+    ).toMatch(/replace with/)
+    expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-sdk')).toBeNull()
+    expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-contracts/pagination')).toBeNull()
+    expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-testkit/integration')).toBeNull()
+    expect(pluginImportIssue(PKG_ROUTE, 'drizzle-orm')).toBeNull()
+  })
+})
+
 describe('a plugin UI entry', () => {
   const good = `
     import { lazy } from 'react'

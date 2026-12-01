@@ -381,6 +381,7 @@
     "packages/shared/src/**",
     "packages/shared/*",
     "packages/shared/type-tests/**",
+    "packages/kit-*/**",
     "scripts/*",
     "scripts/lib/*",
     "docs/*",

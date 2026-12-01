@@ -90,6 +90,8 @@ export interface Analysis {
     context?: string
   }[]
   problems: { file: string; error: string; claims: string[] }[]
+  /** Package files naming the app's alias or a path out of their package: never baselined. */
+  escapes: { file: string; specifier: string; line: number; problem: string }[]
   violations: Violation[]
   /** The violations the baseline holds: all but those FROM a non-vendored plugin tree. */
   ratcheted: Violation[]
@@ -209,6 +211,7 @@ export function classifyFile(
   file: string,
   context: { map: CompiledGroup[]; domains: readonly string[] }
 ): Classification
+export function checkoutScope(repoRoot: string, scope?: readonly string[]): string[]
 export function scopeFiles(
   repoRoot: string,
   scope?: readonly string[],

@@ -32,13 +32,17 @@
  * This file is half of the driver seam (src/db/CLAUDE.md); `tests/driver/` is the other half.
  * A new divergence gets a rule here or a normalisation in `db/client.ts` — never a skipped test.
  */
-import { readdirSync, readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import ts from 'typescript6'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
+import { sourceFiles, WEB_ROOT } from '../helpers/source-files'
 
 const SRC = path.resolve(__dirname, '../../src')
-const EXEMPT = new Set([path.join(SRC, 'db/client.ts')])
+/** The one file the drivers may differ in, relative to `apps/web` as `sourceFiles` lists it. */
+const EXEMPT = new Set(['src/db/client.ts'])
 const DRIVER_MODULES = [
   /^postgres$/,
   /^@neondatabase\/serverless$/,
@@ -58,12 +62,17 @@ const SESSION_STATE: Array<[RegExp, string]> = [
 const NO_NOTIFICATIONS = /^\s*(listen|unlisten)\b/i
 const TRANSACTION_CALLEES = new Set(['transaction', 'withTenantScope'])
 
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) return sourceFiles(full)
-    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [full] : []
-  })
+/**
+ * Every violation in the sources `sourceFiles` lists under `root` (`apps/web`): `src/**` and every
+ * workspace package's `src/**`, so code moved into `packages/kit-*` is held to the seam too.
+ */
+function seamViolations(root: string = WEB_ROOT): string[] {
+  return sourceFiles(root)
+    .filter(rel => !rel.endsWith('.d.ts') && !EXEMPT.has(rel))
+    .flatMap(rel => {
+      const file = path.join(root, rel)
+      return findViolations(file, readFileSync(file, 'utf8'))
+    })
 }
 
 /** Climb through `await` and parentheses to the expression that consumes the call's value. */
@@ -211,10 +220,7 @@ function findViolations(file: string, text: string): string[] {
 
 describe('driver-specific code (the driver seam)', () => {
   it('src/ reads raw results, error codes and session state only in driver-agnostic ways', () => {
-    const violations = sourceFiles(SRC)
-      .filter(file => !EXEMPT.has(file))
-      .flatMap(file => findViolations(file, readFileSync(file, 'utf8')))
-    expect(violations).toEqual([])
+    expect(seamViolations()).toEqual([])
   })
 
   it('catches the shapes it exists for', () => {
@@ -284,5 +290,28 @@ describe('driver-specific code (the driver seam)', () => {
       expect.stringMatching(/^LISTEN \/ UNLISTEN/),
       expect.stringMatching(/^LISTEN \/ UNLISTEN/),
     ])
+  })
+})
+
+describe('the seam reaches code that moved into a workspace package', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'driver-results-'))
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+  const write = (rel: string, text: string) => {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+    writeFileSync(path.join(root, rel), text)
+  }
+
+  it('fails a driver import in packages/kit-*/src and passes a driver-agnostic file', () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    write('apps/web/src/db/client.ts', "import postgres from 'postgres'\nexport { postgres }\n")
+    write('apps/web/src/ok.ts', 'export const ok = (r: unknown) => rows(r)\n')
+    write(
+      'packages/kit-core/src/members.ts',
+      "import postgres from 'postgres'\nexport { postgres }\n"
+    )
+    write('packages/kit-core/src/clean.ts', 'export const n = 1\n')
+    const found = seamViolations(path.join(root, 'apps/web'))
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatch(/packages\/kit-core\/src\/members\.ts.*imports the driver 'postgres'/)
   })
 })

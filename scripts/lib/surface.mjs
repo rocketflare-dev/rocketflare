@@ -34,6 +34,7 @@
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { PACKAGE_SCOPE, PACKAGES_DIR, packageSpecifierTarget } from './source-roots.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -102,12 +103,25 @@ export function unalias(specifier, aliases = SURFACE_ALIASES) {
   return specifier
 }
 
-/** Where a plugin's three trees live, by package. */
+/**
+ * Where a plugin's trees live, by package: its three trees inside the app's packages, and a plugin
+ * built as a workspace package of its own (`packages/plugin-<id>/`, `./source-roots.mjs`).
+ */
 export const PLUGIN_ROOTS = [
   'apps/web/src/plugins/',
   'packages/shared/src/plugins/',
   'apps/cli/src/plugins/',
+  `${PACKAGES_DIR}/plugin-`,
 ]
+
+/** The plugin roots that are workspace packages: their entries sit under `src/`. */
+const PACKAGE_PLUGIN_ROOTS = new Set([`${PACKAGES_DIR}/plugin-`])
+
+/** The published entries of plugin `id` under one root: its server entry and its UI entry. */
+export function pluginEntriesUnder(root, id) {
+  const base = PACKAGE_PLUGIN_ROOTS.has(root) ? `${root}${id}/src` : `${root}${id}`
+  return [base, `${base}/ui`]
+}
 
 /**
  * Where a plugin may import the host from. Resolved repo paths, so `@/x`, `../../x` and
@@ -135,6 +149,24 @@ export const DECLARED_ENTRIES = [
   // built out of it.
   'packages/shared/src',
 ]
+
+/**
+ * The same entries once the kit is moved into workspace packages: the plugin facade, the
+ * contracts and the test kit. Any other `packages/kit-*` is kit internals to a plugin or a domain.
+ * Apart from `DECLARED_ENTRIES` because none of them exists yet.
+ */
+export const DECLARED_PACKAGE_ENTRIES = [
+  `${PACKAGES_DIR}/kit-sdk/src`,
+  `${PACKAGES_DIR}/kit-contracts/src`,
+  `${PACKAGES_DIR}/kit-testkit/src`,
+]
+
+/** True when a resolved, normalised module path is a declared entry or inside one. */
+export function isDeclaredEntry(normalised) {
+  return [...DECLARED_ENTRIES, ...DECLARED_PACKAGE_ENTRIES].some(
+    e => normalised === e || normalised.startsWith(`${e}/`)
+  )
+}
 
 /**
  * Names a plugin may not take as its id.
@@ -192,6 +224,9 @@ export function resolveSpecifier(importer, rawSpecifier) {
   if (specifier.startsWith('@/')) return `apps/web/src/${specifier.slice(2)}`
   if (specifier.startsWith('@rocketflare/shared/'))
     return `packages/shared/src/${specifier.slice('@rocketflare/shared/'.length)}`
+  // A workspace package by name, by the one entry rule (`./source-roots.mjs`).
+  const inPackage = packageSpecifierTarget(specifier)
+  if (inPackage) return inPackage
   if (specifier.startsWith('.'))
     return path.posix.normalize(path.posix.join(path.posix.dirname(importer), specifier))
   return null
@@ -542,7 +577,7 @@ function sourceFilesUnder(repoRoot, dir) {
 export function declaredEntryOf(modulePath) {
   if (!modulePath) return null
   const normalised = normaliseModulePath(modulePath)
-  for (const entry of DECLARED_ENTRIES) {
+  for (const entry of [...DECLARED_ENTRIES, ...DECLARED_PACKAGE_ENTRIES]) {
     if (normalised === entry || normalised.startsWith(`${entry}/`)) return entry
   }
   return null
@@ -565,6 +600,8 @@ export function canonicalSpecifier(modulePath) {
   if (p.startsWith('apps/web/src/')) return `@/${p.slice('apps/web/src/'.length)}`
   if (p.startsWith('packages/shared/src/'))
     return `@rocketflare/shared/${p.slice('packages/shared/src/'.length)}`
+  const inPackage = /^packages\/((?:kit|plugin)-[a-z][a-z0-9-]*)\/src(?:\/(.+))?$/.exec(p)
+  if (inPackage) return `${PACKAGE_SCOPE}${inPackage[1]}${inPackage[2] ? `/${inPackage[2]}` : ''}`
   return p === '' ? null : p
 }
 

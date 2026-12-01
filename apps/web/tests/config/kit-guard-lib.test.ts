@@ -153,6 +153,23 @@ describe('PreToolUse', () => {
     expect(second.decision).toBeNull()
   })
 
+  it('steers a kit package’s file as it steers kit core, and leaves a plugin package open', () => {
+    const moved = 'packages/kit-core/src/db/client.ts'
+    expect(classifyGuardPath(moved).rule?.id).toBe('kit-packages')
+    const first = preToolDecision({
+      rel: moved,
+      manifest: COPY,
+      state: null,
+      settings: ON,
+      exists: true,
+    })
+    expect(first.decision?.kind).toBe('deny')
+    expect(first.decision?.steer).toBe(true)
+    expect(first.decision?.reason ?? '').toContain(RETRY_LINE)
+    expect(classifyGuardPath('packages/plugin-orders/src/index.ts').tier).toBe('open')
+    expect(classifyGuardPath('packages/shared/src/index.ts').tier).toBe('open')
+  })
+
   it('is silent for a ledgered path, a new file, an open path, and outside a copy', () => {
     const ledgered = { ...COPY, localEdits: [goodEntry(rel)] }
     expect(

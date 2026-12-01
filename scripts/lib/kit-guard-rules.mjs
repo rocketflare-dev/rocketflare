@@ -22,6 +22,8 @@
  * there is no seam the rule says so, rather than inventing one.
  */
 
+import { PACKAGE_KINDS, PACKAGES_DIR } from './source-roots.mjs'
+
 /** @type {import('./kit-guard-rules.d.mts').GuardRule[]} */
 export const GUARD_RULES = [
   // ------------------------------------------------------------------ sealed
@@ -247,6 +249,16 @@ export const GUARD_RULES = [
     why: 'The tracer and the OTLP exporters behind `ai_spans` and `rocketflare traces`.',
     instead:
       'Tracing your own work: `traceStep`, `withAgentTrace`, `traceChatClient` from `@/plugins/api`. A backend: `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_PROTOCOL` / the `LANGFUSE_*` vars. There is no seam for a new exporter.',
+  },
+  {
+    id: 'kit-packages',
+    tier: 'steer',
+    // Every kit workspace package (`lib/source-roots.mjs`): the kit's code once it is moved out of
+    // `apps/web/src`, so moving a file never takes it out of the guard.
+    paths: [`${PACKAGES_DIR}/${PACKAGE_KINDS.kit}*/**`],
+    why: "A kit package, ported whole by `kit:upgrade`; the kit's code, not the app's.",
+    instead:
+      "The seam the package exposes: a unit's slots (`defineDomain`, `ServerPlugin`), the plugin API (`@/plugins/api`), or the app's own file wired in with one line. A change the seams cannot carry is a recorded local edit, and worth raising upstream.",
   },
   {
     id: 'kit-tooling',
