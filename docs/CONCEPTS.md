@@ -885,13 +885,21 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   inputs)` — on Cloudflare the `AI` binding itself) and `platform.converter` (`DocumentConverter`,
   Workers AI `toMarkdown`), both `null` without the binding (§9), from
   `src/platform/cloudflare/ai.ts`, the one file that reads `AI`.
+  The run engine is the fifth: `platform.runs` (`RunEngine`: `create`, `get(id)` → `status`,
+  `terminate`, `sendEvent` — on Cloudflare the `AGENT_RUN_WORKFLOW` binding itself) and
+  `platform.versionId` (`CF_VERSION_METADATA.id`), both `null` without the binding, from
+  `src/platform/cloudflare/runs.ts`. Every service that starts, wakes or cancels a run takes
+  `runs: AgentRunEngine | null` as a REQUIRED argument (`null` → 503 `agent_runs_not_configured` on
+  a start, a no-op on a wake). The Workflow class is `createAgentRunWorkflow(host)`
+  (`api/workflows/agent-run.ts`), declared by `worker.ts` as a class.
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
 `activity.record` has no producer; the DO 101 upgrade is untestable under Node; nothing reads or
 replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-pool-workers smoke
-project. Only `realtime`, `jobs`, `rateLimiter`, `locks`, `storage`, `bucket()`, `ai` and
-`converter` are on the platform yet: the run engine and the version id are declared there but
-still read from the bindings (and the
+project. Every member is on the platform, but two callers still build from
+bindings: the lost-run sweep cron reads `AGENT_RUN_WORKFLOW` in `scheduled.ts` (a cron task is
+handed bindings, not a platform), and the plugin API's `agentRunStarter` builds the engine with
+`runsOf(env)`; the run body still defaults its agents to the app's registry (and the
 public-site cache's kill-switch value, `services/public-site-switch.ts`, still reads
 `RATE_LIMIT_KV` itself: it is neither a limit nor a lock), and plugin contexts carry no
 `platform`, so the plugin API's helpers build the member from `env` themselves (the hub in
@@ -1351,7 +1359,9 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   **every step name carries its round**, because a repeated name replays the recorded result.
   That body is `runAgentRun` (`workflows/agent-run-body.ts`), written against the neutral `Step`
   in `src/platform/types.ts` — the run-engine seam shared with Rocketpod, whose OpenWorkflow
-  adapter drives the same body; `AgentRunWorkflow` is the Cloudflare adapter. A retry resumes:
+  adapter drives the same body; `AgentRunWorkflow` is the Cloudflare adapter, built by
+  `createAgentRunWorkflow(host)`, which hands the body the host's config and platform (§5: the
+  body reaches the engine only as `platform.runs`). A retry resumes:
   `ctx.checkpoint` keeps the tool-loop transcript and `ctx.once(key, fn)` gives once-per-run
   effects (a DB unique index; at-least-once with a recorded result).
 - **The agents routes are thin; the rules are services.** `routes/agents.ts` only validates and

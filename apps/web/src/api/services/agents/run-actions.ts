@@ -29,7 +29,7 @@ import { DomainUnavailableError, mayOpenUnit } from '../domain-settings'
 import { isEventName } from '../events/registry'
 import type { RunRealtime } from './run-reads'
 import {
-  type AgentRunsEnv,
+  type AgentRunEngine,
   appendEventAtomic,
   enqueueRun,
   enqueueRunBatch,
@@ -59,10 +59,10 @@ export interface RunActionDeps {
   defer: Defer
 }
 
-/** What a start needs on top: config, the Workflow binding and the agent registry. */
+/** What a start needs on top: config, the run engine (`platform.runs`) and the agent registry. */
 export interface RunStartDeps extends RunActionDeps {
   cfg: AppConfig
-  env: AgentRunsEnv
+  runs: AgentRunEngine | null
   agents: AgentDirectory
 }
 
@@ -127,11 +127,11 @@ export async function startRun(
   deps: RunStartDeps,
   request: { agentKey: AgentKey; input: unknown; strict: boolean }
 ): Promise<CreateAgentRunResponse> {
-  const { db, cfg, env, tenantId, auth, realtime, defer, agents } = deps
+  const { db, cfg, runs, tenantId, auth, realtime, defer, agents } = deps
   const { agentKey, input, strict } = request
   assertCan(auth.ability, 'create', 'AgentRun')
   assertMayStart(auth, agents, agentKey)
-  const { run, deduplicated } = await enqueueRun(db, cfg, env, {
+  const { run, deduplicated } = await enqueueRun(db, cfg, runs, {
     agents,
     tenantId,
     agentKey,
@@ -179,11 +179,11 @@ export async function startRunBatch(
   deps: RunStartDeps,
   request: { agentKey: AgentKey; inputs: unknown[] }
 ): Promise<CreateAgentRunBatchResponse> {
-  const { db, cfg, env, tenantId, auth, realtime, defer, agents } = deps
+  const { db, cfg, runs, tenantId, auth, realtime, defer, agents } = deps
   const { agentKey, inputs } = request
   assertCan(auth.ability, 'create', 'AgentRun')
   assertMayStart(auth, agents, agentKey)
-  const { batchId, items } = await enqueueRunBatch(db, cfg, env, {
+  const { batchId, items } = await enqueueRunBatch(db, cfg, runs, {
     agents,
     tenantId,
     agentKey,
@@ -225,15 +225,15 @@ export async function startRunBatch(
  * `agent_run.cancelled` / `agent_run.cancel_requested` activity row.
  */
 export async function cancelRunAs(
-  deps: RunActionDeps & { env: AgentRunsEnv },
+  deps: RunActionDeps & { runs: AgentRunEngine | null },
   rawRunId: string | undefined
 ): Promise<AgentRun> {
-  const { db, env, tenantId, auth, realtime, defer } = deps
+  const { db, runs, tenantId, auth, realtime, defer } = deps
   assertCan(auth.ability, 'update', 'AgentRun')
   const runId = requireUuid(rawRunId, 'id')
   const row = await getRun(db, tenantId, runId)
   if (!row || !canSeeRun(auth, row)) throw new NotFoundError('Agent run not found')
-  const run = (await requestCancel(db, tenantId, runId, realtime, env)) ?? row
+  const run = (await requestCancel(db, tenantId, runId, realtime, runs)) ?? row
   defer(() =>
     recordActivity(db, {
       tenantId,

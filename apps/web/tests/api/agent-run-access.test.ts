@@ -38,7 +38,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv, testPlatform } from '../mocks/bindings'
+import { createTestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const FIXTURE_UNIT = 'fixture'
@@ -165,7 +165,7 @@ describe('a unit turned off', () => {
     expect((await start(owner.cookie)).status).toBe(404)
     const env = createTestEnv()
     await expect(
-      enqueueRun(db, loadConfig(env), env, {
+      enqueueRun(db, loadConfig(env), testRuns(env), {
         agents: agentDirectory,
         tenantId: o.tenantId,
         agentKey: FIXTURE_AGENT,
@@ -179,7 +179,7 @@ describe('a unit turned off', () => {
     const o = await org()
     const member = await o.person('member')
     const env = createTestEnv()
-    const { run } = await enqueueRun(db, loadConfig(env), env, {
+    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       tenantId: o.tenantId,
       agentKey: FIXTURE_AGENT,
@@ -187,7 +187,7 @@ describe('a unit turned off', () => {
       userId: member.userId,
     })
     const params = { runId: run.id, tenantId: o.tenantId }
-    expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
     await o.set({ enabled: false })
     const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
       platform: testPlatform(env),
@@ -207,7 +207,7 @@ describe('"waiting on you"', () => {
     await o.grantTo(unitAdmin.userId, 'admin')
     await o.grantTo(unitMember.userId, 'member')
     const env = createTestEnv()
-    const { run } = await enqueueRun(db, loadConfig(env), env, {
+    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       tenantId: o.tenantId,
       agentKey: FIXTURE_AGENT,

@@ -76,6 +76,8 @@ export { MemoryLocks, MemoryRateLimiter } from '../mocks/limits'
 export { RecordingConverter, RecordingModelRuntime } from '../mocks/models'
 /** A neutral `RealtimeHub` that records; for code written against the platform, not a binding. */
 export { type RecordedSend, RecordingRealtimeHub } from '../mocks/realtime-hub'
+/** A neutral `RunEngine` that records every start, wake, terminate and status read. */
+export { RecordingRunEngine } from '../mocks/runs'
 /** A neutral `StorageService` in memory; for code handed `platform.storage` / `bucket()`. */
 export { MemoryStorage } from '../mocks/storage'
 

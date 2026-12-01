@@ -10,9 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, enqueueRunBatch, getRun, listEvents } from '@/api/services/agents/runs'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import { AgentRunWorkflow } from '@/api/workflows/agent-run'
+import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRuns, tenants } from '@/db/schema'
+import { host } from '@/host'
 import {
   createTestGlobalAdmin,
   createTestSession,
@@ -22,8 +23,11 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../../helpers/fixture-agents'
 import { json, request } from '../../helpers/request'
-import { createExecutionContext, createTestEnv, type TestEnv } from '../../mocks/bindings'
+import { createExecutionContext, createTestEnv, type TestEnv, testRuns } from '../../mocks/bindings'
 import { createFakeWorkflowStep } from '../../mocks/cloudflare-workers'
+
+/** The app's Workflow class, declared as `worker.ts` declares it. */
+class AgentRunWorkflow extends createAgentRunWorkflow(host) {}
 
 const resolved = vi.hoisted(() => ({ calls: 0 }))
 
@@ -83,7 +87,7 @@ describe('starting a run for a suspended organisation', () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'owner')
     await suspend(tenant.id)
     await expect(
-      enqueueRun(db, cfg, env, {
+      enqueueRun(db, cfg, testRuns(env), {
         agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT,
@@ -94,7 +98,7 @@ describe('starting a run for a suspended organisation', () => {
     // A batch takes a non-exclusive agent only.
     AGENTS[FIXTURE_AGENT_B] = { ...originalB, meta: { ...originalB.meta, exclusive: false } }
     await expect(
-      enqueueRunBatch(db, cfg, env, {
+      enqueueRunBatch(db, cfg, testRuns(env), {
         agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT_B,
@@ -110,7 +114,7 @@ describe('a run queued before the suspension', () => {
   it('settles cancelled when executed, with no model call', async () => {
     const env = createTestEnv()
     const { user, tenant } = await createTestTenantWithUser(db, 'owner')
-    const { run } = await enqueueRun(db, loadConfig(env), env, {
+    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
@@ -137,7 +141,7 @@ describe('a run queued before the suspension', () => {
   it('is cancelled by the suspension itself, and the suspension is reversible', async () => {
     const env = createTestEnv()
     const { user, tenant } = await createTestTenantWithUser(db, 'owner')
-    const { run } = await enqueueRun(db, loadConfig(env), env, {
+    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
@@ -156,7 +160,7 @@ describe('a run queued before the suspension', () => {
     expect((await getRun(db, tenant.id, run.id))?.status).toBe('cancelled')
 
     expect((await suspendRoute(false)).status).toBe(200)
-    const again = await enqueueRun(db, loadConfig(env), env, {
+    const again = await enqueueRun(db, loadConfig(env), testRuns(env), {
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,

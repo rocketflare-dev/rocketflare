@@ -39,7 +39,7 @@ import {
 import type { FeatureName } from '@rocketflare/shared/permissions'
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
-import type { Locks } from '../../platform/types'
+import type { Locks, RunEngine } from '../../platform/types'
 import type { AppBindings, AuthContext } from '../types'
 import { requireUuid } from '../utils/core/ability'
 import {
@@ -202,17 +202,23 @@ export async function deleteTenantAsAdmin(
 
 /** Suspend or reactivate an organisation (`POST /tenants/:id/suspend`). */
 export async function setTenantSuspendedAs(
-  deps: AdminConsoleScope & { env: AppBindings; logger: AdminLogger; realtime: Realtime },
+  deps: AdminConsoleScope & {
+    env: AppBindings
+    runs: RunEngine | null
+    logger: AdminLogger
+    realtime: Realtime
+  },
   tenantId: string | undefined,
   suspended: boolean
 ): Promise<{ id: string; status: string }> {
-  const { db, auth, env, logger, realtime } = deps
+  const { db, auth, env, runs, logger, realtime } = deps
   assertGlobalAdmin(auth)
   const row = await setTenantSuspended(db, {
     tenantId: requireUuid(tenantId, 'id'),
     suspended,
     admin: auth.user,
     env,
+    runs,
     logger,
     realtime,
   })

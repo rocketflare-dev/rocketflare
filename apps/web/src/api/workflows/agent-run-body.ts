@@ -32,12 +32,12 @@
  */
 
 import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
-import { type AppConfig, loadConfig } from '../../config'
+import type { AppConfig } from '../../config'
 import { type Database, openDatabase } from '../../db/client'
-import { type Duration, EMPTY_PLATFORM, type Platform, type Step } from '../../platform/types'
+import type { Duration, Step } from '../../platform/types'
 import type { AgentDirectory, AnyAgentDefinition } from '../services/agents/definition'
-// The one import of the app's agent list left in the run body: the Workflow class constructs it
-// with its bindings only, so the directory defaults here until the host hands it in.
+// The one import of the app's agent list left in the run body: the host has no agent directory
+// yet, so the directory defaults here until it hands one in.
 import { agentDirectory } from '../services/agents/registry'
 import { type AgentRunParams, getRun } from '../services/agents/runs'
 import {
@@ -46,6 +46,7 @@ import {
   type ExecuteOutcome,
   executeRun,
   finishStep,
+  type RunPlatform,
 } from '../services/agents/runtime'
 import type { AppBindings } from '../types'
 import { loggerFor } from '../utils/core/logger'
@@ -65,17 +66,22 @@ export async function withStepDatabase<T>(
 }
 
 export interface AgentRunDeps {
-  /** Vars (for `loadConfig`), the database binding and what the run touches: jobs, runs, version. */
+  /**
+   * The invocation's bindings: the database binding (`withStepDatabase`) and what the agent is
+   * handed as `ctx.env`. Never read for a capability — those come from `platform`.
+   */
   env: AppBindings
+  /** The invocation's validated config, built once per `run()` by the engine's adapter. */
+  config: AppConfig
   /** The app's agents. Default: the app's registry (`agentDirectory`). */
   agents?: AgentDirectory<AnyAgentDefinition>
   /**
-   * The run's platform, built once per `run()` call by the engine's adapter and shared by its
-   * steps. Its `realtime` takes each step's nudges and its `ai` answers the agent's models when no
-   * keyed provider does. Absent = the empty platform: no nudges and no hosted models (an eval or a
-   * test driving the body directly).
+   * The run's platform, built once per `run()` call by the engine's adapter (the app's host) and
+   * shared by its steps: `realtime` takes each step's nudges, `ai` answers the agent's models when
+   * no keyed provider does, `runs` starts and wakes other runs, `versionId` is recorded on the row.
+   * Required: a caller without one passes a platform whose members are `null`.
    */
-  platform?: Platform
+  platform: RunPlatform
   /**
    * The runaway guard's round count. Overridable so a test can lower it: the behaviour under test
    * is what happens AT the cap, and 32 rounds of real queries is latency-bound on a slow link.
@@ -88,17 +94,16 @@ export async function runAgentRun(
   step: Step,
   {
     env,
+    config: cfg,
     agents = agentDirectory,
-    platform = EMPTY_PLATFORM,
+    platform,
     maxInterruptRounds = MAX_INTERRUPT_ROUNDS,
   }: AgentRunDeps
 ): Promise<ExecuteOutcome> {
-  const cfg = loadConfig(env)
-  const hub = platform.realtime
   const logger = loggerFor(cfg, { handler: 'workflow', workflow: 'agent-run', ...params })
 
   const claimed = await step.do('claim', () =>
-    withStepDatabase(env, cfg, db => claimStep(db, env, logger, params, { cfg, hub }))
+    withStepDatabase(env, cfg, db => claimStep(db, platform, logger, params, { cfg }))
   )
   if (!claimed) return { runId: params.runId, status: 'skipped' }
 
@@ -117,7 +122,7 @@ export async function runAgentRun(
         },
         () =>
           withStepDatabase(env, cfg, db =>
-            executeRun(db, cfg, env, logger, params, { agents, platform, round, hub })
+            executeRun(db, cfg, env, logger, params, { agents, platform, round })
           )
       )
     } catch (err) {
@@ -172,13 +177,13 @@ export async function runAgentRun(
       // parked row `cancelled` with `error` NULL — a cancel is a status, not a message.
       logger.info({ err, round }, 'agent-run: nobody answered, expiring the park')
       outcome = await step.do(`expire#${round}`, () =>
-        withStepDatabase(env, cfg, db => finishStep(db, env, logger, params, outcome, { hub }))
+        withStepDatabase(env, cfg, db => finishStep(db, platform, logger, params, outcome))
       )
       break
     }
   }
 
   return step.do('finish', () =>
-    withStepDatabase(env, cfg, db => finishStep(db, env, logger, params, outcome, { cfg, hub }))
+    withStepDatabase(env, cfg, db => finishStep(db, platform, logger, params, outcome, { cfg }))
   )
 }

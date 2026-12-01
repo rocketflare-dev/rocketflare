@@ -13,7 +13,7 @@ import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { appAgents } from '@/plugins/api/app-agents'
 import type { TestEnv } from '../mocks/bindings'
-import { testPlatform } from '../mocks/bindings'
+import { testPlatform, testRuns } from '../mocks/bindings'
 
 export interface RunAgentOptions {
   /** The agents to run against. Default: the app's (`registry.ts` `agentDirectory`). */
@@ -30,7 +30,7 @@ export async function runAgent(env: TestEnv, db: Database, options: RunAgentOpti
   const logger = loggerFor(cfg, { test: 'runAgent' })
   // The app's directory (or a test's own) holds full definitions: the runtime calls `run`.
   const agents = (options.agents ?? (await appAgents())) as AgentDirectory<AnyAgentDefinition>
-  const { run } = await enqueueRun(db, cfg, env, {
+  const { run } = await enqueueRun(db, cfg, testRuns(env), {
     agents,
     tenantId: options.tenantId,
     agentKey: options.agentKey as never,
@@ -38,7 +38,7 @@ export async function runAgent(env: TestEnv, db: Database, options: RunAgentOpti
     userId: options.userId ?? null,
   })
   const params = { runId: run.id, tenantId: options.tenantId }
-  await claimStep(db, env, logger, params)
+  await claimStep(db, testPlatform(env), logger, params)
   const outcome = await executeRun(db, cfg, env, logger, params, {
     platform: testPlatform(env),
     agents,

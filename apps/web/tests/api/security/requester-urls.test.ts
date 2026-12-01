@@ -129,7 +129,7 @@ describe('chat: the requester URLs are the person’s own turns', () => {
 
 describe('agent runs: only input a person submitted counts', () => {
   const runAndCapture = async (env: TestEnv, runId: string, tenantId: string) => {
-    expect(await claimStep(db, env, logger(), { runId, tenantId })).toBe(true)
+    expect(await claimStep(db, testPlatform(env), logger(), { runId, tenantId })).toBe(true)
     await executeRun(
       db,
       loadConfig(env),

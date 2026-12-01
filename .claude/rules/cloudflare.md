@@ -39,7 +39,8 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   missing `JOBS_QUEUE` throws `JobsQueueNotConfiguredError` (no inline fallback) and a missing
   `FILES` is a 503 `storage_not_configured` (`platform.storage` / `platform.bucket(binding)` are
   `null`; a bucket is read, and an upload presigned, only in `src/platform/cloudflare/storage.ts`), a missing `AGENT_RUN_WORKFLOW` is a 503
-  `agent_runs_not_configured` (before any row is written), and a missing `AI` binding is merely the next
+  `agent_runs_not_configured` (before any row is written; `platform.runs` is `null`, the binding read
+  only in `src/platform/cloudflare/runs.ts`), and a missing `AI` binding is merely the next
   step in both AI chains (`services/ai/resolve.ts`: chat → 503 `ai_not_configured` unless a key or tenant
   row exists; embeddings → `EMBEDDINGS_API_KEY` → 503). With the binding present, Workers AI is the
   zero-key floor for BOTH — and every call bills the account, so removing `[ai]` from both tomls is the
@@ -159,7 +160,10 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   One DB client per message, closed in `waitUntil`. The kit claims no address itself; the routing
   rule is a per-zone dashboard step (`docs/DEPLOY.md` § Inbound email). Locally:
   `curl -X POST 'http://localhost:3001/cdn-cgi/handler/email?from=a@x.test&to=b@y.test' --data-binary @m.eml`
-- `AgentRunWorkflow` (`apps/web/src/api/workflows/agent-run.ts`): `run(event, step)` → `step.do('claim')` →
+- `AgentRunWorkflow` (`worker.ts`: `export class AgentRunWorkflow extends createAgentRunWorkflow(host) {}`
+  — a CLASS, never `export const`, or the generated binding is `any`; the factory is
+  `apps/web/src/api/workflows/agent-run.ts`, building `host.config` + `host.platform` once per
+  `run()`): `run(event, step)` → `step.do('claim')` →
   `step.do('execute#N', { retries, timeout })` → `step.do('finish')`, with a round loop in between
   (below); each step wraps its body in
   `withStepDatabase(env, cfg, db => …)` — ONE DB client per step, `close()` awaited in `finally`

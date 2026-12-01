@@ -29,7 +29,7 @@ import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createTestEnv, testHub } from '../mocks/bindings'
+import { createTestEnv, testHub, testRuns } from '../mocks/bindings'
 
 const original = AGENTS[FIXTURE_AGENT]
 beforeAll(() => {
@@ -73,7 +73,16 @@ async function member() {
   const env = createTestEnv()
   const { defer, flush } = collectingDefer()
   const realtime: Realtime = { defer, hub: testHub(env) }
-  const deps = { db, cfg: loadConfig(env), env, tenantId: tenant.id, auth, realtime, defer, agents }
+  const deps = {
+    db,
+    cfg: loadConfig(env),
+    runs: testRuns(env),
+    tenantId: tenant.id,
+    auth,
+    realtime,
+    defer,
+    agents,
+  }
   return { tenantId: tenant.id, userId: user.id, deps, flush }
 }
 

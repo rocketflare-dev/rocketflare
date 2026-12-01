@@ -5,7 +5,7 @@
  *                 agent, or the caller's `concurrencyKey`? return it, `deduplicated`) → the tenant's active-run cap (429 `agent_runs_limit`) and daily
  *                 spend (429 `ai_budget_exceeded`) → insert `queued` with the slot (the partial
  *                 unique index rejects a second active run in it → the existing one) →
- *                 `AGENT_RUN_WORKFLOW.create({ id: runId })` → store `instanceId`. No binding →
+ *                 `runs.create({ id: runId })` → store `instanceId`. No run engine →
  *                 `AgentRunsNotConfiguredError` (503) BEFORE any write. An `idempotencyKey` derives
  *                 the run id from (tenant, agent, key), so a second call — a redelivered job —
  *                 answers the run the first one started, whatever its status, `deduplicated`.
@@ -17,7 +17,7 @@
  *                 the row is the idempotency gate; a retried step re-claims, a settled row is a no-op.
  *   requestCancel — queued → `cancelled` outright; running → `cancelRequestedAt` (the run polls).
  *   reconcileRun — on read: an active row whose instance is `not_found|errored|terminated|complete`
- *                 is stale → settle it. `not_found` is an ANSWER, not an error; no binding → no-op.
+ *                 is stale → settle it. `not_found` is an ANSWER, not an error; no engine → no-op.
  *                 A caller with the run's log in hand passes `lastEventAt` and a recent row skips
  *                 the subrequest entirely — see RECONCILE_LIVENESS_MS.
  *   appendEvent — durable progress row + `entity.changed { entity: 'agent-run' }` nudge.
@@ -53,6 +53,7 @@ import {
   agentRuns,
   tenants,
 } from '../../../db/schema'
+import type { RunEngine, RunStatus } from '../../../platform/types'
 import { traceIdForRun } from '../../observability/trace-ids'
 import {
   ApiError,
@@ -77,26 +78,12 @@ export interface AgentRunParams {
   tenantId: string
 }
 
-/** The slice of the `Workflow` binding the service uses; the test `RecordingWorkflow` satisfies it. */
-export interface AgentRunWorkflowBinding {
-  create(options: { id: string; params: AgentRunParams }): Promise<{ id: string }>
-  /**
-   * Up to 100 instances in one call. All or nothing — an id that already exists fails the
-   * whole call — so `enqueueRunBatch` falls back to `create()` per instance when it throws.
-   */
-  createBatch?(batch: { id: string; params: AgentRunParams }[]): Promise<{ id: string }[]>
-  get(id: string): Promise<{
-    status(): Promise<{ status: string; error?: { name: string; message: string } }>
-    /** Kills the instance mid-step — the escape hatch behind a forced cancel. */
-    terminate(): Promise<void>
-    /** Wakes a parked instance sitting on `step.waitForEvent`. */
-    sendEvent(event: { type: string; payload?: unknown }): Promise<void>
-  }>
-}
-
-export interface AgentRunsEnv {
-  AGENT_RUN_WORKFLOW?: AgentRunWorkflowBinding
-}
+/**
+ * The run engine as this service uses it: the platform's `runs` (`platform/types.ts`), typed by the
+ * agent run's params. `null` where the deployment has none — starting a run is then a 503, and
+ * every best-effort call on an instance is skipped. The test `RecordingWorkflow` satisfies it.
+ */
+export type AgentRunEngine = RunEngine<AgentRunParams>
 
 /** 503 `agent_runs_not_configured`: the Workflow binding is missing from the toml. */
 export class AgentRunsNotConfiguredError extends ServiceUnavailableError {
@@ -378,11 +365,10 @@ async function assertCapacity(
 export async function enqueueRun(
   db: Database,
   cfg: AppConfig,
-  env: AgentRunsEnv,
+  runs: AgentRunEngine | null,
   input: EnqueueRunInput
 ): Promise<EnqueueRunResult> {
-  const workflow = env.AGENT_RUN_WORKFLOW
-  if (!workflow) throw new AgentRunsNotConfiguredError()
+  if (!runs) throw new AgentRunsNotConfiguredError()
   const agent = agentOf(input.agents, input.agentKey)
   const parsed = agent.meta.inputSchema.safeParse(input.input)
   if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid agent input')
@@ -399,7 +385,7 @@ export async function enqueueRun(
     const existing = await getRun(db, input.tenantId, runId)
     if (existing) {
       return {
-        run: await ensureInstance(db, workflow, existing, input.tenantId),
+        run: await ensureInstance(db, runs, existing, input.tenantId),
         deduplicated: true,
       }
     }
@@ -454,7 +440,7 @@ export async function enqueueRun(
   if (!row) throw new Error('agent_runs: insert returned no row')
 
   try {
-    const instance = await workflow.create({
+    const instance = await runs.create({
       id: row.id,
       params: { runId: row.id, tenantId: input.tenantId },
     })
@@ -488,14 +474,14 @@ export async function enqueueRun(
  */
 async function ensureInstance(
   db: Database,
-  workflow: AgentRunWorkflowBinding,
+  runs: AgentRunEngine,
   row: AgentRunRow,
   tenantId: string
 ): Promise<AgentRunRow> {
   if (row.instanceId || row.status !== 'queued') return row
   let instanceId = row.id
   try {
-    instanceId = (await workflow.create({ id: row.id, params: { runId: row.id, tenantId } })).id
+    instanceId = (await runs.create({ id: row.id, params: { runId: row.id, tenantId } })).id
   } catch (err) {
     if (!isInstanceExistsError(err)) throw err
   }
@@ -555,11 +541,10 @@ export interface EnqueueBatchResult {
 export async function enqueueRunBatch(
   db: Database,
   cfg: AppConfig,
-  env: AgentRunsEnv,
+  runs: AgentRunEngine | null,
   input: EnqueueBatchInput
 ): Promise<EnqueueBatchResult> {
-  const workflow = env.AGENT_RUN_WORKFLOW
-  if (!workflow) throw new AgentRunsNotConfiguredError()
+  if (!runs) throw new AgentRunsNotConfiguredError()
   const agent = agentOf(input.agents, input.agentKey)
   if (agent.meta.exclusive) throw new AgentExclusiveError(input.agentKey)
 
@@ -619,9 +604,9 @@ export async function enqueueRunBatch(
     params: { runId: row.id, tenantId: input.tenantId },
   })
   let started: Map<string, string> | null = null
-  if (workflow.createBatch) {
+  if (runs.createBatch) {
     try {
-      const instances = await workflow.createBatch(rowsInOrder.map(e => params(e.row)))
+      const instances = await runs.createBatch(rowsInOrder.map(e => params(e.row)))
       started = new Map(rowsInOrder.map((e, i) => [e.row.id, instances[i]?.id ?? e.row.id]))
     } catch {
       // All or nothing: find out which ones cannot start, one at a time, below.
@@ -633,7 +618,7 @@ export async function enqueueRunBatch(
     let failure: string | null = null
     if (!instanceId) {
       try {
-        instanceId = (await workflow.create(params(entry.row))).id
+        instanceId = (await runs.create(params(entry.row))).id
       } catch (err) {
         if (isInstanceExistsError(err)) instanceId = entry.row.id
         else failure = errorMessage(err)
@@ -807,13 +792,13 @@ export async function requestCancel(
   db: Database,
   tenantId: string,
   runId: string,
-  realtime?: Realtime,
-  env?: AgentRunsEnv
+  realtime: Realtime | undefined,
+  runs: AgentRunEngine | null
 ): Promise<AgentRunRow | null> {
-  const result = await requestCancelOne(db, tenantId, runId, realtime, env)
+  const result = await requestCancelOne(db, tenantId, runId, realtime, runs)
   // A child cancelled before its instance ran ends no Workflow, so nothing else wakes its parent.
-  if (result?.parentRunId && !isRunActive(result.status) && env) {
-    await wakeParent(db, env, tenantId, result.parentRunId, realtime)
+  if (result?.parentRunId && !isRunActive(result.status)) {
+    await wakeParent(db, runs, tenantId, result.parentRunId, realtime)
   }
   // A cancel cascades to the run's children (`ctx.spawn`), and through this same call to theirs.
   const children = await db
@@ -821,7 +806,7 @@ export async function requestCancel(
     .from(agentRuns)
     .where(and(eq(agentRuns.tenantId, tenantId), eq(agentRuns.parentRunId, runId)))
   for (const child of children) {
-    if (isRunActive(child.status)) await requestCancel(db, tenantId, child.id, realtime, env)
+    if (isRunActive(child.status)) await requestCancel(db, tenantId, child.id, realtime, runs)
   }
   return result
 }
@@ -830,8 +815,8 @@ async function requestCancelOne(
   db: Database,
   tenantId: string,
   runId: string,
-  realtime?: Realtime,
-  env?: AgentRunsEnv
+  realtime: Realtime | undefined,
+  runs: AgentRunEngine | null
 ): Promise<AgentRunRow | null> {
   const row = await getRun(db, tenantId, runId)
   if (!row) return null
@@ -859,7 +844,7 @@ async function requestCancelOne(
       // has to be woken or it holds its seven-day `waitForEvent` for nothing — it wakes, reads a
       // settled row and exits. Both are best-effort: the ROW is the truth.
       await expireInterrupts(db, tenantId, runId, realtime)
-      await sendResumeEvent(env, updated ?? row, { interruptId: null })
+      await sendResumeEvent(runs, updated ?? row, { interruptId: null })
     }
     if (updated) await recordOutOfBandSettle(db, updated, 'cancel_requested', realtime)
     nudgeRun(realtime, tenantId, runId)
@@ -871,7 +856,7 @@ async function requestCancelOne(
   // restarted, the isolate evicted), so there is no poll to wait for — cancel it now, as a force
   // would. A retried attempt that does turn up finds it settled and claims nothing.
   if (Date.now() - (await lastSignOfLife(db, row)).getTime() > ATTEMPT_DEAD_MS) {
-    await terminateInstance(env, row)
+    await terminateInstance(runs, row)
     const settled = await cancelRun(db, tenantId, runId)
     if (settled) await recordOutOfBandSettle(db, settled, 'no_live_attempt', realtime)
     nudgeRun(realtime, tenantId, runId)
@@ -888,7 +873,7 @@ async function requestCancelOne(
     return updated ?? row
   }
 
-  await terminateInstance(env, row)
+  await terminateInstance(runs, row)
   const forced = await cancelRun(db, tenantId, runId)
   if (forced) await recordOutOfBandSettle(db, forced, 'forced', realtime)
   nudgeRun(realtime, tenantId, runId)
@@ -942,10 +927,10 @@ async function recordOutOfBandSettle(
 }
 
 /** Best-effort kill of the run's Workflow instance. Every failure is ignored on purpose. */
-async function terminateInstance(env: AgentRunsEnv | undefined, run: AgentRunRow): Promise<void> {
-  if (!env?.AGENT_RUN_WORKFLOW || !run.instanceId) return
+async function terminateInstance(runs: AgentRunEngine | null, run: AgentRunRow): Promise<void> {
+  if (!runs || !run.instanceId) return
   try {
-    await (await env.AGENT_RUN_WORKFLOW.get(run.instanceId)).terminate()
+    await (await runs.get(run.instanceId)).terminate()
   } catch {
     // Already terminated, already finished, or gone with the local dev server: settle anyway.
   }
@@ -955,13 +940,13 @@ async function terminateInstance(env: AgentRunsEnv | undefined, run: AgentRunRow
 
 /** Best-effort wake of a parked instance. Returns false when it could not be delivered. */
 async function sendResumeEvent(
-  env: AgentRunsEnv | undefined,
+  runs: AgentRunEngine | null,
   run: AgentRunRow,
   payload: { interruptId: string | null }
 ): Promise<boolean> {
-  if (!env?.AGENT_RUN_WORKFLOW || !run.instanceId) return false
+  if (!runs || !run.instanceId) return false
   try {
-    const instance = await env.AGENT_RUN_WORKFLOW.get(run.instanceId)
+    const instance = await runs.get(run.instanceId)
     await instance.sendEvent({ type: AGENT_RESUME_EVENT, payload })
     return true
   } catch {
@@ -1000,13 +985,12 @@ export function nextInstanceId(runId: string, current: string | null): string {
  */
 export async function nudgeOrRestartInstance(
   db: Database,
-  env: AgentRunsEnv,
+  runs: AgentRunEngine | null,
   run: AgentRunRow,
   payload: { interruptId: string | null }
 ): Promise<AgentRunRow> {
-  const workflow = env.AGENT_RUN_WORKFLOW
-  if (!workflow) return run
-  if (run.instanceId && (await sendResumeEvent(env, run, payload))) return run
+  if (!runs) return run
+  if (run.instanceId && (await sendResumeEvent(runs, run, payload))) return run
 
   // Either there was no instance to send to, or it is gone. Seed a fresh one from the ROW — never
   // from a message — and try a couple of ids in case an earlier attempt already made one.
@@ -1014,7 +998,7 @@ export async function nudgeOrRestartInstance(
   let candidate = nextInstanceId(run.id, run.instanceId)
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const instance = await workflow.create({
+      const instance = await runs.create({
         id: candidate,
         params: { runId: run.id, tenantId: run.tenantId },
       })
@@ -1050,10 +1034,10 @@ export async function expireParkedRun(
   realtime?: Realtime,
   now: Date = new Date(),
   /**
-   * The Workflow binding, which `onTimeout: 'reject'` needs to wake the run it answered, and the
-   * app's agents, where that policy is declared. Without it the asks expire and the run cancels.
+   * The run engine, which `onTimeout: 'reject'` needs to wake the run it answered, and the app's
+   * agents, where that policy is declared. Without it the asks expire and the run cancels.
    */
-  wake?: { env: AgentRunsEnv; agents: AgentDirectory }
+  wake?: { runs: AgentRunEngine | null; agents: AgentDirectory }
 ): Promise<AgentRunRow> {
   if (run.status !== 'awaiting_input') return run
   const pending = await listInterrupts(db, run.tenantId, run.id, 'pending')
@@ -1061,7 +1045,7 @@ export async function expireParkedRun(
   // One ask without a deadline, or one still in date, is a run that is legitimately waiting.
   if (pending.some(row => !row.expiresAt || row.expiresAt.getTime() > now.getTime())) return run
   if (wake && wake.agents.get(run.agentKey)?.meta.hitl?.onTimeout === 'reject') {
-    return rejectExpiredAsks(db, wake.env, run, pending, realtime)
+    return rejectExpiredAsks(db, wake.runs, run, pending, realtime)
   }
   await expireInterrupts(db, run.tenantId, run.id, realtime)
   const settled = (await cancelRun(db, run.tenantId, run.id)) ?? run
@@ -1076,7 +1060,7 @@ export async function expireParkedRun(
  */
 export async function wakeParent(
   db: Database,
-  env: AgentRunsEnv,
+  runs: AgentRunEngine | null,
   tenantId: string,
   parentRunId: string,
   realtime?: Realtime
@@ -1094,7 +1078,7 @@ export async function wakeParent(
   const resumed = await resumeRun(db, tenantId, parentRunId)
   if (!resumed) return false
   nudgeRun(realtime, tenantId, parentRunId)
-  await nudgeOrRestartInstance(db, env, resumed, { interruptId: null })
+  await nudgeOrRestartInstance(db, runs, resumed, { interruptId: null })
   return true
 }
 
@@ -1105,7 +1089,7 @@ export async function wakeParent(
  */
 async function rejectExpiredAsks(
   db: Database,
-  env: AgentRunsEnv,
+  runs: AgentRunEngine | null,
   run: AgentRunRow,
   asks: AgentRunInterruptRow[],
   realtime?: Realtime
@@ -1139,7 +1123,7 @@ async function rejectExpiredAsks(
   const resumed = await resumeRun(db, run.tenantId, run.id)
   if (!resumed) return (await getRun(db, run.tenantId, run.id)) ?? run
   nudgeRun(realtime, run.tenantId, run.id)
-  return nudgeOrRestartInstance(db, env, resumed, { interruptId: asks[0]?.id ?? null })
+  return nudgeOrRestartInstance(db, runs, resumed, { interruptId: asks[0]?.id ?? null })
 }
 
 /**
@@ -1217,17 +1201,17 @@ async function reconciled(
 
 export async function reconcileRun(
   db: Database,
-  env: AgentRunsEnv,
+  runs: AgentRunEngine | null,
   run: AgentRunRow,
   options: { lastEventAt?: Date | null } = {}
 ): Promise<AgentRunRow> {
   if (run.status !== 'queued' && run.status !== 'running') return run
   const lastEventAt = options.lastEventAt
   if (lastEventAt && Date.now() - lastEventAt.getTime() < RECONCILE_LIVENESS_MS) return run
-  if (!env.AGENT_RUN_WORKFLOW || !run.instanceId) return run
-  let status: Awaited<ReturnType<Awaited<ReturnType<AgentRunWorkflowBinding['get']>>['status']>>
+  if (!runs || !run.instanceId) return run
+  let status: RunStatus
   try {
-    status = await (await env.AGENT_RUN_WORKFLOW.get(run.instanceId)).status()
+    status = await (await runs.get(run.instanceId)).status()
   } catch (err) {
     if (!isMissingInstanceError(err)) return run
     return reconciled(
@@ -1271,17 +1255,17 @@ export async function reconcileRun(
  */
 export async function sweepRun(
   db: Database,
-  env: AgentRunsEnv,
+  runs: AgentRunEngine | null,
   run: AgentRunRow,
   options: { agents: AgentDirectory; lastEventAt?: Date | null; realtime?: Realtime }
 ): Promise<{ run: AgentRunRow; action: 'none' | 'dispatched' | 'settled' }> {
-  if (run.status === 'queued' && !run.instanceId && env.AGENT_RUN_WORKFLOW) {
-    const row = await ensureInstance(db, env.AGENT_RUN_WORKFLOW, run, run.tenantId)
+  if (run.status === 'queued' && !run.instanceId && runs) {
+    const row = await ensureInstance(db, runs, run, run.tenantId)
     return { run: row, action: row.instanceId ? 'dispatched' : 'none' }
   }
-  const reconciled = await reconcileRun(db, env, run, { lastEventAt: options.lastEventAt })
+  const reconciled = await reconcileRun(db, runs, run, { lastEventAt: options.lastEventAt })
   const settled = await expireParkedRun(db, reconciled, options.realtime, new Date(), {
-    env,
+    runs,
     agents: options.agents,
   })
   if (settled.status === run.status) return { run: settled, action: 'none' }

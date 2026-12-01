@@ -1,21 +1,27 @@
 # Workflows
 
-Two files, one seam. `agent-run-body.ts` — `runAgentRun(params, step, { env, agents?, maxInterruptRounds })` (`agents` defaults to the app's `agentDirectory`, the body's one import of `services/agents/registry.ts` until the host hands it in),
+Two files, one seam. `agent-run-body.ts` — `runAgentRun(params, step, { env, config, platform,
+agents?, maxInterruptRounds })` (`platform` REQUIRED: `realtime` takes the nudges, `ai` the hosted
+models, `runs` starts and wakes other runs, `versionId` is recorded; `agents` defaults to the app's
+`agentDirectory`, the body's one import of `services/agents/registry.ts` until the host hands it in),
 the run's durable body, written against the neutral `Step` in `src/platform/types.ts` (Rocketpod's
 types, kept identical so the body ports to its OpenWorkflow adapter unchanged). `agent-run.ts` —
-the Cloudflare adapter: `cloudflareStep(step)` (a `WorkflowStep` as a `Step`) and
-`AgentRunWorkflow extends WorkflowEntrypoint<AppBindings, { runId, tenantId }>` (`AppBindings`
-the registry's, identical to `src/env.ts`'s), bound as
+the Cloudflare adapter: `cloudflareStep(step)` (a `WorkflowStep` as a `Step`) and the class factory
+`createAgentRunWorkflow(host)` → `class extends WorkflowEntrypoint<E, AgentRunParams>`, whose
+`run()` builds `host.config(env)` and `host.platform(env, config)` ONCE and hands both to the body.
+`src/worker.ts` declares `export class AgentRunWorkflow extends createAgentRunWorkflow(host) {}` — a
+class, never `export const` (the generated binding type would become `any`) — bound as
 `AGENT_RUN_WORKFLOW` in BOTH tomls (`name` is account-scoped: `rocketflare-agent-run` /
-`-staging`; `binding` + `class_name` identical — the parity test enforces). Exported from
-`src/worker.ts` only. **Never import `cloudflare:workers` in the body**; a rule about the run goes
+`-staging`; `binding` + `class_name` identical — the parity test enforces). The starting side
+(`create`, `get` → `status` / `terminate` / `sendEvent`) is `platform.runs`
+(`src/platform/cloudflare/runs.ts`); kit code never reads the binding. **Never import `cloudflare:workers` in the body**; a rule about the run goes
 in the body, a fact about Workflows in the adapter.
 
 Shape: `step.do('claim')` → a LOOP of `step.do('execute#N', { retries: { limit: 2, delay:
 '10 seconds', backoff: 'exponential' }, timeout: '10 minutes' })` and, whenever that returns
 `awaiting_input`, `step.waitForEvent('resume#N', { type: AGENT_RESUME_EVENT, timeout:
 cfg.AGENT_INTERRUPT_TIMEOUT })` → `step.do('finish')`. The bodies are plain functions in
-`../services/agents/runtime.ts` (tests call them with `{ db, env }`); the body only wires steps and
+`../services/agents/runtime.ts` (tests call them with `db` and `testPlatform(env)`); the body only wires steps and
 opens/closes ONE DB client per step (`withStepDatabase`, awaited `close()` in `finally`). Step return
 values are small serialisable objects (ids + status), never rows. Tracing: `execute#N`
 passes `{ round }` so the attempt's span is named for its step, and only `finish` passes `{ cfg }`
@@ -51,12 +57,17 @@ step is billed only for what it still owes.
 
 Rules: idempotent steps (the `agent_runs` row is the claim); cooperative cancel (poll the row between
 turns); CPU is bounded PER STEP by `[limits] cpu_ms`; no `waitUntil` — await everything, including
-nudges (`createStepRealtime(hub, logger).settle()`; the hub is `platform.realtime`, the platform built once per `run()` by `AgentRunWorkflow` and passed to `runAgentRun` as `deps.platform`, then to each step as `{ hub }`). `wrangler dev` runs instances locally; inspect deployed ones
+nudges (`createStepRealtime(platform.realtime, logger).settle()`; the platform is built once per `run()` by the class and passed to `runAgentRun` as `deps.platform`, then to each step). `wrangler dev` runs instances locally; inspect deployed ones
 with `wrangler workflows instances describe rocketflare-agent-run <runId>`.
 
-Testing: `tests/api/agent-run-workflow.test.ts` instantiates the class with `createTestEnv()` and
+Testing: `tests/api/agent-run-workflow.test.ts` declares the class over the app's `host` (as
+`worker.ts` does), instantiates it with `createTestEnv()` and
 `createFakeWorkflowStep(options)` (`tests/mocks/cloudflare-workers.ts`) and asserts on the rows.
 The fake's `waitForEvent` is a recorder: `{ events?, onWait? }` in, `{ step, calls, waits, names,
 queueEvent }` out. `onWait` is the test's stand-in for the resolve route (write the answer, flip the
 row, return a payload); an empty queue with no `onWait` rejects the way the platform's timeout does,
 which is how the expiry path is driven. `names` is every step name in call order.
+`tests/api/agent-run-engine.test.ts` drives the body through the seam itself: a neutral
+`RecordingRunEngine` as `platform.runs`, a neutral `Step`, an env with no Workflow binding — start,
+park, the answer's wake, finish; cancel; the 429 and 503 gates; the factory's once-per-`run()`
+platform. `tests/config/platform-runs.test.ts` guards that the neutral files never name the binding.

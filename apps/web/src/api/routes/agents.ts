@@ -136,7 +136,7 @@ agentsRouter.post('/runs', validate('json', createAgentRunRequestSchema), async 
   const { db, cfg, tenantId, auth, defer, realtime } = withAuthAndDb(c)
   const { agentKey, input } = c.req.valid('json')
   const body = await startRun(
-    { db, cfg, env: c.env, tenantId, auth, realtime, defer, agents: agentDirectory },
+    { db, cfg, runs: platformOf(c).runs, tenantId, auth, realtime, defer, agents: agentDirectory },
     { agentKey, input, strict: c.req.query('strict') === '1' }
   )
   return c.json(body, 202)
@@ -152,7 +152,7 @@ agentsRouter.post('/runs/batch', validate('json', createAgentRunBatchRequestSche
   const { db, cfg, tenantId, auth, defer, realtime } = withAuthAndDb(c)
   const { agentKey, inputs } = c.req.valid('json')
   const body = await startRunBatch(
-    { db, cfg, env: c.env, tenantId, auth, realtime, defer, agents: agentDirectory },
+    { db, cfg, runs: platformOf(c).runs, tenantId, auth, realtime, defer, agents: agentDirectory },
     { agentKey, inputs }
   )
   return c.json(body, 202)
@@ -163,7 +163,7 @@ agentsRouter.post('/runs/batch', validate('json', createAgentRunBatchRequestSche
 /** The run with its events, asks, artifacts, decisions and spend; `?events=0` is the bare row. */
 agentsRouter.get('/runs/:id', async c => {
   const { db, tenantId, auth, realtime } = withAuthAndDb(c)
-  const deps = { db, tenantId, auth, env: c.env, agents: agentDirectory, realtime }
+  const deps = { db, tenantId, auth, runs: platformOf(c).runs, agents: agentDirectory, realtime }
   const id = c.req.param('id')
   return c.json(
     c.req.query('events') === '0' ? await getRunRow(deps, id) : await getRunDetail(deps, id)
@@ -190,7 +190,7 @@ agentsRouter.get('/runs/:id/agui', async c => {
   const { db, tenantId, auth, realtime } = withAuthAndDb(c)
   return c.json(
     await getRunAgui(
-      { db, tenantId, auth, env: c.env, agents: agentDirectory, realtime },
+      { db, tenantId, auth, runs: platformOf(c).runs, agents: agentDirectory, realtime },
       c.req.param('id')
     )
   )
@@ -212,7 +212,7 @@ agentsRouter.get('/runs/:id/agui', async c => {
 agentsRouter.get('/runs/:id/agui/stream', async c => {
   const { db, tenantId, auth, realtime } = withAuthAndDb(c)
   const run = await loadRun(
-    { db, tenantId, auth, env: c.env, agents: agentDirectory, realtime },
+    { db, tenantId, auth, runs: platformOf(c).runs, agents: agentDirectory, realtime },
     c.req.param('id')
   )
   const cursor = resolveStreamCursor({
@@ -227,7 +227,9 @@ agentsRouter.get('/runs/:id/agui/stream', async c => {
 agentsRouter.post('/runs/:id/cancel', async c => {
   const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
   const id = c.req.param('id')
-  return c.json(await cancelRunAs({ db, env: c.env, tenantId, auth, realtime, defer }, id))
+  return c.json(
+    await cancelRunAs({ db, runs: platformOf(c).runs, tenantId, auth, realtime, defer }, id)
+  )
 })
 
 // ---- POST /api/agents/runs/:id/interrupts/:interruptId ---------------------------------------------
@@ -246,7 +248,7 @@ agentsRouter.post(
     const interruptId = c.req.param('interruptId')
     const { status, payload } = c.req.valid('json')
     const body = await answerInterrupt(
-      { db, env: c.env, tenantId, auth, agents: agentDirectory, realtime, defer },
+      { db, runs: platformOf(c).runs, tenantId, auth, agents: agentDirectory, realtime, defer },
       { runId, interruptId, status, payload }
     )
     return c.json(body)
