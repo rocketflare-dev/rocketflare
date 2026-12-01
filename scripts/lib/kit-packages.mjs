@@ -61,15 +61,6 @@ const SHARED = 'packages/shared/src'
 const files = (dir, names, ext = '.ts') => names.map(n => `${dir}/${n}${ext}`)
 
 /**
- * The plugins the kit VENDORS: their trees are kit files, so their crossings are in the baseline.
- * Any other plugin installed on top (CI's plugin gate installs the published ones) is out of the
- * kit ratchet's scope — its boundaries are its own repository's (`pnpm plugin check`) — so its
- * edges are reported under `plugin:<id>` but never compared. Named here rather than read from
- * `.rocketflare.json`, which `pnpm plugin add` extends with every installed plugin.
- */
-export const VENDORED_PLUGINS = Object.freeze(['example-feature'])
-
-/**
  * The routers an outside specification fixes (plan §8.12). They sit in `routes/` but are package
  * code, and the shell's `routes/**` glob excludes them by name.
  */

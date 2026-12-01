@@ -22,4 +22,3 @@ export const PROTOCOL_ROUTERS: Readonly<Record<string, string>>
 export const KIT_PACKAGES: readonly MapGroup[]
 export const SHELL: MapGroup
 export const SPLIT: readonly SplitEntry[]
-export const VENDORED_PLUGINS: readonly string[]

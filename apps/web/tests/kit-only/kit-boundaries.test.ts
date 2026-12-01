@@ -17,6 +17,7 @@ import {
   cloudflareGlobalNames,
   compareBaseline,
   parseBaseline,
+  vendoredPlugins,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
 import {
   KIT_PACKAGES,
@@ -56,6 +57,12 @@ describe('the package map over this checkout', () => {
 })
 
 describe('the ratchet', () => {
+  it('covers the vendored reference plugin and no plugin installed on top', () => {
+    // True in the kit and in CI's plugin gate alike: a published plugin added there comes from
+    // another repository, so it is never vendored, whatever it imports.
+    expect(vendoredPlugins(REPO_ROOT)).toEqual(['example-feature'])
+  })
+
   it('matches the committed baseline: no new crossing, and every fixed one removed', () => {
     const recorded = parseBaseline(readFileSync(path.join(REPO_ROOT, BASELINE_FILE), 'utf8'))
     const { added, fixed } = compareBaseline(result.ratcheted, recorded)

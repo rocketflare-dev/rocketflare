@@ -22,6 +22,7 @@ import {
   parseBaseline,
   readDependencies,
   type Violation,
+  vendoredPlugins,
   violationLine,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
 
@@ -371,9 +372,18 @@ describe('the ratchet', () => {
 })
 
 describe('plugins installed on top of the kit', () => {
-  // `demo` is vendored (its tree is kit code); `extra` is installed the way CI's plugin gate
-  // installs the published plugins: a tree in each of the three packages plus a barrel line.
+  // `demo` is vendored (its source is the kit repository itself, so its tree is kit code); `extra`
+  // is installed the way CI's plugin gate installs the published plugins: a surface from another
+  // repository, a tree in each of the three packages, and a barrel line.
+  const KIT_REPO = 'https://github.com/example/kit.git'
+  const surface = (id: string, repo: string, subdir: string) => ({
+    id,
+    kind: 'plugin',
+    source: { repo, subdir },
+  })
+  const manifest = (surfaces: object[]) => JSON.stringify({ kit: { repo: KIT_REPO }, surfaces })
   const kit = {
+    '.rocketflare.json': manifest([surface('demo', `${KIT_REPO}/`, '')]),
     'packages/shared/package.json': SHARED_PKG,
     [`${SRC}/app.ts`]: 'export const app = 1',
     [`${SRC}/low/a.ts`]: 'export const a = 1',
@@ -383,6 +393,10 @@ describe('plugins installed on top of the kit', () => {
   }
   const installed = {
     ...kit,
+    '.rocketflare.json': manifest([
+      surface('demo', `${KIT_REPO}/`, ''),
+      surface('extra', 'https://github.com/example/plugins.git', 'plugins/extra'),
+    ]),
     [`${SRC}/plugins/extra/index.ts`]: [
       "import { app } from '@/app'",
       "import { demo } from '@/plugins/demo'",
@@ -397,12 +411,17 @@ describe('plugins installed on top of the kit', () => {
       'export const all = [demo, extra]',
     ].join('\n'),
   }
-  const opts = options({
-    vendored: ['demo'],
-    scope: [`${SRC}/`, 'packages/shared/src/', 'apps/cli/src/'],
-  })
+  // No `vendored` option: the analysis reads the fixture's manifest, as it does in the kit.
+  const opts = options({ scope: [`${SRC}/`, 'packages/shared/src/', 'apps/cli/src/'] })
   const baselineOf = (files: Record<string, string>) =>
     parseBaseline(formatBaseline(analyse(repo(files), opts).ratcheted))
+
+  it('takes the vendored plugins from the manifest by source, not by being present', () => {
+    expect(vendoredPlugins(repo(installed))).toEqual(['demo'])
+    // The same repository with a subdirectory is a plugin repository, not the kit vendoring it.
+    const sub = manifest([surface('demo', KIT_REPO, 'plugins/demo')])
+    expect(vendoredPlugins(repo({ '.rocketflare.json': sub }))).toEqual([])
+  })
 
   it('classifies every tree of an installed plugin and reports its crossings, but never ratchets them', () => {
     const baseline = baselineOf(kit)

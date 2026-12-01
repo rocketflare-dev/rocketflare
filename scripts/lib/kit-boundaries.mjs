@@ -44,9 +44,11 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { globToRegExp } from './gate-changed.mjs'
-import { IGNORED, KIT_PACKAGES, SCOPE, SHELL, SPLIT, VENDORED_PLUGINS } from './kit-packages.mjs'
+import { IGNORED, KIT_PACKAGES, SCOPE, SHELL, SPLIT } from './kit-packages.mjs'
+import { pluginSurfaces, readManifest } from './manifest.mjs'
 import { pluginIdOfPath, unalias } from './surface.mjs'
 import { appDomainIds, DOMAIN_ROOTS } from './units.mjs'
+import { isVendored } from './upgrade-lib.mjs'
 
 export const BASELINE_FILE = 'scripts/kit-boundaries-baseline.txt'
 export const WORKER_TYPES_FILE = 'apps/web/worker-configuration.d.ts'
@@ -605,6 +607,21 @@ export function edgeKind(from, to) {
 const platformBound = where => where.kind !== 'shell' && where.group !== PLATFORM_PACKAGE
 
 /**
+ * The plugins the kit VENDORS — shipped inside the kit repository itself, no subdirectory — by the
+ * rule `pnpm plugin` uses (`isVendored` over each plugin surface's `source`). Their trees are kit
+ * files, so their crossings are in the baseline. A plugin installed on top (CI's plugin gate adds
+ * the published ones) comes from another repository: its own boundaries are that repository's
+ * business (`pnpm plugin check`), so its edges are reported under `plugin:<id>` and never
+ * compared. Not read from git-tracked status: an adopter commits an install.
+ */
+export function vendoredPlugins(repoRoot) {
+  const { manifest } = readManifest(repoRoot)
+  return pluginSurfaces(manifest)
+    .filter(s => isVendored(s.source, manifest?.kit?.repo))
+    .map(s => s.id)
+}
+
+/**
  * The whole analysis over a repository: classification, every violation, and what the report
  * needs. Options inject what a fixture repository does not have (`domains`, `cfNames`, `map`).
  *
@@ -623,7 +640,7 @@ export function analyse(repoRoot, options = {}) {
   const domains = options.domains ?? appDomainIds(repoRoot)
   const cfNames = options.cfNames ?? cloudflareGlobalNames(repoRoot)
   const scope = options.scope ?? SCOPE
-  const vendored = new Set(options.vendored ?? VENDORED_PLUGINS)
+  const vendored = new Set(options.vendored ?? vendoredPlugins(repoRoot))
   const resolve = createResolver(repoRoot)
 
   const classified = new Map()

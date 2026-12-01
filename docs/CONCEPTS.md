@@ -2355,10 +2355,11 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
   fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries
   --update` and commits the shorter file. The ratchet covers the kit's files and the plugins it
-  vendors (`VENDORED_PLUGINS`, `example-feature`); a plugin installed on top, as CI's plugin gate
-  installs the published ones, is classified and reported under `plugin:<id>`, but its own
-  crossings are its repository's business (`pnpm plugin check`) and never compared. `--report` (or `--json`) is the work inventory for the
-  move; `--matrix` is every import between groups, legal and illegal (row imports column), the
+  vendors (a plugin surface whose source is the kit repository itself, the rule `pnpm plugin`
+  uses: `example-feature`); a plugin installed on top, as CI's plugin gate installs the published
+  ones, is classified and reported under `plugin:<id>`, but its own crossings are its
+  repository's business (`pnpm plugin check`) and never compared. `--report` (or `--json`) is the
+  work inventory for the move; `--matrix` is every import between groups, legal and illegal (row imports column), the
   evidence for the order. The platform package sits above every platform-neutral server package
   (it implements kit-core's `Platform`; only the shell imports it). The gate runs it as
   `tests/kit-only/kit-boundaries.test.ts`, which reads the tree, so `pnpm gate --changed` selects it

@@ -60,7 +60,7 @@ export interface AnalyseOptions {
   domains?: readonly string[]
   cfNames?: ReadonlySet<string>
   scope?: readonly string[]
-  /** Plugin ids whose trees the ratchet covers (default `VENDORED_PLUGINS`). */
+  /** Plugin ids whose trees the ratchet covers (default `vendoredPlugins(repoRoot)`). */
   vendored?: readonly string[]
 }
 
@@ -147,6 +147,7 @@ export function edgeKind(
   from: Pick<Placement, 'group' | 'kind' | 'rank'>,
   to: Pick<Placement, 'group' | 'kind' | 'rank'>
 ): ViolationKind | null
+export function vendoredPlugins(repoRoot: string): string[]
 export function analyse(repoRoot: string, options?: AnalyseOptions): Analysis
 export function violationLine(v: Violation): string
 export function formatBaseline(violations: readonly Violation[]): string
