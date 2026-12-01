@@ -25,8 +25,8 @@ describe('DEV_ACCOUNTS', () => {
 
   it('has one owner and is what the seed script reads', () => {
     expect(DEV_ACCOUNTS.filter(a => a.role === 'owner')).toHaveLength(1)
-    const seed = readFileSync(resolve(__dirname, '../../scripts/seed.ts'), 'utf8')
-    expect(seed).toContain("import { DEV_ACCOUNTS } from '../src/ui/lib/dev-accounts'")
+    const seed = readFileSync(resolve(__dirname, '../../scripts/lib/seed.ts'), 'utf8')
+    expect(seed).toContain("import { DEV_ACCOUNTS } from '../../src/ui/lib/dev-accounts'")
     expect(seed).not.toMatch(/email: 'member@example\.test', name:/)
   })
 })

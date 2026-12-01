@@ -6,6 +6,7 @@ paths:
   - apps/web/scripts/migrate.ts
   - apps/web/scripts/db-roles.ts
   - apps/web/scripts/seed.ts
+  - apps/web/scripts/lib/seed.ts
 ---
 
 # Database Patterns
