@@ -9,8 +9,14 @@ import { readFileSync } from 'node:fs'
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
+import { contracts } from '@rocketflare/shared/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { EXIT_NOT_LOGGED_IN, EXIT_OK } from '../src/errors'
+import type { FetchLike } from '../src/api'
+import { runStatus } from '../src/commands/status'
+import { resolveConfigDir } from '../src/config'
+import { createContext, requireClient } from '../src/context'
+import { EXIT_NOT_LOGGED_IN, EXIT_OK, NotLoggedInError } from '../src/errors'
+import { createMemoryOutput } from '../src/utils/output'
 import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
 
 const CLI_DIR = join(import.meta.dirname, '..')
@@ -115,5 +121,42 @@ describe('the CLI names', () => {
     expect(bin).toBe(TEST_NAMES.bin)
     const { stdout } = await cli({ HOME: home }, '--help')
     expect(stdout).toContain(`Usage: ${bin} `)
+  })
+})
+
+describe('another app’s names, passed by its entry', () => {
+  const acme = { bin: 'acme', envPrefix: 'ACME', configDir: '.acme', apiKeyPrefix: 'acme_' }
+
+  it('are the directory, the env variables, the User-Agent, the redaction and the hints', async () => {
+    const headers: Record<string, string>[] = []
+    const fetch: FetchLike = async (_url, init) => {
+      headers.push((init?.headers ?? {}) as Record<string, string>)
+      return new Response(JSON.stringify({ status: 'ok' }), {
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+    expect(resolveConfigDir(acme, { HOME: '/home/a' })).toBe('/home/a/.acme')
+    expect(resolveConfigDir(acme, { HOME: '/home/a', ACME_CONFIG_DIR: '/x' })).toBe('/x')
+    const out = createMemoryOutput(true)
+    const ctx = await createContext({
+      names: acme,
+      env: { HOME: home, ACME_API_KEY: 'acme_0123456789', ACME_URL: url },
+      out,
+      fetch,
+      json: true,
+      contracts,
+    })
+    expect(ctx.store.dir).toBe(join(home, '.acme'))
+    expect(ctx.config).toMatchObject({ apiKey: 'acme_0123456789', serverUrl: url })
+    await runStatus(ctx)
+    expect(JSON.parse(out.content())).toMatchObject({ apiKey: 'acme_0123…' })
+    expect(headers[0]?.['User-Agent']).toMatch(/^acme-cli\//)
+    const anonymous = await createContext({ names: acme, env: { HOME: home }, contracts })
+    expect(() => requireClient(anonymous)).toThrow(NotLoggedInError)
+    try {
+      requireClient(anonymous)
+    } catch (error) {
+      expect((error as NotLoggedInError).hint).toBe('Run `acme login` first.')
+    }
   })
 })

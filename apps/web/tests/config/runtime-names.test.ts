@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cookieNameFor, OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/api/auth/cookies'
 import { ATTR, rootAttributes } from '@/api/observability/genai-attributes'
 import { SCOPE_NAME } from '@/api/observability/otlp-fetch'
-import { isJobsQueue } from '@/api/services/jobs'
+import { isJobsQueue, jobsQueuePrefix } from '@/api/services/jobs'
 import { apiKeyPrefix, generateApiKey, hashToken } from '@/api/utils/core/hash'
 import { BRAND } from '@/brand'
 import { loadConfig } from '@/config'
@@ -72,13 +72,29 @@ describe('the jobs queue', () => {
 })
 
 describe('API keys', () => {
-  it('are `<prefix><43 base64url>`, stored by hash with the first 20 characters as the handle', async () => {
+  it('are `<prefix><43 base64url>`, stored by hash with the prefix and 8 more as the handle', async () => {
     expect(apiKeyPrefix(cfg)).toBe('rocketflare_')
     const { key, keyHash, keyPrefix } = await generateApiKey(apiKeyPrefix(cfg))
     expect(key).toMatch(/^rocketflare_[A-Za-z0-9_-]{43}$/)
-    expect(keyPrefix).toBe(key.slice(0, 20))
-    expect(keyPrefix.startsWith('rocketflare_')).toBe(true)
+    expect(keyPrefix).toBe(key.slice(0, 'rocketflare_'.length + 8))
     expect(keyHash).toBe(await hashToken(key))
+  })
+})
+
+describe('another app’s slug', () => {
+  const acme = loadConfig(createTestEnv({ APP_SLUG: 'acme-ops' } as never))
+
+  it('is another queue: `<slug>-jobs` in every environment', () => {
+    expect(jobsQueuePrefix(acme)).toBe('acme-ops-jobs')
+    expect(isJobsQueue('acme-ops-jobs-staging', acme)).toBe(true)
+    expect(isJobsQueue('rocketflare-jobs', acme)).toBe(false)
+  })
+
+  it('is another key prefix, `<snake>_`, and a handle of that prefix and 8 more', async () => {
+    expect(apiKeyPrefix(acme)).toBe('acme_ops_')
+    const { key, keyPrefix } = await generateApiKey(apiKeyPrefix(acme))
+    expect(key).toMatch(/^acme_ops_[A-Za-z0-9_-]{43}$/)
+    expect(keyPrefix).toBe(key.slice(0, 'acme_ops_'.length + 8))
   })
 })
 
