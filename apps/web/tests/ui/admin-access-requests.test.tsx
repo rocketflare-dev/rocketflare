@@ -135,6 +135,18 @@ describe('Admin → Access requests', () => {
     )
   })
 
+  it('a new organisation with no name is refused beside the field, and nothing is posted', async () => {
+    const fetchMock = renderAs('multi')
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'New organisation' }))
+    fireEvent.change(screen.getByLabelText('Organisation name'), { target: { value: '' } })
+    fireEvent.submit(document.getElementById('approve-form') as HTMLFormElement)
+    expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
+    expect(
+      requestBody(fetchMock, `POST /api/admin/access-requests/${REQ_ID}/decide`)
+    ).toBeUndefined()
+  })
+
   it('single mode: the new_org branch is hidden', async () => {
     renderAs('single')
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
