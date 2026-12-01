@@ -54,6 +54,7 @@ import { groups } from '../../db/schema/groups'
 import type { AccessScope } from './access'
 import type { CronCtx, JobCtx } from './jobs'
 import { jobsOf } from './jobs-queue'
+import { modelsOf } from './models'
 import { storageOf } from './storage'
 import type { PluginContext } from './types'
 
@@ -161,7 +162,7 @@ export async function ingestDocument(
   const result = await ingestText(
     ctx.db,
     ctx.config,
-    ctx.env,
+    modelsOf(ctx.env),
     {
       tenantId: input.tenantId,
       userId: input.userId,
@@ -212,7 +213,7 @@ export async function ingestDocumentFile(
     const result = await ingestFile(
       ctx.db,
       ctx.config,
-      ctx.env,
+      modelsOf(ctx.env),
       {
         tenantId: input.tenantId,
         userId: input.userId,
@@ -323,7 +324,7 @@ export async function ingestPlatformDocument(
 ): Promise<PlatformDocumentResult> {
   requireBackground(ctx, 'ingestPlatformDocument')
   await requireInstalledNamespace(input.source)
-  return ingestPlatformText(ctx.db, ctx.config, ctx.env, input)
+  return ingestPlatformText(ctx.db, ctx.config, modelsOf(ctx.env), input)
 }
 
 /**
@@ -408,7 +409,7 @@ export async function searchKnowledge(
   const { hits, semantic, rerank } = await searchKnowledgeChunks(
     ctx.db,
     ctx.config,
-    ctx.env,
+    modelsOf(ctx.env),
     ctx.scope,
     {
       query: input.query,

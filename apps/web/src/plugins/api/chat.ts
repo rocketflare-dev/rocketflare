@@ -52,6 +52,7 @@ import {
   type TokenUsage,
 } from '@rocketflare/shared/ai/chat'
 import { stream } from 'hono/streaming'
+import { platformOf } from '../../api/middleware/platform'
 import { traceChatClient, withAgentTrace } from '../../api/observability/tracing'
 import { accessScopeOf } from '../../api/services/access-sql'
 import { requesterUrlsFromTexts } from '../../api/services/agents/tools/requester-urls'
@@ -218,7 +219,9 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
   await assertDomainSpend(db, tenantId, pluginId)
 
   // 503 `ai_not_configured` lands here, as an envelope.
-  const resolved = await resolveChat(db, cfg, c.env, tenantId, { promptKey: options.promptKey })
+  const resolved = await resolveChat(db, cfg, platformOf(c), tenantId, {
+    promptKey: options.promptKey,
+  })
   const prompt = await resolvePrompt(db, tenantId, options.promptKey as RegistryPromptKey, {
     appName: cfg.APP_NAME,
     tenantName: auth.tenant?.name ?? '',
@@ -282,6 +285,7 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
               db: sdb,
               cfg,
               env: c.env,
+              platform: platformOf(c),
               scope,
               can: (action, subject) => auth.ability.can(action, subject),
             }),

@@ -23,7 +23,7 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { directUpload } from '../helpers/uploads'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -205,16 +205,19 @@ describe('content hash', () => {
     const { env } = embeddingsEnv()
     const cfg = loadConfig(env)
     const base = { tenantId: a.tenant.id, userId: a.user.id, title: 'Secret', source: 'hr' }
-    const restricted = await ingestText(db, cfg, env, {
+    const restricted = await ingestText(db, cfg, testPlatform(env), {
       ...base,
       text: 'Railway salaries.',
       visibility: 'groups',
       groupIds: [],
     })
-    const open = await ingestText(db, cfg, env, { ...base, text: 'Railway salaries.' })
+    const open = await ingestText(db, cfg, testPlatform(env), {
+      ...base,
+      text: 'Railway salaries.',
+    })
     expect(open.deduplicated).toBe(false)
     expect(open.document.id).not.toBe(restricted.document.id)
-    const restrictedAgain = await ingestText(db, cfg, env, {
+    const restrictedAgain = await ingestText(db, cfg, testPlatform(env), {
       ...base,
       text: 'Railway salaries.',
       visibility: 'groups',
@@ -235,12 +238,15 @@ describe('content hash', () => {
       source: 'test:mail',
       externalId: 'msg-1',
     }
-    const first = await ingestText(db, cfg, env, input)
+    const first = await ingestText(db, cfg, testPlatform(env), input)
     expect(first.mode).toBe('inline')
     const before = await chunksOf(a.tenant.id, first.document.id)
     const calls = embedded.length
 
-    const second = await ingestText(db, cfg, env, { ...input, title: 'Message (renamed)' })
+    const second = await ingestText(db, cfg, testPlatform(env), {
+      ...input,
+      title: 'Message (renamed)',
+    })
     expect(second).toMatchObject({ mode: 'unchanged', deduplicated: false })
     expect(second.document).toMatchObject({ id: first.document.id, title: 'Message (renamed)' })
     expect(second.document.status).toBe('indexed')
@@ -250,7 +256,10 @@ describe('content hash', () => {
     )
 
     // A changed text is re-chunked and re-embedded as before.
-    const third = await ingestText(db, cfg, env, { ...input, text: 'The railway stays shut.' })
+    const third = await ingestText(db, cfg, testPlatform(env), {
+      ...input,
+      text: 'The railway stays shut.',
+    })
     expect(third.mode).toBe('inline')
     expect(embedded.length).toBeGreaterThan(calls)
     expect((await chunksOf(a.tenant.id, first.document.id))[0]?.text).toBe(

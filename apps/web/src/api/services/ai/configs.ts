@@ -29,7 +29,7 @@ import { and, eq, ne } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { type AiConfigRow, aiConfigs } from '../../../db/schema/ai-configs'
-import type { RateLimiter } from '../../../platform/types'
+import type { Platform, RateLimiter } from '../../../platform/types'
 import { encrypt, requireEncryptionKey } from '../../auth/oauth-encryption'
 import { enforceRateLimit } from '../../middleware/rate-limit'
 import type { AuthContext } from '../../types'
@@ -43,7 +43,6 @@ import { testConfig } from './connection-test'
 import { PROVIDERS, providerInfo, providerSupportsScope } from './providers'
 import { reembedAfterEmbeddingsChange } from './reindex'
 import { readiness, resolveEmbeddingsModel } from './resolve'
-import type { AiEnv } from './types'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface AiConfigScope {
@@ -53,10 +52,10 @@ export interface AiConfigScope {
   auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
 }
 
-/** A read or probe that resolves through config and the AI bindings. */
+/** A read or probe that resolves through config and `platform.ai`. */
 export interface AiConfigResolveDeps extends AiConfigScope {
   cfg: AppConfig
-  env: AiEnv
+  platform: Pick<Platform, 'ai'>
 }
 
 /** A save or delete: the activity `defer`, a logger for a re-embed that could not be enqueued, the queue. */
@@ -211,9 +210,9 @@ export function aiProviderCatalog(
 
 /** What the resolvers WOULD pick (`GET /readiness`) — no client, no decrypt, no 503. `read`. */
 export async function aiReadinessFor(deps: AiConfigResolveDeps): Promise<AiReadiness> {
-  const { db, cfg, env, tenantId, auth } = deps
+  const { db, cfg, platform, tenantId, auth } = deps
   assertCan(auth.ability, 'read', 'AiConfig')
-  return aiReadinessSchema.parse(await readiness(db, cfg, env, tenantId))
+  return aiReadinessSchema.parse(await readiness(db, cfg, platform, tenantId))
 }
 
 // ---- writes (manage AiConfig) ---------------------------------------------------------------------
@@ -236,11 +235,11 @@ export interface AiConfigTestDeps extends AiConfigResolveDeps {
  * verdict.
  */
 export async function testAiConfigAs(deps: AiConfigTestDeps, request: TestAiConfigRequest) {
-  const { db, cfg, env, tenantId, auth } = deps
+  const { db, cfg, platform, tenantId, auth } = deps
   const { name, ...limit } = AI_CONFIG_TEST_RATE_LIMIT
   await enforceRateLimit(deps.rateLimiter, `rl:${name}:${deps.clientIp}`, limit)
   assertCan(auth.ability, 'manage', 'AiConfig')
-  return testConfig(db, cfg, env, tenantId, request)
+  return testConfig(db, cfg, platform, tenantId, request)
 }
 
 /**
@@ -254,10 +253,10 @@ export async function saveAiConfig(
   deps: AiConfigWriteDeps,
   body: UpsertAiConfigRequest
 ): Promise<{ config: AiConfig; created: boolean }> {
-  const { db, cfg, env, tenantId, auth, defer, logger, jobs } = deps
+  const { db, cfg, platform, tenantId, auth, defer, logger, jobs } = deps
   assertCan(auth.ability, 'manage', 'AiConfig')
   const embeddingsBefore =
-    body.scope === 'embeddings' ? await resolveEmbeddingsModel(db, cfg, env, tenantId) : null
+    body.scope === 'embeddings' ? await resolveEmbeddingsModel(db, cfg, platform, tenantId) : null
   const apiKeyEnc = body.apiKey ? await encrypt(body.apiKey, requireEncryptionKey(cfg)) : undefined
   const fields = {
     tenantId,
@@ -312,7 +311,7 @@ export async function saveAiConfig(
   })
   // After the commit: a re-embed job must never see the old default.
   if (body.scope === 'embeddings') {
-    await reembedAfterEmbeddingsChange(db, cfg, env, logger, jobs, tenantId, embeddingsBefore)
+    await reembedAfterEmbeddingsChange(db, cfg, platform, logger, jobs, tenantId, embeddingsBefore)
   }
 
   defer(() =>
@@ -342,17 +341,17 @@ export async function deleteAiConfig(
   deps: AiConfigWriteDeps,
   configId: string | undefined
 ): Promise<void> {
-  const { db, cfg, env, tenantId, auth, defer, logger, jobs } = deps
+  const { db, cfg, platform, tenantId, auth, defer, logger, jobs } = deps
   assertCan(auth.ability, 'manage', 'AiConfig')
   const id = requireUuid(configId, 'id')
-  const embeddingsBefore = await resolveEmbeddingsModel(db, cfg, env, tenantId)
+  const embeddingsBefore = await resolveEmbeddingsModel(db, cfg, platform, tenantId)
   const [row] = await db
     .delete(aiConfigs)
     .where(and(eq(aiConfigs.id, id), eq(aiConfigs.tenantId, tenantId)))
     .returning()
   if (!row) throw new NotFoundError('AI config not found')
   if (row.scope === 'embeddings') {
-    await reembedAfterEmbeddingsChange(db, cfg, env, logger, jobs, tenantId, embeddingsBefore)
+    await reembedAfterEmbeddingsChange(db, cfg, platform, logger, jobs, tenantId, embeddingsBefore)
   }
   defer(() =>
     recordActivity(db, {

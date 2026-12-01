@@ -26,6 +26,7 @@ import { resolveChat } from '@/api/services/ai/resolve'
 import { recordUsage } from '@/api/services/ai/usage'
 import { agentModels } from '@/db/schema'
 import { createTestTenant } from '../../web/tests/helpers/auth'
+import { testPlatform } from '../../web/tests/mocks/bindings'
 import { EVAL_MODEL, EVAL_PROVIDER, evalConfig, evalWorkerEnv } from './env'
 import { evalDb } from './fixtures'
 import { useProvider } from './providers'
@@ -118,7 +119,9 @@ export function skillHarness(options: SkillHarnessOptions): Harness<EvalCase, st
           .insert(agentModels)
           .values({ tenantId: tenant.id, promptKey: PROMPT_KEY, model: EVAL_MODEL })
       }
-      const resolved = await resolveChat(db, cfg, env, tenant.id, { promptKey: PROMPT_KEY })
+      const resolved = await resolveChat(db, cfg, testPlatform(env), tenant.id, {
+        promptKey: PROMPT_KEY,
+      })
       const tracer = tracerFor(cfg, { store: databaseSpanStore(db) })
       const started = Date.now()
       const result = await withEvalScope(() =>

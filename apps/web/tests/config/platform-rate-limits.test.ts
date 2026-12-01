@@ -295,7 +295,7 @@ describe('the AI connection test’s limit lives in the service', () => {
   const deps = (rateLimiter: RateLimiter | null) => ({
     db: undefined as never,
     cfg: undefined as never,
-    env: {},
+    platform: { ai: null },
     tenantId: 't1',
     auth: { ability: { can: () => false, cannot: () => true } as never, user: { id: 'u1' } },
     rateLimiter,

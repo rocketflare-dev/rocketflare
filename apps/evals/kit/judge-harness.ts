@@ -22,6 +22,7 @@ import { recordUsage } from '@/api/services/ai/usage'
 import { resolvePrompt } from '@/api/services/prompts'
 import { agentModels } from '@/db/schema'
 import { createTestTenant } from '../../web/tests/helpers/auth'
+import { testPlatform } from '../../web/tests/mocks/bindings'
 import { EVAL_JUDGE_MODEL, EVAL_JUDGE_PROVIDER, evalConfig, evalWorkerEnv } from './env'
 import { evalDb } from './fixtures'
 import { useProvider } from './providers'
@@ -68,7 +69,9 @@ export const judgeHarness = createJudgeHarness({
     const env = evalWorkerEnv()
     const cfg = evalConfig(env)
     const tenantId = await judgeTenantId()
-    const resolved = await resolveChat(db, cfg, env, tenantId, { promptKey: 'evals-judge' })
+    const resolved = await resolveChat(db, cfg, testPlatform(env), tenantId, {
+      promptKey: 'evals-judge',
+    })
     const base = await resolvePrompt(db, tenantId, 'evals-judge', { appName: cfg.APP_NAME })
     const tracer = tracerFor(cfg, { store: databaseSpanStore(db) })
     const json = responseFormat?.type === 'json'

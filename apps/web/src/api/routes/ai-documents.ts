@@ -51,7 +51,7 @@ export const aiDocumentsRouter = createRouter()
 aiDocumentsRouter.post('/ingest', validate('json', ingestTextRequestSchema), async c => {
   const { db, tenantId, cfg, auth, defer, tracer } = withAuthAndDb(c)
   const body = await ingestDocumentText(
-    { db, cfg, env: c.env, tenantId, auth, defer, jobs: platformOf(c).jobs, tracer },
+    { db, cfg, platform: platformOf(c), tenantId, auth, defer, jobs: platformOf(c).jobs, tracer },
     c.req.valid('json')
   )
   // 201 with the new document, or 200 with the EXISTING one (`deduplicated: true`).
@@ -71,7 +71,9 @@ aiDocumentsRouter.get('/', validate('query', documentListQuerySchema), async c =
 
 aiDocumentsRouter.post('/search', validate('json', searchRequestSchema), async c => {
   const { db, cfg, auth, defer } = withAuthAndDb(c)
-  return c.json(await searchDocuments({ db, cfg, env: c.env, auth, defer }, c.req.valid('json')))
+  return c.json(
+    await searchDocuments({ db, cfg, platform: platformOf(c), auth, defer }, c.req.valid('json'))
+  )
 })
 
 // ---- GET /api/ai/documents/facets ----------------------------------------------------------------
@@ -79,7 +81,7 @@ aiDocumentsRouter.post('/search', validate('json', searchRequestSchema), async c
 /** What the Search page's filters can offer, over the documents THIS reader may see. */
 aiDocumentsRouter.get('/facets', async c => {
   const { db, tenantId, auth, cfg } = withAuthAndDb(c)
-  return c.json(await documentFacets({ db, cfg, env: c.env, tenantId, auth }))
+  return c.json(await documentFacets({ db, cfg, platform: platformOf(c), tenantId, auth }))
 })
 
 // ---- GET /api/ai/documents/health -----------------------------------------------------------------
@@ -87,7 +89,7 @@ aiDocumentsRouter.get('/facets', async c => {
 /** Documents by status, the embeddings model today and how much is stale against it (admin+). */
 aiDocumentsRouter.get('/health', async c => {
   const { db, tenantId, cfg, auth } = withAuthAndDb(c)
-  return c.json(await documentsHealthFor({ db, cfg, env: c.env, tenantId, auth }))
+  return c.json(await documentsHealthFor({ db, cfg, platform: platformOf(c), tenantId, auth }))
 })
 
 // ---- POST /api/ai/documents/reembed ---------------------------------------------------------------
@@ -98,7 +100,7 @@ aiDocumentsRouter.post('/reembed', async c => {
   const body = await requestReembed({
     db,
     cfg,
-    env: c.env,
+    platform: platformOf(c),
     tenantId,
     auth,
     defer,

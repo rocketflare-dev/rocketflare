@@ -7,7 +7,6 @@
  */
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import type { AiProvider, ThinkingSetting } from '@rocketflare/shared/ai/config'
-import type { MarkdownConversion, MarkdownDocumentInput } from '../../../platform/types'
 
 export type ContentBlock =
   | { type: 'text'; text: string }
@@ -119,30 +118,6 @@ export interface RequestDefaults {
 
 /** One file handed to a converter, and what it answers: the platform's types, re-exported. */
 export type { MarkdownConversion, MarkdownDocumentInput } from '../../../platform/types'
-
-/**
- * The narrow slice of the `AI` binding the app needs (`Ai` in production, `RecordingAi` in tests):
- * `run` for the embeddings/chat adapters, `toMarkdown` for document conversion (uploads).
- */
-export interface WorkersAiBinding {
-  run(model: string, inputs: Record<string, unknown>): Promise<unknown>
-  toMarkdown?(document: MarkdownDocumentInput): Promise<MarkdownConversion>
-}
-
-/** The bindings the resolver may read. Optional: a Worker without `[ai]` still chats. */
-export interface AiEnv {
-  AI?: WorkersAiBinding | Ai
-}
-
-/** The conversion slice of the binding, or null when the Worker has no `[ai]` (or a stub without it). */
-export function markdownConverterOf(
-  env: AiEnv
-): ((document: MarkdownDocumentInput) => Promise<MarkdownConversion>) | null {
-  const ai = env.AI as WorkersAiBinding | undefined
-  if (!ai || typeof ai.toMarkdown !== 'function') return null
-  return document =>
-    (ai.toMarkdown as NonNullable<WorkersAiBinding['toMarkdown']>).call(ai, document)
-}
 
 /** Sum two usage reports (multi-turn loops report the total). */
 export function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {

@@ -36,11 +36,11 @@ import { z } from 'zod'
 import type { AppConfig } from '../../../../config'
 import type { Database } from '../../../../db/client'
 import type { DomainRoles } from '../../../../permissions/domains'
+import type { Platform } from '../../../../platform/types'
 import type { AccessScope } from '../../access'
 import type { Tool } from '../../ai/agent-loop'
 import { AiNotConfiguredError } from '../../ai/errors'
 import { searchKnowledgeChunks } from '../../ai/retrieval'
-import type { AiEnv } from '../../ai/types'
 import { FACTS_NOTE, factsForQuery } from '../../knowledge/lookup'
 import { type KnowledgeBaseEntry, listKnowledgeDocuments } from './list-documents'
 
@@ -168,7 +168,13 @@ export interface ToolRequester {
 export interface AgentToolContext {
   db: Database
   cfg: AppConfig
-  env: AiEnv
+  /**
+   * The invocation's bindings, handed through untouched to a plugin's tools (`toolCtx(ctx).env`).
+   * Kit tools never read a binding from it: they use `platform`.
+   */
+  env: object
+  /** What the kit's tools run on: the hosted models (knowledge search's embedder and reranker). */
+  platform: Pick<Platform, 'ai'>
   /**
    * What this run may READ — the tenant AND the requesting person's groups. Built at EXECUTE
    * time from `agent_runs.requestedByUserId`, not snapshotted at enqueue, so a run started before
@@ -242,7 +248,7 @@ export function searchKnowledgeTool(
     async handler(input) {
       let hits: Awaited<ReturnType<typeof searchKnowledgeChunks>>['hits']
       try {
-        ;({ hits } = await searchKnowledgeChunks(ctx.db, ctx.cfg, ctx.env, ctx.scope, {
+        ;({ hits } = await searchKnowledgeChunks(ctx.db, ctx.cfg, ctx.platform, ctx.scope, {
           query: input.query,
           limit: input.limit ?? SEARCH_KNOWLEDGE_DEFAULT_LIMIT,
           documentId: input.documentId,

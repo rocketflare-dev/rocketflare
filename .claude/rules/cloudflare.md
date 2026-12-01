@@ -44,7 +44,7 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   row exists; embeddings → `EMBEDDINGS_API_KEY` → 503). With the binding present, Workers AI is the
   zero-key floor for BOTH — and every call bills the account, so removing `[ai]` from both tomls is the
   deliberate zero-spend switch. The same binding also converts knowledge uploads
-  (`env.AI.toMarkdown`, `services/ai/convert.ts`): without it a PDF/Office/HTML upload is a 503
+  (`platform.converter`, `services/ai/convert.ts`): without it a PDF/Office/HTML upload is a 503
   `conversion_not_configured` at the route (nothing stored), text-type uploads keep working; document
   conversion is free on Workers AI (image conversion bills, which is why images are not accepted)
   Decide which of the three a new binding is and say so in its service header

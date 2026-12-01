@@ -70,7 +70,7 @@ job.
   `conversations.summary`; the window is the same pure `selectHistoryWindow` the route uses, and the
   write is a compare-and-set on `summarised_through_id` so two deliveries cannot lose an update
 - `document.index` re-indexes a `documents` row from its stored `content` (`indexDocument`);
-  `ingestText` enqueues it over 50 chunks. `document.convert` is R2 → `env.AI.toMarkdown` → the same
+  `ingestText` enqueues it over 50 chunks. `document.convert` is R2 → `ctx.platform.converter` → the same
   `indexDocument` (`../services/ai/CLAUDE.md`)
 - `knowledge.extract` (D43, `{ tenantId, documentId, contentHash? }`) reads typed facts from one
   indexed document (`extractDocumentFacts`, `../services/knowledge/CLAUDE.md`; a run that wrote

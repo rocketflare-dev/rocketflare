@@ -34,7 +34,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { linkConflict, seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -69,7 +69,14 @@ async function reader(role: 'admin' | 'member'): Promise<Reader> {
 const get = (path: string, who: Reader) => request(path, { headers: who.cookie }, { env })
 
 async function tool(who: Reader, name: string, input: unknown, features = ['knowledge-facts']) {
-  const tools = await buildAgentTools({ db, cfg, env, scope: who.scope, features })
+  const tools = await buildAgentTools({
+    db,
+    cfg,
+    env,
+    platform: testPlatform(env),
+    scope: who.scope,
+    features,
+  })
   const found = tools.find(t => t.name === name)
   if (!found?.handler) throw new Error(`no tool ${name}`)
   return JSON.parse(await found.handler(input as never)) as unknown
@@ -241,12 +248,20 @@ describe('the entity card', () => {
 
 describe('lookup_facts', () => {
   it('is offered only with the flag', async () => {
-    const off = await buildAgentTools({ db, cfg, env, scope: outsider.scope, features: [] })
+    const off = await buildAgentTools({
+      db,
+      cfg,
+      env,
+      platform: testPlatform(env),
+      scope: outsider.scope,
+      features: [],
+    })
     expect(off.map(t => t.name)).not.toContain('lookup_facts')
     const on = await buildAgentTools({
       db,
       cfg,
       env,
+      platform: testPlatform(env),
       scope: outsider.scope,
       features: ['knowledge-facts'],
     })

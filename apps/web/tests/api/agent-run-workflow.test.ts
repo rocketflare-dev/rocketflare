@@ -17,7 +17,12 @@ import { agentRunEffects, agentRuns, aiUsage, chunks, documents } from '@/db/sch
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createExecutionContext, createTestEnv, type TestEnv } from '../mocks/bindings'
+import {
+  createExecutionContext,
+  createTestEnv,
+  type TestEnv,
+  testPlatform,
+} from '../mocks/bindings'
 import { createFakeWorkflowStep, type FakeWorkflowStepOptions } from '../mocks/cloudflare-workers'
 
 const state: { client: ChatClient | null } = { client: null }
@@ -255,7 +260,7 @@ describe('AgentRunWorkflow', () => {
     ])
 
     const cfg = loadConfig(env)
-    const hits = await searchChunks(db, cfg, env, fullAccessScope(tenant.id), {
+    const hits = await searchChunks(db, cfg, testPlatform(env), fullAccessScope(tenant.id), {
       query: 'volcanoes erupt',
       limit: 5,
     })
@@ -263,7 +268,7 @@ describe('AgentRunWorkflow', () => {
     expect(hits[0]?.text).toContain('Volcanoes are mountains that erupt.')
     const other = await createTestTenantWithUser(db, 'owner')
     expect(
-      await searchChunks(db, cfg, env, fullAccessScope(other.tenant.id), {
+      await searchChunks(db, cfg, testPlatform(env), fullAccessScope(other.tenant.id), {
         query: 'volcanoes erupt',
         limit: 5,
       })
@@ -331,7 +336,7 @@ describe('AgentRunWorkflow', () => {
         runId: run.id,
         tenantId: tenant.id,
       },
-      { agents: agentDirectory }
+      { platform: testPlatform(env), agents: agentDirectory }
     )
     expect(second.status).toBe('succeeded')
 
@@ -368,10 +373,18 @@ describe('AgentRunWorkflow', () => {
     await claimStep(db, env, fakeLogger(), params)
     // The step retry, as Workflows runs it: the same round again, `run.attempt` unchanged.
     await expect(
-      executeRun(db, cfg, env, fakeLogger(), params, { agents: agentDirectory })
+      executeRun(db, cfg, env, fakeLogger(), params, {
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      })
     ).rejects.toThrow('overloaded')
     expect(
-      (await executeRun(db, cfg, env, fakeLogger(), params, { agents: agentDirectory })).status
+      (
+        await executeRun(db, cfg, env, fakeLogger(), params, {
+          platform: testPlatform(env),
+          agents: agentDirectory,
+        })
+      ).status
     ).toBe('succeeded')
 
     const rows = (await listEvents(db, tenant.id, run.id))

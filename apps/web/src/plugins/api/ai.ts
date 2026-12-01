@@ -53,6 +53,7 @@ import { unitRoleOf } from '../../permissions/domains'
 import { appAgents } from './app-agents'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
+import { modelsOf } from './models'
 import { filesStorage, storageOf } from './storage'
 import type { Database, PluginBindings, PluginConfig, PluginContext } from './types'
 
@@ -406,7 +407,7 @@ export async function chatModelAvailable(
 ): Promise<boolean> {
   const { planChat, platformChat } = await import('../../api/services/ai/resolve')
   const { config: row } = await planChat(ctx.db, tenantId, promptKey as PromptKey)
-  return row !== undefined || platformChat(ctx.config, ctx.env) !== null
+  return row !== undefined || platformChat(ctx.config, modelsOf(ctx.env)) !== null
 }
 
 /** A plugin's agent, as `ServerPlugin.agents` takes it. */

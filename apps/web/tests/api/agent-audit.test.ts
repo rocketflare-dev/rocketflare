@@ -58,7 +58,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 overrideResolveChatForTests(async () => ({
@@ -119,6 +119,7 @@ async function runOnce(env: TestEnv) {
   const params = { runId: run.id, tenantId: tenant.id }
   expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
   const result = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    platform: testPlatform(env),
     agents: agentDirectory,
   })
   return { ...params, userId: user.id, status: result.status }

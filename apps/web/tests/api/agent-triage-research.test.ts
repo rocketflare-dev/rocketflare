@@ -26,7 +26,7 @@ import { agentRunDecisions } from '@/db/schema'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 
@@ -124,6 +124,7 @@ async function startFor(
   const params = { runId: run.id, tenantId }
   expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    platform: testPlatform(env),
     agents: agentDirectory,
   })
   return { outcome, runId: run.id, tenantId, userId }
@@ -139,7 +140,7 @@ beforeEach(() => {
 describe('triage-research', () => {
   async function tenantWithDocument(env: TestEnv) {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
-    const { document } = await ingestText(db, loadConfig(env), env, {
+    const { document } = await ingestText(db, loadConfig(env), testPlatform(env), {
       tenantId: tenant.id,
       userId: user.id,
       title: 'Onboarding handbook',

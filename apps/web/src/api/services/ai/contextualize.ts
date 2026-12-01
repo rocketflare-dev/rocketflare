@@ -35,6 +35,7 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { chunks, documents } from '../../../db/schema'
+import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
 import { traceChatClient, withAgentTrace } from '../../observability/tracing'
@@ -53,7 +54,7 @@ import {
   resolveChat,
   resolveEmbeddings,
 } from './resolve'
-import type { AiEnv, ChatClient } from './types'
+import type { ChatClient } from './types'
 import {
   embedCounted,
   knowledgeExtractionAllowed,
@@ -160,11 +161,11 @@ async function mapLimited<T, R>(
 export async function contextualizeDocument(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   input: ContextualizeInput,
   deps: ContextualizeDeps = {}
 ): Promise<ContextualizeReport> {
-  const run = () => runContextualize(db, cfg, env, input, deps)
+  const run = () => runContextualize(db, cfg, platform, input, deps)
   const describe = (r: ContextualizeReport) => ({
     output: { status: r.status, reason: r.reason, pending: r.pending, written: r.written },
   })
@@ -200,7 +201,7 @@ interface PendingChunk {
 async function runContextualize(
   db: Database,
   cfg: AppConfig,
-  env: AiEnv,
+  platform: Pick<Platform, 'ai'>,
   input: ContextualizeInput,
   deps: ContextualizeDeps
 ): Promise<ContextualizeReport> {
@@ -248,13 +249,13 @@ async function runContextualize(
 
   let chat: ResolvedChat
   try {
-    chat = await resolveChat(db, cfg, env, tenantId, { promptKey: 'knowledge-context' })
+    chat = await resolveChat(db, cfg, platform, tenantId, { promptKey: 'knowledge-context' })
   } catch (err) {
     if (err instanceof AiNotConfiguredError) return report('skipped', 'no_chat_model')
     throw err
   }
   // No embedder is the 503 an index would have hit too: let the queue retry it.
-  const embeddings = await resolveEmbeddings(db, cfg, env, tenantId)
+  const embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)
   const tenant = await db.query.tenants.findFirst({ where: (t, { eq }) => eq(t.id, tenantId) })
   const instructions = await resolvePrompt(db, tenantId, 'knowledge-context', {
     appName: cfg.APP_NAME,

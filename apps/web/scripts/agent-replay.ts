@@ -49,6 +49,7 @@ import { loggerFor } from '../src/api/utils/core/logger'
 import { loadConfig } from '../src/config'
 import { closeAllDatabases, getScriptDatabase } from '../src/db/client'
 import { agentRuns, tenants } from '../src/db/schema'
+import type { ModelRuntime, Platform } from '../src/platform/types'
 
 const USAGE = `usage: pnpm web agent:replay <agentKey> --tenant <id|slug> [--since 7d] [--limit 20]
                              [--run <id>] [--live] [--candidate <file>] [--json] [--db-url <url>]
@@ -125,7 +126,10 @@ function workerHasAi(): boolean {
  * wrangler proxies it to Cloudflare exactly as `wrangler dev` does. Null (with a warning from the
  * caller) when wrangler cannot: not logged in, offline.
  */
-async function borrowAiBinding(): Promise<{ ai: unknown; dispose: () => Promise<void> } | null> {
+async function borrowAiBinding(): Promise<{
+  ai: ModelRuntime
+  dispose: () => Promise<void>
+} | null> {
   process.env.WRANGLER_LOG ??= 'error'
   try {
     const { getPlatformProxy } = await import('wrangler')
@@ -137,7 +141,8 @@ async function borrowAiBinding(): Promise<{ ai: unknown; dispose: () => Promise<
       await proxy.dispose()
       return null
     }
-    return { ai: proxy.env.AI, dispose: () => proxy.dispose() }
+    // The binding has `ModelRuntime`'s shape (`run(model, inputs)`), as `platform/cloudflare/ai.ts` says.
+    return { ai: proxy.env.AI as ModelRuntime, dispose: () => proxy.dispose() }
   } catch {
     return null
   }
@@ -222,14 +227,17 @@ async function main() {
         ? await loadCandidate(flags.candidate, agentKey)
         : agentOf(agentDirectory, agentKey)
     const mode: ReplayMode = flags.live ? 'live' : 'strict'
+    // The hosted models a live replay resolves through: the Worker's borrowed `AI` binding, or
+    // none (a strict replay never calls a model).
+    let platform: Pick<Platform, 'ai'> = { ai: null }
     if (mode === 'live') {
       const hasAi = workerHasAi()
       const borrowed = hasAi ? await borrowAiBinding() : null
       if (borrowed) {
-        ;(env as unknown as { AI?: unknown }).AI = borrowed.ai
+        platform = { ai: borrowed.ai }
         disposers.push(borrowed.dispose)
       }
-      const warnings = await liveReplayWarnings(db, cfg, env as unknown as RuntimeEnv, tenant.id, {
+      const warnings = await liveReplayWarnings(db, cfg, platform, tenant.id, {
         workerHasAi: hasAi,
       })
       for (const warning of warnings) console.error(`⚠ live replay: ${warning}`)
@@ -250,6 +258,7 @@ async function main() {
     for (const run of runs) {
       const result = await replayRun(db, cfg, env as unknown as RuntimeEnv, run, agent, {
         mode,
+        platform,
         logger,
       })
       results.push(result)

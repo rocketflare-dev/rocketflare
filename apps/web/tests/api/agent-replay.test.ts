@@ -45,7 +45,7 @@ import {
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 
@@ -114,7 +114,7 @@ const QUESTION = 'How long does an access request take?'
 
 async function recordedRun(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { document } = await ingestText(db, loadConfig(env), env, {
+  const { document } = await ingestText(db, loadConfig(env), testPlatform(env), {
     tenantId: tenant.id,
     userId: user.id,
     title: 'Onboarding handbook',
@@ -142,6 +142,7 @@ async function recordedRun(env: TestEnv) {
   const params = { runId: run.id, tenantId: tenant.id }
   expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    platform: testPlatform(env),
     agents: agentDirectory,
   })
   expect(outcome.status).toBe('succeeded')
@@ -194,6 +195,7 @@ describe('replay', () => {
     const [listed] = await listReplayableRuns(db, { tenantId, agentKey: 'triage-research' })
     expect(listed?.id).toBe(row.id)
     const result = await replayRun(db, loadConfig(env), env, row, triageResearchAgent, {
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
 
@@ -223,6 +225,7 @@ describe('replay', () => {
       return [key, { ...request, questions: { answerable: { ...q, instructions: 'Reworded.' } } }]
     })
     const result = await replayRun(db, loadConfig(env), env, row, reworded, {
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(result.replayStatus).toBe('succeeded')
@@ -242,6 +245,7 @@ describe('replay', () => {
         : request,
     ])
     const result = await replayRun(db, loadConfig(env), env, row, narrowed, {
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(result.replayStatus).toBe('succeeded')
@@ -254,6 +258,7 @@ describe('replay', () => {
     const { row } = await recordedRun(env)
     const renamed = withDecide((key, request) => [key === 'answerable' ? 'enough' : key, request])
     const result = await replayRun(db, loadConfig(env), env, row, renamed, {
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(result).toMatchObject({
@@ -285,6 +290,7 @@ describe('replay', () => {
         }),
     }
     const result = await replayRun(db, loadConfig(env), env, row, unsure, {
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(result.replayStatus).toBe('miss')
@@ -311,6 +317,7 @@ describe('replay', () => {
     }
     const before = await rowCounts(row.id, row.tenantId)
     const result = await replayRun(db, loadConfig(env), env, row, writer, {
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(result.replayStatus).toBe('failed')
@@ -329,7 +336,10 @@ describe('replay', () => {
       },
     }
     const before = await rowCounts(row.id, row.tenantId)
-    const result = await replayRun(db, loadConfig(env), env, row, raw, { logger: fakeLogger() })
+    const result = await replayRun(db, loadConfig(env), env, row, raw, {
+      platform: testPlatform(env),
+      logger: fakeLogger(),
+    })
     expect(result.replayStatus).toBe('failed')
     expect(result.error).toContain('a write the replay refused')
     expect(await rowCounts(row.id, row.tenantId)).toEqual(before)
@@ -350,6 +360,7 @@ describe('replay', () => {
       },
     ])
     const result = await replayRun(db, loadConfig(env), env, row, triageResearchAgent, {
+      platform: testPlatform(env),
       mode: 'live',
       logger: fakeLogger(),
     })
@@ -376,7 +387,7 @@ describe('liveReplayWarnings', () => {
   it('warns when knowledge search would be unavailable or embed with another model', async () => {
     const { tenant } = await createTestTenantWithUser(db, 'member')
     const warn = (env: TestEnv, workerHasAi: boolean) =>
-      liveReplayWarnings(db, loadConfig(env), env, tenant.id, { workerHasAi })
+      liveReplayWarnings(db, loadConfig(env), testPlatform(env), tenant.id, { workerHasAi })
 
     // The Worker's own tier (the AI binding) is reachable: nothing to say.
     expect(await warn(createTestEnv(), true)).toEqual([])

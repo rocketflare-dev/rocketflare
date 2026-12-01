@@ -266,7 +266,7 @@ function indexFindingTool(ctx: AgentContext<ResearchTopicInput>): Tool {
       const { document } = await ingestText(
         ctx.db,
         ctx.cfg,
-        ctx.env,
+        ctx.platform,
         {
           tenantId: ctx.tenantId,
           userId: ctx.userId,

@@ -13,6 +13,7 @@ import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { appAgents } from '@/plugins/api/app-agents'
 import type { TestEnv } from '../mocks/bindings'
+import { testPlatform } from '../mocks/bindings'
 
 export interface RunAgentOptions {
   /** The agents to run against. Default: the app's (`registry.ts` `agentDirectory`). */
@@ -38,7 +39,10 @@ export async function runAgent(env: TestEnv, db: Database, options: RunAgentOpti
   })
   const params = { runId: run.id, tenantId: options.tenantId }
   await claimStep(db, env, logger, params)
-  const outcome = await executeRun(db, cfg, env, logger, params, { agents })
+  const outcome = await executeRun(db, cfg, env, logger, params, {
+    platform: testPlatform(env),
+    agents,
+  })
   const row = await getRun(db, options.tenantId, run.id)
   if (!row) throw new Error('runAgent: the run vanished')
   return { outcome, run: row }

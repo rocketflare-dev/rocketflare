@@ -53,7 +53,7 @@ import type { MembershipRole } from '@/db/schema/tenant-users'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs, testHub, testStorage } from '../mocks/bindings'
+import { createTestEnv, stubs, testHub, testPlatform, testStorage } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -242,7 +242,7 @@ beforeAll(async () => {
   // Tenant B: a tenant-wide document of the dual member's own.
   // Indexed for real, so search has its passages to find (in B, and never in A).
   bDoc = (
-    await ingestText(db, cfg, env, {
+    await ingestText(db, cfg, testPlatform(env), {
       tenantId: tenantB.id,
       userId: dualUser.id,
       title: 'Other organisation notes',
@@ -264,24 +264,47 @@ describe('every entry point asserts its own CASL action first', () => {
       'ingestDocumentText',
       auth =>
         ingestDocumentText(
-          { ...scopeOf(auth), cfg, env, defer: noDefer, jobs: env.JOBS_QUEUE },
+          {
+            ...scopeOf(auth),
+            cfg,
+            platform: testPlatform(env),
+            defer: noDefer,
+            jobs: env.JOBS_QUEUE,
+          },
           { title: 't', text: 'x' }
         ),
     ],
     ['listDocuments', auth => listDocuments(scopeOf(auth), { page: 1, pageSize: 20 })],
     [
       'searchDocuments',
-      auth => searchDocuments({ db, cfg, env, auth, defer: noDefer }, { query: 'x', limit: 5 }),
+      auth =>
+        searchDocuments(
+          { db, cfg, platform: testPlatform(env), auth, defer: noDefer },
+          { query: 'x', limit: 5 }
+        ),
     ],
-    ['documentFacets', auth => documentFacets({ ...scopeOf(auth), cfg, env })],
+    [
+      'documentFacets',
+      auth => documentFacets({ ...scopeOf(auth), cfg, platform: testPlatform(env) }),
+    ],
     ['getDocument', auth => getDocument(scopeOf(auth), 'not-a-uuid')],
     ['readDocumentContent', auth => readDocumentContent(scopeOf(auth), 'not-a-uuid', NO_WINDOW)],
     ['listPassages', auth => listPassages(scopeOf(auth), 'not-a-uuid', { page: 1, pageSize: 20 })],
     ['getDocumentCard', auth => getDocumentCard(scopeOf(auth), 'not-a-uuid')],
-    ['documentsHealthFor', auth => documentsHealthFor({ ...scopeOf(auth), cfg, env })],
+    [
+      'documentsHealthFor',
+      auth => documentsHealthFor({ ...scopeOf(auth), cfg, platform: testPlatform(env) }),
+    ],
     [
       'requestReembed',
-      auth => requestReembed({ ...scopeOf(auth), cfg, env, defer: noDefer, jobs: env.JOBS_QUEUE }),
+      auth =>
+        requestReembed({
+          ...scopeOf(auth),
+          cfg,
+          platform: testPlatform(env),
+          defer: noDefer,
+          jobs: env.JOBS_QUEUE,
+        }),
     ],
     [
       'requestContextualizeBackfill',
@@ -329,8 +352,15 @@ describe('every entry point asserts its own CASL action first', () => {
 
   it('the upkeep entry points refuse a member (`manage Document` is admin+)', async () => {
     for (const call of [
-      () => documentsHealthFor({ ...scopeOf(owner), cfg, env }),
-      () => requestReembed({ ...scopeOf(owner), cfg, env, defer: noDefer, jobs: env.JOBS_QUEUE }),
+      () => documentsHealthFor({ ...scopeOf(owner), cfg, platform: testPlatform(env) }),
+      () =>
+        requestReembed({
+          ...scopeOf(owner),
+          cfg,
+          platform: testPlatform(env),
+          defer: noDefer,
+          jobs: env.JOBS_QUEUE,
+        }),
       () =>
         requestContextualizeBackfill(
           { ...scopeOf(owner), defer: noDefer, jobs: env.JOBS_QUEUE },
@@ -356,7 +386,7 @@ describe('the tenant predicate holds for a person in two tenants', () => {
   })
 
   it("facets in A never name a value only B's document carries", async () => {
-    const facets = await documentFacets({ ...scopeOf(dualInA), cfg, env })
+    const facets = await documentFacets({ ...scopeOf(dualInA), cfg, platform: testPlatform(env) })
     expect(facets.sources.map(s => s.value)).not.toContain('rules-b-only-source')
     expect(facets.contentTypes.map(s => s.value)).not.toContain('text/x-b-only')
     expect(facets.sources.map(s => s.value)).toContain('rules-a-source')
@@ -550,7 +580,7 @@ describe('activity rows go through the caller defer', () => {
     await linkUserToTenant(db, user.id, tenant.id, 'member')
     const auth = authFor(user, tenant, 'member')
     const { defer, flush, pending } = collectingDefer()
-    const deps = { ...scopeOf(auth), cfg, env, defer, jobs: env.JOBS_QUEUE }
+    const deps = { ...scopeOf(auth), cfg, platform: testPlatform(env), defer, jobs: env.JOBS_QUEUE }
     const first = await ingestDocumentText(deps, { title: 'Note', text: 'A short note.' })
     expect(first).toMatchObject({ deduplicated: false, ownerUserId: user.id })
     const again = await ingestDocumentText(deps, { title: 'Note', text: 'A short note.' })
@@ -567,7 +597,7 @@ describe('activity rows go through the caller defer', () => {
     const user = await createTestUser(db)
     await linkUserToTenant(db, user.id, tenant.id, 'admin')
     const plain = authFor(user, tenant, 'admin')
-    const { document } = await ingestText(db, cfg, env, {
+    const { document } = await ingestText(db, cfg, testPlatform(env), {
       tenantId: tenant.id,
       userId: user.id,
       title: 'Indexed',
@@ -576,7 +606,7 @@ describe('activity rows go through the caller defer', () => {
     const deps = (auth: AuthContext, defer: (fn: () => Promise<unknown>) => void) => ({
       ...scopeOf(auth),
       cfg,
-      env,
+      platform: testPlatform(env),
       defer,
       jobs: env.JOBS_QUEUE,
     })
@@ -620,9 +650,15 @@ describe('activity rows go through the caller defer', () => {
 
   it('search reads only the visible set of the auth context tenant', async () => {
     const request = { query: 'Zanzibar quarterly figures', limit: 20 }
-    const inA = await searchDocuments({ db, cfg, env, auth: dualInA, defer: noDefer }, request)
+    const inA = await searchDocuments(
+      { db, cfg, platform: testPlatform(env), auth: dualInA, defer: noDefer },
+      request
+    )
     expect(inA.hits.map(h => h.documentId)).not.toContain(bDoc.id)
-    const inB = await searchDocuments({ db, cfg, env, auth: dualInB, defer: noDefer }, request)
+    const inB = await searchDocuments(
+      { db, cfg, platform: testPlatform(env), auth: dualInB, defer: noDefer },
+      request
+    )
     expect(inB.hits.map(h => h.documentId)).toContain(bDoc.id)
     // The provenance fields are for tools; the HTTP contract strips them.
     for (const hit of inB.hits) expect(Object.keys(hit)).not.toContain('externalId')
