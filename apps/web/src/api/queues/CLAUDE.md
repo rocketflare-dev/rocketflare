@@ -6,7 +6,7 @@ platform's `JobsQueue` (`platform.jobs`: `platformOf(c).jobs` in a request, `ctx
 job). Consumer `processJobsBatch(batch, { env, config, logger, platform, createDb })` (`jobs.ts`), over the
 neutral `JobBatch` (`src/platform/types.ts`), dispatching on `type` to `handlers/*`. The Worker's
 entry is `queueHandler(kit)` (`src/platform/cloudflare/queue.ts`): it routes `batch.queue` by
-prefix (`isJobsQueue`, because the name differs per environment), wraps the `MessageBatch`, and
+prefix (`isJobsQueue(name, cfg)`: `<APP_SLUG>-jobs`, because the name differs per environment), wraps the `MessageBatch`, and
 builds the batch's platform once. Nothing here names a Cloudflare type
 (`tests/config/platform-jobs.test.ts`). Work over ~30 s or with multiple steps is a Workflow, not a
 job.

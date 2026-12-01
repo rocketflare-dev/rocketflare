@@ -50,8 +50,9 @@ Precedence: `--server` flag > `ROCKETFLARE_URL` > config `serverUrl` > `DEFAULT_
 (`http://localhost:3001`, the kit's `wrangler dev` port — a real app sets its production URL in
 `src/config.ts`). Key: `ROCKETFLARE_API_KEY` > config `apiKey`.
 
-**ADAPTING** renames the bin (`package.json` → `bin`), the env prefix and directory (`ENV_PREFIX`,
-`CONFIG_DIR_NAME` in `src/config.ts`). The prompt prefix and `User-Agent` follow the bin name.
+**ADAPTING** renames the bin (`package.json` → `bin`) and the `NAMES` literal in `src/cli.ts` (the
+command, the env prefix, the config directory, the API-key prefix). The prompt prefix and
+`User-Agent` follow the command name.
 
 ## How the login handoff works
 
