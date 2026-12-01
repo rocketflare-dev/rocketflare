@@ -190,6 +190,7 @@
       "anchor": "apps/web/src/ui/pages/chat/ChatPage.tsx",
       "paths": [
         "apps/web/src/ui/pages/chat/**",
+        "apps/web/src/ui/hooks/useHandOver.ts",
         "apps/web/src/ui/components/ai/**",
         "apps/web/src/api/routes/chat.ts",
         "apps/web/src/api/services/ai/chat-turn.ts",
