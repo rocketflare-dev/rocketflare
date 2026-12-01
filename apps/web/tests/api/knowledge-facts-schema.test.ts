@@ -37,7 +37,7 @@ async function documentWithChunk(title: string) {
 async function stagingEntity(name: string) {
   const [entity] = await db
     .insert(knowledgeEntities)
-    .values({ tenantId, type: 'customer', name, aliases: ['BSB'] })
+    .values({ tenantId, type: 'crm.customer', name, aliases: ['BSB'] })
     .returning()
   if (!entity) throw new Error('no entity')
   return entity
@@ -49,7 +49,7 @@ async function factOn(entityId: string, documentId: string, chunkId: string | nu
     .values({
       tenantId,
       entityKind: 'staging',
-      entityType: 'customer',
+      entityType: 'crm.customer',
       entityId,
       key: 'delivery_date',
       value: '2026-03-03',
@@ -103,7 +103,7 @@ describe('knowledge_facts deletes', () => {
       db.insert(knowledgeFacts).values({
         tenantId,
         entityKind: 'staging',
-        entityType: 'customer',
+        entityType: 'crm.customer',
         entityId: entity.id,
         key: 'x',
         value: 1,

@@ -189,9 +189,9 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   knowledgeSources?: (scope: AccessScope) => readonly string[] | Promise<readonly string[]>
   /**
-   * Knowledge entity types (D43) whose rows extraction may attach facts to — composed with the
-   * app's own (`api/services/knowledge/entity-types.ts`) by `knowledgeEntityTypes()`. Each `type`
-   * is `<plugin id>.<name>`; fact keys are snake_case and every value schema renders as JSON
+   * Knowledge entity types (D43) whose rows extraction may attach facts to — composed with every
+   * other unit's by `knowledgeEntityTypes()`. Each `type` is `<unit id>.<name>` (a bare name is
+   * refused); fact keys are snake_case and every value schema renders as JSON
    * schema; `table` (optional — without one the type lives only as staging entities) is one of
    * THIS plugin's tables, with `labelColumn` for the default trigram resolver or a `resolve` of its
    * own that filters by `scope.access.tenantId`. A bad registration throws at composition

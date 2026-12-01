@@ -77,7 +77,8 @@ short < 1,500, medium 1,500–6,000, long ≥ 6,000.
 ## Entities
 
 `entities.jsonl` holds every entity a fact refers to; `entity` in `facts.jsonl` equals `name`
-there exactly.
+there exactly. Every `entityType` carries a unit prefix, as an app's types must
+(`example-sales.customer`); the table below drops it.
 
 | Type | Name | Aliases in the documents |
 |---|---|---|

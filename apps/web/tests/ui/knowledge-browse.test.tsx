@@ -50,7 +50,7 @@ function fact(id: string, over: Record<string, unknown> = {}) {
   return {
     id,
     entityKind: 'staging',
-    entityType: 'customer',
+    entityType: 'crm.customer',
     entityId: ACME,
     key: 'plan',
     value: 'gold',
@@ -88,7 +88,7 @@ const documentFacts = {
     {
       entity: {
         kind: 'staging',
-        type: 'customer',
+        type: 'crm.customer',
         id: ACME,
         name: 'Acme Logistics',
         typeLabel: 'Customer',
@@ -160,7 +160,7 @@ describe('Document viewer: Facts tab', () => {
     const group = await screen.findByRole('list', { name: 'Facts about Acme Logistics' })
     expect(screen.getByRole('link', { name: 'Acme Logistics' })).toHaveAttribute(
       'href',
-      `/knowledge/entities/customer/${ACME}`
+      `/knowledge/entities/crm.customer/${ACME}`
     )
     expect(group).toHaveTextContent('Plan:')
     expect(group).toHaveTextContent('gold')
@@ -209,7 +209,7 @@ const entityList = {
     {
       entity: {
         kind: 'staging',
-        type: 'customer',
+        type: 'crm.customer',
         id: ACME,
         name: 'Acme Logistics',
         typeLabel: 'Customer',
@@ -222,8 +222,8 @@ const entityList = {
   pagination: { page: 1, pageSize: 25, total: 1, totalPages: 1 },
   facets: {
     types: [
-      { value: 'customer', label: 'Customer', count: 1 },
-      { value: 'supplier', label: 'Supplier', count: 3 },
+      { value: 'crm.customer', label: 'Customer', count: 1 },
+      { value: 'crm.supplier', label: 'Supplier', count: 3 },
     ],
     sourceKinds: [{ value: 'upload', label: 'Uploaded documents', count: 1 }],
   },
@@ -259,7 +259,7 @@ describe('Knowledge page: Facts view', () => {
     const row = within(table).getAllByRole('row')[1] as HTMLElement
     expect(within(row).getByRole('link', { name: 'Acme Logistics' })).toHaveAttribute(
       'href',
-      `/knowledge/entities/customer/${ACME}`
+      `/knowledge/entities/crm.customer/${ACME}`
     )
     expect(row).toHaveTextContent('Customer')
     expect(row).toHaveTextContent('4')
@@ -280,12 +280,12 @@ describe('Knowledge page: Facts view', () => {
     fireEvent.click(within(filters).getByLabelText(/Uploaded documents/))
     await waitFor(() => {
       const last = knowledgeCalls(fetchMock, '/api/knowledge/entities').at(-1)
-      expect(last?.searchParams.get('type')).toBe('supplier')
+      expect(last?.searchParams.get('type')).toBe('crm.supplier')
       expect(last?.searchParams.get('needsLook')).toBe('true')
       expect(last?.searchParams.get('sourceKind')).toBe('upload')
     })
     expect(screen.getByTestId('location')).toHaveTextContent(
-      '/documents?view=facts&ftype=supplier&needs=1&fsource=upload'
+      '/documents?view=facts&ftype=crm.supplier&needs=1&fsource=upload'
     )
     fireEvent.click(within(filters).getByRole('button', { name: 'Clear all' }))
     await waitFor(() =>
@@ -294,7 +294,7 @@ describe('Knowledge page: Facts view', () => {
   })
 
   it('switching views drops the Facts filters', async () => {
-    mountKnowledge('/documents?view=facts&ftype=supplier')
+    mountKnowledge('/documents?view=facts&ftype=crm.supplier')
     fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }))
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/documents$/))
   })

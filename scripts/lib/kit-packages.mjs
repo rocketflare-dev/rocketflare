@@ -266,7 +266,6 @@ export const KIT_PACKAGES = Object.freeze([
       // knowledge: facts and entities (retrieval, chunking, rerank, fusion and the knowledge part of
       // Home live in `services/ai/` today and are matched above)
       `${SVC}/knowledge/**`,
-      `!${SVC}/knowledge/entity-types.ts`,
       `${API}/queues/handlers/knowledge-extract.ts`,
       ...files(SCHEMA, ['knowledge-entities', 'knowledge-facts', 'knowledge-value-judgements']),
 
@@ -357,7 +356,6 @@ export const KIT_PACKAGES = Object.freeze([
             'tool-units',
           ]),
           `${SVC}/knowledge/**`,
-          `!${SVC}/knowledge/entity-types.ts`,
           ...files(`${API}/queues/handlers`, [
             'document-contextualize',
             'document-convert',
@@ -545,8 +543,6 @@ export const SHELL = Object.freeze({
     ...Object.keys(PROTOCOL_ROUTERS).map(f => `!${f}`),
     `${SVC}/agents/registry.ts`,
     `${SVC}/agents/examples/**`,
-    // Ships empty and is `manual` in `.rocketflare.json`: the app's own registry.
-    `${SVC}/knowledge/entity-types.ts`,
     `${SCHEMA}/index.ts`,
     `${SCHEMA}/relations.ts`,
     ...files(`${W}/plugins`, ['server', 'ui', 'schema', 'worker-exports']),

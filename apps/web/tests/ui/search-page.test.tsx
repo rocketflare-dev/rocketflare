@@ -329,11 +329,11 @@ describe('Search page', () => {
     const mentioned = {
       entities: [
         {
-          entity: { kind: 'staging', type: 'customer', id: ENTITY, name: 'Acme' },
+          entity: { kind: 'staging', type: 'crm.customer', id: ENTITY, name: 'Acme' },
           facts: [
             {
               factId: FACT,
-              entity: { kind: 'staging', type: 'customer', id: ENTITY, name: 'Acme' },
+              entity: { kind: 'staging', type: 'crm.customer', id: ENTITY, name: 'Acme' },
               key: 'plan',
               value: 'gold',
               valueText: 'gold',

@@ -1892,12 +1892,14 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   OBJECTS of that table, never strings — and an optional `resolve(name, { db, access, limit })`
   returning `{ id, label, score }` candidates in the reader's tenant. Without one, a type with a
   table gets `defaultEntityResolver`: trigram `similarity()` of the mention against label and
-  aliases, `tenant_id = access.tenantId`, at least `DEFAULT_RESOLVE_MIN_SCORE` (0.3). The app's
-  types are `APP_ENTITY_TYPES` in `entity-types.ts` (app-owned, `manual`; EMPTY in the kit — the
-  core registers no domain types), a plugin's are `ServerPlugin.knowledgeEntityTypes` (§16), and
-  `knowledgeEntityTypes()` composes them, throwing on a plugin type outside `<plugin id>.`, an app
-  type with a dot, a duplicate, a non-snake_case key, an unrenderable facts object, or a column
-  that is not its table's. The reference plugin registers `example-feature.note`.
+  aliases, `tenant_id = access.tenantId`, at least `DEFAULT_RESOLVE_MIN_SCORE` (0.3). Every type
+  belongs to a unit and is named `<unit id>.<name>`: an app registers its types on a domain
+  (`knowledgeEntityTypes` in `defineDomain`, §20), a plugin on `ServerPlugin.knowledgeEntityTypes`
+  (§16); there is no list of bare app types, and the kit core registers none.
+  `knowledgeEntityTypes()` composes every unit's, throwing on a bare type, a type outside its own
+  unit's `<id>.`, a duplicate, a ref naming an unregistered type, a non-snake_case key, an
+  unrenderable facts object, or a column that is not its table's; the entity card route answers
+  a bare `:type` with a 400. The reference plugin registers `example-feature.note`.
   **Extraction** (`api/services/knowledge/extract.ts`, the `knowledge.extract` job): behind the core
   flag `knowledge-facts` (default OFF, per tenant) and only once a type is registered — both checked
   when `afterTextIndexed` enqueues it (only for a text that CHANGED: never the unchanged upsert or a
@@ -3306,10 +3308,11 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 - **Knowledge entity types** (D43, §9): `ServerPlugin.knowledgeEntityTypes` is a list of
   `EntityTypeRegistration`s (`@/plugins/api`) whose rows extraction may attach facts to — a FIELD
   on the plugin contract, not a barrel, so the seam is still six barrel lines. Each `type` is
-  `<plugin id>.<name>`; `table` is optional and, when given, one of the plugin's own tables with
-  `labelColumn` for the kit's trigram resolver (`defaultEntityResolver`, exported so a plugin's
-  own `resolve` can wrap it) or a `resolve` that filters by `scope.access.tenantId`.
-  `knowledgeEntityTypes()` composes the app's and every plugin's and throws on a bad one; the
+  `<plugin id>.<name>` (a domain's the same, under its id; a bare name is refused); `table` is
+  optional and, when given, one of the plugin's own tables with `labelColumn` for the kit's
+  trigram resolver (`defaultEntityResolver`, exported so a plugin's own `resolve` can wrap it) or
+  a `resolve` that filters by `scope.access.tenantId`.
+  `knowledgeEntityTypes()` composes every plugin's and domain's and throws on a bad one; the
   config test runs it over the installed set. A fact is never written into a plugin's column.
 - **Skills**: a plugin ships agent skills at `skills/<dir>/` in its own tree and declares them in
   `"skills"`; `add` copies each to `.claude/skills/<dir>/` (the one place outside its roots a

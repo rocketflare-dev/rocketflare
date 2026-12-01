@@ -32,7 +32,7 @@ export const lookupFactsInputSchema = z.object({
     .min(1)
     .max(120)
     .optional()
-    .describe('Narrow to one entity type ("customer", "supplier") — omit when unsure'),
+    .describe('Narrow to one entity type ("sales.customer") — omit when unsure'),
   key: z
     .string()
     .trim()

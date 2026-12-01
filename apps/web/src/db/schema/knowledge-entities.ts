@@ -5,8 +5,8 @@
  * until a person or an approved agent action promotes the entity to a domain row
  * (`promoted_type` + `promoted_id`) or merges it into another staging entity (`merged_into`).
  *
- * `type` is a registered entity type (`customer`, `example-feature.note`) — a type with no domain
- * table lives ONLY here. Resolution reads `name` and `aliases` through the trigram index (the
+ * `type` is a registered entity type (`sales.customer`, `example-feature.note`) — a type with no
+ * domain table lives ONLY here. Resolution reads `name` and `aliases` through the trigram index (the
  * `pg_trgm` extension, created by `scripts/migrate.ts` and by migration 0028) and `embedding`
  * (of name + aliases, `embedding_model` recorded like `chunks`), so a mention finds an entity it
  * spells differently. `(tenant_id, type, lower(name))` is the exact-name lookup; it is not unique,
@@ -32,7 +32,7 @@ export const knowledgeEntities = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     tenantId: tenantRef(tenants),
-    /** A registered entity type: `name` (the app's) or `<plugin id>.name`. */
+    /** A registered entity type: `<unit id>.name`, the domain or plugin that registers it. */
     type: text('type').notNull(),
     name: text('name').notNull(),
     aliases: text('aliases').array().notNull().default(sql`'{}'::text[]`),

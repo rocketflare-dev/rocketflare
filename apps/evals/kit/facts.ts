@@ -167,14 +167,23 @@ export function corpusEntityTypes(): EntityTypeRegistration[] {
   })
   return [
     {
-      type: 'customer',
+      type: 'example-sales.customer',
       label: 'Customer',
       facts: customer,
-      refs: { primary_contact: 'person', account_manager: 'person' },
+      refs: { primary_contact: 'example-sales.person', account_manager: 'example-sales.person' },
     },
-    { type: 'supplier', label: 'Supplier', facts: supplier, refs: { primary_contact: 'person' } },
-    { type: 'service', label: 'Service (something the business sells)', facts: service },
-    { type: 'person', label: 'Person', facts: person },
+    {
+      type: 'example-sales.supplier',
+      label: 'Supplier',
+      facts: supplier,
+      refs: { primary_contact: 'example-sales.person' },
+    },
+    {
+      type: 'example-sales.service',
+      label: 'Service (something the business sells)',
+      facts: service,
+    },
+    { type: 'example-sales.person', label: 'Person', facts: person },
   ]
 }
 

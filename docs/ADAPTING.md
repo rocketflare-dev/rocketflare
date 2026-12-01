@@ -210,7 +210,7 @@ first and lives in the shared package, so the API, the UI and the CLI parse one 
 | cron | the kit units' `scheduledTasks` (`api/kit-unit.ts`, `services/{agents,mcp}/kit-unit.ts`) | `ServerPlugin.scheduledTasks` (each task `perTenant` or `allTenants`) |
 | RLS exclusion / allow-list | `RLS_EXCLUDED_TABLES` / `CORE_UNSCOPED_ALLOWLIST` | `ServerPlugin.rlsExcludedTables` / `unscopedAllowlist` |
 | D29 visibility | `VISIBILITY_RESOURCES` (`services/access.ts`) | `ServerPlugin.visibilityResources` |
-| knowledge entity type (facts read from documents attach to its rows) | `APP_ENTITY_TYPES` (`api/services/knowledge/entity-types.ts`) | `ServerPlugin.knowledgeEntityTypes` (type `<id>.<name>`) |
+| knowledge entity type (facts read from documents attach to its rows) | none in core: an app registers its types in a domain (`knowledgeEntityTypes` in `defineDomain`, type `<domain id>.<name>`) | `ServerPlugin.knowledgeEntityTypes` (type `<id>.<name>`) |
 | new-tenant / demo data | `onTenantCreated` (`utils/db/tenant-helpers.ts`), `scripts/seed.ts` | `ServerPlugin.hooks.onTenantCreated` / `hooks.seed` (every `pnpm seed`) / `hooks.seedDemo` |
 | page + route | `App.tsx` (lazy) | `UiPlugin.routes` (always `lazy()`) |
 | nav item | `CORE_NAVIGATION` (`SideNav.tsx`) | `UiPlugin.nav` (a group placed `before` a core one) |

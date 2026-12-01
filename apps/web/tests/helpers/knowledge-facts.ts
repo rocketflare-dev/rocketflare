@@ -60,7 +60,7 @@ export async function seedEntity(
     .insert(knowledgeEntities)
     .values({
       tenantId: input.tenantId,
-      type: input.type ?? 'customer',
+      type: input.type ?? 'crm.customer',
       name: input.name,
       aliases: input.aliases ?? [],
       possibleMatches: input.possibleMatches ?? null,
@@ -96,7 +96,7 @@ export async function seedFact(
     .values({
       tenantId: input.tenantId,
       entityKind: input.entityKind ?? 'staging',
-      entityType: input.entityType ?? 'customer',
+      entityType: input.entityType ?? 'crm.customer',
       entityId: input.entityId,
       key: input.key ?? 'monthly_fee_gbp',
       value: input.value,

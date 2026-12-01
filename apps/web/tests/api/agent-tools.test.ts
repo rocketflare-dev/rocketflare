@@ -464,7 +464,7 @@ describe('summariseToolResult (the tool.end audit trail)', () => {
   })
 
   it('keeps every lookup_facts entity and fact, however long — the run timeline cards read them', () => {
-    const entity = { kind: 'staging', type: 'customer', id: 'e-1', name: 'Acme' }
+    const entity = { kind: 'staging', type: 'crm.customer', id: 'e-1', name: 'Acme' }
     const facts = Array.from({ length: 20 }, (_, i) => ({ key: `k${i}`, quote: 'q'.repeat(2000) }))
     const summary = summariseToolResult(
       'lookup_facts',
