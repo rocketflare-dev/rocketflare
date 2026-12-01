@@ -447,11 +447,8 @@ export const SPLIT = Object.freeze([
   })),
   // ---- fat routes (plan §8.1): the logic moves down, the route stays an example
   ...[
-    ['ai-documents', 'kit-ai', 'findVisibleDocument, list query, ingest response'],
-    ['ai-config', 'kit-ai', 'upsert transaction, stored-key retention, default handling'],
     ['groups', 'kit-core', 'transactions, in-use refusal, realtime nudges'],
     ['domain-grants', 'kit-core', 'transactions, in-use refusal, realtime nudges'],
-    ['files', 'kit-ai', 'file access'],
     ['keys', 'kit-core', 'list and count queries'],
     ['notifications', 'kit-core', 'list and count queries'],
     ['activity', 'kit-core', 'list and count queries'],

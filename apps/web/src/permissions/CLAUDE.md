@@ -12,12 +12,12 @@ vocabulary in `packages/shared/src/permissions.ts`). Built once per request by t
 | `Tenant` | manage | manage | read | manage | read |
 | `TenantMember`, `Invitation`, `ApiKey`, `ActivityEvent` | manage | manage | manage | manage | read |
 | `Notification` (own, route-scoped) | manage | manage | manage | manage | manage |
-| `File` | manage | manage | manage | manage | create + read (own-file delete is `routes/files.ts`'s `ownerUserId` check, not CASL) |
+| `File` | manage | manage | manage | manage | create + read (own-file delete is the `ownerUserId` check in `services/ai/files.ts` `deleteFile`, not CASL) |
 | `AiConfig`, `Prompt` | manage | manage | manage | manage | read (Settings → AI / Prompts are read-only for members; `/api/ai/usage` and `/api/ai/agent-models` writes need `manage AiConfig`) |
 | `Conversation` | manage | manage | manage | manage | manage (own only — `routes/chat.ts` filters every query by `userId`; another member's thread is 404, admins included) |
 | `AgentRun` (#17) | manage | manage | manage | manage | manage (asserted by the run services themselves from the `ability` they are passed — `routes/agents.ts` calls no `guardPermission`; own runs — the run services (`services/agents/visibility.ts`, applied by `run-reads.ts` / `run-actions.ts` / `asks.ts`) filter by `requestedByUserId` unless `isAdminLevel(auth, run.domain)`, which sees and cancels every run of the unit) |
 | `Group` | manage | manage | manage | manage | read (administering groups is `manage Group`; a member's only read is `GET /api/groups/mine`. Which ROWS a group lets you see is a SQL predicate in `services/access.ts`, never a CASL condition) |
-| `Document` | manage | manage | manage | manage | create + read (anyone ingests and searches; own-document delete is `routes/ai-documents.ts`'s `ownerUserId` check, others' need `delete Document`) |
+| `Document` | manage | manage | manage | manage | create + read (anyone ingests and searches; own-document delete is the `ownerUserId` check in `services/ai/documents.ts` `deleteDocument`, others' need `delete Document`) |
 | `AccessRequest`, `User` (platform) | manage | – | – | – | – |
 | `Feature:<name>` via `access` | all | by `features` | by `features` | all | by `features` |
 | `FeatureFlag` (administering flags) | manage | – | – | – | – |
