@@ -17,14 +17,18 @@ fails on a new mention; the fix is to move the text, not to add to its allowlist
 `pnpm kit:boundaries` holds the kit to its future `packages/kit-*` boundaries
 (`CONTRIBUTING.md`, "Package boundaries"; the plan is `docs/plans/hybrid-kit-1-0.md`).
 
-- Two baselines, and both may only shrink: imports that cross a package line
-  (`scripts/kit-boundaries-baseline.txt`) and reads of a binding off an env object in kit code
-  (`scripts/kit-boundaries-bindings-baseline.txt`).
+- Three baselines, and all may only shrink: imports that cross a package line
+  (`scripts/kit-boundaries-baseline.txt`), reads of a binding off an env object in kit code
+  (`scripts/kit-boundaries-bindings-baseline.txt`), and imports from a context inside `kit-ai`
+  to a later one (`scripts/kit-boundaries-contexts-baseline.txt`).
+- `kit-ai` holds four contexts, lowest first: `spend`, `inference`, `knowledge`, `conversation`
+  (`contexts` in the map; plan §17, decision 24). A new kit-ai file goes in one of them. If it
+  needs a later context, take the value as a parameter or publish an event; do not add a line.
 - After removing a crossing or a read, run `pnpm kit:boundaries --update` and commit the shorter
   file. Never edit a baseline by hand, and never hand-merge one: resolve the source, run
   `--update`, and check the result holds no line that neither parent had.
 - `--report` lists what is left by package and kind; `--matrix` shows every import between
-  groups.
+  groups, then between kit-ai's contexts.
 - Import a type by name. Deriving it with `Parameters<typeof fn>` or `ReturnType<typeof fn>` to
   keep an import out of the lint hides the dependency and is not accepted.
 - The package map is `scripts/lib/kit-packages.mjs`. Moving a file between packages usually means

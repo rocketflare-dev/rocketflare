@@ -100,6 +100,14 @@ export const APP_ENV_FILE = 'apps/web/src/env.ts'
 export const BINDING_READ = 'binding-read'
 export const PLATFORM_PACKAGE = 'kit-platform-cloudflare'
 
+export const CONTEXT_BASELINE_FILE = 'scripts/kit-boundaries-contexts-baseline.txt'
+/**
+ * The kind of an import from one context of a package to a LATER context of the same package. Kept
+ * out of `KINDS` and out of `violations`, like a binding read: it is ratcheted in its own baseline,
+ * so the package-level counts never move when a package gains contexts.
+ */
+export const CONTEXT = 'context'
+
 /** The violation kinds, in report order. */
 export const KINDS = Object.freeze(['shell', 'upward', 'plugin', 'cloudflare', 'cloudflare-alias'])
 
@@ -134,8 +142,22 @@ export function compileMap({ packages = KIT_PACKAGES, shell = SHELL } = {}) {
     rank,
     include: group.files.filter(g => !g.startsWith('!')).map(globToRegExp),
     exclude: group.files.filter(g => g.startsWith('!')).map(g => globToRegExp(g.slice(1))),
+    ...(group.contexts && { contexts: group.contexts.map((c, i) => compile(c, 'context', i)) }),
   })
   return [...packages.map((p, i) => compile(p, 'package', i)), compile(shell, 'shell', null)]
+}
+
+const matches = (g, file) =>
+  g.include.some(re => re.test(file)) && !g.exclude.some(re => re.test(file))
+
+/** The one context of a package with contexts that claims the file, or an error. */
+function contextOf(group, file) {
+  const hits = group.contexts.filter(c => matches(c, file))
+  if (hits.length === 1) return { context: hits[0].id, contextRank: hits[0].rank }
+  return {
+    error: hits.length === 0 ? `in no ${group.id} context` : `in two ${group.id} contexts`,
+    claims: hits.map(c => ({ group: `${group.id}/${c.id}` })),
+  }
 }
 
 const inScope = (file, scope) =>
@@ -150,9 +172,8 @@ const inScope = (file, scope) =>
 export function classifyFile(file, { map, domains }) {
   const claims = []
   for (const g of map) {
-    if (g.include.some(re => re.test(file)) && !g.exclude.some(re => re.test(file))) {
-      claims.push({ group: g.id, kind: g.kind, rank: g.rank })
-    }
+    if (!matches(g, file)) continue
+    claims.push({ group: g.id, kind: g.kind, rank: g.rank, ...(g.contexts && contextOf(g, file)) })
   }
   const pluginId = pluginIdOfPath(file)
   if (pluginId) claims.push({ group: `plugin:${pluginId}`, kind: 'plugin', rank: null })
@@ -713,6 +734,11 @@ function typeFacts(result, cfNames, locals, lineOf) {
       }
     }
   }
+  // `export * from` specifiers: a file holding only these is a barrel (`contextEdgesOf`).
+  const stars = result.module.staticExports
+    .flatMap(e => e.entries)
+    .filter(entry => entry.moduleRequest && entry.importName?.kind === 'AllButDefault')
+    .map(entry => entry.moduleRequest.value)
   const named = []
   for (const i of result.module.staticImports) {
     for (const entry of i.entries) {
@@ -721,11 +747,12 @@ function typeFacts(result, cfNames, locals, lineOf) {
         specifier: i.moduleRequest.value,
         imported: entry.importName.name,
         local: entry.localName.value,
+        typeOnly: entry.isType === true,
         line: lineOf(i.start),
       })
     }
   }
-  return { decls, direct, exported, reexports, named }
+  return { decls, direct, exported, reexports, named, stars }
 }
 
 /**
@@ -871,6 +898,62 @@ export function edgeKind(from, to) {
 const platformBound = where => where.kind !== 'shell' && where.group !== PLATFORM_PACKAGE
 
 /**
+ * The imports inside each package that has contexts, between files of its contexts, each with
+ * `kind: 'context'` when it reaches a LATER context. Kept apart from `edges`, so the package-level
+ * counts are the same with or without contexts. An import of a pure `export *` barrel (kit-ai's
+ * schema slice re-exports every context's tables) is followed to the file that declares each name
+ * it takes and recorded as `<barrel>#<name>`, since the edge to the barrel itself says nothing; a
+ * name none of the barrel's files exports, and a namespace import, stay an edge to the barrel.
+ */
+function contextEdgesOf(facts, where) {
+  const barrel = file => {
+    const t = facts.get(file)?.types
+    return t && t.stars.length > 0 && t.exported.size === 0 && t.reexports.length === 0
+  }
+  const declaring = (file, name) => {
+    const { types, resolved } = facts.get(file)
+    return types.stars.map(s => resolved.get(s)).find(f => facts.get(f)?.types.exported.has(name))
+  }
+  const out = new Map()
+  for (const [file, { self, deps, resolved, types }] of facts) {
+    if (self.contextRank == null) continue
+    for (const imp of deps.imports) {
+      const target = resolved.get(imp.specifier)
+      if (!target || target === file) continue
+      const names = barrel(target) ? types.named.filter(n => n.specifier === imp.specifier) : []
+      const ends = names.map(n => {
+        const decl = declaring(target, n.imported)
+        const typeOnly = imp.typeOnly || n.typeOnly
+        return decl
+          ? { to: `${target}#${n.imported}`, at: where(decl), typeOnly }
+          : { to: target, typeOnly }
+      })
+      if (ends.length === 0) ends.push({ to: target, typeOnly: imp.typeOnly })
+      for (const { to, at = where(target), typeOnly } of ends) {
+        if (at.group !== self.group || at.contextRank == null) continue
+        const prev = out.get(`${file}\0${to}`)
+        if (prev) {
+          prev.typeOnly &&= typeOnly
+          continue
+        }
+        out.set(`${file}\0${to}`, {
+          from: file,
+          to,
+          fromGroup: self.group,
+          toGroup: at.group,
+          fromContext: self.context,
+          toContext: at.context,
+          kind: at.contextRank > self.contextRank ? CONTEXT : null,
+          typeOnly,
+          line: imp.line,
+        })
+      }
+    }
+  }
+  return [...out.values()].sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
+}
+
+/**
  * The plugins the kit VENDORS — shipped inside the kit repository itself, no subdirectory — by the
  * rule `pnpm plugin` uses (`isVendored` over each plugin surface's `source`). Their trees are kit
  * files, so their crossings are in the baseline. A plugin installed on top (CI's plugin gate adds
@@ -954,7 +1037,13 @@ export function analyse(repoRoot, options = {}) {
       files.push({ file, group: null, kind: null, lines })
       continue
     }
-    files.push({ file, group: self.group, kind: self.kind, lines })
+    files.push({
+      file,
+      group: self.group,
+      kind: self.kind,
+      lines,
+      ...(self.context && { context: self.context }),
+    })
     if (!CODE_FILE.test(file)) continue
     const deps = readDependencies(file, text, cfNames, bindings)
     const resolved = new Map()
@@ -1035,6 +1124,9 @@ export function analyse(repoRoot, options = {}) {
 
   const edges = [...byPair.values()]
   const violations = edges.filter(e => e.kind)
+  const contextEdges = contextEdgesOf(facts, where)
+  // Only a kit package has contexts, so every context crossing is the kit's own: all ratcheted.
+  const contextViolations = contextEdges.filter(e => e.kind)
   // The baseline covers the kit's own files and its vendored plugins; an edge FROM another
   // installed plugin's tree is that plugin's business. An edge from a kit file into such a tree
   // stays in: that is the kit breaking the plugin rule.
@@ -1051,6 +1143,8 @@ export function analyse(repoRoot, options = {}) {
     ratcheted,
     bindingReads,
     bindingRatcheted: bindingReads.filter(r => kitOwned(r.group)),
+    contextViolations,
+    contextEdges,
     edges,
     unresolved,
     computed,
@@ -1062,7 +1156,11 @@ export function analyse(repoRoot, options = {}) {
 /** One violation as a baseline line: stable, greppable, sorted by the importing file. */
 export function violationLine(v) {
   const kind = v.typeOnly ? `${v.kind}, type-only` : v.kind
-  const groups = v.kind.startsWith('cloudflare') ? v.fromGroup : `${v.fromGroup} -> ${v.toGroup}`
+  const groups = v.kind.startsWith('cloudflare')
+    ? v.fromGroup
+    : v.kind === CONTEXT
+      ? `${v.fromGroup} ${v.fromContext} -> ${v.toContext}`
+      : `${v.fromGroup} -> ${v.toGroup}`
   return `${v.from} -> ${v.to} [${kind}: ${groups}]`
 }
 
@@ -1094,6 +1192,18 @@ export const BINDING_BASELINE_HEADER = [
 export function formatBindingBaseline(reads) {
   const lines = [...new Set(reads.map(bindingReadLine))].sort()
   return `${[...BINDING_BASELINE_HEADER, ...lines].join('\n')}\n`
+}
+
+export const CONTEXT_BASELINE_HEADER = [
+  '# Kit context baseline: every import from a context inside a package to a later one, today.',
+  '# Generated by `pnpm kit:boundaries --update`; never edit by hand. A new line fails the lint,',
+  '# and so does a line that no longer occurs: fix an edge, then run --update so this file shrinks.',
+  '# Contexts: `contexts` in scripts/lib/kit-packages.mjs.',
+]
+
+export function formatContextBaseline(violations) {
+  const lines = [...new Set(violations.map(violationLine))].sort()
+  return `${[...CONTEXT_BASELINE_HEADER, ...lines].join('\n')}\n`
 }
 
 export function parseBaseline(text) {
@@ -1197,6 +1307,7 @@ export function buildReport(result, { packages = KIT_PACKAGES, split = SPLIT } =
     unresolved: result.unresolved,
     computed: result.computed,
     matrix: buildMatrix(result, packages),
+    contexts: buildContextReport(result, packages),
     bindingReads: bindingReadReport(result),
   }
 }
@@ -1250,6 +1361,40 @@ export function buildMatrix(result, packages = KIT_PACKAGES) {
   return { groups, cells }
 }
 
+/**
+ * For each package with contexts: its files per context, its context crossings, and the same
+ * matrix as `buildMatrix` over the edges inside the package, between its contexts.
+ */
+export function buildContextReport(result, packages = KIT_PACKAGES) {
+  return packages
+    .filter(p => p.contexts)
+    .map(p => {
+      const groups = p.contexts.map(c => c.id)
+      const index = new Map(groups.map((g, i) => [g, i]))
+      const cells = groups.map(() => groups.map(() => ({ count: 0, typeOnly: 0, illegal: false })))
+      for (const e of result.contextEdges ?? []) {
+        if (e.fromGroup !== p.id || e.toGroup !== p.id) continue
+        const i = index.get(e.fromContext)
+        const j = index.get(e.toContext)
+        if (i === undefined || j === undefined) continue
+        cells[i][j].count++
+        if (e.typeOnly) cells[i][j].typeOnly++
+        if (e.kind === CONTEXT) cells[i][j].illegal = true
+      }
+      const crossings = (result.contextViolations ?? []).filter(v => v.fromGroup === p.id)
+      return {
+        package: p.id,
+        contexts: groups.map(id => {
+          const own = result.files.filter(f => f.group === p.id && f.context === id)
+          return { id, files: own.length, lines: own.reduce((n, f) => n + f.lines, 0) }
+        }),
+        crossings: crossings.length,
+        typeOnly: crossings.filter(v => v.typeOnly).length,
+        matrix: { groups, cells },
+      }
+    })
+}
+
 const pad = (s, n) => String(s).padEnd(n)
 const padL = (s, n) => String(s).padStart(n)
 
@@ -1300,6 +1445,7 @@ export function formatReport(report, { top = 25 } = {}) {
   out.push('')
   out.push(formatMatrix(report.matrix).trimEnd())
   out.push('')
+  if (report.contexts?.length) out.push(formatContexts(report.contexts))
   out.push(`Files with the most violating imports (top ${top} of ${report.offenders.length})`)
   for (const o of report.offenders.slice(0, top)) out.push(`  ${padL(o.count, 4)}  ${o.file}`)
   out.push('')
@@ -1345,16 +1491,37 @@ export function formatReport(report, { top = 25 } = {}) {
   return `${out.join('\n')}\n`
 }
 
+/** Each package's contexts: sizes, crossings, and the matrix between them. */
+export function formatContexts(contexts) {
+  const out = []
+  for (const c of contexts) {
+    out.push(
+      `Contexts inside ${c.package}, lowest first (${CONTEXT_BASELINE_FILE}): ${c.crossings} crossing(s) to a later context (${c.typeOnly} type-only)`
+    )
+    for (const x of c.contexts) {
+      out.push(`  ${pad(x.id, 16)}${padL(x.files, 6)} files${padL(x.lines, 8)} lines`)
+    }
+    out.push('')
+    out.push(
+      formatMatrix(
+        c.matrix,
+        `Imports between ${c.package} contexts (row imports column; ! = a later context; . = none)`
+      ).trimEnd()
+    )
+    out.push('')
+  }
+  return out.join('\n')
+}
+
 /** The matrix as a grid: row imports column, `!` marks a cell holding an illegal edge. */
-export function formatMatrix(matrix) {
+export function formatMatrix(
+  matrix,
+  title = 'Imports between groups (row imports column; ! = illegal; . = none). Lowest package first.'
+) {
   const { groups, cells } = matrix
   const label = Math.max(...groups.map(g => g.length)) + 5
   const width = Math.max(5, ...cells.flat().map(c => String(c.count).length + 2))
-  const out = [
-    'Imports between groups (row imports column; ! = illegal; . = none). Lowest package first.',
-    '',
-    `${pad('', label)}${groups.map((_, j) => padL(j + 1, width)).join('')}`,
-  ]
+  const out = [title, '', `${pad('', label)}${groups.map((_, j) => padL(j + 1, width)).join('')}`]
   groups.forEach((g, i) => {
     const row = cells[i].map(c =>
       padL(c.count === 0 ? '.' : `${c.count}${c.illegal ? '!' : ''}`, width)

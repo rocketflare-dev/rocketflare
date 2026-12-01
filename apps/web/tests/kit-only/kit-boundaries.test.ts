@@ -1,7 +1,7 @@
 /**
  * The boundary lint over THIS checkout (`pnpm kit:boundaries`, docs/plans/hybrid-kit-1-0.md §18
  * Phase A step 2): every file in scope is placed exactly once, the import graph and the binding
- * reads each match their committed baseline in both directions (no new crossing, no fixed one left
+ * reads and the imports between kit-ai's contexts each match their committed baseline in both directions (no new crossing, no fixed one left
  * recorded), and the map's own lists name files that exist. The checker's behaviour on fixtures is
  * `kit-boundaries-lib.test.ts`.
  */
@@ -17,6 +17,7 @@ import {
   BINDING_BASELINE_FILE,
   bindingNames,
   bindingReadLine,
+  CONTEXT_BASELINE_FILE,
   cloudflareGlobalNames,
   compareBaseline,
   parseBaseline,
@@ -60,6 +61,26 @@ describe('the package map over this checkout', () => {
   })
 })
 
+describe('the contexts inside a package', () => {
+  it('place every file of a package that has them in exactly one, in the order they are listed', () => {
+    const withContexts = KIT_PACKAGES.filter(p => p.contexts)
+    expect(withContexts.map(p => p.id)).toEqual(['kit-ai'])
+    for (const p of withContexts) {
+      const own = result.files.filter(f => f.group === p.id)
+      expect(own.length).toBeGreaterThan(50)
+      // A file in no context, or two, is a problem (asserted empty above), so it has no group.
+      for (const f of own) expect(f.context, f.file).toBeTypeOf('string')
+      expect(new Set(own.map(f => f.context))).toEqual(new Set(p.contexts?.map(c => c.id)))
+    }
+    expect(KIT_PACKAGES.find(p => p.id === 'kit-ai')?.contexts?.map(c => c.id)).toEqual([
+      'spend',
+      'inference',
+      'knowledge',
+      'conversation',
+    ])
+  })
+})
+
 describe('the plugin API barrel is the app’s', () => {
   const entries = new Set<string>(PLUGIN_SHELL_ENTRIES)
 
@@ -95,6 +116,17 @@ describe('the ratchet', () => {
     expect(
       { added, fixed },
       'new: import from an earlier package or move the code; fixed: run `pnpm kit:boundaries --update`'
+    ).toEqual({ added: [], fixed: [] })
+  })
+
+  it('matches the committed context baseline: no new crossing, and every fixed one removed', () => {
+    const recorded = parseBaseline(
+      readFileSync(path.join(REPO_ROOT, CONTEXT_BASELINE_FILE), 'utf8')
+    )
+    const { added, fixed } = compareBaseline(result.contextViolations, recorded)
+    expect(
+      { added, fixed },
+      'new: import from an earlier context, or pass it in; fixed: run `pnpm kit:boundaries --update`'
     ).toEqual({ added: [], fixed: [] })
   })
 

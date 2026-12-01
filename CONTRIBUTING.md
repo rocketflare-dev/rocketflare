@@ -226,7 +226,20 @@ binding, with its own section in `--report`. A binding is a non-string member of
 `Env` or of `src/env.ts`; a bindings object is anything named `env`/`bindings`/`…Env`/`…Bindings`
 or a `.env` member, never `process.env` (the rule's misses are listed in
 `scripts/lib/kit-boundaries.mjs`). The shell and `kit-platform-cloudflare` may read bindings, and
-a plugin may read the ones its own `plugin.json` declares. The ratchet covers the kit's files and the plugins it
+a plugin may read the ones its own `plugin.json` declares. **Contexts inside a package** are a
+third kind, `context`: a package may list `contexts`, ordered sub-groups by path, and a file
+importing a later context of its own package is a crossing, ratcheted in
+`scripts/kit-boundaries-contexts-baseline.txt` (every file of the package must fall in exactly
+one context, like a file in one package). Only `kit-ai` has them (plan §17, decision 24):
+`spend` (the budget engine and the usage ledger), `inference` (models, providers, the tool loop
+and its governance, AG-UI, tracing, prompts), `knowledge` (documents, files, ingest, retrieval,
+facts, the knowledge tools) and `conversation` (chat, and the files that assemble the whole
+package: its unit, its Home sections, its schema slice). An import of a pure `export *` barrel
+(the schema slice) is followed to the file declaring each name and recorded as
+`<barrel>#<name>`, because the barrel re-exports every context. Context crossings are kept apart
+from the package-level counts, which do not change when a package gains contexts; `--report`
+and `--matrix` add a matrix between the contexts, and `--json` lists them as `contextLines`.
+The ratchet covers the kit's files and the plugins it
 vendors (a plugin surface whose source is the kit repository itself, the rule `pnpm plugin`
 uses: `example-feature`); a plugin installed on top, as CI's plugin gate installs the published
 ones, is classified and reported under `plugin:<id>`, but its own crossings are its

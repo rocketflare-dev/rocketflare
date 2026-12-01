@@ -338,6 +338,7 @@
     "scripts/kit-boundaries.mjs",
     "scripts/kit-boundaries-baseline.txt",
     "scripts/kit-boundaries-bindings-baseline.txt",
+    "scripts/kit-boundaries-contexts-baseline.txt",
     "scripts/lib/kit-boundaries.mjs",
     "scripts/lib/kit-boundaries.d.mts",
     "scripts/lib/kit-packages.mjs",
