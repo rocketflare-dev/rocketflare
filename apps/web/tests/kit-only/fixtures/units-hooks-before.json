@@ -1,0 +1,25 @@
+{
+  "subscribers": [
+    {
+      "id": "handler:example-feature:record-activity",
+      "event": "example-feature.note.created",
+      "unit": "example-feature"
+    },
+    {
+      "id": "handler:example-sales:release-leads",
+      "event": "example-hr.leave.approved",
+      "unit": "example-sales"
+    },
+    {
+      "id": "trigger:example-feature.note-stats:0",
+      "event": "example-feature.note.created",
+      "unit": null
+    }
+  ],
+  "hooks": {
+    "onTenantCreated": ["example-feature"],
+    "onTenantDeleted": [],
+    "onTenantStatusChanged": [],
+    "onUnitToggled": []
+  }
+}
