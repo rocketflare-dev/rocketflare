@@ -21,7 +21,7 @@ import type { GroupRef } from '@rocketflare/shared/groups'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { createMiddleware } from 'hono/factory'
 import type { AppConfig } from '../../config'
-import type { User } from '../../db/schema'
+import type { User } from '../../db/schema/pkg/core'
 import {
   buildAbility,
   type HeldDomainGrant,

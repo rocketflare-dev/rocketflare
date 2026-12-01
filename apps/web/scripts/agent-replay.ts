@@ -48,7 +48,8 @@ import type { RuntimeEnv } from '../src/api/services/agents/runtime'
 import { loggerFor } from '../src/api/utils/core/logger'
 import { loadConfig } from '../src/config'
 import { closeAllDatabases, getScriptDatabase } from '../src/db/client'
-import { agentRuns, tenants } from '../src/db/schema'
+import { agentRuns } from '../src/db/schema/pkg/agents'
+import { tenants } from '../src/db/schema/pkg/core'
 import type { ModelRuntime, Platform } from '../src/platform/types'
 
 const USAGE = `usage: pnpm web agent:replay <agentKey> --tenant <id|slug> [--since 7d] [--limit 20]

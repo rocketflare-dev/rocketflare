@@ -11,7 +11,7 @@ import type {
 } from '@rocketflare/shared/ai/knowledge-facts'
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '@/db/client'
-import { documentGroups, documents, knowledgeEntities, knowledgeFacts } from '@/db/schema'
+import { documentGroups, documents, knowledgeEntities, knowledgeFacts } from '@/db/schema/pkg/ai'
 
 export async function seedDocument(
   db: Database,

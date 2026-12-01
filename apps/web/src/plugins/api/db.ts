@@ -12,7 +12,7 @@
  * barrel. They live at `apps/web/src/db/schema/kit.ts` — beside `rls.ts`, below the barrel.
  */
 
-import type { Tenant } from '../../db/schema'
+import type { Tenant } from '../../db/schema/pkg/core'
 import type { PluginContext } from './types'
 
 /**

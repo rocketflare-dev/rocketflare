@@ -49,25 +49,26 @@ import { hashToken } from '../src/api/utils/core/hash'
 import { randomToken } from '../src/api/utils/core/ids'
 import { createTenantForUser, getSingleTenant } from '../src/api/utils/db/tenant-helpers'
 import { closeAllDatabases, type Database, getScriptDatabase } from '../src/db/client'
+import { agentRunEvents, agentRuns } from '../src/db/schema/pkg/agents'
 import {
-  activityEvents,
-  agentRunEvents,
-  agentRuns,
   aiUsage,
-  apiKeys,
   chunks,
   conversations,
   documentGroups,
   documents,
+  messages,
+} from '../src/db/schema/pkg/ai'
+import {
+  activityEvents,
+  apiKeys,
   groupMembers,
   groups,
   groupTypes,
-  messages,
   teamInvitations,
   tenants,
   tenantUsers,
   users,
-} from '../src/db/schema'
+} from '../src/db/schema/pkg/core'
 import { DEV_ACCOUNTS } from '../src/ui/lib/dev-accounts'
 import { serverUnits } from '../src/units/server'
 import {

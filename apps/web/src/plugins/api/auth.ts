@@ -19,7 +19,7 @@ import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { requireFeature } from '../../api/middleware/feature'
 import { isAdminLevel, isGlobalAdmin, isOwnerLevel } from '../../api/middleware/permissions'
-import type { User } from '../../db/schema'
+import type { User } from '../../db/schema/pkg/core'
 
 export type { Actions, Subjects } from '@rocketflare/shared/permissions'
 export type { MembershipRole } from '@rocketflare/shared/tenants'

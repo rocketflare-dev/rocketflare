@@ -10,7 +10,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { expect } from 'vitest'
 import type { Database } from '@/db/client'
-import { oauthClients } from '@/db/schema'
+import { oauthClients } from '@/db/schema/pkg/mcp'
 import type { TestEnv } from '../mocks/bindings'
 import { sessionCookieHeader } from './auth'
 import { request } from './request'

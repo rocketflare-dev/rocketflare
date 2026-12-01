@@ -10,7 +10,7 @@ import { updateMcpSettings } from '@/api/services/mcp/settings'
 import { createMcpGrant, issueMcpTokenPair, mcpResourceUrl } from '@/api/services/mcp/tokens'
 import { type AppConfig, loadConfig } from '@/config'
 import type { Database } from '@/db/client'
-import type { McpGrantRow } from '@/db/schema'
+import type { McpGrantRow } from '@/db/schema/pkg/mcp'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 import { request } from './request'
 

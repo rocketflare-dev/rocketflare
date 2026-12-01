@@ -30,7 +30,7 @@ import {
   type User,
   userSessions,
   users,
-} from '../../db/schema'
+} from '../../db/schema/pkg/core'
 import type { Platform } from '../../platform/types'
 import { deleteUserSessions, updateSelectedTenant, userTenantIds } from '../auth/sessions'
 import type { AppBindings } from '../types'

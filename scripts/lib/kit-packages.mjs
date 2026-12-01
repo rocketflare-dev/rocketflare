@@ -131,8 +131,9 @@ export const KIT_PACKAGES = Object.freeze([
         'feature-flags',
         'plugin-events',
       ]),
-      // Each package's schema slice (`pkg/<package>.ts`): the entry its files import tables from.
-      `${SCHEMA}/pkg/core.ts`,
+      // Each package's schema slice (`pkg/<package>.ts`): the entry its files import tables from;
+      // and kit-core's fields on `users` and `tenants`, which the shell's `relations()` calls spread.
+      ...files(`${SCHEMA}/pkg`, ['core', 'core-relations']),
       `${API}/middleware/**`,
       `${API}/utils/**`,
       `${API}/types.ts`,
@@ -208,9 +209,10 @@ export const KIT_PACKAGES = Object.freeze([
       ...files(SVC, ['api-keys', 'auth', 'idp-tenancy', 'profile']),
       ...files(SCHEMA, ['api-keys', 'user-sessions', 'magic-link-tokens', 'oauth-providers']),
 
-      // uploads: presign, confirm, the upload targets
+      // uploads: presign, confirm, the upload targets, and the index of stored objects (`files`:
+      // avatars and uploads are core's; a knowledge document's original is a `files` row too)
       `${SVC}/uploads/**`,
-      `${SCHEMA}/pending-uploads.ts`,
+      ...files(SCHEMA, ['files', 'pending-uploads']),
 
       ...routersOf('kit-core'),
     ],
@@ -240,7 +242,6 @@ export const KIT_PACKAGES = Object.freeze([
         'conversations',
         'document-groups',
         'documents',
-        'files',
         'messages',
         'prompt-overrides',
       ]),
@@ -342,7 +343,6 @@ export const KIT_PACKAGES = Object.freeze([
             'chunks',
             'document-groups',
             'documents',
-            'files',
             'knowledge-entities',
             'knowledge-facts',
             'knowledge-value-judgements',

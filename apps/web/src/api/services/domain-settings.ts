@@ -25,7 +25,7 @@ import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { domainSettings } from '../../db/schema'
+import { domainSettings } from '../../db/schema/pkg/core'
 import {
   accessModeOf,
   type HeldDomainGrant,

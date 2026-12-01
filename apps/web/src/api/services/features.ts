@@ -29,7 +29,7 @@ import type { FeatureName } from '@rocketflare/shared/permissions'
 import { and, eq, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
-import { featureFlags, tenantFeatureOverrides, tenants } from '../../db/schema'
+import { featureFlags, tenantFeatureOverrides, tenants } from '../../db/schema/pkg/core'
 import { deploymentFeatures, resolveFeatures } from '../../permissions/features'
 import type { CoreUnit } from '../units'
 

@@ -4,8 +4,9 @@ Drizzle table definitions, one file per table, re-exported by the slice of the k
 owns it (`pkg/{core,ai,agents,mcp}.ts`), which `index.ts`
 composes (`drizzle.config.ts`, `src/db/client.ts` and the RLS coverage test all read `index.ts`).
 `many()` relations live in `relations.ts` (the hub tables `users`/`tenants` must not import their
-dependents — `tenantRef(tenants)` is eager); a kit package's fields there come from its part,
-`pkg/<package>-relations.ts`, spread into the one `relations()` call per table.
+dependents — `tenantRef(tenants)` is eager); every kit package's fields there, core's included, come
+from its part, `pkg/<package>-relations.ts`, spread into the one `relations()` call per table, so
+the file itself only composes parts and adds the app's own fields.
 
 **`index.ts` carries `export * from '../../plugins/schema'`** (Biome sorts these lines, so
 it sits where the sorter puts it; its position decides nothing, because a name exported twice is

@@ -18,7 +18,7 @@ import {
   MAX_UPLOAD_BYTES,
 } from '@rocketflare/shared/files'
 import { eq } from 'drizzle-orm'
-import { users } from '../../../db/schema'
+import { users } from '../../../db/schema/pkg/core'
 import { guardPermission } from '../../middleware/permissions'
 import type { AppContext } from '../../types'
 import type { CoreUnit } from '../../units'

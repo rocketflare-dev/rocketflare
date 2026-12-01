@@ -106,6 +106,23 @@ describe('the schema barrel across its split into package slices', () => {
     expect([...sliceOf.keys()].sort()).toEqual(tableFiles.sort())
   })
 
+  it('composes the kit relation parts in `relations.ts`, writing no kit field inline', () => {
+    const source = readFileSync(path.join(REPO_ROOT, SCHEMA_DIR, 'relations.ts'), 'utf8')
+    // Every field of a kit table's `relations()` call comes from a part (`pkg/*-relations.ts`).
+    expect(source).not.toMatch(/helpers\.(many|one)\(/)
+    const spreads = [...source.matchAll(/\.\.\.(\w+)\(helpers\)/g)].map(m => m[1])
+    expect(spreads).toEqual([
+      'coreUserRelations',
+      'aiUserRelations',
+      'agentsUserRelations',
+      'coreTenantRelations',
+      'aiTenantRelations',
+      'agentsTenantRelations',
+      'aiUsageOwnRelations',
+      'agentsAiUsageRelations',
+    ])
+  })
+
   it('reaches no table file directly from the barrel: it composes the slices', () => {
     const source = readFileSync(path.join(REPO_ROOT, SCHEMA_DIR, 'index.ts'), 'utf8')
     const lines = [...source.matchAll(/^export \* from '([^']+)'$/gm)].map(m => m[1])
