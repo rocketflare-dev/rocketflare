@@ -22,6 +22,7 @@
     "design:lint": "node scripts/design-lint.mjs",
     "kit:upgrade": "node scripts/upgrade.mjs",
     "kit:release": "node scripts/release.mjs",
+    "kit:boundaries": "node scripts/kit-boundaries.mjs",
     "plugin": "node scripts/plugin.mjs",
     "preflight": "node scripts/bootstrap.mjs --check",
     "security:sandbox": "node scripts/security-sandbox.mjs",

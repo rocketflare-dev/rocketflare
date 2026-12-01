@@ -1,0 +1,72 @@
+/**
+ * The boundary lint over THIS checkout (`pnpm kit:boundaries`, docs/plans/hybrid-kit-1-0.md §18
+ * Phase A step 2): every file in scope is placed exactly once, the import graph matches the
+ * committed baseline in both directions (no new crossing, no fixed one left recorded), and the
+ * map's own lists name files that exist. The checker's behaviour on fixtures is
+ * `kit-boundaries-lib.test.ts`.
+ */
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { beforeAll, describe, expect, it } from 'vitest'
+import {
+  type Analysis,
+  analyse,
+  BASELINE_FILE,
+  cloudflareGlobalNames,
+  compareBaseline,
+  parseBaseline,
+} from '../../../../scripts/lib/kit-boundaries.mjs'
+import { KIT_PACKAGES, PROTOCOL_ROUTERS, SPLIT } from '../../../../scripts/lib/kit-packages.mjs'
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
+
+let result: Analysis
+beforeAll(() => {
+  result = analyse(REPO_ROOT)
+})
+
+describe('the package map over this checkout', () => {
+  it('places every file in scope in exactly one package, the shell, a plugin or a domain', () => {
+    expect(result.problems, 'place each file in scripts/lib/kit-packages.mjs').toEqual([])
+    expect(result.files.length).toBeGreaterThan(500)
+  })
+
+  it('leaves no in-repo import unresolved', () => {
+    expect(result.unresolved).toEqual([])
+  })
+
+  it('names files that exist in SPLIT and PROTOCOL_ROUTERS, and only known packages', () => {
+    const ids = new Set([...KIT_PACKAGES.map(p => p.id), 'shell'])
+    for (const s of SPLIT) {
+      expect(existsSync(path.join(REPO_ROOT, s.file)), s.file).toBe(true)
+      for (const into of s.into) expect(ids.has(into), `${s.file}: ${into}`).toBe(true)
+    }
+    for (const [file, pkg] of Object.entries(PROTOCOL_ROUTERS)) {
+      expect(existsSync(path.join(REPO_ROOT, file)), file).toBe(true)
+      expect(result.files.find(f => f.file === file)?.group).toBe(pkg)
+    }
+  })
+})
+
+describe('the ratchet', () => {
+  it('matches the committed baseline: no new crossing, and every fixed one removed', () => {
+    const recorded = parseBaseline(readFileSync(path.join(REPO_ROOT, BASELINE_FILE), 'utf8'))
+    const { added, fixed } = compareBaseline(result.violations, recorded)
+    expect(
+      { added, fixed },
+      'new: import from an earlier package or move the code; fixed: run `pnpm kit:boundaries --update`'
+    ).toEqual({ added: [], fixed: [] })
+  })
+})
+
+describe('the Cloudflare names', () => {
+  it('are derived from the generated worker types minus the standard libraries', () => {
+    const names = cloudflareGlobalNames(REPO_ROOT)
+    for (const n of ['R2Bucket', 'KVNamespace', 'DurableObjectState', 'Cloudflare', 'Env']) {
+      expect(names.has(n), n).toBe(true)
+    }
+    for (const n of ['Request', 'Response', 'ReadableStream', 'URL', 'Buffer', 'NodeJS']) {
+      expect(names.has(n), n).toBe(false)
+    }
+  })
+})

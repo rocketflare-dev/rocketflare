@@ -1,0 +1,931 @@
+/**
+ * The boundary lint over the future kit packages (docs/plans/hybrid-kit-1-0.md §18, Phase A step
+ * 2). It reads every file in scope, places it with the package map (`./kit-packages.mjs`), parses
+ * its imports with `oxc-parser`, resolves each one, and reports the edges the 1.0 layout forbids:
+ *
+ * - `shell`      a package importing the app's shell (routes, pages, assembly files, domains, the
+ *                plugin barrels) — or a plugin's tree doing so;
+ * - `upward`     a package importing a package later in `KIT_PACKAGES` (the order is lowest first);
+ * - `plugin`     a package importing an installed plugin's tree, or one plugin importing another;
+ * - `cloudflare` a `cloudflare:*` module, or a Cloudflare global type (`R2Bucket`, `Cloudflare.Env`,
+ *                `Env`, `DurableObjectState`…), used outside `kit-platform-cloudflare` and outside
+ *                the shell (plan §8.13);
+ * - `cloudflare-alias` the same, reached by importing a type that carries a Cloudflare type
+ *                (`AppBindings`, `AiEnv`): it goes once the carrying type is made structural.
+ *
+ * **Type-only imports count.** A type import is still a dependency between packages: the move
+ * gives each package its own `tsc --noEmit`, and a type from a later package or the shell will not
+ * resolve there. Each edge says whether it is type-only, so the report can show how much of a
+ * crossing is types alone (usually the cheapest kind to fix).
+ *
+ * **Cloudflare global types, soundly.** Bindings are ambient globals, so no import names them. The
+ * set of Cloudflare-only names is DERIVED: every top-level name `worker-configuration.d.ts`
+ * declares, minus every name the standard TypeScript libraries declare (`lib.*.d.ts`, read from
+ * `typescript6`) and the names `@types/node` declares globally. A file references one when a type
+ * reference, a `typeof`, a `new`, a call or a member access starts with that name and the file
+ * neither imports nor declares it (any declaration of the name anywhere in the file counts as
+ * shadowing it, which can only under-report). A Cloudflare type reached through an alias is
+ * followed too: an exported type alias or interface whose body names a Cloudflare global, or
+ * another such export, CARRIES it (`AppBindings`, which is `Cloudflare.Env`), and every file
+ * importing or re-exporting a carrying name is flagged as `<file>#<name>` (`carriers`). What is
+ * not followed: a carrying type reached through a value's inferred type, or through a namespace
+ * import (`import * as t` then `t.AppBindings`).
+ *
+ * **The ratchet.** Existing violations are recorded in a committed baseline, one edge per line. A
+ * violation not in it fails; a baseline line that no longer occurs also fails, so a PR that fixes
+ * an edge records the fix and the file only ever shrinks. `--update` rewrites it. A file that no
+ * glob classifies, or that two groups claim, always fails: it is never baselined.
+ *
+ * Pure but for reading files; no type checker (`typescript` is never imported for its API).
+ */
+
+import fs from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { parseSync } from 'oxc-parser'
+import { globToRegExp } from './gate-changed.mjs'
+import { IGNORED, KIT_PACKAGES, SCOPE, SHELL, SPLIT } from './kit-packages.mjs'
+import { pluginIdOfPath, unalias } from './surface.mjs'
+import { appDomainIds, DOMAIN_ROOTS } from './units.mjs'
+
+export const BASELINE_FILE = 'scripts/kit-boundaries-baseline.txt'
+export const WORKER_TYPES_FILE = 'apps/web/worker-configuration.d.ts'
+export const PLATFORM_PACKAGE = 'kit-platform-cloudflare'
+
+/** The violation kinds, in report order. */
+export const KINDS = Object.freeze(['shell', 'upward', 'plugin', 'cloudflare', 'cloudflare-alias'])
+
+const CODE_FILE = /\.(?:tsx?|mts|cts|mjs|cjs|jsx?)$/
+/** Probed in TypeScript's order for a specifier written without an extension. */
+const PROBES = [
+  '',
+  '.ts',
+  '.tsx',
+  '.d.ts',
+  '.mts',
+  '.mjs',
+  '.js',
+  '.jsx',
+  '/index.ts',
+  '/index.tsx',
+  '/index.mts',
+  '/index.mjs',
+  '/index.js',
+]
+
+// ---------------------------------------------------------------- the map
+
+/**
+ * The map compiled for matching: `{ id, kind, rank, include, exclude }` per group. `kind` is
+ * `package` or `shell`; `rank` is the package's index in `KIT_PACKAGES` (the shell has none).
+ */
+export function compileMap({ packages = KIT_PACKAGES, shell = SHELL } = {}) {
+  const compile = (group, kind, rank) => ({
+    id: group.id,
+    kind,
+    rank,
+    include: group.files.filter(g => !g.startsWith('!')).map(globToRegExp),
+    exclude: group.files.filter(g => g.startsWith('!')).map(g => globToRegExp(g.slice(1))),
+  })
+  return [...packages.map((p, i) => compile(p, 'package', i)), compile(shell, 'shell', null)]
+}
+
+const inScope = (file, scope) =>
+  scope.some(s => (s.endsWith('/') ? file.startsWith(s) : file === s))
+
+/**
+ * Where a file belongs: `{ group, kind, rank, unit? }`, or `{ error, claims }` when no group or
+ * more than one claims it. Unit trees are discovered: a plugin's three trees (`plugins/<id>/`)
+ * are `plugin:<id>`, and an app domain's trees (`<root><id>/`, ids from `apps/web/src/app.ts`)
+ * are shell. A unit tree that a package glob also claims is two claims, like any other.
+ */
+export function classifyFile(file, { map, domains }) {
+  const claims = []
+  for (const g of map) {
+    if (g.include.some(re => re.test(file)) && !g.exclude.some(re => re.test(file))) {
+      claims.push({ group: g.id, kind: g.kind, rank: g.rank })
+    }
+  }
+  const pluginId = pluginIdOfPath(file)
+  if (pluginId) claims.push({ group: `plugin:${pluginId}`, kind: 'plugin', rank: null })
+  for (const id of domains) {
+    if (DOMAIN_ROOTS.some(root => file.startsWith(`${root}${id}/`))) {
+      claims.push({ group: 'shell', kind: 'shell', rank: null, unit: `domain:${id}` })
+    }
+  }
+  if (claims.length === 1) return claims[0]
+  return { error: claims.length === 0 ? 'unclassified' : 'claimed twice', claims }
+}
+
+// ---------------------------------------------------------------- files
+
+/** Every file under the scope, repo-relative and sorted, minus `IGNORED`. */
+export function scopeFiles(repoRoot, scope = SCOPE, ignored = IGNORED) {
+  const ignore = ignored.map(globToRegExp)
+  const out = []
+  const walk = rel => {
+    const abs = path.join(repoRoot, rel)
+    if (!fs.existsSync(abs)) return
+    const stat = fs.statSync(abs)
+    if (stat.isFile()) {
+      if (!ignore.some(re => re.test(rel))) out.push(rel)
+      return
+    }
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      const child = `${rel}/${entry.name}`
+      if (entry.isDirectory()) {
+        if (!ignore.some(re => re.test(`${child}/x`))) walk(child)
+      } else if (entry.isFile() && !ignore.some(re => re.test(child))) out.push(child)
+    }
+  }
+  for (const s of scope) walk(s.replace(/\/$/, ''))
+  return [...new Set(out)].sort()
+}
+
+// ---------------------------------------------------------------- Cloudflare global names
+
+/** The top-level names a declaration file declares, including inside `declare global {}`. */
+function declaredNames(file, text) {
+  const { program, errors } = parseSync(file, text, { sourceType: 'module' })
+  if (errors.length > 0) throw new Error(`${file}: ${errors[0].message}`)
+  const out = new Set()
+  const add = node => {
+    if (!node) return
+    switch (node.type) {
+      case 'TSInterfaceDeclaration':
+      case 'TSTypeAliasDeclaration':
+      case 'ClassDeclaration':
+      case 'FunctionDeclaration':
+      case 'TSEnumDeclaration':
+        if (node.id?.name) out.add(node.id.name)
+        break
+      case 'TSModuleDeclaration':
+        if (node.id?.type === 'Identifier') out.add(node.id.name)
+        else if (node.kind === 'global') for (const s of node.body?.body ?? []) add(s)
+        break
+      case 'VariableDeclaration':
+        for (const d of node.declarations) if (d.id.type === 'Identifier') out.add(d.id.name)
+        break
+      case 'ExportNamedDeclaration':
+        add(node.declaration)
+        break
+    }
+  }
+  for (const s of program.body) add(s)
+  return out
+}
+
+/**
+ * The global names only Cloudflare's runtime types declare: the generated
+ * `worker-configuration.d.ts`, minus the standard libraries and `@types/node`'s globals.
+ */
+export function cloudflareGlobalNames(repoRoot) {
+  const workerTypes = path.join(repoRoot, WORKER_TYPES_FILE)
+  if (!fs.existsSync(workerTypes)) {
+    throw new Error(`${WORKER_TYPES_FILE} is missing: run \`pnpm types\` first`)
+  }
+  const cf = declaredNames(WORKER_TYPES_FILE, fs.readFileSync(workerTypes, 'utf8'))
+  const require = createRequire(path.join(repoRoot, 'apps/web/package.json'))
+  const standard = new Set()
+  const libDir = path.dirname(require.resolve('typescript6/lib/lib.d.ts'))
+  for (const f of fs.readdirSync(libDir)) {
+    if (!/^lib\..*\.d\.ts$/.test(f)) continue
+    for (const n of declaredNames(f, fs.readFileSync(path.join(libDir, f), 'utf8'))) standard.add(n)
+  }
+  const nodeDir = path.dirname(require.resolve('@types/node/package.json'))
+  for (const f of fs.readdirSync(nodeDir)) {
+    if (!f.endsWith('.d.ts')) continue
+    const text = fs.readFileSync(path.join(nodeDir, f), 'utf8')
+    for (const n of declaredNames(f, text)) standard.add(n)
+  }
+  return new Set([...cf].filter(n => !standard.has(n)))
+}
+
+// ---------------------------------------------------------------- reading one file
+
+const SKIP_KEYS = new Set(['start', 'end', 'range', 'loc', 'parent'])
+
+function walk(node, visit) {
+  if (!node || typeof node !== 'object') return
+  if (Array.isArray(node)) {
+    for (const child of node) walk(child, visit)
+    return
+  }
+  if (typeof node.type === 'string') visit(node)
+  for (const key in node) {
+    if (SKIP_KEYS.has(key)) continue
+    const value = node[key]
+    if (value && typeof value === 'object') walk(value, visit)
+  }
+}
+
+/** Identifiers bound by a pattern (`a`, `{ a, b: [c] }`, `...d`, `e = 1`). */
+function patternNames(node, out) {
+  if (!node) return
+  switch (node.type) {
+    case 'Identifier':
+      out.add(node.name)
+      break
+    case 'ObjectPattern':
+      for (const p of node.properties) patternNames(p.type === 'RestElement' ? p : p.value, out)
+      break
+    case 'ArrayPattern':
+      for (const e of node.elements) patternNames(e, out)
+      break
+    case 'RestElement':
+      patternNames(node.argument, out)
+      break
+    case 'AssignmentPattern':
+      patternNames(node.left, out)
+      break
+    case 'TSParameterProperty':
+      patternNames(node.parameter, out)
+      break
+  }
+}
+
+/** The root identifier of `A`, `A.B.C` (qualified or member), or null. */
+function rootName(node) {
+  let n = node
+  while (n && (n.type === 'TSQualifiedName' || n.type === 'MemberExpression')) {
+    n = n.type === 'TSQualifiedName' ? n.left : n.object
+  }
+  return n?.type === 'Identifier' ? n.name : null
+}
+
+function lineIndex(text) {
+  const starts = [0]
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) starts.push(i + 1)
+  return offset => {
+    let lo = 0
+    let hi = starts.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (starts[mid] <= offset) lo = mid
+      else hi = mid - 1
+    }
+    return lo + 1
+  }
+}
+
+/** A literal module specifier, or null for a computed one (`import(name)`). */
+function literalSpecifier(node) {
+  if (!node) return null
+  if (node.type === 'Literal' && typeof node.value === 'string') return node.value
+  if (node.type === 'TemplateLiteral' && node.expressions.length === 0) {
+    return node.quasis[0]?.value?.cooked ?? null
+  }
+  if (node.type === 'TSLiteralType') return literalSpecifier(node.literal)
+  return null
+}
+
+/**
+ * What one source file depends on: `imports` — `{ specifier, typeOnly, line }`, static, re-export,
+ * dynamic (literal only), `import x = require()` and `import('x')` types — and `globals`, the
+ * Cloudflare-only global names it references (`{ name, typeOnly, line }`, first use each).
+ * `computed` lists the lines of dynamic imports whose specifier is not a literal (not checked).
+ */
+export function readDependencies(file, text, cfNames = new Set()) {
+  const result = parseSync(file, text, { sourceType: 'module' })
+  if (result.errors.length > 0) {
+    throw new Error(`${file}: ${result.errors.map(e => e.message).join('; ')}`)
+  }
+  const lineOf = lineIndex(text)
+  const imports = []
+  for (const i of result.module.staticImports) {
+    imports.push({
+      specifier: i.moduleRequest.value,
+      typeOnly: i.entries.length > 0 && i.entries.every(e => e.isType),
+      line: lineOf(i.start),
+    })
+  }
+  for (const e of result.module.staticExports) {
+    const bySource = new Map()
+    for (const entry of e.entries) {
+      if (!entry.moduleRequest) continue
+      const prev = bySource.get(entry.moduleRequest.value) ?? true
+      bySource.set(entry.moduleRequest.value, prev && entry.isType)
+    }
+    for (const [specifier, typeOnly] of bySource) {
+      imports.push({ specifier, typeOnly, line: lineOf(e.start) })
+    }
+  }
+  const computed = []
+  for (const d of result.module.dynamicImports) {
+    const raw = text.slice(d.moduleRequest.start, d.moduleRequest.end).trim()
+    const m = /^(['"`])([^'"`$]*)\1$/.exec(raw)
+    if (m) imports.push({ specifier: m[2], typeOnly: false, line: lineOf(d.start) })
+    else computed.push(lineOf(d.start))
+  }
+
+  const locals = new Set()
+  const refs = []
+  const ref = (name, typeOnly, node) => {
+    if (name && cfNames.has(name)) refs.push({ name, typeOnly, line: lineOf(node.start) })
+  }
+  walk(result.program, node => {
+    switch (node.type) {
+      case 'TSImportType': {
+        const specifier = literalSpecifier(node.source ?? node.argument)
+        if (specifier) imports.push({ specifier, typeOnly: true, line: lineOf(node.start) })
+        break
+      }
+      case 'TSImportEqualsDeclaration':
+        locals.add(node.id?.name)
+        if (node.moduleReference?.type === 'TSExternalModuleReference') {
+          const specifier = literalSpecifier(node.moduleReference.expression)
+          if (specifier) {
+            imports.push({
+              specifier,
+              typeOnly: node.importKind === 'type',
+              line: lineOf(node.start),
+            })
+          }
+        }
+        break
+      case 'ImportSpecifier':
+      case 'ImportDefaultSpecifier':
+      case 'ImportNamespaceSpecifier':
+        locals.add(node.local?.name)
+        break
+      case 'VariableDeclarator':
+        patternNames(node.id, locals)
+        break
+      case 'FunctionDeclaration':
+      case 'FunctionExpression':
+      case 'ArrowFunctionExpression':
+        if (node.id) locals.add(node.id.name)
+        for (const p of node.params ?? []) patternNames(p, locals)
+        break
+      case 'ClassDeclaration':
+      case 'ClassExpression':
+      case 'TSInterfaceDeclaration':
+      case 'TSTypeAliasDeclaration':
+      case 'TSEnumDeclaration':
+        if (node.id) locals.add(node.id.name)
+        if (node.superClass) ref(rootName(node.superClass), false, node.superClass)
+        break
+      case 'TSModuleDeclaration':
+        if (node.id?.type === 'Identifier') locals.add(node.id.name)
+        break
+      case 'TSTypeParameter':
+        locals.add(node.name?.name ?? node.name)
+        break
+      case 'CatchClause':
+        patternNames(node.param, locals)
+        break
+      case 'TSTypeReference':
+        ref(rootName(node.typeName), true, node)
+        break
+      case 'TSClassImplements':
+      case 'TSInterfaceHeritage':
+        ref(rootName(node.expression), true, node)
+        break
+      case 'TSTypeQuery':
+        ref(rootName(node.exprName), true, node)
+        break
+      case 'NewExpression':
+      case 'CallExpression':
+        ref(rootName(node.callee), false, node)
+        break
+      case 'MemberExpression':
+        if (node.object?.type === 'Identifier') ref(node.object.name, false, node)
+        break
+    }
+  })
+  const globals = new Map()
+  for (const r of refs) {
+    if (locals.has(r.name)) continue
+    const seen = globals.get(r.name)
+    if (!seen) globals.set(r.name, { ...r })
+    else seen.typeOnly &&= r.typeOnly
+  }
+  return {
+    imports,
+    globals: [...globals.values()],
+    computed,
+    types: typeFacts(result, cfNames, locals, lineOf),
+  }
+}
+
+/**
+ * What `carriers` needs to follow a Cloudflare type through an alias: each top-level type alias
+ * and interface with the names its body references (`decls`), which of them are Cloudflare
+ * globals the file does not shadow (`direct`), the module's local exports (`exported`, exported
+ * name → local name), and its named imports and re-exports.
+ */
+function typeFacts(result, cfNames, locals, lineOf) {
+  const decls = new Map()
+  const direct = new Set()
+  for (const statement of result.program.body) {
+    const node = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement
+    if (node?.type !== 'TSTypeAliasDeclaration' && node?.type !== 'TSInterfaceDeclaration') continue
+    const refs = new Set()
+    walk(node, n => {
+      if (n.type === 'TSTypeReference') refs.add(rootName(n.typeName))
+      else if (n.type === 'TSTypeQuery') refs.add(rootName(n.exprName))
+      else if (n.type === 'TSInterfaceHeritage') refs.add(rootName(n.expression))
+    })
+    refs.delete(null)
+    decls.set(node.id.name, refs)
+    if ([...refs].some(r => cfNames.has(r) && !locals.has(r))) direct.add(node.id.name)
+  }
+  const exported = new Map()
+  const reexports = []
+  for (const e of result.module.staticExports) {
+    for (const entry of e.entries) {
+      const name = entry.exportName?.name
+      if (!name) continue
+      if (!entry.moduleRequest) {
+        if (entry.localName?.name) exported.set(name, entry.localName.name)
+      } else if (entry.importName?.kind === 'Name') {
+        reexports.push({
+          specifier: entry.moduleRequest.value,
+          imported: entry.importName.name,
+          exported: name,
+        })
+      }
+    }
+  }
+  const named = []
+  for (const i of result.module.staticImports) {
+    for (const entry of i.entries) {
+      if (entry.importName?.kind !== 'Name') continue
+      named.push({
+        specifier: i.moduleRequest.value,
+        imported: entry.importName.name,
+        local: entry.localName.value,
+        line: lineOf(i.start),
+      })
+    }
+  }
+  return { decls, direct, exported, reexports, named }
+}
+
+/**
+ * The Cloudflare-carrying exports of every file: `Map<file, Set<exportName>>`. A type alias or
+ * interface carries Cloudflare when its body names a Cloudflare global, a carrying type of its own
+ * file, or a carrying export it imports; a re-export of a carrying name carries it too. Computed
+ * to a fixpoint, so an alias of an alias of `Cloudflare.Env` is found wherever it is imported.
+ * `facts` maps each file to `{ types, resolved }` (`resolved`: specifier → repo file).
+ */
+export function carriers(facts) {
+  const carrying = new Map([...facts.keys()].map(f => [f, new Set()]))
+  const localCarrying = new Map()
+  for (const [file, { types }] of facts) localCarrying.set(file, new Set(types.direct))
+  const carries = (file, specifier, name) => {
+    const target = facts.get(file)?.resolved.get(specifier)
+    return Boolean(target && carrying.get(target)?.has(name))
+  }
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const [file, { types }] of facts) {
+      const local = localCarrying.get(file)
+      const importedLocals = new Map(types.named.map(n => [n.local, n]))
+      for (const [name, refs] of types.decls) {
+        if (local.has(name)) continue
+        for (const r of refs) {
+          const imp = importedLocals.get(r)
+          if (local.has(r) || (imp && carries(file, imp.specifier, imp.imported))) {
+            local.add(name)
+            changed = true
+            break
+          }
+        }
+      }
+      const out = carrying.get(file)
+      for (const [exportName, localName] of types.exported) {
+        const imp = importedLocals.get(localName)
+        const viaImport = imp && carries(file, imp.specifier, imp.imported)
+        if (!out.has(exportName) && (local.has(localName) || viaImport)) {
+          out.add(exportName)
+          changed = true
+        }
+      }
+      for (const r of types.reexports) {
+        if (!out.has(r.exported) && carries(file, r.specifier, r.imported)) {
+          out.add(r.exported)
+          changed = true
+        }
+      }
+    }
+  }
+  return carrying
+}
+
+// ---------------------------------------------------------------- resolving a specifier
+
+/** `@rocketflare/shared` subpaths through the package's own `exports` map. */
+function sharedExports(repoRoot) {
+  const pkg = path.join(repoRoot, 'packages/shared/package.json')
+  const exports = fs.existsSync(pkg) ? JSON.parse(fs.readFileSync(pkg, 'utf8')).exports : null
+  return exports ?? { '.': './src/index.ts', './*': './src/*.ts' }
+}
+
+function viaExports(exportsMap, subpath) {
+  const target = entry => (typeof entry === 'string' ? entry : (entry?.default ?? entry?.types))
+  if (exportsMap[subpath]) return target(exportsMap[subpath])
+  for (const [key, entry] of Object.entries(exportsMap)) {
+    if (!key.includes('*')) continue
+    const [pre, post] = key.split('*')
+    if (subpath.startsWith(pre) && subpath.endsWith(post)) {
+      const star = subpath.slice(pre.length, subpath.length - post.length)
+      return target(entry)?.replace('*', star) ?? null
+    }
+  }
+  return null
+}
+
+/**
+ * A resolver over one repository: `resolve(importer, specifier)` → `{ file }` (repo-relative, an
+ * existing file), `{ platform }` for a `cloudflare:*` module, `{ external }` for a package outside
+ * the repository, or `{ missing }` for an in-repo path that names no file.
+ *
+ * The aliases are the ones the workspace configures: `@/` (apps/web/src, also the eval kit's),
+ * `@testkit`, `@rocketflare/shared` (through its `exports`), the surface aliases (`@rf`), and
+ * relative paths. A Vite query (`?raw`, `?url`) is dropped.
+ */
+export function createResolver(repoRoot) {
+  const exportsMap = sharedExports(repoRoot)
+  const existing = new Map()
+  const isFile = rel => {
+    let hit = existing.get(rel)
+    if (hit === undefined) {
+      const abs = path.join(repoRoot, rel)
+      hit = fs.existsSync(abs) && fs.statSync(abs).isFile()
+      existing.set(rel, hit)
+    }
+    return hit
+  }
+  const probe = base => {
+    const candidates = PROBES.map(p => `${base}${p}`)
+    if (/\.m?js$/.test(base)) candidates.unshift(base.replace(/\.(m?)js$/, '.$1ts'))
+    return candidates.find(isFile) ?? null
+  }
+  return (importer, raw) => {
+    const specifier = unalias(raw.replace(/\?.*$/, ''))
+    if (specifier.startsWith('cloudflare:')) return { platform: specifier }
+    let base = null
+    if (specifier === '@testkit' || specifier.startsWith('@testkit/')) {
+      base = `apps/web/tests/kit${specifier.slice('@testkit'.length)}`
+    } else if (specifier.startsWith('@/')) {
+      base = `apps/web/src/${specifier.slice(2)}`
+    } else if (
+      specifier === '@rocketflare/shared' ||
+      specifier.startsWith('@rocketflare/shared/')
+    ) {
+      const sub = `.${specifier.slice('@rocketflare/shared'.length)}`
+      const target = viaExports(exportsMap, sub)
+      base = target ? path.posix.join('packages/shared', target) : null
+      if (!base) return { missing: specifier }
+    } else if (specifier.startsWith('.')) {
+      base = path.posix.normalize(path.posix.join(path.posix.dirname(importer), specifier))
+    } else {
+      return { external: specifier }
+    }
+    const file = probe(base)
+    return file ? { file } : { missing: specifier }
+  }
+}
+
+// ---------------------------------------------------------------- the check
+
+/** The rule for one edge: a violation kind, or null when the edge is allowed. */
+export function edgeKind(from, to) {
+  if (from.group === to.group) return null
+  if (from.kind === 'shell') return null
+  if (to.kind === 'shell') return 'shell'
+  if (to.kind === 'plugin') return 'plugin'
+  if (from.kind === 'package' && to.kind === 'package' && to.rank > from.rank) return 'upward'
+  return null
+}
+
+/** True when the Cloudflare rule applies to files of this group. */
+const platformBound = where => where.kind !== 'shell' && where.group !== PLATFORM_PACKAGE
+
+/**
+ * The whole analysis over a repository: classification, every violation, and what the report
+ * needs. Options inject what a fixture repository does not have (`domains`, `cfNames`, `map`).
+ *
+ * @returns {{
+ *   files: { file: string, group: string | null, kind: string | null, lines: number }[],
+ *   problems: { file: string, error: string, claims: string[] }[],
+ *   violations: Violation[],
+ *   edges: { from: string, to: string, fromGroup: string, toGroup: string, typeOnly: boolean }[],
+ *   unresolved: { file: string, specifier: string }[],
+ *   computed: { file: string, line: number }[],
+ * }}
+ */
+export function analyse(repoRoot, options = {}) {
+  const map = options.map ?? compileMap()
+  const domains = options.domains ?? appDomainIds(repoRoot)
+  const cfNames = options.cfNames ?? cloudflareGlobalNames(repoRoot)
+  const scope = options.scope ?? SCOPE
+  const resolve = createResolver(repoRoot)
+
+  const classified = new Map()
+  const where = file => {
+    let hit = classified.get(file)
+    if (!hit) {
+      hit = inScope(file, scope) ? classifyFile(file, { map, domains }) : { outside: true }
+      classified.set(file, hit)
+    }
+    return hit
+  }
+
+  const files = []
+  const problems = []
+  const byPair = new Map()
+  const unresolved = []
+  const computed = []
+  const add = (from, fromWhere, to, toWhere, typeOnly, line, kind) => {
+    const key = `${from}\0${to}`
+    const prev = byPair.get(key)
+    if (prev) {
+      prev.typeOnly &&= typeOnly
+      if (line < prev.line) prev.line = line
+      return
+    }
+    byPair.set(key, {
+      from,
+      to,
+      fromGroup: fromWhere.group,
+      toGroup: toWhere.group,
+      kind,
+      typeOnly,
+      line,
+    })
+  }
+
+  // Pass 1: classify and read every file, resolving each specifier once.
+  const facts = new Map()
+  for (const file of scopeFiles(repoRoot, scope)) {
+    const self = where(file)
+    const text = fs.readFileSync(path.join(repoRoot, file), 'utf8')
+    const lines = text.length === 0 ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
+    if (self.error) {
+      problems.push({ file, error: self.error, claims: self.claims.map(c => c.group) })
+      files.push({ file, group: null, kind: null, lines })
+      continue
+    }
+    files.push({ file, group: self.group, kind: self.kind, lines })
+    if (!CODE_FILE.test(file)) continue
+    const deps = readDependencies(file, text, cfNames)
+    const resolved = new Map()
+    for (const imp of deps.imports) {
+      const target = resolve(file, imp.specifier)
+      if (target.file) resolved.set(imp.specifier, target.file)
+    }
+    facts.set(file, { self, deps, resolved, types: deps.types })
+  }
+
+  // Pass 2: which exported types carry a Cloudflare type, through any number of aliases.
+  const carrying = carriers(facts)
+
+  // Pass 3: the edges.
+  for (const [file, { self, deps, resolved }] of facts) {
+    for (const line of deps.computed) computed.push({ file, line })
+    for (const imp of deps.imports) {
+      const target = resolve(file, imp.specifier)
+      if (target.platform) {
+        if (platformBound(self)) {
+          add(
+            file,
+            self,
+            target.platform,
+            { group: 'cloudflare' },
+            imp.typeOnly,
+            imp.line,
+            'cloudflare'
+          )
+        }
+        continue
+      }
+      if (target.missing) {
+        unresolved.push({ file, specifier: imp.specifier })
+        continue
+      }
+      if (!target.file || target.file === file) continue
+      const other = where(target.file)
+      if (other.outside || other.error) continue
+      add(file, self, target.file, other, imp.typeOnly, imp.line, edgeKind(self, other))
+    }
+    if (!platformBound(self)) continue
+    for (const g of deps.globals) {
+      add(file, self, `global ${g.name}`, { group: 'cloudflare' }, g.typeOnly, g.line, 'cloudflare')
+    }
+    // A Cloudflare type reached through an alias (`AppBindings` is `Cloudflare.Env`), named by
+    // the declaring file and export, so the line says what to replace.
+    for (const n of [...deps.types.named, ...deps.types.reexports]) {
+      const target = resolved.get(n.specifier)
+      if (!target || !carrying.get(target)?.has(n.imported)) continue
+      const line = n.line ?? 1
+      add(
+        file,
+        self,
+        `${target}#${n.imported}`,
+        { group: 'cloudflare' },
+        true,
+        line,
+        'cloudflare-alias'
+      )
+    }
+  }
+
+  const edges = [...byPair.values()]
+  const violations = edges.filter(e => e.kind)
+  return { files, problems, violations, edges, unresolved, computed }
+}
+
+// ---------------------------------------------------------------- the ratchet
+
+/** One violation as a baseline line: stable, greppable, sorted by the importing file. */
+export function violationLine(v) {
+  const kind = v.typeOnly ? `${v.kind}, type-only` : v.kind
+  const groups = v.kind.startsWith('cloudflare') ? v.fromGroup : `${v.fromGroup} -> ${v.toGroup}`
+  return `${v.from} -> ${v.to} [${kind}: ${groups}]`
+}
+
+export const BASELINE_HEADER = [
+  '# Kit boundary lint baseline: every import that crosses the future package boundaries today.',
+  '# Generated by `pnpm kit:boundaries --update`; never edit by hand. A new line fails the lint,',
+  '# and so does a line that no longer occurs: fix an edge, then run --update so this file shrinks.',
+  '# Map: scripts/lib/kit-packages.mjs. Rules: scripts/lib/kit-boundaries.mjs.',
+]
+
+export function formatBaseline(violations) {
+  const lines = [...new Set(violations.map(violationLine))].sort()
+  return `${[...BASELINE_HEADER, ...lines].join('\n')}\n`
+}
+
+export function parseBaseline(text) {
+  return text
+    .split('\n')
+    .map(l => l.trim())
+    .filter(l => l !== '' && !l.startsWith('#'))
+}
+
+/** `{ added, fixed }`: lines the tree has and the baseline lacks, and the reverse. Sorted. */
+export function compareBaseline(violations, baselineLines) {
+  const current = new Set(violations.map(violationLine))
+  const recorded = new Set(baselineLines)
+  return {
+    added: [...current].filter(l => !recorded.has(l)).sort(),
+    fixed: [...recorded].filter(l => !current.has(l)).sort(),
+  }
+}
+
+// ---------------------------------------------------------------- the report
+
+/**
+ * The work inventory: per-package size, violation counts by kind and by (from → to) pair, the
+ * files with the most violations, the most-reached illegal targets, the split list, and — not
+ * enforced — how many files of each package are imported from outside it (the surface its entry
+ * points will have to carry once deep imports stop resolving).
+ */
+export function buildReport(result, { packages = KIT_PACKAGES, split = SPLIT } = {}) {
+  const groups = [...packages.map(p => p.id), 'shell']
+  const size = new Map(groups.map(g => [g, { files: 0, lines: 0 }]))
+  for (const f of result.files) {
+    if (!f.group) continue
+    if (!size.has(f.group)) size.set(f.group, { files: 0, lines: 0 })
+    const s = size.get(f.group)
+    s.files++
+    s.lines += f.lines
+  }
+  const byKind = Object.fromEntries(KINDS.map(k => [k, { value: 0, typeOnly: 0 }]))
+  const pairs = new Map()
+  const offenders = new Map()
+  const targets = new Map()
+  for (const v of result.violations) {
+    byKind[v.kind][v.typeOnly ? 'typeOnly' : 'value']++
+    const pair =
+      v.kind === 'cloudflare'
+        ? `${v.fromGroup} -> cloudflare`
+        : v.kind === 'cloudflare-alias'
+          ? `${v.fromGroup} -> cloudflare (alias)`
+          : `${v.fromGroup} -> ${v.toGroup}`
+    const p = pairs.get(pair) ?? { pair, kind: v.kind, value: 0, typeOnly: 0 }
+    p[v.typeOnly ? 'typeOnly' : 'value']++
+    pairs.set(pair, p)
+    offenders.set(v.from, (offenders.get(v.from) ?? 0) + 1)
+    const t = targets.get(v.to) ?? { target: v.to, group: v.toGroup, importers: 0 }
+    t.importers++
+    targets.set(v.to, t)
+  }
+  const surface = new Map()
+  for (const e of result.edges) {
+    if (e.fromGroup === e.toGroup || !packages.some(p => p.id === e.toGroup)) continue
+    const s = surface.get(e.toGroup) ?? { files: new Set(), importers: new Set() }
+    s.files.add(e.to)
+    s.importers.add(e.from)
+    surface.set(e.toGroup, s)
+  }
+  const sortDesc = (a, b, key) => b[key] - a[key]
+  return {
+    packages: [...size.entries()].map(([id, s]) => ({
+      id,
+      rank: packages.findIndex(p => p.id === id),
+      ...s,
+      split: split.filter(x => result.files.some(f => f.file === x.file && f.group === id)).length,
+      reachedFiles: surface.get(id)?.files.size ?? 0,
+      reachedBy: surface.get(id)?.importers.size ?? 0,
+    })),
+    totals: {
+      violations: result.violations.length,
+      byKind,
+      problems: result.problems.length,
+      unresolved: result.unresolved.length,
+      computedDynamicImports: result.computed.length,
+    },
+    pairs: [...pairs.values()].sort(
+      (a, b) => b.value + b.typeOnly - (a.value + a.typeOnly) || a.pair.localeCompare(b.pair)
+    ),
+    offenders: [...offenders.entries()]
+      .map(([file, count]) => ({ file, count }))
+      .sort((a, b) => sortDesc(a, b, 'count') || a.file.localeCompare(b.file)),
+    targets: [...targets.values()].sort(
+      (a, b) => sortDesc(a, b, 'importers') || a.target.localeCompare(b.target)
+    ),
+    split: split.map(s => ({
+      ...s,
+      group: result.files.find(f => f.file === s.file)?.group ?? null,
+    })),
+    problems: result.problems,
+    unresolved: result.unresolved,
+    computed: result.computed,
+  }
+}
+
+const pad = (s, n) => String(s).padEnd(n)
+const padL = (s, n) => String(s).padStart(n)
+
+/** The report as text, for a person. `top` limits the long lists. */
+export function formatReport(report, { top = 25 } = {}) {
+  const out = []
+  const t = report.totals
+  out.push('Kit boundary report (docs/plans/hybrid-kit-1-0.md §6, §7)')
+  out.push('')
+  out.push(
+    `${t.violations} violating edges: ` +
+      KINDS.map(
+        k => `${k} ${t.byKind[k].value + t.byKind[k].typeOnly} (${t.byKind[k].typeOnly} type-only)`
+      ).join(', ')
+  )
+  if (t.problems > 0) out.push(`${t.problems} file(s) not classified exactly once — see below`)
+  out.push('')
+  out.push('Packages, lowest first (may import only those above). "reached": files of the package')
+  out.push(
+    'imported from outside it, by how many files — the entry surface once deep imports stop.'
+  )
+  out.push(
+    `  ${pad('#', 3)}${pad('group', 26)}${padL('files', 6)}${padL('lines', 8)}${padL('split', 7)}${padL('reached', 9)}${padL('by', 6)}`
+  )
+  for (const p of report.packages) {
+    out.push(
+      `  ${pad(p.rank >= 0 ? p.rank + 1 : '', 3)}${pad(p.id, 26)}${padL(p.files, 6)}${padL(p.lines, 8)}${padL(p.split || '', 7)}${padL(p.reachedFiles || '', 9)}${padL(p.reachedBy || '', 6)}`
+    )
+  }
+  out.push('')
+  out.push('Violations by edge (from -> to): all (type-only)')
+  const pairWidth = Math.max(0, ...report.pairs.map(p => p.pair.length)) + 2
+  const kindWidth = Math.max(...KINDS.map(k => k.length)) + 2
+  for (const p of report.pairs) {
+    out.push(
+      `  ${pad(p.pair, pairWidth)}${pad(p.kind, kindWidth)}${padL(p.value + p.typeOnly, 5)} (${p.typeOnly})`
+    )
+  }
+  out.push('')
+  out.push(`Files with the most violating imports (top ${top} of ${report.offenders.length})`)
+  for (const o of report.offenders.slice(0, top)) out.push(`  ${padL(o.count, 4)}  ${o.file}`)
+  out.push('')
+  out.push(`Most-reached illegal targets (top ${top} of ${report.targets.length})`)
+  for (const x of report.targets.slice(0, top)) {
+    out.push(`  ${padL(x.importers, 4)}  ${x.target}  [${x.group}]`)
+  }
+  out.push('')
+  out.push(`To split before the move (${report.split.length}): file [where it sits] -> parts`)
+  for (const s of report.split) {
+    out.push(`  ${s.file} [${s.group ?? 'missing'}] -> ${s.into.join(', ')} (${s.plan})`)
+    out.push(`      ${s.reason}`)
+  }
+  if (report.problems.length > 0) {
+    out.push('')
+    out.push('Not classified exactly once (always a failure):')
+    for (const p of report.problems) {
+      out.push(`  ${p.file}: ${p.error}${p.claims.length ? ` (${p.claims.join(', ')})` : ''}`)
+    }
+  }
+  if (report.computed.length > 0) {
+    out.push('')
+    out.push(`Dynamic imports with a computed specifier (${report.computed.length}, not checked):`)
+    for (const c of report.computed) out.push(`  ${c.file}:${c.line}`)
+  }
+  if (report.unresolved.length > 0) {
+    out.push('')
+    out.push(`In-repo imports that resolve to no file (${report.unresolved.length}, not checked):`)
+    for (const u of report.unresolved.slice(0, top)) out.push(`  ${u.file}: '${u.specifier}'`)
+  }
+  return `${out.join('\n')}\n`
+}

@@ -2343,6 +2343,21 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   (root `package.json` version changed → update rocketflare.dev after tagging). Both answer with
   `hookSpecificOutput.additionalContext`, because a `PreToolUse` hook's plain stdout reaches only
   the debug log.
+- **The kit holds itself to its future package boundaries** (kit repository only, every file
+  `kitOnly`; the plan is `docs/plans/hybrid-kit-1-0.md` §6–§7): `pnpm kit:boundaries` places every
+  file of `apps/web/src`, `apps/cli/src`, `packages/shared/src`, `apps/evals/kit`, the test support
+  and the tooling in one future `packages/kit-*` package, the app's shell, a plugin's tree or a
+  domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first), parses every
+  import with `oxc-parser`, and fails a package importing the shell, a package listed after it, a
+  plugin, or a Cloudflare module or global type outside `kit-platform-cloudflare` — directly, or
+  by importing a type that carries one (`AppBindings`, `AiEnv`; `cloudflare-alias`). Type-only
+  imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
+  fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries
+  --update` and commits the shorter file. `--report` (or `--json`) is the work inventory for the
+  move. The gate runs it as `tests/kit-only/kit-boundaries.test.ts`. Known gaps: entry points
+  (`index.ts` per package, no deep imports) are not checked yet, only measured ("reached" in the
+  report); a Cloudflare type reached through a value's inferred type or a namespace import is not
+  followed; a dynamic import with a computed specifier is listed, not checked.
 - **The security audit travels** (§18): `/rf-security`, its runner and the sandbox are `core`, so
   a copy keeps them; the rename moves its runs root with the config directory
   (`~/.<slug>/security-runs`) and the guard hook with it. `docs/THREAT-MODEL.md` is the copy's
