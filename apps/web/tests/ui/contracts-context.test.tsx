@@ -1,9 +1,9 @@
 /**
  * The kit's UI parses with the contracts it is HANDED, never with the app's imported ones: each
- * reader is mounted over a fixture assembly whose contracts come from one fixture unit (`lab`) and
- * none of the app's. The reader then accepts the fixture's agent, flag and realtime root, and
- * refuses the app's own (an example agent, a domain's flag), which a reader importing a composer
- * would accept. `ui-contracts.test.tsx` pins the same readers over the app's assembly.
+ * reader is mounted over a fixture assembly whose contracts come from one fixture unit (`lab`) that
+ * no app declares, and accepts its agent, flag and realtime root, which a reader importing a
+ * composer would refuse. Over `testKitUi()`'s own contracts (the kit's, no unit) the same reader
+ * refuses them. `ui-contracts.test.tsx` pins the same readers over the app's assembly.
  */
 import type { AgentKey } from '@rocketflare/shared/kit/agents'
 import { buildKitContracts, type KitContractsSlice } from '@rocketflare/shared/kit/contracts'
@@ -82,9 +82,9 @@ describe('agents', () => {
     expect(await screen.findByText('lab.agent')).toBeInTheDocument()
   })
 
-  it('and refuses an agent of the app’s that the handed contracts do not hold', async () => {
-    stubFetch({ '/api/agents': { items: [agent('summarize-text')] } })
-    renderWithProviders(<AgentsProbe />, { session: makeSession(), kitUi: kitUi() })
+  it('and refuses it when the handed contracts are the kit’s own', async () => {
+    stubFetch({ '/api/agents': { items: [agent('lab.agent')] } })
+    renderWithProviders(<AgentsProbe />, { session: makeSession(), kitUi: testKitUi() })
     expect(await screen.findByRole('alert')).toHaveTextContent('items.0.key: Unknown agent')
   })
 
@@ -131,10 +131,10 @@ describe('feature flags', () => {
     expect(await screen.findByText('mcp,lab')).toBeInTheDocument()
   })
 
-  it('and refuse a domain flag of the app’s that the handed contracts do not hold', async () => {
-    stubFetch({ '/api/admin/feature-flags': { items: [flag('example-hr')] } })
-    renderWithProviders(<FlagsProbe />, { session: admin(), kitUi: kitUi() })
-    expect(await screen.findByRole('alert')).toHaveTextContent('items.0.key')
+  it('and refuse it when the handed contracts are the kit’s own', async () => {
+    stubFetch({ '/api/admin/feature-flags': { items: [flag('mcp'), flag('lab')] } })
+    renderWithProviders(<FlagsProbe />, { session: admin(), kitUi: testKitUi() })
+    expect(await screen.findByRole('alert')).toHaveTextContent('items.1.key')
   })
 })
 
