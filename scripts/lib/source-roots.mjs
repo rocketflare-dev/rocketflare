@@ -205,3 +205,71 @@ export function packageBoundaryPlugin(repoRoot) {
     },
   }
 }
+
+// ---------------------------------------------------------------- each package's own typecheck
+
+/** The command each package's `typecheck` script starts with: its own `tsconfig.json`. */
+const OWN_TYPECHECK = /^tsc --noEmit(?: -p tsconfig\.json)?(?:\s*&&|$)/
+
+/** `tsconfig.json` text as JSON: comments and trailing commas allowed, as `tsc` allows them. */
+function readJsonc(text) {
+  const stripped = text
+    .replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_m, str) => str ?? '')
+    .replace(/,(\s*[}\]])/g, '$1')
+  return JSON.parse(stripped)
+}
+
+const leavesDir = p => typeof p === 'string' && (p.startsWith('..') || path.isAbsolute(p))
+
+/**
+ * Why the gate's `typecheck` step (`pnpm -r typecheck`, which runs each workspace package's
+ * `typecheck` script and silently skips a package without one) would not typecheck a package on
+ * its own, or would typecheck it with the app's help. One line per problem, `[]` when it stands
+ * alone:
+ *
+ * - its `package.json` `typecheck` script starts with `tsc --noEmit` over its own `tsconfig.json`;
+ * - its `tsconfig.json` has no `paths` and no `baseUrl` (no alias, so `@/x` cannot resolve), an
+ *   explicit `types` list (no ambient types arrive from the app's `@types`), every `include`,
+ *   `files` and `references` entry inside the package, and an `extends` that is not the app's.
+ */
+export function packageTypecheckProblems(repoRoot, pkg) {
+  const out = []
+  const at = rel => path.join(repoRoot, pkg.dir, rel)
+  if (!fs.existsSync(at('package.json'))) return [`${pkg.dir}: no package.json`]
+  const manifest = JSON.parse(fs.readFileSync(at('package.json'), 'utf8'))
+  const script = manifest.scripts?.typecheck
+  if (typeof script !== 'string' || !OWN_TYPECHECK.test(script.trim())) {
+    out.push(
+      `${pkg.dir}/package.json: scripts.typecheck must start with \`tsc --noEmit\` over its own ` +
+        `tsconfig.json (it is ${script === undefined ? 'missing' : `'${script}'`}), or ` +
+        '`pnpm -r typecheck` skips the package'
+    )
+  }
+  if (!fs.existsSync(at('tsconfig.json'))) return [...out, `${pkg.dir}: no tsconfig.json`]
+  const config = readJsonc(fs.readFileSync(at('tsconfig.json'), 'utf8'))
+  const options = config.compilerOptions ?? {}
+  const file = `${pkg.dir}/tsconfig.json`
+  if (options.paths) out.push(`${file}: compilerOptions.paths is an alias a package may not have`)
+  if (options.baseUrl) out.push(`${file}: compilerOptions.baseUrl resolves bare names in a folder`)
+  if (!Array.isArray(options.types)) {
+    out.push(`${file}: compilerOptions.types must be an explicit list ([] for a neutral package)`)
+  }
+  for (const key of ['include', 'files']) {
+    for (const entry of config[key] ?? []) {
+      if (leavesDir(entry)) out.push(`${file}: ${key} '${entry}' is outside the package`)
+    }
+  }
+  for (const ref of config.references ?? []) {
+    if (leavesDir(ref?.path)) out.push(`${file}: references '${ref.path}' is outside the package`)
+  }
+  for (const base of [config.extends ?? []].flat()) {
+    const target = path.posix.normalize(path.posix.join(pkg.dir, base))
+    if (target.startsWith('apps/')) out.push(`${file}: extends '${base}', the app's own config`)
+  }
+  return out
+}
+
+/** `packageTypecheckProblems` over every package in the checkout. */
+export function allPackageTypecheckProblems(repoRoot) {
+  return listPackages(repoRoot).flatMap(pkg => packageTypecheckProblems(repoRoot, pkg))
+}

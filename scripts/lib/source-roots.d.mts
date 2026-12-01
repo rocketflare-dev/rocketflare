@@ -29,6 +29,8 @@ export function importSpecifiers(
   code: string,
   fileName?: string
 ): Array<{ specifier: string; line: number }>
+export function packageTypecheckProblems(repoRoot: string, pkg: WorkspacePackage): string[]
+export function allPackageTypecheckProblems(repoRoot: string): string[]
 export function packageBoundaryPlugin(repoRoot: string): {
   name: string
   enforce: 'pre'
