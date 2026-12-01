@@ -1,9 +1,10 @@
 /**
  * Knowledge upkeep: `GET /api/ai/documents/health` (counts by status + stale embeddings against
  * today's model), `POST /reembed` (202, a `document.reembed` job only when something is stale; 503
- * with no embedder), the job itself through the real consumer (re-embeds in bounded batches,
- * re-enqueues while more remain, acks a superseded model, keeps the old chunks on a transient
- * failure, marks a refused document failed and moves on), the automatic enqueue when an
+ * with no embedder), the job itself through the real consumer (re-embeds in bounded batches —
+ * that one through the handler with a batch of 2 — re-enqueues while more remain, acks a
+ * superseded model, keeps the old chunks on a transient failure, marks a refused document failed
+ * and moves on), the automatic enqueue when an
  * embeddings DEFAULT changes (and the config save succeeding without a queue), and
  * `POST /:id/retry` (owner or admin; convert vs index; 409 `document_not_failed`; 404 across
  * tenants and for a hidden document). Plus the inline ingest span the embed batches nest under.
@@ -17,10 +18,11 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { createTracer, type RecordedSpan } from '@/api/observability/recorder'
 import { withAgentTrace } from '@/api/observability/tracing'
+import { handleDocumentReembed } from '@/api/queues/handlers/document-reembed'
 import { processJobsBatch } from '@/api/queues/jobs'
 import { AiError } from '@/api/services/ai/errors'
 import { ingestText } from '@/api/services/ai/ingest'
-import { REEMBED_BATCH_DOCUMENTS } from '@/api/services/ai/reindex'
+import { REEMBED_BATCH_CHUNKS } from '@/api/services/ai/reindex'
 import { buildJobEnvelope } from '@/api/services/jobs'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
@@ -259,10 +261,22 @@ describe('document.reembed', () => {
   it('works in bounded batches and re-enqueues itself while more remain', async () => {
     const a = await actor()
     const env = createTestEnv()
-    for (let i = 0; i <= REEMBED_BATCH_DOCUMENTS; i++) {
+    // A batch of 2 over 3 stale documents: the same shape as the production batch (20) over 21,
+    // without indexing 21 documents twice. The handler is the one the consumer dispatches to.
+    const limits = { documents: 2, chunks: REEMBED_BATCH_CHUNKS }
+    for (let i = 0; i <= limits.documents; i++) {
       await indexedDoc(env, a.tenant.id, a.user.id, `Old ${i}`, OTHER)
     }
-    await runReembed(env, a.tenant.id)
+    const runBatch = () =>
+      handleDocumentReembed(
+        buildJobEnvelope({
+          type: 'document.reembed',
+          payload: { tenantId: a.tenant.id, model: TODAY },
+        }) as Parameters<typeof handleDocumentReembed>[0],
+        { env, config: loadConfig(env), logger: fakeLogger(), db },
+        limits
+      )
+    await runBatch()
     const health = async () =>
       documentsHealthSchema.parse(
         await json(
@@ -277,7 +291,7 @@ describe('document.reembed', () => {
     expect(reembedJobs(env)).toHaveLength(1)
     // The next message finishes the chain.
     stubs(env).queue.clear()
-    await runReembed(env, a.tenant.id)
+    await runBatch()
     expect((await health()).staleEmbeddings).toBe(0)
     expect(reembedJobs(env)).toEqual([])
   })

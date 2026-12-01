@@ -43,6 +43,16 @@ export const REEMBED_BATCH_DOCUMENTS = 20
 /** Chunks one message embeds at most — past its first document, which always runs. */
 export const REEMBED_BATCH_CHUNKS = 400
 
+/** One message's bounds. Production always uses the defaults; a test passes smaller ones. */
+export interface ReembedLimits {
+  documents: number
+  chunks: number
+}
+const DEFAULT_REEMBED_LIMITS: ReembedLimits = {
+  documents: REEMBED_BATCH_DOCUMENTS,
+  chunks: REEMBED_BATCH_CHUNKS,
+}
+
 /** A chunk of this tenant embedded by anything but `model` (null included). */
 function staleChunk(tenantId: string, model: string) {
   return and(eq(chunks.tenantId, tenantId), sql`${chunks.embeddingModel} is distinct from ${model}`)
@@ -160,7 +170,8 @@ export async function reembedBatch(
   env: AiEnv,
   logger: WarnLogger,
   tenantId: string,
-  model: string
+  model: string,
+  limits: ReembedLimits = DEFAULT_REEMBED_LIMITS
 ): Promise<ReembedBatchResult> {
   const current = await resolveEmbeddingsModel(db, cfg, env, tenantId)
   if (current !== model) return { status: 'superseded', reembedded: 0, failed: 0 }
@@ -170,13 +181,13 @@ export async function reembedBatch(
     .from(documents)
     .where(staleDocument(db, tenantId, model))
     .orderBy(asc(documents.createdAt), asc(documents.id))
-    .limit(REEMBED_BATCH_DOCUMENTS)
+    .limit(limits.documents)
 
   let reembedded = 0
   let failed = 0
   let budget = 0
   for (const doc of candidates) {
-    if (reembedded + failed > 0 && budget + doc.chunkCount > REEMBED_BATCH_CHUNKS) break
+    if (reembedded + failed > 0 && budget + doc.chunkCount > limits.chunks) break
     budget += doc.chunkCount
     try {
       await indexDocument(db, cfg, env, tenantId, doc.id, { embeddings, markFailedOnError: false })

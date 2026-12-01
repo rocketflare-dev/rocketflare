@@ -8,12 +8,14 @@
 import type { JobOf } from '@rocketflare/shared/jobs'
 import { noopTracer } from '../../observability/tracer'
 import { withAgentTrace } from '../../observability/tracing'
-import { enqueueReembed, reembedBatch } from '../../services/ai/reindex'
+import { enqueueReembed, type ReembedLimits, reembedBatch } from '../../services/ai/reindex'
 import type { JobContext } from '../jobs'
 
 export async function handleDocumentReembed(
   job: JobOf<'document.reembed'>,
-  ctx: JobContext
+  ctx: JobContext,
+  /** The consumer never passes it (the defaults); a test does, to prove the chain cheaply. */
+  limits?: ReembedLimits
 ): Promise<void> {
   const { tenantId, model } = job.payload
   // A `invoke_workflow document.reembed` span, so each document's embeddings batches nest under something.
@@ -26,7 +28,7 @@ export async function handleDocumentReembed(
       spanName: 'invoke_workflow document.reembed',
       metadata: { model },
     },
-    () => reembedBatch(ctx.db, ctx.config, ctx.env, ctx.logger, tenantId, model)
+    () => reembedBatch(ctx.db, ctx.config, ctx.env, ctx.logger, tenantId, model, limits)
   )
   if (result.status === 'more') await enqueueReembed(ctx.env.JOBS_QUEUE, tenantId, model)
   ctx.logger.info({ tenantId, model, ...result }, 'document.reembed: batch done')
