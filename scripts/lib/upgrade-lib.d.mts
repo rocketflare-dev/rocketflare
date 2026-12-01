@@ -164,10 +164,14 @@ export const CLASSES: readonly FileClass[]
 export const APP_OWNED_PATHS: readonly string[]
 export const EMPTY_APP_LISTS: Readonly<Record<string, string>>
 export function missingAppLists(exists: (path: string) => boolean): Array<{ path: string; text: string }>
-/** Example surfaces in the target manifest that the copy's manifest has never recorded. */
+/**
+ * Example surfaces the target release adds: in the target manifest, in neither the copy's nor the
+ * base release's (a copy's deleted entry is in the base, so it stays deleted).
+ */
 export function arrivingExamples(
   localManifest: Pick<Manifest, 'surfaces'> | null | undefined,
-  targetManifest: Pick<Manifest, 'surfaces'> | null | undefined
+  targetManifest: Pick<Manifest, 'surfaces'> | null | undefined,
+  baseManifest?: Pick<Manifest, 'surfaces'> | null
 ): Manifest['surfaces']
 
 export type Change = 'added' | 'modified' | 'deleted' | 'binary'
@@ -195,6 +199,11 @@ export interface DiffBlock {
   raw: string
 }
 export function splitDiff(patchText: string): DiffBlock[]
+/** A reject without its hunks that only remove lines the copy no longer has; null text = none left. */
+export function dropAppliedRemovals(
+  rejText: string,
+  fileText: string
+): { text: string | null; dropped: number }
 export class BinaryPatchError extends Error {}
 export function translateBlock(
   block: DiffBlock,

@@ -211,6 +211,7 @@ afterAll(() => {
 describe('an upgrade of a copy the rename formatted', () => {
   let app = ''
   let r: ReturnType<typeof run>
+  let continued: ReturnType<typeof run>
 
   beforeAll(() => {
     const nudge = {
@@ -250,15 +251,17 @@ describe('an upgrade of a copy the rename formatted', () => {
       { biome: true, drop: ['$guard', 'guard', '$localEdits', 'localEdits'] }
     )
     r = run(app, ['--apply'])
+    continued = run(app, ['--continue'])
   })
 
   it('starts from a copy whose file is NOT the translated kit file byte for byte', () => {
     expect(read(app, FILE)).not.toBe(translated(kitSource('1')))
   })
 
-  it('lands the change with no reject, and stamps', () => {
+  it('lands the change with no reject, and stamps on --continue', () => {
     expect(r.stderr).not.toContain('.rej')
     expect(r.status).toBe(0)
+    expect(continued.status, continued.stderr).toBe(0)
     expect(existsSync(path.join(app, `${FILE}.rej`))).toBe(false)
     expect(read(app, FILE)).toContain('export const v = 2')
     expect(read(app, FILE)).toContain("} from '@acme/shared/somemodule'")
@@ -314,6 +317,49 @@ describe('--continue on a copy whose kit.commit is null', () => {
     const stamped = JSON.parse(read(app, MANIFEST))
     expect(stamped.kit.version).toBe('0.2.0')
     expect(stamped.kit.commit).toMatch(/^[0-9a-f]{40}$/)
+  })
+})
+
+/**
+ * A copy that never took a release's kit-only line (its hunk rejected and the person dropped it)
+ * and rewrote the lines around it: the next release removes the line, and that removal can neither
+ * apply nor merge, because the copy changed its neighbours. It is already applied — no reject.
+ */
+describe('a kit removal of text the copy never took', () => {
+  it('drops the hunk instead of rejecting it, and applies the rest of the file', () => {
+    const doc = (lines: string[]) => `${lines.join('\n')}\n`
+    // Ten untouched lines between the two changes, so the kit's diff has two hunks.
+    const middle = Array.from({ length: 10 }, (_, i) => `line ${i}`)
+    const kit = makeKit(
+      'kit-removal',
+      {
+        'docs/GUIDE.md': doc([
+          '# Guide',
+          'pnpm lint',
+          'pnpm kit:only-tool  # kit only',
+          '```',
+          ...middle,
+          'tail',
+        ]),
+      },
+      { 'docs/GUIDE.md': doc(['# Guide', 'pnpm lint', '```', ...middle, 'tail, changed']) }
+    )
+    const app = makeApp('app-removal', kit, {
+      'docs/GUIDE.md': doc([
+        '# Guide',
+        'pnpm lint  # our own wording',
+        'pnpm dev',
+        '```',
+        ...middle,
+        'tail',
+      ]),
+    })
+    const r = run(app, ['--apply'])
+    expect(r.status, r.stderr + r.stdout).toBe(0)
+    expect(existsSync(path.join(app, 'docs/GUIDE.md.rej'))).toBe(false)
+    expect(read(app, 'docs/GUIDE.md')).toContain('tail, changed')
+    expect(read(app, 'docs/GUIDE.md')).toContain('our own wording')
+    expect(r.stdout).toContain('already     docs/GUIDE.md')
   })
 })
 

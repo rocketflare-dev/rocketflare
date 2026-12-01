@@ -402,13 +402,20 @@ export function missingAppLists(exists) {
 }
 
 /**
- * The `kind: "example"` surfaces the target release has and this copy's manifest has never heard
- * of. An example teaches by being in a FRESH copy; an existing app gets the note, never the files:
+ * The `kind: "example"` surfaces the target release ADDS: in the target's manifest, not in the
+ * kit's manifest at the release this copy upgrades from (`baseManifest`), and not in this copy's.
+ * An example teaches by being in a FRESH copy; an existing app gets the note, never the files:
  * each is classified absent for the run and recorded, absent, in the copy's manifest at the stamp,
  * so every later upgrade skips it too.
+ *
+ * The base decides "new" because the copy's own list cannot: an entry the copy DELETED (its files
+ * gone, then the entry, so its own checks report nothing absent) is missing there exactly like one
+ * the release adds. The base kit had the deleted one, so it stays deleted. With no readable base,
+ * every example the copy lacks is arriving, as before the base was read.
  */
-export function arrivingExamples(localManifest, targetManifest) {
+export function arrivingExamples(localManifest, targetManifest, baseManifest = null) {
   const known = new Set((localManifest?.surfaces ?? []).map(s => s.id))
+  for (const s of baseManifest?.surfaces ?? []) known.add(s.id)
   return (targetManifest?.surfaces ?? []).filter(s => s.kind === 'example' && !known.has(s.id))
 }
 
@@ -571,6 +578,37 @@ export function splitDiff(patchText) {
   }
   if (current) blocks.push(current)
   return blocks.map(b => ({ header: b.header, raw: `${b.lines.join('\n').replace(/\n+$/, '')}\n` }))
+}
+
+/**
+ * A `*.rej` without the hunks the copy already has: a hunk that only REMOVES lines, none of which
+ * is still in `fileText`, removes text this copy never took (it rejected the release that added
+ * it, or deleted it by hand) — rejecting it again only asks a person to delete nothing. Blank
+ * removed lines are not evidence either way. `{ text, dropped }`: `text` is the reject left (its
+ * header line and the hunks kept), null when no hunk is left.
+ */
+export function dropAppliedRemovals(rejText, fileText) {
+  const lines = rejText.split('\n')
+  const header = []
+  const hunks = []
+  for (const line of lines) {
+    if (line.startsWith('@@')) hunks.push([line])
+    else if (hunks.length > 0) hunks.at(-1).push(line)
+    else header.push(line)
+  }
+  const present = new Set(fileText.split('\n').map(l => l.trim()))
+  const applied = hunk => {
+    const body = hunk.slice(1)
+    if (body.some(l => l.startsWith('+'))) return false
+    const removed = body.filter(l => l.startsWith('-')).map(l => l.slice(1).trim())
+    const evidence = removed.filter(l => l !== '')
+    return evidence.length > 0 && evidence.every(l => !present.has(l))
+  }
+  const kept = hunks.filter(h => !applied(h))
+  const dropped = hunks.length - kept.length
+  if (kept.length === 0) return { text: null, dropped }
+  if (dropped === 0) return { text: rejText, dropped }
+  return { text: `${[...header, ...kept.flat()].join('\n').replace(/\n*$/, '')}\n`, dropped }
 }
 
 /** Thrown when a diff carries bytes a text substitution must not touch. */
