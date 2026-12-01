@@ -9,7 +9,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, inject, it } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
 import { hashToken } from '@/api/utils/core/hash'
-import { tenants, tenantUsers, userSessions } from '@/db/schema'
+import { tenants, tenantUsers, userSessions, users } from '@/db/schema'
 import {
   bearerHeader,
   createTestApiKey,
@@ -248,6 +248,46 @@ describe('POST /auth/logout', () => {
     expect((await request('/auth/session', { headers: sessionCookieHeader(token) })).status).toBe(
       401
     )
+  })
+
+  it('a blocked person signing out deletes the session, so unblocking cannot revive it', async () => {
+    const user = await createTestUser(db, { blockedAt: new Date() })
+    const token = await createTestSession(db, user.id)
+    const res = await request('/auth/logout', {
+      method: 'POST',
+      headers: sessionCookieHeader(token),
+    })
+    expect(res.status).toBe(204)
+    expect(res.headers.get('set-cookie') ?? '').toMatch(/Max-Age=0|Expires=Thu, 01 Jan 1970/)
+    const rows = await db
+      .select()
+      .from(userSessions)
+      .where(eq(userSessions.tokenHash, await hashToken(token)))
+    expect(rows).toHaveLength(0)
+    await db.update(users).set({ blockedAt: null }).where(eq(users.id, user.id))
+    expect((await request('/auth/session', { headers: sessionCookieHeader(token) })).status).toBe(
+      401
+    )
+  })
+
+  it('signing out of a session on a suspended organisation deletes it', async () => {
+    const { user, tenant } = await createTestTenantWithUser(
+      db,
+      'member',
+      {},
+      { status: 'suspended' }
+    )
+    const token = await createTestSession(db, user.id, tenant.id)
+    const res = await request('/auth/logout', {
+      method: 'POST',
+      headers: sessionCookieHeader(token),
+    })
+    expect(res.status).toBe(204)
+    const rows = await db
+      .select()
+      .from(userSessions)
+      .where(eq(userSessions.tokenHash, await hashToken(token)))
+    expect(rows).toHaveLength(0)
   })
 
   it('204 even without a session', async () => {

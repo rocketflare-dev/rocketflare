@@ -354,7 +354,10 @@ the operator's record of what it spent is lost with the organisation.
 - **Sessions are rows**: `user_sessions`, 30-day sliding TTL (`SESSION_TTL_MS`), never past the
   row's own `max_expires_at` when it has one (any sign-in under IdP-managed tenancy: sign-in +
   `OIDC_SESSION_MAX_AGE_DAYS`, at most 30 days, the cookie ending with it), cookie `__Host-session` (`HttpOnly`,
-  `SameSite=Lax`, `Secure` outside development). `authMiddleware` resolves session → user →
+  `SameSite=Lax`, `Secure` outside development). `POST /auth/logout` deletes the row the cookie's
+  token names (`deleteSessionByToken`) and closes its sockets whatever state the person is in —
+  a blocked person's or a suspended organisation's session goes too, so lifting the block cannot
+  revive a token that was signed out. `authMiddleware` resolves session → user →
   membership → groups → features in one query. The second strategy is a Bearer tenant API key
   (hashed, expiry, soft revoke), with scopes `authMiddleware` enforces on every request: `read`
   allows GET/HEAD/OPTIONS, `write` or `*` allows everything; anything else is 403

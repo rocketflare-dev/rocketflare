@@ -58,7 +58,6 @@ sessionRouter.post('/select-tenant', validate('json', selectTenantRequestSchema)
 
 /** 204, or 200 `{ endSessionUrl }` when the OIDC issuer advertises an `end_session_endpoint`. */
 sessionRouter.post('/logout', async c => {
-  const auth = await resolveCookieAuth(c).catch(() => null)
   const { endSessionUrl } = await signOut(
     {
       db: c.get('db'),
@@ -66,8 +65,7 @@ sessionRouter.post('/logout', async c => {
       logger: c.get('logger'),
       realtime: { defer: makeDefer(c), env: c.env },
     },
-    cookieJar(c),
-    auth
+    cookieJar(c)
   )
   if (endSessionUrl) return c.json({ endSessionUrl } satisfies LogoutResponse)
   return c.body(null, 204)

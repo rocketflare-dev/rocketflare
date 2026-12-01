@@ -339,6 +339,21 @@ export async function deleteSession(db: Database, sessionId: string): Promise<vo
   await db.delete(userSessions).where(eq(userSessions.id, sessionId))
 }
 
+/**
+ * Sign-out: delete the session a cookie's token names, whatever state its person or organisation
+ * is in (blocked, suspended, expired) — what was deleted, or null when no row matched.
+ */
+export async function deleteSessionByToken(
+  db: Database,
+  token: string
+): Promise<{ id: string; userId: string } | null> {
+  const [row] = await db
+    .delete(userSessions)
+    .where(eq(userSessions.tokenHash, await hashToken(token)))
+    .returning({ id: userSessions.id, userId: userSessions.userId })
+  return row ?? null
+}
+
 /** Logout everywhere / block: every session of one user. */
 export async function deleteUserSessions(db: Database, userId: string): Promise<number> {
   const rows = await db
