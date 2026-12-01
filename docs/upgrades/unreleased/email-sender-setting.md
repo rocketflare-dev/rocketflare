@@ -12,7 +12,7 @@ manual: false
 A deployment names its email sender with `EMAIL_SENDER`: `resend` (the default, and what a missing var means) or `cloudflare`, which sends through an `EMAIL` `send_email` binding with no API key and no fallback.
 
 - `sendEmail`, `hasEmail`, `requestMagicLink` and `requestSignInEmail` take the `EMAIL` binding as an optional last argument (`EmailBinding`), so existing calls compile and keep sending through Resend.
-- `AppBindings` gains the optional `EMAIL?: SendEmail`.
+- `AppBindings` gains the optional `EMAIL?: EmailBinding`, the one `send` call the app makes (`OutboundEmail` in, `{ messageId }` out), declared in `config.ts` without Cloudflare's types.
 - The parity test wants `[[send_email]]` identical in both tomls or in neither, and the `EMAIL` binding in a `cloudflare` toml.
 - `pnpm provision` skips its Resend phases when the tomls say `cloudflare`; `email verify <env>` then checks the binding.
 - The rationale and the comparison are in `docs/DEPLOY.md` § Email sender and `docs/CONCEPTS.md` §6.
