@@ -135,7 +135,7 @@ export function eventCtx(ctx: EventContext): EventCtx {
     startBoundAgent: async agentKey => {
       // Function-scope, for the reason `./agent-runs` gives: the agent registry reads the barrel.
       const { startBoundAgent } = await import('../../api/services/agents/triggers')
-      return startBoundAgent(base, event, agentKey)
+      return startBoundAgent({ ...base, platform: ctx.platform }, event, agentKey)
     },
   }
 }

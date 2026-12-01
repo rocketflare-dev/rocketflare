@@ -14,6 +14,7 @@ import type { AppConfig } from '../config'
 import type { Database } from '../db/client'
 import type { User } from '../db/schema'
 import type { DomainRoles } from '../permissions/domains'
+import type { Platform } from '../platform/types'
 import type { Tracer } from './observability/tracer'
 
 /**
@@ -88,6 +89,11 @@ export interface AppVariables {
   requestId: string
   /** Per-request tracer: Langfuse batcher when keys are set, else no-op. Set by `tracerMiddleware`. */
   tracer: Tracer
+  /**
+   * The runtime's capabilities (`src/platform/types.ts`), built per request by the app's
+   * `platformMiddleware`. Read through `platformOf(c)` (`middleware/platform.ts`).
+   */
+  platform: Platform
   /** Set by `authMiddleware`; absent on public routes. */
   auth?: AuthContext
   /**

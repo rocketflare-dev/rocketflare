@@ -46,7 +46,7 @@ import type { MembershipRole } from '@/db/schema/tenant-users'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs, testHub } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -80,7 +80,7 @@ function writeDeps(tenantId: string, auth: Actor) {
   const activity = collectingDefer()
   const nudges = collectingDefer()
   const env = createTestEnv()
-  const realtime: Realtime = { defer: nudges.defer, env }
+  const realtime: Realtime = { defer: nudges.defer, hub: testHub(env) }
   return {
     deps: { db, tenantId, auth, defer: activity.defer, realtime },
     activity,

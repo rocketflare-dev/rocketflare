@@ -42,7 +42,7 @@ import type { AnyServerPlugin } from '@/plugins/server'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs, testHub } from '../mocks/bindings'
 
 const A = 'grant-admin-fixture-a'
 const A_SUBJECT = 'GrantAdminFixtureA'
@@ -98,7 +98,7 @@ function writeDeps(tenantId: string, auth: Actor, audit: GovernanceAuditWriter =
   const activity = collectingDefer()
   const nudges = collectingDefer()
   const env = createTestEnv()
-  const realtime: Realtime = { defer: nudges.defer, env }
+  const realtime: Realtime = { defer: nudges.defer, hub: testHub(env) }
   return {
     deps: { db, tenantId, auth, audit, defer: activity.defer, realtime, env },
     activity,

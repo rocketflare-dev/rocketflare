@@ -14,6 +14,8 @@ import {
   type WorkflowStepConfig,
 } from 'cloudflare:workers'
 import { MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
+import { loadConfig } from '../../config'
+import { cloudflarePlatform } from '../../platform/cloudflare/platform'
 import type { Step, StepOptions } from '../../platform/types'
 import type { AgentRunParams } from '../services/agents/runs'
 import type { ExecuteOutcome } from '../services/agents/runtime'
@@ -63,8 +65,12 @@ export class AgentRunWorkflow extends WorkflowEntrypoint<AppBindings, AgentRunPa
   maxInterruptRounds: number = MAX_INTERRUPT_ROUNDS
 
   async run(event: WorkflowEvent<AgentRunParams>, step: WorkflowStep): Promise<ExecuteOutcome> {
+    // Once per `run()` call, shared by its steps. Built here rather than by the app's host until
+    // this class comes from a factory that is handed the host.
+    const platform = cloudflarePlatform(this.env, loadConfig(this.env))
     return runAgentRun(event.payload, cloudflareStep(step), {
       env: this.env,
+      platform,
       maxInterruptRounds: this.maxInterruptRounds,
     })
   }

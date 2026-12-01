@@ -26,6 +26,7 @@ import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
 import { type DatabaseHandle, openDatabase } from '../../db/client'
 import { documents, tenants } from '../../db/schema'
+import type { Platform } from '../../platform/types'
 import { serverUnits } from '../../units/server'
 import { databaseSpanStore } from '../observability/span-store'
 import type { Tracer } from '../observability/tracer'
@@ -56,6 +57,12 @@ export interface JobContext {
    * (a test, a plugin's own harness) need not supply one; AI handlers use `ctx.tracer ?? noopTracer`.
    */
   tracer?: Tracer
+  /**
+   * The batch's platform (`src/platform/types.ts`), built by the app's host. Optional only so a
+   * hand-built context (a test, a plugin's own harness) need not supply one; absent reads as the
+   * empty platform — no hub, so a nudge is a no-op.
+   */
+  platform?: Platform
 }
 
 export type JobHandler<T extends JobType> = (
@@ -67,6 +74,8 @@ export interface JobsConsumerDeps {
   env: AppBindings
   config: AppConfig
   logger: Logger
+  /** The batch's platform; absent = the empty one (a test driving the consumer directly). */
+  platform?: Platform
   /** Override the per-message DB factory (tests). Defaults to `openDatabase({ ...config, HYPERDRIVE })`. */
   createDb?: () => DatabaseHandle
 }
@@ -292,7 +301,14 @@ async function processMessage(
       const handle = createDb()
       const tracer = tracerFor(deps.config, { logger, store: databaseSpanStore(handle.db) })
       return {
-        ctx: { env: deps.env, config: deps.config, logger, db: handle.db, tracer },
+        ctx: {
+          env: deps.env,
+          config: deps.config,
+          logger,
+          db: handle.db,
+          tracer,
+          ...(deps.platform && { platform: deps.platform }),
+        },
         async dropReason() {
           if (!(await tenantMayRun(handle.db, job))) {
             // Dropped, not deferred: every chain restarts from its own state once the tenant is

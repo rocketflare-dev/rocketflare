@@ -1,0 +1,24 @@
+/**
+ * The Cloudflare `Platform`: the app's Worker bindings mapped to kit-core's neutral interface
+ * (`../types.ts`). Called by the app's `src/host.ts` once per invocation — cheap closures, no I/O,
+ * never cached. A member still `null` here is one whose callers read the binding directly today;
+ * the comment beside it names the change that moves it.
+ */
+import type { AppConfig } from '../../config'
+import { EMPTY_PLATFORM, type Platform } from '../types'
+import { cloudflareRealtime, type HubBindings } from './realtime'
+
+/** The bindings this builder reads. Grows a member as each capability moves onto the platform. */
+export type CloudflareBindings = HubBindings
+
+export function cloudflarePlatform(env: CloudflareBindings, _config: AppConfig): Platform {
+  return {
+    ...EMPTY_PLATFORM,
+    // jobs ← JOBS_QUEUE: the jobs change.
+    // storage, bucket() ← FILES and named R2 buckets, presigning from config: the storage change.
+    realtime: cloudflareRealtime(env),
+    // runs ← AGENT_RUN_WORKFLOW, versionId ← CF_VERSION_METADATA: the run-engine change.
+    // rateLimiter, locks ← RATE_LIMIT_KV: the rate-limit change.
+    // ai, converter ← AI: the AI change.
+  }
+}

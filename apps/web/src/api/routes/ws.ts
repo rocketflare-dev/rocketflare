@@ -3,9 +3,9 @@
  * cannot set headers on an upgrade) so the route resolves the cookie itself with the same helper
  * the middleware uses: cookie → session → `resolveCookieAuth` (blocked / suspended → 403), then a
  * `tenant_users` membership check for the REQUESTED tenant (`?tenantId`, else the session's) — a
- * client-sent tenant id is never trusted without a matching row. Only then is the upgrade
- * forwarded to `NOTIFICATIONS_HUB.idFromName(tenantId)` with the identity in `X-*` headers, which
- * the DO trusts because it is reachable solely through the binding.
+ * client-sent tenant id is never trusted without a matching row. Only then is the upgrade handed
+ * to the platform's hub, `platform.realtime.accept(request, member)`, with the identity this route
+ * resolved; nothing else of the client's request reaches the hub.
  *
  * A non-upgrade GET gets a JSON 426 envelope. The handshake is a GET, so the CSRF middleware does
  * not look at it, and CORS does not apply to upgrades: this route checks `Origin` itself, against the
@@ -14,10 +14,10 @@
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq } from 'drizzle-orm'
 import { tenants, tenantUsers } from '../../db/schema'
-import { HUB_HEADERS } from '../durable-objects/notifications-hub'
 import { resolveCookieAuth } from '../middleware/auth'
 import { allowedOrigins } from '../middleware/cors'
 import { isAllowedOrigin } from '../middleware/csrf'
+import { platformOf } from '../middleware/platform'
 import { ApiError, ForbiddenError, UnauthorizedError } from '../utils/core/errors'
 import { createRouter } from '../utils/routes/router'
 
@@ -53,16 +53,12 @@ wsRouter.get('/', async c => {
     throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
   }
 
-  const hub = c.env.NOTIFICATIONS_HUB
-  const stub = hub.get(hub.idFromName(membership.tenantId))
-  return stub.fetch(
-    new Request(c.req.url, {
-      headers: {
-        Upgrade: 'websocket',
-        [HUB_HEADERS.tenantId]: membership.tenantId,
-        [HUB_HEADERS.userId]: auth.user.id,
-        [HUB_HEADERS.sessionId]: auth.session.id,
-      },
-    })
-  )
+  const hub = platformOf(c).realtime
+  // A deployment without the hub binding has no socket to give: a 500, as it always was.
+  if (!hub) throw new Error('Realtime is not configured: the platform has no hub')
+  return hub.accept(c.req.raw, {
+    tenantId: membership.tenantId,
+    userId: auth.user.id,
+    sessionId: auth.session.id,
+  })
 })

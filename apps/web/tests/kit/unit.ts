@@ -45,6 +45,7 @@ import { type AppConfig, loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import type { User } from '@/db/schema'
 import { buildAbility, type DomainRoles, unitRoleOf } from '@/permissions'
+import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import type { AccessScope } from '@/plugins/api'
 import { durableObject, nudgeEntity } from '@/plugins/api'
 import type { ToolCtx } from '@/plugins/api/ai'
@@ -67,6 +68,9 @@ import { workflowCtx } from '@/plugins/api/workflow'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 import { assertRealDatabase } from './real-db'
+
+/** A neutral `RealtimeHub` that records; for code written against the platform, not a binding. */
+export { type RecordedSend, RecordingRealtimeHub } from '../mocks/realtime-hub'
 
 /** Everything every builder needs: a real handle, and optionally the env and config around it. */
 interface BaseOptions {
@@ -201,7 +205,9 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   const defer = (fn: () => Promise<unknown>) => {
     deferred.push(fn)
   }
-  const realtime = { defer, env }
+  // The hub the app would build from these bindings (`host.platform`): a test reading
+  // `stubs(env).hub` sees the nudges a handler sent.
+  const realtime = { defer, hub: cloudflarePlatform(env, config).realtime }
 
   const groups = options.groups ?? []
   const scope: AccessScope = {

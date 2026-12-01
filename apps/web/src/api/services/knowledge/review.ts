@@ -92,7 +92,7 @@ async function nudgeAfter(
   reviewers: { factIds?: readonly string[]; entity?: EntityRef; users?: (string | null)[] }
 ) {
   // No hub, nobody to nudge: skip the reviewer reads too.
-  if (!realtime?.env.NOTIFICATIONS_HUB) return
+  if (!realtime?.hub) return
   const users = [...(reviewers.users ?? [])]
   if (reviewers.factIds) users.push(...(await reviewersOfFacts(db, tenantId, reviewers.factIds)))
   if (reviewers.entity) users.push(...(await reviewersOfEntity(db, tenantId, reviewers.entity)))

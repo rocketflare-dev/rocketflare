@@ -59,7 +59,7 @@ import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testHub } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -142,7 +142,14 @@ async function claimedRun(env: TestEnv, role: 'owner' | 'member' = 'member') {
 }
 
 function execute(env: TestEnv, runId: string, tenantId: string) {
-  return executeRun(db, loadConfig(env), env, fakeLogger(), { runId, tenantId })
+  return executeRun(
+    db,
+    loadConfig(env),
+    env,
+    fakeLogger(),
+    { runId, tenantId },
+    { hub: testHub(env) }
+  )
 }
 
 describe('ctx.interrupt parks the run', () => {

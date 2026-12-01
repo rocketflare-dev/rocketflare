@@ -34,7 +34,7 @@
 import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
 import { type AppConfig, loadConfig } from '../../config'
 import { type Database, openDatabase } from '../../db/client'
-import type { Duration, Step } from '../../platform/types'
+import { type Duration, EMPTY_PLATFORM, type Platform, type Step } from '../../platform/types'
 import { type AgentRunParams, getRun } from '../services/agents/runs'
 import {
   claimStep,
@@ -64,6 +64,12 @@ export interface AgentRunDeps {
   /** Vars (for `loadConfig`), the database binding and what the run touches: realtime, AI, jobs. */
   env: AppBindings
   /**
+   * The run's platform, built once per `run()` call by the engine's adapter and shared by its
+   * steps. Today only its `realtime` is read (each step's nudges). Absent = the empty platform:
+   * no nudges (an eval or a test driving the body directly).
+   */
+  platform?: Platform
+  /**
    * The runaway guard's round count. Overridable so a test can lower it: the behaviour under test
    * is what happens AT the cap, and 32 rounds of real queries is latency-bound on a slow link.
    */
@@ -73,13 +79,14 @@ export interface AgentRunDeps {
 export async function runAgentRun(
   params: AgentRunParams,
   step: Step,
-  { env, maxInterruptRounds = MAX_INTERRUPT_ROUNDS }: AgentRunDeps
+  { env, platform = EMPTY_PLATFORM, maxInterruptRounds = MAX_INTERRUPT_ROUNDS }: AgentRunDeps
 ): Promise<ExecuteOutcome> {
   const cfg = loadConfig(env)
+  const hub = platform.realtime
   const logger = loggerFor(cfg, { handler: 'workflow', workflow: 'agent-run', ...params })
 
   const claimed = await step.do('claim', () =>
-    withStepDatabase(env, cfg, db => claimStep(db, env, logger, params, { cfg }))
+    withStepDatabase(env, cfg, db => claimStep(db, env, logger, params, { cfg, hub }))
   )
   if (!claimed) return { runId: params.runId, status: 'skipped' }
 
@@ -96,7 +103,8 @@ export async function runAgentRun(
           retries: { limit: EXECUTE_RETRIES, delay: '10 seconds', backoff: 'exponential' },
           timeout: '10 minutes',
         },
-        () => withStepDatabase(env, cfg, db => executeRun(db, cfg, env, logger, params, { round }))
+        () =>
+          withStepDatabase(env, cfg, db => executeRun(db, cfg, env, logger, params, { round, hub }))
       )
     } catch (err) {
       if (step.isControlFlow?.(err)) throw err
@@ -150,13 +158,13 @@ export async function runAgentRun(
       // parked row `cancelled` with `error` NULL — a cancel is a status, not a message.
       logger.info({ err, round }, 'agent-run: nobody answered, expiring the park')
       outcome = await step.do(`expire#${round}`, () =>
-        withStepDatabase(env, cfg, db => finishStep(db, env, logger, params, outcome))
+        withStepDatabase(env, cfg, db => finishStep(db, env, logger, params, outcome, { hub }))
       )
       break
     }
   }
 
   return step.do('finish', () =>
-    withStepDatabase(env, cfg, db => finishStep(db, env, logger, params, outcome, { cfg }))
+    withStepDatabase(env, cfg, db => finishStep(db, env, logger, params, outcome, { cfg, hub }))
   )
 }

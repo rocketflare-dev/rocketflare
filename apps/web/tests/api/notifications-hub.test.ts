@@ -6,8 +6,11 @@
  */
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { HUB_HEADERS, NotificationsHub } from '@/api/durable-objects/notifications-hub'
+import { createNotificationsHub, HUB_HEADERS } from '@/platform/cloudflare/notifications-hub'
 import { createTestEnv } from '../mocks/bindings'
+
+/** The class the app exports, made the way `worker.ts` makes it. */
+class NotificationsHub extends createNotificationsHub() {}
 
 interface FakeSocket {
   tags: string[]

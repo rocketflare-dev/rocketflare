@@ -5,7 +5,7 @@ paths:
   - apps/web/src/api/queue.ts
   - apps/web/src/api/scheduled.ts
   - apps/web/src/api/workflows/**
-  - apps/web/src/api/durable-objects/**
+  - apps/web/src/platform/cloudflare/**
   - apps/web/scripts/cf-provision.sh
   - apps/web/.dev.vars.example
 ---
@@ -123,8 +123,9 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
 
 ## Handler shapes
 
-- `queue(batch, env, ctx)` (`apps/web/src/api/queue.ts`): `loadConfig(env)` like `fetch`, prefix-match
-  `batch.queue` → `processJobsBatch(batch, { env, config, logger })` (`api/queues/jobs.ts`); per
+- `queue(batch, env, ctx, host)` (`apps/web/src/api/queue.ts`; `worker.ts` passes the app's `host`):
+  `host.config(env)` like `fetch`, prefix-match `batch.queue` → `processJobsBatch(batch, { env,
+  config, logger, platform: host.platform(env, config) })`, each job's `JobContext.platform` (`api/queues/jobs.ts`); per
   message: invalid envelope → `ack()` (poison), handler ok → `ack()`, handler threw → `retry({
   delaySeconds })` (30 s doubling, 15 min cap; toml `max_retries = 3`, `retry_delay = 60` only for a
   retry without an explicit delay); own DB client per message, closed in `finally`; **no `waitUntil`
@@ -161,7 +162,8 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   values are small serialisable objects (`{ runId, status }`), never rows. Steps are idempotent because
   the `agent_runs` row is the claim (`UPDATE … WHERE status IN (queued,running) RETURNING`; a retry
   re-claims). Cancellation is cooperative, escalating to `instance.terminate()` on a second request.
-  No `waitUntil` in a step — nudges are collected and awaited by `createStepRealtime().settle()`, the
+  No `waitUntil` in a step — nudges go to the run's `platform.realtime` (built once per `run()`) and
+  are collected and awaited by `createStepRealtime(hub, logger).settle()`, the
   tracer (`tracerFor(cfg, { store: databaseSpanStore(db) })`) is flushed at the end of `executeRun`
   while the step's client is still open, and the `finish` step records the run's root span (D32)
 - **Parking on a human is `step.waitForEvent` + `instance.sendEvent`** (issue #17), which is
@@ -185,15 +187,20 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
     it. Those two are load-bearing, not defensive.
   - **`wrangler dev` loses every instance on restart**, which is the same case, so the restart path
     is exercised locally by stopping and starting the dev server with a run parked (`SETUP.md` §2.5).
-- `NotificationsHub` DO (`apps/web/src/api/durable-objects/notifications-hub.ts`): one per tenant
+- `NotificationsHub` DO (`createNotificationsHub()` in `apps/web/src/platform/cloudflare/notifications-hub.ts`;
+  `worker.ts` exports `class NotificationsHub extends createNotificationsHub<AppBindings>() {}` — a
+  CLASS, never `export const`, which types the generated binding `any`): one per tenant
   (`idFromName(tenantId)`), **stateless** (no `ctx.storage` → `[[migrations]]` stays `new_classes`
   only), hibernation API (`acceptWebSocket` with tags `tenant:<id>`/`user:<id>`, attachment `{
   userId, sessionId, connectedAt }`), `setWebSocketAutoResponse(ping → pong)` instead of any
   `setInterval`. Publish via RPC — `broadcast(event)`, `broadcastToUser(userId, event)`,
   `broadcastToUsers(userIds, event)` → `{ delivered }`, `connectionCount()` → `{ count }` — never
-  `fetch` dispatch; `fetch()` accepts ONLY the upgrade forwarded by `routes/ws.ts` (trusted `X-*`
-  identity headers, safe because the object is reachable solely via the binding). The class is
-  exported from `src/worker.ts`, never from `api/index.ts`
+  `fetch` dispatch; `fetch()` accepts ONLY the upgrade `accept(request, member)` forwards
+  (`platform/cloudflare/realtime.ts`, called by `routes/ws.ts`): a fresh request with the folder-private
+  `HUB_HEADERS` identity, safe because the object is reachable solely via the binding. Kit code
+  reaches it only as `platform.realtime` (`RealtimeHub`: sends, `closeSockets`, `accept`), which
+  `cloudflarePlatform` builds per invocation. The class is exported from `src/worker.ts`, never
+  from `api/index.ts`
 - **A long-lived SSE read (`GET …/agui/stream`, issue #7) budgets three things, and all three are
   per-INVOCATION.** ONE database client for the life of the stream (`streamDatabase(c)`, closed in
   `finally`), never one per tick — even for a route that writes nothing. **Subrequests are capped at

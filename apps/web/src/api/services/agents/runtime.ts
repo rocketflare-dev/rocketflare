@@ -34,6 +34,7 @@ import { and, asc, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { agentRunEvents, tenants } from '../../../db/schema'
+import type { RealtimeHub } from '../../../platform/types'
 import { ATTR, rootAttributes } from '../../observability/genai-attributes'
 import { databaseSpanStore } from '../../observability/span-store'
 import { rootSpanIdForRun, traceIdForRun } from '../../observability/trace-ids'
@@ -54,7 +55,7 @@ import { chainRunBudget, resolveBudgetChain } from '../budgets'
 import { isUnitOff, unitsOff } from '../domain-switch'
 import { runRequester } from '../member-ability'
 import { type RegistryPromptKey, resolvePrompt } from '../prompts'
-import type { HubEnv, Realtime } from '../realtime'
+import type { Realtime } from '../realtime'
 import { toAgentArtifact, upsertArtifact } from './artifacts'
 import { auditedTools, type ToolAuditDeps } from './audit'
 import { tenantAutonomyFor } from './autonomy-limits'
@@ -109,8 +110,16 @@ import { checkRunVersion } from './versions'
 /** `step.do('execute', { retries: { limit } })` — the runtime counts attempts against the same number. */
 export const EXECUTE_RETRIES = 2
 
-/** Everything the runtime reads from the Worker env: hub (nudges), AI binding, queue (ingest). */
-export type RuntimeEnv = HubEnv & AiEnv & AgentRunEnv
+/** What the runtime reads from the Worker env: the AI binding, queue (ingest). Nudges go to a hub. */
+export type RuntimeEnv = AiEnv & AgentRunEnv
+
+/**
+ * Where a step's nudges go: the run's platform hub, handed in by the run's body
+ * (`workflows/agent-run-body.ts`). Absent or `null` = no nudges (a test, an eval, replay).
+ */
+export interface StepHub {
+  hub?: RealtimeHub | null
+}
 
 export interface ExecuteOutcome {
   runId: string
@@ -129,10 +138,10 @@ export interface ExecuteOutcome {
  * A `Realtime` for a Workflow step: nudges are collected and awaited by `settle()` at the end of
  * the step (everything in a step is awaited; there is no `waitUntil`). A failed nudge is logged.
  */
-export function createStepRealtime(env: HubEnv, logger: Logger) {
+export function createStepRealtime(hub: RealtimeHub | null | undefined, logger: Logger) {
   const pending: Promise<unknown>[] = []
   const realtime: Realtime = {
-    env,
+    hub: hub ?? null,
     defer: fn => {
       pending.push(fn().catch(err => logger.warn({ err }, 'agent-run: nudge failed')))
     },
@@ -161,22 +170,25 @@ export async function createEmitter(
 /** Step 1: claim the row. `false` when the run was cancelled while queued (or already settled). */
 export async function claimStep(
   db: Database,
-  env: RuntimeEnv,
+  /** Unread since nudges go to `options.hub`; kept so every step takes the same arguments. */
+  _env: RuntimeEnv,
   logger: Logger,
   params: AgentRunParams,
-  /** Given by the workflow's claim step: the FIRST claim records the run's `run started` span. */
-  trace?: { cfg: AppConfig }
+  options: StepHub & {
+    /** Given by the workflow's claim step: the FIRST claim records the run's `run started` span. */
+    cfg?: AppConfig
+  } = {}
 ): Promise<boolean> {
   const row = await claimRun(db, params.tenantId, params.runId)
   if (!row) {
     logger.info(params, 'agent-run: nothing to claim (settled before start)')
     return false
   }
-  const { realtime, settle } = createStepRealtime(env, logger)
+  const { realtime, settle } = createStepRealtime(options.hub, logger)
   const emit = await createEmitter(db, params, realtime, logger)
   await emit({ type: 'status', data: { status: 'running', attempt: row.attempt } })
   await settle()
-  if (trace && row.attempt === 1) await recordRunStarted(db, trace.cfg, logger, row)
+  if (options.cfg && row.attempt === 1) await recordRunStarted(db, options.cfg, logger, row)
   return true
 }
 
@@ -302,7 +314,7 @@ export async function executeRun(
   logger: Logger,
   params: AgentRunParams,
   /** The Workflow round (`execute#N`) — names this step's span. */
-  options: {
+  options: StepHub & {
     round?: number
     /** How often the attempt reads its row for a cancel; `CANCEL_POLL_MS` unless a test lowers it. */
     cancelPollMs?: number
@@ -315,7 +327,7 @@ export async function executeRun(
     return { runId, status: run.status === 'queued' ? 'skipped' : run.status }
   }
   const agent = getAgent(run.agentKey)
-  const { realtime, settle } = createStepRealtime(env, logger)
+  const { realtime, settle } = createStepRealtime(options.hub, logger)
   const emit = await createEmitter(db, params, realtime, logger)
   // Flushed in `finally`, while this step's client is still open — no `waitUntil` in a step.
   const tracer = tracerFor(cfg, { logger, store: databaseSpanStore(db) })
@@ -867,10 +879,10 @@ export async function finishStep(
    * Given ONLY by the workflow's final `finish` step, which records the run's root span
    * (`invoke_agent <key>`) — the expiry arm calls this too, and one root per run is the point.
    */
-  trace?: { cfg: AppConfig }
+  options: StepHub & { cfg?: AppConfig } = {}
 ): Promise<ExecuteOutcome> {
   const { tenantId, runId } = params
-  const { realtime, settle } = createStepRealtime(env, logger)
+  const { realtime, settle } = createStepRealtime(options.hub, logger)
   let row = await getRun(db, tenantId, runId)
   // The workflow is ENDING. A row still parked at this point can never be woken — the instance
   // that would have heard the answer is finishing — so the open asks go either way.
@@ -900,7 +912,7 @@ export async function finishStep(
     if (row.parentRunId) await wakeParent(db, env, tenantId, row.parentRunId, realtime)
   }
   await settle()
-  if (trace && row) await recordRunRoot(db, trace.cfg, logger, row)
+  if (options.cfg && row) await recordRunRoot(db, options.cfg, logger, row)
   return {
     runId,
     status: row?.status ?? outcome?.status ?? 'failed',

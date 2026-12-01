@@ -53,7 +53,7 @@ import type { MembershipRole } from '@/db/schema/tenant-users'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs, testHub } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -310,7 +310,7 @@ describe('every entry point asserts its own CASL action first', () => {
           {
             ...scopeOf(auth),
             defer: noDefer,
-            realtime: { defer: noDefer, env: env as Realtime['env'] },
+            realtime: { defer: noDefer, hub: testHub(env) },
           },
           'not-a-uuid',
           { visibility: 'tenant', groupIds: [] }
@@ -379,7 +379,7 @@ describe('the tenant predicate holds for a person in two tenants', () => {
     ).rejects.toMatchObject(notFound)
     await expect(
       setDocumentVisibility(
-        { ...a, defer: noDefer, realtime: { defer: noDefer, env: env as Realtime['env'] } },
+        { ...a, defer: noDefer, realtime: { defer: noDefer, hub: testHub(env) } },
         bDoc.id,
         { visibility: 'tenant', groupIds: [] }
       )
@@ -514,7 +514,7 @@ describe('who may delete, retry or re-share a document', () => {
       title: 'Share me',
     })
     const realtimeWork = collectingDefer()
-    const realtime: Realtime = { defer: realtimeWork.defer, env: env as Realtime['env'] }
+    const realtime: Realtime = { defer: realtimeWork.defer, hub: testHub(env) }
     await expect(
       setDocumentVisibility({ ...scopeOf(outsider), defer: noDefer, realtime }, doc.id, {
         visibility: 'groups',

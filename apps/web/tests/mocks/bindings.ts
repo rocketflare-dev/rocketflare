@@ -11,6 +11,8 @@
  */
 import { deterministicEmbedding } from '@/api/services/ai/deterministic-embedding'
 import type { AppBindings } from '@/api/types'
+import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
+import type { RealtimeHub } from '@/platform/types'
 
 // ---- KV -----------------------------------------------------------------------------------
 
@@ -604,6 +606,14 @@ export function createTestEnv(overrides: Partial<TestEnv> = {}): TestEnv {
   }
   env.DATABASE_URL = databaseUrl
   return { ...env, ...overrides } as TestEnv
+}
+
+/**
+ * The hub the app builds over this env's `NOTIFICATIONS_HUB` (`null` without one): what a test puts
+ * in a hand-built `Realtime` when it reads the calls back from `stubs(env).hub`.
+ */
+export function testHub(env: object): RealtimeHub | null {
+  return cloudflareRealtime(env as Parameters<typeof cloudflareRealtime>[0])
 }
 
 /** Typed access to the in-memory stubs behind a `createTestEnv()` env. */

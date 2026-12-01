@@ -36,7 +36,7 @@ import { loadConfig } from '@/config'
 import { magicLinkTokens, oauthProviders, userSessions, users } from '@/db/schema'
 import { createTestTenant, createTestUser, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testHub } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const logger = createLogger({ level: 'silent' })
@@ -242,7 +242,7 @@ afterEach(() => {
 })
 
 describe('finishOAuthSignIn', () => {
-  const realtime = { defer: () => {}, env: createTestEnv() }
+  const realtime = { defer: () => {}, hub: testHub(createTestEnv()) }
 
   function flowCookie(overrides: Partial<OAuthFlowState> = {}) {
     return encodeOAuthFlow({

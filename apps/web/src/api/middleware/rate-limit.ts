@@ -6,6 +6,7 @@
  * Applied PER MOUNT in `index.ts` / `routes/auth/index.ts`, never inside a handler.
  */
 import { createMiddleware } from 'hono/factory'
+import type { RateLimitDecision } from '../../platform/types'
 import type { AppEnv } from '../types'
 import { ConflictError, RateLimitedError } from '../utils/core/errors'
 
@@ -23,11 +24,7 @@ export interface RateLimitKv {
   delete(key: string): Promise<void>
 }
 
-export interface RateLimitDecision {
-  allowed: boolean
-  remaining: number
-  retryAfterSeconds: number
-}
+export type { RateLimitDecision } from '../../platform/types'
 
 /** Pure check: read the window, drop stale hits, decide, write back. */
 export async function checkRateLimit(

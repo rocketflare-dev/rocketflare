@@ -7,6 +7,7 @@
  */
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import type { AiProvider, ThinkingSetting } from '@rocketflare/shared/ai/config'
+import type { MarkdownConversion, MarkdownDocumentInput } from '../../../platform/types'
 
 export type ContentBlock =
   | { type: 'text'; text: string }
@@ -116,16 +117,8 @@ export interface RequestDefaults {
   thinking?: ThinkingSetting
 }
 
-/** One file handed to Workers AI Markdown Conversion. */
-export interface MarkdownDocumentInput {
-  name: string
-  blob: Blob
-}
-
-/** What `AI.toMarkdown` answers for one file — the platform's `ConversionResponse`, declared here so shared code never sees the global. */
-export type MarkdownConversion =
-  | { name: string; mimeType: string; format: 'markdown' | 'text'; tokens: number; data: string }
-  | { name: string; mimeType: string; format: 'error'; error: string }
+/** One file handed to a converter, and what it answers: the platform's types, re-exported. */
+export type { MarkdownConversion, MarkdownDocumentInput } from '../../../platform/types'
 
 /**
  * The narrow slice of the `AI` binding the app needs (`Ai` in production, `RecordingAi` in tests):

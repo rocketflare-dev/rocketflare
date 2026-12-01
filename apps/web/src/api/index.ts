@@ -6,6 +6,7 @@
  */
 
 import type { Hono, MiddlewareHandler } from 'hono'
+import { host } from '../host'
 import { serverUnits } from '../units/server'
 import {
   authMiddleware,
@@ -25,6 +26,7 @@ import { csrfProtection } from './middleware/csrf'
 import { databaseMiddleware } from './middleware/database'
 import { errorHandler, notFoundBody, notFoundHandler } from './middleware/error-handler'
 import { requireFeature } from './middleware/feature'
+import { platformMiddleware } from './middleware/platform'
 import { mountPublicRoutes, publicBodyLimitOverrides } from './middleware/public-mounts'
 import { publicSitesMiddleware } from './middleware/public-sites'
 import { authRateLimit } from './middleware/rate-limit'
@@ -99,9 +101,14 @@ app.notFound(notFoundHandler)
  */
 app.all('/cdn-cgi/*', c => c.body(null, 404))
 
-// 2–4. Request id + logger → validated config → security headers (wraps everything below).
+// 2–4. Request id + logger → validated config → the request's platform (the host maps the
+//    bindings to it) → security headers (wraps everything below).
 app.use('*', requestIdMiddleware, requestLogger)
 app.use('*', configMiddleware)
+app.use(
+  '*',
+  platformMiddleware(c => host.platform(c.env, c.get('config')))
+)
 app.use('*', securityHeaders)
 
 // 5. Reject oversized bodies before any parsing or DB work. No core route takes a file (uploads

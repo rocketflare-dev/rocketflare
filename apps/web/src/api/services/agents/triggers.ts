@@ -17,6 +17,7 @@ import type { AgentKey, BindableAgent } from '@rocketflare/shared/ai/agents'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
+import type { Platform } from '../../../platform/types'
 import type { JobContext } from '../../queues/jobs'
 import type { AppBindings } from '../../types'
 import { ForbiddenError } from '../../utils/core/errors'
@@ -40,6 +41,8 @@ interface StartContext {
   config: AppConfig
   env: AppBindings
   logger: Pick<Logger, 'warn'>
+  /** The delivery's platform: where the run's first nudge goes. Absent = no nudge. */
+  platform?: Pick<Platform, 'realtime'>
 }
 
 /** The idempotency key an event's runs share: one run per (tenant, agent, event). */
@@ -55,7 +58,10 @@ async function startForEvent(
 ): Promise<EventRunResult> {
   // A collecting realtime, settled below: a job has no `waitUntil` to hang a nudge on.
   const pending: Promise<unknown>[] = []
-  const realtime: Realtime = { defer: fn => void pending.push(fn().catch(() => {})), env: ctx.env }
+  const realtime: Realtime = {
+    defer: fn => void pending.push(fn().catch(() => {})),
+    hub: ctx.platform?.realtime ?? null,
+  }
   const { run, deduplicated } = await enqueueRun(ctx.db, ctx.config, ctx.env, {
     tenantId: event.tenantId,
     agentKey,

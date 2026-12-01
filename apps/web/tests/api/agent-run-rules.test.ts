@@ -69,7 +69,7 @@ const agents: AgentDirectory = {
   unitOf: key => (key === HR ? 'hr' : 'core'),
 }
 
-const realtime: Realtime = { defer: () => {}, env: {} as Realtime['env'] }
+const realtime: Realtime = { defer: () => {}, hub: null }
 const noDefer = () => {}
 
 function actor(

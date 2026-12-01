@@ -105,13 +105,15 @@ pnpm kit:boundaries [--report|--matrix|--json|--update]  # kit repo only: import
 ```
 apps/web/          @rocketflare/web — wrangler*.toml, worker-configuration.d.ts, .dev.vars(.example), .env.test,
 │                  drizzle.config.ts, migrations/, scripts/, tests/
-│  src/worker.ts   export default { fetch, queue, scheduled }; export { NotificationsHub, AgentRunWorkflow }
+│  src/worker.ts   export default { fetch, queue, scheduled }; class NotificationsHub extends createNotificationsHub(), AgentRunWorkflow
+│  src/host.ts     the app's assembly: host.config(env), host.platform(env, config) → the per-invocation Platform
+│  src/platform/   types.ts (the neutral Platform: realtime, jobs, storage, runs…) · cloudflare/ (cloudflarePlatform, the hub DO)
 │  src/config.ts   loadConfig(env): zod over Cloudflare.Env; routes read c.get('config')
 │  src/env.ts      AppBindings (Cloudflare.Env + HYPERDRIVE?), registered as the kit's RegisteredBindings
 │  src/permissions/  CASL owner/admin/member/support + isGlobalAdmin   src/db/  client, tenant-scope, schema/
 │  src/api/        index.ts (Hono app, middleware order, ASSETS catch-all) · queue.ts · scheduled.ts ·
 │                  middleware/ · auth/ · routes/ (thin) · services/ (ai/, agents/, mcp/, prompts.ts) ·
-│                  workflows/ · observability/ · utils/ · queues/ · durable-objects/
+│                  workflows/ · observability/ · utils/ · queues/
 │  src/ui/         React app
 │  src/app.ts      the app's own domains (+ app-ui.ts, app-schema.ts; app-owned, never ported)
 │  src/<domain>/   an app domain: index.ts (defineDomain), server/, ui/, db/, public.ts — e.g.

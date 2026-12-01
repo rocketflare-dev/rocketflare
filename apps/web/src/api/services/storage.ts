@@ -20,60 +20,19 @@ import {
 import { eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { type FileRow, files } from '../../db/schema'
+import type { StorageListPage, StorageService, StoredObjectMeta } from '../../platform/types'
 import { newId } from '../utils/core/ids'
 
+// The seam types are the platform's; re-exported so callers keep importing them from here.
+export type {
+  PutOptions,
+  StorageBody,
+  StorageListPage,
+  StorageService,
+  StoredObject,
+  StoredObjectMeta,
+} from '../../platform/types'
 export { AVATAR_MIME_TYPES, isAvatarMimeType, MAX_UPLOAD_BYTES }
-
-/** Bodies `put` accepts. Prefer a `Blob`/`ArrayBuffer`: R2 needs a known length, streams do not carry one. */
-export type StorageBody = ArrayBuffer | ArrayBufferView | Blob | string
-
-export interface PutOptions {
-  contentType: string
-  /** Free-form key/value pairs stored with the object (R2 `customMetadata`). */
-  metadata?: Record<string, string>
-}
-
-export interface StoredObjectMeta {
-  key: string
-  size: number
-  contentType: string
-  /** Quoted, HTTP-ready — usable as an `ETag` header verbatim. */
-  etag: string
-  uploaded: Date
-  metadata: Record<string, string>
-}
-
-export interface StoredObject extends StoredObjectMeta {
-  body: ReadableStream<Uint8Array>
-}
-
-/** One page of a listing: the objects, and the cursor to resume from when there are more. */
-export interface StorageListPage {
-  objects: StoredObjectMeta[]
-  /** `undefined` when this page is the last one. */
-  cursor?: string
-}
-
-export interface StorageService {
-  put(key: string, body: StorageBody, options: PutOptions): Promise<StoredObjectMeta>
-  /** `null` when the key does not exist. The body is a one-shot stream. */
-  get(key: string): Promise<StoredObject | null>
-  head(key: string): Promise<StoredObjectMeta | null>
-  /** Idempotent — deleting a missing key is not an error. */
-  delete(key: string): Promise<void>
-  /**
-   * Delete a batch in ONE call (R2 takes up to 1 000 keys). A caller purging a prefix would
-   * otherwise spend a subrequest per object, and a Worker invocation has a bounded supply of them.
-   */
-  deleteMany(keys: readonly string[]): Promise<void>
-  /**
-   * ONE page of a prefix. The paged form is the primitive and `list` is the convenience over it:
-   * a bulk delete must never hold every key of a large tenant in a 128 MiB isolate at once.
-   */
-  listPage(prefix: string, options?: { cursor?: string; limit?: number }): Promise<StorageListPage>
-  /** Every object under a prefix, accumulated. Fine for a bounded prefix; `listPage` otherwise. */
-  list(prefix: string): Promise<StoredObjectMeta[]>
-}
 
 const DEFAULT_CONTENT_TYPE = 'application/octet-stream'
 
