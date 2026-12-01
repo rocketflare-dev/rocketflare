@@ -1078,3 +1078,86 @@ Where it differed:
   final commit and pass.
 - **Left for later slices:** the CLI (2 commands) and kit-ui (17 files) still import composers
   (S4, S5). No CLI or UI file was touched.
+
+### S4. CLI contracts (`kit/s6-4-cli-contracts`)
+
+Built as §1 and §8 say: `CommandContext.contracts` (the app's `KitContracts`) is set by `cli.ts`,
+which imports `contracts` from `@rocketflare/shared/contracts` and passes it to `createContext`;
+`commands/agents.ts` and `commands/features.ts` read `ctx.contracts` through a parameter typed
+`KitContractsSlice<'agents'>` / `KitContractsSlice<'features'>`; `plugins/types.ts` imports
+`SharedPlugin` from `@rocketflare/shared/plugins/types`. Where it differed:
+
+- **"8 CLI test files build contexts" is one builder.** Seven test files (`agents`,
+  `agents-audit`, `commands`, `evals`, `knowledge`, `traces`, `output`) get a context from ONE
+  helper, `testContext` in `tests/helpers.ts`; no test calls `createContext` or writes a context
+  literal. Only the helper changed: it fills `contracts` with the app's, or the `contracts` option.
+- **`createContext` requires `contracts`.** kit-cli cannot default it (that would import the app),
+  so `ContextOptions.contracts` is required and the parameter lost its `= {}`. `createContext` is
+  not on the plugin entry; `ContextOptions` and `CommandContext` are, as names only
+  (`docs/plugin-surface.json` records no members of either): `node scripts/plugin-api-doc.mjs`
+  says up to date, 848 members, nothing added or removed. What a plugin command receives grew by
+  one member. A plugin test that writes a `CommandContext` literal without a cast would not
+  compile; the commercial sites plugin's two do, with `as unknown as` (unaffected, and the plugin
+  run below passes).
+- **The commands read through a function, not a narrowed context type.** `agentContracts(ctx.contracts)`
+  / `featureContracts(...)` take the slice; the run functions keep `(ctx: CommandContext, …)`,
+  because `requireClient` takes the whole context and the published command shape stays as it
+  was. `agents runs list`'s paginated schema is built per call (it was a module constant over the
+  composer).
+- **The non-composed agent names** (`AGENT_RUN_BATCH_MAX`, `parseRunSubject`, `RunSubject`,
+  `AgentRunBatchItem`, `CreateAgentRunBatchResponse`) come from `@rocketflare/shared/kit/agents`.
+  `ai/governance` (the inventory) is not a composer and stays.
+- **The placement assertion.** S3 added no file-scan test for "no server-side kit file imports a
+  composer" (its claim came from a survey). `tests/kit-only/kit-boundaries.test.ts` now has both:
+  no kit-cli file imports a composer, their re-exports, the contracts object, a unit list, the
+  domain list, the plugin barrel or the example agents; and no kit file outside kit-ui and
+  kit-contracts imports a composer, a re-export or the contracts object. The second catches a
+  regression `pnpm kit:boundaries` cannot: a composer is still kit-contracts, so importing one is
+  no crossing (M5 below: the lint said ok, the test failed).
+- **Pins, written and passing on the base first** (`f24664fb`): `tests/contracts-paths.test.ts`
+  (features list and agents run/list/inspect/inventory over a fixture plugin's and a fixture
+  domain's agents and flags, registered through the plugin barrel and the domain list; an unknown
+  agent refused by the server, exit 1; an undeclared agent or flag in a response, invalid
+  response, exit 1) and `tests/entry.test.ts` (the entry run as a process under tsx against a
+  local `node:http` server: `features list` and `agents list` accept every flag and agent the
+  app's units add, read from the contracts at run time so no example is named; an undeclared flag
+  is exit 1). The `features` command had no test before. Added with the change:
+  `tests/contracts-context.test.ts` (a context carrying contracts with one unit more than the app,
+  built without a mock, makes five commands accept that unit's key; the app's contracts make them
+  refuse it; `createContext` carries what it is handed).
+- **Mutations**, each reverted (whole CLI suite, and the kit-only boundary test where named):
+
+  | Mutation | Caught by |
+  |---|---|
+  | M1 `cli.ts` passes core-only contracts | entry (1) |
+  | M2 `createContext` drops the contracts | contracts-context (1), entry (2) |
+  | M3 `features` ignores the context: core-only contracts | contracts-paths (2), contracts-context (1), entry (1) |
+  | M4 `features` parses with no schema | contracts-paths (1), contracts-context (1), entry (1) |
+  | M5 `features` imports the composer again | contracts-context (1); kit-only boundary (2); `kit:boundaries` ok |
+  | M6 `agents` ignores the context: core-only contracts | 17 (agents, contracts-paths, contracts-context, entry) |
+  | M7 `agents` imports the app's object instead of the context's | contracts-context (4); kit-only boundary (3); `kit:boundaries` fails |
+  | M8 `agents runs list` parses with core-only contracts | contracts-context (1), agents (2) |
+  | M9 `agents inspect` parses with core-only contracts | contracts-paths (1), contracts-context (1), agents (3) |
+  | M10 `plugins/types.ts` imports the barrel again | kit-only boundary (2); `kit:boundaries` fails; no CLI test (a type import) |
+
+- **Real run:** `pnpm --filter @rocketflare/cli build`, then `node apps/cli/dist/cli.js` against
+  `node scripts/wrangler-dev.mjs --port 38741` (`DEV_WORKERS_AI=off`, its own
+  `pgvector/pgvector:pg17` on 55741, `db:migrate`, `pnpm seed --demo`, the seed's key in
+  `ROCKETFLARE_API_KEY`): `whoami` (key shown as a prefix), `features list` (the core flags, the
+  example plugin's and both example domains'), `agents inventory` (core, the example plugin and
+  both domains), `agents list`, `agents run example-sales.qualify-lead --input` (queued, then
+  `succeeded` with no AI provider), `agents inspect <runId>` (`domain example-sales`, four
+  events), `agents runs list --domain example-sales`; all exit 0. `agents run nobody.agent` is
+  exit 1 with the server's message, which reads "Invalid json" for an unknown key (unchanged by
+  this slice; a confusing message, noted). No `ERROR` or `ZodError` in the wrangler log.
+- Baseline 26 → **25** (`kit:boundaries --update`, the one line removed); `kit:thin-pages` ok.
+- **Plugins**, unmodified, from their tags into a scratch clone of the branch (merged with
+  `kit/1.0-phase-a` at `b30658a3`), installed as `kit.yml`'s plugins job does (`plugin add …
+  --subdir plugins/<id> --apply --allow-dirty`, then `db:generate --name plugin-<id>-<version>`).
+  The plans' lines: `analytics@3.17.0`, `web-knowledge@3.17.0`, `inbox@3.16.0`,
+  `connectors@3.16.0`, `guide@3.16.0` (public, from the repository URL), `sites@0.13.1`,
+  `sso@0.11.0` (commercial, from the local checkout at their tags). `plugin check`: 8 plugins
+  check out. Typecheck (every package, the CLI included), the CLI suite (124) and the CLI build
+  pass with all of them installed. Every plugin's own config, api and ui tests pass (connectors
+  has no config tests, inbox no ui tests). Not run there: the whole web suite with them
+  installed.
