@@ -215,7 +215,7 @@ first and lives in the shared package, so the API, the UI and the CLI parse one 
 | page + route | `App.tsx` (lazy) | `UiPlugin.routes` (always `lazy()`) |
 | nav item | the app's nav (`apps/web/src/ui/nav.ts`, items from `KIT_NAV`) | `UiPlugin.nav` (a group placed `before` a core one) |
 | settings tab | `SettingsLayout.tsx` | `UiPlugin.settingsTabs(ctx)` (a tab's `guard` gates it on a feature) |
-| query keys | `CORE_QUERY_KEYS` (`lib/query-keys.ts`) | `UiPlugin.queryKeys` (roots `<id>:…`) |
+| query keys | the app's own: `createKitUi({ queryKeys })` in `ui/kit.ts` (the kit's are `lib/query-keys.ts`) | `UiPlugin.queryKeys` (roots `<id>:…`) |
 | agent form | `CORE_AGENT_FORMS` (`pages/agents/forms/index.ts`) | `UiPlugin.agentForms` |
 | CLI command | `apps/cli/src/commands/<feature>.ts` + `cli.ts` | `CliPlugin.register(program, action)` |
 
@@ -232,7 +232,8 @@ Written into core, the loop is:
    `apps/web/src/permissions/abilities.ts`; mount in `api/index.ts` behind `authMiddleware`. Test in
    `apps/web/tests/api/<feature>.test.ts` with the tenant-isolation assertion.
 4. **Hook** — `apps/web/src/ui/hooks/use<Feature>.ts`: `queryOptions` + mutations keyed from
-   `queryKeys` (`lib/query-keys.ts`). If the server should push changes, have the service
+   your family, declared in `apps/web/src/ui/query-keys.ts` and handed to `createKitUi({ queryKeys })`
+   in `ui/kit.ts` (a root the kit or a unit already has stops the app at start). If the server should push changes, have the service
    `nudge(realtime, realtimeEvent('entity.changed', tenantId, { entity: '<root>', id }))` — the
    payload names the `queryKeys` family root and needs no new event type — or add a named type to
    `realtimeEventTypeSchema` + `REALTIME_INVALIDATIONS` in `packages/shared/src/realtime.ts`.

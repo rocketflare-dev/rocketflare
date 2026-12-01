@@ -12,7 +12,7 @@ host ever names a plugin.
 |---|---|---|
 | `packages/shared/src/plugins/index.ts` | `SHARED_PLUGINS` / `sharedPlugins` | `packages/shared/src/units.ts` (`SHARED_UNITS`: plugins, then the app's domains; `CONTRACT_UNITS`: the example agents' unit, then those), which the five composers hand to the kit's builders and `config.ts` and `prompts.ts` read |
 | `server.ts` | `SERVER_PLUGINS` / `serverPlugins` | `src/units/server.ts` (`serverUnits`), composed into `kit.units` (`src/kit.ts`), which every reader is handed — never `db/schema/rls.ts` (a cycle) |
-| `ui.ts` | `UI_PLUGINS` / `uiPlugins` | `src/units/ui.ts` (`uiUnits`), assembled by `src/ui/kit.ts` (`kitUi`, gated by domain) and read through it — `useKitUi()` in `SideNav`, `SettingsLayout`, `Home`; `kitUi.units` in `App.tsx`, `agents/forms/index.ts`; `lib/query-keys.ts` reads `uiUnits` |
+| `ui.ts` | `UI_PLUGINS` / `uiPlugins` | `src/units/ui.ts` (`uiUnits`), assembled by `src/ui/kit.ts` (`kitUi`, gated by domain) and read through it — `useKitUi()` in `SideNav`, `SettingsLayout`, `Home`; `kitUi.units` in `App.tsx`, `agents/forms/index.ts`; its query families merged into `kitUi.queryKeys` |
 | `schema.ts` | one `export *` per plugin | `db/schema/index.ts` (a duplicated name is TS2308) |
 | `worker-exports.ts` | one `export *` per plugin | `src/worker.ts`, the only place Cloudflare resolves a `class_name` from |
 | `apps/cli/src/plugins/index.ts` | `CLI_PLUGINS` / `cliPlugins` | `cli.ts` |
@@ -336,7 +336,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
 
 - **Nothing in the shell names a plugin** — `App.tsx` (routes and `PluginHeaderSlot`), `SideNav`,
   `SettingsLayout`, `Home.tsx` and `agents/forms` (`CORE_AGENT_FORMS` + each plugin's
-  `agentForms`) read the app's UI assembly (`ui/kit.ts`, `useKitUi()`); `queryKeys` reads `uiUnits`.
+  `agentForms`) read the app's UI assembly (`ui/kit.ts`, `useKitUi()`), which also merges the query families.
 - **The UI entry ships in the MAIN bundle**, so it wires and nothing else. `routes` are per tier
   (`shell`, `noTenant`, `public`, and `workspace`: inside `Layout`, tenant and `guard` still
   enforced, icon-rail nav, no padding, the page fills the viewport under the header with `h-full`)
@@ -381,7 +381,8 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
 - **`queryKeys` roots start with `<id>:`** (checked), and **the root IS the `entity` string of the
   server's `entity.changed` nudge**, declared once (`EXAMPLE_NOTES_ENTITY` in `shared.ts`), so
   `invalidationsFor()` covers it with no socket code. Its own hooks read its `query-keys.ts`, never
-  the merged `queryKeys` (it must work installed alone or fifth).
+  the app's merged `kitUi.queryKeys` (it must work installed alone or fifth); a root another unit,
+  the kit or the app already declares stops the app at start (`QueryKeyRootCollisionError`).
 - **Heavy dependencies stay in its lazy chunk** — never reached from the entry, `components/shared`,
   `App.tsx`, `SideNav` or an eager hook. Compare `pnpm web build:ui` output before and after
   touching an import. A registry the browser reads is a separate file from the one composing other
