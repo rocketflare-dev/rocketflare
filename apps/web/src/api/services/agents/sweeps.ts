@@ -15,6 +15,7 @@ import type { Logger } from '../../utils/core/logger'
 import type { AgentDirectory } from './definition'
 import { claimReminder, notifyApprovers } from './hitl'
 import { type AgentRunEngine, sweepRun } from './runs'
+import { announceRunSettled, type SettledDeps } from './settled'
 
 /**
  * Drop the tool-loop journal (`agent_run_turns`) of runs that settled more than
@@ -73,6 +74,7 @@ export async function runSweepLostRuns(
   runs: AgentRunEngine | null,
   agents: AgentDirectory,
   logger: Logger,
+  settled: SettledDeps,
   now = new Date()
 ) {
   const stale = new Date(now.getTime() - SWEEP_STALE_MS)
@@ -94,6 +96,10 @@ export async function runSweepLostRuns(
       const at = lastEventAt ? new Date(lastEventAt) : null
       const { action } = await sweepRun(db, runs, run, { agents, lastEventAt: at })
       if (action !== 'none') counts[action]++
+      // Settled here, with no Workflow step to announce it: once (`run:<id>`), never throws.
+      if (action === 'settled') {
+        await announceRunSettled(db, settled, { runId: run.id, tenantId: run.tenantId })
+      }
     } catch (err) {
       counts.failed++
       logger.warn({ err, runId: run.id }, 'sweepLostRuns: could not check run')

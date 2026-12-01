@@ -470,6 +470,8 @@ describe('each entry point asserts its own CASL action', () => {
       runs: null,
       agents,
       realtime,
+      settled: { jobs: null, units: testHost.units, logger: console },
+      defer: noDefer,
     }
     const refused = forbidden('read', 'AgentRun')
     // A real run id and a malformed one alike: the 403 comes before the 404 `Not found: id`.

@@ -2180,8 +2180,8 @@ a builder the stub context cannot call is judged for the trifecta only from its 
 `defineTool` facts; a source rule sees only the chat window's stored tool calls (a search that
 fell out of the window, or another loop of the same run, is no source) and a guarded call in the
 same turn as the search that returned its URL asks (or, in chat, is refused); a run settled
-with no Workflow step to hand (a forced cancel, a settle on read or by the sweeper after its
-instance ended) announces no `kit.agent-run.settled`; a follow-up a HANDLER starts
+by a forced cancel announces no `kit.agent-run.settled` (a settle on read or by the sweeper
+announces it, once, as the Workflow's `finish` does); a follow-up a HANDLER starts
 (`startAgentRun`) carries no lineage, so the depth guard sees only triggers; a batch of runs
 carries no subject (`--subject` is refused with `--batch`), and a subject's `type` is checked for
 its form, not that the unit holds such a record; a guarded tool is
