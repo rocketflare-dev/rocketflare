@@ -787,7 +787,9 @@ project.
   fallback: the other sender is never tried, so a failed send is reported as one. When the named
   sender is not configured (`hasEmail`: no key, or no binding), messages are logged (`[email:dev]`,
   without the link when `APP_ENV=production`, which also warns), never errors. The magic link is
-  sent inline; other email is `email.send` jobs. `docs/DEPLOY.md` § Email sender. Known gaps:
+  sent inline; other email is `email.send` jobs. A subject is sent on one line: `sendEmail` turns
+  each run of control characters or line separators into a space, whoever built the message, and
+  an organisation name (`tenantNameSchema`) refuses them. `docs/DEPLOY.md` § Email sender. Known gaps:
   `pnpm provision` does not onboard a Cloudflare sending domain (by hand; `email verify` only checks
   the binding), and `wrangler dev` simulates the binding, so under `cloudflare` the link is not
   logged locally.

@@ -38,9 +38,10 @@ const NOT_CONFIGURED: Record<AppConfig['EMAIL_SENDER'], string> = {
 export async function sendEmail(
   cfg: AppConfig,
   logger: EmailLogger,
-  message: EmailMessage,
+  input: EmailMessage,
   binding?: EmailBinding
 ): Promise<EmailResult> {
+  const message = { ...input, subject: singleLine(input.subject) }
   if (!hasEmail(cfg, binding)) return logUndelivered(cfg, logger, message)
   try {
     if (cfg.EMAIL_SENDER === 'cloudflare' && binding) {
@@ -51,6 +52,11 @@ export async function sendEmail(
     logger.error({ err }, 'Email delivery failed')
     return { delivered: false, error: err instanceof Error ? err.message : String(err) }
   }
+}
+
+/** A subject is a mail header: each run of control characters or line separators is one space. */
+function singleLine(value: string): string {
+  return value.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').trim()
 }
 
 function logUndelivered(cfg: AppConfig, logger: EmailLogger, message: EmailMessage): EmailResult {

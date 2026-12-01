@@ -101,7 +101,14 @@ export const tenantSchema = z.object({
 })
 export type Tenant = z.infer<typeof tenantSchema>
 
-export const tenantNameSchema = z.string().trim().min(1).max(100)
+const SINGLE_LINE = /^[^\p{Cc}\u2028\u2029]*$/u
+
+export const tenantNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(SINGLE_LINE, 'Must be a single line with no control characters')
 
 export const createTenantRequestSchema = z.object({
   name: tenantNameSchema,
