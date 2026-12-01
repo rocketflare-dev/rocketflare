@@ -8,6 +8,7 @@ import { devAllowedHosts, devPorts } from '../../scripts/lib/dev-ports.mjs'
 import { applyPageIdentity, pageIdentity } from '../../scripts/lib/page-identity.mjs'
 import { devAliases, readPluginDevs, viteDevProxy } from '../../scripts/lib/plugin-dev.mjs'
 import { packageBoundaryPlugin } from '../../scripts/lib/source-roots.mjs'
+import { uiBuildReport } from '../../scripts/lib/ui-build-report.mjs'
 
 /** Fills `index.html`'s `<title>` and description from `[vars]` in `wrangler.toml` (CONCEPTS §7). */
 function pageIdentityPlugin(): Plugin {
@@ -88,11 +89,42 @@ export default defineConfig({
     packageBoundaryPlugin(path.resolve(import.meta.dirname, '../..')),
     react(),
     pageIdentityPlugin(),
+    // The build's report for `scripts/check-ui-bundle.mjs`, with this app's start-up budget: what a
+    // first visit (the sign-in page, or Home) may load before anything lazy. Raise a ceiling only
+    // with the reason in the commit; the check prints today's numbers.
+    uiBuildReport({
+      webDir: import.meta.dirname,
+      startUp: { files: 5, gzipBytes: 232_000 },
+      views: {
+        home: { modules: ['src/ui/pages/home-sections.ts'], files: 12, gzipBytes: 24_000 },
+      },
+    }),
   ],
   root: 'src/ui',
   build: {
     outDir: '../../dist/ui',
     emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        // The start-up set in three files whatever the import graph: the libraries the first page
+        // needs (`vendor`: stable across deploys, so cached), the app's and the kit's eager code
+        // (the entry), and the bundler's runtime. `$initial` is what the entry imports statically,
+        // so no lazy page's code can join either group. Without it the bundler cuts that set into
+        // a common chunk per group of pages sharing a part of it, and the count moves with every
+        // import (7 files, then 21, then 11). CSS is left out of `vendor`: the stylesheet stays one.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor',
+              test: /[\\/]node_modules[\\/].*\.[cm]?[jt]sx?$/,
+              tags: ['$initial'],
+              priority: 2,
+            },
+            { name: 'index', tags: ['$initial'], priority: 1 },
+          ],
+        },
+      },
+    },
   },
   server: {
     port: ports.ui,

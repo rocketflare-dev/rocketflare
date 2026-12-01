@@ -12,6 +12,15 @@ export const PACKAGE_SCOPE: string
 export const PACKAGE_GLOBS: readonly string[]
 export const CONTRACT_PACKAGES: readonly string[]
 export const UI_PACKAGES: readonly string[]
+/** The libraries the app and its UI packages share, which must be one installed copy. */
+export const UI_SHARED_LIBRARIES: readonly string[]
+/** The real folder `name` is installed in as seen from `fromDir`, or null. */
+export function installedCopy(fromDir: string, name: string): string | null
+/** Why a shared library would load twice: one line per problem, `[]` when each has one copy. */
+export function singleCopyProblems(
+  repoRoot: string,
+  options?: { libraries?: readonly string[]; appDir?: string }
+): string[]
 export const APP_ALIASES: readonly string[]
 export function packageOfPath(rel: unknown): WorkspacePackage | null
 export function listPackages(
