@@ -38,9 +38,9 @@
 import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/kit/agents'
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
-import type { Database, DatabaseHandle } from '../../db/client'
-import type { AppConfig } from '../../kit-config/registry'
+import type { DatabaseHandle, DatabaseSchema, SchemaDatabase } from '../../db/client'
 import type { Duration, Step } from '../../platform/types'
+import type { AgentsConfig } from '../services/agents/config'
 import type { AgentDirectory, AnyAgentDefinition } from '../services/agents/definition'
 import { agentDirectoryOf } from '../services/agents/kit-unit'
 import { type AgentRunParams, getRun } from '../services/agents/runs'
@@ -56,10 +56,13 @@ import { announceRunSettled } from '../services/agents/settled'
 import type { CoreUnit } from '../units'
 import { loggerFor } from '../utils/core/logger'
 
-/** One DB client per step, closed whatever happens (rule: `.claude/rules/cloudflare.md`). */
-export async function withStepDatabase<T>(
-  open: () => DatabaseHandle,
-  fn: (db: Database) => Promise<T>
+/**
+ * One DB client per step, closed whatever happens (rule: `.claude/rules/cloudflare.md`). `fn` is
+ * handed the database `open` returns, typed as it is: the app's, for `deps.openDatabase`.
+ */
+export async function withStepDatabase<S extends DatabaseSchema, T>(
+  open: () => DatabaseHandle<S>,
+  fn: (db: SchemaDatabase<S>) => Promise<T>
 ): Promise<T> {
   const handle = open()
   try {
@@ -81,7 +84,7 @@ export interface AgentRunDeps {
    */
   openDatabase: () => DatabaseHandle
   /** The invocation's validated config, built once per `run()` by the engine's adapter. */
-  config: AppConfig
+  config: AgentsConfig
   /**
    * The app's agents. Default: the directory the agents unit in `units` carries
    * (`agentDirectoryOf`); a list with no agents unit throws `AgentDirectoryMissingError`.
