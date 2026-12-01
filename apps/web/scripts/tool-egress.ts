@@ -13,15 +13,19 @@ for (const level of ['log', 'info', 'warn', 'debug'] as const) {
 }
 
 try {
-  const { installedToolUnits, readToolEgress } = await import('../src/api/services/ai/tools/egress')
+  const { readToolEgress, stubToolContext } = await import('../src/api/services/ai/tools/egress')
+  const { installedToolUnits } = await import('../src/api/services/ai/tools/tool-units')
   const { buildInventory, governanceFindings } = await import(
     '../src/api/services/agents/inventory'
   )
-  // The script is its own entry: it reads the app's agents here and hands them to the kit.
+  // The script is its own entry: it reads the app's agents and units here and hands them to the kit.
   const { agentDirectory } = await import('../src/api/services/agents/registry')
-  const report = await readToolEgress(installedToolUnits())
+  const { kit } = await import('../src/kit')
+  const report = await readToolEgress(installedToolUnits(kit.units), stubToolContext(kit.units))
   // The trifecta and each agent's `maxAutonomy`, over the same values (`inventory.ts`).
-  const governance = governanceFindings(await buildInventory({ agents: agentDirectory }))
+  const governance = governanceFindings(
+    await buildInventory({ agents: agentDirectory, units: kit.units })
+  )
   process.stdout.write(`${JSON.stringify({ ...report, governance })}\n`)
 } catch (err) {
   console.error(err)

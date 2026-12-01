@@ -52,6 +52,7 @@ import { closeAllDatabases, getScriptDatabase } from '../src/db/client'
 import * as appSchema from '../src/db/schema'
 import { agentRuns } from '../src/db/schema/pkg/agents'
 import { tenants } from '../src/db/schema/pkg/core'
+import { kit } from '../src/kit'
 import type { ModelRuntime, Platform } from '../src/platform/types'
 
 const USAGE = `usage: pnpm web agent:replay <agentKey> --tenant <id|slug> [--since 7d] [--limit 20]
@@ -266,6 +267,7 @@ async function main() {
       const result = await replayRun(db, cfg, env as unknown as RuntimeEnv, run, agent, {
         mode,
         platform,
+        units: kit.units,
         logger,
       })
       results.push(result)

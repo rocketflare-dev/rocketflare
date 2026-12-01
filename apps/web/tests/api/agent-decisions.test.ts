@@ -33,6 +33,7 @@ import { agentRuns, aiUsage } from '@/db/schema'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
@@ -131,6 +132,7 @@ async function startFor(
   input: unknown
 ) {
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId,
     agentKey,
@@ -140,6 +142,7 @@ async function startFor(
   const params = { runId: run.id, tenantId }
   expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -198,7 +201,7 @@ describe('ctx.decide', () => {
           env,
           fakeLogger(),
           { runId, tenantId },
-          { platform: testPlatform(env), agents: agentDirectory }
+          { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
         )
       ).status
     ).toBe('succeeded')
@@ -261,7 +264,7 @@ describe('ctx.decide', () => {
       env,
       fakeLogger(),
       { runId, tenantId },
-      { platform: testPlatform(env), agents: agentDirectory }
+      { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
     )
     expect(second.status).toBe('failed')
     expect((await getRun(db, tenantId, runId))?.error).toContain('different questions')

@@ -6,10 +6,21 @@
  */
 import { domainGrantListResponseSchema } from '@rocketflare/shared/domain-grants'
 import { describe, expect, it } from 'vitest'
+import { assertAutonomyTarget } from '@/api/services/agents/autonomy-limits'
+import { buildInventory } from '@/api/services/agents/inventory'
+import { agentDirectory } from '@/api/services/agents/registry'
+import { openUnits } from '@/api/services/ai/tools'
+import { stubToolContext } from '@/api/services/ai/tools/egress'
+import { pluginToolUnits } from '@/api/services/ai/tools/tool-units'
+import { assertBudgetTarget, budgetOverview } from '@/api/services/budgets'
 import { assertGrantableUnit, setDomainGrant } from '@/api/services/domain-grants'
 import { openDomainsFor, unitSettingsView } from '@/api/services/domain-settings'
-import { isGovernedUnit, KIT_UNIT_IDS } from '@/api/units'
+import { knowledgeEntityTypes } from '@/api/services/knowledge/registry'
+import { promptDomain, promptOwner } from '@/api/services/prompts'
+import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '@/api/units'
+import { loadConfig } from '@/config'
 import { kit } from '@/kit'
+import { ingestDocument } from '@/plugins/api'
 import {
   bearerHeader,
   createTestApiKey,
@@ -19,6 +30,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
+import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const KIT_IDS: string[] = Object.values(KIT_UNIT_IDS)
@@ -88,5 +100,70 @@ describe('the kit units in kit.units', () => {
       settings: KIT_IDS.map(domain => ({ domain, access: 'tenant' as const, enabled: true })),
     })
     expect(open.domains).toEqual(GOVERNED_IDS)
+  })
+})
+
+/**
+ * A kit unit carrying everything a governed unit can declare — a prompt, a budget, tools, an entity
+ * type — is still never governed: every reader that lists units to a person, or applies grants,
+ * budgets, autonomy limits or the kill switch to them, passes it by (`isGovernedUnit`).
+ */
+describe('a kit unit that declares what a governed unit does', () => {
+  const ID = 'kit-governance-fixture'
+  const fixture = {
+    id: ID,
+    kind: 'kit',
+    prompts: {
+      'kit-governance-fixture': {
+        key: 'kit-governance-fixture',
+        title: 'Fixture',
+        description: 'Fixture prompt',
+        variables: [],
+        defaultText: 'x',
+      },
+    },
+    budget: { dailyCostUsd: 1, maxActiveRuns: 1 },
+    tools: () => [],
+    knowledgeEntityTypes: [{ type: 'kit-governance-fixture', label: 'Fixture' }],
+  } as unknown as CoreUnit
+  const units = [fixture, ...kit.units] as never as typeof kit.units
+
+  it('owns no prompt: its prompt is the kit core one', () => {
+    expect(promptOwner(units, 'kit-governance-fixture')).toBeNull()
+    expect(promptDomain(units, 'kit-governance-fixture')).toBe('core')
+  })
+
+  it('is no budget or autonomy target, and not in the budget overview', async () => {
+    expect(() => assertBudgetTarget(agentDirectory, units, 'domain', ID)).toThrow()
+    expect(() => assertAutonomyTarget(agentDirectory, units, 'domain', ID)).toThrow()
+    const { tenant } = await createTestTenantWithUser(db, 'owner')
+    const cfg = loadConfig(createTestEnv())
+    const overview = await budgetOverview(db, cfg, agentDirectory, units, tenant.id)
+    expect(overview.targets.map(t => t.key)).not.toContain(ID)
+  })
+
+  it('contributes no tool unit, opens no tools and is not in the inventory', async () => {
+    expect(pluginToolUnits(units).map(u => u.id)).not.toContain(ID)
+    const ctx = stubToolContext(units)
+    expect(openUnits(ctx).map(u => u.id)).not.toContain(ID)
+    expect(openUnits({ ...ctx, requester: undefined }).map(u => u.id)).not.toContain(ID)
+    const inventory = await buildInventory({ agents: agentDirectory, units })
+    expect(JSON.stringify(inventory)).not.toContain(ID)
+  })
+
+  it('registers no knowledge entity type', () => {
+    expect(knowledgeEntityTypes(units).map(t => t.type)).not.toContain('kit-governance-fixture')
+  })
+
+  it('is no unit a plugin may file knowledge under', async () => {
+    const { tenant } = await createTestTenantWithUser(db, 'owner')
+    const env = createTestEnv()
+    const config = loadConfig(env)
+    await expect(
+      ingestDocument(
+        { db, config, env, logger: console as never, platform: testPlatform(env), units },
+        { tenantId: tenant.id, source: `${ID}:doc`, title: 'x', text: 'x', domain: ID } as never
+      )
+    ).rejects.toMatchObject({ statusCode: 400 })
   })
 })

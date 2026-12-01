@@ -11,7 +11,7 @@ host ever names a plugin.
 | Barrel | Exports | Read by |
 |---|---|---|
 | `packages/shared/src/plugins/index.ts` | `SHARED_PLUGINS` / `sharedPlugins` | `packages/shared/src/units.ts` (`SHARED_UNITS`: plugins, then the app's domains; `CONTRACT_UNITS`: the example agents' unit, then those), which the five composers hand to the kit's builders and `config.ts` and `prompts.ts` read |
-| `server.ts` | `SERVER_PLUGINS` / `serverPlugins` | `src/units/server.ts` (`serverUnits`), which every registry iterates (grep `serverUnits`) — never `db/schema/rls.ts` (a cycle) |
+| `server.ts` | `SERVER_PLUGINS` / `serverPlugins` | `src/units/server.ts` (`serverUnits`), composed into `kit.units` (`src/kit.ts`), which every reader is handed — never `db/schema/rls.ts` (a cycle) |
 | `ui.ts` | `UI_PLUGINS` / `uiPlugins` | `src/units/ui.ts` (`uiUnits`), read by `App.tsx`, `SideNav.tsx`, `SettingsLayout.tsx`, `Home.tsx`, `lib/query-keys.ts`, `agents/forms/index.ts` |
 | `schema.ts` | one `export *` per plugin | `db/schema/index.ts` (a duplicated name is TS2308) |
 | `worker-exports.ts` | one `export *` per plugin | `src/worker.ts`, the only place Cloudflare resolves a `class_name` from |
@@ -32,8 +32,9 @@ hand-written line in `src/app.ts` and its twins — `docs/CONCEPTS.md` §20). An
 stays a plugin unless its owner moves it with the recipe in `docs/CONCEPTS.md` §20 (copy the trees,
 `pnpm plugin remove --apply --allow-dirty`, `defineDomain`). Both are units: same slots, same namespaces, and one boundary check
 (`scripts/lib/units.mjs`) — a plugin never imports a domain, never shares a domain's id, and never
-defines a table in a domain's namespace. The registries iterate `serverUnits` / `uiUnits`, so a
-new registry reads those, never the plugin barrel.
+defines a table in a domain's namespace. A reader takes the server list as a required
+argument (`unitsOf(c)` on a request, `ctx.units` elsewhere — a plugin context carries it as
+`PluginContext.units`), the UI reads `uiUnits`; a new registry does the same, never the plugin barrel.
 
 ## Boundaries — what a plugin imports, and what it may never do
 
@@ -71,7 +72,7 @@ new registry reads those, never the plugin barrel.
 - **Its shared module imports no composer at runtime** (the five above): two zod modules in a cycle
   crash at module evaluation. Whole-declaration `import type` is fine; `import { type X } from` is
   not (`tests/config/shared-imports.test.ts`). Host side, for the same reason: **a registry a plugin
-  composes into is a FUNCTION, not a const** (`visibilityResources()`); a VALUE a plugin needs moves
+  composes into is a FUNCTION over the list, not a const** (`visibilityResources(units)`); a VALUE a plugin needs moves
   to a leaf (`services/access-sql.ts`).
 - **A plugin declares `relations()` for its OWN tables only** — a second `relations()` on a core
   table silently strips `with:` from that table's queries app-wide (`schema.ts` header).

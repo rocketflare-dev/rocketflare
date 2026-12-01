@@ -210,7 +210,7 @@ export type {
   PluginSignInInput,
   SsoRequirement,
 } from './identity'
-export { identityFor, resolveOwnerTenant } from './identity'
+export { resolveOwnerTenant } from './identity'
 export type {
   BackgroundMethods,
   CronCtx,
@@ -254,7 +254,7 @@ export {
   withAgentTrace,
 } from './observability'
 export type { PublicCtx } from './public'
-export { memberCan, PUBLIC_MOUNT_ROOT, PUBLIC_SITE_PAGE_CSP_HEADER, publicCtx } from './public'
+export { PUBLIC_MOUNT_ROOT, PUBLIC_SITE_PAGE_CSP_HEADER } from './public'
 export type { StepRealtime } from './realtime-step'
 export { openSecret, sealSecret, signState, verifyState } from './secrets'
 export type {
@@ -266,6 +266,7 @@ export type {
   PluginContext,
   PluginLogger,
   PluginPlatform,
+  PluginUnits,
   StorageService,
   StoredObject,
   StoredObjectMeta,
@@ -286,12 +287,14 @@ export { DuplicateStepNameError } from './workflow'
 
 import type { WorkflowStep } from 'cloudflare:workers'
 import type { AgentContext } from '../../api/services/agents/definition'
+import type { AppContext } from '../../api/types'
 import type { AppConfig } from '../../config'
 import * as schema from '../../db/schema'
 import { cloudflareDatabase } from '../../platform/cloudflare/database'
 import { cloudflarePlatform } from '../../platform/cloudflare/platform'
 import { cloudflareRealtime } from '../../platform/cloudflare/realtime'
 import { cloudflareStep } from '../../platform/cloudflare/step'
+import { appUnits } from '../../units/app-units'
 import {
   type AgentCtx,
   type AgentSummary,
@@ -304,8 +307,9 @@ import {
   toolCtx as toolCtxIn,
 } from './ai'
 import { appAgents } from './app-agents'
-import type { PluginProvision } from './identity'
-import { provisionFor as provisionForCtx } from './identity'
+import type { Actions, Subjects } from './auth'
+import type { PluginIdentity, PluginProvision } from './identity'
+import { identityFor as identityForIn, provisionFor as provisionForCtx } from './identity'
 import type { CronCtx, JobCtx } from './jobs'
 import {
   deleteIngestedDocument as deleteIngestedDocumentIn,
@@ -323,6 +327,7 @@ import {
   type SearchKnowledgeResult,
   searchKnowledgeWith,
 } from './knowledge'
+import { memberCan as memberCanIn, type PublicCtx, publicCtx as publicCtxIn } from './public'
 import { type StepRealtime, stepRealtime } from './realtime-step'
 import type { Logger, PluginBindings, PluginConfig, PluginContext, PluginPlatform } from './types'
 import { type WorkflowCtx, workflowCtxOn } from './workflow'
@@ -340,12 +345,19 @@ function platformFor(ctx: {
 }
 
 /**
- * The context itself when the kit built it; a copy carrying the app's platform when a plugin
- * assembled it by hand (a test's `{ db, config, logger, env }`), so the declared functions below
- * that read `ctx.platform` behave as they did when they read `ctx.env`.
+ * The context itself when the kit built it; a copy carrying the app's platform and unit list when
+ * a plugin assembled it by hand (a test's `{ db, config, logger, env }`), so the declared functions
+ * below that read `ctx.platform` and `ctx.units` behave as they did when they read `ctx.env` and
+ * the barrels.
  */
-function withPlatform<C extends PluginContext>(ctx: C): C {
-  return (ctx as Partial<PluginContext>).platform ? ctx : { ...ctx, platform: platformFor(ctx) }
+function withHost<C extends PluginContext>(ctx: C): C {
+  const given = ctx as Partial<PluginContext>
+  if (given.platform && given.units) return ctx
+  return {
+    ...ctx,
+    platform: platformFor(ctx),
+    units: given.units ?? appUnits(),
+  }
 }
 
 /**
@@ -354,7 +366,7 @@ function withPlatform<C extends PluginContext>(ctx: C): C {
  */
 export function toolCtx(ctx: AgentToolContext): ToolCtx {
   const platform = ctx.platform ?? cloudflarePlatform(ctx.env as PluginBindings, ctx.cfg)
-  return toolCtxIn({ ...ctx, platform })
+  return toolCtxIn({ ...ctx, platform, units: ctx.units ?? appUnits() })
 }
 
 /**
@@ -366,9 +378,15 @@ export function toolCtx(ctx: AgentToolContext): ToolCtx {
  */
 export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
   const given = ctx as Partial<AgentContext<Input>>
-  const own = given.platform
-    ? ctx
-    : { ...ctx, platform: cloudflarePlatform((given.env ?? {}) as PluginBindings, ctx.cfg) }
+  const own =
+    given.platform && given.units
+      ? ctx
+      : {
+          ...ctx,
+          platform:
+            given.platform ?? cloudflarePlatform((given.env ?? {}) as PluginBindings, ctx.cfg),
+          units: given.units ?? appUnits(),
+        }
   return agentCtxIn(own, {
     admitOutsideRuntime: async () => {
       const { admissionOutsideRuntime } = await import('../../api/services/agents/loop-admission')
@@ -377,9 +395,39 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
   })
 }
 
-/** Provision people into this plugin's organisations (`./identity`, over `withPlatform`). */
+/**
+ * The request itself when the app mounted it; given the app's unit list when a plugin mounted a
+ * router of its own with no `unitsMiddleware` (its test's `createRouter()` on the kit's
+ * middleware), as `platformOf(c)` answers such a router with the empty platform.
+ */
+function withHostUnits(c: AppContext): AppContext {
+  if (!c.get('units')) c.set('units', appUnits())
+  return c
+}
+
+/** Sign people in and provision them as this plugin (`./identity`, over `withHostUnits`). */
+export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
+  return identityForIn(withHostUnits(c), pluginId)
+}
+
+/** A public handler's context (`./public`, over `withHostUnits`). */
+export function publicCtx(c: AppContext): PublicCtx {
+  return publicCtxIn(withHostUnits(c))
+}
+
+/** Is this grant still held (`./public`, over `withHost`). */
+export function memberCan(
+  ctx: PluginContext,
+  who: { tenantId: string; userId: string },
+  action: Actions,
+  subject: Subjects
+): Promise<boolean> {
+  return memberCanIn(withHost(ctx), who, action, subject)
+}
+
+/** Provision people into this plugin's organisations (`./identity`, over `withHost`). */
 export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvision {
-  return provisionForCtx(withPlatform(ctx), pluginId)
+  return provisionForCtx(withHost(ctx), pluginId)
 }
 
 /** Index text into an organisation's knowledge (`./knowledge`). */
@@ -387,7 +435,7 @@ export function ingestDocument(
   ctx: PluginContext,
   input: PluginIngestTextInput
 ): Promise<PluginIngestResult> {
-  return ingestDocumentIn(withPlatform(ctx), input)
+  return ingestDocumentIn(withHost(ctx), input)
 }
 
 /** Store and index a file into an organisation's knowledge (`./knowledge`). */
@@ -395,7 +443,7 @@ export function ingestDocumentFile(
   ctx: PluginContext,
   input: PluginIngestFileInput
 ): Promise<PluginIngestResult> {
-  return ingestDocumentFileIn(withPlatform(ctx), input)
+  return ingestDocumentFileIn(withHost(ctx), input)
 }
 
 /** The item is gone upstream: delete its document, chunks, grants and stored original. */
@@ -403,7 +451,7 @@ export function deleteIngestedDocument(
   ctx: PluginContext,
   input: { tenantId: string; source: string; externalId: string }
 ): Promise<boolean> {
-  return deleteIngestedDocumentIn(withPlatform(ctx), input)
+  return deleteIngestedDocumentIn(withHost(ctx), input)
 }
 
 /** Write one platform document, readable by every organisation (`./knowledge`). */
@@ -411,7 +459,7 @@ export function ingestPlatformDocument(
   ctx: JobCtx | CronCtx,
   input: PlatformDocumentInput
 ): Promise<PlatformDocumentResult> {
-  return ingestPlatformDocumentIn(withPlatform(ctx), input)
+  return ingestPlatformDocumentIn(withHost(ctx), input)
 }
 
 /** Delete the platform documents of `source` not in `keepExternalIds` (`./knowledge`). */
@@ -419,7 +467,7 @@ export function prunePlatformDocuments(
   ctx: JobCtx | CronCtx,
   input: { source: string; keepExternalIds: readonly string[] }
 ): Promise<number> {
-  return prunePlatformDocumentsIn(withPlatform(ctx), input)
+  return prunePlatformDocumentsIn(withHost(ctx), input)
 }
 
 /**
@@ -482,6 +530,7 @@ export function workflowCtx(
     config,
     logger,
     platform: cloudflarePlatform(env, config),
+    units: appUnits(),
     openDatabase: () => cloudflareDatabase(env, config, schema),
   })
 }

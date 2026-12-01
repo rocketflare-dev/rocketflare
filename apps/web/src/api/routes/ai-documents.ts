@@ -23,6 +23,7 @@ import {
 import { setVisibilityRequestSchema } from '@rocketflare/shared/groups'
 import { paginationQuerySchema } from '@rocketflare/shared/pagination'
 import { platformOf } from '../middleware/platform'
+import { unitsOf } from '../middleware/units'
 import {
   deleteDocument,
   documentFacets,
@@ -51,7 +52,17 @@ export const aiDocumentsRouter = createRouter()
 aiDocumentsRouter.post('/ingest', validate('json', ingestTextRequestSchema), async c => {
   const { db, tenantId, cfg, auth, defer, tracer } = withAuthAndDb(c)
   const body = await ingestDocumentText(
-    { db, cfg, platform: platformOf(c), tenantId, auth, defer, jobs: platformOf(c).jobs, tracer },
+    {
+      db,
+      cfg,
+      platform: platformOf(c),
+      units: unitsOf(c),
+      tenantId,
+      auth,
+      defer,
+      jobs: platformOf(c).jobs,
+      tracer,
+    },
     c.req.valid('json')
   )
   // 201 with the new document, or 200 with the EXISTING one (`deduplicated: true`).

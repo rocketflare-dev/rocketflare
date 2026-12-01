@@ -21,8 +21,10 @@ import type { Tenant } from '../db/schema/tenants'
 import type { RoleGrant } from '../permissions/abilities'
 import type { Platform } from '../platform/types'
 import type { EmailHandler } from './email'
+import type { PublicSitesDeclaration } from './middleware/public-types'
 import type { JobContext } from './queues/jobs'
 import type { ScheduledTask } from './scheduled'
+import type { VisibilityResource } from './services/access'
 import type { EventSubscriber } from './services/events/subscribers'
 import type { EventHandler } from './services/events/types'
 import type { HomeSections } from './services/home'
@@ -149,6 +151,18 @@ export interface CoreUnit {
    * listed after every unit's `eventHandlers`. Read on each emit and delivery.
    */
   eventSubscribers?(): readonly EventSubscriber[]
+  /**
+   * Resources the unit lets an organisation restrict to groups, beside the kit's documents
+   * (`services/access.ts`, `visibilityResources(units)`).
+   */
+  readonly visibilityResources?: readonly VisibilityResource[]
+  /**
+   * Path prefixes outside the app's own the unit owns (`utils/routes/api-prefixes.ts`): an unmatched
+   * path under one is a JSON 404, never the app shell.
+   */
+  readonly apiPrefixes?: readonly string[]
+  /** Public sites the unit serves on hosts it claims (`middleware/public-sites.ts`). */
+  readonly publicSites?: PublicSitesDeclaration
 }
 
 /** The ids of the kit's own units. */

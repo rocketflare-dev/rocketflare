@@ -77,6 +77,7 @@ import {
 import { tenants, tenantUsers } from '../../../db/schema/pkg/core'
 import type { Platform } from '../../../platform/types'
 import { noopTracer } from '../../observability/tracer'
+import type { CoreUnit } from '../../units'
 import type { Logger } from '../../utils/core/logger'
 import {
   InterruptDeclinedError,
@@ -235,6 +236,11 @@ export interface ReplayOptions {
    * run from a script has neither (`null`).
    */
   platform: Pick<Platform, 'ai' | 'storage' | 'jobs'>
+  /**
+   * The app's units (`kit.units`), as the Worker's run holds them: the requester's doors, the tools,
+   * the prompts. Required — a replay over a different list is a different run.
+   */
+  units: readonly CoreUnit[]
   /** Replay these rows (a recording's) instead of reading the run's from the database. */
   rows?: RecordRows
   logger: Logger
@@ -390,15 +396,18 @@ async function replayInside(
     where: eq(tenants.id, tenantId),
   })
   const live =
-    mode === 'live' ? await liveSeams(db, cfg, options.platform, run, agent, tally) : null
+    mode === 'live'
+      ? await liveSeams(db, cfg, options.platform, options.units, run, agent, tally)
+      : null
   // The real tool list either way — a strict replay keeps the names and schemas an agent looks
   // up (`ctx.tools.find(...)`), and only the handlers become misses.
-  const requester = await runRequester(db, cfg, tenantId, run.requestedByUserId)
+  const requester = await runRequester(db, cfg, options.units, tenantId, run.requestedByUserId)
   const builtTools = await toolsFor('agents', {
     db,
     cfg,
     env,
     platform: options.platform,
+    units: options.units,
     scope: requester.scope,
     can: requester.can,
     ...(requester.requester && { requester: requester.requester }),
@@ -463,6 +472,7 @@ async function replayInside(
     cfg,
     env,
     platform: options.platform,
+    units: options.units,
     logger: options.logger.child({ runId, agentKey: agent.meta.key, replay: mode }),
     tracer: noopTracer,
     tenantId,
@@ -555,11 +565,17 @@ async function replayInside(
       return artifact
     },
     prompt: (vars, promptKey) =>
-      resolvePrompt(db, tenantId, promptKey ?? (agent.meta.promptKey as RegistryPromptKey), {
-        appName: cfg.APP_NAME,
-        tenantName: tenant?.name ?? '',
-        ...vars,
-      }),
+      resolvePrompt(
+        db,
+        options.units,
+        tenantId,
+        promptKey ?? (agent.meta.promptKey as RegistryPromptKey),
+        {
+          appName: cfg.APP_NAME,
+          tenantName: tenant?.name ?? '',
+          ...vars,
+        }
+      ),
     step: async (key, label, status, detail) => {
       events.push({ type: 'step', data: { key, label, status, ...(detail ? { detail } : {}) } })
     },
@@ -968,6 +984,7 @@ async function liveSeams(
   db: Database,
   cfg: AppConfig,
   platform: Pick<Platform, 'ai'>,
+  units: readonly CoreUnit[],
   run: AgentRunRow,
   agent: AnyAgentDefinition,
   tally: (usage: TokenUsage) => void
@@ -985,10 +1002,16 @@ async function liveSeams(
     ask: async (request: DecisionRequest) => {
       engine ??= (async () =>
         resolveDecisions(db, cfg, platform, run.tenantId, {
-          fallbackSystem: await resolvePrompt(db, run.tenantId, DECISIONS_FALLBACK_PROMPT_KEY, {
-            appName: cfg.APP_NAME,
-            tenantName: '',
-          }),
+          fallbackSystem: await resolvePrompt(
+            db,
+            units,
+            run.tenantId,
+            DECISIONS_FALLBACK_PROMPT_KEY,
+            {
+              appName: cfg.APP_NAME,
+              tenantName: '',
+            }
+          ),
         }))()
       const { client, model, provider, method } = await engine
       const result = await client.ask(request, { model })

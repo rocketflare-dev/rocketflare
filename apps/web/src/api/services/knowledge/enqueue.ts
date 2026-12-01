@@ -15,17 +15,18 @@ import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { tenantFeatures } from '../features'
 import { enqueueJob, type JobsQueue } from '../jobs'
-import { knowledgeEntityTypes } from './registry'
+import { type EntityTypeUnit, knowledgeEntityTypes } from './registry'
 
 export async function enqueueKnowledgeExtraction(
   db: Database,
   cfg: AppConfig,
   jobs: JobsQueue | null | undefined,
+  units: readonly EntityTypeUnit[],
   input: { tenantId: string; documentId: string; contentHash: string | null }
 ): Promise<boolean> {
   try {
-    if (knowledgeEntityTypes().length === 0) return false
-    const features = await tenantFeatures(db, cfg, input.tenantId)
+    if (knowledgeEntityTypes(units).length === 0) return false
+    const features = await tenantFeatures(db, cfg, units, input.tenantId)
     if (!features.includes('knowledge-facts')) return false
     if (!jobs) {
       console.warn(

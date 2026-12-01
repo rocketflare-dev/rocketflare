@@ -10,7 +10,7 @@ import type { Database } from '../../../db/client'
 import { mcpToolCalls } from '../../../db/schema/pkg/mcp'
 import type { Tool } from '../ai/agent-loop'
 import { assembleAgentTools, CORE_TOOL_NAMES, openUnits, pluginTools } from '../ai/tools'
-import type { AgentToolContext } from '../ai/tools/search-knowledge'
+import type { AgentToolContext } from '../ai/tools/context'
 import { mcpToolProfile, mcpUnavailableReason } from '../ai/tools/surfaces'
 import { exposedOverMcp, isReadOnlyTool } from './settings'
 
@@ -22,7 +22,7 @@ async function pluginOfTool(ctx: AgentToolContext): Promise<Map<string, string>>
   const units = openUnits(ctx)
   const built = await Promise.allSettled(units.map(async p => (await pluginTools(p, ctx)) ?? []))
   built.forEach((result, i) => {
-    const id = units[i]?.shared.id
+    const id = units[i]?.id
     if (result.status !== 'fulfilled' || !id) return
     // First come, and never a core name — the same rule the tool builder admits by, so a plugin
     // shadowing a name is not credited with the tool that actually answers to it.

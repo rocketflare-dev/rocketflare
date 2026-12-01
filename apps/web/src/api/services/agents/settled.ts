@@ -9,8 +9,10 @@
  *   queued by the retry). Each subscriber gets one delivery per event; a trigger's run is
  *   idempotent on the event (`event:<event id>`), so a redelivered settle starts no second run.
  *   A handler is at least once, as every handler is: key its work on `event.id`.
- * - **Never the run's failure.** Called after the settle is committed, inside the step that
- *   settled it; every error is logged and swallowed. With nobody subscribed it reads nothing.
+ * - **Never the run's failure.** Called after the settle is committed — inside the Workflow step
+ *   that settled it, after the response of a read that settled it (`settleOnRead`, deferred), or
+ *   by the sweep that settled it (`runSweepLostRuns`); every error is logged and swallowed. With
+ *   nobody subscribed it reads nothing.
  * - **Identifiers only.** The payload (`runSettledPayloadSchema`) carries the run's id, agent,
  *   unit, status, requester, subject, parent and trigger — never its input, output or error.
  * - **Who hears it**: the kit's own subscribers, and those of the run's unit or of a unit that
@@ -20,8 +22,9 @@
  *   is as deep as its parent. A follow-up trigger refuses at `RUN_FOLLOW_UP_MAX_DEPTH`, which is
  *   what stops a cycle (A follows A, or A → B → A).
  *
- * Known gap: a run settled with no Workflow step to hand — a forced cancel, a settle on read or by
- * the sweeper after its instance ended — announces nothing.
+ * Known gap: a forced cancel (the instance terminated and the row cancelled by the cancel request
+ * itself, `requestCancel`) announces nothing: no step finishes it, and no later read or sweep finds
+ * it active to settle.
  */
 import {
   isRunActive,

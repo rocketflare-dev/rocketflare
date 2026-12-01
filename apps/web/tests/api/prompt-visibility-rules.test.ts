@@ -20,6 +20,7 @@ import { buildAbility } from '@/permissions/abilities'
 import type { DomainRoles } from '@/permissions/domains'
 import { createTestTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 
 const db = setupTestDatabase()
@@ -103,7 +104,9 @@ describe('the prompts admin service', () => {
   })
 
   const keys = async (v: ReturnType<typeof viewer>) =>
-    (await listPromptsAs({ db, tenantId, auth: v })).items.map(p => p.definition.key)
+    (await listPromptsAs({ units: testHost.units, db, tenantId, auth: v })).items.map(
+      p => p.definition.key
+    )
 
   it('lists a hidden prompt to nobody it hides it from', async () => {
     for (const v of [tenantAdmin, unitAdmin, grantedMember]) {
@@ -118,17 +121,23 @@ describe('the prompts admin service', () => {
 
   it('answers a hidden prompt as an unknown key', async () => {
     for (const v of [tenantAdmin, unitAdmin, grantedMember]) {
-      await expect(getPromptAs({ db, tenantId, auth: v }, PROMPT)).resolves.toMatchObject({
+      await expect(
+        getPromptAs({ units: testHost.units, db, tenantId, auth: v }, PROMPT)
+      ).resolves.toMatchObject({
         domain: UNIT,
         visibility: 'groups',
       })
     }
     for (const v of [member, otherUnitAdmin, elsewhereGranted, shutOut]) {
-      await expect(getPromptAs({ db, tenantId, auth: v }, PROMPT)).rejects.toMatchObject({
+      await expect(
+        getPromptAs({ units: testHost.units, db, tenantId, auth: v }, PROMPT)
+      ).rejects.toMatchObject({
         statusCode: 404,
         code: 'prompt_not_found',
       })
     }
-    await expect(getPromptAs({ db, tenantId, auth: member }, CORE_PROMPT)).resolves.toBeTruthy()
+    await expect(
+      getPromptAs({ units: testHost.units, db, tenantId, auth: member }, CORE_PROMPT)
+    ).resolves.toBeTruthy()
   })
 })

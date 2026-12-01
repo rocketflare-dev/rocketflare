@@ -146,7 +146,7 @@ export async function runAgentRun(
         },
         () =>
           withStepDatabase(openDatabase, db =>
-            executeRun(db, cfg, env, logger, params, { agents, platform, round })
+            executeRun(db, cfg, env, logger, params, { agents, platform, units, round })
           )
       )
     } catch (err) {

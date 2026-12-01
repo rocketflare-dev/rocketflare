@@ -34,6 +34,7 @@ import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
 
 const db = setupTestDatabase()
@@ -78,7 +79,7 @@ function readOnly(auth: AuthContext): AuthContext {
 const ON = ['knowledge-facts']
 
 const calls = (auth: AuthContext, id: string = ABSENT) => {
-  const read = { db: untouchable, tenantId: TENANT, auth }
+  const read = { db: untouchable, units: testHost.units, tenantId: TENANT, auth }
   const act = { ...read, defer: () => {}, realtime: hub }
   return {
     reads: [
@@ -135,7 +136,10 @@ describe('then the action, before the database and the id', () => {
       await expect(call()).rejects.toMatchObject({ statusCode: 404, message: 'Not found: id' })
     }
     await expect(
-      documentFactsAs({ db: untouchable, tenantId: TENANT, auth: member }, BAD)
+      documentFactsAs(
+        { units: testHost.units, db: untouchable, tenantId: TENANT, auth: member },
+        BAD
+      )
     ).rejects.toMatchObject({ statusCode: 404, message: 'Not found: id' })
   })
 })
@@ -171,7 +175,14 @@ describe('an action', () => {
     })
     const work: Array<() => Promise<unknown>> = []
     const result = await reviewFactAs(
-      { db, tenantId: tenant.id, auth, defer: fn => void work.push(fn), realtime: hub },
+      {
+        units: testHost.units,
+        db,
+        tenantId: tenant.id,
+        auth,
+        defer: fn => void work.push(fn),
+        realtime: hub,
+      },
       fact.id,
       'confirm'
     )

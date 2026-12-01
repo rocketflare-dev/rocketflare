@@ -38,10 +38,11 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { itSweeps } from '../helpers/sweeps'
-import { createTestEnv, stubs, type TestEnv, testRuns } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 // The two timeout cases backdate a park and sweep: one sweep at a time across files.
@@ -49,6 +50,13 @@ const sweepIt = (name: string, body: () => Promise<void>) => itSweeps(db, name, 
 const originals = { ...AGENTS }
 afterEach(() => {
   Object.assign(AGENTS, originals)
+})
+
+/** What the sweep announces a settle with: the env's queue and the app's units. */
+const sweepSettled = (env: TestEnv) => ({
+  jobs: testPlatform(env).jobs,
+  units: testHost.units,
+  logger: fakeLogger(),
 })
 
 function fakeLogger() {
@@ -81,6 +89,7 @@ async function parkedOn(
     cookie: sessionCookieHeader(await createTestSession(db, user.id, tenant.id)),
   }
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
@@ -241,7 +250,7 @@ describe("onTimeout: 'reject'", () => {
       .set({ updatedAt: new Date(Date.now() - SWEEP_STALE_MS - 60_000) })
       .where(eq(agentRuns.id, run.id))
 
-    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger())
+    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger(), sweepSettled(env))
 
     const [settled] = await listInterrupts(db, tenant.id, run.id)
     expect(settled).toMatchObject({ id: ask.id, status: 'cancelled', resolvedByUserId: null })
@@ -266,7 +275,7 @@ describe("onTimeout: 'reject'", () => {
       .update(agentRuns)
       .set({ updatedAt: new Date(Date.now() - SWEEP_STALE_MS - 60_000) })
       .where(eq(agentRuns.id, run.id))
-    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger())
+    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger(), sweepSettled(env))
     expect((await getRun(db, tenant.id, run.id))?.status).toBe('cancelled')
   })
 })

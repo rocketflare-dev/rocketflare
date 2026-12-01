@@ -434,9 +434,9 @@ export function publicSitesMiddleware(
     plugin.publicSites
       ? [
           {
-            id: plugin.shared.id,
+            id: plugin.id,
             declaration: plugin.publicSites,
-            dispatcher: dispatcherFor(plugin.publicSites.router, plugin.shared.id),
+            dispatcher: dispatcherFor(plugin.publicSites.router, plugin.id),
           },
         ]
       : []

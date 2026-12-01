@@ -103,7 +103,8 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
   is the SAME 404 as an absent one. `fullAccessScope(tenantId)` is for maintenance paths only
 - A restrictable resource is a `VisibilityResource` (`{ key, noun, usageKey, predicate, setGroups,
   grantRows, countGrants }`): `CORE_VISIBILITY_RESOURCES` (documents) plus each plugin's
-  `ServerPlugin.visibilityResources`, composed by the `visibilityResources()` FUNCTION.
+  `ServerPlugin.visibilityResources`, composed by `visibilityResources(units)` over the list the
+  caller holds (`visibilityResourceFor(units, kind)` for one).
   `setResourceGroups` / `grantsForResources` / `countGroupGrants` dispatch through it — never an
   `if (kind === …)` branch; an unknown kind throws. The 409 `group_in_use` count includes every one
 - Drizzle: the EXISTS subquery uses a LITERAL alias (a column object renders with whatever table
@@ -118,7 +119,7 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
   two layers combine — `deploymentFeatures(cfg, units)` (`FEATURES_ENABLED` plus each unit's own
   `deploymentFeatures`; fail-closed, consulted only for an `environmentGated` flag) and the
   `feature_flags` / `tenant_feature_overrides` rollout. `units` is the request's `unitsOf(c)`;
-  `tenantFeatures`, called where no list is held yet, reads `installedUnits()` at call time;
+  `tenantFeatures(db, cfg, units, …)` takes the list like every other reader;
   `newTenantFeatures(db, cfg, units, tenantId)` is what a new organisation's `onTenantCreated`
   hooks are handed — resolved for THAT tenant once it has committed, never the creator's selected
   organisation's. A third source unions in there and no consumer changes. `[]` without a tenant

@@ -20,7 +20,7 @@ import {
 } from '@/api/services/agents/inventory'
 import { agentDirectory } from '@/api/services/agents/registry'
 import type { Tool } from '@/api/services/ai/agent-loop'
-import { installedToolUnits, readToolEgress } from '@/api/services/ai/tools/egress'
+import { readToolEgress, stubToolContext } from '@/api/services/ai/tools/egress'
 import {
   AgentAutonomyExceededError,
   AgentTrifectaError,
@@ -30,6 +30,7 @@ import {
   refuseChatTrifecta,
   surfaceToolSet,
 } from '@/api/services/ai/tools/governance'
+import { installedToolUnits } from '@/api/services/ai/tools/tool-units'
 import type { ServerUnit } from '@/plugins/types'
 import { serverUnits } from '@/units/server'
 import {
@@ -38,6 +39,7 @@ import {
   staticTrifectaFindings,
   unitToolDeclarations,
 } from '../../../../scripts/lib/plugin-lib.mjs'
+import { testHost } from '../helpers/entry-points'
 
 const tool = (name: string, extra: Partial<Tool> = {}): Tool =>
   ({
@@ -64,13 +66,16 @@ const silent = { warn: () => {}, error: () => {} }
 
 describe('the installed units', () => {
   it('fails every set that breaks the trifecta, and warns for an agent ceiling', async () => {
-    const inventory = await buildInventory({ agents: agentDirectory })
+    const inventory = await buildInventory({ units: testHost.units, agents: agentDirectory })
     const say = (line: string) => process.stderr.write(`${line}\n`)
     const findings = governanceFindings(inventory)
     for (const f of findings.filter(f => f.kind === 'autonomy'))
       say(`warn: ${f.message} (.claude/rules/tools.md)`)
     // And over the defineTool calls of a builder the stub context could not call.
-    const report = await readToolEgress(installedToolUnits())
+    const report = await readToolEgress(
+      installedToolUnits(testHost.units),
+      stubToolContext(testHost.units)
+    )
     const declarations = unitToolDeclarations(
       fileURLToPath(new URL('../../../..', import.meta.url)),
       serverUnits.map(u => ({ kind: u.kind, id: u.id }))

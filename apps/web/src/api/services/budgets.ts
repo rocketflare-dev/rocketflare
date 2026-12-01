@@ -42,8 +42,8 @@ import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import { agentRuns, budgetOverrides } from '../../db/schema/pkg/agents'
 import { aiUsage } from '../../db/schema/pkg/ai'
-import { serverUnits } from '../../units/server'
 import type { AuthContext } from '../types'
+import { type CoreUnit, isGovernedUnit } from '../units'
 import { assertCan } from '../utils/core/ability'
 import { ApiError, BadRequestError, NotFoundError } from '../utils/core/errors'
 import type { Defer } from '../utils/routes/route-helpers'
@@ -105,9 +105,17 @@ function agentCodeCaps(agents: AgentDirectory, agentKey: string): Omit<LevelCaps
   }
 }
 
-/** What code declares for a unit (`defineDomain({ budget })`), in microcents. */
-function domainCodeCaps(domain: string): Omit<LevelCaps, 'key'> {
-  const budget = serverUnits.find(unit => unit.id === domain)?.budget
+/** What a unit's budget reads from it: the caps it declares (`defineDomain({ budget })`). */
+export interface BudgetUnit extends CoreUnit {
+  readonly budget?: { readonly dailyCostUsd?: number; readonly maxActiveRuns?: number }
+}
+
+/**
+ * What code declares for a unit (`defineDomain({ budget })`), in microcents. Only a governed unit
+ * is a budget level: a kit unit declares none and is never one.
+ */
+function domainCodeCaps(units: readonly BudgetUnit[], domain: string): Omit<LevelCaps, 'key'> {
+  const budget = units.filter(isGovernedUnit).find(unit => unit.id === domain)?.budget
   return {
     dailyMicrocents: microcentsOf(budget?.dailyCostUsd),
     maxActiveRuns: budget?.maxActiveRuns,
@@ -130,10 +138,11 @@ function tenantCaps(cfg: AppConfig, tenantId: string): LevelCaps {
 function ceilingOf(
   cfg: AppConfig,
   agents: AgentDirectory,
+  units: readonly BudgetUnit[],
   scope: BudgetOverrideScope,
   key: string
 ) {
-  const code = scope === 'agent' ? agentCodeCaps(agents, key) : domainCodeCaps(key)
+  const code = scope === 'agent' ? agentCodeCaps(agents, key) : domainCodeCaps(units, key)
   const tenant = tenantCaps(cfg, '')
   return {
     dailyMicrocents: lower(code.dailyMicrocents, tenant.dailyMicrocents),
@@ -157,6 +166,7 @@ export async function resolveBudgetChain(
   db: Database,
   cfg: AppConfig,
   agents: AgentDirectory,
+  units: readonly BudgetUnit[],
   tenantId: string,
   agentKey: string,
   domain?: string
@@ -187,7 +197,7 @@ export async function resolveBudgetChain(
   }
   return {
     agent: level(agentCodeCaps(agents, agentKey), agentKey, 'agent'),
-    domain: unit === null ? null : level(domainCodeCaps(unit), unit, 'domain'),
+    domain: unit === null ? null : level(domainCodeCaps(units, unit), unit, 'domain'),
     tenant: tenantCaps(cfg, tenantId),
   }
 }
@@ -278,11 +288,12 @@ export function chainRunBudget(budget: RunBudget, chain: BudgetChain): RunBudget
  */
 export async function assertDomainSpend(
   db: Database,
+  units: readonly BudgetUnit[],
   tenantId: string,
   domain: string
 ): Promise<void> {
   if (domain === CORE_UNIT_ID) return
-  const code = domainCodeCaps(domain)
+  const code = domainCodeCaps(units, domain)
   const [row] = await db
     .select({ daily: budgetOverrides.dailyCostMicrocents })
     .from(budgetOverrides)
@@ -301,14 +312,20 @@ export async function assertDomainSpend(
 
 // ---- the admin half -------------------------------------------------------------------------
 
-/** 404 unless `key` names an installed agent (scope `agent`) or a non-core unit (`domain`). */
+/**
+ * 404 unless `key` names an installed agent (scope `agent`) or a governed unit (`domain`) — a
+ * plugin or an app domain; `core` and the kit's own units are never a budget target.
+ */
 export function assertBudgetTarget(
   agents: AgentDirectory,
+  units: readonly CoreUnit[],
   scope: BudgetOverrideScope,
   key: string
 ): void {
   const known =
-    scope === 'agent' ? agents.get(key) !== undefined : serverUnits.some(unit => unit.id === key)
+    scope === 'agent'
+      ? agents.get(key) !== undefined
+      : units.some(unit => isGovernedUnit(unit) && unit.id === key)
   if (!known) {
     throw new NotFoundError(
       scope === 'agent'
@@ -342,6 +359,7 @@ export async function setBudgetOverride(
   db: Database,
   cfg: AppConfig,
   agents: AgentDirectory,
+  units: readonly BudgetUnit[],
   tenantId: string,
   input: {
     scope: BudgetOverrideScope
@@ -351,8 +369,8 @@ export async function setBudgetOverride(
   }
 ): Promise<BudgetOverride> {
   const { scope, key, values } = input
-  assertBudgetTarget(agents, scope, key)
-  const ceiling = ceilingOf(cfg, agents, scope, key)
+  assertBudgetTarget(agents, units, scope, key)
+  const ceiling = ceilingOf(cfg, agents, units, scope, key)
   const daily = microcentsOf(orUndefined(values.dailyCostUsd))
   const active = orUndefined(values.maxActiveRuns)
   const above =
@@ -418,6 +436,7 @@ export async function budgetOverview(
   db: Database,
   cfg: AppConfig,
   agents: AgentDirectory,
+  units: readonly BudgetUnit[],
   tenantId: string
 ): Promise<BudgetOverview> {
   const since = utcDayStart(new Date())
@@ -459,7 +478,7 @@ export async function budgetOverview(
     return Number(hit?.n ?? hit?.cost ?? 0)
   }
   const target = (scope: BudgetOverrideScope, key: string): BudgetTarget => {
-    const ceiling = ceilingOf(cfg, agents, scope, key)
+    const ceiling = ceilingOf(cfg, agents, units, scope, key)
     const row = rows.find(r => r.scope === scope && r.key === key)
     const override = row ? toOverride(row) : null
     return {
@@ -480,7 +499,7 @@ export async function budgetOverview(
   }
   return {
     targets: [
-      ...serverUnits.map(unit => target('domain', unit.id)),
+      ...units.filter(isGovernedUnit).map(unit => target('domain', unit.id)),
       ...agents.keys().map(key => target('agent', key)),
     ],
     tenant: {
@@ -511,6 +530,8 @@ export interface BudgetAdminScope {
   tenantId: string
   /** The app's agents (`agentDirectory`): what an agent override may name, and its ceiling. */
   agents: AgentDirectory
+  /** The app's units (`unitsOf(c)`): the governed ones are the domain targets, with their caps. */
+  units: readonly BudgetUnit[]
   /** Its `ability` (asserted) and, for a change's audit and activity rows, `user.id`. */
   auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
 }
@@ -518,7 +539,7 @@ export interface BudgetAdminScope {
 /** `GET /api/budget-overrides`: `manage AiConfig`, then every unit and agent with its caps. */
 export async function budgetOverviewAs(deps: BudgetAdminScope): Promise<BudgetOverview> {
   assertCan(deps.auth.ability, 'manage', 'AiConfig')
-  return budgetOverview(deps.db, deps.cfg, deps.agents, deps.tenantId)
+  return budgetOverview(deps.db, deps.cfg, deps.agents, deps.units, deps.tenantId)
 }
 
 /**
@@ -531,11 +552,11 @@ export async function setBudgetOverrideAs(
   target: { scope: BudgetOverrideScope; key: string },
   values: SetBudgetOverrideRequest
 ): Promise<BudgetOverride> {
-  const { db, cfg, agents, tenantId, auth, defer } = deps
+  const { db, cfg, agents, units, tenantId, auth, defer } = deps
   assertCan(auth.ability, 'manage', 'AiConfig')
   const { scope, key } = target
   const row = await db.transaction(async tx => {
-    const saved = await setBudgetOverride(tx, cfg, agents, tenantId, {
+    const saved = await setBudgetOverride(tx, cfg, agents, units, tenantId, {
       scope,
       key,
       values,
@@ -568,7 +589,7 @@ export async function setBudgetOverrideAs(
  * `budget_override_not_found`) and its audit record in one transaction.
  */
 export async function removeBudgetOverrideAs(
-  deps: Omit<BudgetAdminScope, 'cfg' | 'agents'> & { defer: Defer },
+  deps: Omit<BudgetAdminScope, 'cfg' | 'agents' | 'units'> & { defer: Defer },
   target: { scope: BudgetOverrideScope; key: string }
 ): Promise<void> {
   const { db, tenantId, auth, defer } = deps

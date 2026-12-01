@@ -31,6 +31,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
 import { json, request } from '../helpers/request'
 import { createTestEnv, testPlatform } from '../mocks/bindings'
@@ -151,6 +152,7 @@ describe('promote', () => {
 
     // lookup_facts finds the row by the staging entity's name.
     const tools = await buildAgentTools({
+      units: testHost.units,
       db,
       cfg,
       env,

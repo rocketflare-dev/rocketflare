@@ -36,7 +36,7 @@ import { traceStep } from '../../observability/context'
 import { AiNotConfiguredError } from '../ai/errors'
 import { type ResolvedDecisions, resolveDecisions } from '../ai/resolve'
 import { recordUsage } from '../ai/usage'
-import { resolvePrompt } from '../prompts'
+import { type PromptUnit, resolvePrompt } from '../prompts'
 
 /** The prompt key the chat fallback resolves its model and system prompt on. */
 export const KNOWLEDGE_DECIDE_PROMPT_KEY = 'knowledge-decide' as const
@@ -288,6 +288,7 @@ export function knowledgeJudgeFor(
   db: Database,
   cfg: AppConfig,
   platform: Pick<Platform, 'ai'>,
+  units: readonly PromptUnit[],
   tenantId: string,
   userId: string | null,
   tenantName: string,
@@ -302,7 +303,7 @@ export function knowledgeJudgeFor(
       try {
         return await resolveDecisions(db, cfg, platform, tenantId, {
           fallbackPromptKey: KNOWLEDGE_DECIDE_PROMPT_KEY,
-          fallbackSystem: await resolvePrompt(db, tenantId, KNOWLEDGE_DECIDE_PROMPT_KEY, {
+          fallbackSystem: await resolvePrompt(db, units, tenantId, KNOWLEDGE_DECIDE_PROMPT_KEY, {
             appName: cfg.APP_NAME,
             tenantName,
           }),

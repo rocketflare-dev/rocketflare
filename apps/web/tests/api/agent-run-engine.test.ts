@@ -43,6 +43,7 @@ import type { Platform, Step } from '@/platform/types'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { RecordingRunEngine } from '../kit/unit'
 import {
@@ -132,6 +133,7 @@ function neutralStep(engine: RecordingRunEngine, instanceId: string, onWait: () 
 async function startRun(env: TestEnv, engine: RecordingRunEngine, agentKey = FIXTURE_AGENT) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), engine, {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey,
@@ -259,6 +261,7 @@ describe('the run engine seam: the gates before the engine', () => {
     const { run, user, tenant } = await startRun(env, engine)
     await expect(
       enqueueRun(db, loadConfig(env), engine, {
+        units: testHost.units,
         agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT_B,
@@ -276,6 +279,7 @@ describe('the run engine seam: the gates before the engine', () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     await expect(
       enqueueRun(db, loadConfig(env), null, {
+        units: testHost.units,
         agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT,

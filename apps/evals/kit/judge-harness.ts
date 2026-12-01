@@ -23,6 +23,7 @@ import { recordUsage } from '@/api/services/ai/usage'
 import { resolvePrompt } from '@/api/services/prompts'
 import { agentModels } from '@/db/schema/pkg/ai'
 import { createTestTenant } from '../../web/tests/helpers/auth'
+import { testHost } from '../../web/tests/helpers/entry-points'
 import { testPlatform } from '../../web/tests/mocks/bindings'
 import { EVAL_JUDGE_MODEL, EVAL_JUDGE_PROVIDER, evalConfig, evalWorkerEnv } from './env'
 import { evalDb } from './fixtures'
@@ -73,7 +74,9 @@ export const judgeHarness = createJudgeHarness({
     const resolved = await resolveChat(db, cfg, testPlatform(env), tenantId, {
       promptKey: 'evals-judge',
     })
-    const base = await resolvePrompt(db, tenantId, 'evals-judge', { appName: cfg.APP_NAME })
+    const base = await resolvePrompt(db, testHost.units, tenantId, 'evals-judge', {
+      appName: cfg.APP_NAME,
+    })
     const tracer = tracerFor(cfg, { store: databaseSpanStore(db) })
     const json = responseFormat?.type === 'json'
     const result = await withEvalScope(() =>

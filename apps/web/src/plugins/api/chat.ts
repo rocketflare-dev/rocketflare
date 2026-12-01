@@ -53,6 +53,7 @@ import {
 } from '@rocketflare/shared/ai/chat'
 import { stream } from 'hono/streaming'
 import { platformOf } from '../../api/middleware/platform'
+import { unitsOf } from '../../api/middleware/units'
 import { withAgentTrace } from '../../api/observability/tracing'
 import { accessScopeOf } from '../../api/services/access-sql'
 import {
@@ -203,10 +204,11 @@ function trimHistory(
  */
 export async function streamChat(c: AppContext, options: StreamChatOptions): Promise<Response> {
   const { db, cfg, tenantId, user, auth, tracer, logger } = withAuthAndDb(c)
+  const units = unitsOf(c)
 
   // ---- everything that can fail as JSON, before the first frame ----
   const { promptOwner, resolvePrompt } = await import('../../api/services/prompts')
-  const pluginId = promptOwner(options.promptKey)
+  const pluginId = promptOwner(units, options.promptKey)
   if (!pluginId) {
     throw new Error(
       `streamChat: prompt '${options.promptKey}' is not registered by any installed plugin's ServerPlugin.prompts`
@@ -217,13 +219,13 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
   // The unit's own daily cap (code, or a lower override): 429 `ai_budget_exceeded`, scope `domain`.
   // Function-scope import for the same cycle as `services/prompts` above (it reads the registry).
   const { assertDomainSpend } = await import('../../api/services/budgets')
-  await assertDomainSpend(db, tenantId, pluginId)
+  await assertDomainSpend(db, units, tenantId, pluginId)
 
   // 503 `ai_not_configured` lands here, as an envelope.
   const resolved = await resolveChat(db, cfg, platformOf(c), tenantId, {
     promptKey: options.promptKey,
   })
-  const prompt = await resolvePrompt(db, tenantId, options.promptKey as RegistryPromptKey, {
+  const prompt = await resolvePrompt(db, units, tenantId, options.promptKey as RegistryPromptKey, {
     appName: cfg.APP_NAME,
     tenantName: auth.tenant?.name ?? '',
     userName: user.name,
@@ -287,6 +289,7 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
               cfg,
               env: c.env,
               platform: platformOf(c),
+              units,
               scope,
               can: (action, subject) => auth.ability.can(action, subject),
             }),

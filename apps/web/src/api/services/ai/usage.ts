@@ -1,7 +1,6 @@
 /**
  * AI usage ledger: `recordUsage` writes one `ai_usage` row from a provider's usage report,
- * `tapUsage` wraps a `ChatClient` so every generation reports through one callback (the chat
- * route records), and `summarizeUsage` is the summary `usageSummaryAs` answers to a person for
+ * (`tapUsage`, `./usage-tap.ts`, is the client wrapper that reports into it), and `summarizeUsage` is the summary `usageSummaryAs` answers to a person for
  * `GET /api/ai/usage/summary` — `manage AiConfig` (admin-level: usage is a cost concern), asserted
  * first, then the range. An agent run meters
  * its own client instead (`services/agents/budget.ts`): one row per call, carrying the run
@@ -32,8 +31,7 @@ import { aiUsage } from '../../../db/schema/pkg/ai'
 import type { AuthContext } from '../../types'
 import { assertCan } from '../../utils/core/ability'
 import { BadRequestError } from '../../utils/core/errors'
-import { estimateTokens } from './chunking'
-import type { ChatClient, ChatResult, EmbeddingsClient } from './types'
+import { estimateTokens } from './tokens'
 
 export interface UsageInput {
   tenantId: string
@@ -226,7 +224,7 @@ const utcDayStart = (now: Date) =>
  * (`estimateTokens`, 4 chars per token) — Workers AI and a test fake report nothing.
  */
 export async function embedCounted(
-  client: EmbeddingsClient,
+  client: CountedEmbedder,
   texts: string[]
 ): Promise<{ vectors: number[][]; inputTokens: number; estimated: boolean }> {
   if (client.embedWithUsage) {
@@ -236,6 +234,15 @@ export async function embedCounted(
   }
   const vectors = await client.embed(texts)
   return { vectors, inputTokens: estimateTexts(texts), estimated: true }
+}
+
+/**
+ * What `embedCounted` calls: an `EmbeddingsClient` (`./types.ts`) satisfies it. Named here, by
+ * shape, so the ledger imports nothing from the model layer above it.
+ */
+export interface CountedEmbedder {
+  embed(texts: string[]): Promise<number[][]>
+  embedWithUsage?(texts: string[]): Promise<{ vectors: number[][]; inputTokens: number | null }>
 }
 
 const estimateTexts = (texts: readonly string[]) =>
@@ -339,30 +346,6 @@ export function secondsUntilNextUtcDay(now: Date): number {
   const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
   const seconds = Math.ceil((next - now.getTime()) / 1000) + 60
   return Math.min(MAX_DELAY_SECONDS, Math.max(60, seconds))
-}
-
-export type UsageTap = (usage: TokenUsage, result: ChatResult) => void | Promise<void>
-
-/** Wrap a client so every `complete`/`stream` result reports its usage. The tap must not throw. */
-export function tapUsage(client: ChatClient, onUsage: UsageTap): ChatClient {
-  const report = (result: ChatResult) => {
-    void Promise.resolve(onUsage(result.usage, result)).catch(() => {})
-  }
-  return {
-    provider: client.provider,
-    countTokens: client.countTokens?.bind(client),
-    async complete(params) {
-      const result = await client.complete(params)
-      report(result)
-      return result
-    },
-    async *stream(params) {
-      for await (const delta of client.stream(params)) {
-        if (delta.type === 'end') report(delta.result)
-        yield delta
-      }
-    },
-  }
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000

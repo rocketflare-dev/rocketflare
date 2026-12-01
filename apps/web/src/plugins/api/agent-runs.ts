@@ -100,7 +100,13 @@ export type StartAgentRun = (input: StartAgentRunInput) => Promise<StartedAgentR
  * activity row, as the route does (a failure to write it is logged, never thrown); a deduplicated
  * one does neither.
  */
-export function agentRunStarter({ db, config, logger, platform }: PluginContext): StartAgentRun {
+export function agentRunStarter({
+  db,
+  config,
+  logger,
+  platform,
+  units,
+}: PluginContext): StartAgentRun {
   return async input => {
     const [agents, { enqueueRun }] = await Promise.all([
       appAgents(),
@@ -117,6 +123,7 @@ export function agentRunStarter({ db, config, logger, platform }: PluginContext)
     const userId = input.triggeredBy ?? null
     const { run, deduplicated } = await enqueueRun(db, config, platform.runs, {
       agents,
+      units,
       tenantId: input.tenantId,
       agentKey: input.agentKey,
       input: input.input,

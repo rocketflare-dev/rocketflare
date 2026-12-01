@@ -31,6 +31,7 @@ import { and, eq } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { type AgentRunRow, agentRuns } from '../../../db/schema/pkg/agents'
+import type { CoreUnit } from '../../units'
 import type { Logger } from '../../utils/core/logger'
 import type { Realtime } from '../realtime'
 import { type RunMeter, remainingBudget } from './budget'
@@ -79,6 +80,8 @@ export interface SpawnDeps {
   runs: AgentRunEngine | null
   /** The app's agents, which the child is enqueued against. */
   agents: AgentDirectory
+  /** The app's units, as the parent run holds them. */
+  units: readonly CoreUnit[]
   run: AgentRunRow
   meter: RunMeter
   logger: Logger
@@ -108,6 +111,7 @@ export function createSpawn(deps: SpawnDeps) {
         child = (
           await enqueueRun(db, cfg, runs, {
             agents: deps.agents,
+            units: deps.units,
             tenantId: run.tenantId,
             agentKey,
             input,

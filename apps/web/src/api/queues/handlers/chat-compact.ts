@@ -91,7 +91,7 @@ export async function handleChatCompact(
     throw err
   }
 
-  const system = await resolvePrompt(db, tenantId, 'chat-compaction', {
+  const system = await resolvePrompt(db, ctx.units, tenantId, 'chat-compaction', {
     appName: config.APP_NAME,
     tenantName: '',
     maxChars: String(CHAT_SUMMARY_MAX_CHARS),

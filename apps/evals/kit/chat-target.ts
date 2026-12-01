@@ -16,6 +16,7 @@ import { createHarness, type Harness } from 'vitest-evals'
 import { withEvalScope } from '@/api/observability/context'
 import { getPrompt } from '@/api/services/prompts'
 import { aguiFrames } from '../../web/tests/helpers/ai'
+import { testHost } from '../../web/tests/helpers/entry-points'
 import { request } from '../../web/tests/helpers/request'
 import type { Corpus } from './corpus'
 import { caseWorld, corpusWorld, seedHistory } from './fixtures'
@@ -78,7 +79,8 @@ export function chatHarness(options: ChatHarnessOptions = {}): Harness<EvalCase,
 
       // The TEMPLATE (override or default), not the interpolated text: every case has its own
       // tenant name, and "which prompt ran" must hash the same across cases.
-      const prompt = (await getPrompt(world.db, world.tenantId, 'chat')).effectiveText
+      const prompt = (await getPrompt(world.db, testHost.units, world.tenantId, 'chat'))
+        .effectiveText
       return {
         output: transcript.output,
         events: transcript.events,

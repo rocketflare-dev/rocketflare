@@ -52,6 +52,7 @@ import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
 import { withAgentTrace } from '../../observability/tracing'
+import type { CoreUnit } from '../../units'
 import { stripControlChars } from '../../utils/core/text'
 import { enqueueJob, type JobsQueue } from '../jobs'
 import { deleteDocumentsWithFacts } from '../knowledge/remove'
@@ -114,6 +115,12 @@ export interface IngestTextInput {
 }
 
 export interface IngestDeps {
+  /**
+   * The app's units (`unitsOf(c)`, a job's or a tool's `units`): what decides, once the text is
+   * indexed, whether a facts extraction or a contextual prefix is enqueued (their flags, and the
+   * entity types the units register).
+   */
+  units: readonly CoreUnit[]
   /** `env.JOBS_QUEUE` — required only when the text exceeds the inline limit. */
   jobs?: JobsQueue | null
   /** R2 — only to remove an original that an external-id re-ingest replaced. */
@@ -435,7 +442,7 @@ async function indexOrEnqueue(
     const document = await traceInlineIndex(deps.tracer, tenantId, row, pieces.length, () =>
       indexDocument(db, cfg, platform, tenantId, row.id, { chunks: pieces, embeddings })
     )
-    if (textChanged) await afterTextIndexed(db, cfg, deps.jobs, document)
+    if (textChanged) await afterTextIndexed(db, cfg, deps.jobs, deps.units, document)
     return { document, mode: 'inline', deduplicated: false }
   } catch {
     const failed = await db.query.documents.findFirst({
@@ -456,6 +463,7 @@ export async function afterTextIndexed(
   db: Database,
   cfg: AppConfig,
   jobs: JobsQueue | null | undefined,
+  units: readonly CoreUnit[],
   document: Pick<DocumentRow, 'id' | 'tenantId' | 'status' | 'contentHash'>
 ): Promise<void> {
   if (document.status !== 'indexed' || !document.tenantId) return
@@ -468,8 +476,8 @@ export async function afterTextIndexed(
     import('../knowledge/enqueue'),
     import('./contextualize'),
   ])
-  await enqueueKnowledgeExtraction(db, cfg, jobs, input)
-  await enqueueContextualize(db, cfg, jobs, input)
+  await enqueueKnowledgeExtraction(db, cfg, jobs, units, input)
+  await enqueueContextualize(db, cfg, jobs, units, input)
 }
 
 /**
@@ -617,7 +625,7 @@ export async function ingestText(
   cfg: AppConfig,
   platform: Pick<Platform, 'ai'>,
   input: IngestTextInput,
-  deps: IngestDeps = {}
+  deps: IngestDeps
 ): Promise<IngestResult> {
   const text = normalizeDocumentText(input.text)
   const embeddings = await resolveEmbeddings(db, cfg, platform, input.tenantId)

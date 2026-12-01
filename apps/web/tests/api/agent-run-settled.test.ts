@@ -40,6 +40,7 @@ import { agentRuns, domainSettings, pluginEvents, tenantUsers } from '@/db/schem
 import { kit } from '@/kit'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { deliverEvents } from '../helpers/events'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import {
@@ -113,6 +114,7 @@ async function start(
   subject: RunSubject | null = LEAD
 ) {
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId,
     agentKey,

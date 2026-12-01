@@ -24,6 +24,7 @@ import { auditEvents, autonomyLimits } from '@/db/schema'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { createTestEnv, testPlatform, testRuns } from '../mocks/bindings'
@@ -94,6 +95,7 @@ async function runIn(
   logger = fakeLogger()
 ) {
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId,
     agentKey: FIXTURE_AGENT,
@@ -103,6 +105,7 @@ async function runIn(
   const params = { runId: run.id, tenantId }
   expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+    units: testHost.units,
     platform: testPlatform(env),
     agents: agentDirectory,
   })

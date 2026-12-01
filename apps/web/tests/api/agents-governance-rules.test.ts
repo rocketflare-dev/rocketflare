@@ -26,6 +26,7 @@ import type { DomainRoles } from '@/permissions/domains'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 
 const db = setupTestDatabase()
 const AGENT = 'rules-autonomy-agent'
@@ -166,7 +167,14 @@ describe('the autonomy limits assert manage Group before they read', () => {
     ],
   ] as const) {
     it(`refuses ${who}`, async () => {
-      const deps = { db: untouchable, tenantId: tenantA, agents, auth: auth(), defer: noDefer }
+      const deps = {
+        db: untouchable,
+        units: testHost.units,
+        tenantId: tenantA,
+        agents,
+        auth: auth(),
+        defer: noDefer,
+      }
       await expect(setAutonomyLimitAs(deps, target, 'approve')).rejects.toMatchObject({
         statusCode: 403,
       })
@@ -194,7 +202,14 @@ describe('an autonomy limit', () => {
       )
 
   it('names only an agent of the directory handed in, under its ceiling', async () => {
-    const deps = { db, tenantId: tenantA, agents, auth: adminA, defer: noDefer }
+    const deps = {
+      db,
+      units: testHost.units,
+      tenantId: tenantA,
+      agents,
+      auth: adminA,
+      defer: noDefer,
+    }
     await expect(
       setAutonomyLimitAs(deps, { scope: 'agent', key: 'not-in-the-directory' }, 'suggest')
     ).rejects.toMatchObject({ statusCode: 404, code: 'autonomy_target_not_found' })
@@ -210,6 +225,7 @@ describe('an autonomy limit', () => {
     const work = collectingDefer()
     const deps = {
       db: auditOnlyInTransaction,
+      units: testHost.units,
       tenantId: tenantA,
       agents,
       auth: adminA,
@@ -287,7 +303,14 @@ describe('an autonomy limit', () => {
         return typeof value === 'function' ? value.bind(target) : value
       },
     })
-    const deps = { db: failingAudit, tenantId: tenantA, agents, auth: adminA, defer: noDefer }
+    const deps = {
+      db: failingAudit,
+      units: testHost.units,
+      tenantId: tenantA,
+      agents,
+      auth: adminA,
+      defer: noDefer,
+    }
     await expect(
       setAutonomyLimitAs(deps, { scope: 'agent', key: CAPPED }, 'approve')
     ).rejects.toThrow('audit write failed')
@@ -295,8 +318,22 @@ describe('an autonomy limit', () => {
   })
 
   it("stays in its tenant: another tenant's limit is neither changed nor removed", async () => {
-    const inA = { db, tenantId: tenantA, agents, auth: adminA, defer: noDefer }
-    const inB = { db, tenantId: tenantB, agents, auth: adminB, defer: noDefer }
+    const inA = {
+      db,
+      units: testHost.units,
+      tenantId: tenantA,
+      agents,
+      auth: adminA,
+      defer: noDefer,
+    }
+    const inB = {
+      db,
+      units: testHost.units,
+      tenantId: tenantB,
+      agents,
+      auth: adminB,
+      defer: noDefer,
+    }
     await setAutonomyLimitAs(inA, { scope: 'agent', key: AGENT }, 'suggest')
     await expect(removeAutonomyLimitAs(inB, { scope: 'agent', key: AGENT })).rejects.toMatchObject({
       statusCode: 404,

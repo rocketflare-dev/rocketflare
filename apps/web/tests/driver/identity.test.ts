@@ -24,6 +24,7 @@ import { oauthProviders, tenantUsers, userSessions, users } from '@/db/schema'
 import { identityFor, type PluginSignInInput, provisionFor } from '@/plugins/api/identity'
 import { createTestSession, createTestTenant, uniqueId } from '../helpers/auth'
 import { setupTestDatabase, testDatabaseUrl } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const env: DatabaseEnv = {
@@ -55,6 +56,7 @@ async function signIn(db: DatabaseHandle['db'], input: PluginSignInInput) {
     c.set('db', db)
     c.set('config', config)
     c.set('logger', new PinoLogger(logger))
+    c.set('units', testHost.units)
     return identityFor(c, PLUGIN).signIn(input)
   })
   return app.request('/sign-in', {}, workerEnv)
@@ -83,7 +85,14 @@ describe(`identity seam: ${driver}`, () => {
     expect(res.headers.get('set-cookie') ?? '').toMatch(/__Host-session=[^;]+;/)
 
     const found = await provisionFor(
-      { db, config, logger, env: workerEnv, platform: testPlatform(workerEnv) },
+      {
+        units: testHost.units,
+        db,
+        config,
+        logger,
+        env: workerEnv,
+        platform: testPlatform(workerEnv),
+      },
       PLUGIN
     ).findUser({
       subject: `probe|${address}`,
@@ -113,7 +122,14 @@ describe(`identity seam: ${driver}`, () => {
   it('provision: upsertUser → setMembership → deprovision, and a repeat changes nothing', async () => {
     const { db } = open()
     const provision = provisionFor(
-      { db, config, logger, env: workerEnv, platform: testPlatform(workerEnv) },
+      {
+        units: testHost.units,
+        db,
+        config,
+        logger,
+        env: workerEnv,
+        platform: testPlatform(workerEnv),
+      },
       PLUGIN
     )
     const [here, there] = await Promise.all([
@@ -169,7 +185,14 @@ describe(`identity seam: ${driver}`, () => {
     const single = (await getSingleTenant(fixtures)) ?? (await createTestTenant(fixtures))
     const singleConfig = loadConfig(createTestEnv({ TENANCY_MODE: 'single' }))
     const provision = provisionFor(
-      { db, config: singleConfig, logger, env: workerEnv, platform: testPlatform(workerEnv) },
+      {
+        units: testHost.units,
+        db,
+        config: singleConfig,
+        logger,
+        env: workerEnv,
+        platform: testPlatform(workerEnv),
+      },
       PLUGIN
     )
     const address = email()

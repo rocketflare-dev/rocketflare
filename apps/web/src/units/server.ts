@@ -27,6 +27,14 @@ import { liveList } from './live-list'
 
 export type { ServerUnit } from '../plugins/types'
 
+/**
+ * One entry of the app's whole list (`kit.units`) as the shell reads it: a kit unit, which has
+ * only the kit's slots, or a plugin or domain, whose every other slot is then optional here. What
+ * the shell's own readers (the app's mounts, the seed) take; a kit package takes the narrower view
+ * it reads.
+ */
+export type AppUnit = CoreUnit & Partial<Omit<ServerUnit, keyof CoreUnit>>
+
 const wrapped = new WeakMap<object, ServerUnit>()
 
 /** The unit with its declared `uploadTargets` adapted into `uploadTargetHandlers`. */

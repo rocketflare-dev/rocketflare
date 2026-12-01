@@ -26,6 +26,7 @@ import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -89,7 +90,15 @@ describe('each entry point asserts manage AiConfig before it reads', () => {
     ['a member', () => memberA],
   ] as const) {
     it(`refuses ${who}`, async () => {
-      const deps = { db: untouchable, cfg, tenantId: tenantA, agents, auth: auth(), defer: noDefer }
+      const deps = {
+        db: untouchable,
+        units: testHost.units,
+        cfg,
+        tenantId: tenantA,
+        agents,
+        auth: auth(),
+        defer: noDefer,
+      }
       await expect(budgetOverviewAs(deps)).rejects.toMatchObject({ statusCode: 403 })
       await expect(setBudgetOverrideAs(deps, target, { dailyCostUsd: 1 })).rejects.toMatchObject({
         statusCode: 403,
@@ -105,7 +114,7 @@ describe('the override', () => {
   it('names only an agent of the directory handed in', async () => {
     await expect(
       setBudgetOverrideAs(
-        { db, cfg, tenantId: tenantA, agents, auth: adminA, defer: noDefer },
+        { db, units: testHost.units, cfg, tenantId: tenantA, agents, auth: adminA, defer: noDefer },
         { scope: 'agent', key: 'not-in-the-directory' },
         { dailyCostUsd: 1 }
       )
@@ -114,7 +123,15 @@ describe('the override', () => {
 
   it('stays in its tenant, with its audit row committed and its activity deferred', async () => {
     const work = collectingDefer()
-    const inA = { db, cfg, tenantId: tenantA, agents, auth: adminA, defer: work.defer }
+    const inA = {
+      db,
+      units: testHost.units,
+      cfg,
+      tenantId: tenantA,
+      agents,
+      auth: adminA,
+      defer: work.defer,
+    }
     const saved = await setBudgetOverrideAs(inA, target, { dailyCostUsd: 2 })
     expect(saved).toMatchObject({ scope: 'agent', key: AGENT, dailyCostUsd: 2 })
     const audit = await db
@@ -135,7 +152,15 @@ describe('the override', () => {
 
     const overviewA = await budgetOverviewAs(inA)
     expect(overviewA.targets.find(a => a.key === AGENT)?.override?.dailyCostUsd).toBe(2)
-    const inB = { db, cfg, tenantId: tenantB, agents, auth: adminB, defer: noDefer }
+    const inB = {
+      db,
+      units: testHost.units,
+      cfg,
+      tenantId: tenantB,
+      agents,
+      auth: adminB,
+      defer: noDefer,
+    }
     const overviewB = await budgetOverviewAs(inB)
     expect(overviewB.targets.find(a => a.key === AGENT)?.override ?? null).toBeNull()
     await expect(removeBudgetOverrideAs(inB, target)).rejects.toMatchObject({

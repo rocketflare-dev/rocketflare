@@ -1,10 +1,10 @@
 /**
- * The knowledge entity type registry (D43): the app's own types (`./entity-types.ts`) plus every
- * installed plugin's `ServerPlugin.knowledgeEntityTypes`, validated once.
+ * The knowledge entity type registry: the app's own types (`./entity-types.ts`) plus every
+ * governed unit's `knowledgeEntityTypes`, validated once per unit list.
  *
- * **A function, memoised — not a const** (the module-order rule in `.claude/rules/api.md`): this
- * module reads the plugin barrel, and a plugin's own code may import it back, so evaluating the
- * merge at module scope would leave one side `undefined` at import.
+ * **A function of the list its caller holds** (`unitsOf(c)`, a job's or a tool's `units`) —
+ * never a read of the barrels, and never at import. Memoised per list, so the app's one list
+ * composes once.
  *
  * The rules, each a test in `tests/config/knowledge-entity-types.test.ts`:
  * - **Namespacing.** A plugin's types are `<plugin id>.<name>`; an app's are bare (no dot). So an
@@ -18,7 +18,7 @@
  * A violation throws: a type that silently failed to register would extract nothing, unnoticed.
  */
 import { entityTypeSchema } from '@rocketflare/shared/ai/knowledge-facts'
-import { serverUnits } from '../../../units/server'
+import { type CoreUnit, isGovernedUnit } from '../../units'
 import { APP_ENTITY_TYPES } from './entity-types'
 import { registrationTableIssues } from './resolve'
 import type { EntityTypeRegistration } from './types'
@@ -86,7 +86,12 @@ export function composeEntityTypes(
   return sources.flatMap(s => s.types)
 }
 
-let memo: readonly EntityTypeRegistration[] | null = null
+/** What the registry reads from a unit: the entity types it registers. */
+export interface EntityTypeUnit extends CoreUnit {
+  readonly knowledgeEntityTypes?: readonly EntityTypeRegistration[]
+}
+
+const memo = new WeakMap<readonly EntityTypeUnit[], readonly EntityTypeRegistration[]>()
 
 /** What a test answers `knowledgeEntityTypes` with (`overrideKnowledgeEntityTypesForTests`). */
 export type KnowledgeEntityTypesOverride = () => readonly EntityTypeRegistration[]
@@ -106,19 +111,31 @@ export function overrideKnowledgeEntityTypesForTests(
   typesOverride = fn
 }
 
-/** The app's entity types plus every installed plugin's, validated. Empty in the bare kit. */
-export function knowledgeEntityTypes(): readonly EntityTypeRegistration[] {
+/**
+ * The app's entity types plus every governed unit's, validated. Empty in the bare kit. A kit unit
+ * registers none and is never read.
+ */
+export function knowledgeEntityTypes(
+  units: readonly EntityTypeUnit[]
+): readonly EntityTypeRegistration[] {
   if (typesOverride) return typesOverride()
-  if (memo === null) {
-    memo = composeEntityTypes([
+  let composed = memo.get(units)
+  if (!composed) {
+    composed = composeEntityTypes([
       { owner: null, types: APP_ENTITY_TYPES },
-      ...serverUnits.map(p => ({ owner: p.shared.id, types: p.knowledgeEntityTypes ?? [] })),
+      ...units
+        .filter(isGovernedUnit)
+        .map(unit => ({ owner: unit.id, types: unit.knowledgeEntityTypes ?? [] })),
     ])
+    memo.set(units, composed)
   }
-  return memo
+  return composed
 }
 
 /** One registered type by name, or undefined. */
-export function knowledgeEntityType(type: string): EntityTypeRegistration | undefined {
-  return knowledgeEntityTypes().find(t => t.type === type)
+export function knowledgeEntityType(
+  units: readonly EntityTypeUnit[],
+  type: string
+): EntityTypeRegistration | undefined {
+  return knowledgeEntityTypes(units).find(t => t.type === type)
 }

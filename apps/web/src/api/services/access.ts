@@ -20,7 +20,7 @@ import { and, count, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { documentGroups, documents } from '../../db/schema/pkg/ai'
 import { groups, groupTypes } from '../../db/schema/pkg/core'
-import { serverUnits } from '../../units/server'
+import type { CoreUnit } from '../units'
 import { ForbiddenError } from '../utils/core/errors'
 import { type AccessScope, accessScopeOf, sharedWithMyGroups } from './access-sql'
 
@@ -125,7 +125,7 @@ export interface VisibilityResource {
   countGrants: (db: Database, tenantId: string, groupIds: string[]) => Promise<number>
 }
 
-const documentVisibility: VisibilityResource = {
+export const documentVisibility: VisibilityResource = {
   key: 'document',
   noun: 'document',
   usageKey: 'documents',
@@ -170,35 +170,30 @@ const documentVisibility: VisibilityResource = {
 
 export const CORE_VISIBILITY_RESOURCES: readonly VisibilityResource[] = [documentVisibility]
 
-/**
- * The built-in restrictable resources plus every installed plugin's.
- *
- * **A function, memoised — not a const.** A plugin's visibility resource sits in a module that
- * imports this one (for `sharedWithMyGroups`, for typed route helpers, for anything), so this
- * module and the plugin barrel are in a cycle whichever way round the app is entered. Evaluated at
- * module scope, `serverUnits` is `undefined` for whichever side loses the race, and the failure
- * is `undefined.flatMap` at IMPORT time — the Worker never starts, and which entry point triggers
- * it depends on nothing a reader can see. Read at CALL time, live bindings make it always defined.
- * The memo is what keeps `countGroupGrants` from re-walking every plugin per request.
- */
-let visibilityResourcesMemo: readonly VisibilityResource[] | null = null
+/** The units' slot this module reads: the restrictable resources each declares. */
+export type VisibilityUnit = Pick<CoreUnit, 'visibilityResources'>
 
-export function visibilityResources(): readonly VisibilityResource[] {
-  if (visibilityResourcesMemo === null) {
-    visibilityResourcesMemo = [
-      ...CORE_VISIBILITY_RESOURCES,
-      ...serverUnits.flatMap(p => p.visibilityResources ?? []),
-    ]
-  }
-  return visibilityResourcesMemo
+/**
+ * The built-in restrictable resources plus every unit's, in unit order, from the list the caller
+ * holds (`unitsOf(c)`, a job's or a context's `units`). Read per call, never at import: a plugin's
+ * resource sits in a module that imports this one, so a list composed at module scope would read
+ * the plugin barrel while it is still evaluating.
+ */
+export function visibilityResources(
+  units: readonly VisibilityUnit[]
+): readonly VisibilityResource[] {
+  return [...CORE_VISIBILITY_RESOURCES, ...units.flatMap(u => u.visibilityResources ?? [])]
 }
 
 /**
  * `kind` is a plain string rather than a union, because a plugin's keys are not knowable here. An
  * unknown one throws: a silent no-op would leave a resource that looks restricted and is not.
  */
-export function visibilityResourceFor(kind: string): VisibilityResource {
-  const found = visibilityResources().find(r => r.key === kind)
+export function visibilityResourceFor(
+  units: readonly VisibilityUnit[],
+  kind: string
+): VisibilityResource {
+  const found = visibilityResources(units).find(r => r.key === kind)
   if (!found) throw new Error(`visibilityResourceFor: no visibility resource named '${kind}'`)
   return found
 }
@@ -214,11 +209,12 @@ export type GroupUsage = Record<string, number>
 /** What a group still grants, across every registered visibility resource. */
 export async function countGroupGrants(
   db: Database,
+  units: readonly VisibilityUnit[],
   tenantId: string,
   groupIds: string[]
 ): Promise<GroupUsage> {
   const usage: GroupUsage = {}
-  const resources = visibilityResources()
+  const resources = visibilityResources(units)
   for (const resource of resources) usage[resource.usageKey] = 0
   if (groupIds.length === 0) return usage
   const counts = await Promise.all(resources.map(r => r.countGrants(db, tenantId, groupIds)))
@@ -238,12 +234,23 @@ export async function countGroupGrants(
  */
 export async function setResourceGroups(
   db: Database,
+  units: readonly VisibilityUnit[],
   scope: Pick<AccessScope, 'tenantId'>,
   kind: string,
   resourceId: string,
   input: SetResourceGroupsInput
 ): Promise<string[]> {
-  const resource = visibilityResourceFor(kind)
+  return setGroupsOn(db, visibilityResourceFor(units, kind), scope, resourceId, input)
+}
+
+/** {@link setResourceGroups} on a resource the caller already holds (the kit's documents). */
+export async function setGroupsOn(
+  db: Database,
+  resource: VisibilityResource,
+  scope: Pick<AccessScope, 'tenantId'>,
+  resourceId: string,
+  input: SetResourceGroupsInput
+): Promise<string[]> {
   const groupIds =
     input.visibility === 'groups'
       ? await assertGroupsInTenant(db, scope.tenantId, input.groupIds)
@@ -288,13 +295,24 @@ export async function resolveRequestedVisibility(
  */
 export async function grantsForResources(
   db: Database,
+  units: readonly VisibilityUnit[],
   tenantId: string,
   kind: string,
   resourceIds: string[]
 ): Promise<Map<string, GroupRef[]>> {
+  return grantsOn(db, visibilityResourceFor(units, kind), tenantId, resourceIds)
+}
+
+/** {@link grantsForResources} on a resource the caller already holds (the kit's documents). */
+export async function grantsOn(
+  db: Database,
+  resource: VisibilityResource,
+  tenantId: string,
+  resourceIds: string[]
+): Promise<Map<string, GroupRef[]>> {
   const out = new Map<string, GroupRef[]>()
   if (resourceIds.length === 0) return out
-  const rows = await visibilityResourceFor(kind).grantRows(db, tenantId, resourceIds)
+  const rows = await resource.grantRows(db, tenantId, resourceIds)
   for (const row of rows) {
     const list = out.get(row.resourceId) ?? []
     list.push({ id: row.id, name: row.name, typeName: row.typeName })

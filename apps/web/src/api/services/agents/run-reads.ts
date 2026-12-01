@@ -16,6 +16,7 @@ import type {
   AgentRunWithEvents,
 } from '@rocketflare/shared/ai/agents'
 import type { AgentRunAguiResponse } from '@rocketflare/shared/ai/agui'
+import { isRunActive } from '@rocketflare/shared/kit/agents'
 import { and, count, desc, eq, gte, isNull, lt } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
@@ -43,8 +44,10 @@ import {
 /** The realtime handle these services forward to the run runtime. */
 export type RunRealtime = Realtime
 
+import type { Defer } from '../../../platform/types'
 import type { Realtime } from '../realtime'
 import type { AgentDirectory } from './definition'
+import { announceRunSettled, type SettledDeps } from './settled'
 import { nudgeSubject } from './subject'
 import { runTimeline } from './timeline'
 import { canSeeRun, type RunCaller, visibleRunsSql } from './visibility'
@@ -61,13 +64,17 @@ export interface RunReadScope {
 
 /**
  * What settling a stale run needs: the run engine (`platform.runs`), the app's agents (an expired ask under
- * `hitl.onTimeout: 'reject'` is answered rather than cancelled), and `realtime` for its nudges.
+ * `hitl.onTimeout: 'reject'` is answered rather than cancelled), `realtime` for its nudges, and
+ * what announcing the settle needs (`settled`, `defer`): a run settled here has no Workflow step to
+ * announce it, so the read does, after its response.
  */
 export interface RunSettleDeps {
   db: Database
   runs: AgentRunEngine | null
   agents: AgentDirectory
   realtime?: RunRealtime
+  settled: SettledDeps
+  defer: Defer
 }
 
 /** A read that may settle the run it reads. */
@@ -119,7 +126,13 @@ export async function settleOnRead(
   const reconciled = await reconcileRun(db, runs, row, options)
   // Settled here, from the engine's answer: the people on the run's subject hear of it too.
   if (reconciled.status !== row.status) nudgeSubject(db, realtime, reconciled)
-  return expireParkedRun(db, reconciled, realtime, new Date(), { runs, agents })
+  const settled = await expireParkedRun(db, reconciled, realtime, new Date(), { runs, agents })
+  // Settled by this read: announced once (`run:<id>`) after the response, never its failure.
+  if (isRunActive(row.status) && !isRunActive(settled.status)) {
+    const params = { runId: settled.id, tenantId: settled.tenantId }
+    deps.defer(() => announceRunSettled(db, deps.settled, params))
+  }
+  return settled
 }
 
 /**

@@ -39,6 +39,7 @@ import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
 import { withAgentTrace } from '../../observability/tracing'
+import type { CoreUnit } from '../../units'
 import type { Logger } from '../../utils/core/logger'
 import { stripControlChars } from '../../utils/core/text'
 import { type AccessScope, visibleDocuments } from '../access'
@@ -163,10 +164,11 @@ export async function contextualizeDocument(
   db: Database,
   cfg: AppConfig,
   platform: Pick<Platform, 'ai'>,
+  units: readonly CoreUnit[],
   input: ContextualizeInput,
   deps: ContextualizeDeps = {}
 ): Promise<ContextualizeReport> {
-  const run = () => runContextualize(db, cfg, platform, input, deps)
+  const run = () => runContextualize(db, cfg, platform, units, input, deps)
   const describe = (r: ContextualizeReport) => ({
     output: { status: r.status, reason: r.reason, pending: r.pending, written: r.written },
   })
@@ -203,6 +205,7 @@ async function runContextualize(
   db: Database,
   cfg: AppConfig,
   platform: Pick<Platform, 'ai'>,
+  units: readonly CoreUnit[],
   input: ContextualizeInput,
   deps: ContextualizeDeps
 ): Promise<ContextualizeReport> {
@@ -216,7 +219,7 @@ async function runContextualize(
   if (input.contentHash && doc.contentHash !== input.contentHash) {
     return report('skipped', 'content_changed')
   }
-  if (!(await tenantFeatures(db, cfg, tenantId)).includes(KNOWLEDGE_CONTEXT_FEATURE)) {
+  if (!(await tenantFeatures(db, cfg, units, tenantId)).includes(KNOWLEDGE_CONTEXT_FEATURE)) {
     return report('skipped', 'feature_off')
   }
   const pending: PendingChunk[] = await db
@@ -258,7 +261,7 @@ async function runContextualize(
   // No embedder is the 503 an index would have hit too: let the queue retry it.
   const embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)
   const tenant = await db.query.tenants.findFirst({ where: (t, { eq }) => eq(t.id, tenantId) })
-  const instructions = await resolvePrompt(db, tenantId, 'knowledge-context', {
+  const instructions = await resolvePrompt(db, units, tenantId, 'knowledge-context', {
     appName: cfg.APP_NAME,
     tenantName: tenant?.name ?? '',
   })
@@ -446,10 +449,12 @@ export async function enqueueContextualize(
   db: Database,
   cfg: AppConfig,
   jobs: JobsQueue | null | undefined,
+  units: readonly CoreUnit[],
   input: { tenantId: string; documentId: string; contentHash: string | null }
 ): Promise<boolean> {
   try {
-    if (!(await tenantFeatures(db, cfg, input.tenantId)).includes(KNOWLEDGE_CONTEXT_FEATURE)) {
+    const features = await tenantFeatures(db, cfg, units, input.tenantId)
+    if (!features.includes(KNOWLEDGE_CONTEXT_FEATURE)) {
       return false
     }
     if (!jobs) {

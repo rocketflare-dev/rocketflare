@@ -40,7 +40,7 @@ import {
   uniqueId,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { testDatabaseMiddleware } from '../helpers/entry-points'
+import { testDatabaseMiddleware, testHost } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
 
@@ -89,6 +89,7 @@ const ctxFor = (env: TestEnv) => ({
   logger,
   env,
   platform: testPlatform(env),
+  units: testHost.units,
 })
 const provision = (pluginId = 'scim', env: TestEnv = singleEnv) =>
   provisionFor(ctxFor(env), pluginId)

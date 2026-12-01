@@ -32,6 +32,7 @@ import {
   resolveInterruptRequestSchema,
 } from '@rocketflare/shared/ai/interrupts'
 import { platformOf } from '../middleware/platform'
+import { unitsOf } from '../middleware/units'
 import { answerInterrupt, listInterruptInbox } from '../services/agents/asks'
 import { tenantInventory } from '../services/agents/inventory'
 import { agentDirectory, listAgentInfo } from '../services/agents/registry'
@@ -53,6 +54,7 @@ import {
 } from '../services/agents/run-reads'
 import { resolveStreamCursor, streamRunAgui } from '../services/agents/run-stream'
 import { agentStats } from '../services/agents/stats'
+import type { AppContext } from '../types'
 import { paginated } from '../utils/routes/pagination'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
@@ -89,6 +91,7 @@ agentsRouter.get('/inventory', async c => {
       cfg,
       env: c.env,
       platform: platformOf(c),
+      units: unitsOf(c),
       tenantId,
       userId: user.id,
       ability: auth.ability,
@@ -136,7 +139,17 @@ agentsRouter.post('/runs', validate('json', createAgentRunRequestSchema), async 
   const { db, cfg, tenantId, auth, defer, realtime } = withAuthAndDb(c)
   const { agentKey, input, subject } = c.req.valid('json')
   const body = await startRun(
-    { db, cfg, runs: platformOf(c).runs, tenantId, auth, realtime, defer, agents: agentDirectory },
+    {
+      db,
+      cfg,
+      runs: platformOf(c).runs,
+      tenantId,
+      auth,
+      realtime,
+      defer,
+      agents: agentDirectory,
+      units: unitsOf(c),
+    },
     { agentKey, input, subject: subject ?? null, strict: c.req.query('strict') === '1' }
   )
   return c.json(body, 202)
@@ -152,7 +165,17 @@ agentsRouter.post('/runs/batch', validate('json', createAgentRunBatchRequestSche
   const { db, cfg, tenantId, auth, defer, realtime } = withAuthAndDb(c)
   const { agentKey, inputs } = c.req.valid('json')
   const body = await startRunBatch(
-    { db, cfg, runs: platformOf(c).runs, tenantId, auth, realtime, defer, agents: agentDirectory },
+    {
+      db,
+      cfg,
+      runs: platformOf(c).runs,
+      tenantId,
+      auth,
+      realtime,
+      defer,
+      agents: agentDirectory,
+      units: unitsOf(c),
+    },
     { agentKey, inputs }
   )
   return c.json(body, 202)
@@ -160,10 +183,24 @@ agentsRouter.post('/runs/batch', validate('json', createAgentRunBatchRequestSche
 
 // ---- GET /api/agents/runs/:id ---------------------------------------------------------------------
 
+/**
+ * What a read that may settle the run needs beyond the caller: the engine, and what announcing a
+ * settle needs (the queue, the units, the logger, and the request's `defer` to run it after).
+ */
+function settleOnReadOf(c: AppContext) {
+  const { logger, defer } = withAuthAndDb(c)
+  const platform = platformOf(c)
+  return {
+    runs: platform.runs,
+    settled: { jobs: platform.jobs, units: unitsOf(c), logger },
+    defer,
+  }
+}
+
 /** The run with its events, asks, artifacts, decisions and spend; `?events=0` is the bare row. */
 agentsRouter.get('/runs/:id', async c => {
   const { db, tenantId, auth, realtime } = withAuthAndDb(c)
-  const deps = { db, tenantId, auth, runs: platformOf(c).runs, agents: agentDirectory, realtime }
+  const deps = { db, tenantId, auth, agents: agentDirectory, realtime, ...settleOnReadOf(c) }
   const id = c.req.param('id')
   return c.json(
     c.req.query('events') === '0' ? await getRunRow(deps, id) : await getRunDetail(deps, id)
@@ -190,7 +227,7 @@ agentsRouter.get('/runs/:id/agui', async c => {
   const { db, tenantId, auth, realtime } = withAuthAndDb(c)
   return c.json(
     await getRunAgui(
-      { db, tenantId, auth, runs: platformOf(c).runs, agents: agentDirectory, realtime },
+      { db, tenantId, auth, agents: agentDirectory, realtime, ...settleOnReadOf(c) },
       c.req.param('id')
     )
   )
@@ -212,7 +249,7 @@ agentsRouter.get('/runs/:id/agui', async c => {
 agentsRouter.get('/runs/:id/agui/stream', async c => {
   const { db, tenantId, auth, realtime } = withAuthAndDb(c)
   const run = await loadRun(
-    { db, tenantId, auth, runs: platformOf(c).runs, agents: agentDirectory, realtime },
+    { db, tenantId, auth, agents: agentDirectory, realtime, ...settleOnReadOf(c) },
     c.req.param('id')
   )
   const cursor = resolveStreamCursor({

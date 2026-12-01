@@ -105,9 +105,49 @@ describe('the hooks and event-subscriber path', () => {
         import('@/api/routes/members'),
         import('@/api/routes/tenants'),
         import('@/api/routes/identity-events'),
-        import('@/units/plugin-doors'),
       ])
-    ).resolves.toHaveLength(21)
+    ).resolves.toHaveLength(20)
+  })
+})
+
+describe('the app and the readers that take the list', () => {
+  it('reads no unit list at import', async () => {
+    state.readAtImport = true
+    await expect(
+      Promise.all([
+        import('@/api/index'),
+        import('@/api/utils/routes/api-prefixes'),
+        import('@/api/middleware/public-sites'),
+        import('@/api/services/prompts'),
+        import('@/api/services/budgets'),
+        import('@/api/services/ai/prompt-admin'),
+        import('@/api/services/ai/agent-models'),
+        import('@/api/services/ai/tools'),
+        import('@/api/services/ai/tools/egress'),
+        import('@/api/services/ai/chat-turn'),
+        import('@/api/services/ai/contextualize'),
+        import('@/api/services/ai/ingest'),
+        import('@/api/services/ai/documents'),
+        import('@/api/services/agents/autonomy-limits'),
+        import('@/api/services/agents/inventory'),
+        import('@/api/services/agents/runtime'),
+        import('@/api/services/agents/replay'),
+        import('@/api/services/agents/runs'),
+        import('@/api/services/knowledge/registry'),
+        import('@/api/services/knowledge/extract'),
+        import('@/api/services/knowledge/facts-read'),
+        import('@/api/services/knowledge/review'),
+        import('@/api/services/knowledge/lookup'),
+        import('@/api/services/mcp/tools'),
+        import('@/api/services/mcp/admin'),
+        import('@/api/workflows/agent-run-body'),
+        import('@/plugins/api'),
+        import('@/plugins/api/knowledge'),
+        import('@/plugins/api/chat'),
+        import('@/plugins/api/http'),
+        import('@/units/app-units'),
+      ])
+    ).resolves.toHaveLength(31)
   })
 })
 

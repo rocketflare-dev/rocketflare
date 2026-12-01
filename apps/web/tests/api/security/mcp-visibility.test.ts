@@ -23,6 +23,7 @@ import {
   sessionCookieHeader,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { connectMcp, enableMcp, mcpClient, mcpTestEnv, toolJson } from '../../helpers/mcp'
 import { json, request } from '../../helpers/request'
@@ -97,6 +98,7 @@ async function ingest(
 /** The same tool, as the same person, the way chat builds it. */
 async function inChat(who: Reader, name: string, args: unknown): Promise<unknown> {
   const tools = await toolsFor('chat', {
+    units: testHost.units,
     db,
     cfg,
     env,

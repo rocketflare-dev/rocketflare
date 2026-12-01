@@ -56,6 +56,7 @@ import {
 import { tenants } from '../../../db/schema/pkg/core'
 import type { RunEngine, RunStatus } from '../../../platform/types'
 import { traceIdForRun } from '../../observability/trace-ids'
+import type { CoreUnit } from '../../units'
 import {
   ApiError,
   BadRequestError,
@@ -193,6 +194,8 @@ export async function findActiveRun(
 export interface EnqueueRunInput {
   /** The app's agents (`registry.ts` `agentDirectory`): the definition, and the unit it is stamped with. */
   agents: AgentDirectory
+  /** The app's units (`kit.units`): whether the agent's unit is on here, and its spend caps. */
+  units: readonly CoreUnit[]
   tenantId: string
   agentKey: AgentKey
   input: unknown
@@ -324,12 +327,13 @@ export async function assertTenantActive(db: Database, tenantId: string): Promis
  */
 async function assertUnitOn(
   db: Database,
+  units: readonly CoreUnit[],
   agents: AgentDirectory,
   tenantId: string,
   agentKey: string
 ) {
   const unitId = agents.unitOf(agentKey)
-  const placement = await unitPlacement(db, tenantId, unitId)
+  const placement = await unitPlacement(db, units, tenantId, unitId)
   if (!placement.enabled) throw new DomainUnavailableError(unitId)
   return placement
 }
@@ -345,11 +349,12 @@ async function assertCapacity(
   db: Database,
   cfg: AppConfig,
   agents: AgentDirectory,
+  units: readonly CoreUnit[],
   tenantId: string,
   agentKey: AgentKey,
   adding: number
 ) {
-  const chain = await resolveBudgetChain(db, cfg, agents, tenantId, agentKey)
+  const chain = await resolveBudgetChain(db, cfg, agents, units, tenantId, agentKey)
   await assertChainCapacity(db, chain, tenantId, adding, async () => {
     const active = await countActiveRuns(db, tenantId)
     if (active + adding > cfg.AGENT_MAX_ACTIVE_RUNS_PER_TENANT) {
@@ -384,7 +389,13 @@ export async function enqueueRun(
   const parsed = agent.meta.inputSchema.safeParse(input.input)
   if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid agent input')
   await assertTenantActive(db, input.tenantId)
-  const placement = await assertUnitOn(db, input.agents, input.tenantId, input.agentKey)
+  const placement = await assertUnitOn(
+    db,
+    input.units,
+    input.agents,
+    input.tenantId,
+    input.agentKey
+  )
   const concurrencyKey = input.parentRunId
     ? (input.concurrencyKey ?? null)
     : (input.concurrencyKey ?? (agent.meta.exclusive ? '' : null))
@@ -405,7 +416,7 @@ export async function enqueueRun(
     const existing = await findActiveRun(db, input.tenantId, input.agentKey, concurrencyKey)
     if (existing) return { run: existing, deduplicated: true }
   }
-  await assertCapacity(db, cfg, input.agents, input.tenantId, input.agentKey, 1)
+  await assertCapacity(db, cfg, input.agents, input.units, input.tenantId, input.agentKey, 1)
 
   let row: AgentRunRow | undefined
   try {
@@ -518,6 +529,8 @@ async function storeInstanceId(
 export interface EnqueueBatchInput {
   /** As `EnqueueRunInput.agents`. */
   agents: AgentDirectory
+  /** As `EnqueueRunInput.units`. */
+  units: readonly CoreUnit[]
   tenantId: string
   agentKey: AgentKey
   inputs: unknown[]
@@ -581,8 +594,22 @@ export async function enqueueRunBatch(
   })
   if (valid.length === 0) return { batchId, items }
   await assertTenantActive(db, input.tenantId)
-  const placement = await assertUnitOn(db, input.agents, input.tenantId, input.agentKey)
-  await assertCapacity(db, cfg, input.agents, input.tenantId, input.agentKey, valid.length)
+  const placement = await assertUnitOn(
+    db,
+    input.units,
+    input.agents,
+    input.tenantId,
+    input.agentKey
+  )
+  await assertCapacity(
+    db,
+    cfg,
+    input.agents,
+    input.units,
+    input.tenantId,
+    input.agentKey,
+    valid.length
+  )
 
   const ids = valid.map(() => crypto.randomUUID())
   const inserted = await db

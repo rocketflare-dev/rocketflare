@@ -26,6 +26,7 @@ import { agentRunEffects } from '@/db/schema'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
@@ -63,6 +64,7 @@ function install(
 async function startedRun(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
@@ -76,6 +78,7 @@ async function startedRun(env: TestEnv) {
 
 const execute = (env: TestEnv, params: { runId: string; tenantId: string }) =>
   executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
     platform: testPlatform(env),
     agents: agentDirectory,
   })

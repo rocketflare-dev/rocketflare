@@ -13,6 +13,7 @@ import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { defineTool, openSecret, sealSecret } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
+import { testHost } from '../helpers/entry-points'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv, testPlatform } from '../mocks/bindings'
 
@@ -77,6 +78,7 @@ const db = {} as Database
 
 const ctxFor = (tenantId: string) => ({
   db,
+  units: testHost.units,
   cfg,
   env,
   platform: testPlatform(env),

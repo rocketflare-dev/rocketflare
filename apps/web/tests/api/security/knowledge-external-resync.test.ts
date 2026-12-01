@@ -12,6 +12,7 @@ import { loadConfig } from '@/config'
 import { chunks } from '@/db/schema'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { createTestEnv, stubs, testPlatform } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -39,16 +40,22 @@ beforeAll(async () => {
 })
 
 async function restrictedItem(externalId: string) {
-  const { document } = await ingestText(db, cfg, testPlatform(env), {
-    tenantId,
-    userId: ownerId,
-    title: 'Restricted',
-    text: OLD_TEXT,
-    source: SOURCE,
-    externalId,
-    visibility: 'groups',
-    groupIds: [],
-  })
+  const { document } = await ingestText(
+    db,
+    cfg,
+    testPlatform(env),
+    {
+      tenantId,
+      userId: ownerId,
+      title: 'Restricted',
+      text: OLD_TEXT,
+      source: SOURCE,
+      externalId,
+      visibility: 'groups',
+      groupIds: [],
+    },
+    { units: testHost.units }
+  )
   expect(document.status).toBe('indexed')
   return document.id
 }
@@ -80,14 +87,20 @@ describe('an external-id re-ingest', () => {
       return previous(model, inputs)
     }
     try {
-      const { document } = await ingestText(db, cfg, testPlatform(env), {
-        tenantId,
-        userId: ownerId,
-        title: 'Lunch',
-        text: NEW_TEXT,
-        source: SOURCE,
-        externalId: 'failed',
-      })
+      const { document } = await ingestText(
+        db,
+        cfg,
+        testPlatform(env),
+        {
+          tenantId,
+          userId: ownerId,
+          title: 'Lunch',
+          text: NEW_TEXT,
+          source: SOURCE,
+          externalId: 'failed',
+        },
+        { units: testHost.units }
+      )
       expect(document).toMatchObject({ id, status: 'failed', visibility: 'tenant' })
     } finally {
       ai.respond = previous
@@ -113,7 +126,7 @@ describe('an external-id re-ingest', () => {
         source: SOURCE,
         externalId: 'queued',
       },
-      { jobs: env.JOBS_QUEUE }
+      { units: testHost.units, jobs: env.JOBS_QUEUE }
     )
     expect(mode).toBe('queued')
     expect(document).toMatchObject({ id, status: 'pending', visibility: 'tenant' })
@@ -124,14 +137,20 @@ describe('an external-id re-ingest', () => {
 
   it('replaces the chunks when the re-index succeeds', async () => {
     const id = await restrictedItem('indexed')
-    const { document } = await ingestText(db, cfg, testPlatform(env), {
-      tenantId,
-      userId: ownerId,
-      title: 'Lunch',
-      text: NEW_TEXT,
-      source: SOURCE,
-      externalId: 'indexed',
-    })
+    const { document } = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId,
+        userId: ownerId,
+        title: 'Lunch',
+        text: NEW_TEXT,
+        source: SOURCE,
+        externalId: 'indexed',
+      },
+      { units: testHost.units }
+    )
     expect(document).toMatchObject({ id, status: 'indexed' })
     expect(await storedChunks(id)).toContain('team lunch')
     expect(await storedChunks(id)).not.toContain('bonus pool')

@@ -36,6 +36,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { createTestEnv, testPlatform, testRuns } from '../mocks/bindings'
@@ -166,6 +167,7 @@ describe('a unit turned off', () => {
     const env = createTestEnv()
     await expect(
       enqueueRun(db, loadConfig(env), testRuns(env), {
+        units: testHost.units,
         agents: agentDirectory,
         tenantId: o.tenantId,
         agentKey: FIXTURE_AGENT,
@@ -180,6 +182,7 @@ describe('a unit turned off', () => {
     const member = await o.person('member')
     const env = createTestEnv()
     const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       tenantId: o.tenantId,
       agentKey: FIXTURE_AGENT,
@@ -190,6 +193,7 @@ describe('a unit turned off', () => {
     expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
     await o.set({ enabled: false })
     const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+      units: testHost.units,
       platform: testPlatform(env),
       agents: agentDirectory,
     })
@@ -208,6 +212,7 @@ describe('"waiting on you"', () => {
     await o.grantTo(unitMember.userId, 'member')
     const env = createTestEnv()
     const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       tenantId: o.tenantId,
       agentKey: FIXTURE_AGENT,

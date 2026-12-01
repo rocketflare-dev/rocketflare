@@ -30,6 +30,7 @@ import {
   promoteCandidatesQuerySchema,
   promoteEntityRequestSchema,
 } from '@rocketflare/shared/ai/knowledge-facts'
+import { unitsOf } from '../middleware/units'
 import {
   documentFactsAs,
   entityCardAs,
@@ -52,20 +53,20 @@ export const knowledgeRouter = createRouter()
 knowledgeRouter.get('/review', validate('query', knowledgeReviewQuerySchema), async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
   const query = c.req.valid('query')
-  const { items, total } = await listReviewItemsAs({ db, tenantId, auth }, query)
+  const { items, total } = await listReviewItemsAs({ db, units: unitsOf(c), tenantId, auth }, query)
   return c.json(paginated(items, total, query))
 })
 
 knowledgeRouter.post('/facts/:id/review', validate('json', factReviewRequestSchema), async c => {
   const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
-  const deps = { db, tenantId, auth, defer, realtime }
+  const deps = { db, units: unitsOf(c), tenantId, auth, defer, realtime }
   return c.json(await reviewFactAs(deps, c.req.param('id'), c.req.valid('json').action))
 })
 
 knowledgeRouter.get('/mentioned', validate('query', mentionedFactsQuerySchema), async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
   const body: MentionedFactsResponse = await mentionedFactsAs(
-    { db, tenantId, auth },
+    { db, units: unitsOf(c), tenantId, auth },
     c.req.valid('query').q
   )
   return c.json(body)
@@ -73,13 +74,16 @@ knowledgeRouter.get('/mentioned', validate('query', mentionedFactsQuerySchema), 
 
 knowledgeRouter.get('/documents/:id/facts', async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
-  return c.json(await documentFactsAs({ db, tenantId, auth }, c.req.param('id')))
+  return c.json(await documentFactsAs({ db, units: unitsOf(c), tenantId, auth }, c.req.param('id')))
 })
 
 knowledgeRouter.get('/entities', validate('query', knowledgeEntityListQuerySchema), async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
   const query = c.req.valid('query')
-  const { items, total, facets } = await listKnowledgeEntitiesAs({ db, tenantId, auth }, query)
+  const { items, total, facets } = await listKnowledgeEntitiesAs(
+    { db, units: unitsOf(c), tenantId, auth },
+    query
+  )
   const body: KnowledgeEntityList = { ...paginated(items, total, query), facets }
   return c.json(body)
 })
@@ -91,7 +95,11 @@ knowledgeRouter.get(
   async c => {
     const { db, tenantId, auth } = withAuthAndDb(c)
     return c.json(
-      await promoteCandidatesAs({ db, tenantId, auth }, c.req.param('id'), c.req.valid('query').q)
+      await promoteCandidatesAs(
+        { db, units: unitsOf(c), tenantId, auth },
+        c.req.param('id'),
+        c.req.valid('query').q
+      )
     )
   }
 )
@@ -99,12 +107,12 @@ knowledgeRouter.get(
 knowledgeRouter.get('/entities/:type/:id', validate('param', entityCardParamSchema), async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
   const { type, id } = c.req.valid('param')
-  return c.json(await entityCardAs({ db, tenantId, auth }, type, id))
+  return c.json(await entityCardAs({ db, units: unitsOf(c), tenantId, auth }, type, id))
 })
 
 knowledgeRouter.post('/entities/:id/merge', validate('json', mergeEntityRequestSchema), async c => {
   const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
-  const deps = { db, tenantId, auth, defer, realtime }
+  const deps = { db, units: unitsOf(c), tenantId, auth, defer, realtime }
   return c.json(await mergeEntityAs(deps, c.req.param('id'), c.req.valid('json').into))
 })
 
@@ -113,7 +121,7 @@ knowledgeRouter.post(
   validate('json', promoteEntityRequestSchema),
   async c => {
     const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
-    const deps = { db, tenantId, auth, defer, realtime }
+    const deps = { db, units: unitsOf(c), tenantId, auth, defer, realtime }
     return c.json(await promoteEntityAs(deps, c.req.param('id'), c.req.valid('json').id))
   }
 )
@@ -121,6 +129,9 @@ knowledgeRouter.post(
 knowledgeRouter.post('/entities/:id/keep-separate', async c => {
   const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
   return c.json(
-    await keepEntitySeparateAs({ db, tenantId, auth, defer, realtime }, c.req.param('id'))
+    await keepEntitySeparateAs(
+      { db, units: unitsOf(c), tenantId, auth, defer, realtime },
+      c.req.param('id')
+    )
   )
 })

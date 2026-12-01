@@ -16,6 +16,7 @@ import {
   autonomyLimitParamsSchema,
   setAutonomyLimitRequestSchema,
 } from '@rocketflare/shared/ai/governance'
+import { unitsOf } from '../middleware/units'
 import { removeAutonomyLimitAs, setAutonomyLimitAs } from '../services/agents/autonomy-limits'
 import { agentDirectory } from '../services/agents/registry'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
@@ -31,7 +32,7 @@ agentsAutonomyRouter.put(
   async c => {
     const { db, tenantId, auth, defer } = withAuthAndDb(c)
     const limit = await setAutonomyLimitAs(
-      { db, tenantId, auth, defer, agents: agentDirectory },
+      { db, tenantId, auth, defer, agents: agentDirectory, units: unitsOf(c) },
       c.req.valid('param'),
       c.req.valid('json').maxAutonomy
     )

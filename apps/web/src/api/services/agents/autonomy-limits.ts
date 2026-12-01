@@ -27,8 +27,8 @@ import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq, or } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { autonomyLimits } from '../../../db/schema/pkg/ai'
-import { serverUnits } from '../../../units/server'
 import type { AuthContext } from '../../types'
+import { type CoreUnit, isGovernedUnit } from '../../units'
 import { assertCan } from '../../utils/core/ability'
 import { BadRequestError, NotFoundError } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
@@ -40,16 +40,20 @@ function toLimit(row: typeof autonomyLimits.$inferSelect): AutonomyLimit {
   return { scope: row.scope, key: row.key, maxAutonomy: row.maxAutonomy, updatedAt: row.updatedAt }
 }
 
-/** 404 `autonomy_target_not_found` for an agent or unit that is not installed. */
+/**
+ * 404 `autonomy_target_not_found` for an agent or unit that is not installed. A unit target is
+ * `core` or a governed unit; the kit's own units are never one.
+ */
 export function assertAutonomyTarget(
   agents: AgentDirectory,
+  units: readonly CoreUnit[],
   scope: AutonomyLimitScope,
   key: string
 ): void {
   const known =
     scope === 'agent'
       ? agents.get(key) !== undefined
-      : key === CORE_UNIT_ID || serverUnits.some(unit => unit.id === key)
+      : key === CORE_UNIT_ID || units.some(unit => isGovernedUnit(unit) && unit.id === key)
   if (!known) {
     throw new NotFoundError(
       scope === 'agent'
@@ -74,11 +78,12 @@ export async function listAutonomyLimits(db: Database, tenantId: string): Promis
 export async function setAutonomyLimit(
   db: Database,
   agents: AgentDirectory,
+  units: readonly CoreUnit[],
   tenantId: string,
   input: { scope: AutonomyLimitScope; key: string; maxAutonomy: MaxAutonomy; userId: string }
 ): Promise<{ limit: AutonomyLimit; previous: MaxAutonomy | null }> {
   const { scope, key, maxAutonomy } = input
-  assertAutonomyTarget(agents, scope, key)
+  assertAutonomyTarget(agents, units, scope, key)
   const agent = scope === 'agent' ? agents.get(key) : undefined
   if (agent) {
     const ceiling = agent.meta.maxAutonomy
@@ -188,15 +193,19 @@ const auditSubject = (scope: AutonomyLimitScope, key: string) =>
  * activity row `autonomy_limit.set` follows through `defer`.
  */
 export async function setAutonomyLimitAs(
-  deps: AutonomyAdminScope & { agents: AgentDirectory },
+  deps: AutonomyAdminScope & {
+    agents: AgentDirectory
+    /** The app's units (`unitsOf(c)`): which unit a limit may name. */
+    units: readonly CoreUnit[]
+  },
   target: { scope: AutonomyLimitScope; key: string },
   maxAutonomy: MaxAutonomy
 ): Promise<AutonomyLimit> {
-  const { db, tenantId, auth, agents, defer } = deps
+  const { db, tenantId, auth, agents, units, defer } = deps
   assertCan(auth.ability, 'manage', 'Group')
   const { scope, key } = target
   const limit = await db.transaction(async tx => {
-    const saved = await setAutonomyLimit(tx, agents, tenantId, {
+    const saved = await setAutonomyLimit(tx, agents, units, tenantId, {
       scope,
       key,
       maxAutonomy,

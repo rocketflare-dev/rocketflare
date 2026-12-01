@@ -59,6 +59,7 @@ import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 
 const db = setupTestDatabase()
 
@@ -313,7 +314,14 @@ describe('reading runs', () => {
   it('cancel and steer need a run the person can see', async () => {
     const a = await org()
     const run = await runOf(a.tenantId, OPEN, a.alice.user.id)
-    const deps = (auth: RunActor) => ({ db, runs: null, tenantId: a.tenantId, auth, realtime })
+    const deps = (auth: RunActor) => ({
+      db,
+      units: testHost.units,
+      runs: null,
+      tenantId: a.tenantId,
+      auth,
+      realtime,
+    })
 
     await expect(cancelRunAs({ ...deps(a.bob), defer: noDefer }, run.id)).rejects.toMatchObject({
       statusCode: 404,
@@ -454,7 +462,17 @@ describe('each entry point asserts its own CASL action', () => {
     const a = await org()
     const run = await runOf(a.tenantId, OPEN, a.alice.user.id)
     const auth = powerless(a.alice)
-    const deps = { db, tenantId: a.tenantId, auth, runs: null, agents, realtime }
+    const deps = {
+      db,
+      units: testHost.units,
+      tenantId: a.tenantId,
+      auth,
+      runs: null,
+      agents,
+      realtime,
+      settled: { jobs: null, units: testHost.units, logger: console },
+      defer: noDefer,
+    }
     const refused = forbidden('read', 'AgentRun')
     // A real run id and a malformed one alike: the 403 comes before the 404 `Not found: id`.
     for (const id of [run.id, 'not-a-uuid']) {
@@ -496,6 +514,7 @@ describe('each entry point asserts its own CASL action', () => {
     const a = await org()
     const deps = {
       db,
+      units: testHost.units,
       tenantId: a.tenantId,
       auth: powerless(a.alice),
       realtime,
@@ -519,6 +538,7 @@ describe('each entry point asserts its own CASL action', () => {
     const a = await org()
     const deps = {
       db,
+      units: testHost.units,
       tenantId: a.tenantId,
       auth: a.alice,
       realtime,
@@ -548,7 +568,16 @@ describe('each entry point asserts its own CASL action', () => {
       spec: approval,
     })
     const auth = powerless(a.alice)
-    const deps = { db, runs: null, tenantId: a.tenantId, auth, realtime, defer: noDefer, agents }
+    const deps = {
+      db,
+      units: testHost.units,
+      runs: null,
+      tenantId: a.tenantId,
+      auth,
+      realtime,
+      defer: noDefer,
+      agents,
+    }
     const refused = forbidden('update', 'AgentRun')
 
     await expect(cancelRunAs(deps, run.id)).rejects.toMatchObject(refused)
@@ -572,6 +601,7 @@ describe('each entry point asserts its own CASL action', () => {
     const a = await org()
     const base = {
       db,
+      units: testHost.units,
       cfg: {} as never,
       env: {} as never,
       platform: { ai: null, storage: null, jobs: null },

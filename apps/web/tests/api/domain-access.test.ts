@@ -67,6 +67,7 @@ import { setupTestDatabase } from '../helpers/db'
 import {
   dispatchScheduled,
   testDatabaseMiddleware,
+  testHost,
   testUnitsMiddleware,
 } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
@@ -242,8 +243,9 @@ async function org() {
 }
 
 const toolNames = async (tenantId: string, userId: string) => {
-  const run = await runRequester(db, cfg, tenantId, userId)
+  const run = await runRequester(db, cfg, testHost.units, tenantId, userId)
   const tools = await buildAgentTools({
+    units: testHost.units,
     db,
     cfg,
     env,
@@ -295,7 +297,7 @@ describe('with no domain settings', () => {
     const { key } = await createTestApiKey(db, o.tenantId, member.userId, { scopes: ['*'] })
     expect((await get('/a/ping', bearerHeader(key))).status).toBe(200)
     // The requester carries no list at all, so it is exactly what it was before.
-    const run = await runRequester(db, cfg, o.tenantId, member.userId)
+    const run = await runRequester(db, cfg, testHost.units, o.tenantId, member.userId)
     expect(run.requester).not.toHaveProperty('domains')
     expect(await toolNames(o.tenantId, member.userId)).toEqual([A_TOOL, B_TOOL])
   })
@@ -334,14 +336,17 @@ describe('a unit restricted to groups', () => {
     }
     // The MCP and chat requester carries the same list.
     expect(
-      authRequester({
-        user: { id: hr.userId },
-        tenantUser: { role: 'member' },
-        isGlobalAdmin: false,
-        groups: [],
-        domainRoles: {},
-        domains: [B],
-      } as never)
+      authRequester(
+        {
+          user: { id: hr.userId },
+          tenantUser: { role: 'member' },
+          isGlobalAdmin: false,
+          groups: [],
+          domainRoles: {},
+          domains: [B],
+        } as never,
+        testHost.units
+      )
     ).toMatchObject({ domains: [B] })
   })
 })
@@ -358,6 +363,7 @@ describe('the kill switch', () => {
     expect(await toolNames(o.tenantId, owner.userId)).toEqual([B_TOOL])
     // A system run's tools leave it out when the caller says it is off.
     const system = await buildAgentTools({
+      units: testHost.units,
       db,
       cfg,
       env,
@@ -491,6 +497,7 @@ describe('the kill switch', () => {
       env,
       logger: loggerFor(cfg, { test: 'domain-access' }),
       platform: testPlatform(env),
+      units: testHost.units,
     }
     await expect(
       provisionFor(plugin, A).setMembership({

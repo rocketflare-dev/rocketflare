@@ -21,6 +21,7 @@ import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { createTestEnv, stubs, testRuns } from '../mocks/bindings'
@@ -103,6 +104,7 @@ describe('per-key slots (enqueueRun({ concurrencyKey }))', () => {
     const env = createTestEnv()
     const enqueue = (concurrencyKey: string, text: string) =>
       enqueueRun(db, loadConfig(env), testRuns(env), {
+        units: testHost.units,
         agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT,
@@ -127,6 +129,7 @@ describe('per-key slots (enqueueRun({ concurrencyKey }))', () => {
     const env = createTestEnv()
     const enqueue = (concurrencyKey: string | undefined, topic: string) =>
       enqueueRun(db, loadConfig(env), testRuns(env), {
+        units: testHost.units,
         agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT_B,

@@ -23,6 +23,7 @@ import { aiSpans, messages } from '@/db/schema'
 import { aguiFrames, aguiTypes, customEvent, FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
@@ -104,12 +105,18 @@ describe('chat with the knowledge tools', () => {
   it('runs a tool call inside the stream against the stream’s own database client', async () => {
     const a = await actor()
     const env = embeddingEnv()
-    await ingestText(db, loadConfig(env), testPlatform(env), {
-      tenantId: a.tenant.id,
-      userId: a.user.id,
-      title: 'Volcanoes',
-      text: VOLCANO,
-    })
+    await ingestText(
+      db,
+      loadConfig(env),
+      testPlatform(env),
+      {
+        tenantId: a.tenant.id,
+        userId: a.user.id,
+        title: 'Volcanoes',
+        text: VOLCANO,
+      },
+      { units: testHost.units }
+    )
     const client = script([
       { toolUses: [{ id: 'call_1', name: SEARCH_KNOWLEDGE_TOOL, input: { query: 'volcano' } }] },
       { text: 'Volcanoes erupt.', usage: { inputTokens: 30, outputTokens: 4 } },

@@ -25,6 +25,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { seedEntity, seedFact } from '../helpers/knowledge-facts'
 import { json, request } from '../helpers/request'
 import { createTestEnv, type TestEnv, testPlatform } from '../mocks/bindings'
@@ -75,15 +76,21 @@ async function seed(
   input: { source: string; contentType: string; createdAt: string; groupIds?: string[] }
 ) {
   const cfg = loadConfig(env)
-  const { document } = await ingestText(db, cfg, testPlatform(env), {
-    tenantId: tenant,
-    userId: owner.userId,
-    title: `Warehouse ${key}`,
-    text: `Warehouse pallets note ${key}: stack the pallets two high in aisle ${key}.`,
-    source: input.source,
-    contentType: input.contentType,
-    ...(input.groupIds ? { visibility: 'groups' as const, groupIds: input.groupIds } : {}),
-  })
+  const { document } = await ingestText(
+    db,
+    cfg,
+    testPlatform(env),
+    {
+      tenantId: tenant,
+      userId: owner.userId,
+      title: `Warehouse ${key}`,
+      text: `Warehouse pallets note ${key}: stack the pallets two high in aisle ${key}.`,
+      source: input.source,
+      contentType: input.contentType,
+      ...(input.groupIds ? { visibility: 'groups' as const, groupIds: input.groupIds } : {}),
+    },
+    { units: testHost.units }
+  )
   await db
     .update(documents)
     .set({ createdAt: new Date(input.createdAt) })

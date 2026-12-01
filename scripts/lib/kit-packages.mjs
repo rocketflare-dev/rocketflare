@@ -265,7 +265,12 @@ export const KIT_PACKAGES = Object.freeze([
         // The neutral budget engine and the usage ledger it reads. Every context writes the
         // ledger (`recordUsage`), so it sits below them all.
         id: 'spend',
-        files: [`${SVC}/ai/budgets.ts`, `${SVC}/ai/usage.ts`, `${SCHEMA}/ai-usage.ts`],
+        files: [
+          `${SVC}/ai/budgets.ts`,
+          `${SVC}/ai/tokens.ts`,
+          `${SVC}/ai/usage.ts`,
+          `${SCHEMA}/ai-usage.ts`,
+        ],
       },
       {
         // Models and providers, the tool loop and its plumbing, AG-UI, tracing, the prompt engine
@@ -288,9 +293,11 @@ export const KIT_PACKAGES = Object.freeze([
             'resolve',
             'tracing',
             'types',
+            'usage-tap',
           ]),
           `${SVC}/ai/decisions/**`,
           ...files(`${SVC}/ai/tools`, [
+            'context',
             'egress',
             'egress-required',
             'governance',
@@ -329,6 +336,7 @@ export const KIT_PACKAGES = Object.freeze([
             'list-documents',
             'lookup-facts',
             'search-knowledge',
+            'tool-units',
           ]),
           `${SVC}/knowledge/**`,
           `!${SVC}/knowledge/entity-types.ts`,

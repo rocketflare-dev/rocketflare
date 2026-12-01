@@ -110,7 +110,7 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
 - **Row VISIBILITY is a predicate too.** `accessScopeOf(auth)` → `visibleDocuments(scope)` (or a
   resource's registry predicate) is **ANDed with the tenant predicate and never replaces it**, and a
   hidden row answers the SAME 404 as an absent one. Never a CASL condition; never a new
-  `if (kind === …)` branch — a restrictable resource is a `visibilityResources()` entry
+  `if (kind === …)` branch — a restrictable resource is a `visibilityResources(units)` entry
   (drizzle gotchas: `src/api/services/CLAUDE.md`)
 
 ## Contracts live in `packages/shared` (`@rocketflare/shared`)
@@ -160,12 +160,13 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 - `apps/web/src/config.ts`: one zod schema over `Cloudflare.Env`; `loadConfig(env)` memoised per
   isolate, called at the top of `fetch`, `queue` and `scheduled`. `APP_ENV` is the environment
   discriminator — `NODE_ENV` exists only in test scripts
-- **Module-evaluation order is the trap the type system cannot see.** `api/index.ts`,
-  `utils/routes/api-prefixes.ts` and `services/access.ts` read the plugin barrel at module scope; a
-  cycle through one leaves one side `undefined` — a crash at import, not a compile error. Job, cron
-  and email dispatch read `kit.units` per call instead, and an `undefined` entry fails there as
-  `UnitListError` naming the list and position (`tests/config/units-import-order.test.ts`). So a
-  registry a plugin's code imports back is a FUNCTION, not a const (`visibilityResources()`), and a
+- **Module-evaluation order is the trap the type system cannot see.** A module that read the
+  plugin barrel at module scope would, in a cycle, leave one side `undefined` — a crash at import,
+  not a compile error. So nothing reads the units list at import: `api/index.ts` builds the app
+  from `kit.units` on its first request (`createApp(units)`), every reader takes the list as a
+  required argument (`unitsOf(c)`, `ctx.units`), and an `undefined` entry fails at the read as
+  `UnitListError` naming the list and position (`tests/config/units-import-order.test.ts`). A
+  registry a plugin's code imports back is a FUNCTION over the list (`visibilityResources(units)`), and a
   value a plugin needs moves to a leaf (`services/access-sql.ts`) and is re-exported. `@/plugins/api`
   itself reaches the barrel only through the modules `tests/config/plugin-api-load-order.test.ts`
   allows, after `http.ts` and `ai.ts` — or a second plugin evaluates mid-cycle and finds

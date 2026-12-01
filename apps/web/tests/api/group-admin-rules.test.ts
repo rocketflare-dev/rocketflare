@@ -48,6 +48,7 @@ import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, stubs, testHub } from '../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -84,7 +85,7 @@ function writeDeps(tenantId: string, auth: Actor) {
   const env = createTestEnv()
   const realtime: Realtime = { defer: nudges.defer, hub: testHub(env) }
   return {
-    deps: { db, tenantId, auth, defer: activity.defer, realtime },
+    deps: { db, units: testHost.units, tenantId, auth, defer: activity.defer, realtime },
     activity,
     nudges,
     /** The hub calls made once the nudges ran: method, target and event. */
@@ -533,7 +534,11 @@ describe('the helpers the entry points lean on keep their own tenant predicate',
     await expect(deleteGroup(db, tenantA, groupB.id)).rejects.toMatchObject({ statusCode: 404 })
     expect(await groupExists(groupB.id)).toBe(true)
     expect(await groupIdsOfType(db, tenantA, typeB)).toEqual([])
-    expect(await countGroupGrants(db, tenantA, [groupB.id])).toMatchObject({ documents: 0 })
-    expect(await countGroupGrants(db, tenantB, [groupB.id])).toMatchObject({ documents: 1 })
+    expect(await countGroupGrants(db, testHost.units, tenantA, [groupB.id])).toMatchObject({
+      documents: 0,
+    })
+    expect(await countGroupGrants(db, testHost.units, tenantB, [groupB.id])).toMatchObject({
+      documents: 1,
+    })
   })
 })

@@ -45,6 +45,7 @@ import {
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
@@ -114,13 +115,19 @@ const QUESTION = 'How long does an access request take?'
 
 async function recordedRun(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { document } = await ingestText(db, loadConfig(env), testPlatform(env), {
-    tenantId: tenant.id,
-    userId: user.id,
-    title: 'Onboarding handbook',
-    text: 'Access requests are reviewed by a global admin within two working days.',
-    source: 'test',
-  })
+  const { document } = await ingestText(
+    db,
+    loadConfig(env),
+    testPlatform(env),
+    {
+      tenantId: tenant.id,
+      userId: user.id,
+      title: 'Onboarding handbook',
+      text: 'Access requests are reviewed by a global admin within two working days.',
+      source: 'test',
+    },
+    { units: testHost.units }
+  )
   state.decide = answerAll(0.95)
   script([
     {
@@ -133,6 +140,7 @@ async function recordedRun(env: TestEnv) {
     },
   ])
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: 'triage-research',
@@ -142,6 +150,7 @@ async function recordedRun(env: TestEnv) {
   const params = { runId: run.id, tenantId: tenant.id }
   expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -195,6 +204,7 @@ describe('replay', () => {
     const [listed] = await listReplayableRuns(db, { tenantId, agentKey: 'triage-research' })
     expect(listed?.id).toBe(row.id)
     const result = await replayRun(db, loadConfig(env), env, row, triageResearchAgent, {
+      units: testHost.units,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -225,6 +235,7 @@ describe('replay', () => {
       return [key, { ...request, questions: { answerable: { ...q, instructions: 'Reworded.' } } }]
     })
     const result = await replayRun(db, loadConfig(env), env, row, reworded, {
+      units: testHost.units,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -245,6 +256,7 @@ describe('replay', () => {
         : request,
     ])
     const result = await replayRun(db, loadConfig(env), env, row, narrowed, {
+      units: testHost.units,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -258,6 +270,7 @@ describe('replay', () => {
     const { row } = await recordedRun(env)
     const renamed = withDecide((key, request) => [key === 'answerable' ? 'enough' : key, request])
     const result = await replayRun(db, loadConfig(env), env, row, renamed, {
+      units: testHost.units,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -290,6 +303,7 @@ describe('replay', () => {
         }),
     }
     const result = await replayRun(db, loadConfig(env), env, row, unsure, {
+      units: testHost.units,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -317,6 +331,7 @@ describe('replay', () => {
     }
     const before = await rowCounts(row.id, row.tenantId)
     const result = await replayRun(db, loadConfig(env), env, row, writer, {
+      units: testHost.units,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -337,6 +352,7 @@ describe('replay', () => {
     }
     const before = await rowCounts(row.id, row.tenantId)
     const result = await replayRun(db, loadConfig(env), env, row, raw, {
+      units: testHost.units,
       platform: testPlatform(env),
       logger: fakeLogger(),
     })
@@ -360,6 +376,7 @@ describe('replay', () => {
       },
     ])
     const result = await replayRun(db, loadConfig(env), env, row, triageResearchAgent, {
+      units: testHost.units,
       platform: testPlatform(env),
       mode: 'live',
       logger: fakeLogger(),

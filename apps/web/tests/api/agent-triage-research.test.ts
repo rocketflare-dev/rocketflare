@@ -26,6 +26,7 @@ import { agentRunDecisions } from '@/db/schema'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
@@ -115,6 +116,7 @@ async function startFor(
   input: unknown
 ) {
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId,
     agentKey,
@@ -124,6 +126,7 @@ async function startFor(
   const params = { runId: run.id, tenantId }
   expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -140,13 +143,19 @@ beforeEach(() => {
 describe('triage-research', () => {
   async function tenantWithDocument(env: TestEnv) {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
-    const { document } = await ingestText(db, loadConfig(env), testPlatform(env), {
-      tenantId: tenant.id,
-      userId: user.id,
-      title: 'Onboarding handbook',
-      text: 'Access requests are reviewed by a global admin within two working days.',
-      source: 'test',
-    })
+    const { document } = await ingestText(
+      db,
+      loadConfig(env),
+      testPlatform(env),
+      {
+        tenantId: tenant.id,
+        userId: user.id,
+        title: 'Onboarding handbook',
+        text: 'Access requests are reviewed by a global admin within two working days.',
+        source: 'test',
+      },
+      { units: testHost.units }
+    )
     return { user, tenant, document }
   }
 

@@ -11,7 +11,8 @@
  *
  * Unit-agnostic on purpose: a unit is anything with an id and a `tools(ctx)` — the kit's own tool
  * list (plus whatever an app appends in `buildAgentTools`) and each installed plugin today, and
- * any other kind of unit that contributes tools tomorrow.
+ * any other kind of unit that contributes tools tomorrow. The caller hands the units in, assembled
+ * by `./tool-units.ts` (`installedToolUnits`), so this check imports no tool builder.
  *
  * The stub context has NO database: any query a builder makes throws, and that unit is reported
  * as unreadable rather than guessed at. A builder that reads a settings row before it builds
@@ -25,12 +26,9 @@ import { FEATURE_KEYS } from '@rocketflare/shared/features'
 import { loadConfig } from '../../../../config'
 import type { Database } from '../../../../db/client'
 import { EMPTY_PLATFORM } from '../../../../platform/types'
-import type { AnyServerPlugin } from '../../../../plugins/server'
-import { type ServerUnit, serverUnits } from '../../../../units/server'
 import type { Tool } from '../agent-loop'
 import { answersTrifecta } from '../egress-guard'
-import { assembleAgentTools, pluginTools } from './index'
-import type { AgentToolContext } from './search-knowledge'
+import type { AgentToolContext, ToolSourceUnit } from './context'
 
 /** Something that contributes tools: the kit's own list, a plugin, or any later kind of unit. */
 export interface ToolUnit {
@@ -98,9 +96,10 @@ function noDatabase(): Database {
 
 /**
  * The context every builder is called with: an owner who may do anything, every feature flag on
- * and no database, so each builder returns the most it ever would without reading a row.
+ * and no database, so each builder returns the most it ever would without reading a row. `units`
+ * is the app's list, which a builder's context carries like any other.
  */
-export function stubToolContext(): AgentToolContext {
+export function stubToolContext(units: readonly ToolSourceUnit[]): AgentToolContext {
   // Only what the config schema requires; no binding, so a builder reaching for one gets nothing.
   const env = {
     APP_ENV: 'development',
@@ -118,54 +117,8 @@ export function stubToolContext(): AgentToolContext {
     features: [...FEATURE_KEYS],
     requesterUrls: new Set<string>(),
     requester: { userId: STUB_USER, role: 'owner', isAdmin: true, groups: [] },
+    units,
   }
-}
-
-/**
- * One unit per installed plugin and per app domain (plugins first), read through the same `tools`
- * / `agentTools` the host calls. A unit without a `kind` is a plugin.
- */
-export function pluginToolUnits(
-  plugins: readonly (Pick<AnyServerPlugin, 'shared' | 'tools' | 'agentTools'> & {
-    kind?: string
-  })[] = serverUnits
-): ToolUnit[] {
-  return plugins.map(p => ({
-    kind: p.kind ?? 'plugin',
-    id: p.shared.id,
-    builder: Boolean(p.tools ?? p.agentTools),
-    tools: ctx => pluginTools(p, ctx),
-  }))
-}
-
-/**
- * The kit's own tools: everything `buildAgentTools` returns that no other unit contributed — the
- * core knowledge tools and whatever the app appends there. Pass the other units so their tools
- * are not counted twice.
- */
-export function coreToolUnit(others: readonly ToolUnit[]): ToolUnit {
-  return {
-    kind: 'core',
-    id: 'core',
-    tools: async ctx => {
-      const theirs = new Set<string>()
-      for (const unit of others) {
-        try {
-          for (const tool of (await unit.tools(ctx)) ?? []) theirs.add(tool.name)
-        } catch {
-          // reported against that unit by readToolEgress
-        }
-      }
-      // Unrefused: this check is what reports a missing answer, so it must see the whole list.
-      return (await assembleAgentTools(ctx)).tools.filter(tool => !theirs.has(tool.name))
-    },
-  }
-}
-
-/** Every unit here: the kit's own list, then each plugin, then each app domain. */
-export function installedToolUnits(units: readonly ServerUnit[] = serverUnits): ToolUnit[] {
-  const plugins = pluginToolUnits(units)
-  return [coreToolUnit(plugins), ...plugins]
 }
 
 /** One unit's builder, called: the tools it returned, or why it could not be called. */
@@ -178,7 +131,7 @@ export interface BuiltUnitTools {
 /** Call each unit's builder with `ctx`, keeping the VALUES — what every check here reads. */
 export async function buildUnitTools(
   units: readonly ToolUnit[],
-  ctx: AgentToolContext = stubToolContext()
+  ctx: AgentToolContext
 ): Promise<BuiltUnitTools[]> {
   const out: BuiltUnitTools[] = []
   for (const unit of units) {
@@ -194,7 +147,7 @@ export async function buildUnitTools(
 /** Call each unit's builder with `ctx` and read `egress` / `readsContent` off what it returns. */
 export async function readToolEgress(
   units: readonly ToolUnit[],
-  ctx: AgentToolContext = stubToolContext()
+  ctx: AgentToolContext
 ): Promise<ToolEgressReport> {
   return egressReportOf(await buildUnitTools(units, ctx))
 }

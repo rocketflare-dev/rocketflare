@@ -18,6 +18,7 @@ import {
 } from '../../scripts/lib/seed-features'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -72,8 +73,8 @@ describe('seed --feature', () => {
       expect.stringMatching(new RegExp(`feature ${KEY} +on for ${seeded.tenant.slug}$`)),
       expect.stringMatching(new RegExp(`feature ${KEY} +off for ${other.tenant.slug}$`)),
     ])
-    expect(await tenantFeatures(db, cfg, seeded.tenant.id)).toContain(KEY)
-    expect(await tenantFeatures(db, cfg, other.tenant.id)).not.toContain(KEY)
+    expect(await tenantFeatures(db, cfg, testHost.units, seeded.tenant.id)).toContain(KEY)
+    expect(await tenantFeatures(db, cfg, testHost.units, other.tenant.id)).not.toContain(KEY)
   })
 
   it('refuses an unknown slug and an unknown key, writing nothing', async () => {

@@ -32,6 +32,7 @@ import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, stubs, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -112,7 +113,7 @@ beforeAll(async () => {
 
 /** Every entry point, as `who` in tenant A over `db`, on `id`. */
 function calls(who: Actor, database: Database, id: string) {
-  const deps = { db: database, tenantId: tenantA, auth: who }
+  const deps = { db: database, units: testHost.units, tenantId: tenantA, auth: who }
   return {
     list: () => listConversationsAs(deps, { page: 1, pageSize: 20 }),
     create: () =>
@@ -123,7 +124,11 @@ function calls(who: Actor, database: Database, id: string) {
     get: () => getConversationAs(deps, id),
     stats: () =>
       conversationStatsAs(
-        { ...deps, cfg, invocation: { env, platform: unreachable as never } },
+        {
+          ...deps,
+          cfg,
+          invocation: { env, platform: unreachable as never, units: testHost.units },
+        },
         id
       ),
     compact: () => compactConversationAs({ ...deps, cfg, logger, jobs: platform.jobs }, id),
@@ -253,7 +258,13 @@ describe('create, stats and compaction', () => {
 
   it("builds the stats of an admin's own thread", async () => {
     const stats = await conversationStatsAs(
-      { db, tenantId: tenantA, auth: adminA, cfg, invocation: { env, platform } },
+      {
+        db,
+        tenantId: tenantA,
+        auth: adminA,
+        cfg,
+        invocation: { env, platform, units: testHost.units },
+      },
       adminsA
     )
     expect(stats).toBeTruthy()
@@ -261,7 +272,15 @@ describe('create, stats and compaction', () => {
 
   it('refuses a compaction with nothing outside the window, and enqueues one otherwise', async () => {
     const short = await thread(tenantA, adminA.user.id, 1)
-    const deps = { db, tenantId: tenantA, auth: adminA, cfg, logger, jobs: platform.jobs }
+    const deps = {
+      db,
+      units: testHost.units,
+      tenantId: tenantA,
+      auth: adminA,
+      cfg,
+      logger,
+      jobs: platform.jobs,
+    }
     await expect(compactConversationAs(deps, short)).rejects.toMatchObject({
       statusCode: 409,
       code: 'nothing_to_compact',

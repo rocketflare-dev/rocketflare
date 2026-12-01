@@ -15,8 +15,8 @@ import { type DocumentContent, KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/em
 import { z } from 'zod'
 import type { Tool } from '../agent-loop'
 import { readDocumentWindow } from '../document-content'
+import type { AgentToolContext } from './context'
 import { type KnowledgeBaseEntry, listKnowledgeDocuments } from './list-documents'
-import type { AgentToolContext } from './search-knowledge'
 
 /** Documents offered back when the model names one that does not exist. */
 const SUGGEST_DOCUMENTS = 20

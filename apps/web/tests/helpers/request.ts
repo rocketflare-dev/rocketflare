@@ -5,7 +5,7 @@
  */
 
 import type { Hono } from 'hono'
-import { app } from '@/api/index'
+import { app, theApp } from '@/api/index'
 import type { AppEnv } from '@/api/types'
 import {
   createExecutionContext,
@@ -13,6 +13,14 @@ import {
   type TestEnv,
   waitOnExecutionContext,
 } from '../mocks/bindings'
+
+/**
+ * Build the app now, over the units installed now (it is otherwise built at its first request), so
+ * a file that splices fixture units in (`withServerPlugins`) never becomes the set it is built over.
+ */
+export function buildAppNow(): void {
+  theApp()
+}
 
 export interface RequestOptions {
   /** Defaults to a fresh `createTestEnv()`. */

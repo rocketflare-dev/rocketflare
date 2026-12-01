@@ -103,7 +103,7 @@ import {
 import { judgedPairId, loadJudged, storeJudgements } from './judgements'
 import { nudgeKnowledgeChange, reviewersOfDocument } from './notify'
 import { locateQuote } from './quotes'
-import { knowledgeEntityTypes } from './registry'
+import { type EntityTypeUnit, knowledgeEntityTypes } from './registry'
 import { decidedSql, removeDocumentFacts, removeFacts } from './remove'
 import { recomputeKey } from './review'
 import {
@@ -604,7 +604,7 @@ export interface ExtractDeps {
   tracer?: Tracer
   logger?: Pick<Logger, 'info' | 'warn'>
   /**
-   * Replace the registry (`knowledgeEntityTypes()`). The facts eval registers its corpus's types
+   * Replace the registry (`knowledgeEntityTypes(units)`). The facts eval registers its corpus's types
    * this way; nothing in the app passes it.
    */
   types?: readonly EntityTypeRegistration[]
@@ -652,10 +652,11 @@ export async function extractDocumentFacts(
   db: Database,
   cfg: AppConfig,
   platform: Pick<Platform, 'ai'>,
+  units: readonly EntityTypeUnit[],
   input: ExtractInput,
   deps: ExtractDeps = {}
 ): Promise<ExtractionReport> {
-  const run = () => runExtraction(db, cfg, platform, input, deps)
+  const run = () => runExtraction(db, cfg, platform, units, input, deps)
   const describe = (r: ExtractionReport) => ({
     output: {
       status: r.status,
@@ -692,6 +693,7 @@ async function runExtraction(
   db: Database,
   cfg: AppConfig,
   platform: Pick<Platform, 'ai'>,
+  units: readonly EntityTypeUnit[],
   input: ExtractInput,
   deps: ExtractDeps
 ): Promise<ExtractionReport> {
@@ -705,9 +707,9 @@ async function runExtraction(
   if (input.contentHash && doc.contentHash !== input.contentHash) {
     return emptyReport('skipped', 'content_changed')
   }
-  const types = deps.types ?? knowledgeEntityTypes()
+  const types = deps.types ?? knowledgeEntityTypes(units)
   if (types.length === 0) return emptyReport('skipped', 'no_entity_types')
-  if (!(await tenantFeatures(db, cfg, tenantId)).includes(KNOWLEDGE_FACTS_FEATURE)) {
+  if (!(await tenantFeatures(db, cfg, units, tenantId)).includes(KNOWLEDGE_FACTS_FEATURE)) {
     return emptyReport('skipped', 'feature_off')
   }
   if (!(await knowledgeExtractionAllowed(db, cfg, tenantId, now))) {
@@ -784,7 +786,7 @@ async function runExtraction(
     columns: { name: true },
     where: eq(tenants.id, tenantId),
   })
-  const system = await resolvePrompt(db, tenantId, 'knowledge-extract', {
+  const system = await resolvePrompt(db, units, tenantId, 'knowledge-extract', {
     appName: cfg.APP_NAME,
     tenantName: tenant?.name ?? '',
   })
@@ -803,7 +805,16 @@ async function runExtraction(
   }
   const judge =
     deps.judge ??
-    knowledgeJudgeFor(db, cfg, platform, tenantId, doc.ownerUserId, tenant?.name ?? '', deps.logger)
+    knowledgeJudgeFor(
+      db,
+      cfg,
+      platform,
+      units,
+      tenantId,
+      doc.ownerUserId,
+      tenant?.name ?? '',
+      deps.logger
+    )
   const entityCache = new Map<string, ResolvedEntity>()
   const written = new Set<string>()
   const created = new Set<string>()

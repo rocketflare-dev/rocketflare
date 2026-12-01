@@ -36,7 +36,7 @@ import type { AppConfig } from '../../config'
 import type { DatabaseHandle } from '../../db/client'
 import type { Duration, Step, StepOptions } from '../../platform/types'
 import { type StepRealtime, stepRealtime } from './realtime-step'
-import type { Logger, PluginBindings, PluginContext, PluginPlatform } from './types'
+import type { Logger, PluginBindings, PluginContext, PluginPlatform, PluginUnits } from './types'
 
 export type { StepOptions } from '../../platform/types'
 
@@ -85,6 +85,8 @@ export interface WorkflowInvocation {
   config: AppConfig
   logger: Logger
   platform: PluginPlatform
+  /** The app's units, as the run's host holds them (`kit.units`). */
+  units: PluginUnits
   /** A fresh handle; each step opens its own and closes it when the step ends. */
   openDatabase(): DatabaseHandle
 }
@@ -109,7 +111,7 @@ export class DuplicateStepNameError extends Error {
  * the same names, and the platform's own cache is what answers those.
  */
 export function workflowCtxOn(step: Step, invocation: WorkflowInvocation): WorkflowCtx {
-  const { env, config, logger, platform } = invocation
+  const { env, config, logger, platform, units } = invocation
   const seen = new Set<string>()
 
   function run<T>(
@@ -130,6 +132,7 @@ export function workflowCtxOn(step: Step, invocation: WorkflowInvocation): Workf
           logger: logger.child({ step: name }),
           env,
           platform,
+          units,
           name,
           realtime,
         })

@@ -21,15 +21,10 @@ import {
 } from '../../permissions'
 import { isAdminLevel } from '../middleware/permissions'
 import type { AuthContext } from '../types'
+import type { CoreUnit } from '../units'
 import type { AccessScope } from './access-sql'
 import { listUserDomainGrants } from './domain-grants'
-import {
-  installedUnits,
-  listDomainSettings,
-  openDomainsFor,
-  unitAccessDefaults,
-  unitsOff,
-} from './domain-settings'
+import { listDomainSettings, openDomainsFor, unitAccessDefaults, unitsOff } from './domain-settings'
 import { listFeatureFlagRows } from './features'
 import { listUserGroups } from './groups'
 
@@ -61,15 +56,18 @@ export interface ToolRequester {
 export async function memberAbility(
   db: Database,
   cfg: AppConfig,
+  units: readonly CoreUnit[],
   tenantId: string,
   userId: string
 ): Promise<AppAbility | null> {
-  return (await memberGrant(db, cfg, tenantId, userId))?.ability ?? null
+  return (await memberGrant(db, cfg, units, tenantId, userId))?.ability ?? null
 }
 
 async function memberGrant(
   db: Database,
   cfg: AppConfig,
+  /** The app's units (`kit.units`): their grants, deployment features and access modes. */
+  units: readonly CoreUnit[],
   tenantId: string,
   userId: string
 ): Promise<{
@@ -97,9 +95,6 @@ async function memberGrant(
     listUserDomainGrants(db, tenantId, userId),
     listDomainSettings(db, tenantId),
   ])
-  // No unit list reaches these paths yet (a plugin context, an agent run's step): the installed
-  // plugins and domains, read at call time (`installedUnits`).
-  const units = installedUnits()
   const features = await resolveFeatures(cfg, units, flagRows, { tenantId, userId })
   const domainRoles = resolveDomainRoles(row.role, grants)
   const { domains } = openDomainsFor(units, {
@@ -124,10 +119,11 @@ async function memberGrant(
 export async function requesterCan(
   db: Database,
   cfg: AppConfig,
+  units: readonly CoreUnit[],
   tenantId: string,
   userId: string | null
 ): Promise<AbilityCheck> {
-  const ability = userId ? await memberAbility(db, cfg, tenantId, userId) : null
+  const ability = userId ? await memberAbility(db, cfg, units, tenantId, userId) : null
   return (action, subject) => ability?.can(action, subject) ?? false
 }
 
@@ -140,13 +136,14 @@ export async function requesterCan(
 export async function runRequester(
   db: Database,
   cfg: AppConfig,
+  units: readonly CoreUnit[],
   tenantId: string,
   userId: string | null
 ): Promise<{ scope: AccessScope; can: AbilityCheck; requester?: ToolRequester }> {
   if (!userId) {
     // Nobody's doors to ask: a system run reads every unit's collection except those turned off.
     const off = await unitsOff(db, tenantId)
-    const domains = unitAccessDefaults(installedUnits())
+    const domains = unitAccessDefaults(units)
       .map(u => u.id)
       .filter(id => !off.has(id))
     return {
@@ -155,7 +152,7 @@ export async function runRequester(
     }
   }
   const [grant, groups] = await Promise.all([
-    memberGrant(db, cfg, tenantId, userId),
+    memberGrant(db, cfg, units, tenantId, userId),
     listUserGroups(db, tenantId, userId),
   ])
   const scope: AccessScope = {
@@ -177,20 +174,20 @@ export async function runRequester(
       isAdmin: isAdminLevel({ isGlobalAdmin: grant.isGlobalAdmin, tenantUser: { role } }),
       groups,
       ...withDomainRoles(grant.domainRoles),
-      ...withDomains(grant.domains),
+      ...withDomains(units, grant.domains),
     },
   }
 }
 
 /** The `ToolRequester` of a request that already holds its auth context (chat, the MCP server). */
-export function authRequester(auth: AuthContext): ToolRequester {
+export function authRequester(auth: AuthContext, units: readonly CoreUnit[]): ToolRequester {
   return {
     userId: auth.user.id,
     role: auth.tenantUser?.role ?? null,
     isAdmin: isAdminLevel(auth),
     groups: auth.groups,
     ...withDomainRoles(auth.domainRoles),
-    ...withDomains(auth.domains),
+    ...withDomains(units, auth.domains),
   }
 }
 
@@ -203,9 +200,12 @@ function withDomainRoles(domainRoles: DomainRoles): { domainRoles?: DomainRoles 
  * Only when some installed unit is closed to this person (restricted or turned off): with every
  * unit open the requester is exactly what it was before, and an absent list means "all open".
  */
-function withDomains(domains: readonly string[] | undefined): { domains?: readonly string[] } {
+function withDomains(
+  units: readonly CoreUnit[],
+  domains: readonly string[] | undefined
+): { domains?: readonly string[] } {
   // Undefined only from a hand-built auth context (a test's): read as every unit open.
   if (!domains) return {}
-  const all = unitAccessDefaults(installedUnits()).every(unit => domains.includes(unit.id))
+  const all = unitAccessDefaults(units).every(unit => domains.includes(unit.id))
   return all ? {} : { domains }
 }

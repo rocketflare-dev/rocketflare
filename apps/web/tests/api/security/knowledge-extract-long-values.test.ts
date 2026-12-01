@@ -20,6 +20,7 @@ import { loadConfig } from '@/config'
 import { FakeChatClient } from '../../helpers/ai'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { createTestEnv, testPlatform } from '../../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
@@ -66,7 +67,7 @@ describe('a long string in a submitted fact', () => {
       cfg,
       testPlatform(env),
       { tenantId: tenant.id, userId: user.id, title: 'Harbour Bakery', text: TEXT },
-      { jobs: env.JOBS_QUEUE }
+      { units: testHost.units, jobs: env.JOBS_QUEUE }
     )
     const fact = (over: Record<string, unknown>) => ({
       entityType: 'customer',
@@ -110,6 +111,7 @@ describe('a long string in a submitted fact', () => {
       db,
       cfg,
       testPlatform(env),
+      testHost.units,
       { tenantId: tenant.id, documentId: document.id },
       { jobs: env.JOBS_QUEUE }
     )

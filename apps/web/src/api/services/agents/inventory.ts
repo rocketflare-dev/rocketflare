@@ -27,14 +27,15 @@ import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { FEATURE_KEYS } from '@rocketflare/shared/features'
 import type { AppAbility } from '@rocketflare/shared/permissions'
 import unitDoors from '../../../units/public-functions.json'
-import { type ServerUnit, serverUnits } from '../../../units/server'
+import { isGovernedUnit } from '../../units'
 import { assertCan } from '../../utils/core/ability'
 import { TOOL_SURFACES, type Tool } from '../ai/agent-loop'
 import { egressAcceptedReason } from '../ai/egress-guard'
-import type { AgentToolContext } from '../ai/tools'
-import { buildUnitTools, installedToolUnits, stubToolContext } from '../ai/tools/egress'
+import type { AgentToolContext, ToolSourceUnit } from '../ai/tools'
+import { buildUnitTools, stubToolContext } from '../ai/tools/egress'
 import { approvedAlways, assessToolSet, surfaceToolSet } from '../ai/tools/governance'
 import { hasApprovalGate } from '../ai/tools/surfaces'
+import { installedToolUnits } from '../ai/tools/tool-units'
 import { listAutonomyLimits } from './autonomy-limits'
 import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from './definition'
 
@@ -86,8 +87,18 @@ export function publicFunctionsOf(unitId: string): InventoryPublicFunction[] {
   return door ? door.functions.map(f => ({ name: f.name, callers: [...f.callers] })) : []
 }
 
+/**
+ * What the inventory reads from a unit beside its tools: where it is reached from outside the app
+ * shell, and the events its shared half declares.
+ */
+export interface InventorySourceUnit extends ToolSourceUnit {
+  readonly mounts?: readonly unknown[]
+  readonly publicMounts?: readonly unknown[]
+  readonly shared?: { readonly events?: Readonly<Record<string, unknown>> }
+}
+
 /** Where a unit is reached from outside the app shell. */
-function unitSurfaces(unit: ServerUnit | null, tools: readonly Tool[]): string[] {
+function unitSurfaces(unit: InventorySourceUnit | null, tools: readonly Tool[]): string[] {
   const out: string[] = []
   if (unit?.mounts?.length) out.push('api')
   if (unit?.publicMounts?.length) out.push('public')
@@ -100,8 +111,11 @@ function unitSurfaces(unit: ServerUnit | null, tools: readonly Tool[]): string[]
 export interface InventoryOptions {
   /** The context every builder is called with. Default: the gate's stub (no database). */
   ctx?: AgentToolContext
-  /** The units to read. Default: every installed one. */
-  units?: readonly ServerUnit[]
+  /**
+   * The app's units (`kit.units`): the governed ones are listed, each with what its builder
+   * returns; the kit's own appear only as `core`, whose tools are the kit's list.
+   */
+  units: readonly InventorySourceUnit[]
   /** The app's agents (`registry.ts` `agentDirectory`), each listed under the unit that owns it. */
   agents: AgentDirectory
   /** This organisation's autonomy limits (`autonomy_limits`). Default: none (the gate). */
@@ -110,9 +124,12 @@ export interface InventoryOptions {
 
 /** The whole inventory, every set judged. */
 export async function buildInventory(options: InventoryOptions): Promise<UnitInventoryResponse> {
-  const units = options.units ?? serverUnits
+  const units = options.units.filter(isGovernedUnit)
   const agents = options.agents
-  const built = await buildUnitTools(installedToolUnits(units), options.ctx ?? stubToolContext())
+  const built = await buildUnitTools(
+    installedToolUnits(units),
+    options.ctx ?? stubToolContext(options.units)
+  )
   const byUnit = new Map(built.map(b => [b.unit.id, b]))
   const all = built.flatMap(b => b.tools ?? [])
   const offered = surfaceToolSet(all, 'agents')
@@ -127,7 +144,7 @@ export async function buildInventory(options: InventoryOptions): Promise<UnitInv
   const entry = (
     id: string,
     kind: InventoryUnit['kind'],
-    unit: ServerUnit | null
+    unit: InventorySourceUnit | null
   ): InventoryUnit => {
     const b = byUnit.get(id)
     const tools = b?.tools ?? []
@@ -142,7 +159,7 @@ export async function buildInventory(options: InventoryOptions): Promise<UnitInv
         tasks.map(task => ({ cron, task: task.name }))
       ),
       events: {
-        emits: Object.keys(unit?.shared.events ?? {}),
+        emits: Object.keys(unit?.shared?.events ?? {}),
         handles: [...new Set((unit?.eventHandlers ?? []).map(h => String(h.event)))],
       },
       surfaces: unitSurfaces(unit, tools),
@@ -172,12 +189,13 @@ export async function buildInventory(options: InventoryOptions): Promise<UnitInv
  * and platform, so a builder that reads its settings row answers, but every flag on and every
  * permission granted, so each returns the most it ever would. The tools are built, never run.
  */
-export function inventoryToolContext(
-  base: Pick<AgentToolContext, 'db' | 'cfg' | 'env' | 'platform'> & {
-    tenantId: string
-    userId: string
-  }
-): AgentToolContext {
+export interface InventoryContextBase
+  extends Pick<AgentToolContext, 'db' | 'cfg' | 'env' | 'platform' | 'units'> {
+  tenantId: string
+  userId: string
+}
+
+export function inventoryToolContext(base: InventoryContextBase): AgentToolContext {
   return {
     db: base.db,
     cfg: base.cfg,
@@ -188,6 +206,7 @@ export function inventoryToolContext(
     features: [...FEATURE_KEYS],
     requesterUrls: new Set<string>(),
     requester: { userId: base.userId, role: 'owner', isAdmin: true, groups: [] },
+    units: base.units,
   }
 }
 
@@ -198,14 +217,16 @@ export function inventoryToolContext(
  * first (403), the subject Settings → Domains is guarded by.
  */
 export async function tenantInventory(
-  base: Parameters<typeof inventoryToolContext>[0] & {
+  base: InventoryContextBase & {
     ability: Pick<AppAbility, 'can'>
     agents: AgentDirectory
+    units: readonly InventorySourceUnit[]
   }
 ): Promise<UnitInventoryResponse> {
   assertCan(base.ability, 'manage', 'Group')
   return buildInventory({
     agents: base.agents,
+    units: base.units,
     ctx: inventoryToolContext(base),
     limits: await listAutonomyLimits(base.db, base.tenantId),
   })

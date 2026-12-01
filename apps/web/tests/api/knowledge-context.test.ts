@@ -36,6 +36,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
@@ -111,7 +112,7 @@ async function addDoc(w: { tenantId: string; userId: string }, text = CONTRACT) 
     cfg,
     testPlatform(env),
     { tenantId: w.tenantId, userId: w.userId, title: 'Gritting contract', text },
-    { jobs: env.JOBS_QUEUE }
+    { units: testHost.units, jobs: env.JOBS_QUEUE }
   )
   return document
 }
@@ -136,6 +137,7 @@ const run = (w: { tenantId: string }, documentId: string, extra = {}) =>
     db,
     cfg,
     testPlatform(env),
+    testHost.units,
     { tenantId: w.tenantId, documentId },
     { jobs: env.JOBS_QUEUE, ...extra }
   )
@@ -238,7 +240,7 @@ describe('contextualizeDocument', () => {
     const w = await world()
     const doc = await addDoc(w)
     situating()
-    const report = await contextualizeDocument(db, cfg, testPlatform(env), {
+    const report = await contextualizeDocument(db, cfg, testPlatform(env), testHost.units, {
       tenantId: w.tenantId,
       documentId: doc.id,
       contentHash: 'not-the-current-hash',
@@ -282,6 +284,7 @@ describe('contextualizeDocument', () => {
       db,
       cappedCfg,
       testPlatform(capped),
+      testHost.units,
       { tenantId: w.tenantId, documentId: doc.id },
       { jobs: capped.JOBS_QUEUE, now: () => new Date('2026-05-18T23:00:00Z') }
     )

@@ -59,6 +59,7 @@ import { agentRuns, notifications } from '@/db/schema'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { createTestEnv, stubs, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
@@ -133,6 +134,7 @@ const CHECKPOINT = {
 async function claimedRun(env: TestEnv, role: 'owner' | 'member' = 'member') {
   const { user, tenant } = await createTestTenantWithUser(db, role)
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
@@ -150,7 +152,7 @@ function execute(env: TestEnv, runId: string, tenantId: string) {
     env,
     fakeLogger(),
     { runId, tenantId },
-    { platform: testPlatform(env), agents: agentDirectory }
+    { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
   )
 }
 
@@ -508,6 +510,7 @@ describe('the lifecycle around a park', () => {
     const { run, tenant, user } = await claimedRun(env)
     await parkRun(db, tenant.id, run.id)
     const second = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,

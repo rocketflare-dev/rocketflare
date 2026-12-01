@@ -23,6 +23,7 @@ import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { type AgentRunRow, agentRuns } from '../../../db/schema/pkg/agents'
 import type { Platform } from '../../../platform/types'
+import type { CoreUnit } from '../../units'
 import type { Logger } from '../../utils/core/logger'
 import type { AgentDirectory } from './definition'
 import { expireInterrupts } from './interrupts'
@@ -69,6 +70,8 @@ export async function checkRunVersion(
   platform: Pick<Platform, 'runs' | 'versionId'>,
   logger: Logger,
   agents: AgentDirectory,
+  /** The app's units: what a `rerun` is enqueued against. */
+  units: readonly CoreUnit[],
   run: AgentRunRow,
   meta: AgentMeta,
   emit: Emit
@@ -110,6 +113,7 @@ export async function checkRunVersion(
   try {
     const { run: next } = await enqueueRun(db, cfg, platform.runs, {
       agents,
+      units,
       tenantId: run.tenantId,
       agentKey: meta.key,
       input: run.input,

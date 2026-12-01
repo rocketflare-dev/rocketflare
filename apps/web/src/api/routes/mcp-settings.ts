@@ -14,6 +14,7 @@
  */
 import { mcpToolCallListQuerySchema, updateMcpSettingsRequestSchema } from '@rocketflare/shared/mcp'
 import { platformOf } from '../middleware/platform'
+import { unitsOf } from '../middleware/units'
 import {
   getMcpSettingsAs,
   listMcpToolCallsAs,
@@ -40,7 +41,15 @@ mcpSettingsRouter.put('/settings', validate('json', updateMcpSettingsRequestSche
 mcpSettingsRouter.get('/tools', async c => {
   const { db, tenantId, cfg, auth } = withAuthAndDb(c)
   return c.json(
-    await listMcpToolsAs({ db, tenantId, cfg, auth, env: c.env, platform: platformOf(c) })
+    await listMcpToolsAs({
+      db,
+      tenantId,
+      cfg,
+      auth,
+      env: c.env,
+      platform: platformOf(c),
+      units: unitsOf(c),
+    })
   )
 })
 

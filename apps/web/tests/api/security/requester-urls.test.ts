@@ -27,6 +27,7 @@ import {
   sessionCookieHeader,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
 import { json, request } from '../../helpers/request'
 import { withServerPlugins } from '../../helpers/server-plugins'
@@ -136,7 +137,7 @@ describe('agent runs: only input a person submitted counts', () => {
       env,
       logger(),
       { runId, tenantId },
-      { platform: testPlatform(env), agents: agentDirectory }
+      { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
     )
     return lastUrls()
   }
@@ -160,6 +161,7 @@ describe('agent runs: only input a person submitted counts', () => {
     const env = createTestEnv()
     const { user, tenant } = await actor()
     const start = agentRunStarter({
+      units: testHost.units,
       db,
       config: loadConfig(env),
       env,

@@ -18,6 +18,7 @@ import { kit } from '@/kit'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import {
   createExecutionContext,
   createTestEnv,
@@ -73,6 +74,7 @@ async function queuedRun(
 ) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: 'summarize-text',
@@ -341,7 +343,7 @@ describe('AgentRunWorkflow', () => {
         runId: run.id,
         tenantId: tenant.id,
       },
-      { platform: testPlatform(env), agents: agentDirectory }
+      { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
     )
     expect(second.status).toBe('succeeded')
 
@@ -379,6 +381,7 @@ describe('AgentRunWorkflow', () => {
     // The step retry, as Workflows runs it: the same round again, `run.attempt` unchanged.
     await expect(
       executeRun(db, cfg, env, fakeLogger(), params, {
+        units: testHost.units,
         platform: testPlatform(env),
         agents: agentDirectory,
       })
@@ -386,6 +389,7 @@ describe('AgentRunWorkflow', () => {
     expect(
       (
         await executeRun(db, cfg, env, fakeLogger(), params, {
+          units: testHost.units,
           platform: testPlatform(env),
           agents: agentDirectory,
         })

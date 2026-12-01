@@ -10,6 +10,7 @@
  * (400 `invalid_visibility` on a core prompt) and the activity rows are the service's.
  */
 import { updatePromptRequestSchema } from '@rocketflare/shared/ai/prompts'
+import { unitsOf } from '../middleware/units'
 import {
   getPromptAs,
   listPromptsAs,
@@ -24,22 +25,28 @@ export const aiPromptsRouter = createRouter()
 
 aiPromptsRouter.get('/', async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
-  return c.json(await listPromptsAs({ db, tenantId, auth }))
+  return c.json(await listPromptsAs({ db, units: unitsOf(c), tenantId, auth }))
 })
 
 aiPromptsRouter.get('/:key', async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
-  return c.json(await getPromptAs({ db, tenantId, auth }, c.req.param('key')))
+  return c.json(await getPromptAs({ db, units: unitsOf(c), tenantId, auth }, c.req.param('key')))
 })
 
 aiPromptsRouter.put('/:key', validate('json', updatePromptRequestSchema), async c => {
   const { db, tenantId, auth, defer } = withAuthAndDb(c)
   return c.json(
-    await overridePromptAs({ db, tenantId, auth, defer }, c.req.param('key'), c.req.valid('json'))
+    await overridePromptAs(
+      { db, units: unitsOf(c), tenantId, auth, defer },
+      c.req.param('key'),
+      c.req.valid('json')
+    )
   )
 })
 
 aiPromptsRouter.delete('/:key', async c => {
   const { db, tenantId, auth, defer } = withAuthAndDb(c)
-  return c.json(await revertPromptAs({ db, tenantId, auth, defer }, c.req.param('key')))
+  return c.json(
+    await revertPromptAs({ db, units: unitsOf(c), tenantId, auth, defer }, c.req.param('key'))
+  )
 })

@@ -56,6 +56,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { request } from '../helpers/request'
 import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
@@ -110,6 +111,7 @@ const lookupTool: Tool<{ q: string }> = {
 async function runOnce(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
@@ -119,6 +121,7 @@ async function runOnce(env: TestEnv) {
   const params = { runId: run.id, tenantId: tenant.id }
   expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
   const result = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -277,6 +280,7 @@ describe('decisions and asks', () => {
     const env = createTestEnv()
     const { user, tenant } = await createTestTenantWithUser(db)
     const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,

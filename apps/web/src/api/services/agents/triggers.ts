@@ -25,6 +25,7 @@ import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import type { Platform } from '../../../platform/types'
 import type { JobContext } from '../../queues/jobs'
+import type { CoreUnit } from '../../units'
 import { ForbiddenError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import { recordActivity } from '../activity'
@@ -49,6 +50,8 @@ interface StartContext {
   logger: Pick<Logger, 'warn'>
   /** The app's agents (`registry.ts` `agentDirectory`). */
   agents: AgentDirectory
+  /** The app's units (`kit.units`, the delivery's `ctx.units`). */
+  units: readonly CoreUnit[]
   /**
    * The delivery's platform: the engine the run starts on (none = 503) and where its first nudge
    * goes (no hub = no nudge).
@@ -82,6 +85,7 @@ async function startForEvent(
   }
   const { run, deduplicated } = await enqueueRun(ctx.db, ctx.config, ctx.platform.runs, {
     agents: ctx.agents,
+    units: ctx.units,
     tenantId: event.tenantId,
     agentKey,
     input,
@@ -172,7 +176,13 @@ async function startFollowUp(
   }
   const userId = settled.requestedByUserId
   if (userId) {
-    const { can, requester, scope } = await runRequester(ctx.db, ctx.config, event.tenantId, userId)
+    const { can, requester, scope } = await runRequester(
+      ctx.db,
+      ctx.config,
+      ctx.units,
+      event.tenantId,
+      userId
+    )
     if (!requester) {
       throw new ForbiddenError('The requester is no longer a member', ERROR_CODES.forbidden)
     }

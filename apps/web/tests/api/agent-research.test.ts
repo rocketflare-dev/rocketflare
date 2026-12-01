@@ -37,6 +37,7 @@ import { agentRunEffects, agentRuns, aiUsage, documents } from '@/db/schema'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, type TestEnv, testPlatform, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
@@ -63,19 +64,26 @@ function fakeLogger() {
 /** A tenant with one indexed document — what `search_knowledge` will find. */
 async function tenantWithDocument(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { document } = await ingestText(db, loadConfig(env), testPlatform(env), {
-    tenantId: tenant.id,
-    userId: user.id,
-    title: 'Onboarding handbook',
-    text: 'Access requests are reviewed by a global admin within two working days.',
-    source: 'test',
-  })
+  const { document } = await ingestText(
+    db,
+    loadConfig(env),
+    testPlatform(env),
+    {
+      tenantId: tenant.id,
+      userId: user.id,
+      title: 'Onboarding handbook',
+      text: 'Access requests are reviewed by a global admin within two working days.',
+      source: 'test',
+    },
+    { units: testHost.units }
+  )
   return { user, tenant, document }
 }
 
 /** Enqueue and run the agent through claim → execute (the workflow steps' bodies). */
 async function runResearch(env: TestEnv, tenantId: string, userId: string, topic: string) {
   const params = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
     agents: agentDirectory,
     tenantId,
     agentKey: 'research-topic',
@@ -85,6 +93,7 @@ async function runResearch(env: TestEnv, tenantId: string, userId: string, topic
   const logger = fakeLogger()
   expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+    units: testHost.units,
     platform: testPlatform(env),
     agents: agentDirectory,
   })
@@ -125,7 +134,7 @@ async function answerAndReExecute(
       env,
       fakeLogger(),
       { runId, tenantId },
-      { platform: testPlatform(env), agents: agentDirectory }
+      { units: testHost.units, platform: testPlatform(env), agents: agentDirectory }
     ),
   }
 }
@@ -297,6 +306,7 @@ describe('research-topic agent', () => {
       { error: new AiError('unavailable', 'anthropic_compatible', 'provider overloaded') },
     ])
     const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: 'research-topic',
@@ -307,6 +317,7 @@ describe('research-topic agent', () => {
     expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
     await expect(
       executeRun(db, loadConfig(env), env, logger, params, {
+        units: testHost.units,
         platform: testPlatform(env),
         agents: agentDirectory,
       })
@@ -336,6 +347,7 @@ describe('research-topic agent', () => {
       },
     ])
     const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+      units: testHost.units,
       platform: testPlatform(env),
       agents: agentDirectory,
     })
@@ -389,6 +401,7 @@ describe('research-topic agent', () => {
       },
     ])
     const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: 'research-topic',
@@ -404,6 +417,7 @@ describe('research-topic agent', () => {
       .where(eq(agentRuns.id, run.id))
 
     const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+      units: testHost.units,
       platform: testPlatform(env),
       agents: agentDirectory,
     })

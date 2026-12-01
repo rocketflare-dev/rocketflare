@@ -22,6 +22,7 @@ import { isRunActive } from '@rocketflare/shared/ai/agents'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
+import type { CoreUnit } from '../../units'
 import { assertCan, requireUuid } from '../../utils/core/ability'
 import { BadRequestError, ConflictError, NotFoundError } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
@@ -65,6 +66,8 @@ export interface RunStartDeps extends RunActionDeps {
   cfg: AppConfig
   runs: AgentRunEngine | null
   agents: AgentDirectory
+  /** The app's units (`unitsOf(c)`): whether the agent's unit is on, and its caps. */
+  units: readonly CoreUnit[]
 }
 
 /** May this person start this agent here: its unit is open to them (core always is). */
@@ -128,12 +131,13 @@ export async function startRun(
   deps: RunStartDeps,
   request: { agentKey: AgentKey; input: unknown; subject?: RunSubject | null; strict: boolean }
 ): Promise<CreateAgentRunResponse> {
-  const { db, cfg, runs, tenantId, auth, realtime, defer, agents } = deps
+  const { db, cfg, runs, tenantId, auth, realtime, defer, agents, units } = deps
   const { agentKey, input, subject, strict } = request
   assertCan(auth.ability, 'create', 'AgentRun')
   assertMayStart(auth, agents, agentKey)
   const { run, deduplicated } = await enqueueRun(db, cfg, runs, {
     agents,
+    units,
     tenantId,
     agentKey,
     input,
@@ -181,12 +185,13 @@ export async function startRunBatch(
   deps: RunStartDeps,
   request: { agentKey: AgentKey; inputs: unknown[] }
 ): Promise<CreateAgentRunBatchResponse> {
-  const { db, cfg, runs, tenantId, auth, realtime, defer, agents } = deps
+  const { db, cfg, runs, tenantId, auth, realtime, defer, agents, units } = deps
   const { agentKey, inputs } = request
   assertCan(auth.ability, 'create', 'AgentRun')
   assertMayStart(auth, agents, agentKey)
   const { batchId, items } = await enqueueRunBatch(db, cfg, runs, {
     agents,
+    units,
     tenantId,
     agentKey,
     inputs,
