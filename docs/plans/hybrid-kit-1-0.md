@@ -1288,13 +1288,17 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Widen every guard to `packages/kit-*`, the app alias ban, each package's typecheck as a gate step. **Built, gated, awaiting merge**: every guard reads `scripts/lib/source-roots.mjs`; the codemod's share is in §18 B1 | `kit/guards-packages` |
 | Thin pages (§8.2): a measure that may only shrink, then the pages by family | `kit/thin-pages` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
-gated, update this section, remove its worktree and branches. The second to land merges the
-integration branch in before its final gate.
+gated, update this section, remove its worktree and branches. Thin pages merges the integration
+branch (now holding the guard widening) in before its final gate.
+
+The guard widening is merged. Every proof uses a fixture tree, since no package exists yet; the
+codemod's share is in §18 B1. To confirm before the plugin API doc names packages: the
+plugin-facing packages are `kit-sdk`, `kit-contracts` and `kit-testkit`; a package's tests import
+the test kit by package name, never `@testkit`; plugin packages are surfaces, not manifest `core`.
 
 ### Left by step 5, and where each goes
 
@@ -1333,7 +1337,7 @@ Also left:
 ### Next, in order
 
 1. ~~Finish step 5.~~ Done.
-2. ~~**Widen every guard to `packages/kit-*`** and ban the app alias in packages.~~ Built on
+2. ~~**Widen every guard to `packages/kit-*`** and ban the app alias in packages.~~ Done; built on
    `kit/guards-packages`. The schema slices and the composition tests that name files cannot be
    widened before the files move; they are in the codemod's list (§18 B1).
 3. **Thin pages (§8.2)**, then steps 6 and 7.
