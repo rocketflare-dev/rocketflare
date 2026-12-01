@@ -16,6 +16,9 @@ import type { ContractUnit } from './kit/units'
 import { SHARED_PLUGINS } from './plugins/index'
 import type { SharedPlugin } from './plugins/types'
 
+/** The example agents' keys, re-exported for `ai/agents.ts`, which publishes them. */
+export { CORE_AGENT_KEYS } from './ai/example-agents'
+
 export const SHARED_UNITS = [...SHARED_PLUGINS, ...SHARED_DOMAINS] as const
 
 /** The list widened for iteration; `SHARED_UNITS` is for type derivation. */

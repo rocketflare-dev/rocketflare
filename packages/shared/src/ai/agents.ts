@@ -23,8 +23,11 @@ import {
 } from './interrupts'
 import { promptKeySchema } from './prompts'
 
-/** The example agents' keys — the app's, declared as a unit (`./example-agents.ts`). */
-export { CORE_AGENT_KEYS } from './example-agents'
+/**
+ * The example agents' keys — the app's, declared as a unit in `./example-agents.ts` and reached
+ * through `../units.ts`, the app's composition module this file already reads.
+ */
+export { CORE_AGENT_KEYS } from '../units'
 
 /**
  * The example agents' keys, then every plugin's and domain's, and `agentKeySchema` over them — a
