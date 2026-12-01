@@ -11,7 +11,7 @@
  * rendered.
  */
 import type { PluginLoginMethod } from '@rocketflare/shared/auth'
-import type { AppConfig } from '../../config'
+import type { AppConfig } from '../../kit-config/registry'
 import type { Logger } from '../utils/core/logger'
 
 /** What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire. */

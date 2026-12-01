@@ -76,7 +76,7 @@ async function compose() {
         }
       })
     )
-  const stub = { ...stubToolContext(units, contracts), db }
+  const stub = { ...stubToolContext(units, contracts, loadConfig), db }
   const built = await buildAgentTools(stub)
   const surfaces: Record<string, unknown> = {}
   for (const surface of ['chat', 'agents', 'mcp'] as const) {
@@ -140,12 +140,16 @@ async function compose() {
     },
     autonomyTargets: known(id => assertAutonomyTarget(agentDirectory, units, 'domain', id)),
     inventory: await buildInventory({
+      loadConfig,
       agents: agentDirectory,
       units,
       contracts,
       publicFunctions: doors.units,
     }),
-    egress: await readToolEgress(installedToolUnits(units), stubToolContext(units, contracts)),
+    egress: await readToolEgress(
+      installedToolUnits(units),
+      stubToolContext(units, contracts, loadConfig)
+    ),
     requester: {
       system: (await runRequester(db, cfg, units, contracts, 't', null)).scope,
       member: await runRequester(db, cfg, units, contracts, 't', 'u'),

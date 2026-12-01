@@ -16,9 +16,9 @@ import type {
   UpsertAgentModelRequest,
 } from '@rocketflare/shared/ai/agent-models'
 import { and, eq } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { type AgentModelRow, agentModels } from '../../../db/schema/agent-models'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import type { AuthContext } from '../../types'
 import { assertCan } from '../../utils/core/ability'

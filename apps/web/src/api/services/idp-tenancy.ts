@@ -44,7 +44,6 @@ import {
 import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import type { MembershipRole, MembershipSource } from '@rocketflare/shared/tenants'
 import { and, eq, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../config'
 import { type Database, isUniqueViolation } from '../../db/client'
 import {
   accessRequests,
@@ -57,6 +56,7 @@ import {
   userSessions,
   users,
 } from '../../db/schema/pkg/core'
+import type { AppConfig } from '../../kit-config/registry'
 import { findProviderLink } from '../auth/oauth-providers'
 import { deleteUserSessions, deleteUserSessionsInTenant, userTenantIds } from '../auth/sessions'
 import type { CoreUnit } from '../units'

@@ -80,7 +80,7 @@ describe('the consumers read the contracts they are handed', () => {
 
   it("lists a tool context's features from its contracts", () => {
     const features = (contracts: typeof kit.contracts) =>
-      stubToolContext(kit.units, contracts).features
+      stubToolContext(kit.units, contracts, loadConfig).features
     expect(features(kit.contracts)).toContain('example-hr')
     expect(features(coreOnly)).not.toContain('example-hr')
   })

@@ -7,7 +7,7 @@
  */
 import { createHandler as debugLog } from 'hono-pino/debug-log'
 import pino from 'pino'
-import type { AppConfig } from '../../../config'
+import type { AppConfig } from '../../../kit-config/registry'
 
 export type Logger = pino.Logger
 export type LogLevel = AppConfig['LOG_LEVEL']

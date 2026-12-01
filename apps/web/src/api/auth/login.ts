@@ -7,9 +7,11 @@
  * after sign-in however active it is, so nobody outlasts the issuer's last word on them; the cookie
  * ends then too.
  */
-import { type AppConfig, isIdpManaged } from '../../config'
+
 import type { Database } from '../../db/client'
 import type { User } from '../../db/schema/users'
+import { isIdpManaged } from '../../kit-config/core'
+import type { AppConfig } from '../../kit-config/registry'
 import { defaultTenantFor } from '../services/auth'
 import type { AuthContext } from '../types'
 import { type CookieJar, setSessionCookie } from './cookies'

@@ -22,7 +22,7 @@ import {
   reachesAdminBundle,
   SITE_ASSETS_PATH,
 } from '@/api/middleware/security-headers'
-import type { AppConfig } from '@/config'
+import type { AppConfig } from '@/kit-config/registry'
 import type {
   AnyServerPlugin,
   PluginPublicMountOptions,

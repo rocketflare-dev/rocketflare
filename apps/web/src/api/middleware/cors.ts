@@ -12,7 +12,7 @@
  */
 import { cors } from 'hono/cors'
 import { createMiddleware } from 'hono/factory'
-import type { AppConfig } from '../../config'
+import type { AppConfig } from '../../kit-config/registry'
 import type { AppEnv } from '../types'
 
 export const DEV_ORIGINS = [

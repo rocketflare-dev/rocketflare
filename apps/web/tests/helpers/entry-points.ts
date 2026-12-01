@@ -28,7 +28,6 @@ import {
 } from '@/api/scheduled'
 import type { AppEnv } from '@/api/types'
 import { liveList, liveRecord } from '@/api/utils/core/live-record'
-import { loadConfig } from '@/config'
 import { invocationOf } from '@/platform/cloudflare/invocation'
 import type { CoreHost, EnvHost } from '@/platform/host'
 import type { InboundEmail, WaitUntil } from '@/platform/types'
@@ -45,7 +44,8 @@ export const testHost: CoreHost & EnvHost<TestEnv> = {
   get contracts() {
     return testApp().kit.contracts
   },
-  config: env => loadConfig(env),
+  // The app's own loader (`kit.config`), read like the platform.
+  config: env => testApp().kit.config(env),
   // The app's own: its jobs producer validates against the app's job contracts.
   platform: (env, config) => testApp().kit.platform(env, config),
   database: (env, config) => testApp().kit.database(env, config),

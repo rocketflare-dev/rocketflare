@@ -12,7 +12,6 @@ import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
 import type { AgentTimelineEntry } from '@rocketflare/shared/kit/agent-timeline'
 import type { AgentRunTimeline } from '@rocketflare/shared/kit/agents'
 import { and, asc, eq } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import {
   type AgentRunRow,
@@ -20,6 +19,7 @@ import {
   agentRuns,
   agentRunTurns,
 } from '../../../db/schema/pkg/agents'
+import type { AppConfig } from '../../../kit-config/registry'
 import { type RunSpend, runSpend } from '../ai/usage'
 import { budgetFor } from './budget'
 import { listDecisions } from './decisions'

@@ -12,9 +12,9 @@
 import type { AiProvider } from '@rocketflare/shared/ai/config'
 import { PROVIDER_PRESETS } from '@rocketflare/shared/ai/config'
 import { encrypt, requireEncryptionKey } from '@/api/auth/oauth-encryption'
-import type { AppConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { aiConfigs } from '@/db/schema/pkg/ai'
+import type { AppConfig } from '@/kit-config/registry'
 
 export interface EvalProvider {
   /** The env var holding its key (`apps/web/.dev.vars` or the environment). */

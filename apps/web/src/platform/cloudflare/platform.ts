@@ -3,7 +3,7 @@
  * (`../types.ts`). Called by the app's `src/kit.ts` once per invocation — cheap closures, no I/O,
  * never cached. Every member is built here; each answers `null` without its binding.
  */
-import type { AppConfig } from '../../config'
+import type { AppConfig } from '../../kit-config/registry'
 import type { JobsQueue, Platform } from '../types'
 import { type AiBindings, cloudflareAi, cloudflareConverter } from './ai'
 import { cloudflareJobs, type JobsBindings } from './jobs'

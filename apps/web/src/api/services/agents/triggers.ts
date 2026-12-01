@@ -22,8 +22,8 @@ import {
   type RunSubject,
   runSettledPayloadSchema,
 } from '@rocketflare/shared/kit/agents'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import type { JobContext } from '../../queues/jobs'
 import type { CoreUnit } from '../../units'

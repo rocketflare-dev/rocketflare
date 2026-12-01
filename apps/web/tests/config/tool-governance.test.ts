@@ -33,6 +33,7 @@ import {
   surfaceToolSet,
 } from '@/api/services/ai/tools/governance'
 import { installedToolUnits } from '@/api/services/ai/tools/tool-units'
+import { loadConfig } from '@/config'
 import type { ServerUnit } from '@/plugins/types'
 import { serverUnits } from '@/units/server'
 import {
@@ -69,6 +70,7 @@ const silent = { warn: () => {}, error: () => {} }
 describe('the installed units', () => {
   it('fails every set that breaks the trifecta, and warns for an agent ceiling', async () => {
     const inventory = await buildInventory({
+      loadConfig,
       units: testHost.units,
       contracts: testHost.contracts,
       agents: agentDirectory,
@@ -80,7 +82,7 @@ describe('the installed units', () => {
     // And over the defineTool calls of a builder the stub context could not call.
     const report = await readToolEgress(
       installedToolUnits(testHost.units),
-      stubToolContext(testHost.units, testHost.contracts)
+      stubToolContext(testHost.units, testHost.contracts, loadConfig)
     )
     const declarations = unitToolDeclarations(
       fileURLToPath(new URL('../../../..', import.meta.url)),
@@ -120,6 +122,7 @@ describe('the autonomy tier', () => {
 describe('the trifecta', () => {
   it('fails a set with a readsContent tool and an unapproved egress tool; approval passes it', async () => {
     const broken = await buildInventory({
+      loadConfig,
       agents: agentDirectory,
       units: [unit('sales', [reader(), sender()])],
       contracts,
@@ -135,6 +138,7 @@ describe('the trifecta', () => {
     )
 
     const gated = await buildInventory({
+      loadConfig,
       agents: agentDirectory,
       units: [unit('sales', [reader(), sender('hook_post', { requiresApproval: true })])],
       contracts,
@@ -169,6 +173,7 @@ describe('the trifecta', () => {
     })
     expect(() => admitAgentTools({ key: 'web.research' }, trio, silent)).toThrow(AgentTrifectaError)
     const broken = await buildInventory({
+      loadConfig,
       agents: agentDirectory,
       units: [unit('web', trio)],
       contracts,
@@ -186,6 +191,7 @@ describe('the trifecta', () => {
     })
     expect(admitAgentTools({ key: 'web.research' }, answered, silent).trifecta.violated).toBe(false)
     const fixed = await buildInventory({
+      loadConfig,
       agents: agentDirectory,
       units: [unit('web', answered)],
       contracts,
@@ -220,6 +226,7 @@ describe('the trifecta', () => {
 
   it("blames the unit whose egress tool meets another unit's content in chat", async () => {
     const inventory = await buildInventory({
+      loadConfig,
       agents: agentDirectory,
       units: [unit('reads', [reader('r_notes')]), unit('sends', [sender('s_post')])],
       contracts,

@@ -31,8 +31,9 @@ import type {
   Tenant as TenantDto,
   UpdateTenantRequest,
 } from '@rocketflare/shared/tenants'
-import { type AppConfig, isIdpManaged } from '../../config'
 import type { Database } from '../../db/client'
+import { isIdpManaged } from '../../kit-config/core'
+import type { AppConfig } from '../../kit-config/registry'
 import type { Locks } from '../../platform/types'
 import { assertAccountSession, isApiKeySession } from '../auth/api-key-session'
 import { updateSelectedTenant } from '../auth/sessions'

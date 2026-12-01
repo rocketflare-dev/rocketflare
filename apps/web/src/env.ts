@@ -54,3 +54,11 @@ declare module './db/client' {
     schema: typeof import('./db/schema')
   }
 }
+
+// The app's config type, for `AppConfig` (`kit-config/registry.ts`): what `src/config.ts`'s
+// composition of the packages' slices and the app's own parses to. The loader is `kit.config`.
+declare module './kit-config/registry' {
+  interface ConfigRegistry {
+    config: import('./config').ComposedConfig
+  }
+}

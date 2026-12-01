@@ -23,7 +23,6 @@ import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { NON_MEMBER_ROLES } from '@rocketflare/shared/tenants'
 import { and, asc, desc, eq, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm'
-import { type AppConfig, isIdpManaged } from '../../config'
 import type { Database } from '../../db/client'
 import {
   accessRequests,
@@ -34,6 +33,8 @@ import {
   userSessions,
   users,
 } from '../../db/schema/pkg/core'
+import { isIdpManaged } from '../../kit-config/core'
+import type { AppConfig } from '../../kit-config/registry'
 import type { Platform } from '../../platform/types'
 import { deleteUserSessions, updateSelectedTenant, userTenantIds } from '../auth/sessions'
 import type { CoreUnit } from '../units'

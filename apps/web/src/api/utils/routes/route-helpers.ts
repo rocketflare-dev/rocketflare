@@ -18,9 +18,9 @@
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { PinoLogger } from 'hono-pino'
-import type { AppConfig } from '../../../config'
 import type { Database, DatabaseHandle } from '../../../db/client'
 import type { User } from '../../../db/schema/pkg/core'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Defer } from '../../../platform/types'
 import { assertAccountSession } from '../../auth/api-key-session'
 import { deferOrAwait } from '../../middleware/database'

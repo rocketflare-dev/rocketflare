@@ -13,7 +13,6 @@ import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { MembershipRole, MembershipSource } from '@rocketflare/shared/tenants'
 import { slugify } from '@rocketflare/shared/tenants'
 import { and, asc, eq, like, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import {
   type Tenant,
@@ -23,6 +22,7 @@ import {
   tenantUsers,
   users,
 } from '../../../db/schema/pkg/core'
+import type { AppConfig } from '../../../kit-config/registry'
 import { recordActivity } from '../../services/activity'
 import { newTenantFeatures } from '../../services/features'
 import type { CoreUnit } from '../../units'

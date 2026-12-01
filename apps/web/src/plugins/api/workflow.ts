@@ -33,8 +33,8 @@
  */
 
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
-import type { AppConfig } from '../../config'
 import type { DatabaseHandle } from '../../db/client'
+import type { AppConfig } from '../../kit-config/registry'
 import type { Duration, Step, StepOptions } from '../../platform/types'
 import { type StepRealtime, stepRealtime } from './realtime-step'
 import type { Logger, PluginBindings, PluginContext, PluginPlatform, PluginUnits } from './types'
