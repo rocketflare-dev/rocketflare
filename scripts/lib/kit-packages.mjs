@@ -267,6 +267,8 @@ export const KIT_PACKAGES = Object.freeze([
         id: 'spend',
         files: [
           `${SVC}/ai/budgets.ts`,
+          // Home's spend part reads the ledger alone; the unit's Home sections carry it.
+          `${SVC}/ai/home-spend.ts`,
           `${SVC}/ai/tokens.ts`,
           `${SVC}/ai/usage.ts`,
           `${SCHEMA}/ai-usage.ts`,
@@ -319,6 +321,7 @@ export const KIT_PACKAGES = Object.freeze([
             'contextualize',
             'convert',
             'document-content',
+            'document-visibility',
             'documents',
             'files',
             'fusion',

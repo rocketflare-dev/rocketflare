@@ -3,9 +3,11 @@
  *
  * The app never uses CASL conditions: an ability answers "may this role do this KIND of thing",
  * and "is this particular row yours" is always a predicate in the query. Groups follow that rule
- * exactly — `visibleDocuments(scope)` returns a `SQL` fragment that is **ANDed with the tenant
- * predicate and never replaces it**, and an installed plugin contributes its own the same way
- * through `ServerPlugin.visibilityResources` (the analytics plugin's dashboards are one).
+ * exactly — each restrictable resource's predicate returns a `SQL` fragment that is **ANDed with
+ * the tenant predicate and never replaces it**. Every resource is a unit's `visibilityResources`
+ * entry: kit-ai's documents (`ai/document-visibility.ts`, `visibleDocuments(scope)`) and an
+ * installed plugin's (the analytics plugin's dashboards are one). kit-core knows none of their
+ * tables.
  *
  * The predicate reads: the resource is tenant-wide, OR the reader owns it, OR the reader is in one
  * of the groups it was shared with. `bypass` (admin, owner, support, global admin) drops the
@@ -16,13 +18,11 @@
  * so a resource whose last group was deleted becomes owner-and-admins-only rather than public.
  */
 import type { GroupRef, ResourceVisibility } from '@rocketflare/shared/groups'
-import { and, count, eq, inArray, type SQL, sql } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { documentGroups, documents } from '../../db/schema/pkg/ai'
-import { groups, groupTypes } from '../../db/schema/pkg/core'
 import type { CoreUnit } from '../units'
 import { ForbiddenError } from '../utils/core/errors'
-import { type AccessScope, accessScopeOf, sharedWithMyGroups } from './access-sql'
+import { type AccessScope, accessScopeOf } from './access-sql'
 
 import { assertGroupsInTenant, listUserGroups } from './groups'
 
@@ -44,33 +44,6 @@ export async function accessScopeForUser(
 /** A scope that sees everything in the tenant — for maintenance paths, never for a request. */
 export function fullAccessScope(tenantId: string): AccessScope {
   return { tenantId, userId: null, groupIds: [], bypass: true }
-}
-
-/**
- * The unit-collection half of document visibility: a `core` document, or one of a unit this
- * reader may open (`scope.domains`). `undefined` only for a maintenance scope (bypass, no list).
- */
-export function visibleDocumentDomains(scope: AccessScope): SQL | undefined {
-  if (!scope.domains) return scope.bypass ? undefined : sql`${documents.domain} = 'core'`
-  if (scope.domains.length === 0) return sql`${documents.domain} = 'core'`
-  const ids = sql.join(
-    scope.domains.map(id => sql`${id}`),
-    sql`, `
-  )
-  return sql`(${documents.domain} = 'core' or ${documents.domain} in (${ids}))`
-}
-
-/**
- * Who may read a document: its unit's collection first (`visibleDocumentDomains`, applied to
- * admins too), then `visibility` and its group grants (dropped for an admin-level `bypass`).
- */
-export function visibleDocuments(scope: AccessScope): SQL | undefined {
-  const domain = visibleDocumentDomains(scope)
-  if (scope.bypass) return domain
-  const owned = scope.userId ? sql`${documents.ownerUserId} = ${scope.userId}` : sql`false`
-  const shared = sharedWithMyGroups(scope, 'document_groups', 'document_id', sql`${documents.id}`)
-  const visible = sql`(${documents.visibility} = 'tenant' or ${owned} or ${shared})`
-  return domain ? sql`(${visible} and ${domain})` : visible
 }
 
 // ---- The registry of restrictable resources -----------------------------------------
@@ -125,64 +98,20 @@ export interface VisibilityResource {
   countGrants: (db: Database, tenantId: string, groupIds: string[]) => Promise<number>
 }
 
-export const documentVisibility: VisibilityResource = {
-  key: 'document',
-  noun: 'document',
-  usageKey: 'documents',
-  predicate: visibleDocuments,
-  setGroups: async (tx, tenantId, resourceId, input, groupIds) => {
-    await tx
-      .update(documents)
-      .set({ visibility: input.visibility })
-      .where(and(eq(documents.id, resourceId), eq(documents.tenantId, tenantId)))
-    await tx
-      .delete(documentGroups)
-      .where(and(eq(documentGroups.tenantId, tenantId), eq(documentGroups.documentId, resourceId)))
-    if (groupIds.length > 0) {
-      await tx
-        .insert(documentGroups)
-        .values(groupIds.map(groupId => ({ tenantId, documentId: resourceId, groupId })))
-        .onConflictDoNothing()
-    }
-  },
-  grantRows: (db, tenantId, resourceIds) =>
-    db
-      .select({
-        resourceId: documentGroups.documentId,
-        id: groups.id,
-        name: groups.name,
-        typeName: groupTypes.name,
-      })
-      .from(documentGroups)
-      .innerJoin(groups, eq(groups.id, documentGroups.groupId))
-      .innerJoin(groupTypes, eq(groupTypes.id, groups.groupTypeId))
-      .where(
-        and(eq(documentGroups.tenantId, tenantId), inArray(documentGroups.documentId, resourceIds))
-      ),
-  countGrants: async (db, tenantId, groupIds) => {
-    const [row] = await db
-      .select({ n: count() })
-      .from(documentGroups)
-      .where(and(eq(documentGroups.tenantId, tenantId), inArray(documentGroups.groupId, groupIds)))
-    return row?.n ?? 0
-  },
-}
-
-export const CORE_VISIBILITY_RESOURCES: readonly VisibilityResource[] = [documentVisibility]
-
 /** The units' slot this module reads: the restrictable resources each declares. */
 export type VisibilityUnit = Pick<CoreUnit, 'visibilityResources'>
 
 /**
- * The built-in restrictable resources plus every unit's, in unit order, from the list the caller
- * holds (`unitsOf(c)`, a job's or a context's `units`). Read per call, never at import: a plugin's
- * resource sits in a module that imports this one, so a list composed at module scope would read
- * the plugin barrel while it is still evaluating.
+ * Every unit's restrictable resources, in unit order, from the list the caller holds
+ * (`unitsOf(c)`, a job's or a context's `units`). The kit's documents are kit-ai's, carried on its
+ * unit (`ai/document-visibility.ts`), and the kit's units come first, so they lead. Read per call,
+ * never at import: a plugin's resource sits in a module that imports this one, so a list composed
+ * at module scope would read the plugin barrel while it is still evaluating.
  */
 export function visibilityResources(
   units: readonly VisibilityUnit[]
 ): readonly VisibilityResource[] {
-  return [...CORE_VISIBILITY_RESOURCES, ...units.flatMap(u => u.visibilityResources ?? [])]
+  return units.flatMap(u => u.visibilityResources ?? [])
 }
 
 /**
@@ -243,7 +172,7 @@ export async function setResourceGroups(
   return setGroupsOn(db, visibilityResourceFor(units, kind), scope, resourceId, input)
 }
 
-/** {@link setResourceGroups} on a resource the caller already holds (the kit's documents). */
+/** {@link setResourceGroups} on a resource the caller already holds (kit-ai's documents). */
 export async function setGroupsOn(
   db: Database,
   resource: VisibilityResource,
@@ -303,7 +232,7 @@ export async function grantsForResources(
   return grantsOn(db, visibilityResourceFor(units, kind), tenantId, resourceIds)
 }
 
-/** {@link grantsForResources} on a resource the caller already holds (the kit's documents). */
+/** {@link grantsForResources} on a resource the caller already holds (kit-ai's documents). */
 export async function grantsOn(
   db: Database,
   resource: VisibilityResource,

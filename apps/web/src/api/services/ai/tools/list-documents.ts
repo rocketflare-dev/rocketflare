@@ -14,8 +14,8 @@ import { KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
 import { and, desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { documents } from '../../../../db/schema/pkg/ai'
-import { visibleDocuments } from '../../access'
 import type { Tool } from '../agent-loop'
+import { visibleDocuments } from '../document-visibility'
 import type { AgentToolContext } from './context'
 
 export const LIST_DOCUMENTS_TOOL = KNOWLEDGE_TOOLS.list

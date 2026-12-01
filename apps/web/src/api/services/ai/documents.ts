@@ -56,11 +56,9 @@ import type { Defer } from '../../utils/routes/route-helpers'
 import {
   type AccessScope,
   accessScopeOf,
-  documentVisibility,
   grantsOn,
   resolveRequestedVisibility,
   setGroupsOn,
-  visibleDocuments,
 } from '../access'
 import { recordActivity } from '../activity'
 import { type JobsQueue, requireJobsQueue } from '../jobs'
@@ -73,6 +71,7 @@ import {
   KNOWLEDGE_CONTEXT_FEATURE,
 } from './contextualize'
 import { listDocumentPassages, readDocumentCard, readDocumentWindow } from './document-content'
+import { documentVisibility, visibleDocuments } from './document-visibility'
 import { AiNotConfiguredError } from './errors'
 import { ingestText, toDocument } from './ingest'
 import {

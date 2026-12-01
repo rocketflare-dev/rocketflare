@@ -34,9 +34,10 @@ import {
 } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import type { Defer } from '../../utils/routes/route-helpers'
-import { type AccessScope, accessScopeOf, visibleDocuments } from '../access'
+import { type AccessScope, accessScopeOf } from '../access'
 import { recordActivity } from '../activity'
 import type { StorageService } from '../storage'
+import { visibleDocuments } from './document-visibility'
 
 /** Who acts, in which tenant, and the storage seam (null = no `FILES` binding). */
 export interface FileScope {
