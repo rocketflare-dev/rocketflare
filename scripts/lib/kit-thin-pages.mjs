@@ -437,12 +437,33 @@ export const BASELINE_HEADER = [
   '# Rules: scripts/lib/kit-thin-pages.mjs.',
 ]
 
+/**
+ * Pages left fat because thinning them needs a decision, not a move: written above their lines
+ * in the baseline, so the file says what is left and why. Remove an entry when the page thins.
+ */
+export const AWAITING_DECISION = Object.freeze({
+  'apps/web/src/ui/pages/agents/RunAgentModal.tsx':
+    'the modal picks its form from the forms registry (pages/agents/forms, app-owned, merges plugin forms); ' +
+    'as a block it needs the registry handed in (every caller and its test pass formFor) or the registry ' +
+    'made kit-ui (a new crossing into units/ui) — pick one',
+})
+
 /** One baseline line per file and reason. */
 export const baselineLines = pages =>
   pages.flatMap(p => p.reasons.map(r => `${p.file} [${r.reason}]`)).sort()
 
-export const formatBaseline = pages =>
-  `${[...BASELINE_HEADER, ...baselineLines(pages)].join('\n')}\n`
+export function formatBaseline(pages) {
+  const out = [...BASELINE_HEADER]
+  let noted = null
+  for (const line of baselineLines(pages)) {
+    const file = line.slice(0, line.lastIndexOf(' ['))
+    if (file !== noted && AWAITING_DECISION[file])
+      out.push(`# Awaiting a decision: ${AWAITING_DECISION[file]}`)
+    noted = file
+    out.push(line)
+  }
+  return `${out.join('\n')}\n`
+}
 
 export function parseBaseline(text) {
   return text

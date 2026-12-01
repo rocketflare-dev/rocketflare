@@ -62,3 +62,6 @@ export function compareBaseline(
   recordedLines: string[]
 ): { added: string[]; fixed: string[] }
 export function formatReport(pages: PageVerdict[], options?: { root?: string }): string
+
+/** Pages left fat because thinning them needs a decision: file → the decision, in words. */
+export const AWAITING_DECISION: Readonly<Record<string, string>>

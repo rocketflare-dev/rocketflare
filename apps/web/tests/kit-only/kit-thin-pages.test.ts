@@ -7,9 +7,11 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  AWAITING_DECISION,
   analysePages,
   BASELINE_FILE,
   compareBaseline,
+  formatBaseline,
   type Importer,
   PAGES_ROOT,
   pageReasons,
@@ -132,5 +134,15 @@ describe('the ratchet', () => {
       compareBaseline(pages, recorded),
       'added: move the work into ui/hooks, ui/lib or ui/components; fixed: run `pnpm kit:thin-pages --update`'
     ).toEqual({ added: [], fixed: [] })
+  })
+
+  it('names the decision a page waits on, and only for a page still fat', () => {
+    const pages = analysePages(REPO_ROOT)
+    const fat = new Set(pages.filter(p => p.reasons.length > 0).map(p => p.file))
+    for (const file of Object.keys(AWAITING_DECISION)) expect(fat, file).toContain(file)
+    const text = formatBaseline(pages)
+    for (const [file, note] of Object.entries(AWAITING_DECISION))
+      expect(text).toContain(`# Awaiting a decision: ${note}\n${file} [`)
+    expect(readFileSync(path.join(REPO_ROOT, BASELINE_FILE), 'utf8')).toBe(text)
   })
 })
