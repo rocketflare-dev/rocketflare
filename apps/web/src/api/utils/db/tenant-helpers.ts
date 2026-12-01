@@ -27,6 +27,7 @@ import { ConflictError, ForbiddenError } from '../core/errors'
 import { randomToken } from '../core/ids'
 import type { Logger } from '../core/logger'
 import { asCount } from '../routes/pagination'
+import { prefixPattern } from './like'
 
 /** `slugify(name)`, with `-2`, `-3`… appended while the slug is taken. */
 export async function uniqueSlug(db: Database, base: string, fallback = 'org'): Promise<string> {
@@ -36,7 +37,7 @@ export async function uniqueSlug(db: Database, base: string, fallback = 'org'): 
       await db
         .select({ slug: tenants.slug })
         .from(tenants)
-        .where(like(tenants.slug, `${root}%`))
+        .where(like(tenants.slug, prefixPattern(root)))
     ).map(r => r.slug)
   )
   if (!taken.has(root)) return root

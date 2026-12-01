@@ -37,6 +37,7 @@ import type { AppBindings } from '../types'
 import type { CoreUnit } from '../units'
 import { ConflictError, isUniqueViolation, NotFoundError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
+import { containsPattern } from '../utils/db/like'
 import { createTenantForUser, runTenantStatusChangedHooks } from '../utils/db/tenant-helpers'
 import { asCount, pageWindow } from '../utils/routes/pagination'
 import { recordActivity } from './activity'
@@ -82,7 +83,7 @@ export async function listAccessRequests(db: Database, query: AccessRequestListQ
   const { limit, offset } = pageWindow(query)
   const where = and(
     query.status ? eq(accessRequests.status, query.status) : undefined,
-    query.q ? ilike(accessRequests.email, `%${query.q}%`) : undefined
+    query.q ? ilike(accessRequests.email, containsPattern(query.q)) : undefined
   )
   const [rows, [count]] = await Promise.all([
     db
@@ -252,7 +253,10 @@ export async function listAdminTenants(db: Database, query: AdminTenantListQuery
   const where = and(
     query.status ? eq(tenants.status, query.status) : undefined,
     query.q
-      ? or(ilike(tenants.name, `%${query.q}%`), ilike(tenants.slug, `%${query.q}%`))
+      ? or(
+          ilike(tenants.name, containsPattern(query.q)),
+          ilike(tenants.slug, containsPattern(query.q))
+        )
       : undefined
   )
   const [rows, [count]] = await Promise.all([
@@ -485,7 +489,12 @@ function toAdminUser(row: User, tenantCount: number): AdminUserListItem {
 export async function listAdminUsers(db: Database, query: AdminUserListQuery) {
   const { limit, offset } = pageWindow(query)
   const filters = [
-    query.q ? or(ilike(users.email, `%${query.q}%`), ilike(users.name, `%${query.q}%`)) : undefined,
+    query.q
+      ? or(
+          ilike(users.email, containsPattern(query.q)),
+          ilike(users.name, containsPattern(query.q))
+        )
+      : undefined,
     query.filter === 'global_admin' ? eq(users.isGlobalAdmin, true) : undefined,
     query.filter === 'blocked' ? isNotNull(users.blockedAt) : undefined,
     query.filter === 'no_tenant' ? sql`${tenantCountSql} = 0` : undefined,

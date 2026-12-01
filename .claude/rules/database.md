@@ -206,6 +206,9 @@ predicate**, not SQL injection — the app role can `set_config` itself.
   query builder returns `Date`s under both
 - **Driver errors through `pgErrorCode()` / `isUniqueViolation()`** (`@/db/client`): never
   `err.code === '23505'` — drizzle wraps each driver's error differently. The guard fails it
+- **A `LIKE`/`ILIKE` pattern from input goes through `containsPattern` / `prefixPattern`**
+  (`api/utils/db/like.ts`), which escape `%`, `_` and `\`: never `%${q}%` by hand, where a typed
+  `%` matches every row
 - **Session state only inside a transaction**: neon-http runs each query on a fresh connection, so
   a statement `SET`, `set_config(…, false)`, `pg_advisory_lock` or `CREATE TEMP TABLE` outside
   `db.transaction(…)` / `withTenantScope(…)` works locally and is gone by the next query deployed.
