@@ -1014,7 +1014,7 @@ each merge. No per-slice pull requests.
 
 **The two measures.** `pnpm kit:boundaries` holds two baselines that may only shrink: imports that
 cross a future package boundary (645 when first measured, 313 now) and reads of a binding off an
-env object in kit code (53 when first measured, 15 now).
+env object in kit code (53 when first measured, 12 now).
 
 ### Done on the integration branch
 
@@ -1033,7 +1033,7 @@ env object in kit code (53 when first measured, 15 now).
 
 | Slice | Local branch |
 |---|---|
-| S7, the run engine and the Workflow factory | `kit/s7-run-engine` |
+| S11, the AI and agents boundary | `kit/s11-ai-agents-boundary` |
 | S9a, kit units and job and cron dispatch | `kit/s9a-units-dispatch` |
 
 ### Next, in order
@@ -1071,6 +1071,13 @@ env object in kit code (53 when first measured, 15 now).
 - The step 5 porting notes say `breaking: false`, yet a copy that calls a changed service with
   `env` would not compile. Copies take none of Phase A (they replant), so the notes are input to
   `/rf-replant`, not to `kit:upgrade`; settle their final form before Phase B.
+- Left by S7: the Workflow still opens its database per step from `env`, not through
+  `host.database` (a small follow-up, with S16); `agent-run.ts` stays where it is because it is the
+  anchor of the `feature-agents` surface, and moves in Phase B with the manifest; `runAgentRun`
+  still defaults `agents` to the app registry (S9).
+- S7 found that current wrangler dev KEEPS a parked Workflow instance across a restart; the rule
+  in `.claude/rules/cloudflare.md` and `SETUP.md` §2.5 says it loses them. Re-check on a second
+  machine, then correct both.
 - Gaps recorded and left: the domain-grant audit writer is passed in by the route (goes with S9);
   the public-site kill switch still reads `RATE_LIMIT_KV` directly (goes with S12); `.claude/rules/testing.md`
   is 96 characters under the agent-docs size cap, so the next addition must trim it; a support
