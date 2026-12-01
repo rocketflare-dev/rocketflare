@@ -6,13 +6,13 @@
  *
  * A tenant account is seeded into the main tenant (`acme`, or the single tenant) with its `role`;
  * the global admin, `admin@<domain>`, gets the platform flag instead (and a `member` row in
- * single-tenant mode). The buttons' labels come from `ROLE_LABELS`, so an app that renames the
- * roles renames these too.
+ * single-tenant mode). The buttons' labels are `devAccountLabel` (`dev-account-label.ts`), apart
+ * so the assembly that builds this list pulls no role contracts into the main bundle.
  *
  * The server never reads this list: `/auth/dev-login` 404s outside `APP_ENV=development`, and the
  * list only narrows what the page will do on its own from a URL.
  */
-import { roleLabel, type TenantRole } from '@rocketflare/shared/tenants'
+import type { TenantRole } from '@rocketflare/shared/tenants'
 
 export interface DevAccount {
   email: string
@@ -35,12 +35,6 @@ export function devAccounts(domain: string): readonly DevAccount[] {
     { email: `admin@${domain}`, name: 'Platform Admin', role: null, isGlobalAdmin: true },
   ]
   return Object.freeze(accounts)
-}
-
-/** The quick-login button text: the role's label, or "Global admin". */
-export function devAccountLabel(account: DevAccount): string {
-  if (account.isGlobalAdmin) return 'Global admin'
-  return account.role ? roleLabel(account.role) : account.email
 }
 
 /** `true` when `email` is one of `accounts` (case-insensitive). */
