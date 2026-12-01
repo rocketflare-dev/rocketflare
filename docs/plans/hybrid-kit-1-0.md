@@ -1292,7 +1292,7 @@ fourth.
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 17: 2 Cloudflare type names in `kit-mcp`, 15 that reach the shell (7 UI lines in flight); none upward |
+| Imports that cross a future package boundary | 645 | 16 with step 7 U7: 2 Cloudflare type names in `kit-mcp`, 14 that reach the shell (6 UI lines in flight); none upward |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
@@ -1326,7 +1326,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Step 6 S9a: kit-core retyped to `KitDatabase` and `CoreConfig`; the measure (`hybrid-kit-1-0-step-6.md` §6) | `kit/s6-9a-core-retyped` |
 | Step 7 U2: query keys (`hybrid-kit-1-0-step-7.md` §1, §7) | `kit/s7-u2-query-keys` |
 | Step 7 U3: brand, `LogoMark` and dev accounts (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u3-brand` |
-| Step 7 U7: UI contracts, replacing step 6 S5 (`hybrid-kit-1-0-step-7.md` §7) | `kit/s7-u7-ui-contracts` |
+| Step 7 U7: UI contracts, replacing step 6 S5 (`hybrid-kit-1-0-step-7.md` §7). Built and gated, awaiting merge; as built in the step 7 doc's §11. After it no kit file imports a composer, so step 6 S6 may start. | `kit/s7-u7-ui-contracts` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
