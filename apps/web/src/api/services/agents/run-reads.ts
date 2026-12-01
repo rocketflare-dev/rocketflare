@@ -19,12 +19,12 @@ import type { AgentRunAguiResponse } from '@rocketflare/shared/ai/agui'
 import { and, count, desc, eq, gte, isNull, lt } from 'drizzle-orm'
 import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
-import { type AgentRunRow, agentRuns, users } from '../../../db/schema'
+import { type AgentRunRow, agentRuns } from '../../../db/schema/agent-runs'
+import { users } from '../../../db/schema/users'
 import { assertCan, requireUuid } from '../../utils/core/ability'
 import { NotFoundError } from '../../utils/core/errors'
 import { pageWindow } from '../../utils/routes/pagination'
 import { runSpend } from '../ai/usage'
-import type { Realtime } from '../realtime'
 import { projectRunToAgui } from './agui-projection'
 import { listArtifacts, toAgentArtifact } from './artifacts'
 import { listDecisions } from './decisions'
@@ -35,10 +35,18 @@ import {
   expireParkedRun,
   getRun,
   listEvents,
+  type nudgeRun,
   reconcileRun,
   toAgentRun,
   toAgentRunEvent,
 } from './runs'
+
+/**
+ * The realtime handle these services only forward, typed from the runtime that consumes it — so
+ * they name no Cloudflare-carrying type of their own, and follow it when that type changes.
+ */
+export type RunRealtime = NonNullable<Parameters<typeof nudgeRun>[0]>
+
 import { runTimeline } from './timeline'
 import { canSeeRun, type RunCaller, visibleRunsSql } from './visibility'
 
@@ -56,7 +64,7 @@ export interface RunReadScope {
 export interface RunSettleDeps {
   db: Database
   env: AgentRunsEnv
-  realtime?: Realtime
+  realtime?: RunRealtime
 }
 
 /** A read that may settle the run it reads. */

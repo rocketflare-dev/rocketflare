@@ -27,7 +27,7 @@ import type { Defer } from '../../utils/routes/route-helpers'
 import { recordActivity } from '../activity'
 import { DomainUnavailableError, mayOpenUnit } from '../domain-settings'
 import { isEventName } from '../events/registry'
-import type { Realtime } from '../realtime'
+import type { RunRealtime } from './run-reads'
 import {
   type AgentRunsEnv,
   appendEventAtomic,
@@ -54,7 +54,7 @@ export interface RunActionDeps {
   /** The auth context's tenant, never the request's. */
   tenantId: string
   auth: RunActor
-  realtime: Realtime
+  realtime: RunRealtime
   /** Runs a side effect after the response (`waitUntil`); activity rows go through it. */
   defer: Defer
 }

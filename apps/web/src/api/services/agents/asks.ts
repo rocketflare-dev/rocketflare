@@ -15,14 +15,14 @@ import type {
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, count, desc, eq, inArray, isNull, notInArray, or, type SQL, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { agentRunInterrupts, agentRuns } from '../../../db/schema'
+import { agentRunInterrupts } from '../../../db/schema/agent-run-interrupts'
+import { agentRuns } from '../../../db/schema/agent-runs'
 import { isAdminLevel } from '../../middleware/permissions'
 import { assertCan, requireUuid } from '../../utils/core/ability'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../utils/core/errors'
 import { pageWindow } from '../../utils/routes/pagination'
 import type { Defer } from '../../utils/routes/route-helpers'
 import { recordActivity } from '../activity'
-import type { Realtime } from '../realtime'
 import { assignedToSql, canAnswerAsk, runAssignedTo } from './hitl'
 import {
   getInterrupt,
@@ -31,6 +31,7 @@ import {
   toAgentRunInterrupt,
   validateAnswer,
 } from './interrupts'
+import type { RunRealtime } from './run-reads'
 import {
   type AgentRunsEnv,
   appendEventAtomic,
@@ -64,7 +65,7 @@ export interface AskScope {
 /** What answering needs on top: the Workflow binding, nudges, and `defer` for the activity row. */
 export interface AnswerDeps extends AskScope {
   env: AgentRunsEnv
-  realtime: Realtime
+  realtime: RunRealtime
   defer: Defer
 }
 
