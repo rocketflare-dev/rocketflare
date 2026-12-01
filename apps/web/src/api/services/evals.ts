@@ -28,7 +28,7 @@ import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { agentRunEvents, agentRuns, aiFeedback, messages } from '../../db/schema'
 import { NotFoundError } from '../utils/core/errors'
-import { SEARCH_KNOWLEDGE_TOOL } from './agents/tools/search-knowledge'
+import { SEARCH_KNOWLEDGE_TOOL } from './ai/tools/search-knowledge'
 
 /** Earlier turns a promoted chat case keeps — enough to reproduce the turn, not the whole thread. */
 export const EVAL_EXPORT_HISTORY_MAX = 12

@@ -13,8 +13,8 @@
  */
 import { type DocumentContent, KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
 import { z } from 'zod'
-import type { Tool } from '../../ai/agent-loop'
-import { readDocumentWindow } from '../../ai/document-content'
+import type { Tool } from '../agent-loop'
+import { readDocumentWindow } from '../document-content'
 import { type KnowledgeBaseEntry, listKnowledgeDocuments } from './list-documents'
 import type { AgentToolContext } from './search-knowledge'
 

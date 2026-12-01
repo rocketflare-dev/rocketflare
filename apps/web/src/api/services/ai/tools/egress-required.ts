@@ -8,7 +8,7 @@
  * list, so chat, every agent run and the MCP server refuse the same way.
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import type { Tool } from '../../ai/agent-loop'
+import type { Tool } from '../agent-loop'
 
 /** The plain question the answer is to; the same words as `.claude/rules/tools.md`. */
 export const EGRESS_QUESTION =

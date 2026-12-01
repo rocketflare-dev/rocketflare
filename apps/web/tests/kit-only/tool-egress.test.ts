@@ -5,13 +5,13 @@
  * pins the kit's own tool list, which a copy extends.
  */
 import { describe, expect, it } from 'vitest'
+import type { Tool } from '@/api/services/ai/agent-loop'
 import {
   coreToolUnit,
   pluginToolUnits,
   readToolEgress,
   type ToolUnit,
-} from '@/api/services/agents/tools/egress'
-import type { Tool } from '@/api/services/ai/agent-loop'
+} from '@/api/services/ai/tools/egress'
 import {
   declaredToolEgress,
   declaresToolBuilder,
@@ -99,7 +99,7 @@ describe('plugin check — egress', () => {
     const problems = egressProblems(report, declarations)
     expect(problems.map(p => `${p.severity}:${p.unit}:${p.tool}:${p.file}`)).toEqual([
       'fail:gamma:gamma_list:g.ts',
-      'fail:core:app_tool:apps/web/src/api/services/agents/tools/index.ts',
+      'fail:core:app_tool:apps/web/src/api/services/ai/tools/index.ts',
       'fail:delta:delta_send:d.ts',
     ])
     expect(problems[0]?.fix).toMatch(/send your data outside your organisation/)

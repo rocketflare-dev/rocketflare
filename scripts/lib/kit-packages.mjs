@@ -210,9 +210,10 @@ export const KIT_PACKAGES = Object.freeze([
   {
     id: 'kit-ai',
     files: [
-      // ai: model resolution, chat, prompts, evals and feedback
+      // ai: model resolution, chat, prompts; tools, the tool loop and the budget engine (`ai/tools/`,
+      // `ai/agent-loop.ts`, `ai/budgets.ts`): chat, agents and MCP share them
       `${SVC}/ai/**`,
-      ...files(SVC, ['prompts', 'prompt-visibility', 'evals', 'feedback']),
+      ...files(SVC, ['prompts', 'prompt-visibility']),
       ...files(`${API}/queues/handlers`, [
         'chat-compact',
         'document-contextualize',
@@ -223,8 +224,10 @@ export const KIT_PACKAGES = Object.freeze([
       ...files(SCHEMA, [
         'agent-models',
         'ai-configs',
-        'ai-feedback',
         'ai-usage',
+        // The organisation's autonomy limits: read by the tool surfaces (`ai/tools/surface-limits.ts`)
+        // and by the agent runtime above them.
+        'autonomy-limits',
         'chunks',
         'conversations',
         'document-groups',
@@ -252,12 +255,15 @@ export const KIT_PACKAGES = Object.freeze([
       `${SVC}/agents/**`,
       `!${SVC}/agents/registry.ts`,
       `!${SVC}/agents/examples/**`,
+      // The run, agent and domain levels of budgets; the neutral engine is kit-ai's `ai/budgets.ts`.
       `${SVC}/budgets.ts`,
+      // Feedback and evals read runs and their events beside chat messages: the highest they read.
+      ...files(SVC, ['evals', 'feedback']),
       // The trace reader joins spans to runs and chat messages: the highest package it reads.
       `${SVC}/traces.ts`,
       `${API}/workflows/agent-run-body.ts`,
       `${SCHEMA}/agent-run-*.ts`,
-      ...files(SCHEMA, ['agent-runs', 'audit-events', 'autonomy-limits', 'budget-overrides']),
+      ...files(SCHEMA, ['agent-runs', 'ai-feedback', 'audit-events', 'budget-overrides']),
     ],
   },
   {
@@ -388,12 +394,6 @@ export const SPLIT = Object.freeze([
     reason: 'the CASL builder hardcodes ten feature subjects; each package unit carries its grants',
   },
   {
-    file: `${SVC}/budgets.ts`,
-    into: ['kit-core', 'kit-ai', 'kit-agents'],
-    plan: '§6',
-    reason: 'spans chat, knowledge extraction and agents; a neutral engine low, scopes per feature',
-  },
-  {
     file: `${W}/plugins/api/peers.ts`,
     into: ['kit-sdk', 'shell'],
     plan: '§6',
@@ -425,17 +425,10 @@ export const SPLIT = Object.freeze([
     reason: '`FEATURE_PARTS` names agents and knowledge; each becomes a Home slot on its unit',
   },
   {
-    file: `${SVC}/agents/tools/index.ts`,
-    into: ['kit-agents', 'kit-ai', 'shell'],
-    plan: '§6',
-    reason: 'assembles built-in knowledge tools and every unit’s tools; chat and MCP call it',
-  },
-  {
-    file: `${SVC}/ai/agent-loop.ts`,
-    into: ['kit-ai', 'kit-agents'],
-    plan: '§6',
-    reason:
-      'the plan puts the agent loop in kit-agents, but chat and knowledge run the same tool loop',
+    file: `${SVC}/ai/tools/index.ts`,
+    into: ['kit-ai', 'shell'],
+    plan: '§8.3',
+    reason: 'assembles the built-in tools and every unit’s tools; reads the unit list itself',
   },
   {
     file: `${W}/config.ts`,

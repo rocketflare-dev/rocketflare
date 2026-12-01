@@ -28,8 +28,8 @@ import {
 } from '@rocketflare/shared/ai/governance'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { Logger } from '../../../utils/core/logger'
-import type { Tool, ToolSurface } from '../../ai/agent-loop'
-import { answersTrifecta } from '../../ai/egress-guard'
+import type { Tool, ToolSurface } from '../agent-loop'
+import { answersTrifecta } from '../egress-guard'
 import { hasApprovalGate, offeredOn } from './surfaces'
 
 /** The facts the checks read off one tool. */
@@ -194,7 +194,7 @@ export function tightenTools(tools: readonly Tool[], limit: MaxAutonomy | undefi
 }
 
 /**
- * The runtime's check on ONE agent tool loop, before its first turn (`ToolLoopJournal.admit`):
+ * The runtime's check on ONE agent tool loop, before its first turn (`ctx.admission`):
  * the real set the agent handed `runToolLoop` — `ctx.tools` plus its own — as the organisation's
  * autonomy limit (`tenantLimit`) lets it run. Above the lower of `maxAutonomy` and that limit
  * throws {@link AgentAutonomyExceededError}, and the trifecta {@link AgentTrifectaError}; either

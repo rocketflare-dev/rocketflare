@@ -18,7 +18,7 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { type AccessScope, accessScopeForUser } from '@/api/services/access'
-import { buildAgentTools } from '@/api/services/agents/tools'
+import { buildAgentTools } from '@/api/services/ai/tools'
 import { setTenantOverride } from '@/api/services/features'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes, knowledgeFacts } from '@/db/schema'

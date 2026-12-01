@@ -149,6 +149,7 @@ describe('the durable tool loop', () => {
         resume: (await ctx.checkpoint.load()) ?? undefined,
         onCheckpoint: ctx.checkpoint.save,
         journal: ctx.journal,
+        admission: ctx.admission,
         onEvent: async event => {
           // The isolate dies between b's result settling and the turn finishing.
           if (event.kind === 'tool_result' && event.name === 'b' && crash) {
@@ -223,6 +224,7 @@ describe('the durable tool loop', () => {
         messages: [{ role: 'user', content: 'go, and be thorough' }],
         tools: [a.tool, b.tool, answerTool as Tool],
         journal: ctx.journal,
+        admission: ctx.admission,
       })
       return loop.terminalInput
     })
@@ -250,6 +252,7 @@ describe('the durable tool loop', () => {
             messages: [{ role: 'user', content: 'go' }],
             tools: [search.tool, answerTool as Tool],
             journal: scope.journal,
+            admission: scope.admission,
             onStep: async step => {
               if (step.turn === 2 && crash) {
                 crash = false
@@ -354,6 +357,7 @@ describe('runPruneAgentTurns', () => {
         messages: [{ role: 'user', content: 'go' }],
         tools: [answerTool as Tool],
         journal: ctx.journal,
+        admission: ctx.admission,
       })
       return loop.terminalInput
     })
@@ -382,8 +386,9 @@ describe('runPruneAgentTurns', () => {
         .where(eq(agentRunTurns.runId, runId))
     }
 
-    const result = await runPruneAgentTurns(db, 30, now)
-    expect(result.turns).toBeGreaterThanOrEqual(1)
+    // The prune is cross-tenant, and another file's prune may take `old`'s rows first: its total
+    // is shared, so only our own rows are asserted.
+    await runPruneAgentTurns(db, 30, now)
     const left = async (runId: string) =>
       (
         await db

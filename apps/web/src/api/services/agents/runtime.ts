@@ -38,7 +38,7 @@ import type { Platform, RealtimeHub } from '../../../platform/types'
 import { ATTR, rootAttributes } from '../../observability/genai-attributes'
 import { databaseSpanStore } from '../../observability/span-store'
 import { rootSpanIdForRun, traceIdForRun } from '../../observability/trace-ids'
-import { traceChatClient, tracerFor, withAgentTrace } from '../../observability/tracing'
+import { tracerFor, withAgentTrace } from '../../observability/tracing'
 import { classifyInfrastructureError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import {
@@ -46,10 +46,22 @@ import {
   InterruptRequested,
   StructuredOutputError,
   type ToolApproval,
+  ToolLoopAdmission,
   ToolLoopExhaustedError,
+  ToolLoopNotAdmittedError,
 } from '../ai/agent-loop'
 import { AiError, describeAiError, redactSecrets } from '../ai/errors'
 import { DECISIONS_FALLBACK_PROMPT_KEY, resolveChat, resolveDecisions } from '../ai/resolve'
+import { toolsFor } from '../ai/tools'
+import { ToolEgressUnansweredError } from '../ai/tools/egress-required'
+import {
+  AgentAutonomyExceededError,
+  AgentTrifectaError,
+  admitAgentTools,
+  tightenTools,
+} from '../ai/tools/governance'
+import { requesterUrlsForRun } from '../ai/tools/requester-urls'
+import { traceChatClient } from '../ai/tracing'
 import { chainRunBudget, resolveBudgetChain } from '../budgets'
 import { isUnitOff, unitsOff } from '../domain-switch'
 import { runRequester } from '../member-ability'
@@ -93,15 +105,6 @@ import {
   runOnce,
   saveCheckpoint,
 } from './runs'
-import { toolsFor } from './tools'
-import { ToolEgressUnansweredError } from './tools/egress-required'
-import {
-  AgentAutonomyExceededError,
-  AgentTrifectaError,
-  admitAgentTools,
-  tightenTools,
-} from './tools/governance'
-import { requesterUrlsForRun } from './tools/requester-urls'
 import { createTurnJournal } from './turns'
 import { checkRunVersion } from './versions'
 
@@ -256,6 +259,8 @@ export function isRetryableRunError(err: unknown): boolean {
   if (err instanceof AgentTrifectaError) return false
   // A tool with no `egress` answer is missing it on every attempt.
   if (err instanceof ToolEgressUnansweredError) return false
+  // A loop built without an admission is built the same way on every attempt.
+  if (err instanceof ToolLoopNotAdmittedError) return false
   // Neither interrupt type is a fault, and retrying either one re-asks a person who has already
   // been asked — or, worse, one who has already said no. They are handled by their own catch arms
   // above this classification; answering `true` here would let a step retry overtake them.
@@ -520,15 +525,18 @@ export async function executeRun(
           journal: {
             ...createTurnJournal(db, tenantId, runId),
             onEvent: loopEventSink(emit),
-            // Refuses a loop above `maxAutonomy` (or the organisation's limit) before its first
-            // turn; under a limit, every write or egress tool the loop runs asks a person first.
+            // A source rule's 'user' source: the URLs in the input the requester submitted.
+            requesterUrls: requesterUrlsForRun(run, input),
+          },
+          // Every tool loop, with a journal or without: refused above `maxAutonomy` (or the
+          // organisation's limit), or holding the trifecta, before its first turn; under a limit,
+          // every write or egress tool the loop runs asks a person first.
+          admission: new ToolLoopAdmission({
             admit: tools => {
               admitAgentTools(agent.meta, tools, logger.child({ runId }), tenantLimit)
             },
             auditTools: tools => tightenTools(auditedTools(tools, toolAudit), tenantLimit),
-            // A source rule's 'user' source: the URLs in the input the requester submitted.
-            requesterUrls: requesterUrlsForRun(run, input),
-          },
+          }),
           spawn: (key, agentKey, input) => spawnOf(spawner).spawn(key, agentKey, input),
           approvals,
           interrupt: async ask => {
@@ -831,6 +839,18 @@ export async function executeRun(
           code: err.code,
           details: { tools: err.tools },
         },
+      })
+      await emit({ type: 'status', data: { status: 'failed' } })
+      return { runId, status: 'failed', error: err.message }
+    }
+    if (err instanceof ToolLoopNotAdmittedError) {
+      // Refused before the loop's first turn: its tools were never judged, so none ran. A bug in
+      // the agent (it built a loop without `admission: ctx.admission`), not a fault.
+      logger.error({ agentKey: run.agentKey }, 'agent-run: refused — a tool loop without admission')
+      await failRun(db, tenantId, runId, err.message)
+      await emit({
+        type: 'error',
+        data: { message: err.message, attempt: run.attempt, willRetry: false, code: err.code },
       })
       await emit({ type: 'status', data: { status: 'failed' } })
       return { runId, status: 'failed', error: err.message }

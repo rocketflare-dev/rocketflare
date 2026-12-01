@@ -10,8 +10,8 @@
  */
 import { KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
 import { z } from 'zod'
-import type { Tool } from '../../ai/agent-loop'
 import { lookupFacts } from '../../knowledge/lookup'
+import type { Tool } from '../agent-loop'
 import type { AgentToolContext } from './search-knowledge'
 
 export const LOOKUP_FACTS_TOOL = KNOWLEDGE_TOOLS.facts

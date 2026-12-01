@@ -11,13 +11,13 @@ import { entityCardSchema } from '@rocketflare/shared/ai/knowledge-facts'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { buildAgentTools } from '@/api/services/agents/tools'
 import { AiNotConfiguredError } from '@/api/services/ai/errors'
 import { ingestText } from '@/api/services/ai/ingest'
 import {
   overrideResolveChatForTests,
   overrideResolveDecisionsForTests,
 } from '@/api/services/ai/resolve'
+import { buildAgentTools } from '@/api/services/ai/tools'
 import { setTenantOverride } from '@/api/services/features'
 import { extractDocumentFacts, type FactCandidate } from '@/api/services/knowledge/extract'
 import type {

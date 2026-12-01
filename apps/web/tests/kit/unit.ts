@@ -28,8 +28,8 @@ import type { GroupRef } from '@rocketflare/shared/groups'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
-import type { AgentToolContext } from '@/api/services/agents/tools'
-import { requesterUrlsFromTexts } from '@/api/services/agents/tools/requester-urls'
+import type { AgentToolContext } from '@/api/services/ai/tools'
+import { requesterUrlsFromTexts } from '@/api/services/ai/tools/requester-urls'
 import {
   BadRequestError,
   ConflictError,

@@ -10,7 +10,7 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { accessScopeForUser } from '@/api/services/access'
-import { CORE_TOOL_NAMES, toolsFor } from '@/api/services/agents/tools'
+import { CORE_TOOL_NAMES, toolsFor } from '@/api/services/ai/tools'
 import { setTenantOverride } from '@/api/services/features'
 import { MCP_GET_DOCUMENT_MAX_CHARS } from '@/api/services/mcp/server'
 import { loadConfig } from '@/config'

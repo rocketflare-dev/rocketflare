@@ -10,7 +10,6 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { guardMcpEgress } from '@/api/services/agents/tools/surface-limits'
 import {
   InterruptRequested,
   type RunToolLoopOptions,
@@ -19,8 +18,9 @@ import {
   type Tool,
 } from '@/api/services/ai/agent-loop'
 import { resultUrls, urlCredentialProblem } from '@/api/services/ai/egress-guard'
+import { guardMcpEgress } from '@/api/services/ai/tools/surface-limits'
 import { ForbiddenError } from '@/api/utils/core/errors'
-import { FakeChatClient, type FakeTurn } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient, type FakeTurn } from '../helpers/ai'
 
 const SEARCHED = 'https://news.example/story'
 const TYPED = 'https://docs.example/guide'
@@ -74,6 +74,7 @@ const tools = () => [search(), fetchPage(), knowledge(), submit] as Tool[]
 function loop(turns: FakeTurn[], opts: Partial<RunToolLoopOptions> = {}) {
   fetched.mockClear()
   return runToolLoop(new FakeChatClient(turns), {
+    admission: ADMIT_ALL,
     model: 'm',
     system: 's',
     messages: [{ role: 'user', content: 'research it' }],

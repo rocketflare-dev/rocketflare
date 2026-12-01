@@ -284,6 +284,11 @@ export const SUGGESTED_ENTRY = [
     'apps/web/src/api/services/ai/kit',
     "import { defineTool } from '@/plugins/api'; the loop is ctx.toolLoop(…)",
   ],
+  ['apps/web/src/api/services/ai/tools', "import { toolCtx, agentCtx } from '@/plugins/api'"],
+  [
+    'apps/web/src/api/services/ai/tracing',
+    "import { withAgentTrace, traceChatClient } from '@/plugins/api'; the tracer is on the context",
+  ],
   [
     'apps/web/src/api/services/ai',
     "import { recordUsage, AiNotConfiguredError } from '@/plugins/api'",

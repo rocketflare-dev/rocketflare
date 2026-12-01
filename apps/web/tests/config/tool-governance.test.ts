@@ -1,5 +1,5 @@
 /**
- * The autonomy tier and the trifecta at the gate (`src/api/services/agents/tools/governance.ts`,
+ * The autonomy tier and the trifecta at the gate (`src/api/services/ai/tools/governance.ts`,
  * `src/api/services/agents/inventory.ts`): every installed unit's tool set and chat's and the
  * agents' whole sets are built by CALLING each `tools(ctx)` with the stub context, every flag on,
  * and judged — and, for a builder the stub could not call, its `defineTool` calls are judged
@@ -19,7 +19,8 @@ import {
   inventoryTool,
 } from '@/api/services/agents/inventory'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { installedToolUnits, readToolEgress } from '@/api/services/agents/tools/egress'
+import type { Tool } from '@/api/services/ai/agent-loop'
+import { installedToolUnits, readToolEgress } from '@/api/services/ai/tools/egress'
 import {
   AgentAutonomyExceededError,
   AgentTrifectaError,
@@ -28,8 +29,7 @@ import {
   autonomyTier,
   refuseChatTrifecta,
   surfaceToolSet,
-} from '@/api/services/agents/tools/governance'
-import type { Tool } from '@/api/services/ai/agent-loop'
+} from '@/api/services/ai/tools/governance'
 import type { ServerUnit } from '@/plugins/types'
 import { serverUnits } from '@/units/server'
 import {

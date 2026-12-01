@@ -203,7 +203,7 @@ export const AUDIT_CADENCE_GLOBS = Object.freeze([
   'apps/web/src/plugins/types.ts',
   'packages/shared/src/plugins/types.ts',
   // AI tool binding and the agent loop
-  'apps/web/src/api/services/agents/tools/**',
+  'apps/web/src/api/services/ai/tools/**',
   'apps/web/src/api/services/agents/runtime.ts',
   'apps/web/src/api/services/ai/agent-loop.ts',
   'apps/web/src/api/services/ai/chat-turn.ts',

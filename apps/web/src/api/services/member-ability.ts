@@ -6,6 +6,7 @@
  * `null` for no membership, a blocked account or a suspended tenant — the cases the auth middleware
  * answers 401/403 for on a session, which these paths never go through.
  */
+import type { GroupRef } from '@rocketflare/shared/groups'
 import type { Actions, AppAbility, Subjects } from '@rocketflare/shared/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
@@ -21,13 +22,35 @@ import {
 import { isAdminLevel } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 import type { AccessScope } from './access-sql'
-import type { ToolRequester } from './agents/tools/search-knowledge'
 import { listUserDomainGrants } from './domain-grants'
 import { listDomainSettings, openDomainsFor, unitAccessDefaults, unitsOff } from './domain-settings'
 import { listFeatureFlagRows } from './features'
 import { listUserGroups } from './groups'
 
 export type AbilityCheck = (action: Actions, subject: Subjects) => boolean
+
+/**
+ * Who is behind a tool call, as the caller already knows it: the person's role in the tenant, the
+ * admin-level flag (owner, admin, support or a global admin — the same test the request context
+ * uses) and their groups with the name of each group's type. Their OWN facts, read-only; a tool
+ * uses them to scope (a semantic layer's security context), never to grant.
+ */
+export interface ToolRequester {
+  userId: string
+  /** The TENANT role. A unit's own role is `ToolCtx.unitRole`, which a domain grant may raise. */
+  role: MembershipRole | null
+  /** Admin-level in the TENANT (owner, admin, support or a global admin). */
+  isAdmin: boolean
+  groups: readonly GroupRef[]
+  /** Per-unit roles raised by domain grants; absent or `{}` = the tenant role everywhere. */
+  domainRoles?: DomainRoles
+  /**
+   * The units this person may open (`AuthContext.domains`) — present only when some installed
+   * unit is closed to them, restricted to groups or turned off. Absent = every unit is open. Only
+   * these units' tools and knowledge sources reach their chat, agent runs and MCP client.
+   */
+  domains?: readonly string[]
+}
 
 export async function memberAbility(
   db: Database,
