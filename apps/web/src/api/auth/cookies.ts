@@ -6,8 +6,14 @@
  * `http://localhost` is a secure context in Chrome/Firefox; use `pnpm dev:tunnel` for Safari. The
  * flow cookie is the same: with no way to set a `__Host-` cookie from another host, the value it
  * carries came from this host.
+ *
+ * **The one cookie pattern of the identity layer: a `CookieJar`.** Identity code never takes the
+ * Hono context to touch a cookie; it is handed a jar (`cookieJar(c)` in a route, a plain object in a
+ * test) and decides the name, value and every attribute itself. A route that rewrites a sign-in
+ * flow passes the jar and cannot weaken a cookie, nor forget to clear the OAuth flow cookie.
  */
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import type { CookieOptions } from 'hono/utils/cookie'
 import type { AppContext } from '../types'
 
 /** The login cookie. `middleware/csrf.ts` re-exports this so the CSRF check names the same cookie. */
@@ -20,8 +26,26 @@ export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
 export const IDP_SESSION_MAX_AGE_DEFAULT_DAYS = 7
 const FLOW_COOKIE_TTL_S = 10 * 60
 
-export function setSessionCookie(c: AppContext, token: string, expiresAt: Date): void {
-  setCookie(c, SESSION_COOKIE_NAME, token, {
+/** Read the request's cookies, write the response's `Set-Cookie`. */
+export interface CookieJar {
+  get(name: string): string | undefined
+  set(name: string, value: string, options: CookieOptions): void
+  delete(name: string, options: Pick<CookieOptions, 'path' | 'secure'>): void
+}
+
+/** The request's cookies and the response's `Set-Cookie`, as a `CookieJar`. */
+export function cookieJar(c: AppContext): CookieJar {
+  return {
+    get: name => getCookie(c, name),
+    set: (name, value, options) => setCookie(c, name, value, options),
+    delete: (name, options) => {
+      deleteCookie(c, name, options)
+    },
+  }
+}
+
+export function setSessionCookie(jar: CookieJar, token: string, expiresAt: Date): void {
+  jar.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'Lax',
     secure: true,
@@ -30,18 +54,18 @@ export function setSessionCookie(c: AppContext, token: string, expiresAt: Date):
   })
 }
 
-export function clearSessionCookie(c: AppContext): void {
-  deleteCookie(c, SESSION_COOKIE_NAME, { path: '/', secure: true })
+export function clearSessionCookie(jar: CookieJar): void {
+  jar.delete(SESSION_COOKIE_NAME, { path: '/', secure: true })
 }
 
-export function readSessionToken(c: AppContext): string | undefined {
-  const token = getCookie(c, SESSION_COOKIE_NAME)
+export function readSessionToken(jar: CookieJar): string | undefined {
+  const token = jar.get(SESSION_COOKIE_NAME)
   return token && token.length > 0 ? token : undefined
 }
 
 /** A 10-minute HttpOnly cookie for an in-flight auth flow; the name must be `__Host-`. */
-export function setFlowCookie(c: AppContext, name: string, value: string): void {
-  setCookie(c, name, value, {
+export function setFlowCookie(jar: CookieJar, name: string, value: string): void {
+  jar.set(name, value, {
     httpOnly: true,
     sameSite: 'Lax',
     secure: true,
@@ -50,10 +74,10 @@ export function setFlowCookie(c: AppContext, name: string, value: string): void 
   })
 }
 
-export function clearFlowCookie(c: AppContext, name: string): void {
-  deleteCookie(c, name, { path: '/', secure: true })
+export function clearFlowCookie(jar: CookieJar, name: string): void {
+  jar.delete(name, { path: '/', secure: true })
 }
 
-export function readFlowCookie(c: AppContext, name: string): string | undefined {
-  return getCookie(c, name)
+export function readFlowCookie(jar: CookieJar, name: string): string | undefined {
+  return jar.get(name)
 }

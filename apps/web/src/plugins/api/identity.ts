@@ -4,7 +4,7 @@
  * identity provider (a SAML assertion, a SCIM call, a per-tenant OIDC connection) PROVES who the
  * person is; this module does everything after that, through the same functions the kit's own
  * OIDC sign-in runs: `admitUser`, a provider link, the `idp` membership primitives of
- * `services/idp-tenancy.ts`, and `completeLogin`.
+ * `services/idp-tenancy.ts`, and `establishSession` (`api/auth/login.ts`).
  *
  * **Why a function of `(c, pluginId)` rather than a field on `PublicCtx`.** `signIn` sets a cookie
  * and answers a redirect, so it needs the Hono context — it cannot live on a context-free object
@@ -53,19 +53,19 @@ import type { IdpAppRole } from '@rocketflare/shared/idp'
 import type { MembershipSource } from '@rocketflare/shared/tenants'
 import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { cookieJar } from '../../api/auth/cookies'
+import { establishSession, loginRequestMeta } from '../../api/auth/login'
+import {
+  type LoginErrorCode,
+  loginErrorPath,
+  safeRedirectPath,
+} from '../../api/auth/login-redirects'
 import {
   findProviderLink,
   linkPluginIdentity,
   type PluginProviderKey,
 } from '../../api/auth/oauth-providers'
-import { ssoAllows } from '../../api/auth/sso-policy'
-import {
-  completeLogin,
-  type LoginErrorCode,
-  loginErrorRedirect,
-  safeRedirectPath,
-  ssoRequiredRedirect,
-} from '../../api/routes/auth/helpers'
+import { ssoAllows, ssoRequiredLoginPath } from '../../api/auth/sso-policy'
 import { admitUser, findUserByEmail, isBootstrapAdmin } from '../../api/services/auth'
 import { isUnitOff, requireUnitOn } from '../../api/services/domain-switch'
 import {
@@ -501,7 +501,7 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
   const logger = c.get('logger')
   const provider = providerKeyOf(pluginId)
   const provision = provisionFor({ db, config, logger, env: c.env }, pluginId)
-  const refuse = (code: LoginErrorCode) => loginErrorRedirect(c, code)
+  const refuse = (code: LoginErrorCode) => c.redirect(loginErrorPath(code), 302)
 
   return {
     provision,
@@ -540,12 +540,13 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
       let user = await userBySubject(db, provider, input.subject)
       if (user?.blockedAt) return refuse('blocked')
       // SSO required: only a plugin that claims the address may sign it in. Function-scope import:
-      // `routes/auth/sso` reads the plugin barrel, which imports this module (see that file).
-      const { ssoDecisionFor } = await import('../../api/routes/auth/sso')
+      // `units/sso` reads the unit list, which imports this module (see that file).
+      const { ssoDecisionFor } = await import('../../units/sso')
       const sso = await ssoDecisionFor(db, config, [input.email, user?.email], logger)
       if (!ssoAllows(sso, { pluginId, connectionId: input.connectionId })) {
         logger.warn({ plugin: pluginId }, 'identity.signIn: another connection requires SSO here')
-        return ssoRequiredRedirect(c, sso, { returnUrl: safeRedirectPath(input.redirectTo) })
+        const returnUrl = safeRedirectPath(input.redirectTo)
+        return c.redirect(ssoRequiredLoginPath(sso, { returnUrl }), 302)
       }
       if (!user && !mayClaimEmail(config, input.email, input.linkByEmail)) {
         // No link yet and no right to claim the address: `admitUser` would hand back or create
@@ -599,7 +600,13 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
         selected = member?.tenantId ?? null
       }
 
-      await completeLogin(c, db, config, user, selected)
+      await establishSession(
+        { db, config },
+        cookieJar(c),
+        loginRequestMeta(c.req.raw.headers),
+        user,
+        selected
+      )
       return c.redirect(safeRedirectPath(input.redirectTo), 302)
     },
   }

@@ -64,6 +64,11 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
 ## Routes are thin
 
 - `createRouter()` (`utils/routes/router.ts`) — never `new Hono()` bare; no `declare module 'hono'`
+- **A security check never lives in a route**: routes are examples an app may rewrite. The sign-in
+  flows are `src/api/auth/` (`oauth-sign-in`, `magic-link-sign-in`, `cli-login`, `dev-login`,
+  `session-actions`): a route reads the request, hands the flow narrow arguments (`{ db, config,
+  logger, sso }`, `cookieJar(c)`, the headers, `() => resolveCookieAuth(c)`) and applies the
+  `AuthRedirect` it answers. Nothing outside `routes/` imports from a route file — tests included
 - Validate with `validate('json'|'query'|'param', schema)` (`utils/routes/validate.ts`) over a
   schema from `@rocketflare/shared/<module>` — never `zValidator` directly; a bad input is the
   shared 400

@@ -38,7 +38,7 @@ import { createTestEnv } from '../mocks/bindings'
  * routes it to its `sso` method. Every other address is unclaimed, so the rest of the file runs
  * exactly as without it.
  */
-vi.mock('@/api/routes/auth/sso', async () => {
+vi.mock('@/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import('@/api/auth/sso-policy')
   const fixtures = [
     {

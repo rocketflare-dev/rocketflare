@@ -5,7 +5,7 @@
  */
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { requestMagicLink } from '@/api/routes/auth/magic-link'
+import { requestMagicLink } from '@/api/auth/magic-link-sign-in'
 import { loadConfig } from '@/config'
 import { magicLinkTokens } from '@/db/schema'
 import { createTestTenantWithUser, SESSION_COOKIE_NAME } from '../../helpers/auth'

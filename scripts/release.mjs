@@ -179,6 +179,7 @@ export const AUDIT_CADENCE_GLOBS = Object.freeze([
   // Authentication: sessions, keys, magic links, OAuth/OIDC providers, the auth routes
   'apps/web/src/api/auth/**',
   'apps/web/src/api/routes/auth/**',
+  'apps/web/src/units/sso.ts',
   'apps/web/src/api/middleware/auth.ts',
   'apps/web/src/api/middleware/csrf.ts',
   'apps/web/src/api/middleware/permissions.ts',

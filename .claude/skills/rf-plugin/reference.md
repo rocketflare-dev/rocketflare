@@ -518,10 +518,11 @@ The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prov
   plugin back on). Asked once per sign-in attempt — keep it one indexed lookup. A throw fails CLOSED
   for that email; `BOOTSTRAP_ADMIN_EMAILS` are exempt (break-glass).
 - **Host side, for a NEW sign-in path:** `ssoDecisionFor(db, cfg, emails, logger)`
-  (`routes/auth/sso.ts`, the barrel bound into the pure `evaluateSsoPolicyForAll`), then
-  `ssoAllows(decision, 'core' | { pluginId, connectionId? })`; a refusal is `ssoRequiredRedirect(c, decision, {
-  returnUrl })`, or 403 `sso_required` + `details.method` for a JSON route. Pass every address the
-  sign-in involves (asserted and account).
+  (`units/sso.ts`, the unit list bound into the pure `evaluateSsoPolicyForAll`), then
+  `ssoAllows(decision, 'core' | { pluginId, connectionId? })`; a refusal is a redirect to
+  `ssoRequiredLoginPath(decision, { returnUrl })`, or 403 `sso_required` + `details.method` for a
+  JSON route. Pass every address the sign-in involves (asserted and account). The kit's own flows
+  (`api/auth/*-sign-in.ts`) take this as an `SsoCheck` the route binds.
 
 Worked examples: `apps/web/src/plugins/example-feature/api/sso.ts` (dev-only) and `sso-policy.ts`;
 `tests/api/identity.test.ts` under that plugin drives `provisionFor`.
