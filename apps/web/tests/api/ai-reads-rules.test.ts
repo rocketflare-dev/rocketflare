@@ -112,7 +112,8 @@ beforeAll(async () => {
     .insert(agentRuns)
     .values({
       tenantId: tenantA,
-      agentKey: 'rules-probe',
+      // An opaque key: the run is a feedback target, never executed.
+      agentKey: 'rules-probe' as never,
       status: 'succeeded',
       input: {},
       requestedByUserId: otherMemberA.user.id,
