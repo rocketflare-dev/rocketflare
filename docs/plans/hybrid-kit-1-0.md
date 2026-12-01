@@ -1230,7 +1230,7 @@ up. It is rewritten, not appended to, when it goes stale.
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 91 (36 are Cloudflare imports awaiting the move, 53 reach the shell), two of them upward (`services/access.ts` and `services/home.ts` read `kit-ai` tables; S16) |
+| Imports that cross a future package boundary | 645 | 68 after S16 (20 Cloudflare imports awaiting the move, 48 reach the shell), none upward (S16 moved the documents' visibility resource and Home's spend part onto the kit AI unit) |
 | Reads of a binding off an env object in kit code | 53 | 10 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 
@@ -1243,7 +1243,7 @@ up. It is rewritten, not appended to, when it goes stale.
 | 2 Boundary lint | Done: twelve packages, the binding-read ratchet, context groups inside `kit-ai`. |
 | 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). **Thin pages (§8.2) have not started.** |
 | 4 Shared inversion | Done. |
-| 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d. **In flight: S15, S16.** |
+| 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d. S16 in part (step-5 doc, "As built (S16)"). **In flight: S15.** |
 | 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. |
 | 7 UI assembly and the CSS split | Not started. |
 | 8 Ledger, deprecation rule, the actor rule | Not started. |
