@@ -2749,7 +2749,12 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   cannot be injected and are entries instead: `@/db/schema/kit` (module-scope table helpers,
   imported by relative path) and the split UI kit (`ui-wiring` for the eager entry, `ui` for lazy
   pages). Tests use `@testkit/{integration,unit}`, whose builders refuse a database handle not
-  created by `setupTestDatabase`. `tests/helpers/plugins.ts` enforces all of this, and every
+  created by `setupTestDatabase`. The test kit imports nothing of the app's: the app's
+  `tests/test-app.ts`, first in every test project's setup, hands it its units, schema, Hono app
+  and barrels (`provideTestApp`), so a plugin's tests drive whatever app installed it.
+  `runCron` (formerly `dispatchScheduled`, still exported as a deprecated alias) runs a cron tick;
+  `makeAgentToolContext` builds what `tools(ctx)` is handed, with fakes and `overrides`.
+  `tests/helpers/plugins.ts` enforces all of this, and every
   diagnostic names the replacement import.
 - **Every context carries the app's units** (`PluginContext.units: PluginUnits`, the list its
   entry point holds — the request's `unitsOf(c)`, the job's, the run's): `ctx.emit`, `memberCan`,

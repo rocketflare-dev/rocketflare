@@ -1276,14 +1276,12 @@ before the app is assembled. A forced cancel still announces no settled event.
 ### Next, in order
 
 1. **Finish step 5.**
-   - **S15, testkit, evals and tooling:** binding fakes move to the Cloudflare testing entry; the
-     replay and seed entries split; rename the testkit's `dispatchScheduled` (six plugins call
-     it; keep a deprecated alias); a helper that builds an agent context, so plugin tests stop
-     hand-writing literals before `platform` becomes required; package database tests need the
-     testkit below them or stay in the shell: decide here. The four files that open the app
-     database (`tests/helpers/db.ts`, `tests/kit/unit.ts`, `scripts/seed.ts`,
-     `scripts/agent-replay.ts`) import the schema barrel since S13; they take the schema from
-     `kit.ts` or move to the shell, which removes the one baseline line S13 added.
+   - **S15, testkit, evals and tooling** (built on its branch; as built in the step-5 doc §6):
+     binding fakes in the Cloudflare testing entry; the test kit reads the app through
+     `tests/test-app.ts`; the seed, replay and egress report split into kit-tools libraries and shell
+     entries; `runCron` with `dispatchScheduled` as its deprecated alias; `makeAgentToolContext`;
+     package database tests stay in the app's `api` projects. Left for later: the three S15 rows in
+     the gaps table above (tenancy modes, the kit's permission model, `test-database.test.ts`).
    - **S16, cleanup:** the public-site kill switch off `RATE_LIMIT_KV`; the sdk `EmailHandler`
      type; the Workflow step and plugin `workflowCtx` open their database through `kit.database`;
      delete the deprecated `AppBindings` alias; the binding-read baseline to zero outside test

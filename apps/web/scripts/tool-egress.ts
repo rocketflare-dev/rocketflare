@@ -1,9 +1,10 @@
 /**
- * `pnpm web tool:egress` — call every unit's `tools(ctx)` with the stub context and print, as ONE
- * JSON document on stdout, each tool's `egress` / `readsContent`, every unit that could not be
- * read (`src/api/services/ai/tools/egress.ts`) and the governance findings — the trifecta and
- * each agent's `maxAutonomy` (`src/api/services/agents/inventory.ts`). `pnpm plugin check` runs
- * this, fails each tool without `egress` and warns on each governance finding.
+ * `tsx scripts/tool-egress.ts` (from `apps/web`) — call every unit's `tools(ctx)` with the stub
+ * context and print, as ONE JSON document on stdout, each tool's `egress` / `readsContent`, every
+ * unit that could not be read (`src/api/services/ai/tools/egress.ts`) and the governance
+ * findings — the trifecta and each agent's `maxAutonomy` (`src/api/services/agents/inventory.ts`).
+ * `pnpm plugin check` runs this, fails each tool without `egress` and warns on each governance
+ * finding.
  *
  * The app's entry: it reads the app's units and agents and hands them to the report
  * (`scripts/lib/tool-egress.ts`), which imports neither.
