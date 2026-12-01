@@ -1279,7 +1279,7 @@ fourth.
 
 | Baseline | First measured | Now |
 |---|---|---|
-| Imports that cross a future package boundary | 645 | 25: 2 Cloudflare type names in `kit-mcp`, 23 that reach the shell; none upward |
+| Imports that cross a future package boundary | 645 | 18: 2 Cloudflare type names in `kit-mcp`, 16 that reach the shell; none upward (step 7 U1 removed 7) |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
@@ -1311,7 +1311,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 7 U6: fixed theme names (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u6-theme-names` |
-| Step 7 U1: the UI assembly, without query keys, brand or contracts (`hybrid-kit-1-0-step-7.md` §1) | `kit/s7-u1-assembly` |
+| Step 7 U1: the UI assembly, without query keys, brand or contracts (`hybrid-kit-1-0-step-7.md` §1) | `kit/s7-u1-assembly`: built and gated, merged with `kit/1.0-phase-a` at S4 and U5; awaiting merge (as built: step 7 §11) |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
@@ -1401,7 +1401,7 @@ The 28 shell crossings:
 
 | Crossings | Goes to |
 |---|---|
-| 12 in `kit-ui` (navigation, query keys, the logo mark, plugin extensions) and 2 sdk type imports of `ui/pages/*` (`home-links`; the agent-form type now comes from `components/agents/forms/types`) | Step 7 |
+| 7 in `kit-ui`: 4 from `query-keys.ts` (U2) and 3 to `LogoMark.tsx` (U3). Navigation, plugin extensions and the 2 sdk type imports of `home-links` went in step 7 U1 | Step 7 |
 | 5 contracts composers in `packages/shared` reading `units.ts` (about 130 consumers), and `config.ts` | Step 6 |
 | `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Done by step 6 S2: the agents unit carries the directory (`agentDirectoryOf(units)`) |
 | ~~`knowledge/registry.ts` reading the app's bare entity types~~ | Done in step 6 S1 (decision 28); the replant renames a copy's rows (§18 "Replant") |
