@@ -177,7 +177,9 @@ predicate**, not SQL injection — the app role can `set_config` itself.
   `PgDatabase<PgQueryResultHKT, …>` over the app's whole schema (registered by `src/env.ts`), the
   base both drivers share. A kit package's function takes its package's VIEW, `KitDatabase<S>`
   (`KitDatabase` for kit-core, `AiDatabase`, `AgentsDatabase`, `McpDatabase` in
-  `db/schema/pkg/*-database.ts`), and its config slice (`CoreConfig`, `AiConfig`…); the app's
+  `db/schema/pkg/*-database.ts`; kit-ai's code takes its CONTEXT's view, `AiSpendDatabase`,
+  `AiInferenceDatabase`, `AiKnowledgeDatabase` or `AiDatabase`, because a lower context may not
+  import a higher one), and its config slice (`CoreConfig`, `AiConfig`…); the app's
   `Database`, a higher view and a `tx` pass to it with no cast, and a transaction opened on a view
   is that view. Handing a view OUTWARD, to code typed against the app's whole schema (a unit hook, a
   visibility resource, a plugin's callback), is `asAppDatabase(tx)` (`asAppConfig(cfg)` for the
