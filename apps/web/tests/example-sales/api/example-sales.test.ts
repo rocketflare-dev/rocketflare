@@ -25,8 +25,10 @@ import {
   setupTestDatabase,
   stubs,
 } from '@testkit/integration'
+import { makeJobCtx } from '@testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { listAgents } from '@/plugins/api'
 import { allTables } from '@/plugins/api/peers'
 
 const db = setupTestDatabase()
@@ -257,6 +259,31 @@ describe('the qualify agent', () => {
           )
         )
     ).toHaveLength(1)
+  })
+
+  it('is found by the catalogue and by a job’s startAgentRun, as this domain’s', async () => {
+    // The paths that resolve a domain's agent from the app's agents with no directory passed in
+    // (the test kit's runAgent and the follow-up trigger are the tests above).
+    expect((await listAgents()).map(agent => agent.key)).toEqual(
+      expect.arrayContaining([EXAMPLE_QUALIFY_LEAD_AGENT, EXAMPLE_LEAD_FOLLOW_UP_AGENT])
+    )
+    const o = await org()
+    const lead = await newLead(o, { name: 'Hedy', company: 'Spread', notes: 'Hops frequencies' })
+    const env = createTestEnv()
+    const { runId } = await makeJobCtx({ db, env }).startAgentRun({
+      agentKey: EXAMPLE_QUALIFY_LEAD_AGENT,
+      tenantId: o.tenantId,
+      input: { leadId: lead.id },
+      triggeredBy: o.memberId,
+    })
+    const { agentRuns } = allTables()
+    const [run] = await db.select().from(agentRuns).where(eq(agentRuns.id, runId))
+    expect(run).toMatchObject({
+      domain: 'example-sales',
+      status: 'queued',
+      input: { leadId: lead.id },
+    })
+    expect(stubs(env).workflow?.created.map(c => c.id)).toEqual([runId])
   })
 
   it('fails rather than guessing for a system run, which may read neither domain', async () => {
