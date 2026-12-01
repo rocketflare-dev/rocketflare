@@ -197,7 +197,7 @@ describe('a patch that no longer applies', () => {
     kit = makeKit('kit-merge')
   })
 
-  it('is merged 3-way when only the context moved, staged, and the upgrade stamped', () => {
+  it('is merged 3-way when only the context moved, staged, and stamped on --continue', () => {
     const app = makeApp('clean', kit)
     expect(run(app, [], true).status).toBe(0)
     const r = run(app, ['--apply'])
@@ -207,6 +207,7 @@ describe('a patch that no longer applies', () => {
     expect(read(app, FILE)).toBe(source(COPY_ORDER, '2'))
     expect(existsSync(path.join(app, `${FILE}.rej`))).toBe(false)
     expect(git(app, ['diff', '--cached', '--name-only'])).toContain(FILE)
+    expect(run(app, ['--continue']).status).toBe(0)
     expect(JSON.parse(read(app, MANIFEST)).kit.version).toBe('0.2.0')
   })
 

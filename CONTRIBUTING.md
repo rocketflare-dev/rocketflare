@@ -197,6 +197,63 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    on the release commit (any commit that changes the root `package.json` version). The plugins
    monorepo carries the same hook, and there step 3 also means updating `src/data/plugins.ts`.
 
+### <a name="kit-boundaries"></a> Package boundaries (`pnpm kit:boundaries`)
+
+This tool is kit-repository-only, so it is described here and not in `CLAUDE.md` or
+`docs/CONCEPTS.md`, which copies receive. Run `pnpm kit:boundaries [--report|--matrix|--json|--update]`;
+`--update` after fixing a crossing or a binding read.
+
+**The kit holds itself to its future package boundaries** (kit repository only, every file
+`kitOnly`; the plan is `docs/plans/hybrid-kit-1-0.md` §6–§7): `pnpm kit:boundaries` places every
+file of `apps/web/src`, `apps/cli/src`, `packages/shared/src`, `apps/evals/kit`, the test support
+and the tooling in one of twelve future `packages/kit-*` packages (coarse on purpose: every
+import across a package line becomes a public export to keep), the app's shell, a plugin's tree or a
+domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first), parses every
+import with `oxc-parser`, and fails a package importing the shell, a package listed after it, a
+plugin, or a Cloudflare module or global type outside `kit-platform-cloudflare` — directly, or
+by importing a type that carries one (`cloudflare-alias`). `kit-platform-cloudflare`
+is `src/platform/cloudflare/**` (carved out of kit-core's `platform/**`) and the Workflow class. Type-only
+imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
+fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries
+--update` and commits the shorter file. Kit code types `env` as the registry's
+`RegisteredBindings` (the app's `src/env.ts` registers `AppBindings`, so the type is unchanged in
+the app and a record of unknowns in a package compiled alone), which names no Cloudflare type, so
+a file that only passes `env` along crosses nothing. What is still platform work — a package file
+READING a binding off `env` (`env.JOBS_QUEUE`, `c.env.FILES`, `const { AI } = env`,
+`Pick<AppBindings, 'AI'>`, `c.env[name]`) — is a second kind, `binding-read`, ratcheted the same
+way in its own file, `scripts/kit-boundaries-bindings-baseline.txt`, one line per file and
+binding, with its own section in `--report`. A binding is a non-string member of the generated
+`Env` or of `src/env.ts`; a bindings object is anything named `env`/`bindings`/`…Env`/`…Bindings`
+or a `.env` member, never `process.env` (the rule's misses are listed in
+`scripts/lib/kit-boundaries.mjs`). The shell and `kit-platform-cloudflare` may read bindings, and
+a plugin may read the ones its own `plugin.json` declares. The ratchet covers the kit's files and the plugins it
+vendors (a plugin surface whose source is the kit repository itself, the rule `pnpm plugin`
+uses: `example-feature`); a plugin installed on top, as CI's plugin gate installs the published
+ones, is classified and reported under `plugin:<id>`, but its own crossings are its
+repository's business (`pnpm plugin check`) and never compared. `--report` (or `--json`) is the
+work inventory for the move; `--matrix` is every import between groups, legal and illegal (row imports column), the
+evidence for the order. The platform package sits above every platform-neutral server package
+(it implements kit-core's `Platform`; only the shell imports it). The gate runs it as
+`tests/kit-only/kit-boundaries.test.ts`, which reads the tree, so `pnpm gate --changed` selects it
+for any change in the map's scope (a test there pins that). Known gaps: entry points
+(`index.ts` per package, no deep imports) are not checked yet, only measured ("reached" in the
+report); a Cloudflare type reached through a value's inferred type or a namespace import is not
+followed; a dynamic import with a computed specifier is listed, not checked; a binding read off
+an object under another name (`const e = c.env; e.FILES`) is not seen.
+
+### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
+
+A copy receives `CLAUDE.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly` or
+`neverPort`, and `kit:upgrade` ports each change to one as a hunk. Text about a tool whose files
+are all `kitOnly` (`pnpm kit:boundaries` above, the release scripts) rejects there, or lands
+describing something the copy does not have — 0.51.3's `kit:boundaries` text did both. Describe
+such a tool here. `tests/kit-only/kit-only-mentions.test.ts` fails a received markdown file that
+names a kit-only root script or `scripts/` path beyond the counts it allows, each with its reason
+(mostly the release flow, marked "kit repository only"); lower a count when a mention goes. It
+reads markdown only, not code comments or config, and released porting notes are exempt. No file
+an agent auto-loads is kit-only yet, so an agent in the kit learns of a maintainer tool from here
+or from the gate, not from `CLAUDE.md`.
+
 ### <a name="architecture-guidelines"></a> Architecture guidelines
 
 - **One Worker, one target.** Everything ships as a single Cloudflare Worker; no Node-only APIs in

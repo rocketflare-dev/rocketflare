@@ -17,7 +17,7 @@
  *
  * `--adopt-default-look` runs only when asked: an upgrade never restyles an app. The defaults are
  * the three token files of the kit release this copy records (`.rocketflare.json` `kit.commit`,
- * else `kit.version`, which `pnpm kit:upgrade --apply` moves forward), read from the mirror the
+ * else `kit.version`, which `pnpm kit:upgrade --continue` moves forward), read from the mirror the
  * upgrade keeps in `.upgrade/kit.git` — so it is run after the upgrade that brought the release.
  * `--kit-ref` reads another ref from that mirror; `--from <dir>` reads a kit checkout instead
  * (offline). Either way they are translated into this app's names with the rename's own token

@@ -2472,7 +2472,9 @@ moving `src/kit/` into a package also re-points those imports.
   `formatText` — so a line a shorter name let Biome join, or an import it re-sorted, is not a
   conflict; a copy file equal to the formatted base simply takes the formatted target); a clean
   merge is taken and staged, a conflicting one becomes a `*.rej`, or conflict markers in place
-  under `--3way`. A `manual` file the kit changed gets the same merge as a starting point under
+  under `--3way`. In a markdown file, a rejected hunk that only removes lines, none of them still in the copy's file,
+  is dropped from the reject as already applied (`dropAppliedRemovals`): the copy never took that
+  text, so there is nothing to remove. A `manual` file the kit changed gets the same merge as a starting point under
   `.upgrade/work/<v>/merged/`, never written into the tree; its kit-website links are repaired
   first, as the tree's are, and `.claude/settings.json` and the `package.json` files lose every hook and script
   naming a `kitOnly` file on both kit sides first, as the rename removed them. A migration file
@@ -2495,8 +2497,12 @@ moving `src/kit/` into a package also re-points those imports.
   and `git add`s exactly what it wrote (rejected and conflicted files stay unstaged), so the
   gate's `git ls-files` scanners see the new files. It **never** applies kit migrations (snapshots are
   cumulative), writes resource ids into tomls, applies deletions unasked, or ports the root
-  version. The version stamp is written last, only on a clean apply — or by `--continue`, once
-  every `*.rej` an apply left is resolved and deleted and no conflict marker remains; `pnpm plugin upgrade <id> --continue` is the
+  version. The version stamp is written last and only by `--continue` — never by `--apply`, clean
+  or not, because the `manual` files and the notes' decisions come after it — once every `*.rej`
+  an apply left is resolved and deleted and no conflict marker remains; it marks the plan
+  `continued`, and over a stamp an upgrader up to 0.51.3 wrote on a clean apply (the target
+  recorded, the hop last in `history`, the plan not `continued` — `stampedByApply`) it finishes the
+  hop instead of refusing. `pnpm plugin upgrade <id> --continue` is the
   same finish for a plugin. Every release path is checked
   before anything is written, a plan run included: one that is not a plain path inside the
   repository (`scripts/lib/repo-paths.mjs`), is under `.git/`, or reaches an added file through a
@@ -2557,43 +2563,6 @@ moving `src/kit/` into a package also re-points those imports.
   (root `package.json` version changed → update rocketflare.dev after tagging). Both answer with
   `hookSpecificOutput.additionalContext`, because a `PreToolUse` hook's plain stdout reaches only
   the debug log.
-- **The kit holds itself to its future package boundaries** (kit repository only, every file
-  `kitOnly`; the plan is `docs/plans/hybrid-kit-1-0.md` §6–§7): `pnpm kit:boundaries` places every
-  file of `apps/web/src`, `apps/cli/src`, `packages/shared/src`, `apps/evals/kit`, the test support
-  and the tooling in one of twelve future `packages/kit-*` packages (coarse on purpose: every
-  import across a package line becomes a public export to keep), the app's shell, a plugin's tree or a
-  domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first), parses every
-  import with `oxc-parser`, and fails a package importing the shell, a package listed after it, a
-  plugin, or a Cloudflare module or global type outside `kit-platform-cloudflare` — directly, or
-  by importing a type that carries one (`cloudflare-alias`). `kit-platform-cloudflare`
-  is `src/platform/cloudflare/**` (carved out of kit-core's `platform/**`) and the Workflow class. Type-only
-  imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
-  fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries
-  --update` and commits the shorter file. Kit code types `env` as the registry's
-  `RegisteredBindings` (the app's `src/env.ts` registers `AppBindings`, so the type is unchanged in
-  the app and a record of unknowns in a package compiled alone), which names no Cloudflare type, so
-  a file that only passes `env` along crosses nothing. What is still platform work — a package file
-  READING a binding off `env` (`env.JOBS_QUEUE`, `c.env.FILES`, `const { AI } = env`,
-  `Pick<AppBindings, 'AI'>`, `c.env[name]`) — is a second kind, `binding-read`, ratcheted the same
-  way in its own file, `scripts/kit-boundaries-bindings-baseline.txt`, one line per file and
-  binding, with its own section in `--report`. A binding is a non-string member of the generated
-  `Env` or of `src/env.ts`; a bindings object is anything named `env`/`bindings`/`…Env`/`…Bindings`
-  or a `.env` member, never `process.env` (the rule's misses are listed in
-  `scripts/lib/kit-boundaries.mjs`). The shell and `kit-platform-cloudflare` may read bindings, and
-  a plugin may read the ones its own `plugin.json` declares. The ratchet covers the kit's files and the plugins it
-  vendors (a plugin surface whose source is the kit repository itself, the rule `pnpm plugin`
-  uses: `example-feature`); a plugin installed on top, as CI's plugin gate installs the published
-  ones, is classified and reported under `plugin:<id>`, but its own crossings are its
-  repository's business (`pnpm plugin check`) and never compared. `--report` (or `--json`) is the
-  work inventory for the move; `--matrix` is every import between groups, legal and illegal (row imports column), the
-  evidence for the order. The platform package sits above every platform-neutral server package
-  (it implements kit-core's `Platform`; only the shell imports it). The gate runs it as
-  `tests/kit-only/kit-boundaries.test.ts`, which reads the tree, so `pnpm gate --changed` selects it
-  for any change in the map's scope (a test there pins that). Known gaps: entry points
-  (`index.ts` per package, no deep imports) are not checked yet, only measured ("reached" in the
-  report); a Cloudflare type reached through a value's inferred type or a namespace import is not
-  followed; a dynamic import with a computed specifier is listed, not checked; a binding read off
-  an object under another name (`const e = c.env; e.FILES`) is not seen.
 - **The security audit travels** (§18): `/rf-security`, its runner and the sandbox are `core`, so
   a copy keeps them; the rename moves its runs root with the config directory
   (`~/.<slug>/security-runs`) and the guard hook with it. `docs/THREAT-MODEL.md` is the copy's
@@ -3702,7 +3671,9 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
 - **Upgrades** (§13): the five lists are `skipped-app-owned` — a kit change to one never lands, and
   `kit:upgrade` creates each, empty, only where it is missing. A `kind: "example"` surface a later
   release adds is classified absent, reported "available, not applied", and recorded absent in the
-  copy's manifest at the stamp.
+  copy's manifest at the stamp. "Adds" means the kit's manifest at the release the copy upgrades
+  from does not list it (`arrivingExamples`): an example a copy deleted, files and entry, is in
+  that base and stays deleted.
 
 **Adopting an app-owned plugin as a domain.** A copy made before domains existed may hold its own
 processes as in-tree plugins. They keep working as plugins, and each one is already a unit. Move one
