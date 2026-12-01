@@ -771,6 +771,14 @@ Built as §3 says, with these differences:
   themes, 20 pairs, **0 differing pixels** in every pair. The computed value of eight tokens on
   `<html>` is the same on base and branch in both themes, and differs from what the same tokens
   resolve to with `data-theme` removed (the fallbacks): the theme blocks win.
+- **Plugins, unmodified**, installed from their tags into a scratch clone of the branch and of the
+  base as `kit.yml` does (`analytics@3.17.0`, `web-knowledge@3.17.0`, `guide@3.16.0`, and the
+  commercial `sites@0.13.1` from its local checkout): `plugin check` passes (5 plugins), typecheck,
+  the `ui` (109 files, 1,082 tests) and `config` (141 files, 2,257 tests) suites pass, and
+  `build:ui` gives 220 chunks on both. Every stylesheet the build emits, the plugins' lazy-chunk
+  stylesheets and the sites plugin's public `site.css` included, is byte-identical to the base's,
+  except the main one, which differs by the same 46 fallback rules (0 removed, 0 of 2,019 shared
+  rules reordered); every JavaScript file is identical once hashes are taken out.
 - Contrast: a light `--text-muted` moved to `oklch(0.8 …)` fails 7 of 140 contrast tests. The
   token test fails on a fallback line removed from `kit.css`, a new `var(--x)` in `kit.css`, a
   token removed from a theme block, a literal fallback, and a fallback under the floors.
