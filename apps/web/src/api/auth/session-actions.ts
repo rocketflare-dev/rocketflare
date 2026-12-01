@@ -4,19 +4,21 @@
  * and signing out (`POST /auth/logout`).
  */
 import type { AuthMethods } from '@rocketflare/shared/auth'
+import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq } from 'drizzle-orm'
 import { type AppConfig, hasOidc, isOidcOnly } from '../../config'
 import type { Database } from '../../db/client'
 import { tenantUsers } from '../../db/schema/tenant-users'
+import { tenants } from '../../db/schema/tenants'
 import { unitsOff } from '../services/domain-switch'
 import { closeSessionSockets, type Realtime } from '../services/realtime'
 import { ForbiddenError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
 import { getSingleTenant } from '../utils/db/tenant-helpers'
-import { type CookieJar, clearSessionCookie } from './cookies'
+import { type CookieJar, clearSessionCookie, readSessionToken } from './cookies'
 import { type LoginMethodSource, pluginLoginMethods } from './plugin-login-methods'
 import { configuredProviders, oidcEndSessionUrl } from './providers'
-import { deleteSession, updateSelectedTenant, userTenantIds } from './sessions'
+import { deleteSessionByToken, updateSelectedTenant, userTenantIds } from './sessions'
 
 /**
  * A plugin's methods, less those of a plugin turned off for THE tenant under `TENANCY_MODE=single`
@@ -60,27 +62,39 @@ export async function authMethods(
 }
 
 /**
- * Point the session at `tenantId`, which must be one of the person's memberships (403 otherwise).
- * The caller re-resolves the session afterwards for the response.
+ * Point the session at `tenantId`, which must be one of the person's memberships (403 otherwise)
+ * and not suspended (403 `tenant_suspended`, the selection left as it was: a suspended selection
+ * would refuse every later request). The caller re-resolves the session afterwards for the
+ * response.
  */
 export async function selectSessionTenant(
   db: Database,
   session: { sessionId: string; userId: string },
   tenantId: string
 ): Promise<void> {
-  const membership = await db.query.tenantUsers.findFirst({
-    where: and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, session.userId)),
-  })
+  const [membership] = await db
+    .select({ status: tenants.status })
+    .from(tenantUsers)
+    .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
+    .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, session.userId)))
+    .limit(1)
   if (!membership) throw new ForbiddenError('You are not a member of that organisation')
+  if (membership.status === 'suspended') {
+    throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
+  }
   await updateSelectedTenant(db, session.sessionId, tenantId)
 }
 
 /**
- * `POST /auth/logout`: end the session (and close its sockets in every tenant), clear the cookie
- * whether or not there was one, and answer the issuer's `end_session_endpoint` when an OIDC issuer
- * is configured and advertises one — so the browser ends the issuer's session too (otherwise an
- * OIDC-only login page would sign the person straight back in). A discovery failure is logged and
- * answers null: the local sign-out stands either way.
+ * `POST /auth/logout`: end the session the cookie names (and close its sockets in every tenant),
+ * clear the cookie whether or not there was one, and answer the issuer's `end_session_endpoint`
+ * when an OIDC issuer is configured and advertises one — so the browser ends the issuer's session
+ * too (otherwise an OIDC-only login page would sign the person straight back in). A discovery
+ * failure is logged and answers null: the local sign-out stands either way.
+ *
+ * The session is found by the cookie's token alone, never through the full auth context: a
+ * blocked person (or a suspended organisation) refuses that context, and the row must still go,
+ * or unblocking the person before it expires would revive a token they had signed out.
  */
 export async function signOut(
   deps: {
@@ -89,14 +103,12 @@ export async function signOut(
     logger: Pick<Logger, 'warn'>
     realtime: Realtime
   },
-  jar: CookieJar,
-  auth: { session: { id: string }; user: { id: string } } | null
+  jar: CookieJar
 ): Promise<{ endSessionUrl: string | null }> {
   const { db, config: cfg } = deps
-  if (auth) {
-    await deleteSession(db, auth.session.id)
-    closeSessionSockets(deps.realtime, await userTenantIds(db, auth.user.id), auth.session.id)
-  }
+  const token = readSessionToken(jar)
+  const ended = token ? await deleteSessionByToken(db, token) : null
+  if (ended) closeSessionSockets(deps.realtime, await userTenantIds(db, ended.userId), ended.id)
   clearSessionCookie(jar)
   if (!hasOidc(cfg)) return { endSessionUrl: null }
   const endSessionUrl = await oidcEndSessionUrl(cfg).catch(err => {

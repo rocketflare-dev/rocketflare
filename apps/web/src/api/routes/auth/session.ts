@@ -9,7 +9,7 @@ import { selectTenantRequestSchema } from '@rocketflare/shared/auth'
 import { serverUnits } from '../../../units/server'
 import { cookieJar } from '../../auth/cookies'
 import { authMethods, selectSessionTenant, signOut } from '../../auth/session-actions'
-import { resolveCookieAuth } from '../../middleware/auth'
+import { resolveCookieAuth, resolveCookieAuthAllowingSuspended } from '../../middleware/auth'
 import { buildSessionResponse } from '../../services/auth'
 import type { AppContext } from '../../types'
 import { UnauthorizedError } from '../../utils/core/errors'
@@ -24,21 +24,30 @@ sessionRouter.get('/methods', async c => {
   return c.json(await authMethods(deps, serverUnits))
 })
 
-async function requireCookieAuth(c: AppContext) {
-  const auth = await resolveCookieAuth(c)
-  if (!auth) throw new UnauthorizedError('Not signed in')
-  return auth
+/**
+ * The session, read so that a SUSPENDED selected organisation does not refuse it: the answer then
+ * has no organisation and `suspendedTenant` names it. Only these two routes read it this way.
+ */
+async function requireCookieSession(c: AppContext) {
+  const resolved = await resolveCookieAuthAllowingSuspended(c)
+  if (!resolved) throw new UnauthorizedError('Not signed in')
+  return resolved
 }
 
 sessionRouter.get('/session', async c => {
-  const auth = await requireCookieAuth(c)
-  return c.json(await buildSessionResponse(c.get('db'), c.get('config'), auth))
+  const { auth, suspendedTenant } = await requireCookieSession(c)
+  return c.json(
+    await buildSessionResponse(c.get('db'), c.get('config'), auth, {
+      suspendedTenantId: suspendedTenant?.id ?? null,
+    })
+  )
 })
 
+/** Reachable from a suspended selection too: switching away is how the person gets out of it. */
 sessionRouter.post('/select-tenant', validate('json', selectTenantRequestSchema), async c => {
   const cfg = c.get('config')
   requireMultiTenant(cfg)
-  const auth = await requireCookieAuth(c)
+  const { auth } = await requireCookieSession(c)
   const db = c.get('db')
   const { tenantId } = c.req.valid('json')
   await selectSessionTenant(db, { sessionId: auth.session.id, userId: auth.user.id }, tenantId)
@@ -49,7 +58,6 @@ sessionRouter.post('/select-tenant', validate('json', selectTenantRequestSchema)
 
 /** 204, or 200 `{ endSessionUrl }` when the OIDC issuer advertises an `end_session_endpoint`. */
 sessionRouter.post('/logout', async c => {
-  const auth = await resolveCookieAuth(c).catch(() => null)
   const { endSessionUrl } = await signOut(
     {
       db: c.get('db'),
@@ -57,8 +65,7 @@ sessionRouter.post('/logout', async c => {
       logger: c.get('logger'),
       realtime: { defer: makeDefer(c), env: c.env },
     },
-    cookieJar(c),
-    auth
+    cookieJar(c)
   )
   if (endSessionUrl) return c.json({ endSessionUrl } satisfies LogoutResponse)
   return c.body(null, 204)

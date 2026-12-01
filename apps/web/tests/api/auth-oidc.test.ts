@@ -135,9 +135,18 @@ async function signIdToken(nonce: string | undefined): Promise<string> {
     .sign(idp.signer.privateKey)
 }
 
+/**
+ * The issuer's default signing key, generated ONCE per file: an RSA key pair is a random prime
+ * search (tens of milliseconds idle, far more under a loaded suite), and every test starts from a
+ * fresh issuer with fresh caches anyway. A test that needs another key (rotation, an unpublished
+ * signer, ES256) still makes its own with `newKey()`.
+ */
+let defaultKey: Promise<SigningKey> | undefined
+
 beforeEach(async () => {
   resetOidcCaches()
-  const key = await newKey()
+  defaultKey ??= newKey()
+  const key = await defaultKey
   idp = {
     discovery: {
       issuer: ISSUER,

@@ -194,7 +194,14 @@ describe('tenants', () => {
     const denied = await request('/api/members', { headers: cookie })
     expect(denied.status).toBe(403)
     expect(await json(denied)).toMatchObject({ code: 'tenant_suspended' })
-    expect((await request('/auth/session', { headers: cookie })).status).toBe(403)
+    // The session itself still answers, with no organisation, naming the suspended one.
+    const session = await request('/auth/session', { headers: cookie })
+    expect(session.status).toBe(200)
+    expect(await json(session)).toMatchObject({
+      tenant: null,
+      permissions: [],
+      suspendedTenant: { id: tenant.id },
+    })
     await request(
       `/api/admin/tenants/${tenant.id}/suspend`,
       { method: 'POST', headers: a.cookie },

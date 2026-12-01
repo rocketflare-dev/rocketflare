@@ -42,3 +42,53 @@ describe('SelectTenant and creating an organisation', () => {
     expect(screen.getByText('Ask an administrator to add you to one.')).toBeInTheDocument()
   })
 })
+
+describe('SelectTenant when the selected organisation is suspended', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('says so, marks it unselectable and offers the others', () => {
+    stubFetch()
+    const suspended = makeTenant({
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Halted Ltd',
+      slug: 'halted',
+    })
+    const active = makeTenant({
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Running Ltd',
+      slug: 'running',
+    })
+    renderWithProviders(<SelectTenant />, {
+      session: makeSession({
+        tenant: null,
+        tenants: [suspended, active],
+        suspendedTenant: suspended,
+      }),
+      route: '/select-tenant',
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(/Halted Ltd is suspended/)
+    expect(screen.getByRole('alert')).toHaveTextContent(/Choose another organisation/)
+    expect(screen.getByRole('button', { name: /Halted Ltd/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Running Ltd/ })).toBeEnabled()
+  })
+
+  it('in single mode shows the notice rather than sending the reader home', () => {
+    stubFetch()
+    const suspended = makeTenant({
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Halted Ltd',
+      slug: 'halted',
+    })
+    renderWithProviders(<SelectTenant />, {
+      session: makeSession({
+        tenancyMode: 'single',
+        tenant: null,
+        tenants: [suspended],
+        suspendedTenant: suspended,
+      }),
+      route: '/select-tenant',
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(/Halted Ltd is suspended/)
+    expect(screen.queryByRole('alert')).not.toHaveTextContent(/Choose another/)
+  })
+})

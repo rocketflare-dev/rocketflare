@@ -72,19 +72,57 @@ export async function resolveCookieAuth(
   c: AppContext,
   token: string | undefined = readSessionToken(cookieJar(c))
 ): Promise<AuthContext | null> {
+  const resolved = await resolveCookie(c, token, 'refuse')
+  return resolved?.auth ?? null
+}
+
+/** The organisation a session had selected, when it is suspended. */
+export interface SuspendedSelection {
+  id: string
+  name: string
+  slug: string
+}
+
+/**
+ * `resolveCookieAuth` for the two routes a person whose selected organisation is SUSPENDED must
+ * still reach — `GET /auth/session` (to learn why) and `POST /auth/select-tenant` (to switch to
+ * another membership). Instead of throwing 403 `tenant_suspended` it answers the session as if it
+ * had no organisation (`tenantId: null`, no tenant role, no domains) and names the suspended one in
+ * `suspendedTenant`. Never use it for anything that reads tenant data: every other route keeps the
+ * refusal. Still throws 403 `blocked`.
+ */
+export async function resolveCookieAuthAllowingSuspended(
+  c: AppContext
+): Promise<{ auth: AuthContext; suspendedTenant: SuspendedSelection | null } | null> {
+  return resolveCookie(c, readSessionToken(cookieJar(c)), 'detach')
+}
+
+async function resolveCookie(
+  c: AppContext,
+  token: string | undefined,
+  onSuspended: 'refuse' | 'detach'
+): Promise<{ auth: AuthContext; suspendedTenant: SuspendedSelection | null } | null> {
   if (!token) return null
   const db = c.get('db')
   const resolved = await resolveSession(db, token)
   if (!resolved) return null
 
-  const { session, user, membership, accessRequestStatus } = resolved
+  const { session, user, accessRequestStatus } = resolved
   if (session.expiresAt.getTime() <= Date.now()) {
     fireAndForget(c, () => deleteSession(db, session.id), 'delete expired session')
     return null
   }
   if (user.blockedAt) throw new ForbiddenError('Account is blocked', ERROR_CODES.blocked)
+  let membership = resolved.membership
+  let suspendedTenant: SuspendedSelection | null = null
   if (membership?.tenant.status === 'suspended') {
-    throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
+    if (onSuspended === 'refuse') {
+      throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
+    }
+    const { id, name, slug } = membership.tenant
+    suspendedTenant = { id, name, slug }
+    // Nothing of the suspended organisation reaches the context, and the selection is not moved.
+    membership = null
   }
 
   fireAndForget(c, () => touchSession(db, session.id), 'touch session')
@@ -100,7 +138,11 @@ export async function resolveCookieAuth(
     fireAndForget(c, () => touchTenantAccess(db, membership.tenantId), 'touch tenant access')
   }
 
-  const features = await resolveFeatures(c.get('config'), resolved.flagRows, {
+  // The flag rows carry the resolved membership's overrides; a detached session has none.
+  const flagRows = suspendedTenant
+    ? resolved.flagRows.map(row => ({ ...row, override: null }))
+    : resolved.flagRows
+  const features = await resolveFeatures(c.get('config'), flagRows, {
     tenantId: membership?.tenantId ?? null,
     userId: user.id,
   })
@@ -115,7 +157,7 @@ export async function resolveCookieAuth(
     settings: membership?.domainSettings ?? [],
   })
 
-  return {
+  const auth: AuthContext = {
     user,
     tenantId: membership?.tenantId ?? null,
     tenantUser: membership ? { role: membership.role } : null,
@@ -137,6 +179,7 @@ export async function resolveCookieAuth(
     grantedDomains: open.granted,
     accessRequestStatus,
   }
+  return { auth, suspendedTenant }
 }
 
 async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<AuthContext> {
