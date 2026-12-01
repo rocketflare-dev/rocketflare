@@ -1,7 +1,32 @@
 /**
- * The server half of an entity type for knowledge facts (D43): what an app (`./entity-types.ts`)
- * or a plugin (`ServerPlugin.knowledgeEntityTypes`) registers so extraction can attach facts to
- * its rows.
+ * The server half of an entity type for knowledge facts (D43): what a unit — an app domain or a
+ * plugin — registers in its `knowledgeEntityTypes` so extraction can attach facts to its rows.
+ * Every type is `<unit id>.<name>`; there is no list of bare app types. A domain `sales` over its
+ * own `customers` table (import the table FILE, never `db/schema/index.ts`):
+ *
+ *     export const sales = defineDomain({
+ *       id: 'sales',
+ *       knowledgeEntityTypes: [
+ *         {
+ *           type: 'sales.customer',
+ *           label: 'Customer',
+ *           table: customers,
+ *           labelColumn: customers.name,           // what the default resolver matches
+ *           aliasColumns: [customers.tradingName], // text or text[] columns, optional
+ *           facts: z.object({
+ *             contact_name: z.string().describe('The main contact at the customer'),
+ *             renewal_date: z.iso.date().describe('When the contract renews'),
+ *             // A closed set is an enum: its wordings are decided here, not compared as text.
+ *             billing: z.enum(['monthly', 'quarterly', 'annual']).describe('How it is invoiced'),
+ *           }),
+ *           // A key whose value NAMES another entity: resolved like any mention, compared by it.
+ *           refs: { contact_name: 'sales.person' },
+ *         },
+ *         // A type with NO table lives only as staging entities until somebody promotes one.
+ *         { type: 'sales.person', label: 'Person', facts: z.object({ job_title: z.string() }) },
+ *       ],
+ *       …
+ *     })
  *
  * **A leaf, types only.** `plugins/types.ts` imports this for the `ServerPlugin` field and
  * `@/plugins/api` re-exports it, so it must reach no barrel: drizzle and shared TYPES, and the
@@ -38,8 +63,8 @@ export type EntityResolver = (
 /**
  * One registered entity type.
  *
- * - `type` / `label` / `facts` — the shared declaration (`EntityTypeDeclaration`): a plugin's
- *   type is `<plugin id>.<name>`, an app's is a bare snake_case name (no dot).
+ * - `type` / `label` / `facts` — the shared declaration (`EntityTypeDeclaration`): the type is
+ *   `<unit id>.<name>`, the id of the domain or plugin registering it, then a snake_case name.
  * - `table` — the domain table its rows live in. **Optional**: a type with no table exists only as
  *   staging entities (`knowledge_entities`) until a person promotes one somewhere.
  * - `idColumn` (default the table's `id`), `labelColumn` (what a row is called — required for

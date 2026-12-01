@@ -82,7 +82,7 @@ overrideKnowledgeEntityTypesForTests(() => state.types)
 const db = setupTestDatabase()
 
 const customer: EntityTypeRegistration = {
-  type: 'customer',
+  type: 'crm.customer',
   label: 'Customer',
   facts: z.object({
     monthly_fee_gbp: z.number().describe('Monthly fee in pounds'),
@@ -94,7 +94,7 @@ const customer: EntityTypeRegistration = {
 
 /** A domain type whose rows come from a registered resolver (as a table-backed type would). */
 const account: EntityTypeRegistration = {
-  type: 'account',
+  type: 'crm.account',
   label: 'Account',
   facts: z.object({ monthly_fee_gbp: z.number() }),
   resolve: async (name, scope) => {
@@ -119,7 +119,7 @@ function model(...turns: Partial<FactCandidate>[][]) {
           name: 'submit_facts',
           input: {
             facts: facts.map(f => ({
-              entityType: 'customer',
+              entityType: 'crm.customer',
               entityName: 'Harbour View Dental',
               confidence: 0.95,
               ...f,
@@ -527,11 +527,15 @@ describe('entity resolution', () => {
     const w = await world()
     const id = await addDoc(w, HVD)
     model([
-      { entityType: 'account', key: 'monthly_fee_gbp', value: 285, quote: 'Monthly Fee: £285' },
+      { entityType: 'crm.account', key: 'monthly_fee_gbp', value: 285, quote: 'Monthly Fee: £285' },
     ])
     await extract(w, id)
     const [fact] = await factsOf(w.tenantId, id)
-    expect(fact).toMatchObject({ entityKind: 'domain', entityType: 'account', entityId: 'acct-42' })
+    expect(fact).toMatchObject({
+      entityKind: 'domain',
+      entityType: 'crm.account',
+      entityId: 'acct-42',
+    })
     expect(state.resolved.every(r => r.tenantId === w.tenantId)).toBe(true)
   })
 
@@ -717,7 +721,7 @@ describe('a person’s decision survives re-extracting its own document', () => 
     await db.insert(knowledgeValueJudgements).values({
       tenantId: w.tenantId,
       entityKind: before?.entityKind ?? 'staging',
-      entityType: before?.entityType ?? 'customer',
+      entityType: before?.entityType ?? 'crm.customer',
       entityId: before?.entityId ?? '',
       key: 'primary_contact',
       valueA: x ?? '',
@@ -1037,18 +1041,18 @@ describe('the decision model: same value? same entity?', () => {
 
 describe('a key that names an entity (refs)', () => {
   const person: EntityTypeRegistration = {
-    type: 'person',
+    type: 'crm.person',
     label: 'Person',
     facts: z.object({ role: z.string().describe('Their job title') }),
   }
   const client: EntityTypeRegistration = {
-    type: 'client',
+    type: 'crm.client',
     label: 'Client',
     facts: z.object({ account_manager: z.string().describe('Who manages the account') }),
-    refs: { account_manager: 'person' },
+    refs: { account_manager: 'crm.person' },
   }
   const am = (value: string, quote: string) => ({
-    entityType: 'client',
+    entityType: 'crm.client',
     entityName: 'Quayside Bakery',
     key: 'account_manager',
     value,
@@ -1084,13 +1088,15 @@ describe('a key that names an entity (refs)', () => {
     const people = await db
       .select()
       .from(knowledgeEntities)
-      .where(and(eq(knowledgeEntities.tenantId, w.tenantId), eq(knowledgeEntities.type, 'person')))
+      .where(
+        and(eq(knowledgeEntities.tenantId, w.tenantId), eq(knowledgeEntities.type, 'crm.person'))
+      )
     expect(people).toHaveLength(1)
     expect(people[0]?.aliases).toContain('Marcus')
     const facts = await factsOf(w.tenantId)
     expect(facts.map(f => f.value).sort()).toEqual(['Marcus', 'Marcus Bell'])
     expect(new Set(facts.map(f => f.valueRef))).toEqual(
-      new Set([`staging:person:${people[0]?.id}`])
+      new Set([`staging:crm.person:${people[0]?.id}`])
     )
     expect(facts.every(f => f.state === 'accepted' && f.conflictsWith.length === 0)).toBe(true)
 
@@ -1123,14 +1129,14 @@ describe('a key that names an entity (refs)', () => {
 
   it('a ref to an unregistered type, or on a non-string key, does not compose', async () => {
     const { entityTypeIssues } = await import('@/api/services/knowledge/registry')
-    expect(entityTypeIssues([{ owner: null, types: [client] }]).join('\n')).toMatch(
-      /names person, which is not registered/
+    expect(entityTypeIssues([{ owner: 'crm', types: [client] }]).join('\n')).toMatch(
+      /names crm\.person, which is not registered/
     )
     const bad: EntityTypeRegistration = {
       ...client,
       facts: z.object({ account_manager: z.number() }),
     }
-    expect(entityTypeIssues([{ owner: null, types: [person, bad] }]).join('\n')).toMatch(
+    expect(entityTypeIssues([{ owner: 'crm', types: [person, bad] }]).join('\n')).toMatch(
       /must be a string/
     )
   })

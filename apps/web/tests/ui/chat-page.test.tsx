@@ -203,7 +203,7 @@ describe('Chat page', () => {
     const ENTITY = '99999999-9999-4999-8999-999999999999'
     const fact = (over: Record<string, unknown>) => ({
       factId: '77777777-7777-4777-8777-777777777777',
-      entity: { kind: 'staging', type: 'customer', id: ENTITY, name: 'Harbour View Dental' },
+      entity: { kind: 'staging', type: 'crm.customer', id: ENTITY, name: 'Harbour View Dental' },
       key: 'monthly_fee_gbp',
       value: 285,
       valueText: '285',
@@ -222,7 +222,12 @@ describe('Chat page', () => {
     const lookup = JSON.stringify({
       entities: [
         {
-          entity: { kind: 'staging', type: 'customer', id: ENTITY, name: 'Harbour View Dental' },
+          entity: {
+            kind: 'staging',
+            type: 'crm.customer',
+            id: ENTITY,
+            name: 'Harbour View Dental',
+          },
           facts: [
             fact({}),
             fact({ factId: '78787878-7878-4787-8787-787878787878', valueText: '310' }),
@@ -263,7 +268,7 @@ describe('Chat page', () => {
     )
     await typeAndSend('What does Harbour View pay?')
     const link = await screen.findByRole('link', { name: 'Harbour View Dental' })
-    expect(link).toHaveAttribute('href', `/knowledge/entities/customer/${ENTITY}`)
+    expect(link).toHaveAttribute('href', `/knowledge/entities/crm.customer/${ENTITY}`)
     expect(screen.getByText('Looking up facts')).toBeInTheDocument()
     expect(screen.getAllByText('Conflicting')).toHaveLength(2)
 
@@ -273,7 +278,7 @@ describe('Chat page', () => {
     mount({ [`/api/chat/conversations/${CONV}`]: thread }, on)
     expect(await screen.findByRole('link', { name: 'Harbour View Dental' })).toHaveAttribute(
       'href',
-      `/knowledge/entities/customer/${ENTITY}`
+      `/knowledge/entities/crm.customer/${ENTITY}`
     )
 
     // Flag off: the same thread shows no card (it would link to a page that 404s).

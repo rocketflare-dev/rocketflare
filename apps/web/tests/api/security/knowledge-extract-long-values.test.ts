@@ -42,7 +42,7 @@ overrideResolveDecisionsForTests(async () => {
 })
 
 const customer: EntityTypeRegistration = {
-  type: 'customer',
+  type: 'crm.customer',
   label: 'Customer',
   facts: z.object({
     monthly_fee_gbp: z.number(),
@@ -70,7 +70,7 @@ describe('a long string in a submitted fact', () => {
       { units: testHost.units, jobs: env.JOBS_QUEUE }
     )
     const fact = (over: Record<string, unknown>) => ({
-      entityType: 'customer',
+      entityType: 'crm.customer',
       entityName: 'Harbour Bakery',
       confidence: 0.9,
       ...over,

@@ -1,14 +1,15 @@
 /**
- * The knowledge entity type registry: the app's own types (`./entity-types.ts`) plus every
- * governed unit's `knowledgeEntityTypes`, validated once per unit list.
+ * The knowledge entity type registry: every governed unit's `knowledgeEntityTypes` (the app's
+ * domains and the installed plugins), validated once per unit list. An app registers its types in
+ * a domain; there is no list of bare app types.
  *
  * **A function of the list its caller holds** (`unitsOf(c)`, a job's or a tool's `units`) —
  * never a read of the barrels, and never at import. Memoised per list, so the app's one list
  * composes once.
  *
  * The rules, each a test in `tests/config/knowledge-entity-types.test.ts`:
- * - **Namespacing.** A plugin's types are `<plugin id>.<name>`; an app's are bare (no dot). So an
- *   app type never collides with a plugin's, and a plugin's never with another plugin's.
+ * - **Namespacing.** A unit's types are `<unit id>.<name>`, and a bare name is refused. So one
+ *   unit's type never collides with another's.
  * - **Shape.** Every declaration passes `entityTypeSchema` — snake_case fact keys, at least one,
  *   and a facts object that renders as JSON schema (the extraction prompt shows it to the model).
  * - **Table.** A registration with a table names only that table's columns, the table has a
@@ -19,13 +20,12 @@
  */
 import { entityTypeSchema } from '@rocketflare/shared/ai/knowledge-facts'
 import { type CoreUnit, isGovernedUnit } from '../../units'
-import { APP_ENTITY_TYPES } from './entity-types'
 import { registrationTableIssues } from './resolve'
 import type { EntityTypeRegistration } from './types'
 
-/** Who contributed a list: the app (`null`) or the plugin with this id. */
+/** Who contributed a list: the domain or plugin with this id. */
 export interface EntityTypeSource {
-  owner: string | null
+  owner: string
   types: readonly EntityTypeRegistration[]
 }
 
@@ -34,7 +34,7 @@ export function entityTypeIssues(sources: readonly EntityTypeSource[]): string[]
   const issues: string[] = []
   const seen = new Map<string, string>()
   for (const { owner, types } of sources) {
-    const who = owner === null ? 'the app' : `plugin ${owner}`
+    const who = `unit ${owner}`
     for (const reg of types) {
       const parsed = entityTypeSchema.safeParse(reg)
       if (!parsed.success) {
@@ -43,11 +43,8 @@ export function entityTypeIssues(sources: readonly EntityTypeSource[]): string[]
           issues.push(`${who}: entity type ${String(reg.type)}${at}: ${issue.message}`)
         }
       }
-      if (owner === null && reg.type.includes('.')) {
-        issues.push(`the app: entity type ${reg.type} has a dot — an app type is a bare name`)
-      }
-      if (owner !== null && !reg.type.startsWith(`${owner}.`)) {
-        issues.push(`plugin ${owner}: entity type ${reg.type} must start with "${owner}."`)
+      if (!reg.type.startsWith(`${owner}.`)) {
+        issues.push(`${who}: entity type ${reg.type} must start with "${owner}."`)
       }
       for (const issue of registrationTableIssues(reg)) {
         issues.push(`${who}: entity type ${reg.type}: ${issue}`)
@@ -61,7 +58,7 @@ export function entityTypeIssues(sources: readonly EntityTypeSource[]): string[]
     }
   }
   for (const { owner, types } of sources) {
-    const who = owner === null ? 'the app' : `plugin ${owner}`
+    const who = `unit ${owner}`
     for (const reg of types) {
       for (const [key, target] of Object.entries(reg.refs ?? {})) {
         if (target && !seen.has(target)) {
@@ -112,8 +109,8 @@ export function overrideKnowledgeEntityTypesForTests(
 }
 
 /**
- * The app's entity types plus every governed unit's, validated. Empty in the bare kit. A kit unit
- * registers none and is never read.
+ * Every governed unit's entity types, validated. Empty in the bare kit. A kit unit registers none
+ * and is never read.
  */
 export function knowledgeEntityTypes(
   units: readonly EntityTypeUnit[]
@@ -121,12 +118,11 @@ export function knowledgeEntityTypes(
   if (typesOverride) return typesOverride()
   let composed = memo.get(units)
   if (!composed) {
-    composed = composeEntityTypes([
-      { owner: null, types: APP_ENTITY_TYPES },
-      ...units
+    composed = composeEntityTypes(
+      units
         .filter(isGovernedUnit)
-        .map(unit => ({ owner: unit.id, types: unit.knowledgeEntityTypes ?? [] })),
-    ])
+        .map(unit => ({ owner: unit.id, types: unit.knowledgeEntityTypes ?? [] }))
+    )
     memo.set(units, composed)
   }
   return composed

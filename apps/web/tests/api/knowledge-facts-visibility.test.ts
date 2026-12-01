@@ -221,7 +221,7 @@ describe('a review action on a hidden fact', () => {
 
 describe('the entity card', () => {
   it('gives an outsider only the visible fact, in their view of its state', async () => {
-    const res = await get(`/api/knowledge/entities/customer/${bakeryId}`, outsider)
+    const res = await get(`/api/knowledge/entities/crm.customer/${bakeryId}`, outsider)
     const card = entityCardSchema.parse(await json(res))
     expect(card.facts.map(f => [f.id, f.state, f.conflictsWith])).toEqual([
       [openFee, 'accepted', []],
@@ -229,22 +229,22 @@ describe('the entity card', () => {
   })
 
   it('gives the group member both sides, conflicting', async () => {
-    const res = await get(`/api/knowledge/entities/customer/${bakeryId}`, inGroup)
+    const res = await get(`/api/knowledge/entities/crm.customer/${bakeryId}`, inGroup)
     const card = entityCardSchema.parse(await json(res))
     const fees = card.facts.filter(f => f.key === 'monthly_fee_gbp')
     expect(fees.map(f => f.state)).toEqual(['conflicting', 'conflicting'])
   })
 
   it('is a 404 for an entity known only from a hidden document', async () => {
-    expect((await get(`/api/knowledge/entities/customer/${secretEntityId}`, outsider)).status).toBe(
-      404
-    )
-    expect((await get(`/api/knowledge/entities/customer/${secretEntityId}`, inGroup)).status).toBe(
-      200
-    )
-    expect((await get(`/api/knowledge/entities/customer/${secretEntityId}`, admin)).status).toBe(
-      200
-    )
+    expect(
+      (await get(`/api/knowledge/entities/crm.customer/${secretEntityId}`, outsider)).status
+    ).toBe(404)
+    expect(
+      (await get(`/api/knowledge/entities/crm.customer/${secretEntityId}`, inGroup)).status
+    ).toBe(200)
+    expect(
+      (await get(`/api/knowledge/entities/crm.customer/${secretEntityId}`, admin)).status
+    ).toBe(200)
   })
 })
 

@@ -225,10 +225,10 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
 
 - **"The knowledge base should know facts about my customers / orders / suppliers"** (D43) — do
   not coach a new extraction job, a prompt or a column the model fills in. **Register an entity
-  type** and the kit's `knowledge.extract` job does the rest: in the app, an entry in
-  `APP_ENTITY_TYPES` (`apps/web/src/api/services/knowledge/entity-types.ts` — its header comment is
-  the template); in a domain or a plugin, its `knowledgeEntityTypes` slot, type `<id>.<name>` (copy
-  `apps/web/src/plugins/example-feature/knowledge/entity-types.ts`). Settle with them:
+  type** and the kit's `knowledge.extract` job does the rest: in the domain that owns the thing
+  (or a plugin), its `knowledgeEntityTypes` slot, type `<id>.<name>` — a bare name is refused
+  (the header of `apps/web/src/api/services/knowledge/types.ts` is the template; a plugin's worked
+  example is `apps/web/src/plugins/example-feature/knowledge/entity-types.ts`). Settle with them:
   - **The type and its table.** `table` + `labelColumn` (+ `aliasColumns`) when the rows already
     exist, so the default trigram resolver matches a mention to a row; no table when the thing
     lives only in documents (facts sit on staging entities until a person promotes one). A

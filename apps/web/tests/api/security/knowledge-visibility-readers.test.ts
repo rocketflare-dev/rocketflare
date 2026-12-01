@@ -137,7 +137,7 @@ describe('a fact replaced only by a fact the reader cannot see', () => {
 
   it('reads as its restored state with no pointer on the card and in its document', async () => {
     const card = entityCardSchema.parse(
-      await json(await get(`/api/knowledge/entities/customer/${entityId}`, outsider))
+      await json(await get(`/api/knowledge/entities/crm.customer/${entityId}`, outsider))
     )
     expect(card.facts.map(f => f.id)).toEqual([openFact])
     expect(card.facts[0]).toMatchObject({ state: 'accepted', supersededById: null })
@@ -151,7 +151,7 @@ describe('a fact replaced only by a fact the reader cannot see', () => {
   it('a reader who can see the replacing fact still sees the supersession', async () => {
     for (const who of [insider, admin]) {
       const card = entityCardSchema.parse(
-        await json(await get(`/api/knowledge/entities/customer/${entityId}`, who))
+        await json(await get(`/api/knowledge/entities/crm.customer/${entityId}`, who))
       )
       expect(card.facts.find(f => f.id === openFact)).toMatchObject({
         state: 'superseded',

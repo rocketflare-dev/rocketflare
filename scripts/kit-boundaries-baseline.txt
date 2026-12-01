@@ -3,7 +3,6 @@
 # and so does a line that no longer occurs: fix an edge, then run --update so this file shrinks.
 # Map: scripts/lib/kit-packages.mjs. Rules: scripts/lib/kit-boundaries.mjs.
 apps/cli/src/plugins/types.ts -> packages/shared/src/plugins/index.ts [shell, type-only: kit-cli -> shell]
-apps/web/src/api/services/knowledge/registry.ts -> apps/web/src/api/services/knowledge/entity-types.ts [shell: kit-ai -> shell]
 apps/web/src/api/services/mcp/authorization.ts -> global Cloudflare [cloudflare, type-only: kit-mcp]
 apps/web/src/api/services/mcp/tools.ts -> global Cloudflare [cloudflare, type-only: kit-mcp]
 apps/web/src/api/workflows/agent-run-body.ts -> apps/web/src/api/services/agents/registry.ts [shell: kit-agents -> shell]

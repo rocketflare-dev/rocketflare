@@ -406,7 +406,7 @@ describe('GET /api/knowledge/entities/:type/:id', () => {
       value: 'Friday',
       state: 'rejected',
     })
-    const res = await get(`/api/knowledge/entities/customer/${e.id}`, bystander)
+    const res = await get(`/api/knowledge/entities/crm.customer/${e.id}`, bystander)
     expect(res.status).toBe(200)
     const card: EntityCard = entityCardSchema.parse(await json(res))
     // `customer` is not registered in this file, so there is nothing to promote it to.
@@ -428,10 +428,40 @@ describe('GET /api/knowledge/entities/:type/:id', () => {
     const e = await seedEntity(db, { tenantId, name: 'Hidden Card Co' })
     await seedFact(db, { tenantId, entityId: e.id, documentId: docId, value: 1 })
     expect(
-      (await get(`/api/knowledge/entities/customer/${e.id}`, outsiderTenantMember)).status
+      (await get(`/api/knowledge/entities/crm.customer/${e.id}`, outsiderTenantMember)).status
     ).toBe(404)
-    expect((await get(`/api/knowledge/entities/supplier/${e.id}`, admin)).status).toBe(404)
-    expect((await get('/api/knowledge/entities/no_such_type/123', admin)).status).toBe(404)
+    expect((await get(`/api/knowledge/entities/crm.supplier/${e.id}`, admin)).status).toBe(404)
+    expect((await get('/api/knowledge/entities/crm.no_such_type/123', admin)).status).toBe(404)
+  })
+
+  it('refuses a bare type in the path with a 400, before any lookup', async () => {
+    const e = await seedEntity(db, { tenantId, name: 'Bare Path Co' })
+    await seedFact(db, { tenantId, entityId: e.id, documentId: docId, value: 1 })
+    for (const path of [
+      `/api/knowledge/entities/customer/${e.id}`,
+      '/api/knowledge/entities/x/1',
+    ]) {
+      const res = await get(path, admin)
+      expect(res.status, path).toBe(400)
+      expect(await json(res)).toMatchObject({ statusCode: 400, code: 'validation_failed' })
+    }
+  })
+
+  it('answers a staging entity whose type is prefixed with its unit id (a dot in the path)', async () => {
+    const e = await seedEntity(db, { tenantId, name: 'Dotted Co', type: 'crm.customer' })
+    await seedFact(db, {
+      tenantId,
+      entityId: e.id,
+      entityType: 'crm.customer',
+      documentId: docId,
+      value: 7,
+    })
+    const res = await get(`/api/knowledge/entities/crm.customer/${e.id}`, bystander)
+    expect(res.status).toBe(200)
+    const card: EntityCard = entityCardSchema.parse(await json(res))
+    expect(card.entity).toMatchObject({ kind: 'staging', type: 'crm.customer', name: 'Dotted Co' })
+    expect(card.facts).toHaveLength(1)
+    expect((await get(`/api/knowledge/entities/crm.supplier/${e.id}`, admin)).status).toBe(404)
   })
 })
 
@@ -450,7 +480,7 @@ describe('merge and keep-separate', () => {
     const tPrice = await seedFact(db, {
       tenantId,
       entityId: target.id,
-      entityType: 'customer',
+      entityType: 'crm.customer',
       documentId: docId,
       key: 'price_gbp',
       value: 1140,
@@ -532,11 +562,11 @@ describe('merge and keep-separate', () => {
   })
 
   it('refuses another type, itself, another tenant’s target, and a non-reviewer', async () => {
-    const supplier = await seedEntity(db, { tenantId, name: 'Grit Supplier', type: 'supplier' })
+    const supplier = await seedEntity(db, { tenantId, name: 'Grit Supplier', type: 'crm.supplier' })
     await seedFact(db, {
       tenantId,
       entityId: supplier.id,
-      entityType: 'supplier',
+      entityType: 'crm.supplier',
       documentId: docId,
       value: 1,
     })

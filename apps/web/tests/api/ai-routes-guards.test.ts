@@ -149,7 +149,7 @@ const MATRIX: Row[] = [
   [get('/api/knowledge/entities'), '200'],
   [get(`/api/knowledge/entities/${ABSENT}/promote-candidates`), NF],
   [get(`/api/knowledge/entities/${BAD}/promote-candidates`), NF],
-  [get(`/api/knowledge/entities/person/${ABSENT}`), NF],
+  [get(`/api/knowledge/entities/crm.person/${ABSENT}`), NF],
   [post(`/api/knowledge/entities/${ABSENT}/merge`, { into: { kind: 'staging', id: ABSENT } }), NF],
   [post(`/api/knowledge/entities/${ABSENT}/promote`, { id: 'x' }), NF],
   [post(`/api/knowledge/entities/${ABSENT}/keep-separate`), NF],

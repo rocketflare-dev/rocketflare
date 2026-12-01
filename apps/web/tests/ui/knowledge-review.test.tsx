@@ -31,7 +31,7 @@ function fact(id: string, over: Record<string, unknown> = {}) {
   return {
     id,
     entityKind: 'staging',
-    entityType: 'customer',
+    entityType: 'crm.customer',
     entityId: ENTITY,
     key: 'monthly_fee_gbp',
     value: 285,
@@ -66,7 +66,7 @@ const ITEMS = [
   {
     kind: 'fact',
     fact: fact(F_A, { conflictsWith: [F_B] }),
-    entity: { kind: 'staging', type: 'customer', id: ENTITY, name: 'Harbour View Dental' },
+    entity: { kind: 'staging', type: 'crm.customer', id: ENTITY, name: 'Harbour View Dental' },
     conflicts: [
       fact(F_B, {
         valueText: '310',
@@ -79,7 +79,7 @@ const ITEMS = [
     kind: 'possibleMatch',
     entity: {
       id: TWIN,
-      type: 'customer',
+      type: 'crm.customer',
       name: 'HVD Ltd',
       aliases: [],
       promotedTo: null,
@@ -170,7 +170,7 @@ describe('the To review view on the Knowledge page', () => {
     const links = within(list).getAllByRole('link', { name: 'Harbour View Dental' })
     expect(links).toHaveLength(2)
     for (const link of links) {
-      expect(link).toHaveAttribute('href', `/knowledge/entities/customer/${ENTITY}`)
+      expect(link).toHaveAttribute('href', `/knowledge/entities/crm.customer/${ENTITY}`)
     }
     // Both sides of the conflict, each with its own source and "Use this one".
     expect(within(list).getByText('now £310')).toBeInTheDocument()

@@ -1062,6 +1062,16 @@ There is no in-place upgrader for the hop to 1.0.
      (agents, knowledge, chat) is left out of `kit.ts` and the schema barrel, or the migration
      would recreate tables the copy dropped.
    - The role-rename supplement (§11) is added.
+   - The entity-type supplement (decision 28) is added when the old copy registered types in
+     `APP_ENTITY_TYPES`: each moves to the domain that owns it as `<domain id>.<name>` (its `refs`
+     too), and one transaction renames the stored rows in the five places a type lives —
+     `knowledge_entities.type` and `.promoted_type`, `knowledge_facts.entity_type`,
+     `knowledge_value_judgements.entity_type`, and the middle segment of
+     `knowledge_facts.value_ref` (`<kind>:<type>:<id>`). `renameEntityTypesSql`
+     (`scripts/lib/replant-entity-types.mjs`) writes it from the list of renames, and
+     `tests/kit-only/replant-entity-types.test.ts` runs it on real rows
+     (`hybrid-kit-1-0-step-6.md` §3). Saved entity links and the entity cards in old transcripts
+     keep the bare name and open on a 400.
 5. Acceptance is the app's own tests and a deployed staging check, before the branch replaces main.
 6. The lightest copy goes first; the most-edited goes last.
 
@@ -1298,7 +1308,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 6 S1: bare knowledge entity types retired (decision 28) | `kit/s6-1-entity-types` |
+| Step 6 S1: bare knowledge entity types retired (decision 28). Built and gated, awaiting merge; boundary baseline 29 → 28; owes a real facts-eval re-baseline (three runs per side). As built: `hybrid-kit-1-0-step-6.md` §11 | `kit/s6-1-entity-types` |
 | Step 6 S2: the agent directory read back from the units (decision 29) | `kit/s6-2-agent-directory` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
@@ -1328,7 +1338,7 @@ The 28 shell crossings:
 | 12 in `kit-ui` (navigation, query keys, the logo mark, plugin extensions) and 2 sdk type imports of `ui/pages/*` (`home-links`; the agent-form type now comes from `components/agents/forms/types`) | Step 7 |
 | 5 contracts composers in `packages/shared` reading `units.ts` (about 130 consumers), and `config.ts` | Step 6 |
 | `agent-run-body.ts` and `plugins/api/app-agents.ts` reading the agent registry | Step 6, with the contracts composers (decision 29) |
-| `knowledge/registry.ts` reading the app's bare entity types | Retire the bare types (decision 28); built in step 6, renamed by the replant |
+| ~~`knowledge/registry.ts` reading the app's bare entity types~~ | Done in step 6 S1 (decision 28); the replant renames a copy's rows (§18 "Replant") |
 | `plugins/api/identity.ts` reading `units/sso.ts`; sign-in methods | Plugin-only slots a `CoreUnit` does not carry; with step 12 |
 | 3 type imports of the shared plugins barrel (cli, sdk, the example plugin's test) | With the contracts composers |
 

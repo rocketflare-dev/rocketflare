@@ -18,19 +18,19 @@ import { KNOWLEDGE_TOOLS } from './embeddings'
 // ── Entity type declarations ──────────────────────────────────────────────────────────────────
 
 /**
- * An entity type: a bare snake_case name for the APP's own types (`customer`, `purchase_order`),
- * or `<plugin id>.<name>` for a plugin's (`example-feature.note`). A dot therefore always means
- * "a plugin owns this", so an app type can never collide with any plugin's, and `kit.` is never
- * a valid prefix (the kit core registers no domain types).
+ * An entity type: `<unit id>.<name>`, the id of the domain or plugin that registers it and a
+ * snake_case name (`sales.customer`, `example-feature.note`). The prefix is required, so one
+ * unit's type never collides with another's, and `kit.` is never a valid one (the kit core
+ * registers no domain types).
  */
-export const ENTITY_TYPE_RE = /^(?:[a-z][a-z0-9-]*\.)?[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/
+export const ENTITY_TYPE_RE = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/
 
 /** A fact key: snake_case (`delivery_date`, `contact_name`). It is what extraction emits. */
 export const FACT_KEY_RE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/
 
 export const entityTypeNameSchema = z
   .string()
-  .regex(ENTITY_TYPE_RE, 'an entity type is `name` or `<plugin id>.name`, snake_case')
+  .regex(ENTITY_TYPE_RE, 'an entity type is `<unit id>.name`, snake_case')
   .max(120)
 export const factKeySchema = z.string().regex(FACT_KEY_RE, 'a fact key is snake_case').max(80)
 
@@ -49,12 +49,12 @@ export interface EntityTypeDeclaration<F extends EntityFactsSchema = EntityFacts
   label: string
   facts: F
   /**
-   * Keys whose value NAMES an entity of another registered type — `{ account_manager: 'person' }`.
-   * The value is still the name as the document writes it (the key's schema must be a string),
-   * but extraction resolves it to an entity of that type exactly as it resolves the fact's own
-   * entity (aliases, the domain resolver, the decision model), and two facts compare by the
-   * entity they name: "Marcus" and "Marcus Bell" agree once both resolve to one person, and two
-   * people with one first name do not.
+   * Keys whose value NAMES an entity of another registered type —
+   * `{ account_manager: 'sales.person' }`. The value is still the name as the document writes it
+   * (the key's schema must be a string), but extraction resolves it to an entity of that type
+   * exactly as it resolves the fact's own entity (aliases, the domain resolver, the decision
+   * model), and two facts compare by the entity they name: "Marcus" and "Marcus Bell" agree
+   * once both resolve to one person, and two people with one first name do not.
    */
   refs?: Partial<Record<keyof F['shape'] & string, string>>
 }
@@ -461,9 +461,12 @@ export type KnowledgeReviewList = z.infer<typeof knowledgeReviewListSchema>
 
 // ── Entity actions ────────────────────────────────────────────────────────────────────────────
 
-/** `GET /api/knowledge/entities/:type/:id` — a staging entity's uuid, or a domain row's id. */
+/**
+ * `GET /api/knowledge/entities/:type/:id` — a registered type's name (a bare one is a 400), and a
+ * staging entity's uuid or a domain row's id.
+ */
 export const entityCardParamSchema = z.object({
-  type: z.string().trim().min(1).max(120),
+  type: entityTypeNameSchema,
   id: z.string().trim().min(1).max(200),
 })
 
