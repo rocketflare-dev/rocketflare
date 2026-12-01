@@ -1326,7 +1326,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 6 S9a: kit-core retyped to `KitDatabase` and `CoreConfig`; the measure (`hybrid-kit-1-0-step-6.md` §6), built, awaiting merge | `kit/s6-9a-core-retyped` |
+| Step 6 S9b: kit-ai retyped to `AiDatabase` and `AiConfig` (`hybrid-kit-1-0-step-6.md` §6, §11 "S9a") | `kit/s6-9b-ai-retyped` |
 | Step 7 U3: brand, `LogoMark` and dev accounts (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u3-brand` |
 | Step 7 U7: UI contracts, replacing step 6 S5 (`hybrid-kit-1-0-step-7.md` §7) | `kit/s7-u7-ui-contracts` |
 
