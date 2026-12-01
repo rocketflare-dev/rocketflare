@@ -20,7 +20,7 @@ The app's composition file is `apps/web/src/kit.ts`, exporting `kit`, so its nam
 
 - If the copy has no `apps/web/src/host.ts`, follow the other notes of this release, which create `apps/web/src/kit.ts`. Nothing else is needed.
 - If the copy has an `apps/web/src/host.ts` from a pre-release build, rename it to `apps/web/src/kit.ts` and rename its export `host` to `kit`.
-- In each file that imported it (`apps/web/src/worker.ts`, `apps/web/src/api/index.ts`, `apps/web/src/units/plugin-doors.ts`, `apps/web/tests/helpers/entry-points.ts` and the copy's own tests and scripts), import `{ kit }` from `./kit`, `../kit` or `@/kit`, and read `kit.` where the file read `host.`. The dynamic `import('../host')` in `plugin-doors.ts` becomes `import('../kit')`.
+- In each file that imported it (`apps/web/src/worker.ts`, `apps/web/src/api/index.ts`, `apps/web/tests/helpers/entry-points.ts` and the copy's own tests and scripts), import `{ kit }` from `./kit`, `../kit` or `@/kit`, and read `kit.` where the file read `host.`.
 - Leave `apps/web/src/platform/host.ts` and parameters named `host` in kit code alone.
 
 ## Conflicts to expect
