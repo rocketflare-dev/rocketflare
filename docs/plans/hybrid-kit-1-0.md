@@ -1310,7 +1310,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 7 U5: the CSS split (`hybrid-kit-1-0-step-7.md` §3, §11): built and gated, awaiting merge. The split alone is byte-identical; the token fallbacks add 46 rules and reorder none; 0 differing pixels in 20 screenshot pairs | `kit/s7-u5-css-split` |
+| Step 7 U6: fixed theme names (`hybrid-kit-1-0-step-7.md` §4) | `kit/s7-u6-theme-names` |
 | Step 6 S4: CLI contracts (`hybrid-kit-1-0-step-6.md` §8) | `kit/s6-4-cli-contracts` |
 | Step 7 U1: the UI assembly, without query keys, brand or contracts (`hybrid-kit-1-0-step-7.md` §1) | `kit/s7-u1-assembly` |
 
@@ -1332,6 +1332,13 @@ The step 7 design's open questions are settled as it recommends: the forms regis
 a copy's own unprefixed query families are allowed, checked for collisions; one kit-ui entry per
 public module; `config.ts` reads the app's name and slug from `src/brand.ts`; the kit exports
 its nav items by id.
+
+Step 7 U4 and U5 are merged (as built: `hybrid-kit-1-0-step-7.md` §11). No page is fat. The CSS
+split alone emits byte-identical CSS; the token fallbacks add 46 rules and reorder none; 20
+screenshot pairs differ by 0 pixels. Not verified: `kit:upgrade` end to end on a rebranded copy
+(the move of a copy's theme blocks to `theme.css` is proven by unit tests only); pixels with
+plugins installed; a browser without `color-mix`. For U3: `ui/brand/` must join the
+`ui-sources` exclusions, and the `.login-art` rules are still in `kit.css`.
 
 Step 6 S3 is merged (as built: `hybrid-kit-1-0-step-6.md` §11). `kit.contracts` rides on
 requests and contexts; every enqueue is validated by the producer; no server-side kit file
