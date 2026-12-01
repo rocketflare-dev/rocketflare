@@ -38,6 +38,7 @@ import { admitUser, findUserByEmail } from '../services/auth'
 import { platformFeatures } from '../services/features'
 import { idpClaimsAdmit, readIdpClaims, reconcileIdpClaims } from '../services/idp-tenancy'
 import type { Realtime } from '../services/realtime'
+import type { CoreUnit } from '../units'
 import { ConflictError, NotFoundError, UnauthorizedError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
 import {
@@ -180,6 +181,8 @@ export interface OAuthCallbackDeps {
   sso: SsoCheck
   /** Realtime nudges for IdP-managed tenancy's membership changes. */
   realtime: Realtime
+  /** Every unit (`host.units`): an organisation created or a membership ended runs their hooks. */
+  units: readonly CoreUnit[]
 }
 
 /**
@@ -286,7 +289,8 @@ export async function finishOAuthSignIn(
         admittedBy: claims && idpClaimsAdmit(claims) ? 'idp' : undefined,
         proof: 'kit',
       },
-      logger
+      logger,
+      deps.units
     )
     if (!admitted.ok) return loginError(admitted.reason as LoginErrorCode)
     user = admitted.user
@@ -308,6 +312,7 @@ export async function finishOAuthSignIn(
         user,
         claims,
         logger,
+        deps.units,
         await platformFeatures(db, cfg),
         deps.realtime
       )

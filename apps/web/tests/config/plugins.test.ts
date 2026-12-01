@@ -52,7 +52,6 @@ import {
   MAX_PUBLIC_MOUNT_BODY_BYTES,
 } from '@/api/middleware/body-limit'
 import { AGENTS } from '@/api/services/agents/registry'
-import { APP_EVENT_HANDLERS } from '@/api/services/events/app-handlers'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { SERVER_PLUGINS, serverPlugins } from '@/plugins/server'
@@ -882,12 +881,9 @@ describe('installed plugins', () => {
         id: u.id,
         events: Object.keys(u.shared.events ?? {}),
       })),
-      handlers: [
-        ...serverUnits.flatMap(u =>
-          (u.eventHandlers ?? []).map(h => ({ owner: u.id, event: h.event, name: h.name }))
-        ),
-        ...APP_EVENT_HANDLERS.map(h => ({ owner: 'app', event: h.event, name: h.name })),
-      ],
+      handlers: serverUnits.flatMap(u =>
+        (u.eventHandlers ?? []).map(h => ({ owner: u.id, event: h.event, name: h.name }))
+      ),
       agentEvents: Object.values(AGENTS).flatMap(a => [
         ...(a.triggers ?? []).map(t => ({
           agentKey: a.meta.key,

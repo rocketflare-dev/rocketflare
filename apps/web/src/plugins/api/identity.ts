@@ -66,20 +66,22 @@ import {
   type PluginProviderKey,
 } from '../../api/auth/oauth-providers'
 import { ssoAllows, ssoRequiredLoginPath } from '../../api/auth/sso-policy'
-import { admitUser, findUserByEmail, isBootstrapAdmin } from '../../api/services/auth'
 import { isUnitOff, requireUnitOn } from '../../api/services/domain-switch'
-import {
-  blockDeprovisioned,
-  deprovisionIdpMember,
-  liftIdpBlock,
-  removeIdpMembership,
-  upsertIdpMembership,
-} from '../../api/services/idp-tenancy'
 import { collectingRealtime } from '../../api/services/realtime'
 import type { AppContext } from '../../api/types'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../api/utils/core/errors'
 import { getSingleTenant } from '../../api/utils/db/tenant-helpers'
 import { oauthProviders, tenants, tenantUsers, type User, users } from '../../db/schema'
+import {
+  admitUser,
+  blockDeprovisioned,
+  deprovisionIdpMember,
+  findUserByEmail,
+  isBootstrapAdmin,
+  liftIdpBlock,
+  removeIdpMembership,
+  upsertIdpMembership,
+} from '../../units/plugin-doors'
 import type { MembershipRole } from './auth'
 import { hubOf } from './realtime-step'
 import type { PluginContext } from './types'

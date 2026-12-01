@@ -53,6 +53,12 @@ export interface JobContext {
    * which read their own bindings from it.
    */
   platform: Platform
+  /**
+   * Every unit, the kit's own first (`host.units`, the consumer's `deps.units`): what a handler
+   * that composes the units' contributions reads (`event.deliver`'s subscribers), never a list of
+   * its own.
+   */
+  units: readonly CoreUnit[]
 }
 
 export type JobHandler<T extends JobType> = (
@@ -271,6 +277,7 @@ async function processMessage(
           db: handle.db,
           tracer,
           platform: deps.platform,
+          units: deps.units,
         },
         async dropReason() {
           if (!(await tenantMayRun(handle.db, job))) {

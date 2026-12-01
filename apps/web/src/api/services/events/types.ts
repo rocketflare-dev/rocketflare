@@ -57,7 +57,7 @@ export interface EventContext extends JobContext {
 }
 
 /**
- * One subscription: a `ServerPlugin.eventHandlers` entry or an `APP_EVENT_HANDLERS` one. Each gets
+ * One subscription: a unit's `eventHandlers` entry (a plugin's or a domain's). Each gets
  * its OWN queued delivery per event, so one handler's failure retries alone. Throw to retry (30 s
  * doubling to 15 min, the toml's `max_retries`); a 4xx `ApiError` (a refusal retrying cannot change)
  * is logged and acknowledged instead. Await everything — there is no `waitUntil` in a job.

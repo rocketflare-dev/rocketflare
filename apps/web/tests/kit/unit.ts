@@ -445,6 +445,8 @@ export function makeJobCtx(options: BackgroundCtxOptions): FakeJobCtx {
       config,
       logger: logger as Logger,
       platform: cloudflarePlatform(env, config),
+      // The installed plugins and domains (`installedUnits`): the plugin's job context reads none.
+      units: installedUnits(),
     }),
     options.startAgentRun
   )

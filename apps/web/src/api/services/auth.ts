@@ -21,6 +21,7 @@ import {
 import { packRules } from '../../permissions'
 import { assertAccountSession } from '../auth/api-key-session'
 import type { AuthContext } from '../types'
+import type { CoreUnit } from '../units'
 import type { Logger } from '../utils/core/logger'
 import { createTenantForUser, getSingleTenant } from '../utils/db/tenant-helpers'
 import { recordActivity } from './activity'
@@ -147,7 +148,9 @@ export async function admitUser(
   db: Database,
   cfg: AppConfig,
   input: AdmitInput,
-  logger: AdmitLogger
+  logger: AdmitLogger,
+  /** Every unit (`host.units`): the organisation a first sign-in may create runs their hooks. */
+  units: readonly CoreUnit[]
 ): Promise<AdmitResult> {
   const email = input.email.toLowerCase()
   // Only the kit's own login earns the platform role: a plugin's IdP may assert any address.
@@ -176,7 +179,7 @@ export async function admitUser(
       user = updated ?? existing
     }
     if (bootstrap && (await membershipCount(db, user.id)) === 0) {
-      await onNoTenant(db, cfg, user, logger)
+      await onNoTenant(db, cfg, user, logger, units)
     }
     return { ok: true, user, created: false }
   }
@@ -187,7 +190,7 @@ export async function admitUser(
       { email },
       'BOOTSTRAP_ADMIN_EMAILS: created the first GLOBAL ADMIN on verified login'
     )
-    await onNoTenant(db, cfg, user, logger)
+    await onNoTenant(db, cfg, user, logger, units)
     return { ok: true, user, created: true }
   }
 
@@ -208,7 +211,7 @@ export async function admitUser(
       return { ok: false, reason: 'not_invited' }
     case 'open': {
       const user = await createUser(db, { ...input, email }, { isGlobalAdmin: false })
-      await onNoTenant(db, cfg, user, logger)
+      await onNoTenant(db, cfg, user, logger, units)
       return { ok: true, user, created: true }
     }
     case 'approval': {
@@ -298,7 +301,9 @@ export async function onNoTenant(
   db: Database,
   cfg: AppConfig,
   user: User,
-  logger: AdmitLogger
+  logger: AdmitLogger,
+  /** Every unit (`host.units`): a tenant created here runs their `onTenantCreated`. */
+  units: readonly CoreUnit[]
 ): Promise<string | null> {
   if (cfg.TENANCY_MODE === 'single') {
     const single = await getSingleTenant(db)
@@ -310,6 +315,7 @@ export async function onNoTenant(
         userId: user.id,
         role: 'owner',
         features: await platformFeatures(db, cfg),
+        units,
       })
       logger.warn(
         { tenantId: created.id },
@@ -337,6 +343,7 @@ export async function onNoTenant(
       userId: user.id,
       role: 'owner',
       features: await platformFeatures(db, cfg),
+      units,
     })
     return tenant.id
   }

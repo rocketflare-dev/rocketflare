@@ -117,7 +117,7 @@ const payload = (over: Partial<{ thingId: string; kind: string; text: string }> 
 })
 
 async function emit(env: TestEnv, tenantId: string, body: unknown, idempotencyKey?: string) {
-  return emitEvent(db, testPlatform(env).jobs, {
+  return emitEvent(db, testPlatform(env).jobs, host.units, {
     name: THING_HAPPENED,
     tenantId,
     payload: body,
@@ -166,7 +166,7 @@ describe('emit', () => {
       code: ERROR_CODES.validationFailed,
     })
     await expect(
-      emitEvent(db, testPlatform(env).jobs, {
+      emitEvent(db, testPlatform(env).jobs, host.units, {
         name: 'fixture-ev.nope',
         tenantId: tenant.id,
         payload: {},
@@ -190,7 +190,7 @@ describe('emit', () => {
   it('an event with no subscriber is still recorded', async () => {
     const env = createTestEnv()
     const { tenant } = await createTestTenantWithUser(db)
-    const result = await emitEvent(db, testPlatform(env).jobs, {
+    const result = await emitEvent(db, testPlatform(env).jobs, host.units, {
       name: OTHER_EVENT,
       tenantId: tenant.id,
       payload: { n: 1 },
@@ -379,6 +379,7 @@ describe('bindable agents', () => {
       config: base.config,
       env,
       platform: testPlatform(env),
+      units: host.units,
       logger: silentLogger(),
       event: {
         id: row.id,
@@ -444,6 +445,7 @@ describe('tenant isolation', () => {
       config: base.config,
       env,
       platform: testPlatform(env),
+      units: host.units,
       logger: silentLogger(),
       event: {
         id: crypto.randomUUID(),

@@ -42,6 +42,7 @@ import type { AuthContext } from '@/api/types'
 import { loadConfig } from '@/config'
 import { featureFlags, tenantFeatureOverrides, tenants, type User, users } from '@/db/schema'
 import { host } from '@/host'
+import { EMPTY_PLATFORM } from '@/platform/types'
 import { createTestGlobalAdmin, createTestTenant, createTestUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import {
@@ -133,9 +134,13 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
     [
       'decideAccessRequestAs',
       auth =>
-        decideAccessRequestAs({ db, cfg, logger, jobs: new RecordingQueue(), auth }, 'x', {
-          decision: 'reject',
-        } as never),
+        decideAccessRequestAs(
+          { db, cfg, logger, jobs: new RecordingQueue(), auth, units: host.units },
+          'x',
+          {
+            decision: 'reject',
+          } as never
+        ),
     ],
     ['listAdminTenantsAs', auth => listAdminTenantsAs({ db, cfg: single, auth }, page)],
     ['getAdminTenantAs', auth => getAdminTenantAs({ db, cfg, auth }, 'x')],
@@ -160,14 +165,21 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
     [
       'setTenantSuspendedAs',
       auth =>
-        setTenantSuspendedAs({ db, auth, env, runs: null, logger, realtime: rt() }, 'x', true),
+        setTenantSuspendedAs(
+          { db, auth, env, platform: EMPTY_PLATFORM, units: host.units, logger, realtime: rt() },
+          'x',
+          true
+        ),
     ],
     ['enterSupportAs', auth => enterSupportAs({ db, cfg, auth }, 'x', refresh)],
     ['leaveSupportAs', auth => leaveSupportAs({ db, cfg, auth, realtime: rt() }, 'x', refresh)],
     ['listAdminUsersAs', auth => listAdminUsersAs({ db, auth }, page)],
     ['getAdminUserAs', auth => getAdminUserAs({ db, auth }, 'x')],
     ['setGlobalAdminAs', auth => setGlobalAdminAs({ db, auth, realtime: rt() }, 'x', true)],
-    ['setUserBlockedAs', auth => setUserBlockedAs({ db, auth, realtime: rt() }, 'x', true)],
+    [
+      'setUserBlockedAs',
+      auth => setUserBlockedAs({ db, auth, realtime: rt(), units: host.units }, 'x', true),
+    ],
     ['listFeatureFlagsAs', auth => listFeatureFlagsAs({ db, cfg, auth, units: host.units })],
     [
       'updateFeatureFlagAs',
@@ -224,7 +236,7 @@ describe('the tenancy mode', () => {
     ).rejects.toMatchObject(tenancySingle)
     await expect(
       decideAccessRequestAs(
-        { db, cfg: single, logger, jobs: new RecordingQueue(), auth: admin },
+        { db, cfg: single, logger, jobs: new RecordingQueue(), auth: admin, units: host.units },
         crypto.randomUUID(),
         { decision: 'approve', approve: { mode: 'new_org', name: 'x' } } as never
       )
@@ -248,7 +260,7 @@ describe('the tenancy mode', () => {
     // A rejection never needs a new organisation: past the tenancy check, to the 404.
     await expect(
       decideAccessRequestAs(
-        { db, cfg: single, logger, jobs: new RecordingQueue(), auth: admin },
+        { db, cfg: single, logger, jobs: new RecordingQueue(), auth: admin, units: host.units },
         crypto.randomUUID(),
         { decision: 'reject' } as never
       )
@@ -297,7 +309,7 @@ describe('refusals', () => {
   it('a global admin cannot block themselves', async () => {
     await expect(
       setUserBlockedAs(
-        { db, auth: admin, realtime: collectingRealtime().realtime },
+        { db, auth: admin, realtime: collectingRealtime().realtime, units: host.units },
         admin.user.id,
         true
       )
@@ -309,7 +321,7 @@ describe('refusals', () => {
   it('blocks someone else', async () => {
     const target = await createTestUser(db)
     const out = await setUserBlockedAs(
-      { db, auth: admin, realtime: collectingRealtime().realtime },
+      { db, auth: admin, realtime: collectingRealtime().realtime, units: host.units },
       target.id,
       true
     )

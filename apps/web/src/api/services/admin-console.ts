@@ -39,7 +39,7 @@ import {
 import type { FeatureName } from '@rocketflare/shared/permissions'
 import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
-import type { Locks, RunEngine } from '../../platform/types'
+import type { Locks, Platform } from '../../platform/types'
 import type { AppBindings, AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import { requireUuid } from '../utils/core/ability'
@@ -129,17 +129,22 @@ export async function listAccessRequestsAs(
 
 /** Approve or reject one (`POST /access-requests/:id/decide`); a new organisation needs multi mode. */
 export async function decideAccessRequestAs(
-  deps: AdminConsoleConfigScope & { logger: AdminLogger; jobs: JobsQueue | null },
+  deps: AdminConsoleConfigScope & {
+    logger: AdminLogger
+    jobs: JobsQueue | null
+    /** The app's units (`unitsOf(c)`): a new organisation's `onTenantCreated` hooks. */
+    units: readonly CoreUnit[]
+  },
   requestId: string | undefined,
   decision: DecideAccessRequest
 ): Promise<AccessRequest> {
-  const { db, cfg, logger, jobs, auth } = deps
+  const { db, cfg, logger, jobs, auth, units } = deps
   assertGlobalAdmin(auth)
   if (decision.decision === 'approve' && decision.approve.mode === 'new_org') {
     requireMultiTenant(cfg)
   }
   const id = requireUuid(requestId, 'id')
-  return decideAccessRequest(db, cfg, logger, jobs, { id, decision, admin: auth.user })
+  return decideAccessRequest(db, cfg, logger, jobs, { id, decision, admin: auth.user, units })
 }
 
 // ---- Tenants --------------------------------------------------------------------------------
@@ -211,21 +216,24 @@ export async function deleteTenantAsAdmin(
 export async function setTenantSuspendedAs(
   deps: AdminConsoleScope & {
     env: AppBindings
-    runs: RunEngine | null
+    /** The request's platform and units: each unit's suspension and status hooks. */
+    platform: Platform
+    units: readonly CoreUnit[]
     logger: AdminLogger
     realtime: Realtime
   },
   tenantId: string | undefined,
   suspended: boolean
 ): Promise<{ id: string; status: string }> {
-  const { db, auth, env, runs, logger, realtime } = deps
+  const { db, auth, env, platform, units, logger, realtime } = deps
   assertGlobalAdmin(auth)
   const row = await setTenantSuspended(db, {
     tenantId: requireUuid(tenantId, 'id'),
     suspended,
     admin: auth.user,
     env,
-    runs,
+    platform,
+    units,
     logger,
     realtime,
   })
@@ -312,15 +320,19 @@ export async function setGlobalAdminAs(
 
 /** Block or unblock a person (`POST /users/:id/block`); never yourself (403). */
 export async function setUserBlockedAs(
-  deps: AdminConsoleScope & { realtime: Realtime },
+  deps: AdminConsoleScope & {
+    realtime: Realtime
+    /** The app's units (`unitsOf(c)`): a block runs their `onMembershipEnded`. */
+    units: readonly CoreUnit[]
+  },
   userId: string | undefined,
   blocked: boolean
 ): Promise<{ id: string; blockedAt: Date | null }> {
-  const { db, auth, realtime } = deps
+  const { db, auth, realtime, units } = deps
   assertGlobalAdmin(auth)
   const id = requireUuid(userId, 'id')
   if (id === auth.user.id) throw new ForbiddenError('You cannot block yourself')
-  const updated = await setUserBlocked(db, { userId: id, blocked, realtime })
+  const updated = await setUserBlocked(db, { userId: id, blocked, units, realtime })
   return { id: updated.id, blockedAt: updated.blockedAt }
 }
 

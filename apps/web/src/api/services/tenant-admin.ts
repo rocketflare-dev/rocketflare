@@ -38,6 +38,7 @@ import { updateSelectedTenant } from '../auth/sessions'
 import { isAdminLevel, isOwnerLevel } from '../middleware/permissions'
 import { operationLock } from '../middleware/rate-limit'
 import type { AuthContext } from '../types'
+import type { CoreUnit } from '../units'
 import { assertCan } from '../utils/core/ability'
 import { BadRequestError, ConflictError, ForbiddenError } from '../utils/core/errors'
 import { requireMultiTenant } from '../utils/core/tenancy'
@@ -230,10 +231,12 @@ export async function createTenantAs(
     > & { user: { id: string } }
     /** `platform.locks`; `null` (no lock store bound) = the create simply runs. */
     locks: Locks | null
+    /** The app's units (`unitsOf(c)`): the new organisation's `onTenantCreated` hooks. */
+    units: readonly CoreUnit[]
   },
   input: CreateTenantRequest
 ): Promise<TenantDto> {
-  const { db, cfg, auth, locks } = deps
+  const { db, cfg, auth, locks, units } = deps
   assertAccountSession(auth)
   requireMultiTenant(cfg)
   const refusal = tenantCreationRefusal(cfg, auth)
@@ -247,6 +250,7 @@ export async function createTenantAs(
       role: 'owner',
       features: auth.features,
       maxOwnedTenants: auth.isGlobalAdmin ? undefined : cfg.MAX_OWNED_TENANTS_PER_USER,
+      units,
     })
   )
   await updateSelectedTenant(db, auth.session.id, tenant.id)

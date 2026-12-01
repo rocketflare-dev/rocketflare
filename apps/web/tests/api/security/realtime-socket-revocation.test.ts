@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { applyIdentityEvent } from '@/api/services/idp-tenancy'
 import type { Realtime } from '@/api/services/realtime'
 import { loadConfig } from '@/config'
+import { host } from '@/host'
 import { createNotificationsHub } from '@/platform/cloudflare/notifications-hub'
 import {
   createTestSession,
@@ -245,6 +246,7 @@ describe('sockets are closed on revocation', () => {
     await applyIdentityEvent(
       db,
       cfg,
+      host.units,
       {
         id: uniqueId(),
         type: 'person.suspended',

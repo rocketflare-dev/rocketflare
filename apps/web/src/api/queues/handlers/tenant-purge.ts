@@ -28,7 +28,7 @@ export async function handleTenantPurge(
   // try/caught), while the R2 purge below can and is then retried — so running storage first would
   // let a transient R2 outage delay every plugin's cleanup, and after `max_retries` skip it
   // entirely. Both halves are idempotent, so a retry re-running the hooks costs nothing.
-  await runTenantDeletedHooks(ctx.db, tenantId, ctx.env, ctx.logger)
+  await runTenantDeletedHooks(ctx.db, tenantId, ctx.units, ctx.env, ctx.logger)
 
   const storage = ctx.platform.storage
   if (!storage) {

@@ -152,7 +152,6 @@ export const KIT_PACKAGES = Object.freeze([
         'public-site-switch',
       ]),
       `${SVC}/events/*.ts`,
-      `!${SVC}/events/app-handlers.ts`,
 
       // observability: tracing and the span store
       `${API}/observability/**`,
@@ -180,6 +179,7 @@ export const KIT_PACKAGES = Object.freeze([
         'tenant-admin',
         'tenant-tasks',
         'tenants',
+        'unit-hooks',
       ]),
       `${API}/queues/handlers/activity-record.ts`,
       `${API}/queues/handlers/tenant-purge.ts`,
@@ -355,8 +355,7 @@ export const SHELL = Object.freeze({
     ...Object.keys(PROTOCOL_ROUTERS).map(f => `!${f}`),
     `${SVC}/agents/registry.ts`,
     `${SVC}/agents/examples/**`,
-    // Both ship empty and are `manual` in `.rocketflare.json`: the app's own registries.
-    `${SVC}/events/app-handlers.ts`,
+    // Ships empty and is `manual` in `.rocketflare.json`: the app's own registry.
     `${SVC}/knowledge/entity-types.ts`,
     `${SCHEMA}/index.ts`,
     `${SCHEMA}/relations.ts`,
