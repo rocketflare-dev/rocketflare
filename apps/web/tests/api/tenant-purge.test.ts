@@ -10,12 +10,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { processJobsBatch } from '@/api/queues/jobs'
 import { buildJobEnvelope } from '@/api/services/jobs'
 import { purgeTenantObjects, tenantStoragePrefix } from '@/api/services/storage'
+import type { CoreUnit } from '@/api/units'
 import type { Logger } from '@/api/utils/core/logger'
 import { runTenantDeletedHooks } from '@/api/utils/db/tenant-helpers'
 import { loadConfig } from '@/config'
 import { tenants } from '@/db/schema'
 import { host } from '@/host'
-import type { AnyServerPlugin } from '@/plugins/server'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { request } from '../helpers/request'
@@ -185,7 +185,7 @@ describe('purgeTenantObjects', () => {
 
 describe('onTenantDeleted', () => {
   const plugin = (id: string, onTenantDeleted: () => Promise<void>) =>
-    ({ shared: { id }, hooks: { onTenantDeleted } }) as unknown as AnyServerPlugin
+    ({ id, kind: 'plugin', shared: { id }, hooks: { onTenantDeleted } }) as unknown as CoreUnit
 
   it('runs every plugin’s hook, and one that throws costs the next nothing', async () => {
     const env = createTestEnv()
@@ -205,7 +205,7 @@ describe('onTenantDeleted', () => {
     ]
 
     await expect(
-      runTenantDeletedHooks(db, '77777777-7777-4777-8777-777777777777', env, logger, plugins)
+      runTenantDeletedHooks(db, '77777777-7777-4777-8777-777777777777', plugins, env, logger)
     ).resolves.toBeUndefined()
 
     expect(calls).toEqual(['first', 'broken', 'last'])
@@ -223,7 +223,7 @@ describe('onTenantDeleted', () => {
         seen.push({ tenantId, hasFiles: Boolean(e.FILES) })
       }) as unknown as () => Promise<void>),
     ]
-    await runTenantDeletedHooks(db, '88888888-8888-4888-8888-888888888888', env, undefined, plugins)
+    await runTenantDeletedHooks(db, '88888888-8888-4888-8888-888888888888', plugins, env)
     expect(seen).toEqual([{ tenantId: '88888888-8888-4888-8888-888888888888', hasFiles: true }])
   })
 })

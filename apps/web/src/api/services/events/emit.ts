@@ -22,10 +22,12 @@ import type { JobInput } from '@rocketflare/shared/jobs'
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
 import { pluginEvents } from '../../../db/schema/plugin-events'
+import type { CoreUnit } from '../../units'
 import { BadRequestError, ValidationError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import { enqueueJobs, type JobsQueue, requireJobsQueue } from '../jobs'
 import { eventDefinition } from './registry'
+import { subscribersFor } from './subscribers'
 import type { EmittedEvent } from './types'
 
 export interface EmitEventInput {
@@ -39,6 +41,8 @@ export async function emitEvent(
   db: Database,
   /** The context's `platform.jobs`; absent → `JobsQueueNotConfiguredError`, before the insert. */
   jobs: JobsQueue | null | undefined,
+  /** Every unit (`host.units`): the subscribers are theirs, one delivery each, in their order. */
+  units: readonly CoreUnit[],
   input: EmitEventInput,
   logger?: Pick<Logger, 'info'>
 ): Promise<EmittedEvent> {
@@ -79,10 +83,7 @@ export async function emitEvent(
   if (!row) throw new Error('plugin_events: insert returned no row')
   if (deduplicated && row.dispatchedAt) return { eventId: row.id, deduplicated, deliveries: 0 }
 
-  // Function-scope: the subscriber table reads the server barrel and the agent registry, and every
-  // plugin reaches this module through `@/plugins/api` — a static import would close the cycle.
-  const { subscribersFor } = await import('./subscribers')
-  const subscribers = subscribersFor(definition.name)
+  const subscribers = subscribersFor(units, definition.name)
   const deliveries: JobInput[] = subscribers.map(s => ({
     type: 'event.deliver',
     payload: { tenantId: input.tenantId, eventId: row.id, subscriber: s.id },

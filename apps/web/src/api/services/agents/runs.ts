@@ -62,6 +62,7 @@ import {
   ServiceUnavailableError,
   ValidationError,
 } from '../../utils/core/errors'
+import type { Logger } from '../../utils/core/logger'
 import { parseToolLoopCheckpoint, type ToolLoopCheckpoint } from '../ai/agent-loop'
 import { assertChainCapacity, resolveBudgetChain } from '../budgets'
 import { DomainUnavailableError, unitPlacement } from '../domain-settings'
@@ -809,6 +810,36 @@ export async function requestCancel(
     if (isRunActive(child.status)) await requestCancel(db, tenantId, child.id, realtime, runs)
   }
   return result
+}
+
+/**
+ * A suspended organisation's queued and parked runs settle `cancelled` (`kitAgentsUnit`'s
+ * `onTenantSuspended`); a running one stops at its next cancel poll. Best effort per run — a run
+ * that cannot be cancelled is logged and the next tried, the runtime re-checks the tenant anyway
+ * — but a failure to READ them throws, and fails the suspend.
+ */
+export async function cancelIdleRuns(
+  db: Database,
+  tenantId: string,
+  deps: {
+    runs: AgentRunEngine | null
+    realtime: Realtime | undefined
+    logger: Pick<Logger, 'warn'>
+  }
+): Promise<void> {
+  const idle = await db
+    .select({ id: agentRuns.id })
+    .from(agentRuns)
+    .where(
+      and(eq(agentRuns.tenantId, tenantId), inArray(agentRuns.status, ['queued', 'awaiting_input']))
+    )
+  for (const run of idle) {
+    try {
+      await requestCancel(db, tenantId, run.id, deps.realtime, deps.runs)
+    } catch (err) {
+      deps.logger.warn({ err, tenantId, runId: run.id }, 'suspend: could not cancel a run')
+    }
+  }
 }
 
 async function requestCancelOne(

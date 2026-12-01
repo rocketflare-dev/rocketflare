@@ -34,7 +34,7 @@ import {
   type StoredDomainSetting,
   type UnitAccessDefault,
 } from '../../permissions/domains'
-import { type ServerUnit, serverUnits } from '../../units/server'
+import { serverUnits } from '../../units/server'
 import type { AppBindings } from '../types'
 import { type CoreUnit, isGovernedUnit } from '../units'
 import type { Logger } from '../utils/core/logger'
@@ -159,20 +159,23 @@ export async function setDomainSettings(
     })
 }
 
+/** A unit as the toggle reads it: a plugin's public sites, when it serves any, are cached. */
+export type ToggledUnit = CoreUnit & { readonly publicSites?: { readonly cache?: unknown } }
+
 /**
  * After the switch of `unitId` moved for one organisation: invalidate the kit's public-site cache
  * for the unit (when it declares one), then the unit's own `hooks.onUnitToggled`. Best-effort, each
  * step in its own try/catch, a failure logged and swallowed — the change has committed and stands.
- * `units` is injectable so the contract can be tested against fixtures.
+ * `units` is the request's (`unitsOf(c)`); only a governed unit is ever switched.
  */
 export async function runUnitToggledHooks(
   db: Database,
   input: { tenantId: string; unitId: string; enabled: boolean },
+  units: readonly ToggledUnit[],
   env: AppBindings,
-  logger?: Pick<Logger, 'warn'>,
-  units: readonly ServerUnit[] = serverUnits
+  logger?: Pick<Logger, 'warn'>
 ): Promise<void> {
-  const unit = units.find(u => u.shared.id === input.unitId)
+  const unit = units.find(u => isGovernedUnit(u) && u.id === input.unitId)
   if (!unit) return
   const log = { tenantId: input.tenantId, unit: input.unitId, enabled: input.enabled }
   if (unit.publicSites?.cache) {

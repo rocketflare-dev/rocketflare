@@ -13,15 +13,22 @@
  */
 import type { DomainAccess } from '@rocketflare/shared/domain-grants'
 import type { JobEnvelope } from '@rocketflare/shared/jobs'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { EffectiveRole } from '@rocketflare/shared/permissions'
 import type { AppConfig } from '../config'
 import type { Database } from '../db/client'
+import type { Tenant } from '../db/schema/tenants'
 import type { RoleGrant } from '../permissions/abilities'
+import type { Platform } from '../platform/types'
 import type { EmailHandler } from './email'
 import type { JobContext } from './queues/jobs'
 import type { ScheduledTask } from './scheduled'
+import type { EventSubscriber } from './services/events/subscribers'
+import type { EventHandler } from './services/events/types'
 import type { HomeSections } from './services/home'
+import type { Realtime } from './services/realtime'
 import type { UploadTarget } from './services/uploads/targets'
+import type { Logger } from './utils/core/logger'
 
 /** `kit` for the kit's own units; a plugin and an app domain are the units an app governs. */
 export type CoreUnitKind = 'kit' | 'plugin' | 'domain'
@@ -32,6 +39,65 @@ export type CoreUnitKind = 'kit' | 'plugin' | 'domain'
  * and the dispatch pairs a parsed envelope with the handler for its `type`.
  */
 export type UnitJobHandler = (job: never, ctx: JobContext) => Promise<void>
+
+/** What a unit's `onTenantSuspended` is handed besides the database and the tenant. */
+export interface TenantSuspendedContext {
+  /** The request's platform (the kit's agents end idle runs on its `runs`). */
+  readonly platform: Platform
+  /** Where a cancelled run's nudge goes; `undefined` nudges nobody. */
+  readonly realtime: Realtime | undefined
+  readonly logger: Pick<Logger, 'warn'>
+}
+
+/** A person's membership ended (`tenantId`), or they were blocked everywhere (no `tenantId`). */
+export interface MembershipEnded {
+  readonly userId: string
+  /** The organisation they left; absent for a block, which ends every membership's access. */
+  readonly tenantId?: string
+  readonly reason: 'member_removed' | 'blocked'
+  /** Who did it, when a person did (a member removed by an admin); absent for a provider's sync. */
+  readonly actorUserId?: string
+}
+
+/**
+ * What a unit does when something happens to an organisation or a person, in two kinds.
+ *
+ * **Best-effort, after the fact** — `onTenantCreated`, `onTenantDeleted`, `onTenantStatusChanged`,
+ * `onUnitToggled`: run after the change has committed, unit by unit in list order, each in its
+ * own try/catch, a failure logged (or, for `onTenantCreated`, swallowed) and never undoing the
+ * change. What a plugin or a domain declares.
+ *
+ * **Part of the operation** — `onTenantSuspended`, `onMembershipEnded`: the kit's own units' work
+ * that the operation is not complete without. Each runs at a fixed point inside it, unit by unit
+ * in list order, and a throw fails the operation: `onMembershipEnded` inside the caller's
+ * transaction (a throw rolls it back), `onTenantSuspended` after the status write and before the
+ * activity row and every `onTenantStatusChanged`.
+ */
+export interface UnitHooks {
+  onTenantCreated?(
+    db: Database,
+    tenant: Tenant,
+    userId: string,
+    features: readonly string[]
+  ): Promise<void>
+  onTenantDeleted?(db: Database, tenantId: string, env: RegisteredBindings): Promise<void>
+  onTenantStatusChanged?(
+    db: Database,
+    tenantId: string,
+    status: 'active' | 'suspended',
+    env: RegisteredBindings
+  ): Promise<void>
+  onUnitToggled?(
+    db: Database,
+    tenantId: string,
+    enabled: boolean,
+    env: RegisteredBindings
+  ): Promise<void>
+  /** The organisation was suspended (`setTenantSuspended`); not called on reactivation. */
+  onTenantSuspended?(db: Database, tenantId: string, ctx: TenantSuspendedContext): Promise<void>
+  /** `tx` is the transaction that removed the membership or set the block. */
+  onMembershipEnded?(tx: Database, event: MembershipEnded): Promise<void>
+}
 
 /** The slots kit-core's dispatch reads. A plugin's or domain's `ServerUnit` is assignable to it. */
 export interface CoreUnit {
@@ -71,6 +137,18 @@ export interface CoreUnit {
    * the targets are listed.
    */
   readonly uploadTargetHandlers?: readonly UploadTarget[]
+  /** What the unit does when an organisation or a person changes ({@link UnitHooks}). */
+  readonly hooks?: UnitHooks
+  /**
+   * Subscriptions to declared events, one queued delivery each (`handler:<unit id>:<name>`,
+   * `services/events/subscribers.ts`).
+   */
+  readonly eventHandlers?: readonly EventHandler[]
+  /**
+   * Subscribers the unit derives rather than declares (the kit's agents: one per agent trigger),
+   * listed after every unit's `eventHandlers`. Read on each emit and delivery.
+   */
+  eventSubscribers?(): readonly EventSubscriber[]
 }
 
 /** The ids of the kit's own units. */

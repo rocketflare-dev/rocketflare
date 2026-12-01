@@ -7,6 +7,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { reconcileIdpClaims } from '@/api/services/idp-tenancy'
 import { teamInvitations, tenantUsers, users } from '@/db/schema'
+import { host } from '@/host'
 import {
   createTestGlobalAdmin,
   createTestSession,
@@ -174,7 +175,8 @@ describe("a removed member's pending invitations", () => {
       db,
       inviter,
       { orgs: [], admit: false, globalAdmin: false, issuedAt: new Date() },
-      logger
+      logger,
+      host.units
     )
 
     const { invitee, cookie: signedIn } = await inviteeCookie(email)

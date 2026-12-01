@@ -1013,7 +1013,7 @@ with `pnpm gate`, and merged in one at a time; the gate is re-run on the integra
 each merge. No per-slice pull requests.
 
 **The two measures.** `pnpm kit:boundaries` holds two baselines that may only shrink: imports that
-cross a future package boundary (645 when first measured, 217 now) and reads of a binding off an
+cross a future package boundary (645 when first measured, 207 now) and reads of a binding off an
 env object in kit code (53 when first measured, 12 now).
 
 ### Done on the integration branch
@@ -1024,7 +1024,7 @@ env object in kit code (53 when first measured, 12 now).
 | 2 | The boundary lint, twelve packages, the binding-read ratchet. |
 | 3, routes | Thinned: agents, auth, AI documents, AI config, files, groups, domain grants, keys, notifications, activity, members, invitations, tenant, tenants, admin, me, access requests. Rule in `.claude/rules/api.md`: a service asserts its own CASL action from the `ability` it is passed. |
 | 4 | The shared inversion, both halves: builders in `packages/shared/src/kit/`, one registry entry. |
-| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S9a (kit units; job, cron and email dispatch over `host.units`), S9b (grants, features, home and upload targets over `host.units`), S10 (agents registry split), S11 (tools, the tool loop and the budget engine under AI; admission required by the loop), S13 in part (the agents, MCP and AI schema slices; 45 importers left for core, sdk, testkit, evals and tools), S14 (the `ai_usage` key as a SQL supplement). |
+| 5 | In slices; design and per-slice "as built" notes in `hybrid-kit-1-0-step-5.md`. Done: S1 (bindings through the registry), S2 (`Platform`, `host.ts`, realtime), S3 (jobs and the queue entry point), S4 (storage and uploads), S5 (rate limits and locks), S6 (hosted models and conversion), S7 (the run engine and the Workflow factory), S8 (cron and email entry points, `host.database`, the close-after-deferred rule), S9a (kit units; job, cron and email dispatch over `host.units`), S9b (grants, features, home and upload targets over `host.units`), S9c (hooks and event subscribers over `host.units`), S10 (agents registry split), S11 (tools, the tool loop and the budget engine under AI; admission required by the loop), S13 in part (the agents, MCP and AI schema slices; 45 importers left for core, sdk, testkit, evals and tools), S14 (the `ai_usage` key as a SQL supplement). |
 | 10 | The Launch contract removed. |
 | Fixes from #290 | The seven listed in §16. The two first-deploy fixes also go to `main` as 0.51.3. |
 | Fixes found on the way | Domain UI Tailwind and hot reload (#295, on `main`); the db-roles deadlock; the suspended-tenant session wedge; logout of a blocked user; base test time limits raised to 20 s. |
@@ -1033,7 +1033,7 @@ env object in kit code (53 when first measured, 12 now).
 
 | Slice | Local branch |
 |---|---|
-| S9c, hooks, subscribers and app registries | `kit/s9c-units-hooks` |
+| Step 3, the remaining AI, budget and MCP routes | `kit/thin-ai-routes` |
 | S12, the plugin facade | `kit/s12-plugin-facade` |
 
 ### Next, in order
@@ -1063,9 +1063,10 @@ env object in kit code (53 when first measured, 12 now).
 - **Phase A text must not reach copies.** 0.51.3 was cut from `main` and carried the boundary
   lint's prose in `CLAUDE.md` and CONCEPTS §13 into copies, where it rejected: a kit-only tool
   described in files every copy receives. Two consequences. Text about kit-only tooling lives in
-  kit-only files, with a test (being fixed on `main`, with two more upgrader bugs from the same
-  upgrades: `--continue` restoring removed example surfaces, and `--apply` writing the version
-  stamp early). And once this branch merges, `main` can no longer cut a 0.51 release: the first
+  kit-only files, with a test: `CONTRIBUTING.md`, and `.claude/rules/kit-maintainer.md`, which is
+  kit-only and always loaded. Released as 0.51.4 with two more upgrader fixes from the same
+  upgrades (`--continue` restoring removed example surfaces; `--apply` writing the version stamp
+  early, so `--continue` is now always the last step). And once this branch merges, `main` can no longer cut a 0.51 release: the first
   step of that merge is a `0.51` maintenance branch from the last 0.51 tag, and every later 0.51
   fix is cut from it (§18 says copies stay on one; it does not exist yet).
 
@@ -1096,8 +1097,8 @@ env object in kit code (53 when first measured, 12 now).
   replay runs with a no-op admission, as its journal did; the tools left the `feature-agents`
   surface and are core now. The 23 upward edges left: S12 ten, S9b seven, S9c five, S14 one.
 - Before 1.0 an agent could build its own tool loop without the journal and run an egress tool
-  unchecked. S11 closes it here; whether the 0.51 line gets the fix is open (it stops such a
-  loop compiling, so it is breaking for an app that has one).
+  unchecked. S11 closes it here. Decided 2026-12-01: no backport to the 0.51 line; it ships
+  with 1.0 (it stops such a loop compiling, so it is breaking for an app that has one).
 - Left by S9b: paths with no unit list yet (the run requester, `unitPlacement`, tenant and
   platform features, the testkit request context) read the old list through `installedUnits()`.
   That equals `host.units` only while no kit unit declares grants or deployment features; a test
@@ -1106,6 +1107,12 @@ env object in kit code (53 when first measured, 12 now).
   moves it); a SQL supplement is pasted into the generated migration by hand, and a copy that
   applies the generated `DROP` unedited loses the key silently, so the Phase B upgrader must
   apply supplements itself; composing relations wrongly fails typecheck only, never at run time.
+- Left by S9c: plugin `emit` and identity calls reach `host.units` through
+  `units/plugin-doors.ts` until plugin contexts carry the units (S12, or S9d after it). The two
+  in-operation hooks (`onTenantSuspended`, `onMembershipEnded`) are for kit units only; a plugin
+  cannot declare one. An app's own event handlers change subscriber id from `app:<name>` to
+  `handler:<domain>:<name>`, and a delivery queued under the old id at deploy time is acked, not
+  run: `/rf-replant` must say so.
 - Gaps recorded and left: the domain-grant audit writer is passed in by the route (goes with S9);
   the public-site kill switch still reads `RATE_LIMIT_KV` directly (goes with S12); `.claude/rules/testing.md`
   is 96 characters under the agent-docs size cap, so the next addition must trim it; a support

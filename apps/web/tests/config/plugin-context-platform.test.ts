@@ -42,6 +42,7 @@ function parts() {
     config: loadConfig(env),
     logger: createLogger({ level: 'silent' }),
     platform,
+    units: [],
   }
   return { env, jobs, realtime, storage, platform, base }
 }

@@ -15,6 +15,7 @@ import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import { users } from '../../db/schema/users'
 import { findUserByEmail, membershipCount, nameFromEmail, onNoTenant } from '../services/auth'
+import type { CoreUnit } from '../units'
 import { ForbiddenError, NotFoundError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
 import type { CookieJar } from './cookies'
@@ -27,6 +28,8 @@ export async function devSignIn(
     config: AppConfig
     logger: Pick<Logger, 'info' | 'warn' | 'error'>
     sso: SsoCheck
+    /** Every unit (`host.units`): a first sign-in that creates an organisation runs their hooks. */
+    units: readonly CoreUnit[]
   },
   jar: CookieJar,
   meta: LoginRequestMeta,
@@ -61,7 +64,8 @@ export async function devSignIn(
       .returning()
     user = updated ?? user
   }
-  if ((await membershipCount(db, user.id)) === 0) await onNoTenant(db, cfg, user, logger)
+  if ((await membershipCount(db, user.id)) === 0)
+    await onNoTenant(db, cfg, user, logger, deps.units)
 
   return establishSession(deps, jar, meta, user)
 }

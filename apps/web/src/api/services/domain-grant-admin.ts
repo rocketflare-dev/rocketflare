@@ -144,6 +144,7 @@ export async function updateDomainSettingsAs(
       runUnitToggledHooks(
         db,
         { tenantId, unitId: domain, enabled: change.enabled === true },
+        units,
         env,
         logger
       )

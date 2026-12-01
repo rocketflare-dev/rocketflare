@@ -25,6 +25,7 @@ import type { RateLimiter } from '../../platform/types'
 import { assertSameOrigin } from '../middleware/csrf'
 import { admitUser } from '../services/auth'
 import { magicLinkEmail, sendEmail, ssoRequiredEmail } from '../services/email'
+import type { CoreUnit } from '../units'
 import { hashToken } from '../utils/core/hash'
 import type { Logger } from '../utils/core/logger'
 import { canonicalMailbox } from '../utils/core/mailbox'
@@ -42,6 +43,8 @@ export interface MagicLinkDeps {
   config: AppConfig
   logger: MailLogger
   sso: SsoCheck
+  /** Every unit (`host.units`): a sign-in that creates an organisation runs their hooks. */
+  units: readonly CoreUnit[]
 }
 
 export function verifyUrl(cfg: AppConfig, token: string): string {
@@ -175,7 +178,8 @@ export async function verifyMagicLinkSignIn(
     db,
     cfg,
     { email: consumed.email, verified: true, proof: 'kit' },
-    logger
+    logger,
+    deps.units
   )
   if (!admitted.ok) return loginError(admitted.reason)
 

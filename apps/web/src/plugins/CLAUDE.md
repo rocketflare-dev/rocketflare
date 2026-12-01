@@ -283,7 +283,8 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `await ctx.requireOn(tenantId)`; `memberCan` and `provisionFor(…)`'s tenant methods already do
   (`docs/CONCEPTS.md` §1, "Domain access and the kill switch").
 - **`hooks.onTenantCreated` / `onTenantDeleted` / `onTenantStatusChanged` / `onUnitToggled` / `seed` / `seedDemo` are post-commit, idempotent,
-  best-effort**, try/caught after the kit's own — nothing a tenant NEEDS may arrive only that way.
+  best-effort**, try/caught after the kit's own (a suspension cancels the idle runs first; that and
+  the MCP revocation on a membership's end are kit-unit hooks a plugin cannot declare) — nothing a tenant NEEDS may arrive only that way.
   `seed` runs on every `pnpm seed` (reference data the plugin needs), `seedDemo` only with
   `--demo`; both get a namespaced `demoId` (fixed ids + `onConflictDoNothing`) and
   `setFeature(key, enabled?, tenantId?)` — the per-organisation override that shows a plugin

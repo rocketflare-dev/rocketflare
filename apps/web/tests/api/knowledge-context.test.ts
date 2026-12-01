@@ -26,6 +26,7 @@ import { setTenantOverride } from '@/api/services/features'
 import { buildJobEnvelope } from '@/api/services/jobs'
 import { loadConfig } from '@/config'
 import { aiUsage, chunks, documents } from '@/db/schema'
+import { host } from '@/host'
 import { FakeChatClient } from '../helpers/ai'
 import {
   createTestSession,
@@ -337,6 +338,7 @@ describe('the job', () => {
         config: cfg,
         logger: fakeLogger(),
         platform: testPlatform(env),
+        units: host.units,
       } as JobContext
     )
     expect((await chunksOf(w.tenantId, doc.id)).every(c => c.context)).toBe(true)

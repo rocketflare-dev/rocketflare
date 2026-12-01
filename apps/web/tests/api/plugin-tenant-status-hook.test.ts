@@ -5,6 +5,7 @@
  */
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CoreUnit } from '@/api/units'
 import type { Logger } from '@/api/utils/core/logger'
 import { runTenantStatusChangedHooks } from '@/api/utils/db/tenant-helpers'
 import { tenants } from '@/db/schema'
@@ -87,24 +88,29 @@ describe('onTenantStatusChanged', () => {
   it('logs each failing hook as a warning and runs the next', async () => {
     const calls: string[] = []
     const logger = fakeLogger()
-    const plugin = (id: string, hook: () => Promise<void>) =>
-      ({ shared: { id }, hooks: { onTenantStatusChanged: hook } }) as unknown as AnyServerPlugin
+    const unit = (id: string, hook: () => Promise<void>) =>
+      ({
+        id,
+        kind: 'plugin',
+        shared: { id },
+        hooks: { onTenantStatusChanged: hook },
+      }) as unknown as CoreUnit
     await expect(
       runTenantStatusChangedHooks(
         db,
         '99999999-9999-4999-8999-999999999999',
         'suspended',
-        createTestEnv(),
-        logger,
         [
-          plugin('broken', async () => {
+          unit('broken', async () => {
             calls.push('broken')
             throw new Error('hook exploded')
           }),
-          plugin('last', async () => {
+          unit('last', async () => {
             calls.push('last')
           }),
-        ]
+        ],
+        createTestEnv(),
+        logger
       )
     ).resolves.toBeUndefined()
     expect(calls).toEqual(['broken', 'last'])

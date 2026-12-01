@@ -408,11 +408,17 @@ describe('cancel reaches the call in flight', () => {
   it('a cancel requested mid-call settles the run cancelled without waiting for the call', async () => {
     const env = createTestEnv()
     let sawSignal: AbortSignal | undefined
+    // Resolved when the call starts: the test waits for the call itself, not for a time budget.
+    let started: () => void = () => {}
+    const callStarted = new Promise<void>(resolve => {
+      started = resolve
+    })
     // A provider that never answers and ignores its signal — Workers AI's `env.AI.run`.
     state.client = {
       provider: 'anthropic',
       complete: params => {
         sawSignal = params.signal
+        started()
         return new Promise(() => {})
       },
       // biome-ignore lint/correctness/useYield: never reached — this test only calls complete.
@@ -430,7 +436,7 @@ describe('cancel reaches the call in flight', () => {
       agents: agentDirectory,
       cancelPollMs: 20,
     })
-    await vi.waitFor(() => expect(sawSignal).toBeDefined())
+    await callStarted
     await requestCancel(db, params.tenantId, params.runId, undefined, null)
 
     const outcome = await running
@@ -460,7 +466,12 @@ describe('cancel reaches the call in flight', () => {
 
     let asks = 0
     const watch = watchCancel(async () => ++asks >= 2, { intervalMs: 5 })
-    await vi.waitFor(() => expect(watch.signal.aborted).toBe(true))
+    // The abort event itself, not a time budget.
+    await new Promise<void>(resolve => {
+      if (watch.signal.aborted) resolve()
+      else watch.signal.addEventListener('abort', () => resolve(), { once: true })
+    })
+    expect(watch.signal.aborted).toBe(true)
     const seen = asks
     await new Promise(resolve => setTimeout(resolve, 25))
     expect(asks).toBe(seen)

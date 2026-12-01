@@ -18,7 +18,7 @@ import { and, eq } from 'drizzle-orm'
 import { pluginEvents } from '../../../db/schema/plugin-events'
 import { isUnitOff } from '../../services/domain-switch'
 import { eventDefinition } from '../../services/events/registry'
-import { eventSubscribers } from '../../services/events/subscribers'
+import { eventSubscribersOf } from '../../services/events/subscribers'
 import { ApiError } from '../../utils/core/errors'
 import type { JobContext } from '../jobs'
 
@@ -48,7 +48,9 @@ export async function handleEventDeliver(
     return
   }
   const definition = eventDefinition(row.name)
-  const target = eventSubscribers().find(s => s.id === subscriber && s.event === row.name)
+  const target = eventSubscribersOf(ctx.units).find(
+    s => s.id === subscriber && s.event === row.name
+  )
   if (!definition || !target) {
     ctx.logger.warn(
       { ...log, event: row.name, declared: Boolean(definition) },

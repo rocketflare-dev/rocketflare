@@ -276,7 +276,14 @@ describe('document.reembed', () => {
           type: 'document.reembed',
           payload: { tenantId: a.tenant.id, model: TODAY },
         }) as Parameters<typeof handleDocumentReembed>[0],
-        { env, config: loadConfig(env), logger: fakeLogger(), db, platform: testPlatform(env) },
+        {
+          env,
+          config: loadConfig(env),
+          logger: fakeLogger(),
+          db,
+          platform: testPlatform(env),
+          units: host.units,
+        },
         limits
       )
     await runBatch()
