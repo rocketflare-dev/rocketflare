@@ -13,7 +13,7 @@
  */
 import type { PromptWithResolved, UpdatePromptRequest } from '@rocketflare/shared/ai/prompts'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
-import type { Database } from '../../../db/client'
+import type { AiInferenceDatabase } from '../../../db/schema/pkg/ai-inference-database'
 import type { AuthContext } from '../../types'
 import { assertCan } from '../../utils/core/ability'
 import { BadRequestError, NotFoundError } from '../../utils/core/errors'
@@ -34,7 +34,7 @@ import {
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface PromptAdminScope {
-  db: Database
+  db: AiInferenceDatabase
   /** The app's units (`unitsOf(c)`): whose prompts join the registry, and who owns each. */
   units: readonly PromptUnit[]
   tenantId: string
