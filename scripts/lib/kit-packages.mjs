@@ -538,53 +538,17 @@ export const SHELL = Object.freeze({
 export const SPLIT = Object.freeze([
   // ---- registries that name feature packages from below them (plan §6, §8.3)
   {
-    file: `${API}/scheduled.ts`,
-    into: ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'],
-    plan: '§6',
-    reason: 'cron dispatch names ai, agents, mcp and uploads tasks; each comes from its unit',
-  },
-  {
-    file: `${API}/queues/jobs.ts`,
-    into: ['kit-core', 'kit-ai', 'kit-agents'],
-    plan: '§6',
-    reason:
-      'job dispatch names feature handlers; `afterDropped` updates `documents` (an `onDropped` hook)',
-  },
-  {
     file: `${W}/permissions/abilities.ts`,
     into: ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'],
     plan: '§6',
-    reason: 'the CASL builder hardcodes ten feature subjects; each package unit carries its grants',
+    reason:
+      'the CASL builder hardcodes the ai, agents and mcp subjects; each unit carries its grants',
   },
   {
     file: `${SVC}/prompts.ts`,
     into: ['kit-ai', 'shell'],
-    plan: '§8.3',
-    reason: 'the prompt registry reads the unit list at module load',
-  },
-  {
-    file: `${SVC}/access.ts`,
-    into: ['kit-core', 'shell'],
-    plan: '§8.3',
-    reason: 'reads the unit list at module load',
-  },
-  {
-    file: `${API}/email.ts`,
-    into: ['kit-core', 'shell'],
-    plan: '§8.3',
-    reason: 'reads the unit list at module load',
-  },
-  {
-    file: `${SVC}/home.ts`,
-    into: ['kit-core', 'kit-ai', 'kit-agents'],
-    plan: '§8.6',
-    reason: '`FEATURE_PARTS` names agents and knowledge; each becomes a Home slot on its unit',
-  },
-  {
-    file: `${SVC}/ai/tools/index.ts`,
-    into: ['kit-ai', 'shell'],
-    plan: '§8.3',
-    reason: 'assembles the built-in tools and every unit’s tools; reads the unit list itself',
+    plan: '§7',
+    reason: '`CORE_PROMPT_REGISTRY` holds the example agents’ three prompts, which are the app’s',
   },
   {
     file: `${W}/config.ts`,
