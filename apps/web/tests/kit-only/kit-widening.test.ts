@@ -1,11 +1,14 @@
 /**
- * kit-core widens a narrow handle in exactly one place each: `asAppDatabase` (`db/client.ts`) for
+ * kit-core and kit-ai widen a narrow handle in exactly one place each: `asAppDatabase` (`db/client.ts`) for
  * the database and `asAppConfig` (`kit-config/registry.ts`) for the config, called where the kit
  * hands its view OUTWARD to code typed against the app's whole schema or config (a unit hook, a
  * visibility resource, a plugin's declaration). Any other assertion to `Database` or `AppConfig`
- * in a kit-core file (`x as Database`, `x as unknown as AppConfig`, `<Database>x`) fails here: it
- * is the cast the retyping removed, back. The packages above kit-core are retyped in later slices
- * and join the scan as they are.
+ * in a kit-core or kit-ai file (`x as Database`, `x as unknown as AppConfig`, `<Database>x`) fails
+ * here: it is the cast the retyping removed, back. One more assertion is allowed, and it is not a
+ * widening: the egress check's stub database (`noDatabase`, `services/ai/tools/egress.ts`), a
+ * `Proxy` whose every member throws, stands in for a handle in the tool context it builds; no
+ * schema describes it, so it is asserted to the type the context carries. The packages above
+ * kit-ai are retyped in later slices and join the scan as they are.
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -15,13 +18,14 @@ import { analyse } from '../../../../scripts/lib/kit-boundaries.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const WIDE = new Set(['Database', 'AppConfig'])
-/** The two widenings, by file: the assertion inside each is the only one allowed. */
+/** The two widenings and the egress stub, by file: the assertion inside each is the only one allowed. */
 const ALLOWED = new Map([
   ['apps/web/src/db/client.ts', 'asAppDatabase'],
   ['apps/web/src/kit-config/registry.ts', 'asAppConfig'],
+  ['apps/web/src/api/services/ai/tools/egress.ts', 'noDatabase'],
 ])
 /** The packages whose functions take their own views (one per retyping slice). */
-const SCANNED = new Set(['kit-core'])
+const SCANNED = new Set(['kit-core', 'kit-ai'])
 
 interface Widening {
   file: string
@@ -62,7 +66,7 @@ function widenings(file: string, text: string): Widening[] {
 
 const forbidden = (w: Widening) => ALLOWED.get(w.file) !== w.inside
 
-describe('widenings in kit-core', () => {
+describe('widenings in kit-core and kit-ai', () => {
   it('flags an assertion to Database or AppConfig, and only inside the two named widenings passes', () => {
     const text = `
       export function asAppDatabase(db: KitDatabase): Database { return db as unknown as Database }
@@ -80,16 +84,33 @@ describe('widenings in kit-core', () => {
     expect(found.filter(forbidden).map(w => w.line)).toEqual([3, 3, 4])
   })
 
-  it('finds none in this checkout but the two widenings themselves', () => {
+  it('flags a cast in a kit-ai file, and passes only the stub in the egress check', () => {
+    const text = `
+      function noDatabase(): Database { return new Proxy({} as Database, {}) }
+      export function stubContext() { return { db: {} as Database } }
+      export async function search(db: AiKnowledgeDatabase) { return resolver({ db: db as unknown as Database }) }
+    `
+    const egress = widenings('apps/web/src/api/services/ai/tools/egress.ts', text)
+    expect(egress.filter(forbidden).map(w => `${w.line}@${w.inside}`)).toEqual([
+      '3@stubContext',
+      '4@search',
+    ])
+    const elsewhere = widenings('apps/web/src/api/services/knowledge/entities.ts', text)
+    expect(elsewhere.filter(forbidden).map(w => w.line)).toEqual([2, 3, 4])
+  })
+
+  it('finds none in this checkout but the two widenings and the egress stub', () => {
     const files = analyse(REPO_ROOT).files.filter(
       f => SCANNED.has(f.group ?? '') && /\.tsx?$/.test(f.file)
     )
-    expect(files.length).toBeGreaterThan(100)
+    expect(new Set(files.map(f => f.group))).toEqual(SCANNED)
+    expect(files.length).toBeGreaterThan(200)
     const all = files.flatMap(f =>
       widenings(f.file, readFileSync(path.join(REPO_ROOT, f.file), 'utf8'))
     )
     expect(all.filter(forbidden)).toEqual([])
     expect(all.map(w => `${w.file}#${w.inside}`).sort()).toEqual([
+      'apps/web/src/api/services/ai/tools/egress.ts#noDatabase',
       'apps/web/src/db/client.ts#asAppDatabase',
       'apps/web/src/kit-config/registry.ts#asAppConfig',
     ])

@@ -13,13 +13,21 @@
  *   kit-core function as it is. A view handed OUTWARD, to code typed against the app's whole schema,
  *   is widened by `asAppDatabase` (an identity function) and by nothing else; passing a view to a
  *   function still typed `Database` does not compile, so a later slice cannot quietly re-widen core.
+ * - kit-ai's functions take the view of their context (spend, inference, knowledge, conversation:
+ *   `AiSpendDatabase` … `AiDatabase`, each the one below it plus the context's tables), because a
+ *   lower context may not import a higher one's. The app's database, kit-agents' view and a
+ *   transaction on any of them pass in; kit-core's view, or a lower context's, does not; and a kit-ai
+ *   view into a function still typed `Database` does not compile either.
  *
  * The type half is checked by `pnpm typecheck` (`expectTypeOf`, `@ts-expect-error`); the functions
  * holding it are never called.
  */
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { recordActivity } from '@/api/services/activity'
+import { recordUsage } from '@/api/services/ai/usage'
 import { isUnitOff } from '@/api/services/domain-switch'
+import { reviewersOfFacts } from '@/api/services/knowledge/notify'
+import { getPromptOverride } from '@/api/services/prompts'
 import { getSingleTenant } from '@/api/utils/db/tenant-helpers'
 import {
   asAppDatabase,
@@ -33,6 +41,9 @@ import type * as appSchema from '@/db/schema'
 import type { AgentsDatabase } from '@/db/schema/pkg/agents-database'
 import { documents } from '@/db/schema/pkg/ai'
 import type { AiDatabase } from '@/db/schema/pkg/ai-database'
+import type { AiInferenceDatabase } from '@/db/schema/pkg/ai-inference-database'
+import type { AiKnowledgeDatabase } from '@/db/schema/pkg/ai-knowledge-database'
+import type { AiSpendDatabase } from '@/db/schema/pkg/ai-spend-database'
 import { users } from '@/db/schema/pkg/core'
 import type { McpDatabase } from '@/db/schema/pkg/mcp-database'
 import { withTenantScope } from '@/db/tenant-scope'
@@ -156,6 +167,65 @@ async function tenantScopeKeepsTheCallersType(app: Database, view: KitDatabase) 
   })
 }
 
+// ---- kit-ai's functions take their context's view ----------------------------------------------
+
+const USAGE = {
+  tenantId: 't',
+  feature: 'chat',
+  provider: 'anthropic' as const,
+  model: 'm',
+  usage: { inputTokens: 1, outputTokens: 1 },
+}
+
+/** A kit-ai function takes the app's database, kit-agents' view and a transaction of each. */
+async function kitAiTakesEveryHandle(app: Database, agents: AgentsDatabase, ai: AiDatabase) {
+  await Promise.all([reviewersOfFacts(app, 't', []), reviewersOfFacts(agents, 't', [])])
+  await Promise.all([recordUsage(app, USAGE), recordUsage(agents, USAGE), recordUsage(ai, USAGE)])
+  await app.transaction(tx => getPromptOverride(tx, 't', 'chat-system'))
+  await agents.transaction(tx => reviewersOfFacts(tx, 't', []))
+  await ai.transaction(async tx => {
+    expectTypeOf(tx).toEqualTypeOf<AiDatabase>()
+    await reviewersOfFacts(tx, 't', [])
+    await recordUsage(tx, USAGE)
+  })
+}
+
+/** The context views stack: a higher one fits a lower one, and a transaction keeps its view. */
+async function aiContextsStack(knowledge: AiKnowledgeDatabase, inference: AiInferenceDatabase) {
+  expectTypeOf<AiDatabase>().toExtend<AiKnowledgeDatabase>()
+  expectTypeOf<AiKnowledgeDatabase>().toExtend<AiInferenceDatabase>()
+  expectTypeOf<AiInferenceDatabase>().toExtend<AiSpendDatabase>()
+  expectTypeOf<AiSpendDatabase>().toExtend<KitDatabase>()
+  await knowledge.transaction(async tx => {
+    expectTypeOf(tx).toEqualTypeOf<AiKnowledgeDatabase>()
+    await recordUsage(tx, USAGE)
+  })
+  await getPromptOverride(knowledge, 't', 'chat-system')
+  // @ts-expect-error the inference view has no knowledge tables
+  await reviewersOfFacts(inference, 't', [])
+}
+
+/** kit-core's view into a kit-ai function does not compile, nor a lower context's. */
+async function coreViewIntoAiFails(core: KitDatabase, spend: AiSpendDatabase) {
+  // @ts-expect-error kit-core's view has no kit-ai tables
+  await reviewersOfFacts(core, 't', [])
+  // @ts-expect-error nor the ledger
+  await recordUsage(core, USAGE)
+  // @ts-expect-error the spend view has no prompt overrides
+  await getPromptOverride(spend, 't', 'chat-system')
+}
+
+/** A kit-ai view into a function still typed `Database` does not compile; `asAppDatabase` widens it. */
+async function aiViewIntoWideFails(ai: AiDatabase, knowledge: AiKnowledgeDatabase) {
+  // @ts-expect-error kit-ai's view is not the app's database
+  await stillWide(ai)
+  await knowledge.transaction(async tx => {
+    // @ts-expect-error nor is a transaction opened on a context's view
+    await stillWide(tx)
+    await stillWide(asAppDatabase(tx))
+  })
+}
+
 it('holds the type checks above (checked by `pnpm typecheck`)', () => {
   const checks = [
     appDatabaseIntoPackages,
@@ -166,6 +236,10 @@ it('holds the type checks above (checked by `pnpm typecheck`)', () => {
     coreTxIntoCore,
     viewIntoWideFails,
     tenantScopeKeepsTheCallersType,
+    kitAiTakesEveryHandle,
+    aiContextsStack,
+    coreViewIntoAiFails,
+    aiViewIntoWideFails,
   ]
-  expect(checks).toHaveLength(8)
+  expect(checks).toHaveLength(12)
 })

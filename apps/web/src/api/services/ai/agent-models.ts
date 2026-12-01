@@ -16,9 +16,8 @@ import type {
   UpsertAgentModelRequest,
 } from '@rocketflare/shared/ai/agent-models'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { type AgentModelRow, agentModels } from '../../../db/schema/agent-models'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiInferenceDatabase } from '../../../db/schema/pkg/ai-inference-database'
 import type { Platform } from '../../../platform/types'
 import type { AuthContext } from '../../types'
 import { assertCan } from '../../utils/core/ability'
@@ -26,12 +25,13 @@ import { NotFoundError } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
 import { recordActivity } from '../activity'
 import { type PromptUnit, promptRegistry, type RegistryPromptKey } from '../prompts'
+import type { AiConfig } from './config'
 import { requirePromptKey } from './prompt-admin'
 import { findChatConfigById, planChat, platformChat } from './resolve'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface AgentModelScope {
-  db: Database
+  db: AiInferenceDatabase
   /** The app's units (`unitsOf(c)`): whose prompt keys the registry holds. */
   units: readonly PromptUnit[]
   tenantId: string
@@ -50,7 +50,7 @@ export function toAssignment(row: AgentModelRow): AgentModelAssignment {
 
 /** `GET /api/ai/agent-models`: `read AiConfig`; every registry key with what would answer it. */
 export async function listAgentModelsAs(
-  deps: AgentModelScope & { cfg: AppConfig; platform: Pick<Platform, 'ai'> }
+  deps: AgentModelScope & { cfg: AiConfig; platform: Pick<Platform, 'ai'> }
 ): Promise<{ items: AgentModelEntry[] }> {
   const { db, units, tenantId, auth, cfg } = deps
   assertCan(auth.ability, 'read', 'AiConfig')

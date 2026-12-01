@@ -21,14 +21,14 @@
  */
 import { INGEST_TEXT_MAX_CHARS } from '@rocketflare/shared/ai/embeddings'
 import { and, eq, isNull, notInArray, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { chunks, documents } from '../../../db/schema/pkg/ai'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import type { Platform } from '../../../platform/types'
 import { traceEmbed } from '../../observability/context'
 import { BadRequestError, ServiceUnavailableError } from '../../utils/core/errors'
 import { chunkText, embeddingInput, headingPathLabel } from './chunking'
 import type { FetchLike } from './client'
+import type { AiConfig } from './config'
 import { contentHash, embedInBatches, normalizeDocumentText } from './ingest'
 import { resolvePlatformEmbeddings } from './resolve'
 
@@ -59,8 +59,8 @@ export interface PlatformDocumentResult {
 
 /** Upsert one platform document and its chunks, embedded synchronously. See the module comment. */
 export async function ingestPlatformText(
-  db: Database,
-  cfg: AppConfig,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   input: PlatformDocumentInput,
   options: { fetch?: FetchLike } = {}
@@ -181,7 +181,7 @@ export async function ingestPlatformText(
  * list deletes the whole source.
  */
 export async function prunePlatformText(
-  db: Database,
+  db: AiKnowledgeDatabase,
   input: { source: string; keepExternalIds: readonly string[] }
 ): Promise<number> {
   const keep = [...new Set(input.keepExternalIds)]

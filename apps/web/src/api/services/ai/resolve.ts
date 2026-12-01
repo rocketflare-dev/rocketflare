@@ -34,17 +34,17 @@ import {
 import type { DecisionMethod } from '@rocketflare/shared/ai/decisions'
 import type { PromptKey } from '@rocketflare/shared/ai/prompts'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import {
   type AgentModelRow,
   type AiConfigRow,
   agentModels,
   aiConfigs,
 } from '../../../db/schema/pkg/ai'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiInferenceDatabase } from '../../../db/schema/pkg/ai-inference-database'
 import type { Platform } from '../../../platform/types'
 import { decrypt, requireEncryptionKey } from '../../auth/oauth-encryption'
 import { createChatClient, createEmbeddingsClient, type FetchLike } from './client'
+import type { AiConfig } from './config'
 import { createLlmDecisionClient } from './decisions/llm'
 import type { DecisionClient } from './decisions/types'
 import { createTypesafeClient } from './decisions/typesafe'
@@ -103,7 +103,7 @@ export interface ResolveOptions {
 
 /** The tenant's default row for a scope (the partial unique index guarantees at most one). */
 export async function findDefaultConfig(
-  db: Database,
+  db: AiInferenceDatabase,
   tenantId: string,
   scope: AiScope
 ): Promise<AiConfigRow | undefined> {
@@ -118,7 +118,7 @@ export async function findDefaultConfig(
 
 /** The `agent_models` assignment for a prompt key, or null (= tenant default). */
 export async function findAgentModel(
-  db: Database,
+  db: AiInferenceDatabase,
   tenantId: string,
   promptKey: PromptKey
 ): Promise<AgentModelRow | null> {
@@ -130,7 +130,7 @@ export async function findAgentModel(
 
 /** A tenant's chat config by id — tenant-scoped so a foreign id reads as "not found". */
 export async function findChatConfigById(
-  db: Database,
+  db: AiInferenceDatabase,
   tenantId: string,
   id: string
 ): Promise<AiConfigRow | undefined> {
@@ -146,7 +146,7 @@ export async function findChatConfigById(
  * agent-models settings list so the two can never disagree.
  */
 export async function planChat(
-  db: Database,
+  db: AiInferenceDatabase,
   tenantId: string,
   promptKey?: PromptKey
 ): Promise<{ assignment: AgentModelRow | null; config: AiConfigRow | undefined; model?: string }> {
@@ -160,7 +160,7 @@ export async function planChat(
 /** Decrypt a row's credential (null for key-less providers). The ONLY place `apiKeyEnc` is read. */
 export async function credentialOf(
   row: Pick<AiConfigRow, 'apiKeyEnc'>,
-  cfg: AppConfig
+  cfg: AiConfig
 ): Promise<string | null> {
   if (!row.apiKeyEnc) return null
   return decrypt(row.apiKeyEnc, requireEncryptionKey(cfg))
@@ -169,7 +169,7 @@ export async function credentialOf(
 /** Build a chat client from ONE config row — exported for the connection test, which probes a named row. */
 export async function chatClientFromRow(
   row: AiConfigRow,
-  cfg: AppConfig,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   fetchImpl?: FetchLike
 ): Promise<ChatClient> {
@@ -195,7 +195,7 @@ export interface PlatformChat {
  * (zero key, billed to the Cloudflare account) → nothing. The ONE definition `resolveChat`,
  * `readiness` and the agent-models list all read, so the three can never disagree.
  */
-export function platformChat(cfg: AppConfig, platform: Pick<Platform, 'ai'>): PlatformChat | null {
+export function platformChat(cfg: AiConfig, platform: Pick<Platform, 'ai'>): PlatformChat | null {
   if (cfg.ANTHROPIC_API_KEY) {
     const apiKey = cfg.ANTHROPIC_API_KEY
     return {
@@ -217,7 +217,7 @@ export function platformChat(cfg: AppConfig, platform: Pick<Platform, 'ai'>): Pl
 
 export async function embeddingsClientFromRow(
   row: AiConfigRow,
-  cfg: AppConfig,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   fetchImpl?: FetchLike
 ): Promise<EmbeddingsClient> {
@@ -238,7 +238,7 @@ export async function embeddingsClientFromRow(
  */
 export async function rerankClientFromRow(
   row: AiConfigRow,
-  cfg: AppConfig,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   fetchImpl?: FetchLike
 ): Promise<RerankClient> {
@@ -260,8 +260,8 @@ export async function rerankClientFromRow(
  * the platform has hosted models (`platform.ai`) → null.
  */
 export async function resolveRerank(
-  db: Database,
-  cfg: AppConfig,
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: Pick<ResolveOptions, 'fetch'> = {}
@@ -290,7 +290,7 @@ export async function resolveRerank(
 /** Build a decisions client from ONE config row (TypeSafe) — the connection test probes through it. */
 export async function decisionsClientFromRow(
   row: AiConfigRow,
-  cfg: AppConfig,
+  cfg: AiConfig,
   fetchImpl?: FetchLike
 ): Promise<DecisionClient> {
   const apiKey = await credentialOf(row, cfg)
@@ -306,8 +306,8 @@ export async function decisionsClientFromRow(
  * import) and it is used only when the chain lands on the chat model.
  */
 export async function resolveDecisions(
-  db: Database,
-  cfg: AppConfig,
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: ResolveDecisionsOptions
@@ -352,8 +352,8 @@ export type ResolveDecisionsOptions = ResolveOptions & {
 }
 
 async function resolveDecisionsFromConfig(
-  db: Database,
-  cfg: AppConfig,
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: ResolveDecisionsOptions
@@ -420,8 +420,8 @@ export function overrideResolveChatForTests(fn: ResolveChatOverride | null): voi
 }
 
 export async function resolveChat(
-  db: Database,
-  cfg: AppConfig,
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: ResolveOptions = {}
@@ -431,8 +431,8 @@ export async function resolveChat(
 }
 
 async function resolveChatFromConfig(
-  db: Database,
-  cfg: AppConfig,
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: ResolveOptions
@@ -469,8 +469,8 @@ async function resolveChatFromConfig(
 }
 
 export async function resolveEmbeddings(
-  db: Database,
-  cfg: AppConfig,
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: ResolveOptions = {}
@@ -529,7 +529,7 @@ export interface ResolvedPlatformEmbeddings extends ResolvedEmbeddings {
  * key meant it.
  */
 export function resolvePlatformEmbeddings(
-  cfg: AppConfig,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   options: Pick<ResolveOptions, 'fetch'> = {}
 ): ResolvedPlatformEmbeddings | null {
@@ -562,7 +562,7 @@ export function resolvePlatformEmbeddings(
 /** What `resolveEmbeddings` would pick for a tenant whose default row is `row` — no client, no throw. */
 function embeddingsReadiness(
   row: AiConfigRow | undefined,
-  cfg: AppConfig,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>
 ): AiScopeReadiness {
   if (row) return { ready: true, source: 'tenant', provider: row.provider, model: row.model }
@@ -586,8 +586,8 @@ function embeddingsReadiness(
  * count compares chunks against, and what `services/ai/configs.ts` compares before and after a save.
  */
 export async function resolveEmbeddingsModel(
-  db: Database,
-  cfg: AppConfig,
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string
 ): Promise<string | null> {
@@ -597,8 +597,8 @@ export async function resolveEmbeddingsModel(
 
 /** What the four resolvers WOULD pick — no client is built, no credential decrypted, nothing thrown. */
 export async function readiness(
-  db: Database,
-  cfg: AppConfig,
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string
 ): Promise<AiReadiness> {
