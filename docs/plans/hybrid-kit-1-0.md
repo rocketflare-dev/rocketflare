@@ -1240,7 +1240,7 @@ up. It is rewritten, not appended to, when it goes stale.
 | Spikes 1 to 4 | Done. Results in §18: spike 3 (members end to end) and spike 4 (the busiest copy) each changed the plan. |
 | 1 Decision record | Not written. Settle "example" and "surface" first (open question 6a). |
 | 2 Boundary lint | Done: twelve packages, the binding-read ratchet, context groups inside `kit-ai`. |
-| 3 Thin routes and pages | Every route is thin (30 route files; the chat stream stays in its route as transport). **Thin pages (§8.2) have not started.** |
+| 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). **Thin pages (§8.2) have not started.** |
 | 4 Shared inversion | Done. |
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13 in part. **In flight: S9d, the rest of S13. Left: S15, S16.** |
 | 6 Database typing, config builder, runtime names | Not started; `KitDatabase` is attempted inside the S13 slice in flight. |
