@@ -17,6 +17,7 @@ import { buildJobEnvelope } from '@/api/services/jobs'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { activityEvents, chunks, documents } from '@/db/schema'
+import { host } from '@/host'
 import { createTestTenantWithUser, createTestUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { createTestEnv, stubs, testPlatform, testRuns } from '../../mocks/bindings'
@@ -50,6 +51,7 @@ async function consume(env: ReturnType<typeof createTestEnv>, body: unknown) {
       config: loadConfig(env),
       logger,
       platform: testPlatform(env),
+      units: host.units,
       createDb: () => ({ db, close: async () => {} }),
     }
   )

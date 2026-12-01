@@ -10,6 +10,7 @@
 import type { AgentInfo, AgentKey } from '@rocketflare/shared/ai/agents'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { serverUnits } from '../../../units/server'
+import { onceRecord } from '../../utils/core/live-record'
 import { toolInputSchema } from '../ai/agent-loop'
 import { type AnyAgentDefinition, createAgentDirectory } from './definition'
 import { researchTopicAgent } from './examples/research-topic'
@@ -38,27 +39,36 @@ const CORE_AGENTS = {
 /**
  * Core plus every installed plugin's. `AGENT_KEYS` already carries a plugin's keys, and the
  * plugin's own `agents` is checked against the keys IT declared — so the only thing this merge
- * asserts is that the two halves together cover the union.
+ * asserts is that the two halves together cover the union. Merged on first use, never at import,
+ * so a module that imports this one (a cron or job path through `host.ts`) reads no unit list
+ * while the barrels may still be evaluating; then the same object, which a test may write into.
  */
-export const AGENTS = {
-  ...CORE_AGENTS,
-  ...(Object.assign({}, ...serverUnits.map(p => p.agents ?? {})) as Record<
-    string,
-    AnyAgentDefinition
-  >),
-} as Record<AgentKey, AnyAgentDefinition>
-
-/** Each unit agent's owner, by key; a key absent here is a built-in agent. */
-const AGENT_UNITS: ReadonlyMap<string, string> = new Map(
-  serverUnits.flatMap(unit => Object.keys(unit.agents ?? {}).map(key => [key, unit.id] as const))
+export const AGENTS = onceRecord(
+  () =>
+    ({
+      ...CORE_AGENTS,
+      ...(Object.assign({}, ...serverUnits.map(p => p.agents ?? {})) as Record<
+        string,
+        AnyAgentDefinition
+      >),
+    }) as Record<AgentKey, AnyAgentDefinition>
 )
+
+/** Each unit agent's owner, by key; a key absent here is a built-in agent. Built on first use. */
+let agentUnits: ReadonlyMap<string, string> | undefined
+function agentUnitsOf(): ReadonlyMap<string, string> {
+  agentUnits ??= new Map(
+    serverUnits.flatMap(unit => Object.keys(unit.agents ?? {}).map(key => [key, unit.id] as const))
+  )
+  return agentUnits
+}
 
 /**
  * The unit that owns an agent: the plugin's or domain's id, else `core`. What `agent_runs.domain`
  * is stamped with at enqueue, so a run keeps the unit it started in.
  */
 export function unitOfAgent(key: string): string {
-  return AGENT_UNITS.get(key) ?? CORE_UNIT_ID
+  return agentUnitsOf().get(key) ?? CORE_UNIT_ID
 }
 
 /** The definition of a known key. Shell callers (tests, scripts); kit code reads `agentDirectory`. */

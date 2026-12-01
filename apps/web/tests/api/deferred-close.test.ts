@@ -20,7 +20,7 @@ import { loadConfig } from '@/config'
 import type { Database, DatabaseHandle } from '@/db/client'
 import { cloudflareDatabase } from '@/platform/cloudflare/database'
 import { invocationOf } from '@/platform/cloudflare/invocation'
-import type { EnvHost } from '@/platform/host'
+import type { CoreHost, EnvHost } from '@/platform/host'
 import { setupTestDatabase } from '../helpers/db'
 import { request } from '../helpers/request'
 import {
@@ -115,16 +115,28 @@ describe('a request', () => {
   })
 })
 
+/** The tick's and the message's own tasks are handed in; no unit owns them. */
+const NO_UNITS: CoreHost = { units: [] }
+
 describe('a cron tick', () => {
   it('closes its handle after what a task handed to waitUntil', async () => {
     const rec = recorder()
     const ctx = createExecutionContext()
     const env = createTestEnv()
-    const reports = await dispatchScheduled(invocationOf(hostOver(rec), env, ctx), '* * * * *', {
-      '* * * * *': [
-        { name: 'defers', run: async ({ db, waitUntil }) => waitUntil(rec.slowQuery(db)) },
-      ],
-    })
+    const reports = await dispatchScheduled(
+      NO_UNITS,
+      invocationOf(hostOver(rec), env, ctx),
+      '* * * * *',
+      {
+        '* * * * *': [
+          {
+            name: 'defers',
+            allTenants: true,
+            run: async ({ db, waitUntil }) => waitUntil(rec.slowQuery(db)),
+          },
+        ],
+      }
+    )
     expect(reports.map(r => r.status)).toEqual(['ok'])
     for (let i = 0; i < ctx.pending.length; i++) await Promise.allSettled([ctx.pending[i]])
     expect(rec.events).toEqual(['query', 'close'])
@@ -146,7 +158,7 @@ describe('an inbound message', () => {
       setReject() {},
       forward: async () => undefined,
     }
-    await dispatchEmail(invocationOf(hostOver(rec), env, ctx), message, [
+    await dispatchEmail(NO_UNITS, invocationOf(hostOver(rec), env, ctx), message, [
       {
         localPart: 'receipts',
         name: 'defers',

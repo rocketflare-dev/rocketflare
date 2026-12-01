@@ -300,7 +300,8 @@ missing, `pnpm plugin remove` (or an `upgrade` whose release drops `publicSites`
 ## Crons
 
 `[triggers] crons` must be identical in both tomls (parity test); `apps/web/src/api/scheduled.ts`
-`SCHEDULED_TASKS` is the dispatcher, keyed on the exact expression; the Worker's `scheduled` export
+`dispatchScheduled` runs the tasks every unit in `host.units` (`src/host.ts`) declares under the exact
+expression, the kit's own units first; the Worker's `scheduled` export
 is `scheduledHandler(host)` (`apps/web/src/platform/cloudflare/scheduled.ts`).
 
 | Expression | Task | What it does | Local trigger (`wrangler dev` never fires crons itself) |

@@ -29,9 +29,15 @@ describe("the kit's own crons", () => {
     for (const c of KIT_CRONS) expect(subHourlyCronProblem(c), c).toBeNull()
   })
 
-  it('are each dispatched by scheduled.ts', () => {
-    const scheduled = read('apps/web/src/api/scheduled.ts')
-    for (const c of KIT_CRONS) expect(scheduled, c).toContain(`'${c}'`)
+  it('are each dispatched by a kit unit', () => {
+    const units = [
+      'apps/web/src/api/kit-unit.ts',
+      'apps/web/src/api/services/agents/kit-unit.ts',
+      'apps/web/src/api/services/mcp/kit-unit.ts',
+    ]
+      .map(read)
+      .join('\n')
+    for (const c of KIT_CRONS) expect(units, c).toContain(`'${c}'`)
   })
 })
 

@@ -93,13 +93,13 @@ export {
  * plugin's failure cannot stop the kit's nightly prune. Asserting `'ok'` is therefore a real
  * assertion, not a formality.
  */
-export { SCHEDULED_TASKS, type ScheduledTask, type TaskReport } from '@/api/scheduled'
+export type { ScheduledTask, TaskReport } from '@/api/scheduled'
 /**
  * Run one agent to its end in-process (claim → execute, the Workflow's own steps) and return the
  * outcome and the settled row: a real run, its tools built from every unit for the requester.
  */
 export { type RunAgentOptions, runAgent } from '../helpers/agent-runs'
-export { dispatchScheduled } from '../helpers/entry-points'
+export { dispatchScheduled, SCHEDULED_TASKS } from '../helpers/entry-points'
 /**
  * D42: run the `event.deliver` jobs an emit queued through the real consumer — each subscriber's
  * own delivery — and report `{ subscriber, eventId, outcome }` for each. Other jobs stay queued.

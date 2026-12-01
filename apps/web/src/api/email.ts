@@ -1,7 +1,7 @@
 /**
  * Inbound email dispatcher: the Worker's `email` handler, reached through Cloudflare Email
  * Routing when a rule's action is "Send to a Worker". Core handles no address itself — every
- * handler comes from an installed plugin's `ServerPlugin.emailHandlers`, keyed by the LOCAL PART of
+ * handler comes from a unit's `emailHandlers` (an installed plugin's `ServerPlugin.emailHandlers`), keyed by the LOCAL PART of
  * the recipient (`receipts` takes `receipts@…` and `receipts+anything@…`), with `*` as the
  * catch-all. A message no handler claims is rejected with a permanent SMTP error, so a typo'd
  * address bounces rather than vanishing.
@@ -17,11 +17,11 @@
  * The Worker's `email` entry (`platform/cloudflare/email.ts`) builds the invocation and calls
  * `dispatchEmail`; the dispatch reads only the neutral `InboundEmail`.
  */
-import type { Invocation } from '../platform/host'
+import type { CoreHost, Invocation } from '../platform/host'
 import type { InboundEmail } from '../platform/types'
-import { serverUnits } from '../units/server'
 import { EMAIL_CATCH_ALL, emailLocalPart } from './email-address'
 import type { TaskContext } from './scheduled'
+import type { CoreUnit } from './units'
 import { loggerFor } from './utils/core/logger'
 
 export { EMAIL_CATCH_ALL, emailLocalPart, emailSubaddress } from './email-address'
@@ -57,19 +57,21 @@ export function resolveEmailHandler(
   )
 }
 
-/** Every installed plugin's handlers, in barrel order. */
-export const EMAIL_HANDLERS: readonly EmailHandler[] = serverUnits.flatMap(
-  p => p.emailHandlers ?? []
-)
+/** Every unit's handlers, in list order. Derived per message, never at import. */
+export function emailHandlersOf(units: readonly CoreUnit[]): readonly EmailHandler[] {
+  return units.flatMap(unit => unit.emailHandlers ?? [])
+}
 
 /**
- * Routes one message in one invocation. Exported with an injectable registry for tests. The handle
- * is opened only once a handler claims the message, and closed through `closeWhenSettled`.
+ * Routes one message in one invocation over the host's units. `registry` replaces the derived
+ * handlers for a test. The handle is opened only once a handler claims the message, and closed
+ * through `closeWhenSettled`.
  */
 export async function dispatchEmail(
+  host: CoreHost,
   inv: Invocation,
   message: InboundEmail,
-  registry: readonly EmailHandler[] = EMAIL_HANDLERS
+  registry: readonly EmailHandler[] = emailHandlersOf(host.units)
 ): Promise<void> {
   const { env, config, platform } = inv
   const logger = loggerFor(config, { handler: 'email' })

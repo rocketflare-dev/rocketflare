@@ -19,6 +19,7 @@ import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { type PromptOverrideRow, promptOverrides } from '../../db/schema'
 import { serverUnits } from '../../units/server'
+import { liveList, liveRecord } from '../utils/core/live-record'
 
 const CHAT_DEFAULT = `You are the assistant built into {{appName}}, helping {{userName}} at {{tenantName}}.
 
@@ -309,18 +310,25 @@ export const CORE_PROMPT_REGISTRY = {
  * string-keyed record) leaves an object type a plugin's key cannot index, which stays invisible
  * until the first plugin declares a prompt. The assertion is safe for the reason above — each
  * plugin's `prompts` is checked against its own keys where it is written — and the intersection
- * keeps the core entries' literal types.
+ * keeps the core entries' literal types. Merged on every read, never at import: the job handlers
+ * that resolve a prompt are on the queue's path, which reads no unit list at import
+ * (`api/units.ts`).
  */
-export const PROMPT_REGISTRY = {
-  ...CORE_PROMPT_REGISTRY,
-  ...(Object.assign({}, ...serverUnits.map(p => p.prompts ?? {})) as PromptRegistry),
-} as typeof CORE_PROMPT_REGISTRY & Record<RegistryPromptKey, PromptDefinition>
+export const PROMPT_REGISTRY = liveRecord(
+  () =>
+    ({
+      ...CORE_PROMPT_REGISTRY,
+      ...(Object.assign({}, ...serverUnits.map(p => p.prompts ?? {})) as PromptRegistry),
+    }) as typeof CORE_PROMPT_REGISTRY & Record<RegistryPromptKey, PromptDefinition>
+)
 
 export type RegistryPromptKey =
   | keyof typeof CORE_PROMPT_REGISTRY
   | PromptKeyOf<(typeof SHARED_UNITS)[number]>
 
-export const PROMPT_KEYS = Object.keys(PROMPT_REGISTRY) as RegistryPromptKey[]
+export const PROMPT_KEYS: readonly RegistryPromptKey[] = liveList(
+  () => Object.keys(PROMPT_REGISTRY) as RegistryPromptKey[]
+)
 
 export function isPromptKey(key: string): key is RegistryPromptKey {
   return Object.hasOwn(PROMPT_REGISTRY, key)

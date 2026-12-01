@@ -15,8 +15,10 @@ job.
 
 - A variant in `CORE_JOB_VARIANTS` (`packages/shared/src/jobs.ts` — `jobInputSchema`,
   `jobEnvelopeSchema`, `JobType`, `JOB_TYPES` are all DERIVED from it), a handler in `handlers/`,
-  and its entry in `coreHandlers`. **There is no `runHandler` switch**: the mapped type
-  `{ [T in CoreJobType]: JobHandler<T> }` is the completeness check. A plugin's variants are
+  and its entry in its package's kit unit (`api/kit-unit.ts` for kit-core,
+  `services/ai/kit-unit.ts` for kit-ai). **There is no `runHandler` switch**: each unit's mapped
+  type is checked against its own types, and `tests/config/units-dispatch.test.ts` checks every
+  `JOB_TYPES` entry has exactly one handler across `host.units`. A plugin's variants are
   `SharedPlugin.jobs`, its handlers `ServerPlugin.jobHandlers`, checked against the types IT
   declared
 - The `type` string is the version seam: a breaking payload change is a new type

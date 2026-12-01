@@ -9,12 +9,12 @@
  */
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { dispatchScheduled } from '../../api/scheduled'
-import type { EnvHost } from '../host'
+import type { CoreHost, EnvHost } from '../host'
 import { invocationOf } from './invocation'
 
 /** The Worker's `scheduled` handler for the app's host (`worker.ts`). */
-export function scheduledHandler<E extends RegisteredBindings>(host: EnvHost<E>) {
+export function scheduledHandler<E extends RegisteredBindings>(host: CoreHost & EnvHost<E>) {
   return async (controller: ScheduledController, env: E, ctx: ExecutionContext): Promise<void> => {
-    await dispatchScheduled(invocationOf(host, env, ctx), controller.cron)
+    await dispatchScheduled(host, invocationOf(host, env, ctx), controller.cron)
   }
 }

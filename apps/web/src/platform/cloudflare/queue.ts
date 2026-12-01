@@ -16,7 +16,7 @@ import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { processJobsBatch } from '../../api/queues/jobs'
 import { isJobsQueue } from '../../api/services/jobs'
 import { loggerFor } from '../../api/utils/core/logger'
-import type { EnvHost } from '../host'
+import type { CoreHost, EnvHost } from '../host'
 import type { JobBatch, JobMessage } from '../types'
 
 /** One Cloudflare message as a `JobMessage`: the same id, body, attempts, ack and retry. */
@@ -40,7 +40,7 @@ export function jobBatchOf(batch: MessageBatch<unknown>): JobBatch {
 }
 
 /** The Worker's `queue` handler for the app's host (`worker.ts`). */
-export function queueHandler<E extends RegisteredBindings>(host: EnvHost<E>) {
+export function queueHandler<E extends RegisteredBindings>(host: CoreHost & EnvHost<E>) {
   return async (batch: MessageBatch<unknown>, env: E, _ctx: ExecutionContext): Promise<void> => {
     const config = host.config(env)
     const logger = loggerFor(config, { handler: 'queue', queue: batch.queue })
@@ -52,6 +52,7 @@ export function queueHandler<E extends RegisteredBindings>(host: EnvHost<E>) {
         config,
         logger,
         platform: host.platform(env, config),
+        units: host.units,
         createDb: () => host.database(env, config),
       })
     }

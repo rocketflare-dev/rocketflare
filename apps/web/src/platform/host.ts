@@ -1,9 +1,11 @@
 /**
- * What the kit needs the app's host (`src/host.ts`) to provide per invocation: the env → config,
- * env → platform and env → database mappings. The kit declares the shape; only the app, which knows
- * its runtime, fills it, and passes it to each entry point.
+ * What the kit needs the app's host (`src/host.ts`) to provide: its unit list (`CoreHost`), and per
+ * invocation the env → config, env → platform and env → database mappings (`EnvHost`). The kit
+ * declares the shapes; only the app, which knows its runtime and its units, fills them, and passes
+ * the host to each entry point.
  */
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
+import type { CoreUnit } from '../api/units'
 import type { AppConfig } from '../config'
 import type { DatabaseHandle } from '../db/client'
 import type { DeferredWork } from './deferred'
@@ -18,6 +20,14 @@ export type PlatformFactory<E = RegisteredBindings> = (env: E, config: AppConfig
  * the invocation defers work.
  */
 export type DatabaseFactory<E = RegisteredBindings> = (env: E, config: AppConfig) => DatabaseHandle
+
+/**
+ * The app's static choices kit-core reads. `units` is every unit, the kit's own first: what job,
+ * cron and email dispatch derive their tables from, at call time — never at import.
+ */
+export interface CoreHost {
+  readonly units: readonly CoreUnit[]
+}
 
 export interface EnvHost<E = RegisteredBindings> {
   config(env: E): AppConfig

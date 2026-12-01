@@ -198,7 +198,7 @@ export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Pro
           surface
         )
   // Chat's set is judged here, per turn: the trifecta's unanswered egress tools answer
-  // `trifecta_refused`. An agent's is judged in its tool loop (`ToolLoopJournal.admit`), where its
+  // `trifecta_refused`. An agent's is judged in its tool loop (`ctx.admission`), where its
   // own tools join. MCP is never judged by the trifecta (the remote client runs its own loop), but
   // a tool's source rule refuses there, with no transcript to trace a URL to.
   const judged =

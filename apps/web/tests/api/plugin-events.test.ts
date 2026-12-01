@@ -31,6 +31,7 @@ import { emitEvent } from '@/api/services/events/emit'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { activityEvents, agentRuns, pluginEvents, tenants } from '@/db/schema'
+import { host } from '@/host'
 import { eventCtx } from '@/plugins/api/emit'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -99,6 +100,7 @@ async function consume(env: TestEnv, messages: FakeMessage[], logger = silentLog
     config: loadConfig(env),
     platform: testPlatform(env),
     logger,
+    units: host.units,
     createDb: () => ({ db, close: async () => {} }),
   })
   return logger

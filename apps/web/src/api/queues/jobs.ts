@@ -9,42 +9,30 @@
  *
  * That loop is `dispatchJobMessage`, which takes the composed envelope schema and the handler
  * table as ARGUMENTS (a host slice) and reads no module-level app list; `processMessage` is this
- * app's host for it.
+ * app's host for it. The handler table is derived from the units the consumer is GIVEN
+ * (`deps.units`, the app's `host.units`) once per batch — the kit's own units first, so the kit's
+ * handlers live with their packages (`api/kit-unit.ts`, `services/ai/kit-unit.ts`) — and nothing
+ * here reads a unit list at import.
  */
-import {
-  type CoreJobType,
-  type JobEnvelope,
-  type JobType,
-  jobEnvelopeSchema,
-} from '@rocketflare/shared/jobs'
+import { type JobEnvelope, type JobType, jobEnvelopeSchema } from '@rocketflare/shared/jobs'
 import type {
   JobEnvelopeSchema,
   JobOf,
   JobEnvelope as RegisteredJobEnvelope,
   JobType as RegisteredJobType,
 } from '@rocketflare/shared/kit/jobs'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { AppConfig } from '../../config'
 import type { DatabaseHandle } from '../../db/client'
-import { documents, tenants } from '../../db/schema'
+import { tenants } from '../../db/schema/tenants'
 import type { JobBatch, JobMessage, Platform } from '../../platform/types'
-import { serverUnits } from '../../units/server'
 import { databaseSpanStore } from '../observability/span-store'
 import type { Tracer } from '../observability/tracer'
 import { tracerFor } from '../observability/tracing'
 import { isUnitOff } from '../services/domain-switch'
 import type { AppBindings } from '../types'
+import { type CoreUnit, ownerUnitId, type UnitJobHandler } from '../units'
 import type { Logger } from '../utils/core/logger'
-import { handleActivityRecord } from './handlers/activity-record'
-import { handleChatCompact } from './handlers/chat-compact'
-import { handleDocumentContextualize } from './handlers/document-contextualize'
-import { handleDocumentConvert } from './handlers/document-convert'
-import { handleDocumentIndex } from './handlers/document-index'
-import { handleDocumentReembed } from './handlers/document-reembed'
-import { handleEmailSend } from './handlers/email-send'
-import { handleEventDeliver } from './handlers/event-deliver'
-import { handleKnowledgeExtract } from './handlers/knowledge-extract'
-import { handleTenantPurge } from './handlers/tenant-purge'
 
 /** What every handler receives: the bindings, validated config, a job-scoped logger and a DB. */
 export interface JobContext {
@@ -78,6 +66,8 @@ export interface JobsConsumerDeps {
   logger: Logger
   /** The batch's platform, shared by every job of the batch. */
   platform: Platform
+  /** Every unit, the kit's own first (`host.units`): the handler table is derived from them. */
+  units: readonly CoreUnit[]
   /**
    * Opens one message's database handle: the app's `host.database` over the batch's bindings and
    * config (`platform/cloudflare/queue.ts`), or a test's own handle. Each message's is closed in
@@ -87,46 +77,45 @@ export interface JobsConsumerDeps {
 }
 
 /**
- * The type → handler table. Adding a job type = a variant in `CORE_JOB_VARIANTS` (shared) + a
- * `queues/handlers/<name>.ts` + one entry here. The mapped type is the completeness check: a
- * variant with no handler is a compile error in THIS object, which is why there is no `switch`
- * beside it repeating the same list.
+ * The job dispatch derived from the units: `type` → handler, and `type` → the unit that owns it.
+ * Each unit's handlers are checked where the unit DECLARES them — a kit unit's against the kit job
+ * types it covers, a plugin's against the job types that same plugin declared
+ * (`ServerPlugin.jobHandlers` is `{ [T in JobTypeOf<S>]: JobHandler<T> }`) — and
+ * `tests/config/units-dispatch.test.ts` proves every variant of the composed envelope has exactly
+ * one handler across the list, so the merge is the one place neither half can prove the other.
  */
-const coreHandlers: { [T in CoreJobType]: JobHandler<T> } = {
-  'email.send': handleEmailSend,
-  'activity.record': handleActivityRecord,
-  'document.index': handleDocumentIndex,
-  'document.convert': handleDocumentConvert,
-  'document.reembed': handleDocumentReembed,
-  'chat.compact': handleChatCompact,
-  'tenant.purge': handleTenantPurge,
-  'event.deliver': handleEventDeliver,
-  'knowledge.extract': handleKnowledgeExtract,
-  'document.contextualize': handleDocumentContextualize,
+export interface JobDispatchTable {
+  readonly handlers: Readonly<Record<string, UnitJobHandler>>
+  /** The unit that declared `type`: the first plugin or domain to, else the kit unit. */
+  unitOf(type: string): CoreUnit | undefined
+}
+
+/** Builds the dispatch from the units in list order; a later unit's handler wins a collision. */
+export function jobDispatchOf(units: readonly CoreUnit[]): JobDispatchTable {
+  const handlers: Record<string, UnitJobHandler> = {}
+  const owners = new Map<string, CoreUnit>()
+  for (const unit of units) {
+    for (const [type, handler] of Object.entries(unit.jobHandlers ?? {})) {
+      handlers[type] = handler
+      const owner = owners.get(type)
+      // Ownership is the FIRST governed unit to declare the type (a kit type stays the kit's),
+      // which is what the kill switch has always keyed on.
+      if (!owner || (owner.kind === 'kit' && unit.kind !== 'kit')) owners.set(type, unit)
+    }
+  }
+  return { handlers, unitOf: type => owners.get(type) }
 }
 
 /**
- * Core handlers plus every installed plugin's. The two halves are checked where each is
- * DECLARED — core's against `CoreJobType` above, a plugin's against the job types that same
- * plugin declared (`ServerPlugin.jobHandlers` is `{ [T in JobTypeOf<S>]: JobHandler<T> }`) — so the
- * merge is the one place neither half can prove the other, and the cast says exactly that.
+ * A unit's job for an organisation where that unit is turned off does not run: dropped. A kit
+ * unit's job never is (nothing turns the kit off).
  */
-const handlers = {
-  ...coreHandlers,
-  ...(Object.assign({}, ...serverUnits.map(p => p.jobHandlers ?? {})) as Record<
-    string,
-    JobHandler<JobType>
-  >),
-} as { [T in JobType]: JobHandler<T> }
-
-/** The unit that declared a job type; `undefined` for core's. A handful of units, read per job. */
-function unitOfJob(type: string): string | undefined {
-  return serverUnits.find(unit => Object.hasOwn(unit.jobHandlers ?? {}, type))?.id
-}
-
-/** A unit's job for an organisation where that unit is turned off does not run: dropped. */
-export async function unitMayRun(db: DatabaseHandle['db'], job: JobEnvelope): Promise<boolean> {
-  const unit = unitOfJob(job.type)
+export async function unitMayRun(
+  db: DatabaseHandle['db'],
+  job: JobEnvelope,
+  dispatch: JobDispatchTable
+): Promise<boolean> {
+  const unit = ownerUnitId(dispatch.unitOf(job.type))
   const tenantId = unit ? tenantIdOf(job) : null
   return !unit || !tenantId || !(await isUnitOff(db, tenantId, unit))
 }
@@ -145,7 +134,7 @@ export function backoffSeconds(attempts: number): number {
  * that no longer exists, and `activity.record` writes down what already happened. Every other job
  * that names a tenant — the kit's and every plugin's — runs only while that tenant is `active`.
  */
-const RUN_FOR_ANY_TENANT: ReadonlySet<string> = new Set<CoreJobType>([
+const RUN_FOR_ANY_TENANT: ReadonlySet<string> = new Set<JobType>([
   'tenant.purge',
   'activity.record',
 ])
@@ -174,31 +163,10 @@ async function tenantMayRun(db: DatabaseHandle['db'], job: JobEnvelope): Promise
   return row?.status === 'active'
 }
 
-/**
- * A dropped index or conversion leaves its document `failed` rather than `pending` for ever, so
- * the document's Retry picks it up once the tenant is active again. Only a `pending` row moves.
- */
-async function afterDropped(db: DatabaseHandle['db'], job: JobEnvelope): Promise<void> {
-  if (job.type !== 'document.index' && job.type !== 'document.convert') return
-  const { tenantId, documentId } = job.payload
-  await db
-    .update(documents)
-    .set({
-      status: 'failed',
-      error: 'The organisation was suspended before this document was processed',
-    })
-    .where(
-      and(
-        eq(documents.id, documentId),
-        eq(documents.tenantId, tenantId),
-        eq(documents.status, 'pending')
-      )
-    )
-}
-
 export async function processJobsBatch(batch: JobBatch, deps: JobsConsumerDeps): Promise<void> {
+  const dispatch = jobDispatchOf(deps.units)
   for (const message of batch.messages) {
-    await processMessage(message, deps, deps.createDb)
+    await processMessage(message, deps, dispatch)
   }
 }
 
@@ -285,14 +253,15 @@ export async function dispatchJobMessage<Ctx>(
 async function processMessage(
   message: JobMessage,
   deps: JobsConsumerDeps,
-  createDb: () => DatabaseHandle
+  dispatch: JobDispatchTable
 ): Promise<void> {
   await dispatchJobMessage<JobContext>(message, {
     jobEnvelopeSchema,
-    handlers,
+    // Keyed by every type the units declare; the config test proves it covers the envelope.
+    handlers: dispatch.handlers as unknown as JobHandlers<JobContext>,
     logger: deps.logger,
     openSession(job, logger) {
-      const handle = createDb()
+      const handle = deps.createDb()
       const tracer = tracerFor(deps.config, { logger, store: databaseSpanStore(handle.db) })
       return {
         ctx: {
@@ -308,10 +277,10 @@ async function processMessage(
             // Dropped, not deferred: every chain restarts from its own state once the tenant is
             // active again (a re-embed from the stale count, a document from Retry, compaction on
             // the next turn).
-            await afterDropped(handle.db, job)
+            await dispatch.unitOf(job.type)?.onJobDropped?.(handle.db, job)
             return 'jobs: tenant not active, acknowledged without running'
           }
-          if (!(await unitMayRun(handle.db, job))) {
+          if (!(await unitMayRun(handle.db, job, dispatch))) {
             // Dropped, not deferred, like a suspended tenant's: off means the unit's code does not
             // run, and the unit restarts its own work from its own state when it is turned back on.
             return 'jobs: the job’s unit is off for this organisation, acknowledged without running'

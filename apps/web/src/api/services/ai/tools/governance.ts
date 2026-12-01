@@ -194,7 +194,7 @@ export function tightenTools(tools: readonly Tool[], limit: MaxAutonomy | undefi
 }
 
 /**
- * The runtime's check on ONE agent tool loop, before its first turn (`ToolLoopJournal.admit`):
+ * The runtime's check on ONE agent tool loop, before its first turn (`ctx.admission`):
  * the real set the agent handed `runToolLoop` — `ctx.tools` plus its own — as the organisation's
  * autonomy limit (`tenantLimit`) lets it run. Above the lower of `maxAutonomy` and that limit
  * throws {@link AgentAutonomyExceededError}, and the trifecta {@link AgentTrifectaError}; either

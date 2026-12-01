@@ -14,12 +14,12 @@
  */
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { dispatchEmail } from '../../api/email'
-import type { EnvHost } from '../host'
+import type { CoreHost, EnvHost } from '../host'
 import { invocationOf } from './invocation'
 
 /** The Worker's `email` handler for the app's host (`worker.ts`). */
-export function emailHandler<E extends RegisteredBindings>(host: EnvHost<E>) {
+export function emailHandler<E extends RegisteredBindings>(host: CoreHost & EnvHost<E>) {
   return async (message: ForwardableEmailMessage, env: E, ctx: ExecutionContext): Promise<void> => {
-    await dispatchEmail(invocationOf(host, env, ctx), message)
+    await dispatchEmail(host, invocationOf(host, env, ctx), message)
   }
 }

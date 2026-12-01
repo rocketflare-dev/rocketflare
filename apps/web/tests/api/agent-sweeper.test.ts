@@ -9,7 +9,6 @@
  */
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, vi } from 'vitest'
-import { runSweepLostRuns, SWEEP_STALE_MS } from '@/api/scheduled'
 import { requestInterrupt } from '@/api/services/agents/interrupts'
 import { agentDirectory } from '@/api/services/agents/registry'
 import {
@@ -21,6 +20,7 @@ import {
   parkRun,
   requestCancel,
 } from '@/api/services/agents/runs'
+import { runSweepLostRuns, SWEEP_STALE_MS } from '@/api/services/agents/sweeps'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
@@ -92,7 +92,7 @@ describe('sweepLostRuns', () => {
     workflowStub(env).setStatus(waiting.run.id, { status: 'waiting' })
     workflowStub(env).setStatus(fresh.run.id, { status: 'errored' })
 
-    const result = await runSweepLostRuns(db, testRuns(env), fakeLogger())
+    const result = await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger())
 
     expect(await statusOf(errored.tenant.id, errored.run.id)).toBe('failed')
     expect((await getRun(db, errored.tenant.id, errored.run.id))?.error).toBe('boom')
@@ -109,7 +109,7 @@ describe('sweepLostRuns', () => {
     await db.update(agentRuns).set({ instanceId: null }).where(eq(agentRuns.id, run.id))
     await backdate(run.id)
 
-    const result = await runSweepLostRuns(db, testRuns(env), fakeLogger())
+    const result = await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger())
 
     expect(result.dispatched).toBeGreaterThanOrEqual(1)
     expect((await getRun(db, tenant.id, run.id))?.instanceId).toBe(run.id)
@@ -133,7 +133,7 @@ describe('sweepLostRuns', () => {
       await backdate(run.id)
     }
 
-    await runSweepLostRuns(db, testRuns(env), fakeLogger())
+    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger())
 
     expect(await statusOf(expired.tenant.id, expired.run.id)).toBe('cancelled')
     expect(await statusOf(inDate.tenant.id, inDate.run.id)).toBe('awaiting_input')
@@ -188,7 +188,7 @@ describe('cancel without a live attempt', () => {
   sweepIt('a settle found by reconciling with the engine ends the log too', async () => {
     const { run, tenant } = await staleRun(env)
     workflowStub(env).setStatus(run.id, { status: 'terminated' })
-    await runSweepLostRuns(db, testRuns(env), fakeLogger())
+    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger())
     expect((await statusEvents(tenant.id, run.id)).at(-1)).toEqual({
       status: 'cancelled',
       reason: 'reconciled',

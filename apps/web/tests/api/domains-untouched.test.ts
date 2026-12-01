@@ -27,7 +27,7 @@ import { configMiddleware } from '@/api/middleware/config'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { mountPublicRoutes } from '@/api/middleware/public-mounts'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { unitMayRun } from '@/api/queues/jobs'
+import { jobDispatchOf, unitMayRun } from '@/api/queues/jobs'
 import type { ScheduledTask } from '@/api/scheduled'
 import { budgetFor } from '@/api/services/agents/budget'
 import { agentDirectory } from '@/api/services/agents/registry'
@@ -37,6 +37,7 @@ import { runRequester } from '@/api/services/member-ability'
 import type { AppEnv } from '@/api/types'
 import { loadConfig } from '@/config'
 import { agentRuns, budgetOverrides, domainGrants, domainSettings } from '@/db/schema'
+import { host } from '@/host'
 import {
   createRouter,
   definePublic,
@@ -233,7 +234,9 @@ describe('with every domain table empty', () => {
     expect(chainRunBudget(budgetFor(cfg), chain)).toEqual(budgetFor(cfg))
 
     // Jobs and crons run for the organisation.
-    expect(await unitMayRun(db, { type: JOB, payload: { tenantId } } as never)).toBe(true)
+    expect(
+      await unitMayRun(db, { type: JOB, payload: { tenantId } } as never, jobDispatchOf(host.units))
+    ).toBe(true)
     eachRan.length = 0
     spanSkipped.length = 0
     const exec = createExecutionContext()
