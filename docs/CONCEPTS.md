@@ -1109,7 +1109,10 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   feature surface's `registries`, so deleting a feature deletes its area. Core owns Team, AI spend
   and Activity (`pages/home/`); Team counts the team (owners, admins, members) and names a support
   membership apart ("· 1 support visitor", `team.support`), because People lists it. One request, `GET /api/home/summary` (`@rocketflare/shared/home`),
-  feeds every section; each renders nothing when its part is `null`. A plugin does not edit the
+  feeds every section; each renders nothing when its part is `null`. On the server, core answers
+  Team and Activity; chat, agents, knowledge and AI spend are each a unit's `homeSections` part
+  (spend: the kit AI unit's, `services/ai/home-spend.ts`), so `services/home.ts` reads no feature's
+  tables. A plugin does not edit the
   registry: it contributes `UiPlugin.homeCards`. The hand-rolled SVG primitives the sections use
   are in `components/shared/`: `RunsChart` (bars over days, stacked by status), `TrendLine` (only
   beside a number that moves) and `AvatarStack`, token-coloured, no chart library.
