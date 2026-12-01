@@ -4,6 +4,8 @@ export type ThemeKind = 'light' | 'dark'
 export interface Theme {
   name: string | null
   tokens: Record<string, string>
+  /** The `:root` declarations: what a `var()` in a theme falls back to. */
+  root: Record<string, string>
 }
 export interface PairResult {
   fg: string
@@ -33,13 +35,22 @@ export function contrastRatio(a: number[], b: number[]): number
 export const SHELL_PAIRS: Array<[string, string, number]>
 export function contrastPairs(): Array<[string, string, number]>
 export const EQUAL_TOKENS: Array<[string, string]>
+export function resolveToken(
+  name: string,
+  tokens: Record<string, string>,
+  root?: Record<string, string>
+): { value: string; error?: undefined } | { value?: undefined; error: string }
 export function checkPair(
   tokens: Record<string, string>,
   fg: string,
   bg: string,
-  floor: number
+  floor: number,
+  root?: Record<string, string>
 ): PairResult
-export function checkTheme(tokens: Record<string, string>): {
+export function checkTheme(
+  tokens: Record<string, string>,
+  root?: Record<string, string>
+): {
   pairs: PairResult[]
   equal: EqualResult[]
   failures: number

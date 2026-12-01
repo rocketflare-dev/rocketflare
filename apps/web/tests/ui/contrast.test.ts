@@ -12,7 +12,8 @@
  * `contrastPairs()` (`SHELL_PAIRS`), so the brand step checks them as well.
  *
  * Reads the CSS files, so a recolour (the rename's `--colour`, brand.css, or by hand) fails here
- * naming the token pair and the ratio. Pure parsing — the jsdom project only because it lives in tests/ui.
+ * naming the token pair and the ratio. A token written as `var(--other)` is checked on the colour it
+ * resolves to in that theme (`resolveToken`). Pure parsing — the jsdom project only because it lives in tests/ui.
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -21,6 +22,7 @@ import {
   checkPair,
   contrastPairs,
   EQUAL_TOKENS,
+  resolveToken,
   themeTokens,
 } from '../../../../scripts/lib/contrast.mjs'
 
@@ -31,13 +33,14 @@ const themes = themeTokens(css)
 
 describe.each(['light', 'dark'] as const)('the %s theme meets its WCAG AA floors', kind => {
   const t = themes[kind].tokens
+  const root = themes[kind].root
 
   it('is defined', () => {
     expect(themes[kind].name, `no theme named *-${kind}`).toBeTruthy()
   })
 
   it.each(contrastPairs())('%s on %s ≥ %s:1', (fg, bg, floor) => {
-    const r = checkPair(t, fg, bg, floor)
+    const r = checkPair(t, fg, bg, floor, root)
     expect(r.problem, r.problem).toBeUndefined()
     expect(r.ratio, `${fg} ${t[fg]} on ${bg} ${t[bg]} is ${r.ratio}:1`).toBeGreaterThanOrEqual(
       floor
@@ -45,7 +48,72 @@ describe.each(['light', 'dark'] as const)('the %s theme meets its WCAG AA floors
   })
 
   it.each(EQUAL_TOKENS)('%s equals %s (DaisyUI `text-secondary` must mean the token)', (a, b) => {
-    expect(t[a]?.toLowerCase()).toBe(t[b]?.toLowerCase())
+    const value = (name: string) => resolveToken(name, t, root).value?.toLowerCase()
+    expect(value(a)).toBe(value(b))
+  })
+})
+
+/**
+ * A copy writes a token as an alias of its own (`--rail-surface: var(--brand-navy)`): the check
+ * follows it, per theme, and judges the colour it lands on.
+ */
+describe('a token written as a var() alias', () => {
+  const palette = themeTokens(`
+    :root { --brand-navy: #10233f; --brand-paper: #fafafa; }
+    [data-theme="z-light"] {
+      --ink: var(--brand-navy);
+      --rail-surface: var(--brand-navy);
+      --rail-text: var(--brand-paper);
+      --rail-text-muted: var(--undeclared, #9ca3af);
+      --pale: var(--brand-paper);
+      --loop-a: var(--loop-b);
+      --loop-b: var(--loop-a);
+      --dangling: var(--nowhere);
+    }
+    [data-theme="z-dark"] {
+      --brand-navy: #f5f5f5;
+      --rail-surface: var(--brand-navy);
+      --rail-text: var(--brand-paper);
+    }
+  `)
+  const check = (kind: 'light' | 'dark', fg: string, bg: string) =>
+    checkPair(palette[kind].tokens, fg, bg, 4.5, palette[kind].root)
+
+  it('passes on the resolved colours', () => {
+    const r = check('light', '--rail-text', '--rail-surface')
+    expect(r.problem).toBeUndefined()
+    expect(r).toMatchObject({ fgValue: '#fafafa', bgValue: '#10233f', ok: true })
+  })
+
+  it('fails on the resolved colours', () => {
+    const r = check('light', '--pale', '--rail-text')
+    expect(r.problem).toBeUndefined()
+    expect(r.ok).toBe(false)
+    expect(r.ratio).toBe(1)
+  })
+
+  it('resolves per theme: a theme that redeclares the target sees its own value', () => {
+    const r = check('dark', '--rail-text', '--rail-surface')
+    expect(r.bgValue).toBe('#f5f5f5')
+    expect(r.ok).toBe(false)
+  })
+
+  it('uses a var() fallback when the target is undeclared', () => {
+    expect(check('light', '--rail-text-muted', '--rail-surface').fgValue).toBe('#9ca3af')
+  })
+
+  it('names a cycle and an undefined target', () => {
+    expect(check('light', '--loop-a', '--ink').problem).toBe(
+      '--loop-a → --loop-b → --loop-a is a cycle'
+    )
+    expect(check('light', '--dangling', '--ink').problem).toBe(
+      '--dangling refers to --nowhere, which is not defined'
+    )
+  })
+
+  it('follows an alias inside color-mix()', () => {
+    const t = { '--a': 'color-mix(in srgb, var(--b) 50%, #ffffff)', '--b': '#000000' }
+    expect(resolveToken('--a', t)).toEqual({ value: 'color-mix(in srgb, #000000 50%, #ffffff)' })
   })
 })
 

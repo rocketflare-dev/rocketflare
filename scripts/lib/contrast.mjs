@@ -38,11 +38,16 @@ export function themeKind(name) {
 /**
  * The tokens of each theme: every `@plugin "daisyui/theme"` block and every `[data-theme="…"]`
  * block, merged in source order (later wins) — which is the order the browser resolves them in,
- * since the app's `index.css` semantic blocks come after the DaisyUI theme it imports.
+ * since the app's `index.css` semantic blocks come after the DaisyUI theme it imports. `root` on
+ * each theme is the `:root` declarations, the same object for both: what a `var()` in a theme
+ * falls back to when the theme does not declare the name itself.
  */
 export function themeTokens(css) {
   const clean = stripComments(css)
-  const out = { light: { name: null, tokens: {} }, dark: { name: null, tokens: {} } }
+  const root = {}
+  for (const m of clean.matchAll(/(?:^|[}\s;]):root\s*\{([^}]*)\}/g))
+    Object.assign(root, declarations(m[1]))
+  const out = { light: { name: null, tokens: {}, root }, dark: { name: null, tokens: {}, root } }
   const blocks = [
     ...[...clean.matchAll(/@plugin\s+"daisyui\/theme"\s*\{([^}]*)\}/g)].map(m => ({
       index: m.index,
@@ -155,6 +160,37 @@ export function parseColour(value) {
   return null
 }
 
+const VAR_REF = /var\(\s*(--[\w-]+)\s*(?:,\s*((?:[^()]|\([^()]*\))*))?\)/
+
+/**
+ * A token's value with every `var(--other)` in it replaced by that token's own value, followed
+ * through as many aliases as it takes, as the browser would on one theme: the theme's `tokens`
+ * first, then `root`. `{ value }`, or `{ error }` for a cycle or a name nothing declares (and no
+ * `var()` fallback covers).
+ */
+export function resolveToken(name, tokens, root = {}) {
+  const lookup = n => (n in tokens ? tokens[n] : root[n])
+  const walk = (value, path) => {
+    let out = String(value)
+    for (let m = VAR_REF.exec(out); m; m = VAR_REF.exec(out)) {
+      const [whole, ref, fallback] = m
+      let replacement
+      if (path.includes(ref)) throw new Error(`${[...path, ref].join(' → ')} is a cycle`)
+      if (lookup(ref) !== undefined) replacement = walk(lookup(ref), [...path, ref])
+      else if (fallback !== undefined) replacement = walk(fallback.trim(), path)
+      else throw new Error(`${path[path.length - 1]} refers to ${ref}, which is not defined`)
+      out = out.slice(0, m.index) + replacement + out.slice(m.index + whole.length)
+    }
+    return out.trim()
+  }
+  if (lookup(name) === undefined) return { error: `${name} is not defined` }
+  try {
+    return { value: walk(lookup(name), [name]) }
+  } catch (err) {
+    return { error: err.message }
+  }
+}
+
 const luminance = rgb => {
   const [r, g, b] = rgb.map(c => {
     const s = c / 255
@@ -229,29 +265,39 @@ export const EQUAL_TOKENS = [['--color-secondary', '--text-secondary']]
 
 /**
  * One pair's verdict. `ratio` is rounded to two places before it is compared, as the gate always
- * has; `problem` is set when a token is missing or is not a colour this module reads.
+ * has; `problem` is set when a token is missing, an alias does not resolve, or the value is not a
+ * colour this module reads. A `var()` alias is followed (`resolveToken`) through the theme's
+ * tokens, then `root`; `fgValue` / `bgValue` show what it resolved to.
  */
-export function checkPair(tokens, fg, bg, floor) {
-  const result = { fg, bg, floor, fgValue: tokens[fg], bgValue: tokens[bg], ratio: null }
-  for (const name of [fg, bg]) {
-    if (tokens[name] === undefined)
-      return { ...result, ok: false, problem: `${name} is not defined` }
-    if (!parseColour(tokens[name]))
-      return { ...result, ok: false, problem: `${name} is not a colour: ${tokens[name]}` }
+export function checkPair(tokens, fg, bg, floor, root = {}) {
+  const fgr = resolveToken(fg, tokens, root)
+  const bgr = resolveToken(bg, tokens, root)
+  const result = { fg, bg, floor, fgValue: fgr.value, bgValue: bgr.value, ratio: null }
+  for (const [name, r] of [
+    [fg, fgr],
+    [bg, bgr],
+  ]) {
+    if (r.error) return { ...result, ok: false, problem: r.error }
+    if (!parseColour(r.value)) {
+      const raw = tokens[name] ?? root[name]
+      const shown = raw === r.value ? raw : `${raw} (${r.value})`
+      return { ...result, ok: false, problem: `${name} is not a colour: ${shown}` }
+    }
   }
-  const ratio = Number(contrastRatio(parseColour(tokens[fg]), parseColour(tokens[bg])).toFixed(2))
+  const ratio = Number(contrastRatio(parseColour(fgr.value), parseColour(bgr.value)).toFixed(2))
   return { ...result, ratio, ok: ratio >= floor }
 }
 
 /** Every pair and equality of one theme's tokens: `{ pairs, equal, failures }`. */
-export function checkTheme(tokens) {
-  const pairs = contrastPairs().map(([fg, bg, floor]) => checkPair(tokens, fg, bg, floor))
+export function checkTheme(tokens, root = {}) {
+  const pairs = contrastPairs().map(([fg, bg, floor]) => checkPair(tokens, fg, bg, floor, root))
+  const value = name => resolveToken(name, tokens, root).value
   const equal = EQUAL_TOKENS.map(([a, b]) => ({
     a,
     b,
-    aValue: tokens[a],
-    bValue: tokens[b],
-    ok: tokens[a] !== undefined && tokens[a]?.toLowerCase() === tokens[b]?.toLowerCase(),
+    aValue: value(a),
+    bValue: value(b),
+    ok: value(a) !== undefined && value(a)?.toLowerCase() === value(b)?.toLowerCase(),
   }))
   return {
     pairs,
