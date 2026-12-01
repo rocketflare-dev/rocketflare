@@ -18,7 +18,7 @@ import { loadConfig } from '@/config'
 import { activityEvents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -54,7 +54,13 @@ function deps(overrides: Record<string, unknown> = {}) {
   const close = vi.fn(async () => {})
   const logger = fakeLogger()
   return {
-    deps: { env, config: loadConfig(env), logger, createDb: () => ({ db, close }) },
+    deps: {
+      env,
+      config: loadConfig(env),
+      logger,
+      platform: testPlatform(env),
+      createDb: () => ({ db, close }),
+    },
     logger,
     close,
   }

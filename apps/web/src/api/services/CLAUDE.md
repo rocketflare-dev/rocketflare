@@ -10,14 +10,17 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 - A binding (KV, Queue, R2, AI) is a parameter typed from the bindings (`RegisteredBindings`,
   `@rocketflare/shared/kit/registry`: the app's `Cloudflare.Env`), and a new READ of one off `env`
   outside the shell fails the kit's `binding-read` ratchet (`pnpm kit:boundaries`, kit repository). A service that
-  **queues** takes it after the logger — `createInvitation(db, cfg, logger, jobs, input)`,
-  `decideAccessRequest(db, cfg, logger, jobs, input)` (`jobs: JobsQueue`, a structural slice so
-  tests pass a `RecordingQueue`). A service that **nudges** takes `realtime?: Realtime` trailing
+  **queues** takes the queue after the logger — `createInvitation(db, cfg, logger, jobs, input)`,
+  `decideAccessRequest(db, cfg, logger, jobs, input)` (`jobs: JobsQueue | null`, the platform's
+  member, never the whole `Platform`; the route passes `platformOf(c).jobs`, a job
+  `ctx.platform.jobs`; `null` = no `JOBS_QUEUE`, and `enqueueJob` throws
+  `JobsQueueNotConfiguredError`). A service that **nudges** takes `realtime?: Realtime` trailing
   (`updateTenant(db, tenantId, patch, realtime?)`, `notify(db, input, realtime?)`) or inside its
   `input` (`changeMemberRole`, `removeMember`, `acceptInvitation`)
 - Storage routes build the seam themselves: `createR2Storage(c.env.FILES)` → `StorageService`, 503
   `storage_not_configured` without the binding
-- The only paths to a binding: `jobs.ts` (`enqueueJob`) → `JOBS_QUEUE`, `realtime.ts` (`nudge*`) →
+- The only paths to a binding: `jobs.ts` (`enqueueJob`) → the platform's queue (`platform.jobs`,
+  never the binding), `realtime.ts` (`nudge*`) →
   the platform's hub (`platform.realtime`, never the binding), `ai/resolve.ts` → `ai_configs` / `agent_models` / `AI`, `agents/runs.ts` →
   `AGENT_RUN_WORKFLOW`
 - **Deleting a tenant**: `deleteTenant` proves the queue binding (`requireJobsQueue`) BEFORE the

@@ -10,6 +10,7 @@
  */
 import { paginationQuerySchema } from '@rocketflare/shared/pagination'
 import { bulkInviteRequestSchema, inviteMemberRequestSchema } from '@rocketflare/shared/tenants'
+import { platformOf } from '../middleware/platform'
 import {
   bulkInviteAs,
   inviteMemberAs,
@@ -41,19 +42,19 @@ invitationsRouter.get('/', validate('query', paginationQuerySchema), async c => 
 
 invitationsRouter.post('/', validate('json', inviteMemberRequestSchema), async c => {
   const { db, cfg, logger, tenantId, auth, defer, realtime } = withAuthAndDb(c)
-  const deps = { db, cfg, logger, jobs: c.env.JOBS_QUEUE, tenantId, auth, defer, realtime }
+  const deps = { db, cfg, logger, jobs: platformOf(c).jobs, tenantId, auth, defer, realtime }
   return c.json(await inviteMemberAs(deps, c.req.valid('json')), 201)
 })
 
 invitationsRouter.post('/bulk', validate('json', bulkInviteRequestSchema), async c => {
   const { db, cfg, logger, tenantId, auth, defer } = withAuthAndDb(c)
-  const deps = { db, cfg, logger, jobs: c.env.JOBS_QUEUE, tenantId, auth, defer }
+  const deps = { db, cfg, logger, jobs: platformOf(c).jobs, tenantId, auth, defer }
   return c.json({ results: await bulkInviteAs(deps, c.req.valid('json')) })
 })
 
 invitationsRouter.post('/:id/resend', async c => {
   const { db, cfg, logger, tenantId, auth, defer } = withAuthAndDb(c)
-  const deps = { db, cfg, logger, jobs: c.env.JOBS_QUEUE, tenantId, auth, defer }
+  const deps = { db, cfg, logger, jobs: platformOf(c).jobs, tenantId, auth, defer }
   return c.json(await resendInvitationAs(deps, c.req.param('id')))
 })
 

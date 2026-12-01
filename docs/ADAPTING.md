@@ -399,10 +399,10 @@ expectations. Do it before the first production migration if you can.
 `apps/web/src/api/queues/handlers/<name>.ts` (copy `document-index.ts` for one that re-reads a row
 by id, or `src/plugins/example-feature/jobs/ping.ts` for the shortest one there is; signature
 `(job: JobOf<'x'>,
-ctx: { env, config, logger, db })`, throw to retry, return to ack, await everything) → one entry in
+ctx: { env, config, logger, db, platform })`, throw to retry, return to ack, await everything) → one entry in
 `coreHandlers` in `apps/web/src/api/queues/jobs.ts` (its mapped type is the completeness check;
 there is no `runHandler` switch to update) →
-callers use `enqueueJob(c.env.JOBS_QUEUE, { type: 'x', payload })` → a case in
+callers use `enqueueJob(platformOf(c).jobs, { type: 'x', payload })` (a handler: `ctx.platform.jobs`) → a case in
 `tests/api/jobs-consumer.test.ts`. A breaking payload change is a NEW type (`x.v2`), never an edited
 schema — in-flight messages of the old type must still parse. In a plugin it is `SharedPlugin.jobs`
 (namespace the `type` with the plugin's id) and `ServerPlugin.jobHandlers`, which is checked to

@@ -18,7 +18,7 @@ import type { AnyServerPlugin } from '@/plugins/server'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { request } from '../helpers/request'
-import { createTestEnv, MemoryR2Bucket, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, MemoryR2Bucket, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -50,7 +50,13 @@ function fakeBatch(messages: ReturnType<typeof fakeMessage>[]) {
 function deps(env: TestEnv) {
   const logger = fakeLogger()
   return {
-    deps: { env, config: loadConfig(env), logger, createDb: () => ({ db, close: async () => {} }) },
+    deps: {
+      env,
+      config: loadConfig(env),
+      logger,
+      platform: testPlatform(env),
+      createDb: () => ({ db, close: async () => {} }),
+    },
     logger,
   }
 }

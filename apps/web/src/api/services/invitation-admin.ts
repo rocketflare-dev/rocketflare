@@ -50,8 +50,8 @@ export interface InvitationAdminScope {
 export interface InvitationWriteDeps extends InvitationAdminScope {
   cfg: AppConfig
   logger: Pick<Logger, 'info' | 'warn' | 'error'>
-  /** `JOBS_QUEUE`: the invitation email is an `email.send` job. */
-  jobs: JobsQueue
+  /** The platform's queue (`null` without one): the invitation email is an `email.send` job. */
+  jobs: JobsQueue | null
   defer: Defer
 }
 

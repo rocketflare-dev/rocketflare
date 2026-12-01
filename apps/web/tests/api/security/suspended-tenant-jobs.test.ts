@@ -19,7 +19,7 @@ import { loadConfig } from '@/config'
 import { activityEvents, chunks, documents } from '@/db/schema'
 import { createTestTenantWithUser, createTestUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
-import { createTestEnv, stubs } from '../../mocks/bindings'
+import { createTestEnv, stubs, testPlatform } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const STALE = 'an-earlier-embeddings-model'
@@ -45,7 +45,13 @@ async function consume(env: ReturnType<typeof createTestEnv>, body: unknown) {
   const logger = fakeLogger()
   await processJobsBatch(
     { queue: 'rocketflare-jobs', messages: [msg], ackAll: vi.fn(), retryAll: vi.fn() } as never,
-    { env, config: loadConfig(env), logger, createDb: () => ({ db, close: async () => {} }) }
+    {
+      env,
+      config: loadConfig(env),
+      logger,
+      platform: testPlatform(env),
+      createDb: () => ({ db, close: async () => {} }),
+    }
   )
   return { msg, logger }
 }

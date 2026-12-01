@@ -204,7 +204,7 @@ type InviteLogger = Pick<Logger, 'info' | 'warn' | 'error'>
  * offloading it. A missing binding throws `JobsQueueNotConfiguredError`, never silently drops mail.
  */
 async function queueInvitationEmail(
-  jobs: JobsQueue,
+  jobs: JobsQueue | null,
   cfg: AppConfig,
   input: {
     to: string
@@ -248,7 +248,7 @@ export async function createInvitation(
   db: Database,
   cfg: AppConfig,
   _logger: InviteLogger,
-  jobs: JobsQueue,
+  jobs: JobsQueue | null,
   input: InviteInput
 ): Promise<{ invitation: Invitation; token: string }> {
   assertMayIssueRole(input.actor, input.role)
@@ -325,7 +325,7 @@ export async function bulkInvite(
   db: Database,
   cfg: AppConfig,
   logger: InviteLogger,
-  jobs: JobsQueue,
+  jobs: JobsQueue | null,
   input: { tenantId: string; emails: string[]; role: TenantRole; inviter: User; actor: RoleView }
 ): Promise<BulkInviteOutcome[]> {
   assertMayIssueRole(input.actor, input.role)
@@ -368,7 +368,7 @@ export async function resendInvitation(
   db: Database,
   cfg: AppConfig,
   _logger: InviteLogger,
-  jobs: JobsQueue,
+  jobs: JobsQueue | null,
   input: { tenantId: string; id: string; inviter: User; actor: RoleView }
 ): Promise<Invitation> {
   const existing = await db.query.teamInvitations.findFirst({

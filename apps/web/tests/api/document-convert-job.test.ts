@@ -17,7 +17,7 @@ import { loadConfig } from '@/config'
 import { chunks, documents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -88,6 +88,7 @@ async function run(env: TestEnv, tenantId: string, documentId: string, attempts 
   await processJobsBatch(batch([msg]), {
     env,
     config: loadConfig(env),
+    platform: testPlatform(env),
     logger,
     createDb: () => ({ db, close }),
   })

@@ -36,7 +36,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testPlatform } from '../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 
@@ -336,6 +336,7 @@ describe('the job', () => {
         env,
         config: cfg,
         logger: fakeLogger(),
+        platform: testPlatform(env),
       } as JobContext
     )
     expect((await chunksOf(w.tenantId, doc.id)).every(c => c.context)).toBe(true)

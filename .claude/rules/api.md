@@ -75,8 +75,10 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   shared 400
 - `const { db, tenantId, user, cfg, logger, defer, realtime, tracer } = withAuthAndDb(c)` is the
   **only** way to read auth in a route (`withAuth(c)` is the tenant-free variant). Never
-  `c.get('auth'|'session'|'db'|'tracer')` by hand. Bindings a service needs (`c.env.JOBS_QUEUE`,
-  `FILES`, `AI`, `AGENT_RUN_WORKFLOW`) are passed from the route as arguments
+  `c.get('auth'|'session'|'db'|'tracer')` by hand. A capability a service needs is passed from the
+  route as an argument: the queue as `jobs: platformOf(c).jobs` (`middleware/platform.ts`; `null`
+  without `JOBS_QUEUE`, so the service's `enqueueJob` throws `JobsQueueNotConfiguredError`); the
+  bindings not on the platform yet (`FILES`, `AI`, `AGENT_RUN_WORKFLOW`) from `c.env`
 - Authorise with `guardPermission(c, action, subject)` (`middleware/permissions.ts`; `can(c, …)` to
   branch) — or, better, not in the route at all: **a service a route calls asserts its own CASL
   action from the `ability` it is passed (`assertCan(auth.ability, action, subject)`,
@@ -128,7 +130,7 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 
 | Work | Use |
 |---|---|
-| fire-and-forget, < 30 s | `JOBS_QUEUE` via `enqueueJob` / `enqueueJobs` (`services/jobs.ts`) |
+| fire-and-forget, < 30 s | `enqueueJob` / `enqueueJobs` (`services/jobs.ts`) over `platformOf(c).jobs` — in a job, `ctx.platform.jobs` |
 | multi-step, retries, minutes+ | `AGENT_RUN_WORKFLOW` via `enqueueRun` — never an agent's `run()` |
 | periodic | `[triggers] crons` → `SCHEDULED_TASKS` (`api/scheduled.ts`) |
 

@@ -235,8 +235,8 @@ export const GUARD_RULES = [
   {
     id: 'queue-dispatch',
     tier: 'steer',
-    paths: ['apps/web/src/api/queue.ts'],
-    why: 'The queue consumer: retries, acknowledgement and dispatch for every job type.',
+    paths: ['apps/web/src/platform/cloudflare/queue.ts'],
+    why: 'The queue entry: routes a batch to the jobs consumer, whose retries, acknowledgement and dispatch serve every job type.',
     instead:
       "A job: `SharedPlugin.jobs` + `ServerPlugin.jobHandlers`, or an app's own core job in `coreHandlers` (`api/queues/jobs.ts`). There is no seam for changing dispatch itself.",
   },

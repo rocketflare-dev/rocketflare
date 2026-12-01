@@ -50,7 +50,7 @@ import { EMPTY_PLATFORM } from '@/platform/types'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs, type TestEnv, testHub } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testHub, testPlatform } from '../mocks/bindings'
 
 const state: {
   client: FakeChatClient | null
@@ -257,7 +257,13 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
     const w = await world()
     const id = await addDoc(w, HVD)
     stubs(env).queue.clear()
-    const ctx: JobContext = { env, config: cfg, logger: fakeLogger(), db }
+    const ctx: JobContext = {
+      env,
+      config: cfg,
+      logger: fakeLogger(),
+      db,
+      platform: testPlatform(env),
+    }
     await handleDocumentIndex(
       buildJobEnvelope({
         type: 'document.index',
@@ -608,7 +614,13 @@ describe('cost, retries and re-extraction', () => {
       costMicrocents: 5_000_000, // $0.05
     })
     const client = model([{ key: 'monthly_fee_gbp', value: 285, quote: 'Monthly Fee: £285' }])
-    const ctx: JobContext = { env: capped, config: cappedCfg, logger: fakeLogger(), db }
+    const ctx: JobContext = {
+      env: capped,
+      config: cappedCfg,
+      logger: fakeLogger(),
+      db,
+      platform: testPlatform(capped),
+    }
     await handleKnowledgeExtract(
       buildJobEnvelope({
         type: 'knowledge.extract',

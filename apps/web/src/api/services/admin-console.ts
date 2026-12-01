@@ -121,7 +121,7 @@ export async function listAccessRequestsAs(
 
 /** Approve or reject one (`POST /access-requests/:id/decide`); a new organisation needs multi mode. */
 export async function decideAccessRequestAs(
-  deps: AdminConsoleConfigScope & { logger: AdminLogger; jobs: JobsQueue },
+  deps: AdminConsoleConfigScope & { logger: AdminLogger; jobs: JobsQueue | null },
   requestId: string | undefined,
   decision: DecideAccessRequest
 ): Promise<AccessRequest> {

@@ -69,6 +69,8 @@ import { createTestEnv, type TestEnv } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 import { assertRealDatabase } from './real-db'
 
+/** A neutral `JobsQueue` that records; for code written against `platform.jobs`, not a binding. */
+export { type RecordedJob, RecordingJobsQueue } from '../mocks/jobs-queue'
 /** A neutral `RealtimeHub` that records; for code written against the platform, not a binding. */
 export { type RecordedSend, RecordingRealtimeHub } from '../mocks/realtime-hub'
 
@@ -207,7 +209,8 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   }
   // The hub the app would build from these bindings (`host.platform`): a test reading
   // `stubs(env).hub` sees the nudges a handler sent.
-  const realtime = { defer, hub: cloudflarePlatform(env, config).realtime }
+  const platform = cloudflarePlatform(env, config)
+  const realtime = { defer, hub: platform.realtime }
 
   const groups = options.groups ?? []
   const scope: AccessScope = {
@@ -294,11 +297,11 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     defer,
     enqueue: async (input, opts) => {
       const { enqueueJob } = await import('@/api/services/jobs')
-      return enqueueJob(env.JOBS_QUEUE, input, opts)
+      return enqueueJob(platform.jobs, input, opts)
     },
     enqueueMany: async (inputs, opts) => {
       const { enqueueJobs } = await import('@/api/services/jobs')
-      await enqueueJobs(env.JOBS_QUEUE, inputs, opts)
+      await enqueueJobs(platform.jobs, inputs, opts)
     },
     nudge: (entity, id) => nudgeEntity(realtime, options.tenantId, entity, id),
     storage: () => {
@@ -427,7 +430,13 @@ function recordingAgentRuns<C extends JobCtx | CronCtx | EmailCtx>(
 export function makeJobCtx(options: BackgroundCtxOptions): FakeJobCtx {
   const { db, env, config, logger } = baseParts(options, 'makeJobCtx')
   return recordingAgentRuns(
-    jobCtx({ db, env, config, logger: logger as Logger }),
+    jobCtx({
+      db,
+      env,
+      config,
+      logger: logger as Logger,
+      platform: cloudflarePlatform(env, config),
+    }),
     options.startAgentRun
   )
 }

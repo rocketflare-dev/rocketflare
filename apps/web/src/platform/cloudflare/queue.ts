@@ -1,0 +1,62 @@
+/**
+ * The Worker's `queue` entry: `queueHandler(host)` turns Cloudflare's `MessageBatch` into the
+ * neutral `JobBatch` and hands it to kit-core's `processJobsBatch`, with the config and platform the
+ * app's host builds ONCE for the batch (every job of the batch shares that platform).
+ *
+ * One `queue` export serves every queue bound to the Worker, so it routes on `batch.queue`. The
+ * jobs queue is matched by PREFIX (`isJobsQueue`) because the NAME differs per environment
+ * (`rocketflare-jobs` / `rocketflare-jobs-staging` — queue names are account-scoped) while the
+ * binding and the code are identical. Any other queue is logged and acked so an accidentally bound
+ * queue cannot retry forever. Config is validated like `fetch`: invalid config throws, and the
+ * platform retries the whole batch.
+ */
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
+import { processJobsBatch } from '../../api/queues/jobs'
+import { isJobsQueue } from '../../api/services/jobs'
+import { loggerFor } from '../../api/utils/core/logger'
+import type { EnvHost } from '../host'
+import type { JobBatch, JobMessage } from '../types'
+
+/** One Cloudflare message as a `JobMessage`: the same id, body, attempts, ack and retry. */
+function jobMessageOf(message: Message<unknown>): JobMessage {
+  return {
+    id: message.id,
+    body: message.body,
+    attempts: message.attempts,
+    ack: () => message.ack(),
+    retry: options => message.retry(options),
+  }
+}
+
+/** A Cloudflare batch as a `JobBatch`. `ackAll` is the batch's own. */
+export function jobBatchOf(batch: MessageBatch<unknown>): JobBatch {
+  return {
+    queue: batch.queue,
+    messages: batch.messages.map(jobMessageOf),
+    ackAll: () => batch.ackAll(),
+  }
+}
+
+/** The Worker's `queue` handler for the app's host (`worker.ts`). */
+export function queueHandler<E extends RegisteredBindings>(host: EnvHost<E>) {
+  return async (batch: MessageBatch<unknown>, env: E, _ctx: ExecutionContext): Promise<void> => {
+    const config = host.config(env)
+    const logger = loggerFor(config, { handler: 'queue', queue: batch.queue })
+
+    if (isJobsQueue(batch.queue)) {
+      logger.info({ messages: batch.messages.length }, 'queue: processing jobs batch')
+      return processJobsBatch(jobBatchOf(batch), {
+        env,
+        config,
+        logger,
+        platform: host.platform(env, config),
+      })
+    }
+
+    logger.warn(
+      { messages: batch.messages.length },
+      'queue: no consumer registered for this queue; acknowledging batch'
+    )
+    batch.ackAll()
+  }
+}

@@ -54,8 +54,9 @@ describe('cloudflarePlatform', () => {
     const env = createTestEnv()
     const platform = cloudflarePlatform(env, loadConfig(env))
     expect(platform.realtime).not.toBeNull()
-    const { realtime: _realtime, bucket, ...rest } = platform
-    const { realtime: _empty, bucket: _emptyBucket, ...empty } = EMPTY_PLATFORM
+    // `jobs` is filled too (`platform-jobs.test.ts`).
+    const { realtime: _realtime, jobs: _jobs, bucket, ...rest } = platform
+    const { realtime: _empty, jobs: _emptyJobs, bucket: _emptyBucket, ...empty } = EMPTY_PLATFORM
     expect(rest).toEqual(empty)
     expect(bucket('FILES')).toBeNull()
   })
@@ -182,7 +183,7 @@ describe('the platform builder outside the Workers runtime', () => {
   // plugin API and the scripts (`pnpm seed`) reach `cloudflarePlatform` under plain Node, which
   // cannot load that module. Only `worker.ts` may load the hub class itself.
   it('names the hub class as a type only', () => {
-    for (const file of ['realtime.ts', 'platform.ts', 'hub-headers.ts']) {
+    for (const file of ['realtime.ts', 'platform.ts', 'hub-headers.ts', 'jobs.ts', 'queue.ts']) {
       const source = readFileSync(
         fileURLToPath(new URL(`../../src/platform/cloudflare/${file}`, import.meta.url)),
         'utf8'

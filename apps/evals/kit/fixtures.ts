@@ -19,7 +19,7 @@ import {
   sessionCookieHeader,
 } from '../../web/tests/helpers/auth'
 import { setupTestDatabase } from '../../web/tests/helpers/db'
-import type { TestEnv } from '../../web/tests/mocks/bindings'
+import { type TestEnv, testPlatform } from '../../web/tests/mocks/bindings'
 import type { Corpus } from './corpus'
 import {
   EVAL_CONTEXT,
@@ -64,7 +64,7 @@ export async function caseWorld(
       cfg,
       env,
       { tenantId: tenant.id, userId: user.id, title: doc.title, text: doc.text },
-      { jobs: env.JOBS_QUEUE }
+      { jobs: testPlatform(env).jobs }
     )
   }
   return {
@@ -153,7 +153,7 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
           // `integration` document carry that (weaker) trust (D43).
           origin: doc.origin,
         },
-        { jobs: env.JOBS_QUEUE }
+        { jobs: testPlatform(env).jobs }
       )
       if (document.status !== 'indexed') {
         throw new Error(
