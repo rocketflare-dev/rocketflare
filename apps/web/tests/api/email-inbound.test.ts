@@ -13,6 +13,7 @@ import {
 } from '@/api/email'
 import { host } from '@/host'
 import { emailHandler } from '@/platform/cloudflare/email'
+import type { EmailHandler as PluginEmailHandler } from '@/plugins/api'
 import { dispatchEmail } from '../helpers/entry-points'
 import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
 
@@ -110,5 +111,25 @@ describe('email dispatcher', () => {
     await emailHandler(host)(message, createTestEnv(), ctx)
     await waitOnExecutionContext(ctx)
     expect(message.setReject).toHaveBeenCalledWith('Unknown recipient')
+  })
+
+  it("hands a plugin's handler the runtime message itself, typed as the runtime's", async () => {
+    // A plugin passes the message on as Cloudflare's type (inbox's `receiveMessage`), with the
+    // parameter typed by the slot: this must compile, and must receive the same object.
+    let received: ForwardableEmailMessage | undefined
+    const keep = async (message: ForwardableEmailMessage) => {
+      received = message
+    }
+    const plugin: PluginEmailHandler = {
+      localPart: 'receipts',
+      name: 'plugin',
+      handle: async message => keep(message),
+    }
+    const asCore: EmailHandler = plugin
+    const message = fakeMessage('receipts@example.com')
+    const ctx = createExecutionContext()
+    await dispatchEmail(message, createTestEnv(), ctx, [asCore])
+    await waitOnExecutionContext(ctx)
+    expect(received).toBe(message)
   })
 })
