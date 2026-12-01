@@ -4,7 +4,7 @@
  */
 import { eq } from 'drizzle-orm'
 import { describe, expect, inject, it } from 'vitest'
-import { validateCliRedirectUri } from '@/api/routes/auth/cli'
+import { validateCliRedirectUri } from '@/api/auth/cli-login'
 import { API_KEY_PREFIX_LENGTH } from '@/api/utils/core/hash'
 import { apiKeys } from '@/db/schema'
 import {

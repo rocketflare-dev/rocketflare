@@ -200,7 +200,7 @@ type InviteLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 /**
  * Invitation emails go through `JOBS_QUEUE`: the route answers as soon as the row exists and
  * the consumer retries delivery. The magic-link email deliberately stays INLINE
- * (routes/auth/magic-link.ts) — a person is waiting on that one, so its latency matters more than
+ * (api/auth/magic-link-sign-in.ts) — a person is waiting on that one, so its latency matters more than
  * offloading it. A missing binding throws `JobsQueueNotConfiguredError`, never silently drops mail.
  */
 async function queueInvitationEmail(

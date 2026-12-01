@@ -7,7 +7,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
-import { requestMagicLink } from '@/api/routes/auth/magic-link'
+import { requestMagicLink } from '@/api/auth/magic-link-sign-in'
 import { hashToken } from '@/api/utils/core/hash'
 import { randomToken } from '@/api/utils/core/ids'
 import { loadConfig } from '@/config'

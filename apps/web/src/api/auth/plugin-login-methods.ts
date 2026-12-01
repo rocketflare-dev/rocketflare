@@ -32,7 +32,7 @@ export interface PluginLoginMethodDeclaration {
   errors?: Readonly<Record<string, string>>
 }
 
-interface LoginMethodSource {
+export interface LoginMethodSource {
   shared: { id: string }
   loginMethods?: (cfg: AppConfig) => readonly PluginLoginMethodDeclaration[]
 }

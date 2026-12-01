@@ -4,8 +4,8 @@
  */
 import { isSameOriginPath, redirectToSchema } from '@rocketflare/shared/auth'
 import { describe, expect, it } from 'vitest'
-import { safeRedirectPath } from '@/api/routes/auth/helpers'
-import { requestMagicLink } from '@/api/routes/auth/magic-link'
+import { safeRedirectPath } from '@/api/auth/login-redirects'
+import { requestMagicLink } from '@/api/auth/magic-link-sign-in'
 import { loadConfig } from '@/config'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'

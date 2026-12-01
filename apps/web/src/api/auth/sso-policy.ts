@@ -5,7 +5,7 @@
  * `{ required: true, methodId }` ("my connection claims this domain; send them to my login method
  * `methodId`") or `null`.
  *
- * Pure over the plugin list, like `plugin-login-methods.ts`: the routes pass the barrel,
+ * Pure over the plugin list, like `plugin-login-methods.ts`: `units/sso.ts` binds the unit list,
  * `tests/config/plugins.test.ts` passes a fixture. Called once per sign-in ATTEMPT — the magic-link
  * request and verify, the OAuth/OIDC callback, dev login and a plugin's `identityFor().signIn` —
  * never per request: a session, once minted, is trusted until it ends.
@@ -98,6 +98,13 @@ export type SsoDecision =
   | { required: true; claims: SsoClaim[]; method: string | null; label?: string }
 
 export const NOT_REQUIRED: SsoDecision = { required: false }
+
+/**
+ * The SSO question as a capability, already bound to the app's unit list, a database and a
+ * logger: the identity flows take one and never import the unit list. The app binds it from
+ * `ssoDecisionFor` (`units/sso.ts`): `emails => ssoDecisionFor(db, cfg, emails, logger)`.
+ */
+export type SsoCheck = (emails: readonly (string | null | undefined)[]) => Promise<SsoDecision>
 
 type SsoLogger = Pick<Logger, 'warn' | 'error'>
 

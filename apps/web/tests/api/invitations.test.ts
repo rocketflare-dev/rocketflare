@@ -5,7 +5,7 @@
 import type { SessionResponse } from '@rocketflare/shared/auth'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { requestMagicLink } from '@/api/routes/auth/magic-link'
+import { requestMagicLink } from '@/api/auth/magic-link-sign-in'
 import { createInvitation } from '@/api/services/invitations'
 import { loadConfig } from '@/config'
 import { notifications, teamInvitations, tenantUsers } from '@/db/schema'

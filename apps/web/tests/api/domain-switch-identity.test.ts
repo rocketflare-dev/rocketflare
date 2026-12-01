@@ -17,18 +17,20 @@
 import { and, eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
+import { requestSignInEmail as sendSignInEmail } from '@/api/auth/magic-link-sign-in'
 import { configMiddleware } from '@/api/middleware/config'
 import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { requestSignInEmail } from '@/api/routes/auth/magic-link'
 import { createLogger } from '@/api/utils/core/logger'
 import { getSingleTenant } from '@/api/utils/db/tenant-helpers'
 import { createRouter } from '@/api/utils/routes/router'
-import { loadConfig } from '@/config'
+import { type AppConfig, loadConfig } from '@/config'
+import type { Database } from '@/db/client'
 import { domainSettings, users } from '@/db/schema'
 import { identityFor } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
+import { ssoDecisionFor } from '@/units/sso'
 import { createTestTenant, createTestUser, linkUserToTenant, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
@@ -55,6 +57,18 @@ withServerPlugins([
 ] as unknown as AnyServerPlugin[])
 
 const db = setupTestDatabase()
+
+/** What `POST /auth/magic-link/request` does: bind the app's SSO check, then run the flow. */
+function requestSignInEmail(
+  db: Database,
+  cfg: AppConfig,
+  logger: Parameters<typeof sendSignInEmail>[0]['logger'],
+  input: { email: string; redirectTo?: string | null }
+) {
+  const sso = (emails: readonly (string | null | undefined)[]) =>
+    ssoDecisionFor(db, cfg, emails, logger)
+  return sendSignInEmail({ db, config: cfg, logger, sso }, input)
+}
 const env = createTestEnv({ APP_ENV: 'development', SIGNUP_MODE: 'open' })
 const cfg = loadConfig(env)
 const logger = createLogger({ level: 'silent' })

@@ -143,7 +143,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `tenantId` on the answer too: while the plugin is off for that organisation the kit drops the
   claim (and `signIn({ tenantId })` refuses with `domain_unavailable`), so its admins sign in the
   kit's way and turn it back on. Host side: **every sign-in path asks the policy before it admits** — a new
-  path that skips it is a hole in every customer's SSO requirement. Never import `routes/auth/sso`
+  path that skips it is a hole in every customer's SSO requirement. Never import `units/sso`
   statically from `plugins/api/**` (it reads the barrel; use `await import`). Worked examples:
   `example-feature/api/sso.ts`, `sso-policy.ts`.
 - **`emailHandlers` claim a recipient LOCAL PART** (`receipts` takes `receipts+tag@…`, `*` is the

@@ -31,7 +31,7 @@ import {
 } from '../../permissions'
 import { API_KEY_SESSION_PREFIX, isApiKeySession } from '../auth/api-key-session'
 import { touchApiKeyUsage, validateApiKey } from '../auth/api-keys'
-import { readSessionToken } from '../auth/cookies'
+import { cookieJar, readSessionToken } from '../auth/cookies'
 import {
   deleteSession,
   resolveSession,
@@ -70,7 +70,7 @@ export function fireAndForget(c: AppContext, work: () => Promise<unknown>, what:
  */
 export async function resolveCookieAuth(
   c: AppContext,
-  token: string | undefined = readSessionToken(c)
+  token: string | undefined = readSessionToken(cookieJar(c))
 ): Promise<AuthContext | null> {
   if (!token) return null
   const db = c.get('db')

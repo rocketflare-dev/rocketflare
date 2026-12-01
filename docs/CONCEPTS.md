@@ -331,6 +331,19 @@ the operator's record of what it spent is lost with the organisation.
 
 ## 2. Auth
 
+- **Where it lives: the routes are examples, the checks are not.** `api/routes/auth/*` only read
+  the request and apply an answer; every security decision is in the identity layer, `api/auth/`
+  (the future `kit-identity`), so an app that rewrites a login route keeps it by calling the same
+  functions: `oauth-sign-in.ts` (the flow cookie, the state check, account linking, IdP-managed
+  tenancy), `magic-link-sign-in.ts` (the request policy, the Origin check, single use),
+  `cli-login.ts` (the loopback rule, the key), `dev-login.ts` (the development gate),
+  `session-actions.ts` (methods offered, select-tenant's membership check, sign-out),
+  `login.ts` (`establishSession`, the session cookie) and `login-redirects.ts`
+  (`safeRedirectPath`, `/login?error=`). Two patterns hold throughout: cookies go through a
+  `CookieJar` (`cookieJar(c)` in a route) and the jar's caller never chooses a name or an
+  attribute; a flow answers where the browser goes as data (`AuthRedirect`), applied with
+  `c.redirect`. The flows never import the unit list: a route hands them an `SsoCheck` bound by
+  `units/sso.ts`, and a session lookup as a lazy `currentAuth`, so the order of checks holds.
 - **Sessions are rows**: `user_sessions`, 30-day sliding TTL (`SESSION_TTL_MS`), never past the
   row's own `max_expires_at` when it has one (any sign-in under IdP-managed tenancy: sign-in +
   `OIDC_SESSION_MAX_AGE_DAYS`, at most 30 days, the cookie ending with it), cookie `__Host-session` (`HttpOnly`,
@@ -391,7 +404,7 @@ the operator's record of what it spent is lost with the organisation.
   (default `orgs`): `[{ id, name, slug?, role }]`. The callback reads them from the payload
   `oidc.ts` already verified (zod, `@rocketflare/shared/idp`; missing or malformed → ignored and
   logged, the sign-in is plain OIDC) and runs `reconcileIdpClaims` (`services/idp-tenancy.ts`) on
-  **every** sign-in, before `completeLogin` — linked users never reach `admitUser`, so it cannot
+  **every** sign-in, before `establishSession` — linked users never reach `admitUser`, so it cannot
   live there. Roles map through `OIDC_ROLE_MAP` (`issuerRole:admin|member` pairs; an unmapped role
   skips the org); an existing manual admin/member row is adopted as `idp`, an `owner` or `support`
   row is left alone. An org gone from the claims deletes its `idp` row (with the member's tenant
@@ -432,7 +445,7 @@ the operator's record of what it spent is lost with the organisation.
   plugin namespaces `subject`, e.g. `<connection>|<nameId>`), else finds the person by email, else
   `admitUser`s them — by `SIGNUP_MODE`, or as an IdP admission (`admittedBy: 'idp'`) when
   `tenantId` + `role` are asserted, which also upserts an `idp` membership through the same
-  primitive the OIDC reconcile uses. Then `completeLogin` pins that tenant and sets the cookie.
+  primitive the OIDC reconcile uses. Then `establishSession` pins that tenant and sets the cookie.
   `emailVerified: false`, a blocked person, a stale tenant and a subject linked elsewhere are the
   usual `/login?error=` redirects. `ServerPlugin.loginMethods(cfg)` adds buttons to the login page
   (`GET /auth/methods` → `pluginMethods`, `<plugin id>:<method id>`), each a full-page navigation
@@ -482,7 +495,8 @@ the operator's record of what it spent is lost with the organisation.
   loopback URL to navigate to. The CLI sends a random per-login `state`, the server passes it back,
   and the CLI ignores a callback without it. Details: `.claude/rules/api.md`.
 
-**Known gaps:** no provider token refresh; the rate limit is approximate; no session management UI
+**Known gaps:** `identityFor().signIn` still reaches the app's `units/sso.ts` (a function-scope
+import) for its SSO check, until the app passes a host object; no provider token refresh; the rate limit is approximate; no session management UI
 beyond "log out everywhere"; a personal Microsoft account cannot sign up or be matched by address
 — it signs in only after being linked from account settings, and a directory's verified domains
 are read on each sign-in, never cached; CLI keys differ from other keys only by name. OIDC: one issuer per

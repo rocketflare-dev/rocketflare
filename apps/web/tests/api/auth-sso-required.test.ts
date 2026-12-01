@@ -13,21 +13,26 @@
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
+import {
+  requestMagicLink,
+  requestSignInEmail as sendSignInEmail,
+} from '@/api/auth/magic-link-sign-in'
 import { configMiddleware } from '@/api/middleware/config'
 import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { requestMagicLink, requestSignInEmail } from '@/api/routes/auth/magic-link'
 import { createRouter } from '@/api/utils/routes/router'
-import { loadConfig } from '@/config'
+import { type AppConfig, loadConfig } from '@/config'
+import type { Database } from '@/db/client'
 import { magicLinkTokens, oauthProviders, users } from '@/db/schema'
 import { identityFor } from '@/plugins/api'
+import { ssoDecisionFor } from '@/units/sso'
 import { createTestUser, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 
-vi.mock('@/api/routes/auth/sso', async () => {
+vi.mock('@/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import('@/api/auth/sso-policy')
   const fixtures = [
     {
@@ -61,6 +66,18 @@ vi.mock('@/api/routes/auth/sso', async () => {
 })
 
 const db = setupTestDatabase()
+
+/** What `POST /auth/magic-link/request` does: bind the app's SSO check, then run the flow. */
+function requestSignInEmail(
+  db: Database,
+  cfg: AppConfig,
+  logger: Parameters<typeof sendSignInEmail>[0]['logger'],
+  input: { email: string; redirectTo?: string | null }
+) {
+  const sso = (emails: readonly (string | null | undefined)[]) =>
+    ssoDecisionFor(db, cfg, emails, logger)
+  return sendSignInEmail({ db, config: cfg, logger, sso }, input)
+}
 
 const stubLogger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })
 const acmeEmail = () => `sso_${uniqueId().toLowerCase()}@acme-sso.test`

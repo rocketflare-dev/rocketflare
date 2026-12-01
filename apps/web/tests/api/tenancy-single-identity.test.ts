@@ -18,11 +18,11 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
+import { requestMagicLink } from '@/api/auth/magic-link-sign-in'
 import { configMiddleware } from '@/api/middleware/config'
 import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { requestMagicLink } from '@/api/routes/auth/magic-link'
 import { createLogger } from '@/api/utils/core/logger'
 import { getSingleTenant } from '@/api/utils/db/tenant-helpers'
 import { createRouter } from '@/api/utils/routes/router'
@@ -44,7 +44,7 @@ import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 
-vi.mock('@/api/routes/auth/sso', async () => {
+vi.mock('@/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import('@/api/auth/sso-policy')
   const fixtures = [
     {
