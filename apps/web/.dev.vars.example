@@ -8,6 +8,9 @@
 APP_ENV=development
 # APP_URL follows the UI port: change it together with DEV_UI_PORT below.
 APP_URL=http://localhost:3000
+# On an http APP_URL the session cookie is `dev-session-<port>`, not Secure, so two local apps keep
+# separate sessions and Safari stays signed in. `host` keeps the deployed `__Host-session` name.
+# DEV_COOKIE_SCOPE=port
 # Branding, to try a different identity locally (docs/CONCEPTS.md §7). Commented out = the toml's
 # value; a blank `KEY=` line unsets it, which shows the bundled fallback.
 # APP_TAGLINE=

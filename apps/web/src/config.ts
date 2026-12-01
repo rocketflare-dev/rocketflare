@@ -112,6 +112,13 @@ const coreConfigSchema = z.object({
   /** `enforce` wraps tenant-scoped work in a transaction with `set_config(..., true)`. */
   TENANT_SCOPE_MODE: z.enum(['off', 'enforce']).default('off'),
   /**
+   * Consulted only with `APP_ENV=development` and an `http:` `APP_URL`; undeclared in the tomls.
+   * `port` (missing): the auth cookies are named for the port (`dev-session-3000`) and not
+   * `Secure`, so two local apps keep separate sessions and Safari keeps one at all. `host`: the
+   * deployed `__Host-` names and `Secure`, as everywhere else (`api/auth/cookies.ts`).
+   */
+  DEV_COOKIE_SCOPE: z.enum(['port', 'host']).default('port'),
+  /**
    * `neon` (Neon serverless: HTTP queries, a WebSocket pool for transactions, needs the
    * `DATABASE_URL` secret) or `postgres` (postgres.js via the `HYPERDRIVE` binding, any Postgres).
    * Missing means `postgres`, so a copy that never set it is unchanged. `.dev.vars` overrides the

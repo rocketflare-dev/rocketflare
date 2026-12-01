@@ -288,10 +288,12 @@ as the CLI.
 `/cubejs-api`, no `/mcp`, and no drizzle-cube in either bundle. That is the kit's bare shape, and
 `/rf-plugin add analytics` (by hand: §2.7) is how you add it.
 
-> **Cookie note.** The session cookie is `__Host-session`, and the `__Host-` prefix *requires* the
-> `Secure` flag even in development. Chrome and Firefox treat `http://localhost` as a secure context so
-> this just works; Safari has historically been flaky about it. If Safari won't stay signed in locally,
-> use the HTTPS tunnel (`pnpm dev:tunnel`, §1.10) or another browser.
+> **Cookie note.** Deployed, the session cookie is `__Host-session`: `Secure`, `Path=/`, no `Domain`.
+> Locally, on an `http://` `APP_URL`, it is `dev-session-<port>` (`dev-session-3000`) and not
+> `Secure`: cookies ignore the port, so two apps on one machine would otherwise sign each other out,
+> and Safari refuses a `Secure` cookie over `http://localhost`. With `curl`, keep a cookie jar
+> (`-c`/`-b`) rather than naming the cookie. `DEV_COOKIE_SCOPE=host` in `.dev.vars` keeps the deployed
+> name locally; the HTTPS tunnel (`pnpm dev:tunnel`, §1.10) uses it anyway.
 
 ### 1.7 CLI first run
 The bootstrap already did this once: its `8/9 cli` step ran `pnpm cli whoami` with the seed's
