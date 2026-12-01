@@ -10,7 +10,8 @@
  * static check replaces reading it.
  *
  * How it reads the source: every table with a `tenant_id` column is found from the drizzle schema
- * itself (no hand-kept list), then each `.ts` under `src/` is parsed and every drizzle query naming
+ * itself (no hand-kept list), then each `.ts` under `src/` and under every workspace package's
+ * `src/` (`sourceFiles`, keyed `../../packages/<name>/src/…`) is parsed and every drizzle query naming
  * one of those tables — `.from(t)`, `.insert(t)`, `.update(t)`, `.delete(t)`, `db.query.t.…` — is
  * checked for a tenant predicate anywhere in its enclosing statement.
  *
@@ -20,11 +21,13 @@
  * table and never mentions the tenant at all — not a determined author. `rls-coverage.test.ts` is
  * the other half: every tenant table carries a policy, for the day RLS is enforced.
  */
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import ts from 'typescript6'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
 import { serverPlugins } from '@/plugins/server'
 import { sourceFiles, WEB_ROOT } from '../helpers/source-files'
@@ -87,10 +90,10 @@ interface Finding {
 }
 
 /** Every drizzle query on a tenant table whose enclosing statement never mentions the tenant. */
-function unscopedQueries(tables: Set<string>): Finding[] {
+function unscopedQueries(tables: Set<string>, root: string = WEB_ROOT): Finding[] {
   const found: Finding[] = []
-  for (const rel of sourceFiles()) {
-    const text = readFileSync(path.join(WEB_ROOT, rel), 'utf8')
+  for (const rel of sourceFiles(root)) {
+    const text = readFileSync(path.join(root, rel), 'utf8')
     const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)
 
     const visit = (node: ts.Node): void => {
@@ -199,5 +202,34 @@ describe('cross-tenant query allow-list', () => {
       allowed.filter(f => !offenders.includes(f)),
       'These files no longer query a tenant table unscoped — drop them from the allow-list.'
     ).toEqual([])
+  })
+})
+
+describe('the scan reaches a query that moved into a workspace package', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'unscoped-'))
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+  const write = (rel: string, text: string) => {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+    writeFileSync(path.join(root, rel), text)
+  }
+
+  it('finds an unscoped query in packages/kit-*/src and passes a scoped one', () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    write(
+      'apps/web/src/scoped.ts',
+      'export const f = (db: any, tenantId: string) => db.select().from(activityEvents).where(tenantId)\n'
+    )
+    write(
+      'packages/kit-core/src/activity.ts',
+      'export const all = (db: any) => db.select().from(activityEvents)\n'
+    )
+    write(
+      'packages/plugin-orders/src/rows.ts',
+      'export const rows = (db: any, tenantId: string) => db.query.activityEvents.findMany(tenantId)\n'
+    )
+    const findings = unscopedQueries(new Set(['activityEvents']), path.join(root, 'apps/web'))
+    expect(findings).toEqual([
+      { file: '../../packages/kit-core/src/activity.ts', table: 'activityEvents', line: 1 },
+    ])
   })
 })

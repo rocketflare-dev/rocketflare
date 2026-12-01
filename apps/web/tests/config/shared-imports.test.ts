@@ -1,6 +1,7 @@
 /**
  * `packages/shared` may import only zod, its own siblings, type-only `@casl/ability` and
- * `@ag-ui/core`. The reason is that this package bundles into the browser AND loads in the CLI, so
+ * `@ag-ui/core` — and so may the kit package its contracts move into (`CONTRACT_PACKAGES` in
+ * `scripts/lib/source-roots.mjs`: `packages/kit-contracts`), once it exists. The reason is that this package bundles into the browser AND loads in the CLI, so
  * anything with a platform API in it — a driver, a server framework, a React runtime — breaks one
  * of the two consumers. It was documentation-only; this is the check.
  *
@@ -27,12 +28,23 @@
  * rule should not rest on that.)
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
+import { CONTRACT_PACKAGES, listPackages } from '../../../../scripts/lib/source-roots.mjs'
 
-const SHARED_ROOT = path.resolve(__dirname, '../../../../packages/shared')
+const REPO_ROOT = path.resolve(__dirname, '../../../..')
+const SHARED_ROOT = path.join(REPO_ROOT, 'packages/shared')
+
+/** `packages/shared` and every contracts package present in `repoRoot`, absolute. */
+function contractRoots(repoRoot: string = REPO_ROOT): string[] {
+  const present = listPackages(repoRoot, { kinds: ['kit'] }).filter(p =>
+    CONTRACT_PACKAGES.includes(p.name)
+  )
+  return [path.join(repoRoot, 'packages/shared'), ...present.map(p => path.join(repoRoot, p.dir))]
+}
 
 /** Bare specifiers `packages/shared/src/**` may name, and the file each is confined to. */
 const ALLOWED: Record<string, { files?: string[]; typeOnly?: true }> = {
@@ -56,13 +68,13 @@ const COMPOSERS = ['ai/agents.ts', 'jobs.ts', 'permissions.ts', 'features.ts', '
  */
 const COMPOSED_REEXPORTS = ['index.ts', 'ai/index.ts', 'ai/agent-timeline.ts']
 
-function sharedSources(): string[] {
+function sharedSources(root: string = SHARED_ROOT): string[] {
   // `--others --exclude-standard` too, so a file is scanned the moment it is written rather
   // than only once it is staged.
   const out = execFileSync(
     'git',
     ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'src'],
-    { cwd: SHARED_ROOT, encoding: 'utf8' }
+    { cwd: root, encoding: 'utf8' }
   )
   return (
     out
@@ -71,7 +83,7 @@ function sharedSources(): string[] {
       // `git ls-files` reads the INDEX, so a file deleted on disk and not yet staged is still listed.
       // `pnpm plugin remove --apply` deletes three directories and the gate runs BEFORE any `git add`,
       // so without this filter the scan dies with ENOENT on a file the tool correctly removed.
-      .filter(f => existsSync(path.join(SHARED_ROOT, f)))
+      .filter(f => existsSync(path.join(root, f)))
       .sort()
   )
 }
@@ -89,13 +101,13 @@ function packageOf(specifier: string): string {
   return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] as string)
 }
 
-/** Every bare (non-relative) module specifier in the package, with whether the import is type-only. */
-function specifiers(): Specifier[] {
+/** Every bare (non-relative) module specifier in one package, with whether it is type-only. */
+function specifiersIn(root: string): Specifier[] {
   const found: Specifier[] = []
-  for (const file of sharedSources()) {
+  for (const file of sharedSources(root)) {
     const source = ts.createSourceFile(
       file,
-      readFileSync(path.join(SHARED_ROOT, file), 'utf8'),
+      readFileSync(path.join(root, file), 'utf8'),
       ts.ScriptTarget.Latest,
       true
     )
@@ -127,12 +139,36 @@ function specifiers(): Specifier[] {
   return found
 }
 
+/** Every bare specifier in `packages/shared` and each contracts package of `repoRoot`. */
+const specifiers = (repoRoot: string = REPO_ROOT) => contractRoots(repoRoot).flatMap(specifiersIn)
+
+/** The specifiers the allow-list refuses, `<file> imports <module>`. */
+const unlisted = (repoRoot: string = REPO_ROOT) =>
+  specifiers(repoRoot)
+    .filter(s => !(s.module in ALLOWED))
+    .map(s => `${s.file} imports ${s.module}`)
+
 describe('packages/shared imports', () => {
   it('names only allow-listed packages', () => {
-    const offenders = specifiers()
-      .filter(s => !(s.module in ALLOWED))
-      .map(s => `${s.file} imports ${s.module}`)
-    expect(offenders).toEqual([])
+    expect(unlisted()).toEqual([])
+  })
+
+  it('holds packages/kit-contracts to the same list, and no other package', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'shared-imports-'))
+    try {
+      const write = (rel: string, text: string) => {
+        mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+        writeFileSync(path.join(root, rel), text)
+      }
+      execFileSync('git', ['init', '-q'], { cwd: root })
+      write('packages/shared/src/index.ts', "import { z } from 'zod'\nexport { z }\n")
+      write('packages/kit-contracts/src/members.ts', "import postgres from 'postgres'\n")
+      write('packages/kit-contracts/src/errors.ts', "import { z } from 'zod'\nexport { z }\n")
+      write('packages/kit-core/src/db.ts', "import postgres from 'postgres'\n")
+      expect(unlisted(root)).toEqual(['src/members.ts imports postgres'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('keeps each restricted dependency in the file that justifies it', () => {

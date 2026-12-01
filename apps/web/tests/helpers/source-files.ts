@@ -1,7 +1,11 @@
 /**
- * The `.ts` sources of `apps/web/src`, relative to `apps/web` — tracked files PLUS untracked ones
- * git does not ignore (`git ls-files --cached --others --exclude-standard`), so the .gitignore
- * semantics are git's and a generated or ignored file is never scanned.
+ * The `.ts`/`.tsx` sources every source scanner reads, relative to `apps/web`: `src/**`, and the
+ * `src/**` of every workspace package the kit and its plugins are built as (`packages/kit-*`,
+ * `packages/plugin-*`, listed by `scripts/lib/source-roots.mjs`), which read as
+ * `../../packages/<name>/src/…`. A checkout with no such package scans `src/` alone, as before.
+ * Tracked files PLUS untracked ones git does not ignore
+ * (`git ls-files --cached --others --exclude-standard`), so the .gitignore semantics are git's and
+ * a generated or ignored file is never scanned.
  *
  * `--others` matters: with `--cached` alone this read the INDEX, so a new file nobody had
  * `git add`ed yet was invisible. The tenant-query scanner then silently skipped it — a local gate
@@ -18,14 +22,21 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { APP_SOURCE, sourceRoots } from '../../../../scripts/lib/source-roots.mjs'
 
 export const WEB_ROOT = path.resolve(__dirname, '../..')
 
 /** `root` is `apps/web`; a test passes a fixture repository's. */
 export function sourceFiles(root: string = WEB_ROOT): string[] {
+  const repoRoot = path.resolve(root, '../..')
+  const dirs = sourceRoots(repoRoot).map(dir =>
+    dir === APP_SOURCE
+      ? 'src'
+      : path.relative(root, path.join(repoRoot, dir)).split(path.sep).join('/')
+  )
   const out = execFileSync(
     'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'src'],
+    ['ls-files', '--cached', '--others', '--exclude-standard', '--', ...dirs],
     { cwd: root, encoding: 'utf8' }
   )
   return [...new Set(out.split('\n'))]
