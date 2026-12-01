@@ -1060,6 +1060,15 @@ env object in kit code (53 when first measured, 12 now).
 
 ### Open
 
+- **Phase A text must not reach copies.** 0.51.3 was cut from `main` and carried the boundary
+  lint's prose in `CLAUDE.md` and CONCEPTS §13 into copies, where it rejected: a kit-only tool
+  described in files every copy receives. Two consequences. Text about kit-only tooling lives in
+  kit-only files, with a test (being fixed on `main`, with two more upgrader bugs from the same
+  upgrades: `--continue` restoring removed example surfaces, and `--apply` writing the version
+  stamp early). And once this branch merges, `main` can no longer cut a 0.51 release: the first
+  step of that merge is a `0.51` maintenance branch from the last 0.51 tag, and every later 0.51
+  fix is cut from it (§18 says copies stay on one; it does not exist yet).
+
 - The integration branch has not been through the "Gate on a renamed copy" or "CI plugins" jobs,
   which run only in CI. Pushing it with one draft pull request would run them; not yet agreed.
 - No plugin from either plugin repository has been installed and compiled against the branch.
