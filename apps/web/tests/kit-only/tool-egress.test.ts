@@ -4,10 +4,12 @@
  * from the values when the builder could be called, statically when it could not. Kit-only: it
  * pins the kit's own tool list, which a copy extends.
  */
+
 import { describe, expect, it } from 'vitest'
 import type { Tool } from '@/api/services/ai/agent-loop'
 import { readToolEgress, stubToolContext, type ToolUnit } from '@/api/services/ai/tools/egress'
 import { coreToolUnit, pluginToolUnits } from '@/api/services/ai/tools/tool-units'
+import { loadConfig } from '@/config'
 import {
   declaredToolEgress,
   declaresToolBuilder,
@@ -27,7 +29,7 @@ describe("the kit's own tools", () => {
     const plugins = pluginToolUnits(testHost.units)
     const report = await readToolEgress(
       [coreToolUnit(plugins), ...plugins.filter(u => KIT_PLUGINS.has(u.id))],
-      stubToolContext(testHost.units, testHost.contracts)
+      stubToolContext(testHost.units, testHost.contracts, loadConfig)
     )
     expect(report.unreadable).toEqual([])
     expect(report.tools.length).toBeGreaterThanOrEqual(5)
@@ -136,7 +138,7 @@ describe('plugin check — egress', () => {
   it('counts every statically defined tool a gated builder did not return', async () => {
     const report = await readToolEgress(
       [gated],
-      stubToolContext(testHost.units, testHost.contracts)
+      stubToolContext(testHost.units, testHost.contracts, loadConfig)
     )
     expect(report.tools).toEqual([])
     expect(report.unreadable).toEqual([])

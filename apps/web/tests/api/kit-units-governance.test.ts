@@ -146,10 +146,10 @@ describe('a kit unit that declares what a governed unit does', () => {
 
   it('contributes no tool unit, opens no tools and is not in the inventory', async () => {
     expect(pluginToolUnits(units).map(u => u.id)).not.toContain(ID)
-    const ctx = stubToolContext(units, contracts)
+    const ctx = stubToolContext(units, contracts, loadConfig)
     expect(openUnits(ctx).map(u => u.id)).not.toContain(ID)
     expect(openUnits({ ...ctx, requester: undefined }).map(u => u.id)).not.toContain(ID)
-    const inventory = await buildInventory({ agents: agentDirectory, units, contracts })
+    const inventory = await buildInventory({ loadConfig, agents: agentDirectory, units, contracts })
     expect(JSON.stringify(inventory)).not.toContain(ID)
   })
 

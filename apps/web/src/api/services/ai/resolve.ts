@@ -34,7 +34,6 @@ import {
 import type { DecisionMethod } from '@rocketflare/shared/ai/decisions'
 import type { PromptKey } from '@rocketflare/shared/ai/prompts'
 import { and, eq } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import {
   type AgentModelRow,
@@ -42,6 +41,7 @@ import {
   agentModels,
   aiConfigs,
 } from '../../../db/schema/pkg/ai'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import { decrypt, requireEncryptionKey } from '../../auth/oauth-encryption'
 import { createChatClient, createEmbeddingsClient, type FetchLike } from './client'

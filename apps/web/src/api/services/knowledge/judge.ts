@@ -28,9 +28,9 @@ import {
   type DecisionQuestion,
 } from '@rocketflare/shared/ai/decisions'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import type { ValueVerdict } from '../../../db/schema/pkg/ai'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import { traceStep } from '../../observability/context'
 import { AiNotConfiguredError } from '../ai/errors'

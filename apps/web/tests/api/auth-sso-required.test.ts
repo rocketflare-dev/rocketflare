@@ -231,7 +231,13 @@ describe('dev login', () => {
 function idpApp(pluginId: string) {
   const app = createRouter()
   app.onError(errorHandler)
-  app.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
+  app.use(
+    '*',
+    requestIdMiddleware,
+    requestLogger(loadConfig),
+    configMiddleware(loadConfig),
+    testDatabaseMiddleware
+  )
   app.get('/sign-in', c =>
     identityFor(c, pluginId).signIn({
       subject: `fixture|${c.req.query('email')}`,

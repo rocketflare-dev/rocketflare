@@ -5,7 +5,7 @@
  * explicitly `false`.
  */
 import type { OAuthProviderName } from '@rocketflare/shared/auth'
-import type { AppConfig } from '../../../config'
+import type { AppConfig } from '../../../kit-config/registry'
 
 export interface OAuthProfile {
   /** The provider's stable subject id (`sub`), never the email. */

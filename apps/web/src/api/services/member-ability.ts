@@ -12,9 +12,9 @@ import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import type { Actions, AppAbility, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
-import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import { tenants, tenantUsers, users } from '../../db/schema/pkg/core'
+import type { AppConfig } from '../../kit-config/registry'
 import {
   buildAbility,
   type DomainRoles,

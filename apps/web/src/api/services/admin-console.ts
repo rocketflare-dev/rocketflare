@@ -39,8 +39,8 @@ import type {
   UpdateFeatureFlagRequest,
 } from '@rocketflare/shared/kit/features'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
-import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
+import type { AppConfig } from '../../kit-config/registry'
 import type { Locks, Platform } from '../../platform/types'
 import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'

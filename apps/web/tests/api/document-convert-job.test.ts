@@ -18,8 +18,8 @@ import { chunks, documents } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { testPlatform } from '../helpers/platform'
-import { createTestEnv, stubs, type TestEnv, testStorage } from '../mocks/bindings'
+import { testPlatform, testStorage } from '../helpers/platform'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 

@@ -133,7 +133,13 @@ hooks.get('/consent', async c => {
 
 const probe = new Hono<AppEnv>()
 probe.onError(errorHandler)
-probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
+probe.use(
+  '*',
+  requestIdMiddleware,
+  requestLogger(loadConfig),
+  configMiddleware(loadConfig),
+  testDatabaseMiddleware
+)
 probe.use('*', testUnitsMiddleware, testContractsMiddleware)
 mountPublicRoutes(probe, [[`/api/hooks/${U}`, hooks]])
 probe.use('/u/*', authMiddleware, unitMiddleware(U), unitDoorMiddleware(U))

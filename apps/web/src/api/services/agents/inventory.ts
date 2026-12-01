@@ -26,6 +26,7 @@ import type {
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { AppAbility } from '@rocketflare/shared/kit/permissions'
+import type { ConfigLoader } from '../../../platform/host'
 import { isGovernedUnit } from '../../units'
 import { assertCan } from '../../utils/core/ability'
 import { TOOL_SURFACES, type Tool } from '../ai/agent-loop'
@@ -113,9 +114,17 @@ function unitSurfaces(unit: InventorySourceUnit | null, tools: readonly Tool[]):
   return out
 }
 
-export interface InventoryOptions {
-  /** The context every builder is called with. Default: the gate's stub (no database). */
-  ctx?: AgentToolContext
+/**
+ * The context every builder is called with: a request's (`ctx`), or the gate's stub (no database),
+ * whose config the app's loader validates (`loadConfig`, `kit.config`).
+ */
+export type InventoryToolContext =
+  | { ctx: AgentToolContext; loadConfig?: undefined }
+  | { ctx?: undefined; loadConfig: ConfigLoader }
+
+export type InventoryOptions = InventoryToolContext & InventoryOptionsBase
+
+interface InventoryOptionsBase {
   /**
    * The app's units (`kit.units`): the governed ones are listed, each with what its builder
    * returns; the kit's own appear only as `core`, whose tools are the kit's list.
@@ -139,7 +148,7 @@ export async function buildInventory(options: InventoryOptions): Promise<UnitInv
   const agents = options.agents
   const built = await buildUnitTools(
     installedToolUnits(units),
-    options.ctx ?? stubToolContext(options.units, options.contracts)
+    options.ctx ?? stubToolContext(options.units, options.contracts, options.loadConfig)
   )
   const byUnit = new Map(built.map(b => [b.unit.id, b]))
   const all = built.flatMap(b => b.tools ?? [])

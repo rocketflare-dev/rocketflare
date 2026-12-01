@@ -111,7 +111,13 @@ function sessionCookieFrom(res: Response): string | undefined {
 function idpApp(pluginId: string) {
   const app = createRouter()
   app.onError(errorHandler)
-  app.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
+  app.use(
+    '*',
+    requestIdMiddleware,
+    requestLogger(loadConfig),
+    configMiddleware(loadConfig),
+    testDatabaseMiddleware
+  )
   app.get('/sign-in', c => {
     const q = c.req.query()
     return identityFor(c, pluginId).signIn({

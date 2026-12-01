@@ -163,6 +163,36 @@ describe('the app’s contracts reach a kit package only as a value handed in', 
   })
 })
 
+describe('the app’s config reaches a kit package only as a type or a loader handed in', () => {
+  const SHELL_CONFIG = 'apps/web/src/config.ts'
+  const SLICES = {
+    'apps/web/src/kit-config/core.ts': 'kit-core',
+    'apps/web/src/api/services/ai/config.ts': 'kit-ai',
+    'apps/web/src/api/services/agents/config.ts': 'kit-agents',
+    'apps/web/src/api/services/mcp/config.ts': 'kit-mcp',
+  }
+  const groupOf = (file: string) =>
+    result.edges.find(e => e.from === file)?.fromGroup ??
+    result.edges.find(e => e.to === file)?.toGroup
+
+  it('keeps the composition in the shell and each slice in its own package', () => {
+    expect(groupOf(SHELL_CONFIG)).toBe('shell')
+    for (const [file, pkg] of Object.entries(SLICES)) expect(groupOf(file), file).toBe(pkg)
+    // The composition is visible: the shell's config.ts imports every package's slice.
+    const composed = result.edges.filter(e => e.from === SHELL_CONFIG).map(e => e.to)
+    for (const file of Object.keys(SLICES)) expect(composed, file).toContain(file)
+  })
+
+  it('no kit file imports the shell’s config.ts', () => {
+    // Kit code types config as `AppConfig` (`kit-config/registry.ts`, registered by the app's
+    // `src/env.ts`) and is handed the loader (`kit.config`) where nothing carries a config yet.
+    const offenders = result.edges
+      .filter(e => e.fromGroup.startsWith('kit-') && e.to === SHELL_CONFIG)
+      .map(e => `${e.from} -> ${e.to}`)
+    expect(offenders).toEqual([])
+  })
+})
+
 describe('the ratchet', () => {
   it('covers the vendored reference plugin and no plugin installed on top', () => {
     // True in the kit and in CI's plugin gate alike: a published plugin added there comes from

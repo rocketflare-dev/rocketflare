@@ -5,8 +5,8 @@
  */
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { McpSettings } from '@rocketflare/shared/mcp'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import type { AuthContext } from '../../types'
 import { accessScopeOf } from '../access'

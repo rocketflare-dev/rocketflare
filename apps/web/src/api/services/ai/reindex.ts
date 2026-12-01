@@ -24,9 +24,9 @@
  */
 import type { DocumentsHealth } from '@rocketflare/shared/ai/embeddings'
 import { and, asc, count, eq, exists, isNotNull, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
 import type { Database } from '../../../db/client'
 import { chunks, type DocumentRow, documents } from '../../../db/schema/pkg/ai'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import type { Logger } from '../../utils/core/logger'
 import type { AccessScope } from '../access'

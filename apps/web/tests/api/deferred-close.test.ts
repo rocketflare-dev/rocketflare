@@ -70,8 +70,8 @@ describe('a request', () => {
     app.use(
       '*',
       requestIdMiddleware,
-      requestLogger,
-      configMiddleware,
+      requestLogger(loadConfig),
+      configMiddleware(loadConfig),
       databaseMiddleware(c => rec.wrap(cloudflareDatabase(c.env, c.get('config'), appSchema)))
     )
     app.get('/defer', c => {
@@ -92,8 +92,8 @@ describe('a request', () => {
     app.use(
       '*',
       requestIdMiddleware,
-      requestLogger,
-      configMiddleware,
+      requestLogger(loadConfig),
+      configMiddleware(loadConfig),
       databaseMiddleware(c => rec.wrap(cloudflareDatabase(c.env, c.get('config'), appSchema)))
     )
     app.get('/fail', c => {

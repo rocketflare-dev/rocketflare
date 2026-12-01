@@ -56,13 +56,17 @@ import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
-import { createTestEnv, stubs, testHub, testStorage } from '../mocks/bindings'
+import { testPlatform, testStorage } from '../helpers/platform'
+import { createTestEnv, stubs, testHub } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
 const cfg = loadConfig(env)
-const storage = testStorage(env) as StorageService
+// The app's config is read once it has loaded, so the store is built in a hook.
+let storage: StorageService
+beforeAll(() => {
+  storage = testStorage(env) as StorageService
+})
 const ABSENT = '00000000-0000-4000-8000-000000000000'
 const noDefer = () => {}
 const NO_WINDOW = documentContentQuerySchema.parse({})

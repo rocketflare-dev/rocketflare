@@ -29,9 +29,9 @@ import type {
   UpdateFeatureFlagRequest,
 } from '@rocketflare/shared/kit/features'
 import { and, eq, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import { featureFlags, tenantFeatureOverrides, tenants } from '../../db/schema/pkg/core'
+import type { AppConfig } from '../../kit-config/registry'
 import { deploymentFeatures, resolveFeatures } from '../../permissions/features'
 import type { CoreUnit } from '../units'
 

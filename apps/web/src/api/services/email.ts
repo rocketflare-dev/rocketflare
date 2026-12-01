@@ -5,7 +5,7 @@
  * says `delivered: false`. Templates share one
  * plain, brandable shell driven by `APP_NAME`.
  */
-import type { AppConfig } from '../../config'
+import type { AppConfig } from '../../kit-config/registry'
 import type { Logger } from '../utils/core/logger'
 
 export interface EmailMessage {

@@ -5,6 +5,7 @@
  * through the real config, database, security-header and auth middleware on a one-route app, so
  * the values are what a plugin route would read and send.
  */
+
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { authMiddleware } from '@/api/middleware/auth'
@@ -17,6 +18,7 @@ import {
   securityHeaders,
 } from '@/api/middleware/security-headers'
 import type { AppEnv } from '@/api/types'
+import { loadConfig } from '@/config'
 import { requestCtx } from '@/plugins/api'
 import {
   bearerHeader,
@@ -40,8 +42,8 @@ app.onError(errorHandler)
 app.use(
   '*',
   requestIdMiddleware,
-  requestLogger,
-  configMiddleware,
+  requestLogger(loadConfig),
+  configMiddleware(loadConfig),
   securityHeaders,
   testDatabaseMiddleware,
   testUnitsMiddleware,

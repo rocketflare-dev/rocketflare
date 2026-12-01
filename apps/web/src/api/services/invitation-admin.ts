@@ -15,8 +15,8 @@
  */
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import type { Invitation, TenantRole } from '@rocketflare/shared/tenants'
-import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
+import type { AppConfig } from '../../kit-config/registry'
 import { assertAccountSession } from '../auth/api-key-session'
 import type { AuthContext } from '../types'
 import { assertCan, requireUuid } from '../utils/core/ability'

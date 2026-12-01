@@ -44,7 +44,6 @@ import {
   isRunActive,
 } from '@rocketflare/shared/kit/agents'
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
 import { type Database, isUniqueViolation, rows } from '../../../db/client'
 import {
   type AgentRunEventRow,
@@ -55,6 +54,7 @@ import {
   agentRuns,
 } from '../../../db/schema/pkg/agents'
 import { tenants } from '../../../db/schema/pkg/core'
+import type { AppConfig } from '../../../kit-config/registry'
 import type { RunEngine, RunStatus } from '../../../platform/types'
 import { traceIdForRun } from '../../observability/trace-ids'
 import type { CoreUnit } from '../../units'

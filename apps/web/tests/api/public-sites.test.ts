@@ -4,6 +4,7 @@
  * The Cache API does not exist under Node, so `caches.default` is an in-memory stub. `openDatabase`
  * is wrapped to count any use of the handle: that is what proves a cache hit costs no database work.
  */
+
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { configMiddleware } from '@/api/middleware/config'
@@ -13,6 +14,7 @@ import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-log
 import { publicSiteCsp } from '@/api/middleware/security-headers'
 import { bumpPublicSiteSwitch } from '@/api/services/public-site-switch'
 import type { AppEnv } from '@/api/types'
+import { loadConfig } from '@/config'
 import type { AnyServerPlugin, PublicSitesDeclaration } from '@/plugins/types'
 import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
@@ -646,7 +648,7 @@ describe('claims', () => {
       } as unknown as PublicSiteUnit
     })
     const app = new Hono<AppEnv>()
-    app.use('*', requestIdMiddleware, requestLogger, configMiddleware)
+    app.use('*', requestIdMiddleware, requestLogger(loadConfig), configMiddleware(loadConfig))
     app.use('*', publicSitesMiddleware(plugins))
     app.get('*', c => c.text('core'))
     return app
@@ -654,7 +656,7 @@ describe('claims', () => {
 
   it('is a pass-through when no plugin declares publicSites', async () => {
     const app = new Hono<AppEnv>()
-    app.use('*', requestIdMiddleware, requestLogger, configMiddleware)
+    app.use('*', requestIdMiddleware, requestLogger(loadConfig), configMiddleware(loadConfig))
     app.use('*', publicSitesMiddleware([{ id: 'plain' }]))
     app.get('*', c => c.text('core'))
     const res = await request(`${SITE}/about`, {}, { app })

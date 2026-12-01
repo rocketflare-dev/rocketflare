@@ -112,8 +112,8 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
 
   // 2–4. Request id + logger → validated config → the request's platform (the host maps the
   //    bindings to it), the app's units and its contracts → security headers (wraps everything below).
-  app.use('*', requestIdMiddleware, requestLogger)
-  app.use('*', configMiddleware)
+  app.use('*', requestIdMiddleware, requestLogger(kit.config))
+  app.use('*', configMiddleware(kit.config))
   app.use(
     '*',
     platformMiddleware(c => kit.platform(c.env, c.get('config')))

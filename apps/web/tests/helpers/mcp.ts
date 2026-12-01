@@ -8,10 +8,11 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import type { McpScope, UpdateMcpSettingsRequest } from '@rocketflare/shared/mcp'
 import { updateMcpSettings } from '@/api/services/mcp/settings'
 import { createMcpGrant, issueMcpTokenPair, mcpResourceUrl } from '@/api/services/mcp/tokens'
-import { type AppConfig, loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import type { McpGrantRow } from '@/db/schema/pkg/mcp'
+import type { AppConfig } from '@/kit-config/registry'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { testHost } from './entry-points'
 import { request } from './request'
 
 /** A test env whose deployment ships the MCP server. */
@@ -43,7 +44,7 @@ export async function connectMcp(
     expiresAt?: Date
   }
 ): Promise<TestMcpConnection> {
-  const cfg = loadConfig(env)
+  const cfg = testHost.config(env)
   const resource = mcpResourceUrl(cfg, input.slug)
   const grant = await createMcpGrant(db, cfg, {
     tenantId: input.tenantId,
@@ -79,7 +80,7 @@ export async function mcpClient(
   token: string,
   options: { path?: string; mode?: 'legacy' | 'auto' | { pin: string } } = {}
 ): Promise<Client> {
-  const cfg: AppConfig = loadConfig(env)
+  const cfg: AppConfig = testHost.config(env)
   const url = new URL(options.path ?? '/mcp', cfg.APP_URL)
   const client = new Client(
     { name: 'test-client', version: '1.0.0' },
