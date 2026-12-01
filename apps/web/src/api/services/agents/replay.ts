@@ -72,9 +72,8 @@ import {
   agentRunInterrupts,
   agentRuns,
   agentRunTurns,
-  tenants,
-  tenantUsers,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/agents'
+import { tenants, tenantUsers } from '../../../db/schema/pkg/core'
 import type { Platform } from '../../../platform/types'
 import { noopTracer } from '../../observability/tracer'
 import type { Logger } from '../../utils/core/logger'

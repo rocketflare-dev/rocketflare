@@ -30,6 +30,7 @@ import type { ConsentDetails, ConsentOrganisation } from '@rocketflare/shared/oa
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
 import { type AppConfig, isIdpManaged } from '../../../config'
 import type { Database } from '../../../db/client'
+import { tenants, tenantUsers } from '../../../db/schema/pkg/core'
 import {
   type McpGrantRow,
   mcpGrants,
@@ -38,9 +39,7 @@ import {
   type OAuthRequestRow,
   oauthClients,
   oauthRequests,
-  tenants,
-  tenantUsers,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/mcp'
 import { withTenantScope } from '../../../db/tenant-scope'
 import type { Platform } from '../../../platform/types'
 import { hashToken, safeEqual } from '../../utils/core/hash'

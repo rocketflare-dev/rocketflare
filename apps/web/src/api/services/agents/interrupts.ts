@@ -30,7 +30,7 @@ import {
 } from '@rocketflare/shared/ai/interrupts'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { type AgentRunInterruptRow, agentRunInterrupts } from '../../../db/schema'
+import { type AgentRunInterruptRow, agentRunInterrupts } from '../../../db/schema/pkg/agents'
 import { ValidationError } from '../../utils/core/errors'
 import { type ToolApproval, toolInputSchema } from '../ai/agent-loop'
 import { markNotificationsReadByData } from '../notifications'

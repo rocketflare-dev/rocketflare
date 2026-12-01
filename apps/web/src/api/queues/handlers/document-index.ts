@@ -7,7 +7,7 @@
  */
 import type { JobOf } from '@rocketflare/shared/jobs'
 import { and, eq } from 'drizzle-orm'
-import { documents } from '../../../db/schema'
+import { documents } from '../../../db/schema/pkg/ai'
 import { noopTracer } from '../../observability/tracer'
 import { withAgentTrace } from '../../observability/tracing'
 import { afterTextIndexed, indexDocument } from '../../services/ai/ingest'

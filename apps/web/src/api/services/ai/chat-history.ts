@@ -17,7 +17,7 @@
  * rather than by two implementations that drift.
  */
 import { CHAT_HISTORY_MAX_MESSAGES } from '@rocketflare/shared/ai/chat'
-import type { MessageRow } from '../../../db/schema'
+import type { MessageRow } from '../../../db/schema/pkg/ai'
 import type { SystemPrompt } from './types'
 
 /** Rows the model sees for a role. Tool rows are not replayed (see `chat-turn.ts`). */

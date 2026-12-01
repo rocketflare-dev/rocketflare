@@ -125,6 +125,8 @@ export const KIT_PACKAGES = Object.freeze([
         'feature-flags',
         'plugin-events',
       ]),
+      // Each package's schema slice (`pkg/<package>.ts`): the entry its files import tables from.
+      `${SCHEMA}/pkg/core.ts`,
       `${API}/middleware/**`,
       `${API}/utils/**`,
       `${API}/types.ts`,
@@ -236,6 +238,8 @@ export const KIT_PACKAGES = Object.freeze([
         'messages',
         'prompt-overrides',
       ]),
+      // The slice, and the fields kit-ai adds to the shell's `relations()` calls.
+      ...files(`${SCHEMA}/pkg`, ['ai', 'ai-relations']),
 
       // knowledge: facts and entities (retrieval, chunking, rerank, fusion and the knowledge part of
       // Home live in `services/ai/` today and are matched above)
@@ -264,11 +268,17 @@ export const KIT_PACKAGES = Object.freeze([
       `${API}/workflows/agent-run-body.ts`,
       `${SCHEMA}/agent-run-*.ts`,
       ...files(SCHEMA, ['agent-runs', 'ai-feedback', 'audit-events', 'budget-overrides']),
+      ...files(`${SCHEMA}/pkg`, ['agents', 'agents-relations']),
     ],
   },
   {
     id: 'kit-mcp',
-    files: [`${SVC}/mcp/**`, ...files(SCHEMA, ['mcp', 'oauth']), ...routersOf('kit-mcp')],
+    files: [
+      `${SVC}/mcp/**`,
+      ...files(SCHEMA, ['mcp', 'oauth']),
+      `${SCHEMA}/pkg/mcp.ts`,
+      ...routersOf('kit-mcp'),
+    ],
   },
   {
     // Above every platform-neutral server package: it IMPLEMENTS kit-core's `Platform` interface

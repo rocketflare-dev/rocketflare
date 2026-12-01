@@ -21,7 +21,7 @@ import { CHAT_COMPACTION_MIN_CHARS, CHAT_SUMMARY_MAX_CHARS } from '@rocketflare/
 import type { JobOf } from '@rocketflare/shared/jobs'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
-import { conversations, messages } from '../../../db/schema'
+import { conversations, messages } from '../../../db/schema/pkg/ai'
 import { noopTracer } from '../../observability/tracer'
 import { withAgentTrace } from '../../observability/tracing'
 import { callStructuredTool } from '../../services/ai/agent-loop'

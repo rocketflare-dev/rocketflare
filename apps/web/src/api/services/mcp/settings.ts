@@ -14,7 +14,7 @@ import type {
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { eq } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { type McpSettingsRow, mcpSettings } from '../../../db/schema'
+import { type McpSettingsRow, mcpSettings } from '../../../db/schema/pkg/mcp'
 import type { Tool } from '../ai/agent-loop'
 import { mcpToolProfile, mcpUnavailableReason } from '../ai/tools/surfaces'
 

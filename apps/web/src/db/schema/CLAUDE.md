@@ -1,8 +1,11 @@
 # Database Schema
 
-Drizzle table definitions, one file per table, re-exported from `index.ts` (which `drizzle.config.ts`,
-`src/db/client.ts` and the RLS coverage test all read). `many()` relations live in `relations.ts`
-(the hub tables `users`/`tenants` must not import their dependents — `tenantRef(tenants)` is eager).
+Drizzle table definitions, one file per table, re-exported by the slice of the kit package that
+owns it (`pkg/{core,ai,agents,mcp}.ts`), which `index.ts`
+composes (`drizzle.config.ts`, `src/db/client.ts` and the RLS coverage test all read `index.ts`).
+`many()` relations live in `relations.ts` (the hub tables `users`/`tenants` must not import their
+dependents — `tenantRef(tenants)` is eager); a kit package's fields there come from its part,
+`pkg/<package>-relations.ts`, spread into the one `relations()` call per table.
 
 **`index.ts` carries `export * from '../../plugins/schema'`** (Biome sorts these lines, so
 it sits where the sorter puts it; its position decides nothing, because a name exported twice is
@@ -116,7 +119,8 @@ connection (`DATABASE_URL` under `neon`, `HYPERDRIVE` under `postgres`) bypasses
 ## Adding a table — checklist
 
 1. `src/db/schema/<name>.ts` with `tenantRef`, `timestamps()`, indexes, and `tenantIsolation('<name>')`.
-2. Export from `index.ts`; add the row to the table registry here.
+2. Export it from its kit package's slice (`pkg/<package>.ts`), or an app table from
+   `app-schema.ts`, never from `index.ts` directly; add the row to the table registry here.
 3. `pnpm db:generate` → review the SQL in `migrations/` (policies included) → `pnpm db:migrate`
    (role → migrate → grants). Tests run migrations automatically.
 4. `packages/shared/src/<name>.ts` zod contract if the API exposes it (`@rocketflare/shared/<name>`).

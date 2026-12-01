@@ -51,8 +51,8 @@ import {
   agentRunEffects,
   agentRunEvents,
   agentRuns,
-  tenants,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/agents'
+import { tenants } from '../../../db/schema/pkg/core'
 import type { RunEngine, RunStatus } from '../../../platform/types'
 import { traceIdForRun } from '../../observability/trace-ids'
 import {

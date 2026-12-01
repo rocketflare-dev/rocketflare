@@ -14,7 +14,7 @@
  */
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { knowledgeFacts } from '../../../db/schema'
+import { knowledgeFacts } from '../../../db/schema/pkg/ai'
 import { nudge, nudgeUsers, type Realtime, realtimeEvent } from '../realtime'
 
 /** The UI's query-key root for the review badge (`queryKeys.knowledgeReviewCount`). */

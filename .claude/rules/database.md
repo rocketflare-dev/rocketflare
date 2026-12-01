@@ -65,7 +65,10 @@ predicate**, not SQL injection — the app role can `set_config` itself.
 
 ## Schema conventions
 
-- One file per table in `apps/web/src/db/schema/`, re-exported from `index.ts` (drizzle-kit reads `index.ts`)
+- One file per table in `apps/web/src/db/schema/`, re-exported by its kit package's slice
+  (`pkg/{core,ai,agents,mcp}.ts`), which `index.ts` composes (drizzle-kit reads `index.ts`). Kit code
+  imports tables from its package's slice or a lower one, never from `@/db/schema`
+  (`apps/web/src/db/CLAUDE.md`)
 - `id: uuid('id').primaryKey().defaultRandom()`; `...timestamps()` gives `createdAt`/`updatedAt` as
   `timestamptz` — never bare `timestamp`
 - `pgEnum` for closed sets; append values last (a migration cannot USE an enum value it adds)

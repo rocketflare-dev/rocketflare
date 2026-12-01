@@ -53,7 +53,7 @@ import {
   type KnowledgeFactRow,
   knowledgeEntities,
   knowledgeFacts,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/ai'
 import { NotFoundError } from '../../utils/core/errors'
 import { type AccessScope, visibleDocuments } from '../access'
 import {

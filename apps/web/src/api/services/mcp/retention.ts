@@ -10,7 +10,13 @@
  */
 import { and, isNotNull, isNull, lt, notExists, sql } from 'drizzle-orm'
 import { affected, type Database } from '../../../db/client'
-import { mcpGrants, mcpTokens, mcpToolCalls, oauthClients, oauthRequests } from '../../../db/schema'
+import {
+  mcpGrants,
+  mcpTokens,
+  mcpToolCalls,
+  oauthClients,
+  oauthRequests,
+} from '../../../db/schema/pkg/mcp'
 import { MCP_REFRESH_RETRY_GRACE_MS, pruneOAuthRequests } from './authorization'
 
 /**

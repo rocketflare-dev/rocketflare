@@ -28,7 +28,7 @@
 import type { EntityKind, PossibleMatchCandidate } from '@rocketflare/shared/ai/knowledge-facts'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/client'
-import { knowledgeEntities } from '../../../db/schema'
+import { knowledgeEntities } from '../../../db/schema/pkg/ai'
 import { type AccessScope, fullAccessScope } from '../access'
 import { entityVisibleSql } from './facts-sql'
 import { mentionFinderFor, resolverFor } from './resolve'
