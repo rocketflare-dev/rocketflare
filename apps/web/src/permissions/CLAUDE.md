@@ -1,8 +1,12 @@
 # Permissions (CASL)
 
-`buildAbility({ role, isGlobalAdmin, features })` → typed `AppAbility` (`MongoAbility<[Actions, Subjects]>`,
-vocabulary in `packages/shared/src/permissions.ts`). Built once per request by the auth middleware into
+`buildAbility({ role, isGlobalAdmin, features }, units)` → typed `AppAbility` (`MongoAbility<[Actions, Subjects]>`,
+vocabulary in `packages/shared/src/permissions.ts`). `units` is REQUIRED: the app's unit list (on a
+request `unitsOf(c)`, the host's `host.units`), whose `grants` run after the core matrix in list
+order; nothing here imports a unit list. Built once per request by the auth middleware into
 `c.get('auth').ability`; shipped to the UI as `packRules(ability)` on `/auth/session.permissions`.
+`deploymentFeatures(cfg, units)` / `resolveFeatures(cfg, units, rows, subject)` take the list the
+same way.
 
 ## Matrix (`abilities.ts` implements exactly this)
 
@@ -40,8 +44,9 @@ vocabulary in `packages/shared/src/permissions.ts`). Built once per request by t
 
 ## Domain grants (per-unit roles)
 
-`buildAbility({ …, domainRoles })` runs the core matrix on the TENANT role and each unit's
-`grants` on the person's role in that unit (`domains.ts`: `resolveDomainRoles(role, heldGrants)`
+`buildAbility({ …, domainRoles }, units)` runs the core matrix on the TENANT role, each kit
+unit's `grants` on the tenant role too (`ownerUnitId`: a kit unit is nobody's to grant), and each
+governed unit's `grants` on the person's role in that unit (`domains.ts`: `resolveDomainRoles(role, heldGrants)`
 — the best `domain_grants` row through any of their groups, only ever `member` → `admin`;
 `unitRoleOf` reads it, falling back to the tenant role). So a grant reaches only that unit's own
 subjects; no core cell of the matrix above moves, and with no grants `domainRoles` is `{}` and the

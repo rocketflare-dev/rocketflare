@@ -11,11 +11,17 @@
  * `undefined` for one (`ownerUnitId`), so the kill switch never applies to the kit, exactly as it
  * never applied to core.
  */
+import type { DomainAccess } from '@rocketflare/shared/domain-grants'
 import type { JobEnvelope } from '@rocketflare/shared/jobs'
+import type { EffectiveRole } from '@rocketflare/shared/permissions'
+import type { AppConfig } from '../config'
 import type { Database } from '../db/client'
+import type { RoleGrant } from '../permissions/abilities'
 import type { EmailHandler } from './email'
 import type { JobContext } from './queues/jobs'
 import type { ScheduledTask } from './scheduled'
+import type { HomeSections } from './services/home'
+import type { UploadTarget } from './services/uploads/targets'
 
 /** `kit` for the kit's own units; a plugin and an app domain are the units an app governs. */
 export type CoreUnitKind = 'kit' | 'plugin' | 'domain'
@@ -42,6 +48,29 @@ export interface CoreUnit {
   readonly scheduledTasks?: Readonly<Record<string, readonly ScheduledTask[]>>
   /** Inbound email handlers, matched on the recipient's local part (`api/email.ts`). */
   readonly emailHandlers?: readonly EmailHandler[]
+  /**
+   * Per-role CASL rules over the unit's own subjects, run by `buildAbility` after the core matrix
+   * in unit order — additive only. A governed unit's run on the person's role IN that unit (a
+   * domain grant may raise it); a kit unit's always on the tenant role.
+   */
+  readonly grants?: Partial<Record<EffectiveRole, RoleGrant>>
+  /** A governed unit's default access mode (`tenant` when absent); a kit unit has none. */
+  readonly access?: DomainAccess
+  /** The governed units this one reaches through their `public.ts` (shown beside a grant). */
+  readonly dependsOn?: readonly string[]
+  /**
+   * Feature keys the unit's own config switches on for the deployment, unioned with
+   * `FEATURES_ENABLED` (`permissions/features.ts`). Pure: it runs on every request's auth path.
+   */
+  readonly deploymentFeatures?: (config: AppConfig) => readonly string[]
+  /** The parts of the signed-in Home this unit answers (`services/home.ts`). */
+  readonly homeSections?: HomeSections
+  /**
+   * Upload targets in the kit's own shape (`services/uploads/targets.ts`): the kit's units'
+   * targets. A plugin's or domain's `uploadTargets` declaration is adapted to the same shape where
+   * the targets are listed.
+   */
+  readonly uploadTargetHandlers?: readonly UploadTarget[]
 }
 
 /** The ids of the kit's own units. */
@@ -52,8 +81,14 @@ export const KIT_UNIT_IDS = Object.freeze({
   mcp: 'kit:mcp',
 } as const)
 
-/** Whether a unit is one an app governs (domain settings, grants, budgets, the inventory). */
-export function isGovernedUnit(unit: CoreUnit): boolean {
+/**
+ * Whether a unit is one an app governs (domain settings, grants, budgets, the inventory). Every
+ * list an admin sees, and every list a grant, an access mode or a switch may name, filters on it:
+ * the kit's own units are never grantable, never turned off and never listed.
+ */
+export function isGovernedUnit<U extends CoreUnit>(
+  unit: U
+): unit is U & { readonly kind: 'plugin' | 'domain' } {
   return unit.kind !== 'kit'
 }
 

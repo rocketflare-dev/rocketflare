@@ -976,8 +976,9 @@ is still the binding.
     its claim is past the grace too, so a running confirm is never pruned under.
   - `pending_uploads.user_id` is `set null` when the person is deleted: the row outlives them, can
     be neither `PUT` nor confirmed, and the prune deletes its object.
-  - The targets are the core `avatars`, `uploads` and `documents`, plus each plugin's
-    `uploadTargets` (§16), composed by `uploadTargets()`.
+  - The targets are the core `avatars`, `uploads` (kit-core's unit) and `documents` (kit-ai's,
+    `services/ai/upload-target.ts`), plus each plugin's or domain's `uploadTargets` (§16), composed
+    in unit order by `uploadTargets(units)` over the request's `unitsOf(c)`.
   - Signing needs `R2_ACCOUNT_ID`, `FILES_BUCKET_NAME` (vars) and an R2 API token's
     `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` (secrets), plus a CORS rule on the bucket. Provision
     writes the vars and the CORS rule (`docs/DEPLOY.md`).
@@ -2689,8 +2690,9 @@ The full gate stays green at every step. `SETUP.md` is the walkthrough.
 **array** (`hasFeature`, `requireFeature`, `{ feature }` nav guards), never CASL. A global admin's
 `manage all` would satisfy `access Feature:x` and expose unreleased surfaces.
 
-- **Two layers**: `FEATURES_ENABLED` in `[vars]` is the fail-closed release gate, consulted only for
-  `environmentGated` flags. Then the admin rollout: tenant override → `on`/`off` → `rollout`
+- **Two layers**: `FEATURES_ENABLED` in `[vars]`, joined by what each unit's own config switches
+  on (`deploymentFeatures(cfg, units)` over the request's unit list), is the fail-closed release
+  gate, consulted only for `environmentGated` flags. Then the admin rollout: tenant override → `on`/`off` → `rollout`
   percentage → registry default.
 - **Keys are code** (`FEATURES` + metadata). No migration is needed to add one; orphaned rows are
   inert. Core ships three: `knowledge-facts` and `knowledge-context` (§9, rollout flags, off by
@@ -3605,10 +3607,16 @@ recipe below ("Adopting an app-owned plugin as a domain"). Both are UNITS ("unit
 tree, the same slots (`ServerPlugin` minus the plugin-only ones), the same namespaces, read by every
 registry through one list (`units/server.ts`, `units/ui.ts`, `@rocketflare/shared/units` — plugins
 first, then domains). The server list reaches job, cron and email dispatch as `host.units`
-(`src/host.ts`): the kit's own units first (`kind: 'kit'` — `kit:core`, `kit:ai`, `kit:agents`,
-`kit:mcp`, each carrying its package's job handlers and cron tasks, `api/units.ts`), then the
-plugins and domains, so a unit's tasks on a cron the kit runs are appended after the kit's. A kit
-unit is never governed: the kill switch, grants and Settings → Domains never see one. Dispatch
+(`src/host.ts`), and every request as `unitsOf(c)` (`api/middleware/units.ts`, mounted beside the
+platform): the kit's own units first (`kind: 'kit'` — `kit:core`, `kit:ai`, `kit:agents`,
+`kit:mcp`, each carrying its package's job handlers, cron tasks, Home parts and upload targets,
+`api/units.ts`), then the plugins and domains, so a unit's tasks on a cron the kit runs are
+appended after the kit's. The request's list is what `buildAbility` runs the units' `grants` over,
+what the deployment's features (`deploymentFeatures`), who may open which unit
+(`unitAccessDefaults`), the grantable units, Home and the upload targets are derived from. A kit
+unit is never governed: every list an admin sees, and everything a grant, an access mode or the
+kill switch may name, filters it out (`isGovernedUnit`), and its grants always run on the tenant
+role. Dispatch
 derives its tables from the list on every batch, tick or message, never at import, and an entry
 still `undefined` when the list is read (an import cycle: a module imported a plugin or domain
 entry before its barrel) fails there with the list and position named (`UnitListError`). A
@@ -3799,7 +3807,11 @@ read for shape (a module-state export is caught only in review), and `definePubl
 its call, not by the id it is handed (the config test compares that at runtime); the table-use warning sees table
 OBJECTS imported across units, not raw SQL naming another unit's table; a domain's own migration
 is generated with the kit's (`pnpm db:generate`), so removing a domain leaves a drop migration to
-write by hand. Only job, cron and email dispatch read `host.units`; grants, features, Home, upload
-targets, the tenant hooks, event subscribers and the other registries still read `serverUnits`
-themselves (several at module load: the route mounts and `API_PREFIXES`), and the agent registry
-memoises its first read, so a fixture spliced in later is not seen there.
+write by hand. Job, cron and email dispatch, and on a request the grants, features, access
+defaults, grantable units, Home and upload targets read `host.units`; the paths that hold no unit
+list yet — an agent run's requester and placement, a plugin context's `memberCan` and `features`, a
+kit job's feature check, the features a new organisation is seeded with — read the installed
+plugins and domains through `installedUnits()` (`services/domain-settings.ts`) at call time; the
+tenant hooks, event subscribers and the other registries still read `serverUnits` themselves
+(several at module load: the route mounts and `API_PREFIXES`), and the agent registry memoises its
+first read, so a fixture spliced in later is not seen there.

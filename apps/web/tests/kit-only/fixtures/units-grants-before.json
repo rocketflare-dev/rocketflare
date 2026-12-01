@@ -1,0 +1,428 @@
+{
+  "grantable": [
+    {
+      "id": "example-feature",
+      "kind": "plugin",
+      "dependsOn": []
+    },
+    {
+      "id": "example-hr",
+      "kind": "domain",
+      "dependsOn": []
+    },
+    {
+      "id": "example-sales",
+      "kind": "domain",
+      "dependsOn": ["example-hr"]
+    }
+  ],
+  "accessDefaults": [
+    {
+      "id": "example-feature"
+    },
+    {
+      "id": "example-hr"
+    },
+    {
+      "id": "example-sales"
+    }
+  ],
+  "features": {
+    "registry": [
+      {
+        "key": "knowledge-facts",
+        "environmentGated": false,
+        "defaultState": "off",
+        "defaultRolloutUnit": "tenant"
+      },
+      {
+        "key": "knowledge-context",
+        "environmentGated": false,
+        "defaultState": "off",
+        "defaultRolloutUnit": "tenant"
+      },
+      {
+        "key": "mcp",
+        "environmentGated": true,
+        "defaultState": "on",
+        "defaultRolloutUnit": "tenant"
+      },
+      {
+        "key": "example-feature",
+        "environmentGated": false,
+        "defaultState": "off",
+        "defaultRolloutUnit": "tenant"
+      },
+      {
+        "key": "example-hr",
+        "environmentGated": false,
+        "defaultState": "off",
+        "defaultRolloutUnit": "tenant"
+      },
+      {
+        "key": "example-sales",
+        "environmentGated": false,
+        "defaultState": "off",
+        "defaultRolloutUnit": "tenant"
+      }
+    ],
+    "deployedNone": [],
+    "deployedAll": [
+      "knowledge-facts",
+      "knowledge-context",
+      "mcp",
+      "example-feature",
+      "example-hr",
+      "example-sales"
+    ],
+    "unitsDeclaring": []
+  },
+  "grants": {
+    "owner:false:none": [
+      ["read", "Tenant"],
+      [
+        "manage",
+        "TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["read", "Trace"],
+      ["create", "Feedback"],
+      ["read", "Feedback"],
+      ["manage", "Tenant"],
+      ["manage", "McpSettings"],
+      ["manage", "ExampleNote"],
+      ["manage", "ExampleLeaveRequest"],
+      ["manage", "ExampleLead"],
+      ["access", "Feature:f1"]
+    ],
+    "owner:false:example-feature=admin": [
+      ["read", "Tenant"],
+      [
+        "manage",
+        "TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["read", "Trace"],
+      ["create", "Feedback"],
+      ["read", "Feedback"],
+      ["manage", "Tenant"],
+      ["manage", "McpSettings"],
+      ["manage", "ExampleNote"],
+      ["manage", "ExampleLeaveRequest"],
+      ["manage", "ExampleLead"]
+    ],
+    "owner:false:example-hr=admin": [
+      ["read", "Tenant"],
+      [
+        "manage",
+        "TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["read", "Trace"],
+      ["create", "Feedback"],
+      ["read", "Feedback"],
+      ["manage", "Tenant"],
+      ["manage", "McpSettings"],
+      ["manage", "ExampleNote"],
+      ["manage", "ExampleLeaveRequest"],
+      ["manage", "ExampleLead"]
+    ],
+    "owner:false:example-sales=admin": [
+      ["read", "Tenant"],
+      [
+        "manage",
+        "TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["read", "Trace"],
+      ["create", "Feedback"],
+      ["read", "Feedback"],
+      ["manage", "Tenant"],
+      ["manage", "McpSettings"],
+      ["manage", "ExampleNote"],
+      ["manage", "ExampleLeaveRequest"],
+      ["manage", "ExampleLead"]
+    ],
+    "owner:true:none": [["manage", "all"], ["access", "Feature:f1"]],
+    "owner:true:example-feature=admin": [["manage", "all"]],
+    "owner:true:example-hr=admin": [["manage", "all"]],
+    "owner:true:example-sales=admin": [["manage", "all"]],
+    "admin:false:none": [
+      ["read", "Tenant"],
+      [
+        "manage",
+        "TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["read", "Trace"],
+      ["create", "Feedback"],
+      ["read", "Feedback"],
+      ["manage", "McpSettings"],
+      ["manage", "ExampleNote"],
+      ["manage", "ExampleLeaveRequest"],
+      ["manage", "ExampleLead"],
+      ["access", "Feature:f1"]
+    ],
+    "admin:false:example-feature=admin": [
+      ["read", "Tenant"],
+      [
+        "manage",
+        "TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["read", "Trace"],
+      ["create", "Feedback"],
+      ["read", "Feedback"],
+      ["manage", "McpSettings"],
+      ["manage", "ExampleNote"],
+      ["manage", "ExampleLeaveRequest"],
+      ["manage", "ExampleLead"]
+    ],
+    "admin:false:example-hr=admin": [
+      ["read", "Tenant"],
+      [
+        "manage",
+        "TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["read", "Trace"],
+      ["create", "Feedback"],
+      ["read", "Feedback"],
+      ["manage", "McpSettings"],
+      ["manage", "ExampleNote"],
+      ["manage", "ExampleLeaveRequest"],
+      ["manage", "ExampleLead"]
+    ],
+    "admin:false:example-sales=admin": [
+      ["read", "Tenant"],
+      [
+        "manage",
+        "TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["read", "Trace"],
+      ["create", "Feedback"],
+      ["read", "Feedback"],
+      ["manage", "McpSettings"],
+      ["manage", "ExampleNote"],
+      ["manage", "ExampleLeaveRequest"],
+      ["manage", "ExampleLead"]
+    ],
+    "admin:true:none": [["manage", "all"], ["access", "Feature:f1"]],
+    "admin:true:example-feature=admin": [["manage", "all"]],
+    "admin:true:example-hr=admin": [["manage", "all"]],
+    "admin:true:example-sales=admin": [["manage", "all"]],
+    "member:false:none": [
+      [
+        "read",
+        "Tenant,TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["create", "File"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["create", "Document"],
+      ["create", "Feedback"],
+      ["update", "KnowledgeFact"],
+      ["read", "ExampleNote"],
+      ["create", "ExampleNote"],
+      ["read", "ExampleLeaveRequest"],
+      ["create", "ExampleLeaveRequest"],
+      ["read", "ExampleLead"],
+      ["create", "ExampleLead"],
+      ["update", "ExampleLead"],
+      ["access", "Feature:f1"]
+    ],
+    "member:false:example-feature=admin": [
+      [
+        "read",
+        "Tenant,TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["create", "File"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["create", "Document"],
+      ["create", "Feedback"],
+      ["update", "KnowledgeFact"],
+      ["manage", "ExampleNote"],
+      ["read", "ExampleLeaveRequest"],
+      ["create", "ExampleLeaveRequest"],
+      ["read", "ExampleLead"],
+      ["create", "ExampleLead"],
+      ["update", "ExampleLead"]
+    ],
+    "member:false:example-hr=admin": [
+      [
+        "read",
+        "Tenant,TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["create", "File"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["create", "Document"],
+      ["create", "Feedback"],
+      ["update", "KnowledgeFact"],
+      ["read", "ExampleNote"],
+      ["create", "ExampleNote"],
+      ["manage", "ExampleLeaveRequest"],
+      ["read", "ExampleLead"],
+      ["create", "ExampleLead"],
+      ["update", "ExampleLead"]
+    ],
+    "member:false:example-sales=admin": [
+      [
+        "read",
+        "Tenant,TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["create", "File"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["create", "Document"],
+      ["create", "Feedback"],
+      ["update", "KnowledgeFact"],
+      ["read", "ExampleNote"],
+      ["create", "ExampleNote"],
+      ["read", "ExampleLeaveRequest"],
+      ["create", "ExampleLeaveRequest"],
+      ["manage", "ExampleLead"]
+    ],
+    "member:true:none": [["manage", "all"], ["access", "Feature:f1"]],
+    "member:true:example-feature=admin": [["manage", "all"]],
+    "member:true:example-hr=admin": [["manage", "all"]],
+    "member:true:example-sales=admin": [["manage", "all"]],
+    "support:false:none": [
+      ["read", "Tenant"],
+      [
+        "manage",
+        "TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["read", "Trace"],
+      ["create", "Feedback"],
+      ["read", "Feedback"],
+      ["manage", "Tenant"],
+      ["access", "all"],
+      ["manage", "ExampleNote"],
+      ["read", "ExampleLeaveRequest"],
+      ["read", "ExampleLead"],
+      ["access", "Feature:f1"]
+    ],
+    "support:false:example-feature=admin": [
+      ["read", "Tenant"],
+      [
+        "manage",
+        "TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["read", "Trace"],
+      ["create", "Feedback"],
+      ["read", "Feedback"],
+      ["manage", "Tenant"],
+      ["access", "all"],
+      ["manage", "ExampleNote"],
+      ["read", "ExampleLeaveRequest"],
+      ["read", "ExampleLead"]
+    ],
+    "support:false:example-hr=admin": [
+      ["read", "Tenant"],
+      [
+        "manage",
+        "TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["read", "Trace"],
+      ["create", "Feedback"],
+      ["read", "Feedback"],
+      ["manage", "Tenant"],
+      ["access", "all"],
+      ["manage", "ExampleNote"],
+      ["manage", "ExampleLeaveRequest"],
+      ["read", "ExampleLead"]
+    ],
+    "support:false:example-sales=admin": [
+      ["read", "Tenant"],
+      [
+        "manage",
+        "TenantMember,Invitation,ApiKey,ActivityEvent,File,AiConfig,Prompt,Document,Group,KnowledgeFact"
+      ],
+      ["manage", "Notification"],
+      ["manage", "Conversation"],
+      ["manage", "AgentRun"],
+      ["read", "Trace"],
+      ["create", "Feedback"],
+      ["read", "Feedback"],
+      ["manage", "Tenant"],
+      ["access", "all"],
+      ["manage", "ExampleNote"],
+      ["read", "ExampleLeaveRequest"],
+      ["manage", "ExampleLead"]
+    ],
+    "support:true:none": [["manage", "all"], ["access", "Feature:f1"]],
+    "support:true:example-feature=admin": [["manage", "all"]],
+    "support:true:example-hr=admin": [["manage", "all"]],
+    "support:true:example-sales=admin": [["manage", "all"]],
+    "null:false:none": []
+  },
+  "home": {
+    "keys": ["chat", "agents", "knowledge", "team", "spend", "activity"],
+    "summary": {
+      "chat": {
+        "ready": "chat-ready"
+      },
+      "agents": {
+        "part": "agents"
+      },
+      "knowledge": {
+        "part": "knowledge"
+      },
+      "team": null,
+      "spend": null,
+      "activity": null
+    }
+  },
+  "uploadTargets": [
+    {
+      "id": "avatars",
+      "targetId": "avatars",
+      "binding": "FILES",
+      "maxBytes": 5242880
+    },
+    {
+      "id": "uploads",
+      "targetId": "uploads",
+      "binding": "FILES",
+      "maxBytes": 5242880
+    },
+    {
+      "id": "documents",
+      "targetId": "documents",
+      "binding": "FILES",
+      "maxBytes": 5242880
+    }
+  ]
+}

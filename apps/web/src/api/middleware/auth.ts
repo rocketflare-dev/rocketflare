@@ -48,9 +48,11 @@ import {
 import { listFeatureFlagRows } from '../services/features'
 import { listUserGroups } from '../services/groups'
 import type { AppContext, AppEnv, AuthContext } from '../types'
+import type { CoreUnit } from '../units'
 import { ForbiddenError, UnauthorizedError } from '../utils/core/errors'
 import { deferOrAwait } from './database'
 import { isAdminLevel } from './permissions'
+import { unitsOf } from './units'
 
 export { API_KEY_SESSION_PREFIX, isApiKeySession }
 
@@ -142,12 +144,13 @@ async function resolveCookie(
   const flagRows = suspendedTenant
     ? resolved.flagRows.map(row => ({ ...row, override: null }))
     : resolved.flagRows
-  const features = await resolveFeatures(c.get('config'), flagRows, {
+  const units = unitsOf(c)
+  const features = await resolveFeatures(c.get('config'), units, flagRows, {
     tenantId: membership?.tenantId ?? null,
     userId: user.id,
   })
   const domainRoles = resolveDomainRoles(membership?.role ?? null, membership?.domainGrants ?? [])
-  const open = openDomainsFor({
+  const open = openDomainsFor(units, {
     tenantRole: membership?.role ?? null,
     bypass: isAdminLevel({
       isGlobalAdmin: user.isGlobalAdmin,
@@ -165,12 +168,15 @@ async function resolveCookie(
       ? { id: membership.tenant.id, name: membership.tenant.name, slug: membership.tenant.slug }
       : null,
     session: { id: session.id },
-    ability: buildAbility({
-      role: membership?.role ?? null,
-      isGlobalAdmin: user.isGlobalAdmin,
-      features,
-      domainRoles,
-    }),
+    ability: buildAbility(
+      {
+        role: membership?.role ?? null,
+        isGlobalAdmin: user.isGlobalAdmin,
+        features,
+        domainRoles,
+      },
+      units
+    ),
     isGlobalAdmin: user.isGlobalAdmin,
     features,
     groups: membership?.groups ?? [],
@@ -211,6 +217,7 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
   // the domain grants those groups hold are re-read the same way, so a rollout or a grant reaches
   // API-key callers on their next request too.
   return tenantAuthContext(c.get('config'), {
+    units: unitsOf(c),
     user: result.user,
     tenant: result.tenant,
     role: result.role,
@@ -224,6 +231,8 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
 }
 
 export interface TenantAuthInput {
+  /** The app's units (`unitsOf(c)`): their grants, deployment features and access modes. */
+  units: readonly CoreUnit[]
   user: User
   tenant: { id: string; name: string; slug: string }
   role: MembershipRole
@@ -248,12 +257,12 @@ export async function tenantAuthContext(
   cfg: AppConfig,
   input: TenantAuthInput
 ): Promise<AuthContext> {
-  const features = await resolveFeatures(cfg, input.flagRows, {
+  const features = await resolveFeatures(cfg, input.units, input.flagRows, {
     tenantId: input.tenant.id,
     userId: input.user.id,
   })
   const domainRoles = resolveDomainRoles(input.role, input.domainGrants)
-  const open = openDomainsFor({
+  const open = openDomainsFor(input.units, {
     tenantRole: input.role,
     bypass: isAdminLevel({ isGlobalAdmin: input.isGlobalAdmin, tenantUser: { role: input.role } }),
     grants: input.domainGrants,
@@ -265,12 +274,10 @@ export async function tenantAuthContext(
     tenantUser: { role: input.role },
     tenant: { id: input.tenant.id, name: input.tenant.name, slug: input.tenant.slug },
     session: { id: input.sessionId },
-    ability: buildAbility({
-      role: input.role,
-      isGlobalAdmin: input.isGlobalAdmin,
-      features,
-      domainRoles,
-    }),
+    ability: buildAbility(
+      { role: input.role, isGlobalAdmin: input.isGlobalAdmin, features, domainRoles },
+      input.units
+    ),
     isGlobalAdmin: input.isGlobalAdmin,
     features,
     groups: input.groups,

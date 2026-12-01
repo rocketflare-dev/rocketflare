@@ -15,6 +15,7 @@
  * - each activity row goes through the caller's `defer` (never inline) and each nudge through
  *   `realtime`.
  */
+
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -59,6 +60,7 @@ import {
   users,
 } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
+import { host } from '@/host'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -99,12 +101,15 @@ function authFor(
     tenant: tenant ? { id: tenant.id, name: tenant.name, slug: tenant.slug } : null,
     session: { id: crypto.randomUUID() },
     accessRequestStatus: null,
-    ability: buildAbility({
-      role: role ?? null,
-      isGlobalAdmin: false,
-      features: [],
-      domainRoles: {},
-    } as never),
+    ability: buildAbility(
+      {
+        role: role ?? null,
+        isGlobalAdmin: false,
+        features: [],
+        domainRoles: {},
+      } as never,
+      host.units
+    ),
     isGlobalAdmin: false,
     features: [],
     groups: [],

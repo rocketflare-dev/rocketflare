@@ -8,6 +8,7 @@
  * The fixture agent is made non-exclusive for this file (a batch refuses an exclusive agent), and
  * put back after.
  */
+
 import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -24,6 +25,7 @@ import type { AgentDirectory } from '@/api/services/agents/visibility'
 import type { Realtime } from '@/api/services/realtime'
 import { loadConfig } from '@/config'
 import { activityEvents, agentRuns } from '@/db/schema'
+import { host } from '@/host'
 import { buildAbility } from '@/permissions/abilities'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenantWithUser } from '../helpers/auth'
@@ -68,7 +70,10 @@ async function member() {
     domainRoles: {},
     grantedDomains: [],
     domains: [],
-    ability: buildAbility({ role: 'member', isGlobalAdmin: false, features: [], domainRoles: {} }),
+    ability: buildAbility(
+      { role: 'member', isGlobalAdmin: false, features: [], domainRoles: {} },
+      host.units
+    ),
   }
   const env = createTestEnv()
   const { defer, flush } = collectingDefer()

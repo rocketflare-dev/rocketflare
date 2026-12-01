@@ -24,6 +24,7 @@ import type {
 } from '@rocketflare/shared/domain-grants'
 import type { Database } from '../../db/client'
 import type { AppBindings, AuthContext } from '../types'
+import type { CoreUnit } from '../units'
 import { assertCan } from '../utils/core/ability'
 import type { Logger } from '../utils/core/logger'
 import type { Defer } from '../utils/routes/route-helpers'
@@ -64,6 +65,11 @@ export type GovernanceAuditWriter = (tx: Database, event: GovernanceAuditEvent) 
 export interface DomainGrantAdminScope {
   db: Database
   tenantId: string
+  /**
+   * The app's units (`unitsOf(c)`): what a grant, a mode or a switch may name — the governed ones
+   * only, never a kit unit.
+   */
+  units: readonly CoreUnit[]
   /** Only its `ability` (asserted) and, for the audit and activity rows, `user.id`. */
   auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
 }
@@ -96,12 +102,12 @@ async function nudgeGrantChanged(
 export async function listDomainGrantsAs(
   scope: DomainGrantAdminScope
 ): Promise<DomainGrantListResponse> {
-  const { db, tenantId, auth } = scope
+  const { db, tenantId, auth, units } = scope
   assertCan(auth.ability, 'manage', 'Group')
   return {
-    units: grantableUnits(),
+    units: grantableUnits(units),
     items: await listDomainGrants(db, tenantId),
-    settings: await unitSettingsView(db, tenantId),
+    settings: await unitSettingsView(db, tenantId, units),
   }
 }
 
@@ -116,9 +122,9 @@ export async function updateDomainSettingsAs(
   domain: string,
   change: UpdateDomainSettingsRequest
 ): Promise<DomainSettings | undefined> {
-  const { db, tenantId, auth, audit, defer, realtime, env, logger } = deps
+  const { db, tenantId, auth, audit, defer, realtime, env, logger, units } = deps
   assertCan(auth.ability, 'manage', 'Group')
-  assertGrantableUnit(domain)
+  assertGrantableUnit(units, domain)
   // The change and its audit row commit together; the activity feed row may lag behind.
   const switched = await db.transaction(async tx => {
     const wasOff = await isUnitOff(tx, tenantId, domain)
@@ -155,7 +161,7 @@ export async function updateDomainSettingsAs(
   )
   // Who may open the unit moved for everyone here: every open tab refetches its session.
   nudge(realtime, realtimeEvent('access.changed', tenantId))
-  return (await unitSettingsView(db, tenantId)).find(s => s.domain === domain)
+  return (await unitSettingsView(db, tenantId, units)).find(s => s.domain === domain)
 }
 
 /**
@@ -167,11 +173,11 @@ export async function setDomainGrantAs(
   deps: DomainGrantWriteDeps,
   input: { domain: string; groupId: string; role: DomainGrantRole }
 ): Promise<DomainGrant> {
-  const { db, tenantId, auth, audit, defer, realtime } = deps
+  const { db, tenantId, auth, audit, defer, realtime, units } = deps
   assertCan(auth.ability, 'manage', 'Group')
   const { domain, groupId, role } = input
   const row = await db.transaction(async tx => {
-    const grant = await setDomainGrant(tx, tenantId, {
+    const grant = await setDomainGrant(tx, tenantId, units, {
       domain,
       groupId,
       role,

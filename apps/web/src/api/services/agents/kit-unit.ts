@@ -1,11 +1,13 @@
 /**
- * kit-agents as a unit of the app's `host.units` (`api/units.ts`): the agents' cron tasks. A
- * factory, because the sweep and the reminders read the app's agents, which only the app assembles
- * (`services/agents/registry.ts`'s `agentDirectory`); `src/host.ts` calls it once.
+ * kit-agents as a unit of the app's `host.units` (`api/units.ts`): the agents' cron tasks and the
+ * agents part of Home. A factory, because the sweep, the reminders and Home read the app's agents,
+ * which only the app assembles (`services/agents/registry.ts`'s `agentDirectory`); `src/host.ts`
+ * calls it once.
  */
 import type { ScheduledTask } from '../../scheduled'
 import { type CoreUnit, KIT_UNIT_IDS } from '../../units'
 import type { AgentDirectory } from './definition'
+import { homeAgents } from './home'
 import {
   runPruneAgentTurns,
   runPruneAuditEvents,
@@ -65,6 +67,9 @@ export function createKitAgentsUnit(agents: AgentDirectory) {
     scheduledTasks: {
       '0 4 * * *': [pruneAgentTurns, pruneAuditEvents],
       '16 * * * *': [sweepLostRunsTask(agents), sendRemindersTask(agents)],
+    },
+    homeSections: {
+      agents: ({ db, auth, now }) => homeAgents(db, agents, auth, now),
     },
   } as const satisfies CoreUnit
 }

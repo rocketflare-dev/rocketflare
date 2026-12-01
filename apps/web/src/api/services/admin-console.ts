@@ -41,6 +41,7 @@ import type { AppConfig } from '../../config'
 import type { Database } from '../../db/client'
 import type { Locks, RunEngine } from '../../platform/types'
 import type { AppBindings, AuthContext } from '../types'
+import type { CoreUnit } from '../units'
 import { requireUuid } from '../utils/core/ability'
 import {
   ForbiddenError,
@@ -90,6 +91,12 @@ export interface AdminConsoleScope {
 /** A scope whose answer depends on the deployment's config (tenancy mode, IdP-managed tenancy). */
 export interface AdminConsoleConfigScope extends AdminConsoleScope {
   cfg: AppConfig
+}
+
+/** The feature-flag screens: which keys the deployment ships depends on the app's units too. */
+export interface FeatureFlagAdminScope extends AdminConsoleConfigScope {
+  /** The app's units (`unitsOf(c)`): their `deploymentFeatures` join `FEATURES_ENABLED`. */
+  units: readonly CoreUnit[]
 }
 
 /** Re-resolves the caller's session after support enter/leave moved it; null = signed out. */
@@ -321,10 +328,10 @@ export async function setUserBlockedAs(
 
 /** Every registry flag with its platform state (`GET /feature-flags`). */
 export async function listFeatureFlagsAs(
-  scope: AdminConsoleConfigScope
+  scope: FeatureFlagAdminScope
 ): Promise<{ items: FeatureFlag[]; total: number }> {
   assertGlobalAdmin(scope.auth)
-  const items = await listFeatureFlags(scope.db, scope.cfg)
+  const items = await listFeatureFlags(scope.db, scope.cfg, scope.units)
   return { items, total: items.length }
 }
 
@@ -334,11 +341,11 @@ export async function listFeatureFlagsAs(
  * opaque hash, which reads as a bug rather than a rollout, so it fails loud (400).
  */
 export async function updateFeatureFlagAs(
-  scope: AdminConsoleConfigScope,
+  scope: FeatureFlagAdminScope,
   rawKey: string | undefined,
   patch: UpdateFeatureFlagRequest
 ): Promise<FeatureFlag> {
-  const { db, cfg, auth } = scope
+  const { db, cfg, auth, units } = scope
   assertGlobalAdmin(auth)
   const key = requireFeatureKey(rawKey)
   if (cfg.TENANCY_MODE === 'single') {
@@ -350,7 +357,7 @@ export async function updateFeatureFlagAs(
       )
     }
   }
-  return updateFeatureFlag(db, cfg, key, patch, auth.user.id)
+  return updateFeatureFlag(db, cfg, units, key, patch, auth.user.id)
 }
 
 /**

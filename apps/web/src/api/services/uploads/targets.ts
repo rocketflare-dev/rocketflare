@@ -1,17 +1,13 @@
 /**
  * Upload targets: what each kind of upload checks before a byte is stored (`prepare`) and what it
- * writes once the bytes have arrived (`confirm`). The kit's three — `avatars`, `uploads`,
- * `documents` — and every installed plugin's `uploadTargets`, adapted to the same shape.
+ * writes once the bytes have arrived (`confirm`). The kit's three are carried on its units —
+ * `avatars` and `uploads` on kit-core's (here), `documents` on kit-ai's
+ * (`services/ai/upload-target.ts`) — and every installed plugin's or domain's `uploadTargets` is
+ * adapted to the same shape.
  *
- * `uploadTargets()` is a FUNCTION over the server barrel, read per call: a const would be
- * evaluated at import, and a plugin module importing this file back would find it half-built.
+ * `uploadTargets(units)` is a FUNCTION over the unit list it is handed, read per call: nothing
+ * here reads a unit list at import.
  */
-import {
-  type DocumentUploadType,
-  type IngestDocumentResponse,
-  resolveDocumentUploadType,
-  uploadDocumentFieldsSchema,
-} from '@rocketflare/shared/ai/embeddings'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import {
   AVATAR_MIME_TYPES,
@@ -20,22 +16,16 @@ import {
   isAvatarMimeType,
   MAX_UPLOAD_BYTES,
 } from '@rocketflare/shared/files'
-import type { CORE_UPLOAD_TARGETS } from '@rocketflare/shared/uploads'
 import { eq } from 'drizzle-orm'
 import type { ZodType } from 'zod'
 import { users } from '../../../db/schema'
 import type { PluginUploadTarget } from '../../../plugins/api/uploads'
-import { serverUnits } from '../../../units/server'
 import { guardPermission } from '../../middleware/permissions'
-import { platformOf } from '../../middleware/platform'
 import type { AppContext } from '../../types'
-import { ApiError, ServiceUnavailableError, ValidationError } from '../../utils/core/errors'
+import type { CoreUnit } from '../../units'
+import { ApiError, ValidationError } from '../../utils/core/errors'
 import { withAuthAndDb } from '../../utils/routes/route-helpers'
-import { accessScopeOf, grantsForResources, resolveRequestedVisibility } from '../access'
 import { recordActivity } from '../activity'
-import { canConvert } from '../ai/convert'
-import { ConversionNotConfiguredError, ingestFile, toDocument } from '../ai/ingest'
-import { resolveEmbeddings } from '../ai/resolve'
 import {
   buildStorageKey,
   deleteStoredFile,
@@ -87,15 +77,18 @@ export interface UploadTarget {
   confirm(c: AppContext, upload: ConfirmedUpload): Promise<{ status: 200 | 201; body: unknown }>
 }
 
-const FILES_BINDING = 'FILES'
-const filesBucketName = (c: AppContext) => c.get('config').FILES_BUCKET_NAME
+/** The binding the kit's own targets store into. */
+export const FILES_BINDING = 'FILES'
+/** The `FILES` bucket's S3 name, for a presigned URL. */
+export const filesBucketName = (c: AppContext) => c.get('config').FILES_BUCKET_NAME
 
 /** `''` / unknown → octet-stream, as the multipart route did with `file.type || …`. */
 const orOctetStream = (type: string) => type || 'application/octet-stream'
 
 // ---- avatars, uploads: a `files` row -----------------------------------------------------------
 
-function fileTarget(scope: Extract<FileScope, 'avatars' | 'uploads'>): UploadTarget {
+/** kit-core's targets, carried on its unit (`api/kit-unit.ts`). */
+export function fileTarget(scope: Extract<FileScope, 'avatars' | 'uploads'>): UploadTarget {
   return {
     id: scope,
     binding: FILES_BINDING,
@@ -161,130 +154,6 @@ function fileTarget(scope: Extract<FileScope, 'avatars' | 'uploads'>): UploadTar
       return { status: 201, body: toStoredFile(row) }
     },
   }
-}
-
-// ---- documents: a knowledge document -----------------------------------------------------------
-
-interface DocumentUploadState extends Record<string, unknown> {
-  type: DocumentUploadType
-  title?: string
-  source?: string
-  visibility: 'tenant' | 'groups'
-  groupIds: string[]
-}
-
-const documentsTarget: UploadTarget = {
-  id: 'documents',
-  binding: FILES_BINDING,
-  bucketName: filesBucketName,
-  maxBytes: MAX_UPLOAD_BYTES,
-  async prepare(c, input) {
-    const { db, cfg, auth } = withAuthAndDb(c)
-    guardPermission(c, 'create', 'Document')
-    const type = resolveDocumentUploadType(input.filename, input.contentType)
-    if (!type) {
-      throw new ApiError(
-        415,
-        'Unsupported document type: upload a PDF, Word, Excel, OpenDocument, HTML, XML, CSV, JSON, Markdown or text file',
-        'unsupported_media_type',
-        { contentType: input.contentType || null, filename: input.filename }
-      )
-    }
-    const fields = uploadDocumentFieldsSchema.safeParse(input.fields)
-    if (!fields.success) throw new ValidationError(fields.error.issues, 'Invalid fields')
-    const access = await resolveRequestedVisibility(db, accessScopeOf(auth), fields.data)
-    // Everything that can 503 is checked HERE, before the client is handed a URL.
-    await resolveEmbeddings(db, cfg, platformOf(c), input.tenantId)
-    if (type.kind === 'convert' && !canConvert(platformOf(c))) throw conversionNotConfigured()
-    const key = buildStorageKey({
-      tenantId: input.tenantId,
-      scope: 'documents',
-      name: input.filename,
-      id: input.uploadId,
-    })
-    const state: DocumentUploadState = {
-      type,
-      title: fields.data.title,
-      source: fields.data.source,
-      visibility: access.visibility,
-      groupIds: [...access.groupIds],
-    }
-    return { key, contentType: type.contentType, state }
-  },
-  async confirm(c, upload) {
-    const { db, tenantId, user, cfg, defer, tracer } = withAuthAndDb(c)
-    const state = upload.state as DocumentUploadState
-    let result: Awaited<ReturnType<typeof ingestFile>>
-    try {
-      result = await ingestFile(
-        db,
-        cfg,
-        platformOf(c),
-        {
-          tenantId,
-          userId: user.id,
-          file: {
-            key: upload.key,
-            size: upload.size,
-            read: async () => {
-              const object = await upload.storage.get(upload.key)
-              if (!object) throw new Error(`uploads: ${upload.key} vanished before it was read`)
-              return new Response(object.body).blob()
-            },
-          },
-          filename: upload.filename,
-          type: state.type,
-          title: state.title,
-          source: state.source,
-          visibility: state.visibility,
-          groupIds: state.groupIds,
-        },
-        { jobs: platformOf(c).jobs, storage: upload.storage, tracer }
-      )
-    } catch (err) {
-      if (err instanceof ConversionNotConfiguredError) throw conversionNotConfigured()
-      throw err
-    }
-    const { document, mode, deduplicated } = result
-    if (!deduplicated) {
-      defer(() =>
-        recordActivity(db, {
-          tenantId,
-          userId: user.id,
-          type: 'document.ingested',
-          subjectType: 'Document',
-          subjectId: document.id,
-          metadata: {
-            mode,
-            status: document.status,
-            chunkCount: document.chunkCount,
-            contentType: document.contentType,
-            sizeBytes: document.sizeBytes,
-            fileId: document.fileId,
-            visibility: document.visibility,
-          },
-        })
-      )
-    }
-    const groups =
-      (await grantsForResources(db, tenantId, 'document', [document.id])).get(document.id) ?? []
-    const body: IngestDocumentResponse = { ...toDocument(document, groups), deduplicated }
-    return { status: deduplicated ? 200 : 201, body }
-  },
-}
-
-function conversionNotConfigured() {
-  return new ServiceUnavailableError(
-    'Document conversion is not configured on this server; upload text, Markdown, CSV or JSON instead',
-    'conversion_not_configured'
-  )
-}
-
-/** Keyed by the shared list: a core target missing here, or one too many, is a type error. */
-const CORE_TARGETS: Record<(typeof CORE_UPLOAD_TARGETS)[number], UploadTarget> = {
-  avatars: fileTarget('avatars'),
-  uploads: fileTarget('uploads'),
-  documents: documentsTarget,
 }
 
 // ---- plugin targets ------------------------------------------------------------------------------
@@ -388,12 +257,25 @@ export function adaptPluginUploadTarget(
   }
 }
 
-/** Every target id, core first — for the 400 `unknown_upload_target` details and the config test. */
-export function uploadTargets(): Map<string, UploadTarget> {
-  const out = new Map<string, UploadTarget>(Object.entries(CORE_TARGETS))
-  for (const plugin of serverUnits) {
-    for (const declared of plugin.uploadTargets ?? []) {
-      out.set(declared.id, adaptPluginUploadTarget(plugin.shared.id, declared))
+/**
+ * A unit as the target list reads it: the kit's targets already in the kit's shape
+ * (`uploadTargetHandlers`), a plugin's or domain's as it declared them (`uploadTargets`).
+ */
+export type UploadTargetUnit = CoreUnit & {
+  readonly uploadTargets?: readonly PluginUploadTarget[]
+}
+
+/**
+ * Every target by id, in unit order (`units`, the app's `host.units`: the kit's `avatars`,
+ * `uploads` and `documents` first), each plugin's or domain's adapted. A later target with an id
+ * already taken replaces it. For the 400 `unknown_upload_target` details and the config test.
+ */
+export function uploadTargets(units: readonly UploadTargetUnit[]): Map<string, UploadTarget> {
+  const out = new Map<string, UploadTarget>()
+  for (const unit of units) {
+    for (const target of unit.uploadTargetHandlers ?? []) out.set(target.id, target)
+    for (const declared of unit.uploadTargets ?? []) {
+      out.set(declared.id, adaptPluginUploadTarget(unit.id, declared))
     }
   }
   return out

@@ -1,6 +1,6 @@
 /**
- * kit-core as a unit of the app's `host.units` (`api/units.ts`): the core job handlers and the
- * nightly core retention. The other kit packages carry theirs in their own units
+ * kit-core as a unit of the app's `host.units` (`api/units.ts`): the core job handlers, the
+ * nightly core retention and the `avatars` and `uploads` upload targets. The other kit packages carry theirs in their own units
  * (`services/ai/kit-unit.ts`, `services/agents/kit-unit.ts`, `services/mcp/kit-unit.ts`), so
  * kit-core's dispatch names none of them.
  *
@@ -16,6 +16,7 @@ import { handleEventDeliver } from './queues/handlers/event-deliver'
 import { handleTenantPurge } from './queues/handlers/tenant-purge'
 import type { JobHandler } from './queues/jobs'
 import { pruneAiSpans, pruneEvents, pruneExpired, prunePendingUploadsTask } from './scheduled'
+import { fileTarget } from './services/uploads/targets'
 import { type CoreUnit, KIT_UNIT_IDS } from './units'
 
 /** The core job types kit-core handles itself. */
@@ -38,4 +39,5 @@ export const kitCoreUnit = {
   scheduledTasks: {
     '0 4 * * *': [pruneExpired, pruneAiSpans, pruneEvents, prunePendingUploadsTask],
   },
+  uploadTargetHandlers: [fileTarget('avatars'), fileTarget('uploads')],
 } as const satisfies CoreUnit

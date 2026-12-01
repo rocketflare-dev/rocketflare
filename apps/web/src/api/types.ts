@@ -17,6 +17,7 @@ import type { DomainRoles } from '../permissions/domains'
 import type { DeferredWork } from '../platform/deferred'
 import type { Platform } from '../platform/types'
 import type { Tracer } from './observability/tracer'
+import type { CoreUnit } from './units'
 
 /**
  * What `authMiddleware` sets. Read ONLY through `withAuthAndDb` in routes and the
@@ -105,6 +106,11 @@ export interface AppVariables {
    * `platformMiddleware`. Read through `platformOf(c)` (`middleware/platform.ts`).
    */
   platform: Platform
+  /**
+   * The app's units, the kit's first (`host.units`), set by `unitsMiddleware`. Read through
+   * `unitsOf(c)` (`middleware/units.ts`).
+   */
+  units?: readonly CoreUnit[]
   /** Set by `authMiddleware`; absent on public routes. */
   auth?: AuthContext
   /**

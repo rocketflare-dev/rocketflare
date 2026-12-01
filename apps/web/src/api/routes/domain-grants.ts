@@ -20,6 +20,7 @@ import {
   setDomainGrantRequestSchema,
   updateDomainSettingsRequestSchema,
 } from '@rocketflare/shared/domain-grants'
+import { unitsOf } from '../middleware/units'
 import { recordAudit } from '../services/agents/audit'
 import {
   listDomainGrantsAs,
@@ -35,7 +36,7 @@ export const domainGrantsRouter = createRouter()
 
 domainGrantsRouter.get('/', async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
-  return c.json(await listDomainGrantsAs({ db, tenantId, auth }))
+  return c.json(await listDomainGrantsAs({ db, tenantId, auth, units: unitsOf(c) }))
 })
 
 domainGrantsRouter.patch(
@@ -45,7 +46,17 @@ domainGrantsRouter.patch(
   async c => {
     const { db, tenantId, auth, defer, realtime, logger } = withAuthAndDb(c)
     const settings = await updateDomainSettingsAs(
-      { db, tenantId, auth, audit: recordAudit, defer, realtime, env: c.env, logger },
+      {
+        db,
+        tenantId,
+        auth,
+        units: unitsOf(c),
+        audit: recordAudit,
+        defer,
+        realtime,
+        env: c.env,
+        logger,
+      },
       c.req.valid('param').domain,
       c.req.valid('json')
     )
@@ -60,7 +71,7 @@ domainGrantsRouter.put(
   async c => {
     const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
     const row = await setDomainGrantAs(
-      { db, tenantId, auth, audit: recordAudit, defer, realtime },
+      { db, tenantId, auth, units: unitsOf(c), audit: recordAudit, defer, realtime },
       { ...c.req.valid('param'), role: c.req.valid('json').role }
     )
     return c.json(row)
@@ -73,7 +84,7 @@ domainGrantsRouter.delete(
   async c => {
     const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
     await removeDomainGrantAs(
-      { db, tenantId, auth, audit: recordAudit, defer, realtime },
+      { db, tenantId, auth, units: unitsOf(c), audit: recordAudit, defer, realtime },
       c.req.valid('param')
     )
     return c.body(null, 204)

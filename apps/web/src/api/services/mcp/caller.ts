@@ -25,6 +25,7 @@ import type { Database } from '../../../db/client'
 import { type McpGrantRow, tenants, tenantUsers, users } from '../../../db/schema'
 import { tenantAuthContext } from '../../middleware/auth'
 import type { AuthContext } from '../../types'
+import type { CoreUnit } from '../../units'
 import { ForbiddenError, UnauthorizedError } from '../../utils/core/errors'
 import { listUserDomainGrants } from '../domain-grants'
 import { listDomainSettings } from '../domain-settings'
@@ -65,6 +66,8 @@ export interface ResolveMcpCallerInput {
   authorization: string | undefined
   /** The URL this request arrived on — `/mcp` or `/mcp/t/<slug>`; the grant must be for it. */
   resource: string
+  /** The app's units (`unitsOf(c)`): the member's grants, features and open units are built over them. */
+  units: readonly CoreUnit[]
   now?: Date
 }
 
@@ -82,6 +85,7 @@ export async function resolveMcpCaller(input: ResolveMcpCallerInput): Promise<Mc
   }
 
   const member = await resolveMcpMember(db, cfg, {
+    units: input.units,
     userId: grant.userId,
     tenantId: grant.tenantId,
     sessionId: `mcp:${grant.id}`,
@@ -110,7 +114,7 @@ export interface McpMember {
 export async function resolveMcpMember(
   db: Database,
   cfg: AppConfig,
-  input: { userId: string; tenantId: string; sessionId: string }
+  input: { units: readonly CoreUnit[]; userId: string; tenantId: string; sessionId: string }
 ): Promise<McpMember | null> {
   const [row] = await db
     .select({ user: users, role: tenantUsers.role, tenant: tenants })
@@ -149,6 +153,7 @@ export async function resolveMcpMember(
   ])
   const tenant = { id: row.tenant.id, name: row.tenant.name, slug: row.tenant.slug }
   const auth = await tenantAuthContext(cfg, {
+    units: input.units,
     user: row.user,
     tenant,
     role: row.role,

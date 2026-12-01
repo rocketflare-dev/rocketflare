@@ -6,15 +6,15 @@
  * LATERAL join), and the admin half behind `/api/domain-grants`. Every query names the tenant, and
  * a group id from a client is checked against it before it is stored (`assertGroupsInTenant`).
  *
- * Which units a grant may name is read from `serverUnits` at CALL time (never at import: the unit
- * list reads every unit's module, which may read this one).
+ * Which units a grant may name comes from the caller (on a request `unitsOf(c)`, the app's
+ * `host.units`), and is only ever a governed one: a kit unit is never grantable.
  */
 import type { DomainGrant, DomainGrantRole, DomainUnit } from '@rocketflare/shared/domain-grants'
 import { and, asc, eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { domainGrants, groupMembers, groups, groupTypes } from '../../db/schema'
 import type { HeldDomainGrant } from '../../permissions/domains'
-import { serverUnits } from '../../units/server'
+import { type CoreUnit, isGovernedUnit } from '../units'
 import { NotFoundError } from '../utils/core/errors'
 import { assertGroupsInTenant } from './groups'
 
@@ -35,18 +35,18 @@ export async function listUserDomainGrants(
     .orderBy(asc(domainGrants.domain), asc(domainGrants.role))
 }
 
-/** Every installed unit a grant may name: plugins first, then the app's domains. */
-export function grantableUnits(): DomainUnit[] {
-  return serverUnits.map(unit => ({
+/** Every unit a grant may name, in unit order: the governed units of `units`, never the kit's. */
+export function grantableUnits(units: readonly CoreUnit[]): DomainUnit[] {
+  return units.filter(isGovernedUnit).map(unit => ({
     id: unit.id,
     kind: unit.kind,
     dependsOn: [...(unit.dependsOn ?? [])],
   }))
 }
 
-/** 404 `unknown_domain` unless `domain` names an installed unit. */
-export function assertGrantableUnit(domain: string): void {
-  if (!serverUnits.some(unit => unit.id === domain)) {
+/** 404 `unknown_domain` unless `domain` names a grantable unit of `units`. */
+export function assertGrantableUnit(units: readonly CoreUnit[], domain: string): void {
+  if (!grantableUnits(units).some(unit => unit.id === domain)) {
     throw new NotFoundError(`No installed domain or plugin is called '${domain}'`, 'unknown_domain')
   }
 }
@@ -84,9 +84,10 @@ export interface SetDomainGrantInput {
 export async function setDomainGrant(
   db: Database,
   tenantId: string,
+  units: readonly CoreUnit[],
   input: SetDomainGrantInput
 ): Promise<DomainGrant> {
-  assertGrantableUnit(input.domain)
+  assertGrantableUnit(units, input.domain)
   await assertGroupsInTenant(db, tenantId, [input.groupId])
   await db
     .insert(domainGrants)

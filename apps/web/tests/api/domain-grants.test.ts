@@ -11,6 +11,7 @@
  *
  * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
  */
+
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { authMiddleware, unitMiddleware } from '@/api/middleware/auth'
@@ -22,6 +23,7 @@ import { authRequester, runRequester } from '@/api/services/member-ability'
 import type { AppEnv } from '@/api/types'
 import { loadConfig } from '@/config'
 import { domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
+import { host } from '@/host'
 import { abilityFromPackedRules, buildAbility, packRules } from '@/permissions'
 import { type RequestCtx, requestCtx, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
@@ -35,7 +37,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { testDatabaseMiddleware } from '../helpers/entry-points'
+import { testDatabaseMiddleware, testUnitsMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv } from '../mocks/bindings'
@@ -82,6 +84,7 @@ const cfg = loadConfig(env)
  */
 const probe = new Hono<AppEnv>()
 probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, testDatabaseMiddleware)
+probe.use('*', testUnitsMiddleware)
 probe.use('/core/*', authMiddleware)
 probe.use('/a/*', authMiddleware, unitMiddleware(A))
 probe.use('/b/*', authMiddleware, unitMiddleware(B))
@@ -147,9 +150,11 @@ const grant = (tenantId: string, domain: string, groupId: string, role: 'admin' 
 describe('with no grants', () => {
   it('builds exactly the ability it built before, for every role', () => {
     for (const role of ['owner', 'admin', 'support', 'member'] as const) {
-      const before = packRules(buildAbility({ role, isGlobalAdmin: false, features: [] }))
+      const before = packRules(
+        buildAbility({ role, isGlobalAdmin: false, features: [] }, host.units)
+      )
       const after = packRules(
-        buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} })
+        buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }, host.units)
       )
       expect(after).toEqual(before)
     }

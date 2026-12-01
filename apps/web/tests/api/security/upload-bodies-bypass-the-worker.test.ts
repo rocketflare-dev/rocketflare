@@ -4,10 +4,12 @@
  * URL (what it hands out without the R2 key pair): the largest target's `maxBytes` in
  * `development`, `MAX_WORKER_UPLOAD_BYTES` deployed.
  */
+
 import { describe, expect, it } from 'vitest'
 import { MAX_JSON_BODY_BYTES } from '@/api/middleware/body-limit'
 import { MAX_WORKER_UPLOAD_BYTES } from '@/api/services/uploads/service'
 import { uploadTargets } from '@/api/services/uploads/targets'
+import { host } from '@/host'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -44,7 +46,7 @@ describe('upload bodies never pass through the Worker', () => {
   })
 
   it('the Worker upload URL refuses more than the largest target in development, and than MAX_WORKER_UPLOAD_BYTES deployed', async () => {
-    const largest = Math.max(...[...uploadTargets().values()].map(t => t.maxBytes))
+    const largest = Math.max(...[...uploadTargets(host.units).values()].map(t => t.maxBytes))
     const body = new Uint8Array(largest + 1)
     const res = await request(
       `/api/upload-content/${crypto.randomUUID()}?token=x`,

@@ -5,8 +5,9 @@
  * the barrel leaves the barrel holding `undefined`, and every registry that read the list at import
  * crashed with "Cannot read properties of undefined (reading 'shared')". Two halves:
  *
- * - no module on the job, cron or email path — the kit's, the app's host and its registries —
- *   reads a unit list when it is imported: they are imported here while reading the list throws;
+ * - no module on the job, cron or email path — the kit's, the app's host and its registries — nor
+ *   on the grants, features, Home and upload-target path reads a unit list when it is imported:
+ *   they are imported here while reading the list throws;
  * - a list with an `undefined` entry fails where the list is read, naming the list and the
  *   position (`UnitListError`), not in whichever registry reads it first.
  */
@@ -48,6 +49,33 @@ describe('the dispatch path', () => {
         import('@/host'),
       ])
     ).resolves.toHaveLength(11)
+  })
+})
+
+describe('the grants, features, Home and upload-target path', () => {
+  it('reads no unit list at import', async () => {
+    state.readAtImport = true
+    await expect(
+      Promise.all([
+        import('@/permissions/abilities'),
+        import('@/permissions/features'),
+        import('@/api/middleware/units'),
+        import('@/api/middleware/auth'),
+        import('@/api/services/domain-grants'),
+        import('@/api/services/domain-settings'),
+        import('@/api/services/domain-grant-admin'),
+        import('@/api/services/features'),
+        import('@/api/services/member-ability'),
+        import('@/api/services/home'),
+        import('@/api/services/ai/home-sections'),
+        import('@/api/services/ai/upload-target'),
+        import('@/api/services/uploads/targets'),
+        import('@/api/services/uploads/service'),
+        import('@/api/services/mcp/caller'),
+        import('@/api/routes/home'),
+        import('@/api/routes/domain-grants'),
+      ])
+    ).resolves.toHaveLength(17)
   })
 })
 

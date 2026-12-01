@@ -35,6 +35,7 @@ import type { Database } from '../../../db/client'
 import { files, type PendingUploadRow, pendingUploads } from '../../../db/schema'
 import { type Platform, StorageObjectExistsError } from '../../../platform/types'
 import { platformOf } from '../../middleware/platform'
+import { unitsOf } from '../../middleware/units'
 import type { AppContext } from '../../types'
 import {
   ApiError,
@@ -96,8 +97,8 @@ function storeOf(
   return storage
 }
 
-function lookupTarget(id: string): UploadTarget {
-  const target = uploadTargets().get(id)
+function lookupTarget(c: AppContext, id: string): UploadTarget {
+  const target = uploadTargets(unitsOf(c)).get(id)
   if (!target) {
     throw new BadRequestError(`Unknown upload target: ${id}`, ERROR_CODES.unknownUploadTarget)
   }
@@ -112,7 +113,7 @@ export async function createUpload(
 ): Promise<CreateUploadResponse> {
   const body = createUploadRequestSchema.parse(request)
   const { db, tenantId, user, cfg } = withAuthAndDb(c)
-  const target = lookupTarget(body.target)
+  const target = lookupTarget(c, body.target)
   const platform = platformOf(c)
   // Nothing bound is a 503 before the target is asked for its bucket's S3 name.
   storeOf(platform, target.binding)
@@ -234,7 +235,7 @@ export async function confirmUpload(
   if (!pending) throw new NotFoundError('Upload not found')
   // Everything that can refuse before the target runs is resolved BEFORE the claim: a target since
   // uninstalled or a bucket since unbound leaves the row unclaimed, for a retry or the prune.
-  const target = lookupTarget(pending.target)
+  const target = lookupTarget(c, pending.target)
   const storage = storeOf(platformOf(c), pending.bucket)
 
   const [row] = await db

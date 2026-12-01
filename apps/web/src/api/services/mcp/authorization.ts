@@ -43,6 +43,7 @@ import {
 } from '../../../db/schema'
 import { withTenantScope } from '../../../db/tenant-scope'
 import type { Platform } from '../../../platform/types'
+import type { CoreUnit } from '../../units'
 import { hashToken, safeEqual } from '../../utils/core/hash'
 import { randomToken, toBase64Url } from '../../utils/core/ids'
 import { recordActivity } from '../activity'
@@ -309,6 +310,8 @@ async function candidateTenants(db: Database, userId: string, fixedTenantId?: st
 export interface McpToolsInvocation {
   env: Cloudflare.Env
   platform: Pick<Platform, 'ai'>
+  /** The app's units (`unitsOf(c)`): who is admitted, with which grants and features. */
+  units: readonly CoreUnit[]
 }
 
 /**
@@ -327,6 +330,7 @@ export async function eligibleOrganisations(
   const out: ConsentOrganisation[] = []
   for (const tenant of await candidateTenants(db, input.userId, target.tenantId)) {
     const member = await resolveMcpMember(db, cfg, {
+      units: invocation.units,
       userId: input.userId,
       tenantId: tenant.id,
       sessionId: `oauth:${input.request.id}`,
@@ -425,7 +429,7 @@ async function issueCode(
 export async function rememberedConsent(
   db: Database,
   cfg: AppConfig,
-  input: { userId: string; request: OAuthRequestRow },
+  input: { units: readonly CoreUnit[]; userId: string; request: OAuthRequestRow },
   now = new Date()
 ): Promise<string | null> {
   const { request } = input
@@ -442,6 +446,7 @@ export async function rememberedConsent(
   )
   if (!grant || !request.scopes.every(s => grant.scopes.includes(s))) return null
   const member = await resolveMcpMember(db, cfg, {
+    units: input.units,
     userId: input.userId,
     tenantId,
     sessionId: `oauth:${request.id}`,
@@ -460,6 +465,7 @@ export async function decideConsent(
   db: Database,
   cfg: AppConfig,
   input: {
+    units: readonly CoreUnit[]
     userId: string
     request: OAuthRequestRow
     client: OAuthClientRow
@@ -485,6 +491,7 @@ export async function decideConsent(
     throw new OAuthError('invalid_target', 'This connection is for another organisation', 403)
   }
   const member = await resolveMcpMember(db, cfg, {
+    units: input.units,
     userId: input.userId,
     tenantId: input.tenantId,
     sessionId: `oauth:${request.id}`,

@@ -14,6 +14,7 @@
  * - the activity rows each write records, through a COLLECTING `defer` — so a row a service
  *   forgot, or wrote inline instead of deferring, fails here whatever a route does around it.
  */
+
 import { documentContentQuerySchema } from '@rocketflare/shared/ai/embeddings'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq } from 'drizzle-orm'
@@ -50,6 +51,7 @@ import {
   groupTypes,
 } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
+import { host } from '@/host'
 import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -96,7 +98,7 @@ function authFor(
     tenant,
     session: { id: 'test-session' },
     accessRequestStatus: null,
-    ability: buildAbility({ role, isGlobalAdmin: false, features, domainRoles: {} }),
+    ability: buildAbility({ role, isGlobalAdmin: false, features, domainRoles: {} }, host.units),
     isGlobalAdmin: false,
     features,
     groups: extra.groups ?? [],
