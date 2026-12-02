@@ -14,11 +14,17 @@
  *
  * The fixture unit is restricted to groups. Another organisation's run and document are never
  * anyone's here. Recorded on the base before any rule moved; every case is its own test.
+ *
+ * Only the KIT's part is pinned, so an app or a plugin adding or removing a unit changes no answer
+ * here: a session's open units are the fixture's own, its permissions the rules on core subjects,
+ * and the prompts the fixture's and the kit's by name, with every other prompt checked as listed.
  */
 import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
 import type { SessionResponse } from '@rocketflare/shared/auth'
+import { CORE_SUBJECTS } from '@rocketflare/shared/kit/permissions'
 import { afterAll, beforeAll, describe, it } from 'vitest'
 import { requestInterrupt } from '@/api/services/agents/interrupts'
+import { promptKeys } from '@/api/services/prompts'
 import {
   agentRuns,
   documentGroups,
@@ -30,6 +36,7 @@ import {
   groupTypes,
   promptOverrides,
 } from '@/db/schema'
+import { kit } from '@/kit'
 import { abilityFromPackedRules } from '@/permissions/abilities'
 import {
   bearerHeader,
@@ -109,14 +116,24 @@ async function listOf(res: Response, extra?: (row: Record<string, unknown>) => u
   return { status: res.status, items }
 }
 
-/** A session's permissions as sorted `action subject [when …] [fields …]` lines. */
+/** The units this file's answers are about: the fixture's. Any other unit is the app's or a plugin's. */
+const OWN_UNITS: ReadonlySet<string> = new Set(['fixture'])
+const CORE: ReadonlySet<string> = new Set(CORE_SUBJECTS)
+
+/**
+ * A session's permissions on the kit's core subjects as sorted `action subject [when …] [fields …]`
+ * lines. A rule on a unit's own subject (an example domain's, a plugin's) is not the kit's and is
+ * left out, so the pin holds in an app that adds or removes units.
+ */
 function canonicalRules(packed: SessionResponse['permissions']) {
   return abilityFromPackedRules(packed)
-    .rules.map(r =>
+    .rules.map(r => ({ r, subjects: [r.subject].flat().filter(s => CORE.has(String(s))) }))
+    .filter(({ subjects }) => subjects.length > 0)
+    .map(({ r, subjects }) =>
       [
         r.inverted ? 'cannot' : 'can',
         [r.action].flat().sort().join('+'),
-        [r.subject].flat().sort().join('+'),
+        subjects.sort().join('+'),
         r.conditions ? `when ${JSON.stringify(norm(r.conditions))}` : '',
         r.fields ? `fields ${[r.fields].flat().sort().join(',')}` : '',
       ]
@@ -275,7 +292,7 @@ probe('GET /auth/session', async who => {
     status: 200,
     tenant: norm(s.tenant?.id ?? null),
     role: s.tenant?.role ?? null,
-    domains: [...(s.domains ?? [])].sort(),
+    domains: (s.domains ?? []).filter(d => OWN_UNITS.has(d)).sort(),
     permissions: canonicalRules(s.permissions),
   }
 })
@@ -313,19 +330,20 @@ probe('GET /api/ai/prompts', async who => {
   const res = await get(who, '/api/ai/prompts')
   const body = await bodyOf(res)
   const rows = (body as { items?: { definition: { key: string }; visibility: string }[] }).items
-  // The fixture's and the kit's own prompts by name; the rest (examples, plugins) only counted,
-  // since a kit test never names an example's key.
+  // The fixture's and the kit's own prompts by name; every other prompt (an example's, a plugin's)
+  // only checked as listed, since a kit test never names an example's key and the app chooses them.
   const named = (key: string) => key.startsWith('fixture-') || key.startsWith('knowledge-')
-  return rows
-    ? {
-        status: res.status,
-        keys: rows
-          .filter(p => named(p.definition.key))
-          .map(p => `${p.definition.key} ${p.visibility}`)
-          .sort(),
-        others: rows.filter(p => !named(p.definition.key)).length,
-      }
-    : { status: res.status, body: norm(body) }
+  if (!rows) return { status: res.status, body: norm(body) }
+  const listed = new Set(rows.map(p => p.definition.key))
+  const unlisted = promptKeys(kit.units).filter(k => !named(k) && !listed.has(k))
+  return {
+    status: res.status,
+    keys: rows
+      .filter(p => named(p.definition.key))
+      .map(p => `${p.definition.key} ${p.visibility}`)
+      .sort(),
+    others: unlisted.length === 0 ? 'all listed' : { unlisted: unlisted.sort() },
+  }
 })
 probe('GET /api/members', async who =>
   listOf(await get(who, '/api/members?pageSize=100'), row => ({
