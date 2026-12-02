@@ -22,8 +22,10 @@ describe('GET /api/agents/inventory — public functions', () => {
     const inventory = await json<{
       units: { id: string; publicFunctions: { name: string; callers: string[] }[] }[]
     }>(res)
+    // Typed: an app with no domain has an empty list, which JSON imports as `never[]`.
+    const units: { unit: string; functions: { name: string; callers: string[] }[] }[] = doors.units
     const expected = new Map(
-      doors.units.map(d => [d.unit, d.functions.map(f => ({ name: f.name, callers: f.callers }))])
+      units.map(d => [d.unit, d.functions.map(f => ({ name: f.name, callers: f.callers }))])
     )
     expect(inventory.units.length).toBeGreaterThan(0)
     for (const unit of inventory.units) {
