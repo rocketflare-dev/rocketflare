@@ -51,12 +51,12 @@ import {
 } from '@rocketflare/shared/kit/agents'
 import { and, asc, eq, gt } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
-import type { Database } from '../../../db/client'
 import {
   type AgentRunEventRow,
   type AgentRunRow,
   agentRunEvents,
 } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import type { AppContext } from '../../types'
 import { assertCan } from '../../utils/core/ability'
 import { ValidationError } from '../../utils/core/errors'
@@ -92,7 +92,7 @@ export interface RunStreamSink {
 
 export interface RunStreamParams {
   /** The stream's OWN client — never the request's, which is closed with the Response. */
-  db: Database
+  db: AgentsDatabase
   tenantId: string
   /** The run as it was at open, already reconciled. Re-read each tick from `db`. */
   run: AgentRunRow
@@ -104,7 +104,7 @@ export interface RunStreamParams {
 
 /** Rows after `cursor`, oldest first, bounded. The one query a quiet tick makes. */
 export async function tailRunEvents(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   cursor: number,
@@ -251,7 +251,7 @@ export async function runStreamBody(
  * `agent_run_interrupts`, and the same holds for an artifact.
  */
 async function loadContext(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   rows: AgentRunEventRow[],

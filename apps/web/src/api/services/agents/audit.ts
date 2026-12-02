@@ -23,13 +23,13 @@ import {
   type AuditExportQuery,
 } from '@rocketflare/shared/ai/audit'
 import { and, asc, desc, eq, gt, gte, lt, lte, or, type SQL, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import {
   type AgentRunDecisionRow,
   type AgentRunInterruptRow,
   type AgentRunRow,
   auditEvents,
 } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { aiUsage } from '../../../db/schema/pkg/ai'
 import { users } from '../../../db/schema/pkg/core'
 import { isAdminLevel, type RoleView } from '../../middleware/permissions'
@@ -58,7 +58,7 @@ export interface AuditInput {
 }
 
 /** Append one event. With a `dedupeKey`, a second write of the same event changes nothing. */
-export async function recordAudit(db: Database, input: AuditInput): Promise<void> {
+export async function recordAudit(db: AgentsDatabase, input: AuditInput): Promise<void> {
   const insert = db.insert(auditEvents).values({ ...toRow(input), tenantId: input.tenantId })
   await (input.dedupeKey ? insert.onConflictDoNothing() : insert)
 }
@@ -96,7 +96,7 @@ async function recordedArgs(input: unknown, fullArgs: boolean) {
 // ---- Tool calls -----------------------------------------------------------------------------------
 
 export interface ToolAuditDeps {
-  db: Database
+  db: AgentsDatabase
   tenantId: string
   runId: string
   agentKey: string
@@ -215,7 +215,7 @@ async function settleToolCall(deps: ToolAuditDeps, id: string, outcome: AuditEve
  * `run.settled`: the run row as it settled, and what it spent (every `ai_usage` row billed to it).
  * Called inside the settle's transaction; once per run (`dedupe_key`).
  */
-export async function recordRunSettled(db: Database, run: AgentRunRow): Promise<void> {
+export async function recordRunSettled(db: AgentsDatabase, run: AgentRunRow): Promise<void> {
   const [spend] = await db
     .select({
       calls: sql<number>`count(*)::int`,
@@ -262,7 +262,7 @@ export async function recordRunSettled(db: Database, run: AgentRunRow): Promise<
 
 /** `decision.made`: what was asked (as hashes), what came back, and which engine answered. */
 export async function recordDecision(
-  db: Database,
+  db: AgentsDatabase,
   row: AgentRunDecisionRow,
   run: { agentKey: string; actorUserId: string | null }
 ): Promise<void> {
@@ -289,7 +289,7 @@ export async function recordDecision(
 
 /** `approval.settled` for each ask that was answered, declined or expired. */
 export async function recordApprovals(
-  db: Database,
+  db: AgentsDatabase,
   rows: readonly AgentRunInterruptRow[]
 ): Promise<void> {
   if (rows.length === 0) return
@@ -331,7 +331,7 @@ export const AUDIT_EXPORT_BATCH = 500
  * first. Returns the number of events written.
  */
 export async function exportAudit(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   query: AuditExportQuery,
   write: (event: AuditEvent) => Promise<void>,
@@ -394,7 +394,7 @@ export async function exportAudit(
 
 /** One export, its caller already admitted: reads `db` and writes each event through `write`. */
 export type AuditExportRun = (
-  db: Database,
+  db: AgentsDatabase,
   write: (event: AuditEvent) => Promise<void>,
   shouldStop?: () => boolean
 ) => Promise<number>

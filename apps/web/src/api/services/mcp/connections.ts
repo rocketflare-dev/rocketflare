@@ -11,12 +11,12 @@
 import type { McpScope } from '@rocketflare/shared/mcp'
 import type { McpConnection } from '@rocketflare/shared/oauth'
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { tenants, users } from '../../../db/schema/pkg/core'
 import { mcpGrants, mcpToolCalls, oauthClients } from '../../../db/schema/pkg/mcp'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
 import { NotFoundError } from '../../utils/core/errors'
 import { recordActivity } from '../activity'
+import type { McpConfig } from './config'
 import { mcpGrantLapsed } from './tokens'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -24,7 +24,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export type ConnectionStatusFilter = 'live' | 'all'
 
 function statusOf(
-  cfg: AppConfig,
+  cfg: McpConfig,
   grant: { revokedAt: Date | null; expiresAt: Date; lastUsedAt: Date },
   now: Date
 ): McpConnection['status'] {
@@ -35,8 +35,8 @@ function statusOf(
 
 /** Connections in one organisation (`tenantId`) or of one person (`userId`), newest first. */
 export async function listMcpConnections(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   filter: { tenantId?: string; userId?: string; status: ConnectionStatusFilter },
   now = new Date()
 ): Promise<McpConnection[]> {
@@ -113,7 +113,7 @@ type Revoker = { byUserId: string | null; reason: string; by: 'admin' | 'self' |
 
 /** Revoke the given live grants, one activity row each. Answers how many ended. */
 async function revokeWhere(
-  db: Database,
+  db: McpDatabase,
   where: ReturnType<typeof and>,
   revoker: Revoker,
   now: Date
@@ -148,7 +148,7 @@ async function revokeWhere(
 
 /** An admin revokes one connection in their organisation; 404 for one that is not in it. */
 export async function revokeTenantConnection(
-  db: Database,
+  db: McpDatabase,
   input: { tenantId: string; grantId: string; actorUserId: string },
   now = new Date()
 ): Promise<void> {
@@ -167,7 +167,7 @@ export async function revokeTenantConnection(
 
 /** "Revoke all" — every live connection in the organisation. */
 export function revokeAllTenantConnections(
-  db: Database,
+  db: McpDatabase,
   input: { tenantId: string; actorUserId: string },
   now = new Date()
 ): Promise<number> {
@@ -181,7 +181,7 @@ export function revokeAllTenantConnections(
 
 /** A person revokes one of their own connections (any organisation); 404 for anyone else's. */
 export async function revokeOwnConnection(
-  db: Database,
+  db: McpDatabase,
   input: { userId: string; grantId: string },
   now = new Date()
 ): Promise<void> {
@@ -210,7 +210,7 @@ export async function revokeOwnConnection(
  * and policy changes need nothing — every call re-reads them.
  */
 export function revokeMcpGrantsOf(
-  tx: Database,
+  tx: McpDatabase,
   input: {
     userId: string
     tenantId?: string

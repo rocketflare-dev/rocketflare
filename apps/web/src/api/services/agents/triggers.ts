@@ -22,8 +22,7 @@ import {
   type RunSubject,
   runSettledPayloadSchema,
 } from '@rocketflare/shared/kit/agents'
-import type { Database } from '../../../db/client'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import type { Platform } from '../../../platform/types'
 import type { JobContext } from '../../queues/jobs'
 import type { CoreUnit } from '../../units'
@@ -35,6 +34,7 @@ import type { EventSubscriber } from '../events/subscribers'
 import type { AgentEventTrigger, DeliveredEvent } from '../events/types'
 import { runRequester } from '../member-ability'
 import type { Realtime } from '../realtime'
+import type { AgentsConfig } from './config'
 import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from './definition'
 import { enqueueRun } from './runs'
 
@@ -46,8 +46,8 @@ export interface EventRunResult {
 }
 
 interface StartContext {
-  db: Database
-  config: AppConfig
+  db: AgentsDatabase
+  config: AgentsConfig
   logger: Pick<Logger, 'warn'>
   /** The app's agents (`registry.ts` `agentDirectory`). */
   agents: AgentDirectory

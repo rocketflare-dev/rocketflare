@@ -182,7 +182,7 @@ predicate**, not SQL injection — the app role can `set_config` itself.
   import a higher one), and its config slice (`CoreConfig`, `AiConfig`…); the app's
   `Database`, a higher view and a `tx` pass to it with no cast, and a transaction opened on a view
   is that view. Handing a view OUTWARD, to code typed against the app's whole schema (a unit hook, a
-  visibility resource, a plugin's callback), is `asAppDatabase(tx)` (`asAppConfig(cfg)` for the
+  visibility resource, a plugin's callback, an agent's `run(ctx)`, a tool builder's context), is `asAppDatabase(tx)` (`asAppConfig(cfg)` for the
   config), never a cast. Carriers keep `Database` (`c.get('db')`, job and task contexts,
   `PluginContext.db`); app code, and a context the kit hands to it, keeps `Database`. On a view a
   `with:` names only a relation its own package (or a lower one) declares in a table file: a

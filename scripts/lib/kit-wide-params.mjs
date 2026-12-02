@@ -19,7 +19,8 @@
  *   `db: Database`, `{ db }: { db: Database }`, `Pick<AppConfig, 'X'>`, `AppConfig['X']`,
  *   `cfg: AppConfig | null`. A function with several such parameters counts once.
  * - **The type** is recognised by its import: a local name bound by `import { Database }` /
- *   `import { AppConfig }` (renamed or not) from any module. A file that declares its own type of
+ *   `import { AppConfig }` (renamed or not) from any module, or named inline by an import type
+ *   (`import('@/db/client').Database`). A file that declares its own type of
  *   that name is not counted for it. A type alias of the whole type (`type PluginConfig =
  *   AppConfig`) is not followed: such an alias is a published name, counted by hand when retyped.
  * - **Carriers do not count**: an interface field or a variable typed `Database` is not a
@@ -45,15 +46,11 @@ export const WIDE_TYPES = Object.freeze(['Database', 'AppConfig'])
  */
 export const CEILINGS = Object.freeze({
   Database: Object.freeze({
-    'kit-agents': 129,
-    'kit-mcp': 36,
     'kit-tools': 10,
     'kit-testkit': 22,
     'kit-evals': 4,
   }),
   AppConfig: Object.freeze({
-    'kit-agents': 26,
-    'kit-mcp': 25,
     'kit-platform-cloudflare': 6,
     'kit-tools': 1,
     'kit-testkit': 1,
@@ -104,6 +101,14 @@ function referenced(node, names, out = new Set()) {
     const hit = names.get(node.typeName.name)
     if (hit) out.add(hit)
   }
+  // `import('…').Database`: the type named inline, with no import line to bind it.
+  if (
+    node.type === 'TSImportType' &&
+    node.qualifier?.type === 'Identifier' &&
+    WIDE_TYPES.includes(node.qualifier.name)
+  ) {
+    out.add(node.qualifier.name)
+  }
   for (const key in node) {
     if (key === 'parent') continue
     const v = node[key]
@@ -133,7 +138,6 @@ export function wideFunctions(file, text) {
   const { program, errors } = parseSync(file, text, { sourceType: 'module' })
   if (errors.length > 0) throw new Error(`${file}: ${errors[0].message}`)
   const names = wideNames(program)
-  if (names.size === 0) return []
   const lineOf = offset => text.slice(0, offset).split('\n').length
   const found = []
   const visit = (node, label) => {

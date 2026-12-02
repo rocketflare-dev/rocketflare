@@ -31,8 +31,8 @@ import {
 } from '@rocketflare/shared/ai/evals'
 import type { AgentToolEndEventData, AgentToolStartEventData } from '@rocketflare/shared/kit/agents'
 import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
-import type { Database } from '../../db/client'
 import { agentRunEvents, agentRuns, aiFeedback } from '../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../db/schema/pkg/agents-database'
 import { messages } from '../../db/schema/pkg/ai'
 import type { AuthContext } from '../types'
 import { assertCan } from '../utils/core/ability'
@@ -96,7 +96,7 @@ function mergeContext(parts: EvalContextDoc[][]): EvalContextDoc[] {
 }
 
 async function feedbackFor(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   target: 'message' | 'agent_run',
   targetId: string
@@ -118,7 +118,7 @@ async function feedbackFor(
 }
 
 async function caseFromMessage(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   messageId: string
 ): Promise<EvalCase> {
@@ -176,7 +176,7 @@ async function caseFromMessage(
   })
 }
 
-async function caseFromRun(db: Database, tenantId: string, runId: string): Promise<EvalCase> {
+async function caseFromRun(db: AgentsDatabase, tenantId: string, runId: string): Promise<EvalCase> {
   const run = await db.query.agentRuns.findFirst({
     where: and(eq(agentRuns.tenantId, tenantId), eq(agentRuns.id, runId)),
   })
@@ -222,7 +222,7 @@ async function caseFromRun(db: Database, tenantId: string, runId: string): Promi
 }
 
 export function exportEvalCase(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   query: EvalExportQuery
 ): Promise<EvalCase> {
@@ -235,7 +235,7 @@ export function exportEvalCase(
  * (404 `message_not_found` / `agent_run_not_found` — another tenant's id included).
  */
 export async function exportEvalCaseAs(
-  deps: { db: Database; tenantId: string; auth: Pick<AuthContext, 'ability'> },
+  deps: { db: AgentsDatabase; tenantId: string; auth: Pick<AuthContext, 'ability'> },
   query: EvalExportQuery
 ): Promise<EvalExportResponse> {
   assertCan(deps.auth.ability, 'read', 'Feedback')

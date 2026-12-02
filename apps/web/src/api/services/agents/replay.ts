@@ -61,7 +61,7 @@ import type { AgentKey, AgentRunStatus } from '@rocketflare/shared/kit/agents'
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { unitEntityProblem } from '@rocketflare/shared/kit/realtime'
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
-import { type Database, pgErrorCode } from '../../../db/client'
+import { asAppDatabase, pgErrorCode } from '../../../db/client'
 import {
   type AgentRunDecisionRow,
   type AgentRunEventRow,
@@ -75,8 +75,9 @@ import {
   agentRuns,
   agentRunTurns,
 } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { tenants, tenantUsers } from '../../../db/schema/pkg/core'
-import type { AppConfig } from '../../../kit-config/registry'
+import { asAppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import { noopTracer } from '../../observability/tracer'
 import type { CoreUnit } from '../../units'
@@ -102,6 +103,7 @@ import { requesterUrlsForRun } from '../ai/tools/requester-urls'
 import { addUsage, type ChatClient, ZERO_USAGE } from '../ai/types'
 import { runRequester } from '../member-ability'
 import { type RegistryPromptKey, resolvePrompt } from '../prompts'
+import type { AgentsConfig } from './config'
 import { type Decision, decideWithShapes, questionsHash, toDecision } from './decisions'
 import type {
   AgentContext,
@@ -265,8 +267,8 @@ const TERMINAL: AgentRunStatus[] = ['succeeded', 'failed', 'cancelled']
  * Never throws: an unreadable tenant config is a warning too.
  */
 export async function liveReplayWarnings(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: { workerHasAi: boolean }
@@ -294,7 +296,7 @@ export const DIFF_MAX_ENTRIES = 50
 
 /** The settled runs of one agent in one tenant, newest first. */
 export async function listReplayableRuns(
-  db: Database,
+  db: AgentsDatabase,
   query: { tenantId: string; agentKey: AgentKey; since?: Date; limit?: number; runId?: string }
 ): Promise<AgentRunRow[]> {
   return db
@@ -318,8 +320,8 @@ export async function listReplayableRuns(
  * throws for anything the agent does; throws only when the database itself fails.
  */
 export async function replayRun(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   env: RuntimeEnv,
   run: AgentRunRow,
   agent: AnyAgentDefinition,
@@ -329,7 +331,7 @@ export async function replayRun(
   try {
     await db.transaction(async tx => {
       await tx.execute(sql`SET TRANSACTION READ ONLY`)
-      result = await replayInside(tx as unknown as Database, cfg, env, run, agent, options)
+      result = await replayInside(tx, cfg, env, run, agent, options)
     })
   } catch (err) {
     // A raw write that reached Postgres aborts the transaction, and the COMMIT then fails; the
@@ -340,8 +342,8 @@ export async function replayRun(
 }
 
 async function replayInside(
-  tx: Database,
-  cfg: AppConfig,
+  tx: AgentsDatabase,
+  cfg: AgentsConfig,
   env: RuntimeEnv,
   run: AgentRunRow,
   agent: AnyAgentDefinition,
@@ -414,8 +416,8 @@ async function replayInside(
     run.requestedByUserId
   )
   const builtTools = await toolsFor('agents', {
-    db,
-    cfg,
+    db: asAppDatabase(db),
+    cfg: asAppConfig(cfg),
     env,
     platform: options.platform,
     units: options.units,
@@ -480,8 +482,8 @@ async function replayInside(
   const journal = replayJournal(record.turns, live ? 'live' : 'strict', turns)
 
   const ctx = withFanout({
-    db,
-    cfg,
+    db: asAppDatabase(db),
+    cfg: asAppConfig(cfg),
     env,
     platform: options.platform,
     units: options.units,
@@ -760,7 +762,7 @@ export interface RecordRows {
 }
 
 export async function loadRecordRows(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<RecordRows> {
@@ -853,7 +855,10 @@ export interface RunRecording {
   rows: RecordRows
 }
 
-export async function exportRunRecording(db: Database, run: AgentRunRow): Promise<RunRecording> {
+export async function exportRunRecording(
+  db: AgentsDatabase,
+  run: AgentRunRow
+): Promise<RunRecording> {
   const membership = run.requestedByUserId
     ? await db.query.tenantUsers.findFirst({
         columns: { role: true },
@@ -994,8 +999,8 @@ function answerFrom(
 // ---- live seams ------------------------------------------------------------------------------
 
 async function liveSeams(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   platform: Pick<Platform, 'ai'>,
   units: readonly CoreUnit[],
   run: AgentRunRow,
@@ -1074,7 +1079,7 @@ const WRITE_METHODS = new Set(['insert', 'update', 'delete'])
  * cannot abort the read-only transaction under everything after it. A raw `execute` write still
  * reaches Postgres, which refuses it (25006); that is the backstop, not the path.
  */
-function refuseWrites(db: Database, writes: string[]): Database {
+function refuseWrites(db: AgentsDatabase, writes: string[]): AgentsDatabase {
   return new Proxy(db, {
     get(target, prop, receiver) {
       if (typeof prop === 'string' && WRITE_METHODS.has(prop)) {
@@ -1085,11 +1090,8 @@ function refuseWrites(db: Database, writes: string[]): Database {
         }
       }
       if (prop === 'transaction') {
-        return (fn: (tx: Database) => Promise<unknown>, config?: unknown) =>
-          target.transaction(
-            tx => fn(refuseWrites(tx as unknown as Database, writes)),
-            config as never
-          )
+        return (fn: (tx: AgentsDatabase) => Promise<unknown>, config?: unknown) =>
+          target.transaction(tx => fn(refuseWrites(tx, writes)), config as never)
       }
       return Reflect.get(target, prop, receiver)
     },

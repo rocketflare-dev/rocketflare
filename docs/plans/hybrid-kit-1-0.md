@@ -1309,8 +1309,8 @@ ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
-| Kit functions whose parameters name the app's whole `Database` (step 6 §6; a ceiling per package, `pnpm kit:boundaries`) | 535 (kit-core 190) | 201: kit-core 0 since step 6 S9a, kit-ai 0 since S9b; kit-agents 129, kit-mcp 36, kit-testkit 22, kit-tools 10, kit-evals 4 |
-| Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 62: kit-core 0 since S9a, kit-ai 0 since S9b; kit-agents 26, kit-mcp 25, kit-platform-cloudflare 6, kit-evals 3, kit-tools 1, kit-testkit 1 |
+| Kit functions whose parameters name the app's whole `Database` (step 6 §6; a ceiling per package, `pnpm kit:boundaries`) | 535 (kit-core 190) | 36: kit-core 0 since step 6 S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c; kit-testkit 22, kit-tools 10, kit-evals 4 |
+| Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 11: kit-core 0 since S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c; kit-platform-cloudflare 6, kit-evals 3, kit-tools 1, kit-testkit 1 |
 
 ### Phase A, step by step (§18)
 
@@ -1389,7 +1389,19 @@ Step 6 S9a and S9b are merged: kit-core and kit-ai take their own database view 
 slice (kit-ai has a view per context: spend, inference, knowledge, then `AiDatabase`). Found and
 left: `runSpend` in kit-ai's `usage.ts` reads `agent_runs`, a kit-agents table, by raw SQL to
 find a run's descendants; no type or lint sees it. It is an upward dependency to remove before
-the packages are cut (step 8, with the ledger, or sooner).
+the packages are cut (step 8, with the ledger, or sooner). Removed by S9c (below), with the same
+file's `agentSpendToday`.
+
+Step 6 S9c (kit-agents and kit-mcp retyped) is built on `kit/s6-9c-agents-mcp-retyped`, awaiting
+merge (as built: `hybrid-kit-1-0-step-6.md` §11). The measure took kit-agents from 129 and 26 and
+kit-mcp from 36 and 25 to 0 and 0. The five casts are gone (each a transaction on the package's own
+view); four hand-outward sites widen (the agent's `run(ctx)` and its tool context, in the runtime
+and in replay; the MCP tool context, twice). kit-ai's ledger no longer reads `agent_runs`:
+kit-agents builds the run tree and an agent's runs (`run-spend.ts`) and hands them down as
+subqueries, pinned first by a new test, the SQL unchanged. The widening scan and the measure now
+see an inline `import('…').Database`, which both missed. UI and CLI byte-identical; the Worker
+differs by eight identity calls and the move. For S9d: kit-tools, kit-testkit, kit-evals and
+kit-platform-cloudflare are left (36 and 11).
 
 Step 7 U3 and U7 are merged. The UI has no boundary line left. With U7 the build is 82 chunks
 and the start loads 13 files: the agents composer left the eager set, so the bundler folded ten

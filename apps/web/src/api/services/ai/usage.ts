@@ -24,7 +24,7 @@ import {
   KNOWLEDGE_USAGE_FEATURES,
   type KnowledgeUsageFeature,
 } from '@rocketflare/shared/ai/usage'
-import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNotNull, lt, type SQL, sql } from 'drizzle-orm'
 import { aiUsage } from '../../../db/schema/pkg/ai'
 import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
 import type { AuthContext } from '../../types'
@@ -79,12 +79,15 @@ export interface RunSpend {
   costMicrocents: number
 }
 
+/**
+ * What one run has spent, or a set of runs together. `runs` is the run's id, or a subquery that
+ * selects run ids: kit-agents hands in its run tree (`runTreeIds`, `services/agents/run-spend.ts`)
+ * for a run and every run below it, so this ledger never reads a table above its own package.
+ */
 export async function runSpend(
   db: AiSpendDatabase,
   tenantId: string,
-  runId: string,
-  /** Also every run this one spawned, and theirs (`agent_runs.parent_run_id`, D44). */
-  options: { descendants?: boolean } = {}
+  runs: string | SQL
 ): Promise<RunSpend> {
   const [row] = await db
     .select({
@@ -99,9 +102,9 @@ export async function runSpend(
     .where(
       and(
         eq(aiUsage.tenantId, tenantId),
-        options.descendants
-          ? sql`${aiUsage.agentRunId} IN (WITH RECURSIVE tree(id) AS (SELECT ${runId}::uuid UNION ALL SELECT r.id FROM agent_runs r JOIN tree t ON r.parent_run_id = t.id WHERE r.tenant_id = ${tenantId}) SELECT id FROM tree)`
-          : eq(aiUsage.agentRunId, runId)
+        typeof runs === 'string'
+          ? eq(aiUsage.agentRunId, runs)
+          : sql`${aiUsage.agentRunId} IN (${runs})`
       )
     )
   return {
@@ -138,13 +141,14 @@ export async function tenantAgentSpendToday(
 }
 
 /**
- * What one agent's runs have spent in a tenant today (UTC), in microcents — the agent's daily cap.
- * Priced rows only, every run of the agent (children it spawned are runs of THEIR agent).
+ * What a set of runs has spent in a tenant today (UTC), in microcents. Priced rows only. `runs`
+ * is a subquery selecting run ids: kit-agents hands in an agent's runs (`agentSpendToday`,
+ * `services/agents/run-spend.ts`) for the agent's daily cap.
  */
-export async function agentSpendToday(
+export async function runsSpendToday(
   db: AiSpendDatabase,
   tenantId: string,
-  agentKey: string,
+  runs: SQL,
   now: Date = new Date()
 ): Promise<number> {
   const [row] = await db
@@ -154,7 +158,7 @@ export async function agentSpendToday(
       and(
         eq(aiUsage.tenantId, tenantId),
         gte(aiUsage.at, utcDayStart(now)),
-        sql`${aiUsage.agentRunId} IN (SELECT r.id FROM agent_runs r WHERE r.tenant_id = ${tenantId} AND r.agent_key = ${agentKey})`
+        sql`${aiUsage.agentRunId} IN (${runs})`
       )
     )
   return Number(row?.cost ?? 0)

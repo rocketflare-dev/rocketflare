@@ -19,10 +19,8 @@ import type {
 } from '@rocketflare/shared/kit/agents'
 import { isRunActive } from '@rocketflare/shared/kit/agents'
 import { and, count, desc, eq, gte, isNull, lt } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { type AgentRunRow, agentRuns } from '../../../db/schema/agent-runs'
 import { users } from '../../../db/schema/users'
-import type { AppConfig } from '../../../kit-config/registry'
 import { assertCan, requireUuid } from '../../utils/core/ability'
 import { NotFoundError } from '../../utils/core/errors'
 import { pageWindow } from '../../utils/routes/pagination'
@@ -45,8 +43,10 @@ import {
 /** The realtime handle these services forward to the run runtime. */
 export type RunRealtime = Realtime
 
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import type { Defer } from '../../../platform/types'
 import type { Realtime } from '../realtime'
+import type { AgentsConfig } from './config'
 import type { AgentDirectory } from './definition'
 import { announceRunSettled, type SettledDeps } from './settled'
 import { nudgeSubject } from './subject'
@@ -58,7 +58,7 @@ import { canSeeRun, type RunCaller, visibleRunsSql } from './visibility'
  * carries the ability every read asserts (`read AgentRun`) before its first query.
  */
 export interface RunReadScope {
-  db: Database
+  db: AgentsDatabase
   tenantId: string
   auth: RunCaller
 }
@@ -70,7 +70,7 @@ export interface RunReadScope {
  * announce it, so the read does, after its response.
  */
 export interface RunSettleDeps {
-  db: Database
+  db: AgentsDatabase
   runs: AgentRunEngine | null
   agents: AgentDirectory
   realtime?: RunRealtime
@@ -275,7 +275,7 @@ export async function getRunAgui(
  * run, so it shows the row as it is.
  */
 export async function getRunTimeline(
-  scope: RunReadScope & { cfg: AppConfig; agents: AgentDirectory },
+  scope: RunReadScope & { cfg: AgentsConfig; agents: AgentDirectory },
   runId: string | undefined
 ): Promise<AgentRunTimeline> {
   return runTimeline(scope.db, scope.cfg, scope.agents, await requireRun(scope, runId))

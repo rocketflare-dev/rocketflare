@@ -20,12 +20,12 @@
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { AgentMeta, AgentVersionChangePolicy } from '@rocketflare/shared/kit/agents'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { type AgentRunRow, agentRuns } from '../../../db/schema/pkg/agents'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import type { Platform } from '../../../platform/types'
 import type { CoreUnit } from '../../units'
 import type { Logger } from '../../utils/core/logger'
+import type { AgentsConfig } from './config'
 import type { AgentDirectory } from './definition'
 import { expireInterrupts } from './interrupts'
 import { agentVersionOf, cancelRun, enqueueRun, failRun } from './runs'
@@ -65,8 +65,8 @@ export interface VersionCheck {
  * and applies `onVersionChange` when the run recorded another `meta.version`.
  */
 export async function checkRunVersion(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   /** The run's platform: the engine a `rerun` starts on, and the deployment's version id. */
   platform: Pick<Platform, 'runs' | 'versionId'>,
   logger: Logger,
@@ -136,7 +136,7 @@ export async function checkRunVersion(
 }
 
 async function setVersions(
-  db: Database,
+  db: AgentsDatabase,
   run: AgentRunRow,
   values: { agentVersion?: number; workerVersionId?: string | null }
 ): Promise<void> {

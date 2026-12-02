@@ -21,8 +21,7 @@ import type {
   RunSubject,
 } from '@rocketflare/shared/kit/agents'
 import { isRunActive } from '@rocketflare/shared/kit/agents'
-import type { Database } from '../../../db/client'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import type { CoreUnit } from '../../units'
 import { assertCan, requireUuid } from '../../utils/core/ability'
 import { BadRequestError, ConflictError, NotFoundError } from '../../utils/core/errors'
@@ -30,6 +29,7 @@ import type { Defer } from '../../utils/routes/route-helpers'
 import { recordActivity } from '../activity'
 import { DomainUnavailableError, mayOpenUnit } from '../domain-settings'
 import { type EventSourceUnit, isEventName } from '../events/registry'
+import type { AgentsConfig } from './config'
 import type { RunRealtime } from './run-reads'
 import {
   type AgentRunEngine,
@@ -53,7 +53,7 @@ export type RunActor = RunCaller & {
 
 /** Who acts, in which tenant, and the request's effect capabilities. */
 export interface RunActionDeps {
-  db: Database
+  db: AgentsDatabase
   /** The auth context's tenant, never the request's. */
   tenantId: string
   auth: RunActor
@@ -64,7 +64,7 @@ export interface RunActionDeps {
 
 /** What a start needs on top: config, the run engine (`platform.runs`) and the agent registry. */
 export interface RunStartDeps extends RunActionDeps {
-  cfg: AppConfig
+  cfg: AgentsConfig
   runs: AgentRunEngine | null
   agents: AgentDirectory
   /** The app's units (`unitsOf(c)`): whether the agent's unit is on, and its caps. */

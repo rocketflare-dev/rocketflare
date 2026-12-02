@@ -31,8 +31,9 @@ import {
 } from '@rocketflare/shared/ai/evals'
 import { paginationMeta } from '@rocketflare/shared/pagination'
 import { and, count, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import { type AiFeedbackRow, agentRuns, aiFeedback } from '../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../db/schema/pkg/agents-database'
 import { conversations, messages } from '../../db/schema/pkg/ai'
 import { aiSpans } from '../../db/schema/pkg/core'
 import { isAdminLevel } from '../middleware/permissions'
@@ -77,7 +78,7 @@ interface RatedTarget {
 
 /** The rated row, or a 404 when this actor cannot read it. */
 async function readableTarget(
-  db: Database,
+  db: AgentsDatabase,
   actor: FeedbackActor,
   target: FeedbackTarget,
   targetId: string
@@ -121,7 +122,11 @@ async function readableTarget(
 }
 
 /** The recorded root of a trace, tenant-scoped; null when it was never stored or has been pruned. */
-async function rootSpanOf(db: Database, tenantId: string, traceId: string): Promise<string | null> {
+async function rootSpanOf(
+  db: KitDatabase,
+  tenantId: string,
+  traceId: string
+): Promise<string | null> {
   const [row] = await db
     .select({ spanId: aiSpans.spanId })
     .from(aiSpans)
@@ -137,7 +142,7 @@ async function rootSpanOf(db: Database, tenantId: string, traceId: string): Prom
 }
 
 export async function recordFeedback(
-  db: Database,
+  db: AgentsDatabase,
   tracer: Tracer,
   actor: FeedbackActor,
   input: CreateFeedbackRequest
@@ -191,7 +196,7 @@ export async function recordFeedback(
 
 /** Withdraw this actor's vote. Idempotent: nothing to withdraw is still a success. */
 export async function withdrawFeedback(
-  db: Database,
+  db: AgentsDatabase,
   actor: FeedbackActor,
   target: FeedbackTarget,
   targetId: string
@@ -210,7 +215,7 @@ export async function withdrawFeedback(
 
 /** This actor's own votes on the given targets — what the UI needs to draw the thumbs' state. */
 export async function myFeedback(
-  db: Database,
+  db: AgentsDatabase,
   actor: FeedbackActor,
   target: FeedbackTarget,
   targetIds: string[]
@@ -232,7 +237,7 @@ export async function myFeedback(
 
 /** Every vote in the tenant, newest first — the admin promotion queue. */
 export async function listFeedback(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   query: FeedbackListQuery
 ): Promise<FeedbackListResponse> {
@@ -258,7 +263,7 @@ export async function listFeedback(
 
 /** Who rates, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface FeedbackScope {
-  db: Database
+  db: AgentsDatabase
   tenantId: string
   /** Its `ability` (asserted) and the role views that decide which runs the rater may read. */
   auth: Pick<AuthContext, 'ability'> & RunViewer

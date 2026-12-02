@@ -29,7 +29,7 @@ import type { McpScope } from '@rocketflare/shared/mcp'
 import { MCP_SCOPES } from '@rocketflare/shared/mcp'
 import type { ConsentDetails, ConsentOrganisation } from '@rocketflare/shared/oauth'
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
+import type { KitDatabase } from '../../../db/client'
 import { tenants, tenantUsers } from '../../../db/schema/pkg/core'
 import {
   type McpGrantRow,
@@ -40,9 +40,9 @@ import {
   oauthClients,
   oauthRequests,
 } from '../../../db/schema/pkg/mcp'
+import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
 import { withTenantScope } from '../../../db/tenant-scope'
 import { isIdpManaged } from '../../../kit-config/core'
-import type { AppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import type { CoreUnit } from '../../units'
 import { hashToken, safeEqual } from '../../utils/core/hash'
@@ -57,6 +57,7 @@ import {
   redirectUriAllowed,
   resolveOAuthClient,
 } from './cimd'
+import type { McpConfig } from './config'
 import { openWith, sealWith } from './seal'
 import {
   createMcpGrant,
@@ -75,7 +76,7 @@ export const MCP_REFRESH_RETRY_GRACE_MS = 30 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** The issuer: the app's origin. Every authorization response carries it as `iss` (RFC 9207). */
-export function oauthIssuer(cfg: AppConfig): string {
+export function oauthIssuer(cfg: McpConfig): string {
   return new URL(cfg.APP_URL).origin
 }
 
@@ -104,7 +105,7 @@ export class OAuthError extends Error {
 
 /** `redirect_uri` plus the authorization response's parameters and `iss`. */
 export function authorizationRedirect(
-  cfg: AppConfig,
+  cfg: McpConfig,
   redirectUri: string,
   params: Record<string, string | null | undefined>
 ): string {
@@ -130,8 +131,8 @@ export function parseScopes(value: string | undefined | null): McpScope[] | null
  * the tenant for `/mcp/t/<slug>`, or null when it is not one of our MCP URLs at all.
  */
 export async function resourceTarget(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: McpConfig,
   resource: string | undefined
 ): Promise<{ resource: string; tenantId?: string } | null> {
   if (!resource) return null
@@ -171,8 +172,8 @@ export type AuthorizeOutcome =
 
 /** `GET /oauth/authorize`'s checks, in the order the spec says errors may be reported. */
 export async function startAuthorization(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   query: Record<string, string | undefined>,
   now = new Date()
 ): Promise<AuthorizeOutcome> {
@@ -239,7 +240,7 @@ export async function startAuthorization(
 
 /** A request still waiting for its decision, or null (unknown, expired, decided). */
 export async function pendingRequest(
-  db: Database,
+  db: McpDatabase,
   requestId: string,
   now = new Date()
 ): Promise<{ request: OAuthRequestRow; client: OAuthClientRow } | null> {
@@ -262,7 +263,7 @@ export async function pendingRequest(
 }
 
 /** The grant's absolute end: `MCP_GRANT_MAX_DAYS`, never past an IdP-managed session's cap. */
-export function grantExpiry(cfg: AppConfig, now = new Date()): Date {
+export function grantExpiry(cfg: McpConfig, now = new Date()): Date {
   const days = isIdpManaged(cfg)
     ? Math.min(cfg.MCP_GRANT_MAX_DAYS, cfg.OIDC_SESSION_MAX_AGE_DAYS)
     : cfg.MCP_GRANT_MAX_DAYS
@@ -271,8 +272,8 @@ export function grantExpiry(cfg: AppConfig, now = new Date()): Date {
 
 /** The live grant for exactly this person, organisation, client and URL, if there is one. */
 export async function liveGrantFor(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   input: { tenantId: string; userId: string; clientId: string; resource: string },
   now = new Date()
 ): Promise<McpGrantRow | null> {
@@ -293,7 +294,7 @@ export async function liveGrantFor(
 }
 
 /** The organisations a person belongs to that a request could be approved for. */
-async function candidateTenants(db: Database, userId: string, fixedTenantId?: string) {
+async function candidateTenants(db: KitDatabase, userId: string, fixedTenantId?: string) {
   return db
     .select({ id: tenants.id, name: tenants.name, slug: tenants.slug })
     .from(tenantUsers)
@@ -321,8 +322,8 @@ export interface McpToolsInvocation {
  * there. An organisation where `resolveMcpMember` refuses them is simply not offered.
  */
 export async function eligibleOrganisations(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   invocation: McpToolsInvocation,
   input: { userId: string; request: OAuthRequestRow },
   now = new Date()
@@ -364,8 +365,8 @@ export async function eligibleOrganisations(
 
 /** Everything the consent page shows for a pending request. */
 export async function consentDetails(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   invocation: McpToolsInvocation,
   input: { userId: string; request: OAuthRequestRow; client: OAuthClientRow }
 ): Promise<ConsentDetails> {
@@ -397,8 +398,8 @@ export async function consentDetails(
  * redirect. The request row now carries the code (hash only) and can never be approved again.
  */
 async function issueCode(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   request: OAuthRequestRow,
   input: { userId: string; grant: McpGrantRow },
   now: Date
@@ -430,8 +431,8 @@ async function issueCode(
  * the person is still admitted. Answers the client redirect with a code, or null for the page.
  */
 export async function rememberedConsent(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   input: {
     units: readonly CoreUnit[]
     contracts: KitContracts
@@ -471,8 +472,8 @@ export async function rememberedConsent(
  * to what was just approved), and the code issued.
  */
 export async function decideConsent(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   input: {
     units: readonly CoreUnit[]
     contracts: KitContracts
@@ -509,8 +510,7 @@ export async function decideConsent(
   })
   if (!member) throw new OAuthError('access_denied', 'Unknown person', 403)
 
-  return db.transaction(async txh => {
-    const tx = txh as unknown as Database
+  return db.transaction(async tx => {
     const existing = await liveGrantFor(
       tx,
       cfg,
@@ -557,7 +557,7 @@ export interface TokenAnswer {
 
 /** Revoke one grant; true when this call ended it. */
 export async function revokeGrant(
-  db: Database,
+  db: McpDatabase,
   grant: Pick<McpGrantRow, 'id' | 'tenantId'>,
   input: { byUserId?: string | null; reason: string },
   now = new Date()
@@ -581,8 +581,8 @@ const GRANT_ENDED = () => new OAuthError('invalid_grant', 'The connection has en
 
 /** `grant_type=authorization_code`. */
 export async function exchangeCode(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   form: Record<string, string | undefined>,
   now = new Date()
 ): Promise<TokenAnswer> {
@@ -598,8 +598,7 @@ export async function exchangeCode(
   }
   // Every failure after the claim still COMMITS the claim (and any revocation): a code that was
   // presented wrongly is spent, so it cannot be tried again with another verifier.
-  const outcome = await db.transaction(async (txh): Promise<TokenAnswer | OAuthError> => {
-    const tx = txh as unknown as Database
+  const outcome = await db.transaction(async (tx): Promise<TokenAnswer | OAuthError> => {
     const [row] = await tx
       .select({ request: oauthRequests, grant: mcpGrants })
       .from(oauthRequests)
@@ -673,7 +672,7 @@ interface SealedSuccessor {
 }
 
 /** The refresh token row and its grant, by plaintext — or null. Owner connection. */
-async function findRefreshToken(db: Database, plaintext: string) {
+async function findRefreshToken(db: McpDatabase, plaintext: string) {
   if (!plaintext.startsWith(MCP_REFRESH_TOKEN_PREFIX)) return null
   const [row] = await db
     .select({ token: mcpTokens, grant: mcpGrants })
@@ -691,7 +690,7 @@ async function findRefreshToken(db: Database, plaintext: string) {
  * rate limit is keyed on. Null for anything unknown.
  */
 export async function grantOfTokenRequest(
-  db: Database,
+  db: McpDatabase,
   form: Record<string, string | undefined>
 ): Promise<string | null> {
   if (form.grant_type === 'refresh_token' && form.refresh_token) {
@@ -709,8 +708,8 @@ export async function grantOfTokenRequest(
 
 /** `grant_type=refresh_token`: rotate, or answer a retry inside the grace, or detect reuse. */
 export async function refreshTokens(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   form: Record<string, string | undefined>,
   now = new Date()
 ): Promise<TokenAnswer> {
@@ -724,8 +723,7 @@ export async function refreshTokens(
   }
   // A detected reuse must COMMIT its revocation, so failures are returned out of the
   // transaction and thrown after it.
-  const outcome = await db.transaction(async (txh): Promise<TokenAnswer | OAuthError> => {
-    const tx = txh as unknown as Database
+  const outcome = await db.transaction(async (tx): Promise<TokenAnswer | OAuthError> => {
     const found = await findRefreshToken(tx, presented)
     if (!found) return new OAuthError('invalid_grant', 'The refresh token is invalid')
     const { token, grant } = found
@@ -786,7 +784,7 @@ export async function refreshTokens(
  * the same successor pair; otherwise it is reuse, and the whole grant is revoked.
  */
 async function retryOrReuse(
-  tx: Database,
+  tx: McpDatabase,
   input: { presented: string; grant: McpGrantRow; tokenId: string },
   now: Date
 ): Promise<TokenAnswer | OAuthError> {
@@ -833,7 +831,7 @@ async function retryOrReuse(
  * silently ignored, so the endpoint cannot be used to test tokens.
  */
 export async function revokeToken(
-  db: Database,
+  db: McpDatabase,
   form: Record<string, string | undefined>,
   now = new Date()
 ): Promise<void> {
@@ -875,7 +873,7 @@ export async function revokeToken(
 }
 
 /** The nightly sweep: requests and codes past their deadline (and a day of slack). */
-export async function pruneOAuthRequests(db: Database, now = new Date()) {
+export async function pruneOAuthRequests(db: McpDatabase, now = new Date()) {
   const cutoff = new Date(now.getTime() - DAY_MS)
   const removed = await db
     .delete(oauthRequests)

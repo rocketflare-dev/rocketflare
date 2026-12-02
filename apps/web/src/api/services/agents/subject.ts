@@ -19,7 +19,7 @@
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import type { RunSubject } from '@rocketflare/shared/kit/agents'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
+import type { KitDatabase } from '../../../db/client'
 import { domainGrants, groupMembers, tenantUsers } from '../../../db/schema/pkg/core'
 import { nudgeAudience, type Realtime, realtimeEvent } from '../realtime'
 import { runAdmins } from './hitl'
@@ -54,7 +54,7 @@ export interface AudienceRun {
  * for a `groups` run, while one of their groups holds a grant in the run's unit. The same people
  * `canSeeRun` admits, read from the database because no session is at hand.
  */
-export async function runAudience(db: Database, run: AudienceRun): Promise<string[]> {
+export async function runAudience(db: KitDatabase, run: AudienceRun): Promise<string[]> {
   const admins = await runAdmins(db, run)
   const requester = run.requestedByUserId
   if (!requester || admins.includes(requester)) return admins
@@ -93,7 +93,7 @@ export async function runAudience(db: Database, run: AudienceRun): Promise<strin
  * is read inside the deferred send, whose failure the realtime handle logs or swallows.
  */
 export function nudgeSubject(
-  db: Database,
+  db: KitDatabase,
   realtime: Realtime | undefined,
   run: AudienceRun & SubjectColumns
 ): void {

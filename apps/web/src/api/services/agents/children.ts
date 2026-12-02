@@ -29,13 +29,13 @@ import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { AgentKey } from '@rocketflare/shared/kit/agents'
 import { isRunActive } from '@rocketflare/shared/kit/agents'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { type AgentRunRow, agentRuns } from '../../../db/schema/pkg/agents'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import type { CoreUnit } from '../../units'
 import type { Logger } from '../../utils/core/logger'
 import type { Realtime } from '../realtime'
 import { type RunMeter, remainingBudget } from './budget'
+import type { AgentsConfig } from './config'
 import type { AgentDirectory } from './definition'
 import {
   type AgentRunEngine,
@@ -75,8 +75,8 @@ export class ChildRunFailedError extends Error {
 }
 
 export interface SpawnDeps {
-  db: Database
-  cfg: AppConfig
+  db: AgentsDatabase
+  cfg: AgentsConfig
   /** The run's engine, which the child is started on (`null`: the spawn is a 503). */
   runs: AgentRunEngine | null
   /** The app's agents, which the child is enqueued against. */
@@ -147,7 +147,7 @@ export function createSpawn(deps: SpawnDeps) {
 
 /** The active children of a run. */
 export async function activeChildren(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   parentRunId: string
 ): Promise<AgentRunRow[]> {
@@ -160,7 +160,7 @@ export async function activeChildren(
 
 /** Cancel every active child of a run (and, through `requestCancel`, theirs). */
 export async function cancelChildren(
-  db: Database,
+  db: AgentsDatabase,
   runs: AgentRunEngine | null,
   tenantId: string,
   parentRunId: string,

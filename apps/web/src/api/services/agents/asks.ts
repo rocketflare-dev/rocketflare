@@ -14,9 +14,9 @@ import type {
 } from '@rocketflare/shared/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, count, desc, eq, inArray, isNull, notInArray, or, type SQL, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { agentRunInterrupts } from '../../../db/schema/agent-run-interrupts'
 import { agentRuns } from '../../../db/schema/agent-runs'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { isAdminLevel } from '../../middleware/permissions'
 import { assertCan, requireUuid } from '../../utils/core/ability'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../utils/core/errors'
@@ -54,7 +54,7 @@ import {
 
 /** Who reads or answers, in which tenant, and the agent registry the approver rules read. */
 export interface AskScope {
-  db: Database
+  db: AgentsDatabase
   /** The auth context's tenant, never the request's. */
   tenantId: string
   /** Carries the ability each entry point asserts first (`read` / `update AgentRun`). */

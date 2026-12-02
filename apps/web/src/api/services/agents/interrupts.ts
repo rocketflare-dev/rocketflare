@@ -29,8 +29,9 @@ import {
   rejectionFor,
 } from '@rocketflare/shared/ai/interrupts'
 import { and, asc, eq, inArray } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
+import type { KitDatabase } from '../../../db/client'
 import { type AgentRunInterruptRow, agentRunInterrupts } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { ValidationError } from '../../utils/core/errors'
 import { type ToolApproval, toolInputSchema } from '../ai/agent-loop'
 import { markNotificationsReadByData } from '../notifications'
@@ -46,7 +47,7 @@ export const ASK_NOTIFICATION_TYPE = 'agent_run_awaiting_input'
  * over. Marked read rather than deleted: the list still shows that it was asked.
  */
 function clearAskNotifications(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   interruptIds: string[],
   realtime?: Realtime
@@ -118,7 +119,7 @@ function responseSchemaFor(spec: AgentInterruptSpec): Record<string, unknown> | 
  * question somebody is in the middle of reading.
  */
 export async function requestInterrupt(
-  db: Database,
+  db: AgentsDatabase,
   input: RequestInterruptInput
 ): Promise<AgentRunInterruptRow> {
   const toolCallId = input.toolCallId ?? null
@@ -149,7 +150,7 @@ export async function requestInterrupt(
 }
 
 export async function findInterruptByKey(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   key: string
@@ -165,7 +166,7 @@ export async function findInterruptByKey(
 }
 
 export async function getInterrupt(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   interruptId: string
@@ -182,7 +183,7 @@ export async function getInterrupt(
 
 /** Every ask this run has made, oldest first; narrowed to one status when asked. */
 export function listInterrupts(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   status?: AgentInterruptStatus
@@ -217,7 +218,7 @@ export interface ResolveInterruptInput {
  * there first (or it expired), which the route turns into 409 `interrupt_not_pending`.
  */
 export async function resolveInterrupt(
-  db: Database,
+  db: AgentsDatabase,
   input: ResolveInterruptInput
 ): Promise<AgentRunInterruptRow | null> {
   // The answer and its audit row commit together.
@@ -251,7 +252,7 @@ export async function resolveInterrupt(
  * cancel, a timeout): a question whose run is over must never sit in somebody's inbox.
  */
 export async function expireInterrupts(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   realtime?: Realtime
@@ -289,7 +290,7 @@ export async function expireInterrupts(
  * question that can never be answered, which is the one outcome worse than a refusal.
  */
 export async function approvalsForRun(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<Map<string, ToolApproval>> {

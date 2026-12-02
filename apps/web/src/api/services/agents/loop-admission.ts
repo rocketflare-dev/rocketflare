@@ -13,15 +13,16 @@
 import type { MaxAutonomy } from '@rocketflare/shared/ai/governance'
 import { lowerAutonomy } from '@rocketflare/shared/ai/governance'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { agentRuns } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { autonomyLimits } from '../../../db/schema/pkg/ai'
-import type { AppConfig } from '../../../kit-config/registry'
+import type { AiInferenceDatabase } from '../../../db/schema/pkg/ai-inference-database'
 import type { Logger } from '../../utils/core/logger'
 import { type ToolApproval, ToolLoopAdmission } from '../ai/agent-loop'
 import { admitAgentTools, tightenTools } from '../ai/tools/governance'
 import { auditedTools, type ToolAuditDeps } from './audit'
 import { tenantAutonomyFor } from './autonomy-limits'
+import type { AgentsConfig } from './config'
 import type { AgentDirectory } from './definition'
 
 /**
@@ -45,8 +46,8 @@ export function runLoopAdmission(
 
 /** What the facade reads off an agent context the runtime did not build. */
 export interface UnadmittedAgentContext {
-  db: Database
-  cfg: Partial<Pick<AppConfig, 'AGENT_AUDIT_FULL_ARGS'>>
+  db: AgentsDatabase
+  cfg: Partial<Pick<AgentsConfig, 'AGENT_AUDIT_FULL_ARGS'>>
   logger: Logger
   tenantId: string
   runId: string
@@ -112,7 +113,7 @@ export async function admissionOutsideRuntime(
 
 /** The lowest autonomy limit the organisation set on any agent or unit; none = no ceiling. */
 async function strictestTenantAutonomy(
-  db: Database,
+  db: AiInferenceDatabase,
   tenantId: string
 ): Promise<MaxAutonomy | undefined> {
   const rows = await db

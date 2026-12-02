@@ -5,21 +5,23 @@
  */
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { McpSettings } from '@rocketflare/shared/mcp'
-import type { Database } from '../../../db/client'
-import type { AppConfig } from '../../../kit-config/registry'
+import { asAppDatabase } from '../../../db/client'
+import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
+import { asAppConfig } from '../../../kit-config/registry'
 import type { Platform } from '../../../platform/types'
 import type { AuthContext } from '../../types'
 import { accessScopeOf } from '../access'
 import type { Tool } from '../ai/agent-loop'
 import { type ToolSourceUnit, toolsFor } from '../ai/tools'
 import { authRequester } from '../member-ability'
+import type { McpConfig } from './config'
 import { MCP_GET_DOCUMENT_MAX_CHARS } from './server'
 import { exposedOverMcp } from './settings'
 
 export async function mcpToolsFor(input: {
   /** A handle scoped to the member's tenant (`withTenantScope`). */
-  db: Database
-  cfg: AppConfig
+  db: McpDatabase
+  cfg: McpConfig
   env: Cloudflare.Env
   /** The request's hosted models (the knowledge tools' search) and its store (plugin tools). */
   platform: Pick<Platform, 'ai' | 'storage'>
@@ -31,8 +33,8 @@ export async function mcpToolsFor(input: {
 }): Promise<Tool[]> {
   const { auth } = input
   const tools = await toolsFor('mcp', {
-    db: input.db,
-    cfg: input.cfg,
+    db: asAppDatabase(input.db),
+    cfg: asAppConfig(input.cfg),
     env: input.env,
     platform: input.platform,
     units: input.units,

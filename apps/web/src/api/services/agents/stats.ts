@@ -18,15 +18,15 @@ import {
 } from '@rocketflare/shared/kit/agents'
 import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, desc, eq, gte, inArray, isNull, type SQL, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
 import { agentRuns } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { aiUsage } from '../../../db/schema/pkg/ai'
 import { assertCan } from '../../utils/core/ability'
 import type { AgentDirectory } from './definition'
 import { type RunCaller, visibleRunsSql } from './visibility'
 
 export async function agentStats(
-  db: Database,
+  db: AgentsDatabase,
   scope: {
     tenantId: string
     auth: RunCaller

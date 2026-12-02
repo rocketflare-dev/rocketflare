@@ -9,7 +9,7 @@
  * for `CLIENT_CACHE_DAYS` and no grant or pending request names its client.
  */
 import { and, isNotNull, isNull, lt, notExists, sql } from 'drizzle-orm'
-import { affected, type Database } from '../../../db/client'
+import { affected } from '../../../db/client'
 import {
   mcpGrants,
   mcpTokens,
@@ -17,6 +17,7 @@ import {
   oauthClients,
   oauthRequests,
 } from '../../../db/schema/pkg/mcp'
+import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
 import { MCP_REFRESH_RETRY_GRACE_MS, pruneOAuthRequests } from './authorization'
 
 /**
@@ -32,7 +33,7 @@ const UNREDEEMED_GRANT_MS = 60 * 60 * 1000
  */
 const CLIENT_CACHE_DAYS = 30
 
-export async function runPruneMcp(db: Database, retentionDays: number, now = new Date()) {
+export async function runPruneMcp(db: McpDatabase, retentionDays: number, now = new Date()) {
   const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000)
   const calls = affected(await db.delete(mcpToolCalls).where(lt(mcpToolCalls.createdAt, cutoff)))
   const tokens = affected(await db.delete(mcpTokens).where(lt(mcpTokens.expiresAt, now)))

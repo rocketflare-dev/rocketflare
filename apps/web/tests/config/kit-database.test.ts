@@ -18,15 +18,21 @@
  *   lower context may not import a higher one's. The app's database, kit-agents' view and a
  *   transaction on any of them pass in; kit-core's view, or a lower context's, does not; and a kit-ai
  *   view into a function still typed `Database` does not compile either.
+ * - kit-agents' and kit-mcp's functions take their package's view (`AgentsDatabase`, then
+ *   `McpDatabase` above it): the app's database, kit-mcp's view (into kit-agents) and a transaction
+ *   on any of them pass in; kit-ai's view (into kit-agents) or kit-agents' (into kit-mcp) does not;
+ *   and neither view goes into a function still typed `Database` without `asAppDatabase`.
  *
  * The type half is checked by `pnpm typecheck` (`expectTypeOf`, `@ts-expect-error`); the functions
  * holding it are never called.
  */
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { recordActivity } from '@/api/services/activity'
+import { getRun, lastEventSeq } from '@/api/services/agents/runs'
 import { recordUsage } from '@/api/services/ai/usage'
 import { isUnitOff } from '@/api/services/domain-switch'
 import { reviewersOfFacts } from '@/api/services/knowledge/notify'
+import { getMcpSettings } from '@/api/services/mcp/settings'
 import { getPromptOverride } from '@/api/services/prompts'
 import { getSingleTenant } from '@/api/utils/db/tenant-helpers'
 import {
@@ -226,6 +232,53 @@ async function aiViewIntoWideFails(ai: AiDatabase, knowledge: AiKnowledgeDatabas
   })
 }
 
+// ---- kit-agents' and kit-mcp's functions take their views --------------------------------------
+
+/** A kit-agents function takes the app's database, kit-mcp's view and a transaction of each. */
+async function kitAgentsTakesEveryHandle(app: Database, mcp: McpDatabase, agents: AgentsDatabase) {
+  await Promise.all([getRun(app, 't', 'r'), getRun(mcp, 't', 'r'), getRun(agents, 't', 'r')])
+  await app.transaction(tx => lastEventSeq(tx, 't', 'r'))
+  await mcp.transaction(tx => lastEventSeq(tx, 't', 'r'))
+  await agents.transaction(async tx => {
+    expectTypeOf(tx).toEqualTypeOf<AgentsDatabase>()
+    await getRun(tx, 't', 'r')
+    await lastEventSeq(tx, 't', 'r')
+  })
+}
+
+/** A kit-mcp function takes the app's database and a transaction on its view. */
+async function kitMcpTakesEveryHandle(app: Database, mcp: McpDatabase) {
+  await getMcpSettings(app, 't')
+  await app.transaction(tx => getMcpSettings(tx, 't'))
+  await mcp.transaction(async tx => {
+    expectTypeOf(tx).toEqualTypeOf<McpDatabase>()
+    await getMcpSettings(tx, 't')
+  })
+}
+
+/** A lower view into a kit-agents or kit-mcp function does not compile. */
+async function lowerViewIntoAgentsAndMcpFails(ai: AiDatabase, agents: AgentsDatabase) {
+  // @ts-expect-error kit-ai's view has no kit-agents tables
+  await getRun(ai, 't', 'r')
+  // @ts-expect-error nor does a transaction opened on it
+  await ai.transaction(tx => lastEventSeq(tx, 't', 'r'))
+  // @ts-expect-error kit-agents' view has no kit-mcp tables
+  await getMcpSettings(agents, 't')
+}
+
+/** Their views into a function still typed `Database` do not compile; `asAppDatabase` widens. */
+async function agentsAndMcpViewsIntoWideFail(agents: AgentsDatabase, mcp: McpDatabase) {
+  // @ts-expect-error kit-agents' view is not the app's database
+  await stillWide(agents)
+  // @ts-expect-error nor is kit-mcp's
+  await stillWide(mcp)
+  await agents.transaction(async tx => {
+    // @ts-expect-error nor a transaction on one
+    await stillWide(tx)
+    await stillWide(asAppDatabase(tx))
+  })
+}
+
 it('holds the type checks above (checked by `pnpm typecheck`)', () => {
   const checks = [
     appDatabaseIntoPackages,
@@ -240,6 +293,10 @@ it('holds the type checks above (checked by `pnpm typecheck`)', () => {
     aiContextsStack,
     coreViewIntoAiFails,
     aiViewIntoWideFails,
+    kitAgentsTakesEveryHandle,
+    kitMcpTakesEveryHandle,
+    lowerViewIntoAgentsAndMcpFails,
+    agentsAndMcpViewsIntoWideFail,
   ]
-  expect(checks).toHaveLength(12)
+  expect(checks).toHaveLength(16)
 })

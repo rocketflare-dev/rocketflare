@@ -25,8 +25,9 @@ import {
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq, or } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { autonomyLimits } from '../../../db/schema/pkg/ai'
+import type { AiInferenceDatabase } from '../../../db/schema/pkg/ai-inference-database'
 import type { AuthContext } from '../../types'
 import { type CoreUnit, isGovernedUnit } from '../../units'
 import { assertCan } from '../../utils/core/ability'
@@ -65,7 +66,10 @@ export function assertAutonomyTarget(
 }
 
 /** This organisation's limits, every scope. Empty for one that never set any. */
-export async function listAutonomyLimits(db: Database, tenantId: string): Promise<AutonomyLimit[]> {
+export async function listAutonomyLimits(
+  db: AiInferenceDatabase,
+  tenantId: string
+): Promise<AutonomyLimit[]> {
   const rows = await db.select().from(autonomyLimits).where(eq(autonomyLimits.tenantId, tenantId))
   return rows.map(toLimit)
 }
@@ -76,7 +80,7 @@ export async function listAutonomyLimits(db: Database, tenantId: string): Promis
  * time, the lower one answering). Returns the limit and the one it replaced, for the audit row.
  */
 export async function setAutonomyLimit(
-  db: Database,
+  db: AgentsDatabase,
   agents: AgentDirectory,
   units: readonly CoreUnit[],
   tenantId: string,
@@ -119,7 +123,7 @@ export async function setAutonomyLimit(
 
 /** Remove one limit; returns the value it held. 404 `autonomy_limit_not_found` when there is none. */
 export async function removeAutonomyLimit(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   scope: AutonomyLimitScope,
   key: string
@@ -148,7 +152,7 @@ export async function removeAutonomyLimit(
  * unit's, or undefined when neither is set. One read.
  */
 export async function tenantAutonomyFor(
-  db: Database,
+  db: AiInferenceDatabase,
   agents: AgentDirectory,
   tenantId: string,
   agentKey: string
@@ -175,7 +179,7 @@ export async function tenantAutonomyFor(
 
 /** Who changes a limit, in which organisation, and where its activity row goes. */
 export interface AutonomyAdminScope {
-  db: Database
+  db: AgentsDatabase
   tenantId: string
   /** Its `ability` (asserted) and, for the change's audit and activity rows, `user.id`. */
   auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
