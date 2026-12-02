@@ -1449,6 +1449,8 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 12 slice 3: the rest of the hard-coded role rules (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-3-role-rules` |
+| Step 8 C3b: route contracts for the UI: agents, ai, chat, knowledge, documents (`hybrid-kit-1-0-step-8.md` "As built" C3a: THE PATTERN) | `kit/s8-c3b-ui-routes` |
+| Step 8 C3c: route contracts for the UI: every other area | `kit/s8-c3c-ui-routes` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
