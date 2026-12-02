@@ -132,33 +132,38 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     ),
     platform(
       'platform:limits',
-      'the rate limiter allows up to its limit per window; a lock admits one holder at a time',
+      'a key is allowed up to its limit in a sliding window and admits again as the window passes; a lock admits one holder until released or its TTL passes; neither is atomic',
       ['RateLimiter', 'RateLimitDecision', 'Locks'],
-      ['kit-ai', 'kit-core', 'kit-mcp']
+      ['kit-ai', 'kit-core', 'kit-mcp'],
+      COVERED
     ),
     platform(
       'platform:switches',
-      'a public-site switch flips the cache key for the site it names',
+      'a unit’s switch reads back the last value written, null before any, and never expires',
       ['PublicSiteSwitches'],
-      ['kit-core']
+      ['kit-core'],
+      COVERED
     ),
     platform(
       'platform:ai',
-      'the platform’s hosted models answer a chat, an embedding and a rerank in the kit’s shapes',
+      'the hosted models answer a chat (whole, or streamed as SSE), an embedding and a rerank in the shapes the kit’s adapters read, and a failure as raised',
       ['ModelRuntime'],
-      ['kit-ai', 'kit-evals']
+      ['kit-ai', 'kit-evals'],
+      COVERED
     ),
     platform(
       'platform:converter',
-      'a document converts to markdown, or says why it cannot',
+      'every convert-kind upload type converts to markdown; a document it cannot read answers an error, an outage rejects',
       ['DocumentConverter', 'MarkdownDocumentInput', 'MarkdownConversion'],
-      ['kit-ai']
+      ['kit-ai'],
+      COVERED
     ),
     platform(
       'platform:email',
-      'an inbound message reaches the handler for its recipient, which may reject or forward it',
+      'an inbound message carries its envelope, headers and raw bytes, and may be rejected or forwarded',
       ['InboundEmail'],
-      ['kit-core', 'kit-sdk', 'kit-testkit']
+      ['kit-core', 'kit-sdk', 'kit-testkit'],
+      COVERED
     ),
     {
       id: 'units:hooks',

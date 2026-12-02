@@ -2384,3 +2384,263 @@ test kit's option types, and `plugin check` warned 25 times until it ran.
 - The real run under `neon`, or with OAuth, OIDC or MCP sign-in (tests only).
 - A deployed Worker or real Cloudflare Queues: the local consumer only.
 - The refusal of a job naming no tenant: only logged; no test reads the log.
+
+### C2c. Platform suites: limits and locks, switches, ai, converter, email (`kit/s8-c2c-platform-suites`)
+
+Built on C2a's eight-step pattern, five suites, one per declared contract. **No product bug**: the
+Cloudflare implementations kept every promised rule. Every drift was a fake answering what the
+runtime it stands for does not, and one interface comment claimed a check no caller makes. One
+source file changed, a comment (`DocumentConverter` in `src/platform/types.ts`).
+
+**`platform:limits` is one contract**, as declared (`RateLimiter`, `RateLimitDecision`, `Locks`):
+one suite, `describeLimits`, with R rules for the limiter and L rules for the locks. The two share
+a store on Cloudflare and the same callers read them (the rate-limit middleware, `operationLock`).
+
+**What `platform:email` covers.** The INBOUND message (`InboundEmail`): Cloudflare's
+`ForwardableEmailMessage` is one, delivered through the Worker's `email` entry (`emailHandler`).
+Which handler a message reaches and the handler's context are kit-core's dispatch, the same on
+every runtime (A1's), so not in the suite. Outbound email is not a platform member on this kit:
+kit-core over `fetch` (Resend) with no runtime dependency (step 5's doc); Rocketpod's `mailer`
+has no counterpart here, so no contract.
+
+**The rules** (each suite's doc comment; ids head the tests):
+
+| Limits | |
+|---|---|
+| R1 | the first `max` checks of a fresh window are allowed, `remaining` `max-1`…0, `retryAfterSeconds` 0 |
+| R2 | the next is refused: `remaining` 0, `retryAfterSeconds` in [1, window] |
+| R3 | a refusal counts for nothing (refusals never push the reopening back) |
+| R4 | sliding: a hit still counts 1 s before `windowSeconds` after it and is gone at it, one at a time |
+| R5 | `retryAfterSeconds` is the smallest whole wait that admits a check (one second less does not) |
+| R6 | keys independent, taken verbatim (a trailing space is another key) |
+| L1 | one holder: every other `acquire` false, the holder's own too (not re-entrant) |
+| L2 | `release` frees the key; releasing a free key resolves and changes nothing |
+| L3 | keys independent |
+| L4 | an unreleased lock is held its whole TTL (refused 1 s before) and free after it, for a TTL ≥ 60 s |
+| not checked | one key's count shared by every instance (KV, within about a minute) |
+| not promised | atomicity (two calls racing for the last slot or a free lock may both win: KV reads then writes; the fakes now race the same way; a runtime may be stricter); a lock's holder identity (`release` frees the key whoever took it, so a holder outliving its TTL frees the next holder's lock: callers keep the work well inside it, `operationLock`'s 600 s); a TTL under 60 s expiring on time (KV's minimum; the fake holds 60 s too); one key under two limits; `max` or `windowSeconds` below 1 (every caller's are positive integers; at `max` 0 the KV limiter answers `retryAfterSeconds: Infinity`) |
+| Cloudflare | `RATE_LIMIT_KV`, `null` unbound; the hit list stored verbatim under the key with TTL `max(60, window)`; `op_lock:<key>` holding `{ startedAt }` for `max(60, ttl)`; a non-list value ignored; the two races |
+
+| Switches | |
+|---|---|
+| W1 | never switched → `null` |
+| W2 | a written value reads back verbatim |
+| W3 | the last write wins |
+| W4 | units independent (case-sensitive ids) |
+| W5 | a value never expires |
+| not checked | another instance reads a write soon after (KV: about a minute) |
+| not promised | read-after-write in another instance; the order of two racing writes; a value format |
+| Cloudflare | `public-site-switch:<unit id>` (a stored format), no TTL, `RATE_LIMIT_KV`, `null` unbound |
+
+| AI (read through the kit's Workers AI adapters) | |
+|---|---|
+| A1 | `run` reaches the model named with the inputs as given, once per call |
+| A2 | a chat (no `stream`) reads as the turn: text, each tool call (id, name, parsed input) in order, `stopReason`, the usage |
+| A3 | `stream: true` answers an SSE byte stream ending `data: [DONE]`, read as text deltas (concatenating to the text), then each call whole, then ONE usage (the final), then `end` with A2's result; per turn: text only, text and two calls, calls only |
+| A4 | embeddings: one vector per text, in order, `EMBEDDING_DIM` finite numbers, not all zero; `[]` never sent |
+| A5 | rerank: each context once by index, scores in [0, 1], best first; with `top_k` at most that many, the best |
+| A6 | a failure reaches the adapter as raised: `3040` → `rate_limit` 429, another code → `unknown`, no status |
+| not checked | the live service answering these shapes; the number of deltas |
+| not promised | vector similarity; scores beyond order; how text splits across frames; which of the two envelopes a model answers; the model id answered back |
+| not the runtime's | no runtime at all: `null`, the adapters refuse it, the resolver's 503 `ai_not_configured` (kit-ai, `platform-ai.test.ts` and the resolver tests) |
+| Cloudflare | `platform.ai` IS the `AI` binding, `null` without `[ai]` |
+
+| Converter | |
+|---|---|
+| C1 | `contentTypes` holds every `convert`-kind upload type (the upload checks only that a converter exists) |
+| C2 | each of those types converts: `markdown`/`text`, the name, `data` a string, `tokens` a whole number ≥ 0 (one test per type) |
+| C3 | an unreadable document answers `format: 'error'` with a reason, never a throw |
+| C4 | the converter's own failure rejects (the job retries) |
+| C5 | concurrent conversions each answer their own document |
+| not checked | the markdown is the document's text (the fakes decode bytes as text) |
+| not promised | `mimeType` equal to the blob's type; a type outside `contentTypes` |
+| Cloudflare | `toMarkdown` called ON the binding; `null` without it or without `toMarkdown`; exactly the convert types |
+
+The documents are the implementation's (`document(type, text)`): the suite cannot carry a real
+PDF, Word and spreadsheet file, and a runtime whose converter is a real library needs real ones.
+
+| Email | |
+|---|---|
+| E1 | `from`/`to` are the envelope's, `+subaddress` included, whatever the headers say |
+| E2 | `headers` a `Headers` of the message's fields, case-insensitive, folded fields unfolded |
+| E3 | `raw` is the message byte for byte (non-ASCII too), `rawSize` its byte length |
+| E4 | `setReject(reason)` bounces with that reason |
+| E5 | `forward(rcptTo, headers?)` resolves once handed on, with the extra headers |
+| not checked | the SMTP bounce the sender sees; a forward reaching its destination |
+| not promised | reading `raw` twice; what `forward` resolves to; which destinations and headers a forward accepts (Cloudflare: verified addresses only); a size limit (Cloudflare 25 MiB); `reply` |
+| Cloudflare | the entry hands the handler the runtime's own object, `reply` reachable (`platform-email.test.ts`) |
+
+**The implementation objects** (what Rocketpod supplies):
+
+```ts
+interface LimitsImplementation { name; create(): { rateLimiter; locks; advance(ms): void } }
+interface SwitchesImplementation { name; create(): { switches; advance(ms): void } } // kit-only
+interface AiImplementation {                                                      // kit-only
+  name
+  create(): { runtime: ModelRuntime; script(turns): void; calls(): { model; inputs }[]; fail(e): void }
+}
+interface ConverterImplementation {
+  name
+  create(): { converter; refuse(reason): void; fail(error): void }
+  document(contentType, text): Blob // a document its converter reads
+}
+interface EmailImplementation { name; deliver(spec: { from; to; raw }): Promise<{ message; rejected(); forwarded() }> }
+```
+
+Time is the implementation's: `advance(ms)` moves the clock the limiter, the locks and the
+switches read, so no rule sleeps. The Cloudflare run files fake only `Date`
+(`vi.useFakeTimers({ toFake: ['Date'] })`, KV code and its fake read `Date.now()`); the fakes take
+an injected clock. Rocketpod supplies: limits — its limiter and lock store over one clock it can
+move (a database-backed one needs a clock seam, or the suite's `advance` maps to backdating);
+converter — its converter, a way to make the next conversion answer an error and fail, and a real
+document per type; email — a delivery of a raw message through its inbound entry to a handler
+(if it has inbound email at all: step 5 lists only an outbound `mailer` for it). Switches and ai
+are kit-only members: Rocketpod has neither and runs neither suite. The suites import only
+`vitest`, `zod`, `@rocketflare/shared/{kit/jobs,ai/config,ai/embeddings}`, `@/platform/types`, the
+marker, and (ai only) kit-ai's adapters `@/api/services/ai/{client,errors,rerank,types}`, which
+`platform-conformance-imports.test.ts` now allows: they are written against `ModelRuntime` alone
+and are how every caller reads a model's answer.
+
+**Run files**: `tests/config/platform-{limits,switches,ai,converter,email}-conformance.test.ts`,
+each calling its suite twice. The memory side: `MemoryRateLimiter`/`MemoryLocks`, the new
+`MemoryPublicSiteSwitches` (`tests/mocks/public-site-switches.ts`), `RecordingModelRuntime` (with
+a new `script(turns)`), `RecordingConverter`, the new `MemoryInboundEmail` (`tests/mocks/email.ts`).
+The Cloudflare side: `cloudflarePlatform(createTestEnv())` members over `MemoryKV` and
+`RecordingAi` (scripted by `scriptPlatformChat`, as tests script it), and for email the new binding
+fake `MemoryForwardableEmail` (`tests/mocks/bindings.ts`, its own class: it shares only the header
+parser with the neutral one) delivered through `emailHandler` with a probe host whose unit keeps
+what its handler is handed and which opens no database.
+
+**Drift found** (commit 2, fakes only; the memory email fake split from the binding one later so
+each side has code of its own):
+
+| Rule | Fake | Was | Now |
+|---|---|---|---|
+| L4 | `MemoryLocks` | never expired: a lock outlived its TTL for ever | expires at `max(60, ttl)` on an injected clock |
+| not promised: atomicity | `MemoryLocks`, `MemoryRateLimiter` | atomic (no await between the read and the write), so a test of a caller relying on exactly one of two racing calls winning passed on the fake and would fail on KV | read, yield, write, as KV: two racing calls both win (a `Cloudflare: …` test pins KV's race, another the fakes') |
+| A3 | the `AI` binding fake (`RecordingAi`, `scriptPlatformChat`) and `RecordingModelRuntime` | a chat asked with `stream: true` answered the whole object, which the adapter REPLAYS: no test reached the SSE path (`sseData`, `ToolCallAssembler`, the usage from the last frame) that the default chat model (`glm-4.7-flash`, on the streams-tools list) takes in production | an SSE byte stream in the OpenAI chunk shape: the text a word at a time, each call as an indexed fragment naming it and one with its arguments, the finish reason and usage, `data: [DONE]`; one encoder (`workersAiChatAnswer`, `tests/mocks/models.ts`) for both |
+| A5 | both rerank fakes | ignored `top_k` (Workers AI answers at most that many) | answer at most `top_k` |
+
+After the fixes the whole `config` (1928) and `api` (2213) suites passed unchanged: **no kit test
+had been passing on behaviour production lacks** (none raced two acquires expecting one winner,
+none held a lock past its TTL, and every chat test reads the same deltas whether replayed or
+streamed). Not drift, noted: the two embedding fakes differ (`RecordingAi` hashes the text,
+`RecordingModelRuntime` keys a unit vector on its LENGTH, so two texts of equal length embed
+alike there); similarity is not promised, so both keep A4.
+
+**The interface comment that claimed a check.** `DocumentConverter` said `contentTypes` "is the
+contract the upload route checks BEFORE storing anything". No caller reads `contentTypes`: the
+upload route (`ai/upload-target.ts`) and ingest check only `canConvert` (a converter exists). So
+the promise callers rely on is C1, every `convert`-kind type; a runtime whose converter took fewer
+would store uploads it then fails. The comment now says so; no code changed.
+
+**Moved** (deleted where they were; the rule they became):
+
+| Test | Rule |
+|---|---|
+| `platform-rate-limits`: `allows exactly max in a window, counts down remaining, then refuses without recording` | R1, R2, R3; what KV stores stays as `Cloudflare: … stores each allowed hit’s time …, and a refusal writes nothing` |
+| `platform-rate-limits`: `answers retryAfterSeconds from the OLDEST hit …` | R5 |
+| `platform-rate-limits`: `rolls the window: a hit leaves it exactly windowSeconds later` | R4 |
+| `platform-rate-limits`: `takes op_lock:<key> once, … and refuses a second holder` | L1; the keys and TTLs stay as `Cloudflare: … stores op_lock:<key> holding { startedAt } for max(60, ttl)` |
+| `platform-rate-limits`: `expires with its TTL — the crash safety net` | L4 |
+| `platform-rate-limits`: `releases by deleting the key` (its re-acquire) | L2; the delete stays |
+| `api/rate-limit`: `checkRateLimit slides the window` | R1, R2, R4 |
+| `platform-public-site-switches`: `stores each unit’s value …, unexpiring` (its reads) | W1, W2, W4; the stored key and no TTL stay |
+| `platform-ai`: `the converter declares every convert-kind upload type and converts through toMarkdown` | C1, C2; "exactly the convert types, called on the binding" stays as Cloudflare |
+| `platform-ai`: `the adapters run on the runtime they are handed …` (the embed and its record) | A1, A4; the refusal of a missing runtime stays (kit-ai's), the rerank's default model split out |
+
+Renamed `Cloudflare: …`: the builders in `platform-rate-limits`, `platform-public-site-switches`,
+`platform-ai`; the KV limiter and lock store blocks. New Cloudflare tests: KV's two races, a TTL
+under 60 s held 60 s (and the fakes the same), `platform-email.test.ts` (the entry hands the
+handler the runtime's own message, `reply` reachable).
+
+**Mutations** (`/tmp` runner: apply one, run the capability's run file, read which suite's
+rules fail, restore; 64 mutations). The Cloudflare side is `src/platform/cloudflare/*`
+(`rate-limits.ts`, `public-site-switches.ts`, `ai.ts`, `email.ts`) and, where the runtime IS the
+binding (`platform.ai` is `AI`), the binding fake's own code (`RecordingAi`, `scriptPlatformChat`);
+the memory side is `tests/mocks/{limits,public-site-switches,models,email}.ts`.
+
+| Rule | Cloudflare mutation → fails | Memory mutation → fails |
+|---|---|---|
+| R1 | `remaining` + 1 → CF R1 (R3 R4) | same → mem R1 (R3 R4) |
+| R2 | `retryAfterSeconds` 0 → CF R2 (R5) | same → mem R2 (R5) |
+| R3 | a refusal recorded → CF R3 (R4 R5) | same → mem R3 (R4 R5) |
+| R4 | `<` → `<=` at the window's edge → CF R4 | same → mem R4 (R3) |
+| R5 | `ceil` → `floor` → CF R5 | same → mem R5 |
+| R6 | the key trimmed → CF R6 | same → mem R6 |
+| L1 | a held key refused only above 300 s → CF L1 (L4) | same → mem L1 (L4) |
+| L2 | `release` deletes the bare key → CF L2 | `release` leaves the expiry → mem L2 |
+| L3 | the lock key cut to 17 characters → CF L3 | same → mem L3 |
+| L4 | TTL − 1 s → CF L4 | expiry − 1 s → mem L4 |
+| W1 | an unset read answers `''` → CF W1 (W4) | same → mem W1 (W4) |
+| W2 | the value trimmed → CF W2 | same → mem W2 |
+| W3 | write only when unset → CF W2 W3 | same → mem W2 W3 |
+| W4 | unit ids lower-cased → CF W4 | same → mem W4 |
+| W5 | a 1-day TTL → CF W5 | — (the store holds no clock; nothing in it can lapse) |
+| A1 | `cloudflareAi` wraps `run` adding an input → CF A1 (A4) | the record adds one → mem A1 (A4) |
+| A2 | `scriptPlatformChat` drops the second call → CF A2 (A3) | `script` answers turn 0 always → mem A2 |
+| A3 (SSE) | `scriptPlatformChat` answers unstreamed → CF A3 | `script` the same → mem A3 |
+| A3 (usage) | the streamed usage zeroed → CF A3 ×3 | same → mem A3 ×3 |
+| A4 | one vector short → CF A4 | same → mem A4 |
+| A5 (order) | one context unscored → CF A5 | same → mem A5 |
+| A5 (`top_k`) | `top_k` ignored → CF A5 | same → mem A5 |
+| A6 | `cloudflareAi` rewraps a failure → CF A6 | `run` rewraps it → mem A6 |
+| C1 | `contentTypes` one short → CF C1 | same → mem C1 |
+| C2 | `tokens` 0.5 → CF C2 ×8 | same → mem C2 ×8 |
+| C3 | an error answer thrown → CF C3 | same → mem C3 |
+| C4 | an outage turned into an error answer → CF C4 | same → mem C4 |
+| C5 | the converter converts the last document handed in → CF C5 | same → mem C5 |
+| E1 | the entry swaps `to` for the header's → CF E1 (E4) | the subaddress stripped → mem E1 |
+| E2 | the entry hands empty headers → CF E2 (E4) | headers parsed lower-cased → mem E2 |
+| E3 | the entry hands `rawSize` 0 → CF E3 (E4) | `rawSize` in characters → mem E3 |
+| E4 | the entry's `setReject` a no-op → CF E4 | same → mem E4 |
+| E5 | the entry's `forward` a no-op → CF E5 (E4) | the extra headers dropped → mem E5 |
+
+No mutation failed the other side. The CF email mutations wrap the message
+(`Object.create(message)` plus one member), so `setReject` lands on the wrapper and E4 fails with
+each: the side effect of the wrap, not of the rule mutated. W5 has no memory mutation: the
+in-memory store has no clock (it is caught on Cloudflare, where KV's TTL is real).
+
+**Numbers.** `pnpm kit:boundaries`: conformance 37 contracts, **8 covered, 29 without** (was 3 and
+34; C2b's two make it 10 and 27); 3 crossings, 0 binding reads, 1 context, 0 internal imports;
+`kit:thin-pages` 0 of 78. The five contracts' `what` lines now say what the suites prove (email's
+said "reaches the handler for its recipient", which is dispatch). Lists: the five suites joined
+`TESTKIT_ENTRIES`; `email` and `public-site-switches` joined kit-core's testing files (and the
+test kit's exclusions), and `testing/email` joined `INTERNAL_ENTRIES` (the Cloudflare email fake
+imports it; `testing/public-site-switches` stays private, as no other package reaches it);
+kit-ai's `services/ai/rerank` joined `INTERNAL_ENTRIES` (the ai suite reads it). Ledger rows
+added: kit-testkit 17 (the five `describe*`, their implementation and instance types,
+`ScriptedChatTurn`, `InboundEmailSpec`, `DeliveredEmail`), kit-core 8 (`testing/email` 3,
+`testing/models` 5: `ScriptedChatTurn`, `ScriptedChatCall`, `workersAiChatAnswer`,
+`defaultChatAnswer`, `rerankAnswer`), kit-ai 25 (`services/ai/rerank`,
+now kit-internal), kit-platform-cloudflare 1 (`MemoryForwardableEmail`); plugin entries 17
+(`@testkit/conformance/platform/*`); changed: `MemoryLocks` and `RecordingModelRuntime` (kit-core,
+kit-testkit `./unit`, `@testkit/unit`). `docs/plugin-surface.json` unchanged (855 members):
+`@testkit/unit`'s two classes grew (an optional clock, `script`), nothing removed.
+
+**Plugins** (a scratch clone of the final code after the merge of `kit/1.0-phase-a`, installed as
+`kit.yml`'s plugins job does, `db:generate` per plugin with tables; the UI built first; `plugin
+check`: 8 plugins check out, sites with its one recorded crossing warning; typecheck clean; the
+driver suite 20 passed; `kit:boundaries` the same numbers with 1786 files):
+
+| Plan line | api | ui | config |
+|---|---|---|---|
+| `Plugin analytics@3.17.0 — Analytics` | 71 | 26 | 38 |
+| `Plugin web-knowledge@3.17.0 — Web knowledge` | 20 | 3 | 46 |
+| `Plugin inbox@3.16.0 — Inbox` | 37 | — | 26 |
+| `Plugin connectors@3.16.0 — Connectors` | 30 | 9 | — |
+| `Plugin guide@3.16.0 — User guide` | 14 | 10 | 40 |
+| `Plugin sites@0.13.1 — Sites` | 603 | 296 | 427 |
+| `Plugin sso@0.11.0 — Single sign-on` | 100 | 11 | 141 |
+
+All passed: no plugin test leaned on a fake that became stricter (locks that expire, limits that
+race, a streamed chat, `top_k`). The clone's own test database was dropped by name and the clone
+removed.
+
+**What remains in the conformance baseline** after C2c: 29 lines, of which C2b covers two
+(`platform:runs`, `platform:realtime`); C3 the rest, `units:hooks` and the 26 route areas.
+
+**Not verified**: the live Workers AI service answering the A2/A3/A5 shapes (the fakes are built
+from its documented shapes and the adapter's own tests); KV's eventual consistency across
+instances (L and W "not checked"); a real `ForwardableEmailMessage` (E rules ran on a binding fake
+through the real entry); `toMarkdown` on real PDF/Office bytes; a Rocketpod run of any suite.

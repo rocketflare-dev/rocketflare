@@ -1,0 +1,71 @@
+/**
+ * The converter conformance suite (`@testkit/conformance/platform/converter`) over the kit's two
+ * implementations: the Cloudflare one — `platform.converter` as the app builds it over the Workers
+ * AI binding fake's `toMarkdown` — and the in-memory converter the test kit hands tests
+ * (`RecordingConverter`). Both fakes read any bytes as text, so a document is its text typed as
+ * the content type.
+ */
+import {
+  type ConverterImplementation,
+  describeConverter,
+} from '@testkit/conformance/platform/converter'
+import { loadConfig } from '@/config'
+import { cloudflarePlatform } from '@/platform/cloudflare/platform'
+import type { DocumentConverter } from '@/platform/types'
+import { createTestEnv, RecordingAi, stubs } from '../mocks/bindings'
+import { RecordingConverter } from '../mocks/models'
+
+const document = (contentType: string, text: string) => new Blob([text], { type: contentType })
+
+const cloudflare: ConverterImplementation = {
+  name: 'Cloudflare Workers AI toMarkdown',
+  create() {
+    const env = createTestEnv({ AI: new RecordingAi() as unknown as Ai })
+    const binding = stubs(env).ai as RecordingAi
+    return {
+      converter: cloudflarePlatform(env, loadConfig(env)).converter as DocumentConverter,
+      refuse: reason => {
+        binding.convert = async doc => ({
+          id: crypto.randomUUID(),
+          name: doc.name,
+          mimeType: doc.blob.type,
+          format: 'error',
+          error: reason,
+        })
+      },
+      fail: error => {
+        binding.convert = async () => {
+          throw error
+        }
+      },
+    }
+  },
+  document,
+}
+
+const memory: ConverterImplementation = {
+  name: 'in-memory converter',
+  create() {
+    const converter = new RecordingConverter()
+    return {
+      converter,
+      refuse: reason => {
+        converter.answer = async doc => ({
+          name: doc.name,
+          mimeType: doc.blob.type,
+          format: 'error',
+          error: reason,
+        })
+      },
+      fail: error => {
+        converter.answer = async () => {
+          throw error
+        }
+      },
+    }
+  },
+  document,
+}
+
+describeConverter(cloudflare)
+describeConverter(memory)

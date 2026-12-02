@@ -1414,7 +1414,7 @@ each with its reason (it replaced the per-package ceilings).
 | Kit functions whose parameters name the app's whole `Database` (step 6 §6; since S9d none outside the named carriers, `pnpm kit:boundaries`) | 535 (kit-core 190) | 3, all named carriers (kit-tools 2, kit-testkit 1): kit-core 0 since step 6 S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, the rest since S9d |
 | Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 2, both named carriers (kit-tools 1, kit-testkit 1): kit-core 0 since S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, kit-platform-cloudflare, kit-evals and the rest since S9d |
 | Kit functions taking the app's units and contracts as two separate parameters (`scripts/lib/kit-host-pairs.mjs`, step 8 H1a; and route sites handing `unitsOf(c)` beside `contractsOf(c)`) | 23 functions (kit-core 15, kit-ai 8); 19 sites in 14 files (11 of them routes) | 0: kit-core since step 8 H1a, kit-ai since H1b; no ceilings left (a ceiling at 0 fails as stale), 0 sites, no named exceptions |
-| Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 34 of 37 (the database driver, platform jobs and platform storage covered; C2b, C2c and C3 empty it) |
+| Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 29 of 37 (the database driver and eight platform contracts covered: jobs, storage, and since C2c limits, switches, ai, converter, email; C2b's two make it 27; C3 empties it: `units:hooks` and the 26 route areas) |
 
 ### Phase A, step by step (§18)
 
@@ -1444,7 +1444,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 |---|---|
 | Step 8 A1: the actor: system and public kinds beside roles slice 2's `Actor`, on every context, the job envelope, the audit columns. **Built, awaiting merge** ("As built" A1): `LOST_ACCESS_POLICY = 'refuse'` (one-line flip to `'run-as-system'`), migration 0048, the seven plugins unmodified | `kit/s8-a1-actor` |
 | Step 8 C2b: platform conformance suites for runs and realtime (`hybrid-kit-1-0-step-8.md` "As built" C2a: the pattern) | `kit/s8-c2b-platform-suites` |
-| Step 8 C2c: platform conformance suites for limits and locks, switches, ai, converter, email | `kit/s8-c2c-platform-suites` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it

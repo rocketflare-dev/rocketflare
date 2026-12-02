@@ -356,8 +356,10 @@ export type MarkdownConversion =
   | { name: string; mimeType: string; format: 'error'; error: string }
 
 /**
- * PDF/Office → text, for `document.convert`. `contentTypes` is the contract the upload route
- * checks BEFORE storing anything.
+ * PDF/Office → text, for `document.convert`. The upload route checks only that a converter
+ * exists before it stores a `convert`-kind upload, so `contentTypes` must hold every one of those
+ * types. `format: 'error'` is a permanent refusal (a corrupt file); a throw is an outage the job
+ * retries.
  */
 export interface DocumentConverter {
   readonly contentTypes: ReadonlySet<string>
