@@ -18,6 +18,7 @@ import { createRequire, isBuiltin } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pluginDevProblems } from './plugin-dev.mjs'
+import { sortManifestProblems } from './plugin-sort.mjs'
 import { KIT } from './rename-lib.mjs'
 import { repoPathProblem } from './repo-paths.mjs'
 import {
@@ -2851,6 +2852,10 @@ export function pluginManifestProblems(manifest) {
       bad('bindings', problem, `supported types are ${SUPPORTED_PLUGIN_BINDING_TYPES.join(', ')}`)
     }
   }
+
+  // The engine / scaffold sort: its TYPES fail like any field's; what it claims only warns
+  // (`./plugin-sort.mjs`, `pnpm plugin check`), and a kit older than this one ignores both keys.
+  for (const p of sortManifestProblems(m)) bad(p.field, p.problem, p.fix)
 
   for (const problem of appOwnedProblems(m)) {
     bad(

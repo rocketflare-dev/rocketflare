@@ -3263,6 +3263,21 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 
   Test files are never judged, and the exit code is unchanged. The `pnpm plugin check --json`
   warning count the plugin matrix reports includes these, so read the `shape:` keys apart.
+- **The engine / scaffold sort** (`scripts/lib/plugin-sort.mjs`): two optional manifest keys say
+  which files become the plugin's sealed package (the ENGINE) and which are copied into the app
+  as an example domain (the SCAFFOLD) when plugins move into packages. `scaffold { files, tests,
+  mounts { server, ui }, hashes }` and `entries { server, ui, contracts, cli }`. Every file under
+  `paths` is engine unless `scaffold.files` / `scaffold.tests` matches it; `mounts` are the only
+  two files the engine's `ServerPlugin` / `UiPlugin` indexes import the scaffold through;
+  `entries` are what the scaffold imports the engine through. `scaffold.hashes` (file → SHA-256)
+  is derived by `plugin export` (and `--in-place`), like `uses`. A wrongly TYPED key fails like any
+  field; the rest warns under `<id>:shape:<kind>:<file>`: `unsorted` (once per plugin declaring
+  neither key), `manifest-key`, `scaffold-outside-paths`, `scaffold-unmatched`, `mount`,
+  `engine-imports-scaffold`, `scaffold-imports-engine`, `test-sort` (a scaffold test imports a
+  scaffold file or names its own mount, `/api/<id>` or `/api/hooks/<id>`; an engine test does
+  neither) and `entry`. `add`, `upgrade` and `remove` still read `paths` alone, and an older kit
+  ignores both keys (0.52.0's `add` and `check` were run against a manifest carrying
+  them). `example-feature` is the sorted reference.
 - **Tools**: `tools(ctx)` (renamed from `agentTools`, which is still read when `tools` is absent
   and draws a `pnpm plugin check` warning) may be async and may return `[]`. That is how a tool reaches
   only the tenants that turned it on: the plugin reads its own settings row for `ctx.scope.tenantId`,
