@@ -16,9 +16,9 @@
  * through `requestCtx(c)` rather than through nine imports of core internals.
  *
  * **Two authorisation facts, kept apart.** `ctx.guard` answers "may this ROLE do this KIND of
- * thing"; "is this row yours" is the route's own `ownerUserId` check, exactly as `routes/files.ts`
- * and `routes/ai-documents.ts` do it. CASL conditions are used nowhere in this app, and a plugin
- * inventing them would be the only place they appear.
+ * thing"; "is this row yours" is the route's own `ownerUserId` check on the plugin's own rows. A
+ * plugin's grants carry no CASL conditions (the only ones are the role matrix's own, on the kit's
+ * runs, documents and files).
  *
  * The error helpers THROW and return `never`, which is why `if (!row) ctx.notFound(...)` leaves
  * `row` non-null on the next line without a `throw` in front of it — **but only because `ctx` below

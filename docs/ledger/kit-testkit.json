@@ -118,7 +118,7 @@
     "kit-testkit/./integration#renderWithProviders": { "kind": "function", "tier": "public", "hash": "036c03b55e2e", "refs": ["KitUi","SessionResponse"] },
     "kit-testkit/./integration#request": { "kind": "function", "tier": "public", "hash": "4e900d178e69", "refs": ["RequestOptions"] },
     "kit-testkit/./integration#requestBody": { "kind": "function", "tier": "public", "hash": "50bb84761250", "refs": ["FetchLike"] },
-    "kit-testkit/./integration#rulesFor": { "kind": "function", "tier": "public", "hash": "a9b960d3bfb7", "refs": ["MembershipRole","PackedRule"] },
+    "kit-testkit/./integration#rulesFor": { "kind": "function", "tier": "public", "hash": "a7cd0a438337", "refs": ["MembershipRole","PackedRule"] },
     "kit-testkit/./integration#runAgent": { "kind": "function", "tier": "public", "hash": "d8f10d895c08", "refs": ["AgentKey","AgentRunStatus","AgentsDatabase","DomainAccess","ExecuteOutcome","RunAgentOptions","TestEnv"] },
     "kit-testkit/./integration#runCron": { "kind": "function", "tier": "public", "hash": "9e4386de07e4", "refs": ["ScheduledTask","TaskReport","TestEnv","WaitUntil"] },
     "kit-testkit/./integration#scriptPlatformChat": { "kind": "function", "tier": "public", "hash": "744bf4f88cf1", "refs": ["PlatformChatCall","PlatformChatTurn"] },

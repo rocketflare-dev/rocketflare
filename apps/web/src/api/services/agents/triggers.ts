@@ -37,6 +37,7 @@ import type { Realtime } from '../realtime'
 import type { AgentsConfig } from './config'
 import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from './definition'
 import { enqueueRun } from './runs'
+import { runToStart } from './visibility'
 
 /** What a started run answers — `StartedAgentRun` in the plugin API. */
 export interface EventRunResult {
@@ -188,7 +189,11 @@ async function startFollowUp(
     if (!requester) {
       throw new ForbiddenError('The requester is no longer a member', ERROR_CODES.forbidden)
     }
-    if (!can('create', 'AgentRun')) {
+    // This agent, for this requester: a matrix cell may let a role start only some agents.
+    if (
+      !can('create', 'AgentRun') ||
+      !can('create', runToStart({ user: { id: userId } }, ctx.agents, agent.meta.key))
+    ) {
       throw new ForbiddenError('The requester may not start agent runs', ERROR_CODES.forbidden)
     }
     const unit = ctx.agents.unitOf(agent.meta.key)

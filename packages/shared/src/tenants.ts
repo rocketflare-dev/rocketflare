@@ -126,23 +126,29 @@ export type DeleteTenantRequest = z.infer<typeof deleteTenantRequestSchema>
 
 // ---- Members ------------------------------------------------------------------------------
 
+/**
+ * One row of the roster. `userId`, `name` and `role` are always present; every other field is the
+ * role's to read (the role matrix's field rule on `TenantMember`, `TENANT_MEMBER_FIELDS` in
+ * `./kit/subjects`) and is ABSENT, never null, where the reader's role does not read it. The kit's
+ * default matrix lets every role read every field.
+ */
 export const memberSchema = z.object({
   userId: z.string().uuid(),
-  email: z.string().email(),
+  email: z.string().email().optional(),
   name: z.string(),
-  avatarUrl: z.string().nullable(),
+  avatarUrl: z.string().nullable().optional(),
   role: membershipRoleSchema,
   /**
-   * `idp` rows are managed by the OIDC issuer and read-only here (`OIDC_MANAGED_TENANCY`). Defaults to
-   * `manual` so a client parsing a server from before the column (the CLI) keeps working.
+   * `idp` rows are managed by the OIDC issuer and read-only here (`OIDC_MANAGED_TENANCY`). Absent
+   * from a server from before the column (the CLI reads it as `manual`) or withheld from the reader.
    */
-  source: membershipSourceSchema.default('manual'),
-  joinedAt: z.coerce.date(),
+  source: membershipSourceSchema.optional(),
+  joinedAt: z.coerce.date().optional(),
   /** NULL = invited but never signed in. */
-  lastLoginAt: z.coerce.date().nullable(),
-  invitedByUserId: z.string().uuid().nullable(),
+  lastLoginAt: z.coerce.date().nullable().optional(),
+  invitedByUserId: z.string().uuid().nullable().optional(),
   /** The member's groups, resolved in the SAME query as the list (never one call per group). */
-  groups: z.array(groupRefSchema),
+  groups: z.array(groupRefSchema).optional(),
 })
 export type Member = z.infer<typeof memberSchema>
 

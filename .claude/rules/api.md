@@ -110,7 +110,8 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   (`.claude/rules/database.md`)
 - **Row VISIBILITY is a predicate too.** `accessScopeOf(auth)` → `visibleDocuments(scope)`
   (`services/ai/document-visibility.ts`, or a resource's registry predicate) is **ANDed with the tenant predicate and never replaces it**, and a
-  hidden row answers the SAME 404 as an absent one. Never a CASL condition; never a new
+  hidden row answers the SAME 404 as an absent one. Never a CASL condition (the role matrix's
+  conditions on runs, documents and files are `permissions/CLAUDE.md`'s); never a new
   `if (kind === …)` branch — a restrictable resource is a `visibilityResources(units)` entry
   (drizzle gotchas: `src/api/services/CLAUDE.md`)
 

@@ -44,6 +44,7 @@ import {
   selectPendingInterrupts,
   selectWorkStats,
 } from '@/ui/components/agents/timeline/timelineModel'
+import { instanceOf } from '@/ui/components/permissions/AbilityContext'
 import { EmptyState, PageHeader, SectionPanel, SkeletonRows, URLTabs } from '@/ui/components/shared'
 import { useAgentList, useAgentRun, useCreateAgentRun } from '@/ui/hooks/useAgents'
 import { useAuth } from '@/ui/hooks/useAuth'
@@ -173,17 +174,27 @@ function RunWorkspace({ run, agent }: { run: AgentRunWithEvents; agent?: AgentIn
         ? 'you'
         : (run.requestedBy?.name ?? 'a former member')
 
-  // The same start path the Run button takes, with the same input; the route decides again.
-  const onRunAgain = can('create', 'AgentRun')
-    ? () =>
-        runAgain.mutate(
-          { agentKey: run.agentKey, input: run.input },
-          { onSuccess: next => navigate(`/agents/runs/${next.id}`) }
-        )
-    : undefined
+  // The same start path the Run button takes, with the same input; the route decides again. The
+  // run it would start is THEIRS, of this agent: a matrix cell may name the agents a role starts.
+  const onRunAgain =
+    user &&
+    can(
+      'create',
+      instanceOf('AgentRun', {
+        agentKey: run.agentKey,
+        requestedByUserId: user.id,
+        domain: run.domain ?? 'core',
+      })
+    )
+      ? () =>
+          runAgain.mutate(
+            { agentKey: run.agentKey, input: run.input },
+            { onSuccess: next => navigate(`/agents/runs/${next.id}`) }
+          )
+      : undefined
 
   // Mirrored client-side so the panel can explain itself; the SERVER decides.
-  const canAnswer = useMayAnswer(approvers)
+  const canAnswer = useMayAnswer(approvers, run)
 
   const tabs = [
     {

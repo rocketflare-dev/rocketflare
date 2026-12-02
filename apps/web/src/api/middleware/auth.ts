@@ -176,6 +176,13 @@ async function resolveCookie(
         isGlobalAdmin: user.isGlobalAdmin,
         features,
         domainRoles,
+        actor: {
+          kind: 'session',
+          userId: user.id,
+          tenantId: membership?.tenantId ?? null,
+          role: membership?.role ?? null,
+          groupIds: (membership?.groups ?? []).map(g => g.id),
+        },
       },
       units
     ),
@@ -251,6 +258,8 @@ export interface TenantAuthInput {
   sessionId: string
   /** The person's platform flag — or `false` for a credential that must act as the member only. */
   isGlobalAdmin: boolean
+  /** Which credential this is, for the ability's actor; an API key (the CLI's too) when absent. */
+  actorKind?: 'apiKey' | 'mcp'
 }
 
 /**
@@ -280,7 +289,19 @@ export async function tenantAuthContext(
     tenant: { id: input.tenant.id, name: input.tenant.name, slug: input.tenant.slug },
     session: { id: input.sessionId },
     ability: buildAbility(
-      { role: input.role, isGlobalAdmin: input.isGlobalAdmin, features, domainRoles },
+      {
+        role: input.role,
+        isGlobalAdmin: input.isGlobalAdmin,
+        features,
+        domainRoles,
+        actor: {
+          kind: input.actorKind ?? 'apiKey',
+          userId: input.user.id,
+          tenantId: input.tenant.id,
+          role: input.role,
+          groupIds: input.groups.map(g => g.id),
+        },
+      },
       input.units
     ),
     isGlobalAdmin: input.isGlobalAdmin,

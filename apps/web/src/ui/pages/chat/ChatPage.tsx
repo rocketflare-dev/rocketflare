@@ -27,7 +27,7 @@ import { ChatBubble } from '@/ui/components/ai/ChatBubble'
 import { ChatStatsPanel } from '@/ui/components/ai/ChatStatsPanel'
 import { FeedbackThumbs } from '@/ui/components/ai/FeedbackThumbs'
 import { ConfirmModal, EmptyState, PaginationControls, SkeletonRows } from '@/ui/components/shared'
-import { useAiReadiness } from '@/ui/hooks/useAiConfig'
+import { useChatReadiness } from '@/ui/hooks/useAiConfig'
 import {
   useConversation,
   useConversations,
@@ -72,7 +72,7 @@ export default function ChatPage() {
 
   const [page, setPage] = useState(1)
   const list = useConversations({ page })
-  const readiness = useAiReadiness()
+  const readiness = useChatReadiness()
   const create = useCreateConversation()
   const remove = useDeleteConversation()
   const thread = useConversation(conversationId)
@@ -94,7 +94,7 @@ export default function ChatPage() {
   }
 
   const notConfigured =
-    readiness.data?.chat.ready === false ||
+    readiness.data?.ready === false ||
     isAiNotConfigured(create.error) ||
     isAiNotConfigured(sendError)
 

@@ -2,11 +2,13 @@
  * Who may see an agent run — the one rule the runs list, the run page, the inbox, the stats, Home
  * and feedback share, so "can I see this run" is never two answers.
  *
- * A run is visible to the person who requested it, and to an admin IN the unit that owns it
- * (`isAdminLevel(auth, run.domain)`): a tenant admin, owner, support visitor or global admin sees
- * every run, and a member whose group holds `admin` of a unit sees that unit's runs and nobody
- * else's. With no domain grants `auth.domainRoles` is `{}`, so the rule is exactly the old one:
- * your own runs, or every run when you are admin-level.
+ * A run is visible to an admin IN the unit that owns it (`isAdminLevel(auth, run.domain)`: a
+ * tenant admin, owner, support visitor or global admin sees every run, and a member whose group
+ * holds `admin` of a unit sees that unit's runs), and otherwise to whoever the ROLE MATRIX lets
+ * `read` the run: the default member cell reads a run when `requestedByUserId` is the asking
+ * person (`permissions/roles.ts`). One rule, two forms: the instance check (`canSeeRun`) and the
+ * same rules as SQL (`visibleRunsSql`, through `rulesToSql`), so a list holds exactly the rows the
+ * check would allow. Acting on a run (cancel, steer, answer) is `update` on the instance, likewise.
  *
  * A run stamped `visibility: 'groups'` (its unit was restricted to groups when it was created)
  * narrows the requester half: they see it only while one of their groups still holds a grant in
@@ -18,18 +20,40 @@
  */
 import type { AgentApprovers } from '@rocketflare/shared/ai/interrupts'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
-import type { AppAbility } from '@rocketflare/shared/kit/permissions'
+import type { Actions, AppAbility } from '@rocketflare/shared/kit/permissions'
 import { and, eq, inArray, or, type SQL } from 'drizzle-orm'
 import { agentRuns } from '../../../db/schema/pkg/agents'
+import { instanceOf, tenantInstance } from '../../../permissions/subjects'
 import { isAdminLevel } from '../../middleware/permissions'
 import type { AuthContext } from '../../types'
+import { rulesToSql, type SubjectColumns } from '../rules-sql'
 import type { AgentDirectory } from './definition'
 
 /**
- * A caller of the run services a route calls: the viewer plus the request's CASL ability, which
- * each entry point asserts itself (`assertCan`) before any query. An `AuthContext` satisfies it.
+ * A caller of the run services a route calls: the viewer plus the request's CASL ability (its
+ * rules decide which runs are theirs) and the tenant it was built for. Each entry point asserts
+ * its action itself (`assertCan`) before any query. An `AuthContext` satisfies it.
  */
-export type RunCaller = RunViewer & { ability: Pick<AppAbility, 'can'> }
+export type RunCaller = RunViewer & {
+  ability: Pick<AppAbility, 'can' | 'rulesFor' | 'rules'>
+  tenantId: string | null
+}
+
+/** The `agent_runs` columns behind `AgentRun`'s declared fields: what a run condition names. */
+export const AGENT_RUN_COLUMNS: SubjectColumns<'AgentRun'> = {
+  agentKey: agentRuns.agentKey,
+  requestedByUserId: agentRuns.requestedByUserId,
+  domain: agentRuns.domain,
+}
+
+/** A run row as the rules see it. */
+type RunRow = {
+  tenantId: string
+  agentKey: string
+  domain: string
+  requestedByUserId: string | null
+  visibility?: string
+}
 
 /** The parts of the session the run rules read; an `AuthContext` satisfies it. */
 export type RunViewer = Pick<AuthContext, 'isGlobalAdmin' | 'tenantUser' | 'domainRoles'> & {
@@ -50,25 +74,63 @@ export function isRunAdmin(auth: RunViewer, run: { domain: string }): boolean {
   return isAdminLevel(auth, run.domain)
 }
 
-/** The requester (while they hold a grant in the unit, for a `groups` run), or a unit admin. */
-export function canSeeRun(
-  auth: RunViewer,
-  run: { domain: string; requestedByUserId: string | null; visibility?: string }
-): boolean {
-  if (isRunAdmin(auth, run)) return true
-  if (run.requestedByUserId !== auth.user.id) return false
+/**
+ * The run this person would start, as the matrix's conditions see it: of this agent, requested by
+ * them, in the agent's unit. `create AgentRun` is asked about THIS instance — a cell may let a role
+ * start only some agents (`{ agentKey: { $in: [...] } }`).
+ */
+export function runToStart(
+  auth: { user: { id: string } },
+  agents: AgentDirectory,
+  agentKey: string
+) {
+  return instanceOf('AgentRun', {
+    agentKey,
+    requestedByUserId: auth.user.id,
+    domain: agents.unitOf(agentKey),
+  })
+}
+
+/** A `groups` run stays the matrix's to grant only while the viewer holds a grant in its unit. */
+function groupVisible(auth: RunViewer, run: { domain: string; visibility?: string }): boolean {
   return run.visibility !== 'groups' || (auth.grantedDomains ?? []).includes(run.domain)
+}
+
+/** Whether the matrix lets this caller `action` this run (the instance, in the caller's tenant). */
+function matrixAllows(auth: RunCaller, action: Actions, run: RunRow): boolean {
+  return auth.ability.can(action, tenantInstance('AgentRun', run, auth.tenantId))
+}
+
+/**
+ * A unit admin, or whoever the matrix lets `read` this run (the requester, by default) while a
+ * `groups` run's unit is still granted to them.
+ */
+export function canSeeRun(auth: RunCaller, run: RunRow): boolean {
+  if (isRunAdmin(auth, run)) return true
+  return matrixAllows(auth, 'read', run) && groupVisible(auth, run)
+}
+
+/**
+ * May this caller act on this run — cancel it, steer it, answer it under `approvers:
+ * 'requester'`: a unit admin, or whoever the matrix lets `update` it (the requester, by default),
+ * under the same `groups` rule as seeing it.
+ */
+export function canActOnRun(auth: RunCaller, run: RunRow): boolean {
+  if (isRunAdmin(auth, run)) return true
+  return matrixAllows(auth, 'update', run) && groupVisible(auth, run)
 }
 
 /**
  * {@link canSeeRun} as SQL over `agent_runs`, ANDed with the tenant predicate (never replacing
- * it). `undefined` for a tenant admin-level viewer, who sees every run.
+ * it): the matrix's `read AgentRun` rules translated (`rulesToSql`) and the `groups` rule, or a
+ * run of a unit the viewer administers. `undefined` for a tenant admin-level viewer, who sees
+ * every run.
  */
-export function visibleRunsSql(auth: RunViewer): SQL | undefined {
+export function visibleRunsSql(auth: RunCaller): SQL | undefined {
   if (isAdminLevel(auth)) return undefined
   const granted = [...(auth.grantedDomains ?? [])]
   const own = and(
-    eq(agentRuns.requestedByUserId, auth.user.id),
+    rulesToSql(auth.ability, 'read', 'AgentRun', AGENT_RUN_COLUMNS),
     granted.length
       ? or(eq(agentRuns.visibility, 'tenant'), inArray(agentRuns.domain, granted))
       : eq(agentRuns.visibility, 'tenant')
@@ -88,8 +150,8 @@ export function approversFor(agents: AgentDirectory, agentKey: string): AgentApp
  * Who may ANSWER this run's unassigned asks. **No new CASL action and no new subject**: it is the
  * `update AgentRun` the route guards, plus the agent's own `approvers` policy.
  *
- * `'requester'` is deliberately the same predicate as {@link canSeeRun} — "whoever may cancel this
- * run may answer it" — so there is one mental model rather than two. `'admin'` is the opt-in for
+ * `'requester'` is deliberately the same predicate as cancelling ({@link canActOnRun}) — "whoever
+ * may cancel this run may answer it" — so there is one mental model rather than two. `'admin'` is the opt-in for
  * agents that touch money, customers or deletion: {@link isRunAdmin} only. A member then still
  * SEES their own run's ask in the inbox and gets a 403 on answering, which is correct and renders
  * read-only. An ask with assignees is decided by `canAnswerAsk` (`hitl.ts`), with this as its
@@ -97,12 +159,8 @@ export function approversFor(agents: AgentDirectory, agentKey: string): AgentApp
  *
  * An app that wants approvals on its own axis adds its OWN subject; `CORE_SUBJECTS` is extensible.
  */
-export function canAnswerRun(
-  auth: RunViewer,
-  agents: AgentDirectory,
-  run: { agentKey: string; domain: string; requestedByUserId: string | null; visibility?: string }
-): boolean {
+export function canAnswerRun(auth: RunCaller, agents: AgentDirectory, run: RunRow): boolean {
   return approversFor(agents, run.agentKey) === 'admin'
     ? isRunAdmin(auth, run)
-    : canSeeRun(auth, run)
+    : canActOnRun(auth, run)
 }

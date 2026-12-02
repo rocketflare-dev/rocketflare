@@ -58,6 +58,7 @@ const READY = {
 function mount(routes: RouteTable, session = makeSession()) {
   const fetchMock = stubFetch({
     '/api/ai/config/readiness': READY,
+    '/api/ai/config/readiness/chat': { ready: true },
     '/api/chat/conversations': paged([conversation]),
     ...routes,
   })
@@ -351,6 +352,7 @@ describe('Chat page', () => {
   it('tells a member to ask an admin when chat readiness is none', async () => {
     mount(
       {
+        '/api/ai/config/readiness/chat': { ready: false },
         '/api/ai/config/readiness': {
           chat: { ready: false, source: 'none' },
           embeddings: { ready: false, source: 'none' },
@@ -368,6 +370,7 @@ describe('Chat page', () => {
 
   it('keeps an open thread readable with no AI configured, the call to action in place of the composer', async () => {
     mount({
+      '/api/ai/config/readiness/chat': { ready: false },
       '/api/ai/config/readiness': {
         chat: { ready: false, source: 'none' },
         embeddings: { ready: false, source: 'none' },
