@@ -41,7 +41,10 @@ export function GroupMembersModal({
   const needle = query.trim().toLowerCase()
   const available = (people.data?.items ?? []).filter(p => !inGroup.has(p.userId))
   const candidates = available.filter(
-    p => !needle || p.name.toLowerCase().includes(needle) || p.email.toLowerCase().includes(needle)
+    p =>
+      !needle ||
+      p.name.toLowerCase().includes(needle) ||
+      (p.email ?? '').toLowerCase().includes(needle)
   )
   const everyoneIsIn = available.length === 0 && (people.data?.items ?? []).length > 0
 
