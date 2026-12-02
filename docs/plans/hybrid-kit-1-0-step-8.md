@@ -2250,12 +2250,13 @@ in-memory store has no clock (it is caught on Cloudflare, where KV's TTL is real
 `kit:thin-pages` 0 of 78. The five contracts' `what` lines now say what the suites prove (email's
 said "reaches the handler for its recipient", which is dispatch). Lists: the five suites joined
 `TESTKIT_ENTRIES`; `email` and `public-site-switches` joined kit-core's testing files (and the
-test kit's exclusions) and `INTERNAL_ENTRIES` (`testing/email`, `testing/public-site-switches`);
+test kit's exclusions), and `testing/email` joined `INTERNAL_ENTRIES` (the Cloudflare email fake
+imports it; `testing/public-site-switches` stays private, as no other package reaches it);
 kit-ai's `services/ai/rerank` joined `INTERNAL_ENTRIES` (the ai suite reads it). Ledger rows
 added: kit-testkit 17 (the five `describe*`, their implementation and instance types,
-`ScriptedChatTurn`, `InboundEmailSpec`, `DeliveredEmail`), kit-core 9 (`testing/email` 3,
+`ScriptedChatTurn`, `InboundEmailSpec`, `DeliveredEmail`), kit-core 8 (`testing/email` 3,
 `testing/models` 5: `ScriptedChatTurn`, `ScriptedChatCall`, `workersAiChatAnswer`,
-`defaultChatAnswer`, `rerankAnswer`; `testing/public-site-switches` 1), kit-ai 25 (`services/ai/rerank`,
+`defaultChatAnswer`, `rerankAnswer`), kit-ai 25 (`services/ai/rerank`,
 now kit-internal), kit-platform-cloudflare 1 (`MemoryForwardableEmail`); plugin entries 17
 (`@testkit/conformance/platform/*`); changed: `MemoryLocks` and `RecordingModelRuntime` (kit-core,
 kit-testkit `./unit`, `@testkit/unit`). `docs/plugin-surface.json` unchanged (855 members):

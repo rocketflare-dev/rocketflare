@@ -1417,7 +1417,6 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'testing/jobs-queue',
     'testing/limits',
     'testing/models',
-    'testing/public-site-switches',
     'testing/realtime-hub',
     'testing/runs',
     'testing/storage',

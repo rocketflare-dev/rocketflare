@@ -1078,7 +1078,6 @@
     "kit-core/./testing/models#defaultChatAnswer": { "kind": "function", "tier": "kit-internal", "hash": "2ae40a1bc690", "refs": [] },
     "kit-core/./testing/models#rerankAnswer": { "kind": "function", "tier": "kit-internal", "hash": "2ae40a1bc690", "refs": [] },
     "kit-core/./testing/models#workersAiChatAnswer": { "kind": "function", "tier": "kit-internal", "hash": "8b0e0a20d1ef", "refs": ["ScriptedChatTurn"] },
-    "kit-core/./testing/public-site-switches#MemoryPublicSiteSwitches": { "kind": "class", "tier": "kit-internal", "hash": "44d13d6ca7fb", "refs": ["PublicSiteSwitches"] },
     "kit-core/./testing/realtime-hub#RecordedSend": { "kind": "type", "tier": "kit-internal", "hash": "65bb06d32dd6", "refs": ["RealtimeEvent"] },
     "kit-core/./testing/realtime-hub#RecordingRealtimeHub": { "kind": "class", "tier": "kit-internal", "hash": "cdf73362aae9", "refs": ["BroadcastResult","RealtimeEvent","RealtimeHub","RealtimeMember","RecordedSend","SocketCloseTarget"] },
     "kit-core/./testing/runs#FakeInstanceStatus": { "kind": "interface", "tier": "kit-internal", "hash": "0a751e9ca7ee", "refs": [] },
