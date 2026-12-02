@@ -53,5 +53,8 @@ export type JobEnvelope = JobEnvelopeFrom<typeof CONTRACT_UNITS>
 /** Every job type this app knows, derived from the variants rather than kept beside them. */
 export type JobType = JobEnvelope['type']
 
-/** The envelope narrowed to one `type` — what a handler receives. */
-export type JobOf<T extends JobType> = Extract<JobEnvelope, { type: T }>
+/**
+ * The envelope narrowed to one `type` — what a handler receives. The kit's own declaration: the
+ * registered units are this app's, so it is this module's `JobType` and `JobEnvelope` exactly.
+ */
+export type { JobOf } from './kit/jobs'

@@ -1812,3 +1812,219 @@ clone and its test database were removed after.
 C2b's runs suite meets the delivery problem in another form: `RecordingRunEngine` must replay
 steps for a `Step` rule to be checkable on the memory side, or the rule is Cloudflare-only and
 says so.
+
+### L4. The plugin side (`kit/s8-l4-plugin-side`)
+
+Built as §1 "The plugin side" and the L4 row say: `plugin check` re-derives `uses` and fails a
+deep import, `plugin export` records hashes, `plugin add` and `plugin check` compare them, one
+import rule serves the CLI and the host test, and `@/plugins/api` re-exports the `ai` types.
+Where it differed:
+
+- **Hashes are a separate manifest key, not part of `uses`.** `hashes: { "<entry>#<name>":
+  "<hash>" }` sits beside `uses` (still `{ entry: [names] }`). An older kit's manifest check
+  refuses a `uses` value that is not an array, so folding hashes into it would make every new
+  release uninstallable on every older kit. `hashes` holds each used row AND every row its `refs`
+  reach (transitively, inside the plugin ledger): a plugin that uses `toolCtx` is told when
+  `ToolCtx` or `Database` moved under it. The example plugin records 99 symbols, 356 hashes.
+- **The plugin ledger is its own file, keyed as a plugin spells it.**
+  `docs/ledger/plugin-entries.json` (`kitOnly`, written by `pnpm kit:ledger` from its own block of
+  `kit-ledger.mjs`): one row per export of every module a plugin may import (`LEDGER_ENTRIES`,
+  every `packages/shared/src` module outside plugin trees, the test kit): 81 modules, 3782 rows.
+  Where the export is declared (`origin`) decides the hash: in a package entry, the package row's
+  hash (the generator refuses to write if they disagree; 3401 rows); in a declared entry file
+  (the barrel's wrappers, `peers`), that signature's hash when both registries agree (24); in an
+  app file (a composer), `null` (357). `docs/plugin-surface.json` stays names only: it ships to
+  copies, the ledger does not.
+- **The 20: 19 have a hashed row, 1 is left.** The 12 wrappers took option (a), their own rows
+  from the barrel's signature: `@/plugins/api#toolCtx`, `agentCtx`, `ingestDocument`,
+  `ingestDocumentFile`, `deleteIngestedDocument`, `ingestPlatformDocument`,
+  `prunePlatformDocuments`, `memberCan`, `publicCtx`, `identityFor`, `provisionFor`; and `JobOf`
+  by a type re-export (`@rocketflare/shared/jobs`: `export type { JobOf } from './kit/jobs'`, the
+  same type), so it hashes as kit-contracts' row. Of the 8 with no row anywhere, 7 are declared in
+  a declared entry file and hash from it, with no source moved: `@/plugins/api/peers#allTables`,
+  `extensions`, `extensionSources`, `@/plugins/api#searchKnowledge`, `chatModelAvailable`,
+  `createStepRealtimeFor`, `listBindableAgents`. Left: `@rocketflare/shared/ai/agents#
+  bindableAgentListResponseSchema`, declared in an app contract file (`hash: null`), for step 11.
+  Of the seven tags' 212 distinct `uses`, 210 have a hashed row; the other is sites'
+  `@/plugins/api/ai#AgentContext`, a recorded crossing whose proper key, `@/plugins/api#
+  AgentContext`, is now hashed.
+- **The rule moved to `surface.mjs`.** `isDeclaredForPlugins` and `PUBLISHED_PLUGIN_CROSSINGS`
+  lived in `kit-boundaries.mjs` and `kit-packages.mjs`, both `kitOnly`, and `plugin check` runs in
+  copies. Both now live in `scripts/lib/surface.mjs`, re-exported from the old homes; the rule
+  itself (`pluginImportFindings`, `pluginImportCrossing`, `PLUGIN_HOST_ROOTS` with
+  `apps/web/scripts/`) is in `plugin-lib.mjs`, and `tests/helpers/plugins.ts` re-exports it
+  (kit-tools' `lib/plugin-lib` joined its kit-internal list for that importer). Each crossing
+  gained `through`, the last release it covers (sites `0.13.1`). The scan also reads
+  `typeof import('…')`, dynamic imports and `declare module`.
+- **Tiering by whether the manifest carries `hashes`.** Always FAILS: an import past the declared
+  entries (`<id>:deep-import`), unless recorded for that plugin at or below `through` (then a
+  warning); a used symbol the ledger no longer carries (by name, as before); a recorded hash whose
+  row is gone (at `add`: exit 6, nothing written). WARNS: a differing hash (naming the symbol and
+  which row under it changed), a vanished ref, a deprecated row (`use X`). For a manifest WITHOUT
+  `hashes` (all seven published tags), a symbol the source imports and `uses` does not record
+  warns, and one recorded and unused warns. **What fails for an author at the next export:**
+  `plugin export` now writes `hashes`, so from that release a stale `uses` (an import added
+  without re-exporting) fails `plugin check`; and sites' three crossings fail from 0.13.2: import
+  `AgentContext` from `@/plugins/api`, type the `@/db/client` mock with `Database` from
+  `@/plugins/api`, and stop climbing to `apps/web/scripts/migrate`.
+- **A changed hash is a warning until L3's records can pass it.** Whether a moved row is
+  compatible is the kit release's to say: L3's fragments record `{ row, change }` per moved public
+  row. The next step reads those records between the kit the plugin was exported against and this
+  one, and turns each warning into a pass (`compatible`) or a fail (`breaking`, `removed`). Not
+  built here: a plugin records `minKit`, not the kit release it was exported against.
+- **A copy has no ledger.** `readPluginLedger` answers `null` and every comparison is by name:
+  `check` notes "compared by name only", `add` prints no hash line, and a copy's `plugin export`
+  writes no `hashes`, so a plugin authored in a copy stays on the lenient tier (a stale `uses`
+  warns). Proven on a fixture host with no `docs/ledger`.
+- **`plugin export --in-place`** rewrites the anchor of a plugin authored in the checkout (how the
+  example's manifest is regenerated); its `uses` and `hashes` are pinned by `surface.test.ts`.
+- **Refs resolve by name inside the plugin ledger**, nearer entry first, not by origin as L3's
+  diff does. A name exported by two entries could pick the wrong row; none of the seven plugins'
+  closures hit one. Member deprecations (`deprecatedMembers`) are not warned and not copied into
+  the plugin ledger: a plugin records the names it imports, not the members it reads.
+- **`docs/plugin-api.md` unchanged.** It lists entries, not members, and ships to copies; a hash
+  there would need the kit-only ledger.
+- **One fix to the walk**: an ambient `declare module 'x'` (a dependency's types) reached as a
+  module namespace has no source file of its own; its declaration's file now decides `ext:` (it
+  crashed on the first run over the whole shared tree).
+
+**Tests.** `tests/kit-only/plugin-uses-check.test.ts` (8), end to end through `scripts/plugin.mjs`
+on a throwaway host and plugin repository. A deep import added after `uses` were recorded fails
+`check` (`@/plugins/api/http`; a `typeof import('@/db/client')`; a relative climb to
+`scripts/migrate`). Against the base branch's `scripts/`, 6 of the first 7 tests failed (the deep
+import: `check` exited 0); on this branch all pass. Also: a stale record warns without `hashes`
+and fails with them; a recorded crossing warns for sites 0.13.1 and `add --apply` exits 8 for
+0.13.2; hashes that match, change (`⚠` in the plan, `warn:` in check) and go missing (exit 6 at
+add, exit 1 at check); a host with no ledger compares names. `surface.test.ts` adds the pure
+halves and the example's freshness pin; `plugins.test.ts` the SDK file, the app scripts and a
+recorded crossing by version.
+
+**Mutations** (each reverted):
+
+| Mutation | Caught by |
+|---|---|
+| re-derivation skipped: the import scan given no files | plugin-uses-check "refuses a deep import…", "reports a crossing…" (2) |
+| re-derivation skipped: derived `uses` = the recorded one | plugin-uses-check "warns on a stale record…", "warns on a symbol recorded…" (2) |
+| the rule using the public prefix rule (`isDeclaredEntry`) instead of `isDeclaredForPlugins` | plugin-uses-check (2); plugins.test "refuses the SDK file behind the barrel…" (1) |
+| a recorded crossing failing the install | plugin-uses-check "reports a crossing recorded…" (1) |
+| a hash mismatch silently ignored (`hashDrift` records no change) | surface "finds a change through refs…"; plugin-uses-check "warns, naming what changed…" (2) |
+| a missing row not failing `check` (fail → warn) | plugin-uses-check "fails when a used row … is gone" (1) |
+| a missing row not refusing `add` | the same test, its exit-6 plan (1) |
+| the example plugin's `uses` stale (one symbol dropped) | surface "keeps the reference plugin manifest fresh" (1); `pnpm plugin check` exit 1 naming `verifyState` |
+
+The merges showed the pin working: step 12 slice 2 changed `usePermissions`, `AppAbilityFrom` and
+`rulesFor` and added `ShapedSubject`, and the example's recorded hashes moved with exactly those
+on regeneration.
+
+**Surface and ledger.** `docs/plugin-surface.json` 851 → 855 members (+`AgentContext`,
+`AgentToolContext`, `ChatModelContext`, `DefinedTool` on `@/plugins/api`), nothing removed. Of
+the package ledgers only kit-tools changed (new exports of `surface.mjs` and `plugin-lib.mjs`);
+the plugin ledger is new. The Worker, UI and CLI builds are byte-identical with and without the
+two source edits (the Worker's source map differs only by `plugins/api/index.ts`'s embedded text).
+
+**For the slices after.**
+
+- **A2c**: a new export on `@/plugins/api` or a shared contract module gets a plugin-ledger row on
+  the next `pnpm kit:ledger`; then run `pnpm plugin export example-feature --in-place` (the pin
+  fails otherwise). A wrapper declared in the barrel hashes from its own signature only if both
+  registries agree; one whose type reaches the app's registry gets no hash (the count shows it).
+- **N-SDK**: moving a module behind `@/plugins/api` keeps its plugin rows' keys (they are the
+  entry a plugin spells, never the file). Narrowing a declared entry is a removal for plugins:
+  `plugin check` fails one that still names it. When sites releases without its three crossings,
+  delete them from `PUBLISHED_PLUGIN_CROSSINGS`; `pnpm kit:boundaries` reports them stale.
+- **Step 11**: `bindableAgentListResponseSchema` is the one used symbol with no hash (an app
+  contract file); a kit-contracts home gives it one.
+- **After L3**: the compatibility records turn the changed-hash warning into pass or fail; a
+  plugin must then record the kit release it was exported against.
+
+**Not verified**: a plugin release exported WITH hashes installing on a kit whose hash differs
+(fixtures only: no published plugin carries hashes yet); refs resolving to the wrong row of a
+name two entries export; `plugin upgrade`'s own plan printing hash warnings (it ends with `check`,
+which compares them).
+
+### H1b. One carrier, kit-ai (`kit/s8-h1b-one-carrier-ai`)
+
+Built as H1a's notes for it said, with nothing new in the design. Re-measured first: the eight
+H1a named, all kit-ai (`contextualizeDocument`, private `runContextualize`, `enqueueContextualize`
+in `services/ai/contextualize.ts`; `afterTextIndexed` in `ingest.ts`; `stubToolContext` in
+`tools/egress.ts`; `enqueueKnowledgeExtraction` in `knowledge/enqueue.ts`; `extractDocumentFacts`
+and private `runExtraction` in `knowledge/extract.ts`). Each takes one `host`; the five
+`{ units, contracts }` calls into `tenantFeatures` became `host`; `PAIR_CEILINGS` is empty. `pnpm
+kit:boundaries`: `Host pairs: 0 function(s) take units and contracts apart, 0 named
+exception(s), ceilings: none`. Two commits (the signatures and callers with the ledger; the
+measure, proofs and note), then two merges of `kit/1.0-phase-a` (C2a, then L4; the ledger
+regenerated after each, unchanged by either). Where it differed from H1a:
+
+- **The slices.** Six of the eight read features only: `HostSlice<'features'>`. Two read the
+  units as a narrower type, `EntityTypeUnit` (extract, enqueue); `knowledgeEntityTypes(host.units)`
+  accepts the plain unit list, so no wider slice was needed. `stubToolContext` hands the whole
+  contracts on in the tool context it builds, so it takes `CoreHost`, the whole host.
+- **Callers.** The job handlers pass `ctx`; ingest passes its `IngestDeps` (`deps`); the inventory
+  its `options`; the egress script's report the app it is handed; the evals and tests `testHost`;
+  three tests holding two variables write `{ units, contracts }`.
+- **The measure had a hole H1a named but did not close:** a ceiling left at 0 passed (0 is not
+  above 0). `comparePairs` now fails a ceiling of 0 as `stale-ceiling` ("remove it from
+  PAIR_CEILINGS"), with its own test.
+- **The real run could not reach the producer half.** With no AI locally, the text ingest and the
+  upload answer 503 before a row is written, so `afterTextIndexed` and the two enqueue functions
+  ran only in tests. The consumer half did run: the contextual-prefix backfill queued
+  `document.contextualize` for the four seeded indexed documents, and each job ran
+  `contextualizeDocument` through the host's feature check (flag on) to `no_chat_model`.
+
+**Mutations** (each reverted): `PAIR_CEILINGS` left at `{ 'kit-ai': 0 }` → `pnpm kit:boundaries`
+exit 1, "kit-ai has a ceiling of 0 … remove it"; `enqueueContextualize` split back into
+`units, contracts` → exit 1, "contextualize.ts:455 enqueueContextualize (kit-ai) takes the units
+and the contracts as two parameters". Type proofs in `host-slice.test.ts`, one test per case:
+`enqueueKnowledgeExtraction` accepts `kit` and a `JobContext`; `@ts-expect-error` holds for
+`{ contracts }` alone and for `kit.units`.
+
+**The ledger**: kit-ai 5 rows changed (`contextualizeDocument`, `enqueueContextualize`,
+`afterTextIndexed`, `stubToolContext`, `extractDocumentFacts`; `enqueueKnowledgeExtraction` and
+the two private ones have no row), 0 added, 0 removed; only `afterTextIndexed` is public. None is
+in the seven plugins' `uses` at their tags, and none is in `docs/ledger/plugin-entries.json`
+(L4); `node scripts/plugin-api-doc.mjs`: up to date (855 members after L4). `--check` and
+`--registries` ok (5169 rows after the merges).
+
+**No behaviour change**:
+
+- Builds, base (`kit/1.0-phase-a` at 11875681) and branch: every `vite build` asset and the CLI's
+  `dist/` byte-identical (`ui-build.json`, the bundle report, differs in key order between two
+  builds of the base too, and is JSON-equal); the Worker, both tomls, the same 25 hunks, every one
+  a pair becoming `host` (a parameter list, an argument list, `units` read as `host.units`, the
+  handlers' calls reflowed to one line) (5,694,742 → 5,694,284 bytes).
+- Tests: 10 test files needed a call-shape edit, none an assertion edit; `kit-host-pairs.test.ts`'s
+  pin of this checkout moved from "kit-ai at its ceiling" to "none, no ceiling".
+- A real run, base and branch, each its own database in one `pgvector/pgvector:pg17` container on
+  :55481, `db:migrate`, `pnpm seed --demo`, served by `node scripts/wrangler-dev.mjs` on :38521 /
+  :38522 with `DEV_WORKERS_AI=off`: dev-login as the global admin, both knowledge flags on for
+  Acme (204), dev-login as the owner, `/api/features` (both on), the document list, a text ingest
+  (503 `ai_not_configured`), an upload of a small text file (503 at `POST /api/uploads`, before
+  any byte), the backfill (202 `{ enqueued: 4 }`), the list again. Statuses and bodies identical
+  once ids and clocks are normalised; the wrangler log's request and queue lines identical (one
+  batch of 4, each `skipped: no_chat_model`, `jobs: done`); `documents` (5) and `chunks` (29,
+  contexts still null) identical but for the seed's own timestamps. The egress report script
+  (`stubToolContext`) printed byte-identical JSON on both.
+
+**The published plugins** on the final code, from their tags as `kit.yml`'s `plugins` job installs
+them, the UI built first:
+
+| Plan line | add | generate |
+|---|---|---|
+| `Plugin analytics@3.17.0 — Analytics` | ok | ok |
+| `Plugin web-knowledge@3.17.0 — Web knowledge` | ok | ok |
+| `Plugin inbox@3.16.0 — Inbox` | ok | ok |
+| `Plugin connectors@3.16.0 — Connectors` | ok | ok |
+| `Plugin guide@3.16.0 — User guide` | ok | no tables |
+| `Plugin sites@0.13.1 — Sites` (the private checkout) | ok | ok |
+| `Plugin sso@0.11.0 — Single sign-on` (the private checkout) | ok | ok |
+
+Then `build:ui` ok (5 files, 193.6 kB gzip), `plugin check` ok (8 plugins; web-knowledge's
+tools read statically, as the stub's database refuses its builder; L4's warnings for sites' seven
+recorded test crossings), `pnpm typecheck` ok, the
+seven plugins' api, ui and config tests (116 files, 1948 tests) and the driver suite (3 / 20)
+pass, `pnpm kit:boundaries` ok with the three recorded plugin crossings and host pairs 0. No
+plugin file changed. The clone and its test database were removed after.
+
+**Not verified:** the producer half (`afterTextIndexed`, both enqueue functions) and fact
+extraction in a real run, which need an embeddings and a chat model; the slice row's "an agent run
+completes" (H1b touches no run code); the neon driver for the real run; a deployed Worker.

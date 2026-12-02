@@ -38,7 +38,7 @@ import {
 } from '@rocketflare/shared/ai/embeddings'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/shared/groups'
-import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../../../db/client'
 import {
@@ -50,6 +50,7 @@ import {
 } from '../../../db/schema/pkg/ai'
 import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { files } from '../../../db/schema/pkg/core'
+import type { HostSlice } from '../../../platform/host'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
@@ -446,8 +447,7 @@ async function indexOrEnqueue(
     const document = await traceInlineIndex(deps.tracer, tenantId, row, pieces.length, () =>
       indexDocument(db, cfg, platform, tenantId, row.id, { chunks: pieces, embeddings })
     )
-    if (textChanged)
-      await afterTextIndexed(db, cfg, deps.jobs, deps.units, deps.contracts, document)
+    if (textChanged) await afterTextIndexed(db, cfg, deps.jobs, deps, document)
     return { document, mode: 'inline', deduplicated: false }
   } catch {
     const failed = await db.query.documents.findFirst({
@@ -468,8 +468,7 @@ export async function afterTextIndexed(
   db: AiKnowledgeDatabase,
   cfg: AiConfig,
   jobs: ValidatedJobs | null | undefined,
-  units: readonly CoreUnit[],
-  contracts: KitContractsSlice<'features'>,
+  host: HostSlice<'features'>,
   document: Pick<DocumentRow, 'id' | 'tenantId' | 'status' | 'contentHash'>
 ): Promise<void> {
   if (document.status !== 'indexed' || !document.tenantId) return
@@ -482,8 +481,8 @@ export async function afterTextIndexed(
     import('../knowledge/enqueue'),
     import('./contextualize'),
   ])
-  await enqueueKnowledgeExtraction(db, cfg, jobs, units, contracts, input)
-  await enqueueContextualize(db, cfg, jobs, units, contracts, input)
+  await enqueueKnowledgeExtraction(db, cfg, jobs, host, input)
+  await enqueueContextualize(db, cfg, jobs, host, input)
 }
 
 /**

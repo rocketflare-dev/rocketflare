@@ -82,7 +82,7 @@ describe('the installed units', () => {
     // And over the defineTool calls of a builder the stub context could not call.
     const report = await readToolEgress(
       installedToolUnits(testHost.units),
-      stubToolContext(testHost.units, testHost.contracts, loadConfig)
+      stubToolContext(testHost, loadConfig)
     )
     const declarations = unitToolDeclarations(
       fileURLToPath(new URL('../../../..', import.meta.url)),

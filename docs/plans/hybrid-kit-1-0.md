@@ -1413,7 +1413,7 @@ each with its reason (it replaced the per-package ceilings).
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
 | Kit functions whose parameters name the app's whole `Database` (step 6 §6; since S9d none outside the named carriers, `pnpm kit:boundaries`) | 535 (kit-core 190) | 3, all named carriers (kit-tools 2, kit-testkit 1): kit-core 0 since step 6 S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, the rest since S9d |
 | Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 2, both named carriers (kit-tools 1, kit-testkit 1): kit-core 0 since S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, kit-platform-cloudflare, kit-evals and the rest since S9d |
-| Kit functions taking the app's units and contracts as two separate parameters (`scripts/lib/kit-host-pairs.mjs`, step 8 H1a; and route sites handing `unitsOf(c)` beside `contractsOf(c)`) | 23 functions (kit-core 15, kit-ai 8); 19 sites in 14 files (11 of them routes) | kit-core 0, kit-ai 8 (a ceiling for H1b), 0 sites; no named exceptions |
+| Kit functions taking the app's units and contracts as two separate parameters (`scripts/lib/kit-host-pairs.mjs`, step 8 H1a; and route sites handing `unitsOf(c)` beside `contractsOf(c)`) | 23 functions (kit-core 15, kit-ai 8); 19 sites in 14 files (11 of them routes) | 0: kit-core since step 8 H1a, kit-ai since H1b; no ceilings left (a ceiling at 0 fails as stale), 0 sites, no named exceptions |
 | Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 32 of 37 (the database driver and platform jobs, storage, runs and realtime covered; C2c and C3 empty it) |
 
 ### Phase A, step by step (§18)
@@ -1442,10 +1442,9 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 8 L4: the plugin side: `uses` with hashes, `plugin check` re-derives and refuses deep imports | `kit/s8-l4-plugin-side` |
-| Step 8 H1b: one carrier, kit-ai (the last 8 pairs) | `kit/s8-h1b-one-carrier-ai` |
 | Step 8 A1: the actor: system and public kinds beside roles slice 2's `Actor`, on every context, the job envelope, the audit columns | `kit/s8-a1-actor` |
 | Step 8 C2b: platform conformance suites for runs and realtime (`hybrid-kit-1-0-step-8.md` "As built" C2a: the pattern) | `kit/s8-c2b-platform-suites` |
+| Step 8 C2c: platform conformance suites for limits and locks, switches, ai, converter, email | `kit/s8-c2c-platform-suites` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it

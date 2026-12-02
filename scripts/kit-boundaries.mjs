@@ -310,7 +310,9 @@ function main(argv) {
       )
     } else if (p.problem === 'stale-ceiling') {
       console.error(
-        `kit:boundaries: ${p.group} has ${p.count} function(s) taking the units and the contracts apart, below its ceiling of ${p.ceiling}: lower it in PAIR_CEILINGS (scripts/lib/kit-host-pairs.mjs), or remove it at 0.`
+        p.ceiling === 0
+          ? `kit:boundaries: ${p.group} has a ceiling of 0 for functions taking the units and the contracts apart: remove it from PAIR_CEILINGS (scripts/lib/kit-host-pairs.mjs).`
+          : `kit:boundaries: ${p.group} has ${p.count} function(s) taking the units and the contracts apart, below its ceiling of ${p.ceiling}: lower it in PAIR_CEILINGS (scripts/lib/kit-host-pairs.mjs), or remove it at 0.`
       )
     } else {
       console.error(

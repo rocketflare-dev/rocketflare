@@ -1,0 +1,335 @@
+/**
+ * `pnpm plugin check` re-derives a plugin's `uses` from its source instead of trusting the record,
+ * fails a deep import the record cannot show, and compares recorded `hashes` with the kit's plugin
+ * ledger — end to end, through the script, on a throwaway host and plugin. Kit tooling, so
+ * kit-only.
+ *
+ * The gap this closes: `plugin check` used to read only the `uses` a plugin recorded at export, so
+ * an import past the declared entries added in the plugin's repository after publishing passed
+ * every check the host ran at install.
+ */
+import { execFileSync } from 'node:child_process'
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { BARRELS, PLUGIN_MANIFEST_FILE } from '../../../../scripts/lib/plugin-lib.mjs'
+import { PLUGIN_LEDGER_FILE } from '../../../../scripts/lib/surface.mjs'
+
+const REPO_ROOT = path.resolve(__dirname, '../../../..')
+const sandboxes: string[] = []
+afterEach(() => {
+  for (const dir of sandboxes.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+const GIT_ISOLATION = [
+  '-c',
+  'user.name=t',
+  '-c',
+  'user.email=t@t',
+  '-c',
+  'commit.gpgSign=false',
+  '-c',
+  'tag.gpgSign=false',
+]
+const git = (cwd: string, args: string[]) =>
+  execFileSync('git', [...GIT_ISOLATION, ...args], {
+    cwd,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+  })
+const write = (root: string, rel: string, text: string) => {
+  mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+  writeFileSync(path.join(root, rel), text)
+}
+
+/** A fixture plugin ledger: `requestCtx` reaches `RequestCtx`, which reaches `Database`. */
+const LEDGER_ROWS = {
+  '@/plugins/api#Database': { kind: 'type', hash: 'dddddddddddd', refs: [] },
+  '@/plugins/api#RequestCtx': { kind: 'interface', hash: 'bbbbbbbbbbbb', refs: ['Database'] },
+  '@/plugins/api#createRouter': { kind: 'function', hash: 'eeeeeeeeeeee', refs: [] },
+  '@/plugins/api#requestCtx': { kind: 'function', hash: 'aaaaaaaaaaaa', refs: ['RequestCtx'] },
+}
+
+/**
+ * A host the script can run in: this checkout's `scripts/` and surface, stub plugin API files (so
+ * an import of `@/plugins/api/http` RESOLVES — the refusal under test is the rule, not a missing
+ * module), and, unless `ledger: false` (a copy), a plugin ledger.
+ */
+function makeHost({ ledger = true }: { ledger?: boolean } = {}): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'rf-uses-host-'))
+  sandboxes.push(root)
+  cpSync(path.join(REPO_ROOT, 'scripts'), path.join(root, 'scripts'), {
+    recursive: true,
+    filter: src => !src.includes(`${path.sep}.upgrade`),
+  })
+  for (const rel of [
+    'package.json',
+    'docs/plugin-api.md',
+    'docs/plugin-surface.json',
+    ...Object.values(BARRELS).map(b => b.file),
+    'tsconfig.base.json',
+    'apps/web/tsconfig.json',
+    'apps/cli/tsconfig.json',
+    'packages/shared/tsconfig.json',
+    'apps/web/package.json',
+    'apps/cli/package.json',
+    'packages/shared/package.json',
+  ]) {
+    write(root, rel, readFileSync(path.join(REPO_ROOT, rel), 'utf8'))
+  }
+  write(root, 'apps/web/src/plugins/api/index.ts', 'export const requestCtx = 1\n')
+  write(root, 'apps/web/src/plugins/api/http.ts', 'export const createRouter = 1\n')
+  write(root, 'apps/web/src/plugins/api/ai.ts', 'export type AgentContext = { x: 1 }\n')
+  if (ledger) {
+    write(root, PLUGIN_LEDGER_FILE, `${JSON.stringify({ rows: LEDGER_ROWS }, null, 2)}\n`)
+  }
+  const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))
+  manifest.surfaces = manifest.surfaces.filter((s: { kind?: string }) => s.kind !== 'plugin')
+  manifest.app = { slug: 'acme', display: 'Acme' }
+  write(root, '.rocketflare.json', `${JSON.stringify(manifest, null, 2)}\n`)
+  write(root, '.gitignore', '.rocketflare.local.json\n.upgrade/\nnode_modules/\n')
+  write(root, 'node_modules/.bin/biome', '#!/bin/sh\nexit 0\n')
+  chmodSync(path.join(root, 'node_modules/.bin/biome'), 0o755)
+  for (const parser of ['typescript6', 'oxc-parser']) {
+    symlinkSync(
+      realpathSync(path.join(REPO_ROOT, 'node_modules', parser)),
+      path.join(root, 'node_modules', parser)
+    )
+  }
+  git(root, ['init', '-q'])
+  git(root, ['add', '-A'])
+  git(root, ['commit', '-qm', 'host'])
+  return root
+}
+
+const SOURCE =
+  "import { requestCtx } from '@/plugins/api'\nexport const ordersServer = { requestCtx }\n"
+
+/** A plugin repository at one release whose recorded `uses` matches its source. */
+function makePlugin(manifest: Record<string, unknown> = {}, source = SOURCE): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'rf-uses-plugin-'))
+  sandboxes.push(root)
+  git(root, ['init', '-q'])
+  const id = String(manifest.id ?? 'orders')
+  const version = String(manifest.version ?? '1.0.0')
+  const text = `${JSON.stringify(
+    {
+      id,
+      label: id,
+      version: '1.0.0',
+      repo: root,
+      subdir: '',
+      minKit: '0.1.0',
+      uses: { '@/plugins/api': ['requestCtx'] },
+      ...manifest,
+    },
+    null,
+    2
+  )}\n`
+  write(root, PLUGIN_MANIFEST_FILE, text)
+  write(root, `apps/web/src/plugins/${id}/plugin.json`, text)
+  write(root, `apps/web/src/plugins/${id}/index.ts`, source)
+  git(root, ['add', '-A'])
+  git(root, ['commit', '-qm', version])
+  git(root, ['tag', '-a', '-m', version, version])
+  return root
+}
+
+const run = (host: string, args: string[]) => {
+  try {
+    return {
+      status: 0,
+      out: execFileSync('node', [path.join(host, 'scripts/plugin.mjs'), ...args], {
+        cwd: host,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }),
+    }
+  } catch (err) {
+    const e = err as { status: number; stdout?: string; stderr?: string }
+    return { status: e.status, out: `${e.stdout ?? ''}${e.stderr ?? ''}` }
+  }
+}
+
+/** Install `plugin` into `host`, then edit its installed server entry to `source`. */
+function installThenEdit(host: string, plugin: string, source?: string) {
+  const added = run(host, ['add', plugin, '--local', '--apply', '--allow-dirty'])
+  expect(added.status, added.out).toBe(0)
+  if (source !== undefined) write(host, 'apps/web/src/plugins/orders/index.ts', source)
+}
+
+describe('pnpm plugin check re-derives uses from the plugin source', () => {
+  it('refuses a deep import added after the uses were recorded', () => {
+    const host = makeHost()
+    installThenEdit(host, makePlugin())
+    expect(run(host, ['check']).status).toBe(0)
+
+    // The plugin's repository gains an import of an SDK file behind the barrel. Its recorded
+    // `uses` is unchanged — `usesOf` does not record undeclared modules at all — so a check that
+    // trusts the record has nothing to see.
+    write(
+      host,
+      'apps/web/src/plugins/orders/index.ts',
+      `${SOURCE}import { createRouter } from '@/plugins/api/http'\nexport const r = createRouter\n`
+    )
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(1)
+    expect(checked.out).toMatch(
+      /apps\/web\/src\/plugins\/orders\/index\.ts:3 .*imports '@\/plugins\/api\/http', past the declared entries/
+    )
+    // A type-level import is a crossing too, and a relative climb into the app's scripts.
+    write(
+      host,
+      'apps/web/src/plugins/orders/index.ts',
+      `${SOURCE}export type Db = typeof import('@/db/client')\nimport { migrate } from '../../../scripts/migrate'\nexport const m = migrate\n`
+    )
+    const typed = run(host, ['check'])
+    expect(typed.status, typed.out).toBe(1)
+    expect(typed.out).toContain("imports '@/db/client', past the declared entries")
+    expect(typed.out).toContain("imports '../../../scripts/migrate', past the declared entries")
+  })
+
+  it('warns on a stale record from a release without hashes, and fails one exported with them', () => {
+    const edited = `import { createRouter, requestCtx } from '@/plugins/api'\nexport const ordersServer = { requestCtx, createRouter }\n`
+    const legacy = makeHost()
+    installThenEdit(legacy, makePlugin(), edited)
+    const warned = run(legacy, ['check'])
+    expect(warned.status, warned.out).toBe(0)
+    expect(warned.out).toMatch(/warn: .*does not record createRouter from @\/plugins\/api/)
+
+    const current = makeHost()
+    installThenEdit(
+      current,
+      makePlugin({
+        hashes: {
+          '@/plugins/api#Database': 'dddddddddddd',
+          '@/plugins/api#RequestCtx': 'bbbbbbbbbbbb',
+          '@/plugins/api#requestCtx': 'aaaaaaaaaaaa',
+        },
+      }),
+      edited
+    )
+    const failed = run(current, ['check'])
+    expect(failed.status, failed.out).toBe(1)
+    expect(failed.out).toMatch(/✖ .*does not record createRouter from @\/plugins\/api/)
+    expect(failed.out).toContain('pnpm plugin export orders')
+  })
+
+  it('reports a crossing recorded for a published release, and holds the next release to the rule', () => {
+    // The recorded crossings belong to one published plugin; its id and versions are the record's.
+    const source = `${SOURCE}import type { AgentContext } from '@/plugins/api/ai'\nexport type A = AgentContext\n`
+    const published = makeHost()
+    installThenEdit(published, makePlugin({ id: 'sites', version: '0.13.1' }, source))
+    const reported = run(published, ['check'])
+    expect(reported.status, reported.out).toBe(0)
+    expect(reported.out).toMatch(/warn: .*index\.ts:3 .*imports '@\/plugins\/api\/ai'/)
+
+    const next = makeHost()
+    // `add --apply` ends with `plugin check`: 8 is "applied, but the tree fails plugin check".
+    const refused = run(next, [
+      'add',
+      makePlugin({ id: 'sites', version: '0.13.2' }, source),
+      '--local',
+      '--apply',
+      '--allow-dirty',
+    ])
+    expect(refused.status, refused.out).toBe(8)
+    expect(refused.out).toContain("imports '@/plugins/api/ai', past the declared entries")
+  })
+
+  it('warns on a symbol recorded and no longer used', () => {
+    const host = makeHost()
+    installThenEdit(host, makePlugin({ uses: { '@/plugins/api': ['RequestCtx', 'requestCtx'] } }))
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(0)
+    expect(checked.out).toMatch(
+      /warn: .*records RequestCtx from @\/plugins\/api, which the plugin's source no longer imports/
+    )
+  })
+})
+
+describe('recorded hashes against the plugin ledger', () => {
+  const hashes = (over: Record<string, string> = {}) => ({
+    '@/plugins/api#Database': 'dddddddddddd',
+    '@/plugins/api#RequestCtx': 'bbbbbbbbbbbb',
+    '@/plugins/api#requestCtx': 'aaaaaaaaaaaa',
+    ...over,
+  })
+
+  it('passes when every recorded hash matches', () => {
+    const host = makeHost()
+    installThenEdit(host, makePlugin({ hashes: hashes() }))
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(0)
+    expect(checked.out).not.toMatch(/hash|changed/)
+  })
+
+  it('warns, naming what changed, when a used row or a type it reaches moved', () => {
+    const host = makeHost()
+    const plugin = makePlugin({ hashes: hashes({ '@/plugins/api#Database': '000000000000' }) })
+    const plan = run(host, ['add', plugin, '--local'])
+    expect(plan.status, plan.out).toBe(0)
+    expect(plan.out).toContain(
+      '⚠ @/plugins/api :: requestCtx changed since the plugin was exported (@/plugins/api#Database)'
+    )
+    installThenEdit(host, plugin)
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(0)
+    expect(checked.out).toMatch(
+      /warn: .*uses requestCtx from @\/plugins\/api, whose shape changed since the plugin was exported: @\/plugins\/api#Database, which it reaches/
+    )
+  })
+
+  it('fails when a used row with a recorded hash is gone from the ledger', () => {
+    const host = makeHost()
+    const source =
+      "import { createRouter, requestCtx } from '@/plugins/api'\nexport const o = { createRouter, requestCtx }\n"
+    const plugin = makePlugin(
+      {
+        uses: { '@/plugins/api': ['createRouter', 'requestCtx'] },
+        hashes: hashes({ '@/plugins/api#createRouter': 'eeeeeeeeeeee' }),
+      },
+      source
+    )
+    installThenEdit(host, plugin)
+    const ledger = JSON.parse(readFileSync(path.join(host, PLUGIN_LEDGER_FILE), 'utf8'))
+    delete ledger.rows['@/plugins/api#createRouter']
+    write(host, PLUGIN_LEDGER_FILE, JSON.stringify(ledger))
+
+    // At install, before any file is copied: exit 6, a requirement unmet.
+    const fresh = makeHost()
+    write(fresh, PLUGIN_LEDGER_FILE, JSON.stringify(ledger))
+    const plan = run(fresh, ['add', plugin, '--local'])
+    expect(plan.status, plan.out).toBe(6)
+    expect(plan.out).toContain("@/plugins/api :: createRouter has no row in this kit's ledger")
+
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(1)
+    expect(checked.out).toContain(
+      'was built against createRouter from @/plugins/api, which has no row in this kit'
+    )
+  })
+
+  it('compares names only in a copy, which has no plugin ledger', () => {
+    const host = makeHost({ ledger: false })
+    installThenEdit(
+      host,
+      makePlugin({ hashes: hashes({ '@/plugins/api#Database': '000000000000' }) })
+    )
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(0)
+    expect(checked.out).toContain('so its uses are compared by name only')
+    expect(checked.out).not.toMatch(/changed since/)
+  })
+})

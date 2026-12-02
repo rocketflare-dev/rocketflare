@@ -48,7 +48,6 @@ import {
   type SourceKind,
 } from '@rocketflare/shared/ai/knowledge-facts'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
-import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
@@ -61,6 +60,7 @@ import {
 import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
 import { tenants } from '../../../db/schema/pkg/core'
+import type { HostSlice } from '../../../platform/host'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
@@ -107,7 +107,7 @@ import {
 import { judgedPairId, loadJudged, storeJudgements } from './judgements'
 import { nudgeKnowledgeChange, reviewersOfDocument } from './notify'
 import { locateQuote } from './quotes'
-import { type EntityTypeUnit, knowledgeEntityTypes } from './registry'
+import { knowledgeEntityTypes } from './registry'
 import { decidedSql, removeDocumentFacts, removeFacts } from './remove'
 import { recomputeKey } from './review'
 import {
@@ -656,12 +656,11 @@ export async function extractDocumentFacts(
   db: AiKnowledgeDatabase,
   cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
-  units: readonly EntityTypeUnit[],
-  contracts: KitContractsSlice<'features'>,
+  host: HostSlice<'features'>,
   input: ExtractInput,
   deps: ExtractDeps = {}
 ): Promise<ExtractionReport> {
-  const run = () => runExtraction(db, cfg, platform, units, contracts, input, deps)
+  const run = () => runExtraction(db, cfg, platform, host, input, deps)
   const describe = (r: ExtractionReport) => ({
     output: {
       status: r.status,
@@ -698,8 +697,7 @@ async function runExtraction(
   db: AiKnowledgeDatabase,
   cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
-  units: readonly EntityTypeUnit[],
-  contracts: KitContractsSlice<'features'>,
+  host: HostSlice<'features'>,
   input: ExtractInput,
   deps: ExtractDeps
 ): Promise<ExtractionReport> {
@@ -713,13 +711,9 @@ async function runExtraction(
   if (input.contentHash && doc.contentHash !== input.contentHash) {
     return emptyReport('skipped', 'content_changed')
   }
-  const types = deps.types ?? knowledgeEntityTypes(units)
+  const types = deps.types ?? knowledgeEntityTypes(host.units)
   if (types.length === 0) return emptyReport('skipped', 'no_entity_types')
-  if (
-    !(await tenantFeatures(db, cfg, { units, contracts }, tenantId)).includes(
-      KNOWLEDGE_FACTS_FEATURE
-    )
-  ) {
+  if (!(await tenantFeatures(db, cfg, host, tenantId)).includes(KNOWLEDGE_FACTS_FEATURE)) {
     return emptyReport('skipped', 'feature_off')
   }
   if (!(await knowledgeExtractionAllowed(db, cfg, tenantId, now))) {
@@ -796,7 +790,7 @@ async function runExtraction(
     columns: { name: true },
     where: eq(tenants.id, tenantId),
   })
-  const system = await resolvePrompt(db, units, tenantId, 'knowledge-extract', {
+  const system = await resolvePrompt(db, host.units, tenantId, 'knowledge-extract', {
     appName: cfg.APP_NAME,
     tenantName: tenant?.name ?? '',
   })
@@ -819,7 +813,7 @@ async function runExtraction(
       db,
       cfg,
       platform,
-      units,
+      host.units,
       tenantId,
       doc.ownerUserId,
       tenant?.name ?? '',

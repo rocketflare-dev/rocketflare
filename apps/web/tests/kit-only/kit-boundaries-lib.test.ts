@@ -1219,9 +1219,24 @@ describe('internal imports: public, kit-internal and private modules of a server
         "import { inner } from '@/core/services/inner'\nexport const c = inner",
     }
     const recorded = [
-      { plugin: 'demo', target: `${SRC}/core/services/inner.ts`, reason: 'fixture' },
-      { plugin: 'demo', target: `${SRC}/core/services/hidden.ts`, reason: 'gone' },
-      { plugin: 'other', target: `${SRC}/core/services/hidden.ts`, reason: 'not installed' },
+      {
+        plugin: 'demo',
+        target: `${SRC}/core/services/inner.ts`,
+        reason: 'fixture',
+        through: '1.0.0',
+      },
+      {
+        plugin: 'demo',
+        target: `${SRC}/core/services/hidden.ts`,
+        reason: 'gone',
+        through: '1.0.0',
+      },
+      {
+        plugin: 'other',
+        target: `${SRC}/core/services/hidden.ts`,
+        reason: 'not installed',
+        through: '1.0.0',
+      },
     ]
     const result = run(files, { pluginCrossings: recorded })
     expect(lines(result)).toEqual([

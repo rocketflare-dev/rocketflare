@@ -30,7 +30,7 @@ export interface ToolEgressApp {
 export async function toolEgressReport(app: ToolEgressApp) {
   const report = await readToolEgress(
     installedToolUnits(app.units),
-    stubToolContext(app.units, app.contracts, app.config)
+    stubToolContext(app, app.config)
   )
   // The trifecta and each agent's `maxAutonomy`, over the same values (`inventory.ts`).
   const governance = governanceFindings(
