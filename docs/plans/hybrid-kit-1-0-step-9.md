@@ -231,7 +231,7 @@ symlink to `KIT.md` (the app's text would vanish for those tools instead). Open 
 
 `git mv .claude/rules/<name>.md .claude/rules/kit/<name>.md` for the eight shipped rules. The
 globs are unchanged and still resolve from the project root (1.1). Every reference is rewritten:
-113 lines in 71 files name a rule path (none in a released porting note, which stays as written),
+123 lines in 73 files name a rule path (none in a released porting note, which stays as written),
 plus the root's rules line, which names them bare.
 
 An app's rule lives anywhere else under `.claude/rules/`; `.claude/rules/app/` by convention, and
@@ -471,3 +471,137 @@ Each is one commit on `kit/s9-guidance`.
   proof below is by the documented mechanism, not a live session.
 - The 60% word-overlap threshold separating "edited" from "app" text was chosen by reading samples
   from three copies, not measured against a labelled set.
+- No live Claude Code session was run against the split (a `claude` binary is on the PATH and was
+  left alone). The owner's two-line check, in a renamed copy:
+  `claude -p "Read apps/web/src/ui/pages/Home.tsx, then quote the first heading of the UI guidance you were given for that directory and of the root guidance."`
+  should answer with `KIT.md`'s headings for `apps/web/src/ui/` and the root (`# UI` …, `# My App`).
+
+---
+
+## As built
+
+Branch `kit/s9-guidance`, from `kit/1.0-phase-a` at `84f973fb`, with `kit/1.0-phase-a` merged in
+before the final gate (its changes touched no guidance file).
+
+### The commits
+
+| Commit | Slice |
+|---|---|
+| Plan: step 9, the guidance split | 1, this document |
+| Split each CLAUDE.md into the kit's KIT.md and the app's CLAUDE.md | 2: 23 `git mv`, 23 stubs, the root `KIT.md`'s `AGENTS.md` sentence and ownership section; `config-golden` and `kit-only-mentions` read `KIT.md` |
+| Move the kit's rules into .claude/rules/kit/ | 3: 8 `git mv`; 123 lines in 73 files name the new path (released notes and plans untouched); the root's rules line; `core` gains `.claude/rules/kit/*` |
+| Say who owns each guidance file and where an app writes its own | 4: `guidance` and `$guidance` in the manifest; the root `KIT.md`'s "How it works" and "Docs in sync"; CONCEPTS §13 and its opening; ADAPTING §4; the Docs-in-sync table; `/rf-adapt` fills `## This app` |
+| Teach the audit and the guard who owns each guidance file | 5: `/rf-agent-docs` reads `KIT.md`, checks imports, warns on kit text in a copy, treats `docs/app/` and `.claude/rules/app/` as named-but-not-yet-written; guard rules `app-guidance` (open) and `kit-guidance` (steer, first among steers); `tests/config/guidance-split.test.ts`, `tests/kit-only/agent-docs-imports.test.ts`, two guard cases |
+| Replace kit guidance whole on upgrade, moving the copy's own text out first | 6: `scripts/lib/guidance-split.mjs`; classes `replaced` and `guidance-split` in `classifyPath` and `upgrade.mjs`; `prefetchPaths` and `showMany` (one `cat-file --batch`) on the mirror; the stamp writes the target's `guidance`; `/rf-upgrade` and CONCEPTS §13 describe the classes; `tests/kit-only/upgrade-guidance.test.ts` (a fixture upgrade across the split and after it) and `guidance-split-lib.test.ts` |
+| Porting note: the guidance split; keep the kit's stubs empty | 7: `docs/upgrades/unreleased/guidance-split.md`; `kit-maintainer.md` says maintainers edit `KIT.md`; `tests/kit-only/guidance-stubs.test.ts` |
+| Plan: step 9 as built | this section, the plan's §13, §18 (replant) and §22 |
+
+### Where each kind of guidance is now
+
+| Kind | Kit-owned (replaced whole) | App-owned (never written once it exists) |
+|---|---|---|
+| Root | `KIT.md` (21,870 chars, 252 lines) | `CLAUDE.md`: `@KIT.md`, `## This app`, comment, a pointer sentence; `AGENTS.md` symlinks to it |
+| 22 directories | `<dir>/KIT.md`, the old text whole | `<dir>/CLAUDE.md`: `@KIT.md` and the ownership comment |
+| Rules | `.claude/rules/kit/{api,cli,cloudflare,code-quality,database,testing,tools,ui}.md` | `.claude/rules/app/` (none shipped) |
+| Skills | `.claude/skills/rf-*/**` (`rf-adapt` stays `neverPort`) | any other skill |
+| Hooks | — | `.claude/settings.json` (`manual`, unchanged) |
+| Documents | `SETUP.md`, `docs/{CONCEPTS,CONNECTORS,DEPLOY,DEPLOYER,EVALS,NEON-DRIVER,POSITIONING,RLS,ROLES,SECURITY-AUDIT}.md` | `docs/app/` (none shipped), `docs/ADAPTING.md`, `docs/THREAT-MODEL.md`, `README.md`, `docs/design/` |
+| Plugins | the plugin's own `CLAUDE.md` and skills, replaced with the plugin | — |
+| Kit-only | `.claude/rules/kit-maintainer.md`, `CONTRIBUTING.md`, `docs/plans/` | — |
+
+References to a directory's `CLAUDE.md` (in code comments, docs and skills) were left as they
+are: the file still exists, is what Claude Code discovers, and imports the kit's text. References
+to a rule name its new path.
+
+### No guidance content lost
+
+Method (`/tmp`, not committed): every markdown guidance file at `84f973fb` (90 files: every
+`CLAUDE.md`, rule, skill file, top-level doc and `docs/*.md`) cut into blocks with the upgrader's
+own `blocksOf`, compared with the same file at its new path now (`CLAUDE.md` → `KIT.md`, a rule →
+`kit/`), whitespace normalised, after the one mechanical rewrite (rule paths) applied to the
+before text. **5,657 blocks before; 5,646 found verbatim after; 11 changed, every one a deliberate
+edit of this step**: three in `code-quality.md` (the Docs-in-sync lead and two rows naming
+`KIT.md`), two in `/rf-agent-docs`'s SKILL, four in the root (`AGENTS.md` sentence, "How it
+works", the rules line, "Docs in sync"), one in ADAPTING §4 and one in CONCEPTS' opening. 19
+blocks are new (those 11 rewritten, the ownership section, the CONCEPTS §13 bullet, the
+`/rf-upgrade` and `/rf-adapt` paragraphs). Without the rule-path rewrite applied: 69 changed, the
+other 58 being path renames only.
+
+### Loading, by the documented mechanism
+
+In a renamed scratch copy, a script that applies the rules of 1.1 (root `CLAUDE.md` and its imports
+at launch; each `CLAUDE.md` in the touched file's directories with its imports, relative to the
+importing file, at most four hops, never in a code span; every rule whose `paths:` matches):
+
+- touching `apps/web/src/ui/pages/Home.tsx` loads `CLAUDE.md` (496 chars) → `KIT.md` (21,795) at
+  launch; on demand `apps/web/src/ui/CLAUDE.md` (288) → `apps/web/src/ui/KIT.md` (13,171), and the
+  rules `.claude/rules/kit/ui.md` (`apps/web/src/ui/**`) and `kit/code-quality.md` (`**/*.tsx`);
+- touching `apps/web/src/ui/lib/api-client.ts` adds `ui/lib/CLAUDE.md` → `ui/lib/KIT.md` (5,115).
+
+Every imported file exists and is under its cap. The live check is the owner's (§5).
+
+### The fresh copy
+
+`node scripts/rename.mjs my-app --domain example.com --force --skip-install`, `pnpm install`,
+`node scripts/plugin-api-doc.mjs`, `pnpm lint:fix` in a scratch clone: every `CLAUDE.md` is the
+kit's stub, `.claude/rules/` holds `kit/` only, the manifest carries `guidance`, and
+`kit-maintainer.md` is gone. `/rf-agent-docs`: 0 failures (96 docs, 65 warnings). `pnpm gate`
+passed (a first run had four CLI tests time out at 5 s under machine load; alone they took 1.1 s
+together, and the re-run of the whole gate passed).
+
+### The upgrade rehearsal
+
+A scratch copy made from `84f973fb` (cloned, history reset to one commit, renamed `my-app`, its
+manifest pointed at this checkout), then three edits committed as the app's: a section in
+`apps/web/src/ui/CLAUDE.md`, a section in `.claude/rules/ui.md`, a section in the root
+`CLAUDE.md`, and one kit line corrected (the root's stack line). Then
+`node scripts/upgrade.mjs --to <this branch>` and `--apply`. The copy's upgrader handed the run to
+the target's (as every copy since the hand-over does). Against the final commit: 214 changed files:
+31 `guidance-split` (23 `CLAUDE.md`, 8 old rule paths), 42 `replaced`, 96 `modified` (all
+patched), 3 added, 1 manual (`README.md`), 40 kit-only, 1 plugin-owned (the vendored example
+plugin's `plugin.json`: pointing the copy's `kit.repo` at a local checkout made the plugin look
+non-vendored, a fact of the rehearsal, not of the split); **no reject, no conflict**; 165 files
+staged and 8 deletions.
+
+| Edit | What the upgrade did |
+|---|---|
+| Section in `apps/web/src/ui/CLAUDE.md` | The file became the stub with the section (heading and paragraph) below it, loaded. The kit's text went to `ui/KIT.md`, written whole |
+| Section in `.claude/rules/ui.md` | `.claude/rules/app/ui.md` created with the kit rule's `paths:` and the section; `.claude/rules/ui.md` removed (`git rm`); `.claude/rules/kit/ui.md` written whole. The "moved in the kit" list no longer names a rule the split carried |
+| Section in the root `CLAUDE.md` | Below `## This app`, loaded |
+| The corrected stack line | In an HTML comment below it (`kit:upgrade …: text in CLAUDE.md that resembles the kit's but differs`), not loaded, for a person to keep as the app's own sentence |
+
+All 89 kit-owned guidance files in the rehearsal copy (every `KIT.md`, kit rule, `rf-*` skill file
+and kit document) are byte-identical to the fresh copy's, and no app-owned file holds a kit block.
+`/rf-agent-docs` in the upgraded copy: 0 failures (97 docs). Nothing needed a manual step beyond the
+note's review of the moved text. A copy below the hand-over plans with its own upgrader and would
+see the `CLAUDE.md` files as patch conflicts: the note says to stop at a release with the
+hand-over first, as the upgrade stops already require.
+
+### Plugins
+
+A scratch clone of the kit with the two CI canaries installed as kit.yml's `plugins` job does
+(`analytics-v3.17.0`, `web-knowledge-v3.17.0` from the plugins repository, `db:generate` after
+each): `pnpm plugin check` passes (3 plugins), the config suite passes (2,082 tests), the audit
+passes (108 docs, 0 failures). Their `CLAUDE.md` files are classified by their surface before
+`guidance`, so an upgrade never treats them as the app's and they move with the plugin.
+
+### Gates
+
+`pnpm exec biome check` on every changed file; `/rf-agent-docs` 0 failures; `pnpm test config`;
+the kit-only project; `pnpm kit:ledger --check`, `pnpm kit:boundaries`, `pnpm kit:thin-pages`;
+`node scripts/release-check.mjs --unreleased --base kit/1.0-phase-a`; the full `pnpm gate` on the
+final commit passed (lint 1 s, typecheck 5 s, test 134 s, build 4 s).
+
+### Departures from the design above
+
+- 2.10: the copy's files as they were go to `.upgrade/work/<v>/guidance-was/`, and every file the
+  run writes to `guidance/` (not `replaced/`).
+- 2.10: a heading is never "edited" text (a two-word title shares its words with too many kit
+  headings); found by the rehearsal, where the app's `## My App` matched the kit's `# My App`.
+- 2.12: the guard has two rules: `app-guidance` (open, so a `CLAUDE.md` inside a steered
+  directory is not steered) and `kit-guidance` (steer, first among the steer rules).
+- 2.13 point 2: `/rf-adapt` writes the app's description under `## This app`; saying what a copy
+  removed is asked of the app by the root `KIT.md`, ADAPTING §4 and the porting note, not written
+  by a skill.
+- An app stub or `KIT.md` the kit adds is written only in a directory the copy has or the kit adds
+  in that hop (the copy deleted the rest); found while writing the classifier's tests.
