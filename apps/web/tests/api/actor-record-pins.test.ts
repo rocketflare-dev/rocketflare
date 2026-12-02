@@ -1,9 +1,10 @@
 /**
  * Pins for WHO each kit record names: for every activity and audit event type a request, the admin
- * console or a run writes, the person in its `userId` / `actorUserId` column. Written against the
- * kit before the recorders took an actor; the userId half must pass unchanged after it. One test per
- * event type, each acting through the real app (or the runtime, for a run's own rows) in a tenant of
- * its own, so the row it reads is the one its action wrote.
+ * console or a run writes, the person in its `userId` / `actorUserId` column, and the three actor
+ * columns. The userId half was written against the kit before the recorders took an actor and
+ * passes unchanged after it; the actor half is what they write now. One test per event type, each
+ * acting through the real app in a tenant of its own, so the row it reads is the one its action
+ * wrote. A run's own rows are in `actor-record-mutations.test.ts`.
  */
 
 import type { AuditEventType } from '@rocketflare/shared/ai/audit'
@@ -110,10 +111,22 @@ async function invitation(o: Org, email = `pin_${uniqueId()}@example.test`) {
 }
 
 /** Each case: act, then the event type and the user id its row names today. */
+/** What a row's three actor columns hold. */
+interface ActorColumns {
+  actorKind: 'person' | 'system' | 'public' | null
+  actorUnit: string | null
+  actorVia: string | null
+}
+
+/** A person acting through their session cookie: every case below unless it says otherwise. */
+const SESSION: ActorColumns = { actorKind: 'person', actorUnit: null, actorVia: 'session' }
+
 interface Case {
   type: string
   table?: 'activity' | 'audit'
   act: () => Promise<{ tenantId: string; userId: string | null }>
+  /** The actor columns the row is written with (default {@link SESSION}). */
+  actor?: ActorColumns
 }
 
 const CASES: Case[] = [
@@ -702,12 +715,15 @@ describe('who each kit record names (userId), as today', () => {
     const table = c.table ?? 'activity'
     it(`${table} ${c.type}`, async () => {
       const { tenantId, userId } = await c.act()
+      const actor = c.actor ?? SESSION
       if (table === 'audit') {
         const row = await auditRow(tenantId, c.type)
         expect(row.actorUserId).toBe(userId)
+        expect(row).toMatchObject(actor)
       } else {
         const row = await activityRow(tenantId, c.type)
         expect(row.userId).toBe(userId)
+        expect(row).toMatchObject(actor)
       }
     })
   }
