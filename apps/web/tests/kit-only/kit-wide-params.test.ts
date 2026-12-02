@@ -1,13 +1,13 @@
 /**
  * The wide-parameter measure (`scripts/lib/kit-wide-params.mjs`, reported by
- * `pnpm kit:boundaries`): what it counts, on fixtures, and that this checkout sits exactly at its
- * ceilings (a ceiling may only fall, and a fall is recorded in the same commit).
+ * `pnpm kit:boundaries`): what it counts, on fixtures, and that this checkout has no function
+ * taking the app's whole `Database` or `AppConfig` but the named carriers, each still there.
  */
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  CEILINGS,
-  compareCeilings,
+  CARRIERS,
+  compareCarriers,
   measureWideParams,
   wideFunctions,
 } from '../../../../scripts/lib/kit-wide-params.mjs'
@@ -67,22 +67,35 @@ describe('wideFunctions', () => {
   })
 })
 
-describe('the ceilings', () => {
-  it('fail a package above or below its ceiling', () => {
-    const counts = {
-      Database: { 'kit-core': 3, 'kit-ai': 1 },
-      AppConfig: { 'kit-core': 0 },
+describe('the named carriers', () => {
+  const fn = (file: string, name: string) => ({ file, name, line: 1, group: 'kit-tools' })
+
+  it('fail a function not in the list, and an entry no function matches', () => {
+    const functions = {
+      Database: [fn('a.ts', 'hands'), fn('a.ts', 'unretyped')],
+      AppConfig: [fn('b.ts', 'hands')],
     }
-    const ceilings = { Database: { 'kit-core': 3, 'kit-ai': 0 }, AppConfig: { 'kit-core': 2 } }
-    expect(compareCeilings(counts, ceilings)).toEqual([
-      { type: 'Database', group: 'kit-ai', count: 1, ceiling: 0, problem: 'over' },
-      { type: 'AppConfig', group: 'kit-core', count: 0, ceiling: 2, problem: 'under' },
+    const carriers = [
+      { type: 'Database' as const, file: 'a.ts', name: 'hands' },
+      { type: 'Database' as const, file: 'b.ts', name: 'hands' },
+      { type: 'AppConfig' as const, file: 'c.ts', name: 'gone' },
+    ]
+    expect(
+      compareCarriers(functions, carriers).map(p => `${p.problem} ${p.type} ${p.file}#${p.name}`)
+    ).toEqual([
+      'unjustified Database a.ts#unretyped',
+      'unjustified AppConfig b.ts#hands',
+      'stale Database b.ts#hands',
+      'stale AppConfig c.ts#gone',
     ])
   })
 
-  it('hold this checkout exactly at its ceilings', () => {
-    const { counts } = measureWideParams(REPO_ROOT)
-    expect(compareCeilings(counts), 'lower CEILINGS in scripts/lib/kit-wide-params.mjs').toEqual([])
-    expect(Object.keys(CEILINGS)).toEqual(['Database', 'AppConfig'])
+  it('hold this checkout to them: no other wide parameter, and every entry still matches', () => {
+    const { functions } = measureWideParams(REPO_ROOT)
+    expect(compareCarriers(functions), 'see CARRIERS in scripts/lib/kit-wide-params.mjs').toEqual(
+      []
+    )
+    for (const c of CARRIERS) expect(c.reason.length, `${c.file}#${c.name}`).toBeGreaterThan(40)
+    expect(new Set(CARRIERS.map(c => `${c.type} ${c.file}#${c.name}`)).size).toBe(CARRIERS.length)
   })
 })
