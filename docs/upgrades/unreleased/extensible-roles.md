@@ -19,6 +19,8 @@ An app may add its own tenant roles beside owner, admin, member and support by d
 - A run's subject nudge reads the app's matrix (`nudgeSubject(db, realtime, run, matrix)`), and its audience includes a role that reads every run. Kit-internal run functions take the matrix (`requestCancel`, `expireParkedRun`, `sweepRun`, `cancelIdleRuns`, `claimStep` / `finishStep` options, `cancelChildren`); `cancelRunAs` takes optional `units`.
 - A stored role the app does not declare now compiles to an empty ability (was `UnknownRoleError`), is logged once and recorded as a `member.role_unknown` activity row, and stays editable in People.
 - UI: `RoleBadge`, the new `useRoleLabel`, People's select, the invite and approve modals, Home's team counts and the activity words read `useContracts().roles`.
+- `apps/web/vite.config.ts`: the start-up ceiling is 197 500 gzip bytes (was 196 000; a host with the published plugins measured 196 825), to be revisited before 1.0.
+- `apps/web/scripts/lib/seed.ts`: the seeded membership takes any of the app's roles.
 - Deprecated: `ROLE_LABELS`, `roleLabel`, `NON_MEMBER_ROLES` (shared `tenants`), `MEMBERSHIP_ROLES`, `INVITATION_ROLES` (db schema), `UnknownRoleError`, `ASSIGNABLE_ROLES` (UI).
 
 ## How to apply
