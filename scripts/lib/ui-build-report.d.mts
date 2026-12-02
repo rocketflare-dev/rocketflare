@@ -1,0 +1,29 @@
+/**
+ * Hand-written types for `ui-build-report.mjs` (the workspace has no `allowJs`). Keep in step with
+ * the exports there.
+ */
+import type { Plugin } from 'vite'
+
+/** Where the report is written, relative to the app's folder. */
+export const UI_BUILD_REPORT: string
+
+/**
+ * A ceiling on what a set of loaded files may weigh: their count (the plugins' own chunk left
+ * out) and the gzip bytes of the app's and the kit's JavaScript among them. Either may be left
+ * out.
+ */
+export interface UiBudget {
+  files?: number
+  jsGzipBytes?: number
+}
+
+/** A signed-in view: the app-relative modules whose lazy imports it loads, and its ceiling. */
+export interface UiViewBudget extends UiBudget {
+  modules: string[]
+}
+
+export function uiBuildReport(options: {
+  webDir: string
+  startUp?: UiBudget
+  views?: Record<string, UiViewBudget>
+}): Plugin

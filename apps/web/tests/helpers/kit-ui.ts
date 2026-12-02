@@ -11,13 +11,14 @@
 import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
 import { KIT_NAV, SETTINGS_GUARD } from '@/ui/lib/kit-nav'
 import {
+  type AppQueryKeys,
   createKitUi,
   type KitUi,
   type KitUiInput,
   type KitUiUnit,
+  type MergedQueryKeys,
   type UiContracts,
 } from '@/ui/lib/kit-ui'
-import type { AppQueryKeys, MergedQueryKeys } from '@/ui/lib/query-key-merge'
 
 /** The kit's items, grouped as a new app starts with them. */
 const FIXTURE_NAV = [

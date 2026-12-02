@@ -35,6 +35,9 @@ import {
 } from './query-key-merge'
 import type { KitQueryKeys } from './query-keys'
 
+/** The type parameters of `createKitUi`, so a caller names them from this module. */
+export type { AppQueryKeys, MergedQueryKeys }
+
 /** What the kit's UI reads of a unit: the doors it offers and its extensions. */
 export interface KitUiUnit {
   readonly id: string
