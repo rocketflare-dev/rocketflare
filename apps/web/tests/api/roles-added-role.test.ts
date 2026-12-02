@@ -15,6 +15,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from '@/api/index'
 import { createKitCoreUnit } from '@/api/kit-unit'
+import { cancelRunAs } from '@/api/services/agents/run-actions'
 import { requestCancel } from '@/api/services/agents/runs'
 import { runAudience } from '@/api/services/agents/subject'
 import { readIdpClaims, reconcileIdpClaims } from '@/api/services/idp-tenancy'
@@ -31,6 +32,7 @@ import {
   buildAbility,
   checkMatrix,
   kitRoles,
+  personActor,
   type RoleMatrix,
   roleContractsOf,
   unknownRoleOf,
@@ -406,6 +408,50 @@ describe('an app that adds a role', () => {
       REVIEWER
     )
     await Promise.all(pending)
+    expect(heard.flat()).toContain(o.ids.reviewer)
+
+    // `cancelRunAs` with no `units`: the matrix comes from the caller's ability, the app's.
+    const [second] = await db
+      .insert(agentRuns)
+      .values({
+        ...run,
+        agentKey: 'roles-fixture-agent' as never,
+        input: {},
+        status: 'queued',
+        subjectType: 'roles-fixture-thing',
+        subjectId: crypto.randomUUID(),
+      } as never)
+      .returning()
+    heard.length = 0
+    const facts = { userId: o.ids.owner, tenantId: o.tenant.id, role: 'owner', groupIds: [] }
+    const actor = personActor('session', facts)
+    const ability = buildAbility(
+      { role: 'owner', isGlobalAdmin: false, features: [], actor },
+      UNITS
+    )
+    const auth = {
+      user: { id: o.ids.owner, name: null },
+      tenantId: o.tenant.id,
+      isGlobalAdmin: false,
+      tenantUser: { role: 'owner' },
+      domainRoles: {},
+      domains: [],
+      ability,
+      actor,
+    }
+    const cancelled = await cancelRunAs(
+      {
+        db,
+        tenantId: o.tenant.id,
+        auth: auth as never,
+        realtime: realtime as never,
+        defer: () => {},
+        runs: null,
+      },
+      (second as { id: string }).id
+    )
+    await Promise.all(pending)
+    expect(cancelled.status).toBe('cancelled')
     expect(heard.flat()).toContain(o.ids.reviewer)
   })
 
