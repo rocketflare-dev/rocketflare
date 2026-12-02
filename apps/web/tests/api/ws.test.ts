@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { UPGRADE_REQUIRED_CODE } from '@/api/routes/ws'
-import { HUB_HEADERS } from '@/platform/cloudflare/notifications-hub'
+import { HUB_HEADERS } from '@/platform/cloudflare/hub-headers'
 import {
   createTestSession,
   createTestTenant,

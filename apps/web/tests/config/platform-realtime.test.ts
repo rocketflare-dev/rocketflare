@@ -22,7 +22,7 @@ import {
   realtimeEvent,
 } from '@/api/services/realtime'
 import { loadConfig } from '@/config'
-import { HUB_HEADERS } from '@/platform/cloudflare/notifications-hub'
+import { HUB_HEADERS } from '@/platform/cloudflare/hub-headers'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { EMPTY_PLATFORM, type RealtimeHub } from '@/platform/types'
 import { createTestEnv, stubs } from '../mocks/bindings'
