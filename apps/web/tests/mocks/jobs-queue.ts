@@ -3,8 +3,10 @@
  * to send — the fake for tests of platform-neutral code, which never needs a Queues binding to see
  * an enqueue. It validates exactly as the platform's producer does (`jobsWithContracts` over a
  * recorder), so a bad envelope is refused here too and nothing is recorded. `sent` holds every
- * message in call order, a `sendBatch` flattened into it with each message's own delay; `jobs` is
- * just the envelopes.
+ * message in call order, a `sendBatch` flattened into it with each message's own delay, each body
+ * a copy taken at the send as a queue serialises it; `jobs` is just the envelopes. `deliver()`
+ * hands what was sent to a consumer as a `JobBatch`. The rules it shares with every runtime's
+ * producer are the platform conformance suite's (`@testkit/conformance/platform/jobs`).
  *
  * The job contracts are the constructor's: the app's `contracts.jobs`, or a function answering
  * them, read at the first send. The test kit's `RecordingJobsQueue` (`@testkit/unit`) supplies the
@@ -104,7 +106,7 @@ export class RecordingJobsQueue implements ValidatedJobs {
    * taken off `sent`.
    */
   deliver(queue = 'jobs'): RecordedDelivery {
-    const { messages, outcomes } = recordDelivery(this.sent.map(m => m.body))
+    const { messages, outcomes } = recordDelivery(this.sent.map(m => structuredClone(m.body)))
     const batch: JobBatch = {
       queue,
       messages,
@@ -120,6 +122,8 @@ export class RecordingJobsQueue implements ValidatedJobs {
   }
 }
 
+/** A message as a queue holds it: serialised at the send, so the sender's object stays its own. */
 function record(body: JobEnvelope, delaySeconds: number | undefined): RecordedJob {
-  return delaySeconds === undefined ? { body } : { body, delaySeconds }
+  const copy = structuredClone(body)
+  return delaySeconds === undefined ? { body: copy } : { body: copy, delaySeconds }
 }
