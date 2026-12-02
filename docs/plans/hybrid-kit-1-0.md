@@ -1428,7 +1428,7 @@ each with its reason (it replaced the per-package ceilings).
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | **Done**: S1 to S9d (S5 as step 7 U7). The contracts object and the composers on the app's side, the agent directory from the units, the bare entity types retired, the config builder, runtime names, and every kit package typed against its own database view and config slice: no function takes the app's whole `Database` or `AppConfig` but five named carriers (`CARRIERS` in `scripts/lib/kit-wide-params.mjs`, each with its reason). As built: `hybrid-kit-1-0-step-6.md` §11. Left to Phase B: the per-package alone typecheck and the test-only registration per package (§18 B1, measured). |
 | 7 UI assembly and the CSS split | Done: U1 to U8 (as built: the step 7 doc's §11). The UI has no boundary line, no fat page and no import past kit-ui's 118 listed modules; the start-up set is pinned (5 files, 196 kB gzip of JavaScript). Left to later steps: step 8 narrows the list of public modules. |
-| 8 Ledger, deprecation rule, the actor rule | **In progress** (`hybrid-kit-1-0-step-8.md`, "As built"): L1, L2, L3, C1 and H1a merged; C2a built (`kit/s8-c2a-platform-suites`, awaiting merge: jobs and storage suites over Cloudflare and the in-memory fakes, eight fake drifts fixed, no product bug). In flight: L4. Then H1b and A1; C2b, C2c; A2a to A2c after roles slice 3; C3; A3; the N slices; D. |
+| 8 Ledger, deprecation rule, the actor rule | **In progress** (`hybrid-kit-1-0-step-8.md`, "As built"): L1, L2, L3, C1 and H1a merged; C2a built (`kit/s8-c2a-platform-suites`, awaiting merge: jobs and storage suites over Cloudflare and the in-memory fakes, eight fake drifts fixed, no product bug). L4 and H1b merged; A1 built (`kit/s8-a1-actor`, awaiting merge: one `Actor` of person, system and public on every context, the job envelope's actor stamp re-derived at run time with lost access refused by default, the three actor columns on the audit and activity records). Then C2b, C2c; A2a to A2c after roles slice 3; C3; A3; the N slices; D. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
 | 11 Plugin preparation in both plugin repositories | Not started. |
@@ -1442,7 +1442,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 8 A1: the actor: system and public kinds beside roles slice 2's `Actor`, on every context, the job envelope, the audit columns | `kit/s8-a1-actor` |
+| Step 8 A1: the actor: system and public kinds beside roles slice 2's `Actor`, on every context, the job envelope, the audit columns. **Built, awaiting merge** ("As built" A1): `LOST_ACCESS_POLICY = 'refuse'` (one-line flip to `'run-as-system'`), migration 0048, the seven plugins unmodified | `kit/s8-a1-actor` |
 | Step 8 C2b: platform conformance suites for runs and realtime (`hybrid-kit-1-0-step-8.md` "As built" C2a: the pattern) | `kit/s8-c2b-platform-suites` |
 | Step 8 C2c: platform conformance suites for limits and locks, switches, ai, converter, email | `kit/s8-c2c-platform-suites` |
 

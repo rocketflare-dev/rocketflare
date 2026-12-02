@@ -2028,3 +2028,339 @@ plugin file changed. The clone and its test database were removed after.
 **Not verified:** the producer half (`afterTextIndexed`, both enqueue functions) and fact
 extraction in a real run, which need an embeddings and a chat model; the slice row's "an agent run
 completes" (H1b touches no run code); the neon driver for the real run; a deployed Worker.
+
+### A1. The actor (`kit/s8-a1-actor`)
+
+**Lost-access policy, first.** `LOST_ACCESS_POLICY = 'refuse'` in
+`apps/web/src/api/services/job-actor.ts`. A job whose person stamp names somebody who no longer
+has access to the job's tenant (removed, blocked, deleted, or never a member) is acknowledged
+without running. Its owning unit's `onJobDropped` runs (a pending document goes `failed`, ready
+for Retry), and the tenant's `activity_events` get a `job.refused` row. The row is written as
+kit-core's system actor, and its metadata carries `jobType`, `reason: 'enqueuer_lost_access'`,
+`enqueuedBy`, `via` and `enqueuedAt`. A job that names no tenant is only logged. The flip is one
+line: `'run-as-system'` runs the job as its unit's system actor, `onBehalfOf` the person, with no
+row. A test sets it per batch with `processJobsBatch(…, { lostAccess })`.
+
+**Commits.**
+- `0e14573c`: the pins, on the base.
+- `9cdabbed`: the type and its constructors.
+- `d02d6aaa`: the contexts, the envelope, the consumer, the migration and the writers.
+- `9b44a848`: a debug line saying who each job acts as.
+- `7b3446af`: docs, the ledger and the porting note.
+- `8e57f993`: jobs conformance J12 and D5.
+- Two merges of `kit/1.0-phase-a`: L4/C2a, then H1b.
+
+**The type** (`permissions/actor.ts`; `systemActor` lives in `permissions/system-actor.ts`):
+
+```ts
+type ActorKind = 'person' | 'system' | 'public'
+type ActorVia = 'session' | 'apiKey' | 'mcp' | 'runRequester' | 'callback'
+interface PersonActor { kind: 'person'; via: ActorVia; userId: string; tenantId: string | null; role: Role | null; groupIds: readonly string[] }
+interface SystemActor { kind: 'system'; unit: string; onBehalfOf?: string; [SYSTEM_ACTOR]: true } // a unique-symbol brand
+interface PublicActor { kind: 'public' }
+type Actor = PersonActor | SystemActor | PublicActor
+```
+
+Slice 2's person-shaped `Actor` was `{ kind: 'session' | … , userId, … }`. Its `kind` became
+`via`, and `kind` is now the discriminant.
+
+`AbilityContext.actor` is this `Actor`; a config test pins that with `expectTypeOf`.
+`resolveCondition` resolves `actorRef` against a person only, so a system actor (with or without
+`onBehalfOf`), the public actor and no actor all get `{ $in: [] }`.
+
+`PROBE_ACTOR` is a session person, and `checkMatrix` is unchanged.
+
+Who constructs each kind:
+
+| Kind | Built by | Where |
+| --- | --- | --- |
+| Person | `personActor(via, facts)` | the ability build sites only: `middleware/auth.ts` (the cookie session, and `tenantAuthContext` for API keys and MCP), and `services/member-ability.ts` (`memberGrant` for a run's requester, `memberCan` and `currentEnqueuer`) |
+| System | `systemActor(unit, { onBehalfOf? })` | the dispatchers only: `queues/jobs.ts`, `scheduled.ts`, `email.ts`, `queues/handlers/event-deliver.ts` and `services/agents/runtime.ts` |
+| Public | `PUBLIC_ACTOR` | `plugins/api/public.ts` |
+
+`systemActor` is kit-core INTERNAL; a plugin importing it is a `kit:boundaries` failure, which
+was mutation-tested.
+
+`tests/kit-only/actor-constructions.test.ts` parses `src/` with oxc. It fails any other file that
+names `systemActor`, `personActor` or `PUBLIC_ACTOR`, or that builds an actor-shaped literal. The
+exceptions are `roles.ts`'s probe, and `job-actor.ts`, whose stamp has the system actor's shape.
+
+**The contexts.** `actor` is on:
+- `AuthContext`: `PersonActor`, optional only for hand-built contexts.
+- `JobContext`: absent for an unstamped envelope.
+- `TaskContext`, and so `EmailContext`: always set by the dispatchers.
+- the event delivery's context: `actingUnit` on `EventSubscriber`. A handler is its own unit; a
+  trigger is `kit:agents`.
+- `AgentContext`: `runActor(run, requester)` gives the requester while their grant holds, else the
+  run's unit (`kit:agents` for a `core` run) with `onBehalfOf`.
+- `PluginContext` and `AgentCtx`: optional and `@deprecated No replacement … required at 1.0`,
+  after `AgentToolContext`'s precedent.
+- `WorkflowInvocation.actor`: optional and passed to every `StepCtx`. Nothing sets it yet.
+
+The adapters (`jobCtx`, `cronCtx`, `emailCtx`, `eventCtx`, `requestCtx` and `detached()`, and
+`agentCtx`) pass it through. `publicCtx` sets `PUBLIC_ACTOR`.
+
+`@testkit/unit` makers take an `actor` option. The defaults are:
+- request: a session person, or an `apiKey` person when `apiKeyId` is given.
+- background and workflow: kit-core's system actor.
+
+`actor` is not on `HostSlice` or `hostOf`, and `host-slice.test.ts` still holds.
+
+**The envelope.** `packages/shared/src/kit/jobs.ts`:
+- adds `jobActorStampSchema`, a discriminated union on `kind`:
+  - `{ kind: 'person', userId: uuid, via: ActorVia, tenantId: uuid | null }`
+  - `{ kind: 'system', unit: string(1..200) }`
+- adds `actor: jobActorStampSchema.optional()` to `envelopeFields`, so it is on every variant.
+- adds `JobActorStamp`.
+
+A malformed stamp fails the envelope, which is acked as poison. `buildJobEnvelope` deletes any
+`actor` from its input.
+
+**For C2a:** the envelope gained exactly that optional `actor` field. J4's "unknown fields
+stripped" no longer strips it. J12 (kept on send and batch, malformed refused) and D5 (delivered
+as sent) are added to `@testkit/conformance/platform/jobs`, and the contract's `what` line names
+the stamp.
+
+**The producer.** `platformActingAs(platform, actor)` wraps `jobs` so that every `send` and
+`sendBatch` stamps the actor. The stamp OVERWRITES the body's, and the producer keeps the same
+`contracts`. Who stamps what:
+- the request: `setAuth` in `authMiddleware` and `globalAdminMiddleware`, and `routes/mcp.ts` for
+  the MCP tools' platform, stamp the person.
+- the job consumer stamps `ctx.platform` with `systemActor(owning unit)`, whoever the job ran as.
+- each cron task is stamped with its registering unit's system actor, kit units included.
+- an email handler is stamped with its unit's.
+- an event delivery is stamped with the subscriber's acting unit.
+- the agent run's `ctx.platform` and its tools' platform are stamped with `runActor`.
+- the public actor and a hand-built platform stamp nothing.
+
+**"As today", pinned before the change.** An unstamped envelope:
+- is dispatched with no membership read and no refusal;
+- reaches its handler once, acked, even after its enqueuer has left;
+- gives the handler a context whose keys are exactly `config, contracts, db, env, logger,
+  platform, tracer, units`, with no `actor`.
+
+Pinned before the change and unchanged after it:
+- `GET /api/activity` items have the same keys (the new columns are destructured away in
+  `listActivity` and in Home's `homeActivity`).
+- `exportAudit` events have the same keys.
+- both cron expressions report every task ok.
+- an admin's invitation queues `email.send` and the consumer sends it.
+
+**The consumer** (`resolveJobActor`, after the tenant-status and unit-off checks):
+- no stamp: no actor.
+- system stamp: `systemActor(stamp.unit)`.
+- person stamp on an `UNGATED_JOB_TYPES` job (`tenant.purge`, `activity.record`,
+  `event.deliver`): `systemActor(owning unit, { onBehalfOf })`.
+- other person stamp: `currentEnqueuer(db, cfg, host, tenantIdOf(job), stamp)`. This is
+  `memberGrant` in the JOB's payload tenant, the same read `runRequester` uses, and never
+  `stamp.tenantId`. A global admin passes in any tenant with `role: null`. A job with no tenant
+  needs only a live, unblocked user. Losing access applies the policy.
+
+**Every kit job type and its enqueuer kind**:
+
+| Job type | Enqueued by | What 'refuse' stops |
+| --- | --- | --- |
+| `email.send` | person: an admin's invitation, its bulk form or resend; a global admin's access-request decision (it passes in any tenant) | the invitation email of an admin removed or blocked before it went |
+| `document.index` | person (an upload or text ingest from a request, MCP or a plugin route) or system (follow-ons from jobs and connectors' crons) | indexing a document whose uploader left; the row goes `failed`, ready for Retry |
+| `document.convert` | person (an upload) | converting it, as above |
+| `document.reembed` | person (an admin's model change), then system (`kit:ai`, its own continuation) | a re-embed whose admin left before the first batch ran; later batches are system |
+| `chat.compact` | person (a chat turn or a conversation route) | compacting a removed person's conversation |
+| `knowledge.extract` | system (`kit:ai`, after indexing), or person when ingest runs inline in a request | extraction of a removed uploader's document |
+| `document.contextualize` | as `knowledge.extract` | as above |
+| `tenant.purge` | person (owner or global admin) | nothing: ungated |
+| `activity.record` | no kit producer | nothing: ungated |
+| `event.deliver` | whoever emitted (person or system) | nothing: ungated (a trigger re-checks its own requester) |
+| a plugin's own (`ctx.enqueue`) | person from a request context, system from the background contexts, none from a public mount or a hand-built platform | that plugin job, once its enqueuer has left |
+
+**Pins and tests.**
+- `tests/api/job-actor-pins.test.ts`: 15 tests, green on the base and unchanged after.
+- `tests/api/job-actor.test.ts`: 30 tests, one per case:
+  - the policy;
+  - re-derivation (a demoted member is seen as `member`);
+  - refusal: acked, `onJobDropped`, the row and its actor columns;
+  - a blocked person;
+  - a deleted person (`userId` null, the id in metadata);
+  - an A-stamp on a B-job;
+  - a global admin;
+  - `run-as-system`;
+  - a system stamp;
+  - the three ungated types;
+  - a malformed stamp;
+  - request stamps for a session and an API key;
+  - a job's follow-on;
+  - cron by registering unit, and a unit-less registry;
+  - email;
+  - input stripping and overwrite;
+  - public stamps nothing;
+  - `runActor` ×3;
+  - the writers ×5.
+- `tests/api/plugin-events.test.ts`: +2. A handler runs as its unit; a trigger's
+  `agent_run.requested` row is `system`/`kit:agents`.
+- `tests/config/actor.test.ts`: 9.
+- `tests/api/rules-sql-agreement.test.ts`: +2. System and public agree over the kit matrix and 40
+  generated matrices, and the member's `update AgentRun` selects nothing.
+- `tests/kit-only/actor-constructions.test.ts`: 2.
+
+**Mutations**, each reverted:
+
+| Mutation | Caught by |
+| --- | --- |
+| a person stamp trusted without re-deriving | 6 tests in `job-actor.test.ts` (refusal, blocked, deleted, cross-tenant, demotion, `run-as-system`) |
+| the refusal writes no row | 4 tests in `job-actor.test.ts` |
+| a system actor passes a `userId` condition | `actor.test.ts` (1), `rules-sql-agreement.test.ts` (2) |
+| `systemActor` built from a route (`routes/health.ts`) | `actor-constructions.test.ts` |
+| `systemActor` built from a plugin (`example-feature/index.ts`) | the scan, and `kit:boundaries` (`internal: plugin:example-feature -> kit-core`) |
+| a stamp from tenant A honoured for tenant B (`stamp.tenantId ?? tenantIdOf(job)`) | the cross-tenant test |
+| an unstamped envelope treated as system | 10 pins (the context's keys) |
+| the audit writer drops the columns | 2 writer tests |
+
+**The migration.** `0048_kit-actor-columns.sql`:
+
+```sql
+ALTER TABLE "audit_events" ADD COLUMN "actor_kind" text;
+ALTER TABLE "audit_events" ADD COLUMN "actor_unit" text;
+ALTER TABLE "audit_events" ADD COLUMN "actor_via" text;
+ALTER TABLE "activity_events" ADD COLUMN "actor_kind" text;
+ALTER TABLE "activity_events" ADD COLUMN "actor_unit" text;
+ALTER TABLE "activity_events" ADD COLUMN "actor_via" text;
+```
+
+- Nullable, with no default and no backfill. No RLS, index or tenant change.
+- Each statement takes `ACCESS EXCLUSIVE` on its table for a catalogue-only change: there is no
+  rewrite or scan, and the lock is held for milliseconds once acquired. It queues behind open
+  transactions on the table.
+- A second `pnpm db:generate` reports "No schema changes". The schema-slices fixture needed no
+  change: no export or relation moved.
+
+Upgrade path, proved on the real run: a database migrated and seeded (`--demo`) on the base, then
+`db:migrate` on the branch. That took 48 → 49 journal rows, and the 49 existing activity rows
+kept null actor columns.
+
+**The writers.** The smallest seam, with no recorder signature retrofitted:
+- `writeActivity(db, input, actor)`, in new kit-internal `services/activity-writer.ts`.
+  `recordActivity` delegates to it with `null`.
+- `AuditInput.actor` → `toRow` spreads `actorColumns`.
+
+What fills the columns:
+- the refusal row;
+- `activity.record`, with the job's actor;
+- an event trigger's `agent_run.requested`, as the delivery's actor;
+- `startAgentRun`'s `agent_run.requested`, with the context's actor;
+- `tool.called` and `decision.made`, with the run's actor;
+- `budget_override.set|removed` and `autonomy.changed`, with `auth.actor`.
+
+Every other writer leaves the three columns null: the routes' `recordActivity`, `run.settled`,
+`approval.settled` and `domain_*`.
+
+**Real run**, base and branch side by side:
+- Setup: one `pgvector/pgvector:pg17` container on :55471, two databases.
+- Servers: `wrangler-dev.mjs` on :38871 (base) and :38872 (branch), `DEV_WORKERS_AI=off`,
+  `LOG_LEVEL=debug`.
+- Scenario, run as the seeded owner unless noted:
+  - an invitation;
+  - `/__scheduled` for `16 * * * *` and `0 4 * * *`;
+  - a qualify run on a lead, and its follow-up started from the settled event (it parks
+    `awaiting_input`);
+  - a member (example-feature on) POSTs `/api/example-feature/ping`, and the owner removes them
+    inside the 5 s batch window.
+
+Branch evidence:
+- the invitation: `jobs: acting as {jobType: email.send, actorKind: person, actorVia: session,
+  userId: <owner>}`, then `[email:dev] To: a1-real@example.test`;
+- the follow-up's `agent_run.requested` row: `system` / `kit:agents`;
+- `tool.called` rows: `person` / `runRequester`;
+- the removed member's ping: `jobs: … refused`, and a `job.refused` row with `liam.oconnor`,
+  `system` / `kit:core`, `via: session`.
+
+On the base the ping ran (`example-feature.ping: pong`). Every status, run, member count, and
+activity and audit row type, user and metadata are otherwise identical: a script compares the two
+dumps with the actor columns and the `job.refused` row removed.
+
+The cron ticks wrote no rows and enqueued no jobs in either run on this data. The cron actor by
+unit is proved by tests only.
+
+**Ledger** (`pnpm kit:ledger`, regenerated after each merge; `--check` and `--registries` ok):
+- added: kit-core 32 (the actor module and its `permissions` re-exports, `system-actor`,
+  `job-actor`, `writeActivity`, `currentEnqueuer`, `resolveJobActor`, `JobActorResolution`);
+  kit-contracts 2 (`jobActorStampSchema`, `JobActorStamp`); kit-agents 1 (`runActor`).
+- changed:
+  - kit-core 10: `Actor`, `ActorKind`, `JobContext`, `JobsConsumerDeps`, `TaskContext`,
+    `EventSubscriber`, `runRequester`, `AuthContext`, `activityEvents` ×2.
+  - kit-agents 10: `auditEvents`, `AuditInput`, `ToolAuditDeps`, `recordDecision`,
+    `recordRunSettled`, `AutonomyAdminScope`, `DecideDeps`, `AgentContext`, `startBoundAgent`,
+    `BudgetAdminScope`.
+  - kit-ai 5: hash-only, through `JobContext`.
+  - kit-contracts 3: the envelope builders.
+  - kit-sdk 7.
+  - kit-testkit 4: the option types.
+- removed: none.
+- deprecated (newly): kit-sdk 11 and kit-testkit 4. A member's `@deprecated` marks every context
+  type that inherits `PluginContext.actor`, as `AgentToolContext`'s members did.
+
+`docs/plugin-surface.json` gained `PluginContext.actor` and `AgentCtx.actor` and removed nothing.
+New modules joined their lists in the same commit:
+- `permissions/actor`: public, `CORE_ENTRIES`.
+- `permissions/system-actor`, `services/job-actor` and `services/activity-writer`: kit-core
+  internal.
+
+The final boundaries numbers:
+
+| Check | Result |
+| --- | --- |
+| `kit:boundaries` crossings | 3 |
+| binding reads | 0 |
+| context crossings | 1 |
+| internal imports | 0 |
+| conformance covered | 3 of 37 |
+| `Database` / `AppConfig` takers | 3 / 2, unchanged |
+| host pairs | 0 (after H1b) |
+| `kit:thin-pages` | 0 of 78 |
+
+**Where the design differed.**
+- The refusal record is an `activity_events` row, not an `audit_events` one. `audit_events` belongs
+  to kit-agents, above kit-core, so the consumer cannot write it. A2a's `recordAudit(actor)` may
+  move it.
+- `EventContext` gets its actor from a new `EventSubscriber.actingUnit`, because `unit` and `owner`
+  are undefined for kit units by design (`ownerUnitId`).
+- A job's follow-ons carry its UNIT's system stamp, not the person it ran as. This keeps "a
+  dispatcher stamps its unit" literal; a follow-on is gated by nobody.
+- `run.settled` carries no actor: `settle()` has five callers and none holds one.
+  `recordRunSettled` takes an optional `actor` for A2a.
+- The plugin `WorkflowCtx` has no actor by default. The kit cannot tell which unit's Workflow class
+  is running; `WorkflowInvocation.actor` is the seam.
+- `ToolCtx` (not a `PluginContext`) carries no actor; A2c's `toolCtx`.
+- The consumer logs at debug who each job acts as. That is the only observable for jobs that write
+  no row (`email.send`).
+
+**For the slices after.**
+- **A2a** (recorders):
+  - `writeActivity(db, input, actor)` is the seam `recordActivity(…, actor)` should become.
+  - `AuditInput.actor` already exists.
+  - Fill `run.settled` (pass the run's actor, or the sweep's `systemActor(KIT_UNIT_IDS.agents)`),
+    `approval.settled` and `domain_*`.
+  - Expose the three columns in `listActivity` (the contract), Home and `exportAudit`: today they
+    are destructured away to keep the bodies identical.
+- **A2b**: `auth.actor` is a `PersonActor` at every authenticated route; global-admin routes
+  included.
+- **A2c**:
+  - `toolCtx`/`agentCtx` should take the actor (`AgentToolContext` has none yet).
+  - `memberCan` already builds its person through `memberGrant`.
+  - Export `Actor` from `@/plugins/api` when a plugin first needs to name it.
+- **A3**:
+  - `LOST_ACCESS_POLICY` and `UNGATED_JOB_TYPES` are the two values to revisit.
+  - A plugin job type that must outlive its enqueuer (a purge, a record) has no way to opt out
+    yet; a unit-level `ungatedJobs` is the obvious slot.
+- **Roles slice 3** (auth context): build the person with `personActor(via, …)`; a literal fails
+  the kit-only scan.
+- **Roles slice 5** (testkit actors):
+  - the makers already take `actor`;
+  - `systemActor` is importable from `@/permissions/system-actor` by the test kit only (it is
+    kit-internal; the scan covers `src/` only).
+
+**Plugins unmodified.** See the table below.
+
+**Not verified.**
+- Each intermediate commit compiling on its own.
+- The real run under `neon`, or with OAuth, OIDC or MCP sign-in (tests only).
+- A deployed Worker or real Cloudflare Queues: the local consumer only.
+- The refusal of a job naming no tenant: only logged; no test reads the log.
