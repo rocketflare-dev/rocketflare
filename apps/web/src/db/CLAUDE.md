@@ -59,7 +59,8 @@ test.** Never skip it, `skipIf` it, or branch its expectation on the driver.
 `tests/config/driver-conformance.test.ts` fails all three.
 
 When you find a new divergence:
-1. Reproduce it in `tests/driver/` as an equivalence that fails under one driver.
+1. Reproduce it in the driver's conformance suite (`tests/kit/conformance/database.ts`, run by
+   `tests/driver/`) as an equivalence that fails under one driver.
 2. Normalise it in `client.ts` so both drivers give the same answer. If it cannot be normalised
    (a capability one driver lacks), add a rule to `driver-results.test.ts` that bans the pattern,
    with the replacement in its message and a row in the table above.

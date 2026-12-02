@@ -715,8 +715,10 @@ path); no per-PR previews.
   a raw result, a driver import, a SQLSTATE compared by hand, session state (a statement `SET`,
   `set_config(…, false)`, a session advisory lock, a temp table) outside a transaction callback —
   neon-http runs every other query on a fresh connection — and `LISTEN` anywhere.
-- **Proved under both drivers.** The `driver` vitest project is the conformance suite for the seam:
-  each test states one equivalence and passes unchanged under both drivers
+- **Proved under both drivers.** The `driver` vitest project runs the seam's conformance suites:
+  `@testkit/conformance/database`, each marked `conformance('database:driver', …)` and run over
+  the database `tests/driver/implementation.ts` hands in (`openDatabase` under the driver the
+  environment selects). Each test states one equivalence and passes unchanged under both drivers
   (`tests/config/driver-conformance.test.ts` fails a skip or a per-driver expectation).
   `pnpm test` runs the suite under `postgres`, then the `driver` project under `neon` through the
   local proxy — so every gate, a copy's CI included, proves the deployed path. `kit.yml` runs the
@@ -834,7 +836,9 @@ path); no per-PR previews.
 - **RLS** ships inert: every tenant table has `tenantIsolation()` (enforced by `rls-coverage`),
   and `TENANT_SCOPE_MODE=enforce` waits on the spike in `docs/RLS.md`.
 
-**Known gaps:** the RLS spike has not been run; no read replicas; the close-after-deferred rule
+**Known gaps:** the RLS spike has not been run; no read replicas; the driver seam is the only
+contract with a conformance suite — the platform's capabilities and the routes the kit's UI hooks
+and CLI commands call have none yet; the close-after-deferred rule
 covers what goes through `deferOrAwait` / an invocation's `waitUntil` before the close starts —
 work a streaming body defers after the handler returned, or a direct `c.executionCtx.waitUntil`,
 is not waited for (streams write through `streamDatabase`); the kit pins postgres.js 4, under
