@@ -1338,7 +1338,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 6 S9c: kit-agents and kit-mcp retyped (`hybrid-kit-1-0-step-6.md` §6, §11 "S9a", "S9b") | `kit/s6-9c-agents-mcp-retyped` |
+| Step 6 S9d: the rest retyped: tools, testkit, evals, the Cloudflare platform (`hybrid-kit-1-0-step-6.md` §6, §11) | `kit/s6-9d-rest-retyped` |
 | Step 6 S8: runtime names, `APP_SLUG`, the server name from `src/brand.ts` (`hybrid-kit-1-0-step-6.md` §5) | `kit/s6-8-runtime-names` |
 | Step 7 U8: kit-ui entries, the `internal` lint, one copy of each shared library, the start-up file count (`hybrid-kit-1-0-step-7.md` §5) | `kit/s7-u8-entries` |
 
@@ -1386,10 +1386,10 @@ changes of U2 and U7. Earlier plugin runs skipped that test because it only runs
 now on a plugin run builds the UI before the plugins' config tests.
 
 Step 6 S9a and S9b are merged: kit-core and kit-ai take their own database view and config
-slice (kit-ai has a view per context: spend, inference, knowledge, then `AiDatabase`). Found and
-left: `runSpend` in kit-ai's `usage.ts` reads `agent_runs`, a kit-agents table, by raw SQL to
-find a run's descendants; no type or lint sees it. It is an upward dependency to remove before
-the packages are cut (step 8, with the ledger, or sooner). Removed by S9c (below), with the same
+slice (kit-ai has a view per context: spend, inference, knowledge, then `AiDatabase`). S9c is merged too: kit-agents
+and kit-mcp at zero, and kit-ai no longer reads `agent_runs` (kit-agents hands the spend ledger
+the runs to sum, in `services/agents/run-spend.ts`; the rendered SQL is unchanged). Not verified
+in any retyping slice: an agent run against a real model, an MCP call with a real token. Removed by S9c (below), with the same
 file's `agentSpendToday`.
 
 Step 6 S9c (kit-agents and kit-mcp retyped) is built on `kit/s6-9c-agents-mcp-retyped`, awaiting
