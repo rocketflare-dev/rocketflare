@@ -72,7 +72,7 @@ export const describeMembersRoutes = conformance(
       )
     })
 
-    it('M3 members.set-groups: the member’s groups; a member is 403; unknown is 404', async () => {
+    it('M3 members.set-groups: the member’s groups; a member is 403; not a member is 400', async () => {
       const o = await org()
       const userId = required(o.memberId, 'memberId')
       const group = await host.seed.group(o)
