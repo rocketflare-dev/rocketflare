@@ -32,7 +32,11 @@ export const setBudgetOverrideRoute = defineRoute({
   response: budgetOverrideSchema,
   errors: [
     ADMIN_ONLY,
-    { status: 404, code: 'not_found', when: 'no agent or unit of the app has the key' },
+    {
+      status: 404,
+      code: 'budget_target_not_found',
+      when: 'no agent or unit of the app has the key',
+    },
   ],
 })
 

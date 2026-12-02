@@ -34,11 +34,7 @@ export const setDomainGrantRoute = defineRoute({
   response: domainGrantSchema,
   errors: [
     ADMIN_ONLY,
-    {
-      status: 404,
-      code: 'not_found',
-      when: 'no installed unit or no group of the organisation has the id',
-    },
+    { status: 404, code: 'unknown_domain', when: 'no installed unit has the id' },
   ],
 })
 
@@ -61,5 +57,8 @@ export const updateDomainSettingsRoute = defineRoute({
   params: domainSettingsParamsSchema,
   body: updateDomainSettingsRequestSchema,
   response: domainSettingsSchema,
-  errors: [ADMIN_ONLY, { status: 404, code: 'not_found', when: 'no installed unit has the id' }],
+  errors: [
+    ADMIN_ONLY,
+    { status: 404, code: 'unknown_domain', when: 'no installed unit has the id' },
+  ],
 })

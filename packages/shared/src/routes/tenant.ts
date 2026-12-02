@@ -62,7 +62,8 @@ export const updateTenantSettingsRoute = defineRoute({
 
 /**
  * `POST /api/tenants` → 201: a new organisation the caller owns (multi-tenant only); the caller
- * selects it next (`POST /auth/select-tenant`).
+ * selects it next (`POST /auth/select-tenant`). A person's, so the session's: an API key acts only
+ * in its own organisation.
  */
 export const createTenantRoute = defineRoute({
   id: 'tenant.create',
@@ -71,4 +72,11 @@ export const createTenantRoute = defineRoute({
   body: createTenantRequestSchema,
   response: tenantSchema,
   status: [201],
+  errors: [
+    {
+      status: 403,
+      code: 'insufficient_scope',
+      when: 'the credential is an API key, which acts only within its own organisation',
+    },
+  ],
 })

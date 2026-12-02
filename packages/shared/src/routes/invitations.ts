@@ -21,14 +21,13 @@ const NO_SUCH_INVITATION = {
   when: 'the organisation has no invitation with the id',
 }
 
-/** `GET /api/invitations?page&pageSize`: the organisation's invitations, newest first. Admin+. */
+/** `GET /api/invitations?page&pageSize`: the organisation's invitations, newest first. */
 export const listInvitationsRoute = defineRoute({
   id: 'invitations.list',
   method: 'GET',
   path: '/api/invitations',
   query: paginationQuerySchema,
   response: paginatedResponse(invitationSchema),
-  errors: [ADMIN_ONLY],
 })
 
 /** `POST /api/invitations` → 201: invite one address with a role. Admin+. */
@@ -58,7 +57,11 @@ export const resendInvitationRoute = defineRoute({
   method: 'POST',
   path: '/api/invitations/:id/resend',
   response: invitationSchema,
-  errors: [ADMIN_ONLY, NO_SUCH_INVITATION],
+  errors: [
+    ADMIN_ONLY,
+    NO_SUCH_INVITATION,
+    { status: 429, code: 'rate_limited', when: 'it was sent within the last few minutes' },
+  ],
 })
 
 /** `DELETE /api/invitations/:id` → 204: revoke it. Admin+. */

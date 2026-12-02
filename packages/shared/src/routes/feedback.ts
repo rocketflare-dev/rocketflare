@@ -41,7 +41,12 @@ export const rateAnswerRoute = defineRoute({
   response: feedbackSchema,
   status: [201],
   errors: [
-    { status: 404, code: 'not_found', when: 'the caller cannot read an answer with the id' },
+    {
+      status: 404,
+      code: 'message_not_found',
+      when: 'the caller cannot read a chat answer with the id',
+    },
+    { status: 404, code: 'agent_run_not_found', when: 'the caller cannot read a run with the id' },
   ],
 })
 

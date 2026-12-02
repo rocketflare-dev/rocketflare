@@ -20,9 +20,14 @@ const ADMIN_ONLY = { status: 403, code: 'forbidden', when: 'the caller is a memb
 const DARK = {
   status: 404,
   code: 'feature_disabled',
-  when: 'the deployment does not ship mcp, or the organisation has it off',
+  when: 'the deployment does not ship mcp (or, under /api/mcp, the organisation has it off)',
 }
 const NO_SUCH_CONNECTION = { status: 404, code: 'not_found', when: 'no connection has the id' }
+const API_KEY = {
+  status: 403,
+  code: 'insufficient_scope',
+  when: 'the credential is an API key, which acts only within its own organisation',
+}
 
 /** `GET /api/mcp/settings`: the settings and the URLs a client is given. Admin+. */
 export const getMcpSettingsRoute = defineRoute({
@@ -81,13 +86,14 @@ export const revokeAllMcpConnectionsRoute = defineRoute({
   errors: [ADMIN_ONLY, DARK],
 })
 
-/** `GET /api/mcp-connections`: the reader's own connections, across organisations. */
+/** `GET /api/mcp-connections`: the reader's own connections, across organisations. A session's. */
 export const listMyMcpConnectionsRoute = defineRoute({
   id: 'mcp.my-connections',
   method: 'GET',
   path: '/api/mcp-connections',
   query: mcpConnectionListQuerySchema,
   response: mcpConnectionListResponseSchema,
+  errors: [API_KEY, DARK],
 })
 
 /** `DELETE /api/mcp-connections/:id` → 204: revoke one of the reader's own. */
@@ -97,5 +103,5 @@ export const revokeMyMcpConnectionRoute = defineRoute({
   path: '/api/mcp-connections/:id',
   response: null,
   status: [204],
-  errors: [NO_SUCH_CONNECTION],
+  errors: [API_KEY, DARK, NO_SUCH_CONNECTION],
 })

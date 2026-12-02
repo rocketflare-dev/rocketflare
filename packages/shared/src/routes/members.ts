@@ -58,6 +58,6 @@ export const setMemberGroupsRoute = defineRoute({
   response: myGroupsSchema,
   errors: [
     { status: 403, code: 'forbidden', when: 'the caller is a member, not an admin' },
-    NO_SUCH_MEMBER,
+    { status: 400, code: 'not_a_member', when: 'the organisation has no member with the id' },
   ],
 })
