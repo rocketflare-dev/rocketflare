@@ -1455,8 +1455,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 12 slice 4: extensible roles (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-4-extensible-roles` |
-| CI fix: the role pins hold with plugins installed and in a copy without the examples | `kit/fix-role-pins-plugins` |
+| Step 12 slice 5: testkit actors, the roles conformance suite, shipped tests that survive a copy without the examples | `kit/s12-5-testkit` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
@@ -1718,6 +1717,12 @@ cell narrowed, and the kit's admin pages are not checked under it.
 for now: a slice that goes over raises it to the measured value and notes it; the ceiling is set
 again before 1.0. The role-change bug found by step 8 C3c (the UI parsed the answer as a whole
 member; probably on `main` too) is not patched on `main`; it ships fixed in 1.0.
+
+**Decided by the owner, 2026-12-02 (the Neon proxy tests):** no CI job runs the whole suite under
+`neon`. The plugins job runs the same gate a copy runs: the suite under `postgres`, the `driver`
+conformance suite under both drivers. `GATE_SUITE_DRIVER=neon` stays for on-demand runs, and a
+remote Neon gate branch still runs the whole suite. (The whole-suite pass through the local proxy
+ran the proxy out of ports once the suite grew; no product fault was found.)
 
 **Still open:** the form of the ten pending notes marked breaking with no `app_steps`
 (`kit:release 1.0.0` refuses until each names them).

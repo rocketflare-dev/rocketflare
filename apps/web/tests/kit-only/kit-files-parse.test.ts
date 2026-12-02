@@ -25,3 +25,15 @@ it('parses the test compose file', () => {
   )
   expect(Object.keys(doc.services ?? {})).toContain('postgres-test')
 })
+
+it('lets both Neon proxies reuse TIME_WAIT ports for their control-plane connections', () => {
+  // Without it the whole suite under neon exhausts the proxy's ephemeral ports in about a minute
+  // and every query answers "Control plane request failed" (docker-compose.test.yml says why).
+  for (const [file, service] of [
+    ['docker-compose.test.yml', 'neon-proxy-test'],
+    ['docker-compose.dev.yml', 'neon-proxy-dev'],
+  ]) {
+    const doc = parseYaml(readFileSync(path.join(REPO_ROOT, 'apps/web', file), 'utf8'))
+    expect(doc.services?.[service]?.sysctls, file).toEqual({ 'net.ipv4.tcp_tw_reuse': '1' })
+  }
+})

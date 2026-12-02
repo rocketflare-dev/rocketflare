@@ -17,6 +17,8 @@ export function envTestDatabasePort(envTestText: string): number | null
 export const COMPOSE_FILE: string
 export const WEB_DIR: string
 export const TARGET_HINT: string
+/** The local Neon proxy's ERROR messages from `docker logs`, most frequent first, explained. */
+export function explainProxyLog(logText: string): string[]
 
 export function resolveTarget(
   env: Env

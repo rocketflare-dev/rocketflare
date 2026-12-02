@@ -246,7 +246,11 @@ predicate**, not SQL injection — the app role can `set_config` itself.
   query instead of ~70). **Pinned by digest** in BOTH compose files, bumped together, never to a
   tag. Editing the script = rebuild and push (command in the Dockerfile header), then re-pin. Never
   bind-mount it: Colima and remote Docker contexts cannot see a checkout outside `$HOME`, and a
-  missing source mounts as an empty directory. It creates a
+  missing source mounts as an empty directory. Its auth backend opens a fresh TCP connection to
+  Postgres per HTTP query, so both compose services set `net.ipv4.tcp_tw_reuse: 1`: without it
+  the whole suite under `neon` runs the container out of ports in about a minute, and every query
+  answers 500 "Control plane request failed" (a failed `neon` step in `pnpm test` prints the
+  proxy's own errors). It creates a
   `neon_control_plane` schema, which nothing reads. If the image goes, build one from Neon's
   `proxy` crate; Neon's own "Neon Local" needs a cloud account
 
