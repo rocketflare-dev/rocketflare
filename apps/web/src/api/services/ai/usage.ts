@@ -446,7 +446,7 @@ export async function summarizeUsage(
  * `to` (400 `invalid_range`), then the tenant's totals. `tenantId` is the auth context's.
  */
 export async function usageSummaryAs(
-  deps: { db: AiSpendDatabase; tenantId: string; auth: Pick<AuthContext, 'ability'> },
+  deps: { db: AiSpendDatabase; tenantId: string; auth: Pick<AuthContext, 'ability' | 'actor'> },
   range: { from?: Date; to?: Date }
 ): Promise<AiUsageSummary> {
   assertCan(deps.auth.ability, 'manage', 'AiConfig')

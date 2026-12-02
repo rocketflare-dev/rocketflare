@@ -66,6 +66,11 @@ the `@/plugins/api` wrappers, as it gets `platform` and `units`.
   key a Bearer request came in on (`null` for a browser session; never the secret) — key a
   per-client limit or audit line on it, because `ctx.userId` is the key's CREATOR and every key
   one person made shares it.
+- **Who acts is `ctx.actor`** (`Actor`, exported here): on every context the kit builds, a tool's
+  `ToolCtx` included (the chatting person, the MCP client's person, a run's requester or its unit).
+  Read it and pass it on (`recordActivityAs(db, input, ctx.actor ?? null)`); never build one. It is
+  optional on the published types only so a hand-built test context compiles; required at 1.0.
+  `recordActivity` is deprecated (no actor recorded) and `plugin check` warns where it is used.
 - **Module-evaluation order is the one trap the type system cannot see.** `queues/jobs.ts`,
   `agents/registry.ts`, `prompts.ts`, `scheduled.ts`, `api-prefixes.ts` and `access.ts` read the
   barrels at MODULE SCOPE; a plugin module reading one of their values at its own module scope

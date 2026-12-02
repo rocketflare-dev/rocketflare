@@ -396,8 +396,10 @@ export interface SearchKnowledgeResult {
  * What `searchKnowledge` reads of its context. `platform` is the context's own (every context the
  * kit builds carries it); a context a plugin assembled by hand from `db`, `config` and `env` has
  * none, and the shell barrel's `searchKnowledge` (`./index.ts`) supplies the app's in its place.
+ * `actor` is who reads, carried with the `scope` it reads by: every context the kit builds has it
+ * (`RequestCtx`, `ToolCtx`, `DetachedCtx`), and it is optional only as the contexts' own is.
  */
-export type SearchKnowledgeContext = Pick<PluginContext, 'db' | 'config' | 'env'> &
+export type SearchKnowledgeContext = Pick<PluginContext, 'db' | 'config' | 'env' | 'actor'> &
   Partial<Pick<PluginContext, 'platform'>> & { scope: AccessScope }
 
 /**
@@ -408,7 +410,7 @@ export type SearchKnowledgeContext = Pick<PluginContext, 'db' | 'config' | 'env'
  * rather than a 503. Published as `searchKnowledge` (`./index.ts`), which hands this the platform.
  */
 export async function searchKnowledgeWith(
-  ctx: Pick<PluginContext, 'db' | 'config'> & {
+  ctx: Pick<PluginContext, 'db' | 'config' | 'actor'> & {
     scope: AccessScope
     platform: Pick<PluginPlatform, 'ai'>
   },

@@ -105,7 +105,8 @@ interface BaseOptions {
   logger?: PluginLogger
   /**
    * Who the context acts for (`ctx.actor`). Defaults: on a request, the signed-in person (a
-   * browser session); in a job, cron task, inbound email or Workflow step, kit-core's system actor.
+   * browser session); in a job, cron task, inbound email or Workflow step, kit-core's system actor;
+   * a tool context (`makeToolCtx`, `makeAgentToolContext`) carries one only when given.
    */
   actor?: Actor
 }
@@ -653,6 +654,8 @@ function agentToolContextOf(options: AgentToolContextOptions, builder: string): 
     ...(options.requesterUrls && {
       requesterUrls: requesterUrlsFromTexts(options.requesterUrls),
     }),
+    // Only when the test names one: a tool context's default actor is the test kit's to decide.
+    ...(options.actor && { actor: options.actor }),
     ...options.overrides,
   }
 }

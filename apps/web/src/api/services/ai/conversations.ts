@@ -208,7 +208,7 @@ export async function conversationStatsAs(
   assertCan(auth.ability, 'manage', 'AiConfig')
   const row = await ownConversation(db, tenantId, auth.user.id, requireUuid(rawId, 'id'))
   const turns = await turnsOf(db, tenantId, row.id)
-  return buildConversationStats(db, cfg, invocation, tenantId, {
+  return buildConversationStats(db, cfg, { ...invocation, actor: auth.actor }, tenantId, {
     conversation: row,
     rows: turns,
     tenantName: auth.tenant?.name ?? '',

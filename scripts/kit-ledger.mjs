@@ -371,7 +371,7 @@ function diffMain(argv) {
 
 /**
  * `--actors [--uses <plugin.json>…] [--json]`: the actor rule's measure (`./lib/kit-actor-rule.mjs`).
- * Reports; exits 2 only on a stale exemption.
+ * Reports; exits 2 only on a stale or invalid exemption (`pnpm kit:boundaries` is the check).
  */
 function actorsMain(argv) {
   const at = argv.indexOf('--uses')
@@ -379,7 +379,7 @@ function actorsMain(argv) {
   const measure = measureActorRule({ repoRoot: REPO_ROOT, uses: readUses(files) })
   if (argv.includes('--json')) console.log(JSON.stringify(measure, null, 2))
   else console.log(formatActorMeasure(measure).join('\n'))
-  return measure.stale.length > 0 ? 2 : 0
+  return measure.stale.length > 0 || measure.problems.length > 0 ? 2 : 0
 }
 
 function main(argv) {

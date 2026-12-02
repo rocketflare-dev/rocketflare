@@ -57,7 +57,7 @@ import {
   agentRunEvents,
 } from '../../../db/schema/pkg/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
-import type { AppContext } from '../../types'
+import type { AppContext, AuthContext } from '../../types'
 import { assertCan } from '../../utils/core/ability'
 import { ValidationError } from '../../utils/core/errors'
 import { streamDatabase, withAuthAndDb } from '../../utils/routes/route-helpers'
@@ -90,7 +90,7 @@ export interface RunStreamSink {
   readonly aborted: boolean
 }
 
-export interface RunStreamParams {
+export interface RunStreamParams extends Pick<AuthContext, 'actor'> {
   /** The stream's OWN client — never the request's, which is closed with the Response. */
   db: AgentsDatabase
   tenantId: string
@@ -330,7 +330,14 @@ export function streamRunAgui(c: AppContext, run: AgentRunRow, afterSeq: number)
     }
     try {
       const outcome = await runStreamBody(
-        { db: handle.db, tenantId, run, afterSeq, accept: c.req.header('Accept') },
+        {
+          db: handle.db,
+          tenantId,
+          actor: auth.actor,
+          run,
+          afterSeq,
+          accept: c.req.header('Accept'),
+        },
         sink
       )
       logger.debug({ runId: run.id, outcome }, 'run-stream: closed')

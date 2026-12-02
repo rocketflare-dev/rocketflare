@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
+import { personActor } from '@/permissions'
 import { toolCtx } from '@/plugins/api'
 import { testPlatform } from '../helpers/platform'
 import { createTestEnv } from '../mocks/bindings'
@@ -39,5 +40,19 @@ describe('toolCtx', () => {
       toolCtx({ db, cfg, env, platform: testPlatform(env), scope, requester }).requester
     ).toEqual(requester)
     expect(toolCtx({ db, cfg, env, platform: testPlatform(env), scope }).requester).toBeNull()
+  })
+
+  it("hands the tools the context's actor, as given", () => {
+    const actor = personActor('session', {
+      userId: 'u-1',
+      tenantId: 't-1',
+      role: 'member',
+      groupIds: ['g-1'],
+    })
+    expect(toolCtx({ db, cfg, env, platform: testPlatform(env), scope, actor }).actor).toBe(actor)
+  })
+
+  it('a context assembled with no actor gives tools none: no `actor` key at all, as before', () => {
+    expect('actor' in toolCtx({ db, cfg, env, platform: testPlatform(env), scope })).toBe(false)
   })
 })

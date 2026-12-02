@@ -1,26 +1,44 @@
 /**
- * The actor rule's measure (docs/plans/hybrid-kit-1-0-step-8.md §3, "The checkable form"): which
- * exported functions of the server packages touch a tenant's data without an actor. Kit repository
- * only (`kitOnly`); `pnpm kit:ledger --actors` prints it.
+ * The actor rule (docs/plans/hybrid-kit-1-0-step-8.md §3, "The checkable form"; plan §14): no
+ * function an app or a plugin can call touches a tenant's data without an actor. Kit repository
+ * only (`kitOnly`). `pnpm kit:boundaries` enforces it; `pnpm kit:ledger --actors` prints the
+ * whole measure, judged and unjudged.
  *
- * - **A function** is an exported declaration with a body in a file of a server package
- *   (`SERVER_PACKAGES`): `export function f`, `export const f = (…) => …` / `function (…)`. Each
- *   of its call signatures is judged (an overloaded function fails when any overload does).
+ * - **A function** is an exported declaration with a body (`export function f`,
+ *   `export const f = (…) => …` / `function (…)`) in a file of a server package
+ *   (`SERVER_PACKAGES`) or in a server-side declared plugin entry's own file (`PLUGIN_ENTRIES`:
+ *   the shell barrel `@/plugins/api` defines functions of its own). Each of its call signatures is
+ *   judged (an overloaded function fails when any overload does).
  * - **Touches tenant data**: its parameter types reach, to depth 2 (a parameter's type, the
  *   types of its properties, theirs), a **database view** (a type with `select`, `insert` and
  *   `transaction`) AND a **tenant** (a parameter or property named `tenantId` or `tenant`).
  *   Neither a view nor a function type is walked into.
  * - **Reaches the actor**: one of those types is `Actor`, `PersonActor`, `SystemActor` or
  *   `PublicActor` (`apps/web/src/permissions/actor.ts`), by TYPE IDENTITY (a union holding one
- *   counts; `null` and `undefined` are stripped first). A parameter typed by a `CARRIER_TYPES`
- *   entry counts as reaching it: the carrier holds the actor deeper than depth 2.
- * - **Exempt**: a constructor (its return type reaches `Actor`), and `ACTOR_EXEMPT` by file and
- *   name, each with its reason; an entry no failing function matches is `stale`.
+ *   counts; `null` and `undefined` are stripped first, so an optional `actor?` counts). A
+ *   parameter typed by a `CARRIER_TYPES` entry, or an alias of one, reaches it: the carrier holds
+ *   the actor deeper than depth 2.
+ * - **Judged** (`public`): a function some PUBLIC entry exports, resolved to its declaration
+ *   through re-exports — a server package's `public` entries (`PACKAGE_ENTRIES`), or one of
+ *   `PLUGIN_ENTRIES`. A kit-internal or private function is measured, never judged: no app or
+ *   plugin can call it. (`@testkit/*` is not judged: it writes a test's fixtures and never runs in
+ *   a deployment. The UI and CLI entries hold no database.)
+ * - **Passes** when it touches no tenant data, reaches the actor, is a **constructor** (its return
+ *   type reaches `Actor`), or is EXEMPT: named in `ACTOR_EXEMPT` with a kind and a reason the
+ *   checker confirms — `deprecated` (its declaration carries `@deprecated`, and the reason says
+ *   `deprecated: carried to 1.1`), `read-only` (its own body calls no `.insert(`, `.update(`,
+ *   `.delete(`, `.transaction(` or `.execute(` — a shallow test, so each is still named), or
+ *   `by-design` (a reason in words). An exemption whose check fails does not exempt, and is a
+ *   problem; one that matches no judged failing function is stale, also a problem.
+ * - **The baseline** (`scripts/kit-actor-baseline.txt`, `file#name` per line) holds the public
+ *   functions that failed when the rule was made, each a TODO for the narrowing slices. It may
+ *   only shrink: a judged failure not on it fails, and a line that no longer fails is reported
+ *   until `pnpm kit:boundaries --update` removes it (which never adds one).
  *
- * **Tier** is the best tier of any package entry exporting the declaration (`public`,
- * `kit-internal`), else `private`. **Reach** is who imports it, resolved to the declaration:
- * `app` (a shell, domain or plugin file, or a published plugin's recorded `uses` when given),
- * `kit` (only files of other kit packages), `none`.
+ * **Tier** is the best tier of any entry exporting the declaration (`public`, `kit-internal`),
+ * else `private`. **Reach** is who imports it, resolved to the declaration: `app` (a shell, domain
+ * or plugin file, or a published plugin's recorded `uses` when given), `kit` (only files of other
+ * kit packages), `none`.
  */
 
 import fs from 'node:fs'
@@ -28,6 +46,7 @@ import path from 'node:path'
 import { analyse } from './kit-boundaries.mjs'
 import { packageEntries } from './ledger-entries.mjs'
 import { createProgram, loadTypeScript } from './ledger-hash.mjs'
+import { LEDGER_ENTRIES } from './surface.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
 
@@ -41,13 +60,30 @@ export const SERVER_PACKAGES = Object.freeze([
   'kit-platform-cloudflare',
 ])
 
+/**
+ * The declared plugin entries the rule judges: the server-side ones a plugin calls at run time.
+ * Their files are `LEDGER_ENTRIES`'.
+ */
+export const PLUGIN_ENTRIES = Object.freeze([
+  '@/plugins/api',
+  '@/plugins/api/peers',
+  '@/plugins/types',
+  '@/db/schema/kit',
+])
+
+/** The group a plugin entry's own file is reported under (the shell barrel is no package's). */
+export const PLUGIN_ENTRY_GROUP = 'plugin-entries'
+
 /** Where `Actor` and its kinds are declared. */
 export const ACTOR_FILE = 'apps/web/src/permissions/actor.ts'
 export const ACTOR_TYPES = Object.freeze(['Actor', 'PersonActor', 'SystemActor', 'PublicActor'])
 
+/** The baseline of judged functions that fail: may only shrink. */
+export const ACTOR_BASELINE_FILE = 'scripts/kit-actor-baseline.txt'
+
 /**
  * Types that HOLD the actor deeper than the walk's depth: a parameter of one counts as reaching
- * it. Matched by name and declaring file.
+ * it. Matched by name and declaring file, on the type's own symbol or its alias's.
  */
 export const CARRIER_TYPES = Object.freeze([
   Object.freeze({
@@ -58,66 +94,288 @@ export const CARRIER_TYPES = Object.freeze([
   }),
 ])
 
+/** The reason a `deprecated` exemption states: the form is kept for published plugins until 1.1. */
+export const DEPRECATED_REASON = 'deprecated: carried to 1.1'
+
+/** The exemption kinds, each with what the checker confirms. */
+export const EXEMPTION_KINDS = Object.freeze(['deprecated', 'read-only', 'by-design'])
+
 /**
- * Named exemptions: a function that touches a tenant's rows with no actor BY DESIGN, matched by
- * file and name. Add one only with the reason a checker can confirm.
+ * Named exemptions: a judged function that touches a tenant's rows with no actor, matched by file
+ * and name. Each has a `kind` the checker confirms and a `reason` in words.
  */
 export const ACTOR_EXEMPT = Object.freeze([
   Object.freeze({
     file: 'apps/web/src/api/services/activity.ts',
     name: 'recordActivity',
-    reason:
-      'the deprecated form of `recordActivityAs`, kept unchanged for published plugins: it is handed no context, so it records no actor (the three columns stay null, as every row before them)',
+    kind: 'deprecated',
+    reason: `${DEPRECATED_REASON}: the old form of \`recordActivityAs\`, which six published plugins call; handed no context, it records no actor (the three columns stay null, as every row before them)`,
   }),
   Object.freeze({
     file: 'apps/web/src/api/services/notifications.ts',
     name: 'notify',
+    kind: 'by-design',
     reason:
       'a notification is a message TO `userId`, with no actor columns; the act that caused it is recorded by the caller’s own activity or audit row',
   }),
   Object.freeze({
     file: 'apps/web/src/api/services/notifications.ts',
     name: 'notifyMany',
+    kind: 'by-design',
     reason: 'as `notify`: messages to people, the act recorded by the caller’s own row',
   }),
   Object.freeze({
     file: 'apps/web/src/api/services/ai/usage.ts',
     name: 'recordUsage',
+    kind: 'by-design',
     reason:
       'a meter: `userId` is who is billed and whose daily cap it counts against, `domain` the unit; who acted is on the activity or audit row of the same work',
   }),
   Object.freeze({
     file: 'apps/web/src/api/services/domain-switch.ts',
     name: 'requireUnitOn',
+    kind: 'read-only',
     reason:
       'a guard whose answer is the same for every caller by design: a unit switched off runs no code whoever calls',
   }),
   Object.freeze({
     file: 'apps/web/src/api/services/ai/ingest.ts',
     name: 'ingestText',
+    kind: 'by-design',
     reason:
       'the step under the doors that admit a caller (the documents route’s `create Document`, the SDK’s `ingestDocument(ctx, …)`, an agent’s tool); the jobs it queues are stamped by the producer it is handed',
   }),
   Object.freeze({
     file: 'apps/web/src/plugins/api/ai.ts',
     name: 'chatModelAvailableWith',
+    kind: 'read-only',
     reason:
-      'read-only, and its answer is the organisation’s configuration: the same for every caller',
+      'its answer is the organisation’s configuration (is a chat model set up?): the same for every caller',
+  }),
+  Object.freeze({
+    file: 'apps/web/src/plugins/api/index.ts',
+    name: 'chatModelAvailable',
+    kind: 'read-only',
+    reason: 'the published form of `chatModelAvailableWith`, over the app’s platform: as it',
   }),
 ])
 
 const DEPTH = 2
 const TENANT_NAMES = new Set(['tenantId', 'tenant'])
 const VIEW_MEMBERS = ['select', 'insert', 'transaction']
+const WRITE_CALL = /\.(insert|update|delete|transaction|execute)\(/
+
+/**
+ * Judge the exported functions of `sourceFiles` (each `{ sf, file, group }`) by type, over one
+ * program's checker. Pure over its inputs, so a fixture program exercises exactly what the repo
+ * run does. `tierOf(origin)` / `reachOf(origin, group)` answer per `file#name`.
+ */
+export function judgeFunctions({
+  ts,
+  checker,
+  sourceFiles,
+  actorSymbols,
+  isCarrierDeclaration = () => false,
+  tierOf = () => 'public',
+  reachOf = () => 'none',
+  exemptions = ACTOR_EXEMPT,
+}) {
+  const TF = ts.TypeFlags
+  const isActorType = t =>
+    (t.aliasSymbol && actorSymbols.has(t.aliasSymbol)) || (t.symbol && actorSymbols.has(t.symbol))
+  const parts = t => {
+    const out = []
+    for (const p of t.flags & TF.Union ? t.types : [t]) {
+      if (p.flags & (TF.Null | TF.Undefined | TF.Void)) continue
+      out.push(p)
+    }
+    return out
+  }
+  // An alias of a carrier (`type AppContext = Context<AppEnv>`) is the carrier: both symbols count.
+  const isCarrier = t =>
+    [t.aliasSymbol, t.symbol].some(
+      s => s && (s.declarations ?? []).some(d => isCarrierDeclaration(s.name, d))
+    )
+  const isView = t => VIEW_MEMBERS.every(m => t.getProperty(m))
+  const isFunction = t => t.getCallSignatures().length > 0 && t.getProperties().length < 3
+  const PRIMITIVE =
+    TF.StringLike |
+    TF.NumberLike |
+    TF.BooleanLike |
+    TF.BigIntLike |
+    TF.ESSymbolLike |
+    TF.Never |
+    TF.Unknown |
+    TF.Any
+
+  /** What a type reaches to `DEPTH`: `{ view, tenant, actor, carrier }`. */
+  function walk(type, name, depth, found, seen) {
+    if (name && TENANT_NAMES.has(name)) found.tenant = true
+    if (!type) return
+    if (isActorType(type)) found.actor = true
+    for (const t of parts(type)) {
+      if (isActorType(t)) {
+        found.actor = true
+        continue
+      }
+      if (t.flags & PRIMITIVE) continue
+      if (isCarrier(t)) {
+        found.carrier = true
+        found.actor = true
+      }
+      if (isView(t)) {
+        found.view = true
+        continue
+      }
+      if (isFunction(t) || depth >= DEPTH || seen.has(t)) continue
+      seen.add(t)
+      for (const prop of checker.getPropertiesOfType(t)) {
+        const decl = prop.valueDeclaration ?? prop.declarations?.[0]
+        const pt = decl
+          ? checker.getTypeOfSymbolAtLocation(prop, decl)
+          : checker.getTypeOfSymbol(prop)
+        walk(pt, prop.name, depth + 1, found, seen)
+      }
+      seen.delete(t)
+    }
+  }
+  const unwrapPromise = t => {
+    const s = t.symbol ?? t.aliasSymbol
+    if (s?.name === 'Promise') return checker.getTypeArguments(t)?.[0] ?? t
+    return t
+  }
+  const deprecatedTag = node => ts.getJSDocTags(node).some(tag => tag.tagName.text === 'deprecated')
+
+  const functions = []
+  for (const { sf, file, group } of sourceFiles) {
+    for (const stmt of sf.statements) {
+      const exported = ts.getCombinedModifierFlags(stmt) & ts.ModifierFlags.Export
+      if (!exported) continue
+      const decls = []
+      if (ts.isFunctionDeclaration(stmt) && stmt.body && stmt.name) {
+        decls.push([stmt.name, stmt, stmt])
+      }
+      if (ts.isVariableStatement(stmt)) {
+        for (const d of stmt.declarationList.declarations) {
+          if (
+            ts.isIdentifier(d.name) &&
+            d.initializer &&
+            (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer))
+          ) {
+            decls.push([d.name, d, stmt])
+          }
+        }
+      }
+      for (const [id, decl, docNode] of decls) {
+        const name = id.text
+        const origin = `${file}#${name}`
+        const sym = checker.getSymbolAtLocation(id)
+        const type = sym && checker.getTypeOfSymbolAtLocation(sym, id)
+        const sigs = type?.getCallSignatures() ?? []
+        let touches = false
+        let fails = false
+        let constructs = false
+        let carrier = false
+        for (const sig of sigs) {
+          const found = { view: false, tenant: false, actor: false, carrier: false }
+          for (const param of sig.getParameters()) {
+            const pd = param.valueDeclaration
+            const pt = pd
+              ? checker.getTypeOfSymbolAtLocation(param, pd)
+              : checker.getTypeOfSymbol(param)
+            walk(pt, param.name, 0, found, new Set())
+          }
+          const ret = { view: false, tenant: false, actor: false, carrier: false }
+          walk(unwrapPromise(sig.getReturnType()), null, 0, ret, new Set())
+          if (ret.actor) constructs = true
+          if (found.carrier) carrier = true
+          if (found.view && found.tenant) {
+            touches = true
+            if (!found.actor) fails = true
+          }
+        }
+        const tier = tierOf(origin)
+        functions.push({
+          file,
+          name,
+          line: sf.getLineAndCharacterOfPosition(decl.getStart()).line + 1,
+          group,
+          tier,
+          reach: reachOf(origin, group),
+          touches,
+          judged: touches && tier === 'public',
+          fails: fails && !constructs,
+          constructor: fails && constructs,
+          carrier,
+          deprecated: deprecatedTag(docNode),
+          readOnly: !WRITE_CALL.test(decl.getText()),
+        })
+      }
+    }
+  }
+
+  // -- the exemptions, each checked before it exempts anything
+  const problems = []
+  const valid = []
+  for (const e of exemptions) {
+    const where = `${e.file}#${e.name}`
+    if (typeof e.reason !== 'string' || e.reason.trim() === '') {
+      problems.push(`exemption ${where} has no reason`)
+      continue
+    }
+    if (!EXEMPTION_KINDS.includes(e.kind)) {
+      problems.push(`exemption ${where} has no kind (one of ${EXEMPTION_KINDS.join(', ')})`)
+      continue
+    }
+    const f = functions.find(x => x.file === e.file && x.name === e.name)
+    if (e.kind === 'deprecated') {
+      if (!e.reason.startsWith(DEPRECATED_REASON)) {
+        problems.push(
+          `exemption ${where} is kind deprecated; its reason starts "${DEPRECATED_REASON}"`
+        )
+        continue
+      }
+      if (f && !f.deprecated) {
+        problems.push(
+          `exemption ${where} says deprecated, and its declaration carries no @deprecated tag: move its callers to the replacement and remove the exemption, or restore the tag`
+        )
+        continue
+      }
+    }
+    if (e.kind === 'read-only' && f && !f.readOnly) {
+      problems.push(
+        `exemption ${where} says read-only, and its body writes (.insert/.update/.delete/.transaction/.execute)`
+      )
+      continue
+    }
+    valid.push(e)
+  }
+  const exempt = new Set(valid.map(e => `${e.file}#${e.name}`))
+  for (const f of functions) {
+    if (f.judged && f.fails && exempt.has(`${f.file}#${f.name}`)) {
+      f.fails = false
+      f.exempt = true
+    }
+  }
+  const stale = valid.filter(
+    e => !functions.some(f => f.exempt && f.file === e.file && f.name === e.name)
+  )
+  return { functions, stale, problems }
+}
 
 /**
  * The measure over the web program. `uses` is the published plugins' recorded `uses`
  * (`[{ plugin, uses: { entry: [names] } }]`) that count as reached from the app.
  */
-export function measureActorRule({ repoRoot = REPO_ROOT, cache = new Map(), uses = [] } = {}) {
+export function measureActorRule({
+  repoRoot = REPO_ROOT,
+  cache = new Map(),
+  uses = [],
+  exemptions = ACTOR_EXEMPT,
+  pluginEntries = PLUGIN_ENTRIES,
+} = {}) {
   const ts = loadTypeScript()
   const SF = ts.SymbolFlags
-  const TF = ts.TypeFlags
   const placed = analyse(repoRoot).files
   const placement = new Map(placed.map(f => [f.file, f]))
   const rel = abs => path.relative(repoRoot, abs).split(path.sep).join('/')
@@ -136,23 +394,26 @@ export function measureActorRule({ repoRoot = REPO_ROOT, cache = new Map(), uses
     return name ? `${rel(decl.getSourceFile().fileName)}#${name}` : null
   }
 
-  // -- tiers: every package entry's exports, resolved to their declarations
-  const tierOf = new Map()
+  // -- tiers: every package entry's exports, and the judged plugin entries', resolved
+  const tiers = new Map()
   const rank = { public: 2, 'kit-internal': 1 }
-  for (const [pkg, list] of entries) {
-    if (!SERVER_PACKAGES.includes(pkg)) continue
-    for (const e of list) {
-      const sf = program.getSourceFile(path.join(repoRoot, e.file))
-      const mod = sf && checker.getSymbolAtLocation(sf)
-      if (!mod) continue
-      for (const s of checker.getExportsOfModule(mod)) {
-        for (const d of resolveAlias(s).declarations ?? []) {
-          const o = originOf(d)
-          if (o && (rank[e.tier] ?? 0) > (rank[tierOf.get(o)] ?? 0)) tierOf.set(o, e.tier)
-        }
+  const markTier = (file, tier) => {
+    const sf = program.getSourceFile(path.join(repoRoot, file))
+    const mod = sf && checker.getSymbolAtLocation(sf)
+    if (!mod) return
+    for (const s of checker.getExportsOfModule(mod)) {
+      for (const d of resolveAlias(s).declarations ?? []) {
+        const o = originOf(d)
+        if (o && (rank[tier] ?? 0) > (rank[tiers.get(o)] ?? 0)) tiers.set(o, tier)
       }
     }
   }
+  for (const [pkg, list] of entries) {
+    if (!SERVER_PACKAGES.includes(pkg)) continue
+    for (const e of list) markTier(e.file, e.tier)
+  }
+  const entryFiles = LEDGER_ENTRIES.filter(e => pluginEntries.includes(e.import)).map(e => e.file)
+  for (const file of entryFiles) markTier(file, 'public')
 
   // -- reach: every import (and re-export) in a classified file, resolved to its declaration
   const reach = new Map() // origin -> Set of 'app' | 'kit:<pkg>'
@@ -210,7 +471,7 @@ export function measureActorRule({ repoRoot = REPO_ROOT, cache = new Map(), uses
     }
   }
 
-  // -- the type walk
+  // -- the actor types
   const actorSymbols = new Set()
   {
     const sf = program.getSourceFile(path.join(repoRoot, ACTOR_FILE))
@@ -221,159 +482,85 @@ export function measureActorRule({ repoRoot = REPO_ROOT, cache = new Map(), uses
     }
     if (actorSymbols.size !== ACTOR_TYPES.length) throw new Error('the actor types moved')
   }
-  const isActorType = t =>
-    (t.aliasSymbol && actorSymbols.has(t.aliasSymbol)) || (t.symbol && actorSymbols.has(t.symbol))
-  const parts = t => {
-    const out = []
-    for (const p of t.flags & TF.Union ? t.types : [t]) {
-      if (p.flags & (TF.Null | TF.Undefined | TF.Void)) continue
-      out.push(p)
-    }
-    return out
-  }
-  const isCarrier = t => {
-    const s = t.aliasSymbol ?? t.symbol
-    if (!s) return false
-    return CARRIER_TYPES.some(
-      c =>
-        c.name === s.name &&
-        (s.declarations ?? []).some(d => rel(d.getSourceFile().fileName).includes(c.file))
-    )
-  }
-  const isView = t => VIEW_MEMBERS.every(m => t.getProperty(m))
-  const isFunction = t => t.getCallSignatures().length > 0 && t.getProperties().length < 3
-  const PRIMITIVE =
-    TF.StringLike |
-    TF.NumberLike |
-    TF.BooleanLike |
-    TF.BigIntLike |
-    TF.ESSymbolLike |
-    TF.Never |
-    TF.Unknown |
-    TF.Any
 
-  /** What a type reaches to `DEPTH`: `{ view, tenant, actor, carrier }`. */
-  function walk(type, name, depth, found, seen) {
-    if (name && TENANT_NAMES.has(name)) found.tenant = true
-    if (!type) return
-    if (isActorType(type)) found.actor = true
-    for (const t of parts(type)) {
-      if (isActorType(t)) {
-        found.actor = true
-        continue
-      }
-      if (t.flags & PRIMITIVE) continue
-      if (isCarrier(t)) {
-        found.carrier = true
-        found.actor = true
-      }
-      if (isView(t)) {
-        found.view = true
-        continue
-      }
-      if (isFunction(t) || depth >= DEPTH || seen.has(t)) continue
-      seen.add(t)
-      for (const prop of checker.getPropertiesOfType(t)) {
-        const decl = prop.valueDeclaration ?? prop.declarations?.[0]
-        const pt = decl
-          ? checker.getTypeOfSymbolAtLocation(prop, decl)
-          : checker.getTypeOfSymbol(prop)
-        walk(pt, prop.name, depth + 1, found, seen)
-      }
-      seen.delete(t)
-    }
-  }
-  const unwrapPromise = t => {
-    const s = t.symbol ?? t.aliasSymbol
-    if (s?.name === 'Promise') return checker.getTypeArguments(t)?.[0] ?? t
-    return t
-  }
-
-  // -- the functions
-  const functions = []
+  // -- the files whose functions are measured: server packages, and the judged entries' own
+  const sourceFiles = []
   for (const sf of program.getSourceFiles()) {
     const file = rel(sf.fileName)
     const p = placement.get(file)
-    if (p?.kind !== 'package' || !SERVER_PACKAGES.includes(p.group)) continue
-    for (const stmt of sf.statements) {
-      const exported = ts.getCombinedModifierFlags(stmt) & ts.ModifierFlags.Export
-      if (!exported) continue
-      const decls = []
-      if (ts.isFunctionDeclaration(stmt) && stmt.body && stmt.name) decls.push([stmt.name, stmt])
-      if (ts.isVariableStatement(stmt)) {
-        for (const d of stmt.declarationList.declarations) {
-          if (
-            ts.isIdentifier(d.name) &&
-            d.initializer &&
-            (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer))
-          ) {
-            decls.push([d.name, d])
-          }
-        }
-      }
-      for (const [id, decl] of decls) {
-        const name = id.text
-        const origin = `${file}#${name}`
-        const sym = checker.getSymbolAtLocation(id)
-        const type = sym && checker.getTypeOfSymbolAtLocation(sym, id)
-        const sigs = type?.getCallSignatures() ?? []
-        let touches = false
-        let fails = false
-        let constructs = false
-        let carrier = false
-        for (const sig of sigs) {
-          const found = { view: false, tenant: false, actor: false, carrier: false }
-          for (const param of sig.getParameters()) {
-            const pd = param.valueDeclaration
-            const pt = pd
-              ? checker.getTypeOfSymbolAtLocation(param, pd)
-              : checker.getTypeOfSymbol(param)
-            walk(pt, param.name, 0, found, new Set())
-          }
-          const ret = { view: false, tenant: false, actor: false, carrier: false }
-          walk(unwrapPromise(sig.getReturnType()), null, 0, ret, new Set())
-          if (ret.actor) constructs = true
-          if (found.carrier) carrier = true
-          if (found.view && found.tenant) {
-            touches = true
-            if (!found.actor) fails = true
-          }
-        }
-        const reachers = reach.get(origin) ?? new Set()
-        const kitReach = [...reachers].filter(r => r !== 'app' && r !== `kit:${p.group}`)
-        functions.push({
-          file,
-          name,
-          line: sf.getLineAndCharacterOfPosition(decl.getStart()).line + 1,
-          group: p.group,
-          tier: tierOf.get(origin) ?? 'private',
-          reach: reachers.has('app') ? 'app' : kitReach.length > 0 ? 'kit' : 'none',
-          touches,
-          fails: fails && !constructs,
-          constructor: fails && constructs,
-          carrier,
-          readOnly: !/\.(insert|update|delete|transaction)\(/.test(decl.getText()),
-        })
-      }
+    if (p?.kind === 'package' && SERVER_PACKAGES.includes(p.group)) {
+      sourceFiles.push({ sf, file, group: p.group })
+    } else if (entryFiles.includes(file)) {
+      sourceFiles.push({ sf, file, group: PLUGIN_ENTRY_GROUP })
     }
   }
-  const exempt = new Set(ACTOR_EXEMPT.map(e => `${e.file}#${e.name}`))
-  for (const f of functions) {
-    if (f.fails && exempt.has(`${f.file}#${f.name}`)) {
-      f.fails = false
-      f.exempt = true
-    }
+
+  return judgeFunctions({
+    ts,
+    checker,
+    sourceFiles,
+    actorSymbols,
+    exemptions,
+    isCarrierDeclaration: (name, d) =>
+      CARRIER_TYPES.some(c => c.name === name && rel(d.getSourceFile().fileName).includes(c.file)),
+    tierOf: origin => tiers.get(origin) ?? 'private',
+    reachOf: (origin, group) => {
+      const reachers = reach.get(origin) ?? new Set()
+      const kitReach = [...reachers].filter(r => r !== 'app' && r !== `kit:${group}`)
+      return reachers.has('app') ? 'app' : kitReach.length > 0 ? 'kit' : 'none'
+    },
+  })
+}
+
+// ---------------------------------------------------------------- the check
+
+/** The baseline's lines (`file#name`), comments and blanks dropped. */
+export function readActorBaseline(repoRoot = REPO_ROOT) {
+  const file = path.join(repoRoot, ACTOR_BASELINE_FILE)
+  if (!fs.existsSync(file)) return []
+  return fs
+    .readFileSync(file, 'utf8')
+    .split('\n')
+    .map(l => l.trim())
+    .filter(l => l && !l.startsWith('#'))
+}
+
+/** The baseline file for `lines`, sorted, with its header. */
+export function formatActorBaseline(lines) {
+  return `${[
+    '# The actor rule: public functions that touch a tenant’s data with no actor (scripts/lib/kit-actor-rule.mjs).',
+    '# May only shrink: give one an actor, or unexport it, then `pnpm kit:boundaries --update`. Never add a line.',
+    ...[...new Set(lines)].sort(),
+  ].join('\n')}\n`
+}
+
+/**
+ * The rule against its baseline: `failures` (judged, failing, not on the baseline), `fixed`
+ * (baseline lines that no longer fail), `stale` exemptions and exemption `problems`.
+ */
+export function checkActorRule(measure, baseline) {
+  const failing = measure.functions.filter(f => f.judged && f.fails).map(f => `${f.file}#${f.name}`)
+  const known = new Set(baseline)
+  const now = new Set(failing)
+  return {
+    failing: [...now].sort(),
+    failures: [...now].filter(k => !known.has(k)).sort(),
+    fixed: baseline.filter(k => !now.has(k)).sort(),
+    stale: measure.stale,
+    problems: measure.problems,
   }
-  const stale = ACTOR_EXEMPT.filter(
-    e => !functions.some(f => f.exempt && f.file === e.file && f.name === e.name)
-  )
-  return { functions, stale }
+}
+
+/** The baseline `--update` writes: today's lines MINUS what no longer fails. Never adds one. */
+export function updatedActorBaseline(check, baseline) {
+  const now = new Set(check.failing)
+  return baseline.filter(k => now.has(k))
 }
 
 /** Counts per package: `{ [pkg]: { functions, touch, fail } }`, and by reach and tier. */
 export function summarise(functions) {
   const byPackage = Object.fromEntries(
-    SERVER_PACKAGES.map(p => [p, { functions: 0, touch: 0, fail: 0 }])
+    [...SERVER_PACKAGES, PLUGIN_ENTRY_GROUP].map(p => [p, { functions: 0, touch: 0, fail: 0 }])
   )
   const byReach = {}
   for (const f of functions) {
@@ -389,8 +576,8 @@ export function summarise(functions) {
   return { byPackage, byReach }
 }
 
-/** The text report: per package, by reach and tier, then every failing function reached from the app. */
-export function formatActorMeasure({ functions, stale }) {
+/** The text report: per package, by reach and tier, the judged failures, then the app-reached. */
+export function formatActorMeasure({ functions, stale, problems = [] }) {
   const { byPackage, byReach } = summarise(functions)
   const out = ['actor rule: exported functions with a body / touch tenant data / fail']
   for (const [pkg, r] of Object.entries(byPackage)) {
@@ -404,6 +591,10 @@ export function formatActorMeasure({ functions, stale }) {
       `  ${k.padEnd(26)}${String(byReach[k].pass).padStart(5)}${String(byReach[k].fail).padStart(6)}`
     )
   }
+  const judged = functions.filter(f => f.judged)
+  out.push(
+    `judged (public): ${judged.length} touch tenant data, ${judged.filter(f => f.fails).length} fail, ${judged.filter(f => f.exempt).length} exempt, ${judged.filter(f => f.constructor).length} constructors`
+  )
   const app = functions.filter(f => f.fails && f.reach === 'app')
   out.push(`failing, reached from the app: ${app.length}`)
   for (const f of app.sort((a, b) => (a.file + a.name < b.file + b.name ? -1 : 1))) {
@@ -412,6 +603,7 @@ export function formatActorMeasure({ functions, stale }) {
     )
   }
   for (const e of stale) out.push(`  stale exemption: ${e.file}#${e.name}`)
+  for (const p of problems) out.push(`  ${p}`)
   return out
 }
 

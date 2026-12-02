@@ -99,6 +99,7 @@ agentsRouter.get('/inventory', async c => {
       tenantId,
       userId: user.id,
       ability: auth.ability,
+      actor: auth.actor,
       agents: agentDirectory,
       publicFunctions: unitDoors.units,
     })

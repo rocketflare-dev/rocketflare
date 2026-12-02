@@ -130,7 +130,7 @@ export interface InboxScope {
   db: KitDatabase
   tenantId: string
   /** Only its `ability` (asserted) and `user.id` (the owner predicate) are read. */
-  auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
+  auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
 }
 
 /** The tenant AND owner predicate every inbox query starts from. */

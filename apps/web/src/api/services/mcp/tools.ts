@@ -39,6 +39,7 @@ export async function mcpToolsFor(input: {
     platform: input.platform,
     units: input.units,
     contracts: input.contracts,
+    actor: auth.actor,
     scope: accessScopeOf(auth),
     can: (action, subject) => auth.ability.can(action, subject),
     features: auth.features,

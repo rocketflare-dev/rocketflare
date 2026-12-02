@@ -266,7 +266,7 @@ export interface FeedbackScope {
   db: AgentsDatabase
   tenantId: string
   /** Its `ability` (asserted) and the role views that decide which runs the rater may read. */
-  auth: Pick<AuthContext, 'ability'> & RunViewer
+  auth: Pick<AuthContext, 'ability' | 'actor'> & RunViewer
 }
 
 /** The rater as the target rules read them: admin-level, and the units a grant makes them admin of. */
@@ -311,7 +311,7 @@ export async function myFeedbackAs(
 
 /** `GET /api/feedback`: `read Feedback` (admin-level, 403); every vote in the tenant. */
 export async function listFeedbackAs(
-  deps: Pick<FeedbackScope, 'db' | 'tenantId'> & { auth: Pick<AuthContext, 'ability'> },
+  deps: Pick<FeedbackScope, 'db' | 'tenantId'> & { auth: Pick<AuthContext, 'ability' | 'actor'> },
   query: FeedbackListQuery
 ): Promise<FeedbackListResponse> {
   assertCan(deps.auth.ability, 'read', 'Feedback')

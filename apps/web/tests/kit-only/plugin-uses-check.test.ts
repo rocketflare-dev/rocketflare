@@ -321,6 +321,37 @@ describe('recorded hashes against the plugin ledger', () => {
     )
   })
 
+  /** The host's ledger with `requestCtx` deprecated in favour of `requestCtxAs`. */
+  const deprecateRequestCtx = (host: string) => {
+    const ledger = JSON.parse(readFileSync(path.join(host, PLUGIN_LEDGER_FILE), 'utf8'))
+    ledger.rows['@/plugins/api#requestCtx'].deprecated = { since: null, use: 'requestCtxAs' }
+    write(host, PLUGIN_LEDGER_FILE, JSON.stringify(ledger))
+  }
+  const DEPRECATION =
+    /warn: .*uses requestCtx from @\/plugins\/api, which is deprecated[\s\S]*use requestCtxAs instead/
+
+  it('warns, never fails, on a deprecated form a release WITHOUT hashes uses, naming its replacement', () => {
+    const host = makeHost()
+    deprecateRequestCtx(host)
+    const plugin = makePlugin()
+    const plan = run(host, ['add', plugin, '--local'])
+    expect(plan.status, plan.out).toBe(0)
+    expect(plan.out).toContain('@/plugins/api :: requestCtx is deprecated — use requestCtxAs')
+    installThenEdit(host, plugin)
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(0)
+    expect(checked.out).toMatch(DEPRECATION)
+  })
+
+  it('warns once on a deprecated form a release WITH hashes uses', () => {
+    const host = makeHost()
+    deprecateRequestCtx(host)
+    installThenEdit(host, makePlugin({ hashes: hashes() }))
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(0)
+    expect(checked.out.match(/which is deprecated/g)).toHaveLength(1)
+  })
+
   it('compares names only in a copy, which has no plugin ledger', () => {
     const host = makeHost({ ledger: false })
     installThenEdit(

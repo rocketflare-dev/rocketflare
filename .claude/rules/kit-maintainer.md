@@ -52,6 +52,14 @@ make a line go away without saying so in the commit; a page that needs a decisio
   (`route:<area>`, `offers: ./routes/<area>`) is covered only when its suite imports every route
   a sealed caller imports and no caller keeps a path literal under its prefixes; kit-cli may hold
   none at all (`CONTRACT_ONLY_CALLER_PACKAGES`).
+- The actor rule runs with it (`scripts/lib/kit-actor-rule.mjs`): a function a PUBLIC entry
+  exports (a server package's public tier, or the server-side plugin entries, the shell barrel's
+  own functions included) whose parameters reach a database and a tenant must reach `Actor` by
+  type (a scope picking `'actor'`, a context, an `Actor`), be a constructor, or be named in
+  `ACTOR_EXEMPT` with a kind the checker confirms (`deprecated`: tagged `@deprecated`, reason
+  `deprecated: carried to 1.1`; `read-only`: its body writes nothing; `by-design`: a reason).
+  `scripts/kit-actor-baseline.txt` holds the rest and only shrinks. A new public function gets an
+  actor; never add a baseline line.
 - `--report` lists what is left by package and kind; `--matrix` shows every import between
   groups, then between kit-ai's contexts.
 - Import a type by name. Deriving it with `Parameters<typeof fn>` or `ReturnType<typeof fn>` to

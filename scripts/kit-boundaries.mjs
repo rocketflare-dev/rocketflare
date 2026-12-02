@@ -34,9 +34,22 @@
  * (`scripts/lib/kit-host-pairs.mjs`): the functions taking the app's units and contracts as two
  * parameters where one `host` carries both, none outside its named exceptions and the ceilings of
  * packages not yet moved, and no route handing `unitsOf(c)` beside `contractsOf(c)`.
+ *
+ * And the actor rule (`scripts/lib/kit-actor-rule.mjs`): no public function of a server package
+ * or a server-side plugin entry touches a tenant's data without an actor, apart from the named
+ * exemptions (`ACTOR_EXEMPT`, each checked) and `scripts/kit-actor-baseline.txt`, which only
+ * shrinks (`--update` removes lines and never adds one).
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import {
+  ACTOR_BASELINE_FILE,
+  checkActorRule,
+  formatActorBaseline,
+  measureActorRule,
+  readActorBaseline,
+  updatedActorBaseline,
+} from './lib/kit-actor-rule.mjs'
 import {
   analyse,
   BASELINE_FILE,
@@ -104,6 +117,12 @@ function main(argv) {
   const pairs = measureHostPairs(ROOT, { files: result.files })
   const pairSites = measurePairSites(ROOT, { files: result.files })
   const conformance = runConformance(ROOT, result)
+  // The --report/--matrix/--json views do not judge anything; the actor rule runs for the check.
+  const actorRule = () => {
+    const baseline = readActorBaseline(ROOT)
+    const measure = measureActorRule({ repoRoot: ROOT })
+    return { baseline, measure, check: checkActorRule(measure, baseline) }
+  }
   if (args.has('--json')) {
     const report = buildReport(result)
     console.log(
@@ -202,8 +221,20 @@ function main(argv) {
     console.log(
       `kit:boundaries: wrote ${CONFORMANCE_BASELINE_FILE} (${kept.length} contracts without a suite)`
     )
+    const actors = actorRule()
+    const keptActors = fs.existsSync(path.join(ROOT, ACTOR_BASELINE_FILE))
+      ? updatedActorBaseline(actors.check, actors.baseline)
+      : actors.check.failing
+    fs.writeFileSync(path.join(ROOT, ACTOR_BASELINE_FILE), formatActorBaseline(keptActors))
+    console.log(
+      `kit:boundaries: wrote ${ACTOR_BASELINE_FILE} (${keptActors.length} public functions without an actor)`
+    )
     const after = runConformance(ROOT, result)
-    return Math.max(problemsExit(result), conformanceExit(after))
+    return Math.max(
+      problemsExit(result),
+      conformanceExit(after),
+      actorExit(checkActorRule(actors.measure, keptActors))
+    )
   }
 
   const read = file => (fs.existsSync(file) ? parseBaseline(fs.readFileSync(file, 'utf8')) : [])
@@ -327,6 +358,8 @@ function main(argv) {
     )
   }
   if (conformanceExit(conformance) !== 0) failed = true
+  const actors = actorRule()
+  if (actorExit(actors.check) !== 0) failed = true
   // Never a failure: an installed plugin's crossings are its own repository's business. Listed,
   // so a new one and a recorded one that no longer occurs are both seen.
   for (const line of formatPluginCrossings(result)) process.stdout.write(line)
@@ -339,6 +372,9 @@ function main(argv) {
     const partial = conformance.rows.filter(r => r.partial !== undefined).length
     console.log(
       `kit:boundaries: conformance — ${conformance.rows.length} contracts, ${covered} covered by a suite, ${conformance.baseline.length} without one (baseline${partial > 0 ? `; ${partial} of them with a suite that does not reach every caller yet` : ''})`
+    )
+    console.log(
+      `kit:boundaries: actor rule — ${actors.check.failing.length} public functions without an actor (baseline), ${actors.measure.functions.filter(f => f.exempt).length} named exemptions`
     )
     console.log(
       `kit:boundaries: ok — ${result.files.length} files classified, ${result.ratcheted.length} known violations and ${result.bindingRatcheted.length} binding reads and ${result.contextViolations.length} context crossings and ${result.internalRatcheted.length} internal imports (baselines)`
@@ -371,6 +407,29 @@ function formatPluginCrossings(result) {
     )
   }
   return out
+}
+
+/** The actor rule's failures, stale lines and exemption problems, printed; 1 when there are any. */
+function actorExit(check) {
+  const lines = [
+    ...check.failures.map(
+      k =>
+        `${k} touches a tenant's data with no actor: take one (a scope picking 'actor', the context, or an \`Actor\`), or state an exemption in ACTOR_EXEMPT`
+    ),
+    ...check.fixed.map(
+      k =>
+        `${k} no longer fails: run \`pnpm kit:boundaries --update\` and commit the smaller baseline`
+    ),
+    ...check.stale.map(
+      e => `exemption ${e.file}#${e.name} exempts nothing (it passes, or is gone): remove it`
+    ),
+    ...check.problems,
+  ]
+  if (lines.length === 0) return 0
+  console.error(`kit:boundaries: ${lines.length} actor rule problem(s):`)
+  for (const l of lines) console.error(`  ${l}`)
+  console.error('  The rule is scripts/lib/kit-actor-rule.mjs; the baseline only shrinks.')
+  return 1
 }
 
 /** The conformance rule's problems, printed; 1 when there are any. */

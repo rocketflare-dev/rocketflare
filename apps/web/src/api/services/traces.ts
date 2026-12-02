@@ -224,7 +224,7 @@ export interface TraceReader {
   db: AgentsDatabase
   cfg: AgentsConfig
   tenantId: string
-  auth: Pick<AuthContext, 'ability'>
+  auth: Pick<AuthContext, 'ability' | 'actor'>
 }
 
 /** `GET /api/traces`: `read Trace` (403), then the tenant's traces. */

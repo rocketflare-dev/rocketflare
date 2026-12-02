@@ -40,7 +40,7 @@ export interface MemberListScope {
   db: KitDatabase
   tenantId: string
   /** Only its `ability`: asserted for `read TenantMember`, and the fields it reads project each row. */
-  auth: Pick<AuthContext, 'ability'>
+  auth: Pick<AuthContext, 'ability' | 'actor'>
 }
 
 /**

@@ -116,6 +116,7 @@ import { withFanout } from './fanout'
 import { approvalsForRun } from './interrupts'
 import { attemptKeys, effectKey } from './keys'
 import { loopEventSink } from './recording'
+import { runActor } from './run-actor'
 import { AgentCancelledError, errorMessage } from './runs'
 import type { RuntimeEnv } from './runtime'
 import { subjectOf } from './subject'
@@ -415,6 +416,8 @@ async function replayInside(
     platform: options.platform,
     units: options.units,
     contracts: options.contracts,
+    // As the runtime builds it: the requester while their grant holds, else the run's unit.
+    actor: runActor(run, requester.actor),
     scope: requester.scope,
     can: requester.can,
     ...(requester.requester && { requester: requester.requester }),

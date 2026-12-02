@@ -235,7 +235,7 @@ export function exportEvalCase(
  * (404 `message_not_found` / `agent_run_not_found` — another tenant's id included).
  */
 export async function exportEvalCaseAs(
-  deps: { db: AgentsDatabase; tenantId: string; auth: Pick<AuthContext, 'ability'> },
+  deps: { db: AgentsDatabase; tenantId: string; auth: Pick<AuthContext, 'ability' | 'actor'> },
   query: EvalExportQuery
 ): Promise<EvalExportResponse> {
   assertCan(deps.auth.ability, 'read', 'Feedback')
