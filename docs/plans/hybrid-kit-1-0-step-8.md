@@ -1812,3 +1812,88 @@ clone and its test database were removed after.
 C2b's runs suite meets the delivery problem in another form: `RecordingRunEngine` must replay
 steps for a `Step` rule to be checkable on the memory side, or the rule is Cloudflare-only and
 says so.
+
+### H1b. One carrier, kit-ai (`kit/s8-h1b-one-carrier-ai`)
+
+Built as H1a's notes for it said, with nothing new in the design. Re-measured first: the eight
+H1a named, all kit-ai (`contextualizeDocument`, private `runContextualize`, `enqueueContextualize`
+in `services/ai/contextualize.ts`; `afterTextIndexed` in `ingest.ts`; `stubToolContext` in
+`tools/egress.ts`; `enqueueKnowledgeExtraction` in `knowledge/enqueue.ts`; `extractDocumentFacts`
+and private `runExtraction` in `knowledge/extract.ts`). Each takes one `host`; the five
+`{ units, contracts }` calls into `tenantFeatures` became `host`; `PAIR_CEILINGS` is empty. `pnpm
+kit:boundaries`: `Host pairs: 0 function(s) take units and contracts apart, 0 named
+exception(s), ceilings: none`. Two commits (the signatures and callers with the ledger; the
+measure, proofs and note), then a merge of `kit/1.0-phase-a` (C2a; the ledger regenerated,
+unchanged by it). Where it differed from H1a:
+
+- **The slices.** Six of the eight read features only: `HostSlice<'features'>`. Two read the
+  units as a narrower type, `EntityTypeUnit` (extract, enqueue); `knowledgeEntityTypes(host.units)`
+  accepts the plain unit list, so no wider slice was needed. `stubToolContext` hands the whole
+  contracts on in the tool context it builds, so it takes `CoreHost`, the whole host.
+- **Callers.** The job handlers pass `ctx`; ingest passes its `IngestDeps` (`deps`); the inventory
+  its `options`; the egress script's report the app it is handed; the evals and tests `testHost`;
+  three tests holding two variables write `{ units, contracts }`.
+- **The measure had a hole H1a named but did not close:** a ceiling left at 0 passed (0 is not
+  above 0). `comparePairs` now fails a ceiling of 0 as `stale-ceiling` ("remove it from
+  PAIR_CEILINGS"), with its own test.
+- **The real run could not reach the producer half.** With no AI locally, the text ingest and the
+  upload answer 503 before a row is written, so `afterTextIndexed` and the two enqueue functions
+  ran only in tests. The consumer half did run: the contextual-prefix backfill queued
+  `document.contextualize` for the four seeded indexed documents, and each job ran
+  `contextualizeDocument` through the host's feature check (flag on) to `no_chat_model`.
+
+**Mutations** (each reverted): `PAIR_CEILINGS` left at `{ 'kit-ai': 0 }` → `pnpm kit:boundaries`
+exit 1, "kit-ai has a ceiling of 0 … remove it"; `enqueueContextualize` split back into
+`units, contracts` → exit 1, "contextualize.ts:455 enqueueContextualize (kit-ai) takes the units
+and the contracts as two parameters". Type proofs in `host-slice.test.ts`, one test per case:
+`enqueueKnowledgeExtraction` accepts `kit` and a `JobContext`; `@ts-expect-error` holds for
+`{ contracts }` alone and for `kit.units`.
+
+**The ledger**: kit-ai 5 rows changed (`contextualizeDocument`, `enqueueContextualize`,
+`afterTextIndexed`, `stubToolContext`, `extractDocumentFacts`; `enqueueKnowledgeExtraction` and
+the two private ones have no row), 0 added, 0 removed; only `afterTextIndexed` is public. None is
+in the seven plugins' `uses` at their tags; `node scripts/plugin-api-doc.mjs`: up to date (851
+members). `--check` and `--registries` ok (4961 rows after the merge).
+
+**No behaviour change**:
+
+- Builds, base (`kit/1.0-phase-a` at 11875681) and branch: every `vite build` asset and the CLI's
+  `dist/` byte-identical (`ui-build.json`, the bundle report, differs in key order between two
+  builds of the base too, and is JSON-equal); the Worker, both tomls, the same 25 hunks, every one
+  a pair becoming `host` (a parameter list, an argument list, `units` read as `host.units`, the
+  handlers' calls reflowed to one line) (5,694,742 → 5,694,284 bytes).
+- Tests: 10 test files needed a call-shape edit, none an assertion edit; `kit-host-pairs.test.ts`'s
+  pin of this checkout moved from "kit-ai at its ceiling" to "none, no ceiling".
+- A real run, base and branch, each its own database in one `pgvector/pgvector:pg17` container on
+  :55481, `db:migrate`, `pnpm seed --demo`, served by `node scripts/wrangler-dev.mjs` on :38521 /
+  :38522 with `DEV_WORKERS_AI=off`: dev-login as the global admin, both knowledge flags on for
+  Acme (204), dev-login as the owner, `/api/features` (both on), the document list, a text ingest
+  (503 `ai_not_configured`), an upload of a small text file (503 at `POST /api/uploads`, before
+  any byte), the backfill (202 `{ enqueued: 4 }`), the list again. Statuses and bodies identical
+  once ids and clocks are normalised; the wrangler log's request and queue lines identical (one
+  batch of 4, each `skipped: no_chat_model`, `jobs: done`); `documents` (5) and `chunks` (29,
+  contexts still null) identical but for the seed's own timestamps. The egress report script
+  (`stubToolContext`) printed byte-identical JSON on both.
+
+**The published plugins** on the final code, from their tags as `kit.yml`'s `plugins` job installs
+them, the UI built first:
+
+| Plan line | add | generate |
+|---|---|---|
+| `Plugin analytics@3.17.0 — Analytics` | ok | ok |
+| `Plugin web-knowledge@3.17.0 — Web knowledge` | ok | ok |
+| `Plugin inbox@3.16.0 — Inbox` | ok | ok |
+| `Plugin connectors@3.16.0 — Connectors` | ok | ok |
+| `Plugin guide@3.16.0 — User guide` | ok | no tables |
+| `Plugin sites@0.13.1 — Sites` (the private checkout) | ok | ok |
+| `Plugin sso@0.11.0 — Single sign-on` (the private checkout) | ok | ok |
+
+Then `build:ui` ok (5 files, 193.6 kB gzip), `plugin check` ok (8 plugins; web-knowledge's
+tools read statically, as the stub's database refuses its builder), `pnpm typecheck` ok, the
+seven plugins' api, ui and config tests (116 files, 1948 tests) and the driver suite (3 / 20)
+pass, `pnpm kit:boundaries` ok with the three recorded plugin crossings and host pairs 0. No
+plugin file changed. The clone and its test database were removed after.
+
+**Not verified:** the producer half (`afterTextIndexed`, both enqueue functions) and fact
+extraction in a real run, which need an embeddings and a chat model; the slice row's "an agent run
+completes" (H1b touches no run code); the neon driver for the real run; a deployed Worker.
