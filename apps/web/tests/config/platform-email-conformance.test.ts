@@ -59,7 +59,10 @@ const memory: EmailImplementation = {
 }
 
 /** What the handler received, read back through the fake the runtime built. */
-function delivered(message: InboundEmail, fake: MemoryInboundEmail): DeliveredEmail {
+function delivered(
+  message: InboundEmail,
+  fake: Pick<MemoryInboundEmail, 'rejected' | 'forwarded'>
+): DeliveredEmail {
   return { message, rejected: () => fake.rejected, forwarded: () => fake.forwarded }
 }
 

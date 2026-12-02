@@ -20,7 +20,7 @@ import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
 import { cloudflareRuns } from '@/platform/cloudflare/runs'
 import type { Locks, ModelRuntime, RateLimiter, RealtimeHub, RunEngine } from '@/platform/types'
-import { MemoryInboundEmail } from './email'
+import { headersOfRawEmail, type InboundEmailInit } from './email'
 import { type RecordedDelivery, recordDelivery } from './jobs-queue'
 import { defaultChatAnswer, rerankAnswer, workersAiChatAnswer } from './models'
 import { RecordingRunEngine } from './runs'
@@ -488,16 +488,37 @@ export function scriptPlatformChat(
 
 /**
  * The message Cloudflare Email Routing hands the Worker's `email` entry (`ForwardableEmailMessage`),
- * built from an envelope and the raw RFC 822 text: the neutral fake's members, plus the runtime's
- * own (`canBeForwarded`, `reply`, and `forward` resolving to a send result). `replies` records each
- * `reply`.
+ * built from an envelope and the raw RFC 822 text: the envelope, the headers parsed from the raw
+ * message, `raw` streaming its UTF-8 bytes once, and the runtime's own members (`canBeForwarded`,
+ * `reply`; `forward` resolving to a send result). What the handler answered is recorded:
+ * `rejected` (the reason, or null), `forwarded` (each forward) and `replies`.
  */
-export class MemoryForwardableEmail extends MemoryInboundEmail {
+export class MemoryForwardableEmail {
+  readonly from: string
+  readonly to: string
+  readonly headers: Headers
+  readonly raw: ReadableStream<Uint8Array>
+  readonly rawSize: number
   readonly canBeForwarded = true
+  rejected: string | null = null
+  readonly forwarded: { rcptTo: string; headers: Record<string, string> }[] = []
   readonly replies: unknown[] = []
 
-  override async forward(rcptTo: string, headers?: Headers): Promise<EmailSendResult> {
-    await super.forward(rcptTo, headers)
+  constructor(init: InboundEmailInit) {
+    this.from = init.from
+    this.to = init.to
+    this.headers = headersOfRawEmail(init.raw)
+    const bytes = new TextEncoder().encode(init.raw)
+    this.rawSize = bytes.byteLength
+    this.raw = new Response(bytes).body as ReadableStream<Uint8Array>
+  }
+
+  setReject(reason: string): void {
+    this.rejected = reason
+  }
+
+  async forward(rcptTo: string, headers?: Headers): Promise<EmailSendResult> {
+    this.forwarded.push({ rcptTo, headers: Object.fromEntries(headers ?? []) })
     return { messageId: `<${crypto.randomUUID()}@forward.test>` }
   }
 
