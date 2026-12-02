@@ -3006,7 +3006,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   manifest exported with `hashes` and warns for one without; one recorded and unused warns.
   `pnpm plugin export` writes `hashes` beside `uses`: the row hash, at export, of every used
   symbol and every type it reaches, from the kit's plugin ledger
-  (`docs/ledger/plugin-entries.json`, written by `pnpm kit:ledger`: one row per export of every
+  (`docs/ledger/plugin-entries.json`, generated in the kit repository: one row per export of every
   module a plugin may import, keyed `<entry>#<name>`; a re-export hashes as its package row, a
   declaration in a declared entry file — the barrel's wrappers — from its own signature, one in an
   app file (a composer) has no hash). `plugin add` and `plugin check` compare: a gone row fails, a
