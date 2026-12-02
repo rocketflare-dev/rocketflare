@@ -48,6 +48,18 @@ job.
   `activity.record`) is the exception list. `afterDropped` leaves a dropped `document.index` /
   `document.convert`'s `pending` row `failed` for Retry. A test consuming such a job creates the
   tenant first (`docs/CONCEPTS.md` §1)
+- **The actor stamp** (`../services/job-actor.ts`, `docs/CONCEPTS.md` §5). An envelope may carry
+  `actor`: `{ kind: 'person', userId, via, tenantId }` or `{ kind: 'system', unit }`. Never write
+  one: `platform.jobs` stamps it (a request's person; a job's, cron task's, email's, event
+  delivery's or run's own actor), it REPLACES whatever the body held, and `buildJobEnvelope` drops
+  one from an input. After the tenant and unit checks the consumer resolves it
+  (`resolveJobActor`): none → no `ctx.actor`, exactly as before; system → `systemActor(unit)`;
+  person → re-derived in the job's payload tenant (`currentEnqueuer`). `UNGATED_JOB_TYPES`
+  (`tenant.purge`, `activity.record`, `event.deliver`) run as their unit on the person's behalf. A
+  person who lost access: `LOST_ACCESS_POLICY` — `'refuse'` acks, runs `onJobDropped` and writes
+  a `job.refused` activity row; `'run-as-system'` runs it as its unit. `ctx.platform.jobs` stamps
+  the job's follow-ons with its unit's system actor. A test sets the policy per batch with
+  `processJobsBatch(…, { lostAccess })`
 - A permanent failure is acked, a transient one thrown: `document.convert` acks
   `ConversionFailedError` (row `failed`) but THROWS on a missing `FILES` binding (the bytes exist
   and are unreachable); `tenant.purge` ACKS a missing `FILES` (no binding, no objects written).

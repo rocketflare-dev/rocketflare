@@ -38,12 +38,20 @@ and `File` `ownerUserId`), as data: a value, `null`, `actorRef('userId')` (the a
 one of `$eq` `$ne` `$in` `$nin`. `fields` is the roster's field rule (`read TenantMember` over named
 `TENANT_MEMBER_FIELDS`, `userId`/`name`/`role` always among them).
 
-- **The actor** (`Actor`, `conditions.ts`) is who is asking, on `AbilityContext.actor`: `{ kind:
-  'session' | 'apiKey' | 'mcp' | 'runRequester' | 'callback', userId, tenantId, role, groupIds }`.
-  Every build site sets it (the cookie session and `tenantAuthContext` in `middleware/auth.ts`, the
-  MCP caller passes `actorKind: 'mcp'`, `member-ability.ts` for a run's requester and `memberCan`).
-  The compile resolves `actorRef` against it; **with no actor a conditional rule matches nothing**
-  (`{ field: { $in: [] } }`), so a caller that forgot it fails closed. A condition never names
+- **The actor** (`Actor`, `actor.ts`) is who is asking, on `AbilityContext.actor`, and the same
+  type every context carries as `actor`: a `PersonActor` `{ kind: 'person', via: 'session' |
+  'apiKey' | 'mcp' | 'runRequester' | 'callback', userId, tenantId, role, groupIds }`, a
+  `SystemActor` `{ kind: 'system', unit, onBehalfOf? }` (no `userId`), or `PUBLIC_ACTOR`. A person
+  is built (`personActor`) only at the ability build sites — the cookie session and
+  `tenantAuthContext` in `middleware/auth.ts` (the MCP caller passes `actorKind: 'mcp'`),
+  `member-ability.ts` for a run's requester, a job's enqueuer and `memberCan`. `systemActor(unit)`
+  (`system-actor.ts`) is kit-internal and called only by the dispatchers (job consumer, cron, email,
+  event delivery, the agent-run Workflow); a literal cannot satisfy its type. The public actor is
+  set only by `publicCtx`. `tests/kit-only/actor-constructions.test.ts` pins all three. The
+  compile resolves `actorRef` against a PERSON only; **with no actor, a system actor (even one
+  standing in for somebody) or the public, a conditional rule matches nothing**
+  (`{ field: { $in: [] } }`), and `rulesToSql` agrees, so a caller that forgot it fails closed.
+  `actorColumns(actor)` is what the audit and activity writers record. A condition never names
   the tenant: isolation is the query's predicate, and `tenantInstance` (`subjects.ts`) throws
   `CrossTenantInstanceError` for a row of another tenant before any rule is read.
 - **Instances.** A check about ONE record of `AgentRun`, `Document` or `File` passes the record:

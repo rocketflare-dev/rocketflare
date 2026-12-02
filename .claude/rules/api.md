@@ -147,6 +147,11 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
   the EXPRESSION — a task under an expression no toml carries never runs
 - Missing `JOBS_QUEUE` → `JobsQueueNotConfiguredError`, never a silent inline fallback. The
   **magic-link email stays inline** — a person is waiting on it
+- A job is enqueued AS someone: after auth, `platformOf(c).jobs` stamps every envelope with the
+  request's person, and the consumer re-derives their access when it runs (refusing the job of one
+  who lost it — `LOST_ACCESS_POLICY`, `services/job-actor.ts`). So enqueue through
+  `platformOf(c).jobs` (or a context's `enqueue`), never a platform captured before auth, and never
+  set `actor` on an envelope yourself (`src/api/queues/CLAUDE.md`)
 - Side effects that can outlive the response (email, activity, tracing flush, DO nudge, `sql.end()`)
   go through `c.executionCtx.waitUntil` — `defer()` from `withAuth` in a route — never awaited
   inline and never dropped. Concurrency is a DB claim row, never a `Map`
