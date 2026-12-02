@@ -290,7 +290,7 @@
     "kit-tools/./web/lib/seed#SeedApp": { "kind": "interface", "tier": "public", "hash": "a1074e198229", "refs": ["CoreUnit","Database","KitContracts","SeedAccount","SeedExampleAgents","SeedUnit"] },
     "kit-tools/./web/lib/seed#SeedExampleAgents": { "kind": "interface", "tier": "public", "hash": "c3ec552082c5", "refs": [] },
     "kit-tools/./web/lib/seed#runSeed": { "kind": "function", "tier": "public", "hash": "d137c1476375", "refs": ["SeedApp"] },
-    "kit-tools/./web/lib/seed#seedAccounts": { "kind": "function", "tier": "public", "hash": "69cc502685f6", "refs": ["InvitationRole","SeedAccount"] },
+    "kit-tools/./web/lib/seed#seedAccounts": { "kind": "function", "tier": "public", "hash": "e2b9cfe70ccb", "refs": ["SeedAccount","TenantRole"] },
     "kit-tools/./web/lib/sql#Query": { "kind": "type", "tier": "kit-internal", "hash": "f81ca5d445ef", "refs": [] },
     "kit-tools/./web/lib/sql#ScriptSql": { "kind": "interface", "tier": "kit-internal", "hash": "7394fa4307cd", "refs": ["DatabaseDriver","Query"] },
     "kit-tools/./web/lib/sql#ScriptSqlOptions": { "kind": "interface", "tier": "kit-internal", "hash": "663e8593ebfc", "refs": [] },

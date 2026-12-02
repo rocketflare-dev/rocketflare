@@ -268,7 +268,10 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
    * type); this gives it back, so the shape says `ref:AgentKey` rather than the app's agent keys
    * (a union under one registry, one literal under another). Two aliases of one type: the first
    * name in sort order. An alias that resolves to `never` (a registry with no agents) cannot be
-   * given back: `never` is one type for every alias of it.
+   * given back: `never` is one type for every alias of it. A registry's own alias (declared in
+   * `kit/registry.ts`, `RegisteredRole`) wins over the rest: with nothing added it is the same
+   * union as a fixed alias (`BuiltInRole`), under a fixture it is not, and only its name is the
+   * same under both.
    */
   let namedTypes = null
   // By members, not by object: a union built with another origin (`A | B` against the same
@@ -282,6 +285,9 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
           .sort((a, b) => a - b)
           .join(',')}`
       : `T:${idOf(t)}`
+  const fromRegistry = s =>
+    (s.declarations ?? []).some(d => d.getSourceFile().fileName.endsWith('/kit/registry.ts'))
+  const rank = s => (fromRegistry(s) ? 0 : 1)
   function namedTypeOf(type) {
     if (!namedTypes) {
       namedTypes = new Map()
@@ -295,7 +301,9 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
           const t = checker.getDeclaredTypeOfSymbol(s)
           if (!(t.flags & (TF.Union | TF.StringLiteral | TF.NumberLiteral))) continue
           const prev = namedTypes.get(memberKey(t))
-          if (!prev || s.name < prev.name) namedTypes.set(memberKey(t), s)
+          if (!prev || rank(s) < rank(prev) || (rank(s) === rank(prev) && s.name < prev.name)) {
+            namedTypes.set(memberKey(t), s)
+          }
         }
       }
     }
@@ -975,6 +983,12 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
     if (f & TF.TypeParameter) {
       if (type.isThisType) return 'this'
       return paramName(ctx, type.symbol)
+    }
+    // A union a registry's alias names (`RegisteredRole`) is written by that name, whatever alias
+    // the checker kept on it: an app's registration spells it through its own (`RoleKeyFrom<…>`).
+    if (f & TF.Union) {
+      const named = namedTypeOf(type)
+      if (named && fromRegistry(named)) return ref(ctx, named, [])
     }
     const alias = type.aliasSymbol
     if (alias) {

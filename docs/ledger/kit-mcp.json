@@ -21,7 +21,7 @@
     "kit-mcp/./db/schema/pkg/mcp#oauthClients": { "kind": "const", "tier": "public", "hash": "a2a6245e6408", "refs": [] },
     "kit-mcp/./db/schema/pkg/mcp#oauthRequests": { "kind": "const", "tier": "public", "hash": "aa41fec72a70", "refs": ["McpScope"] },
     "kit-mcp/./db/schema/pkg/mcp-database#McpDatabase": { "kind": "type", "tier": "kit-internal", "hash": "6d3b7c8d50b0", "refs": ["KitDatabase","McpSchema"] },
-    "kit-mcp/./db/schema/pkg/mcp-database#McpSchema": { "kind": "type", "tier": "kit-internal", "hash": "bf0a667c4bc8", "refs": ["AgentsSchema","MCP_TOKEN_KINDS","McpGrantRow","McpSettingsRow","McpTokenKind","McpTokenRow","McpToolCallRow","NewMcpGrantRow","OAuthClientRow","OAuthRequestRow","mcpGrants","mcpGrantsRelations","mcpSettings","mcpTokens","mcpToolCalls","oauthClients","oauthRequests"] },
+    "kit-mcp/./db/schema/pkg/mcp-database#McpSchema": { "kind": "type", "tier": "kit-internal", "hash": "bf0a667c4bc8", "refs": ["AgentsSchema","MCP_TOKEN_KINDS","McpGrantRow","McpSettingsRow","McpTokenKind","McpTokenRow","McpToolCallRow","NewMcpGrantRow","OAuthClientRow","OAuthRequestRow","mcpGrants","mcpGrantsRelations","mcpSettings","mcpTokens","mcpToolCalls","oauthClients","oauthRequests"], "deprecatedMembers": [{"member":"INVITATION_ROLES","use":"the"},{"member":"MEMBERSHIP_ROLES","use":"the"}] },
     "kit-mcp/./routes/mcp#mcpDeploymentGate": { "kind": "const", "tier": "public", "hash": "abf9f5a4a2ab", "refs": ["AppEnv"] },
     "kit-mcp/./routes/mcp#mcpRouter": { "kind": "const", "tier": "public", "hash": "40502c31a67a", "refs": ["AppEnv"] },
     "kit-mcp/./routes/oauth#TOKEN_CALLS_PER_GRANT_PER_MINUTE": { "kind": "const", "tier": "public", "hash": "3a7f97b38d3b", "refs": [] },
