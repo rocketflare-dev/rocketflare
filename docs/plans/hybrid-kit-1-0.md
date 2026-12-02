@@ -1409,7 +1409,7 @@ each with its reason (it replaced the per-package ceilings).
 | Imports that cross a future package boundary | 645 | 3: 2 Cloudflare type names in `kit-mcp` (kept by design) and the SSO policy line (step 12). None upward, none in the UI |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
-| Imports from outside kit-ui of a file that is not one of its public modules (`KIT_UI_ENTRIES`, step 7 U8) | 1 (119 kit-ui modules imported from outside, 118 public) | 0 |
+| Imports of a package's module the importer may not reach: a private one from outside the package, a kit-internal one from the app or a plugin (`PACKAGE_ENTRIES`, `INTERNAL_ENTRIES`; kit-ui since step 7 U8, all twelve since step 8 L2) | 1 (kit-ui only: 119 modules imported from outside, 118 public) | 0 (of 855 package modules, 356 public, 115 kit-internal, 384 private; the lists are as wide as today's imports, the N slices narrow them) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
 | Kit functions whose parameters name the app's whole `Database` (step 6 §6; since S9d none outside the named carriers, `pnpm kit:boundaries`) | 535 (kit-core 190) | 3, all named carriers (kit-tools 2, kit-testkit 1): kit-core 0 since step 6 S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, the rest since S9d |
 | Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 2, both named carriers (kit-tools 1, kit-testkit 1): kit-core 0 since S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, kit-platform-cloudflare, kit-evals and the rest since S9d |
@@ -1426,7 +1426,7 @@ each with its reason (it replaced the per-package ceilings).
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | **Done**: S1 to S9d (S5 as step 7 U7). The contracts object and the composers on the app's side, the agent directory from the units, the bare entity types retired, the config builder, runtime names, and every kit package typed against its own database view and config slice: no function takes the app's whole `Database` or `AppConfig` but five named carriers (`CARRIERS` in `scripts/lib/kit-wide-params.mjs`, each with its reason). As built: `hybrid-kit-1-0-step-6.md` §11. Left to Phase B: the per-package alone typecheck and the test-only registration per package (§18 B1, measured). |
 | 7 UI assembly and the CSS split | Done: U1 to U8 (as built: the step 7 doc's §11). The UI has no boundary line, no fat page and no import past kit-ui's 118 listed modules; the start-up set is pinned (5 files, 196 kB gzip of JavaScript). Left to later steps: step 8 narrows the list of public modules. |
-| 8 Ledger, deprecation rule, the actor rule | **Designed** (`hybrid-kit-1-0-step-8.md`): slices L1 to L4, H1, A1 to A3, C1 to C3, the N slices and D, interleaved with step 12 slices 2 to 6; open questions there. |
+| 8 Ledger, deprecation rule, the actor rule | **Designed** (`hybrid-kit-1-0-step-8.md`): slices L1 to L4, H1, A1 to A3, C1 to C3, the N slices and D, interleaved with step 12 slices 2 to 6; open questions there. **L2 built** (`kit/s8-l2-entry-lists`, awaiting merge): entry lists for all twelve packages, keyed by future subpath, the `internal` lint for every package, `packageEntries(id)` for the ledger, a published plugin's three known deep imports recorded with their reasons. As built: the step 8 doc's "As built". |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
 | 11 Plugin preparation in both plugin repositories | Not started. |
@@ -1441,7 +1441,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 8 L1: the ledger generator (`hybrid-kit-1-0-step-8.md` §1, "Slices") | `kit/s8-l1-ledger` |
-| Step 8 L2: entry lists for every package, the `internal` lint for all twelve | `kit/s8-l2-entry-lists` |
+| Step 8 L2: entry lists for every package, the `internal` lint for all twelve (built, awaiting merge) | `kit/s8-l2-entry-lists` |
 | Step 12 slice 2: conditions, the actor in the ability context, instance checks (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-2-conditions` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and

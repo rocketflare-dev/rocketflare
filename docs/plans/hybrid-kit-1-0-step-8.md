@@ -850,3 +850,117 @@ can run at once.
   in Phase B with its own platform factory.
 - The ~14 kit-ui areas and the ~450 and ~800 unexport estimates for kit-core and kit-contracts are
   proposals from the measure, not reviewed name by name.
+
+---
+
+## As built
+
+(One note per slice, added when it merges.)
+
+### L2. Entry lists for every package (`kit/s8-l2-entry-lists`)
+
+Built as "Entries per package, measured" and the L2 row say: `PACKAGE_ENTRIES` (public) and
+`INTERNAL_ENTRIES` (kit-internal) for all twelve packages in `scripts/lib/kit-packages.mjs`, one
+block per package, grouped by importer with a comment line each; the `internal` kind for every
+package; the fourth baseline at 0 lines. Where it differed:
+
+- **Keys are future subpaths, and the tier is a field, not a `./internal/*` prefix.** A module
+  is named once by where it will live (`PACKAGE_ROOTS`, `subpathOf`: kit-core's
+  `api/services/jobs.ts` is `./services/jobs`, `@testkit/unit` is kit-testkit's `./unit`, a file
+  already in `packages/<id>/src/` is at its subpath there). That is the rule
+  `source-roots.mjs` resolves, so a narrowing slice moves a module between the lists without
+  renaming it. Whether Phase B prefixes kit-internal keys in `exports` is B1's choice: it has the
+  tier on every row.
+- **The plugin rule is narrower than "public".** Every SDK module is public in package terms,
+  because the app's plugin barrel imports all 25 of them; a plugin is held further, by
+  `isDeclaredForPlugins` (`kit-boundaries.mjs`): under `@/plugins/api/` only the ledgered files,
+  elsewhere `plugin check`'s declared entries. So `@/plugins/api/ai`, which the prefix rule in
+  `surface.mjs` treats as declared, is a crossing for a plugin.
+- **A published plugin's crossings are recorded, not ratcheted.** `PUBLISHED_PLUGIN_CROSSINGS`
+  holds three, all one plugin's tests, each with its reason: `@/plugins/api/ai` (a type, until L4
+  re-exports it), `@/db/client` (a `typeof import` in a mock: public in kit-core, not a declared
+  plugin entry) and `apps/web/scripts/migrate.ts` (a relative climb `plugin check` does not walk:
+  its host roots lack `apps/web/scripts`). `pnpm kit:boundaries` lists an installed plugin's
+  crossings, marks the recorded ones and reports a recorded one that no longer occurs; it never
+  fails on them, and the kit's baseline never holds a line of a non-vendored plugin (the
+  existing `kitOwned` filter).
+- **Two edges the measure missed.** A `declare module '…'` augmentation is now read as a
+  type-only import of the module it augments (it made kit-contracts' `kit/registry` public: 48,
+  not 47). The app's eval suites, `apps/evals/suites/`, are in scope as shell: kit-evals has 3
+  public entries (`.`, `conflict-chat`, `facts`), not 0. `apps/evals/{setup,global-setup}.ts`
+  and its scripts stay out of scope; they reach testkit `helpers/db`, `helpers/test-app`,
+  kit-core `db/client` and kit-tools' migrator, which Phase B must give a home.
+- **`DECLARED_PACKAGE_ENTRIES` lacked the CLI's two plugin entries** (`kit-cli/src/plugins/api`,
+  `plugins/types`); added. A test now derives it: `DECLARED_ENTRIES` under the subpath mapping
+  equals it.
+- **Tests outside the lint's scope are not checked**, as before: `tests/{api,ui,config,driver}`,
+  `apps/cli/tests` and `apps/evals/tests` move with their package and may reach any module of it.
+  Measured, they reach private modules of every package but kit-sdk (kit-tools 65, kit-ai 29,
+  kit-ui 24, kit-testkit 19, kit-agents 15, kit-core 13, kit-mcp 8, kit-evals 6, kit-platform 5,
+  kit-cli 2, kit-contracts 1). Which of those is a test of another package (a real crossing)
+  cannot be told until B1 assigns each test file to a package.
+- **No import was fixed.** Every outside import is on a list, so the lists are as wide as today's
+  code; the N slices narrow them.
+- **The seven published plugins** (analytics and web-knowledge 3.17.0, inbox, connectors and
+  guide 3.16.0, sites 0.13.1, sso 0.11.0) installed from their tags into a clone of the branch:
+  `pnpm kit:boundaries` ok with the same baselines byte for byte, listing the three recorded
+  crossings and no unrecorded one; `pnpm plugin check` and `pnpm typecheck` pass.
+
+The measure, from `pnpm kit:boundaries` (importers from outside: shell / domain / plugin / other
+kit package, counted by importing file):
+
+| Package | Modules | Public | Kit-internal | Private | Importers | Design (app / kit-only) |
+|---|---|---|---|---|---|---|
+| kit-contracts | 52 | 48 | 2 | 2 | 98 / 3 / 6 / 393 | 47 / 3 |
+| kit-core | 167 | 69 | 60 | 38 | 55 / 0 / 0 / 212 | 67 / 60 |
+| kit-ai | 105 | 22 | 28 | 55 | 18 / 0 / 0 / 57 | 22 / 28 |
+| kit-agents | 55 | 20 | 7 | 28 | 17 / 0 / 0 / 16 | 18 / 7 |
+| kit-mcp | 20 | 6 | 3 | 11 | 6 / 0 / 0 / 2 | 6 / 3 |
+| kit-platform-cloudflare | 20 | 10 | 3 | 7 | 4 / 0 / 0 / 14 | 10 / 3 |
+| kit-ui | 175 | 118 | 0 | 57 | 80 / 0 / 0 / 5 | 117 / 1 |
+| kit-sdk | 28 | 27 | 0 | 1 | 9 / 4 / 4 / 3 | 27 / 0 |
+| kit-cli | 28 | 26 | 0 | 2 | 3 / 1 / 1 / 0 | 26 / 0 |
+| kit-tools | 154 | 3 | 6 | 145 | 3 / 0 / 0 / 4 | 2 / 6 |
+| kit-testkit | 33 | 4 | 6 | 23 | 2 / 0 / 7 / 8 | 4 / 6 |
+| kit-evals | 18 | 3 | 0 | 15 | 8 / 0 / 0 / 0 | 0 / 0 |
+
+kit-contracts' extra public module is `kit/registry`, reached from the app only by `declare
+module` (`env.ts`, `shared/units.ts`). kit-core's two and kit-agents' two extra were not traced
+module by module: the measure was taken after step 12 slice 1 merged, and the app's composition
+(`kit.ts`) now reaches `permissions/roles` and `services/agents/kit-unit`. kit-ui's one kit-only
+module (`nav-config`, reached by the SDK's `ui-wiring`) stays public, as U8 left it. kit-tools'
+three public modules are the libraries behind three of the app's script bins
+(`apps/web/scripts/{agent-replay,seed,tool-egress}.ts`, shell); the bins themselves are on no
+list: they are run, not imported.
+
+**`packageEntries(id, { repoRoot })`** is the function the ledger reads: `[{ subpath, tier,
+file }]`, sorted, tier `public` or `kit-internal`, declared in `kit-packages.d.mts`. It throws when
+an entry names no file of the package, or two. `entryTier(id, file)` answers one file.
+
+**Mutations** (each reverted):
+
+| Mutation | Caught by |
+|---|---|
+| `services/admin-console` dropped from kit-core's public list | the lint: 1 new line, its one importer (`routes/admin.ts`) |
+| `middleware/auth` dropped from kit-core's public list | the lint: 10 new lines, every importer outside kit-core (the 11th, `routes/ws.ts`, is kit-core's own) |
+| `services/jobs` moved from kit-core's kit-internal list to neither | the lint: 15 new lines (kit-ai, kit-agents, platform, SDK, testkit); `kit-boundaries.test.ts` "every module imported from outside…" |
+| kit-mcp's lists removed (the check off for one package) | not the lint (a package without a list is unchecked, by design); `kit-boundaries.test.ts` "cover every one of the twelve packages" and "name each module once" |
+| `ui-wiring` dropped from the SDK's list | the lint: 4 lines (both domains' UI, the vendored plugin); "hold every ledgered entry … as a public module" |
+| kit-cli's `plugins/types` dropped from `DECLARED_PACKAGE_ENTRIES` | "map the declared plugin entries to the paths the plugin rule allows after the move" |
+| `@/plugins/api/ai` added to `LEDGER_ENTRIES` | "hold every ledgered entry…" and "record only published-plugin crossings that are still crossings" |
+| a shell import of `services/jobs` and a vendored-plugin import of `@/plugins/api/ai` | the lint: 2 lines, tiers `kit-internal` and `public`; `--update` wrote 2, and 0 once both were reverted |
+
+**For the slices after:**
+
+- **L1**: import `packageEntries` (and `subpathOf` if needed) from `kit-packages.mjs`, nothing
+  else. A row's `file` is today's path; after B1 it is `packages/<id>/src/<subpath>`, and both
+  map to the same subpath.
+- **L4**: `isDeclaredForPlugins` is the plugin rule today; `plugin check` should use the same.
+  When `@/plugins/api` re-exports `ai` and the plugin releases without the three imports, delete
+  its lines from `PUBLISHED_PLUGIN_CROSSINGS` (the lint reports them stale). `plugin check`'s host
+  roots lack `apps/web/scripts`.
+- **C1**: kit-testkit's new `conformance/` modules join `TESTKIT_ENTRIES` in the commit of their
+  first outside importer.
+- **N slices**: each edits only its package's block. A kit-internal module with no importer in
+  another package fails a test (it is private: drop it). The lists are measured, not designed;
+  the "Wide" notes above still stand.
