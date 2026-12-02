@@ -20,7 +20,7 @@ A plugin and a domain are held to a narrower list than "public": the declared pl
 (`@/plugins/api` and its siblings, `@/db/schema/kit`, `@rocketflare/shared/*`, the CLI's plugin
 entries and `@testkit/*`), listed in `docs/plugin-api.md`.
 
-**What happens when you import something that is not public**:
+**What happens when you import past what you may**:
 
 - **From a domain**: the boundary check (`apps/web/tests/config/units.test.ts`, in your gate)
   fails with `imports '…', a kit module that is not a declared entry` and a `replace with:` line
@@ -31,8 +31,9 @@ entries and `@testkit/*`), listed in `docs/plugin-api.md`.
   deprecation, and the porting note for that release is your only warning. When the kit moves
   into packages, an import of a module that is not public stops resolving.
 
-**The names narrowed before 1.0.** Before 1.0.0 fixes the promise, the kit took every public name
-nothing outside its own part imported off the public list. Public names per part of the kit,
+**The names narrowed before 1.0.** Before 1.0.0 fixes the promise, the kit stopped exporting most
+of the names nothing outside its own part imported (a name the kit's own files or tests import, or
+a kept signature names, stayed). Public names per part of the kit,
 before the narrowing and in this release, counted from the kit's export ledger (one row per export
 of a public module, so a name two modules export counts twice):
 
