@@ -1775,6 +1775,16 @@ for now: a slice that goes over raises it to the measured value and notes it; th
 again before 1.0. The role-change bug found by step 8 C3c (the UI parsed the answer as a whole
 member; probably on `main` too) is not patched on `main`; it ships fixed in 1.0.
 
+**Decided by the owner, 2026-12-02 (step 11, plugins):**
+- Analytics' dashboards are examples: a consuming app rebuilds them, so they are scaffold and seed
+  content, not engine.
+- The plugins in BOTH repositories (the two commercial ones included) may be changed as step 11's
+  design proposes: an interim, non-breaking minor release of each on today's kit (thin routes and
+  pages, the manifest sort, the test split), then each plugin's 1.0 major in Phase B. Tagging a
+  release still waits for the owner's go-ahead at the time.
+- A kit 0.53 that backports 1.0-only names for plugins: not planned (the design found it is not
+  needed); the owner has not ruled on it.
+
 **Decided by the owner, 2026-12-02 (the Neon proxy tests):** no CI job runs the whole suite under
 `neon`. The plugins job runs the same gate a copy runs: the suite under `postgres`, the `driver`
 conformance suite under both drivers. `GATE_SUITE_DRIVER=neon` stays for on-demand runs, and a
