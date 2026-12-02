@@ -8,7 +8,9 @@
  * an assigned ask, and who may settle a knowledge review item. Accounts: owner, admin, `m1` (a
  * member, the reviewer), `m2` (a member whose group administers the fixture unit), `m3` (a member
  * with no group), `support`, `gaMember` (a global admin holding a member's membership). Recorded
- * on the base before any rule moved; every case is its own test.
+ * on the base before any rule moved; every case is its own test. The units a principal opens are
+ * pinned for the fixture's unit only: any other is the app's or a plugin's, and adding or removing
+ * one changes no answer here.
  */
 
 import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
@@ -72,6 +74,11 @@ const ROLE: Record<Account, MembershipRole> = {
   gaMember: 'member',
 }
 
+/** The units this file's answers are about: the fixture's. Any other unit is the app's or a plugin's. */
+const OWN_UNITS: ReadonlySet<string> = new Set(['fixture'])
+const ownUnits = (domains: readonly string[] | null | undefined) =>
+  (domains ?? []).filter(d => OWN_UNITS.has(d)).sort()
+
 let tenantId: string
 const ids = {} as Record<Account, string>
 const cookies = {} as Record<Account, Record<string, string>>
@@ -117,7 +124,7 @@ each('runRequester', async who => {
   return {
     isAdmin: r.requester?.isAdmin ?? null,
     bypass: r.scope.bypass,
-    domains: [...(r.scope.domains ?? [])].sort(),
+    domains: ownUnits(r.scope.domains),
     domainRoles: r.requester?.domainRoles ?? null,
   }
 })
@@ -198,7 +205,7 @@ for (const policy of ['everyone', 'admins', 'groups'] as const) {
             ok: true,
             role: member.role,
             bypass: accessScopeOf(member.auth).bypass,
-            domains: [...member.auth.domains].sort(),
+            domains: ownUnits(member.auth.domains),
           }
         : { ok: null }
     } catch (err) {

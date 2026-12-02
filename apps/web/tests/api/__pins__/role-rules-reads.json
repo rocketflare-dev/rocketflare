@@ -589,7 +589,7 @@
       "knowledge-decide tenant",
       "knowledge-extract tenant"
     ],
-    "others": 10
+    "others": "all listed"
   },
   "GET /api/ai/prompts \u00b7 gaMember": {
     "status": 200,
@@ -600,7 +600,7 @@
       "knowledge-decide tenant",
       "knowledge-extract tenant"
     ],
-    "others": 10
+    "others": "all listed"
   },
   "GET /api/ai/prompts \u00b7 gaNone": {
     "status": 403,
@@ -619,7 +619,7 @@
       "knowledge-decide tenant",
       "knowledge-extract tenant"
     ],
-    "others": 10
+    "others": "all listed"
   },
   "GET /api/ai/prompts \u00b7 keyM1": {
     "status": 200,
@@ -630,7 +630,7 @@
       "knowledge-decide tenant",
       "knowledge-extract tenant"
     ],
-    "others": 10
+    "others": "all listed"
   },
   "GET /api/ai/prompts \u00b7 keyOwner": {
     "status": 200,
@@ -641,7 +641,7 @@
       "knowledge-decide tenant",
       "knowledge-extract tenant"
     ],
-    "others": 10
+    "others": "all listed"
   },
   "GET /api/ai/prompts \u00b7 m1": {
     "status": 200,
@@ -652,7 +652,7 @@
       "knowledge-decide tenant",
       "knowledge-extract tenant"
     ],
-    "others": 10
+    "others": "all listed"
   },
   "GET /api/ai/prompts \u00b7 m2": {
     "status": 200,
@@ -663,12 +663,12 @@
       "knowledge-decide tenant",
       "knowledge-extract tenant"
     ],
-    "others": 10
+    "others": "all listed"
   },
   "GET /api/ai/prompts \u00b7 m3": {
     "status": 200,
     "keys": ["knowledge-context tenant", "knowledge-decide tenant", "knowledge-extract tenant"],
-    "others": 10
+    "others": "all listed"
   },
   "GET /api/ai/prompts \u00b7 owner": {
     "status": 200,
@@ -679,7 +679,7 @@
       "knowledge-decide tenant",
       "knowledge-extract tenant"
     ],
-    "others": 10
+    "others": "all listed"
   },
   "GET /api/ai/prompts \u00b7 support": {
     "status": 200,
@@ -690,7 +690,7 @@
       "knowledge-decide tenant",
       "knowledge-extract tenant"
     ],
-    "others": 10
+    "others": "all listed"
   },
   "GET /api/home/summary \u00b7 admin": {
     "status": 200,
@@ -2051,7 +2051,7 @@
     "status": 200,
     "tenant": "T",
     "role": "admin",
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "permissions": [
       "can create+read Feedback",
       "can manage ActivityEvent",
@@ -2060,9 +2060,6 @@
       "can manage ApiKey",
       "can manage Conversation",
       "can manage Document",
-      "can manage ExampleLead",
-      "can manage ExampleLeaveRequest",
-      "can manage ExampleNote",
       "can manage File",
       "can manage Group",
       "can manage Invitation",
@@ -2079,7 +2076,7 @@
     "status": 200,
     "tenant": "T",
     "role": "member",
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "permissions": ["can manage all"]
   },
   "GET /auth/session \u00b7 gaNone": {
@@ -2102,12 +2099,9 @@
     "status": 200,
     "tenant": "T",
     "role": "member",
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "permissions": [
       "can create AgentRun",
-      "can create ExampleLead",
-      "can create ExampleLeaveRequest",
-      "can create ExampleNote",
       "can create Feedback",
       "can create+read Document",
       "can create+read File",
@@ -2117,28 +2111,21 @@
       "can manage Conversation",
       "can manage Notification",
       "can read AiConfig",
-      "can read ExampleLead",
-      "can read ExampleLeaveRequest",
-      "can read ExampleNote",
       "can read Group",
       "can read Invitation",
       "can read Prompt",
       "can read Tenant",
       "can read TenantMember",
-      "can read+update KnowledgeFact",
-      "can update ExampleLead"
+      "can read+update KnowledgeFact"
     ]
   },
   "GET /auth/session \u00b7 m2": {
     "status": 200,
     "tenant": "T",
     "role": "member",
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "permissions": [
       "can create AgentRun",
-      "can create ExampleLead",
-      "can create ExampleLeaveRequest",
-      "can create ExampleNote",
       "can create Feedback",
       "can create+read Document",
       "can create+read File",
@@ -2148,28 +2135,21 @@
       "can manage Conversation",
       "can manage Notification",
       "can read AiConfig",
-      "can read ExampleLead",
-      "can read ExampleLeaveRequest",
-      "can read ExampleNote",
       "can read Group",
       "can read Invitation",
       "can read Prompt",
       "can read Tenant",
       "can read TenantMember",
-      "can read+update KnowledgeFact",
-      "can update ExampleLead"
+      "can read+update KnowledgeFact"
     ]
   },
   "GET /auth/session \u00b7 m3": {
     "status": 200,
     "tenant": "T",
     "role": "member",
-    "domains": ["example-feature", "example-hr", "example-sales"],
+    "domains": [],
     "permissions": [
       "can create AgentRun",
-      "can create ExampleLead",
-      "can create ExampleLeaveRequest",
-      "can create ExampleNote",
       "can create Feedback",
       "can create+read Document",
       "can create+read File",
@@ -2179,23 +2159,19 @@
       "can manage Conversation",
       "can manage Notification",
       "can read AiConfig",
-      "can read ExampleLead",
-      "can read ExampleLeaveRequest",
-      "can read ExampleNote",
       "can read Group",
       "can read Invitation",
       "can read Prompt",
       "can read Tenant",
       "can read TenantMember",
-      "can read+update KnowledgeFact",
-      "can update ExampleLead"
+      "can read+update KnowledgeFact"
     ]
   },
   "GET /auth/session \u00b7 owner": {
     "status": 200,
     "tenant": "T",
     "role": "owner",
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "permissions": [
       "can create+read Feedback",
       "can manage ActivityEvent",
@@ -2204,9 +2180,6 @@
       "can manage ApiKey",
       "can manage Conversation",
       "can manage Document",
-      "can manage ExampleLead",
-      "can manage ExampleLeaveRequest",
-      "can manage ExampleNote",
       "can manage File",
       "can manage Group",
       "can manage Invitation",
@@ -2223,7 +2196,7 @@
     "status": 200,
     "tenant": "T",
     "role": "support",
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "permissions": ["can manage all"]
   },
   "PATCH /api/tenant name (same name) \u00b7 admin": {
