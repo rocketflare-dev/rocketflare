@@ -31,6 +31,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   addPlanJson,
+  BARREL_KINDS,
   BARRELS,
   buildPluginSurface,
   classifyPluginFile,
@@ -42,10 +43,12 @@ import {
   PLUGIN_MANIFEST_FILE,
   parseClaudeHookCommand,
   pluginManifestProblems,
+  removeBarrelLine,
   renderAddPlan,
   setClaudeHooks,
 } from '../../../../scripts/lib/plugin-lib.mjs'
 import { KIT } from '../../../../scripts/lib/rename-lib.mjs'
+import { ADDED_PLUGINS, withoutAddedCrons } from './added-plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 /**
@@ -415,6 +418,14 @@ function makeHost({ settings = false }: { settings?: boolean } = {}): string {
     'packages/shared/package.json',
   ]) {
     write(root, rel, read(REPO_ROOT, rel))
+  }
+  // The kit as it ships: a plugin installed on top of this checkout (kit.yml's CI plugins) leaves
+  // its barrel lines here, and a fixture with its id would collide with them.
+  for (const kind of BARREL_KINDS) {
+    const file = BARRELS[kind as keyof typeof BARRELS].file
+    let text = read(root, file)
+    for (const id of ADDED_PLUGINS) text = removeBarrelLine(text, kind, id)
+    write(root, file, text)
   }
   if (settings) write(root, '.claude/settings.json', KIT_SETTINGS)
   const manifest = JSON.parse(read(REPO_ROOT, '.rocketflare.json'))
@@ -799,7 +810,7 @@ const cronsOf = (text: string) => {
  */
 function provisionCrons(host: string, crons: string[]) {
   for (const toml of TOMLS) {
-    const kit = read(REPO_ROOT, toml)
+    const kit = withoutAddedCrons(read(REPO_ROOT, toml))
     const added = crons.map(c => `\n  "${c}",`).join('')
     write(host, toml, kit.replace(/^(crons = \[[\s\S]*?)\n\]\n/m, `$1${added}\n]\n`))
   }
@@ -830,7 +841,7 @@ describe('pnpm plugin keeps [triggers] crons to what the installed units declare
       expect(cronsOf(read(host, toml)), toml).toEqual(['0 4 * * *', '16 * * * *', '17 * * * *'])
     // Everything but the crons is untouched, so the two files stay as alike as they were.
     expect(read(host, TOMLS[0]).replace(/\n {2}"[^"\n]*",\n/g, '\n')).toBe(
-      read(REPO_ROOT, TOMLS[0]).replace(/\n {2}"[^"\n]*",\n/g, '\n')
+      withoutAddedCrons(read(REPO_ROOT, TOMLS[0])).replace(/\n {2}"[^"\n]*",\n/g, '\n')
     )
   })
 
@@ -851,7 +862,8 @@ describe('pnpm plugin keeps [triggers] crons to what the installed units declare
 
     const last = run(host, ['remove', 'connectors', '--apply', '--allow-dirty'])
     expect(last.status, last.out).toBe(0)
-    for (const toml of TOMLS) expect(read(host, toml), toml).toBe(read(REPO_ROOT, toml))
+    for (const toml of TOMLS)
+      expect(read(host, toml), toml).toBe(withoutAddedCrons(read(REPO_ROOT, toml)))
   })
 
   it("never removes the kit's own cron, even when a plugin declared the same expression", () => {
@@ -860,7 +872,8 @@ describe('pnpm plugin keeps [triggers] crons to what the installed units declare
     expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
     provisionCrons(host, [])
     expect(run(host, ['remove', 'nightly', '--apply', '--allow-dirty']).status).toBe(0)
-    for (const toml of TOMLS) expect(read(host, toml), toml).toBe(read(REPO_ROOT, toml))
+    for (const toml of TOMLS)
+      expect(read(host, toml), toml).toBe(withoutAddedCrons(read(REPO_ROOT, toml)))
   })
 
   it('check warns on a cron that fires more often than hourly, and still exits 0', () => {

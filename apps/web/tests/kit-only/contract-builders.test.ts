@@ -109,7 +109,8 @@ const UNIT_FEATURES = ['example-feature', 'example-hr', 'example-sales'] as cons
 type Installed = Exclude<(typeof SHARED_PLUGINS)[number], typeof exampleFeatureShared>
 const installed = sharedPlugins.filter(p => p.id !== 'example-feature')
 const installedIds = installed.map(p => p.id)
-const ofInstalled = (key: string) => installedIds.some(id => key.startsWith(`${id}.`))
+// A plugin namespaces a key with its id: `<id>.x`, or the id itself (one agent named after it).
+const ofInstalled = (key: string) => installedIds.some(id => key === id || key.startsWith(`${id}.`))
 /** A list without the keys an installed plugin added, in the order it was composed. */
 const kitOwn = (keys: readonly string[], theirs: (key: string) => boolean = ofInstalled) =>
   keys.filter(key => !theirs(key))
