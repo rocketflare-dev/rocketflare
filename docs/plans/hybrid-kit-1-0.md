@@ -1440,13 +1440,16 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 8 L1: the ledger generator (`hybrid-kit-1-0-step-8.md` §1, "Slices") | `kit/s8-l1-ledger` |
+| Step 8 L3: the deprecation rule, `kit-ledger --diff`, the `exports` fragment key | `kit/s8-l3-deprecation` |
+| Step 8 L4: the plugin side: `uses` with hashes, `plugin check` re-derives and refuses deep imports | `kit/s8-l4-plugin-side` |
 | Step 8 C1: conformance metadata and the gate rule (`hybrid-kit-1-0-step-8.md` §6, "Slices") | `kit/s8-c1-conformance` |
 | Step 12 slice 2: conditions, the actor in the ability context, instance checks (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-2-conditions` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
-gated, update this section, remove its worktree and branches.
+gated, update this section, remove its worktree and branches. Since step 8 L1: also run
+`pnpm kit:ledger --check` after every merge; a slice that changes an exported signature
+regenerates `docs/ledger/*` with `pnpm kit:ledger` (never by hand) and reports the rows that moved.
 
 Order from here, from the two step documents (§8 of step 6, §7 of step 7):
 
