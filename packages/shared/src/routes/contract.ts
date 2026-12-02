@@ -188,7 +188,12 @@ interface RouteDefinition<
  * A contract from its definition, the defaults filled in. A schema built from the app's contracts
  * is a function of the slice it reads:
  * `response: ({ agents }: KitContractsSlice<'agents'>) => agents.agentListResponseSchema`.
+ *
+ * Marked free of side effects, so a bundle keeps only the contracts its code reads: an eager hook
+ * importing one route of an area does not ship the rest. (Its refusals are checked where every
+ * contract is evaluated: the config tests.)
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function defineRoute<
   const P extends string,
   const M extends RouteMethod,
