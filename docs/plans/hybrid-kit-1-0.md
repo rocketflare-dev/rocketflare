@@ -1449,7 +1449,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 8 C3c: route contracts for the UI: every other area | `kit/s8-c3c-ui-routes` |
-| Step 8 A2a and A2b: the recorders, the admin console and self-service take an actor (reported; `hybrid-kit-1-0-step-8.md`, "As built" A2a and A2b) | `kit/s8-a2-actor-retrofit` |
+| Step 8 A2c and A3: the actor reaches the plugin SDK; the actor rule as a check | `kit/s8-a2c-a3-actor-check` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
