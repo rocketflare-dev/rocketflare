@@ -167,7 +167,12 @@ answer; with a unit id, the unit's role's. Never a CASL condition: the roles are
 
 Server: `guardPermission(c, 'manage', 'TenantMember')` throws 401/403; `can(c, …)` for branching.
 UI: `AbilityProvider` rebuilds with `abilityFromPackedRules(session.permissions)`; `<IfCan action="read" subject="ApiKey">`.
-Tests: `tests/config/permissions.test.ts` asserts every cell above — change the table and the test together.
+Tests: `tests/kit-only/default-matrix.test.ts` asserts every cell above (the kit's own: a copy
+has no kit-only tests) — change the table and the test together. What holds under ANY matrix is
+the roles conformance suite (`@testkit/conformance/roles`), which an app runs over its own
+(`tests/api/roles-conformance.test.ts`); a DB-backed test whose answers are the kit's cells pins
+them with `withKitDefaultRoles()`. The app's matrix as a table is `docs/roles-table.md`
+(`rolesTable`, `roles-table.ts`; `pnpm web roles:table` writes it, a config test fails when stale).
 
 ## Adding a subject
 
@@ -175,7 +180,8 @@ Add it to `CORE_SUBJECTS` in `packages/shared/src/kit/permissions.ts`, give it a
 `kitRoles` (default posture: owner/admin/support `manage` through `adminCells`, member `read`; a
 member `['create', 'read']` only when anyone may write, as `File` and `Document`; member `manage`
 only when ownership is enforced by the service's user filter, as `Conversation` and `AgentRun`),
-add the row above and to the matrix test (`tests/config/permissions.test.ts`). A condition is
+add the row above and to the matrix test (`tests/kit-only/default-matrix.test.ts`), and
+regenerate `docs/roles-table.md`. A condition is
 written only on a subject that declares fields (`SUBJECT_FIELDS`); for any other subject "own" is
 a service predicate (conversations, notifications, review items, feedback).
 

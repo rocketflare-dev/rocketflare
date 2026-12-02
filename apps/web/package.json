@@ -47,6 +47,7 @@
     "db:roles": "dotenv -e .dev.vars -- tsx scripts/db-roles.ts",
     "db:studio": "dotenv -e .dev.vars -- drizzle-kit studio",
     "db:check": "dotenv -e .dev.vars -- tsx scripts/test-db-connection.ts",
+    "roles:table": "tsx scripts/roles-table.ts",
     "seed": "dotenv -e .dev.vars -- tsx scripts/seed.ts",
     "agent:replay": "dotenv -e .dev.vars -- tsx scripts/agent-replay.ts",
     "deploy": "pnpm build:ui && wrangler deploy --var DEPLOYMENT_ID:$(date -u +%Y%m%d%H%M%S)",

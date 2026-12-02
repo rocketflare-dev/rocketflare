@@ -87,6 +87,7 @@ export {
   withCells,
   withProperties,
 } from './roles'
+export { ROLES_TABLE_FILE, rolesTable } from './roles-table'
 export {
   type DeclaredSubjects,
   describeUnitGrantScope,
