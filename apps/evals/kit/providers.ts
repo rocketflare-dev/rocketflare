@@ -169,7 +169,11 @@ export function evalEmbeddings(): { name: string; keyEnv: string; row: boolean }
 }
 
 /** Give a tenant the real embedder `evalEmbeddings()` picked (a row only for the Gemini tier). */
-export async function useEmbeddings(db: AiInferenceDatabase, cfg: CoreConfig, tenantId: string): Promise<void> {
+export async function useEmbeddings(
+  db: AiInferenceDatabase,
+  cfg: CoreConfig,
+  tenantId: string
+): Promise<void> {
   const choice = evalEmbeddings()
   if (!choice)
     throw new Error('no real embeddings provider: set EMBEDDINGS_API_KEY or GEMINI_API_KEY')
