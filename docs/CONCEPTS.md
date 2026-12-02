@@ -59,8 +59,10 @@ suites on vitest 4, §9 — never part of the gate).
   (`tenant_creation_counters`, no foreign key to `tenants`, pruned nightly), so deleting an
   organisation frees a place under the ceiling but not the day's creation: one account's daily
   agent allowance is bounded by `AGENT_TENANT_DAILY_COST_USD` × the ceiling × 2 at most.
-- **Roles (D10).** `owner | admin | member` plus `support` (minted from `/admin`, visible to the
-  customer); `users.isGlobalAdmin` is a platform flag. Default for a new subject: owner/admin/support
+- **Roles (D10).** The built-in `owner | admin | member` plus `support` (minted from `/admin`,
+  visible to the customer), and any role the app declares (below); `users.isGlobalAdmin` is a
+  platform flag. **Changing what a role can do — a cell, a condition, a field rule, a property, an
+  added role, with every refusal and what to run afterwards — is `docs/ROLES.md`.** Default for a new subject: owner/admin/support
   `manage`, member `read` with route-scoped writes. **A cell may carry conditions, on three
   subjects only**: the member's `AgentRun` (manage when they requested it), `Document`
   update/delete and `File` delete (when they added it) are CASL conditions over the fields a
@@ -83,7 +85,7 @@ suites on vitest 4, §9 — never part of the gate).
   matrix it wants as `kit.roles` in `src/kit.ts` — the default, or `withCells(kitRoles, role,
   cells)` with cells replaced (a role is narrowed by replacing a cell, never by a `cannot`). The
   composition builds it into kit-core's unit, where `checkMatrix` refuses, at start, a matrix that
-  drops or adds a role, takes `owner`'s `manage` on `Tenant`/`TenantMember`/`Invitation`, reaches
+  drops a built-in role or holds one the app did not declare, takes `owner`'s `manage` on `Tenant`/`TenantMember`/`Invitation`, reaches
   a platform subject, or changes `support` beyond removing a cell; `buildAbility` compiles it for
   every surface (session, API key, MCP, a run's requester, `memberCan`), and the global admin's
   `manage all` never comes from it. A unit's `grants` naming a subject the unit does not declare
@@ -117,8 +119,18 @@ suites on vitest 4, §9 — never part of the gate).
   a config test fails when it is stale). The test kit's builders compile through `buildAbility`
   over the app's units, take any registered `role`, and carry an actor by default (the person on a
   request, the run's requester or the unit's system actor elsewhere). Known gaps: a plugin cannot
-  offer a role (only the app declares one); the CLI prints the raw key; the route conformance
-  suites assume the kit's default member and run pinned to the kit's cells.
+  offer a role (only the app declares one); a published plugin that compares the built-in role
+  names (a fixed owner/admin/member count, a recipient picked as `owner`, an audience from
+  `isAdmin`) ignores an added role there, and the vendored example plugin's SSO route accepts only
+  `admin | member`; the built-in roles' labels and tones are fixed (no app setting renames
+  `admin`); the CLI prints the raw key; the kit's route conformance suites assume the kit's
+  default member and run pinned to the kit's cells, and 51 DB-backed kit test files pin the
+  default cells the same way (`withKitDefaultRoles()`), so they test the kit, never the app's
+  matrix — an app's own routes need their own tests; the unit-hooks conformance suite states
+  `onJobDropped` and the seed hooks without driving them; a kit release that adds a core subject
+  gives it to a narrowed or added role by the kit's default (the planned fail-closed upgrade rule,
+  `reviewedAt`, is not built); "administer without reading" is not checked on the kit's admin
+  pages or on plugin pages; per-tenant roles do not exist.
 - **Admin area.** `/admin` + `/api/admin/*` behind `globalAdminMiddleware` is the only cross-tenant
   surface, and every service it calls (`services/admin-console.ts`) asserts the flag again. A global admin with no membership can still reach it, so there is always someone to
   approve the first request. Entering a tenant creates a real `support` membership; it lasts only
@@ -419,8 +431,8 @@ can starve them, never widen a check; the activity feed, the audit export and Ho
 read `read ActivityEvent` / `manage AiConfig` of the core matrix (`holdsIn`), invitation
 authority reads `manage Invitation`, a run's admin `update AgentRun` and `seesAllRows`, so a cell
 an app replaces in `kit.roles` governs them too; what stays service code is the owner backstops
-and the platform's `support` row (an app adds a role through `APP_ROLES`, not the matrix alone); the matrix cannot
-condition a cell or write a cell on a unit's subject yet; a unit granting outside its own subjects
+and the platform's `support` row (an app adds a role through `APP_ROLES`, not the matrix alone); the matrix conditions cells on
+three subjects only (`docs/ROLES.md`) and writes no cell on a unit's subject; a unit granting outside its own subjects
 is only logged; no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
 inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility
 (`scope.bypass`) stay on the tenant role, and per-row or per-person app roles are the app's own
@@ -527,7 +539,8 @@ the operator's record of what it spent is lost with the organisation.
   `oidc.ts` already verified (zod, `@rocketflare/shared/idp`; missing or malformed → ignored and
   logged, the sign-in is plain OIDC) and runs `reconcileIdpClaims` (`services/idp-tenancy.ts`) on
   **every** sign-in, before `establishSession` — linked users never reach `admitUser`, so it cannot
-  live there. Roles map through `OIDC_ROLE_MAP` (`issuerRole:admin|member` pairs; an unmapped role
+  live there. Roles map through `OIDC_ROLE_MAP` (`issuerRole:appRole` pairs, the app role `admin`,
+  `member` or a role the app declares with `idp`; never `owner` or `support`; an unmapped role
   skips the org); an existing manual admin/member row is adopted as `idp`, an `owner` or `support`
   row is left alone. An org gone from the claims deletes its `idp` row (with the member's tenant
   settings) and unpins sessions pinned to it. Admission comes from the claims, not `SIGNUP_MODE`:
@@ -1359,10 +1372,12 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   cannot drift. The three tenant accounts are `@example.test`; the global admin is
   `admin@<devAccountDomain>` (`admin@rocketflare.local` in the kit, the copy's `--domain` after the
   rename).
-- **Role labels**: a role reaches the screen only through `roleLabel(role)` / `ROLE_LABELS`
-  (`@rocketflare/shared/tenants`) — badges, pickers, menus and the quick-login buttons. The stored
-  values (`owner`/`admin`/`member`/`support`) never change; an app whose people say "Manager"
-  edits the labels there.
+- **Role labels**: a role reaches the screen through `useRoleLabel()` / `RoleBadge`, which read
+  the app's role contracts (`useContracts().roles`: the built-in four and every role in
+  `APP_ROLES`, with its label and tone) — badges, pickers, menus. The quick-login buttons still
+  read the deprecated `roleLabel` (the kit's four). The stored keys never change. The built-in
+  roles' labels are the kit's; an app whose people say "Manager" has no setting for it yet
+  (`docs/ROLES.md`, Known gaps).
 - **Data**: `api-client.ts` parses with shared schemas, there is one hook file per resource, and
   every kit hook builds its request from its route's contract and parses with its answer (`callRoute` / `routeUrl`,
   `ui/lib/route-call.ts`), so it writes no path; the two AG-UI stream clients take their URL,
@@ -1375,7 +1390,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
 seeded into the one main tenant (an app wanting a second tenant's owner seeds that tenant itself);
 only the global admin's address follows `devAccountDomain` (the three tenant accounts stay
 `@example.test`), and changing the domain after a seed leaves the old global admin in the database
-with no button until the next seed; the CLI prints raw role values, not `ROLE_LABELS`. The rendered design's markdown has no raw HTML,
+with no button until the next seed; the CLI prints raw role keys, not labels. The rendered design's markdown has no raw HTML,
 footnotes, task lists or reference-style links. It inlines only SVGs under `docs/design/diagrams/`,
 and a brand font is linked from Google Fonts whenever it is not a known system font, without
 checking that Google serves it. A hue turn keeps lightness, not WCAG luminance: the light
@@ -1742,7 +1757,8 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   you" (the Agents nav badge and button) is `GET /interrupts?mine=true`: only the asks ADDRESSED to
   the reader, the same people `recipientsFor` notifies — an assignee; else the requester under
   `approvers: 'requester'`, or the run's admins under `'admin'` (and for a run nobody requested) —
-  the owners and admins by membership role, and the members of groups granted `admin` of the run's
+  the roles that administer runs (`seesAllRows` and an unconditional `update AgentRun`: owner and
+  admin in the kit's matrix), and the members of groups granted `admin` of the run's
   unit (§1, "Domain access and the kill switch") — never every ask an admin or a support visitor
   may read and answer. **Child runs**: `ctx.spawn(key,
   agentKey, input)` starts another agent as its own run (`parent_run_id`, id from

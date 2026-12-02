@@ -513,8 +513,10 @@ service's own word for the person's role there.
 
 1. Set up OIDC as in 2.3b. `TENANCY_MODE` must be `multi`
 2. Set **`OIDC_MANAGED_TENANCY=true`** (in `[vars]` of BOTH tomls, like the 2.3b keys), and map the service's roles with `OIDC_ROLE_MAP`:
-   `issuerRole:admin|member` pairs, for example `org_admin:admin,org_member:member` (default
-   `admin:admin,member:member`). An org whose role is not in the map is skipped
+   `issuerRole:appRole` pairs, for example `org_admin:admin,org_member:member` (default
+   `admin:admin,member:member`). The app role is `admin`, `member` or a role the app declares in
+   `APP_ROLES` with `idp` (`docs/ROLES.md` §5); never `owner` or `support`, and an unknown one
+   stops the config loading. An org whose role is not in the map is skipped
 3. Optional: `OIDC_ADMIT_CLAIM` names a boolean claim that admits a person with no orgs (staff who
    may use every app, say), and `OIDC_GLOBAL_ADMIN_CLAIM` one that makes them a global admin while
    it is true

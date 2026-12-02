@@ -1,6 +1,6 @@
 ---
 name: rf-how-do-i
-description: Coach someone through adding a feature to this kit — where each layer goes, the decisions the kit forces, and the traps it will fail them on. Use when the user asks how to add or build a feature, resource or screen ("how do I add orders", "add expense approvals to my app", "I want approvals and a dashboard"), or wants a plan before writing code. Produces a plan, never an implementation.
+description: Coach someone through adding a feature to this kit — where each layer goes, the decisions the kit forces, and the traps it will fail them on. Use when the user asks how to add or build a feature, resource or screen ("how do I add orders", "add expense approvals to my app", "I want approvals and a dashboard"), or wants a plan before writing code; also how to add a role or change what a role can do ("a member who may only chat", "add a reviewer role", "admins shouldn't read HR documents"). Produces a plan, never an implementation.
 argument-hint: "[what you want to build]"
 ---
 
@@ -23,6 +23,21 @@ answers", "compare models", "is this prompt better", "turn thumbs-down into test
 harness (D33). Hand over to the `rf-evals` skill rather than planning a slice. And when the feature
 you're planning adds an AI surface (a new agent, a new prompt), put "a suite in `apps/evals`" in the
 plan's test section so its quality is measured from day one.
+
+**Not a feature, a role change?** "Add a role", "members shouldn't see X", "only their own runs",
+"a reviewer who can approve facts", "admins who don't read restricted documents": no slice, no
+schema, no route. It is app data in two app files, and `docs/ROLES.md` is the one path — read it
+and teach from it. Interview for three things, in the guide's terms: **which role** (a built-in one,
+or a new one with a `label`, a `rank` and the role it is `like`); **what changes, per core subject**
+(a replaced cell, a condition on `AgentRun`, `Document` or `File`, a roster field rule, or the
+`seesAllRows` property); **who gives the role** (invitations, an identity provider's
+`OIDC_ROLE_MAP`, the single-tenant join role). Check each wish against the guide's §6 and Known
+gaps before agreeing to it: owner governance, support and the global admin are not configurable,
+and "a member sees only their own documents" is not expressible. A noun of the app's own (an order,
+a leave request) is a domain's subject with `grants`, not a cell. The plan (step 5) lists the
+`withCells` / `withProperties` / `APP_ROLES` lines and the checks to run afterwards: `pnpm web
+roles:table` (commit the table), the roles conformance suite, the gate, and the app's own route
+tests for what was taken away or given.
 
 ## 0. First question: does a plugin already do this?
 
@@ -93,7 +108,7 @@ Ask only what you cannot infer, and ask it in the kit's terms:
 |---|---|
 | What is the row, and is it owned by an organisation or by a person? | Everything domain-level carries `tenantId`; "mine, not my colleague's" is an *extra* `userId` filter on top, never instead |
 | What states does it move through, and what moves it? | A status column plus the transitions is the difference between a CRUD table and a feature. Approval, review, cancellation are all this |
-| Who may do each transition? | Becomes a CASL subject and the role row you will add to the matrix. "Admins approve, members request" is a permission design, not an `if` in a handler |
+| Who may do each transition? | Becomes the unit's CASL subject and a `grants` entry per role (`docs/ROLES.md` §9; an added role too). "Admins approve, members request" is a permission design, not an `if` in a handler |
 | What must happen but not on the request? | Email, indexing, anything over a second: the route enqueues, never runs (`.claude/rules/api.md`) |
 | What will someone want to count? | Decides whether the slice ends at a page or continues into a cube, a fact table and a dashboard |
 | Is any of this somebody else's too? | The step-0 question again, now with a real noun: a capability other apps would install is a plugin; this organisation's own process is a domain |
@@ -139,10 +154,12 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
 - **Every domain query filters by `tenantId`** from the auth context, and every tenant table calls
   `tenantIsolation()` in its `extraConfig` — `tests/api/rls-coverage.test.ts` fails the build without
   it. Cross-tenant reads live only in `routes/admin.ts` and the pre-tenant auth path.
-- **A new CASL subject** goes in `CORE_SUBJECTS` and a cell per role in `kitRoles`
-  (`apps/web/src/permissions/roles.ts`) AND the matrix in `docs/CONCEPTS.md` §1. Owner-only
-  actions are an explicit `role === 'owner'` check (`guardOwner`), never `manage Tenant`, which
-  support and the global admin hold too.
+- **A domain's or plugin's noun** is the unit's subject (`subjects`) with a `grants` entry per role
+  — additive, over its own subjects only (a grant on a core subject is logged at start). A change
+  to what a role may do on the KIT's subjects is a cell in `kit.roles`, never an edit to a kit file
+  (`docs/ROLES.md`). Owner-only actions are an explicit `role === 'owner'` check (`guardOwner`),
+  never `manage Tenant`, which support and the global admin hold too. A check about one run,
+  document or file passes the record (`tenantInstance`), never only the subject's name.
 - **Routes enqueue, never run.** Long work is `JOBS_QUEUE` or a Workflow; side effects go through
   `defer`. A new job type is a variant in `packages/shared/src/jobs.ts` plus a handler — and the
   `type` string is the version seam, so a breaking payload is a new type, never an edited schema.
@@ -305,7 +322,7 @@ what was decided, in their vocabulary:
 
 **The slice.** <entity, states, who moves them — the three sentences from step 1>
 
-**Permissions.** <subject, and the role → action rows to add to the CONCEPTS §1 matrix>
+**Permissions.** <the unit's subject and its `grants` per role; any change to a built-in role's core cells or a new role (`docs/ROLES.md`)>
 
 **Layers.** <each layer: destination path · the file to copy · how you know it works>
 

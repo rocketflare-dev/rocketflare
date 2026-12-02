@@ -26,13 +26,13 @@ A role check in a service now reads the role matrix or a role property instead o
 - Where the copy's own code calls `isAdminLevel`, call `seesAllRows` for row visibility, or ask the ability (`can(…)`, or `holdsIn` for a unit) for a power.
 - Where the copy's own code calls one of the functions whose signature gained the matrix, pass `roleMatrixOf(units)` (a route's `unitsOf(c)`, a job's or cron's `ctx.units`) or `rolesOf(auth)`.
 - Where the copy gave members `read ApiKey` or `read ActivityEvent` on purpose, put the cell back in `kit.roles`; the services still refuse a member both.
-- Take the kit's tests `apps/web/tests/api/role-rules-{reads,authority,principals,backstops}.test.ts` with `apps/web/tests/api/__pins__/`, `apps/web/tests/api/roles-administer-without-reading.test.ts`, `apps/web/tests/helpers/pins.ts` and the edited `tests/config/{role-matrix,permissions,mcp}.test.ts`.
+- Take the kit's tests `apps/web/tests/api/role-rules-{reads,authority,principals,backstops}.test.ts` with `apps/web/tests/api/__pins__/`, `apps/web/tests/api/roles-administer-without-reading.test.ts`, `apps/web/tests/helpers/pins.ts` and the edited `tests/config/{role-matrix,permissions,mcp}.test.ts` unedited: they pin the kit's cells themselves (the roles-tests-testkit note).
 
 ## Conflicts to expect
 
 - `apps/web/src/permissions/roles.ts` → the member cells for `ApiKey` and `ActivityEvent` are empty and every role gained properties → keep the copy's own cells, take the kit's properties and helpers.
 - `apps/web/src/api/services/agents/hitl.ts` → `tenantAdmins` filters by `runAdminRoles(matrix)` instead of `IN ('owner', 'admin')` → take the kit's.
-- `apps/web/tests/api/role-rules-*.test.ts` pins → a copy whose matrix differs from the kit's records its own with `ROLE_PINS_WRITE=1`, then `pnpm lint:fix`.
+- `apps/web/tests/api/role-rules-*.test.ts` pins → they run under the kit's default cells (`withKitDefaultRoles()`) whatever the copy's matrix says → take the kit's; never re-record them for the copy's matrix (the roles conformance suite checks that).
 
 ## Verify
 

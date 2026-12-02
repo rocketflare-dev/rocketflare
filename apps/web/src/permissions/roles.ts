@@ -12,8 +12,8 @@
  * inverted rule at all: a narrower cell is a cell with fewer actions.
  *
  * **What no matrix may say** ({@link checkMatrix}, run once when the composition is built, so a bad
- * matrix fails the isolate at start rather than any request): the four built-in roles exist and no
- * other key does yet; `owner` holds `manage` on `Tenant`, `TenantMember` and `Invitation`; no role
+ * matrix fails the isolate at start rather than any request): the four built-in roles exist and
+ * every other key is a role the app declared (`APP_ROLES`, {@link withAppRoles}); `owner` holds `manage` on `Tenant`, `TenantMember` and `Invitation`; no role
  * reaches a platform subject (`User`, `AccessRequest`, `FeatureFlag`, `all`); `support`, the
  * platform's visiting role, may lose cells but never change or gain one. The global admin is not a
  * role of the matrix: `buildAbility` grants it `manage all` in code, before and apart from it.

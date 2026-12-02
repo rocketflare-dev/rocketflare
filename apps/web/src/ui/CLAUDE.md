@@ -65,7 +65,7 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   `DocumentCard` / `DocumentLink`, all markdown-free — the eager barrel), `ai/` (`Markdown`, `ChatBubble`,
   `StatRows`, `FeedbackThumbs` — lazy chunks only).
 - `hooks/` — `useAuth` (session, `status`, `selectTenant`, `logout`, `applySession`,
-  `useTenancyMode`), `usePermissions` (`can/cannot/isOwnerLevel/isAdminLevel/isGlobalAdmin`),
+  `useTenancyMode`), `usePermissions` (`can/cannot/isOwnerLevel/isAdminLevel/isGlobalAdmin`; here `isAdminLevel` is `manage TenantMember`, not the server's deprecated row-visibility one),
   `useNavGuard` (the ONE place nav and route guards are decided), `useFeature` (in
   `useFeatureFlags.ts`), then one file per resource. Non-obvious ones: `useProfile` also holds the
   avatar upload (`useUploadAvatar`, `validateAvatarFile`, `AVATAR_ACCEPT`); `useGroups` is one
@@ -121,7 +121,7 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
 - Roles render through `useRoleLabel()` / `RoleBadge` (labels and tones from
   `useContracts().roles`, so an app's added role is labelled where it is declared), never the raw
   value with `capitalize`; pickers offer `useMemberAccess().offeredRoles` / `assignableRolesFor`.
-  `roleLabel` / `ROLE_LABELS` are deprecated (the kit's four only).
+  `roleLabel` is deprecated (the kit's four only; `ROLE_LABELS` is no longer exported).
 - No active tenant → `noTenantRoute(session)`: access request → `/pending`; memberships →
   `/select-tenant`; `signupMode === 'approval'` → `/pending`; else `/no-access`. Exception: a
   global admin opens `/admin/*` with no membership (`isAdminPath`; the bootstrap admin must approve

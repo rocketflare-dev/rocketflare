@@ -215,7 +215,8 @@ first and lives in the shared package, so the API, the UI and the CLI parse one 
 |---|---|---|
 | contract | `packages/shared/src/<feature>.ts` | `packages/shared/src/plugins/<id>/index.ts` |
 | job types | `CORE_JOB_VARIANTS` (`shared/src/jobs.ts`) | `SharedPlugin.jobs` |
-| CASL subject | `CORE_SUBJECTS` (`shared/src/permissions.ts`) | `SharedPlugin.subjects` + `ServerPlugin.grants` |
+| CASL subject | `CORE_SUBJECTS` (`shared/src/kit/permissions.ts`) + a cell per role in `kitRoles` (`apps/web/src/permissions/roles.ts`): a kit change | `SharedPlugin.subjects` + `ServerPlugin.grants` (keyed by role) |
+| what a role may do; a new role | the app's own: cells and properties in `apps/web/src/kit.ts` (`kit.roles`), roles in `APP_ROLES` (`packages/shared/src/units.ts`) — `docs/ROLES.md` | a domain's `grants` may name an added role; a plugin's reach it through `unitGrantsAs` |
 | feature flag | `CORE_FEATURES` / `CORE_FEATURE_FLAGS` (`shared/src/features.ts`) | `SharedPlugin.features` |
 | `[vars]` | each package's slice (`kit-config/core.ts`, `services/{ai,agents,mcp}/config.ts`), composed in `apps/web/src/config.ts`; the app's own in its `appConfig` there | `SharedPlugin.config` (a zod raw shape) |
 | realtime roots | `REALTIME_INVALIDATIONS` (`shared/src/realtime.ts`) | `SharedPlugin.realtimeRoots` (what `access.changed` invalidates) |
@@ -245,8 +246,9 @@ Written into core, the loop is:
    `...timestamps()`, `tenantIsolation('<table>')` in `extraConfig`; export from `schema/index.ts`;
    `pnpm db:generate`; read the SQL; `pnpm db:migrate`.
 3. **Route** — `apps/web/src/api/routes/<feature>.ts` via `createRouter()`, `validate()` with the
-   shared schema, `withAuthAndDb`, `guardPermission` with a new CASL subject added in
-   `apps/web/src/permissions/abilities.ts`; mount in `api/index.ts` behind `authMiddleware`. Test in
+   shared schema, `withAuthAndDb`, `guardPermission` with a new CASL subject added to
+   `CORE_SUBJECTS` and given a cell per role in `kitRoles` (`apps/web/src/permissions/roles.ts`;
+   `apps/web/src/permissions/CLAUDE.md` "Adding a subject"); mount in `api/index.ts` behind `authMiddleware`. Test in
    `apps/web/tests/api/<feature>.test.ts` with the tenant-isolation assertion.
 4. **Hook** — `apps/web/src/ui/hooks/use<Feature>.ts`: `queryOptions` + mutations keyed from
    your family, declared in `apps/web/src/ui/query-keys.ts` and handed to `createKitUi({ queryKeys })`
@@ -454,10 +456,11 @@ limits are an app change (`MAX_UPLOAD_BYTES` is one constant today).
 - **Turning chat's knowledge tools off**: `CHAT_KNOWLEDGE_TOOLS = "false"` in BOTH wrangler tomls
   (the parity test compares `[vars]` keys, so it has to be in both either way). Tool-free chat is
   cheaper per turn and streams token by token on every provider.
-- **Your roles' names and your dev accounts**: the roles are stored as `owner` / `admin` /
-  `member` / `support` and stay so (permissions, the API, the CLI); what people SEE is
-  `ROLE_LABELS` in `packages/shared/src/tenants.ts` — set `admin: 'Manager'`, `member: 'Staff'`
-  and every badge, picker, menu and quick-login button follows. The seeded accounts are
+- **Your roles and your dev accounts**: what each role may do, and any role of your own
+  (`APP_ROLES`, with its own label), is `docs/ROLES.md` — app files only, no kit file. The built-in
+  roles are stored as `owner` / `admin` / `member` / `support` and keep the kit's labels: no app
+  setting renames `admin` to "Manager" yet (a recorded local edit of `BUILT_IN_ROLE_CONTRACTS` in
+  `packages/shared/src/kit/roles.ts` until one exists). The seeded accounts are
   `devAccounts(domain)` in `apps/web/src/ui/lib/dev-accounts.ts` over the app's
   `devAccountDomain` (`apps/web/src/brand.ts`): one list, which `apps/web/scripts/seed.ts` hands to
   `pnpm seed` and `ui/kit.ts`'s assembly to the login page's quick-login buttons and `?as=`
