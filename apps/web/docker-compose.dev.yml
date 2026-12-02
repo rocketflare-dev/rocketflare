@@ -39,6 +39,10 @@ services:
     environment:
       PG_CONNECTION_STRING: postgres://rocketflare:rocketflare_pass@postgres-dev:5432/rocketflare_dev
       PROXY_ROLE_PASSWORD: rocketflare_pass
+    # Reuse TIME_WAIT ports for the proxy's per-query control-plane connections to Postgres, as
+    # docker-compose.test.yml explains: without it a busy minute exhausts the container's ports.
+    sysctls:
+      net.ipv4.tcp_tw_reuse: 1
     ports:
       - "${DEV_NEON_PROXY_PORT:-4444}:4444"
     depends_on:
