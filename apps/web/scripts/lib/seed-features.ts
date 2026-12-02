@@ -16,7 +16,7 @@ import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import type { FeatureName } from '@rocketflare/shared/kit/features'
 import { eq } from 'drizzle-orm'
 import { setTenantOverride } from '../../src/api/services/features'
-import type { Database } from '../../src/db/client'
+import type { Database, KitDatabase } from '../../src/db/client'
 import { tenants } from '../../src/db/schema/pkg/core'
 import type { PluginSeedContext } from '../../src/plugins/types'
 
@@ -68,7 +68,7 @@ export function featureKey(contracts: KitContractsSlice<'features'>, key: string
 
 /** `ctx.setFeature`: an override on `tenantId` (default: the seeded tenant), set by `setByUserId`. */
 export function seedFeatureSetter(
-  db: Database,
+  db: KitDatabase,
   contracts: KitContractsSlice<'features'>,
   defaultTenantId: string,
   setByUserId: string
@@ -87,7 +87,7 @@ export function seedFeatureSetter(
 
 /** Apply the command line's `--feature` requests; answers one log line per override. */
 export async function applySeedFeatures(
-  db: Database,
+  db: KitDatabase,
   contracts: KitContractsSlice<'features'>,
   requests: readonly SeedFeatureRequest[],
   seeded: { id: string; slug: string },
