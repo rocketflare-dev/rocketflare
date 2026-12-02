@@ -1512,7 +1512,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 11: the ten prepared plugin branches re-checked against the fixed kit and combined | plugin repos |
+| Step 11: kit fixes, second batch (upgrade rejects, stale branch refs, export format, support files, hashes) | `kit/s11-kit-fixes-2` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
