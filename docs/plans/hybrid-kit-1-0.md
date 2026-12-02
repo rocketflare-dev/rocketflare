@@ -1439,7 +1439,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 8 design: the ledger, the deprecation rule, the actor rule (a design document and slice plan, no production code) | `kit/step-8-design` |
-| Step 12 slice 1: the role matrix as data (`hybrid-kit-1-0-roles.md` "Slices") | `kit/s12-1-matrix-as-data` |
+| Step 12 slice 2: conditions, the actor in the ability context, instance checks (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-2-conditions` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
