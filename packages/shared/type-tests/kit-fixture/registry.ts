@@ -3,7 +3,8 @@
  * fixture bindings, as the web app's `src/env.ts` registers its own: by augmenting the module that
  * DECLARES `KitRegistry`.
  */
-import type { FIXTURE_UNITS } from './units'
+import type { RoleKeyFrom } from '../../src/kit/roles'
+import type { FIXTURE_ROLES, FIXTURE_UNITS } from './units'
 
 /** A stand-in for the app's binding type: platform-shaped, but no platform type in sight. */
 export interface FixtureBindings {
@@ -15,6 +16,7 @@ export interface FixtureBindings {
 declare module '../../src/kit/registry' {
   interface KitRegistry {
     units: typeof FIXTURE_UNITS
+    roles: RoleKeyFrom<typeof FIXTURE_ROLES>
     bindings: FixtureBindings
   }
 }

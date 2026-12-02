@@ -14,9 +14,9 @@ import type { FeatureName } from '../../src/kit/features'
 import type { JobEnvelope, JobType } from '../../src/kit/jobs'
 import type { ContractUnit } from '../../src/kit/units'
 import type { Assert, Equal } from '../equal'
-import { FIXTURE_UNITS } from './units'
+import { FIXTURE_ROLES, FIXTURE_UNITS } from './units'
 
-const contracts = buildKitContracts(FIXTURE_UNITS)
+const contracts = buildKitContracts(FIXTURE_UNITS, FIXTURE_ROLES)
 
 /** Package functions as kit code writes them: each takes the slice it reads. */
 export function statsKeys(c: KitContractsSlice<'agents'>): readonly AgentKey[] {

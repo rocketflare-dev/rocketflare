@@ -4,7 +4,13 @@
  * the tuple would refer to itself.
  */
 import { z } from 'zod'
+import { defineRoles } from '../../src/kit/roles'
 import type { ContractUnit } from '../../src/kit/units'
+
+/** The fixture app's added role, declared as an app declares one. */
+export const FIXTURE_ROLES = defineRoles({
+  auditor: { label: 'Auditor', rank: 150, like: 'member' },
+})
 
 export const ordersUnit = {
   id: 'orders',

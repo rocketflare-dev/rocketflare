@@ -11,7 +11,7 @@
  */
 import {
   accessRequestListQuerySchema,
-  decideAccessRequestSchema,
+  decideAccessRequestSchemaFor,
 } from '@rocketflare/shared/access-requests'
 import {
   adminTenantListQuerySchema,
@@ -25,12 +25,13 @@ import {
   setTenantOverrideRequestSchema,
   updateFeatureFlagRequestSchema,
 } from '@rocketflare/shared/features'
-import { deleteTenantRequestSchema } from '@rocketflare/shared/tenants'
+import { deleteTenantRequestSchema, type TenantRole } from '@rocketflare/shared/tenants'
+import type { z } from 'zod'
 import { resolveCookieAuth } from '../middleware/auth'
 import { contractsOf } from '../middleware/contracts'
 import { hostOf } from '../middleware/host'
 import { platformOf } from '../middleware/platform'
-import { unitsOf } from '../middleware/units'
+import { requestRoleContracts, unitsOf } from '../middleware/units'
 import {
   clearTenantOverrideAs,
   decideAccessRequestAs,
@@ -54,7 +55,7 @@ import {
 import { paginated } from '../utils/routes/pagination'
 import { withAuth } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { validate, validateFor } from '../utils/routes/validate'
 
 export const adminRouter = createRouter()
 
@@ -69,7 +70,11 @@ adminRouter.get('/access-requests', validate('query', accessRequestListQuerySche
 
 adminRouter.post(
   '/access-requests/:id/decide',
-  validate('json', decideAccessRequestSchema),
+  validateFor('json', c =>
+    decideAccessRequestSchemaFor(
+      requestRoleContracts(c).assignableRoleSchema as z.ZodType<TenantRole>
+    )
+  ),
   async c => {
     const { db, cfg, logger, auth } = withAuth(c)
     const deps = {

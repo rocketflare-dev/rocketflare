@@ -10,6 +10,7 @@ import {
 } from '@rocketflare/shared/routes/pending-invitations'
 import type { InviteMemberRequest } from '@rocketflare/shared/tenants'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useContracts } from '@/ui/lib/kit-ui'
 import { queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
@@ -26,8 +27,9 @@ export function usePendingInvitations() {
 
 export function useInviteMember() {
   const queryClient = useQueryClient()
+  const contracts = useContracts()
   return useMutation({
-    mutationFn: (body: InviteMemberRequest) => callRoute(inviteMemberRoute, { body }),
+    mutationFn: (body: InviteMemberRequest) => callRoute(inviteMemberRoute, { body, contracts }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invitations.all }),
   })
 }

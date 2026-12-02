@@ -22,7 +22,7 @@ import { checkedUnits } from './api/units'
 import { type AppConfig, loadConfig } from './config'
 import * as schema from './db/schema'
 import type { AppBindings } from './env'
-import { kitRoles, type RoleMatrix } from './permissions/roles'
+import { kitRoles, type RoleMatrix, withAppRoles } from './permissions/roles'
 import { cloudflareDatabase } from './platform/cloudflare/database'
 import { cloudflarePlatform } from './platform/cloudflare/platform'
 import type { CoreHost, EnvHost } from './platform/host'
@@ -33,12 +33,13 @@ import { liveList } from './units/live-list'
 import { type AppUnit, serverUnits } from './units/server'
 
 /**
- * The tenant role matrix: what `owner`, `admin`, `member` and `support` may do on each core
- * subject. The kit's default, or a copy with cells replaced — `withCells(kitRoles, 'member',
- * { ApiKey: [] })` is a member who reads no API keys (`permissions/roles.ts` says what no matrix
- * may change).
+ * The tenant role matrix: what each role may do on each core subject — the kit's four, and every
+ * role the app declares (`APP_ROLES` in @rocketflare/shared/units, carried by `contracts.roles`),
+ * each starting as the built-in role it is `like`. The kit's default, or a copy with cells
+ * replaced — `withCells(roles, 'member', { ApiKey: [] })` is a member who reads no API keys
+ * (`permissions/roles.ts` says what no matrix may change).
  */
-const roles = kitRoles
+const roles = withAppRoles(kitRoles, contracts.roles)
 
 /** The kit's own units, lowest package first. Their tasks run before any plugin's or domain's. */
 const kitUnits = [

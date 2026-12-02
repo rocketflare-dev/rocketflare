@@ -16,7 +16,7 @@ import {
   UserPlusIcon,
 } from '@heroicons/react/24/outline'
 import type { TenantMemberField } from '@rocketflare/shared/kit/subjects'
-import { type Member, roleLabel, type TenantRole } from '@rocketflare/shared/tenants'
+import type { Member, TenantRole } from '@rocketflare/shared/tenants'
 import { useState } from 'react'
 import { RoleBadge } from '@/ui/components/RoleBadge'
 import {
@@ -32,6 +32,7 @@ import { useInvitations, useResendInvitation, useRevokeInvitation } from '@/ui/h
 import { useMemberAccess } from '@/ui/hooks/useMemberAccess'
 import { useMembers, useRemoveMember, useUpdateMemberRole } from '@/ui/hooks/useMembers'
 import { usePermissions } from '@/ui/hooks/usePermissions'
+import { useRoleLabel } from '@/ui/hooks/useRoleLabel'
 import { formatDate, timeAgo } from '@/ui/lib/format'
 import { InviteModal } from './InviteModal'
 import { MemberGroupsModal } from './MemberGroupsModal'
@@ -56,6 +57,7 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
   const { data, isLoading, isFetching } = useMembers({ page })
   const updateRole = useUpdateMemberRole()
   const removeMember = useRemoveMember()
+  const roleLabel = useRoleLabel()
   const [removing, setRemoving] = useState<Member | null>(null)
   const [editingGroups, setEditingGroups] = useState<Member | null>(null)
 
@@ -154,6 +156,12 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
                           })
                         }
                       >
+                        {/* A role the app no longer declares: shown, never offered, so it is repaired. */}
+                        {!(assignableRoles as string[]).includes(m.role) && (
+                          <option value={m.role} disabled>
+                            {roleLabel(m.role)}
+                          </option>
+                        )}
                         {assignableRoles.map(r => (
                           <option key={r} value={r}>
                             {roleLabel(r)}

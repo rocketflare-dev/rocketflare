@@ -6,24 +6,30 @@
  */
 import { UserPlusIcon } from '@heroicons/react/24/outline'
 import type { HomeTeam as Team } from '@rocketflare/shared/home'
-import { inviteMemberRequestSchema, roleLabel, type TenantRole } from '@rocketflare/shared/tenants'
+import { inviteMemberRequestSchema, roleLabel } from '@rocketflare/shared/tenants'
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
 import { AvatarStack, FieldError, SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
 import { useHomeSummary, useRefreshHome } from '@/ui/hooks/useHome'
 import { useInviteMember } from '@/ui/hooks/usePendingInvitations'
 import { usePermissions } from '@/ui/hooks/usePermissions'
+import { useRoleLabel } from '@/ui/hooks/useRoleLabel'
 import { timeAgo } from '@/ui/lib/format'
 import { settingsTabPath } from '../settings/tabs'
 
-const ROLE_ORDER: TenantRole[] = ['owner', 'admin', 'member']
-
-/** "1 owner · 2 admins · 9 members" — only the roles somebody holds. */
-export function roleCounts(roles: Team['roles']): string {
-  return ROLE_ORDER.filter(r => roles[r] > 0)
-    .map(r => {
-      const word = roleLabel(r).toLowerCase()
-      return `${roles[r]} ${roles[r] === 1 ? word : `${word}s`}`
+/**
+ * "1 owner · 2 admins · 9 members" — only the roles somebody holds, in the server's order (the
+ * kit's three, then each role the app added that counts as a member), each in the app's words.
+ */
+export function roleCounts(
+  roles: Team['roles'],
+  label: (role: string) => string = roleLabel
+): string {
+  return Object.entries(roles)
+    .filter(([, n]) => n > 0)
+    .map(([r, n]) => {
+      const word = label(r).toLowerCase()
+      return `${n} ${n === 1 ? word : `${word}s`}`
     })
     .join(' · ')
 }
@@ -32,18 +38,22 @@ export function roleCounts(roles: Team['roles']): string {
  * "8 people · 1 owner · 2 admins · 5 members · 1 support visitor". People lists a support
  * membership as a row, so it is named here rather than silently left out of the count.
  */
-export function teamDescription(team: Pick<Team, 'total' | 'roles' | 'support'>): string {
+export function teamDescription(
+  team: Pick<Team, 'total' | 'roles' | 'support'>,
+  label: (role: string) => string = roleLabel
+): string {
   const people = team.total === 1 ? '1 person' : `${team.total} people`
   const support =
     team.support > 0
       ? ` · ${team.support} support ${team.support === 1 ? 'visitor' : 'visitors'}`
       : ''
-  return `${people} · ${roleCounts(team.roles)}${support}`
+  return `${people} · ${roleCounts(team.roles, label)}${support}`
 }
 
 export function HomeTeam() {
   const { data, isLoading } = useHomeSummary()
   const { can } = usePermissions()
+  const label = useRoleLabel()
   if (isLoading) return <SectionPanelSkeleton rows={2} />
   const team = data?.team
   if (!team) return null
@@ -53,7 +63,7 @@ export function HomeTeam() {
   const alone = team.total <= 1 && (invitations?.total ?? 0) === 0
 
   return (
-    <SectionPanel title="Team" description={teamDescription(team)}>
+    <SectionPanel title="Team" description={teamDescription(team, label)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <AvatarStack
           people={team.members.map(m => ({ id: m.userId, name: m.name, avatarUrl: m.avatarUrl }))}

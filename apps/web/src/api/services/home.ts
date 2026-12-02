@@ -105,18 +105,20 @@ async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {
       ? listInvitations(db, auth.tenantId, { page: 1, pageSize: 3 })
       : null,
   ])
-  const roles: Record<TenantRole, number> = { owner: 0, admin: 0, member: 0 }
+  // A count per counted role, every one present (0 when nobody holds it): the kit's three always,
+  // and each role the app added that counts as a member.
+  const roles: HomeTeam['roles'] = { owner: 0, admin: 0, member: 0 }
+  for (const role of counted) roles[role] = 0
   let support = 0
   for (const row of byRole) {
     // A visiting support person is not one of the team — but People lists them, so they are
     // counted apart and the card says so.
-    if (counted.includes(row.role) && row.role in roles)
-      roles[row.role as TenantRole] = Number(row.n)
+    if (counted.includes(row.role)) roles[row.role] = Number(row.n)
     else if (roleProperties(matrix, row.role).platform) support += Number(row.n)
   }
   return {
     members: faces.map(f => ({ ...f, role: f.role as TenantRole })),
-    total: roles.owner + roles.admin + roles.member,
+    total: counted.reduce((sum, role) => sum + (roles[role] ?? 0), 0),
     roles,
     support,
     invitations: invitations

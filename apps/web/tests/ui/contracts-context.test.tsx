@@ -193,10 +193,10 @@ describe('realtime', () => {
 describe('types', () => {
   it('each reader takes exactly its slice, and the parsed keys stay the app’s exact unions', () => {
     expectTypeOf(useContracts).returns.toEqualTypeOf<
-      KitContractsSlice<'agents' | 'features' | 'realtime'>
+      KitContractsSlice<'agents' | 'features' | 'realtime' | 'roles'>
     >()
     expectTypeOf<UiContracts>().toEqualTypeOf<
-      KitContractsSlice<'agents' | 'features' | 'realtime'>
+      KitContractsSlice<'agents' | 'features' | 'realtime' | 'roles'>
     >()
     expectTypeOf(agentsQueryOptions).parameter(0).toEqualTypeOf<KitContractsSlice<'agents'>>()
     expectTypeOf(agentRunsQueryOptions).parameter(0).toEqualTypeOf<KitContractsSlice<'agents'>>()

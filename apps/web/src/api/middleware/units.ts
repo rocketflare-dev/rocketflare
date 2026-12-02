@@ -7,9 +7,12 @@
  * The list handed in is the host's live view: holding it reads nothing, so mounting this at import
  * time reads no unit list (`units/live-list.ts`).
  */
+
+import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
+import type { RoleContracts } from '@rocketflare/shared/kit/roles'
 import { createMiddleware } from 'hono/factory'
 import { roleMatrixOf } from '../../permissions/abilities'
-import type { RoleMatrix } from '../../permissions/roles'
+import { type RoleMatrix, roleContractsOf } from '../../permissions/roles'
 import type { AppContext, AppEnv } from '../types'
 import type { CoreUnit } from '../units'
 
@@ -44,4 +47,13 @@ export function unitsOf(c: AppContext): readonly CoreUnit[] {
 /** The app's role matrix on this request: kit-core's unit's, read from the request's unit list. */
 export function requestRoles(c: AppContext): RoleMatrix<string> {
   return roleMatrixOf(unitsOf(c))
+}
+
+/**
+ * The app's role contracts on this request — labels, ranks, the roles a request may give — as the
+ * request's role matrix carries them (`withAppRoles`), so a route validates against exactly the
+ * roles its abilities are compiled from.
+ */
+export function requestRoleContracts(c: AppContext): RoleContracts<RegisteredRole> {
+  return roleContractsOf(requestRoles(c)) as RoleContracts<RegisteredRole>
 }

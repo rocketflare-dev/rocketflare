@@ -9,7 +9,7 @@
  * Only vars and secrets live here; bindings (HYPERDRIVE, RATE_LIMIT_KV, ASSETS, ...) stay on
  * `c.env`. The type this composition parses to is registered for kit code in `src/env.ts`.
  */
-import { sharedUnits } from '@rocketflare/shared/units'
+import { contracts, sharedUnits } from '@rocketflare/shared/units'
 import { agentsConfig } from './api/services/agents/config'
 import { aiConfig } from './api/services/ai/config'
 import { mcpConfig } from './api/services/mcp/config'
@@ -26,6 +26,8 @@ const slices = [
     APP_SLUG: BRAND.slug,
     APP_NAME: BRAND.name,
     EMAIL_FROM: `${BRAND.name} <noreply@example.com>`,
+    // The roles `OIDC_ROLE_MAP` may map to: the app's, its added ones included.
+    idpRoles: contracts.roles,
   }),
   aiConfig,
   agentsConfig,

@@ -5,7 +5,7 @@
  * instead of zod's raw `{ success: false, error }`.
  */
 import { type Hook, zValidator } from '@hono/zod-validator'
-import type { ValidationTargets } from 'hono'
+import type { Context, Next, ValidationTargets } from 'hono'
 import type { ZodSchema } from 'zod'
 import type { AppEnv } from '../../types'
 import { ValidationError } from '../core/errors'
@@ -21,4 +21,17 @@ export function validate<T extends ZodSchema, Target extends keyof ValidationTar
   schema: T
 ) {
   return zValidator<T, Target, AppEnv, string, typeof hook>(target, schema, hook)
+}
+
+/**
+ * `validate(target, schema)` with the schema built for THIS request: a contract that embeds the
+ * app's own set (its roles, read from the request's role matrix) is a function of what the
+ * request carries, never of an import.
+ */
+export function validateFor<T extends ZodSchema, Target extends keyof ValidationTargets>(
+  target: Target,
+  schemaOf: (c: Context<AppEnv>) => T
+): ReturnType<typeof validate<T, Target>> {
+  return (async (c: Context<AppEnv>, next: Next) =>
+    validate(target, schemaOf(c))(c, next)) as unknown as ReturnType<typeof validate<T, Target>>
 }

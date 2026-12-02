@@ -18,8 +18,10 @@ export {
   packRules,
   type RoleGrant,
   RoleMatrixMissingError,
+  roleMatrixIfAny,
   roleMatrixOf,
   UnknownRoleError,
+  unknownRoleOf,
   unpackRules,
 } from './abilities'
 export {
@@ -63,7 +65,9 @@ export {
   cellRules,
   checkMatrix,
   compileRole,
+  declaredRole,
   isCheckedMatrix,
+  KIT_ROLE_CONTRACTS,
   kitRoles,
   OWNER_GOVERNANCE,
   organisationAdmins,
@@ -74,10 +78,12 @@ export {
   type RoleMatrix,
   RoleMatrixInvariantError,
   type RoleProperties,
+  roleContractsOf,
   roleHolds,
   roleProperties,
   rolesThatCan,
   rolesWith,
+  withAppRoles,
   withCells,
   withProperties,
 } from './roles'

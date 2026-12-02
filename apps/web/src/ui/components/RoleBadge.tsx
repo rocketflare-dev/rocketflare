@@ -1,15 +1,25 @@
-/** Membership role chip. Classes come from a finite prop → safelisted in styles/kit.css. */
-import { type MembershipRole, roleLabel } from '@rocketflare/shared/tenants'
+/**
+ * Membership role chip: the label and tone the app's role contracts give (`useContracts().roles`),
+ * so a role the app added reads as it declared. A role the app no longer declares shows its key.
+ * Classes come from a finite map, so every one is in the source the stylesheet scans.
+ */
+import { type RoleTone, roleIn } from '@rocketflare/shared/kit/roles'
+import { useContracts } from '@/ui/lib/kit-ui'
 
-const ROLE_CLASS: Record<MembershipRole, string> = {
-  owner: 'badge-primary',
-  admin: 'badge-secondary',
-  member: 'badge-ghost',
-  support: 'badge-warning',
+const TONE_CLASS: Record<RoleTone, string> = {
+  primary: 'badge-primary',
+  secondary: 'badge-secondary',
+  accent: 'badge-accent',
+  info: 'badge-info',
+  warning: 'badge-warning',
+  ghost: 'badge-ghost',
 }
 
-export function RoleBadge({ role, className = '' }: { role: MembershipRole; className?: string }) {
+export function RoleBadge({ role, className = '' }: { role: string; className?: string }) {
+  const contract = roleIn(useContracts().roles, role)
   return (
-    <span className={`badge badge-sm ${ROLE_CLASS[role]} ${className}`}>{roleLabel(role)}</span>
+    <span className={`badge badge-sm ${TONE_CLASS[contract?.tone ?? 'ghost']} ${className}`}>
+      {contract?.label ?? role}
+    </span>
   )
 }

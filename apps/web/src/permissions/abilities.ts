@@ -73,7 +73,12 @@ export class RoleMatrixMissingError extends Error {
   }
 }
 
-/** A membership role the matrix does not define: refused, never compiled as something else. */
+/**
+ * A membership role the matrix does not define.
+ *
+ * @deprecated No longer thrown: `buildAbility` gives a role the matrix lacks the empty ability
+ * (`isUnknownRoleAbility` tells it apart, and the auth middleware logs it).
+ */
 export class UnknownRoleError extends Error {
   constructor(readonly role: string) {
     super(`buildAbility: role "${role}" is not in the role matrix (kit.roles)`)
@@ -114,12 +119,20 @@ export function buildAbility(ctx: AbilityContext, units: readonly CoreUnit[]): A
   // list without one still builds their ability (it is then read as having no role properties).
   const matrix =
     effective && effective !== 'globalAdmin' ? roleMatrixOf(units) : roleMatrixIfAny(units)
+  if (
+    effective &&
+    effective !== 'globalAdmin' &&
+    !compileRole(can as never, matrix as RoleMatrix<string>, effective, ctx.actor)
+  ) {
+    // A stored role the app's matrix no longer has (a role removed while rows still hold it):
+    // nothing at all — no cell, no unit grant, no feature — never another role's rules.
+    const empty = build()
+    UNKNOWN_ROLE.set(empty, effective)
+    if (matrix) COMPILED_FROM.set(empty, matrix)
+    return empty
+  }
   if (effective) {
-    if (effective === 'globalAdmin') {
-      can('manage', 'all')
-    } else if (!compileRole(can as never, matrix as RoleMatrix<string>, effective, ctx.actor)) {
-      throw new UnknownRoleError(effective)
-    }
+    if (effective === 'globalAdmin') can('manage', 'all')
     // A unit's rules run AFTER core's, over its OWN subjects. Additive only: CASL has
     // no way to take a rule back except `cannot`, and a unit that revoked a core grant would
     // change what every role may do by being installed. Each governed unit runs on the person's
@@ -131,9 +144,9 @@ export function buildAbility(ctx: AbilityContext, units: readonly CoreUnit[]): A
         ? ctx.role
         : unitRoleOf(ctx.role, ctx.domainRoles, ownerUnitId(unit))
       if (unitRole === ctx.role) {
-        unit.grants?.[effective]?.(can, cannot, ctx)
+        grantOf(unit, effective, matrix)?.(can, cannot, ctx)
       } else if (unitRole) {
-        unit.grants?.[unitRole]?.(can, cannot, { ...ctx, role: unitRole })
+        grantOf(unit, unitRole, matrix)?.(can, cannot, { ...ctx, role: unitRole })
       }
     }
   }
@@ -141,6 +154,39 @@ export function buildAbility(ctx: AbilityContext, units: readonly CoreUnit[]): A
   const ability = build()
   if (matrix) COMPILED_FROM.set(ability, matrix)
   return ability
+}
+
+/**
+ * The unit's grant for `role`: its own entry for the role when it names it (an app domain, or a
+ * plugin that offered the role), else — for a role the app added — the grant of the built-in role
+ * it receives unit grants as (`unitGrantsAs`, its `like` by default), run with that role in the
+ * context so a unit only ever sees the roles it was written for; `null`, none.
+ */
+function grantOf(
+  unit: CoreUnit,
+  role: string,
+  matrix: RoleMatrix<string> | undefined
+): ((can: Can, cannot: Cannot, ctx: AbilityContext) => void) | undefined {
+  const grants = unit.grants as Readonly<Record<string, RoleGrant | undefined>> | undefined
+  if (!grants) return undefined
+  const own = Object.hasOwn(grants, role) ? grants[role] : undefined
+  if (own) return own
+  const as =
+    matrix && Object.hasOwn(matrix.roles, role) ? matrix.roles[role]?.unitGrantsAs : undefined
+  if (!as || !Object.hasOwn(grants, as)) return undefined
+  const grant = grants[as]
+  return grant ? (can, cannot, ctx) => grant(can, cannot, { ...ctx, role: as }) : undefined
+}
+
+/** The stored role of each ability `buildAbility` left empty because the matrix lacks it. */
+const UNKNOWN_ROLE = new WeakMap<object, string>()
+
+/**
+ * The stored role `ability` was built for when the app's matrix lacks it (the ability is then
+ * empty), else undefined. The auth middleware logs it, once per isolate and role.
+ */
+export function unknownRoleOf(ability: object | null | undefined): string | undefined {
+  return ability ? UNKNOWN_ROLE.get(ability) : undefined
 }
 
 /** Which matrix each ability `buildAbility` made was compiled from. */

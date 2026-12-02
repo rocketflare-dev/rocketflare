@@ -4,12 +4,17 @@
  * invite form. Apart from the rest of the area so a bundle that starts with them keeps none of the
  * organisation's other invitation routes.
  */
+
+import type { KitContractsSlice } from '../kit/contracts'
 import {
   invitationSchema,
-  inviteMemberRequestSchema,
+  inviteMemberRequestSchemaFor,
   pendingInvitationsResponseSchema,
 } from '../tenants'
 import { defineRoute } from './contract'
+
+/** The app's role contracts: what a request may give. */
+type Roles = KitContractsSlice<'roles'>
 
 /** `GET /api/invitations/pending`: the signed-in person's own invitations, across organisations. */
 export const listPendingInvitationsRoute = defineRoute({
@@ -24,7 +29,7 @@ export const inviteMemberRoute = defineRoute({
   id: 'invitations.create',
   method: 'POST',
   path: '/api/invitations',
-  body: inviteMemberRequestSchema,
+  body: ({ roles }: Roles) => inviteMemberRequestSchemaFor(roles.assignableRoleSchema),
   response: invitationSchema,
   status: [201],
   errors: [{ status: 403, code: 'forbidden', when: 'the caller is a member, not an admin' }],

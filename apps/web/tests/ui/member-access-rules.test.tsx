@@ -3,6 +3,8 @@
  * screen-level matrix (`members-access.test.tsx`) cannot tell apart because the page hides a
  * whole column, or because every built-in role holds both abilities.
  */
+
+import { contracts } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
 import { useMemberAccess } from '@/ui/hooks/useMemberAccess'
 import { canRemoveMember, type MemberActor, memberRoleLocked } from '@/ui/lib/member-access'
@@ -20,10 +22,10 @@ const row = { userId: 'other', role: 'member', source: 'manual' } as const
 describe('member rules without the page', () => {
   it('offer nothing on a row to someone who cannot manage members, even an owner', () => {
     const viewer = actor({ canManageMembers: false })
-    expect(canRemoveMember(viewer, row)).toBe(false)
-    expect(memberRoleLocked(viewer, row)).toBe(true)
-    expect(canRemoveMember(actor(), row)).toBe(true)
-    expect(memberRoleLocked(actor(), row)).toBe(false)
+    expect(canRemoveMember(viewer, row, contracts.roles)).toBe(false)
+    expect(memberRoleLocked(viewer, row, contracts.roles)).toBe(true)
+    expect(canRemoveMember(actor(), row, contracts.roles)).toBe(true)
+    expect(memberRoleLocked(actor(), row, contracts.roles)).toBe(false)
   })
 
   it('read Edit groups from `manage Group`, not from `manage TenantMember`', () => {

@@ -8,7 +8,7 @@
 import {
   accessRequestListQuerySchema,
   accessRequestSchema,
-  decideAccessRequestSchema,
+  decideAccessRequestSchemaFor,
 } from '../access-requests'
 import {
   adminTenantDetailSchema,
@@ -28,6 +28,9 @@ import { setTenantOverrideRequestSchema, updateFeatureFlagRequestSchema } from '
 import { paginatedResponse } from '../pagination'
 import { deleteTenantRequestSchema } from '../tenants'
 import { defineRoute } from './contract'
+
+/** The app's role contracts: what a request may give. */
+type Roles = KitContractsSlice<'roles'>
 
 const GLOBAL_ADMIN_ONLY = {
   status: 403,
@@ -56,7 +59,7 @@ export const decideAccessRequestRoute = defineRoute({
   method: 'POST',
   path: '/api/admin/access-requests/:id/decide',
   auth: 'session',
-  body: decideAccessRequestSchema,
+  body: ({ roles }: Roles) => decideAccessRequestSchemaFor(roles.assignableRoleSchema),
   response: accessRequestSchema,
   errors: [
     GLOBAL_ADMIN_ONLY,

@@ -3,8 +3,9 @@
  * surface that is. List items are deliberately flatter than the tenant-scoped schemas.
  */
 import { z } from 'zod'
+import { heldRoleSchema } from './kit/roles'
 import { paginationQuerySchema } from './pagination'
-import { membershipRoleSchema, tenantStatusSchema } from './tenants'
+import { tenantStatusSchema } from './tenants'
 
 // ---- Tenants ------------------------------------------------------------------------------
 
@@ -33,7 +34,7 @@ export const adminTenantMemberSchema = z.object({
   userId: z.string().uuid(),
   email: z.string().email(),
   name: z.string(),
-  role: membershipRoleSchema,
+  role: heldRoleSchema,
   isGlobalAdmin: z.boolean(),
   blockedAt: z.coerce.date().nullable(),
   joinedAt: z.coerce.date(),
@@ -97,7 +98,7 @@ export const adminUserDetailSchema = adminUserListItemSchema.extend({
       tenantId: z.string().uuid(),
       name: z.string(),
       slug: z.string(),
-      role: membershipRoleSchema,
+      role: heldRoleSchema,
       joinedAt: z.coerce.date(),
     })
   ),

@@ -40,7 +40,7 @@ const ALLOWED: Record<string, Allowed> = {
     reason: 'only an owner makes, unmakes or removes an owner; the last owner stays (countOwners)',
   },
   'api/services/invitations.ts: owner': {
-    count: 6,
+    count: 5,
     fate: 'c',
     reason:
       'only an owner invites an owner (issue and accept re-check); the owned-tenants ceiling counts owners',
@@ -75,29 +75,6 @@ const ALLOWED: Record<string, Allowed> = {
     fate: 'p',
     reason: 'checkMatrix: only support may hold a platform subject (its `access all`)',
   },
-  'api/services/invitations.ts: member': {
-    count: 1,
-    fate: 'd',
-    reason: 'ROLE_RANK: accept never lowers a membership; who may issue it is roleMayIssue',
-  },
-  'api/services/invitations.ts: admin': {
-    count: 1,
-    fate: 'd',
-    reason: 'ROLE_RANK, as above',
-  },
-  'api/services/invitations.ts: support': {
-    count: 1,
-    fate: 'd',
-    reason: 'ROLE_RANK, as above',
-  },
-  'permissions/domains.ts: member': {
-    count: 1,
-    fate: 'd',
-    reason: 'RANK: the best of several grants a person holds in one unit (member → admin only)',
-  },
-  'permissions/domains.ts: admin': { count: 1, fate: 'd', reason: 'RANK, as above' },
-  'permissions/domains.ts: owner': { count: 1, fate: 'd', reason: 'RANK, as above' },
-  'permissions/domains.ts: support': { count: 1, fate: 'd', reason: 'RANK, as above' },
   'api/services/home.ts: owner': {
     count: 1,
     fate: 'd',
@@ -111,19 +88,14 @@ const ALLOWED: Record<string, Allowed> = {
     reason: 'the activity sentence: "invited x" without "as member"',
   },
   'ui/lib/activity-words.ts: admin': {
-    count: 2,
-    fate: 'd',
-    reason: 'the activity sentence: "an admin" / a group "admin" of a domain',
+    count: 1,
+    fate: 'v',
+    reason: 'the activity sentence: a group "admin" of a domain (a grant’s role)',
   },
   'ui/lib/member-access.ts: owner': {
     count: 5,
     fate: 'c',
     reason: 'the roster mirrors the owner backstops (the server decides; this only hides)',
-  },
-  'ui/lib/member-access.ts: support': {
-    count: 1,
-    fate: 'p',
-    reason: 'the roster offers no Remove on the platform’s support row (support_role_locked)',
   },
   'api/services/agents/hitl.ts: admin': {
     count: 2,
@@ -150,12 +122,6 @@ const ALLOWED: Record<string, Allowed> = {
     fate: 'v',
     reason: 'the nav guard key `admin`, answered by `manage TenantMember`',
   },
-  'kit-config/core.ts: admin': {
-    count: 1,
-    fate: 'v',
-    reason: '`OIDC_ROLE_MAP` parsing: the IdP may map to admin or member',
-  },
-  'kit-config/core.ts: member': { count: 1, fate: 'v', reason: '`OIDC_ROLE_MAP`, as above' },
 }
 
 const ROLE =

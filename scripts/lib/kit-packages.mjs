@@ -895,6 +895,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/usePendingInvitations',
   'hooks/usePermissions',
   'hooks/useProfile',
+  'hooks/useRoleLabel',
   'hooks/useShareableGroups',
   'hooks/useTenant',
   'hooks/useUnitHref',
@@ -1045,6 +1046,7 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'kit/permissions',
   'kit/realtime',
   'kit/registry',
+  'kit/roles',
   'kit/subjects',
   'kit/units',
   // The plugin contracts: a plugin's shared half (`@rocketflare/shared/plugins/api`, a declared

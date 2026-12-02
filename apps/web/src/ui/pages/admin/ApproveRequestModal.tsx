@@ -4,10 +4,12 @@
  * `tenancyMode === 'single'`. Reject = optional reason. Both post `decideAccessRequestSchema`.
  */
 import { type AccessRequest, decideAccessRequestSchema } from '@rocketflare/shared/access-requests'
-import { roleLabel, slugify, type TenantRole, tenantRoleSchema } from '@rocketflare/shared/tenants'
+import { slugify, type TenantRole } from '@rocketflare/shared/tenants'
 import { useState } from 'react'
 import { FieldError, fieldErrorFor, Modal } from '@/ui/components/shared'
 import { useApproveAccessRequest, useDecideAccessRequest } from '@/ui/hooks/useAdminAccessRequests'
+import { useMemberAccess } from '@/ui/hooks/useMemberAccess'
+import { useRoleLabel } from '@/ui/hooks/useRoleLabel'
 
 type Issues = { path: PropertyKey[]; message: string }[] | undefined
 
@@ -34,6 +36,8 @@ export function ApproveRequestModal({
     issues,
     approveIssue,
   } = useApproveAccessRequest(request, onClose)
+  const roleLabel = useRoleLabel()
+  const { offeredRoles } = useMemberAccess()
 
   return (
     // ui-allow reflex-modal: an approval decided in place from the request list; the role and tenant picks are one decision, not a page of work
@@ -115,7 +119,7 @@ export function ApproveRequestModal({
                 value={role}
                 onChange={e => setRole(e.target.value as TenantRole)}
               >
-                {tenantRoleSchema.options.map(r => (
+                {offeredRoles.map(r => (
                   <option key={r} value={r}>
                     {roleLabel(r)}
                   </option>
