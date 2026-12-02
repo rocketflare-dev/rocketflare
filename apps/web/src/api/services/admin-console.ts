@@ -42,6 +42,7 @@ import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { KitDatabase } from '../../db/client'
 import type { CoreConfig } from '../../kit-config/core'
 import type { Locks, Platform } from '../../platform/types'
+import { rolesOf } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import { requireUuid } from '../utils/core/ability'
@@ -85,7 +86,9 @@ type AdminLogger = Pick<Logger, 'info' | 'warn' | 'error'>
  * The caller: the platform flag (asserted), the person and their `actor`, for the records they
  * leave (a global admin's actor names another organisation, or none, while they act in this one).
  */
-type AdminActor = Pick<AuthContext, 'isGlobalAdmin' | 'user' | 'actor'>
+/** The console's caller; `ability` (when given) names the app's matrix the counts read. */
+type AdminActor = Pick<AuthContext, 'isGlobalAdmin' | 'user' | 'actor'> &
+  Partial<Pick<AuthContext, 'ability'>>
 
 /** Who acts. There is no tenant: the console reaches across them. */
 export interface AdminConsoleScope {
@@ -180,7 +183,7 @@ export async function listAdminTenantsAs(
 ): Promise<{ items: AdminTenantListItem[]; total: number }> {
   assertGlobalAdmin(scope.auth)
   requireMultiTenant(scope.cfg)
-  return listAdminTenants(scope.db, query)
+  return listAdminTenants(scope.db, query, rolesOf({ ability: scope.auth.ability }))
 }
 
 /** One organisation with its members (`GET /tenants/:id`) — in single mode too. */
@@ -190,7 +193,13 @@ export async function getAdminTenantAs(
 ): Promise<AdminTenantDetail> {
   const { db, cfg, auth } = scope
   assertGlobalAdmin(auth)
-  return getAdminTenant(db, cfg, requireUuid(tenantId, 'id'), auth.user.id)
+  return getAdminTenant(
+    db,
+    cfg,
+    requireUuid(tenantId, 'id'),
+    auth.user.id,
+    rolesOf({ ability: auth.ability })
+  )
 }
 
 /**
