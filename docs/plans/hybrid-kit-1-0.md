@@ -1444,7 +1444,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 |---|---|
 | Step 8 A1: the actor: system and public kinds beside roles slice 2's `Actor`, on every context, the job envelope, the audit columns | `kit/s8-a1-actor` |
 | Step 8 C2b: platform conformance suites for runs and realtime (`hybrid-kit-1-0-step-8.md` "As built" C2a: the pattern) | `kit/s8-c2b-platform-suites` |
-| Step 8 C2c: platform conformance suites for limits and locks, switches, ai, converter, email (built, awaiting merge: five suites, four fake drifts fixed, no product bug) | `kit/s8-c2c-platform-suites` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
