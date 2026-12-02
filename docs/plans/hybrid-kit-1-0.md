@@ -1479,6 +1479,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 8 N-UI: narrow kit-ui to area entries | `kit/s8-n-ui` |
+| Step 9: the guidance split (design, then build) | `kit/s9-guidance` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
