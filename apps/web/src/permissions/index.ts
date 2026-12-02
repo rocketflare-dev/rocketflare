@@ -9,16 +9,16 @@ export type {
 } from '@rocketflare/shared/kit/permissions'
 export {
   type AbilityContext,
-  ADMIN_MANAGED,
   abilityFromPackedRules,
   applyFeatureFlags,
   buildAbility,
   emptyAbility,
   getEffectiveRole,
-  MEMBER_READABLE,
   packRules,
   type RoleGrant,
-  rolePermissions,
+  RoleMatrixMissingError,
+  roleMatrixOf,
+  UnknownRoleError,
   unpackRules,
 } from './abilities'
 export {
@@ -33,3 +33,24 @@ export {
   unitRoleOf,
 } from './domains'
 export { type FeatureSubjectContext, hasFeature, resolveFeatures } from './features'
+export {
+  BUILT_IN_ROLES,
+  checkMatrix,
+  compileRole,
+  isCheckedMatrix,
+  kitRoles,
+  OWNER_GOVERNANCE,
+  PLATFORM_SUBJECTS,
+  type RoleCell,
+  type RoleCells,
+  type RoleDefinition,
+  type RoleMatrix,
+  RoleMatrixInvariantError,
+  withCells,
+} from './roles'
+export {
+  type DeclaredSubjects,
+  describeUnitGrantScope,
+  type UnitGrantScopeFinding,
+  unitGrantScope,
+} from './unit-grants'

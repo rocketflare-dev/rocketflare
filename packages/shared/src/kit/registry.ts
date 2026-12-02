@@ -41,6 +41,7 @@
  * `FeatureName`, `Subjects`… as exported by `src/kit/`). The unit tuple would then refer to itself,
  * which is TS2456 or a list that silently widens to `any`. `shared-imports.test.ts` checks it.
  */
+import type { MembershipRole } from '../tenants'
 import type { ContractUnit } from './units'
 
 // biome-ignore lint/suspicious/noEmptyInterface: filled by module augmentation in the app
@@ -50,6 +51,15 @@ export interface KitRegistry {}
 export type RegisteredUnits = KitRegistry extends { units: infer U extends readonly ContractUnit[] }
   ? U
   : readonly []
+
+/**
+ * The app's tenant roles: the kit's four (`owner`, `admin`, `member`, `support`) when nothing is
+ * registered, which is every app today — a `roles` key is how an app will add its own. The role
+ * matrix (`kit.roles`) is keyed by it.
+ */
+export type RegisteredRole = KitRegistry extends { roles: infer R extends string }
+  ? R
+  : MembershipRole
 
 /**
  * The app's runtime bindings (on Cloudflare, `Cloudflare.Env` plus what the app adds), or a

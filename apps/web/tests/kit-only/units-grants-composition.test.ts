@@ -8,7 +8,11 @@
  *
  * - `grantable`, `accessDefaults`: what an admin may grant and restrict — the governed units only.
  * - `features`: the registry, and what the deployment ships with and without `FEATURES_ENABLED`.
- * - `grants`: the packed CASL rules for every role, with and without a domain grant per unit.
+ * - `grants`: the packed CASL rules for every role, with and without a domain grant per unit —
+ *   compared in canonical form (`canonicalRules`) since the role matrix became data: the compile
+ *   now emits one rule per cell in `CORE_SUBJECTS` order, so the rules are grouped and ordered
+ *   differently while meaning the same. No rule is inverted, conditional or field-limited (also
+ *   asserted), so CASL answers every check from the set of `action subject` pairs alone.
  * - `home`: which loader answers each part, and the summary's keys in order.
  * - `uploadTargets`: every target id, binding and size cap, in order.
  */
@@ -16,6 +20,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createMongoAbility } from '@casl/ability'
 import { FEATURE_FLAGS, FEATURE_KEYS } from '@rocketflare/shared/features'
+import type { PackedRules } from '@rocketflare/shared/kit/permissions'
 import { describe, expect, it, vi } from 'vitest'
 import { grantableUnits } from '@/api/services/domain-grants'
 import { unitAccessDefaults } from '@/api/services/domain-settings'
@@ -41,6 +46,26 @@ vi.mock('@/api/services/ai/resolve', async orig => ({
   ...(await orig<object>()),
   readiness: async () => ({ chat: { ready: 'chat-ready' } }),
 }))
+
+/**
+ * A packed rule set's meaning: its `action subject` pairs, a pair dropped when `manage` on the same
+ * subject is present, sorted. Equal for two rule sets with no inverted, conditional or field rule
+ * exactly when every check answers the same.
+ */
+function canonicalRules(packed: PackedRules): string[] {
+  const atoms = new Set<string>()
+  for (const [actions, subjects] of packed) {
+    for (const a of String(actions).split(',')) {
+      for (const s of String(subjects).split(',')) atoms.add(`${a} ${s}`)
+    }
+  }
+  return [...atoms]
+    .filter(atom => {
+      const [action, subject] = atom.split(' ')
+      return action === 'manage' || !atoms.has(`manage ${subject}`)
+    })
+    .sort()
+}
 
 const before = JSON.parse(
   readFileSync(path.join(import.meta.dirname, 'fixtures/units-grants-before.json'), 'utf8')
@@ -102,7 +127,15 @@ describe('the kit composition across grants, features, Home and upload targets',
     grants['null:false:none'] = packRules(
       buildAbility({ role: null, isGlobalAdmin: false, features: [] }, units)
     )
-    expect(grants).toEqual(before.grants)
+    const canonical = (all: Record<string, unknown>) =>
+      Object.fromEntries(
+        Object.entries(all).map(([k, packed]) => [k, canonicalRules(packed as PackedRules)])
+      )
+    expect(canonical(grants)).toEqual(canonical(before.grants))
+    for (const packed of Object.values(grants) as PackedRules[]) {
+      // `[actions, subjects, conditions?, inverted?, fields?]`: nothing past the subjects.
+      expect(packed.filter(rule => rule.length > 2)).toEqual([])
+    }
   })
 
   it('answers each Home part from the same loader, in the same order', async () => {

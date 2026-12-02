@@ -19,6 +19,7 @@ import type { Database } from '../db/client'
 import type { Tenant } from '../db/schema/tenants'
 import type { AppConfig } from '../kit-config/registry'
 import type { RoleGrant } from '../permissions/abilities'
+import type { RoleMatrix } from '../permissions/roles'
 import type { Platform } from '../platform/types'
 import type { EmailHandler } from './email'
 import type { PublicSitesDeclaration } from './middleware/public-types'
@@ -122,6 +123,12 @@ export interface CoreUnit {
    * domain grant may raise it); a kit unit's always on the tenant role.
    */
   readonly grants?: Partial<Record<EffectiveRole, RoleGrant>>
+  /**
+   * The tenant role matrix (`permissions/roles.ts`), the app's `kit.roles`: carried by kit-core's
+   * unit alone (`createKitCoreUnit`), so `buildAbility` reads it from the unit list every caller
+   * already passes. Any other unit carrying one is refused.
+   */
+  readonly roles?: RoleMatrix<string>
   /** A governed unit's default access mode (`tenant` when absent); a kit unit has none. */
   readonly access?: DomainAccess
   /** The governed units this one reaches through their `public.ts` (shown beside a grant). */

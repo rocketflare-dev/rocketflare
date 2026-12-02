@@ -1,9 +1,12 @@
 /**
- * The role → ability matrix as CASL rules. Pure: no logger, no DB, no Hono — the
- * same function runs in the auth middleware (server) and, via `packRules`/`unpackRules`, in the
- * UI's `AbilityProvider`. Owner-ONLY actions (delete tenant, transfer ownership) are NOT here:
- * routes check `role === 'owner'` explicitly (`isOwnerLevel`), because `manage Tenant` is also
- * granted to `support` and to global admins.
+ * One person's ability, as CASL rules: the global admin's `manage all`, or the role matrix's cells
+ * for their tenant role (`./roles.ts`, the app's `kit.roles`, carried by kit-core's unit), then
+ * each unit's `grants`, then the feature `access` rules. Pure: no logger, no DB, no Hono. The
+ * server builds it (the auth middleware, an API key, an MCP token, an agent run's requester, a
+ * plugin's `memberCan`); the UI's `AbilityProvider` only unpacks the rules it is sent
+ * (`packRules`). Owner-ONLY actions (delete tenant, transfer ownership) are NOT here: routes check
+ * `role === 'owner'` explicitly (`isOwnerLevel`), because `manage Tenant` is also granted to
+ * `support` and to global admins.
  */
 import { AbilityBuilder, createMongoAbility, type RawRuleOf } from '@casl/ability'
 import { packRules as caslPackRules, unpackRules as caslUnpackRules } from '@casl/ability/extra'
@@ -14,10 +17,10 @@ import {
   type PackedRule,
   type PackedRules,
   type Role,
-  type Subjects,
 } from '@rocketflare/shared/kit/permissions'
-import { type CoreUnit, ownerUnitId } from '../api/units'
+import { type CoreUnit, KIT_UNIT_IDS, ownerUnitId } from '../api/units'
 import { type DomainRoles, unitRoleOf } from './domains'
+import { compileRole, isCheckedMatrix, type RoleMatrix } from './roles'
 
 type Can = AbilityBuilder<AppAbility>['can']
 type Cannot = AbilityBuilder<AppAbility>['cannot']
@@ -36,105 +39,6 @@ export interface AbilityContext {
 
 export type RoleGrant = (can: Can, cannot: Cannot, ctx: AbilityContext) => void
 
-/** Subjects an admin-level role manages; owner adds `Tenant` on top. */
-export const ADMIN_MANAGED: readonly Subjects[] = [
-  'TenantMember',
-  'Invitation',
-  'ApiKey',
-  'ActivityEvent',
-  'File',
-  'AiConfig',
-  'Prompt',
-  'Document',
-  'Group',
-  'KnowledgeFact',
-]
-
-/** What every member may at least read. */
-export const MEMBER_READABLE: readonly Subjects[] = ['Tenant', ...ADMIN_MANAGED]
-
-const grantAdmin: RoleGrant = can => {
-  can('read', 'Tenant')
-  can('manage', [...ADMIN_MANAGED])
-  can('manage', 'Notification')
-  can('manage', 'Conversation')
-  can('manage', 'AgentRun')
-  // Traces are written by the platform and only read; nobody manages one.
-  can('read', 'Trace')
-  // Rating answers, and reading everyone's ratings (the promotion queue).
-  can('create', 'Feedback')
-  can('read', 'Feedback')
-}
-
-/**
- * `AccessRequest` and `User` are platform subjects: only `manage all` reaches them.
- *
- * | Subject        | globalAdmin | owner  | admin  | support | member |
- * |----------------|-------------|--------|--------|---------|--------|
- * | all            | manage      | –      | –      | –       | –      |
- * | Tenant         | manage      | manage | read   | manage  | read   |
- * | TenantMember   | manage      | manage | manage | manage  | read   |
- * | Invitation     | manage      | manage | manage | manage  | read   |
- * | ApiKey         | manage      | manage | manage | manage  | read   |
- * | ActivityEvent  | manage      | manage | manage | manage  | read   |
- * | Notification   | manage      | manage | manage | manage  | manage |
- * | File           | manage      | manage | manage | manage  | create+read (own; delete is the route's owner check) |
- * | AiConfig       | manage      | manage | manage | manage  | read   |
- * | Prompt         | manage      | manage | manage | manage  | read   |
- * | Conversation   | manage      | manage | manage | manage  | manage (own only — the route filters by userId) |
- * | AgentRun       | manage      | manage | manage | manage  | manage (own only — admin+ see every run) |
- * | Document       | manage      | manage | manage | manage  | create+read (own-document delete is the route's owner check) |
- * | Group          | manage      | manage | manage | manage  | read (routes narrow a member's reads to their OWN groups) |
- * | Trace          | manage      | read   | read   | read    | –      (spans hold other people's prompts) |
- * | Feedback       | manage      | create+read | create+read | create+read | create (on answers they can read) |
- * | KnowledgeFact  | manage      | manage | manage | manage  | read+update (own review items — the route's `reviewerUserId` check) |
- * | McpSettings    | manage      | manage | manage | –       | –      (a member's own connections are a route predicate) |
- * | Feature:<f>    | access all  | by ctx | by ctx | access all | by ctx |
- */
-export const rolePermissions: Record<EffectiveRole, RoleGrant> = {
-  globalAdmin: can => {
-    can('manage', 'all')
-  },
-  owner: (can, cannot, ctx) => {
-    grantAdmin(can, cannot, ctx)
-    can('manage', 'Tenant')
-    can('manage', 'McpSettings')
-  },
-  admin: (can, cannot, ctx) => {
-    grantAdmin(can, cannot, ctx)
-    // Not in `grantAdmin`, which `support` shares: who may connect an AI client, and what it may
-    // call, is the organisation's own decision — a visiting support role neither makes nor sees it.
-    can('manage', 'McpSettings')
-  },
-  /** A global admin visiting from /admin: admin grants + `manage Tenant` + every feature. */
-  support: (can, cannot, ctx) => {
-    grantAdmin(can, cannot, ctx)
-    can('manage', 'Tenant')
-    can('access', 'all')
-  },
-  member: can => {
-    can('read', [...MEMBER_READABLE])
-    can('manage', 'Notification')
-    // Anyone may upload; deleting someone else's file needs `delete File` (admin+). The
-    // "own file" delete is an explicit `ownerUserId === user.id` check in services/ai/files.ts.
-    can('create', 'File')
-    // Chat is for everyone; ownership is the route's `userId` filter (others' chats are 404).
-    can('manage', 'Conversation')
-    // Anyone may start the example agent; members list/cancel their OWN runs (route filter),
-    // admin+ (`isAdminLevel`) see and cancel every run in the tenant.
-    can('manage', 'AgentRun')
-    // Anyone may ingest text and search; deleting someone else's document needs `delete
-    // Document` (admin+). The own-document delete is an explicit `ownerUserId` check in the route.
-    can('create', 'Document')
-    // Anyone may rate an answer they can read (the service checks the target); reading the
-    // ratings is admin+.
-    can('create', 'Feedback')
-    // Anyone may settle a knowledge review item addressed to them (`reviewerUserId`, a route
-    // predicate); settling anyone's, and merging into another's entity, is `manage` (admin+).
-    can('update', 'KnowledgeFact')
-  },
-}
-
 /** `features: ['reports']` → `can('access', 'Feature:reports')`. Additive only. */
 export function applyFeatureFlags(can: Can, features: readonly string[]): void {
   for (const feature of features) can('access', featureSubject(feature))
@@ -150,15 +54,61 @@ export function getEffectiveRole(session: {
   return session.tenantUser?.role ?? session.role ?? null
 }
 
+/** A unit list with no role matrix, or one carried where it may not be. */
+export class RoleMatrixMissingError extends Error {
+  constructor(reason: string) {
+    super(
+      `buildAbility: ${reason}. The role matrix is the app's \`kit.roles\`, carried by kit-core's ` +
+        `unit (\`${KIT_UNIT_IDS.core}\`, built by \`createKitCoreUnit(roles)\`); pass the app's whole ` +
+        'unit list (`kit.units`, `unitsOf(c)`).'
+    )
+    this.name = 'RoleMatrixMissingError'
+  }
+}
+
+/** A membership role the matrix does not define: refused, never compiled as something else. */
+export class UnknownRoleError extends Error {
+  constructor(readonly role: string) {
+    super(`buildAbility: role "${role}" is not in the role matrix (kit.roles)`)
+    this.name = 'UnknownRoleError'
+  }
+}
+
 /**
- * The ability for one person in one tenant: the core matrix, then each unit's `grants` in `units`
- * order (the app's `kit.units`, the kit's own first). Pure over what it is handed.
+ * The role matrix `units` carries: kit-core's unit holds it, no other unit may, and it must have
+ * passed `checkMatrix` (which building kit-core's unit does).
+ */
+export function roleMatrixOf(units: readonly CoreUnit[]): RoleMatrix<string> {
+  let found: RoleMatrix<string> | undefined
+  for (const unit of units) {
+    if (!unit.roles) continue
+    if (unit.kind !== 'kit' || unit.id !== KIT_UNIT_IDS.core) {
+      throw new RoleMatrixMissingError(`unit "${unit.id}" carries a role matrix`)
+    }
+    if (found) throw new RoleMatrixMissingError('the unit list carries two role matrices')
+    found = unit.roles
+  }
+  if (!found) throw new RoleMatrixMissingError('the unit list carries no role matrix')
+  if (!isCheckedMatrix(found)) {
+    throw new RoleMatrixMissingError('the role matrix did not pass checkMatrix')
+  }
+  return found
+}
+
+/**
+ * The ability for one person in one tenant: the global admin's `manage all` (code, never the
+ * matrix) or the matrix's cells for the tenant role, then each unit's `grants` in `units` order
+ * (the app's `kit.units`, the kit's own first). Pure over what it is handed.
  */
 export function buildAbility(ctx: AbilityContext, units: readonly CoreUnit[]): AppAbility {
   const { can, cannot, build } = new AbilityBuilder<AppAbility>(createMongoAbility)
   const effective = getEffectiveRole(ctx)
   if (effective) {
-    rolePermissions[effective](can, cannot, ctx)
+    if (effective === 'globalAdmin') {
+      can('manage', 'all')
+    } else if (!compileRole(can, roleMatrixOf(units), effective)) {
+      throw new UnknownRoleError(effective)
+    }
     // A unit's rules run AFTER core's, over its OWN subjects. Additive only: CASL has
     // no way to take a rule back except `cannot`, and a unit that revoked a core grant would
     // change what every role may do by being installed. Each governed unit runs on the person's

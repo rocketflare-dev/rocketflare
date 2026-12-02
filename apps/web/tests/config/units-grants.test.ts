@@ -23,7 +23,7 @@ import type { AppEnv } from '@/api/types'
 import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '@/api/units'
 import type { AppConfig } from '@/config'
 import { kit } from '@/kit'
-import { buildAbility } from '@/permissions'
+import { buildAbility, RoleMatrixMissingError } from '@/permissions'
 import { deploymentFeatures } from '@/permissions/features'
 import type { ServerUnit } from '@/plugins/types'
 
@@ -50,9 +50,14 @@ const governedFixture: CoreUnit = {
   homeSections: { chat: async () => ({ ready: false }) },
 }
 
+/** Kit-core's unit, which carries the role matrix every ability is compiled from. */
+const kitCore = kit.units.find(u => u.id === KIT_UNIT_IDS.core) as CoreUnit
 const units = [kitFixture, governedFixture]
 const member = (domainRoles: Record<string, 'admin'>): AppAbility =>
-  buildAbility({ role: 'member', isGlobalAdmin: false, features: [], domainRoles }, units)
+  buildAbility({ role: 'member', isGlobalAdmin: false, features: [], domainRoles }, [
+    kitCore,
+    ...units,
+  ])
 
 describe('grants over the units', () => {
   it('runs a kit unit on the tenant role, even when a domain grant names it', () => {
@@ -67,9 +72,15 @@ describe('grants over the units', () => {
     expect(member({ 'fixture-domain': 'admin' }).can('manage', 'AiConfig')).toBe(true)
   })
 
-  it('runs no unit grant without the list', () => {
-    const none = buildAbility({ role: 'member', isGlobalAdmin: false, features: [] }, [])
+  it('runs no unit grant but the list’s', () => {
+    const none = buildAbility({ role: 'member', isGlobalAdmin: false, features: [] }, [kitCore])
     expect(none.can('read', 'Trace')).toBe(false)
+  })
+
+  it('builds no ability from a list without the role matrix kit-core carries', () => {
+    expect(() =>
+      buildAbility({ role: 'member', isGlobalAdmin: false, features: [] }, [governedFixture])
+    ).toThrow(RoleMatrixMissingError)
   })
 })
 

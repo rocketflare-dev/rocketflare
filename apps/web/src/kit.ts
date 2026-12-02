@@ -13,7 +13,7 @@
  * A field that does not meet all four needs its reason written beside it.
  */
 import { contracts } from '@rocketflare/shared/contracts'
-import { kitCoreUnit } from './api/kit-unit'
+import { createKitCoreUnit } from './api/kit-unit'
 import { createKitAgentsUnit } from './api/services/agents/kit-unit'
 import { agentDirectory } from './api/services/agents/registry'
 import { kitAiUnit } from './api/services/ai/kit-unit'
@@ -22,6 +22,7 @@ import { checkedUnits } from './api/units'
 import { type AppConfig, loadConfig } from './config'
 import * as schema from './db/schema'
 import type { AppBindings } from './env'
+import { kitRoles, type RoleMatrix } from './permissions/roles'
 import { cloudflareDatabase } from './platform/cloudflare/database'
 import { cloudflarePlatform } from './platform/cloudflare/platform'
 import type { CoreHost, EnvHost } from './platform/host'
@@ -31,8 +32,21 @@ import { provideApp } from './units/app-units'
 import { liveList } from './units/live-list'
 import { type AppUnit, serverUnits } from './units/server'
 
+/**
+ * The tenant role matrix: what `owner`, `admin`, `member` and `support` may do on each core
+ * subject. The kit's default, or a copy with cells replaced — `withCells(kitRoles, 'member',
+ * { ApiKey: [] })` is a member who reads no API keys (`permissions/roles.ts` says what no matrix
+ * may change).
+ */
+const roles = kitRoles
+
 /** The kit's own units, lowest package first. Their tasks run before any plugin's or domain's. */
-const kitUnits = [kitCoreUnit, kitAiUnit, createKitAgentsUnit(agentDirectory), kitMcpUnit] as const
+const kitUnits = [
+  createKitCoreUnit(roles),
+  kitAiUnit,
+  createKitAgentsUnit(agentDirectory),
+  kitMcpUnit,
+] as const
 
 export const kit = {
   /**
@@ -45,6 +59,13 @@ export const kit = {
     ...checkedUnits<AppUnit>('kitUnits (src/kit.ts)', kitUnits),
     ...serverUnits,
   ]),
+  /**
+   * The tenant role matrix (`roles` above), checked when kit-core's unit was built from it. Every
+   * ability is compiled from the copy kit-core's unit carries in `units`, so no caller needs this
+   * field to build one; it is here, though derivable from `units`, so the startup check, the tests
+   * and the tools that report on roles name the app's matrix rather than dig it out of a unit.
+   */
+  roles,
   /**
    * The app's contracts (`@rocketflare/shared/contracts`): the closed job, agent, feature and
    * realtime sets its units open, built once. A request carries it (`contractsOf(c)`), a job,
@@ -70,7 +91,7 @@ export const kit = {
    * `DATABASE_DRIVER` picks, over Hyperdrive.
    */
   database: (env: AppBindings, config: AppConfig) => cloudflareDatabase(env, config, schema),
-} satisfies CoreHost & EnvHost<AppBindings>
+} satisfies CoreHost & EnvHost<AppBindings> & { readonly roles: RoleMatrix }
 
 // A plugin's Workflow class, and a plugin context assembled by hand (a plugin's test), are filled
 // from these (`units/app-units.ts`).

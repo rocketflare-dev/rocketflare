@@ -1,6 +1,7 @@
 /**
- * kit-core as a unit of the app's `kit.units` (`api/units.ts`): the core job handlers, the
- * nightly core retention and the `avatars` and `uploads` upload targets. The other kit packages carry theirs in their own units
+ * kit-core as a unit of the app's `kit.units` (`api/units.ts`): the tenant role matrix the app
+ * chose (`kit.roles`), the core job handlers, the nightly core retention and the `avatars` and
+ * `uploads` upload targets. The other kit packages carry theirs in their own units
  * (`services/ai/kit-unit.ts`, `services/agents/kit-unit.ts`, `services/mcp/kit-unit.ts`), so
  * kit-core's dispatch names none of them.
  *
@@ -10,6 +11,7 @@
  * (`tests/config/units-dispatch.test.ts`) checks every variant has exactly one handler.
  */
 import type { CoreJobType } from '@rocketflare/shared/kit/jobs'
+import { checkMatrix, type RoleMatrix } from '../permissions/roles'
 import { handleActivityRecord } from './queues/handlers/activity-record'
 import { handleEmailSend } from './queues/handlers/email-send'
 import { handleEventDeliver } from './queues/handlers/event-deliver'
@@ -32,12 +34,19 @@ const jobHandlers: { [T in KitCoreJobType]: JobHandler<T> } = {
   'event.deliver': handleEventDeliver,
 }
 
-export const kitCoreUnit = {
-  id: KIT_UNIT_IDS.core,
-  kind: 'kit',
-  jobHandlers,
-  scheduledTasks: {
-    '0 4 * * *': [pruneExpired, pruneAiSpans, pruneEvents, prunePendingUploadsTask],
-  },
-  uploadTargetHandlers: [fileTarget('avatars'), fileTarget('uploads')],
-} as const satisfies CoreUnit
+/**
+ * kit-core's unit over the app's role matrix. The matrix is checked here, once, when the app's
+ * composition is built: a matrix that breaks an invariant throws `RoleMatrixInvariantError` and
+ * the isolate never serves a request.
+ */
+export const createKitCoreUnit = (roles: RoleMatrix<string>) =>
+  ({
+    id: KIT_UNIT_IDS.core,
+    kind: 'kit',
+    roles: checkMatrix(roles),
+    jobHandlers,
+    scheduledTasks: {
+      '0 4 * * *': [pruneExpired, pruneAiSpans, pruneEvents, prunePendingUploadsTask],
+    },
+    uploadTargetHandlers: [fileTarget('avatars'), fileTarget('uploads')],
+  }) as const satisfies CoreUnit
