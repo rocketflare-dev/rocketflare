@@ -964,3 +964,177 @@ an entry names no file of the package, or two. `entryTier(id, file)` answers one
 - **N slices**: each edits only its package's block. A kit-internal module with no importer in
   another package fails a test (it is private: drop it). The lists are measured, not designed;
   the "Wide" notes above still stand.
+
+### L1. The ledger generator (`kit/s8-l1-ledger`)
+
+Built as §1 and the L1 row say: `scripts/kit-ledger.mjs` (`pnpm kit:ledger`, `--check`,
+`--registries`, `--stats`, `--shapes <text>`), the walk in `scripts/lib/ledger-hash.mjs`, the
+entries in `scripts/lib/ledger-entries.mjs` (a thin reader of L2's `packageEntries(id)`), twelve
+files `docs/ledger/<package>.json`, a `kit.yml` step in "Kit checks" running `--check` then
+`--registries`, and `tests/kit-only/ledger-hash.test.ts` (36 tests). All of it is `kitOnly`: the
+rename's dry run lists the five scripts, the test and the twelve files for deletion and strips the
+`kit:ledger` script; `release-check --unreleased --base kit/1.0-phase-a` is ok (no behaviour
+change in `apps/` or `packages/`, so no porting note). No runtime source changed: the Worker, UI,
+CLI and shared builds are untouched. The check runs in `kit.yml`, not in the gate; the gate gains
+only the kit-only test file (0.8 s). Where it differed:
+
+- **Values are hashed from their written annotations, not from the checker.** §1 said values by
+  checker. Under the checker, a parameter written `AgentKey` becomes the app's agent-key union,
+  and `--registries` measured 21 leaking rows. Every annotation a value writes (parameter, return,
+  `const x: T`, `as T`) is walked as a node, like a type; only what the source leaves inferred (an
+  unannotated return or `const`) goes to the checker.
+- **An inferred type is given back its name.** An inferred return can still be a registry union
+  (`AgentKey[]`). The walk records every exported, non-generic alias whose type is a union or a
+  literal, keyed by its members' identities; an inferred type with the same members is written
+  `ref:Alias`. With that, 0 rows leak.
+- **No exempt rows.** The design expected `KitRegistry` to be exempt. The walk excludes members
+  added by a `declare module` block in ANOTHER file (an augmentation) from an interface's shape,
+  so `KitRegistry`, `DatabaseRegistry` and `ConfigRegistry` hash as the kit declares them.
+  `REGISTRY_EXEMPT` exists and is empty.
+- **The fixture registry is a source rewrite, not a second tsconfig.** `--registries` builds every
+  program twice; the second time each `declare module` augmentation of the three registries has its
+  members swapped for a fixture's (the type-tests' `FIXTURE_UNITS`, a `roles` key, the core schema,
+  a config variant) as the file is read. No fixture tsconfig to keep in step.
+- **No printer at all, and a guard instead of a fallback.** Template literal types are walked
+  (`tpl("plugin:"${string})`), not printed: 0 rows fall back (the design measured 41). A name the
+  walk cannot resolve, an error type or an unknown node kind is recorded as a fallback, and the
+  script REFUSES to write or check while any row has one. It caught a real defect while being
+  built: the CLI program lost `@types/node` (its tsconfig path was not passed to the parser), and a
+  value typed by a Node type would otherwise have hashed as `any`.
+- **Four programs, not three.** web (kit-core, kit-ai, kit-agents, kit-mcp,
+  kit-platform-cloudflare, kit-ui, kit-sdk, kit-tools, kit-testkit), shared (kit-contracts), cli
+  (kit-cli), evals (kit-evals, 3 entries since L2). A script's `.mjs` entry is read through the
+  `.d.mts` beside it. The lib and dependency types are parsed once per run and shared by every
+  program (the hash tests went from 5.4 s to 0.8 s).
+- **Each row keeps its declaration's origin in memory** (`file#name`, never written: a file
+  moves). It is how a reader maps a name imported through any entry to its rows; the `uses`
+  count below and A3 use it.
+- **`docs/ledger` is excluded from Biome**, which reformatted the one-row-per-line JSON and broke
+  `--check`.
+- **Keys.** Built first on a measure (every module imported from outside its package), then
+  switched to L2's lists when they merged: keys moved once, to future subpaths per
+  `PACKAGE_ROOTS` (`kit-ai/./ai/agent-loop#…` became `kit-ai/./services/ai/agent-loop#…`). The
+  measure had found the same 468 modules; L2 adds kit-evals' 3: 471 modules, 4885 rows.
+
+**The hash tests** (`tests/kit-only/ledger-hash.test.ts`, fixtures in memory, each an edit and its
+expected outcome):
+
+| Edit | Outcome |
+|---|---|
+| The prototype's five that must not change: `streamChat` parameter renamed and reformatted; `StreamChatOptions` member moved and doc deleted; `transaction`'s `T` renamed, a parameter through a local alias; `runSubjectSchema` keys reordered, a field from a local const; a member through a local alias | same |
+| The prototype's five that must change: `maxTurns` made required (that row; `streamChat`'s does not, its `refs` name it); `streamChat` returns `Response \| null`; `transaction` returns `T \| Promise<T>`; `runSubjectSchema.id` optional; a field added | changes |
+| An optional member made required; a union member added to a parameter; to a return | changes (the hash cannot say which direction) |
+| Union members reordered | same |
+| An overload added; a default type parameter changed; `readonly` added; `as const` against the widened type; an enum member added | changes |
+| A re-export moved to another file, same shape | same |
+| A class's public member changed / a private one changed | changes / same |
+| An inferred return whose body returns another type | changes |
+| JSDoc and comments anywhere | same |
+| A zod `.max(200)` → `.max(10)` | same (asserted: the limit) |
+| A default value or a function body | same (asserted) |
+| A zod schema's inferred type (string → number) | changes, on the schema and on its inferred type |
+| Template literal types, written and inferred | walked, no fallback, the text in the hash |
+| `AgentKey`, `JobType`, `Database`, `AppConfig`, the registries and values naming them, under two app augmentations | equal; inferred `AgentKey[]` written `ref:AgentKey[]` |
+| A file moved within its package, its subpath kept | the identical ledger text |
+| Modules read in another order | the identical text |
+| `--check` / `--registries` as pure functions | a stale or missing file found; a moved hash or a one-sided key found, an exempt one not |
+
+**Mutations of the generator** (`/tmp` harness, each reverted; tests run after each):
+
+| Mutation | Caught by |
+|---|---|
+| JSDoc not dropped (members and declarations) | 4 tests: the doc-comment and local-alias prototype edits, "JSDoc and comments anywhere", the render test |
+| Members not sorted | 3: member moved, zod keys reordered, `as const` |
+| Parameter names kept | 6: parameter renamed, `T` renamed, overload added, inferred return, template literals, the registry test |
+| `ref:` replaced by inline expansion | 5: two prototype same-edits, `maxTurns` (the `refs` assertion), the zod inferred type, the registry test |
+| Registry content expanded: named unions not given back | the registry test; on the kit, `--registries` exit 2, 21 rows |
+| Registry content expanded: augmentations hashed into the registry | the registry test; on the kit, `--registries` exit 2, 3 rows (the three registries) |
+| The `--check` comparison skipped | the `--check` test |
+| The `--registries` comparison skipped | the `--registries` test |
+
+**Determinism and moves.** A second copy of the tree at another absolute path passes `--check`
+(and regenerated byte-identical files before L2's keys). The whole kit read in reverse order and in
+a shuffled order: 12 of 12 files identical. A file moved within its package (fixture test): the
+identical ledger text.
+
+**Time** (warm, this laptop): web 392 entries / 3454 rows 4.3 s, shared 50 / 1200 0.5 s, cli 26 /
+136 0.3 s, evals 3 / 95 1.0 s; `--check` 6.3 s wall, `--registries` (two passes) 11.0 s wall. The
+first cold run was 10.4 s. Gate lint + typecheck + test: 104 s on `kit/1.0-phase-a` before, about
+the same after (the only addition is the 0.8 s test file; the gate's run-to-run spread is ±15 s).
+
+**Coverage** (rows per package and tier, from `--stats`):
+
+| Package | Entries | Rows | Public | Kit-internal | Deprecated |
+|---|---|---|---|---|---|
+| kit-contracts | 50 | 1200 | 1187 | 13 | 0 |
+| kit-core | 129 | 1124 | 652 | 472 | 2 |
+| kit-ai | 50 | 596 | 341 | 255 | 0 |
+| kit-agents | 27 | 321 | 199 | 122 | 0 |
+| kit-mcp | 9 | 61 | 38 | 23 | 0 |
+| kit-platform-cloudflare | 13 | 66 | 27 | 39 | 0 |
+| kit-ui | 118 | 642 | 642 | 0 | 0 |
+| kit-sdk | 27 | 387 | 387 | 0 | 0 |
+| kit-cli | 26 | 136 | 136 | 0 | 0 |
+| kit-tools | 9 | 93 | 9 | 84 | 0 |
+| kit-testkit | 10 | 164 | 115 | 49 | 0 |
+| kit-evals | 3 | 95 | 95 | 0 | 0 |
+| **total** | **471** | **4885** | | | **2** |
+
+1091 rows are one declaration re-exported under several entries (same origin, same hash).
+
+**Deprecated rows: 2**, both kit-core `middleware/body-limit` consts, with no `since` and no `use`.
+Most of today's `@deprecated` tags are on MEMBERS (not rows: §2's member rule is L3's), or on an
+export statement naming several names, which is not read as deprecating each (testkit's
+`dispatchScheduled` is missed this way).
+
+**The published plugins' `uses`** (read at analytics and web-knowledge 3.17.0, inbox, connectors
+and guide 3.16.0, sites 0.13.1, sso 0.11.0; each use resolved through its entry to the declaration,
+matched to a row's origin):
+
+| Plugin | Uses | With a row |
+|---|---|---|
+| analytics | 108 | 103 |
+| web-knowledge | 50 | 49 |
+| inbox | 75 | 68 |
+| connectors | 84 | 78 |
+| guide | 51 | 45 |
+| sites | 131 | 121 |
+| sso | 70 | 65 |
+
+Union: 212 distinct (entry, name) pairs, **192 with a row, 20 without** (design: 191 of 212). All
+20 are DECLARED in a shell file, so no package row can be theirs:
+
+- 12 are wrappers in `@/plugins/api` (`index.ts`, shell by `PLUGIN_SHELL_ENTRIES`) over a kit-sdk
+  row of the same name: `toolCtx`, `agentCtx` (`./ai`), `ingestDocument`, `ingestDocumentFile`,
+  `deleteIngestedDocument`, `ingestPlatformDocument`, `prunePlatformDocuments` (`./knowledge`),
+  `memberCan`, `publicCtx` (`./public`), `identityFor`, `provisionFor` (`./identity`); and `JobOf`
+  through `@rocketflare/shared/jobs` (a shell barrel; rows in kit-contracts `./kit/jobs` and
+  kit-sdk `./jobs`).
+- 8 have no row anywhere: `allTables`, `extensions`, `extensionSources` (`@/plugins/api/peers`,
+  shell); `searchKnowledge`, `chatModelAvailable`, `createStepRealtimeFor`, `listBindableAgents`
+  (declared in `@/plugins/api/index.ts` itself); `bindableAgentListResponseSchema` (declared in
+  `@rocketflare/shared/ai/agents`, an app contract file).
+
+**For the slices after:**
+
+- **L2 / the N slices**: the ledger reads `packageEntries(id)` for every id of `KIT_PACKAGES` and
+  nothing else; a module joins the ledger when it joins a list, and moving one between the lists
+  changes only its rows' `tier`. After an N slice, run `pnpm kit:ledger` and commit the files.
+- **L3**: rows carry `deprecated: { since, use }` from the declaration's JSDoc (`Use \`X\``,
+  `{@link X}`, `since x.y.z`). Before the rule: split or retag multi-name export statements
+  (`dispatchScheduled`), and decide member deprecations (they are in the parent's shape only as
+  text-free members: a hash does not see a tag). `--diff` should compare two `generate()` results
+  by key; `refs` are bare names, and 29 names have rows at more than one origin (`User`, `Logger`,
+  `ApiError`…), so a `refs` walk must resolve through the origin, not the name. A shape's text is
+  available with `--shapes`, never in the files.
+- **L4**: the 20 above are the gap; the 12 wrappers are a decision (re-export the SDK function
+  from the shell barrel, or ledger the barrel), the 8 need a kit-sdk home or a row of their own.
+  `origin` (in `generate()`'s rows) is the join key for `uses` with hashes.
+- **A3**: reuse `createProgram` / `createLedgerHasher` (`exportsOf(file)`, the checker) rather than
+  a second walk; pass the run's `cache` so the lib is parsed once. The rows give kind, tier and
+  origin; the actor test needs the parameter TYPES, which the hasher's node walk can supply.
+- **Not verified**: name collisions inside `refs` were counted (29) but not resolved; a mapped
+  type with no properties is written from its declaration text with drizzle's own `$n` numbering
+  (deterministic, imprecise); an alias that resolves to `never` (an app with no agents) cannot be
+  given back its name; the `ext:` name is the declaration's (zod's `infer` is written `output`);
+  the timings are one laptop's.

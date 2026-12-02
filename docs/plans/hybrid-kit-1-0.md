@@ -1426,7 +1426,7 @@ each with its reason (it replaced the per-package ceilings).
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | **Done**: S1 to S9d (S5 as step 7 U7). The contracts object and the composers on the app's side, the agent directory from the units, the bare entity types retired, the config builder, runtime names, and every kit package typed against its own database view and config slice: no function takes the app's whole `Database` or `AppConfig` but five named carriers (`CARRIERS` in `scripts/lib/kit-wide-params.mjs`, each with its reason). As built: `hybrid-kit-1-0-step-6.md` §11. Left to Phase B: the per-package alone typecheck and the test-only registration per package (§18 B1, measured). |
 | 7 UI assembly and the CSS split | Done: U1 to U8 (as built: the step 7 doc's §11). The UI has no boundary line, no fat page and no import past kit-ui's 118 listed modules; the start-up set is pinned (5 files, 196 kB gzip of JavaScript). Left to later steps: step 8 narrows the list of public modules. |
-| 8 Ledger, deprecation rule, the actor rule | **Designed** (`hybrid-kit-1-0-step-8.md`): slices L1 to L4, H1, A1 to A3, C1 to C3, the N slices and D, interleaved with step 12 slices 2 to 6; open questions there. **L2 built** (`kit/s8-l2-entry-lists`, awaiting merge): entry lists for all twelve packages, keyed by future subpath, the `internal` lint for every package, `packageEntries(id)` for the ledger, a published plugin's three known deep imports recorded with their reasons. As built: the step 8 doc's "As built". |
+| 8 Ledger, deprecation rule, the actor rule | **Designed** (`hybrid-kit-1-0-step-8.md`): slices L1 to L4, H1, A1 to A3, C1 to C3, the N slices and D, interleaved with step 12 slices 2 to 6; open questions there. **L2 built**: entry lists for all twelve packages, keyed by future subpath, the `internal` lint for every package, `packageEntries(id)` for the ledger, a published plugin's three known deep imports recorded with their reasons. **L1 built** (`kit/s8-l1-ledger`, awaiting merge): `pnpm kit:ledger`, one hash per export of the 471 listed modules (4885 rows, 0 printer fallbacks, 0 rows differing between two registries, no exemptions) in `docs/ledger/<package>.json`, checked by `kit.yml` (`--check`, `--registries`); 192 of the published plugins' 212 `uses` have a row, the 20 others are declared in shell barrels (L4). As built: the step 8 doc's "As built". |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
 | 11 Plugin preparation in both plugin repositories | Not started. |
@@ -1440,13 +1440,16 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 8 L1: the ledger generator (`hybrid-kit-1-0-step-8.md` §1, "Slices") | `kit/s8-l1-ledger` |
+| Step 8 L3: the deprecation rule, `kit-ledger --diff`, the `exports` fragment key | `kit/s8-l3-deprecation` |
+| Step 8 L4: the plugin side: `uses` with hashes, `plugin check` re-derives and refuses deep imports | `kit/s8-l4-plugin-side` |
 | Step 8 C1: conformance metadata and the gate rule (`hybrid-kit-1-0-step-8.md` §6, "Slices") | `kit/s8-c1-conformance` |
 | Step 12 slice 2: conditions, the actor in the ability context, instance checks (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-2-conditions` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
-gated, update this section, remove its worktree and branches.
+gated, update this section, remove its worktree and branches. Since step 8 L1: also run
+`pnpm kit:ledger --check` after every merge; a slice that changes an exported signature
+regenerates `docs/ledger/*` with `pnpm kit:ledger` (never by hand) and reports the rows that moved.
 
 Order from here, from the two step documents (§8 of step 6, §7 of step 7):
 
