@@ -16,24 +16,29 @@
  * Every query takes `enabled` — the caller passes the flag-AND-permission check — so a tenant
  * without `knowledge-facts` never fires a request that would 404.
  */
-import {
-  documentFactsResponseSchema,
-  type EntityActionResponse,
-  type EntityTarget,
-  entityActionResponseSchema,
-  entityCardSchema,
-  type FactReviewAction,
-  type FactReviewResponse,
-  factReviewResponseSchema,
-  type KNOWLEDGE_REVIEW_KINDS,
-  knowledgeEntityListSchema,
-  knowledgeReviewListSchema,
-  mentionedFactsResponseSchema,
-  promoteCandidatesResponseSchema,
+import type {
+  EntityActionResponse,
+  EntityTarget,
+  FactReviewAction,
+  FactReviewResponse,
+  KNOWLEDGE_REVIEW_KINDS,
 } from '@rocketflare/shared/ai/knowledge-facts'
+import {
+  documentFactsRoute,
+  entityCardRoute,
+  keepEntitySeparateRoute,
+  listKnowledgeEntitiesRoute,
+  listKnowledgeReviewRoute,
+  mentionedFactsRoute,
+  mergeEntityRoute,
+  promoteCandidatesRoute,
+  promoteEntityRoute,
+  reviewFactRoute,
+} from '@rocketflare/shared/routes/knowledge'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, api, showToast } from '@/ui/lib/api-client'
-import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
+import { ApiError, showToast } from '@/ui/lib/api-client'
+import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 export interface ReviewFilters {
   page?: number
@@ -49,10 +54,7 @@ export function useReviewItems(filters: ReviewFilters, enabled = true) {
   const clean = cleanFilters(filters)
   return useQuery({
     queryKey: queryKeys.knowledge.review(clean),
-    queryFn: () =>
-      api.get(`/api/knowledge/review${toSearchParams(clean)}`, {
-        schema: knowledgeReviewListSchema,
-      }),
+    queryFn: () => callRoute(listKnowledgeReviewRoute, { query: clean }),
     enabled,
     placeholderData: keepPreviousData,
   })
@@ -62,8 +64,7 @@ export function useReviewItems(filters: ReviewFilters, enabled = true) {
 export function useMyReviewCount(enabled = true) {
   return useQuery({
     queryKey: queryKeys.knowledgeReviewCount.all,
-    queryFn: () =>
-      api.get('/api/knowledge/review?mine=true&pageSize=1', { schema: knowledgeReviewListSchema }),
+    queryFn: () => callRoute(listKnowledgeReviewRoute, { query: { mine: true, pageSize: 1 } }),
     enabled,
     select: data => data.pagination.total,
   })
@@ -72,11 +73,7 @@ export function useMyReviewCount(enabled = true) {
 export function useEntityCard(type: string | undefined, id: string | undefined, enabled = true) {
   return useQuery({
     queryKey: queryKeys.knowledge.entity(type ?? '', id ?? ''),
-    queryFn: () =>
-      api.get(
-        `/api/knowledge/entities/${encodeURIComponent(type ?? '')}/${encodeURIComponent(id ?? '')}`,
-        { schema: entityCardSchema }
-      ),
+    queryFn: () => callRoute(entityCardRoute, { params: { type: type ?? '', id: id ?? '' } }),
     enabled: enabled && Boolean(type && id),
   })
 }
@@ -90,10 +87,7 @@ export function usePromoteCandidates(entityId: string, q: string, enabled = true
   return useQuery({
     queryKey: queryKeys.knowledge.promoteCandidates(entityId, query),
     queryFn: () =>
-      api.get(
-        `/api/knowledge/entities/${encodeURIComponent(entityId)}/promote-candidates${toSearchParams(cleanFilters({ q: query }))}`,
-        { schema: promoteCandidatesResponseSchema }
-      ),
+      callRoute(promoteCandidatesRoute, { params: { id: entityId }, query: { q: query } }),
     enabled,
     placeholderData: keepPreviousData,
   })
@@ -125,10 +119,10 @@ function useKnowledgeMutation<V, R>(mutationFn: (vars: V) => Promise<R>) {
 export function useReviewFact() {
   return useKnowledgeMutation<{ factId: string; action: FactReviewAction }, FactReviewResponse>(
     ({ factId, action }) =>
-      api.post(
-        `/api/knowledge/facts/${encodeURIComponent(factId)}/review`,
-        { action },
-        { schema: factReviewResponseSchema, showErrorToast: false }
+      callRoute(
+        reviewFactRoute,
+        { params: { id: factId }, body: { action } },
+        { showErrorToast: false }
       )
   )
 }
@@ -136,10 +130,10 @@ export function useReviewFact() {
 export function useMergeEntity() {
   return useKnowledgeMutation<{ entityId: string; into: EntityTarget }, EntityActionResponse>(
     ({ entityId, into }) =>
-      api.post(
-        `/api/knowledge/entities/${encodeURIComponent(entityId)}/merge`,
-        { into },
-        { schema: entityActionResponseSchema, showErrorToast: false }
+      callRoute(
+        mergeEntityRoute,
+        { params: { id: entityId }, body: { into } },
+        { showErrorToast: false }
       )
   )
 }
@@ -147,20 +141,17 @@ export function useMergeEntity() {
 export function usePromoteEntity() {
   return useKnowledgeMutation<{ entityId: string; id: string }, EntityActionResponse>(
     ({ entityId, id }) =>
-      api.post(
-        `/api/knowledge/entities/${encodeURIComponent(entityId)}/promote`,
-        { id },
-        { schema: entityActionResponseSchema, showErrorToast: false }
+      callRoute(
+        promoteEntityRoute,
+        { params: { id: entityId }, body: { id } },
+        { showErrorToast: false }
       )
   )
 }
 
 export function useKeepEntitySeparate() {
   return useKnowledgeMutation<{ entityId: string }, EntityActionResponse>(({ entityId }) =>
-    api.post(`/api/knowledge/entities/${encodeURIComponent(entityId)}/keep-separate`, undefined, {
-      schema: entityActionResponseSchema,
-      showErrorToast: false,
-    })
+    callRoute(keepEntitySeparateRoute, { params: { id: entityId } }, { showErrorToast: false })
   )
 }
 
@@ -171,10 +162,7 @@ export function useKeepEntitySeparate() {
 export function useMentionedFacts(q: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.knowledge.mentioned(q),
-    queryFn: () =>
-      api.get(`/api/knowledge/mentioned${toSearchParams({ q })}`, {
-        schema: mentionedFactsResponseSchema,
-      }),
+    queryFn: () => callRoute(mentionedFactsRoute, { query: { q } }),
     enabled: enabled && q.trim().length > 0,
   })
 }
@@ -183,10 +171,7 @@ export function useMentionedFacts(q: string, enabled = true) {
 export function useDocumentFacts(documentId: string | undefined, enabled = true) {
   return useQuery({
     queryKey: queryKeys.knowledge.documentFacts(documentId ?? ''),
-    queryFn: () =>
-      api.get(`/api/knowledge/documents/${encodeURIComponent(documentId ?? '')}/facts`, {
-        schema: documentFactsResponseSchema,
-      }),
+    queryFn: () => callRoute(documentFactsRoute, { params: { id: documentId ?? '' } }),
     enabled: enabled && Boolean(documentId),
   })
 }
@@ -219,10 +204,7 @@ export function useKnowledgeEntities(filters: EntityListFilters, enabled = true)
   const params = entityListParams(filters)
   return useQuery({
     queryKey: queryKeys.knowledge.entities(params),
-    queryFn: () =>
-      api.get(`/api/knowledge/entities${toSearchParams(params)}`, {
-        schema: knowledgeEntityListSchema,
-      }),
+    queryFn: () => callRoute(listKnowledgeEntitiesRoute, { query: params }),
     enabled,
     placeholderData: keepPreviousData,
   })

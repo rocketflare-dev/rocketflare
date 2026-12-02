@@ -1334,7 +1334,10 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   values (`owner`/`admin`/`member`/`support`) never change; an app whose people say "Manager"
   edits the labels there.
 - **Data**: `api-client.ts` parses with shared schemas, there is one hook file per resource, and
-  keys come from `queryKeys` (the kit's) or the unit's own; the app's UI assembly merges the kit's,
+  a hook in an area with route contracts (agents, ai, chat, knowledge, documents so far) builds
+  its request from the contract and parses with its answer (`callRoute` / `routeUrl`,
+  `ui/lib/route-call.ts`), so it writes no path; the two AG-UI stream clients take their URL,
+  method and terminal events from the stream's contract. Keys come from `queryKeys` (the kit's) or the unit's own; the app's UI assembly merges the kit's,
   the app's own (`createKitUi({ queryKeys })`) and every unit's into `kitUi.queryKeys` and refuses a
   root two of them declare, at start. zustand holds only websocket state. Detail: `.claude/rules/ui.md`,
   `apps/web/src/ui/CLAUDE.md`.
@@ -2633,6 +2636,16 @@ barrels and `ai/agent-timeline.ts`, which only re-export what a composer built â
 `src/kit/` unchanged. Rules: `src/kit/` and every other non-app file never reach the unit lists, a
 unit's contract never imports a unit-derived type (both in `shared-imports.test.ts`), and generic
 code takes tables keyed by a registered union rather than switching over it.
+
+**Route contracts** (`src/routes/<area>.ts`, `defineRoute`) bind existing schemas to a route: the
+method, the path, what goes in, what comes back and the errors a caller branches on. A streamed
+route (`answer: 'sse'`) also says how it ends: `stream.terminal` names the events that close it
+(`RUN_FINISHED` / `RUN_ERROR` for both AG-UI streams), `onClose` what a close without one means
+(`reconnect` from the `cursor` query field for a run's stream, `cancelled` for a chat turn), and
+its `response` is the schema of one frame's event. A refusal (404, 503, a bad cursor) is JSON
+before the first frame. The route conformance suites read both streams to their terminal event
+with no model behind them (the chat turn from the scripted platform model, the run stream from a
+settled run).
 
 **Known gaps:** no own test suite; no OpenAPI; no contract versioning between web and CLI. The
 composers are still where `apps/web`, `apps/cli` and the plugins import the contracts from, so

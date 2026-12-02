@@ -144,7 +144,12 @@ and the CLI's `upload` ·
 (`routes/<area>.ts`) over `routes/contract.ts` (`defineRoute`, `pathOf`, `responseSchemaOf`,
 `RouteResponse`, `RouteQuery`, `RouteBody`, `RouteSlice`): an id, the method, the path template
 (`:id` holes), `params`, `query`, `body`, `response`, `answer` (`json | ndjson | sse | redirect`),
-`status`, `errors` (only those a caller branches on, each `{ status, code, when }`), `auth`. It binds
+`stream` (an `sse` route's, and only its: the `terminal` event types it ends on, what a close
+without one means — `reconnect` from the `cursor` query field, or `cancelled` — so the response is
+the schema of ONE frame's event), `status`, `errors` (only those a caller branches on, each
+`{ status, code, when }`), `auth`. `defineRoute` is marked free of side effects, so a bundle keeps
+only the contracts its code reads; a module whose schemas pull in `@ag-ui/core` stays apart from
+one eager code imports (`routes/agents-stream.ts` beside `routes/agents.ts`). It binds
 existing schemas, never redefines one; one that embeds the app's agents or flags is a FUNCTION of
 `KitContractsSlice<…>`. A kit directory, so no domain may be called `routes` ·
 `jobs.ts` also carries `document.index` (`{ tenantId, documentId }` — re-index a `documents` row) ·
@@ -237,9 +242,10 @@ rendering all share · `knowledge-facts.ts` — knowledge facts (D43): `EntityTy
 `agent_runs_not_configured`, `agent_run_active`; `permissions.ts` subjects added: `AiConfig`, `Prompt`,
 `Conversation`, `AgentRun`, `Document` — plus whatever an installed PLUGIN declares in
 `SharedPlugin.subjects` (the analytics plugin's `Dashboard` and `Analytics`, which is
-where its contracts live too: `@rocketflare/shared/plugins/analytics/index`). Known gap:
-`GET /api/ai/config/providers` has no schema here (the catalog is server data in
-`apps/web/src/api/services/ai/providers.ts`; the UI keeps a permissive one).
+where its contracts live too: `@rocketflare/shared/plugins/analytics/index`).
+`GET /api/ai/config/providers` answers `aiProvidersResponseSchema` (`ai/config.ts`; the catalog is
+server data in `apps/web/src/api/services/ai/providers.ts`, so the schema is permissive:
+`passthrough` for anything newer).
 
 Adding an interrupt kind: the literal in `AGENT_INTERRUPT_KINDS` + an ask variant in
 `agentInterruptSpecSchema` + a payload schema + arms in `INTERRUPT_REJECTION`, `AGUI_REASON_FOR_KIND`

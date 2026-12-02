@@ -23,7 +23,9 @@ import {
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import type { DocumentCard } from '@rocketflare/shared/ai/embeddings'
 import type { ApiErrorBody } from '@rocketflare/shared/errors'
+import { sendMessageRoute } from '@rocketflare/shared/routes/chat'
 import { ApiError, notifyUnauthorized, parseErrorBody } from './api-client'
+import { routeUrl } from './route-call'
 import { isAbortError, readSse } from './sse'
 
 export const AI_NOT_CONFIGURED = 'ai_not_configured'
@@ -99,20 +101,17 @@ export async function runChatTurn({
 
   let response: Response
   try {
-    response = await fetch(
-      `/api/chat/conversations/${encodeURIComponent(conversationId)}/messages`,
-      {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'text/event-stream',
-          'X-Requested-With': 'fetch',
-        },
-        body: JSON.stringify({ content }),
-        signal,
-      }
-    )
+    response = await fetch(routeUrl(sendMessageRoute, { params: { id: conversationId } }), {
+      method: sendMessageRoute.method,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        'X-Requested-With': 'fetch',
+      },
+      body: JSON.stringify({ content }),
+      signal,
+    })
   } catch (error) {
     if (isAbortError(error) || signal?.aborted) return { ...result, aborted: true }
     throw error

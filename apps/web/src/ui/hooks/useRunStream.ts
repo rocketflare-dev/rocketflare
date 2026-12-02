@@ -23,20 +23,17 @@
  * connected. A closed stream is never an error to the user: a redeploy, the server's idle cap, its
  * 10-minute duration cap and a dropped connection are all the same event.
  */
-import {
-  type AgentRunAguiResponse,
-  agentRunAguiResponseSchema,
-  type KitAguiEvent,
-} from '@rocketflare/shared/ai/agui'
+import type { AgentRunAguiResponse, KitAguiEvent } from '@rocketflare/shared/ai/agui'
 import {
   type AgentRunStatus,
   isRunActive,
   RUN_STREAM_FALLBACK_ATTEMPTS,
 } from '@rocketflare/shared/kit/agents'
+import { agentRunAguiRoute } from '@rocketflare/shared/routes/agents-stream'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { api } from '@/ui/lib/api-client'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 import { streamRunAgui } from '@/ui/lib/runAguiStream'
 import { RUN_POLL_MS } from './useAgents'
 
@@ -82,10 +79,7 @@ export function useRunStream(
   const key = queryKeys.agentRunAgui.detail(runId ?? '')
   const query = useQuery({
     queryKey: key,
-    queryFn: () =>
-      api.get(`/api/agents/runs/${encodeURIComponent(runId ?? '')}/agui`, {
-        schema: agentRunAguiResponseSchema,
-      }),
+    queryFn: () => callRoute(agentRunAguiRoute, { params: { id: runId ?? '' } }),
     enabled: Boolean(runId),
     // The stream owns this entry once it is loaded; nothing may refetch it underneath.
     staleTime: Number.POSITIVE_INFINITY,

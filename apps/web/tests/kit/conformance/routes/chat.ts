@@ -1,0 +1,163 @@
+/**
+ * The chat routes' conformance suite (`route:chat`, `@rocketflare/shared/routes/chat`). The turn
+ * is answered by the app's own chat model, scripted by the host (`seed.chatReply`), so the stream
+ * is the app's real one with no provider behind it.
+ *
+ * - C1 PROMISED: `listConversationsRoute` answers a page of the caller's conversations, which
+ *   parses.
+ * - C2 PROMISED: `createConversationRoute` answers 201 with the conversation, which parses; with no
+ *   chat model, its declared 503 `ai_not_configured`.
+ * - C3 PROMISED: `getConversationRoute` answers the conversation with its messages, which parses.
+ * - C4 PROMISED: `sendMessageRoute` answers `text/event-stream`, every frame one `data:` event
+ *   that parses, starting `RUN_STARTED` and ending on `RUN_FINISHED` with the reply's text in
+ *   between; with no chat model, its declared 503 before the first frame.
+ * - C5 PROMISED: `conversationStatsRoute` answers an admin the thread's stats, which parse, and
+ *   `compactConversationRoute` 202 for a thread longer than the window; a member is refused both with their declared 403.
+ * - C6 PROMISED: `deleteConversationRoute` answers 204.
+ * - C7 PROMISED: every one of them refuses a request with no credentials.
+ */
+import {
+  compactConversationRoute,
+  conversationStatsRoute,
+  createConversationRoute,
+  deleteConversationRoute,
+  getConversationRoute,
+  listConversationsRoute,
+  sendMessageRoute,
+} from '@rocketflare/shared/routes/chat'
+import { expect, it } from 'vitest'
+import { conformance } from '../index'
+import {
+  type Credentials,
+  callAs,
+  declared,
+  expectAnswer,
+  expectRefusal,
+  expectStream,
+  itRequiresSignIn,
+  NO_SUCH_ID,
+  once,
+  type RouteHost,
+} from './host'
+
+export const describeChatRoutes = conformance(
+  'route:chat',
+  (host: RouteHost) => `route:chat over ${host.name}`,
+  host => {
+    const org = once(() => host.organisation())
+    const create = async (as: Credentials) =>
+      (
+        (await expectAnswer(
+          host,
+          createConversationRoute,
+          await callAs(host, createConversationRoute, as, { body: { title: 'Conformance' } })
+        )) as { id: string }
+      ).id
+    const mine = once(async () => create((await org()).owner))
+
+    it('C1 chat.conversations.list: a page parses', async () => {
+      const { owner } = await org()
+      await mine()
+      await expectAnswer(
+        host,
+        listConversationsRoute,
+        await callAs(host, listConversationsRoute, owner, { query: { page: 1, pageSize: 5 } })
+      )
+    })
+
+    it('C2 chat.conversations.create: 201; no chat model is 503 ai_not_configured', async () => {
+      const { owner } = await org()
+      expect(await mine()).toBeTruthy()
+      await expectRefusal(
+        await callAs(host, createConversationRoute, owner, { body: {} }, { without: 'models' }),
+        declared(createConversationRoute, 503, 'ai_not_configured')
+      )
+    })
+
+    it('C3 chat.conversations.get: the thread parses', async () => {
+      const { owner } = await org()
+      await expectAnswer(
+        host,
+        getConversationRoute,
+        await callAs(host, getConversationRoute, owner, { params: { id: await mine() } })
+      )
+    })
+
+    it('C4 chat.conversations.messages.send: a stream to RUN_FINISHED; no model is 503', async () => {
+      const { owner } = await org()
+      const id = await mine()
+      host.seed.chatReply('Conformance holds.')
+      const events = await expectStream(
+        host,
+        sendMessageRoute,
+        await callAs(host, sendMessageRoute, owner, { params: { id }, body: { content: 'Hi' } })
+      )
+      expect(events[0]?.type).toBe('RUN_STARTED')
+      expect(events.at(-1)?.type).toBe('RUN_FINISHED')
+      const text = events
+        .filter(e => e.type === 'TEXT_MESSAGE_CONTENT')
+        .map(e => e.delta)
+        .join('')
+      expect(text).toBe('Conformance holds.')
+      await expectRefusal(
+        await callAs(
+          host,
+          sendMessageRoute,
+          owner,
+          { params: { id }, body: { content: 'Hi' } },
+          { without: 'models' }
+        ),
+        declared(sendMessageRoute, 503, 'ai_not_configured')
+      )
+    })
+
+    it('C5 chat.conversations.stats/compact: an admin reads and compacts; a member 403', async () => {
+      const o = await org()
+      const { owner, member } = o
+      const params = { id: await create(owner) }
+      await host.seed.pastTheWindow(o, params.id)
+      await expectAnswer(
+        host,
+        conversationStatsRoute,
+        await callAs(host, conversationStatsRoute, owner, { params })
+      )
+      await expectAnswer(
+        host,
+        compactConversationRoute,
+        await callAs(host, compactConversationRoute, owner, { params })
+      )
+      const theirs = { id: await create(member) }
+      await expectRefusal(
+        await callAs(host, conversationStatsRoute, member, { params: theirs }),
+        declared(conversationStatsRoute, 403)
+      )
+      await expectRefusal(
+        await callAs(host, compactConversationRoute, member, { params: theirs }),
+        declared(compactConversationRoute, 403)
+      )
+    })
+
+    it('C6 chat.conversations.delete: 204', async () => {
+      const { owner } = await org()
+      const id = await create(owner)
+      await expectAnswer(
+        host,
+        deleteConversationRoute,
+        await callAs(host, deleteConversationRoute, owner, { params: { id } })
+      )
+    })
+
+    const unknown = () => ({ params: { id: NO_SUCH_ID } })
+    itRequiresSignIn(host, listConversationsRoute)
+    itRequiresSignIn(host, createConversationRoute, () => ({ body: {} }))
+    for (const route of [
+      getConversationRoute,
+      deleteConversationRoute,
+      conversationStatsRoute,
+      compactConversationRoute,
+    ]) {
+      itRequiresSignIn(host, route, unknown)
+    }
+    itRequiresSignIn(host, sendMessageRoute, () => ({ ...unknown(), body: { content: 'Hi' } }))
+  }
+)
