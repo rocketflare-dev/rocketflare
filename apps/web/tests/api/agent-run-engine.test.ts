@@ -1,13 +1,15 @@
 // @vitest-fixture-agents
 /**
  * The run engine seam (`platform.runs`), end to end against the real database, with a NEUTRAL
- * engine (`RecordingRunEngine`, `@testkit/unit`) and a neutral `Step` — and an env WITHOUT the
- * `AGENT_RUN_WORKFLOW` binding, so anything that still read the binding would find nothing:
+ * engine (`RecordingRunEngine`, `@testkit/unit`) serving the run's body over its neutral `Step` —
+ * and an env WITHOUT the `AGENT_RUN_WORKFLOW` binding, so anything that still read the binding
+ * would find nothing:
  *
- * - start → park → resume → finish: `enqueueRun` creates the instance on the engine; the body parks
- *   on `resume#0`; the answer (`resolveInterrupt` → `resumeRun` → `nudgeOrRestartInstance`, the
- *   resolve route's own calls) wakes the instance through the engine; the body resumes and the run
- *   settles `succeeded`;
+ * - start → park → resume → finish: `enqueueRun` creates the instance and the engine runs the body;
+ *   it parks on `resume#0`; the answer (`resolveInterrupt` → `resumeRun` → `nudgeOrRestartInstance`,
+ *   the resolve route's own calls) wakes it through the engine, which REPLAYS the body from the top
+ *   (`claim` and `execute#0` answer their recorded results, as Workflows' do) and the run settles
+ *   `succeeded`; an invocation lost while parked replays the same way, claiming nothing twice;
  * - cancel: a parked run's cancel wakes its sleeping instance, a running run's second cancel
  *   terminates it — both through the engine;
  * - the active-run cap is a 429 before the engine is asked anything, and no engine is a 503 before
@@ -24,6 +26,7 @@ import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/def
 import { listInterrupts, resolveInterrupt } from '@/api/services/agents/interrupts'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import {
+  type AgentRunParams,
   enqueueRun,
   getRun,
   nudgeOrRestartInstance,
@@ -48,7 +51,7 @@ import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { RecordingRunEngine } from '../kit/unit'
 import { createExecutionContext, createTestEnv, type TestEnv } from '../mocks/bindings'
-import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
+import { createFakeWorkflowStep, workflowStepOf } from '../mocks/cloudflare-workers'
 
 const db = setupTestDatabase()
 
@@ -100,30 +103,39 @@ function platformWith(env: TestEnv, runs: RecordingRunEngine): Platform {
 }
 
 /**
- * A neutral `Step`: `do` runs its body inline; `waitForEvent` lets the test act (`onWait`), then
- * returns the resume event the ENGINE received for this instance since the wait began, or throws
- * as a timeout would when none arrived.
+ * A neutral engine that RUNS the app's run body for every instance it creates, replaying it from
+ * the top on every wake, as a durable engine does.
  */
-function neutralStep(engine: RecordingRunEngine, instanceId: string, onWait: () => Promise<void>) {
-  const names: string[] = []
-  const step: Step = {
-    do: (async (name: string, ...rest: unknown[]) => {
-      names.push(name)
-      const fn = rest[rest.length - 1] as () => Promise<unknown>
-      return fn()
-    }) as Step['do'],
-    async waitForEvent(name, options) {
-      names.push(name)
-      const seen = engine.events.length
-      await onWait()
-      const event = engine.events
-        .slice(seen)
-        .find(e => e.instanceId === instanceId && e.type === options.type)
-      if (!event) throw new Error(`timed out waiting for ${options.type}`)
-      return event.payload
-    },
-  }
-  return { step, names }
+function servingEngine(env: TestEnv): RecordingRunEngine {
+  const engine = new RecordingRunEngine()
+  const config = loadConfig(env)
+  return engine.serve<AgentRunParams>((params, step) =>
+    runAgentRun(params, step, {
+      env,
+      openDatabase: () => kit.database(env, config),
+      config,
+      platform: platformWith(env, engine),
+      units: kit.units,
+      contracts: kit.contracts,
+    })
+  )
+}
+
+/** What the resolve route does, in its order: the answer, the transition, then the wake. */
+async function answer(engine: RecordingRunEngine, tenantId: string, runId: string, userId: string) {
+  const [ask] = await listInterrupts(db, tenantId, runId, 'pending')
+  if (!ask) throw new Error('no ask')
+  await resolveInterrupt(db, {
+    tenantId,
+    runId,
+    interruptId: ask.id,
+    status: 'resolved',
+    payload: { approved: true },
+    resolvedByUserId: userId,
+  })
+  const resumed = await resumeRun(db, tenantId, runId)
+  if (!resumed) throw new Error('the run was not parked')
+  await nudgeOrRestartInstance(db, engine, resumed, { interruptId: ask.id })
 }
 
 async function startRun(env: TestEnv, engine: RecordingRunEngine, agentKey = FIXTURE_AGENT) {
@@ -140,44 +152,31 @@ async function startRun(env: TestEnv, engine: RecordingRunEngine, agentKey = FIX
 }
 
 describe('the run engine seam: start → park → resume → finish', () => {
-  it('starts on the engine, parks, is woken through the engine by the answer, and settles', async () => {
+  it('starts on the engine, parks, is woken through the engine by the answer, replays, and settles', async () => {
     const env = bindinglessEnv()
-    const engine = new RecordingRunEngine()
+    const engine = servingEngine(env)
     const { run, user, tenant } = await startRun(env, engine)
     expect(engine.created).toEqual([{ id: run.id, params: { runId: run.id, tenantId: tenant.id } }])
-    expect(run).toMatchObject({ status: 'queued', instanceId: run.id })
+    expect(run).toMatchObject({ instanceId: run.id })
 
-    let parkedAs: string | undefined
-    const { step, names } = neutralStep(engine, run.id, async () => {
-      // What the resolve route does, in its order: the answer, the transition, then the wake.
-      parkedAs = (await getRun(db, tenant.id, run.id))?.status
-      const [ask] = await listInterrupts(db, tenant.id, run.id, 'pending')
-      if (!ask) throw new Error('no ask')
-      await resolveInterrupt(db, {
-        tenantId: tenant.id,
-        runId: run.id,
-        interruptId: ask.id,
-        status: 'resolved',
-        payload: { approved: true },
-        resolvedByUserId: user.id,
-      })
-      const resumed = await resumeRun(db, tenant.id, run.id)
-      if (!resumed) throw new Error('the run was not parked')
-      await nudgeOrRestartInstance(db, engine, resumed, { interruptId: ask.id })
-    })
+    await engine.settled(run.id)
+    expect((await (await engine.get(run.id)).status()).status).toBe('waiting')
+    expect((await getRun(db, tenant.id, run.id))?.status).toBe('awaiting_input')
+    expect(engine.stepsRun(run.id)).toEqual(['claim', 'execute#0'])
 
-    const config = loadConfig(env)
-    const outcome = await runAgentRun({ runId: run.id, tenantId: tenant.id }, step, {
-      env,
-      openDatabase: () => kit.database(env, config),
-      config,
-      platform: platformWith(env, engine),
-      units: kit.units,
-      contracts: kit.contracts,
-    })
+    await answer(engine, tenant.id, run.id, user.id)
+    await engine.settled(run.id)
 
-    expect(parkedAs).toBe('awaiting_input')
-    expect(names).toEqual(['claim', 'execute#0', 'resume#0', 'execute#1', 'finish'])
+    // The wake re-ran the body from the top: `claim` and `execute#0` answered their recorded
+    // results and ran once each.
+    expect(engine.invocations(run.id)).toBe(2)
+    expect(engine.stepsRun(run.id)).toEqual([
+      'claim',
+      'execute#0',
+      'resume#0',
+      'execute#1',
+      'finish',
+    ])
     expect(engine.events).toEqual([
       {
         instanceId: run.id,
@@ -185,13 +184,48 @@ describe('the run engine seam: start → park → resume → finish', () => {
         payload: { interruptId: expect.any(String) },
       },
     ])
-    expect(outcome).toMatchObject({ runId: run.id, status: 'succeeded' })
+    expect((await (await engine.get(run.id)).status()).status).toBe('complete')
     expect(await getRun(db, tenant.id, run.id)).toMatchObject({
       status: 'succeeded',
+      attempt: 1,
       output: { answer: 'resolved' },
     })
     // Nothing else was started: the body reached the engine only through the resolve path.
     expect(engine.created).toHaveLength(1)
+  })
+
+  it('an invocation lost while parked replays without claiming again, then settles on the answer', async () => {
+    const env = bindinglessEnv()
+    const engine = servingEngine(env)
+    const { run, user, tenant } = await startRun(env, engine)
+    await engine.settled(run.id)
+    await engine.evict(run.id)
+    await engine.settled(run.id)
+    expect((await (await engine.get(run.id)).status()).status).toBe('waiting')
+    expect(engine.stepsRun(run.id)).toEqual(['claim', 'execute#0'])
+    expect(await listInterrupts(db, tenant.id, run.id, 'pending')).toHaveLength(1)
+
+    await answer(engine, tenant.id, run.id, user.id)
+    await engine.settled(run.id)
+    expect(engine.invocations(run.id)).toBe(3)
+    expect(await getRun(db, tenant.id, run.id)).toMatchObject({
+      status: 'succeeded',
+      attempt: 1,
+      output: { answer: 'resolved' },
+    })
+  })
+
+  it('a parked run’s cancel wakes the served instance, which settles the run cancelled', async () => {
+    const env = bindinglessEnv()
+    const engine = servingEngine(env)
+    const { run, tenant } = await startRun(env, engine)
+    await engine.settled(run.id)
+
+    const cancelled = await requestCancel(db, tenant.id, run.id, undefined, engine)
+    expect(cancelled?.status).toBe('cancelled')
+    await engine.settled(run.id)
+    expect((await (await engine.get(run.id)).status()).status).toBe('complete')
+    expect((await getRun(db, tenant.id, run.id))?.status).toBe('cancelled')
   })
 
   it('a wake whose instance is gone restarts it on the engine as <runId>-r1', async () => {
@@ -341,5 +375,52 @@ describe('createAgentRunWorkflow(kit)', () => {
     expect(config).toHaveBeenCalledTimes(1)
     expect(platform).toHaveBeenCalledTimes(1)
     expect(platform.mock.calls[0]?.[1]).toBe(config.mock.results[0]?.value)
+  })
+
+  it('runs to succeeded over a WorkflowStep that replays, as Workflows hands one', async () => {
+    const env = bindinglessEnv()
+    const engine = new RecordingRunEngine()
+    const host: EnvHost<TestEnv> & CoreHost = {
+      config: e => kit.config(e),
+      platform: e => platformWith(e, engine),
+      database: kit.database,
+      units: kit.units,
+      contracts: kit.contracts,
+    }
+    class Workflow extends createAgentRunWorkflow(host) {}
+    // Every invocation is a fresh `run()` of the class, handed Workflows' step over the journal.
+    engine.serve<AgentRunParams>(
+      (params, step, instanceId) =>
+        new Workflow(createExecutionContext(), env).run(
+          {
+            payload: params,
+            timestamp: new Date(),
+            instanceId,
+            workflowName: 'rocketflare-agent-run',
+          },
+          step as never
+        ),
+      invocation => workflowStepOf(invocation) as unknown as Step
+    )
+    const { run, user, tenant } = await startRun(env, engine)
+    await engine.settled(run.id)
+    expect((await getRun(db, tenant.id, run.id))?.status).toBe('awaiting_input')
+
+    await answer(engine, tenant.id, run.id, user.id)
+    await engine.settled(run.id)
+    expect(engine.invocations(run.id)).toBe(2)
+    expect(engine.stepsRun(run.id)).toEqual([
+      'claim',
+      'execute#0',
+      'resume#0',
+      'execute#1',
+      'finish',
+    ])
+    expect((await (await engine.get(run.id)).status()).status).toBe('complete')
+    expect(await getRun(db, tenant.id, run.id)).toMatchObject({
+      status: 'succeeded',
+      attempt: 1,
+      output: { answer: 'resolved' },
+    })
   })
 })
