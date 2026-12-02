@@ -63,7 +63,16 @@ suites on vitest 4, §9 — never part of the gate).
   customer); `users.isGlobalAdmin` is a platform flag. Default for a new subject: owner/admin/support
   `manage`, member `read` with route-scoped writes. "Own row" is always a route predicate — **CASL
   conditions are used nowhere**. Deleting a tenant and changing `owner` need an explicit
-  `role === 'owner'` check. The matrix lives in `apps/web/src/permissions/` (+ its `CLAUDE.md`).
+  `role === 'owner'` check. **The matrix is app data**: `kitRoles` (`apps/web/src/permissions/roles.ts`,
+  + the directory's `CLAUDE.md`) holds one cell per role × core subject, and the app passes the
+  matrix it wants as `kit.roles` in `src/kit.ts` — the default, or `withCells(kitRoles, role,
+  cells)` with cells replaced (a role is narrowed by replacing a cell, never by a `cannot`). The
+  composition builds it into kit-core's unit, where `checkMatrix` refuses, at start, a matrix that
+  drops or adds a role, takes `owner`'s `manage` on `Tenant`/`TenantMember`/`Invitation`, reaches
+  a platform subject, or changes `support` beyond removing a cell; `buildAbility` compiles it for
+  every surface (session, API key, MCP, a run's requester, `memberCan`), and the global admin's
+  `manage all` never comes from it. A unit's `grants` naming a subject the unit does not declare
+  is logged (`[roles] …`, once per app built), not yet refused.
   Inside one unit a domain grant may raise a member to admin ("Domain grants" below); the tenant
   role, and every core check, is unchanged by it.
 - **Admin area.** `/admin` + `/api/admin/*` behind `globalAdminMiddleware` is the only cross-tenant
@@ -362,7 +371,12 @@ arguments — `defer` (activity rows), `realtime` (nudges), `jobs` (invitation e
 which fails closed without it), `kv` (the operation locks: without one the work simply runs, as in
 local dev) and, for support enter/leave, `refreshAuth` (the session re-read): a rewritten route
 can starve them, never widen a check; the activity feed is refused to members although the
-role matrix lists `read ActivityEvent` for them (the service decides on `isAdminLevel`); no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
+role matrix lists `read ActivityEvent` for them (the service decides on `isAdminLevel`), and
+much of the rest of the policy is service code after the assert (owner of record, admin-level
+reads, invitation authority, the `support` and `owner` checks), so a cell an app replaces in
+`kit.roles` governs only what the services assert from the ability; the matrix cannot add a role,
+condition a cell or write a cell on a unit's subject yet; a unit granting outside its own subjects
+is only logged; no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
 inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility
 (`scope.bypass`) stay on the tenant role, and per-row or per-person app roles are the app's own
 (a unit's knowledge COLLECTION follows its access mode, not a per-document grant);
