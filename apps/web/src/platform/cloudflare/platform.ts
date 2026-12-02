@@ -3,7 +3,7 @@
  * (`../types.ts`). Called by the app's `src/kit.ts` once per invocation — cheap closures, no I/O,
  * never cached. Every member is built here; each answers `null` without its binding.
  */
-import type { AppConfig } from '../../kit-config/registry'
+import type { CoreConfig } from '../../kit-config/core'
 import type { JobsQueue, Platform } from '../types'
 import { type AiBindings, cloudflareAi, cloudflareConverter } from './ai'
 import { cloudflareJobs, type JobsBindings } from './jobs'
@@ -27,7 +27,7 @@ export type CloudflareBindings = AiBindings &
  */
 export function cloudflarePlatform(
   env: CloudflareBindings,
-  config: AppConfig
+  config: CoreConfig
 ): Platform<JobsQueue> {
   return {
     jobs: cloudflareJobs(env),
