@@ -24,13 +24,13 @@ import {
   sessionCookieHeader,
   setupTestDatabase,
   stubs,
+  withKitDefaultRoles,
 } from '@testkit/integration'
 import { makeJobCtx } from '@testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { listAgents } from '@/plugins/api'
 import { allTables } from '@/plugins/api/peers'
-import { withKitDefaultRoles } from '../../helpers/roles'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

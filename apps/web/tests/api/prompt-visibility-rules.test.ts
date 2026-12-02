@@ -51,10 +51,13 @@ function viewer(v: Viewer) {
     domainRoles,
     domains: v.domains ?? [UNIT],
     grantedDomains: v.grantedDomains ?? [],
-    ability: buildAbility(
-      { role: v.role, isGlobalAdmin: false, features: [], domainRoles },
-      kit.units
-    ),
+    // Compiled when a test reads it, after the file's matrix is in place (`withKitDefaultRoles`).
+    get ability() {
+      return buildAbility(
+        { role: v.role, isGlobalAdmin: false, features: [], domainRoles },
+        kit.units
+      )
+    },
   }
 }
 

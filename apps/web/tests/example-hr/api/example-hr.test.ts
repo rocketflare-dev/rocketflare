@@ -18,7 +18,6 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { ForbiddenError } from '@/plugins/api'
 import { allTables } from '@/plugins/api/peers'
 import { whoIsOnLeave } from '../../../src/example-hr/public'
-import { testHost } from '../../helpers/entry-points'
 
 const db = setupTestDatabase()
 const today = new Date().toISOString().slice(0, 10)
@@ -128,7 +127,10 @@ describe('domain grants', () => {
         { json: { role: 'admin' } }
       )
     // The other example domain may be deleted on its own: use whichever other domain the app has.
-    const other = testHost.units.find(u => u.kind === 'domain' && u.id !== 'example-hr')
+    const listed = await json<{ units: { id: string; kind: string }[] }>(
+      await request('/api/domain-grants', { headers: o.owner })
+    )
+    const other = listed.units.find(u => u.kind === 'domain' && u.id !== 'example-hr')
     if (other) {
       expect((await grant(other.id)).status).toBe(200)
       expect((await post(path, o.member, { decision: 'approve' })).status).toBe(403)
