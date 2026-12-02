@@ -131,6 +131,35 @@ describe('sendEmail', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['a line break', 'Hello\r\nWorld', 'Hello World'],
+    ['a lone line feed', 'Hello\nWorld', 'Hello World'],
+    ['a tab and a NUL', 'Hello\t\u0000World', 'Hello World'],
+    ['Unicode line and paragraph separators', 'Hello\u2028\u2029World', 'Hello World'],
+    ['control characters at the ends', '\r\nHello World\n', 'Hello World'],
+  ])('a subject with %s reaches both senders on one line', async (_label, subject, sent) => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ id: 'msg_1' }), { status: 200 }))
+    const message = { to: 'a@example.test', subject, html: '<p>hi</p>', text: 'hi' }
+
+    await sendEmail(loadConfig(createTestEnv({ RESEND_API_KEY: 're_test_123' })), logger(), message)
+    const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string).subject).toBe(sent)
+
+    const binding = new RecordingSendEmail()
+    const cloudflare = loadConfig(createTestEnv({ EMAIL_SENDER: 'cloudflare' }))
+    await sendEmail(cloudflare, logger(), message, mailerOver(binding))
+    expect(binding.sent[0]?.subject).toBe(sent)
+  })
+
+  it('an undelivered message is logged with its subject on one line', async () => {
+    const log = logger()
+    const cfg = loadConfig(createTestEnv({ RESEND_API_KEY: '' }))
+    await sendEmail(cfg, log, { to: 'a@example.test', subject: 'A\r\nB', html: 'x', text: 'x' })
+    expect(log.info.mock.calls[0]?.[0]).toMatchObject({ subject: 'A B' })
+  })
+
   it('EMAIL_SENDER=resend: a mailer on the platform is not used', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')

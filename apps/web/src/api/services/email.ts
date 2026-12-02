@@ -47,7 +47,7 @@ export async function sendEmail(
   input: EmailMessage,
   mailer?: Mailer | null
 ): Promise<EmailResult> {
-  const message = input
+  const message = { ...input, subject: singleLine(input.subject) }
   if (!hasEmail(cfg, mailer)) return logUndelivered(cfg, logger, message)
   try {
     if (cfg.EMAIL_SENDER === 'cloudflare' && mailer) {
@@ -58,6 +58,11 @@ export async function sendEmail(
     logger.error({ err }, 'Email delivery failed')
     return { delivered: false, error: err instanceof Error ? err.message : String(err) }
   }
+}
+
+/** A subject is a mail header: each run of control characters or line separators is one space. */
+function singleLine(value: string): string {
+  return value.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').trim()
 }
 
 function logUndelivered(cfg: CoreConfig, logger: EmailLogger, message: EmailMessage): EmailResult {
