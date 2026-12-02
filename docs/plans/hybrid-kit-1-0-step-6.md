@@ -730,6 +730,11 @@ Seventeen files read `c.get('db')`: thirteen shell routes, three kit-core files
 kit-sdk files (`plugins/api/identity.ts`, `public.ts`). None is above kit-core in what it reads,
 so the caveat does not bite yet.
 
+**Measured after S9d** (every package retyped): it bites in 42 package files above kit-core, and
+the recommended registration, one per package (kit-mcp and everything above it registering
+`McpConfig & AgentsConfig`, because the configs do not stack), makes every kit package compile.
+The lists and the table are in `hybrid-kit-1-0.md` §18 B1.
+
 ### Alternatives rejected
 
 - **Retype everything to `KitDatabase<RegisteredSchema>`.** Changes nothing: still the app's
@@ -1657,6 +1662,161 @@ the log (one 400 of my own, an answer with the wrong status word). The container
 - **Left for S9d:** kit-tools (10/1), kit-testkit (22/1), kit-evals (4/3), kit-platform-cloudflare
   (0/6). Not verified: a run against a real model (the example agents call none); an MCP call with
   a real OAuth token (the 401 and discovery only).
+
+### S9d. The rest retyped (`kit/s6-9d-rest-retyped`)
+
+**The measure**: **`Database` 36 → 3, `AppConfig` 11 → 2, every one a named carrier**; zero
+un-justified in every kit package. Per package: kit-testkit 22/1 → 1/1, kit-tools 10/1 → 2/1,
+kit-evals 4/3 → 0/0, kit-platform-cloudflare 0/6 → 0/0; kit-sdk was and is 0/0. Per commit:
+test kit (22 → 1), seed (10 → 2), eval kit (4/3 → 0/0), platform (6 → 0), the SDK's secrets
+(not counted, below), then the measure's new rule.
+
+Built as S9a to S9c, with these differences:
+
+- **The ceilings became a rule with a named list.** Eight packages at zero left nothing for a
+  per-package ceiling to ratchet, and the five functions left are not unretyped: each hands the
+  app's whole type on to code typed against it. `scripts/lib/kit-wide-params.mjs` now holds
+  `CARRIERS` (type, file, function, reason) in place of `CEILINGS`, and `compareCarriers` fails a
+  wide function not in the list (`unjustified`) and an entry no function matches (`stale`).
+  `pnpm kit:boundaries` prints the counts and the number of named carriers; `--report` lists each
+  with its reason. `tests/kit-only/kit-wide-params.test.ts` proves both failures on a fixture and
+  holds the checkout to the list (every reason longer than 40 characters, no duplicate).
+- **The five carriers** (each confirmed by narrowing it: the compiler refuses, or for the two
+  config ones the callee is the app's or a plugin's declared `AppConfig`):
+
+  | Type | Function | Why it stays wide |
+  |---|---|---|
+  | `Database` | `seed-features.ts` `runPluginSeedHooks` | hands the handle to every unit's `hooks.seed` / `hooks.seedDemo` (`SeedUnit`, written against the unit's own tables) |
+  | `Database` | `seed.ts` `seedDemo` | writes core, ai and agents rows, then hands the same handle to `runPluginSeedHooks` for `seedDemo` (not its last statement, so the call cannot move to the caller without reordering) |
+  | `Database` | `tests/helpers/events.ts` `deliverEvents` (`@testkit/integration`) | hands the test's handle to the real jobs consumer as `createDb`, so every subscriber receives it as `JobContext.db`; narrowed, `processJobsBatch` refuses it |
+  | `AppConfig` | `scripts/lib/agent-replay.ts` `borrowModels` | hands the app's config to the app's own platform builder (`ReplayApp.platform`, the entry's `kit.platform`) |
+  | `AppConfig` | `tests/helpers/plugins.ts` `publicSiteClaims` | hands the config to each plugin's `publicSites.hosts(config)` and `csp(host, config, path)`, declared on the plugin type against `AppConfig` |
+
+- **The narrowest view, by rule**, per function. Test kit: the auth factories (8, five published),
+  `cleanDatabase` (published) and the sweep lock (2) `KitDatabase`; `connectMcp`, `enableMcp`,
+  `callMcpTool` (published) and `seedOAuthClient` `McpDatabase`; `runAgent` (published)
+  `AgentsDatabase`; the knowledge-facts seeds (4) `AiKnowledgeDatabase`. Seed: the user,
+  membership, group and flag helpers (8) `KitDatabase`. Eval kit: the provider rows (3)
+  `AiInferenceDatabase` and `CoreConfig` (they read only the encryption key, through
+  `requireEncryptionKey(CoreConfig)`), `tenantSpend` `AiSpendDatabase`. Platform:
+  `cloudflarePlatform`, `cloudflareStorage`, `cloudflareBucket`, `r2Signer` `CoreConfig` (the
+  bucket name and `r2SigningCredentials(CoreConfig)`; a `Pick` would need `kit-config/core.ts`,
+  S8's file, to narrow `r2SigningCredentials` too); `cloudflareDatabaseEnv` and
+  `cloudflareDatabase` `DatabaseEnv`, what the driver seam reads (the spread is unchanged, and
+  `cloudflare-database-url.test.ts` lost its cast). Not the `ConfigLoader`: no function here
+  loads a config.
+- **`pooledHandle` is generic** (`<D extends object>(open: () => D): D`): a proxy over whatever
+  its opener returns, so its one assertion is `as D`, not `as Database`, and `setupTestDatabase`
+  still returns the app's `Database` (proven).
+- **The SDK (open question 6, settled yes).** The measure found no kit-sdk function, because the
+  SDK names the app's config through an alias the measure does not follow (`PluginConfig =
+  AppConfig`). Read by hand, the SDK's own functions taking `PluginConfig` were the secrets:
+  `sealSecret`, `openSecret`, `signState`, `verifyState` (and two private helpers) now take
+  `Pick<CoreConfig, 'OAUTH_ENCRYPTION_KEY'>` (a local `SecretsConfig`, not exported, so the surface
+  is unchanged). Every other `PluginConfig`, `Database` or context in kit-sdk is a carrier field
+  (`ToolCtx`, `AgentCtx`, `PluginContext`, `WorkflowCtx`) or a shell file (`plugins/api/index.ts`:
+  `appPlatform`, `platformFor`, `workflowCtx`).
+- **No published return type changed.** The type proofs pin `createTestUser`'s row type and
+  `setupTestDatabase`'s `Database`; the others return rows typed by their tables, which a view does
+  not change.
+- **The widening scan covers every kit package** (`SCANNED` is `KIT_PACKAGES`), with a fixture
+  per new package kind (test kit, tools, eval kit, platform, SDK). It found no assertion to
+  `Database` or `AppConfig` in them once `pooledHandle` was generic.
+- **Merged over S8 and U8 before the final gate**: one conflict, `scripts/kit-boundaries.mjs` (U8's
+  `internal` check beside the carrier check), resolved in source; the measure on the merged tree
+  found nothing new from S8's signatures (`mintApiKey(db, cfg, …)` and the rest take kit-core's
+  view and slice already).
+
+**Bundles**, base `kit/1.0-phase-a` (debe20b7) against the branch merged to it (6b0af586):
+`wrangler deploy --dry-run --outdir` with both configs, `vite build` and the CLI's esbuild. The UI
+(every file), `dist/cli.js` and **`worker.js` in both configs are byte-identical**: no identity
+call was added, so there was nothing to normalise. The source maps keep the same mappings and
+sources and differ only by the embedded text of the four edited Worker files
+(`plugins/api/secrets.ts`, `platform/cloudflare/{storage,platform,database}.ts`); `README.md` by
+its timestamp.
+
+**Type proofs** (`tests/config/kit-database.test.ts`, imported for their types only, so the test
+loads no app): the auth factories take the app's `Database`, `AiDatabase` and a transaction;
+`cleanDatabase` an `McpDatabase`; `connectMcp`/`enableMcp` the app's database and a transaction on
+`McpDatabase`; `runAgent` an `McpDatabase`; kit-core's view into `enableMcp`, the inference view
+into `seedEntity` and kit-ai's into `runAgent` are `@ts-expect-error`; `cloudflarePlatform` takes
+`AppConfig` and `CoreConfig` and refuses a bare `DatabaseEnv`; `cloudflareDatabaseEnv` takes
+`AppConfig` and a bare `DatabaseEnv`; `sealSecret` the app's config and `signState` the bare key.
+
+**Mutations**, each reverted (tsc over `apps/web`; `kit:boundaries`; the kit-only widening and
+measure tests):
+
+| Mutation | tsc | Caught by |
+|---|---|---|
+| `createTestUser` back to `Database` | 2 errors (in `auth.ts`) | tsc, `kit:boundaries` (not a named carrier), measure test |
+| `enableMcp` down to `KitDatabase` | 2 errors (1 in the proofs) | tsc |
+| `cloudflarePlatform` back to `AppConfig` | 1 error (the proofs) | tsc, `kit:boundaries`, measure test |
+| `SecretsConfig` back to `AppConfig` | 1 error (the proofs) | tsc |
+| `pooledHandle` asserts `as unknown as Database as D` | clean | kit-only widening scan |
+| a new `wideAgain(db: Database)` in `tests/helpers/sweeps.ts` | clean | `kit:boundaries`, measure test |
+| `borrowModels` renamed | clean | `kit:boundaries` (not a named carrier) and the stale entry, measure test |
+| `deliverEvents` narrowed to `KitDatabase` | 1 error (`processJobsBatch`'s `createDb`) | tsc, `kit:boundaries` (stale carrier) |
+| `seedEntity` WIDER, `AiDatabase` | clean | not caught: a view higher than needed is not wide; the narrowest-view rule is reviewed, as in S9a to S9c |
+
+**Plugins** — the acceptance, since this slice changes the test kit they import: unmodified, from
+their tags into a scratch clone of the branch at 6b0af586 (the code-final commit, after merging
+`kit/1.0-phase-a` at debe20b7; later commits are docs only), installed as `kit.yml`'s plugins job
+does (`plugin add … --subdir plugins/<id> --apply --allow-dirty`, then `db:generate --name
+plugin-<id>-<version>`): the plan lines `Plugin analytics@3.17.0`, `Plugin web-knowledge@3.17.0`,
+`Plugin inbox@3.16.0`, `Plugin connectors@3.16.0`, `Plugin guide@3.16.0` (public), `Plugin
+sites@0.13.1`, `Plugin sso@0.11.0` (commercial, from the local checkout at `sites-v0.13.1` and
+`sso-v0.11.0`). 54 migrations. The UI built first (`pnpm web build:ui`), then `plugin check` (8
+plugins; the same web-knowledge note as before), **typecheck passes**, `kit:boundaries` ok with
+them installed (1746 files, 3 lines, 0 internal imports). Every plugin's own tests pass:
+
+| Plugin | api | ui | config |
+|---|---|---|---|
+| analytics | 71 | 26 | 38 |
+| web-knowledge | 20 | 3 | 46 |
+| inbox | 37 | — | 26 |
+| connectors | 30 | 9 | — |
+| guide | 14 | 10 | 40 |
+| sites | 603 | 296 | 427 |
+| sso | 100 | 11 | 141 |
+
+(— : the plugin ships no tests of that kind.) Sites' "the admin entry chunk carries no Puck,
+Tiptap or blocks" ran against the built UI and **passed**: U8's fix holds. The driver suite passes
+(20). The retyped published fixtures the plugins call, by count of call sites across the seven
+(`createTestTenant` 89, `createTestUser` 47, `createTestSession` 42, `linkUserToTenant` 42,
+`createTestTenantWithUser` 14, `callMcpTool` 9, `createTestApiKey` 7, `createTestGlobalAdmin`
+2; `deliverEvents`, unchanged, 7), compiled against every use; none calls `runAgent`,
+`cleanDatabase`, `connectMcp` or `enableMcp`. The scratch's test
+database was dropped.
+
+**Local run** (`pgvector/pgvector:pg17` on :25891, `.dev.vars` from the example with that URL):
+`pnpm db:migrate`; `pnpm seed --demo` (3 tenants, 5 documents and 29 chunks, 21 agent runs and
+262 events, 16 `ai_usage` rows; the example units' rows); the same again: every count unchanged
+(users 11, tenants 3, memberships 10, documents 5, chunks 29, runs 21, events 262, activity 49,
+usage 16, keys 1, flag overrides 2) and the key "already exists"; `pnpm web agent:replay` with no
+agent printed the listing (six agents), and `agent:replay summarize-text --tenant acme --limit 5`
+replayed five demo runs (`incomplete`: the demo records no `once` result, as on the base); the
+egress report (`tsx scripts/tool-egress.ts`) listed seven tools from four units, none unreadable;
+`pnpm --filter @rocketflare/evals test` 50 passed (8 files). The container and `.dev.vars` were
+removed.
+
+- The plugin surface is unchanged (`plugin-api-doc.mjs`: up to date, 851 members).
+- `kit:boundaries` ok (3 crossings, 0 binding reads, 1 context crossing, 0 internal imports),
+  `kit:thin-pages` 0 of 78, `release-check --unreleased` ok. Porting note: `rest-retyped.md`;
+  `.claude/rules/database.md` gains one sentence. `.claude/rules/testing.md` untouched.
+- **The carrier caveat, measured** (§6; written up for the codemod in `hybrid-kit-1-0.md` §18
+  B1): with the app's two registrations removed (`Database` falls back to kit-core's schema,
+  `AppConfig` to `CoreConfig`), 42 package files above kit-core fail to compile; with the
+  registration the design recommends per package, every kit package compiles.
+- Not verified: a `wrangler dev` run (no byte of the Worker changed); a copy upgrading over the
+  porting note; the per-package alone typecheck itself (simulated in the whole program, §18 B1).
+
+**Step 6 status.** Done: S1 to S9d (S5 as step 7 U7). Every item of §1 to §7 is built: the
+contracts object and the composers on the app's side, the agent directory from the units, the bare
+entity types retired, the config builder, runtime names, and the database and config typing of
+every kit package (zero un-justified wide parameters, five named carriers). The boundary baseline
+is 3 lines (two Cloudflare type names in kit-mcp kept by design, the SSO policy line for step 12).
+Left to later steps: the per-package alone typecheck and its test-only registrations (Phase B,
+§18 B1).
 
 ### S8. Runtime names (`kit/s6-8-runtime-names`)
 
