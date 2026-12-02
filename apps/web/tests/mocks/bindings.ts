@@ -20,6 +20,7 @@ import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
 import { cloudflareRuns } from '@/platform/cloudflare/runs'
 import type { Locks, ModelRuntime, RateLimiter, RealtimeHub, RunEngine } from '@/platform/types'
+import { type RecordedDelivery, recordDelivery } from './jobs-queue'
 import { RecordingRunEngine } from './runs'
 
 // ---- KV -----------------------------------------------------------------------------------
@@ -109,14 +110,53 @@ export interface RecordedMessage<T = unknown> {
   options?: unknown
 }
 
-/** Records `send`/`sendBatch` calls so tests can assert what routes enqueued. */
+/**
+ * Records `send`/`sendBatch` calls so tests can assert what routes enqueued: one entry per message,
+ * `options` the delay it waits (`{ delaySeconds }`; a send's options as given). As Queues does, a
+ * body is serialised at the send (a structured clone: mutating the sent object afterwards changes
+ * nothing recorded, and a body Queues cannot serialise throws), and in a batch a message's own
+ * `delaySeconds` wins over the call's.
+ */
 export class RecordingQueue<T = unknown> {
   readonly messages: RecordedMessage<T>[] = []
-  async send(body: T, options?: unknown): Promise<void> {
-    this.messages.push({ body, options })
+  async send(body: T, options?: QueueSendOptions): Promise<void> {
+    this.messages.push({ body: structuredClone(body), options })
   }
-  async sendBatch(messages: Iterable<{ body: T; options?: unknown }>): Promise<void> {
-    for (const m of messages) this.messages.push({ body: m.body, options: m.options })
+  async sendBatch(
+    messages: Iterable<{ body: T; delaySeconds?: number }>,
+    options?: QueueSendBatchOptions
+  ): Promise<void> {
+    const recorded = [...messages].map(m => {
+      const delaySeconds = m.delaySeconds ?? options?.delaySeconds
+      return {
+        body: structuredClone(m.body),
+        options: delaySeconds === undefined ? undefined : { delaySeconds },
+      }
+    })
+    this.messages.push(...recorded)
+  }
+  /**
+   * Everything sent so far, delivered once as the Workers runtime hands a consumer a
+   * `MessageBatch` (`queue` is its name): give `batch` to the queue entry, then read how each
+   * message was settled from `outcomes`. Nothing is taken off `messages`.
+   */
+  deliver(queue = 'jobs'): RecordedDelivery<MessageBatch<T>> {
+    const timestamp = new Date()
+    const { messages, outcomes } = recordDelivery(
+      this.messages.map(m => structuredClone(m.body)),
+      message => ({ ...message, timestamp }) as unknown as Message<T>
+    )
+    const batch = {
+      queue,
+      messages,
+      ackAll: () => {
+        for (const message of messages) message.ack()
+      },
+      retryAll: (options?: QueueRetryOptions) => {
+        for (const message of messages) message.retry(options)
+      },
+    } as unknown as MessageBatch<T>
+    return { batch, outcomes }
   }
   clear(): void {
     this.messages.length = 0
@@ -130,7 +170,18 @@ interface R2Entry {
   httpMetadata?: R2HTTPMetadata
   customMetadata?: Record<string, string>
   uploaded: Date
+  /** A digest of the bytes, as R2's is (MD5 there): new bytes, new etag. */
+  etag: string
 }
+
+/** Hex SHA-256 of the bytes, cut to MD5's length: an etag that changes exactly when they do. */
+async function digestOf(bytes: Uint8Array): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource))
+  return [...digest.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** R2 lists keys in byte order; `localeCompare` would disagree with the cursor's `>`. */
+const byKey = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** R2's "only if absent": `etagDoesNotMatch: '*'`, or the `If-None-Match: *` header. */
 function onlyIfAbsent(cond: R2Conditional | Headers): boolean {
@@ -144,15 +195,16 @@ function onlyIfAbsent(cond: R2Conditional | Headers): boolean {
 export class MemoryR2Bucket {
   readonly objects = new Map<string, R2Entry>()
 
+  /** A fresh object per call, as each R2 answer is: nothing in it aliases what is stored. */
   private toObject(key: string, e: R2Entry): R2Object {
     return {
       key,
       size: e.body.byteLength,
-      etag: `"${e.body.byteLength}-${e.uploaded.getTime()}"`,
-      httpEtag: `"${e.body.byteLength}-${e.uploaded.getTime()}"`,
-      uploaded: e.uploaded,
-      httpMetadata: e.httpMetadata ?? {},
-      customMetadata: e.customMetadata ?? {},
+      etag: e.etag,
+      httpEtag: `"${e.etag}"`,
+      uploaded: new Date(e.uploaded),
+      httpMetadata: { ...e.httpMetadata },
+      customMetadata: { ...e.customMetadata },
       version: '1',
       checksums: {} as R2Checksums,
       storageClass: 'Standard',
@@ -177,19 +229,21 @@ export class MemoryR2Bucket {
         : typeof value === 'string'
           ? new TextEncoder().encode(value)
           : value instanceof ArrayBuffer
-            ? new Uint8Array(value)
+            ? new Uint8Array(value.slice(0))
             : ArrayBuffer.isView(value)
-              ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
+              ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice()
               : new Uint8Array(await new Response(value as ReadableStream | Blob).arrayBuffer())
     const httpMetadata =
       options?.httpMetadata instanceof Headers
         ? { contentType: options.httpMetadata.get('content-type') ?? undefined }
         : options?.httpMetadata
+    // Copies, as R2 serialises them at the call: the caller's objects stay the caller's.
     const entry: R2Entry = {
       body,
-      httpMetadata,
-      customMetadata: options?.customMetadata,
+      httpMetadata: httpMetadata && { ...httpMetadata },
+      customMetadata: options?.customMetadata && { ...options.customMetadata },
       uploaded: new Date(),
+      etag: await digestOf(body),
     }
     // Checked at the write itself, after the body is in, as R2 does: two puts racing on "only if
     // absent" cannot both land. Only that condition is modelled; any other is refused loudly.
@@ -207,7 +261,7 @@ export class MemoryR2Bucket {
     const e = this.objects.get(key)
     if (!e) return null
     const obj = this.toObject(key, e) as unknown as Record<string, unknown>
-    const bytes = e.body
+    const bytes = e.body.slice()
     return {
       ...obj,
       body: new Response(bytes as unknown as BodyInit).body,
@@ -239,9 +293,7 @@ export class MemoryR2Bucket {
   async list(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<R2Objects> {
     const prefix = options?.prefix ?? ''
     const limit = options?.limit ?? 1000
-    const matching = [...this.objects.entries()]
-      .filter(([k]) => k.startsWith(prefix))
-      .sort(([a], [b]) => a.localeCompare(b))
+    const matching = [...this.objects.entries()].filter(([k]) => k.startsWith(prefix)).sort(byKey)
     const after = options?.cursor
     const start = after ? matching.findIndex(([k]) => k > after) : 0
     const page = start < 0 ? [] : matching.slice(start, start + limit)

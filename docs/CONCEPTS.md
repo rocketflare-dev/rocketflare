@@ -847,9 +847,9 @@ path); no per-PR previews.
 - **RLS** ships inert: every tenant table has `tenantIsolation()` (enforced by `rls-coverage`),
   and `TENANT_SCOPE_MODE=enforce` waits on the spike in `docs/RLS.md`.
 
-**Known gaps:** the RLS spike has not been run; no read replicas; the driver seam is the only
-contract with a conformance suite — the platform's capabilities and the routes the kit's UI hooks
-and CLI commands call have none yet; the close-after-deferred rule
+**Known gaps:** the RLS spike has not been run; no read replicas; the driver seam, platform jobs
+and platform storage are the only contracts with a conformance suite — the other platform
+capabilities and the routes the kit's UI hooks and CLI commands call have none yet; the close-after-deferred rule
 covers what goes through `deferOrAwait` / an invocation's `waitUntil` before the close starts —
 work a streaming body defers after the handler returned, or a direct `c.executionCtx.waitUntil`,
 is not waited for (streams write through `streamDatabase`); the kit pins postgres.js 4, under
@@ -958,6 +958,10 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   (`StorageObjectExistsError` when an object is there). A route passes `platformOf(c).storage`
   into the service (still `null` → 503 `storage_not_configured`), a job reads
   `ctx.platform.storage`.
+  What jobs and storage promise is a conformance suite each (`@testkit/conformance/platform/jobs`
+  and `/storage`: the rules at their head, each promised or a Cloudflare detail), run over the
+  Cloudflare implementation and over the in-memory fakes a test is handed, so the two cannot
+  drift; another runtime runs them with an implementation object of its own.
   Hosted models and document conversion are the fourth: `platform.ai` (`ModelRuntime`, `run(model,
   inputs)` — on Cloudflare the `AI` binding itself) and `platform.converter` (`DocumentConverter`,
   Workers AI `toMarkdown`), both `null` without the binding (§9), from

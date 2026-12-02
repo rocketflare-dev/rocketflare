@@ -37,13 +37,13 @@ const PLATFORM_IMPLEMENTATIONS = Object.freeze([
 ])
 
 /** A platform capability: the interface names in kit-core's `./platform/types` its callers use. */
-const platform = (id, what, names, callers) => ({
+const platform = (id, what, names, callers, status = MISSING) => ({
   id,
   what,
   offers: [{ module: './platform/types', names }],
   implementedBy: PLATFORM_IMPLEMENTATIONS,
   callers,
-  status: MISSING,
+  status,
 })
 
 /** A route contract: the paths of one area that kit-ui's hooks and kit-cli's commands call. */
@@ -96,13 +96,14 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     },
     platform(
       'platform:jobs',
-      'a validated send is delivered once as its envelope, retried with backoff, stamped with its actor',
+      'a send is validated against its contracts, a batch whole, each with its delay; a consumer gets each envelope, attempts 1, and settles it by ack or retry',
       ['JobsQueue', 'ValidatedJobs', 'JobSendOptions', 'JobSendRequest', 'JobMessage', 'JobBatch'],
-      ['kit-core']
+      ['kit-core'],
+      COVERED
     ),
     platform(
       'platform:storage',
-      'put, get, list, delete and presign an object; `ifAbsent` refuses an existing key; `bucket()` names a store',
+      'put, get, list, delete and presign an object, a copy of its bytes and metadata; `ifAbsent` refuses an existing key; `bucket()` names a store',
       [
         'StorageService',
         'StorageBody',
@@ -114,7 +115,8 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
         'PresignPutOptions',
         'PresignedPut',
       ],
-      ['kit-core', 'kit-testkit']
+      ['kit-core', 'kit-testkit'],
+      COVERED
     ),
     platform(
       'platform:runs',
