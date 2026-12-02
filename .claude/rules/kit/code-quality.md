@@ -69,7 +69,10 @@ details? }` (`packages/shared/src/errors.ts`) everywhere, including validation f
 
 ## Docs in sync (Non-Negotiable)
 
-Changing behaviour changes the doc in the same PR:
+Changing behaviour changes the doc in the same PR. The table names the kit's files, which is what
+to update in the kit repository. **In an app** they are the kit's and `kit:upgrade` replaces them
+whole: the app's change goes in its own (`docs/app/` for capabilities, setup and deploy steps,
+`.claude/rules/app/` and the directory's `CLAUDE.md` for conventions; `docs/CONCEPTS.md` §13).
 
 | You changed | Update |
 |---|---|
@@ -78,10 +81,10 @@ Changing behaviour changes the doc in the same PR:
 | a command, an env name, a setup step | `SETUP.md`, `apps/web/.dev.vars.example`, `README.md` commands; root `package.json` scripts if a new package script should be reachable from the root; `scripts/bootstrap.mjs` (the step that runs it and its verify line) and `.claude/skills/rf-setup/SKILL.md` (the step table) |
 | a skill or its flags | the skill's `SKILL.md` (and its companion `checklist.md` / `reference.md`), `README.md` "Getting started", `docs/CONCEPTS.md` §13 |
 | a binding, a toml key, the release flow | `docs/DEPLOY.md`, both `wrangler*.toml` comments |
-| a convention in a layer | the matching `.claude/rules/*.md` and `apps/web/src/<dir>/CLAUDE.md` / `packages/shared/CLAUDE.md` |
-| a plugin slot, the plugin contract or the reference plugin (D31) | `docs/CONCEPTS.md` §16 + the matching `.claude/rules/*.md` + `apps/web/src/plugins/CLAUDE.md` |
+| a convention in a layer | the matching `.claude/rules/kit/*.md` and `apps/web/src/<dir>/KIT.md` / `packages/shared/KIT.md` |
+| a plugin slot, the plugin contract or the reference plugin (D31) | `docs/CONCEPTS.md` §16 + the matching `.claude/rules/kit/*.md` + `apps/web/src/plugins/KIT.md` |
 | a MEMBER of a declared plugin API entry — `@/plugins/api`, `@/db/schema/kit`, `@/plugins/api/ui{,-wiring}`, `@rocketflare/shared/plugins/*`, the CLI entry, `@testkit/*` (D31) | `node scripts/plugin-api-doc.mjs` and commit `docs/plugin-surface.json` and `docs/plugin-api.md` — the kit's published plugin API, whose freshness `kit.yml` checks (a copy publishes none, so its gate does not). There is no version to bump: the surface IS the contract, and a plugin naming a symbol it no longer carries fails `pnpm plugin check` by name, with its replacement import |
-| a CLI command, flag or exit code | `docs/CONCEPTS.md` → CLI, `.claude/rules/cli.md` |
+| a CLI command, flag or exit code | `docs/CONCEPTS.md` → CLI, `.claude/rules/kit/cli.md` |
 | a rename target | `docs/ADAPTING.md` |
 
 A superseded doc is deleted in the same PR that supersedes it — git history is the archive. Never

@@ -1,7 +1,7 @@
 /**
  * Every request the CLI's commands send, and what each does on an error status, pinned per
  * command: the method, the path with its query, the body, and the exit code, message, code and
- * hint a 401, a 403, a 404, a 500 and an unreachable server end in (`.claude/rules/cli.md`, exit
+ * hint a 401, a 403, a 404, a 500 and an unreachable server end in (`.claude/rules/kit/cli.md`, exit
  * codes). The commands build their requests from the route contracts
  * (`@rocketflare/shared/routes/*`); these pins hold the wire unchanged by that, and by any later
  * change to a contract a command calls.

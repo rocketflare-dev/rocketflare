@@ -92,6 +92,11 @@ should be empty.
 
 Then `git diff --stat` and commit: `git commit -am "Rename to <slug>"`.
 
+**The app's own guidance.** The root `CLAUDE.md` is the app's (it opens with `@KIT.md`, the kit's
+text, which `kit:upgrade` replaces whole). Under its `## This app` heading, write two or three lines:
+what the app is (its name and purpose, from `docs/design/design.json` when there is one) and the
+domains it starts with. Commit them with the rename.
+
 ## 6. Hand back
 
 Tell the user:

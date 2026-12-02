@@ -97,7 +97,7 @@ export function describeMigrationFailure(error: unknown, added: readonly string[
     added.length > 0
       ? `  New in this run: ${added.map(f => `migrations/${f}`).join(', ')} — written, applied nowhere.`
       : '  (Checked every migration; none was new in this run.)',
-    '  Fix the SQL by hand before anyone runs `pnpm db:migrate` (.claude/rules/database.md — e.g.',
+    '  Fix the SQL by hand before anyone runs `pnpm db:migrate` (.claude/rules/kit/database.md — e.g.',
     '  drizzle-kit can put a composite FOREIGN KEY before the UNIQUE it needs: move it after),',
     '  then check again with `pnpm db:generate --check`.'
   )

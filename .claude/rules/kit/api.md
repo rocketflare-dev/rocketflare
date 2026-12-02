@@ -24,7 +24,7 @@ Keep the classes out of `api/index.ts` — it lets tests drive `app.request(req,
 - knowledge facts, entity types, `/api/knowledge` → `src/api/services/knowledge/CLAUDE.md`
 - anything a plugin contributes, or the analytics plugin → `apps/web/src/plugins/CLAUDE.md`
 - the MCP server, its OAuth endpoints, connections → `src/api/services/mcp/CLAUDE.md`; writing a
-  tool for chat, agents or MCP → `.claude/rules/tools.md`
+  tool for chat, agents or MCP → `.claude/rules/kit/tools.md`
 
 ## Middleware order (do not reorder casually — each step needs what the earlier ones set)
 
@@ -111,7 +111,7 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
 ## Tenancy and visibility
 
 - Every domain query filters by `tenantId` from the auth context — never from the body or query
-  (`.claude/rules/database.md`)
+  (`.claude/rules/kit/database.md`)
 - **Row VISIBILITY is a predicate too.** `accessScopeOf(auth)` → `visibleDocuments(scope)`
   (`services/ai/document-visibility.ts`, or a resource's registry predicate) is **ANDed with the tenant predicate and never replaces it**, and a
   hidden row answers the SAME 404 as an absent one. Never a CASL condition (the role matrix's
@@ -206,4 +206,4 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 - `nodejs_compat` is on, but the request path stays free of Node-only APIs: no `pg`, `ws`,
   `node:fs`, `node:child_process`, `pg-boss`, `@opentelemetry/sdk-node`. `Buffer`,
   `AsyncLocalStorage` and `node:crypto` hashing work, but prefer WebCrypto / `TextEncoder`
-- `pnpm web build:api` (dry-run bundle) catches what `tsc` cannot — `.claude/rules/cloudflare.md`
+- `pnpm web build:api` (dry-run bundle) catches what `tsc` cannot — `.claude/rules/kit/cloudflare.md`

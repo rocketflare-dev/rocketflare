@@ -97,6 +97,36 @@ describe('the rules', () => {
     expect(classifyGuardPath('apps/web/src/api/routes/demo.ts', manifest).tier).toBe('open')
   })
 
+  it('opens the app’s guidance and steers the kit’s to the app file beside it', () => {
+    for (const p of [
+      'CLAUDE.md',
+      'apps/web/src/permissions/CLAUDE.md',
+      'apps/web/src/api/middleware/CLAUDE.md',
+      '.claude/rules/app/billing.md',
+      'docs/app/CONCEPTS.md',
+    ])
+      expect(classifyGuardPath(p).rule?.id, p).toBe('app-guidance')
+    for (const p of [
+      'KIT.md',
+      'apps/web/src/permissions/KIT.md',
+      'apps/web/src/api/middleware/KIT.md',
+      '.claude/rules/kit/ui.md',
+      '.claude/skills/rf-upgrade/SKILL.md',
+      'docs/CONCEPTS.md',
+      'SETUP.md',
+    ])
+      expect(classifyGuardPath(p).rule?.id, p).toBe('kit-guidance')
+    const first = preToolDecision({
+      rel: 'apps/web/src/permissions/KIT.md',
+      manifest: COPY,
+      state: null,
+      settings: ON,
+      exists: true,
+    })
+    expect(first.decision?.steer).toBe(true)
+    expect(first.decision?.reason).toContain('below its `@KIT.md` line')
+  })
+
   it('gives every sealed rule a command and every steer rule a seam (or says there is none)', () => {
     for (const rule of GUARD_RULES) {
       if (rule.tier === 'sealed') expect(rule.regenerate, rule.id).toMatch(/\S/)

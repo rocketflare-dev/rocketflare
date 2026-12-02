@@ -1,6 +1,6 @@
 # gitleaks configuration — extends the default ruleset; CI runs `gitleaks git` over the full history.
 # Allowlist ONLY deterministic test fixtures. Never add a real credential path here: rotate it and
-# rewrite history instead (.claude/rules/code-quality.md).
+# rewrite history instead (.claude/rules/kit/code-quality.md).
 [extend]
 useDefault = true
 

@@ -25,7 +25,7 @@ The UI assembly carries the app's contracts, handed in by `ui/kit.ts`, and the k
 - In `apps/web/src/ui/kit.ts`, import `contracts` from `@rocketflare/shared/contracts` and pass it to `createKitUi` as `contracts`.
 - Where the copy's own code calls one of the `…QueryOptions` factories above, pass the contracts first: `useContracts()` in a component, or `kitUi.contracts` outside React. Where it reads `agentRunsResponseSchema`, call `agentRunsResponseSchema(contracts)`.
 - A copy's own test that calls `createKitUi` passes `contracts` (`testKitUi().contracts`, or the app's). One that renders a reader outside `renderWithProviders` wraps it in `<KitUiProvider value={kitUi}>`.
-- Take the kit's `apps/web/tests/helpers/kit-ui.ts`, `tests/ui/kit-ui.test.tsx`, `tests/ui/ui-contracts.test.tsx` and `tests/ui/contracts-context.test.tsx`, `.claude/rules/ui.md`, `apps/web/src/ui/CLAUDE.md`, `apps/web/src/ui/lib/CLAUDE.md`, `packages/shared/CLAUDE.md` and the `docs/CONCEPTS.md` §20 sentence.
+- Take the kit's `apps/web/tests/helpers/kit-ui.ts`, `tests/ui/kit-ui.test.tsx`, `tests/ui/ui-contracts.test.tsx` and `tests/ui/contracts-context.test.tsx`, `.claude/rules/kit/ui.md`, `apps/web/src/ui/CLAUDE.md`, `apps/web/src/ui/lib/CLAUDE.md`, `packages/shared/CLAUDE.md` and the `docs/CONCEPTS.md` §20 sentence.
 
 ## Conflicts to expect
 

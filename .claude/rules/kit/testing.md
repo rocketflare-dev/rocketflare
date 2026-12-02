@@ -379,7 +379,7 @@ before a deploy.
 Plain vitest, Node, no database. Test commands in-process through their exported functions with a
 `CommandContext` carrying a fake `fetch`, a no-op `open`, a memory output and a temp `ROCKETFLARE_CONFIG_DIR`;
 never touch the real `~/.rocketflare`. Assert `CliError.exitCode` and `--json` output shape (parsed with the
-`@rocketflare/shared` schema), never chalk-coloured text (`.claude/rules/cli.md`).
+`@rocketflare/shared` schema), never chalk-coloured text (`.claude/rules/kit/cli.md`).
 
 ## Plugin tests (D31)
 

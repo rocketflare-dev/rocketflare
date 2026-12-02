@@ -3,7 +3,7 @@
  * conversation's character budget into `conversations.summary`, and the next turn replays that
  * summary instead of the messages.
  *
- * The handler is a plain function, so it is called directly (`.claude/rules/testing.md`). What is
+ * The handler is a plain function, so it is called directly (`.claude/rules/kit/testing.md`). What is
  * worth pinning: the rolling fold (the previous summary goes IN), the watermark, the
  * compare-and-set that makes two concurrent runs safe, the min-chars floor that stops a model call
  * per turn, and that a tenant with no provider degrades to "forgets" rather than a failing job.

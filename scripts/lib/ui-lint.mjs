@@ -1,6 +1,6 @@
 /**
  * The UI lint: deterministic checks over TSX and CSS text for the visual-quality rules in
- * `.claude/rules/ui.md` ("Visual quality"). Pure — text in, findings out; no filesystem, and no
+ * `.claude/rules/kit/ui.md` ("Visual quality"). Pure — text in, findings out; no filesystem, and no
  * import but the list of where source lives (`./source-roots.mjs`) — so the `pnpm design:lint` CLI (`scripts/design-lint.mjs`), the Claude Code guard
  * (`scripts/kit-guard.mjs`) and the tests all read one implementation.
  *
@@ -121,7 +121,7 @@ export const UI_RULES = {
   'reflex-modal': {
     severity: 'reflex',
     message: 'A form of three or more fields in a modal.',
-    fix: 'A surface somebody fills in or acts on is usually a page (`.claude/rules/ui.md` "Conventions"). Does the brief earn the modal?',
+    fix: 'A surface somebody fills in or acts on is usually a page (`.claude/rules/kit/ui.md` "Conventions"). Does the brief earn the modal?',
   },
   'section-numbers': {
     severity: 'reflex',

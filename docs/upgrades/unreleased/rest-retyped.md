@@ -16,14 +16,14 @@ The test kit's fixtures, the seed's helpers, the eval kit, the Cloudflare platfo
 - Eval kit (`apps/evals/kit/`): `useProvider`, `useRerank` and `useEmbeddings` take `AiInferenceDatabase` and `CoreConfig`; `tenantSpend` takes `AiSpendDatabase`.
 - Cloudflare platform: `cloudflarePlatform`, `cloudflareStorage`, `cloudflareBucket` and `r2Signer` take `CoreConfig`; `cloudflareDatabaseEnv` and `cloudflareDatabase` take `DatabaseEnv` (what the driver seam reads).
 - Plugin API: `sealSecret`, `openSecret`, `signState` and `verifyState` take `Pick<CoreConfig, 'OAUTH_ENCRYPTION_KEY'>` instead of `PluginConfig`.
-- Every change only widens what a function accepts: the app's `Database`, a higher view, a transaction and the app's `AppConfig` all still pass. Unchanged, because they hand the app's whole type on to app or plugin code: `deliverEvents` (to every subscriber's `JobContext.db`), the seed's `runPluginSeedHooks` and `seedDemo` (to every unit's seed hook), the replay's model borrowing (to the app's platform builder) and `publicSiteClaims` (to each plugin's `publicSites`). Rationale: `.claude/rules/database.md`, "Connection".
+- Every change only widens what a function accepts: the app's `Database`, a higher view, a transaction and the app's `AppConfig` all still pass. Unchanged, because they hand the app's whole type on to app or plugin code: `deliverEvents` (to every subscriber's `JobContext.db`), the seed's `runPluginSeedHooks` and `seedDemo` (to every unit's seed hook), the replay's model borrowing (to the app's platform builder) and `publicSiteClaims` (to each plugin's `publicSites`). Rationale: `.claude/rules/kit/database.md`, "Connection".
 
 ## How to apply
 
 - A copy that calls these functions from its own code or tests needs nothing: its `Database`, `AppConfig`, `setupTestDatabase()` handle and transactions still fit every parameter.
 - Take the kit's versions of `apps/web/tests/helpers/{auth,db,sweeps,mcp,oauth,agent-runs,knowledge-facts}.ts`, `apps/web/scripts/lib/{seed,seed-features}.ts`, `apps/evals/kit/{providers,spend}.ts`, `apps/web/src/platform/cloudflare/{platform,storage,database}.ts` and `apps/web/src/plugins/api/secrets.ts`.
 - Take the kit's `tests/config/kit-database.test.ts` and `tests/config/cloudflare-database-url.test.ts`.
-- Take the docs: `.claude/rules/database.md` (the `Database` bullet under "Connection").
+- Take the docs: `.claude/rules/kit/database.md` (the `Database` bullet under "Connection").
 
 ## Conflicts to expect
 

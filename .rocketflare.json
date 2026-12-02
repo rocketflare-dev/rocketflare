@@ -24,6 +24,27 @@
   },
   "$localEdits": "Why this copy differs from the kit in a kit-core file: one { \"path\", \"kind\": \"fix\"|\"change\", \"reason\", \"seamConsidered\", \"capability\"?, \"date\" } per edit that stands. The guard asks for an entry at the end of a turn that changed core without one; `/rf-upgrade` shows the reason beside every kit hunk that lands on the path, and drops a `fix` entry once a kit release carries the fix. Empty in the kit.",
   "localEdits": [],
+  "$guidance": "Who owns each agent guidance file (docs/CONCEPTS.md §13). `kit`: replaced WHOLE by `pnpm kit:upgrade` (the target release's text, translated), never merged; a copy's own text found in one is moved to the app's file beside it first, never lost. `app`: the copy's own; an upgrade creates a missing one from the kit's stub and never changes one that exists. A path under a surface is classified by the surface first, so a plugin's CLAUDE.md is the plugin's. `kit:upgrade` reads the TARGET release's lists, as it does `kitOnly`.",
+  "guidance": {
+    "kit": [
+      "KIT.md",
+      "**/KIT.md",
+      ".claude/rules/kit/**",
+      ".claude/skills/rf-*/**",
+      "SETUP.md",
+      "docs/CONCEPTS.md",
+      "docs/CONNECTORS.md",
+      "docs/DEPLOY.md",
+      "docs/DEPLOYER.md",
+      "docs/EVALS.md",
+      "docs/NEON-DRIVER.md",
+      "docs/POSITIONING.md",
+      "docs/RLS.md",
+      "docs/ROLES.md",
+      "docs/SECURITY-AUDIT.md"
+    ],
+    "app": ["CLAUDE.md", "**/CLAUDE.md", ".claude/rules/app/**", "docs/app/**"]
+  },
   "surfaces": [
     {
       "id": "example-agent-summarize-text",
@@ -425,6 +446,7 @@
     "docs/upgrades/*",
     "docs/upgrades/rollups/*",
     ".claude/rules/*",
+    ".claude/rules/kit/*",
     ".claude/skills/**",
     ".github/**",
     "*"

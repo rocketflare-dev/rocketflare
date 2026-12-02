@@ -1,5 +1,5 @@
 /**
- * Chunk discipline (`.claude/rules/ui.md`): the eager shell must not carry the chat, analytics or
+ * Chunk discipline (`.claude/rules/kit/ui.md`): the eager shell must not carry the chat, analytics or
  * markdown dependencies, and **protobuf must not reach the browser at all** — `@ag-ui/encoder` and
  * `@ag-ui/proto` are `apps/web` server dependencies; only `@ag-ui/core`'s zod schemas ship, and
  * only in the lazy chat chunk.

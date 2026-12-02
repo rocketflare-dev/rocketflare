@@ -10,7 +10,7 @@
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { Tool } from '../agent-loop'
 
-/** The plain question the answer is to; the same words as `.claude/rules/tools.md`. */
+/** The plain question the answer is to; the same words as `.claude/rules/kit/tools.md`. */
 export const EGRESS_QUESTION =
   'Can this tool send your data outside your organisation — by email, a webhook, a web request, or by publishing a page?'
 
@@ -28,7 +28,7 @@ export class ToolEgressUnansweredError extends Error {
       `Refused: ${tools.map(t => `the tool "${t.tool}" (${t.unit})`).join(', ')} ` +
         `${tools.length === 1 ? 'has' : 'have'} no \`egress\` answer. ${EGRESS_QUESTION} ` +
         'Set `egress: true` or `egress: false` on it from what its handler does — never default ' +
-        'it to false (.claude/rules/tools.md). Nothing ran.'
+        'it to false (.claude/rules/kit/tools.md). Nothing ran.'
     )
     this.name = 'ToolEgressUnansweredError'
   }

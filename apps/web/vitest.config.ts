@@ -75,7 +75,7 @@ const PROCESS_TEST_TIMEOUT = 60_000 * LATENCY_FACTOR
 
 // Forks are capped because each holds its own Postgres connections (test DB runs
 // max_connections=300). Floor 3 = what a 2-vCPU CI runner gets; ceiling 10 measured ~10 s off
-// `api-isolated` on a large machine against 6. See .claude/rules/testing.md.
+// `api-isolated` on a large machine against 6. See .claude/rules/kit/testing.md.
 const MAX_WORKERS =
   Number.parseInt(process.env.TEST_MAX_WORKERS ?? '', 10) ||
   (EPHEMERAL ? 2 : Math.min(10, Math.max(3, (os.availableParallelism?.() ?? 4) - 2)))

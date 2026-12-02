@@ -2,7 +2,7 @@
  * The source rule on an egress tool (`Tool.egressGuard`) and the recorded acceptance
  * (`Tool.egressAccepted`): how a tool that requests a URL avoids the trifecta without asking a
  * person on every call. Pure, so the agent tool loop, chat and the MCP server judge a call here
- * and cannot disagree (docs/CONCEPTS.md §9 "The trifecta", `.claude/rules/tools.md`).
+ * and cannot disagree (docs/CONCEPTS.md §9 "The trifecta", `.claude/rules/kit/tools.md`).
  *
  * A URL is a request the Worker makes on the model's say-so, and its path and query can carry
  * anything the model has read. So a guarded tool runs without approval only when the EXACT URL

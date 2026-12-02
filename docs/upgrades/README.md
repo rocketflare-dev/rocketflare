@@ -70,7 +70,7 @@ the note from the roll-up and check the roll-up's steps against it.
 
 Add a **fragment**, `unreleased/<slug>.md` (a short kebab-case name, the branch topic), in the same
 pull request as the change. Every pull request writes its own file, so two open ones never conflict
-over the note. `.claude/rules/code-quality.md` lists it in the "Docs in sync" table, CI fails a PR
+over the note. `.claude/rules/kit/code-quality.md` lists it in the "Docs in sync" table, CI fails a PR
 that touches `apps/**` or `packages/**` without one, and `pnpm kit:release <version>` folds every
 fragment into `X.Y.Z.md` at release time and deletes them. An entry in the single `unreleased.md`
 is still accepted and folded in too, but a new change writes a fragment.

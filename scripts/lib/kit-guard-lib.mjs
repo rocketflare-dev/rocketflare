@@ -161,7 +161,7 @@ export function sealedReason(rule, rel) {
 export function sessionStartText({ core }) {
   const lines = [
     'This repository has a guard (scripts/kit-guard.mjs, Claude Code hooks).',
-    'UI: edits under apps/web/src/ui/** and plugins/*/ui/** are checked against .claude/rules/ui.md',
+    'UI: edits under apps/web/src/ui/** and plugins/*/ui/** are checked against .claude/rules/kit/ui.md',
     '"Visual quality" (`pnpm design:lint`); read docs/design/DESIGN.md first if it exists.',
   ]
   if (core) {
@@ -185,7 +185,7 @@ export function postToolText(rel, findings) {
   if (!findings || findings.length === 0) return null
   const bans = findings.filter(f => f.severity === 'ban')
   const reflexes = findings.filter(f => f.severity === 'reflex')
-  const lines = [`UI review of ${rel} (.claude/rules/ui.md "Visual quality"):`]
+  const lines = [`UI review of ${rel} (.claude/rules/kit/ui.md "Visual quality"):`]
   for (const f of bans) lines.push(`  ${formatFinding(f)}`)
   for (const f of reflexes) lines.push(`  note: ${formatFinding(f)}`)
   if (bans.length > 0) {

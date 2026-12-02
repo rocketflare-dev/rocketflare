@@ -7,10 +7,17 @@ matter on purpose: it is always loaded here.
 ## Kit-only guidance goes in kit-only files
 
 Text about a tool or step that only the kit has belongs here, in `CONTRIBUTING.md` or under
-`docs/plans/`. Never in a file a copy receives: `CLAUDE.md`, the other `.claude/rules/*.md`, a
-per-directory `CLAUDE.md`, `docs/CONCEPTS.md`. A copy's upgrade ports those files, and text about a
+`docs/plans/`. Never in a file a copy receives: a `KIT.md` (the root's or a directory's), a
+`CLAUDE.md` stub, `.claude/rules/kit/*.md`, `docs/CONCEPTS.md`. A copy's upgrade ports those files, and text about a
 tool it does not have arrives as a rejected patch. `tests/kit-only/kit-only-mentions.test.ts`
 fails on a new mention; the fix is to move the text, not to add to its allowlist.
+
+## Guidance in the kit repository
+
+The kit's guidance is every `KIT.md` and `.claude/rules/kit/`: edit those. Each `CLAUDE.md` beside
+a `KIT.md` is the stub a fresh copy starts with and the app's file from then on, so it holds the
+`@KIT.md` import and the ownership comment and nothing else (`tests/kit-only/guidance-stubs.test.ts`).
+A new directory's guidance is a `KIT.md` plus a copy of a stub beside it.
 
 ## Thin pages
 

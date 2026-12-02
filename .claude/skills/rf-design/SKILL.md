@@ -166,7 +166,7 @@ Write these files. Number prefixes set the order of the rendered pages:
 | `docs/design/05-fog.md` | each open question: who can answer it, and by which stage |
 | `docs/design/boundaries.md` | one section per domain, from `shape.md` §1 "First: where does this go?": the domain id, the decision and its reason, what it depends on, and the alternatives rejected (a new app, a plugin). Written whenever the design ends at a new copy too, an override included |
 | `docs/design/06-brand.md` | what the style was borrowed from, the palette before and after the contrast nudge, the fonts, and the density, tone, shape and sign-in image chosen. Only if §4 ran |
-| `docs/design/DESIGN.md` | the visual system in one short page, for the agents that build screens later (`.claude/rules/ui.md` sends them here): the hue and what carries it, the fonts, density, radius and depth, the sign-in panel, and anything the owner ruled out ("no gradients"). Facts, not the conversation. Written even when §4 kept the kit's look, so it says so |
+| `docs/design/DESIGN.md` | the visual system in one short page, for the agents that build screens later (`.claude/rules/kit/ui.md` sends them here): the hue and what carries it, the fonts, density, radius and depth, the sign-in panel, and anything the owner ruled out ("no gradients"). Facts, not the conversation. Written even when §4 kept the kit's look, so it says so |
 | `docs/design/diagrams/*.svg` | at least `shape.svg`: who the organisations are, who is inside each, and what crosses between them. Use `currentColor` and the tokens' CSS variables (`var(--color-primary)`), never fixed colours, so it follows light and dark |
 | `docs/design/design.json` | the machine-readable summary below |
 

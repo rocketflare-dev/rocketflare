@@ -145,7 +145,7 @@ type RunStreamOutcome =
 
 /**
  * The loop, as a plain function over a sink: no hono, no ExecutionContext, no real timers. The
- * route wraps it; the tests drive it directly (`.claude/rules/testing.md`).
+ * route wraps it; the tests drive it directly (`.claude/rules/kit/testing.md`).
  */
 export async function runStreamBody(
   params: RunStreamParams,

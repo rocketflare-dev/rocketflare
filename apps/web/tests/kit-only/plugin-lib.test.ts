@@ -1415,7 +1415,7 @@ describe('the audit', () => {
   /**
    * **The mandatory tenant-isolation test, which nothing verified until now.**
    *
-   * `docs/CONCEPTS.md` §16 and `.claude/rules/testing.md` both say a plugin declaring tenant-scoped
+   * `docs/CONCEPTS.md` §16 and `.claude/rules/kit/testing.md` both say a plugin declaring tenant-scoped
    * tables MUST own a test proving another organisation cannot read its rows — *because the kit
    * cannot*. Neither `plugins.test.ts` nor `helpers/plugins.ts` mentioned isolation at all, so the
    * one area the kit treats as non-negotiable had no enforcement whatsoever.

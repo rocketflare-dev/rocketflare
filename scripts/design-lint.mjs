@@ -5,7 +5,7 @@
  * `apps/web/src/<id>/ui/**`, and the UI of every workspace package (`packages/kit-ui/src/**`, a
  * plugin package's `src/ui/**`; `lib/source-roots.mjs`), or only the paths given. Bans are failures (exit 1); reflexes print as notes and never fail.
  *
- * The rules and their reasons are `.claude/rules/ui.md` "Visual quality". Silence one finding with
+ * The rules and their reasons are `.claude/rules/kit/ui.md` "Visual quality". Silence one finding with
  * `// ui-allow <rule>: <reason>` on the line above it.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'

@@ -16,7 +16,7 @@ Kit-agents' and kit-mcp's functions take their packages' views of the database a
 - Where the packages hand their view to app or plugin code they widen with `asAppDatabase` / `asAppConfig`: an agent's `run(ctx)` context and the tool context `toolsFor` builds for it (`agents/runtime.ts`, and the same two in `agents/replay.ts`), and the MCP tool context (`mcp/tools.ts`, the settings listing in `mcp/admin.ts`).
 - `withStepDatabase` is generic: it hands its callback the database `open()` returns, typed as it is.
 - kit-ai's ledger sums the runs it is handed: `runSpend(db, tenantId, runs)` takes a run id or a subquery of run ids (its `{ descendants }` option is gone), and `agentSpendToday` moved to `services/agents/run-spend.ts` over kit-ai's new `runsSpendToday`. The run tree and an agent's runs are built there, beside `agent_runs`; the SQL sent is unchanged.
-- Unchanged: `AgentContext`, `AgentToolContext`, `HomeContext`, the route, job and task contexts, every hook and plugin type, and the plugin API. Rationale: `.claude/rules/database.md`, "Connection".
+- Unchanged: `AgentContext`, `AgentToolContext`, `HomeContext`, the route, job and task contexts, every hook and plugin type, and the plugin API. Rationale: `.claude/rules/kit/database.md`, "Connection".
 
 ## How to apply
 
@@ -24,7 +24,7 @@ Kit-agents' and kit-mcp's functions take their packages' views of the database a
 - Take the kit's versions of the files under `services/agents/` and `services/mcp/` the release touches, `services/{budgets,evals,feedback,traces}.ts`, `services/ai/usage.ts`, `workflows/agent-run-body.ts`, and the new `services/agents/run-spend.ts`.
 - A copy calling `runSpend(db, tenantId, runId, { descendants: true })` calls `runTreeSpend(db, tenantId, runId)` from `services/agents/run-spend.ts`; one importing `agentSpendToday` from `services/ai/usage.ts` imports it from there too.
 - Take the kit's `tests/config/kit-database.test.ts`, `tests/api/security/agent-run-tree-spend.test.ts` and `tests/driver/driver.test.ts`.
-- Take the docs: `.claude/rules/database.md` (the `Database` bullet under "Connection"), `apps/web/src/api/services/CLAUDE.md` (the first "Shape" bullet), `apps/web/src/api/services/agents/CLAUDE.md` (`budget.ts`, `run-spend.ts`, `runtime.ts`) and `apps/web/src/api/services/ai/CLAUDE.md` (`usage.ts`).
+- Take the docs: `.claude/rules/kit/database.md` (the `Database` bullet under "Connection"), `apps/web/src/api/services/CLAUDE.md` (the first "Shape" bullet), `apps/web/src/api/services/agents/CLAUDE.md` (`budget.ts`, `run-spend.ts`, `runtime.ts`) and `apps/web/src/api/services/ai/CLAUDE.md` (`usage.ts`).
 - A service of the copy's own keeps `Database`; type a new kit-agents or kit-mcp function the kit's way.
 
 ## Conflicts to expect
