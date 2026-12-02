@@ -321,14 +321,15 @@ tool.
 
 ### <a name="kit-ledger"></a> The ledger (`pnpm kit:ledger`)
 
-Kit-repository-only (plan `docs/plans/hybrid-kit-1-0-step-8.md` §1, "As built"). `docs/ledger/<package>.json`
-holds one row per export of each kit package's entries: its key `<package>/<subpath>#<name>` (the
-subpath the name will be imported from once the packages exist, never today's file), its kind, its
-tier (`public` or `kit-internal`), a 12-hex hash of its shape, the kit types it names (`refs`), and
-`deprecated` where the declaration carries a `@deprecated` tag. Which modules are entries comes from
-`packageEntries` (`scripts/lib/ledger-entries.mjs`): a package's lists in `kit-packages.mjs` where
-it has them, otherwise every module imported from outside the package, measured. The shape and the
-hash are `scripts/lib/ledger-hash.mjs` (its header says what a hash sees and cannot see).
+Kit-repository-only (plan `docs/plans/hybrid-kit-1-0-step-8.md` §1, "As built").
+`docs/ledger/<package>.json` holds one row per export of each kit package's entries: its key
+`<package>/<subpath>#<name>` (the subpath the name will be imported from once the packages exist,
+never today's file), its kind, its tier (`public` or `kit-internal`), a 12-hex hash of its shape,
+the kit types it names (`refs`), and `deprecated` where the declaration carries a `@deprecated`
+tag. Which modules are entries, and their tiers, is the boundary map's lists (`PACKAGE_ENTRIES`,
+`INTERNAL_ENTRIES` in `kit-packages.mjs`, read through its `packageEntries`): a module joins the
+ledger when it joins a list. The shape and the hash are `scripts/lib/ledger-hash.mjs` (its header
+says what a hash sees and cannot see).
 
 - `pnpm kit:ledger` writes the files; never edit one by hand, and never hand-merge one: resolve the
   source, regenerate, commit.
