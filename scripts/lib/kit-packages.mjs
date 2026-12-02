@@ -992,8 +992,8 @@ export const KIT_UI_STYLESHEET = 'styles/kit.css'
  * package root). Taken from what was imported from outside each package when the lists were
  * written (step 8, L2): a module the app's shell, a domain, the vendored plugin, the eval suites
  * or a published plugin imported is public; a module only another kit package imported is
- * kit-internal; a module nobody outside imports is on neither list and is private. Today's
- * reality, wide as it is: the N slices of step 8 narrow it (plan step 8 §5), one block each.
+ * kit-internal; a module nobody outside imports is on neither list and is private. Step 8's N
+ * slices then narrowed each block to what an outside caller needs (plan step 8 §5, "As built").
  *
  * - `PACKAGE_ENTRIES`, public: what an app's shell, its domains and its plugins may import. The
  *   ledger records them with the deprecation rule; Phase B writes each as one key of the

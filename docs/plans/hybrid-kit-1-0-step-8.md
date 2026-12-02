@@ -4123,3 +4123,141 @@ skipped, driver 20).
 
 **Not verified:** a real run (the Worker's code is unchanged); the area barrels under B1's own
 package (measured here only with a `sideEffects` declaration added to `apps/web`, then reverted).
+
+### D. Docs (`kit/s8-d-docs`)
+
+Docs only: no behaviour change (one code comment in kit-only `scripts/lib/kit-packages.mjs`
+corrected). Every number below is from the command named beside it, run on this branch.
+
+**Where each subject is written.**
+
+| Subject | Shipped (copies receive it) | Kit repository only |
+|---|---|---|
+| What is public: the three tiers, the promise from 1.0.0, deprecation, what a plugin's `uses` and `hashes` mean, what importing past the entries gets, the names narrowed before 1.0 | `docs/KIT-API.md` §1 (new, linked from CONCEPTS §21 and the README's table), CONCEPTS §21 | `CONTRIBUTING.md` "Changing the public surface"; `.claude/rules/kit-maintainer.md` "The ledger" (one paragraph) |
+| The actor: kinds, where each is built, the `…As` forms, the job stamp and the refusal, what a plugin context carries, what is required at 1.0 | `docs/KIT-API.md` §2, CONCEPTS §5 (a sentence added) and §21 | `CONTRIBUTING.md`: the actor baseline and exemptions |
+| The host carrier | `docs/KIT-API.md` §3, CONCEPTS §20 (unchanged) and §21 | `CONTRIBUTING.md`: the `Host pairs` line |
+| Conformance: contracts, the 39, what the suites prove, which an app runs and how, route contracts, what an edited route must keep | `docs/KIT-API.md` §4, CONCEPTS §21; §4's and §11's claims about the path-literal scan corrected (kit-only) | `CONTRIBUTING.md`: adding a contract and its suite, the `conformance` line |
+| Known gaps | `docs/KIT-API.md` "Known gaps", CONCEPTS §21 | |
+| File → command table; each `kit:boundaries` line | | `CONTRIBUTING.md` "Changing the public surface" |
+
+**Numbers and the commands that produced them.**
+
+| Number | Command |
+|---|---|
+| 5012 ledger rows, 3558 public, 7 deprecated rows; public per package: contracts 1102, core 648, ai 228, agents 139, mcp 34, platform 20, ui 566, sdk 391, cli 111, tools 6, testkit 218, evals 95 | `node scripts/kit-ledger.mjs --stats` |
+| Public rows before the N slices: 1429, 689, 342, 199, 38, 27, 650, 390, 136, 9, 220, 95 (4224) | `grep -c '"tier": "public"'` over the ledger files at `5696eec8` (before N-CORE), extracted with `git archive` |
+| 965 modules: 430 public, 130 kit-internal, 405 private; 0 internal imports; 39 of 39 contracts covered; 33 actor-baseline lines, 8 exemptions; 3 known violations, 1 context crossing; Host pairs 0 | `pnpm kit:boundaries` (its table summed) |
+| Actor baseline 33: kit-core 9, kit-ai 14, kit-agents 10 | `scripts/kit-actor-baseline.txt`, counted by file |
+| 161 route contracts | `grep -c "= defineRoute("` over `packages/shared/src/routes/*.ts` |
+| Plugin surface 881 members | `node scripts/plugin-api-doc.mjs --check` |
+
+**The `exports` rule, rehearsed** (a scratch clone of this branch, tagged `1.0.0`, deleted after):
+an optional `hint` added to `RouteError` failed `node scripts/release-check.mjs --unreleased --base
+1.0.0 --ledger-ref 1.0.0` with "kit-contracts/./routes/contract#RouteError changed shape since
+1.0.0, and no fragment declares it…", and passed with `exports: [{ row: …#RouteError, change:
+compatible }]` ("1 row(s) changed since 1.0.0, every public change declared"). Removing
+`dispatchScheduled` (deprecated at that `1.0.0`) with `change: removed`, `breaking: true`,
+`app_steps: []` failed under `--next 1.0.1` ("its removal may ship from 1.1.0, not in 1.0.1") and
+passed under `--next 1.1.0`. Quoted in `CONTRIBUTING.md`.
+
+**Porting fragments.** Fixed, so the release says one thing:
+
+- `ui-route-contracts-ai.md` said `useAiConfig` re-exports the providers schemas; after N-UI it
+  re-exports the `AiProviderInfo` type only. Now: import both from `@rocketflare/shared/ai/config`.
+- `ui-route-contracts.md` said `useInvitations` re-exports all three pending-invitation names; it
+  re-exports `useInviteMember` alone. Its "take `scripts/lib/kit-conformance-contracts.mjs`… run
+  `pnpm kit:boundaries`" step and both fragments' `pnpm kit:boundaries` verify lines named
+  kit-only files a copy does not have: removed, and the path-literal check stated as the kit's.
+- `cli-route-contracts.md` called `confirmUploadPath` and `AUDIT_EXPORT_PATH` deprecated; N-REST
+  removed them in the same release. Now one answer: `pathOf(confirmUploadRoute, id)`,
+  `pathOf(exportAuditRoute)`. `narrow-contracts-…` offered the deprecated `roleLabel` beside
+  `roleLabelIn` for `ROLE_LABELS`; now `roleLabelIn` only.
+- `record-actors.md`: "seven are exempt" → eight (deprecated, read-only or by design), the
+  `kit:ledger --actors` name dropped, and "`plugin check` warns" qualified: in the kit only, a copy
+  compares names.
+- `job-actor.md`: the "take `scripts/lib/kit-packages.mjs`" step dropped; copy code told to build
+  `personActor` from `@/permissions` (kit-internal) now takes `auth.actor` / `ctx.actor`, and only
+  an edit of the kit's own sign-in code calls `personActor`, as a recorded local edit; "some
+  activity rows" no longer contradicts `record-actors.md`.
+- The four narrowing notes (`core-narrowed`, `narrow-ai-agents-mcp`, `narrow-contracts-…`,
+  `narrow-ui`) each ended with a different fallback ("keep a copy", "keep `export` as a local
+  edit", "derive nothing"). Each now ends with the same bullet, the first answer that fits:
+  re-export → the declaring module; a schema or contract alias → `z.infer` or
+  `RouteResponse`/`RouteBody`; another type → typed where used, never `Parameters<typeof fn>`; a
+  helper → copied, or `export` kept as a `localEdits` entry. `docs/KIT-API.md` §1 says the same.
+
+Reported, not changed (no `app_steps` invented): `breaking: true` without `app_steps` in step 8's
+`one-host-carrier`, `record-actors` and `narrow-contracts-platform-sdk-cli-tools-testkit`, and
+outside step 8 in `ai-agents-boundary`, `brand-and-dev-accounts`, `cli-contracts`,
+`config-builder`, `contracts-object`, `css-split`, `entity-types-prefixed`, `fixed-theme-names`,
+`roles-conditions`, `roles-matrix-as-data`, `ui-contracts`. `kit:release` refuses a breaking note
+without them, so the owner writes them at the release. And `core-narrowed`, `narrow-ai-agents-mcp`
+and `narrow-ui` say `breaking: false` while removing names a copy's code may import (kit-core's
+deprecated `INVITATION_ROLES`, `MEMBERSHIP_ROLES`, `UnknownRoleError` among them);
+`narrow-contracts-…` says `true` for the same kind of change. Outside step 8,
+`brand-and-dev-accounts`, `ui-query-keys` and `ui-assembly` still tell a copy to run
+`pnpm kit:boundaries`.
+
+**Doc claims the code does not keep, corrected in the doc:** CONCEPTS §4 ("the scan fails one")
+and §11 ("the conformance scan fails a path literal in the CLI") stated a kit-only check as if a
+copy had it; `CONTRIBUTING.md`'s "entry points are checked for kit-ui alone" (false since L2),
+"the N slices narrow them" (done), and "no file an agent auto-loads is kit-only" (the maintainer
+rule is); the plan's §10 (the ledger as an extension of `plugin-surface.json`, 819 members, the
+PR marking, generated per-package docs), §20 (fat routes "not yet designed"), §21 question 11
+(suites "beside the example route's tests") and §22's measures (855 modules, 1 of 38 uncovered,
+49 actor lines).
+
+**Questions for the owner, about code:**
+
+1. A copy cannot read a module's tier: the lists and the ledger are kit-only. Ship a generated
+   list (or the public ledger) so an app can check before it imports?
+2. A copy's shell imports of kit-internal and private modules are refused by nothing until B1.
+   Should the units boundary check cover the shell in a copy now?
+3. `plugin check` in a copy compares by name and never warns about a deprecated name. Ship the
+   plugin ledger (or only its deprecated rows)?
+4. A changed hash only warns because a plugin does not record the release it was exported
+   against. Record it, so the check can read that release's exports table?
+5. `ASSIGNABLE_ROLES` (`ui/lib/member-access.ts`) carries a `@deprecated` not in the `Use X.`
+   form; the module is private and nothing imports it. Delete it?
+
+**The "As built" notes, checked against the docs** (each "left", "not caught" or "not verified"
+item: where it is now stated, or why not):
+
+- L2: tests outside the lint reaching private modules (`CONTRIBUTING.md` known gaps, now);
+  `apps/evals` setup out of scope and `PUBLISHED_PLUGIN_CROSSINGS` for sites through 0.13.1
+  (unchanged in `CONTRIBUTING.md`).
+- L1: refs by bare name, mapped types, `never` aliases, hashes of annotated values only,
+  `REGISTRY_EXEMPT` empty: in `ledger-hash.mjs`'s header, which `CONTRIBUTING.md` points to;
+  "refs resolve by name" is also in CONCEPTS §16 and `docs/KIT-API.md` known gaps.
+- C1: a wrong driver report not caught, the baseline at the merge base, `@testkit/conformance`
+  not a ledgered plugin entry: unchanged in CONCEPTS §4 / `CONTRIBUTING.md`; the last is true
+  (`LEDGER_ENTRIES` lists `@testkit/integration` and `@testkit/unit` only) and stated in
+  `driver-suite-conformance-marker.md`.
+- L3: registry keys not diffed: §22 step 8 row, "Left".
+- L4 / A2c: a changed hash only warns, a copy compares by name, the deprecation warning needs the
+  kit ledger: `docs/KIT-API.md` §1 and known gaps; owner questions 3 and 4.
+- H1a / H1b: not verified on neon, OIDC, a real MCP client or a deployed Worker; ingest's
+  producer half not run: unchanged, not a doc claim.
+- C2a to C2c: redelivery, presign enforcement, KV consistency, live Workers AI, a real
+  `ForwardableEmailMessage`, `toMarkdown` on real bytes, the Workflows engine, real sockets,
+  Rocketpod: `docs/KIT-API.md` known gaps ("the platform suites run on the kit's binding fakes").
+- A1: the refusal an activity row, `run.settled`, `WorkflowInvocation.actor` unset, a no-tenant
+  refusal only logged, no `ungatedJobs` for a plugin: the first, fourth and fifth in
+  `docs/KIT-API.md` §2 and known gaps; the rest not restated.
+- C3a to C3c: `/ws` and `/oauth` without a contract, `MagicLinkConfirm` and `Profile` calling
+  routes directly, the route suites encoding the kit's member: `docs/KIT-API.md` known gaps; the
+  410 `invitation_revoked` outside the contract and the start-up ceiling: not restated.
+- A2a / A2b: `recordAudit`'s `actorUserId` not derived, `onBehalfOf` not a column: not restated
+  (internal); null-by-design rows in `record-actors.md`.
+- A2c / A3: `actor` and `AgentToolContext`'s three members required at 1.0: `docs/KIT-API.md` §1
+  (the deprecated table) and §2; the role-rule pins in a plugin host and `makeToolCtx`'s default
+  actor: settled by step 12 slice 5.
+- N-CORE, N-AI, N-REST: names left exported by declaration, the `services/invitations` split
+  candidate, the SDK's `ai` deep path kept for sites: not restated (the notes are the record).
+- N-UI: the area barrels and their measure: §22 "Left"; the unnameable runtime types: not
+  restated.
+- `units:hooks`: `onJobDropped` and the seed hooks stated, not driven: `docs/KIT-API.md` known
+  gaps and CONCEPTS §4 (unchanged).
+
+**Guidance files edited** (for the step 9 split): `.claude/rules/kit-maintainer.md`, "The ledger",
+its second paragraph only. No per-directory `CLAUDE.md` edited.
