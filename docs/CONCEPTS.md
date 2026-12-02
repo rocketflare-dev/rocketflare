@@ -73,8 +73,12 @@ suites on vitest 4, §9 — never part of the gate).
   rule (`read TenantMember` over named fields; the service returns only those). Every other
   "own row" (conversations, notifications, review items, feedback) is still a route predicate.
   Known gaps: "only their own documents" is not expressible yet (document reads are the
-  visibility predicate), and the `isAdminLevel` checks are code. Deleting a tenant and changing `owner` need an explicit
-  `role === 'owner'` check. **The matrix is app data**: `kitRoles` (`apps/web/src/permissions/roles.ts`,
+  visibility predicate). A role's PROPERTIES (`seesAllRows`, `platform`, `countsAsMember`) sit
+  beside its cells, and every rule that once compared role names reads the matrix
+  (`seesAllRows`, `holdsIn`, `rolesThatCan`); what stays a name is listed with its reason in
+  `tests/kit-only/role-name-comparisons.test.ts`. Deleting a tenant, the slug, and assigning,
+  removing or inviting `owner` need an explicit `role === 'owner'` check (the owner backstops,
+  tested under a matrix granting them away). **The matrix is app data**: `kitRoles` (`apps/web/src/permissions/roles.ts`,
   + the directory's `CLAUDE.md`) holds one cell per role × core subject, and the app passes the
   matrix it wants as `kit.roles` in `src/kit.ts` — the default, or `withCells(kitRoles, role,
   cells)` with cells replaced (a role is narrowed by replacing a cell, never by a `cannot`). The
@@ -163,8 +167,8 @@ suites on vitest 4, §9 — never part of the gate).
   run's requester (`runRequester`) read the same rows per request. **Only the unit's own subjects
   follow it**: `buildAbility` runs each unit's `grants` on the person's role in that unit and the
   core matrix on the tenant role, so the one ability answers `can('manage', 'ExampleLeave')` as HR
-  admin and `can('manage', 'Group')` as a member. `isAdminLevel(auth)` and `ctx.isAdmin` keep the
-  TENANT meaning; `isAdminLevel(auth, unitId)`, `ctx.unitRole` and `ctx.isUnitAdmin` carry the
+  admin and `can('manage', 'Group')` as a member. `seesAllRows(auth)` and `ctx.isAdmin` keep the
+  TENANT meaning; `seesAllRows(auth, unitId)`, `ctx.unitRole` and `ctx.isUnitAdmin` carry the
   effective role (`RequestCtx` and `DetachedCtx` for the unit whose mount answers — `api/index.ts`
   stamps it — and `ToolCtx` for the unit whose `tools(ctx)` builder runs). A unit that decides
   unit-level power on `ctx.isAdmin` and wants grants to count switches to `ctx.isUnitAdmin`.
@@ -198,7 +202,8 @@ suites on vitest 4, §9 — never part of the gate).
   needs nothing, and both are on the wire (`AgentRun.domain`, `Conversation.domain`, optional so an
   older server still parses). **Who sees a run** (`services/agents/visibility.ts`, the one rule the
   runs list, `GET /runs/:id`, cancel, steering, the inbox, `/stats`, Home and feedback share): its
-  requester, or an admin of its unit — `isAdminLevel(auth, run.domain)`, so a tenant admin+ sees
+  requester, or an admin of its unit — `isRunAdmin`: the role held there has `seesAllRows` and an
+  unconditional `update AgentRun` in the matrix, so a tenant admin+ sees
   every run and a group granted `admin` of `example-hr` sees `example-hr`'s runs and no other
   unit's; a `member` grant reveals nothing. `approvers: 'admin'` asks are answered by an admin of
   the run's unit the same way. With no grants it is exactly the old rule. A thread stays its
@@ -381,11 +386,11 @@ and the transaction stay in the service; the same holds for the effects the org 
 arguments — `defer` (activity rows), `realtime` (nudges), `jobs` (invitation email, `tenant.purge`,
 which fails closed without it), `kv` (the operation locks: without one the work simply runs, as in
 local dev) and, for support enter/leave, `refreshAuth` (the session re-read): a rewritten route
-can starve them, never widen a check; the activity feed is refused to members although the
-role matrix lists `read ActivityEvent` for them (the service decides on `isAdminLevel`), and
-much of the rest of the policy is service code after the assert (owner of record, admin-level
-reads, invitation authority, the `support` and `owner` checks), so a cell an app replaces in
-`kit.roles` governs only what the services assert from the ability; the matrix cannot add a role,
+can starve them, never widen a check; the activity feed, the audit export and Home's admin parts
+read `read ActivityEvent` / `manage AiConfig` of the core matrix (`holdsIn`), invitation
+authority reads `manage Invitation`, a run's admin `update AgentRun` and `seesAllRows`, so a cell
+an app replaces in `kit.roles` governs them too; what stays service code is the owner backstops
+and the platform's `support` row; the matrix cannot add a role,
 condition a cell or write a cell on a unit's subject yet; a unit granting outside its own subjects
 is only logged; no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
 inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility

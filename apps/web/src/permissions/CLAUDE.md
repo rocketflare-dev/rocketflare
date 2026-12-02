@@ -13,7 +13,7 @@ subject)` takes the list and the app's contracts (the flag registry) as one `hos
 
 `kitRoles` is the default matrix: per role, per core subject, a cell (the actions held there).
 The app passes the matrix it wants as `kit.roles` in `src/kit.ts` — `kitRoles`, or
-`withCells(kitRoles, 'member', { ApiKey: [] })` with cells replaced — and the composition builds it
+`withCells(kitRoles, 'member', { Invitation: [] })` with cells replaced — and the composition builds it
 into kit-core's unit (`createKitCoreUnit(roles)`, `api/kit-unit.ts`). `buildAbility` reads it from
 the unit list every caller already passes (`roleMatrixOf(units)`: kit-core's unit alone may carry
 one, and only one `checkMatrix` passed), so no surface can compile another. The compile emits one
@@ -28,6 +28,20 @@ is `manage all` in `buildAbility`'s code, never compiled from the matrix. A stor
 matrix lacks throws `UnknownRoleError`. `kitRoles` is frozen. A copy that edited the old
 `rolePermissions` / `ADMIN_MANAGED` / `MEMBER_READABLE` in `abilities.ts` writes the same change as
 cells in `kit.roles` instead.
+
+**A role also has properties** (`RoleProperties`, beside its cells): `seesAllRows` (no visibility
+predicate narrows it: owner, admin, support), `platform` (the platform's visiting role, never one
+of the organisation's: support) and `countsAsMember` (one of the team: owner, admin, member).
+`withProperties(matrix, role, { seesAllRows: false })` changes one; `checkMatrix` refuses a
+non-boolean and any change to a built-in role's `platform` or `countsAsMember`, and `seesAllRows`
+is the app's (support's may only go off: narrowed, never widened). Every ability remembers the
+matrix it was compiled from (`abilityRoles`). The rules that once compared role NAMES read them:
+`seesAllRows(auth, unit?)` and `holdsIn(auth, unit, action, subject)` (`api/middleware/permissions.ts`,
+the core matrix on the role held there — a unit grant's own rules are not read), `roleHolds`,
+`rolesThatCan(matrix, action, subject)` (platform roles left out unless asked) and
+`organisationAdmins(matrix)` for the role lists SQL filters by. What stays a name is listed, each
+with its reason, in `tests/kit-only/role-name-comparisons.test.ts`: the owner backstops, the
+platform's support row, display and ordering. `isAdminLevel` is deprecated (= `seesAllRows`).
 
 ## Conditions, the actor and field rules (`conditions.ts`, `subjects.ts`)
 
@@ -87,12 +101,13 @@ runs such a rule.
 |---|---|---|---|---|---|
 | `all` | manage | – | – | access (every feature) | – |
 | `Tenant` | manage | manage | read | manage | read |
-| `TenantMember`, `Invitation`, `ApiKey`, `ActivityEvent` | manage | manage | manage | manage | read |
+| `TenantMember`, `Invitation` | manage | manage | manage | manage | read |
+| `ApiKey`, `ActivityEvent` | manage | manage | manage | manage | – (the services always refused a member both; the matrix says so) |
 | `Notification` (own, route-scoped) | manage | manage | manage | manage | manage |
 | `File` | manage | manage | manage | manage | create + read; `delete` when `ownerUserId` is theirs (a condition; `deleteFile` asks about the instance) |
 | `AiConfig`, `Prompt` | manage | manage | manage | manage | read (Settings → AI / Prompts are read-only for members; `/api/ai/usage` and `/api/ai/agent-models` writes need `manage AiConfig`) |
 | `Conversation` | manage | manage | manage | manage | manage (own only — `routes/chat.ts` filters every query by `userId`; another member's thread is 404, admins included) |
-| `AgentRun` (#17) | manage | manage | manage | manage | create; `manage` when `requestedByUserId` is theirs (a condition). Asserted by the run services themselves from the `ability` they are passed — `routes/agents.ts` calls no `guardPermission`; `services/agents/visibility.ts` asks the instance (`canSeeRun` read, `canActOnRun` update) and lists through `rulesToSql`, unless `isAdminLevel(auth, run.domain)`, which sees and cancels every run of the unit; a start asks `create` on the run it would start (`runToStart`: this agent, this person) |
+| `AgentRun` (#17) | manage | manage | manage | manage | create; `manage` when `requestedByUserId` is theirs (a condition). Asserted by the run services themselves from the `ability` they are passed — `routes/agents.ts` calls no `guardPermission`; `services/agents/visibility.ts` asks the instance (`canSeeRun` read, `canActOnRun` update) and lists through `rulesToSql`, unless `isRunAdmin` (the role in the run's unit has `seesAllRows` and an unconditional `update AgentRun`), which sees and cancels every run of the unit; a start asks `create` on the run it would start (`runToStart`: this agent, this person) |
 | `Group` | manage | manage | manage | manage | read (administering groups is `manage Group`; a member's only read is `GET /api/groups/mine`. Which ROWS a group lets you see is a SQL predicate in `services/access.ts`, never a CASL condition) |
 | `Document` | manage | manage | manage | manage | create + read (anyone ingests and searches); `update` + `delete` when `ownerUserId` is theirs (a condition: `deleteDocument`, `retryDocument` and `setDocumentVisibility` ask about the instance) |
 | `AccessRequest`, `User` (platform) | manage | – | – | – | – |
@@ -105,8 +120,10 @@ runs such a rule.
 - Actions: `manage` (wildcard) · `create` · `read` · `update` · `delete` · `access` (features only)
 - Roles come from `tenant_users.role`; `support` is minted only from `/admin`. `globalAdmin` is `users.isGlobalAdmin`
 - **Owner-only checks are explicit `role === 'owner'`, not CASL** (`isOwnerLevel` in
-  `src/api/middleware/permissions.ts`): delete tenant, transfer/assign `owner`. `manage Tenant` alone
-  is NOT proof of ownership — `support` and global admins hold it too
+  `src/api/middleware/permissions.ts`): delete tenant, change the slug, assign, remove or invite
+  `owner`, keep the last owner. `manage Tenant` alone is NOT proof of ownership — `support` and
+  global admins hold it too. These backstops hold under a matrix granting the rest away
+  (`tests/api/role-rules-backstops.test.ts`)
 - `features: string[]` comes from `src/permissions/features.ts` and only ever ADDS `access` rules
 - **Never gate a surface on `access Feature:<name>`.** `globalAdmin` is `manage all` and `support`
   is granted `access all`; in CASL both are wildcards covering `access` on every `Feature:` subject,
@@ -123,8 +140,8 @@ governed unit's `grants` on the person's role in that unit (`domains.ts`: `resol
 — the best `domain_grants` row through any of their groups, only ever `member` → `admin`;
 `unitRoleOf` reads it, falling back to the tenant role). So a grant reaches only that unit's own
 subjects; no core cell of the matrix above moves, and with no grants `domainRoles` is `{}` and the
-ability is byte-identical. `isAdminLevel(auth)` stays the tenant answer; `isAdminLevel(auth, unitId)`
-is the unit's. Never a CASL condition: the roles are resolved before the ability is built.
+ability is byte-identical. `seesAllRows(auth)` / `holdsIn(auth, undefined, …)` are the tenant
+answer; with a unit id, the unit's role's. Never a CASL condition: the roles are resolved before the ability is built.
 
 ## Usage
 
@@ -152,8 +169,8 @@ its own.
 **Who may open a unit is NOT the ability.** `resolveOpenDomains` (`domains.ts`) folds the
 organisation's `domain_settings` (access `tenant | groups`, the kill switch) and the person's
 grants into `AuthContext.domains`, an array read like `features`: a global admin's `manage all`
-must not open a unit an admin restricted or turned off. Admins (`isAdminLevel`, the row-visibility
-bypass set) open every `groups` unit; nobody opens one that is off.
+must not open a unit an admin restricted or turned off. A role with `seesAllRows` (the row-visibility
+bypass set) opens every `groups` unit; nobody opens one that is off.
 
 **Answering an agent's question is `update AgentRun` PLUS a policy the ABILITY cannot express**.
 `AgentMeta.approvers` is `'requester'` (the default — whoever may act on the run) or
