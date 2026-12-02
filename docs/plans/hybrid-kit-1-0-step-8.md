@@ -2897,3 +2897,238 @@ replaying fake, so a Workflows behaviour the fake lacks is still invisible: what
 written from the documentation, not measured); the 101 upgrade and a real socket (Node cannot
 build them; `withWorkersGlobals` stands in); Rocketpod running the suites (Rocketpod was not
 read); a deployed Worker; a real local run (no source changed, so none was required).
+
+### C3a. Route contracts for the CLI (`kit/s8-c3a-cli-routes`)
+
+Every route the CLI calls has a contract, every kit command builds its request from one, and a
+suite per area holds the app's routes to them. Six commits plus the merge: the pins; the contract
+shape with its prototypes and two adopting routes; the conversion; the suites; a fix to
+`kit:ledger --diff`; the docs and the porting note.
+
+**Measured.** 30 method + path pairs (29 paths) from 14 kit-cli files: 29 literal sites (`api.ts`
+1, `auth.ts` 4, the commands 24) and two path helpers imported from kit-contracts
+(`AUDIT_EXPORT_PATH`, `confirmUploadPath`). The design's "kit-cli's 28" counted paths, not the
+upload pair. Seventeen C1 areas: evals, features and traces are the CLI's alone; the other
+fourteen are shared with kit-ui.
+
+| Route | Command(s) | Request / answer | Statuses the CLI branches on | Area |
+|---|---|---|---|---|
+| POST /api/uploads | `ApiClient.upload` (plugins) | `createUploadRequestSchema` / `createUploadResponseSchema`, 201 | — | uploads |
+| POST /api/uploads/:id/confirm | `upload` | — / the target's own | — | uploads |
+| GET /api/me | `whoami`, `login` | — / `meResponseSchema.partial()` | login: 401 fails, else warns | me |
+| GET /api/tenant | `whoami` | — / `tenantSchema.partial()` | 401 fails; any other error → the stored tenant | tenant |
+| GET /auth/cli | `login` (the browser) | `redirect_uri`, `state`, `hostname` / 302 | 400 `invalid_redirect_uri` (the page) | auth |
+| GET /api/activity | `activity list` | `activityListQuerySchema` / page of `activityEventSchema` | 403 → 3 | activity |
+| GET /api/agents | `agents list` | — / slice `agentListResponseSchema` | | agents |
+| GET /api/agents/inventory | `agents inventory` | — / `unitInventoryResponseSchema` | 403 → 3 | agents |
+| POST /api/agents/runs | `agents run --input` | slice create request / response, 202 | | agents |
+| POST /api/agents/runs/batch | `agents run --batch` | slice batch request / response, 202 | 400 per chunk → exit 1 after the rest | agents |
+| GET /api/agents/runs | `agents runs list` | slice `agentRunListQuerySchema` / page of `agentRunListItemSchema` (was `agentRunSchema`) | | agents |
+| GET /api/agents/runs/:id/timeline | `agents inspect` | — / slice `agentRunTimelineSchema` | | agents |
+| GET /api/agents/audit/export | `agents audit export\|list` | `auditExportQuerySchema` / NDJSON of `auditExportLineSchema` | 403 → 3; no trailer → 1 | agents |
+| GET /api/ai/documents | `docs list` | `documentListQuerySchema` / page of `documentSchema` | | documents |
+| POST /api/ai/documents/search | `docs search` | `searchRequestSchema` / `searchResponseSchema` | 503 `ai_not_configured` | documents |
+| POST /api/ai/documents/ingest | `docs ingest` | `ingestTextRequestSchema` / `ingestDocumentResponseSchema`, 201 or 200 | 503 | documents |
+| POST /api/ai/documents/:id/retry | `docs retry` | — / `retryDocumentResponseSchema`, 202 | 404 | documents |
+| GET /api/evals/export | `evals promote` | `evalExportQuerySchema` / `evalExportResponseSchema` | 404 on the message → asks for the run; 403 final | evals |
+| GET /api/knowledge/review | `facts review` | `knowledgeReviewQuerySchema` / `knowledgeReviewListSchema` | 404 `feature_disabled` → its own message | knowledge |
+| POST /api/knowledge/facts/:id/review | `facts confirm\|reject\|prefer` | `factReviewRequestSchema` / `factReviewResponseSchema` | the same | knowledge |
+| GET /api/features | `features list` | — / slice `effectiveFeaturesResponseSchema` | | features |
+| GET /api/feedback | `feedback list` | `feedbackListQuerySchema` / `feedbackListResponseSchema` | 403 → 3 | feedback |
+| GET /api/domain-grants | `groups grants` | — / `domainGrantListResponseSchema` | 403 → 3 | domain-grants |
+| GET /api/groups | `groups list` | `groupListQuerySchema` / `groupListResponseSchema` | 403 → 3 | groups |
+| GET /api/groups/:id | `groups members` | — / `groupDetailSchema` | 403, 404 | groups |
+| GET /api/keys | `keys list` | `paginationQuerySchema` / a bare array OR a page of `apiKeySchema` | | keys |
+| GET /api/members | `members list` | `paginationQuerySchema` / page of `memberSchema` | | members |
+| GET /api/health | `status` | — / `healthResponseSchema` (was the CLI's own `healthSchema`), public | | health |
+| GET /api/traces | `traces list` | `traceListQuerySchema` / `traceListResponseSchema` | 403 → 3 | traces |
+| GET /api/traces/:id | `traces show` | `traceLookupParamSchema` / `traceDetailSchema` | 403, 404 | traces |
+
+Every row also ends a 401 in exit 2, a 403 in 3, anything else and the network in 1: pinned per
+command in `apps/cli/tests/route-pins.test.ts` (26 commands × 401, 403, 404, 500 and no server,
+written and committed before any conversion) and `route-pins-examples.test.ts` (the example
+read-list commands, in their surface), plus the branches above.
+
+**The shape** (`packages/shared/src/routes/contract.ts`):
+
+```ts
+defineRoute({ id: 'traces.get', method: 'GET', path: '/api/traces/:id',
+  params: traceLookupParamSchema, response: traceDetailSchema,
+  errors: [ADMIN_ONLY, { status: 404, code: 'trace_not_found', when: '…' }] })
+// defaults: auth 'signed-in', encoding 'json', answer 'json', status [200], errors []
+```
+
+`{ id, method, path, params, auth, query, body, encoding, response, answer, status, errors }`,
+frozen. The path is a literal type: `PathParams<'/api/a/:id/b/:x'>` is `{ id; x }`, and
+`pathOf(route, { id, x })` fills and URI-encodes each hole (a missing or empty one throws, rather
+than sending `/api/a//b`). `RouteResponse<C>`, `RouteBody<C>`, `RouteQuery<C>` and `RouteSlice<C>`
+are derived. A schema that embeds the app's closed sets is a function of the contracts slice,
+`({ agents }: KitContractsSlice<'agents'>) => agents.createAgentRunResponseSchema`; the caller
+resolves it with what it holds (`ctx.contracts`, later `useContracts()`), cached per contracts
+object (`resolveSchema`). `errors` holds only what a caller branches on or a role is refused with,
+each `{ status, code?, when }`: the contract is a promise, so an error nobody relies on is not one.
+
+- **(a) The route** keeps its own path string and adopts the contract in two lines:
+  `validate('query', listMembersRoute.query)` and `c.json(body satisfies RouteResponse<typeof
+  listMembersRoute>)`. Adopted by `GET /api/members` and both traces routes
+  (`getTraceRoute.params` for the `:id`).
+- **(b) The caller**: `callRoute(client, route, { params, query, body, contracts })` and
+  `routeLines` in `apps/cli/src/routes.ts`, over the unchanged `ApiClient.request` (its signature
+  is plugin-visible). The caller does not validate the body or query first: the route's 400 stays
+  the one refusal. A tolerant read passes a view derived from the contract
+  (`getMeRoute.response.partial()`).
+- **(c) The suite** sends the contract's request and parses with the contract's response; see
+  below.
+
+**The three prototypes** (commit 2, before converting the rest): a paginated list with a query
+(`listMembersRoute`), a 202 whose body and answer are built from the agents slice
+(`startAgentRunRoute`), and an NDJSON stream (`exportAuditRoute`, `answer: 'ndjson'`, read with
+`routeLines`).
+
+**The hard cases**, each checked in `apps/web/tests/config/route-contracts.test.ts` or a real
+contract:
+
+| Case | How the shape takes it |
+|---|---|
+| Two holes | a test contract with `:id` and `:interruptId`: `PathParams` names both, `pathOf` encodes each, a missing one throws |
+| A paginated list with filters | `listAgentRunsRoute`: the query is the slice's `agentRunListQuerySchema`; `RouteQuery` is its keys |
+| A 202 run to poll | `startAgentRunRoute`, `status: [202]`; the poll is the timeline contract (`agentRunTimelineRoute`) |
+| SSE / AG-UI | `answer: 'sse'`, `response` the event schema (each event's data); a test contract, no caller yet (C3b) |
+| File upload | `encoding: 'multipart'` (test contract) for a form; the kit's own upload is three steps: `createUploadRoute` (201), the `PUT` to the URL it answers (no contract: the URL is its own credential), `confirmUploadRoute` (the target's answer, `z.unknown()`) |
+| A response that differs by role | not a second schema: the rows differ, not the shape; a refusal is an `errors` entry (`403 forbidden`), asserted by the suites with a member |
+| A registry-dependent schema | a function of `KitContractsSlice<'agents' \| 'features'>`, resolved by the caller; the suite resolves it with `host.contracts`, so an undeclared agent or flag fails there as in a client |
+
+**Rejected:** a contract object holding a typed `fetch` (`route.call(client)`: kit-contracts is
+bundled for the browser and must not know either client); extending `ApiClient` with a
+`call(route)` method (it is in the plugin surface; `callRoute` beside it changes nothing a plugin
+sees); a route built FROM its contract (`contractRouter(route, handler)`: a copy edits its routes
+freely, and the suite already proves they meet the contract); one schema per role; pre-validating
+the request in the caller (two refusals for one mistake, and the CLI's messages would change);
+response schemas copied into the contract module (`routes/*` binds existing schemas and redefines
+none).
+
+**The conversion.** Kit-cli path literals: 29 sites (+ 2 imported helpers) → **0**. `api.ts`'s
+upload calls `createUploadRoute` and `pathOf(confirmUploadRoute, …)`; `auth.ts`'s `AUTH_CLI_PATH`
+is `cliSignInRoute.path`. The commands keep exporting the names they did (`membersListSchema`,
+`activityListSchema`, `keysListSchema`, `healthSchema`, now aliases of the contracts'), so the
+kit-cli ledger rows are unchanged. `AUDIT_EXPORT_PATH` and `confirmUploadPath` are `@deprecated`
+for their contracts (the UI still uses `confirmUploadPath`). **One deliberate behaviour change:**
+`groups members <id>` now URI-encodes the id like every other command.
+
+**Corrections the suites made** (run against the real routes before the contracts were
+trusted): the eval export's 404s are `message_not_found` and `agent_run_not_found`, not
+`not_found`; a trace's is `trace_not_found`. `agents runs list` parses with
+`agentRunListItemSchema`, what the route answers.
+
+**C1 was wrong in two places.** (1) `routes/` under `packages/shared/src` read as a DOMAIN's
+contract tree to three guards (`shared-imports.test.ts`'s `KIT_DIRS`, `kit-boundaries.test.ts`,
+`KIT_ROOT_NAMES` in `scripts/lib/units.mjs`): all three now know it as a kit directory, so no
+domain may be called `routes`. (2) A route contract could not say a suite reached only some of its
+callers, so covering an area for the CLI would have read as covering it for the UI too. Fixed in
+the scan, not by splitting ids:
+
+- `deriveCallers` records, per contract, the names each caller and each suite imports from the
+  contract's modules; `routeCoverage` says a route contract is complete only when the suites
+  marked with its id import every route a caller imports AND no sealed caller still holds a path
+  literal under its prefixes. A suite that misses an imported route is a named problem; a contract
+  with a suite and literal callers left is `partial` and stays on the baseline. The summary line
+  counts them.
+- `CONTRACT_ONLY_CALLER_PACKAGES = ['kit-cli']`: any `/api` or `/auth` literal there fails,
+  wherever it points (kit-ui joins when C3c ends).
+- The `routes()` helper takes `{ module, status }`; a contract keeps its `routes` prefixes only
+  while kit-ui literals remain.
+
+**Split by caller or one id?** One id per area, covered only when complete. Split ids
+(`route:agents:cli`) were rejected: a route both clients call would have two owners, and C3b/C3c
+would have to merge them back. With one id the CLI's suite is simply the area's suite, which C3b
+and C3c extend. **Conformance: 10 of 37 → 13 of 37** on the branch (evals, features, traces
+covered); **11 of 38 → 14 of 38** against the integration branch after the merge (its
+`platform:mailer`); 24 without a suite, 14 of them partial (a suite that reaches the CLI's routes,
+kit-ui literals left).
+
+**The suites** (`apps/web/tests/kit/conformance/routes/<area>.ts`, 17, ids `route:<area>`, rules
+as doc comments with ids in the titles): per contract the success answer parses with the contract
+(each NDJSON line; a redirect's `Location`), its status is one the contract lists, each declared
+error happens with its status and code in the shared envelope, and a `signed-in` route answers 401
+without credentials. They import the contracts, `host.ts` and `../index` only. **What an app
+supplies** is a `RouteHost` (`host.ts`): `send(request)` through its middleware, an owner's and a
+member's credentials, `contracts`, seeds (a trace, a failed document, a group, knowledge facts on
+and a fact), an exclusive and a batchable agent with inputs, and an upload target. The kit's run
+file is `apps/web/tests/api/route-conformance.test.ts` (`// @vitest-fixture-agents`): 65 tests,
+one per case, the slowest under 1 s.
+
+**Mutations:**
+
+| Mutation | Caught by |
+|---|---|
+| `GET /api/members` drops `pagination` | M1 fails (`expected object, received undefined`) |
+| the trace service's `trace_not_found` renamed `trace_missing` | T2 fails |
+| `listTracesRoute.path` → `/api/trace` | T1 and the 401 rule fail (the route is not found); the CLI's tests: 6 fail (`traces` pins and `traces.test.ts`) |
+| the contract loosened to accept it (`.partial({ pagination: true })`) with the route still broken | the suite passes, and `pnpm kit:ledger --diff HEAD` names it: `kit-contracts ~1 changed: kit-contracts/./routes/members#listMembersRoute` and `kit-cli ~1 changed: kit-cli/./commands/members#membersListSchema` |
+| `members.ts` calls `request("GET", "/api/members", …)` again | `kit:boundaries`: `apps/cli/src/commands/members.ts: calls /api/members by its path; kit-cli calls a route only through its contract`; the kit-only conformance test fails twice |
+
+**`kit:ledger --diff` was broken** on any ref holding `docs/ledger/plugin-entries.json` (L4's
+plugin ledger): `readLedgerAt` read it as package rows and the formatter threw on
+`undefined.padEnd`. It now reads the package ledgers only; a fixture test pins it.
+
+**The built CLI, base (8ba40494) and branch, against a local server** (own pgvector Postgres 17
+container, `db:migrate`, `seed --demo`, `wrangler-dev.mjs` on a free port, `DEV_WORKERS_AI=off`):
+37 read invocations (`whoami`, `status`, `members|keys|activity|features list`, `agents
+list|inventory|inspect|runs list` with filters, `agents audit list|export`, `docs list|search`
+(the 503: exit 1), `facts review` (exit 1, facts off), `traces list|show` (show: exit 1, no
+spans), `groups list|grants`, `feedback list`), plain and `--json`: stdout, stderr and exit code
+**byte-identical**, before and after merging the integration branch. `agents run
+example-sales.qualify-lead --input` (plain and `--json`): identical once ids and timestamps are
+masked. `dist/cli.js`: 204,647 → 215,016 bytes. The UI imports nothing from `routes/` yet:
+`build:ui` start-up 5 files, 192.6 kB JS gzip (ceiling 196).
+
+**Ledger:** against `kit/1.0-phase-a`, kit-contracts +54 rows (the contract module and the
+seventeen areas), 2 deprecated (`AUDIT_EXPORT_PATH`, `confirmUploadPath`); kit-testkit +30 (the
+suites and the host); nothing changed or removed. `docs/plugin-surface.json` unchanged (857
+members); the example plugin's hashes unchanged.
+
+**THE PATTERN for C3b and C3c:**
+
+1. **Split by area, not by page.** Each slice takes a set of C1 areas; two agents never share
+   one. Suggested: C3b takes agents, ai, chat, knowledge and documents; C3c takes admin,
+   settings, auth, members and the rest. An area the CLI already covered is extended by one slice
+   only. Each slice adds routes to `packages/shared/src/routes/<area>.ts` and rules to
+   `apps/web/tests/kit/conformance/routes/<area>.ts`; neither edits the other's area files, and
+   `kit-packages.mjs` / `kit-conformance-contracts.mjs` change one line per area (a trivial merge).
+   Regenerate the ledger and the baseline after merging, never by hand.
+2. **Pin first.** For each hook, a UI test that records the request it sends (method, path with
+   query, body) and what each error status does on screen, committed before conversion.
+3. **Measure each route** as the C3a table does: its caller, schemas, the statuses the hook
+   branches on, the area.
+4. **Write the contract** with `defineRoute`: existing schemas only; a slice function where it
+   embeds agents, flags or subjects; `errors` only what a caller branches on or a role is refused
+   with. SSE routes are `answer: 'sse'` with the event schema as `response`.
+5. **Convert the hook** to TanStack Query options built from the contract:
+
+   ```ts
+   export function useMembers(query: RouteQuery<typeof listMembersRoute>) {
+     return useQuery({
+       queryKey: ['members', query],
+       queryFn: () => api.get(pathOf(listMembersRoute, {}), {
+         query, schema: responseSchemaOf(listMembersRoute),
+       }),
+     })
+   }
+   ```
+
+   Pass `useContracts()` to `responseSchemaOf` for a slice schema; a mutation's `mutationFn`
+   sends `route.method` with a `RouteBody<typeof route>`. Add a `routeQuery(route, call)` helper
+   beside the UI's `api` client once three hooks repeat it, as `callRoute` sits beside the CLI's.
+6. **Write the suite's rules** for every route a hook imports: success parses, each declared error
+   with a member or an absent id, 401 without credentials, one test per case. Extend `RouteHost`
+   only with what a route needs and the app must supply (a seed), never with a kit internal.
+7. **When an area has no literal left in kit-ui**, drop its `routes` prefixes in
+   `kit-conformance-contracts.mjs`, set `status: COVERED`, run `pnpm kit:boundaries --update`.
+   When the last area is done, add `kit-ui` to `CONTRACT_ONLY_CALLER_PACKAGES`.
+8. **Mutate**: drop a field, rename a code, move a path (the suite and the UI tests both fail),
+   loosen a contract (`pnpm kit:ledger --diff HEAD` names the row), reintroduce a literal (the scan).
+9. **Check the bundle**: every hook importing a contract pulls its schemas into that hook's chunk;
+   `pnpm web build:ui` must hold the start-up ceiling.
+
+**Not verified:** the UI against the contracts (no hook converted); an SSE or multipart contract
+against a real route (test contracts only); Rocketpod running the route suites; a deployed Worker.
