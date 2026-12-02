@@ -319,6 +319,28 @@ the kit-only suite (`tests/kit-only/kit-thin-pages.test.ts`). The rule an app de
 `.claude/rules/ui.md` → Conventions ("A page is layout and choices"), which says it without the
 tool.
 
+### <a name="kit-ledger"></a> The ledger (`pnpm kit:ledger`)
+
+Kit-repository-only (plan `docs/plans/hybrid-kit-1-0-step-8.md` §1, "As built").
+`docs/ledger/<package>.json` holds one row per export of each kit package's entries: its key
+`<package>/<subpath>#<name>` (the subpath the name will be imported from once the packages exist,
+never today's file), its kind, its tier (`public` or `kit-internal`), a 12-hex hash of its shape,
+the kit types it names (`refs`), and `deprecated` where the declaration carries a `@deprecated`
+tag. Which modules are entries, and their tiers, is the boundary map's lists (`PACKAGE_ENTRIES`,
+`INTERNAL_ENTRIES` in `kit-packages.mjs`, read through its `packageEntries`): a module joins the
+ledger when it joins a list. The shape and the hash are `scripts/lib/ledger-hash.mjs` (its header
+says what a hash sees and cannot see).
+
+- `pnpm kit:ledger` writes the files; never edit one by hand, and never hand-merge one: resolve the
+  source, regenerate, commit.
+- `--check` fails when a committed file differs from a fresh one, and `--registries` when a row's
+  hash moves between the app's registry and a fixture one; `kit.yml` runs both. A registry failure
+  means a value's INFERRED type reaches the app's members: write the kit type it returns.
+- Every rule of the walk is pinned by `tests/kit-only/ledger-hash.test.ts` (each edit with its
+  expected outcome); a change to the walk changes that file, and a change to the shape's meaning
+  bumps `SHAPE_VERSION`.
+- `--stats` prints rows per package and tier; `--shapes <text>` prints the shape behind a row.
+
 ### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
 
 A copy receives `CLAUDE.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly` or
