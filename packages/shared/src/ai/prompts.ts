@@ -19,7 +19,7 @@ export type PromptKey = z.infer<typeof promptKeySchema>
 export const PROMPT_MAX_LENGTH = 20_000
 
 /** UI-safe metadata for one registry entry. */
-export const promptDefinitionSchema = z.object({
+const promptDefinitionSchema = z.object({
   key: promptKeySchema,
   title: z.string(),
   description: z.string(),
@@ -32,7 +32,7 @@ export type PromptDefinition = z.infer<typeof promptDefinitionSchema>
 /** The registry TYPE — the registry itself lives server-side. */
 export type PromptRegistry = Record<string, PromptDefinition>
 
-export const promptOverrideSchema = z.object({
+const promptOverrideSchema = z.object({
   tenantId: z.string().uuid(),
   key: promptKeySchema,
   text: z.string(),
@@ -41,7 +41,6 @@ export const promptOverrideSchema = z.object({
   updatedByUserId: z.string().uuid().nullable(),
   updatedAt: z.coerce.date(),
 })
-export type PromptOverride = z.infer<typeof promptOverrideSchema>
 
 /**
  * `PUT /api/ai/prompts/:key` — set the override; `DELETE` reverts to the default. `visibility`
@@ -76,7 +75,6 @@ export const promptWithResolvedSchema = z.object({
 export type PromptWithResolved = z.infer<typeof promptWithResolvedSchema>
 
 export const promptListResponseSchema = z.object({ items: z.array(promptWithResolvedSchema) })
-export type PromptListResponse = z.infer<typeof promptListResponseSchema>
 
 /** `{{name}}` → `vars[name]`; unknown placeholders are left in place so a typo is visible. */
 export function interpolatePrompt(text: string, vars: Record<string, string | undefined>): string {

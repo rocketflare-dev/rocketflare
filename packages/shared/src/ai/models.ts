@@ -25,7 +25,7 @@ export const MODEL_TRAITS_CHECKED = '2026-10-13'
  *   refused from 4.7 on, so a stored budget is ignored rather than sent.
  * - `effort`: OpenAI reasoning models — `reasoning.effort`, no switch.
  */
-export type ThinkingMode = 'none' | 'extended' | 'adaptive' | 'effort'
+type ThinkingMode = 'none' | 'extended' | 'adaptive' | 'effort'
 
 /**
  * What "thinking off" becomes on the wire:
@@ -34,7 +34,7 @@ export type ThinkingMode = 'none' | 'extended' | 'adaptive' | 'effort'
  * - `omit`: the model always thinks and refuses `disabled`; send no `thinking` field.
  * - `lowest_effort`: OpenAI — the lowest `reasoning.effort` the model takes.
  */
-export type ThinkingOff = 'disabled' | 'between_tools' | 'omit' | 'lowest_effort'
+type ThinkingOff = 'disabled' | 'between_tools' | 'omit' | 'lowest_effort'
 
 export interface ModelTraits {
   thinking: ThinkingMode
@@ -57,9 +57,9 @@ const PERMISSIVE: ModelTraits = {
 
 // ---- Anthropic -----------------------------------------------------------------------------------
 
-export type ClaudeFamily = 'opus' | 'sonnet' | 'haiku' | 'fable' | 'mythos'
+type ClaudeFamily = 'opus' | 'sonnet' | 'haiku' | 'fable' | 'mythos'
 
-export interface ClaudeModelId {
+interface ClaudeModelId {
   family: ClaudeFamily | 'unknown'
   /** `major + minor / 10` — `claude-sonnet-4-5` → 4.5; `claude-opus-5` → 5. Null for a preview. */
   version: number | null
@@ -141,14 +141,14 @@ export function anthropicModelTraits(model: string): ModelTraits {
 // ---- OpenAI --------------------------------------------------------------------------------------
 
 /** `reasoning.effort` values, lowest first. Not every model takes every one. */
-export const OPENAI_REASONING_EFFORTS = ['none', 'low', 'medium', 'high', 'xhigh', 'max'] as const
-export type OpenAiReasoningEffort = (typeof OPENAI_REASONING_EFFORTS)[number]
+const OPENAI_REASONING_EFFORTS = ['none', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+type OpenAiReasoningEffort = (typeof OPENAI_REASONING_EFFORTS)[number]
 
 /**
  * OpenAI reasoning models: the o-series and GPT-5 onwards. They take `reasoning.effort` and refuse
  * `temperature` while reasoning; `gpt-4.1` / `gpt-4o` take no reasoning field at all.
  */
-export function isOpenAiReasoningModel(model: string): boolean {
+function isOpenAiReasoningModel(model: string): boolean {
   const id = model.trim().toLowerCase()
   if (/^o\d/.test(id)) return true
   const match = /^gpt-(\d+)/.exec(id)

@@ -23,11 +23,11 @@ export const CORE_UNIT_ID = 'core'
 
 /** What a grant may give. Owner stays a tenant-level fact; `member` is the floor. */
 export const DOMAIN_GRANT_ROLES = ['member', 'admin'] as const
-export const domainGrantRoleSchema = z.enum(DOMAIN_GRANT_ROLES)
+const domainGrantRoleSchema = z.enum(DOMAIN_GRANT_ROLES)
 export type DomainGrantRole = z.infer<typeof domainGrantRoleSchema>
 
 /** A unit id: the same shape `isPluginId` accepts. Unknown ids are the route's 404, not this. */
-export const domainIdSchema = z
+const domainIdSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]*$/, 'A unit id is lower-case letters, digits and hyphens')
   .max(64)
@@ -50,8 +50,8 @@ export type DomainGrant = z.infer<typeof domainGrantSchema>
  * (any role), plus the organisation's admins, who always may. The mode decides and the grant rows
  * only grant, as with document visibility.
  */
-export const DOMAIN_ACCESS_MODES = ['tenant', 'groups'] as const
-export const domainAccessSchema = z.enum(DOMAIN_ACCESS_MODES)
+const DOMAIN_ACCESS_MODES = ['tenant', 'groups'] as const
+const domainAccessSchema = z.enum(DOMAIN_ACCESS_MODES)
 export type DomainAccess = z.infer<typeof domainAccessSchema>
 
 /**
@@ -60,12 +60,12 @@ export type DomainAccess = z.infer<typeof domainAccessSchema>
  * the unit's admins); `groups` — the same, and the requester only while they still hold a grant in
  * the unit.
  */
-export const ROW_VISIBILITIES = ['tenant', 'groups'] as const
+const ROW_VISIBILITIES = ['tenant', 'groups'] as const
 export const rowVisibilitySchema = z.enum(ROW_VISIBILITIES)
 export type RowVisibility = z.infer<typeof rowVisibilitySchema>
 
 /** One installed unit a grant may name. `dependsOn` is a domain's declared data flow (a plugin's is empty). */
-export const domainUnitSchema = z.object({
+const domainUnitSchema = z.object({
   id: z.string(),
   kind: z.enum(['domain', 'plugin']),
   /**
@@ -104,7 +104,6 @@ export type DomainGrantListResponse = z.infer<typeof domainGrantListResponseSche
 
 /** `PUT /api/domain-grants/:domain/:groupId` — create or change one grant. */
 export const setDomainGrantRequestSchema = z.object({ role: domainGrantRoleSchema })
-export type SetDomainGrantRequest = z.infer<typeof setDomainGrantRequestSchema>
 
 /**
  * `PATCH /api/domain-grants/:domain` — change who may open a unit, or turn it off or on for the

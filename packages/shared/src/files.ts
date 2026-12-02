@@ -10,8 +10,8 @@ import { z } from 'zod'
  * originals behind the knowledge base: created and deleted through `/api/ai/documents`,
  * downloadable at `/api/files/:id`, never deleted directly (409 `owned_by_document`).
  */
-export const FILE_SCOPES = ['avatars', 'uploads', 'documents'] as const
-export const fileScopeSchema = z.enum(FILE_SCOPES)
+const FILE_SCOPES = ['avatars', 'uploads', 'documents'] as const
+const fileScopeSchema = z.enum(FILE_SCOPES)
 export type FileScope = z.infer<typeof fileScopeSchema>
 
 /** 5 MB — enough for an avatar or a document; raise per scope if an app needs more. */
@@ -19,7 +19,7 @@ export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 /** The `avatars` scope accepts only these (checked against the declared `Content-Type`). */
 export const AVATAR_MIME_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const
-export type AvatarMimeType = (typeof AVATAR_MIME_TYPES)[number]
+type AvatarMimeType = (typeof AVATAR_MIME_TYPES)[number]
 
 export function isAvatarMimeType(type: string): type is AvatarMimeType {
   return (AVATAR_MIME_TYPES as readonly string[]).includes(type)
@@ -32,7 +32,7 @@ export function isAvatarMimeType(type: string): type is AvatarMimeType {
  * in this document's context.
  */
 export const INLINE_MIME_TYPES = [...AVATAR_MIME_TYPES, 'application/pdf'] as const
-export type InlineMimeType = (typeof INLINE_MIME_TYPES)[number]
+type InlineMimeType = (typeof INLINE_MIME_TYPES)[number]
 
 export function isInlineMimeType(type: string): type is InlineMimeType {
   return (INLINE_MIME_TYPES as readonly string[]).includes(type)
@@ -46,7 +46,7 @@ export function isInlineMimeType(type: string): type is InlineMimeType {
  * framable too. The app shell itself stays `frame-ancestors 'none'`.
  */
 export const EMBEDDABLE_MIME_TYPES = ['application/pdf'] as const
-export type EmbeddableMimeType = (typeof EMBEDDABLE_MIME_TYPES)[number]
+type EmbeddableMimeType = (typeof EMBEDDABLE_MIME_TYPES)[number]
 
 export function isEmbeddableMimeType(type: string): type is EmbeddableMimeType {
   return (EMBEDDABLE_MIME_TYPES as readonly string[]).includes(type)
@@ -65,7 +65,7 @@ export const EMBEDDABLE_IMAGE_MIME_TYPES = [
   'image/gif',
   'image/webp',
 ] as const
-export type EmbeddableImageMimeType = (typeof EMBEDDABLE_IMAGE_MIME_TYPES)[number]
+type EmbeddableImageMimeType = (typeof EMBEDDABLE_IMAGE_MIME_TYPES)[number]
 
 export function isEmbeddableImageMimeType(type: string): type is EmbeddableImageMimeType {
   return (EMBEDDABLE_IMAGE_MIME_TYPES as readonly string[]).includes(type)
@@ -74,7 +74,7 @@ export function isEmbeddableImageMimeType(type: string): type is EmbeddableImage
 /** The download URL for a stored file — the same string the API writes into `users.avatarUrl`. */
 export const filePath = (id: string): string => `/api/files/${id}`
 
-export const fileSchema = z.object({
+const fileSchema = z.object({
   id: z.string().uuid(),
   tenantId: z.string().uuid(),
   ownerUserId: z.string().uuid(),
@@ -90,4 +90,3 @@ export type StoredFile = z.infer<typeof fileSchema>
 
 /** The `avatars` / `uploads` targets' confirm (`POST /api/uploads/:id/confirm`) → 201 with the row. */
 export const uploadResponseSchema = fileSchema
-export type UploadResponse = z.infer<typeof uploadResponseSchema>

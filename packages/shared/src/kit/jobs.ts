@@ -172,7 +172,7 @@ export const CORE_JOB_VARIANTS = [
 export type CoreJobType = z.infer<(typeof CORE_JOB_VARIANTS)[number]>['type']
 
 /** The variants the given units declare (`never` for none). */
-export type UnitJobVariant<U extends readonly ContractUnit[]> = NonNullable<
+type UnitJobVariant<U extends readonly ContractUnit[]> = NonNullable<
   DeclaredBy<U[number], 'jobs'>
 >[number]
 
@@ -183,7 +183,7 @@ export type UnitJobVariant<U extends readonly ContractUnit[]> = NonNullable<
  * system actor itself. Optional: an envelope without one (enqueued before the stamp existed, or by
  * a producer outside the kit's contexts) is dispatched exactly as before.
  */
-export const jobActorStampSchema = z.discriminatedUnion('kind', [
+const jobActorStampSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('person'),
     userId: z.string().uuid(),
@@ -259,9 +259,7 @@ export function buildJobSchemas<const U extends readonly ContractUnit[]>(units: 
 }
 
 /** What `buildJobSchemas` returns for a unit tuple — the ONE place the closed job types come from. */
-export type JobSchemasFrom<U extends readonly ContractUnit[]> = ReturnType<
-  typeof buildJobSchemas<U>
->
+type JobSchemasFrom<U extends readonly ContractUnit[]> = ReturnType<typeof buildJobSchemas<U>>
 export type JobInputFrom<U extends readonly ContractUnit[]> = z.infer<
   JobSchemasFrom<U>['jobInputSchema']
 >

@@ -24,9 +24,9 @@ const textishSchema = z.union([
 const criterionSchema = z.union([textishSchema, z.null(), z.record(z.string(), z.unknown())])
 
 /** Most options a `choice` may carry (TypeSafe's limit). */
-export const DECISION_MAX_OPTIONS = 255
+const DECISION_MAX_OPTIONS = 255
 /** Score levels: TypeSafe accepts 2–10. */
-export const DECISION_SCORE_LEVELS = { min: 2, max: 10 } as const
+const DECISION_SCORE_LEVELS = { min: 2, max: 10 } as const
 /** Most questions one decision may ask. A sift over more items is split by the caller. */
 export const DECISION_MAX_QUESTIONS = 100
 /** Option ids are for code; keep them short identifiers so every engine can echo them back. */
@@ -34,12 +34,12 @@ const optionIdSchema = z
   .string()
   .regex(/^[A-Za-z0-9_.-]{1,64}$/, 'ids are 1-64 chars of [A-Za-z0-9_.-]')
 
-export const noulQuestionSchema = z.object({
+const noulQuestionSchema = z.object({
   type: z.literal('noul'),
   instructions: textishSchema,
   criteria: z.object({ true: criterionSchema, false: criterionSchema }).optional(),
 })
-export const choiceQuestionSchema = z.object({
+const choiceQuestionSchema = z.object({
   type: z.literal('choice'),
   instructions: textishSchema,
   /** option id → what it means. The id is never shown to the model: the description must stand alone. */
@@ -51,23 +51,22 @@ export const choiceQuestionSchema = z.object({
       `a choice has at most ${DECISION_MAX_OPTIONS} options`
     ),
 })
-export const scoreQuestionSchema = z.object({
+const scoreQuestionSchema = z.object({
   type: z.literal('score'),
   instructions: textishSchema,
   /** Level descriptions, lowest first. Each must describe a concrete situation on its own. */
   criteria: z.array(textishSchema).min(DECISION_SCORE_LEVELS.min).max(DECISION_SCORE_LEVELS.max),
 })
 
-export const decisionQuestionSchema = z.discriminatedUnion('type', [
+const decisionQuestionSchema = z.discriminatedUnion('type', [
   noulQuestionSchema,
   choiceQuestionSchema,
   scoreQuestionSchema,
 ])
 export type DecisionQuestion = z.infer<typeof decisionQuestionSchema>
-export type DecisionQuestionType = DecisionQuestion['type']
 
 /** Question ids are code identifiers too — the same alphabet as option ids. */
-export const decisionQuestionIdSchema = optionIdSchema
+const decisionQuestionIdSchema = optionIdSchema
 
 /**
  * One decision = one request: a state and independent questions over it. Questions in the same
@@ -95,7 +94,7 @@ const probabilitySchema = z.number().min(0).max(1)
  * - `score`: `score` = probability-weighted level (0 … levels−1, fractional); `probabilities`
  *   keyed by the level index as a string.
  */
-export const decisionAnswerSchema = z.object({
+const decisionAnswerSchema = z.object({
   type: z.enum(['noul', 'choice', 'score']),
   noul: probabilitySchema.optional(),
   choice: z.string().optional(),
@@ -111,7 +110,7 @@ export type DecisionAnswers = Record<string, DecisionAnswer>
  * `llm_self_report` = a chat model asked for its own distribution — useful, NOT calibrated.
  */
 export const DECISION_METHODS = ['typesafe', 'llm_self_report'] as const
-export const decisionMethodSchema = z.enum(DECISION_METHODS)
+const decisionMethodSchema = z.enum(DECISION_METHODS)
 export type DecisionMethod = z.infer<typeof decisionMethodSchema>
 
 /** One row of `agent_run_decisions` as the API returns it. */

@@ -558,7 +558,6 @@ export const RUN_STREAM_FALLBACK_ATTEMPTS = 3
 export const agentRunStreamQuerySchema = z.object({
   afterSeq: z.coerce.number().int().nonnegative().optional(),
 })
-export type AgentRunStreamQuery = z.infer<typeof agentRunStreamQuerySchema>
 
 /** `GET /api/agents/runs/:id?events=0`: the bare row, without its events, asks and spend. */
 export const agentRunRowQuerySchema = z.object({ events: z.literal('0') })
@@ -851,7 +850,7 @@ export function buildAgentContracts<const U extends readonly ContractUnit[]>(uni
 }
 
 /** What `buildAgentContracts` returns for a unit tuple. */
-export type AgentContractsFrom<U extends readonly ContractUnit[]> = ReturnType<
+type AgentContractsFrom<U extends readonly ContractUnit[]> = ReturnType<
   typeof buildAgentContracts<U>
 >
 
@@ -866,14 +865,12 @@ export type AgentKey = AgentKeyFrom<RegisteredUnits>
 
 type Registered = AgentContractsFrom<RegisteredUnits>
 export type AgentInfo = z.infer<Registered['agentInfoSchema']>
-export type AgentListResponse = z.infer<Registered['agentListResponseSchema']>
 export type AgentRun = z.infer<Registered['agentRunSchema']>
 export type AgentRunListItem = z.infer<Registered['agentRunListItemSchema']>
 export type CreateAgentRunResponse = z.infer<Registered['createAgentRunResponseSchema']>
 export type AgentRunListQuery = z.infer<Registered['agentRunListQuerySchema']>
 export type CreateAgentRunRequest = z.infer<Registered['createAgentRunRequestSchema']>
 export type BindableAgent = z.infer<Registered['bindableAgentSchema']>
-export type BindableAgentListResponse = z.infer<Registered['bindableAgentListResponseSchema']>
 export type CreateAgentRunBatchRequest = z.infer<Registered['createAgentRunBatchRequestSchema']>
 export type AgentRunBatchItem = z.infer<Registered['agentRunBatchItemSchema']>
 export type CreateAgentRunBatchResponse = z.infer<Registered['createAgentRunBatchResponseSchema']>

@@ -138,10 +138,3 @@ export function buildRealtime<const U extends readonly ContractUnit[]>(units: U)
 
   return { REALTIME_INVALIDATIONS, invalidationsFor }
 }
-
-/**
- * What `buildRealtime` returns for a unit tuple. Generic for symmetry with the other builders: the
- * event types are the kit's closed set and a unit adds only query-key roots (strings), so today the
- * result's type does not depend on WHICH units.
- */
-export type RealtimeFrom<U extends readonly ContractUnit[]> = ReturnType<typeof buildRealtime<U>>

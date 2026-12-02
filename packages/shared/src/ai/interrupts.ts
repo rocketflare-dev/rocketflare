@@ -43,8 +43,8 @@ export type JsonSchema = z.infer<typeof jsonSchemaSchema>
 
 /** The closed set of questions an agent may ask a person. Append LAST; it is a `z.enum`. */
 export const AGENT_INTERRUPT_KINDS = ['approval', 'choice', 'input', 'form'] as const
-export const agentInterruptKindSchema = z.enum(AGENT_INTERRUPT_KINDS)
-export type AgentInterruptKind = z.infer<typeof agentInterruptKindSchema>
+const agentInterruptKindSchema = z.enum(AGENT_INTERRUPT_KINDS)
+type AgentInterruptKind = z.infer<typeof agentInterruptKindSchema>
 
 /**
  * How a `cancelled` answer is interpreted, per kind — **the rejection semantics, in one place**.
@@ -64,7 +64,7 @@ export const INTERRUPT_REJECTION = {
   form: 'tell_model',
 } as const satisfies Record<AgentInterruptKind, 'cancel_run' | 'tell_model'>
 
-export type InterruptRejection = (typeof INTERRUPT_REJECTION)[AgentInterruptKind]
+type InterruptRejection = (typeof INTERRUPT_REJECTION)[AgentInterruptKind]
 
 /**
  * The AG-UI `Interrupt.reason` each kind maps to. Derived, never hand-written at a call site:
@@ -73,7 +73,7 @@ export type InterruptRejection = (typeof INTERRUPT_REJECTION)[AgentInterruptKind
  * `approval` is `confirmation` in general but `tool_call` when the ask is gating a specific tool
  * call — see {@link aguiReasonFor}, which is the function every writer should use.
  */
-export const AGUI_REASON_FOR_KIND = {
+const AGUI_REASON_FOR_KIND = {
   approval: 'confirmation',
   choice: 'input_required',
   input: 'input_required',
@@ -89,21 +89,19 @@ export function aguiReasonFor(kind: AgentInterruptKind, toolCallId?: string | nu
 // ---- Form fields ------------------------------------------------------------------------------
 
 /** The closed set of field types a `form` ask may use. One renderer serves all five. */
-export const FORM_FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'boolean'] as const
-export const formFieldTypeSchema = z.enum(FORM_FIELD_TYPES)
-export type FormFieldType = z.infer<typeof formFieldTypeSchema>
+const FORM_FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'boolean'] as const
+const formFieldTypeSchema = z.enum(FORM_FIELD_TYPES)
 
-export const formFieldOptionSchema = z.object({
+const formFieldOptionSchema = z.object({
   value: z.string().min(1),
   label: z.string().min(1),
   description: z.string().max(500).optional(),
 })
-export type FormFieldOption = z.infer<typeof formFieldOptionSchema>
 
 /** Longest free-text answer any single field accepts unless it narrows it further. */
 export const FORM_FIELD_MAX_LENGTH = 10_000
 
-export const formFieldSchema = z.object({
+const formFieldSchema = z.object({
   /** The key this field's answer lands under in `payload.values`. */
   name: z
     .string()
@@ -172,9 +170,9 @@ export function formValuesSchemaFor(fields: readonly FormField[]): z.ZodTypeAny 
 // ---- The ask (`spec`) -------------------------------------------------------------------------
 
 /** Longest question text an ask may carry. */
-export const INTERRUPT_MESSAGE_MAX_CHARS = 4_000
+const INTERRUPT_MESSAGE_MAX_CHARS = 4_000
 /** Longest free-text answer an `input` ask accepts unless its spec narrows it. */
-export const INTERRUPT_INPUT_MAX_CHARS = 10_000
+const INTERRUPT_INPUT_MAX_CHARS = 10_000
 /** Longest note a person may attach to any answer. */
 export const INTERRUPT_NOTE_MAX_CHARS = 2_000
 
@@ -183,11 +181,10 @@ export const INTERRUPT_NOTE_MAX_CHARS = 2_000
  * (and its run) and may answer it, as may an owner or admin. Absent, the agent's `approvers`
  * policy decides as before.
  */
-export const interruptAssigneesSchema = z.object({
+const interruptAssigneesSchema = z.object({
   userIds: z.array(z.string().uuid()).max(50).default([]),
   groupIds: z.array(z.string().uuid()).max(20).default([]),
 })
-export type InterruptAssignees = z.infer<typeof interruptAssigneesSchema>
 
 const askBase = {
   /** Short heading for the panel; the question itself is `message`. */
@@ -197,7 +194,7 @@ const askBase = {
 }
 
 /** The tool an `approval` ask is gating, when it gates one. */
-export const approvalToolSchema = z.object({
+const approvalToolSchema = z.object({
   name: z.string().min(1),
   /** The arguments the model produced, already validated against the tool's own schema. */
   input: z.unknown(),
@@ -212,7 +209,7 @@ export const approvalToolSchema = z.object({
 })
 export type ApprovalTool = z.infer<typeof approvalToolSchema>
 
-export const approvalAskSchema = z.object({
+const approvalAskSchema = z.object({
   kind: z.literal('approval'),
   ...askBase,
   tool: approvalToolSchema.optional(),
@@ -222,7 +219,7 @@ export const approvalAskSchema = z.object({
   rejectLabel: z.string().max(60).optional(),
 })
 
-export const choiceAskSchema = z.object({
+const choiceAskSchema = z.object({
   kind: z.literal('choice'),
   ...askBase,
   options: z.array(formFieldOptionSchema).min(1).max(50),
@@ -230,7 +227,7 @@ export const choiceAskSchema = z.object({
   allowOther: z.boolean().default(false),
 })
 
-export const inputAskSchema = z.object({
+const inputAskSchema = z.object({
   kind: z.literal('input'),
   ...askBase,
   placeholder: z.string().max(200).optional(),
@@ -238,14 +235,14 @@ export const inputAskSchema = z.object({
   maxLength: z.number().int().positive().max(INTERRUPT_INPUT_MAX_CHARS).optional(),
 })
 
-export const formAskSchema = z.object({
+const formAskSchema = z.object({
   kind: z.literal('form'),
   ...askBase,
   fields: z.array(formFieldSchema).min(1).max(30),
 })
 
 /** The typed `spec` jsonb column: what was asked, in the shape the panel needs to draw it. */
-export const agentInterruptSpecSchema = z.discriminatedUnion('kind', [
+const agentInterruptSpecSchema = z.discriminatedUnion('kind', [
   approvalAskSchema,
   choiceAskSchema,
   inputAskSchema,
@@ -273,14 +270,12 @@ export const approvalPayloadSchema = z.object({
   /** Only valid when the ask's `tool.allowEdits` is true; re-validated against `tool.inputSchema`. */
   editedInput: z.unknown().optional(),
 })
-export type ApprovalPayload = z.infer<typeof approvalPayloadSchema>
 
 export const choicePayloadSchema = z.object({
   ...noteField,
   /** One of the ask's `options[].value`, or free text when the ask set `allowOther`. */
   value: z.string().min(1).max(INTERRUPT_INPUT_MAX_CHARS),
 })
-export type ChoicePayload = z.infer<typeof choicePayloadSchema>
 
 export const inputPayloadSchema = z.object({
   ...noteField,
@@ -296,7 +291,6 @@ export type FormPayload = z.infer<typeof formPayloadSchema>
 
 /** What a `cancelled` answer may carry: the reason, and nothing else. */
 export const interruptRejectionPayloadSchema = z.object(noteField)
-export type InterruptRejectionPayload = z.infer<typeof interruptRejectionPayloadSchema>
 
 /**
  * The validator for a `resolved` answer to THIS ask — the kind's payload schema, narrowed by what
@@ -350,11 +344,11 @@ export function interruptPayloadSchema(spec: AgentInterruptSpec): z.ZodTypeAny {
  * on it, which is what makes "one 200, one 409" true for two people answering at once.
  */
 export const AGENT_INTERRUPT_STATUSES = ['pending', 'resolved', 'cancelled', 'expired'] as const
-export const agentInterruptStatusSchema = z.enum(AGENT_INTERRUPT_STATUSES)
+const agentInterruptStatusSchema = z.enum(AGENT_INTERRUPT_STATUSES)
 export type AgentInterruptStatus = z.infer<typeof agentInterruptStatusSchema>
 
 /** Who may answer an agent's asks. `requester` = whoever may cancel the run (the default). */
-export const AGENT_APPROVERS = ['requester', 'admin'] as const
+const AGENT_APPROVERS = ['requester', 'admin'] as const
 export const agentApproversSchema = z.enum(AGENT_APPROVERS)
 export type AgentApprovers = z.infer<typeof agentApproversSchema>
 
@@ -422,14 +416,13 @@ export type InterruptInboxQuery = z.infer<typeof interruptInboxQuerySchema>
  * file: narrowing it here would close a module cycle, and two zod modules in a cycle fail at
  * module-evaluation time, not at compile time.
  */
-export const interruptRunRefSchema = z.object({
+const interruptRunRefSchema = z.object({
   id: z.string().uuid(),
   agentKey: z.string(),
   status: z.string(),
   requestedByUserId: z.string().uuid().nullable(),
   createdAt: z.coerce.date(),
 })
-export type InterruptRunRef = z.infer<typeof interruptRunRefSchema>
 
 /** `GET /api/agents/interrupts` item — the ask plus the run it belongs to. */
 export const interruptInboxItemSchema = agentRunInterruptSchema.extend({
@@ -447,7 +440,6 @@ export const STEERING_MAX_CHARS = 4_000
 export const createSteeringNoteRequestSchema = z.object({
   text: z.string().trim().min(1).max(STEERING_MAX_CHARS),
 })
-export type CreateSteeringNoteRequest = z.infer<typeof createSteeringNoteRequestSchema>
 
 /**
  * The `data` of a `steering` event row. It is an `agent_run_events` row and not a table, because a
@@ -458,7 +450,6 @@ export const steeringNoteDataSchema = z.object({
   authorUserId: z.string().uuid().nullable(),
   authorName: z.string().max(200).optional(),
 })
-export type SteeringNoteData = z.infer<typeof steeringNoteDataSchema>
 
 /** A note as the runtime hands it to an agent — the event id is the once-only delivery key. */
 export const agentSteeringNoteSchema = steeringNoteDataSchema.extend({
@@ -482,7 +473,6 @@ export const agentInterruptEventDataSchema = z.object({
   toolCallId: z.string().nullable().optional(),
   expiresAt: z.coerce.date().nullable().optional(),
 })
-export type AgentInterruptEventData = z.infer<typeof agentInterruptEventDataSchema>
 
 /** The `data` of an `interrupt.resolved` event row. */
 export const agentInterruptResolvedEventDataSchema = z.object({
@@ -492,4 +482,3 @@ export const agentInterruptResolvedEventDataSchema = z.object({
   status: agentInterruptStatusSchema,
   resolvedByUserId: z.string().uuid().nullable(),
 })
-export type AgentInterruptResolvedEventData = z.infer<typeof agentInterruptResolvedEventDataSchema>

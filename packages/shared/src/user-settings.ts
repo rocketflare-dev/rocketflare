@@ -17,7 +17,7 @@ export const updateProfileRequestSchema = z
 export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>
 
 /** Extend per app; the app ships an open record. */
-export const userPreferencesSchema = z.record(z.string(), z.unknown())
+const userPreferencesSchema = z.record(z.string(), z.unknown())
 export type UserPreferences = z.infer<typeof userPreferencesSchema>
 
 export const tenantUserSettingsSchema = z.object({
@@ -36,4 +36,3 @@ export type UpdateTenantUserSettingsRequest = z.infer<typeof updateTenantUserSet
 
 /** `GET /api/me` — the signed-in user plus their preferences for the selected tenant (flat, not wrapped). */
 export const meResponseSchema = userSchema.extend({ preferences: userPreferencesSchema })
-export type MeResponse = z.infer<typeof meResponseSchema>

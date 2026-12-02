@@ -14,7 +14,7 @@ export const adminTenantListItemSchema = z.object({
   name: z.string(),
   slug: z.string(),
   status: tenantStatusSchema,
-  /** Real members — `NON_MEMBER_ROLES` excluded. */
+  /** Real members — roles that do not count as members excluded. */
   memberCount: z.number().int(),
   seedDataCreated: z.boolean(),
   lastAccessedAt: z.coerce.date().nullable(),
@@ -30,7 +30,7 @@ export const adminTenantListQuerySchema = paginationQuerySchema.extend({
 })
 export type AdminTenantListQuery = z.infer<typeof adminTenantListQuerySchema>
 
-export const adminTenantMemberSchema = z.object({
+const adminTenantMemberSchema = z.object({
   userId: z.string().uuid(),
   email: z.string().email(),
   name: z.string(),

@@ -110,7 +110,7 @@ export const CORE_FEATURE_FLAGS = {
 } satisfies Record<CoreFeatureName, FeatureDefinition>
 
 /** The feature keys the given units declare (the keys of their `features` records). */
-export type UnitFeatureName<U extends readonly ContractUnit[]> = Extract<
+type UnitFeatureName<U extends readonly ContractUnit[]> = Extract<
   KeysOfEach<NonNullable<DeclaredBy<U[number], 'features'>>>,
   string
 >
@@ -152,14 +152,12 @@ export function buildFeatures<const U extends readonly ContractUnit[]>(units: U)
 }
 
 /** What `buildFeatures` returns for a unit tuple: the merged registry, its keys and their schema. */
-export type FeatureRegistryFrom<U extends readonly ContractUnit[]> = ReturnType<
-  typeof buildFeatures<U>
->
+type FeatureRegistryFrom<U extends readonly ContractUnit[]> = ReturnType<typeof buildFeatures<U>>
 export type FeatureNameFrom<U extends readonly ContractUnit[]> =
   FeatureRegistryFrom<U>['FEATURES'][number]
 
 /** A feature key carried without checking it against an app's registry (a row, a log line). */
-export const featureNameBaseSchema = z.string().min(1)
+const featureNameBaseSchema = z.string().min(1)
 
 // ---- The bucket ---------------------------------------------------------------------------------
 
@@ -208,7 +206,7 @@ const featureFlagEvaluationFields = {
  * `featureFlagEvaluationSchema` (built by `buildFeatureContracts`) is the same row over the closed
  * key set.
  */
-export const featureFlagEvaluationBaseSchema = z.object({
+const featureFlagEvaluationBaseSchema = z.object({
   key: featureNameBaseSchema,
   ...featureFlagEvaluationFields,
 })
@@ -391,7 +389,7 @@ export function buildFeatureContracts<const U extends readonly ContractUnit[]>(u
 }
 
 /** What `buildFeatureContracts` returns for a unit tuple. */
-export type FeatureContractsFrom<U extends readonly ContractUnit[]> = ReturnType<
+type FeatureContractsFrom<U extends readonly ContractUnit[]> = ReturnType<
   typeof buildFeatureContracts<U>
 >
 
@@ -406,10 +404,5 @@ export type FeatureName = FeatureNameFrom<RegisteredUnits>
 type Registered = FeatureContractsFrom<RegisteredUnits>
 export type FeatureFlagEvaluation = z.infer<Registered['featureFlagEvaluationSchema']>
 export type FeatureFlag = z.infer<Registered['featureFlagSchema']>
-export type FeatureFlagListResponse = z.infer<Registered['featureFlagListResponseSchema']>
 export type TenantFeatureOverride = z.infer<Registered['tenantFeatureOverrideSchema']>
-export type TenantFeatureOverrideListResponse = z.infer<
-  Registered['tenantFeatureOverrideListResponseSchema']
->
-export type EffectiveFeature = z.infer<Registered['effectiveFeatureSchema']>
 export type EffectiveFeaturesResponse = z.infer<Registered['effectiveFeaturesResponseSchema']>

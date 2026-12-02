@@ -31,7 +31,7 @@ export const BUILT_IN_ROLE_KEYS = ['owner', 'admin', 'member', 'support'] as con
 export type BuiltInRole = (typeof BUILT_IN_ROLE_KEYS)[number]
 
 /** The built-in roles an added role may start from: their cells, posture and unit grants. */
-export type RoleBase = 'admin' | 'member'
+type RoleBase = 'admin' | 'member'
 
 /** A badge's colour, by name (each one safelisted in the UI's stylesheet). */
 export type RoleTone = 'primary' | 'secondary' | 'accent' | 'info' | 'warning' | 'ghost'
@@ -130,7 +130,7 @@ export class RoleDeclarationError extends Error {
 }
 
 /** A role key: a lower-case letter, then letters, digits, `-` or `_`; at most 32. */
-export const ROLE_KEY_RE = /^[a-z][a-zA-Z0-9_-]{0,31}$/
+const ROLE_KEY_RE = /^[a-z][a-zA-Z0-9_-]{0,31}$/
 
 /**
  * Everything the kit's code, its UI and its CLI need to know about the app's roles. Built once by

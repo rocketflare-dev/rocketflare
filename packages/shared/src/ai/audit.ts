@@ -42,11 +42,11 @@ export const AUDIT_EVENT_TYPES = [
   'autonomy.changed',
   'run.refused',
 ] as const
-export const auditEventTypeSchema = z.enum(AUDIT_EVENT_TYPES)
+const auditEventTypeSchema = z.enum(AUDIT_EVENT_TYPES)
 export type AuditEventType = z.infer<typeof auditEventTypeSchema>
 
 /** The type-specific payload. Loose on purpose: each writer owns its shape, documented above. */
-export const auditEventDataSchema = z.record(z.string(), z.unknown())
+const auditEventDataSchema = z.record(z.string(), z.unknown())
 export type AuditEventData = z.infer<typeof auditEventDataSchema>
 
 export const auditEventSchema = z.object({
@@ -96,6 +96,4 @@ export const auditExportQuerySchema = z
   })
 export type AuditExportQuery = z.infer<typeof auditExportQuerySchema>
 
-/** @deprecated Use `exportAuditRoute` from `@rocketflare/shared/routes/agents`. */
-export const AUDIT_EXPORT_PATH = '/api/agents/audit/export'
 export const AUDIT_EXPORT_CONTENT_TYPE = 'application/x-ndjson; charset=utf-8'

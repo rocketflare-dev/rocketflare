@@ -21,22 +21,21 @@ export const HOME_SPEND_DAYS = 14
 /** `YYYY-MM-DD` in UTC. */
 const dayKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
-export const homeChatSchema = z.object({
+const homeChatSchema = z.object({
   /** A chat model resolves for this organisation (its own, or the platform's). */
   ready: z.boolean(),
 })
 
 /** One UTC day of top-level runs, by outcome. `active` = queued, running or waiting on someone. */
-export const homeRunDaySchema = z.object({
+const homeRunDaySchema = z.object({
   date: dayKeySchema,
   succeeded: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
   cancelled: z.number().int().nonnegative(),
   active: z.number().int().nonnegative(),
 })
-export type HomeRunDay = z.infer<typeof homeRunDaySchema>
 
-export const homeRunSchema = z.object({
+const homeRunSchema = z.object({
   id: z.string().uuid(),
   agentKey: z.string(),
   /** The agent's title from the registry; the key when this deployment no longer has it. */
@@ -58,7 +57,7 @@ export const homeRunSchema = z.object({
 export type HomeRun = z.infer<typeof homeRunSchema>
 
 /** One agent's fortnight: how often, how it went, when last. */
-export const homeAgentLineSchema = z.object({
+const homeAgentLineSchema = z.object({
   agentKey: z.string(),
   agentTitle: z.string(),
   runs: z.number().int().nonnegative(),
@@ -69,7 +68,7 @@ export const homeAgentLineSchema = z.object({
 })
 export type HomeAgentLine = z.infer<typeof homeAgentLineSchema>
 
-export const homeAgentsSchema = z.object({
+const homeAgentsSchema = z.object({
   /** Oldest first, exactly `HOME_RUN_DAYS` entries, zero days included. */
   days: z.array(homeRunDaySchema),
   /** The newest top-level runs the reader may open. */
@@ -107,7 +106,7 @@ export function runSubject(input: unknown): string | null {
   return null
 }
 
-export const homeDocumentSchema = z.object({
+const homeDocumentSchema = z.object({
   id: z.string().uuid(),
   title: z.string(),
   status: z.string(),
@@ -119,7 +118,7 @@ export const homeDocumentSchema = z.object({
 })
 export type HomeDocument = z.infer<typeof homeDocumentSchema>
 
-export const homeKnowledgeSchema = z.object({
+const homeKnowledgeSchema = z.object({
   /** The newest documents the reader may open. */
   recent: z.array(homeDocumentSchema),
   /** Every document the reader may open. */
@@ -129,21 +128,20 @@ export const homeKnowledgeSchema = z.object({
 })
 export type HomeKnowledge = z.infer<typeof homeKnowledgeSchema>
 
-export const homeMemberSchema = z.object({
+const homeMemberSchema = z.object({
   userId: z.string().uuid(),
   name: z.string(),
   avatarUrl: z.string().nullable(),
   role: heldRoleSchema as z.ZodType<TenantRole>,
 })
-export type HomeMember = z.infer<typeof homeMemberSchema>
 
-export const homeInvitationSchema = z.object({
+const homeInvitationSchema = z.object({
   id: z.string().uuid(),
   email: z.string().email(),
   createdAt: z.coerce.date(),
 })
 
-export const homeTeamSchema = z.object({
+const homeTeamSchema = z.object({
   /** The people who joined first, up to a handful — the faces, not the directory. */
   members: z.array(homeMemberSchema),
   total: z.number().int().nonnegative(),
@@ -170,11 +168,11 @@ export const homeTeamSchema = z.object({
 })
 export type HomeTeam = z.infer<typeof homeTeamSchema>
 
-export const homeSpendScopeSchema = z.enum(['agents', 'knowledge'])
+const homeSpendScopeSchema = z.enum(['agents', 'knowledge'])
 export type HomeSpendScope = z.infer<typeof homeSpendScopeSchema>
 
 /** One budget this deployment sets, with what was spent against it per UTC day. */
-export const homeSpendLineSchema = z.object({
+const homeSpendLineSchema = z.object({
   scope: homeSpendScopeSchema,
   dailyBudgetUsd: z.number().nonnegative(),
   todayUsd: z.number().nonnegative(),
@@ -196,7 +194,7 @@ export const homeSummarySchema = z.object({
 export type HomeSummary = z.infer<typeof homeSummarySchema>
 
 /** `YYYY-MM-DD` of the UTC day `at` falls in. */
-export function utcDayKey(at: Date): string {
+function utcDayKey(at: Date): string {
   return at.toISOString().slice(0, 10)
 }
 

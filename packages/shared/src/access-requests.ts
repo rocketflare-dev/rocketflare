@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { paginationQuerySchema } from './pagination'
 import { slugSchema, type TenantRole, tenantNameSchema, tenantRoleSchema } from './tenants'
 
-export const accessRequestStatusSchema = z.enum(['pending', 'approved', 'rejected'])
+const accessRequestStatusSchema = z.enum(['pending', 'approved', 'rejected'])
 export type AccessRequestStatus = z.infer<typeof accessRequestStatusSchema>
 
 export const accessRequestSchema = z.object({
@@ -44,7 +44,7 @@ export type AccessRequestListQuery = z.infer<typeof accessRequestListQuerySchema
  * `contracts.roles.assignableRoleSchema`; `member` when absent), or mint a new one with the
  * requester as owner.
  */
-export const approveAccessRequestSchemaFor = <T extends z.ZodType<string>>(role: T) =>
+const approveAccessRequestSchemaFor = <T extends z.ZodType<string>>(role: T) =>
   z.discriminatedUnion('mode', [
     z.object({
       mode: z.literal('join'),
@@ -78,4 +78,3 @@ export type DecideAccessRequest = z.infer<
 export const sessionAccessRequestSchema = z.object({
   status: accessRequestStatusSchema,
 })
-export type SessionAccessRequest = z.infer<typeof sessionAccessRequestSchema>

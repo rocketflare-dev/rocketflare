@@ -16,8 +16,8 @@ import { z } from 'zod'
  * - `approve` — every write or egress tool asks a person first (`requiresApproval: true`);
  * - `act` — at least one write or egress tool runs without asking.
  */
-export const AUTONOMY_TIERS = ['suggest', 'approve', 'act'] as const
-export const autonomyTierSchema = z.enum(AUTONOMY_TIERS)
+const AUTONOMY_TIERS = ['suggest', 'approve', 'act'] as const
+const autonomyTierSchema = z.enum(AUTONOMY_TIERS)
 export type AutonomyTier = z.infer<typeof autonomyTierSchema>
 
 /** What an agent may assert as its ceiling. `act` is no ceiling, so it is not a value. */
@@ -48,7 +48,7 @@ export function exceedsAutonomy(tier: AutonomyTier, ceiling: MaxAutonomy | undef
  * rule (`egressGuard`) and no recorded acceptance (`egressAccepted`). A tool can be both. It is
  * refused, at the gate and at run time.
  */
-export const trifectaResultSchema = z.object({
+const trifectaResultSchema = z.object({
   violated: z.boolean(),
   /** The tools that return organisation content to the model. */
   readers: z.array(z.string()),
@@ -60,7 +60,7 @@ export const trifectaResultSchema = z.object({
 export type TrifectaResult = z.infer<typeof trifectaResultSchema>
 
 /** One tool set judged: its tier, the ceiling it was held to, and the trifecta. Serialisable. */
-export const toolSetAssessmentSchema = z.object({
+const toolSetAssessmentSchema = z.object({
   tier: autonomyTierSchema,
   maxAutonomy: maxAutonomySchema.optional(),
   /** The tier is above `maxAutonomy`. */
@@ -74,11 +74,11 @@ export const toolSetAssessmentSchema = z.object({
 export type ToolSetAssessment = z.infer<typeof toolSetAssessmentSchema>
 
 /** The surfaces a tool can be offered on (mirrors the server's `TOOL_SURFACES`). */
-export const inventorySurfaceSchema = z.enum(['chat', 'agents', 'mcp'])
+const inventorySurfaceSchema = z.enum(['chat', 'agents', 'mcp'])
 export type InventorySurface = z.infer<typeof inventorySurfaceSchema>
 
 /** One tool as the inventory reads it. */
-export const inventoryToolSchema = z.object({
+const inventoryToolSchema = z.object({
   name: z.string(),
   /** `sideEffects: true`: it writes, sends or charges. */
   writes: z.boolean(),
@@ -104,7 +104,7 @@ export const inventoryToolSchema = z.object({
 export type InventoryTool = z.infer<typeof inventoryToolSchema>
 
 /** One agent as the inventory reads it. */
-export const inventoryAgentSchema = z.object({
+const inventoryAgentSchema = z.object({
   key: z.string(),
   title: z.string(),
   maxAutonomy: maxAutonomySchema.optional(),
@@ -127,14 +127,14 @@ export type InventoryAgent = z.infer<typeof inventoryAgentSchema>
  * plugin's server entry), and the units whose code imports it. Read from source by the boundary
  * check's parser (`scripts/unit-doors.mjs`), so it is exactly what the gate saw.
  */
-export const inventoryPublicFunctionSchema = z.object({
+const inventoryPublicFunctionSchema = z.object({
   name: z.string(),
   callers: z.array(z.string()),
 })
 export type InventoryPublicFunction = z.infer<typeof inventoryPublicFunctionSchema>
 
 /** One unit — the kit's core, a plugin or an app domain — with everything it contributes. */
-export const inventoryUnitSchema = z.object({
+const inventoryUnitSchema = z.object({
   id: z.string(),
   kind: z.enum(['core', 'plugin', 'domain']),
   /** The units it reads from or writes through (`dependsOn`): its declared data flows out. */
@@ -181,8 +181,8 @@ export type UnitInventoryResponse = z.infer<typeof unitInventoryResponseSchema>
  * What an autonomy limit names: one agent (by key) or one unit (`core`, a plugin or a domain, by
  * id — every agent of that unit). The same two scopes a budget override has.
  */
-export const AUTONOMY_LIMIT_SCOPES = ['agent', 'domain'] as const
-export const autonomyLimitScopeSchema = z.enum(AUTONOMY_LIMIT_SCOPES)
+const AUTONOMY_LIMIT_SCOPES = ['agent', 'domain'] as const
+const autonomyLimitScopeSchema = z.enum(AUTONOMY_LIMIT_SCOPES)
 export type AutonomyLimitScope = z.infer<typeof autonomyLimitScopeSchema>
 
 export const autonomyLimitParamsSchema = z.object({
@@ -202,7 +202,6 @@ export const autonomyLimitParamsSchema = z.object({
  * lowers. Removing it (`DELETE`) restores what the code allows.
  */
 export const setAutonomyLimitRequestSchema = z.object({ maxAutonomy: maxAutonomySchema }).strict()
-export type SetAutonomyLimitRequest = z.infer<typeof setAutonomyLimitRequestSchema>
 
 export const autonomyLimitSchema = z.object({
   scope: autonomyLimitScopeSchema,

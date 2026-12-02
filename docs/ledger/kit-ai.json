@@ -52,7 +52,7 @@
     "kit-ai/./db/schema/pkg/ai#documents": { "kind": "const", "tier": "public", "hash": "3a6337eb45ab", "refs": ["DocumentOrigin","DocumentStatus","DomainAccess"] },
     "kit-ai/./db/schema/pkg/ai#documentsRelations": { "kind": "const", "tier": "public", "hash": "28dd9e96d634", "refs": [] },
     "kit-ai/./db/schema/pkg/ai#knowledgeEntities": { "kind": "const", "tier": "public", "hash": "561f1bbe2d47", "refs": ["EntityKind"] },
-    "kit-ai/./db/schema/pkg/ai#knowledgeFacts": { "kind": "const", "tier": "public", "hash": "33e7bc4cad5d", "refs": ["EntityKind","FactState","FactVisibility","SourceKind"] },
+    "kit-ai/./db/schema/pkg/ai#knowledgeFacts": { "kind": "const", "tier": "public", "hash": "228db950e134", "refs": ["EntityKind","FactState","SourceKind"] },
     "kit-ai/./db/schema/pkg/ai#knowledgeValueJudgements": { "kind": "const", "tier": "public", "hash": "f89e3a7a769e", "refs": ["DecisionMethod","EntityKind","ValueVerdict"] },
     "kit-ai/./db/schema/pkg/ai#messages": { "kind": "const", "tier": "public", "hash": "e9b0807a7ef1", "refs": ["AiProvider","ChatRole"] },
     "kit-ai/./db/schema/pkg/ai#messagesRelations": { "kind": "const", "tier": "public", "hash": "24a62439dcb2", "refs": [] },

@@ -11,7 +11,7 @@ import { mcpScopeSchema } from './mcp'
 export const oauthRequestIdSchema = z.string().uuid()
 
 /** One organisation the person could connect the client to, with what it would get there. */
-export const consentOrganisationSchema = z.object({
+const consentOrganisationSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   slug: z.string(),
@@ -58,14 +58,13 @@ export const consentDecisionSchema = z.discriminatedUnion('approve', [
   }),
   z.object({ requestId: z.string().uuid(), approve: z.literal(false) }),
 ])
-export type ConsentDecision = z.infer<typeof consentDecisionSchema>
 
 /** The page navigates there: the client's redirect URI with `code`|`error`, `state` and `iss`. */
 export const consentDecisionResponseSchema = z.object({ redirectTo: z.string().url() })
 export type ConsentDecisionResponse = z.infer<typeof consentDecisionResponseSchema>
 
 /** One connection (a grant), as an admin or its owner sees it. */
-export const mcpConnectionSchema = z.object({
+const mcpConnectionSchema = z.object({
   id: z.string().uuid(),
   tenant: z.object({ id: z.string().uuid(), name: z.string(), slug: z.string() }),
   user: z.object({ id: z.string().uuid(), email: z.string(), name: z.string().nullable() }),

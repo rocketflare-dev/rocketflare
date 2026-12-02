@@ -14,12 +14,12 @@
 import { z } from 'zod'
 
 /** What an override row names: one agent (by key) or one unit (a domain or a plugin, by id). */
-export const BUDGET_OVERRIDE_SCOPES = ['agent', 'domain'] as const
-export const budgetOverrideScopeSchema = z.enum(BUDGET_OVERRIDE_SCOPES)
+const BUDGET_OVERRIDE_SCOPES = ['agent', 'domain'] as const
+const budgetOverrideScopeSchema = z.enum(BUDGET_OVERRIDE_SCOPES)
 export type BudgetOverrideScope = z.infer<typeof budgetOverrideScopeSchema>
 
 /** Every scope a refusal can name: the override scopes plus the run, the tenant and chat. */
-export const BUDGET_SCOPES = ['run', 'agent', 'domain', 'tenant', 'chat', 'chat_user'] as const
+const BUDGET_SCOPES = ['run', 'agent', 'domain', 'tenant', 'chat', 'chat_user'] as const
 export type BudgetScope = (typeof BUDGET_SCOPES)[number]
 
 /**
@@ -34,7 +34,7 @@ export interface UnitBudget {
 }
 
 /** Both axes of one cap; `null` = no cap on that axis. */
-export const budgetCapsSchema = z.object({
+const budgetCapsSchema = z.object({
   dailyCostUsd: z.number().nonnegative().nullable(),
   maxActiveRuns: z.number().int().nonnegative().nullable(),
 })
@@ -69,7 +69,7 @@ export const budgetOverrideSchema = z.object({
 export type BudgetOverride = z.infer<typeof budgetOverrideSchema>
 
 /** One agent or unit the screen can cap: what code says, what the tenant set, what applies now. */
-export const budgetTargetSchema = z.object({
+const budgetTargetSchema = z.object({
   scope: budgetOverrideScopeSchema,
   key: z.string(),
   /** From code (`meta.budget`, `defineDomain({ budget })`); `null` axes have no ceiling. */
