@@ -10,11 +10,11 @@ import type {
   SourceKind,
 } from '@rocketflare/shared/ai/knowledge-facts'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '@/db/client'
 import { documentGroups, documents, knowledgeEntities, knowledgeFacts } from '@/db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '@/db/schema/pkg/ai-knowledge-database'
 
 export async function seedDocument(
-  db: Database,
+  db: AiKnowledgeDatabase,
   input: {
     tenantId: string
     title: string
@@ -46,7 +46,7 @@ export async function seedDocument(
 }
 
 export async function seedEntity(
-  db: Database,
+  db: AiKnowledgeDatabase,
   input: {
     tenantId: string
     name: string
@@ -72,7 +72,7 @@ export async function seedEntity(
 }
 
 export async function seedFact(
-  db: Database,
+  db: AiKnowledgeDatabase,
   input: {
     tenantId: string
     entityId: string
@@ -118,7 +118,7 @@ export async function seedFact(
 
 /** Link two seeded facts as a conflict, both `conflicting` (what extraction writes). */
 export async function linkConflict(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   ...ids: string[]
 ): Promise<void> {

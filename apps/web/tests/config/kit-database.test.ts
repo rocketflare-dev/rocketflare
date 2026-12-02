@@ -22,6 +22,12 @@
  *   `McpDatabase` above it): the app's database, kit-mcp's view (into kit-agents) and a transaction
  *   on any of them pass in; kit-ai's view (into kit-agents) or kit-agents' (into kit-mcp) does not;
  *   and neither view goes into a function still typed `Database` without `asAppDatabase`.
+ * - The test kit, the Cloudflare platform and the SDK take the narrowest view or slice they read,
+ *   which only widens what they accept: a published `@testkit/*` fixture takes the app's database,
+ *   any view at or above its own and a transaction, and answers the same row types as before; the
+ *   pooled handle `setupTestDatabase` hands out is still the app's `Database`. The platform builder
+ *   takes kit-core's config slice, and the SDK's secrets the one key they read. (The test kit's
+ *   modules are imported for their types only: loading them would load the app.)
  *
  * The type half is checked by `pnpm typecheck` (`expectTypeOf`, `@ts-expect-error`); the functions
  * holding it are never called.
@@ -53,6 +59,17 @@ import type { AiSpendDatabase } from '@/db/schema/pkg/ai-spend-database'
 import { users } from '@/db/schema/pkg/core'
 import type { McpDatabase } from '@/db/schema/pkg/mcp-database'
 import { withTenantScope } from '@/db/tenant-scope'
+import type { CoreConfig } from '@/kit-config/core'
+import type { AppConfig } from '@/kit-config/registry'
+import type * as cloudflareDb from '@/platform/cloudflare/database'
+import type * as cloudflare from '@/platform/cloudflare/platform'
+import type * as secrets from '@/plugins/api/secrets'
+import type * as agentRuns from '../helpers/agent-runs'
+import type * as auth from '../helpers/auth'
+import type * as testDb from '../helpers/db'
+import type * as facts from '../helpers/knowledge-facts'
+import type * as mcpHelpers from '../helpers/mcp'
+import type { TestEnv } from '../mocks/bindings'
 
 describe('the database seam', () => {
   it('queries exactly the schema it was handed', async () => {
@@ -279,6 +296,61 @@ async function agentsAndMcpViewsIntoWideFail(agents: AgentsDatabase, mcp: McpDat
   })
 }
 
+// ---- the test kit, the platform and the SDK take their views and slices ------------------------
+
+/** Their functions, by type only: never called, so nothing here loads the app. */
+declare const kit: {
+  auth: typeof auth
+  testDb: typeof testDb
+  mcp: typeof mcpHelpers
+  facts: typeof facts
+  agentRuns: typeof agentRuns
+  cloudflare: typeof cloudflare
+  cloudflareDb: typeof cloudflareDb
+  secrets: typeof secrets
+}
+
+/** A published fixture takes the app's database, a higher view and a transaction; rows unchanged. */
+async function testKitTakesEveryHandle(app: Database, ai: AiDatabase, mcp: McpDatabase) {
+  await kit.auth.createTestUser(app)
+  await kit.auth.createTestTenantWithUser(ai)
+  await app.transaction(tx => kit.auth.linkUserToTenant(tx, 'u', 't'))
+  await kit.testDb.cleanDatabase(mcp)
+  await kit.mcp.connectMcp(app, {} as TestEnv, { tenantId: 't', userId: 'u' })
+  await mcp.transaction(tx => kit.mcp.enableMcp(tx, 't', 'u'))
+  await kit.agentRuns.runAgent({} as TestEnv, mcp, { tenantId: 't', agentKey: 'a', input: {} })
+  expectTypeOf<Awaited<ReturnType<typeof auth.createTestUser>>>().toEqualTypeOf<
+    typeof users.$inferSelect
+  >()
+  expectTypeOf<ReturnType<typeof testDb.setupTestDatabase>>().toEqualTypeOf<Database>()
+}
+
+/** A view below a fixture's own does not compile. */
+async function lowerViewIntoTestKitFails(core: KitDatabase, inference: AiInferenceDatabase) {
+  // @ts-expect-error kit-core's view has no MCP tables
+  await kit.mcp.enableMcp(core, 't', 'u')
+  // @ts-expect-error the inference view has no knowledge tables
+  await kit.facts.seedEntity(inference, { tenantId: 't', name: 'n' })
+  // @ts-expect-error kit-ai's view has no agent runs
+  await kit.agentRuns.runAgent({} as TestEnv, inference, {
+    tenantId: 't',
+    agentKey: 'a',
+    input: {},
+  })
+}
+
+/** The platform takes kit-core's slice, the database env what the driver seam reads, the SDK the key. */
+function platformAndSdkTakeTheirSlices(app: AppConfig, core: CoreConfig) {
+  kit.cloudflare.cloudflarePlatform({}, app)
+  kit.cloudflare.cloudflarePlatform({}, core)
+  kit.cloudflareDb.cloudflareDatabaseEnv({}, app)
+  kit.cloudflareDb.cloudflareDatabaseEnv({}, { DATABASE_URL: 'postgres://x' })
+  void kit.secrets.sealSecret(app, 'x')
+  void kit.secrets.signState({ OAUTH_ENCRYPTION_KEY: 'k' }, 'p', {})
+  // @ts-expect-error a config without the R2 and bucket keys is not kit-core's slice
+  kit.cloudflare.cloudflarePlatform({}, { DATABASE_URL: 'postgres://x' })
+}
+
 it('holds the type checks above (checked by `pnpm typecheck`)', () => {
   const checks = [
     appDatabaseIntoPackages,
@@ -297,6 +369,9 @@ it('holds the type checks above (checked by `pnpm typecheck`)', () => {
     kitMcpTakesEveryHandle,
     lowerViewIntoAgentsAndMcpFails,
     agentsAndMcpViewsIntoWideFail,
+    testKitTakesEveryHandle,
+    lowerViewIntoTestKitFails,
+    platformAndSdkTakeTheirSlices,
   ]
-  expect(checks).toHaveLength(16)
+  expect(checks).toHaveLength(19)
 })

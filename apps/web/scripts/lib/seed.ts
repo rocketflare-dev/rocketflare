@@ -28,7 +28,7 @@ import type { CoreUnit } from '../../src/api/units'
 import { hashToken } from '../../src/api/utils/core/hash'
 import { randomToken } from '../../src/api/utils/core/ids'
 import { createTenantForUser, getSingleTenant } from '../../src/api/utils/db/tenant-helpers'
-import { closeAllDatabases, type Database } from '../../src/db/client'
+import { closeAllDatabases, type Database, type KitDatabase } from '../../src/db/client'
 import { agentRunEvents, agentRuns } from '../../src/db/schema/pkg/agents'
 import {
   aiUsage,
@@ -100,7 +100,7 @@ const SEED_KEY_NAME = 'Seed key'
 const SEED_KEY_LINE_LABEL = 'api key:'
 
 async function upsertUser(
-  db: Database,
+  db: KitDatabase,
   input: { email: string; name: string; isGlobalAdmin?: boolean }
 ) {
   const existing = await db.query.users.findFirst({
@@ -126,7 +126,7 @@ async function upsertUser(
 }
 
 async function ensureMembership(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   userId: string,
   role: 'owner' | 'admin' | 'member'
@@ -337,7 +337,7 @@ async function main(app: SeedApp) {
 
 /** What a plugin's `seed` / `seedDemo` hook is handed: ids namespaced with its id, a log prefix. */
 function pluginSeedContext(
-  db: Database,
+  db: KitDatabase,
   contracts: KitContracts,
   plugin: { shared: { id: string } },
   tenantId: string,
@@ -1067,7 +1067,7 @@ const DEMO_CONVERSATIONS: DemoConversation[] = [
 type DemoUser = typeof users.$inferSelect
 
 async function upsertDemoUser(
-  db: Database,
+  db: KitDatabase,
   input: { email: string; name: string; lastLoginAt: Date }
 ): Promise<DemoUser> {
   const existing = await db.query.users.findFirst({
@@ -1093,7 +1093,7 @@ function preview(text: string): { text: string; truncated?: true } {
 }
 
 /** Find-or-create by name, returning the id that is actually in the table. */
-async function upsertGroupType(db: Database, tenantId: string, name: string): Promise<string> {
+async function upsertGroupType(db: KitDatabase, tenantId: string, name: string): Promise<string> {
   await db
     .insert(groupTypes)
     .values({ id: demoId(`group-type:${name.toLowerCase()}`), tenantId, name })
@@ -1106,7 +1106,7 @@ async function upsertGroupType(db: Database, tenantId: string, name: string): Pr
 }
 
 async function upsertGroup(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   groupTypeId: string,
   name: string

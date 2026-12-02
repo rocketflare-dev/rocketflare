@@ -24,8 +24,8 @@
  * `apps/web/tests/kit-only/kit-boundaries.test.ts`.
  *
  * It also reports the wide-parameter measure (`scripts/lib/kit-wide-params.mjs`): the functions in
- * each kit package whose parameters still name the app's whole `Database` or `AppConfig`, held to
- * ceilings that may only fall (a number per package, not a baseline file).
+ * each kit package whose parameters name the app's whole `Database` or `AppConfig`. There are none
+ * outside the named carriers (`CARRIERS` there, each with its reason).
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -48,7 +48,12 @@ import {
   parseBaseline,
   violationLine,
 } from './lib/kit-boundaries.mjs'
-import { compareCeilings, formatMeasure, measureWideParams } from './lib/kit-wide-params.mjs'
+import {
+  CARRIERS,
+  compareCarriers,
+  formatMeasure,
+  measureWideParams,
+} from './lib/kit-wide-params.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const USAGE = 'usage: pnpm kit:boundaries [--update | --report [--top <n>] | --matrix | --json]'
@@ -78,7 +83,7 @@ function main(argv) {
       JSON.stringify(
         {
           ...report,
-          wideParams: wide,
+          wideParams: { ...wide, carriers: CARRIERS },
           violations: result.violations.map(violationLine),
           bindingReadLines: result.bindingReads.map(bindingReadLine),
           contextLines: result.contextViolations.map(violationLine),
@@ -106,7 +111,9 @@ function main(argv) {
     process.stdout.write(
       `\nWide parameters\n${formatMeasure(wide.counts)
         .map(l => `  ${l}\n`)
-        .join('')}`
+        .join('')}\nNamed carriers\n${CARRIERS.map(
+        c => `  ${c.type} ${c.file}#${c.name}\n    ${c.reason}\n`
+      ).join('')}`
     )
     return 0
   }
@@ -207,19 +214,18 @@ function main(argv) {
     for (const line of internals.fixed) console.error(`  - ${line}`)
     console.error('  Run `pnpm kit:boundaries --update` and commit the smaller baseline.')
   }
-  const ceilings = compareCeilings(wide.counts)
-  for (const c of ceilings) {
+  for (const c of compareCarriers(wide.functions)) {
     failed = true
-    if (c.problem === 'over') {
+    if (c.problem === 'unjustified') {
       console.error(
-        `kit:boundaries: ${c.group} has ${c.count} function(s) taking the whole ${c.type}, above its ceiling of ${c.ceiling}.`
+        `kit:boundaries: ${c.file}:${c.line} ${c.name} (${c.group}) takes the whole ${c.type}, and is not a named carrier.`
       )
       console.error(
-        "  Type the parameter with the package's view or slice (`KitDatabase`, `CoreConfig`…; docs/plans/hybrid-kit-1-0-step-6.md §6)."
+        "  Type the parameter with the package's view or slice (`KitDatabase`, `CoreConfig`…; docs/plans/hybrid-kit-1-0-step-6.md §6), or, if it hands the value on to code typed against the app's whole type, add it to CARRIERS in scripts/lib/kit-wide-params.mjs with that reason."
       )
     } else {
       console.error(
-        `kit:boundaries: ${c.group} has ${c.count} function(s) taking the whole ${c.type}, below its ceiling of ${c.ceiling}: lower CEILINGS in scripts/lib/kit-wide-params.mjs to ${c.count}.`
+        `kit:boundaries: the carrier ${c.file}#${c.name} (${c.type}) matches no function: remove it from CARRIERS in scripts/lib/kit-wide-params.mjs.`
       )
     }
   }

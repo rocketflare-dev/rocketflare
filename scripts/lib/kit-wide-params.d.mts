@@ -6,7 +6,14 @@
 export type WideType = 'Database' | 'AppConfig'
 
 export const WIDE_TYPES: readonly WideType[]
-export const CEILINGS: Readonly<Record<WideType, Readonly<Record<string, number>>>>
+export interface Carrier {
+  type: WideType
+  file: string
+  name: string
+  reason: string
+}
+
+export const CARRIERS: readonly Carrier[]
 
 export interface WideFunction {
   name: string
@@ -32,17 +39,21 @@ export function measureWideParams(
 
 export function total(byPackage: Record<string, number>): number
 
-export interface CeilingProblem {
+export interface CarrierProblem {
   type: WideType
-  group: string
-  count: number
-  ceiling: number
-  problem: 'over' | 'under'
+  file: string
+  name: string
+  line?: number
+  group?: string
+  problem: 'unjustified' | 'stale'
 }
 
-export function compareCeilings(
-  counts: WideCounts,
-  ceilings?: Readonly<Record<WideType, Readonly<Record<string, number>>>>
-): CeilingProblem[]
+export function compareCarriers(
+  functions: Record<WideType, { file: string; name: string; line?: number; group?: string }[]>,
+  carriers?: readonly Pick<Carrier, 'type' | 'file' | 'name'>[]
+): CarrierProblem[]
 
-export function formatMeasure(counts: WideCounts): string[]
+export function formatMeasure(
+  counts: WideCounts,
+  carriers?: readonly Pick<Carrier, 'type'>[]
+): string[]

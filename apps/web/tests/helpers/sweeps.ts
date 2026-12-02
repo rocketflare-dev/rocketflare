@@ -15,13 +15,13 @@
  */
 import { sql } from 'drizzle-orm'
 import { it } from 'vitest'
-import type { Database } from '@/db/client'
+import type { KitDatabase } from '@/db/client'
 
 /** Arbitrary, fixed: the advisory lock key every sweep test shares. */
 const SWEEP_LOCK = 7_301_455
 
 /** Run `body` holding the cross-file sweep lock (a transaction-scoped advisory lock). */
-export async function withSweepLock<T>(db: Database, body: () => Promise<T>): Promise<T> {
+export async function withSweepLock<T>(db: KitDatabase, body: () => Promise<T>): Promise<T> {
   return db.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(${SWEEP_LOCK})`)
     return body()
@@ -29,6 +29,6 @@ export async function withSweepLock<T>(db: Database, body: () => Promise<T>): Pr
 }
 
 /** `it`, with the body under {@link withSweepLock}. */
-export function itSweeps(db: Database, name: string, body: () => Promise<void>) {
+export function itSweeps(db: KitDatabase, name: string, body: () => Promise<void>) {
   it(name, () => withSweepLock(db, body))
 }
