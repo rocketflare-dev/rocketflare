@@ -111,7 +111,8 @@ export function useUpsertAiConfig() {
 export function useDeleteAiConfig() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => callRoute(deleteAiConfigRoute, { params: { id } }),
+    mutationFn: (id: string): Promise<unknown> =>
+      callRoute(deleteAiConfigRoute, { params: { id } }),
     onSuccess: () => invalidateAi(queryClient),
   })
 }

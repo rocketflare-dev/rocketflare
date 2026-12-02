@@ -42,7 +42,7 @@ export function useSetAutonomyLimit() {
     }) =>
       maxAutonomy
         ? callRoute(setAutonomyLimitRoute, { params: { scope, key }, body: { maxAutonomy } })
-        : callRoute(removeAutonomyLimitRoute, { params: { scope, key } }),
+        : (callRoute(removeAutonomyLimitRoute, { params: { scope, key } }) as Promise<unknown>),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.agents.inventory }),
   })
 }

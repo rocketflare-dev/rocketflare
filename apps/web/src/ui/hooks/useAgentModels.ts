@@ -45,7 +45,8 @@ export function useUpsertAgentModel() {
 export function useDeleteAgentModel() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (promptKey: string) => callRoute(deleteAgentModelRoute, { params: { promptKey } }),
+    mutationFn: (promptKey: string): Promise<unknown> =>
+      callRoute(deleteAgentModelRoute, { params: { promptKey } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.ai.agentModels }),
   })
 }

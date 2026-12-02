@@ -17,6 +17,7 @@ import type {
   CreateAgentRunRequest,
 } from '@rocketflare/shared/kit/agents'
 import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import { paginatedResponse } from '@rocketflare/shared/pagination'
 import {
   agentRunTimelineRoute,
   agentStatsRoute,
@@ -30,7 +31,6 @@ import {
   startAgentRunRoute,
   steerAgentRunRoute,
 } from '@rocketflare/shared/routes/agents'
-import { resolveSchema } from '@rocketflare/shared/routes/contract'
 import {
   keepPreviousData,
   queryOptions,
@@ -46,16 +46,24 @@ import { callRoute } from '@/ui/lib/route-call'
 /** What these hooks parse with: the app's agent contracts (every unit's agent keys). */
 export type AgentContracts = KitContractsSlice<'agents'>
 
-type RunsResponseSchema = ReturnType<
-  Extract<(typeof listAgentRunsRoute)['response'], (c: AgentContracts) => unknown>
->
+const runsResponseSchemas = new WeakMap<
+  AgentContracts['agents'],
+  ReturnType<typeof runsResponseSchemaFor>
+>()
+const runsResponseSchemaFor = (agents: AgentContracts['agents']) =>
+  paginatedResponse(agents.agentRunListItemSchema)
 
 /**
- * `GET /api/agents/runs`: a page of runs, each row's agent one of the app's — the contract's
- * answer (`listAgentRunsRoute`), built once per contracts.
+ * `GET /api/agents/runs`: a page of runs, each row's agent one of the app's. Built once per
+ * contracts. The same shape as `listAgentRunsRoute`'s answer, which `useAgentRuns` parses with.
  */
-export function agentRunsResponseSchema(contracts: AgentContracts): RunsResponseSchema {
-  return resolveSchema(listAgentRunsRoute.response, contracts) as RunsResponseSchema
+export function agentRunsResponseSchema({ agents }: AgentContracts) {
+  let schema = runsResponseSchemas.get(agents)
+  if (!schema) {
+    schema = runsResponseSchemaFor(agents)
+    runsResponseSchemas.set(agents, schema)
+  }
+  return schema
 }
 
 /** How often an open, still-active run re-reads its row + events without a nudge. */

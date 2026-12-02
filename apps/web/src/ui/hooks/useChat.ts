@@ -93,7 +93,8 @@ export function useCreateConversation() {
 export function useDeleteConversation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => callRoute(deleteConversationRoute, { params: { id } }),
+    mutationFn: (id: string): Promise<unknown> =>
+      callRoute(deleteConversationRoute, { params: { id } }),
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: queryKeys.chat.conversations.detail(id) })
       return queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations.all })

@@ -206,7 +206,8 @@ export function useUploadDocument() {
 export function useDeleteDocument() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => callRoute(deleteDocumentRoute, { params: { id } }),
+    mutationFn: (id: string): Promise<unknown> =>
+      callRoute(deleteDocumentRoute, { params: { id } }),
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: queryKeys.documents.detail(id) })
       return queryClient.invalidateQueries({ queryKey: queryKeys.documents.all })
