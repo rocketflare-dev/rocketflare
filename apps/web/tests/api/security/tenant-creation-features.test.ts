@@ -55,7 +55,7 @@ function recordingUnits() {
 }
 
 async function expectNewTenantFeatures(seen: Map<string, readonly string[]>, tenantId: string) {
-  const expected = await tenantFeatures(db, cfg(), testHost.units, testHost.contracts, tenantId)
+  const expected = await tenantFeatures(db, cfg(), testHost, tenantId)
   expect(expected).toContain('mcp')
   expect(seen.get(tenantId)).toEqual(expected)
 }
@@ -64,7 +64,7 @@ describe("a new organisation's created hooks see its own features", () => {
   it('on sign-up (an open sign-up founds a workspace)', async () => {
     const { units, seen } = recordingUnits()
     const user = await createTestUser(db)
-    const tenantId = await onNoTenant(db, cfg(), user, logger, units, contracts)
+    const tenantId = await onNoTenant(db, cfg(), user, logger, { units, contracts })
     expect(tenantId).toBeTruthy()
     await expectNewTenantFeatures(seen, tenantId as string)
   })
@@ -130,8 +130,7 @@ describe("a new organisation's created hooks see its own features", () => {
         issuedAt: new Date(),
       },
       logger,
-      units,
-      contracts,
+      { units, contracts },
       cfg()
     )
     const tenant = await db.query.tenants.findFirst({ where: eq(tenants.externalOrgId, orgId) })
