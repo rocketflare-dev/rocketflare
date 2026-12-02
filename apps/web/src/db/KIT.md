@@ -3,7 +3,7 @@
 `client.ts` opens a database (`openDatabase(env, schema)`, one client per request; the app's
 `kit.database` hands in the schema, so the client imports no table), `tenant-scope.ts` wraps
 tenant-scoped work (`withTenantScope`, `docs/RLS.md`), `schema/` holds the tables (its own
-CLAUDE.md). Rules for queries: `.claude/rules/database.md`.
+CLAUDE.md). Rules for queries: `.claude/rules/kit/database.md`.
 
 **Schema slices.** Each kit package's tables are one slice, `schema/pkg/{core,ai,agents,mcp}.ts`,
 re-exporting the table files that package owns; the barrel `schema/index.ts` composes the slices

@@ -109,7 +109,7 @@ Ask only what you cannot infer, and ask it in the kit's terms:
 | What is the row, and is it owned by an organisation or by a person? | Everything domain-level carries `tenantId`; "mine, not my colleague's" is an *extra* `userId` filter on top, never instead |
 | What states does it move through, and what moves it? | A status column plus the transitions is the difference between a CRUD table and a feature. Approval, review, cancellation are all this |
 | Who may do each transition? | Becomes the unit's CASL subject and a `grants` entry per role (`docs/ROLES.md` §9; an added role too). "Admins approve, members request" is a permission design, not an `if` in a handler |
-| What must happen but not on the request? | Email, indexing, anything over a second: the route enqueues, never runs (`.claude/rules/api.md`) |
+| What must happen but not on the request? | Email, indexing, anything over a second: the route enqueues, never runs (`.claude/rules/kit/api.md`) |
 | What will someone want to count? | Decides whether the slice ends at a page or continues into a cube, a fact table and a dashboard |
 | Is any of this somebody else's too? | The step-0 question again, now with a real noun: a capability other apps would install is a plugin; this organisation's own process is a domain |
 | Does it need to feel live? | A nudge is one line in the service; polling is a fallback, not the default |
@@ -238,7 +238,7 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   §19) already signs the person in with the app's own login and acts as them in one organisation.
   Connecting a client is configuration (`mcp` in `FEATURES_ENABLED`, then Settings → MCP);
   exposing their own data is a TOOL, declared once for chat, agents and MCP, under
-  `.claude/rules/tools.md`, with `callMcpTool` tests. Run `/rf-mcp` for the steps, the local
+  `.claude/rules/kit/tools.md`, with `callMcpTool` tests. Run `/rf-mcp` for the steps, the local
   tunnel test and troubleshooting.
 
 - **"The knowledge base should know facts about my customers / orders / suppliers"** (D43) — do

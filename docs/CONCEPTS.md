@@ -6,7 +6,7 @@ with agents acting on its records under each user's permissions (`docs/POSITIONI
 One section per subsystem: what it does, the invariant it protects, the decision behind it
 (D-numbers), and its **Known gaps**. Check here before assuming a capability exists; update it when
 you change one. **Keep it short** — a section states the rule and points at where the detail lives.
-Conventions and mechanics belong in `.claude/rules/*.md` and the per-directory `CLAUDE.md` files;
+Conventions and mechanics belong in `.claude/rules/kit/*.md` and the per-directory `CLAUDE.md` files;
 setup in `SETUP.md`; Cloudflare topology in `docs/DEPLOY.md`; RLS in `docs/RLS.md`.
 
 | § | Section | § | Section |
@@ -628,7 +628,7 @@ the operator's record of what it spent is lost with the organisation.
   loopback targets and creates nothing: a signed-in person goes to `/cli/confirm`, and only its
   button (`POST /auth/cli/confirm`) mints the revocable tenant key `cli:<hostname>` and answers the
   loopback URL to navigate to. The CLI sends a random per-login `state`, the server passes it back,
-  and the CLI ignores a callback without it. Details: `.claude/rules/api.md`.
+  and the CLI ignores a callback without it. Details: `.claude/rules/kit/api.md`.
 
 **Known gaps:** `identityFor().signIn` still reaches the app's `units/sso.ts` (a function-scope
 import) for its SSO check, until the app passes a host object; a global admin who enters support
@@ -697,7 +697,7 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
 - **Middleware order is deliberate** (error envelope → logger → config → security headers → body
   limit → CORS → CSRF → DB → tracing → mounts). Auth is per mount. The ASSETS catch-all 404s every
   API prefix, so a missing route never returns `index.html`. Order and exceptions:
-  `.claude/rules/api.md`.
+  `.claude/rules/kit/api.md`.
 - **Body limits**: 1 MB on `/api/*`, `/auth/*` and a plugin's prefixes outside `/api`, before any
   parsing (413 `payload_too_large`). No core route takes a file (§6, uploads). The exceptions:
   - `/api/upload-content/:id`, the Worker's own upload URL when the R2 key pair is not set. It is
@@ -863,7 +863,7 @@ path); no per-PR previews.
   egress interceptor never ends a closed database WebSocket's stream, so Node would never exit.
 - **Conventions**: one file per table, `tenantRef()` + `timestamps()` (`timestamptz`), append-only
   enums, `vector(1024)` (a new dimension means a new table). `migrate.ts` creates the `vector`
-  extension first. Detail: `.claude/rules/database.md`.
+  extension first. Detail: `.claude/rules/kit/database.md`.
 - **Local port is chosen** (`scripts/dev-db.mjs`): each checkout gets its own compose project and
   port, written back to `DATABASE_URL`, so two copies never share a database. A chosen port
   (`--port`, `DEV_DB_PORT`, or a non-default `.dev.vars` port) is kept or refused with its holder
@@ -943,7 +943,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   inline. A message that fails all its `max_retries` lands in the dead-letter queue
   (`<app>-jobs-dlq`, `-staging` on staging; no consumer bound, inspected from the dashboard) rather
   than being deleted.
-  Detail: `.claude/rules/api.md`.
+  Detail: `.claude/rules/kit/api.md`.
 - **Who background work runs as (the actor).** One `Actor` type (`permissions/actor.ts`): a
   `person` (`userId`, `tenantId`, `role`, `groupIds`, and `via` — `session`, `apiKey`, `mcp`,
   `runRequester` or `callback`), a unit's `system` actor (`unit`, optional `onBehalfOf`, no
@@ -1358,7 +1358,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   whose own is older as `node <kit>/scripts/design-docs.mjs --root <copy> --from <kit> …`; run
   from inside another checkout without `--root` it exits 2 naming the flag, and a `--from` that
   is the checkout being worked on is refused. `/rf-design` also
-  writes `docs/design/DESIGN.md`, the visual system in one page, which `.claude/rules/ui.md` sends
+  writes `docs/design/DESIGN.md`, the visual system in one page, which `.claude/rules/kit/ui.md` sends
   agents to before they build a screen.
   `--check` exits 1 when the pages are stale. The output is deterministic, and a rebuild deletes only
   pages carrying the generator's meta tag. The script is not kit-only, so it ships in every copy.
@@ -1383,7 +1383,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `ui/lib/route-call.ts`), so it writes no path; the two AG-UI stream clients take their URL,
   method and terminal events from the stream's contract. Keys come from `queryKeys` (the kit's) or the unit's own; the app's UI assembly merges the kit's,
   the app's own (`createKitUi({ queryKeys })`) and every unit's into `kitUi.queryKeys` and refuses a
-  root two of them declare, at start. zustand holds only websocket state. Detail: `.claude/rules/ui.md`,
+  root two of them declare, at start. zustand holds only websocket state. Detail: `.claude/rules/kit/ui.md`,
   `apps/web/src/ui/CLAUDE.md`.
 
 **Known gaps:** no route preloading; no "system" theme or cross-tab sync; every dev account is
@@ -1425,7 +1425,7 @@ opting in is a manual `plugin add` — the bootstrap has no flag for it.
 ## 9. AI layer
 
 Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompts.ts`,
-`api/workflows/agent-run.ts`. Contracts: `packages/shared/src/ai/*`. Rules: `.claude/rules/api.md`
+`api/workflows/agent-run.ts`. Contracts: `packages/shared/src/ai/*`. Rules: `.claude/rules/kit/api.md`
 § AI services.
 
 - **One resolver (D17)**: `resolveChat` / `resolveEmbeddings` are the only readers of `ai_configs`
@@ -2634,7 +2634,7 @@ review` / `facts confirm|reject|prefer <factId>` the knowledge-facts review item
 No command prints a full key. Human output shows server text as inert text: `renderTable` cells,
 free-text lines and the logger drop terminal control characters, and colour is applied after that
 (a column's `style`); `--json` is unchanged. Plugins register top-level commands named after their id.
-Detail: `.claude/rules/cli.md`.
+Detail: `.claude/rules/kit/cli.md`.
 
 **Known gaps:** no device-code flow; one profile at a time; `logout` does not revoke the key; no
 shell completion; not published; `docs ingest` takes a text file only (a PDF or Word file goes
@@ -2916,7 +2916,7 @@ moving `src/kit/` into a package also re-points those imports.
   holds the turn once and the agent drafts the entry and shows it to the person. `kit:upgrade`
   prints an entry's reason beside every kit change to its path (`localEditFor`), and `/rf-upgrade`
   drops a `fix` entry once the release carries the fix. The same hook runs the **UI lint**
-  (`lib/ui-lint.mjs`, `pnpm design:lint`, the rules in `.claude/rules/ui.md` "Visual quality"): a
+  (`lib/ui-lint.mjs`, `pnpm design:lint`, the rules in `.claude/rules/kit/ui.md` "Visual quality"): a
   review after each edit to a UI file, and bans still in a changed UI file hold the `Stop` once;
   reflexes are asked once, as a transcript notice, and never hold it. `stop_hook_active` is
   honoured and every error is silence. The core half runs in a copy (`app != null`) or with
@@ -3811,7 +3811,7 @@ public report's counts are typed by hand, so nothing checks them against the run
 person's permissions and nothing more.** Clients are those that identify themselves with an OAuth
 Client ID Metadata Document — Claude (claude.ai, Desktop, Code) and ChatGPT. Plan and decisions:
 `docs/plans/mcp-server.md` (kit repository). The `rf-mcp` skill drives turning it on, adding a
-tool and connecting a client; `.claude/rules/tools.md` is the checklist for a safe tool, and
+tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for a safe tool, and
 `apps/web/src/api/services/mcp/CLAUDE.md` maps the code and its invariants.
 
 - **Deployment gate**: the environment-gated `mcp` flag (§15). Without `mcp` in `FEATURES_ENABLED`,

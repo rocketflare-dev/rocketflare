@@ -30,7 +30,7 @@ The app's brand is its own files, `src/brand.ts` and `ui/brand/`, which the kit'
 - Take the kit's `apps/web/scripts/lib/seed.ts` and add `appName` and `devAccounts` to the copy's `scripts/seed.ts` `runSeed({ … })` call as the kit's entry does.
 - In `.rocketflare.json` `manual`, replace `apps/web/src/ui/components/shared/LogoMark.tsx` with `apps/web/src/brand.ts` and `apps/web/src/ui/brand/**`.
 - Take the kit's `scripts/rename.mjs`, `scripts/lib/rename-lib.mjs` (and `.d.mts`), `scripts/lib/kit-packages.mjs`, `scripts/lib/kit-guard-rules.mjs`, `scripts/lib/units.mjs`, `tests/config/ui-sources.test.ts`, `tests/config/seed-accounts.test.ts`, `tests/ui/dev-accounts.test.ts`, `tests/ui/brand-assembly.test.tsx` and `tests/ui/brand-pins.test.tsx`; a pin that names the kit's brand (`Rocketflare`, `admin@rocketflare.local`) reads the copy's `BRAND` instead.
-- Take the `docs/ADAPTING.md` rows, the `docs/CONCEPTS.md` §7 sentences, `SETUP.md`'s seed lines, `.claude/rules/ui.md`, `apps/web/src/ui/CLAUDE.md`, `apps/web/src/ui/lib/CLAUDE.md` and the `rf-setup`, `rf-adapt` and `rf-design` skill lines.
+- Take the `docs/ADAPTING.md` rows, the `docs/CONCEPTS.md` §7 sentences, `SETUP.md`'s seed lines, `.claude/rules/kit/ui.md`, `apps/web/src/ui/CLAUDE.md`, `apps/web/src/ui/lib/CLAUDE.md` and the `rf-setup`, `rf-adapt` and `rf-design` skill lines.
 
 ## Conflicts to expect
 

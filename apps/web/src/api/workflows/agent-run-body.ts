@@ -58,7 +58,7 @@ import type { CoreUnit } from '../units'
 import { loggerFor } from '../utils/core/logger'
 
 /**
- * One DB client per step, closed whatever happens (rule: `.claude/rules/cloudflare.md`). `fn` is
+ * One DB client per step, closed whatever happens (rule: `.claude/rules/kit/cloudflare.md`). `fn` is
  * handed the database `open` returns, typed as it is: the app's, for `deps.openDatabase`.
  */
 export async function withStepDatabase<S extends DatabaseSchema, T>(

@@ -15,14 +15,14 @@ The driver seam's 20 conformance tests moved into the test kit as suites marked 
 - New `apps/web/tests/kit/conformance/database.ts` (`@testkit/conformance/database`): `describeDatabase`, `describeIdentitySeam` and `describeUnreachableDatabase`, each a function of a `DatabaseImplementation` (`driver`, `open`, `openUnreachable`, `migrate`, `env`, `config`, `platform`). The test bodies are the old ones, unchanged: same names, same count, same expectations.
 - `apps/web/tests/driver/{driver,identity,unreachable}.test.ts` each call one suite with `databaseImplementation(process.env)` from the new `apps/web/tests/driver/implementation.ts` (`openDatabase` under the driver the environment selects; the unreachable database's per-driver address moved there from `unreachable.test.ts`).
 - `apps/web/tests/config/driver-conformance.test.ts` scans the two suite files as well as `tests/driver/`, checks the implementation follows `DATABASE_DRIVER`, and keeps every `kitOnly` glob off the suite files. New `apps/web/tests/config/conformance-marker.test.ts` proves the marker records its id and runs one suite over two implementations.
-- `apps/web/tests/driver/CLAUDE.md`, `apps/web/src/db/CLAUDE.md`, `.claude/rules/testing.md` and `docs/CONCEPTS.md` §4 say where the tests live now.
+- `apps/web/tests/driver/CLAUDE.md`, `apps/web/src/db/CLAUDE.md`, `.claude/rules/kit/testing.md` and `docs/CONCEPTS.md` §4 say where the tests live now.
 
 ## How to apply
 
 - Take the kit's `apps/web/tests/kit/conformance/index.ts`, `apps/web/tests/kit/conformance/database.ts`, `apps/web/tests/driver/implementation.ts`, `apps/web/tests/driver/{driver,identity,unreachable}.test.ts`, `apps/web/tests/config/driver-conformance.test.ts` and `apps/web/tests/config/conformance-marker.test.ts`.
 - If the copy added tests of its own to `tests/driver/driver.test.ts`, `identity.test.ts` or `unreachable.test.ts`, move them before taking the kit's files: into a new file in `apps/web/tests/driver/` that opens the database through `databaseImplementation(process.env).open()`, or into the matching suite in `tests/kit/conformance/database.ts` (written against the `database` argument). A test file of the copy's own in `tests/driver/` keeps running as before, under the same no-skip, no-branch rules.
 - If the copy's `tests/driver/` tests read `process.env.DATABASE_DRIVER` or pick a per-driver URL at module level, move that into `implementation.ts` or keep it in the copy's own file: the guard allows setup, never a branching expectation.
-- Take the kit's text in `apps/web/tests/driver/CLAUDE.md`, the "When you find a new divergence" steps in `apps/web/src/db/CLAUDE.md`, the `driver` project line in `.claude/rules/testing.md`, and the §4 paragraph and Known gaps line in `docs/CONCEPTS.md`.
+- Take the kit's text in `apps/web/tests/driver/CLAUDE.md`, the "When you find a new divergence" steps in `apps/web/src/db/CLAUDE.md`, the `driver` project line in `.claude/rules/kit/testing.md`, and the §4 paragraph and Known gaps line in `docs/CONCEPTS.md`.
 
 ## Conflicts to expect
 

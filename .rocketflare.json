@@ -425,6 +425,7 @@
     "docs/upgrades/*",
     "docs/upgrades/rollups/*",
     ".claude/rules/*",
+    ".claude/rules/kit/*",
     ".claude/skills/**",
     ".github/**",
     "*"

@@ -190,7 +190,7 @@ exist; `--offline` / `--online` switch local Workers AI through `.dev.vars`), `p
 (`docs/design/*.md` → HTML pages in your brand at `docs/design/html/`; `--open`, `--check`,
 `--contrast` and `--apply-brand` for a palette tried in `docs/design/brand.css`; `--adopt-default-look`
 or `--add-missing-tokens` when a kit release brings a new look), `pnpm design:lint` (the UI rules in
-`.claude/rules/ui.md` over the UI tree; exit 1 on a ban), `pnpm web <script>` (any
+`.claude/rules/kit/ui.md` over the UI tree; exit 1 on a ban), `pnpm web <script>` (any
 `apps/web` script), `pnpm db:*`, `pnpm deploy[:staging]`, `pnpm provision tokens` (hidden prompts → `apps/web/.provision.env`)
 then `pnpm provision all` (the deploy orchestrator: Neon, Cloudflare, GitHub, secrets, Resend —
 `pnpm provision --help` lists the phases;
@@ -221,7 +221,7 @@ there list every known gap.
 | [`docs/RLS.md`](docs/RLS.md) | tenant isolation posture and how to turn row-level security on |
 | [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) | what a security review should try to break, including what a plugin author must prove — yours to rewrite in a copy |
 | [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) | running `/rf-security`: modes, cost, the sandbox, reading the results, cadence |
-| `.claude/rules/*.md` | layer conventions (api, database, ui, cli, testing, code-quality, cloudflare) — auto-loaded by path |
+| `.claude/rules/kit/*.md` | layer conventions (api, database, ui, cli, testing, code-quality, cloudflare) — auto-loaded by path |
 | `.claude/skills/` | the slash commands a coding agent drives: `/rf-setup` (first run), `/rf-preflight` (read-only diagnosis), `/rf-adapt` (rename + checklist), `/rf-how-do-i` (coaching for a new feature — asks, plans, writes `docs/features/<slug>.md`, never the code), `/rf-upgrade` (port later kit releases into your copy), `/rf-plugin` (install, upgrade, remove or audit a plugin), `/rf-traces` (debug a run or chat turn from its span tree; pick or switch a tracing backend), `/rf-evals` (write, run and interpret evals; compare models or prompts; turn thumbs-down into cases), `/rf-agent-replay` (replay an agent's past runs with the code you just changed — recorded answers, no model calls), `/rf-agent-docs` (audit the CLAUDE.md files, rules and skills for stale paths, oversized files and contradictions, then fix them), `/rf-mcp` (turn on the MCP server, add an MCP tool, connect Claude or ChatGPT, debug a connection) — an agent may run those when you ask in plain words — `/rf-security` (a multi-agent security audit, whole codebase or a diff; it spends agent calls, so an agent runs it only when you ask and agrees the budget first), and `/rf-provision` (deploy to Cloudflare + Neon + Resend), which only you can start: it creates paid resources and prompts for tokens |
 
 ## Provenance

@@ -60,7 +60,7 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
   `rocketflare evals promote`
 - **MCP**: core server at `/mcp` and `/mcp/t/<slug>` (`services/mcp/`, `routes/mcp.ts`); OAuth only,
   the app is its own authorization server (no API keys, no cookies); dark unless `FEATURES_ENABLED`
-  names `mcp`. A feature reaches MCP as a TOOL (`.claude/rules/tools.md`), never a route (`/rf-mcp`)
+  names `mcp`. A feature reaches MCP as a TOOL (`.claude/rules/kit/tools.md`), never a route (`/rf-mcp`)
 - **Analytics**: not core — the opt-in `analytics` PLUGIN (D31, `/rf-plugin add analytics`; the
   bootstrap skips it): drizzle-cube at `/cubejs-api`, its cube tools through `tools` (so MCP too),
   `:15`-cron fact tables, dashboards
@@ -150,7 +150,7 @@ written justification, and `apps/web/tests/config/shared-imports.test.ts` enforc
 **`apps/cli`.** `login` opens `GET /auth/cli?redirect_uri=http://127.0.0.1:<port>/callback`; the server
 mints a tenant API key `cli:<host>` → `?key=&tenant_id=&tenant_name=`; stored `0600` in
 `~/.rocketflare/config.json` (`ROCKETFLARE_API_KEY`/`ROCKETFLARE_URL` for CI). Also `logout|whoami|status|config`,
-`members|keys|activity list --json`, `agents run <key> --input|--batch` (D39), `agents inspect <runId>` (the run timeline, D44), `agents inventory` (tiers, egress, trifecta), `agents audit export|list` (the audit record, admin+), `docs list|search|ingest|retry`, `facts review|confirm|reject|prefer` (`.claude/rules/cli.md`)
+`members|keys|activity list --json`, `agents run <key> --input|--batch` (D39), `agents inspect <runId>` (the run timeline, D44), `agents inventory` (tiers, egress, trifecta), `agents audit export|list` (the audit record, admin+), `docs list|search|ingest|retry`, `facts review|confirm|reject|prefer` (`.claude/rules/kit/cli.md`)
 
 ## Config model
 
@@ -187,8 +187,9 @@ consulted only for a flag marked `environmentGated`; the rollout state itself li
 (IdP-managed tenancy: tenants and roles from the id_token, `SETUP.md` 2.3c; secret
 `IDENTITY_WEBHOOK_SECRET` for its identity events).
 
-Rules (auto-loaded by path): `.claude/rules/api.md` · database.md · ui.md · cli.md · testing.md ·
-code-quality.md · cloudflare.md · tools.md. Runbooks: `docs/DEPLOY.md` · `docs/RLS.md` · `docs/SECURITY-AUDIT.md`
+Rules (auto-loaded by path), the kit's in `.claude/rules/kit/`: `api.md` · `database.md` · `ui.md` ·
+`cli.md` · `testing.md` · `code-quality.md` · `cloudflare.md` · `tools.md`; the app's in
+`.claude/rules/app/`. Runbooks: `docs/DEPLOY.md` · `docs/RLS.md` · `docs/SECURITY-AUDIT.md`
 
 ## Guidance: the kit's and the app's
 

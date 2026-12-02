@@ -1,7 +1,7 @@
 # UI lib (transports, keys, navigation)
 
 The rules every UI edit follows (cache-only server data, realtime roots, SSE via `fetch`) are in
-`.claude/rules/ui.md`; this is the detail for editing the modules here.
+`.claude/rules/kit/ui.md`; this is the detail for editing the modules here.
 
 - `api-client.ts` — `ApiError`, `parseErrorBody` (reuse it for any non-JSON transport),
   `setUnauthorizedHandler` / `notifyUnauthorized` (the global 401 path, coalesced), `api.upload`

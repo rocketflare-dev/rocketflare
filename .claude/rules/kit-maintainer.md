@@ -7,7 +7,7 @@ matter on purpose: it is always loaded here.
 ## Kit-only guidance goes in kit-only files
 
 Text about a tool or step that only the kit has belongs here, in `CONTRIBUTING.md` or under
-`docs/plans/`. Never in a file a copy receives: `CLAUDE.md`, the other `.claude/rules/*.md`, a
+`docs/plans/`. Never in a file a copy receives: `CLAUDE.md`, the other `.claude/rules/kit/*.md`, a
 per-directory `CLAUDE.md`, `docs/CONCEPTS.md`. A copy's upgrade ports those files, and text about a
 tool it does not have arrives as a rejected patch. `tests/kit-only/kit-only-mentions.test.ts`
 fails on a new mention; the fix is to move the text, not to add to its allowlist.

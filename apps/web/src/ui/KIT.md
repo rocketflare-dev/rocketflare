@@ -1,7 +1,7 @@
 # UI (React SPA)
 
 A map of `apps/web/src/ui/`. The conventions every UI edit follows (tokens, data layer, realtime,
-streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with this file. Build to
+streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded with this file. Build to
 `dist/ui`, served by the `ASSETS` binding.
 
 ## Read before editing
@@ -77,10 +77,10 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   callers), never a block's parts: each such module is one subpath of the kit's UI package in
   1.0. A test of the kit's own UI may reach a part; a page may not.
 - `main.tsx` is the entry. What it imports statically is the start-up set, which `vite.config.ts`
-  groups into the entry, a `vendor` chunk and a `plugins` chunk (`.claude/rules/ui.md`, chunk
+  groups into the entry, a `vendor` chunk and a `plugins` chunk (`.claude/rules/kit/ui.md`, chunk
   discipline);
   `scripts/check-ui-bundle.mjs` holds it to the ceilings in `vite.config.ts`.
-- `pages/` — route components, lazy except Home/Login/NotFound: layout and choices (`.claude/rules/ui.md`
+- `pages/` — route components, lazy except Home/Login/NotFound: layout and choices (`.claude/rules/kit/ui.md`
   → Conventions), their logic in hooks, lib and components. Home lays out
   `home-sections.ts` (each feature's area: `chat/HomeComposer`, `agents/HomeRuns`,
   `documents/HomeDocuments`; core Team, AI spend, Activity in `home/`) over one `useHome()` query

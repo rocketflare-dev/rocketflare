@@ -23,7 +23,7 @@ The CLI's command context carries the app's contracts, handed in by `cli.ts`, an
 - In `apps/cli/tests/helpers.ts`, add the `contracts?: KitContracts` option to `TestContextOptions` and `contracts: options.contracts ?? appContracts` to the context `testContext` builds (`appContracts` is `contracts` from `@rocketflare/shared/contracts`).
 - A test or command of the copy's own that builds a `CommandContext` object literal adds `contracts` (the app's object from `@rocketflare/shared/contracts`); one that calls `createContext` passes it.
 - A command of the copy's own that parses a schema embedding an agent or feature key may keep importing it from `@rocketflare/shared/ai/agents` or `features` (those are the app's); reading `ctx.contracts` instead lets a test hand it other contracts.
-- Take the kit's `apps/cli/tests/contracts-paths.test.ts`, `contracts-context.test.ts` and `entry.test.ts`, `.claude/rules/cli.md`, `apps/cli/CLAUDE.md` and the `docs/CONCEPTS.md` §11 and §20 sentences.
+- Take the kit's `apps/cli/tests/contracts-paths.test.ts`, `contracts-context.test.ts` and `entry.test.ts`, `.claude/rules/kit/cli.md`, `apps/cli/CLAUDE.md` and the `docs/CONCEPTS.md` §11 and §20 sentences.
 
 ## Conflicts to expect
 

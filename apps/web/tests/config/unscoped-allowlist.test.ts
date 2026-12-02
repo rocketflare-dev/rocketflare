@@ -1,5 +1,5 @@
 /**
- * The cross-tenant allow-list. The invariant in `.claude/rules/database.md`: every domain query
+ * The cross-tenant allow-list. The invariant in `.claude/rules/kit/database.md`: every domain query
  * filters by `tenantId` from the auth context. This test pins the exceptions, so a new one is a
  * deliberate edit here rather than something that arrives with a feature.
  *

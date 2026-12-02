@@ -2,7 +2,7 @@
 
 All three are `guard read Document` and lazy. Hooks are `hooks/useDocuments.ts`, all under the
 `['documents']` root so one invalidation covers the family. Only `DocumentViewPage` may import
-`components/ai/Markdown` — `DocumentsPage` and `SearchPage` must NOT (`.claude/rules/ui.md`).
+`components/ai/Markdown` — `DocumentsPage` and `SearchPage` must NOT (`.claude/rules/kit/ui.md`).
 
 ## Knowledge list (`DocumentsPage.tsx`, nav "Knowledge")
 

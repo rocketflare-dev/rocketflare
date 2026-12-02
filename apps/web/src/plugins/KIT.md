@@ -89,7 +89,7 @@ the `@/plugins/api` wrappers, as it gets `platform` and `units`.
   tables.
 - **It edits no toml, no `package.json` and never `src/worker.ts`.** Bindings, crons, `[vars]` and
   dependencies are declared in `plugin.json`; `pnpm provision cloudflare <env>` writes BOTH tomls
-  (`.claude/rules/cloudflare.md`). What it needs from the dev server and the build (a Vite dev
+  (`.claude/rules/kit/cloudflare.md`). What it needs from the dev server and the build (a Vite dev
   proxy, an alias, a site-host catch-all, a watcher or a build step of its own) is its manifest's
   `dev` block, which the kit reads at start-up — it never edits a kit file, and `coreEdits` is
   refused (`docs/CONCEPTS.md` §16). A DO / Workflow class is re-exported (nothing else) from
@@ -272,7 +272,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   '<search tool>'] }`) and the KIT refuses or asks for any URL the person did not write and the
   search did not return; a tool that sends only to a provider the organisation contracted records
   why (`egressAccepted: '<reason>'`). Never check provenance in the handler — the kit's judge is
-  the one a plugin cannot skip (`.claude/rules/tools.md` "The trifecta"). Appended after the kit's three knowledge tools;
+  the one a plugin cannot skip (`.claude/rules/kit/tools.md` "The trifecta"). Appended after the kit's three knowledge tools;
   `[]` for a tenant without it; a throw is logged and skipped. A test pinning the tool list must be
   a prefix assertion; any test over a SHARED registry asserts only the plugin's own entries
   (`expectOwnContributions` from `@testkit/unit`). Each tool says where it is offered — `surfaces: ['chat' | 'agents' | 'mcp']`,
@@ -287,7 +287,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   (refused at load and by `plugin check`). **Prove it scopes over MCP** with `callMcpTool(db, tool,
   { as, tenant })` from `@testkit/integration` as a member of a second organisation (and outside
   a group, for group-visible rows) — `example-feature`'s "over MCP" cases are the template; the
-  full safe-tool checklist is `.claude/rules/tools.md`.
+  full safe-tool checklist is `.claude/rules/kit/tools.md`.
 - **`grants` are ADDITIVE over its OWN subjects** (declared in `SharedPlugin.subjects`), applied
   after the kit's matrix and the kit units' own, in unit order (`buildAbility(ctx, units)` over the
   request's `kit.units`); never `cannot` — that would change what every role may do. They run on
@@ -431,5 +431,5 @@ The field in `plugins/types.ts` (or the shared/CLI one), with a doc comment sayi
 into and what the host does NOT do; the consumer reads the widened list (a CLOSED set becomes `X =
 [...CORE_X, ...plugin X]`); **then, not optional**, a case in `tests/config/plugins.test.ts` (or the
 registry's core test) as a pure helper over a FIXTURE — a rule that runs only when a plugin is
-installed proves nothing — and `docs/CONCEPTS.md` §16 + the matching `.claude/rules/*.md`, same
+installed proves nothing — and `docs/CONCEPTS.md` §16 + the matching `.claude/rules/kit/*.md`, same
 commit. Never a slot that lets a plugin revoke a grant (`cannot`), write a migration or edit a toml.

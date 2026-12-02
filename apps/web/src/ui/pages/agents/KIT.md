@@ -23,7 +23,7 @@ Metric formatting is `components/agents/agentMetrics.tsx` (compact tokens; costs
  Also
 covers `hooks/useAgents.ts`, `hooks/useRunStream.ts`, `hooks/useNavBadges.ts`,
 `lib/runAguiStream.ts`, `lib/notificationLink.ts`. Polling and the `['agent-run-agui']` cache rule
-are in `.claude/rules/ui.md`.
+are in `.claude/rules/kit/ui.md`.
 
 ## Runs are durable rows, never client state
 

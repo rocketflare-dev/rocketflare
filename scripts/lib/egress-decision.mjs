@@ -3,7 +3,7 @@
  * `egress` answer, an answer PROPOSED for each from what its handler does, one plain question per
  * tool, and one confirmation that writes every accepted answer into its tool definition.
  *
- * `egress` is required (`.claude/rules/tools.md`): the gate, `pnpm plugin check` and the runtime
+ * `egress` is required (`.claude/rules/kit/tools.md`): the gate, `pnpm plugin check` and the runtime
  * refuse a tool without it. A copy that jumped releases never saw the warning that came first, so
  * the upgrade turns the contract into a decision rather than a wall of gate errors. Published
  * plugins answer in their own releases; this reads only what the app owns — its domains, the kit

@@ -3935,7 +3935,7 @@ const EGRESS_QUESTION =
  *   either way: its tools are built some way neither read can see, so nothing says they answer.
  *
  * Always `fail`: `egress` is required, so a tool without an answer is refused here, in the gate
- * and at run time alike (`.claude/rules/tools.md`). The id is `<unit>:egress:<tool>`. A tool from
+ * and at run time alike (`.claude/rules/kit/tools.md`). The id is `<unit>:egress:<tool>`. A tool from
  * a non-plugin unit (the kit's own list, an app's tools) is reported under its unit id.
  */
 export function egressProblems(report, declarations = [], builders = []) {
@@ -3950,7 +3950,7 @@ export function egressProblems(report, declarations = [], builders = []) {
   const fix =
     `set \`egress: true\` or \`egress: false\` on it, answering "${EGRESS_QUESTION}" from what ` +
     'its handler does — fetch, email, a webhook or a publish is true; reading or writing this ' +
-    "organisation's own records is false. Never default it to false (.claude/rules/tools.md). " +
+    "organisation's own records is false. Never default it to false (.claude/rules/kit/tools.md). " +
     '`pnpm kit:upgrade --decide tool-egress` proposes an answer for each from its handler ' +
     '(`--plugin <id>` for a plugin with a repository of its own)'
   const warn = (unit, tool, file, how) =>
@@ -4017,7 +4017,7 @@ export function egressProblems(report, declarations = [], builders = []) {
           'nothing says whether its tools answer `egress`',
         fix:
           'build each tool with `defineTool({ … })` from `@/plugins/api` and answer `egress` on it ' +
-          '(.claude/rules/tools.md)',
+          '(.claude/rules/kit/tools.md)',
       })
     }
   }
@@ -4068,7 +4068,7 @@ export function governanceProblems(report, declarations = []) {
           "'<who receives it and why>'`); anything else takes `requiresApproval: true` (chat " +
           'then drops it; agents ask a person first). Or answer `readsContent: false` / ' +
           '`egress: false` where the handler really returns no organisation text / sends ' +
-          'nothing out (.claude/rules/tools.md)',
+          'nothing out (.claude/rules/kit/tools.md)',
       })
     } else if (f.kind === 'autonomy') {
       out.push({

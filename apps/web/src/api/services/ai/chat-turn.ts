@@ -22,7 +22,7 @@
  *   client.* The abort is checked explicitly rather than swallowed, so a real write failure still
  *   surfaces as `RUN_ERROR`.
  *
- * The streaming discipline (`.claude/rules/api.md`): everything that can fail as JSON happens
+ * The streaming discipline (`.claude/rules/kit/api.md`): everything that can fail as JSON happens
  * BEFORE this is called — the caller resolves the client, the prompt, the history and the user row,
  * so a 503 `ai_not_configured` is an envelope rather than a broken stream. Inside, every write uses
  * `streamDatabase(c)`'s own client (the request's `db` is closed in `waitUntil` the moment the

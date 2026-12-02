@@ -2,7 +2,7 @@
 
 Status: **built in kit 0.15.0** (non-breaking). The rules that stay true live in
 `docs/CONCEPTS.md` §4 and §10 (D35 replaces D2, "postgres.js is the only driver"), the operator's
-view in `docs/DEPLOY.md` § Database driver, and the conventions in `.claude/rules/database.md`.
+view in `docs/DEPLOY.md` § Database driver, and the conventions in `.claude/rules/kit/database.md`.
 This file keeps the design record: what was decided, why, what was measured, and what was
 rejected.
 

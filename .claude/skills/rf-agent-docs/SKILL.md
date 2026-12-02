@@ -64,7 +64,7 @@ One table, worst first. Every row maps to a concrete edit — no "consider impro
 
 | # | Severity | File:line | Finding | Fix |
 |---|---|---|---|---|
-| 1 | breaks | `.claude/rules/ui.md:24` | names a contrast test that does not exist | drop the line, or add the test |
+| 1 | breaks | `.claude/rules/kit/ui.md:24` | names a contrast test that does not exist | drop the line, or add the test |
 
 Severity: **breaks** (wrong, or never loads) · **misleads** (ambiguous, contradicts, runs from
 the wrong dir) · **costs** (true but dead weight). End with the script's summary line.

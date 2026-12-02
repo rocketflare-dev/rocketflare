@@ -341,7 +341,7 @@ export function useSendMessage(conversationId: string | undefined) {
  * would get a 403 toast for a panel they cannot see.
  *
  * It polls only while the server still owes an answer — a queued summary — and stops the moment
- * nothing is pending, which is the polling rule (`.claude/rules/ui.md`).
+ * nothing is pending, which is the polling rule (`.claude/rules/kit/ui.md`).
  */
 export const STATS_POLL_MS = 3_000
 

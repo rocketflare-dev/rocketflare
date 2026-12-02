@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Mechanical checks over the files a coding agent loads: every CLAUDE.md / AGENTS.md,
- * `.claude/rules/*.md` and `.claude/skills/*` (SKILL.md and its supporting markdown).
+ * every `.md` under `.claude/rules/` and `.claude/skills/*` (SKILL.md and its supporting markdown).
  *
  * It proves EXISTENCE, not correctness: a path, script or skill a doc names is still there, a
  * rule's globs still match something, a file is small enough to load whole, a skill's frontmatter

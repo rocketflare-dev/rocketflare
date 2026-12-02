@@ -20,7 +20,7 @@ A plugin's test that builds an agent or tool context by hand works again: `agent
 - Take the kit's `apps/web/src/api/services/agents/loop-admission.ts` (new), `apps/web/src/api/services/agents/runtime.ts`, `apps/web/src/plugins/api/ai.ts`, `apps/web/src/plugins/api/index.ts` and `apps/web/src/plugins/types.ts`.
 - Take the kit's `apps/web/tests/api/plugin-hand-built-contexts.test.ts` (new).
 - A domain or plugin of the copy's own whose `tools(ctx)` builder passes `ctx` to a kit function that needs the platform calls `toolCtx(ctx)` from `@/plugins/api` first, or passes `ctx.platform` on with a fallback; `pnpm typecheck` names any such call.
-- Take the kit's `apps/web/src/plugins/CLAUDE.md`, `apps/web/src/api/services/agents/CLAUDE.md` and `.claude/rules/tools.md`.
+- Take the kit's `apps/web/src/plugins/CLAUDE.md`, `apps/web/src/api/services/agents/CLAUDE.md` and `.claude/rules/kit/tools.md`.
 
 ## Conflicts to expect
 

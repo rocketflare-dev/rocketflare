@@ -3,7 +3,7 @@
 An AI client connects at `/mcp` (or `/mcp/t/<slug>`, the same server pinned to one organisation)
 and acts as one person in one organisation. The routes are thin: `../../routes/mcp.ts` (transport)
 and `../../routes/oauth.ts` (OAuth endpoints and discovery). How it works and its known gaps:
-`docs/CONCEPTS.md` §19. Writing a tool for it: `.claude/rules/tools.md`.
+`docs/CONCEPTS.md` §19. Writing a tool for it: `.claude/rules/kit/tools.md`.
 
 | File | What |
 |---|---|
