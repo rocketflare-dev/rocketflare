@@ -26,7 +26,7 @@ export { EMAIL_CATCH_ALL, emailLocalPart, emailSubaddress } from '../../api/emai
  * (`KitRegistry['emailMessage']`, `src/env.ts`: Cloudflare's `ForwardableEmailMessage`), so a
  * handler may use every member of it; the neutral `InboundEmail` when nothing is registered.
  */
-type PluginEmailMessage =
+export type PluginEmailMessage =
   RegisteredEmailMessage<InboundEmail> extends infer M extends InboundEmail ? M : InboundEmail
 
 /**

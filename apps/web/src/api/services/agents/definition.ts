@@ -91,7 +91,7 @@ export interface AgentInterruptAnswer {
 }
 
 /** How a replay treats one `ctx.once` — see {@link AgentContext.once}. */
-interface OnceOptions {
+export interface OnceOptions {
   /**
    * `'serve'` (default) — hand back the recording; `'rerun'` — a live replay calls `fn` again (a
    * pure model call); `'inner'` — every replay calls `fn` again and serves what is recorded INSIDE

@@ -246,7 +246,7 @@ export interface ToolMcpOptions {
 }
 
 /** What a handler is told about the call it is answering. */
-interface ToolCallInfo {
+export interface ToolCallInfo {
   /** The model's id for this call; absent only when a handler is run outside a loop. */
   toolCallId?: string
   /**
@@ -288,7 +288,7 @@ export function toToolDefinition(tool: Tool): ToolDefinition {
  * database. `key` is what makes the two idempotent — `UNIQUE (run_id, key)` is why a re-entered
  * attempt finds the first ask's ANSWER instead of asking again.
  */
-interface InterruptRequest {
+export interface InterruptRequest {
   /** Stable across attempts. For a gated tool call it is the call's own id, which the checkpoint replays. */
   key: string
   spec: AgentInterruptSpec
@@ -473,7 +473,7 @@ export type ToolLoopEvent =
       isError: boolean
     }
 
-interface ToolLoopStep {
+export interface ToolLoopStep {
   turn: number
   toolNames: string[]
   terminal: boolean
@@ -836,7 +836,7 @@ export interface RunToolLoopOptions {
 }
 
 /** What {@link RunToolLoopOptions.authorizeTool} is asked about. `input` is the model's, unparsed. */
-interface ToolCallToAuthorize {
+export interface ToolCallToAuthorize {
   name: string
   input: unknown
   toolUseId: string
@@ -844,10 +844,10 @@ interface ToolCallToAuthorize {
 }
 
 /** `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it. */
-type ToolAuthorization = boolean | { allow: boolean; reason?: string }
+export type ToolAuthorization = boolean | { allow: boolean; reason?: string }
 
 /** Why a loop under a {@link AgentPolicy} ran out of road. */
-type ToolLoopExhaustion =
+export type ToolLoopExhaustion =
   | 'max_turns'
   | 'no_tool_call'
   | 'max_tool_calls'
