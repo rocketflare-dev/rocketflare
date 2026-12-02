@@ -14,10 +14,14 @@
  *                (`AiEnv`, `JobsQueue`): it goes once the carrying type is made structural;
  * - `binding-read` not an import edge: a package file reading a binding off `env` (below). Its own
  *                baseline, so moving a carrier type onto the registry never hides the work.
- * - `internal`   an import from outside a package into one of its files that is not one of its
- *                listed public modules (`PACKAGE_ENTRIES`: kit-ui's `KIT_UI_ENTRIES`). Phase B
- *                exports exactly those, so such an import would not resolve after the move. Its
- *                own baseline, like `context`, so the package-level counts never move with it.
+ * - `internal`   an import from outside a package into a module of it the importer may not reach
+ *                (`PACKAGE_ENTRIES` and `INTERNAL_ENTRIES` in `./kit-packages.mjs`): a private
+ *                module (on neither list) from anywhere; a kit-internal one from the shell, a
+ *                domain or a plugin; a public one from a plugin when it is not a declared plugin
+ *                entry (`isDeclaredForPlugins`). Phase B exports only the listed modules, so such
+ *                an import would not resolve after the move. Its own baseline, like `context`, so
+ *                the package-level counts never move with it. An installed plugin's crossings are
+ *                listed, never ratcheted, and compared with `PUBLISHED_PLUGIN_CROSSINGS`.
  *
  * **Type-only imports count.** A type import is still a dependency between packages: the move
  * gives each package its own `tsc --noEmit`, and a type from a later package or the shell will not
@@ -83,11 +87,15 @@ import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { globToRegExp } from './gate-changed.mjs'
 import {
+  entryTier,
   IGNORED,
+  INTERNAL_ENTRIES,
   isOwnHostFile,
   KIT_PACKAGES,
   PACKAGE_ENTRIES,
+  PACKAGE_ROOTS,
   PLUGIN_SHELL_ENTRIES,
+  PUBLISHED_PLUGIN_CROSSINGS,
   SCOPE,
   SHELL,
   SPLIT,
@@ -99,7 +107,13 @@ import {
   packageOfPath,
   packageSpecifierTarget,
 } from './source-roots.mjs'
-import { pluginIdOfPath, unalias } from './surface.mjs'
+import {
+  isDeclaredEntry,
+  LEDGER_ENTRIES,
+  normaliseModulePath,
+  pluginIdOfPath,
+  unalias,
+} from './surface.mjs'
 import { appDomainIds, DOMAIN_ROOTS } from './units.mjs'
 import { isVendored } from './upgrade-lib.mjs'
 
@@ -122,22 +136,28 @@ export const CONTEXT = 'context'
 
 export const INTERNAL_BASELINE_FILE = 'scripts/kit-boundaries-internal-baseline.txt'
 /**
- * The kind of an import from outside a package into a file of it that is not a listed public
- * module. Kept out of `KINDS` and out of `violations`, like a context crossing: its own baseline.
+ * The kind of an import from outside a package into a module of it the importer may not reach.
+ * Kept out of `KINDS` and out of `violations`, like a context crossing: its own baseline.
  */
 export const INTERNAL = 'internal'
 
+/** The plugin API's folder: the SDK's files and the app's barrels over them. */
+const PLUGIN_API_DIR = 'apps/web/src/plugins/api'
+
 /**
- * Whether `file` is one of the public modules of a package with a list: its path under `root`,
- * without extension and without a trailing `/index`, is in `entries`.
+ * Whether a plugin may import `file`, a kit package's module: it is a declared plugin entry
+ * (`./surface.mjs`). Under the plugin API's folder only the ledgered entries count
+ * (`LEDGER_ENTRIES`: `ui-wiring`; the barrel, `peers` and `ui` are the app's): its other files are
+ * what the app's barrel re-exports, a deep import for a plugin. Elsewhere, the declared entries as
+ * `plugin check` reads them: the plugin types, the schema symbols, every contract module, the CLI
+ * entries and the test kit.
  */
-export function isPackageEntry(file, { root, entries }) {
-  if (!file.startsWith(`${root}/`)) return false
-  const rel = file
-    .slice(root.length + 1)
-    .replace(/\.(?:d\.ts|tsx?|mts|cts|mjs|cjs|jsx?)$/, '')
-    .replace(/\/index$/, '')
-  return entries.includes(rel)
+export function isDeclaredForPlugins(file) {
+  const n = normaliseModulePath(file)
+  if (n.startsWith(`${PLUGIN_API_DIR}/`)) {
+    return LEDGER_ENTRIES.some(e => normaliseModulePath(e.file) === n)
+  }
+  return isDeclaredEntry(n)
 }
 
 /** The violation kinds, in report order. */
@@ -562,6 +582,11 @@ export function readDependencies(file, text, cfNames = new Set(), bindings = new
         break
       case 'TSModuleDeclaration':
         if (node.id?.type === 'Identifier') locals.add(node.id.name)
+        // `declare module './kit/registry' { … }` augments that module: a type-only dependency on
+        // it, and the module must stay importable by that name once it is a package's export.
+        else if (node.id?.type === 'Literal' && typeof node.id.value === 'string') {
+          imports.push({ specifier: node.id.value, typeOnly: true, line: lineOf(node.start) })
+        }
         break
       case 'TSTypeParameter':
         locals.add(node.name?.name ?? node.name)
@@ -1044,6 +1069,13 @@ export function analyse(repoRoot, options = {}) {
   const bindings = options.bindingNames ?? bindingNames(repoRoot)
   const ownBindings = options.pluginBindings ?? pluginBindings(repoRoot)
   const entryLists = options.entries ?? PACKAGE_ENTRIES
+  const lists = {
+    entries: entryLists,
+    internal: options.internal ?? INTERNAL_ENTRIES,
+    roots: options.roots ?? PACKAGE_ROOTS,
+  }
+  const pluginMayImport = options.pluginMayImport ?? isDeclaredForPlugins
+  const knownPluginCrossings = options.pluginCrossings ?? PUBLISHED_PLUGIN_CROSSINGS
   const resolve = createResolver(repoRoot)
 
   const classified = new Map()
@@ -1098,6 +1130,7 @@ export function analyse(repoRoot, options = {}) {
       kind: self.kind,
       lines,
       ...(self.context && { context: self.context }),
+      ...(self.unit && { unit: self.unit }),
     })
     if (!CODE_FILE.test(file)) continue
     const deps = readDependencies(file, text, cfNames, bindings)
@@ -1201,13 +1234,53 @@ export function analyse(repoRoot, options = {}) {
     return id === null || vendored.has(id)
   }
   const ratcheted = violations.filter(v => kitOwned(v.fromGroup))
-  // An import from outside a listed package into one of its files that is not an entry. Every
-  // crossing edge is looked at, whatever its other kind: an upward edge into a deep file is both.
-  const internalEdges = edges
-    .filter(e => e.fromGroup !== e.toGroup && entryLists[e.toGroup] && !e.to.includes('#'))
-    .filter(e => !isPackageEntry(e.to, entryLists[e.toGroup]))
-    .map(e => ({ ...e, kind: INTERNAL }))
-    .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
+  // An import from outside a listed package into one of its modules that the importer may not
+  // reach: a private one (on neither list) from anywhere, a kit-internal one from the shell, a
+  // domain or a plugin, and a public one from a plugin when it is not a declared plugin entry.
+  // Every crossing edge is looked at, whatever its other kind: an upward edge into a private
+  // module is both. `tier` says what the target is.
+  const kindOfGroup = new Map(map.map(g => [g.id, g.kind]))
+  const internalEdges = []
+  for (const e of edges) {
+    if (e.fromGroup === e.toGroup || !entryLists[e.toGroup] || e.to.includes('#')) continue
+    if (kindOfGroup.get(e.toGroup) !== 'package') continue
+    const tier = entryTier(e.toGroup, e.to, lists) ?? 'private'
+    const fromPackage = kindOfGroup.get(e.fromGroup) === 'package'
+    const fromPlugin = e.fromGroup.startsWith('plugin:')
+    const allowed =
+      tier === 'public'
+        ? !fromPlugin || pluginMayImport(e.to)
+        : tier === 'kit-internal' && fromPackage
+    if (!allowed) internalEdges.push({ ...e, kind: INTERNAL, tier })
+  }
+  internalEdges.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
+  // An installed plugin's crossings, by plugin and module: never ratcheted, compared with the
+  // recorded ones (`PUBLISHED_PLUGIN_CROSSINGS`) so the report can say which are new.
+  const installed = new Set(
+    files.filter(f => f.kind === 'plugin').map(f => f.group.slice('plugin:'.length))
+  )
+  const byTarget = new Map()
+  for (const v of internalEdges) {
+    if (kitOwned(v.fromGroup)) continue
+    const plugin = v.fromGroup.slice('plugin:'.length)
+    const key = `${plugin}\0${v.to}`
+    const known = knownPluginCrossings.find(k => k.plugin === plugin && k.target === v.to)
+    const hit = byTarget.get(key) ?? {
+      plugin,
+      target: v.to,
+      tier: v.tier,
+      importers: [],
+      ...(known ? { recorded: true, reason: known.reason } : { recorded: false }),
+    }
+    hit.importers.push(v.from)
+    byTarget.set(key, hit)
+  }
+  const pluginCrossings = [...byTarget.values()].sort(
+    (a, b) => a.plugin.localeCompare(b.plugin) || a.target.localeCompare(b.target)
+  )
+  const stalePluginCrossings = knownPluginCrossings.filter(
+    k => installed.has(k.plugin) && !byTarget.has(`${k.plugin}\0${k.target}`)
+  )
   bindingReads.sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name))
   return {
     files,
@@ -1221,6 +1294,8 @@ export function analyse(repoRoot, options = {}) {
     contextEdges,
     internalViolations: internalEdges,
     internalRatcheted: internalEdges.filter(v => kitOwned(v.fromGroup)),
+    pluginCrossings,
+    stalePluginCrossings,
     edges,
     unresolved,
     computed,
@@ -1323,6 +1398,78 @@ export function compareBaseline(violations, baselineLines, lineOf = violationLin
  * points will have to carry once deep imports stop resolving).
  */
 export function buildReport(result, { packages = KIT_PACKAGES, split = SPLIT } = {}) {
+  return { ...buildInventory(result, { packages, split }), entries: entriesReport(result) }
+}
+
+/** Who an importing file is, for the entries report: the shell, a domain, a plugin or a package. */
+function importerKind(file, group) {
+  if (group.startsWith('plugin:')) return 'plugin'
+  if (group === 'shell') return file?.unit ? 'domain' : 'shell'
+  return 'package'
+}
+
+/**
+ * Per package with entry lists: its modules (code files), how many are public, kit-internal and
+ * private (on neither list), the files outside it that import it by kind (`shell`, `domain`,
+ * `plugin`, `package`), and its internal crossings by kind of importer, kit-owned (ratcheted) and
+ * from installed plugins. What `pnpm kit:boundaries` prints per package.
+ */
+export function entriesReport(
+  result,
+  {
+    packages = KIT_PACKAGES,
+    entries = PACKAGE_ENTRIES,
+    internal = INTERNAL_ENTRIES,
+    roots = PACKAGE_ROOTS,
+  } = {}
+) {
+  const byFile = new Map(result.files.map(f => [f.file, f]))
+  return packages
+    .filter(p => entries[p.id])
+    .map(p => {
+      const own = result.files.filter(f => f.group === p.id && CODE_FILE.test(f.file))
+      const tiers = { public: 0, 'kit-internal': 0, private: 0 }
+      for (const f of own)
+        tiers[entryTier(p.id, f.file, { entries, internal, roots }) ?? 'private']++
+      const importers = {
+        shell: new Set(),
+        domain: new Set(),
+        plugin: new Set(),
+        package: new Set(),
+      }
+      for (const e of result.edges) {
+        if (e.toGroup !== p.id || e.fromGroup === p.id || e.to.includes('#')) continue
+        importers[importerKind(byFile.get(e.from), e.fromGroup)].add(e.from)
+      }
+      const crossings = (result.internalRatcheted ?? []).filter(v => v.toGroup === p.id)
+      return {
+        package: p.id,
+        modules: own.length,
+        ...tiers,
+        importers: Object.fromEntries(Object.entries(importers).map(([k, s]) => [k, s.size])),
+        internalImports: crossings.length,
+        pluginCrossings: (result.pluginCrossings ?? []).filter(
+          c => byFile.get(c.target)?.group === p.id
+        ).length,
+      }
+    })
+}
+
+/** The entries report as lines, one per package. */
+export function formatEntries(rows) {
+  const out = [
+    `${pad('package', 26)}${padL('modules', 8)}${padL('public', 8)}${padL('kit-int', 8)}${padL('private', 8)}   importers from outside: shell/domain/plugin/package   internal`,
+  ]
+  for (const r of rows) {
+    const i = r.importers
+    out.push(
+      `${pad(r.package, 26)}${padL(r.modules, 8)}${padL(r.public, 8)}${padL(r['kit-internal'], 8)}${padL(r.private, 8)}   ${pad(`${i.shell}/${i.domain}/${i.plugin}/${i.package}`, 46)}${padL(r.internalImports, 8)}`
+    )
+  }
+  return out
+}
+
+function buildInventory(result, { packages = KIT_PACKAGES, split = SPLIT } = {}) {
   const groups = [...packages.map(p => p.id), 'shell']
   const size = new Map(groups.map(g => [g, { files: 0, lines: 0 }]))
   for (const f of result.files) {

@@ -7,8 +7,10 @@
  * directions, and a package file reading a binding off `env` is recorded for its own ratchet while
  * one passing `env` along is not; inside a package with contexts, an import of a later context is
  * a `context` crossing with its own ratchet, followed through an `export *` barrel; an import from
- * outside a package with a list of public modules into any other of its files is an `internal`
- * crossing with its own ratchet. The check over THIS checkout is `kit-boundaries.test.ts`.
+ * outside a package into a private module, from the app or a plugin into a kit-internal one, and
+ * from a plugin into a public module that is not a declared plugin entry, is an `internal`
+ * crossing with its own ratchet, an installed plugin's never ratcheted but compared with the
+ * recorded ones. The check over THIS checkout is `kit-boundaries.test.ts`.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -32,14 +34,19 @@ import {
   formatContextBaseline,
   formatInternalBaseline,
   formatReport,
-  isPackageEntry,
   parseBaseline,
   readDependencies,
   type Violation,
   vendoredPlugins,
   violationLine,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
-import { PLUGIN_HOST_DIR } from '../../../../scripts/lib/kit-packages.mjs'
+import {
+  entrySubpath,
+  entryTier,
+  PLUGIN_HOST_DIR,
+  packageEntries,
+  subpathOf,
+} from '../../../../scripts/lib/kit-packages.mjs'
 
 const roots: string[] = []
 afterEach(() => {
@@ -987,9 +994,12 @@ describe('internal imports: a package file that is not one of its public modules
     packages: UI_PACKAGES,
     shell: { id: 'shell', files: [`${SRC}/ui/pages/**`] },
   })
-  const ENTRIES = {
-    ui: { root: `${SRC}/ui/kit`, entries: ['components/shared', 'hooks/useThing'] },
-  }
+  const ROOTS = {
+    ui: [[`${SRC}/ui/kit/`, '']],
+    low: [[`${SRC}/low/`, '']],
+    sdk: [[`${SRC}/sdk/`, '']],
+  } as const
+  const ENTRIES = { ui: ['components/shared', 'hooks/useThing'], low: [], sdk: ['entry'] }
   const tree: Record<string, string> = {
     [`${SRC}/ui/kit/components/shared/index.ts`]: "export { Panel } from './Panel'",
     [`${SRC}/ui/kit/components/shared/Panel.tsx`]: 'export const Panel = 1',
@@ -1004,15 +1014,27 @@ describe('internal imports: a package file that is not one of its public modules
     [`${SRC}/sdk/entry.ts`]: "export { Panel } from '../ui/kit/components/shared'",
   }
   const run = (files: Record<string, string>, extra: Partial<AnalyseOptions> = {}) =>
-    analyse(repo(files), options({ map: uiMap, scope: [`${SRC}/`], entries: ENTRIES, ...extra }))
+    analyse(
+      repo(files),
+      options({
+        map: uiMap,
+        scope: [`${SRC}/`],
+        entries: ENTRIES,
+        internal: {},
+        roots: ROOTS,
+        pluginMayImport: () => true,
+        pluginCrossings: [],
+        ...extra,
+      })
+    )
 
-  it('names a public module by its path under the root, an area barrel by its folder', () => {
-    const list = ENTRIES.ui
-    expect(isPackageEntry(`${SRC}/ui/kit/components/shared/index.ts`, list)).toBe(true)
-    expect(isPackageEntry(`${SRC}/ui/kit/hooks/useThing.ts`, list)).toBe(true)
-    expect(isPackageEntry(`${SRC}/ui/kit/components/shared/Panel.tsx`, list)).toBe(false)
-    expect(isPackageEntry(`${SRC}/ui/kit/hooks/useThingy.ts`, list)).toBe(false)
-    expect(isPackageEntry(`${SRC}/elsewhere/hooks/useThing.ts`, list)).toBe(false)
+  it('names a module by its future subpath, an area barrel by its folder', () => {
+    const lists = { entries: ENTRIES, internal: {}, roots: ROOTS }
+    expect(entryTier('ui', `${SRC}/ui/kit/components/shared/index.ts`, lists)).toBe('public')
+    expect(entryTier('ui', `${SRC}/ui/kit/hooks/useThing.ts`, lists)).toBe('public')
+    expect(entryTier('ui', `${SRC}/ui/kit/components/shared/Panel.tsx`, lists)).toBe(null)
+    expect(entryTier('ui', `${SRC}/ui/kit/hooks/useThingy.ts`, lists)).toBe(null)
+    expect(entryTier('ui', `${SRC}/elsewhere/hooks/useThing.ts`, lists)).toBe(null)
   })
 
   it('lets the outside reach the listed modules and the package reach its own files', () => {
@@ -1044,6 +1066,7 @@ describe('internal imports: a package file that is not one of its public modules
       `${SRC}/ui/pages/Deep.tsx -> ${SRC}/ui/kit/components/shared/helpers.ts [internal, type-only: shell -> ui]`,
       `${SRC}/ui/pages/Deep.tsx -> ${SRC}/ui/kit/components/shared/Panel.tsx [internal: shell -> ui]`,
     ])
+    expect(new Set(result.internalViolations.map(v => v.tier))).toEqual(new Set(['private']))
     // Its own kind and list: the package-level violations do not move (`low` sits above `ui`).
     expect(result.violations.filter(v => v.toGroup === 'ui')).toEqual([])
     // A plugin installed on top is its own repository's business; a vendored one is the kit's.
@@ -1093,10 +1116,210 @@ describe('internal imports: a package file that is not one of its public modules
     const result = run(
       {
         ...tree,
-        [`${SRC}/ui/pages/Deep.tsx`]: "import { x } from '@/sdk/entry'\nexport const D = x",
+        [`${SRC}/ui/pages/Deep.tsx`]:
+          "import { Panel } from '@/ui/kit/components/shared/Panel'\nexport const D = Panel",
       },
       { entries: {} }
     )
     expect(result.internalViolations).toEqual([])
+  })
+})
+
+describe('internal imports: public, kit-internal and private modules of a server package', () => {
+  // `core` holds a public service, a kit-internal helper and a private file, today under
+  // `src/core/` and, for one file already moved, under `packages/kit-core/src/`. `feature` is a
+  // later kit package; the shell is the app's routes; `plugins/demo` an installed plugin.
+  const PACKAGES = [
+    { id: 'kit-core', files: [`${SRC}/core/**`] },
+    { id: 'feature', files: [`${SRC}/feature/**`] },
+  ]
+  const coreMap = compileMap({
+    packages: PACKAGES,
+    shell: { id: 'shell', files: [`${SRC}/routes/**`] },
+  })
+  const ROOTS = { 'kit-core': [[`${SRC}/core/`, '']], feature: [[`${SRC}/feature/`, '']] } as const
+  const ENTRIES = { 'kit-core': ['services/public'], feature: [] }
+  const INTERNAL_LIST = { 'kit-core': ['services/inner'], feature: [] }
+  const tree: Record<string, string> = {
+    [`${SRC}/core/services/public.ts`]: "import { inner } from './inner'\nexport const pub = inner",
+    [`${SRC}/core/services/inner.ts`]:
+      "import { hidden } from './hidden'\nexport const inner = hidden",
+    [`${SRC}/core/services/hidden.ts`]: 'export const hidden = 1',
+    [`${SRC}/routes/ok.ts`]: "import { pub } from '@/core/services/public'\nexport const ok = pub",
+    // Another kit package may import a kit-internal module.
+    [`${SRC}/feature/uses.ts`]:
+      "import { inner } from '@/core/services/inner'\nexport const uses = inner",
+    // A package's own test, already in its package folder, may import a private module of it.
+    'packages/kit-core/src/moved.ts': 'export const moved = 1',
+    'packages/kit-core/tests/own.test.ts':
+      "import { moved } from '../src/moved'\nexport const own = moved",
+  }
+  const run = (files: Record<string, string>, extra: Partial<AnalyseOptions> = {}) =>
+    analyse(
+      repo(files),
+      options({
+        map: coreMap,
+        scope: [`${SRC}/`, 'packages/kit-core/'],
+        entries: ENTRIES,
+        internal: INTERNAL_LIST,
+        roots: ROOTS,
+        pluginMayImport: file => file.endsWith('/public.ts'),
+        pluginCrossings: [],
+        ...extra,
+      })
+    )
+  const lines = (result: ReturnType<typeof run>) =>
+    result.internalViolations.map(v => `${violationLine(v)} (${v.tier})`)
+
+  it("allows the app's public import, a kit package's kit-internal one and a package's own test", () => {
+    const result = run(tree)
+    expect(result.problems).toEqual([])
+    expect(result.escapes).toEqual([])
+    expect(lines(result)).toEqual([])
+    // The own test's edge is seen, and it is inside the package.
+    expect(result.edges.find(e => e.from === 'packages/kit-core/tests/own.test.ts')).toMatchObject({
+      fromGroup: 'kit-core',
+      toGroup: 'kit-core',
+    })
+  })
+
+  it('fails the app importing a private module, and a kit-internal one', () => {
+    const result = run({
+      ...tree,
+      [`${SRC}/routes/private.ts`]:
+        "import { hidden } from '@/core/services/hidden'\nexport const p = hidden",
+      [`${SRC}/routes/inner.ts`]:
+        "import type { inner } from '@/core/services/inner'\nexport type I = typeof inner",
+    })
+    expect(lines(result)).toEqual([
+      `${SRC}/routes/inner.ts -> ${SRC}/core/services/inner.ts [internal, type-only: shell -> kit-core] (kit-internal)`,
+      `${SRC}/routes/private.ts -> ${SRC}/core/services/hidden.ts [internal: shell -> kit-core] (private)`,
+    ])
+  })
+
+  it('fails a kit package importing a private module of another', () => {
+    const result = run({
+      ...tree,
+      [`${SRC}/feature/deep.ts`]:
+        "import { hidden } from '@/core/services/hidden'\nexport const d = hidden",
+    })
+    expect(lines(result)).toEqual([
+      `${SRC}/feature/deep.ts -> ${SRC}/core/services/hidden.ts [internal: feature -> kit-core] (private)`,
+    ])
+  })
+
+  it('holds a plugin to the declared entries, and records its crossings by plugin and module', () => {
+    const files = {
+      ...tree,
+      [`${SRC}/plugins/demo/a.ts`]:
+        "import { pub } from '@/core/services/public'\nexport const a = pub",
+      [`${SRC}/plugins/demo/b.ts`]:
+        "import { inner } from '@/core/services/inner'\nexport const b = inner",
+      [`${SRC}/plugins/demo/c.ts`]:
+        "import { inner } from '@/core/services/inner'\nexport const c = inner",
+    }
+    const recorded = [
+      { plugin: 'demo', target: `${SRC}/core/services/inner.ts`, reason: 'fixture' },
+      { plugin: 'demo', target: `${SRC}/core/services/hidden.ts`, reason: 'gone' },
+      { plugin: 'other', target: `${SRC}/core/services/hidden.ts`, reason: 'not installed' },
+    ]
+    const result = run(files, { pluginCrossings: recorded })
+    expect(lines(result)).toEqual([
+      `${SRC}/plugins/demo/b.ts -> ${SRC}/core/services/inner.ts [internal: plugin:demo -> kit-core] (kit-internal)`,
+      `${SRC}/plugins/demo/c.ts -> ${SRC}/core/services/inner.ts [internal: plugin:demo -> kit-core] (kit-internal)`,
+    ])
+    // Never ratcheted: the kit's baseline holds no line of a plugin installed on top.
+    expect(result.internalRatcheted).toEqual([])
+    expect(result.pluginCrossings).toEqual([
+      {
+        plugin: 'demo',
+        target: `${SRC}/core/services/inner.ts`,
+        tier: 'kit-internal',
+        importers: [`${SRC}/plugins/demo/b.ts`, `${SRC}/plugins/demo/c.ts`],
+        recorded: true,
+        reason: 'fixture',
+      },
+    ])
+    // A recorded crossing an installed plugin no longer makes is reported; one of a plugin that
+    // is not installed is not.
+    expect(result.stalePluginCrossings).toEqual([recorded[1]])
+    // A public module that is not a declared plugin entry is a crossing for a plugin alone.
+    const undeclared = run(files, { pluginMayImport: () => false })
+    expect(undeclared.pluginCrossings.map(c => [c.target, c.tier, c.recorded])).toEqual([
+      [`${SRC}/core/services/inner.ts`, 'kit-internal', false],
+      [`${SRC}/core/services/public.ts`, 'public', false],
+    ])
+    expect(lines(run(tree, { pluginMayImport: () => false }))).toEqual([])
+  })
+
+  it('reads a `declare module` augmentation as a type-only import of the module it augments', () => {
+    const result = run({
+      ...tree,
+      [`${SRC}/routes/env.ts`]: "declare module '../core/services/hidden' {\n  interface X {}\n}",
+    })
+    expect(lines(result)).toEqual([
+      `${SRC}/routes/env.ts -> ${SRC}/core/services/hidden.ts [internal, type-only: shell -> kit-core] (private)`,
+    ])
+  })
+})
+
+describe('the future subpath of a file (`PACKAGE_ROOTS`)', () => {
+  it('takes the package folder off, the extension and a trailing index', () => {
+    const cases: [string, string, string | null][] = [
+      ['kit-core', `${SRC}/api/services/jobs.ts`, './services/jobs'],
+      ['kit-core', `${SRC}/api/middleware/auth.ts`, './middleware/auth'],
+      ['kit-core', `${SRC}/db/client.ts`, './db/client'],
+      ['kit-core', `${SRC}/permissions/index.ts`, './permissions'],
+      ['kit-core', 'apps/web/tests/mocks/storage.ts', './testing/storage'],
+      ['kit-contracts', 'packages/shared/src/ai/chat.ts', './ai/chat'],
+      ['kit-ui', `${SRC}/ui/components/shared/index.ts`, './components/shared'],
+      ['kit-ui', `${SRC}/ui/hooks/useAuth.tsx`, './hooks/useAuth'],
+      // The longest root wins: the SDK's own folder, then `plugins/`, then the rest of `src/`.
+      ['kit-sdk', `${SRC}/plugins/api/ai.ts`, './ai'],
+      ['kit-sdk', `${SRC}/plugins/api/types.ts`, './types'],
+      ['kit-sdk', `${SRC}/plugins/types.ts`, './plugins/types'],
+      ['kit-sdk', `${SRC}/db/schema/kit.ts`, './db/schema/kit'],
+      ['kit-platform-cloudflare', `${SRC}/platform/cloudflare/platform.ts`, './platform'],
+      ['kit-platform-cloudflare', `${SRC}/api/workflows/agent-run.ts`, './workflows/agent-run'],
+      ['kit-platform-cloudflare', 'apps/web/tests/mocks/bindings.ts', './testing/bindings'],
+      ['kit-cli', 'apps/cli/src/commands/agents.ts', './commands/agents'],
+      ['kit-tools', 'scripts/lib/surface.mjs', './lib/surface'],
+      ['kit-tools', 'apps/web/scripts/migrate.ts', './web/migrate'],
+      ['kit-testkit', 'apps/web/tests/kit/unit.ts', './unit'],
+      ['kit-testkit', 'apps/web/tests/helpers/db.ts', './helpers/db'],
+      // The package root.
+      ['kit-evals', 'apps/evals/kit/index.ts', '.'],
+      // A file already moved is at its subpath in its package folder.
+      ['kit-core', 'packages/kit-core/src/services/jobs.ts', './services/jobs'],
+      ['kit-core', 'packages/kit-core/src/index.ts', '.'],
+      // No root of the package holds it.
+      ['kit-cli', `${SRC}/api/services/jobs.ts`, null],
+      ['kit-nope', `${SRC}/api/services/jobs.ts`, null],
+    ]
+    for (const [id, file, want] of cases) expect(subpathOf(id, file), `${id} ${file}`).toBe(want)
+  })
+
+  it('writes a listed entry as its subpath', () => {
+    expect(entrySubpath('hooks/useAuth')).toBe('./hooks/useAuth')
+    expect(entrySubpath('.')).toBe('.')
+  })
+
+  it('reads back each listed module with its tier and file, and stops on one that names no file', () => {
+    const rows = packageEntries('kit-evals')
+    expect(rows.map(r => [r.subpath, r.tier, r.file])).toEqual([
+      ['.', 'public', 'apps/evals/kit/index.ts'],
+      ['./conflict-chat', 'public', 'apps/evals/kit/conflict-chat.ts'],
+      ['./facts', 'public', 'apps/evals/kit/facts.ts'],
+    ])
+    expect(packageEntries('kit-mcp').find(r => r.subpath === './services/mcp/tokens')).toEqual({
+      subpath: './services/mcp/tokens',
+      tier: 'kit-internal',
+      file: `${SRC}/api/services/mcp/tokens.ts`,
+    })
+    // In a repository without the files, every entry names none.
+    expect(() => packageEntries('kit-evals', { repoRoot: repo({ 'x.ts': '' }) })).toThrow(
+      /kit-evals entry \. names no file/
+    )
+    expect(() => packageEntries('kit-nope')).toThrow(/no package kit-nope/)
   })
 })
