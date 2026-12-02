@@ -270,8 +270,13 @@ export const USAGE = `usage: node scripts/plugin.mjs <command> [options]
                           add --apply and upgrade --apply run it last, over the tree they wrote
 
   export <id> <dir>       copy a plugin back out into a plugin repository checkout (authoring);
-                          its manifest records \`uses\` re-derived from the source and, in the kit,
-                          the \`hashes\` of what it uses (docs/ledger/plugin-entries.json)
+                          its manifest records \`uses\` re-derived from the source, written to the
+                          release manifest AND the anchor copy in the tree, so the two agree.
+                          \`hashes\` (what it uses, from this kit's docs/ledger/plugin-entries.json)
+                          are refreshed only when the installed manifest already carries them
+    --hashes              record \`hashes\` even where the manifest has none (needs the kit's
+                          ledger; a release meant for a kit that publishes no ledger must not)
+    --no-hashes           drop \`hashes\` from the manifest
     --in-place            instead of copying, rewrite \`uses\` and \`hashes\` in the installed
                           manifest itself (a plugin authored or vendored here): export <id> --in-place
 
@@ -303,6 +308,7 @@ export function parseArgs(argv) {
     continue: false,
     available: false,
     inPlace: false,
+    hashes: null,
   }
   const takesValue = { '--subdir': 'subdir', '--to': 'to', '--from': 'from' }
   for (let i = 0; i < argv.length; i++) {
@@ -324,6 +330,8 @@ export function parseArgs(argv) {
     else if (a === '--json') args.json = true
     else if (a === '--available') args.available = true
     else if (a === '--in-place') args.inPlace = true
+    else if (a === '--hashes') args.hashes = true
+    else if (a === '--no-hashes') args.hashes = false
     else if (a.startsWith('-')) return { error: `unknown option '${a}'` }
     else if (!args.command) args.command = a
     else args.positional.push(a)
@@ -3473,7 +3481,7 @@ function cmdCheck(args, host) {
  */
 function cmdExport(args, host) {
   const [id, dir] = args.positional
-  if (args.inPlace) return exportInPlace(id, host)
+  if (args.inPlace) return exportInPlace(id, host, args)
   if (!id || !dir) stop(2, 'error: export needs a plugin id and a target directory', '', USAGE)
   const surface = findSurface(host, id)
   const target = path.resolve(dir)
@@ -3497,7 +3505,7 @@ function cmdExport(args, host) {
     }
   }
   const anchor = JSON.parse(readFileSync(abs(surface.anchor), 'utf8'))
-  const { uses, hashes } = derivedUses(id)
+  const { uses, hashes } = exportedUses(id, anchor, args)
   const { hashes: _stale, ...unhashed } = anchor
   const manifest = {
     ...unhashed,
@@ -3509,8 +3517,9 @@ function cmdExport(args, host) {
     // code it actually ships — the whole reason compatibility is observed rather than predicted.
     uses,
     // The hash of every row it uses, at this kit (`usesHashes`): what `plugin check` and
-    // `plugin add` compare with the installing kit's rows. Absent where this checkout has no
-    // plugin ledger (a copy): the plugin is then checked by name, as before.
+    // `plugin add` compare with the installing kit's rows. Only where the manifest already
+    // carried them, or `--hashes` asked (`exportedUses`): hashes taken from one kit's ledger mean
+    // nothing to a kit that publishes another, or none.
     ...(hashes ? { hashes } : {}),
     minKit: floorOf(anchor),
     // The skill directories are the HOST's half of a declared skill, derived from "skills" at
@@ -3527,9 +3536,21 @@ function cmdExport(args, host) {
   // `scaffold.hashes`, when the plugin sorts its files: each scaffold file AS RELEASED, so moving
   // the scaffold into an app later can tell the app's edits from the release.
   const sorted = withScaffoldHashes(manifest, currentScaffoldHashes(surface, manifest))
-  writeFileSync(path.join(target, PLUGIN_MANIFEST_FILE), `${JSON.stringify(sorted, null, 2)}\n`)
+  const json = `${JSON.stringify(sorted, null, 2)}\n`
+  writeFileSync(path.join(target, PLUGIN_MANIFEST_FILE), json)
+  // **The anchor copy in the tree gets the same manifest.** The loop above copied the HOST's
+  // anchor, which still holds the `uses` it was installed with, so a plugin repository kept two
+  // manifests that disagreed. `add` writes the anchor from the release manifest (the source of
+  // truth), so this changes nothing a host installs; it keeps the repository's own copy true.
+  // Formatted as `add` leaves it in a host, so it diffs only where the content moved.
+  writeFileSync(
+    path.join(target, surface.anchor),
+    formattedLikeAdd(surface.anchor, Buffer.from(json))
+  )
   out(
-    `✔ ${copied} file(s) + ${PLUGIN_MANIFEST_FILE} written to ${target}`,
+    `✔ ${copied} file(s) + ${PLUGIN_MANIFEST_FILE} written to ${target}` +
+      ` (and ${surface.anchor}, the same manifest)`,
+    ...hashesLine(hashes, anchor, args),
     '',
     'That directory is now a plugin repository. `git init && git add -A && git commit` it, then',
     `install it back with \`pnpm plugin add ${target} --local\`.`
@@ -3549,15 +3570,45 @@ function derivedUses(id) {
 }
 
 /**
+ * What an export records: `uses` always; `hashes` only where the installed manifest already
+ * carried them, or `--hashes` asked — never added silently. Hashes are taken from THIS kit's plugin
+ * ledger, and a plugin released for a kit that publishes no ledger (0.52 and before), or another
+ * one, would carry rows that kit cannot compare and a later one may not have. `--no-hashes` drops
+ * them. `--hashes` with no ledger here stops: there is nothing to take them from.
+ */
+function exportedUses(id, anchor, args) {
+  const derived = derivedUses(id)
+  const had = anchor.hashes !== undefined && anchor.hashes !== null
+  const want = args.hashes ?? had
+  if (args.hashes === true && !derived.hashes) {
+    stop(
+      1,
+      `error: --hashes needs this checkout's plugin ledger (${PLUGIN_LEDGER_FILE}), and there is none.`,
+      'Export from the kit repository, or leave the flag off.'
+    )
+  }
+  return { uses: derived.uses, hashes: want ? derived.hashes : null }
+}
+
+/** The line an export prints about `hashes`: what it did, and why when it wrote none. */
+function hashesLine(hashes, anchor, args) {
+  if (hashes) return [`  hashes: ${Object.keys(hashes).length} recorded from ${PLUGIN_LEDGER_FILE}`]
+  if (args.hashes === false && anchor.hashes) return ['  hashes: dropped (--no-hashes)']
+  return [
+    '  hashes: none recorded (the manifest had none; `--hashes` records them for a kit that publishes this ledger)',
+  ]
+}
+
+/**
  * `export <id> --in-place`: rewrite `uses` and `hashes` in the installed manifest (the anchor),
  * keeping every other field and its order. For a plugin authored or vendored in this checkout,
  * whose anchor IS its manifest; `plugin check` then holds the record to the source exactly.
  */
-function exportInPlace(id, host) {
+function exportInPlace(id, host, args) {
   if (!id) stop(2, 'error: export --in-place needs a plugin id', '', USAGE)
   const surface = findSurface(host, id)
   const anchor = JSON.parse(readFileSync(abs(surface.anchor), 'utf8'))
-  const { uses, hashes } = derivedUses(id)
+  const { uses, hashes } = exportedUses(id, anchor, args)
   const next = {}
   for (const [key, value] of Object.entries(anchor)) {
     if (key === 'hashes') continue
@@ -3576,7 +3627,9 @@ function exportInPlace(id, host) {
     `✔ ${surface.anchor}: uses ${symbols} symbol(s)` +
       (hashes
         ? `, ${Object.keys(hashes).length} hash(es) recorded`
-        : ` — no plugin ledger in this checkout (${PLUGIN_LEDGER_FILE}), so no hashes`) +
+        : readPluginLedger(REPO_ROOT)
+          ? ' — no hashes (the manifest had none; `--hashes` records them)'
+          : ` — no plugin ledger in this checkout (${PLUGIN_LEDGER_FILE}), so no hashes`) +
       (sorted.scaffold?.hashes
         ? `; ${Object.keys(sorted.scaffold.hashes).length} scaffold file hash(es)`
         : '')

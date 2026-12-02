@@ -377,3 +377,72 @@ describe('recorded hashes against the plugin ledger', () => {
     expect(checked.out).not.toMatch(/changed since/)
   })
 })
+
+describe('pnpm plugin export, hashes and the anchor copy', () => {
+  const exportTo = (host: string, extra: string[] = []) => {
+    const out = mkdtempSync(path.join(tmpdir(), 'rf-uses-export-'))
+    sandboxes.push(out)
+    const r = run(host, ['export', 'orders', out, ...extra])
+    const read = (rel: string) => JSON.parse(readFileSync(path.join(out, rel), 'utf8'))
+    return {
+      ...r,
+      root: () => read(PLUGIN_MANIFEST_FILE),
+      anchor: () => read('apps/web/src/plugins/orders/plugin.json'),
+    }
+  }
+  const HASHED = {
+    hashes: {
+      '@/plugins/api#Database': 'dddddddddddd',
+      '@/plugins/api#RequestCtx': 'bbbbbbbbbbbb',
+      '@/plugins/api#requestCtx': 'aaaaaaaaaaaa',
+    },
+  }
+
+  it('writes no hashes into a manifest that had none, even in a checkout with the ledger', () => {
+    const host = makeHost()
+    installThenEdit(host, makePlugin())
+    const exported = exportTo(host)
+    expect(exported.status, exported.out).toBe(0)
+    expect(exported.root().hashes).toBeUndefined()
+    expect(exported.out).toContain('hashes: none recorded')
+  })
+
+  it('writes the same manifest to the anchor copy, so the repository’s two never disagree', () => {
+    const host = makeHost()
+    // The plugin's source gains a name after it was installed: the anchor still records the old.
+    installThenEdit(
+      host,
+      makePlugin(),
+      "import { createRouter, requestCtx } from '@/plugins/api'\nexport const ordersServer = { requestCtx, createRouter }\n"
+    )
+    const exported = exportTo(host)
+    expect(exported.status, exported.out).toBe(0)
+    expect(exported.root().uses).toEqual({ '@/plugins/api': ['createRouter', 'requestCtx'] })
+    expect(exported.anchor()).toEqual(exported.root())
+  })
+
+  it('records hashes when asked, refreshes them where they were, and drops them when asked', () => {
+    const host = makeHost()
+    installThenEdit(host, makePlugin())
+    const asked = exportTo(host, ['--hashes'])
+    expect(asked.status, asked.out).toBe(0)
+    expect(asked.root().hashes).toEqual(HASHED.hashes)
+    expect(asked.anchor().hashes).toEqual(HASHED.hashes)
+
+    const hashed = makeHost()
+    installThenEdit(hashed, makePlugin(HASHED))
+    expect(exportTo(hashed).root().hashes).toEqual(HASHED.hashes)
+    const dropped = exportTo(hashed, ['--no-hashes'])
+    expect(dropped.status, dropped.out).toBe(0)
+    expect(dropped.root().hashes).toBeUndefined()
+    expect(dropped.anchor().hashes).toBeUndefined()
+  })
+
+  it('refuses --hashes in a checkout with no ledger (a copy)', () => {
+    const host = makeHost({ ledger: false })
+    installThenEdit(host, makePlugin())
+    const refused = exportTo(host, ['--hashes'])
+    expect(refused.status).toBe(1)
+    expect(refused.out).toContain("--hashes needs this checkout's plugin ledger")
+  })
+})

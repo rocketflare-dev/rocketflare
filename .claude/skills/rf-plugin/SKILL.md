@@ -298,10 +298,13 @@ compatibility, and only one of them is written by a person: a top-level **`minKi
 supports, a floor with no ceiling — and **`uses`**, the host symbols it imports. **Never hand-write
 `uses`**: `pnpm plugin export` derives it from the plugin's own imports, and a hand-written one is
 exactly the prediction this replaced. Re-export after any change to what the plugin imports, and
-paste the block it writes into the manifest — `uses` and, in the kit, `hashes` beside it (the row
-hash of everything it uses). `plugin check` re-derives `uses` from the source: once a manifest
-carries `hashes`, an import it does not record fails, and an import past the declared entries
-fails always (`export <id> --in-place` rewrites both in a plugin authored in this checkout).
+paste the block it writes into the manifest — `uses`, and `hashes` beside it only where the
+manifest already had them or `--hashes` asks (the row hash of everything it uses, from the kit's
+ledger: never for a release meant for a kit that publishes no ledger; `--no-hashes` drops them).
+Export writes the same manifest to the anchor `plugin.json` in the tree. `plugin check` re-derives
+`uses` from the source: once a manifest carries `hashes`, an import it does not record fails, and
+an import past the declared entries fails always (`export <id> --in-place` rewrites both in a
+plugin authored in this checkout).
 
 **Test only your own contributions to anything shared.** A test over a registry other plugins also
 write to (providers, tools, nav, events) asserts that the plugin's OWN entries are there —

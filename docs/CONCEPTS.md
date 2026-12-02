@@ -3162,8 +3162,13 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   entries FAILS, except a published crossing recorded for that release (`PUBLISHED_PLUGIN_CROSSINGS`,
   each reported, not failed, up to its `through` release). A symbol used and not recorded fails a
   manifest exported with `hashes` and warns for one without; one recorded and unused warns.
-  `pnpm plugin export` writes `hashes` beside `uses`: the row hash, at export, of every used
-  symbol and every type it reaches, from the kit's plugin ledger
+  `pnpm plugin export` writes `uses` to the release manifest AND to the anchor copy in the
+  exported tree (the two used to drift: the anchor kept the `uses` it was installed with). It
+  refreshes `hashes` beside `uses` only where the installed manifest already carries them, records
+  them on `--hashes` and drops them on `--no-hashes`: never added silently, because hashes are
+  taken from this kit's ledger and a release for a kit that publishes none (0.52 and before) must
+  not carry them. `hashes` are the row hash, at export, of every used symbol and every type it
+  reaches, from the kit's plugin ledger
   (`docs/ledger/plugin-entries.json`, generated in the kit repository: one row per export of every
   module a plugin may import, keyed `<entry>#<name>`; a re-export hashes as its package row, a
   declaration in a declared entry file — the barrel's wrappers — from its own signature, one in an
