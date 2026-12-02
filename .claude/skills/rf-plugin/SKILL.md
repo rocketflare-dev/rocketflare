@@ -318,7 +318,8 @@ exactly the prediction this replaced. Re-export after any change to what the plu
 paste the block it writes into the manifest — `uses`, and `hashes` beside it only where the
 manifest already had them or `--hashes` asks (the row hash of everything it uses, from the kit's
 ledger: never for a release meant for a kit that publishes no ledger; `--no-hashes` drops them).
-Export writes the same manifest to the anchor `plugin.json` in the tree. `plugin check` re-derives
+Export writes the same manifest to the anchor `plugin.json` in the tree, as the same Biome-formatted
+bytes, so re-exporting an untouched plugin changes neither file. `plugin check` re-derives
 `uses` from the source: once a manifest carries `hashes`, an import it does not record fails, and
 an import past the declared entries fails always (`export <id> --in-place` rewrites both in a
 plugin authored in this checkout).

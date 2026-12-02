@@ -438,6 +438,32 @@ describe('pnpm plugin export, hashes and the anchor copy', () => {
     expect(dropped.anchor().hashes).toBeUndefined()
   })
 
+  it('writes the two copies as the same bytes, formatted, and a second export rewrites nothing', () => {
+    const host = makeHost()
+    // This checkout's Biome and config, as a copy has them.
+    write(
+      host,
+      'node_modules/.bin/biome',
+      `#!/bin/sh\nexec "${path.join(REPO_ROOT, 'node_modules/.bin/biome')}" "$@"\n`
+    )
+    write(host, 'biome.json', readFileSync(path.join(REPO_ROOT, 'biome.json'), 'utf8'))
+    installThenEdit(host, makePlugin({ paths: ['apps/web/src/plugins/orders/**'] }))
+    const bytes = (dir: string) => ({
+      root: readFileSync(path.join(dir, PLUGIN_MANIFEST_FILE), 'utf8'),
+      anchor: readFileSync(path.join(dir, 'apps/web/src/plugins/orders/plugin.json'), 'utf8'),
+    })
+    const first = mkdtempSync(path.join(tmpdir(), 'rf-uses-export-'))
+    const second = mkdtempSync(path.join(tmpdir(), 'rf-uses-export-'))
+    sandboxes.push(first, second)
+    expect(run(host, ['export', 'orders', first]).status).toBe(0)
+    const once = bytes(first)
+    expect(once.root).toBe(once.anchor)
+    // Formatted: the short array on one line, as Biome writes it (JSON.stringify never does).
+    expect(once.root).toContain('"paths": ["apps/web/src/plugins/orders/**"]')
+    expect(run(host, ['export', 'orders', second]).status).toBe(0)
+    expect(bytes(second)).toEqual(once)
+  })
+
   it('refuses --hashes in a checkout with no ledger (a copy)', () => {
     const host = makeHost({ ledger: false })
     installThenEdit(host, makePlugin())

@@ -3697,17 +3697,15 @@ function cmdExport(args, host) {
   // `scaffold.hashes`, when the plugin sorts its files: each scaffold file AS RELEASED, so moving
   // the scaffold into an app later can tell the app's edits from the release.
   const sorted = withScaffoldHashes(manifest, currentScaffoldHashes(surface, manifest))
-  const json = `${JSON.stringify(sorted, null, 2)}\n`
-  writeFileSync(path.join(target, PLUGIN_MANIFEST_FILE), json)
-  // **The anchor copy in the tree gets the same manifest.** The loop above copied the HOST's
+  // **Both copies get the same manifest, as the same bytes.** The loop above copied the HOST's
   // anchor, which still holds the `uses` it was installed with, so a plugin repository kept two
   // manifests that disagreed. `add` writes the anchor from the release manifest (the source of
   // truth), so this changes nothing a host installs; it keeps the repository's own copy true.
-  // Formatted as `add` leaves it in a host, so it diffs only where the content moved.
-  writeFileSync(
-    path.join(target, surface.anchor),
-    formattedLikeAdd(surface.anchor, Buffer.from(json))
-  )
+  // Both are formatted as `add` leaves the anchor in a host (Biome, at the anchor's path), so the
+  // two are byte-identical and re-exporting an untouched plugin rewrites nothing.
+  const json = formattedLikeAdd(surface.anchor, Buffer.from(`${JSON.stringify(sorted, null, 2)}\n`))
+  writeFileSync(path.join(target, PLUGIN_MANIFEST_FILE), json)
+  writeFileSync(path.join(target, surface.anchor), json)
   out(
     `✔ ${copied} file(s) + ${PLUGIN_MANIFEST_FILE} written to ${target}` +
       ` (and ${surface.anchor}, the same manifest)`,

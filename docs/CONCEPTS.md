@@ -3163,7 +3163,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   each reported, not failed, up to its `through` release). A symbol used and not recorded fails a
   manifest exported with `hashes` and warns for one without; one recorded and unused warns.
   `pnpm plugin export` writes `uses` to the release manifest AND to the anchor copy in the
-  exported tree (the two used to drift: the anchor kept the `uses` it was installed with). It
+  exported tree (the two used to drift: the anchor kept the `uses` it was installed with), as the
+  same bytes, Biome-formatted as `add` leaves the anchor, so re-exporting an untouched plugin
+  rewrites neither. It
   refreshes `hashes` beside `uses` only where the installed manifest already carries them, records
   them on `--hashes` and drops them on `--no-hashes`: never added silently, because hashes are
   taken from this kit's ledger and a release for a kit that publishes none (0.52 and before) must
