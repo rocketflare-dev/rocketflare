@@ -30,7 +30,7 @@ import type { CoreHost, EnvHost } from '@/platform/host'
 import type { KitUi } from '@/ui/lib/kit-ui'
 
 /** What the app hands the test kit (see the file header). */
-export interface TestApp {
+interface TestApp {
   /** The app's kit (`src/kit.ts`): its units, and config, platform and database per invocation. */
   readonly kit: CoreHost & EnvHost
   /** The app's whole schema (`db/schema`): what the harness's pooled handle is opened over. */
@@ -52,7 +52,7 @@ export interface TestApp {
   kitUi(): Promise<KitUi>
 }
 
-export type TestAppLoader = () => Promise<TestApp>
+type TestAppLoader = () => Promise<TestApp>
 
 let loader: TestAppLoader | null = null
 let loading: Promise<TestApp> | null = null
