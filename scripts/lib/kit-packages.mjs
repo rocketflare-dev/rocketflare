@@ -1390,6 +1390,8 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/routes/uploads',
   // The role matrix's suite, which the app's roles conformance test runs over its own matrix.
   'conformance/roles',
+  // The units' hooks suite, which the app's hooks conformance test runs over its own units.
+  'conformance/units-hooks',
   // What the app's test setup files hand the app to, and the fixture agents they install.
   'helpers/test-app',
   'helpers/fixture-agents',
@@ -1437,6 +1439,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'auth/plugin-login-methods',
     // The session resolver the database conformance suite reads through the driver.
     'auth/sessions',
+    // The suspension the units' hooks conformance suite drives (`setTenantSuspended`).
+    'services/admin',
     'middleware/permissions',
     'middleware/public-types',
     'permissions',

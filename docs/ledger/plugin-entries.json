@@ -2992,6 +2992,8 @@
     "@testkit/conformance/routes/tenant#describeTenantRoutes": { "kind": "const", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
     "@testkit/conformance/routes/traces#describeTracesRoutes": { "kind": "const", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
     "@testkit/conformance/routes/uploads#describeUploadsRoutes": { "kind": "const", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
+    "@testkit/conformance/units-hooks#UnitHooksImplementation": { "kind": "interface", "hash": "67907c9f9905", "refs": ["CoreUnit","KitDatabase","Platform"] },
+    "@testkit/conformance/units-hooks#describeUnitHooks": { "kind": "const", "hash": "4c42e734d358", "refs": ["ConformanceSuite","UnitHooksImplementation"] },
     "@testkit/integration#EventDelivery": { "kind": "interface", "hash": "4b2cf76b46ff", "refs": [] },
     "@testkit/integration#IDS": { "kind": "const", "hash": "fc2e0be970a3", "refs": [] },
     "@testkit/integration#McpToolCallResult": { "kind": "interface", "hash": "7d198e387dec", "refs": [] },

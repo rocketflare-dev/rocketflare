@@ -102,6 +102,8 @@
     "kit-testkit/./conformance/routes/tenant#describeTenantRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
     "kit-testkit/./conformance/routes/traces#describeTracesRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
     "kit-testkit/./conformance/routes/uploads#describeUploadsRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
+    "kit-testkit/./conformance/units-hooks#UnitHooksImplementation": { "kind": "interface", "tier": "public", "hash": "67907c9f9905", "refs": ["CoreUnit","KitDatabase","Platform"] },
+    "kit-testkit/./conformance/units-hooks#describeUnitHooks": { "kind": "const", "tier": "public", "hash": "4c42e734d358", "refs": ["ConformanceSuite","UnitHooksImplementation"] },
     "kit-testkit/./helpers/ai#ADMIT_ALL": { "kind": "const", "tier": "kit-internal", "hash": "232ea79ec924", "refs": ["ToolLoopAdmission"] },
     "kit-testkit/./helpers/ai#FakeChatClient": { "kind": "class", "tier": "kit-internal", "hash": "eb8aab4d5432", "refs": ["AiProvider","ChatClient","ChatDelta","ChatParams","ChatResult","FakeScript"] },
     "kit-testkit/./helpers/ai#FakeScript": { "kind": "type", "tier": "kit-internal", "hash": "b912be89e2f5", "refs": ["ChatParams","FakeTurn"] },

@@ -206,7 +206,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       what: 'a unit’s hooks, job handlers, cron tasks, event subscribers and tools run when the kit dispatches them',
       offers: [{ module: './units', names: ['CoreUnit', 'UnitHooks', 'UnitJobHandler'] }],
       callers: ['kit-agents', 'kit-ai', 'kit-core', 'kit-mcp', 'kit-sdk', 'kit-tools'],
-      status: MISSING,
+      status: COVERED,
     },
   ]),
   'kit-contracts': Object.freeze([
