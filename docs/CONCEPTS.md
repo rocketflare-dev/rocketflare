@@ -991,7 +991,8 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   drift; another runtime runs them with an implementation object of its own. So do durable runs
   (`/runs`), realtime (`/realtime`), rate limits and locks (`/limits`), the public-site switches
   (`/switches`), the hosted models (`/ai`, read through the kit's Workers AI adapters), the
-  converter (`/converter`) and an inbound email message (`/email`). The runs suite's replay rule
+  converter (`/converter`), an inbound email message (`/email`) and the outbound mailer
+  (`/mailer`). The runs suite's replay rule
   (a completed step is answered from its record, never run again) holds on the in-memory engine
   too: `RecordingRunEngine.serve` runs a body and replays it from the top on every wake, as
   Workflows does.
@@ -1006,6 +1007,11 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `runs: AgentRunEngine | null` as a REQUIRED argument (`null` → 503 `agent_runs_not_configured` on
   a start, a no-op on a wake). The Workflow class is `createAgentRunWorkflow(kit)`
   (`api/workflows/agent-run.ts`), declared by `worker.ts` as a class.
+  The runtime's own email sender is the sixth: `platform.mailer` (`Mailer`, `send(OutgoingEmail)` →
+  `{ id }`, rejecting on any refusal), on Cloudflare Email Sending through the `EMAIL`
+  `[[send_email]]` binding (`src/platform/cloudflare/mailer.ts`, the one file that reads it; `null`
+  without it, which neither shipped toml declares). `sendEmail` uses it only under
+  `EMAIL_SENDER=cloudflare` (§6); Resend is kit-core's over `fetch` and needs no platform.
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
 `activity.record` has no producer; a job refused for lost access is only logged when it names no
@@ -1028,7 +1034,8 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
 
 - **Email**: `sendEmail(...)`, neutral templates, through the ONE sender `EMAIL_SENDER` names:
   `resend` (the default: Resend over `fetch`, the `RESEND_API_KEY` secret) or `cloudflare`
-  (Cloudflare Email Sending through the `EMAIL` `[[send_email]]` binding, no key). There is no
+  (Cloudflare Email Sending through the `EMAIL` `[[send_email]]` binding, no key: the platform's
+  `mailer`, §5, which every caller with a platform in reach passes). There is no
   fallback: the other sender is never tried, so a failed send is reported as one. When the named
   sender is not configured (`hasEmail`: no key, or no binding), messages are logged (`[email:dev]`,
   without the link when `APP_ENV=production`, which also warns), never errors. The magic link is

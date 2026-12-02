@@ -7,6 +7,7 @@ import type { CoreConfig } from '../../kit-config/core'
 import type { JobsQueue, Platform } from '../types'
 import { type AiBindings, cloudflareAi, cloudflareConverter } from './ai'
 import { cloudflareJobs, type JobsBindings } from './jobs'
+import { cloudflareMailer, type MailerBindings } from './mailer'
 import { cloudflarePublicSiteSwitches } from './public-site-switches'
 import { cloudflareLocks, cloudflareRateLimiter, type RateLimitBindings } from './rate-limits'
 import { cloudflareRealtime, type HubBindings } from './realtime'
@@ -17,6 +18,7 @@ import { cloudflareBucket, cloudflareStorage, type StorageBindings } from './sto
 export type CloudflareBindings = AiBindings &
   HubBindings &
   JobsBindings &
+  MailerBindings &
   RateLimitBindings &
   RunBindings &
   StorageBindings
@@ -40,6 +42,7 @@ export function cloudflarePlatform(
     publicSiteSwitches: cloudflarePublicSiteSwitches(env),
     ai: cloudflareAi(env),
     converter: cloudflareConverter(env),
+    mailer: cloudflareMailer(env),
     versionId: cloudflareVersionId(env),
   }
 }

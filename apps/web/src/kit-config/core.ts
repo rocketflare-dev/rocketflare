@@ -12,6 +12,7 @@ import {
   taglineSchema,
 } from '@rocketflare/shared/branding'
 import { z } from 'zod'
+import type { Mailer } from '../platform/types'
 import { configSlice, type SliceConfig } from './build'
 import {
   blankAsUnset,
@@ -75,6 +76,14 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
   DEPLOYMENT_ID: z.string().min(1).optional(),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   EMAIL_FROM: z.string().min(1).default(defaults.EMAIL_FROM),
+  /**
+   * Who sends email: `resend` (the `RESEND_API_KEY` secret) or `cloudflare` (the platform's own
+   * sender, `platform.mailer`: the `EMAIL` `send_email` binding). Missing or blank = `resend`.
+   */
+  EMAIL_SENDER: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.enum(['resend', 'cloudflare']).default('resend')
+  ),
   /** Schema is identical in both modes; `single` disables the multi-org surface. */
   TENANCY_MODE: z.enum(['multi', 'single']).default('multi'),
   /** Who may create an account. */
@@ -358,8 +367,13 @@ export function oauthRedirectUri(cfg: CoreConfig, provider: OAuthProviderName): 
   return new URL(`/auth/${provider}/callback`, cfg.APP_URL).toString()
 }
 
-/** Without a Resend key, magic links are logged instead of sent (zero-creds first run). */
-export const hasEmail = (cfg: CoreConfig): boolean => Boolean(cfg.RESEND_API_KEY)
+/**
+ * Is the sender `EMAIL_SENDER` names usable: the Resend key under `resend`, the platform's mailer
+ * (`platform.mailer`) under `cloudflare`? If not, mail is logged instead of sent (zero-creds first
+ * run).
+ */
+export const hasEmail = (cfg: CoreConfig, mailer?: Mailer | null): boolean =>
+  cfg.EMAIL_SENDER === 'cloudflare' ? Boolean(mailer) : Boolean(cfg.RESEND_API_KEY)
 
 /** The R2 S3 API key pair and account, when all are set — what presigning an upload needs. */
 export function r2SigningCredentials(

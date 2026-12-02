@@ -38,8 +38,11 @@ import type { DurableObjectBindings } from '@/plugins/api/events'
 import type { PluginConfirmedUpload } from '@/plugins/api/uploads'
 import type { AnyServerPlugin } from '@/plugins/types'
 
-/** What `AppBindings` was before it moved to `src/env.ts`, spelled out again here. */
-type Before = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive }
+/**
+ * What `AppBindings` was before it moved to `src/env.ts`, spelled out again here, with the `EMAIL`
+ * `send_email` binding 0.52.0 added (`EMAIL_SENDER=cloudflare`).
+ */
+type Before = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive; EMAIL?: SendEmail }
 
 type Hooks = NonNullable<AnyServerPlugin['hooks']>
 
@@ -52,6 +55,7 @@ describe('the registered bindings', () => {
     expectTypeOf<RegisteredBindings['FILES']>().toEqualTypeOf<R2Bucket>()
     expectTypeOf<RegisteredBindings['AI']>().toEqualTypeOf<Ai>()
     expectTypeOf<RegisteredBindings['HYPERDRIVE']>().toEqualTypeOf<Hyperdrive | undefined>()
+    expectTypeOf<RegisteredBindings['EMAIL']>().toEqualTypeOf<SendEmail | undefined>()
   })
 
   it('leave every carrier that hands `env` on the type it was', () => {
