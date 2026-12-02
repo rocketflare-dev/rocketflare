@@ -111,7 +111,10 @@ export function conditionProblems(subject: string, condition: unknown, where: st
       )
       continue
     }
-    if (test === null || typeof test === 'string' || isActorRef(test)) continue
+    if (test === null || typeof test === 'string' || isActorRef(test)) {
+      operand(test, field)
+      continue
+    }
     if (typeof test !== 'object' || Array.isArray(test)) {
       out.push(`${where}: ${field} has an unreadable test`)
       continue
