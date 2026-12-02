@@ -107,8 +107,18 @@ suites on vitest 4, §9 — never part of the gate).
   role itself. No migration: roles are stored as text. **A stored role the app no longer
   declares** grants nothing (an empty ability, never another role's rules), is logged once per
   isolate and recorded as a `member.role_unknown` activity row, and stays in the roster for an
-  owner to give a role that exists. Known gaps: a plugin cannot offer a role (only the app
-  declares one); the CLI prints the raw key.
+  owner to give a role that exists. **Which role tests an app runs**: the roles conformance
+  suite (`@testkit/conformance/roles`, run over the app's matrix by
+  `tests/api/roles-conformance.test.ts`) checks what holds under ANY matrix and derives every
+  expectation from the matrix it is handed; the kit's default cells are pinned in
+  `tests/kit-only/default-matrix.test.ts`, and a DB-backed kit test whose answers are the kit's
+  cells calls `withKitDefaultRoles()`, so an app that changes a cell or adds a role edits no kit
+  test. The app's matrix is committed as a table (`docs/roles-table.md`, `pnpm web roles:table`;
+  a config test fails when it is stale). The test kit's builders compile through `buildAbility`
+  over the app's units, take any registered `role`, and carry an actor by default (the person on a
+  request, the run's requester or the unit's system actor elsewhere). Known gaps: a plugin cannot
+  offer a role (only the app declares one); the CLI prints the raw key; the route conformance
+  suites assume the kit's default member and run pinned to the kit's cells.
 - **Admin area.** `/admin` + `/api/admin/*` behind `globalAdminMiddleware` is the only cross-tenant
   surface, and every service it calls (`services/admin-console.ts`) asserts the flag again. A global admin with no membership can still reach it, so there is always someone to
   approve the first request. Entering a tenant creates a real `support` membership; it lasts only
@@ -873,8 +883,10 @@ path); no per-PR previews.
 **Known gaps:** the RLS spike has not been run; no read replicas; the driver seam and the platform
 capabilities have a conformance suite each, and so does every route area the CLI or the kit's UI
 hooks call (`@testkit/conformance/routes/<area>`), a sign-in route's redirect target and cookies
-included, and neither client holds a path literal (the scan fails one); the unit hooks
-(`units:hooks`) have no suite yet; `/ws` (a WebSocket upgrade, the realtime capability's) and the OAuth consent page's `/oauth` calls have no route contract; a rate limit and a lock are not
+included, and neither client holds a path literal (the scan fails one); the unit hooks have one
+(`@testkit/conformance/units-hooks`: when each runs, in what order, inside or after the
+transaction, what a throw does), though `onJobDropped` and the seed hooks are stated there, not
+driven; `/ws` (a WebSocket upgrade, the realtime capability's) and the OAuth consent page's `/oauth` calls have no route contract; a rate limit and a lock are not
 atomic (two calls racing for the last slot both win, on KV and on the fakes alike); the close-after-deferred rule
 covers what goes through `deferOrAwait` / an invocation's `waitUntil` before the close starts —
 work a streaming body defers after the handler returned, or a direct `c.executionCtx.waitUntil`,
