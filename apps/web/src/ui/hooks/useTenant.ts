@@ -3,37 +3,37 @@
  * only) and delete (owner, slug confirmation). Every mutation that changes what `/auth/session`
  * reports (name, slug, membership) also refreshes the session.
  *
- * Contract note: the bodies of `POST /api/tenants` and `DELETE /api/tenant` are unspecified;
- * create is parsed tolerantly (a session response switches into the new org; a bare tenant is
- * selected explicitly), delete simply refreshes the session and lets `ProtectedRoute` route.
+ * Each request is its route's contract (`@rocketflare/shared/routes/tenant`): create answers the
+ * new organisation, which the caller then selects; delete answers nothing, so the session is
+ * refreshed and `ProtectedRoute` routes.
  */
-import { sessionResponseSchema } from '@rocketflare/shared/auth'
 import {
-  tenantSettingsSchema,
-  type UpdateTenantSettingsRequest,
-} from '@rocketflare/shared/tenant-settings'
-import {
-  type CreateTenantRequest,
-  tenantSchema,
-  type UpdateTenantRequest,
-} from '@rocketflare/shared/tenants'
+  createTenantRoute,
+  deleteTenantRoute,
+  getTenantRoute,
+  getTenantSettingsRoute,
+  updateTenantRoute,
+  updateTenantSettingsRoute,
+} from '@rocketflare/shared/routes/tenant'
+import type { UpdateTenantSettingsRequest } from '@rocketflare/shared/tenant-settings'
+import type { CreateTenantRequest, UpdateTenantRequest } from '@rocketflare/shared/tenants'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/ui/hooks/useAuth'
-import { api } from '@/ui/lib/api-client'
 import { navigateTo } from '@/ui/lib/navigation'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 export function tenantQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.tenant.current,
-    queryFn: () => api.get('/api/tenant', { schema: tenantSchema }),
+    queryFn: () => callRoute(getTenantRoute, {}),
   })
 }
 
 export function tenantSettingsQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.tenant.settings,
-    queryFn: () => api.get('/api/tenant/settings', { schema: tenantSettingsSchema }),
+    queryFn: () => callRoute(getTenantSettingsRoute, {}),
   })
 }
 
@@ -49,10 +49,7 @@ export function useUpdateTenant() {
   const queryClient = useQueryClient()
   const { refresh } = useAuth()
   return useMutation({
-    mutationFn: (body: UpdateTenantRequest) =>
-      api.patch('/api/tenant', body, {
-        schema: tenantSchema,
-      }),
+    mutationFn: (body: UpdateTenantRequest) => callRoute(updateTenantRoute, { body }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.tenant.all })
       await refresh()
@@ -64,26 +61,18 @@ export function useUpdateTenantSettings() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: UpdateTenantSettingsRequest) =>
-      api.patch('/api/tenant/settings', body, {
-        schema: tenantSettingsSchema,
-      }),
+      callRoute(updateTenantSettingsRoute, { body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.tenant.settings }),
   })
 }
 
 /** Multi mode only: creates an org owned by the caller and switches into it. */
 export function useCreateTenant() {
-  const { applySession, selectTenant } = useAuth()
+  const { selectTenant } = useAuth()
   return useMutation({
-    mutationFn: (body: CreateTenantRequest) => api.post<unknown>('/api/tenants', body),
-    onSuccess: async result => {
-      const asSession = sessionResponseSchema.safeParse(result)
-      if (asSession.success) {
-        applySession(asSession.data)
-      } else {
-        const asTenant = tenantSchema.safeParse(result)
-        if (asTenant.success) await selectTenant(asTenant.data.id)
-      }
+    mutationFn: (body: CreateTenantRequest) => callRoute(createTenantRoute, { body }),
+    onSuccess: async tenant => {
+      await selectTenant(tenant.id)
       navigateTo('/', { replace: true })
     },
   })
@@ -93,7 +82,7 @@ export function useCreateTenant() {
 export function useDeleteTenant() {
   const { refresh } = useAuth()
   return useMutation({
-    mutationFn: (confirm: string) => api.delete('/api/tenant', { confirm }),
+    mutationFn: (confirm: string) => callRoute(deleteTenantRoute, { body: { confirm } }),
     onSuccess: async () => {
       await refresh()
       navigateTo('/', { replace: true })

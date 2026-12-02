@@ -626,16 +626,11 @@ describe('route pins: admin', () => {
     },
   ])
 
-  it('enter as support: an answer that is not a session selects the organisation', async () => {
-    const sent = recordRequests(url =>
-      url.endsWith('/support/enter') ? jsonResponse({ ok: true }) : jsonResponse(makeSession())
-    )
+  it('enter as support: the session it answers is applied, with no second request', async () => {
+    const sent = recordRequests(() => jsonResponse(makeSession()))
     const { result } = pinHook(() => useEnterSupport(TENANT))
     await mutate(result.current, undefined)
-    expect(await sentPins(sent, 2)).toEqual([
-      `POST /api/admin/tenants/${TENANT}/support/enter`,
-      `POST /auth/select-tenant {"tenantId":"${TENANT}"}`,
-    ])
+    expect(await sentPins(sent, 1)).toEqual([`POST /api/admin/tenants/${TENANT}/support/enter`])
   })
 
   it('feature flags: GET /api/admin/feature-flags', async () => {

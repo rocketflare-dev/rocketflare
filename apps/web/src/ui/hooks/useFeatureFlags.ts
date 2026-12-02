@@ -18,10 +18,17 @@ import type {
   SetTenantOverrideRequest,
   UpdateFeatureFlagRequest,
 } from '@rocketflare/shared/kit/features'
+import {
+  clearTenantOverrideRoute,
+  listFeatureFlagsRoute,
+  listFlagOverridesRoute,
+  setTenantOverrideRoute,
+  updateFeatureFlagRoute,
+} from '@rocketflare/shared/routes/admin'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
 import { useContracts } from '@/ui/lib/kit-ui'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 /** What these hooks parse with: the app's flag contracts (every unit's flag keys). */
 export type FeatureContracts = KitContractsSlice<'features'>
@@ -29,10 +36,7 @@ export type FeatureContracts = KitContractsSlice<'features'>
 export function featureFlagsQueryOptions(contracts: FeatureContracts) {
   return queryOptions({
     queryKey: queryKeys.admin.featureFlags.all,
-    queryFn: () =>
-      api.get('/api/admin/feature-flags', {
-        schema: contracts.features.featureFlagListResponseSchema,
-      }),
+    queryFn: () => callRoute(listFeatureFlagsRoute, { contracts }),
   })
 }
 
@@ -42,22 +46,20 @@ export function useFeatureFlags() {
 }
 
 export function useFlagOverrides(key: FeatureName, enabled: boolean) {
-  const { tenantFeatureOverrideListResponseSchema } = useContracts().features
+  const contracts = useContracts()
   return useQuery({
     queryKey: queryKeys.admin.featureFlags.overrides(key),
-    queryFn: () =>
-      api.get(`/api/admin/feature-flags/${key}/overrides`, {
-        schema: tenantFeatureOverrideListResponseSchema,
-      }),
+    queryFn: () => callRoute(listFlagOverridesRoute, { params: { key }, contracts }),
     enabled,
   })
 }
 
 export function useUpdateFeatureFlag(key: FeatureName) {
   const queryClient = useQueryClient()
+  const contracts = useContracts()
   return useMutation({
     mutationFn: (body: UpdateFeatureFlagRequest) =>
-      api.patch(`/api/admin/feature-flags/${key}`, body),
+      callRoute(updateFeatureFlagRoute, { params: { key }, body, contracts }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureFlags.all })
     },
@@ -68,7 +70,7 @@ export function useSetTenantOverride(key: FeatureName) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ tenantId, ...body }: SetTenantOverrideRequest & { tenantId: string }) =>
-      api.put(`/api/admin/feature-flags/${key}/overrides/${tenantId}`, body),
+      callRoute(setTenantOverrideRoute, { params: { key, tenantId }, body }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureFlags.all })
     },
@@ -79,7 +81,7 @@ export function useClearTenantOverride(key: FeatureName) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (tenantId: string) =>
-      api.delete(`/api/admin/feature-flags/${key}/overrides/${tenantId}`),
+      callRoute(clearTenantOverrideRoute, { params: { key, tenantId } }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureFlags.all })
     },

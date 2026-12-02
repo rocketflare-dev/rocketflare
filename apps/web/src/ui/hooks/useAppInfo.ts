@@ -1,15 +1,15 @@
 import { brandingSchema } from '@rocketflare/shared/branding'
+import { getHealthRoute } from '@rocketflare/shared/routes/health'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
-import { api } from '@/ui/lib/api-client'
 import { type AppEnv, isAppEnv } from '@/ui/lib/environment'
 import { useBrand } from '@/ui/lib/kit-ui'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 /**
- * Contract with `GET /api/health` (src/api/routes/health.ts):
- *   `{ status: 'ok', version: RELEASE_VERSION, env: APP_ENV, ...Branding }`
- * Tolerant on purpose — a missing `env` shows NO badge rather than a wrong one, a missing
+ * `GET /api/health` (`getHealthRoute`): `{ status: 'ok', version, env, ...Branding }`, read
+ * through a view of its own that is tolerant on purpose — a missing `env` shows NO badge rather than a wrong one, a missing
  * `version` shows "dev", and an unusable branding field falls back to the bundled one.
  */
 const branding = brandingSchema.shape
@@ -32,7 +32,7 @@ export type AppInfo = z.infer<typeof appInfoSchema>
 export function appInfoQueryOptions() {
   return {
     queryKey: queryKeys.appInfo.all,
-    queryFn: () => api.get('/api/health', { schema: appInfoSchema }),
+    queryFn: () => callRoute(getHealthRoute, {}, { schema: appInfoSchema }),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: Number.POSITIVE_INFINITY,
   }

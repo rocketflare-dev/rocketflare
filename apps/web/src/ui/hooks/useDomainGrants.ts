@@ -5,25 +5,24 @@
  * The key sits under the `groups` root, so a group change (and `access.changed`) refreshes the
  * grants too, with no socket code here.
  */
-import {
-  type DomainGrant,
-  type DomainGrantRole,
-  domainGrantListResponseSchema,
-  domainGrantSchema,
-  domainSettingsSchema,
-  type UpdateDomainSettingsRequest,
+import type {
+  DomainGrantRole,
+  UpdateDomainSettingsRequest,
 } from '@rocketflare/shared/domain-grants'
+import {
+  listDomainGrantsRoute,
+  removeDomainGrantRoute,
+  setDomainGrantRoute,
+  updateDomainSettingsRoute,
+} from '@rocketflare/shared/routes/domain-grants'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
 import { queryKeys } from '@/ui/lib/query-keys'
-
-const grantPath = (domain: string, groupId: string) =>
-  `/api/domain-grants/${encodeURIComponent(domain)}/${encodeURIComponent(groupId)}`
+import { callRoute } from '@/ui/lib/route-call'
 
 export function domainGrantsQueryOptions() {
   return {
     queryKey: queryKeys.groups.domainGrants,
-    queryFn: () => api.get('/api/domain-grants', { schema: domainGrantListResponseSchema }),
+    queryFn: () => callRoute(listDomainGrantsRoute, {}),
   }
 }
 
@@ -48,7 +47,7 @@ export function useSetDomainGrant() {
       domain: string
       groupId: string
       role: DomainGrantRole
-    }) => api.put<DomainGrant>(grantPath(domain, groupId), { role }, { schema: domainGrantSchema }),
+    }) => callRoute(setDomainGrantRoute, { params: { domain, groupId }, body: { role } }),
     onSuccess: invalidate,
   })
 }
@@ -57,7 +56,7 @@ export function useRemoveDomainGrant() {
   const invalidate = useGrantsInvalidation()
   return useMutation({
     mutationFn: ({ domain, groupId }: { domain: string; groupId: string }) =>
-      api.delete(grantPath(domain, groupId)),
+      callRoute(removeDomainGrantRoute, { params: { domain, groupId } }),
     onSuccess: invalidate,
   })
 }
@@ -71,9 +70,7 @@ export function useUpdateDomainSettings() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ domain, ...change }: { domain: string } & UpdateDomainSettingsRequest) =>
-      api.patch(`/api/domain-grants/${encodeURIComponent(domain)}`, change, {
-        schema: domainSettingsSchema,
-      }),
+      callRoute(updateDomainSettingsRoute, { params: { domain }, body: change }),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.groups.domainGrants }),

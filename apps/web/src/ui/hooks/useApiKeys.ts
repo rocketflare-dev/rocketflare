@@ -1,12 +1,14 @@
 /** Tenant API keys. The plaintext exists only in the create response — show it once. */
 import {
   type ApiKeyScope,
-  apiKeySchema,
   type CreateApiKeyRequest,
   createApiKeyRequestSchema,
-  createApiKeyResponseSchema,
 } from '@rocketflare/shared/api-keys'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
+import {
+  createApiKeyRoute,
+  listApiKeysRoute,
+  revokeApiKeyRoute,
+} from '@rocketflare/shared/routes/keys'
 import {
   keepPreviousData,
   queryOptions,
@@ -16,10 +18,11 @@ import {
 } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { fieldErrorFor } from '@/ui/components/shared'
-import { api } from '@/ui/lib/api-client'
-import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
+import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
-export const apiKeysResponseSchema = paginatedResponse(apiKeySchema)
+/** The page member of the contract's answer: this server always pages. */
+export const apiKeysResponseSchema = listApiKeysRoute.response.options[1]
 
 export interface ApiKeysFilters {
   page?: number
@@ -30,7 +33,7 @@ export function apiKeysQueryOptions(filters: ApiKeysFilters = {}) {
   return queryOptions({
     queryKey: [...queryKeys.keys.all, cleanFilters(filters)] as const,
     queryFn: () =>
-      api.get(`/api/keys${toSearchParams(filters)}`, { schema: apiKeysResponseSchema }),
+      callRoute(listApiKeysRoute, { query: filters }, { schema: apiKeysResponseSchema }),
     placeholderData: keepPreviousData,
   })
 }
@@ -42,8 +45,7 @@ export function useApiKeys(filters: ApiKeysFilters = {}) {
 export function useCreateApiKey() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: CreateApiKeyRequest) =>
-      api.post('/api/keys', body, { schema: createApiKeyResponseSchema }),
+    mutationFn: (body: CreateApiKeyRequest) => callRoute(createApiKeyRoute, { body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.keys.all }),
   })
 }
@@ -51,7 +53,7 @@ export function useCreateApiKey() {
 export function useRevokeApiKey() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/api/keys/${id}`),
+    mutationFn: (id: string) => callRoute(revokeApiKeyRoute, { params: { id } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.keys.all }),
   })
 }

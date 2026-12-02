@@ -14,7 +14,8 @@
  */
 
 import { type ApiErrorBody, apiErrorSchema } from '@rocketflare/shared/errors'
-import { confirmUploadPath, createUploadResponseSchema } from '@rocketflare/shared/uploads'
+import { pathOf } from '@rocketflare/shared/routes/contract'
+import { confirmUploadRoute, createUploadRoute } from '@rocketflare/shared/routes/uploads'
 import type { z } from 'zod'
 import { showToast } from '../components/shared/Toast'
 
@@ -240,8 +241,6 @@ export const api = {
   postForm,
 }
 
-const UPLOADS_PATH = '/api/uploads'
-
 type UploadOptions<T> = ApiRequestOptions<T> & { fields?: Record<string, unknown> }
 
 /**
@@ -292,10 +291,12 @@ async function directUpload<T>(
 ): Promise<T> {
   const { fields, ...rest } = options
   const toastOnError = rest.showErrorToast ?? true
-  const ticket = await request(UPLOADS_PATH, {
-    method: 'POST',
+  // The two calls are their routes' contracts (`@rocketflare/shared/routes/uploads`), built here
+  // rather than through `callRoute`, which is built on this client.
+  const ticket = await request(pathOf(createUploadRoute), {
+    method: createUploadRoute.method,
     ...withBody({ target, name: file.name, contentType: file.type, size: file.size, fields }),
-    schema: createUploadResponseSchema,
+    schema: createUploadRoute.response,
     showErrorToast: toastOnError,
   })
   // No cookie: the URL is its own credential, and R2 is another origin.
@@ -314,8 +315,8 @@ async function directUpload<T>(
     if (toastOnError) showToast(error.message, 'error')
     throw error
   }
-  return request<T>(confirmUploadPath(ticket.uploadId), {
-    method: 'POST',
+  return request<T>(pathOf(confirmUploadRoute, { id: ticket.uploadId }), {
+    method: confirmUploadRoute.method,
     showErrorToast: true,
     ...rest,
   })

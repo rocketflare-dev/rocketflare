@@ -2,17 +2,25 @@
  * Invitations: the tenant's outgoing list (admin), the public accept flow keyed by
  * token, and MY pending invitations across tenants (banner).
  *
- * Contract note: `invitationSchema` carries neither the accept `token` nor the tenant's name, both
- * of which the banner needs to render "join Acme" → `/invite/<token>`. `pendingInvitationSchema`
- * accepts them as optional extras and the banner degrades (no link) when they are absent.
+ * Each request is its route's contract (`@rocketflare/shared/routes/invitations`). A pending
+ * invitation may carry the accept `token` and the organisation's name; the banner degrades (no
+ * link) when they are absent.
  */
-import { sessionResponseSchema } from '@rocketflare/shared/auth'
-import { paginatedResponse, paginationMetaSchema } from '@rocketflare/shared/pagination'
+import {
+  acceptInvitationRoute,
+  bulkInviteRoute,
+  getInvitationDetailsRoute,
+  inviteMemberRoute,
+  listInvitationsRoute,
+  listPendingInvitationsRoute,
+  resendInvitationRoute,
+  revokeInvitationRoute,
+} from '@rocketflare/shared/routes/invitations'
 import {
   type BulkInviteRequest,
   type InviteMemberRequest,
-  invitationDetailsSchema,
-  invitationSchema,
+  type PendingInvitation,
+  pendingInvitationSchema,
 } from '@rocketflare/shared/tenants'
 import {
   keepPreviousData,
@@ -21,11 +29,10 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { z } from 'zod'
-import { api } from '@/ui/lib/api-client'
-import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
+import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
-export const invitationsResponseSchema = paginatedResponse(invitationSchema)
+export const invitationsResponseSchema = listInvitationsRoute.response
 
 export interface InvitationsFilters {
   page?: number
@@ -35,8 +42,7 @@ export interface InvitationsFilters {
 export function invitationsQueryOptions(filters: InvitationsFilters = {}) {
   return queryOptions({
     queryKey: queryKeys.invitations.list(cleanFilters(filters)),
-    queryFn: () =>
-      api.get(`/api/invitations${toSearchParams(filters)}`, { schema: invitationsResponseSchema }),
+    queryFn: () => callRoute(listInvitationsRoute, { query: filters }),
     placeholderData: keepPreviousData,
   })
 }
@@ -48,10 +54,7 @@ export function useInvitations(filters: InvitationsFilters = {}) {
 export function useInviteMember() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: InviteMemberRequest) =>
-      api.post('/api/invitations', body, {
-        schema: invitationSchema,
-      }),
+    mutationFn: (body: InviteMemberRequest) => callRoute(inviteMemberRoute, { body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invitations.all }),
   })
 }
@@ -59,7 +62,7 @@ export function useInviteMember() {
 export function useBulkInvite() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: BulkInviteRequest) => api.post<unknown>('/api/invitations/bulk', body),
+    mutationFn: (body: BulkInviteRequest) => callRoute(bulkInviteRoute, { body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invitations.all }),
   })
 }
@@ -67,7 +70,7 @@ export function useBulkInvite() {
 export function useResendInvitation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => api.post(`/api/invitations/${id}/resend`),
+    mutationFn: (id: string) => callRoute(resendInvitationRoute, { params: { id } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invitations.all }),
   })
 }
@@ -75,7 +78,7 @@ export function useResendInvitation() {
 export function useRevokeInvitation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/api/invitations/${id}`),
+    mutationFn: (id: string) => callRoute(revokeInvitationRoute, { params: { id } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invitations.all }),
   })
 }
@@ -85,8 +88,7 @@ export function useRevokeInvitation() {
 export function invitationDetailsQueryOptions(token: string) {
   return queryOptions({
     queryKey: queryKeys.invitations.details(token),
-    queryFn: () =>
-      api.get(`/api/invite/${encodeURIComponent(token)}`, { schema: invitationDetailsSchema }),
+    queryFn: () => callRoute(getInvitationDetailsRoute, { params: { token } }),
     enabled: token.length > 0,
     retry: false,
   })
@@ -101,32 +103,19 @@ export function useInvitationDetails(token: string) {
 export function useAcceptInvitation() {
   return useMutation({
     mutationFn: (token: string) =>
-      api.post(`/api/invite/${encodeURIComponent(token)}/accept`, undefined, {
-        schema: sessionResponseSchema,
-        showErrorToast: false,
-      }),
+      callRoute(acceptInvitationRoute, { params: { token } }, { showErrorToast: false }),
   })
 }
 
 // ---- My pending invitations --------------------------------------------------------------
 
-export const pendingInvitationSchema = invitationSchema.extend({
-  token: z.string().optional(),
-  tenant: z.object({ name: z.string(), slug: z.string() }).optional(),
-  tenantName: z.string().optional(),
-})
-export type PendingInvitation = z.infer<typeof pendingInvitationSchema>
-
-const pendingInvitationsResponseSchema = z.object({
-  items: z.array(pendingInvitationSchema),
-  pagination: paginationMetaSchema.optional(),
-})
+/** Moved to `@rocketflare/shared/tenants`; re-exported where it always was. */
+export { type PendingInvitation, pendingInvitationSchema }
 
 export function pendingInvitationsQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.pendingInvitations.all,
-    queryFn: () =>
-      api.get('/api/invitations/pending', { schema: pendingInvitationsResponseSchema }),
+    queryFn: () => callRoute(listPendingInvitationsRoute, {}),
   })
 }
 
