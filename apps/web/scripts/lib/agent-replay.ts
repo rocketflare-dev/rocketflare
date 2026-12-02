@@ -44,7 +44,7 @@ import type { Platform } from '../../src/platform/types'
  * set of bindings (a live replay borrows the Worker's from Cloudflare and takes the models from
  * the platform built over them).
  */
-export interface ReplayApp {
+interface ReplayApp {
   readonly agents: AgentDirectory<AnyAgentDefinition>
   readonly units: readonly CoreUnit[]
   /** The app's contracts (`kit.contracts`): its agent keys, and what the runs it replays read. */
