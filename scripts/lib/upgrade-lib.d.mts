@@ -91,6 +91,11 @@ export interface Manifest {
    * fails its gate. Absent in a manifest older than 0.15.8 — `KIT_ONLY_PATHS` is the floor.
    */
   kitOnly?: string[]
+  /**
+   * Who owns each agent guidance file (docs/CONCEPTS.md §13): `kit` replaced whole on upgrade,
+   * `app` never written once it exists. Absent before the guidance split.
+   */
+  guidance?: { kit: string[]; app: string[] }
   manual: string[]
   core: string[]
 }
@@ -153,6 +158,8 @@ export type FileClass =
   | 'manual'
   | 'binary'
   | 'verbatim'
+  | 'replaced'
+  | 'guidance-split'
 export const CLASSES: readonly FileClass[]
 
 /** The app's unit lists: never ported, created empty where missing. */
@@ -184,6 +191,10 @@ export interface ClassifyContext {
   includeKitTooling?: boolean
   /** Extra kit-only globs — `upgrade.mjs` passes the TARGET kit's `kitOnly` list. */
   kitOnly?: readonly string[]
+  /** The TARGET kit's `guidance` lists; null = the split has not reached the target. */
+  guidance?: { kit: string[]; app: string[] } | null
+  /** Whether the copy has a path (file or directory) — or the kit adds it in this hop. */
+  has?: (path: string) => boolean
 }
 export interface Classification {
   class: FileClass

@@ -2741,7 +2741,12 @@ moving `src/kit/` into a package also re-points those imports.
   settings file, so kit hooks cannot live apart from the app's; each kit hook entry calls a
   kit-owned script and stays stable. `AGENTS.md` symlinks to the root `CLAUDE.md`. In a fresh copy
   every `CLAUDE.md` is the kit's stub: the import and an ownership comment (the root adds a
-  `## This app` heading, which `/rf-adapt` fills).
+  `## This app` heading, which `/rf-adapt` fills). `kit:upgrade` classes a changed kit-owned
+  file `replaced` (written whole, never patched) after moving the copy's own text out of it into
+  the app's file beside it (`scripts/lib/guidance-split.mjs`: blocks equal to any kit release's are
+  the kit's; the rest is loaded app text, or, when it resembles a kit line, kept in an HTML comment
+  for a person); an app-owned file is `skipped-app-owned`, and only created, from the kit's stub,
+  when missing in a directory the copy has. The release that splits a copy is `guidance-split`.
 - **No test judges the checkout it runs in**: config tests travel into every copy, which is renamed
   and then provisioned with real ids, so the toml patcher's tests run on a snapshot of the shipped
   tomls, and the kit's own files are judged by `kit.yml` and `tests/kit-only/`.

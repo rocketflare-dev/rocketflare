@@ -34,6 +34,10 @@ export interface Mirror {
   prefetch(ref: string, paths: readonly string[]): void
   /** Every missing blob under `prefixes` (none = the whole tree) at each ref, in one fetch. */
   prefetchTrees(refs: readonly string[], prefixes?: readonly string[]): void
+  /** Every missing blob of the files `paths` at each ref, in one fetch. */
+  prefetchPaths(refs: readonly string[], paths: readonly string[]): void
+  /** `<ref>:<path>` specs read in one `cat-file --batch`: spec → text, null where absent. */
+  showMany(specs: readonly string[]): Map<string, string | null>
   /** Every `X.Y.Z` release tag, newest first. */
   releaseTags(): string[]
   latestTag(): string | null
