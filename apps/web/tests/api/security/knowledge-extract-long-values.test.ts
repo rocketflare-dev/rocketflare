@@ -113,8 +113,7 @@ describe('a long string in a submitted fact', () => {
       db,
       cfg,
       testPlatform(env),
-      testHost.units,
-      testHost.contracts,
+      testHost,
       { tenantId: tenant.id, documentId: document.id },
       { jobs: testPlatform(env).jobs }
     )

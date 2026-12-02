@@ -44,7 +44,7 @@ describe('egress value check', () => {
   it('fails every installed tool without an egress answer, read as values and statically', async () => {
     const report = await readToolEgress(
       installedToolUnits(testHost.units),
-      stubToolContext(testHost.units, testHost.contracts, loadConfig)
+      stubToolContext(testHost, loadConfig)
     )
     const declarations = unitToolDeclarations(
       REPO,
@@ -67,10 +67,7 @@ describe('egress value check', () => {
 
   it('fails a tool cast with `as Tool` and no egress, naming the unit, the tool and the file', async () => {
     const units: ToolUnit[] = [{ kind: 'domain', id: 'orders', tools: () => [cast('orders_find')] }]
-    const report = await readToolEgress(
-      units,
-      stubToolContext(testHost.units, testHost.contracts, loadConfig)
-    )
+    const report = await readToolEgress(units, stubToolContext(testHost, loadConfig))
     const [problem, ...rest] = egressProblems(report, [])
     expect(rest).toEqual([])
     expect(problem).toMatchObject({
@@ -84,9 +81,9 @@ describe('egress value check', () => {
 
   it('refuses at run time: a tool with no answer throws, naming it and its unit', async () => {
     // The installed tools all answer, so the stub context builds them.
-    await expect(
-      buildAgentTools(stubToolContext(testHost.units, testHost.contracts, loadConfig))
-    ).resolves.toBeInstanceOf(Array)
+    await expect(buildAgentTools(stubToolContext(testHost, loadConfig))).resolves.toBeInstanceOf(
+      Array
+    )
     const tools = [cast('x_find'), cast('x_send', { egress: true })]
     expect(unansweredEgress(tools, () => 'x')).toEqual([{ tool: 'x_find', unit: 'x' }])
     let thrown: unknown
@@ -112,10 +109,7 @@ describe('egress value check', () => {
         tools: () => [cast('sales_find'), cast('sales_email', { egress: true })],
       },
     ]
-    const report = await readToolEgress(
-      units,
-      stubToolContext(testHost.units, testHost.contracts, loadConfig)
-    )
+    const report = await readToolEgress(units, stubToolContext(testHost, loadConfig))
     expect(missingEgress(report).map(t => `${t.kind}:${t.unit}:${t.tool}`)).toEqual([
       'domain:sales:sales_find',
     ])
@@ -142,10 +136,7 @@ describe('egress value check', () => {
         },
       },
     ]
-    const report = await readToolEgress(
-      units,
-      stubToolContext(testHost.units, testHost.contracts, loadConfig)
-    )
+    const report = await readToolEgress(units, stubToolContext(testHost, loadConfig))
     expect(seen).toMatchObject({ can: true, features: expect.arrayContaining(['knowledge-facts']) })
     // A builder that queries is UNREADABLE, never guessed — `plugin check` reads it statically.
     expect(report.unreadable).toEqual([
@@ -158,7 +149,7 @@ describe('egress value check', () => {
     const plugin: ToolUnit = { kind: 'plugin', id: 'p', tools: () => [cast('p_tool')] }
     const report = await readToolEgress(
       [coreToolUnit([plugin]), plugin],
-      stubToolContext(testHost.units, testHost.contracts, loadConfig)
+      stubToolContext(testHost, loadConfig)
     )
     expect(report.tools.filter(t => t.unit === 'core').map(t => t.tool)).not.toContain('p_tool')
     expect(pluginToolUnits([]).length).toBe(0)

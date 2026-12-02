@@ -139,8 +139,7 @@ const run = (w: { tenantId: string }, documentId: string, extra = {}) =>
     db,
     cfg,
     testPlatform(env),
-    testHost.units,
-    testHost.contracts,
+    testHost,
     { tenantId: w.tenantId, documentId },
     { jobs: testPlatform(env).jobs, ...extra }
   )
@@ -243,18 +242,11 @@ describe('contextualizeDocument', () => {
     const w = await world()
     const doc = await addDoc(w)
     situating()
-    const report = await contextualizeDocument(
-      db,
-      cfg,
-      testPlatform(env),
-      testHost.units,
-      testHost.contracts,
-      {
-        tenantId: w.tenantId,
-        documentId: doc.id,
-        contentHash: 'not-the-current-hash',
-      }
-    )
+    const report = await contextualizeDocument(db, cfg, testPlatform(env), testHost, {
+      tenantId: w.tenantId,
+      documentId: doc.id,
+      contentHash: 'not-the-current-hash',
+    })
     expect(report).toMatchObject({ status: 'skipped', reason: 'content_changed' })
     expect(state.client?.calls).toHaveLength(0)
   })
@@ -294,8 +286,7 @@ describe('contextualizeDocument', () => {
       db,
       cappedCfg,
       testPlatform(capped),
-      testHost.units,
-      testHost.contracts,
+      testHost,
       { tenantId: w.tenantId, documentId: doc.id },
       { jobs: testPlatform(capped).jobs, now: () => new Date('2026-05-18T23:00:00Z') }
     )

@@ -174,17 +174,10 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
     // `--context`: the queued `document.contextualize` jobs run here, before any case reads.
     if (EVAL_CONTEXT) {
       for (const [documentId, docId] of docIdOf) {
-        const report = await contextualizeDocument(
-          db,
-          cfg,
-          testPlatform(env),
-          testHost.units,
-          testHost.contracts,
-          {
-            tenantId: tenant.id,
-            documentId,
-          }
-        )
+        const report = await contextualizeDocument(db, cfg, testPlatform(env), testHost, {
+          tenantId: tenant.id,
+          documentId,
+        })
         if (report.status !== 'contextualized' || report.written < report.pending) {
           throw new Error(
             `corpus ${corpus.name}: ${docId} was not contextualised (${report.status}${report.reason ? `: ${report.reason}` : ''}, ${report.written}/${report.pending})`

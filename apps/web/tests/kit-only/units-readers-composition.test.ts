@@ -76,7 +76,7 @@ async function compose() {
         }
       })
     )
-  const stub = { ...stubToolContext(units, contracts, loadConfig), db }
+  const stub = { ...stubToolContext({ units, contracts }, loadConfig), db }
   const built = await buildAgentTools(stub)
   const surfaces: Record<string, unknown> = {}
   for (const surface of ['chat', 'agents', 'mcp'] as const) {
@@ -148,7 +148,7 @@ async function compose() {
     }),
     egress: await readToolEgress(
       installedToolUnits(units),
-      stubToolContext(units, contracts, loadConfig)
+      stubToolContext({ units, contracts }, loadConfig)
     ),
     requester: {
       system: (await runRequester(db, cfg, { units, contracts }, 't', null)).scope,
