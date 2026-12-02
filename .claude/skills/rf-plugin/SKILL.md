@@ -220,6 +220,13 @@ A file the release changes is **replaced** whole when the person has not changed
 upgrades with no reject, whatever the release's formatting. The anchor `plugin.json` is never
 patched; it is written from the release's manifest, as `add` writes it.
 
+`--to <branch>` reads the branch where it is now (the mirror's heads follow every fetch). A name
+that is both a tag and a branch at different commits stops with exit 1: ask which one, then pass
+`refs/tags/<name>` or `refs/heads/<name>`. To try a plugin release before it is published (an
+unpushed branch in a local checkout), `--source <path>` reads the releases from there; it is a
+rehearsal, recorded as one in the stamp's history, and the plugin's recorded `repo` stays as it was.
+Never suggest `--source` to make an upgrade work against a repository the person did not name.
+
 The plan ends with a **`Dependencies`** block: each dependency whose declaration the release
 changes, marked `+` added, `~` range changed or `-` removed, with what `--apply` will do — `install`
 (`pnpm add`, then the declared range written back and one `pnpm install --no-frozen-lockfile`),

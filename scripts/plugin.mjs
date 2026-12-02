@@ -33,6 +33,7 @@
  * 7 the target path already exists. Zero dependencies, Node ≥ 24.
  */
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   lstatSync,
@@ -252,7 +253,10 @@ export const USAGE = `usage: node scripts/plugin.mjs <command> [options]
   upgrade <id>            port the plugin's own later releases in, exactly as \`pnpm kit:upgrade\`,
                           and move the host's dependencies to what the new release declares
     --to <ref> / --from <ref> / --apply / --no-fetch / --allow-dirty
-    --continue            after an --apply that left rejects: once every *.rej is resolved and
+    --source <path|url>   REHEARSAL: read the releases from this repository (a local checkout, an
+                          unpushed branch's fork) instead of the recorded repo. Never inferred; the
+                          record keeps its repo, and the stamp's history entry names the source
+    --continue           after an --apply that left rejects: once every *.rej is resolved and
                           deleted, finish it — re-apply the idempotent parts and stamp the surface
 
   remove <id>             uninstall: delete its directories, its barrel lines and its surface
@@ -298,6 +302,7 @@ export function parseArgs(argv) {
     subdir: null,
     to: null,
     from: null,
+    source: null,
     apply: false,
     local: false,
     archive: false,
@@ -310,7 +315,12 @@ export function parseArgs(argv) {
     inPlace: false,
     hashes: null,
   }
-  const takesValue = { '--subdir': 'subdir', '--to': 'to', '--from': 'from' }
+  const takesValue = {
+    '--subdir': 'subdir',
+    '--to': 'to',
+    '--from': 'from',
+    '--source': 'source',
+  }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '-h' || a === '--help') return { help: true }
@@ -1382,15 +1392,48 @@ function cmdUpgrade(args, host) {
       `If it is your own plugin, it lives only in this app: edit it in place under ${surface.anchor ? path.dirname(surface.anchor) : `apps/web/src/plugins/${id}`}/.`,
       'If it is published, check the repo URL recorded for it and your access, then re-run.'
     )
-  const mirrorDir = source.repo ? pluginMirrorDir(source.repo) : null
+  // **A rehearsal reads another repository, and says so.** `--source` is the only way to read
+  // releases from anywhere but the recorded `repo` — a local checkout holding an unpushed branch,
+  // to try a release before it is published. It is never inferred, it has its own mirror (so the
+  // published one is never repointed), the recorded `repo` is never rewritten, and the stamp's
+  // history entry names it.
+  const rehearsal = args.source
+    ? existsSync(args.source)
+      ? path.resolve(args.source)
+      : args.source
+    : null
+  const readFrom = rehearsal ?? source.repo
+  const mirrorDir = !readFrom
+    ? null
+    : rehearsal
+      ? mirrorDirFor(
+          rehearsal,
+          abs(
+            path.join(
+              WORK_DIR,
+              'rehearsal',
+              createHash('sha256').update(rehearsal).digest('hex').slice(0, 12)
+            )
+          )
+        )
+      : pluginMirrorDir(source.repo)
   if (!mirrorDir) unreachable()
-  if (!existsSync(mirrorDir) && args.fetch && !repoReachable(source.repo, REPO_ROOT)) unreachable()
+  if (!existsSync(mirrorDir) && args.fetch && !repoReachable(readFrom, REPO_ROOT)) {
+    if (rehearsal) stop(3, `error: --source ${rehearsal} cannot be read as a git repository.`)
+    unreachable()
+  }
   let m
   try {
-    m = ensureMirror(source.repo, mirrorDir, { fetch: args.fetch, cwd: REPO_ROOT, warn })
+    m = ensureMirror(readFrom, mirrorDir, { fetch: args.fetch, cwd: REPO_ROOT, warn })
   } catch (err) {
-    if (err?.exitCode === 3) unreachable()
+    if (err?.exitCode === 3 && !rehearsal) unreachable()
     throw err
+  }
+  if (rehearsal) {
+    warn(
+      `note: rehearsal — reading ${id}'s releases from ${rehearsal}, not ${source.repo ?? 'its recorded repo'}.`,
+      '      The record keeps its repo; a later `plugin upgrade` without --source reads that again.'
+    )
   }
   const subdir = (source.subdir ?? '').replace(/^\/|\/$/g, '')
   const relative = subdir === '' ? null : subdir
@@ -1403,9 +1446,9 @@ function cmdUpgrade(args, host) {
       'Pass --from <ref> with the release it was installed at (its CHANGELOG is the best guess).'
     )
   }
-  if (!m.resolves(from)) stop(1, `error: '${from}' is not in ${source.repo}`)
+  if (!m.resolves(from)) stop(1, `error: '${from}' is not in ${readFrom}`)
   const to = m.releaseRef(id, args.to) ?? m.latestTagFor(id, { manifest: manifestInRepo }) ?? 'HEAD'
-  if (!m.resolves(to)) stop(1, `error: '${to}' is not in ${source.repo}`)
+  if (!m.resolves(to)) stop(1, `error: '${to}' is not in ${readFrom}`)
   if (m.commitOf(from) === m.commitOf(to)) {
     out(`${id} is already at ${to} — nothing to do.`)
     return 0
@@ -1721,6 +1764,7 @@ function cmdUpgrade(args, host) {
   const planDoc = {
     id,
     from: m.commitOf(from),
+    rehearsal,
     to: { ref: to, commit: m.commitOf(to), version: toVersion },
     files,
     notes: noteFacts,
@@ -1742,7 +1786,7 @@ function cmdUpgrade(args, host) {
 
   say(
     `${id}  ${source.version ?? '?'} → ${toVersion ?? to}`,
-    `  source    ${source.repo}${subdir ? `#${subdir}` : ''}`,
+    `  source    ${readFrom}${rehearsal ? ' (rehearsal)' : ''}${subdir ? `#${subdir}` : ''}`,
     `  files     ${files.length} changed: ${added.length - replaced.length} added, ${replaced.length} replaced (unchanged since install), ${patches.length} patched` +
       `, ${goneRemoved.length} removed, ${editedGone.length} no longer shipped but edited here (left)`,
     `  artifacts ${path.relative(REPO_ROOT, workRoot)}`
@@ -2071,6 +2115,7 @@ function cmdUpgrade(args, host) {
         from: source.commit ?? from,
         to: m.commitOf(to),
         at: new Date().toISOString().slice(0, 10),
+        ...(rehearsal ? { rehearsal } : {}),
       },
     ]
     entry.source = {
@@ -3777,6 +3822,10 @@ function main(argv) {
   const command = COMMANDS[args.command]
   if (!command) {
     warn(`error: unknown command '${args.command}'`, '', USAGE)
+    return 2
+  }
+  if (args.source && args.command !== 'upgrade') {
+    warn('error: --source is an option of upgrade only (a rehearsal)', '', USAGE)
     return 2
   }
   return command(args, loadHost())

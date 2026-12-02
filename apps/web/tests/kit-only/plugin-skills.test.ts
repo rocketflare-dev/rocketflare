@@ -1445,3 +1445,84 @@ describe('pnpm plugin upgrade, a release whose bytes are not what add left on di
     expect(JSON.parse(readFileSync(path.join(host, ANCHOR), 'utf8')).version).toBe('1.1.0')
   })
 })
+
+describe('pnpm plugin upgrade, which commit a ref names', () => {
+  const version = (root: string, v: string, opts: Partial<PluginFixture> = {}) =>
+    writePluginVersion(root, {
+      version: v,
+      files: { 'skills/orders/SKILL.md': skillMd('orders', `v${v}`) },
+      ...opts,
+    })
+  const installedAt100 = () => {
+    const host = makeHost()
+    const plugin = makePlugin()
+    expect(run(host, ['add', `${plugin}@1.0.0`, '--apply', '--allow-dirty']).status).toBe(0)
+    git(host, ['add', '-A'])
+    git(host, ['commit', '-qm', 'installed'])
+    return { host, plugin }
+  }
+  const skill = (host: string) =>
+    readFileSync(path.join(host, '.claude/skills/orders/SKILL.md'), 'utf8')
+  const recorded = (host: string) =>
+    JSON.parse(readFileSync(path.join(host, '.rocketflare.json'), 'utf8')).surfaces.find(
+      (s: { id: string }) => s.id === 'orders'
+    )
+
+  it('reads a branch where it is NOW, not where it was when the mirror was made', () => {
+    const { host, plugin } = installedAt100()
+    version(plugin, '1.1.0', { tag: 'v-ignored-1' })
+    git(plugin, ['branch', '-f', 'next'])
+    const first = run(host, ['upgrade', 'orders', '--to', 'next', '--apply'])
+    expect(first.status, first.out).toBe(0)
+    expect(skill(host)).toContain('v1.1.0')
+    git(host, ['add', '-A'])
+    git(host, ['commit', '-qm', 'next, once'])
+
+    // The branch moves on; the mirror already exists.
+    version(plugin, '1.2.0', { tag: 'v-ignored-2' })
+    git(plugin, ['branch', '-f', 'next'])
+    const second = run(host, ['upgrade', 'orders', '--to', 'next', '--apply'])
+    expect(second.status, second.out).toBe(0)
+    expect(second.out).not.toContain('nothing to do')
+    expect(skill(host)).toContain('v1.2.0')
+  })
+
+  it('refuses a ref that names a tag and a branch at different commits', () => {
+    const { host, plugin } = installedAt100()
+    version(plugin, '1.1.0', { tag: 'next' })
+    git(plugin, ['branch', 'next', '1.0.0'])
+    const up = run(host, ['upgrade', 'orders', '--to', 'next'])
+    expect(up.status).toBe(1)
+    expect(up.out).toMatch(
+      /'next' names both a tag and a branch .* pass refs\/tags\/next or refs\/heads\/next/
+    )
+    expect(run(host, ['upgrade', 'orders', '--to', 'refs/tags/next']).status).toBe(0)
+  })
+
+  it('rehearses from another repository only when told to, and keeps the recorded repo', () => {
+    const { host, plugin } = installedAt100()
+    // An unpushed branch, in a clone the recorded repo never sees.
+    const fork = mkdtempSync(path.join(tmpdir(), 'rf-skills-fork-'))
+    sandboxes.push(fork)
+    git(tmpdir(), ['clone', '-q', plugin, fork])
+    git(fork, ['checkout', '-qb', 'prep/orders'])
+    version(fork, '1.1.0', { tag: 'fork-only' })
+
+    const plain = run(host, ['upgrade', 'orders', '--to', 'prep/orders'])
+    expect(plain.status).toBe(1)
+    expect(plain.out).toContain(`'prep/orders' is not in ${plugin}`)
+
+    const up = run(host, ['upgrade', 'orders', '--source', fork, '--to', 'prep/orders', '--apply'])
+    expect(up.status, up.out).toBe(0)
+    expect(up.out).toContain(`  source    ${fork} (rehearsal)`)
+    expect(skill(host)).toContain('v1.1.0')
+    const entry = recorded(host)
+    expect(entry.source.repo).toBe(plugin)
+    expect(entry.history.at(-1)).toMatchObject({ rehearsal: fork })
+    // The published mirror still points at the recorded repo.
+    const mirrorDir = path.join(host, '.upgrade/plugins', `${path.basename(plugin)}.git`)
+    expect(git(mirrorDir, ['remote', 'get-url', 'origin']).trim()).toBe(plugin)
+    // Only upgrade takes it.
+    expect(run(host, ['add', plugin, '--source', fork]).status).toBe(2)
+  })
+})

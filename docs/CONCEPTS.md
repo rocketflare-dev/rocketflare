@@ -3247,7 +3247,13 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   target's bytes when it is unchanged since install (`replaced`), so an app that edited nothing
   upgrades with no reject even when the release's bytes are not formatted as `add` leaves them;
   only a file the app changed is patched. The anchor is never patched: it is written from the
-  target's `rocketflare-plugin.json` and formatted, exactly as `add` writes it.
+  target's `rocketflare-plugin.json` and formatted, exactly as `add` writes it. A mirror fetches
+  the remote's branches onto its own heads (`+refs/heads/*:refs/heads/*`, set on every fetch), so
+  `--to <branch>` reads the branch where it is now, and a ref naming both a tag and a branch at
+  different commits is refused (pass `refs/tags/<x>` or `refs/heads/<x>`). `upgrade --source
+  <path|url>` is a REHEARSAL: the releases are read from that repository (a local checkout with an
+  unpushed branch) through a mirror of its own, the recorded `repo` is never rewritten, and the
+  stamp's history entry carries `rehearsal: <source>`; it is never inferred.
 - **`plugin check` is an exhaustive oracle**: manifest fields, `minKit`, ledger diff, barrel lines,
   `*.rej`, migration tag, host dependencies (present, at a range inside the declared one —
   `add` writes the declared range, never pnpm's `^<resolved>`; `upgrade` installs what a release
