@@ -99,9 +99,7 @@ export async function assembleAgentTools(
       loggerFor(ctx.cfg, { pluginId }).warn({ tool }, `plugin tool left out: ${problem}`)
   )
   // Knowledge facts (D43) ride on the tenant's flag: `lookup_facts` and search's facts block.
-  const features =
-    ctx.features ??
-    (await tenantFeatures(ctx.db, ctx.cfg, ctx.units, ctx.contracts, ctx.scope.tenantId))
+  const features = ctx.features ?? (await tenantFeatures(ctx.db, ctx.cfg, ctx, ctx.scope.tenantId))
   const facts = features.includes('knowledge-facts')
   const tools = [
     searchKnowledgeTool(ctx, { platformSources, facts }) as Tool,

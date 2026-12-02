@@ -4,7 +4,7 @@
  * (`EnvHost`). The kit declares the shapes; only the app, which knows its runtime and its units,
  * fills them, and passes the host to each entry point.
  */
-import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { CoreUnit } from '../api/units'
 import type { DatabaseHandle } from '../db/client'
@@ -40,6 +40,22 @@ export type DatabaseFactory<E = RegisteredBindings> = (env: E, config: AppConfig
 export interface CoreHost {
   readonly units: readonly CoreUnit[]
   readonly contracts: KitContracts
+}
+
+/**
+ * What a kit function that reads the app's units AND its contracts takes: one `host`, never the
+ * two lists as separate parameters, so they cannot come from two compositions. `K` names the
+ * contract parts it reads (`HostSlice<'features'>`); the contracts' `units` are always included,
+ * which is what refuses contracts built from a subset of the app's units.
+ *
+ * It holds the two app-lifetime lists and nothing per invocation: the database, the config, the
+ * platform and who is acting travel beside it. Every context and deps object that carries
+ * `units` and `contracts` (`kit`, `JobContext`, `PluginContext`, `MagicLinkDeps`…) is one
+ * already; a route passes `hostOf(c)`.
+ */
+export interface HostSlice<K extends Exclude<keyof KitContracts, 'units'> = never> {
+  readonly units: readonly CoreUnit[]
+  readonly contracts: KitContractsSlice<K>
 }
 
 export interface EnvHost<E = RegisteredBindings> {

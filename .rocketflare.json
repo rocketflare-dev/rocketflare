@@ -367,6 +367,8 @@
     "scripts/lib/kit-thin-pages.d.mts",
     "scripts/lib/kit-wide-params.mjs",
     "scripts/lib/kit-wide-params.d.mts",
+    "scripts/lib/kit-host-pairs.mjs",
+    "scripts/lib/kit-host-pairs.d.mts",
     "scripts/kit-ledger.mjs",
     "scripts/lib/ledger-hash.mjs",
     "scripts/lib/ledger-hash.d.mts",

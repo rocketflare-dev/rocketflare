@@ -32,10 +32,9 @@ import type { JobEnvelope, JobInput } from '@rocketflare/shared/kit/jobs'
 import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { PaginationMeta, PaginationQuery } from '@rocketflare/shared/pagination'
 import { apiKeyIdOf } from '../../api/auth/api-key-session'
-import { contractsOf } from '../../api/middleware/contracts'
+import { hostOf } from '../../api/middleware/host'
 import { can as canDo, guardPermission } from '../../api/middleware/permissions'
 import { platformOf } from '../../api/middleware/platform'
-import { unitsOf } from '../../api/middleware/units'
 import type { SetResourceGroupsInput } from '../../api/services/access'
 import type { AccessScope } from '../../api/services/access-sql'
 import { accessScopeOf } from '../../api/services/access-sql'
@@ -284,8 +283,7 @@ export function requestCtx(c: AppContext): RequestCtx {
   const unitRole = unitRoleOf(role, auth.domainRoles, unitId)
   const isUnitAdmin = isAdminLevel(auth, unitId)
   const platform = platformOf(c)
-  const units = unitsOf(c)
-  const contracts = contractsOf(c)
+  const { units, contracts } = hostOf(c)
 
   const ctx: RequestCtx = {
     db: route.db,

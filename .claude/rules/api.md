@@ -96,6 +96,10 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   `/admin/tenants` list) call `requireMultiTenant` (`utils/core/tenancy.ts`, in the service when
   there is one) → 404 `tenancy_mode_single`; don't inline it
 - `uuidParam(c, 'id')` for a `:id` — a non-UUID is a 404, never a DB error
+- The app's units and contracts: `unitsOf(c)` for a service reading the units alone,
+  `contractsOf(c)` for one reading the contracts alone, and `hostOf(c)` (`middleware/host.ts`)
+  for one reading both — it takes one `host: HostSlice<K>` (`platform/host.ts`), never the two
+  as separate parameters; a deps object spreads it (`{ db, ...hostOf(c) }`)
 - **Feature flags gate at the MOUNT, and never through CASL.** `requireFeature('x')` is the optional
   third element of a mount entry (`['/api/thing', thingRouter, requireFeature('thing')]`) → **404
   `feature_disabled`** (a 403 confirms it exists). Never `access Feature:x` — a global admin's

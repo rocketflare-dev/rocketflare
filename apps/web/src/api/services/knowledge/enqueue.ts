@@ -28,7 +28,7 @@ export async function enqueueKnowledgeExtraction(
 ): Promise<boolean> {
   try {
     if (knowledgeEntityTypes(units).length === 0) return false
-    const features = await tenantFeatures(db, cfg, units, contracts, input.tenantId)
+    const features = await tenantFeatures(db, cfg, { units, contracts }, input.tenantId)
     if (!features.includes('knowledge-facts')) return false
     if (!jobs) {
       console.warn(

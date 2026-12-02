@@ -27,9 +27,9 @@ import { cors } from 'hono/cors'
 import { createMiddleware } from 'hono/factory'
 import { withTenantScope } from '../../db/tenant-scope'
 import { deploymentFeatures } from '../../permissions/features'
-import { contractsOf } from '../middleware/contracts'
 import { allowedOrigins } from '../middleware/cors'
 import { isAllowedOrigin } from '../middleware/csrf'
+import { hostOf } from '../middleware/host'
 import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'
 import { noopTracer } from '../observability/tracer'
@@ -147,8 +147,7 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
       cfg,
       authorization: c.req.header('Authorization'),
       resource,
-      units: unitsOf(c),
-      contracts: contractsOf(c),
+      ...hostOf(c),
     })
   } catch (err) {
     if (err instanceof McpChallengeError) c.header('WWW-Authenticate', err.challenge)
@@ -174,8 +173,7 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
       cfg,
       env: c.env,
       platform: platformOf(c),
-      units: unitsOf(c),
-      contracts: contractsOf(c),
+      ...hostOf(c),
       auth,
       settings: caller.settings,
     })

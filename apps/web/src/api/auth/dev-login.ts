@@ -67,8 +67,7 @@ export async function devSignIn(
       .returning()
     user = updated ?? user
   }
-  if ((await membershipCount(db, user.id)) === 0)
-    await onNoTenant(db, cfg, user, logger, deps.units, deps.contracts)
+  if ((await membershipCount(db, user.id)) === 0) await onNoTenant(db, cfg, user, logger, deps)
 
   return establishSession(deps, jar, meta, user)
 }

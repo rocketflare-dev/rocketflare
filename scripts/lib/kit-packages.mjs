@@ -1072,6 +1072,7 @@ const CORE_ENTRIES = Object.freeze([
   'middleware/database',
   'middleware/error-handler',
   'middleware/feature',
+  'middleware/host',
   'middleware/platform',
   'middleware/public-mounts',
   'middleware/public-sites',

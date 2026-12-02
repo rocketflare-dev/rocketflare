@@ -275,14 +275,7 @@ describe('a grant', () => {
     const o = await org()
     const hr = await o.person('member')
     await grant(o.tenantId, A, await o.group('HR', [hr.userId]), 'admin')
-    const run = await runRequester(
-      db,
-      cfg,
-      testHost.units,
-      testHost.contracts,
-      o.tenantId,
-      hr.userId
-    )
+    const run = await runRequester(db, cfg, testHost, o.tenantId, hr.userId)
     expect(run.can('manage', A_SUBJECT as never)).toBe(true)
     expect(run.can('manage', B_SUBJECT as never)).toBe(false)
     expect(run.requester?.isAdmin).toBe(false)

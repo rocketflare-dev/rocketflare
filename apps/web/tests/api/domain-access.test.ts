@@ -257,7 +257,7 @@ async function org() {
 }
 
 const toolNames = async (tenantId: string, userId: string) => {
-  const run = await runRequester(db, cfg, testHost.units, testHost.contracts, tenantId, userId)
+  const run = await runRequester(db, cfg, testHost, tenantId, userId)
   const tools = await buildAgentTools({
     units: testHost.units,
     contracts: testHost.contracts,
@@ -312,14 +312,7 @@ describe('with no domain settings', () => {
     const { key } = await createTestApiKey(db, o.tenantId, member.userId, { scopes: ['*'] })
     expect((await get('/a/ping', bearerHeader(key))).status).toBe(200)
     // The requester carries no list at all, so it is exactly what it was before.
-    const run = await runRequester(
-      db,
-      cfg,
-      testHost.units,
-      testHost.contracts,
-      o.tenantId,
-      member.userId
-    )
+    const run = await runRequester(db, cfg, testHost, o.tenantId, member.userId)
     expect(run.requester).not.toHaveProperty('domains')
     expect(await toolNames(o.tenantId, member.userId)).toEqual([A_TOOL, B_TOOL])
   })

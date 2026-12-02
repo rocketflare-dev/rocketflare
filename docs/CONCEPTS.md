@@ -3825,7 +3825,11 @@ tool context `ctx.contracts`, a CLI command its `CommandContext.contracts` (hand
 CLI's entry, `apps/cli/src/cli.ts`), the UI its assembly (`ui/kit.ts` hands `contracts` to
 `createKitUi`; a kit hook or component reads the agent, flag and realtime slices with
 `useContracts()`), and `kit.platform`'s jobs producer validates every send against
-`contracts.jobs` — so no kit code imports a composer for a value. The server list holds the kit's own units first (`kind: 'kit'` — `kit:core`, `kit:ai`, `kit:agents`,
+`contracts.jobs` — so no kit code imports a composer for a value. A kit function reading both
+the units and the contracts takes them as ONE `host` (`HostSlice<K>`, `platform/host.ts`: the
+units and the contract parts it names, never anything per invocation), so the two cannot come
+from different compositions: a route passes `hostOf(c)` (`api/middleware/host.ts`), and every
+context that carries both (`kit`, a job's or a plugin's `ctx`) is one as it stands. The server list holds the kit's own units first (`kind: 'kit'` — `kit:core`, `kit:ai`, `kit:agents`,
 `kit:mcp`, each carrying its package's job handlers, cron tasks, Home parts and upload targets,
 `api/units.ts`), then the plugins and domains, so a unit's tasks on a cron the kit runs are
 appended after the kit's. Every other reader takes the list as a required argument — a route

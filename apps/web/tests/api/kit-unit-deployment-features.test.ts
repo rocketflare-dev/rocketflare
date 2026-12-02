@@ -118,15 +118,15 @@ describe("a kit unit's deployment features", () => {
 
   it("reach an agent run's requester", async () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
-    const run = await runRequester(db, cfg(), units, contracts, tenant.id, user.id)
+    const run = await runRequester(db, cfg(), { units, contracts }, tenant.id, user.id)
     expect(run.can('access', featureSubject(KEY) as never)).toBe(true)
-    const without = await runRequester(db, cfg(), kit.units, kit.contracts, tenant.id, user.id)
+    const without = await runRequester(db, cfg(), kit, tenant.id, user.id)
     expect(without.can('access', featureSubject(KEY) as never)).toBe(false)
   })
 
   it("reach a new organisation's created hooks", async () => {
     const user = await createTestUser(db)
-    const tenantId = await onNoTenant(db, cfg(), user, logger, units, contracts)
+    const tenantId = await onNoTenant(db, cfg(), user, logger, { units, contracts })
     expect(tenantId).toBeTruthy()
     expect(seen.get(tenantId as string)).toContain(KEY)
   })

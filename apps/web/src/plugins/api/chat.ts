@@ -53,9 +53,8 @@ import {
   type TokenUsage,
 } from '@rocketflare/shared/ai/chat'
 import { stream } from 'hono/streaming'
-import { contractsOf } from '../../api/middleware/contracts'
+import { hostOf } from '../../api/middleware/host'
 import { platformOf } from '../../api/middleware/platform'
-import { unitsOf } from '../../api/middleware/units'
 import { withAgentTrace } from '../../api/observability/tracing'
 import { accessScopeOf } from '../../api/services/access-sql'
 import {
@@ -206,8 +205,7 @@ function trimHistory(
  */
 export async function streamChat(c: AppContext, options: StreamChatOptions): Promise<Response> {
   const { db, cfg, tenantId, user, auth, tracer, logger } = withAuthAndDb(c)
-  const units = unitsOf(c)
-  const contracts = contractsOf(c)
+  const { units, contracts } = hostOf(c)
 
   // ---- everything that can fail as JSON, before the first frame ----
   const { promptOwner, resolvePrompt } = await import('../../api/services/prompts')

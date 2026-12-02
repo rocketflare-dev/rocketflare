@@ -126,7 +126,7 @@ export function backgroundMethods(ctx: PluginContext): BackgroundMethods {
     },
     durableObject: (namespace, tenantId, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),
-    features: tenantId => tenantFeatures(db, config, ctx.units, ctx.contracts, tenantId),
+    features: tenantId => tenantFeatures(db, config, ctx, tenantId),
     storage: () => filesStorage(platform.storage),
     startAgentRun: agentRunStarter(ctx),
     emit: eventEmitter(ctx),

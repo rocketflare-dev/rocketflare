@@ -279,18 +279,32 @@ async function observeMcp(account: Account) {
   }
 }
 
+// One test per account and principal, in this order: the cases share the organisation, and each
+// stays far inside the test limit where one test over all of them did not.
 describe('document and file owner-of-record rules, every role and principal (pinned before the matrix holds them)', () => {
-  it('answers exactly as recorded', async () => {
-    const got: Record<string, unknown> = {}
+  const got: Record<string, unknown> = {}
+  const pin = (name: string, observed: unknown) => {
+    got[name] = observed
+    expect(observed, name).toEqual(EXPECTED[name])
+  }
+
+  it('turns MCP on for the organisation', async () => {
     await enableMcp(db, org.tenantId, org.users.owner)
-    for (const account of ACCOUNTS) got[`${account}|mcp`] = await observeMcp(account)
-    for (const account of ACCOUNTS) {
-      for (const principal of ['cookie', 'key', 'readKey'] as const) {
-        got[`${account}|${principal}`] = await observe(account, principal)
-      }
+  })
+  for (const account of ACCOUNTS) {
+    it(`${account} over an MCP token answers exactly as recorded`, async () => {
+      pin(`${account}|mcp`, await observeMcp(account))
+    })
+  }
+  for (const account of ACCOUNTS) {
+    for (const principal of ['cookie', 'key', 'readKey'] as const) {
+      it(`${account} by ${principal} answers exactly as recorded`, async () => {
+        pin(`${account}|${principal}`, await observe(account, principal))
+      })
     }
+  }
+  it('covers every recorded case, in the recorded order', () => {
     if (process.env.PINS_OUT) writeFileSync(process.env.PINS_OUT, JSON.stringify(got, null, 2))
     expect(Object.keys(got)).toEqual(Object.keys(EXPECTED))
-    for (const [name, value] of Object.entries(got)) expect(value, name).toEqual(EXPECTED[name])
   })
 })

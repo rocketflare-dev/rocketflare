@@ -34,6 +34,7 @@ import {
 } from '@rocketflare/shared/ai/interrupts'
 import unitDoors from '../../units/public-functions.json'
 import { contractsOf } from '../middleware/contracts'
+import { hostOf } from '../middleware/host'
 import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'
 import { answerInterrupt, listInterruptInbox } from '../services/agents/asks'
@@ -94,8 +95,7 @@ agentsRouter.get('/inventory', async c => {
       cfg,
       env: c.env,
       platform: platformOf(c),
-      units: unitsOf(c),
-      contracts: contractsOf(c),
+      ...hostOf(c),
       tenantId,
       userId: user.id,
       ability: auth.ability,

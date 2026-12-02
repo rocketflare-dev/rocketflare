@@ -66,9 +66,8 @@ import {
   type PluginProviderKey,
 } from '../../api/auth/oauth-providers'
 import { ssoAllows, ssoRequiredLoginPath } from '../../api/auth/sso-policy'
-import { contractsOf } from '../../api/middleware/contracts'
+import { hostOf } from '../../api/middleware/host'
 import { platformOf } from '../../api/middleware/platform'
-import { unitsOf } from '../../api/middleware/units'
 import { admitUser, findUserByEmail, isBootstrapAdmin } from '../../api/services/auth'
 import { isUnitOff, requireUnitOn } from '../../api/services/domain-switch'
 import {
@@ -361,7 +360,7 @@ async function userBySubject(
 /** The cookie-free half: usable from any `PluginContext` — a public handler, a job, a cron. */
 export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvision {
   const provider = providerKeyOf(pluginId)
-  const { db, units, contracts } = ctx
+  const { db, units } = ctx
   // No `waitUntil` on this surface (a queue consumer can call it): the socket closes are awaited.
   const realtime = collectingRealtime(ctx.platform.realtime)
   return {
@@ -404,8 +403,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
           ctx.config,
           { email, name, verified: input.emailVerified, admittedBy: 'idp', proof: 'plugin' },
           ctx.logger,
-          units,
-          contracts
+          ctx
         )
         // An IdP admission is refused only for a blocked existing row, which was looked up above.
         if (!admitted.ok) throw new ConflictError('The person cannot be admitted', admitted.reason)
@@ -505,10 +503,17 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
   const config = c.get('config')
   const logger = c.get('logger')
   const provider = providerKeyOf(pluginId)
-  const units = unitsOf(c)
-  const contracts = contractsOf(c)
+  const host = hostOf(c)
   const provision = provisionFor(
-    { db, config, logger, env: c.env, platform: platformOf(c), units, contracts },
+    {
+      db,
+      config,
+      logger,
+      env: c.env,
+      platform: platformOf(c),
+      units: host.units,
+      contracts: host.contracts,
+    },
     pluginId
   )
   const refuse = (code: LoginErrorCode) => c.redirect(loginErrorPath(code), 302)
@@ -577,8 +582,7 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
             proof: 'plugin',
           },
           logger,
-          units,
-          contracts
+          host
         )
         if (!admitted.ok) return refuse(admitted.reason)
         user = admitted.user
