@@ -2363,7 +2363,8 @@ plugin-<id>-<version>` each). Then `build:ui` (0), `plugin check` (0: "8 plugin(
 7 warnings, all the private plugin's recorded crossings from before this slice), `pnpm typecheck`
 (0), `kit:boundaries` (0, 1783 files), every plugin's own tests (api 50 files / 875 tests, ui 29 /
 355, config 37 / 718, all passed) and the driver suite (3 / 20). The clone's test database was
-dropped by its exact name and the clone deleted.
+dropped by its exact name and the clone deleted. Re-run in full on `b56e2fee` (after the C2c
+merge): every number the same, except `kit:boundaries` now classifies 1790 files.
 
 | Plugin line | add | db:generate |
 | --- | --- | --- |
