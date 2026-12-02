@@ -1440,7 +1440,8 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 8 design: the ledger, the deprecation rule, the actor rule (a design document and slice plan, no production code) | `kit/step-8-design` |
+| Step 8 L1: the ledger generator (`hybrid-kit-1-0-step-8.md` §1, "Slices") | `kit/s8-l1-ledger` |
+| Step 8 L2: entry lists for every package, the `internal` lint for all twelve | `kit/s8-l2-entry-lists` |
 | Step 12 slice 2: conditions, the actor in the ability context, instance checks (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-2-conditions` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
@@ -1664,6 +1665,23 @@ The guard widening is merged. Every proof uses a fixture tree, since no package 
 codemod's share is in §18 B1. To confirm before the plugin API doc names packages: the
 plugin-facing packages are `kit-sdk`, `kit-contracts` and `kit-testkit`; a package's tests import
 the test kit by package name, never `@testkit`; plugin packages are surfaces, not manifest `core`.
+
+The order for steps 8 and 12 together is in `hybrid-kit-1-0-step-8.md` "Slices": L1, L2, C1
+beside roles slice 2; then the one-carrier slices and the actor (A1) once slice 2 is merged; roles
+slice 3 before the actor retrofit of the recorders and the admin services; roles slice 5 after
+the actor reaches the SDK; narrowing last.
+
+**Open for the owner, none blocking the slices in flight:**
+
+- The database role at replant (question 14): the migrate step renames an old role it finds
+  (recommended), a manual rename before the first 1.0 migrate, or the role stays the app's own.
+- Deprecated exports at 1.0.0: remove before 1.0 those no published plugin names; carry the five
+  that plugins still use (`dispatchScheduled` in five plugins, `agentTools` in three, three
+  others in one each) into 1.0 as deprecated and remove them in 1.1 (recommended).
+- A job enqueued by a person who has since lost access: refuse it, with an audit row
+  (recommended), or run it.
+- Roles slice 1's choices, accepted provisionally: the matrix rides on kit-core's unit; support
+  keeps one platform-wide cell as the only exception; its porting note is marked breaking.
 
 ### Left by step 5, and where each goes
 
