@@ -639,6 +639,23 @@ describe('the entries of each package', () => {
         tier: 'public',
       },
     ])
+    // A package under two roots today gives two lists; kit-core is still measured above.
+    const twoRoots = packageEntries(REPO_ROOT, {
+      analysis,
+      lists: {
+        KIT_PACKAGES: [{ id: 'kit-core' }],
+        PACKAGE_ENTRIES: {
+          'kit-core': [
+            { root: 'apps/web/src/api/services', entries: ['features'] },
+            { root: 'apps/web/tests/mocks', entries: ['storage'] },
+          ],
+        },
+      },
+    })
+    expect(twoRoots.get('kit-core')?.map(e => [e.subpath, e.file])).toEqual([
+      ['./features', 'apps/web/src/api/services/features.ts'],
+      ['./storage', 'apps/web/tests/mocks/storage.ts'],
+    ])
   })
 
   it('a measured module’s subpath is its path under the first matching source root', () => {

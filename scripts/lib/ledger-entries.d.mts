@@ -22,8 +22,8 @@ export interface EntryList {
 
 export interface EntryLists {
   KIT_PACKAGES: readonly { id: string }[]
-  PACKAGE_ENTRIES?: Readonly<Record<string, EntryList>>
-  INTERNAL_ENTRIES?: Readonly<Record<string, EntryList>>
+  PACKAGE_ENTRIES?: Readonly<Record<string, EntryList | readonly EntryList[]>>
+  INTERNAL_ENTRIES?: Readonly<Record<string, EntryList | readonly EntryList[]>>
 }
 
 export function packageEntries(

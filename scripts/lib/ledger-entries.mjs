@@ -81,7 +81,8 @@ function listedFile(repoRoot, root, entry) {
  *
  * L2's lists drop in here: `PACKAGE_ENTRIES[pkg] = { root, entries }` (public) and, when it
  * exists, `INTERNAL_ENTRIES[pkg] = { root, entries }` (kit-internal), entries as module paths
- * under `root` without extension, exactly as `KIT_UI_ENTRIES`.
+ * under `root` without extension, exactly as `KIT_UI_ENTRIES`; an entry is its own subpath
+ * (`./<entry>`). A package whose files sit under several roots today gives an array of lists.
  */
 export function packageEntries(repoRoot, { analysis, lists = packages } = {}) {
   const publicLists = lists.PACKAGE_ENTRIES ?? {}
@@ -103,13 +104,16 @@ export function packageEntries(repoRoot, { analysis, lists = packages } = {}) {
     ['public', publicLists],
     ['kit-internal', internalLists],
   ]) {
-    for (const [pkg, { root, entries }] of Object.entries(source)) {
+    for (const [pkg, lists] of Object.entries(source)) {
       if (!out.has(pkg)) throw new Error(`entry list for unknown package ${pkg}`)
       listed.add(pkg)
-      for (const entry of entries) {
-        const file = listedFile(repoRoot, root, entry)
-        if (!file) throw new Error(`${pkg}: listed entry ${entry} names no file under ${root}`)
-        add(pkg, `./${entry}`, file, tier)
+      // One list, or several when the package's files sit under more than one root today.
+      for (const { root, entries } of [lists].flat()) {
+        for (const entry of entries) {
+          const file = listedFile(repoRoot, root, entry)
+          if (!file) throw new Error(`${pkg}: listed entry ${entry} names no file under ${root}`)
+          add(pkg, `./${entry}`, file, tier)
+        }
       }
     }
   }
@@ -119,7 +123,7 @@ export function packageEntries(repoRoot, { analysis, lists = packages } = {}) {
   for (const e of result.edges) {
     if (e.fromGroup === e.toGroup || e.to.includes('#')) continue
     const to = where.get(e.to)
-    if (to?.kind !== 'package' || listed.has(to.group)) continue
+    if (to?.kind !== 'package' || listed.has(to.group) || !out.has(to.group)) continue
     const from = where.get(e.from)
     const declared = isDeclaredEntry(normaliseModulePath(e.to))
     const tier = declared || (from && from.kind !== 'package') ? 'public' : 'kit-internal'
