@@ -36,14 +36,14 @@ import { type AiFeedbackRow, agentRuns, aiFeedback } from '../../db/schema/pkg/a
 import type { AgentsDatabase } from '../../db/schema/pkg/agents-database'
 import { conversations, messages } from '../../db/schema/pkg/ai'
 import { aiSpans } from '../../db/schema/pkg/core'
-import { isAdminLevel } from '../middleware/permissions'
+
 import { ATTR } from '../observability/genai-attributes'
 import { rootSpanIdForRun, traceIdForRun } from '../observability/trace-ids'
 import type { Tracer } from '../observability/tracer'
 import type { AuthContext } from '../types'
 import { assertCan } from '../utils/core/ability'
 import { NotFoundError } from '../utils/core/errors'
-import { adminUnitsOf, type RunViewer } from './agents/visibility'
+import { adminUnitsOf, isTenantRunAdmin, type RunViewer } from './agents/visibility'
 
 export interface FeedbackActor {
   tenantId: string
@@ -274,7 +274,7 @@ export function feedbackActorOf(tenantId: string, auth: RunViewer): FeedbackActo
   return {
     tenantId,
     userId: auth.user.id,
-    isAdmin: isAdminLevel(auth),
+    isAdmin: isTenantRunAdmin(auth),
     adminUnits: adminUnitsOf(auth),
   }
 }

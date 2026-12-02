@@ -17,7 +17,7 @@ import { and, count, desc, eq, inArray, isNull, notInArray, or, type SQL, sql } 
 import { agentRunInterrupts } from '../../../db/schema/agent-run-interrupts'
 import { agentRuns } from '../../../db/schema/agent-runs'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
-import { isAdminLevel } from '../../middleware/permissions'
+import { rolesOf } from '../../middleware/permissions'
 import { assertCan, requireUuid } from '../../utils/core/ability'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../utils/core/errors'
 import { pageWindow } from '../../utils/routes/pagination'
@@ -49,6 +49,7 @@ import {
   canSeeRun,
   isRunAdmin,
   type RunCaller,
+  runAdminRoles,
   visibleRunsSql,
 } from './visibility'
 
@@ -120,7 +121,7 @@ export async function answerInterrupt(
   if (!interrupt) throw new NotFoundError('Interrupt not found')
   const may = await canAnswerAsk(
     db,
-    { id: userId, isAdminLevel: isRunAdmin(auth, run) },
+    { id: userId, isRunAdmin: isRunAdmin(auth, run) },
     interrupt,
     () => canAnswerRun(auth, agents, run)
   )
@@ -192,14 +193,16 @@ export async function answerInterrupt(
 /**
  * SQL: the ask is ADDRESSED to this reader — the same people `recipientsFor` notifies. Assigned:
  * the reader is an assignee. Otherwise the agent's `approvers`: `'admin'` (and a run nobody
- * requested) → the organisation's owners and admins by MEMBERSHIP role, so a support visitor or a
+ * requested) → the organisation's run admins by MEMBERSHIP role (`runAdminRoles`: owners and
+ * admins in the kit's matrix), so a support visitor or a
  * platform admin is not counted as asked; `'requester'` → whoever started the run. An admin of a
  * unit through a domain grant is one of its runs' admins.
  */
 export function addressedToSql(scope: AskScope): SQL {
   const { db, auth, tenantId, agents } = scope
   const userId = auth.user.id
-  const isTenantAdmin = auth.tenantUser?.role === 'owner' || auth.tenantUser?.role === 'admin'
+  const role = auth.tenantUser?.role
+  const isTenantAdmin = role != null && runAdminRoles(rolesOf(auth)).includes(role)
   const units = isTenantAdmin ? [] : adminUnitsOf(auth)
   // Plain strings: the column's type is the registry's key union, and the filter narrows nothing.
   const adminKeys: string[] = agents.keys().filter(key => approversFor(agents, key) === 'admin')
@@ -260,7 +263,8 @@ export async function listInterruptInbox(
   assertCan(auth.ability, 'read', 'AgentRun')
   const userId = auth.user.id
   const { limit, offset } = pageWindow(query)
-  const runsWhere = and(eq(agentRuns.tenantId, tenantId), visibleRunsSql(auth))
+  const visible = visibleRunsSql(auth)
+  const runsWhere = and(eq(agentRuns.tenantId, tenantId), visible)
   const where = and(
     eq(agentRunInterrupts.tenantId, tenantId),
     eq(agentRunInterrupts.status, query.status),
@@ -270,7 +274,7 @@ export async function listInterruptInbox(
         agentRunInterrupts.runId,
         db.select({ id: agentRuns.id }).from(agentRuns).where(runsWhere)
       ),
-      isAdminLevel(auth) ? undefined : assignedToSql(tenantId, userId)
+      visible === undefined ? undefined : assignedToSql(tenantId, userId)
     ),
     query.mine ? addressedToSql(scope) : undefined
   )

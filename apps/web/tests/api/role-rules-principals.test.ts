@@ -32,6 +32,7 @@ import { loadConfig } from '@/config'
 import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
 import type { MembershipRole } from '@/db/schema/tenant-users'
 import { kit } from '@/kit'
+import { kitRoles } from '@/permissions'
 import { requestCtx, toolCtx } from '@/plugins/api'
 import {
   createTestSession,
@@ -245,7 +246,7 @@ describe('who is told an ask is waiting', () => {
                   }
                 : { kind: 'approval', message: 'Go?' }
             const ask = await requestInterrupt(db, { tenantId, runId: r.id, key: 'k', spec })
-            const to = await recipientsFor(db, r, approvers, ask)
+            const to = await recipientsFor(db, r, approvers, ask, kitRoles)
             pins.check(name, to.map(label).sort())
           })
         }

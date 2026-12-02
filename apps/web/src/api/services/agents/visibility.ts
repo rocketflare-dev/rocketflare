@@ -2,7 +2,8 @@
  * Who may see an agent run — the one rule the runs list, the run page, the inbox, the stats, Home
  * and feedback share, so "can I see this run" is never two answers.
  *
- * A run is visible to an admin IN the unit that owns it (`isAdminLevel(auth, run.domain)`: a
+ * A run is visible to an admin IN the unit that owns it (`isRunAdmin`: the role held in the unit
+ * sees every row — `seesAllRows` — and holds an unconditional `update AgentRun` in the matrix; a
  * tenant admin, owner, support visitor or global admin sees every run, and a member whose group
  * holds `admin` of a unit sees that unit's runs), and otherwise to whoever the ROLE MATRIX lets
  * `read` the run: the default member cell reads a run when `requestedByUserId` is the asking
@@ -23,8 +24,9 @@ import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import type { Actions, AppAbility } from '@rocketflare/shared/kit/permissions'
 import { and, eq, inArray, or, type SQL } from 'drizzle-orm'
 import { agentRuns } from '../../../db/schema/pkg/agents'
+import { type RoleMatrix, roleProperties, rolesThatCan } from '../../../permissions/roles'
 import { instanceOf, tenantInstance } from '../../../permissions/subjects'
-import { isAdminLevel } from '../../middleware/permissions'
+import { holdsIn, seesAllRows } from '../../middleware/permissions'
 import type { AuthContext } from '../../types'
 import { rulesToSql, type SubjectColumns } from '../rules-sql'
 import type { AgentDirectory } from './definition'
@@ -60,18 +62,47 @@ export type RunViewer = Pick<AuthContext, 'isGlobalAdmin' | 'tenantUser' | 'doma
   user: { id: string }
   /** `AuthContext.grantedDomains`; absent reads as none. */
   grantedDomains?: readonly string[]
+  /** `AuthContext.ability`: the matrix the role's properties and cells are read from. */
+  ability?: object
 }
 
 /** The units this viewer administers through a grant (never `core`); empty with no grants. */
 export function adminUnitsOf(auth: RunViewer): string[] {
   return Object.keys(auth.domainRoles).filter(
-    unit => unit !== CORE_UNIT_ID && isAdminLevel(auth, unit)
+    unit => unit !== CORE_UNIT_ID && runAdminIn(auth, unit)
+  )
+}
+
+/**
+ * Administers every run of `unit` (the tenant with none): a global admin, or the role held there
+ * — the tenant role, raised by a domain grant — both sees every row (`seesAllRows`) and holds an
+ * unconditional `update AgentRun` in the matrix. Owner, admin and support, and a member granted
+ * `admin` of the unit, under the kit's matrix. Asked of the core matrix on the unit's role: the
+ * request's ability is compiled on the tenant role, and a grant raises the role in one unit only.
+ */
+function runAdminIn(auth: RunViewer, unit: string | undefined): boolean {
+  return seesAllRows(auth, unit) && holdsIn(auth, unit, 'update', 'AgentRun')
+}
+
+/** Administers every run of the tenant: what `visibleRunsSql` answers `undefined` for. */
+export function isTenantRunAdmin(auth: RunViewer): boolean {
+  return runAdminIn(auth, undefined)
+}
+
+/**
+ * The roles of `matrix` that administer runs — {@link runAdminIn} as membership roles, the
+ * platform's visiting role left out (owner and admin in the kit's matrix). Who an ask falls back
+ * to, and who "waiting on you" counts, read from `tenant_users.role` where no session is at hand.
+ */
+export function runAdminRoles(matrix: RoleMatrix<string>): string[] {
+  return rolesThatCan(matrix, 'update', 'AgentRun').filter(
+    role => roleProperties(matrix, role).seesAllRows
   )
 }
 
 /** May this viewer administer this run: cancel others' runs, answer an `approvers: 'admin'` ask. */
 export function isRunAdmin(auth: RunViewer, run: { domain: string }): boolean {
-  return isAdminLevel(auth, run.domain)
+  return runAdminIn(auth, run.domain)
 }
 
 /**
@@ -127,7 +158,7 @@ export function canActOnRun(auth: RunCaller, run: RunRow): boolean {
  * every run.
  */
 export function visibleRunsSql(auth: RunCaller): SQL | undefined {
-  if (isAdminLevel(auth)) return undefined
+  if (isTenantRunAdmin(auth)) return undefined
   const granted = [...(auth.grantedDomains ?? [])]
   const own = and(
     rulesToSql(auth.ability, 'read', 'AgentRun', AGENT_RUN_COLUMNS),
