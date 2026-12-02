@@ -76,13 +76,18 @@ const agents: AgentDirectory = stubAgentDirectory({
 const realtime: Realtime = { defer: () => {}, hub: null }
 const noDefer = () => {}
 
+/** The tenant of the pure rules' runs and actors. */
+const PURE_TENANT = 'pure-tenant'
+
 function actor(
   userId: string,
   role: MembershipRole | null,
-  extra: Partial<Pick<RunActor, 'domainRoles' | 'grantedDomains' | 'domains'>> = {}
+  extra: Partial<Pick<RunActor, 'domainRoles' | 'grantedDomains' | 'domains'>> = {},
+  tenantId = PURE_TENANT
 ): RunActor {
   return {
     user: { id: userId, name: 'Someone' },
+    tenantId,
     isGlobalAdmin: false,
     tenantUser: role ? { role } : null,
     domainRoles: {},
@@ -95,6 +100,13 @@ function actor(
         isGlobalAdmin: false,
         features: [],
         domainRoles: extra.domainRoles ?? {},
+        actor: {
+          kind: 'session',
+          userId,
+          tenantId,
+          role,
+          groupIds: [],
+        },
       },
       kit.units
     ),
@@ -119,10 +131,10 @@ async function org() {
   const hrAdmin = await person('member')
   return {
     tenantId,
-    owner: actor(owner, 'owner'),
-    alice: actor(alice, 'member'),
-    bob: actor(bob, 'member'),
-    hrAdmin: actor(hrAdmin, 'member', { domainRoles: { hr: 'admin' } }),
+    owner: actor(owner, 'owner', {}, tenantId),
+    alice: actor(alice, 'member', {}, tenantId),
+    bob: actor(bob, 'member', {}, tenantId),
+    hrAdmin: actor(hrAdmin, 'member', { domainRoles: { hr: 'admin' } }, tenantId),
   }
 }
 
@@ -152,6 +164,7 @@ const approval: AgentInterruptSpec = { kind: 'approval', message: 'Go ahead?' }
 
 describe('the pure rules', () => {
   const run = (agentKey: string, requestedByUserId: string | null, domain = 'core') => ({
+    tenantId: PURE_TENANT,
     agentKey,
     domain,
     requestedByUserId,
@@ -188,7 +201,10 @@ describe('the pure rules', () => {
   })
 
   it('an agent starts only when its unit is open to the person; core always is', () => {
-    const open = (domains: string[]) => ({ domains, ability: actor('a', 'member').ability })
+    const open = (domains: string[]) => {
+      const who = actor('a', 'member')
+      return { domains, ability: who.ability, user: who.user }
+    }
     expect(() => assertMayStart({ domains: [] }, agents, OPEN)).not.toThrow()
     expect(() => assertMayStart({ domains: ['hr'] }, agents, HR)).not.toThrow()
     expect(() => assertMayStart({ domains: [] }, agents, HR)).toThrow(

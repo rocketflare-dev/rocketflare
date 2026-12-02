@@ -165,13 +165,44 @@ describe('checkMatrix', () => {
 })
 
 describe('the compile', () => {
-  it('emits no inverted, conditional or field rule for any role, nor for the global admin', () => {
+  it('emits no inverted or field rule, and conditions only on the member’s own records', () => {
+    const actor = (role: MembershipRole | null) =>
+      ({ kind: 'session', userId: 'me', tenantId: 't', role, groupIds: [] }) as const
     for (const role of [...ROLES, null]) {
       for (const isGlobalAdmin of [false, true]) {
-        const rules = buildAbility({ role, isGlobalAdmin, features: ['x'] }, kit.units).rules
-        expect(rules.filter(r => r.inverted || r.conditions !== undefined || r.fields)).toEqual([])
+        const rules = buildAbility(
+          { role, isGlobalAdmin, features: ['x'], actor: actor(role) },
+          kit.units
+        ).rules
+        expect(rules.filter(r => r.inverted || r.fields)).toEqual([])
+        const conditional = rules.filter(r => r.conditions !== undefined)
+        if (role !== 'member' || isGlobalAdmin) {
+          expect(conditional).toEqual([])
+          continue
+        }
+        expect(conditional).toEqual([
+          { action: 'delete', subject: 'File', conditions: { ownerUserId: 'me' } },
+          { action: 'manage', subject: 'AgentRun', conditions: { requestedByUserId: 'me' } },
+          {
+            action: ['update', 'delete'],
+            subject: 'Document',
+            conditions: { ownerUserId: 'me' },
+          },
+        ])
       }
     }
+  })
+
+  it('with no actor, a conditional rule matches nothing (fail closed)', () => {
+    const rules = buildAbility(
+      { role: 'member', isGlobalAdmin: false, features: [] },
+      kit.units
+    ).rules
+    expect(rules.filter(r => r.conditions !== undefined).map(r => r.conditions)).toEqual([
+      { ownerUserId: { $in: [] } },
+      { requestedByUserId: { $in: [] } },
+      { ownerUserId: { $in: [] } },
+    ])
   })
 
   it('refuses a membership role the matrix does not define', () => {

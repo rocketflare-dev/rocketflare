@@ -4,7 +4,7 @@
  * admin visiting as `support` and a real owner answer the same way the server would.
  */
 import type { FeatureName } from '@rocketflare/shared/kit/features'
-import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
+import type { Actions, ShapedSubject, Subjects } from '@rocketflare/shared/kit/permissions'
 import { useMemo } from 'react'
 import { useAbility } from '@/ui/components/permissions/AbilityContext'
 import { useAuth } from './useAuth'
@@ -12,8 +12,10 @@ import { useAuth } from './useAuth'
 export function usePermissions() {
   const ability = useAbility()
   return useMemo(() => {
-    const can = (action: Actions, subject: Subjects) => ability.can(action, subject)
-    const cannot = (action: Actions, subject: Subjects) => ability.cannot(action, subject)
+    // A record of `AgentRun`, `Document` or `File` is asked about as an INSTANCE (`instanceOf`).
+    const can = (action: Actions, subject: Subjects | ShapedSubject) => ability.can(action, subject)
+    const cannot = (action: Actions, subject: Subjects | ShapedSubject) =>
+      ability.cannot(action, subject)
     return {
       ability,
       can,

@@ -210,6 +210,8 @@ export const KIT_PACKAGES = Object.freeze([
         'member-ability',
         'members',
         'notifications',
+        // the role matrix's conditions as SQL, beside the visibility predicates
+        'rules-sql',
         'tenant-admin',
         'tenant-tasks',
         'tenants',

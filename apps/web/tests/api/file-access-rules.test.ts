@@ -79,7 +79,22 @@ function authFor(
     tenant,
     session: { id: 'test-session' },
     accessRequestStatus: null,
-    ability: buildAbility({ role, isGlobalAdmin: false, features, domainRoles: {} }, kit.units),
+    ability: buildAbility(
+      {
+        role,
+        isGlobalAdmin: false,
+        features,
+        domainRoles: {},
+        actor: {
+          kind: 'session',
+          userId: user.id,
+          tenantId: tenant.id,
+          role,
+          groupIds: (extra.groups ?? []).map(g => g.id),
+        },
+      },
+      kit.units
+    ),
     isGlobalAdmin: false,
     features,
     groups: extra.groups ?? [],

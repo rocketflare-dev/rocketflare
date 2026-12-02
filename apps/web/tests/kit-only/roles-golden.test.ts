@@ -9,9 +9,10 @@
  *
  * - `answers`: `can(action, subject)` for every action over every core subject, every unit subject
  *   the kit composes, every feature subject and one feature no flag names;
- * - `rules`: the compiled rules in canonical form — each rule split into `action subject` atoms,
- *   an atom dropped when `manage` on the same subject is present, sorted. With no inverted rule, no
- *   condition and no field rule (asserted for every scenario: `shape`), CASL answers a check by
+ * - `rules`: the compiled rules in canonical form — each rule split into `action subject` atoms
+ *   (a conditional one suffixed `when <fields>`), an atom dropped when `manage` on the same subject
+ *   is present, sorted. With no inverted rule and no field rule, and conditions only where the
+ *   matrix declares them (asserted for every scenario: `shape`), CASL answers a type-level check by
  *   "some rule names the action, or `manage`, and the subject, or `all`", so rule ORDER and how
  *   subjects are grouped into rules cannot change an answer, and this form is the rule set's meaning;
  * - the browser's ability: the server's rules packed as `/auth/session` sends them and rebuilt the
@@ -28,6 +29,14 @@
  * public callback) over a scripted membership.
  *
  * `ROLES_GOLDEN_WRITE=1` rewrites the fixture: only ever on the code the fixture is meant to pin.
+ *
+ * **Since the matrix took conditions** the member's own-record cells are conditional rules
+ * (`MEMBER_CONDITIONAL`): the fixture still holds the answers recorded before, and the comparison
+ * applies exactly that delta to every member scenario without the platform flag — the type-level
+ * answers a conditional rule cannot help but give (`update`/`delete Document`, `delete File` now
+ * "yes, for some record") and the rule atoms that became conditional. Every other answer of every
+ * other scenario is compared unchanged. Which RECORD a member may act on is pinned by the
+ * behaviour pins (`tests/api/*-pins.test.ts`), not here.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -97,26 +106,102 @@ interface RuleLike {
 }
 const list = (v: unknown): string[] => (v === undefined ? [] : Array.isArray(v) ? v : [String(v)])
 
-/** The rule set's meaning: atoms, `manage` subsuming the other actions on its subject. */
-function canonical(rules: readonly RuleLike[]): string[] {
-  const atoms = new Set<string>()
-  for (const r of rules) {
-    for (const a of list(r.action)) for (const s of list(r.subject)) atoms.add(`${a} ${s}`)
-  }
-  return [...atoms]
+/** `manage` on a subject (unconditional) subsumes every other atom on it. */
+const subsume = (atoms: Iterable<string>): string[] => {
+  const all = new Set(atoms)
+  return [...all]
     .filter(atom => {
       const [action, subject] = atom.split(' ')
-      return action === 'manage' || !atoms.has(`manage ${subject}`)
+      return action === 'manage' || !all.has(`manage ${subject}`)
     })
     .sort()
 }
 
-/** Inverted, conditional and field rules: none may exist for `canonical` to be the meaning. */
+/** The rule set's meaning: atoms, `manage` subsuming the other actions on its subject. */
+function canonical(rules: readonly RuleLike[]): string[] {
+  const atoms: string[] = []
+  for (const r of rules) {
+    const when =
+      r.conditions && typeof r.conditions === 'object'
+        ? ` when ${Object.keys(r.conditions).sort().join(',')}`
+        : ''
+    for (const a of list(r.action)) for (const s of list(r.subject)) atoms.push(`${a} ${s}${when}`)
+  }
+  return subsume(atoms)
+}
+
+/** The subjects a default-matrix condition may sit on. */
+const CONDITIONED = ['AgentRun', 'Document', 'File']
+
+/** Inverted and field rules: none. Conditional rules: only on the conditioned subjects. */
 function shape(rules: readonly RuleLike[]) {
   return {
     inverted: rules.filter(r => r.inverted).length,
-    conditional: rules.filter(r => r.conditions !== undefined).length,
     fields: rules.filter(r => r.fields !== undefined).length,
+    conditionalElsewhere: rules.filter(
+      r => r.conditions !== undefined && !list(r.subject).every(s => CONDITIONED.includes(s))
+    ).length,
+  }
+}
+
+/**
+ * The member's cells that became conditional: per subject, the type-level answers that move
+ * (action index in `ACTIONS` → the bit recorded before, the bit now), and the rule atoms.
+ */
+const MEMBER_CONDITIONAL = {
+  answers: {
+    Document: { update: ['0', '1'], delete: ['0', '1'] },
+    File: { delete: ['0', '1'] },
+  } as Record<string, Partial<Record<Actions, [string, string]>>>,
+  removedAtoms: ['manage AgentRun'],
+  addedAtoms: [
+    'create AgentRun',
+    'manage AgentRun when requestedByUserId',
+    'update Document when ownerUserId',
+    'delete Document when ownerUserId',
+    'delete File when ownerUserId',
+  ],
+}
+
+/** Whether a scenario is a member's without the platform flag: the delta applies to it alone. */
+const isPlainMember = (name: string) =>
+  name.split('|')[name.startsWith('build|') ? 2 : 1] === 'member'
+
+/** The answer string recorded before, moved by the member delta (and the old bit asserted). */
+function moveAnswers(name: string, before: string): string {
+  return before
+    .split(' ')
+    .map(entry => {
+      const at = entry.lastIndexOf(':')
+      const subject = entry.slice(0, at)
+      const delta = MEMBER_CONDITIONAL.answers[subject]
+      if (!delta) return entry
+      const bits = entry.slice(at + 1).split('')
+      for (const [action, [was, now]] of Object.entries(delta) as [Actions, [string, string]][]) {
+        const i = ACTIONS.indexOf(action)
+        expect(bits[i], `${name}: ${action} ${subject} was recorded as ${was}`).toBe(was)
+        bits[i] = now
+      }
+      return `${subject}:${bits.join('')}`
+    })
+    .join(' ')
+}
+
+/** What a scenario recorded before must be now. */
+function expectedNow(name: string, before: unknown): unknown {
+  if (!isPlainMember(name)) return before
+  if (typeof before === 'string') return moveAnswers(name, before)
+  const v = before as { answers: string; rules?: string[] }
+  const rules = v.rules
+    ? subsume([
+        ...v.rules.filter(a => !MEMBER_CONDITIONAL.removedAtoms.includes(a)),
+        ...MEMBER_CONDITIONAL.addedAtoms,
+      ])
+    : undefined
+  return {
+    ...v,
+    answers: moveAnswers(name, v.answers),
+    ...(rules ? { rules } : {}),
   }
 }
 
@@ -141,7 +226,8 @@ async function probe(ability: Ability) {
   const server = await answers(asCheck(ability))
   const ui = uiAbilityFromPackedRules(packRules(ability))
   expect(await answers(asCheck(ui)), 'the browser rebuilds the same ability').toBe(server)
-  expect(shape(ability.rules)).toEqual({ inverted: 0, conditional: 0, fields: 0 })
+  // Which scenarios carry a condition at all is in the rules (`… when <fields>` atoms), compared.
+  expect(shape(ability.rules)).toEqual({ inverted: 0, fields: 0, conditionalElsewhere: 0 })
   return { rules: canonical(ability.rules), answers: server }
 }
 
@@ -356,6 +442,8 @@ describe('the role matrix, answer by answer', () => {
     expect(SUBJECTS).toEqual(stored.subjects)
     const before = expand(stored)
     expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort())
-    for (const [name, value] of Object.entries(now)) expect(value, name).toEqual(before[name])
+    for (const [name, value] of Object.entries(now)) {
+      expect(value, name).toEqual(expectedNow(name, before[name]))
+    }
   })
 })
