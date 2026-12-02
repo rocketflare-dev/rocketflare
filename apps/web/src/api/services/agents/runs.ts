@@ -55,6 +55,7 @@ import {
 } from '../../../db/schema/pkg/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { tenants } from '../../../db/schema/pkg/core'
+import type { PersonActor } from '../../../permissions/actor'
 import type { RunEngine, RunStatus } from '../../../platform/types'
 import { traceIdForRun } from '../../observability/trace-ids'
 import type { CoreUnit } from '../../units'
@@ -76,6 +77,7 @@ import type { AgentsConfig } from './config'
 import { type AgentDirectory, agentOf } from './definition'
 import { TIMEOUT_REJECTION_NOTE } from './hitl'
 import { expireInterrupts, listInterrupts, resolveInterrupt } from './interrupts'
+import { runActor } from './run-actor'
 import { nudgeSubject, subjectColumns, subjectOf } from './subject'
 
 /** `{ runId, tenantId }` — everything else is re-read from the row (a retry must not trust a message). */
@@ -717,11 +719,18 @@ export async function claimRun(
  * lifecycle timestamp is the DATABASE clock (`now()`), like `startedAt` in `claimRun`: a Workflow
  * isolate's `Date` can sit behind Postgres, and `finishedAt < startedAt` is not a row we want.
  */
+/**
+ * Who settles a run, for its `run.settled` row: a person who cancelled it, or `null` for the run
+ * engine itself — recorded as the run's unit, on behalf of its requester (`runActor`).
+ */
+export type RunSettler = PersonActor | null
+
 async function settle(
   db: AgentsDatabase,
   tenantId: string,
   runId: string,
-  patch: Partial<Pick<AgentRunRow, 'status' | 'output' | 'error'>>
+  patch: Partial<Pick<AgentRunRow, 'status' | 'output' | 'error'>>,
+  settledBy: RunSettler
 ): Promise<AgentRunRow | null> {
   // The settle and its audit row commit together: a settled run is never missing from the record.
   return db.transaction(async tx => {
@@ -738,21 +747,29 @@ async function settle(
         )
       )
       .returning()
-    if (row) await recordRunSettled(tx, row)
+    if (row) await recordRunSettled(tx, row, settledBy ?? runActor(row, undefined))
     return row ?? null
   })
 }
 
+/** Settle `succeeded`, recorded as the run engine (`RunSettler`). */
 export function finishRun(db: AgentsDatabase, tenantId: string, runId: string, output: unknown) {
-  return settle(db, tenantId, runId, { status: 'succeeded', output, error: null })
+  return settle(db, tenantId, runId, { status: 'succeeded', output, error: null }, null)
 }
 
+/** Settle `failed`, recorded as the run engine (`RunSettler`). */
 export function failRun(db: AgentsDatabase, tenantId: string, runId: string, error: string) {
-  return settle(db, tenantId, runId, { status: 'failed', error: error.slice(0, 2000) })
+  return settle(db, tenantId, runId, { status: 'failed', error: error.slice(0, 2000) }, null)
 }
 
-export function cancelRun(db: AgentsDatabase, tenantId: string, runId: string) {
-  return settle(db, tenantId, runId, { status: 'cancelled', error: null })
+/** Settle `cancelled`: by the person who cancelled it, or `null` for the run engine. */
+export function cancelRun(
+  db: AgentsDatabase,
+  tenantId: string,
+  runId: string,
+  settledBy: RunSettler = null
+) {
+  return settle(db, tenantId, runId, { status: 'cancelled', error: null }, settledBy)
 }
 
 /**
@@ -835,9 +852,11 @@ export async function requestCancel(
   tenantId: string,
   runId: string,
   realtime: Realtime | undefined,
-  runs: AgentRunEngine | null
+  runs: AgentRunEngine | null,
+  /** The person cancelling, or `null` for the kit (a suspension): what `run.settled` records. */
+  settledBy: RunSettler
 ): Promise<AgentRunRow | null> {
-  const result = await requestCancelOne(db, tenantId, runId, realtime, runs)
+  const result = await requestCancelOne(db, tenantId, runId, realtime, runs, settledBy)
   // A child cancelled before its instance ran ends no Workflow, so nothing else wakes its parent.
   if (result?.parentRunId && !isRunActive(result.status)) {
     await wakeParent(db, runs, tenantId, result.parentRunId, realtime)
@@ -848,7 +867,9 @@ export async function requestCancel(
     .from(agentRuns)
     .where(and(eq(agentRuns.tenantId, tenantId), eq(agentRuns.parentRunId, runId)))
   for (const child of children) {
-    if (isRunActive(child.status)) await requestCancel(db, tenantId, child.id, realtime, runs)
+    if (isRunActive(child.status)) {
+      await requestCancel(db, tenantId, child.id, realtime, runs, settledBy)
+    }
   }
   return result
 }
@@ -876,7 +897,7 @@ export async function cancelIdleRuns(
     )
   for (const run of idle) {
     try {
-      await requestCancel(db, tenantId, run.id, deps.realtime, deps.runs)
+      await requestCancel(db, tenantId, run.id, deps.realtime, deps.runs, null)
     } catch (err) {
       deps.logger.warn({ err, tenantId, runId: run.id }, 'suspend: could not cancel a run')
     }
@@ -888,7 +909,8 @@ async function requestCancelOne(
   tenantId: string,
   runId: string,
   realtime: Realtime | undefined,
-  runs: AgentRunEngine | null
+  runs: AgentRunEngine | null,
+  settledBy: RunSettler
 ): Promise<AgentRunRow | null> {
   const row = await getRun(db, tenantId, runId)
   if (!row) return null
@@ -908,7 +930,7 @@ async function requestCancelOne(
           )
         )
         .returning()
-      if (settled) await recordRunSettled(tx, settled)
+      if (settled) await recordRunSettled(tx, settled, settledBy ?? runActor(settled, undefined))
       return settled
     })
     if (row.status === 'awaiting_input') {
@@ -930,7 +952,7 @@ async function requestCancelOne(
   // would. A retried attempt that does turn up finds it settled and claims nothing.
   if (Date.now() - (await lastSignOfLife(db, row)).getTime() > ATTEMPT_DEAD_MS) {
     await terminateInstance(runs, row)
-    const settled = await cancelRun(db, tenantId, runId)
+    const settled = await cancelRun(db, tenantId, runId, settledBy)
     if (settled) await recordOutOfBandSettle(db, settled, 'no_live_attempt', realtime)
     nudgeRun(realtime, tenantId, runId)
     nudgeSubject(db, realtime, settled ?? row)
@@ -949,7 +971,7 @@ async function requestCancelOne(
   }
 
   await terminateInstance(runs, row)
-  const forced = await cancelRun(db, tenantId, runId)
+  const forced = await cancelRun(db, tenantId, runId, settledBy)
   if (forced) await recordOutOfBandSettle(db, forced, 'forced', realtime)
   nudgeRun(realtime, tenantId, runId)
   nudgeSubject(db, realtime, forced ?? row)
@@ -1179,6 +1201,7 @@ async function rejectExpiredAsks(
       status: 'cancelled',
       payload: { note: TIMEOUT_REJECTION_NOTE },
       resolvedByUserId: null,
+      resolvedBy: null,
       realtime,
     })
     if (!rejected) continue

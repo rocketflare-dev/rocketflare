@@ -63,7 +63,7 @@ import type { CoreUnit } from '../units'
 import { ConflictError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
 import { createTenantForUser, uniqueSlug } from '../utils/db/tenant-helpers'
-import { recordActivity } from './activity'
+import { recordActivityAs } from './activity'
 import { findUserByEmail } from './auth'
 import { revokeInvitationsIssuedBy } from './invitations'
 import { endSupportMemberships } from './members'
@@ -247,6 +247,7 @@ async function createOrgTenant(
 ): Promise<Tenant> {
   // Never `owner` (see the header).
   const created = await createTenantForUser(db, {
+    actor: null,
     name: org.name,
     slug: await uniqueSlug(db, org.slug ?? org.name),
     userId: user.id,
@@ -324,14 +325,18 @@ export async function upsertIdpMembership(
         .onConflictDoNothing()
         .returning({ userId: tenantUsers.userId })
       if (!inserted) continue
-      await recordActivity(db, {
-        tenantId,
-        userId,
-        type: 'member.joined',
-        subjectType: 'TenantMember',
-        subjectId: userId,
-        metadata: { via: 'idp', role },
-      })
+      await recordActivityAs(
+        db,
+        {
+          tenantId,
+          userId,
+          type: 'member.joined',
+          subjectType: 'TenantMember',
+          subjectId: userId,
+          metadata: { via: 'idp', role },
+        },
+        null
+      )
       return
     }
     if (current.role === 'owner' || current.role === 'support') return
@@ -349,14 +354,18 @@ export async function upsertIdpMembership(
       .returning({ userId: tenantUsers.userId })
     if (updated) {
       if (current.role !== role) {
-        await recordActivity(db, {
-          tenantId,
-          userId,
-          type: 'member.role_changed',
-          subjectType: 'TenantMember',
-          subjectId: userId,
-          metadata: { from: current.role, to: role, via: 'idp' },
-        })
+        await recordActivityAs(
+          db,
+          {
+            tenantId,
+            userId,
+            type: 'member.role_changed',
+            subjectType: 'TenantMember',
+            subjectId: userId,
+            metadata: { from: current.role, to: role, via: 'idp' },
+          },
+          null
+        )
       }
       return
     }
@@ -547,14 +556,18 @@ async function removeIdpMemberships(
   })
   for (const { tenantId, userId } of removed) {
     closeUserSockets(realtime, tenantId, userId)
-    await recordActivity(db, {
-      tenantId,
-      userId,
-      type: 'member.removed',
-      subjectType: 'TenantMember',
-      subjectId: userId,
-      metadata: { via: 'idp' },
-    })
+    await recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId,
+        type: 'member.removed',
+        subjectType: 'TenantMember',
+        subjectId: userId,
+        metadata: { via: 'idp' },
+      },
+      null
+    )
   }
   return removed.map(r => r.tenantId)
 }
@@ -601,7 +614,9 @@ async function clearIdpGlobalAdmin(
         and(eq(users.id, userId), eq(users.isGlobalAdmin, true), eq(users.globalAdminSource, 'idp'))
       )
       .returning()
-    const ended = row ? await endSupportMemberships(tx, { userId, actorUserId: userId }) : []
+    const ended = row
+      ? await endSupportMemberships(tx, { userId, actorUserId: userId, actor: null })
+      : []
     return { updated: row, endedTenantIds: ended }
   })
   closeUserSockets(realtime, endedTenantIds, userId)
@@ -751,14 +766,18 @@ export async function applyIdentityEvent(
           )
         )
       if (before.role !== role) {
-        await recordActivity(db, {
-          tenantId: tenant.id,
-          userId: user.id,
-          type: 'member.role_changed',
-          subjectType: 'TenantMember',
-          subjectId: user.id,
-          metadata: { from: before.role, to: role, via: 'idp' },
-        })
+        await recordActivityAs(
+          db,
+          {
+            tenantId: tenant.id,
+            userId: user.id,
+            type: 'member.role_changed',
+            subjectType: 'TenantMember',
+            subjectId: user.id,
+            metadata: { from: before.role, to: role, via: 'idp' },
+          },
+          null
+        )
       }
       return 'applied'
     }

@@ -3410,3 +3410,142 @@ clean; their api 921, ui 363 and config 731 tests pass; `kit:boundaries` ok.
 **Not verified:** the AI areas (C3b); a deployed Worker; the R2 presigned path in the browser (no
 keys locally: the Worker fallback ran); an app whose matrix removes an admin's invitation power
 (the 410 `invitation_revoked` is not in a contract: no kit hook branches on it).
+
+### A2a and A2b. The recorders, the admin console and self-service take an actor (`kit/s8-a2-actor-retrofit`)
+
+Built as one branch, one family per commit. Every activity and audit row the kit writes on a
+request, a run or a job now names who acted in the three actor columns, and the readers answer
+them. Behaviour is otherwise unchanged: the `userId` / `actorUserId` of every pinned event type is
+what it was, and a base-versus-branch run of the same scenario answers the same rows apart from
+the three new fields.
+
+**Commits:** `d30d8167` the measure · `847f6687` pins (47, green on base) · `63ec94e8` recorders
+and the admin console · `6116e8ee` self-service · `c159adaa` the actor half of the pins and the
+mutation table · `fe0a9aca` porting note · then the merge of `kit/1.0-phase-a` (C3b; the two
+conflicting ledger files regenerated) and this note.
+
+**The measure is by type, and the design's 33 was stale.** `pnpm kit:ledger --actors [--uses
+<plugin.json>…] [--json]` (`scripts/lib/kit-actor-rule.mjs`, kit-only; typescript6 through the
+ledger's `createProgram`): an exported function with a body in a server package (kit-core, kit-ai,
+kit-agents, kit-mcp, kit-sdk, kit-platform-cloudflare) "touches a tenant" when a parameter, or a
+property to depth 2, is named `tenantId`/`tenant`, and "takes an actor" when one reaches the
+`Actor` types by identity (the Hono `Context` counts, `var.auth.actor` being deeper). Reach is
+resolved to the declaration through imports and the published plugins' recorded `uses`. Before
+(on `98835f8d`): **104 failing functions reached from the app** (of 154 touching), 316 failing in
+all. The design's "a type with `can`" stand-in had hidden them: `Pick<AuthContext, 'ability'>`
+reaches no actor. After: **18 reached from the app**, 7 named exemptions, 307 failing in all.
+
+| Function (reached from the app) | Decision | How |
+|---|---|---|
+| `recordActivity` | deprecated; new form `recordActivityAs(db, input, actor)` | published (6 plugins use it): old form unchanged, records null columns |
+| `recordAudit` | takes | `AuditInput.actor` required (not on the plugin surface) |
+| `recordUsage` | EXEMPT | a meter: `userId` is who is billed and whose cap it counts; who acted is on the activity or audit row of the same work (the design said take; no migration on `ai_usage`) |
+| `notify`, `notifyMany` | EXEMPT | a message TO `userId`, no actor columns; the act is the caller's own row |
+| 8 admin-console functions (and the other 12 in the file) | takes | `AdminActor` picks `'actor'`; passed to every plain op that records |
+| `getMyProfile`, `updateMyProfile`, `getMyPreferences`, `updateMyPreferences` | takes | `ProfileScope` / `PreferencesScope` pick `'actor'` |
+| `listMyTenants`, `createTenantAs` | takes | their `auth` picks `'actor'` |
+| `selectSessionTenant` | takes | `(db, auth, tenantId)`, the route's `auth` (was `{ sessionId, userId }`; not published) |
+| `listActivity` | takes | `ActivityReadScope.auth` picks `'actor'` |
+| `withFanout` | already took | `BaseAgentContext.actor` |
+| `requireUnitOn` | EXEMPT | a guard whose answer is the same for every caller |
+| `ingestText` | EXEMPT | the step under the doors that admit (documents route, SDK `ingestDocument(ctx, …)`, tools); its jobs are stamped by the producer handed in |
+| `chatModelAvailableWith` | EXEMPT | read-only; the answer is the organisation's configuration |
+
+The exemptions are `ACTOR_EXEMPT`, each with its reason; one no failing function matches is
+reported stale (exit 2). Widening a scope's `Pick` to `'ability' | 'actor'` while moving its
+recorder calls also made these pass, with no other change: group-admin (13), invitation-admin (5),
+api-keys (3), domain-grant-admin (4), tenant-admin (7), prompt-admin (4), agent-models (3), ai
+configs (6), conversations (7), run-reads (6), run-actions (4), asks (2), stats.
+
+**Published functions.** `recordActivity` → `recordActivityAs` (`@/plugins/api`, `@/plugins/api/events`,
+`services/activity.ts`): the old form is `@deprecated Use \`recordActivityAs\`.` and writes null
+actor columns. A barrel binding was not possible: the old form is handed `db` and the input only,
+no context, and binding through module state or the handle was rejected as hidden coupling. **So a
+published plugin does not record actors until it moves**; on the seven tags they keep recording
+exactly what they did. `notifyMany`, `requireUnitOn` and `chatModelAvailable` are unchanged
+(exempt). The reference plugin moved (`note-created.ts`: `recordActivityAs(…, ctx.actor)`).
+
+**Every kit-written row and its actor:**
+
+| Rows | Actor |
+|---|---|
+| member.invited, member.bulk_invited, invitation.resent/revoked, member.role_changed/removed, api_key.created/revoked (route and CLI login), tenant.created/updated/settings_updated, group_type.\*, group.\*, domain_settings.changed, domain_grant.set/removed, budget_override.set/removed, prompt.overridden/reverted, document.\*, file.uploaded/deleted, autonomy_limit.set/removed, ai_config.\*, agent_model.\*, facts rows, agent_run.\* activity, mcp.client_revoked (admin, self) | the request's person (`via` session, apiKey or mcp) |
+| member.joined (invitation accepted) | the accepting person (their actor names another organisation, or none) |
+| support.entered/left, tenant.suspended/reactivated, access-request decisions, external-org link, global-admin set | the global admin's person actor: recorded, not refused, though it names no membership here |
+| run.settled | the person who cancelled a queued or parked run; otherwise the run's unit (`kit:agents` for a kit agent) on its requester's behalf (`runActor`, moved to `services/agents/run-actor.ts`, a leaf both `runs.ts` and `runtime.ts` import; the actor-constructions scan lists it instead of `runtime.ts`) |
+| approval.settled | the person who answered; the run's unit for an expiry or a timeout's rejection |
+| tool.called, decision.made, autonomy.changed | the run's actor / the request's (A1) |
+| activity.record jobs | the job's stamp: a system stamp's unit; a person stamp runs as the unit standing in (`UNGATED_JOB_TYPES`, A1), so its row is `system`/`kit:core` with the person in `userId` |
+| **null by design** | sign-in founding a first organisation and the single-tenant auto-join (`services/auth.ts`), IdP-managed tenancy and identity events (`idp-tenancy.ts`), `mcp.client_connected` on the token exchange and `mcp.client_revoked` by the client or the lifecycle hook (no actor in reach), the seed, and every row written through the deprecated `recordActivity` |
+
+**Readers.** `actorRecordFields` (optional, nullable `actorKind`, `actorUnit`, `actorVia`) in
+`packages/shared/src/activity.ts`, spread into `activityEventSchema` and `auditEventSchema`; so
+`activity.list` and `agents.audit.export`'s route contracts and Home's `activity` carry them. The CLI
+needed no change: `activity list --json` and `agents audit list --json` parse those schemas, and
+`agents audit export` writes the lines as sent. `route-conformance.test.ts` passes (65). The UI's
+activity list is untouched.
+
+**Pins and the mutation table.** `tests/api/actor-record-pins.test.ts`: 47 event types, one test
+each; the `userId` half committed and green on base before any change, the actor half added after.
+A1's `job-actor-pins.test.ts` had pinned the readers' exact members; two expectations gained the
+three fields (the one intended change). `tests/api/actor-record-mutations.test.ts` (10):
+
+| Mutation | Caught by |
+|---|---|
+| a recorder called with no actor writes null | two `@ts-expect-error` calls (`recordActivityAs` without its argument, `recordAudit` without `actor`): typecheck fails if either compiles |
+| a system job's row recorded as the person it names | `x.by_unit`: `system`/`kit:ai`, `userId` kept |
+| a person-stamped job's row recorded as that person (the reverse) | `x.by_person`: ungated, so its unit standing in |
+| a cross-tenant actor refused | a global admin suspends an organisation they are not in: 200, row in that tenant, person/session |
+| the deprecated form dropping its `userId` | `recordActivity` keeps `userId`, three nulls |
+| run.settled / approval.settled written as the engine when a person acted, or the reverse | four cases |
+| `exportAudit` leaking another tenant's actor fields | A's export holds A's row only, no B id anywhere |
+
+**Real run, base (`kit/1.0-phase-a` at `98835f8d`) and branch side by side:** one
+`pgvector/pgvector:pg17` on 127.0.0.1:55611 (two databases), `db:migrate`, `pnpm seed --demo`,
+`node scripts/wrangler-dev.mjs --port 55612|55613 --test-scheduled` with `DEV_WORKERS_AI=off`. As
+owner, member and global admin: invite, accept the seeded invitation, role change twice, remove,
+API key create and revoke (the member's own attempt is a 403 on both), an upload (presign, PUT,
+confirm), a qualify-lead run whose follow-up parked and was approved, a run cancelled, a budget
+override set and removed, support entered and left, a flag override set and cleared, both crons
+ticked. `GET /api/activity` 25 rows on each, Home's activity 8, the audit export 10 plus the same
+trailer: **the same rows by type, person and subject on both; the branch adds only the three
+fields.** On the branch every row the scenario wrote has an actor; the 8 null rows are the seed's
+(written before the scenario). The cancelled run's `run.settled` is `system`/`example-sales`: it
+was running when cancelled, so the runtime settled it (the person's act is the
+`agent_run.cancel_requested` row). The flag override and the cron ticks write no rows on either.
+
+**Ledger** (against `9b974260`): 13 rows added (`recordActivityAs`, `actorRecordFields`,
+`actorKindSchema`, `ActorKindValue`, each under its entries, and `RunSettler`), 55 changed
+(signatures, and the schemas' types through to kit-ui), 0 removed, `recordActivity` deprecated (3
+rows). `docs/plugin-surface.json` grew by `recordActivityAs` (859 members); the example plugin's
+hashes refreshed. `--check` and `--registries` pass. `kit:boundaries` and `kit:thin-pages`
+unchanged.
+
+**For A2c and A3.**
+- The 18 still failing, reached from the app: kit-sdk `toolCtx`, `searchKnowledgeWith` (A2c's);
+  `listMembers`; `listMyNotifications`, `countMyUnread`, `markMyNotificationsRead`;
+  `usageSummaryAs`; `tenantInventory`, `streamRunAgui`; `prepareChatTurn`, `streamChatTurn`;
+  `exportEvalCaseAs`; `recordFeedbackAs`, `withdrawFeedbackAs`, `myFeedbackAs`, `listFeedbackAs`;
+  `listTracesAs`, `getTraceAs`. Each but the two SDK ones is a scope `Pick` to widen.
+- About 290 more fail that no app code reaches (kit-internal and private helpers taking a
+  `tenantId`): A3 decides whether the rule judges those at all, or only public, reached ones.
+- `recordAudit` derives nothing: `actorUserId` and `actor` are separate inputs, so a caller can
+  set one without the other. A3 may want `actorUserId` derived from a person actor.
+- A person-stamped `activity.record` records its unit, not the person (`UNGATED_JOB_TYPES`).
+- `onBehalfOf` is not a column: a system row "on behalf of" someone keeps them only in
+  `userId`/`actorUserId`.
+- `requestCancel` and `resolveInterrupt` now take who did it; `cancelChildren` passes `null`.
+- The porting note is `breaking: true` with no `app_steps`, like the phase's other breaking
+  fragments: the 1.0 roll-up has to supply the step `kit:release` asks for.
+
+**Not verified:** the published plugins on the final code (below); the routes under `neon` in the
+real run (tests only, through the gate); each intermediate commit's gate alone (the final one is
+gated); a deployed Worker.
+
+**The plugin matrix was not run.** The scratch clone `kit.yml`'s job needs is a repository of its
+own, and this agent's sandbox refuses version-control commands outside its own worktree; the run
+stopped at `plugin add` (its `ls-files` failed in the untracked copy) before any test, and the
+copy was deleted (it had created no test database). Each published plugin names only
+`recordActivity`, `notifyMany`, `requireUnitOn` and `chatModelAvailable` of what changed, all four
+kept with their signatures (`recordActivity` deprecated: `plugin check` warns), so they are
+expected to pass; the coordinator should run the matrix on the merged tree.

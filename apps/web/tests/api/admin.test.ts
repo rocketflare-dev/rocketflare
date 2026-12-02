@@ -363,6 +363,7 @@ describe('users', () => {
             userId: a.user.id,
             isGlobalAdmin: false,
             actor: a.user,
+            actingAs: null,
           })
         ).rejects.toMatchObject({ statusCode: 409, code: 'last_global_admin' })
         tx.rollback()

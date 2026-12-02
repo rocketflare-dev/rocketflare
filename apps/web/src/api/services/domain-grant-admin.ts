@@ -24,13 +24,14 @@ import type {
 } from '@rocketflare/shared/domain-grants'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { asAppDatabase, type Database, type KitDatabase } from '../../db/client'
+import type { Actor } from '../../permissions/actor'
 import type { Platform } from '../../platform/types'
 import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import { assertCan } from '../utils/core/ability'
 import type { Logger } from '../utils/core/logger'
 import type { Defer } from '../utils/routes/route-helpers'
-import { recordActivity } from './activity'
+import { recordActivityAs } from './activity'
 import {
   assertGrantableUnit,
   grantableUnits,
@@ -52,6 +53,8 @@ export interface GovernanceAuditEvent {
   tenantId: string
   type: 'domain_settings.changed' | 'domain_grant.set' | 'domain_grant.removed'
   actorUserId: string
+  /** Who made the change (`auth.actor`): the record's actor columns. */
+  actor: Actor | null | undefined
   domain: string
   data: AuditEventData
 }
@@ -72,8 +75,11 @@ export interface DomainGrantAdminScope {
    * only, never a kit unit.
    */
   units: readonly CoreUnit[]
-  /** Only its `ability` (asserted) and, for the audit and activity rows, `user.id`. */
-  auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
+  /**
+   * Only its `ability` (asserted) and, for the audit and activity rows, `user.id` and the `actor`
+   * they are written as.
+   */
+  auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
 }
 
 /** A grant write: the audit writer, the activity row's `defer`, the nudges' `realtime`. */
@@ -137,6 +143,7 @@ export async function updateDomainSettingsAs(
       tenantId,
       type: 'domain_settings.changed',
       actorUserId: auth.user.id,
+      actor: auth.actor,
       domain,
       data: { ...change },
     })
@@ -156,14 +163,18 @@ export async function updateDomainSettingsAs(
     )
   }
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'domain_settings.changed',
-      subjectType: 'Tenant',
-      subjectId: tenantId,
-      metadata: { domain, ...change },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'domain_settings.changed',
+        subjectType: 'Tenant',
+        subjectId: tenantId,
+        metadata: { domain, ...change },
+      },
+      auth.actor
+    )
   )
   // Who may open the unit moved for everyone here: every open tab refetches its session.
   nudge(realtime, realtimeEvent('access.changed', tenantId))
@@ -193,20 +204,25 @@ export async function setDomainGrantAs(
       tenantId,
       type: 'domain_grant.set',
       actorUserId: auth.user.id,
+      actor: auth.actor,
       domain,
       data: { groupId, role },
     })
     return grant
   })
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'domain_grant.set',
-      subjectType: 'Group',
-      subjectId: groupId,
-      metadata: { domain, role },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'domain_grant.set',
+        subjectType: 'Group',
+        subjectId: groupId,
+        metadata: { domain, role },
+      },
+      auth.actor
+    )
   )
   await nudgeGrantChanged(db, realtime, tenantId, groupId)
   return row
@@ -230,19 +246,24 @@ export async function removeDomainGrantAs(
       tenantId,
       type: 'domain_grant.removed',
       actorUserId: auth.user.id,
+      actor: auth.actor,
       domain,
       data: { groupId },
     })
   })
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'domain_grant.removed',
-      subjectType: 'Group',
-      subjectId: groupId,
-      metadata: { domain },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'domain_grant.removed',
+        subjectType: 'Group',
+        subjectId: groupId,
+        metadata: { domain },
+      },
+      auth.actor
+    )
   )
   await nudgeGrantChanged(db, realtime, tenantId, groupId)
 }

@@ -142,6 +142,7 @@ beforeAll(async () => {
     tenantId: otherTenantId,
     type: 'autonomy.changed',
     domain: 'core',
+    actor: null,
     data: { scope: 'domain', key: 'core', from: null, to: 'approve', mark: FOREIGN_MARK },
   })
 })

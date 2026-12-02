@@ -152,7 +152,11 @@ describe('selectSessionTenant', () => {
       user
     )
     await expect(
-      selectSessionTenant(db, { sessionId: session.sessionId, userId: user.id }, other.id)
+      selectSessionTenant(
+        db,
+        { session: { id: session.sessionId }, user: { id: user.id } },
+        other.id
+      )
     ).rejects.toMatchObject({ statusCode: 403 })
     const [row] = await db
       .select({ selected: userSessions.selectedTenantId })

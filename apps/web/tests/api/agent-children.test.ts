@@ -225,7 +225,7 @@ describe('ctx.spawn', () => {
     )) as { items: { id: string }[] }
     expect(under.items).toHaveLength(2)
 
-    await requestCancel(db, tenant.id, params.runId, undefined, testRuns(env))
+    await requestCancel(db, tenant.id, params.runId, undefined, testRuns(env), null)
     expect((await getRun(db, tenant.id, params.runId))?.status).toBe('cancelled')
     expect((await childrenOf(tenant.id, params.runId)).map(c => c.status)).toEqual([
       'cancelled',

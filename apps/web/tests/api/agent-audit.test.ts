@@ -217,6 +217,7 @@ describe('the tool wrapper', () => {
     agentKey: FIXTURE_AGENT,
     domain: 'core',
     actorUserId: null,
+    actor: null,
     approvals: new Map(),
     fullArgs: false,
     logger: fakeLogger(),
@@ -267,7 +268,7 @@ describe('decisions and asks', () => {
       questionsHash: 'abc',
       latencyMs: 5,
     } as unknown as AgentRunDecisionRow
-    const run = { agentKey: FIXTURE_AGENT, actorUserId: null }
+    const run = { agentKey: FIXTURE_AGENT, actorUserId: null, actor: null }
     await recordDecision(db, row, run)
     await recordDecision(db, row, run)
     const rows = await eventsOf(tenant.id, 'decision.made')
@@ -298,6 +299,7 @@ describe('decisions and asks', () => {
       interruptId: ask.id,
       status: 'resolved',
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     await expireInterrupts(db, tenant.id, run.id)
     const rows = await eventsOf(tenant.id, 'approval.settled')
@@ -354,6 +356,7 @@ describe('GET /api/agents/audit/export', () => {
       tenantId: other.tenant.id,
       type: 'run.settled',
       data: { foreign: true },
+      actor: null,
     })
 
     const admin = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))

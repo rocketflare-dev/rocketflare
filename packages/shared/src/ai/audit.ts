@@ -11,6 +11,7 @@
  * `AGENT_AUDIT_FULL_ARGS=true`, so a six-month store holds no tool input by default.
  */
 import { z } from 'zod'
+import { actorRecordFields } from '../activity'
 
 /**
  * The closed set of event types. Text in the database, so a new type is a contract change here,
@@ -61,6 +62,7 @@ export const auditEventSchema = z.object({
   /** The unit (`core`, a plugin's or a domain's id) the event belongs to, when it has one. */
   domain: z.string().nullable(),
   data: auditEventDataSchema,
+  ...actorRecordFields,
 })
 export type AuditEvent = z.infer<typeof auditEventSchema>
 

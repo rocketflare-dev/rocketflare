@@ -18,7 +18,7 @@ import type { AuthContext } from '../../types'
 import { assertCan } from '../../utils/core/ability'
 import { BadRequestError, NotFoundError } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import { unitPlacement } from '../domain-settings'
 import { canSeePrompt, type PromptViewer } from '../prompt-visibility'
 import {
@@ -39,7 +39,7 @@ export interface PromptAdminScope {
   units: readonly PromptUnit[]
   tenantId: string
   /** Its `ability` (asserted), the role views `canSeePrompt` reads, and `user.id` for a write. */
-  auth: Pick<AuthContext, 'ability'> & PromptViewer & { user: { id: string } }
+  auth: Pick<AuthContext, 'ability' | 'actor'> & PromptViewer & { user: { id: string } }
 }
 
 /** A write: the activity row's `defer`. */
@@ -106,13 +106,17 @@ export async function overridePromptAs(
     initialVisibility,
   })
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'prompt.overridden',
-      subjectType: 'Prompt',
-      subjectId: key,
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'prompt.overridden',
+        subjectType: 'Prompt',
+        subjectId: key,
+      },
+      auth.actor
+    )
   )
   return result
 }
@@ -127,13 +131,17 @@ export async function revertPromptAs(
   const key = requirePromptKey(units, rawKey)
   const result = await clearPromptOverride(db, units, tenantId, key)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'prompt.reverted',
-      subjectType: 'Prompt',
-      subjectId: key,
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'prompt.reverted',
+        subjectType: 'Prompt',
+        subjectId: key,
+      },
+      auth.actor
+    )
   )
   return result
 }

@@ -62,7 +62,7 @@ import {
   resolveRequestedVisibility,
   setGroupsOn,
 } from '../access'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import { requireJobsQueue, type ValidatedJobs } from '../jobs'
 import { deleteDocumentsWithFacts } from '../knowledge/remove'
 import { nudge, type Realtime, realtimeEvent } from '../realtime'
@@ -168,19 +168,23 @@ export async function ingestDocumentText(
   // A duplicate wrote nothing, so there is nothing to record: the document's own ingest was.
   if (!deduplicated) {
     defer(() =>
-      recordActivity(db, {
-        tenantId,
-        userId: auth.user.id,
-        type: 'document.ingested',
-        subjectType: 'Document',
-        subjectId: document.id,
-        metadata: {
-          mode,
-          status: document.status,
-          chunkCount: document.chunkCount,
-          visibility: document.visibility,
+      recordActivityAs(
+        db,
+        {
+          tenantId,
+          userId: auth.user.id,
+          type: 'document.ingested',
+          subjectType: 'Document',
+          subjectId: document.id,
+          metadata: {
+            mode,
+            status: document.status,
+            chunkCount: document.chunkCount,
+            visibility: document.visibility,
+          },
         },
-      })
+        auth.actor
+      )
     )
   }
   return {
@@ -411,14 +415,18 @@ export async function requestReembed(
   if (enqueued) await enqueueReembed(jobs, tenantId, model)
   if (enqueued)
     defer(() =>
-      recordActivity(db, {
-        tenantId,
-        userId: auth.user.id,
-        type: 'document.reembed_requested',
-        subjectType: 'Document',
-        subjectId: null,
-        metadata: { model, staleEmbeddings: health.staleEmbeddings },
-      })
+      recordActivityAs(
+        db,
+        {
+          tenantId,
+          userId: auth.user.id,
+          type: 'document.reembed_requested',
+          subjectType: 'Document',
+          subjectId: null,
+          metadata: { model, staleEmbeddings: health.staleEmbeddings },
+        },
+        auth.actor
+      )
     )
   return {
     embeddingModel: model,
@@ -448,14 +456,18 @@ export async function requestContextualizeBackfill(
   const body = await enqueueContextualizeBackfill(db, jobs, tenantId, CONTEXTUALIZE_BACKFILL_MAX)
   if (body.enqueued > 0)
     defer(() =>
-      recordActivity(db, {
-        tenantId,
-        userId: auth.user.id,
-        type: 'document.contextualize_requested',
-        subjectType: 'Document',
-        subjectId: null,
-        metadata: { enqueued: body.enqueued, remaining: body.remaining },
-      })
+      recordActivityAs(
+        db,
+        {
+          tenantId,
+          userId: auth.user.id,
+          type: 'document.contextualize_requested',
+          subjectType: 'Document',
+          subjectId: null,
+          metadata: { enqueued: body.enqueued, remaining: body.remaining },
+        },
+        auth.actor
+      )
     )
   return body
 }
@@ -494,14 +506,18 @@ export async function deleteDocument(
     }
   }
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'document.deleted',
-      subjectType: 'Document',
-      subjectId: id,
-      metadata: { title: row.title, fileId: row.fileId },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'document.deleted',
+        subjectType: 'Document',
+        subjectId: id,
+        metadata: { title: row.title, fileId: row.fileId },
+      },
+      auth.actor
+    )
   )
 }
 
@@ -528,14 +544,18 @@ export async function retryDocument(
   const result = await retryFailedDocument(db, jobs, row)
   if (!result) throw notFailed()
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'document.retried',
-      subjectType: 'Document',
-      subjectId: id,
-      metadata: { job: result.job },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'document.retried',
+        subjectType: 'Document',
+        subjectId: id,
+        metadata: { job: result.job },
+      },
+      auth.actor
+    )
   )
   return {
     ...toDocument(result.document, await groupsOf(db, tenantId, id)),
@@ -568,14 +588,18 @@ export async function setDocumentVisibility(
   const requested = await resolveRequestedVisibility(db, scope, request)
   await setGroupsOn(db, documentVisibility, scope, id, requested)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'document.visibility_changed',
-      subjectType: 'Document',
-      subjectId: id,
-      metadata: { visibility: requested.visibility, groupIds: requested.groupIds },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'document.visibility_changed',
+        subjectType: 'Document',
+        subjectId: id,
+        metadata: { visibility: requested.visibility, groupIds: requested.groupIds },
+      },
+      auth.actor
+    )
   )
   nudge(realtime, realtimeEvent('entity.changed', tenantId, { entity: 'documents', id }))
   const updated = await findVisibleDocument(db, { ...scope, bypass: true }, id)

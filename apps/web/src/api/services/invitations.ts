@@ -27,6 +27,7 @@ import {
   users,
 } from '../../db/schema/pkg/core'
 import type { CoreConfig } from '../../kit-config/core'
+import type { Actor } from '../../permissions/actor'
 import {
   organisationAdmins,
   type RoleMatrix,
@@ -46,7 +47,7 @@ import { randomToken } from '../utils/core/ids'
 import type { Logger } from '../utils/core/logger'
 import { assertMayOwnAnother } from '../utils/db/tenant-helpers'
 import { asCount, pageWindow } from '../utils/routes/pagination'
-import { recordActivity } from './activity'
+import { recordActivityAs } from './activity'
 import { invitationEmail } from './email'
 import { enqueueJob, type ValidatedJobs } from './jobs'
 import { notify, notifyMany } from './notifications'
@@ -607,6 +608,11 @@ export async function acceptInvitation(
     token: string
     user: User
     sessionId: string | null
+    /**
+     * The person accepting (`auth.actor`), what `member.joined` is written as. Their actor names
+     * another organisation (or none): they are not a member here until this commits.
+     */
+    actor: Actor | null | undefined
     /** The app's matrix (`roleMatrixOf(units)`): whether the issuer may still issue is read from it. */
     roles: RoleMatrix<string>
     realtime?: Realtime
@@ -685,14 +691,18 @@ export async function acceptInvitation(
         .set({ selectedTenantId: inv.tenantId })
         .where(eq(userSessions.id, input.sessionId))
     }
-    await recordActivity(tx, {
-      tenantId: inv.tenantId,
-      userId: input.user.id,
-      type: 'member.joined',
-      subjectType: 'TenantMember',
-      subjectId: input.user.id,
-      metadata: { via: 'invitation', invitationId: inv.id, role },
-    })
+    await recordActivityAs(
+      tx,
+      {
+        tenantId: inv.tenantId,
+        userId: input.user.id,
+        type: 'member.joined',
+        subjectType: 'TenantMember',
+        subjectId: input.user.id,
+        metadata: { via: 'invitation', invitationId: inv.id, role },
+      },
+      input.actor
+    )
     if (joined) {
       await notify(
         tx,

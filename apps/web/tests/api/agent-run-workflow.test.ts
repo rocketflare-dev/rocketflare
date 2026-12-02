@@ -124,6 +124,7 @@ async function answerAndResume(tenantId: string, runId: string, userId: string) 
       status: 'resolved',
       payload: { approved: true },
       resolvedByUserId: userId,
+      resolvedBy: null,
     })
   }
   await resumeRun(db, tenantId, runId)
@@ -291,6 +292,7 @@ describe('AgentRunWorkflow', () => {
             status: 'cancelled',
             payload: { note: 'Not for the knowledge base' },
             resolvedByUserId: user.id,
+            resolvedBy: null,
           })
         }
         await resumeRun(db, tenant.id, run.id)

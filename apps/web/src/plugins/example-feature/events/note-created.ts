@@ -17,7 +17,7 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { activityEvents } from '@/db/schema/kit'
 import type { DeliveredEvent, EventCtx, EventHandler } from '@/plugins/api'
-import { eventCtx, recordActivity } from '@/plugins/api'
+import { eventCtx, recordActivityAs } from '@/plugins/api'
 
 /** The activity type the handler records. */
 export const EXAMPLE_NOTE_CREATED_ACTIVITY = 'example_note.created'
@@ -38,14 +38,20 @@ export async function recordNoteCreated(
     )
     .limit(1)
   if (existing) return
-  await recordActivity(ctx.db, {
-    tenantId: ctx.tenantId,
-    userId: event.payload.ownerUserId,
-    type: EXAMPLE_NOTE_CREATED_ACTIVITY,
-    subjectType: EXAMPLE_NOTE_SUBJECT,
-    subjectId: event.payload.noteId,
-    metadata: { eventId: event.id },
-  })
+  // Written as the delivery's actor (this plugin's unit): the row names the note's owner and
+  // records that the plugin's handler wrote it.
+  await recordActivityAs(
+    ctx.db,
+    {
+      tenantId: ctx.tenantId,
+      userId: event.payload.ownerUserId,
+      type: EXAMPLE_NOTE_CREATED_ACTIVITY,
+      subjectType: EXAMPLE_NOTE_SUBJECT,
+      subjectId: event.payload.noteId,
+      metadata: { eventId: event.id },
+    },
+    ctx.actor
+  )
 }
 
 /** What `ServerPlugin.eventHandlers` registers. `name` is part of the delivery's id: never rename it. */

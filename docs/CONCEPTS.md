@@ -1022,9 +1022,9 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
 `activity.record` has no producer; a job refused for lost access is only logged when it names no
-tenant (there is no activity log to write to); the activity rows routes write through
-`recordActivity` carry no actor yet (its signature takes one in a later slice), and neither does
-`run.settled`; a plugin's own Workflow class gets no actor on its steps (`WorkflowInvocation.actor`
+tenant (there is no activity log to write to); a row written through the deprecated
+`recordActivity` (a published plugin that has not moved to `recordActivityAs`) carries no actor,
+nor does one written on sign-in or by an IdP identity event, where no actor exists yet; a plugin's own Workflow class gets no actor on its steps (`WorkflowInvocation.actor`
 exists, nothing sets it); the DO 101 upgrade is untestable under Node; nothing reads or
 replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-pool-workers smoke
 project. Every member is on the platform, but the run body still defaults its agents to the app's
@@ -1843,9 +1843,11 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   `AGENT_AUDIT_FULL_ARGS=true` keeps the arguments too, secrets redacted. Each row, like each
   `activity_events` row, has three nullable actor columns, `actor_kind` (`person`, `system`,
   `public`), `actor_unit` (a system actor's unit) and `actor_via` (a person's credential), written
-  when the writer holds an actor (`AuditInput.actor`; tool calls and decisions carry the run's,
-  admin changes the request's) and null on every row before them; neither the export nor
-  `GET /api/activity` answers them yet. **Nothing is written in
+  from the writer's actor (`AuditInput.actor` and `recordActivityAs`'s, both required: tool calls
+  and decisions carry the run's, admin changes and answers the request's, `run.settled` the person
+  who cancelled or else the run's unit on its requester's behalf) and null on every row before
+  them; the export, `GET /api/activity` and Home's activity answer them as `actorKind`,
+  `actorUnit`, `actorVia`. **Nothing is written in
   `waitUntil`**: a tool call is recorded BEFORE its handler runs, and a call whose row cannot be
   written does not run; a settle, an answer and an admin change commit in one transaction with
   their audit row; a decision is re-recorded (a no-op through `dedupe_key`) whenever a resume

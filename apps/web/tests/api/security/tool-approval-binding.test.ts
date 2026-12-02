@@ -81,6 +81,7 @@ async function parked(second: { text: string; extra?: number }) {
     interruptId: ask.id,
     status: 'resolved',
     resolvedByUserId: user.id,
+    resolvedBy: null,
   })
   const result = await runToolLoop(client, {
     ...base,

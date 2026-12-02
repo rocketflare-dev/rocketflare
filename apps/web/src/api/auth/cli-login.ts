@@ -18,7 +18,7 @@ import type { CliConfirmResponse } from '@rocketflare/shared/auth'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { KitDatabase } from '../../db/client'
 import type { CoreConfig } from '../../kit-config/core'
-import { recordActivity } from '../services/activity'
+import { recordActivityAs } from '../services/activity'
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '../utils/core/errors'
 import type { Defer } from '../utils/routes/route-helpers'
 import { mintApiKey } from './api-keys'
@@ -105,14 +105,18 @@ export async function confirmCliLogin(
     scopes: ['*'],
   })
   deps.defer(() =>
-    recordActivity(db, {
-      tenantId: row.tenantId,
-      userId: auth.user.id,
-      type: 'api_key.created',
-      subjectType: 'ApiKey',
-      subjectId: row.id,
-      metadata: { name: row.name, via: 'cli' },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId: row.tenantId,
+        userId: auth.user.id,
+        type: 'api_key.created',
+        subjectType: 'ApiKey',
+        subjectId: row.id,
+        metadata: { name: row.name, via: 'cli' },
+      },
+      auth.actor
+    )
   )
 
   target.searchParams.set('key', plaintext)

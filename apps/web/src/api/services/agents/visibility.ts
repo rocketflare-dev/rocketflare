@@ -24,6 +24,7 @@ import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import type { Actions, AppAbility } from '@rocketflare/shared/kit/permissions'
 import { and, eq, inArray, or, type SQL } from 'drizzle-orm'
 import { agentRuns } from '../../../db/schema/pkg/agents'
+import type { PersonActor } from '../../../permissions/actor'
 import { type RoleMatrix, roleProperties, rolesThatCan } from '../../../permissions/roles'
 import { instanceOf, tenantInstance } from '../../../permissions/subjects'
 import { holdsIn, seesAllRows } from '../../middleware/permissions'
@@ -39,6 +40,8 @@ import type { AgentDirectory } from './definition'
 export type RunCaller = RunViewer & {
   ability: Pick<AppAbility, 'can' | 'rulesFor' | 'rules'>
   tenantId: string | null
+  /** Who calls (`AuthContext.actor`): the actor the rows an action writes are recorded as. */
+  actor?: PersonActor
 }
 
 /** The `agent_runs` columns behind `AgentRun`'s declared fields: what a run condition names. */

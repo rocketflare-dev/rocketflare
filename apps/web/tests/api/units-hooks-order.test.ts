@@ -131,6 +131,7 @@ function suspend(
     setTenantSuspended(handle, {
       ...input,
       admin,
+      actor: null,
       env,
       platform: testPlatform(env),
       units: kit.units,

@@ -60,6 +60,14 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
   grant or settings change `audit` — a `GovernanceAuditWriter`, the agents layer's `recordAudit`,
   called with the transaction so the change and its record commit together. A core service never
   imports `agents/`; the route hands the writer in
+- **Who acts**: a service that touches a tenant's
+  rows gets the caller's `Actor` from the context it already takes — a scope's `auth` picks
+  `'actor'` beside `'ability'` (`Pick<AuthContext, 'ability' | 'actor'>`), a job or agent context
+  carries `ctx.actor` — and adds a parameter typed `Actor` only where there is no context. Every
+  record it writes names that actor: `recordActivityAs(db, input, auth.actor)` (never the
+  deprecated `recordActivity`, which records none), `recordAudit({ …, actor })`. The actor
+  argument is required: `null` is written only where no actor exists — a sign-in before an
+  ability is built, the IdP's identity events, the seed — and says so at the call
 - `group-admin.ts` imports `access.ts` (`countGroupGrants`) and so lives apart from `groups.ts`,
   which `access.ts` imports: putting the refusal in `groups.ts` would close a module cycle
 - The AI, agents and MCP layers follow the same shape: `ai/{usage,prompt-admin,agent-models,conversations}.ts`,

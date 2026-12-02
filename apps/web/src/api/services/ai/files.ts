@@ -37,7 +37,7 @@ import {
 import type { Logger } from '../../utils/core/logger'
 import type { Defer } from '../../utils/routes/route-helpers'
 import { type AccessScope, accessScopeOf } from '../access'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import type { StorageService } from '../storage'
 import { visibleDocuments } from './document-visibility'
 
@@ -195,13 +195,17 @@ export async function deleteFile(
     await db.update(users).set({ avatarUrl: null }).where(eq(users.id, user.id))
   }
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'file.deleted',
-      subjectType: 'File',
-      subjectId: row.id,
-      metadata: { scope: row.scope, ownerUserId: row.ownerUserId },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: user.id,
+        type: 'file.deleted',
+        subjectType: 'File',
+        subjectId: row.id,
+        metadata: { scope: row.scope, ownerUserId: row.ownerUserId },
+      },
+      auth.actor
+    )
   )
 }

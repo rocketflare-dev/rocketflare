@@ -22,7 +22,7 @@ import { assertCan, requireUuid } from '../../utils/core/ability'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../utils/core/errors'
 import { pageWindow } from '../../utils/routes/pagination'
 import type { Defer } from '../../utils/routes/route-helpers'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import { assignedToSql, canAnswerAsk, runAssignedTo } from './hitl'
 import {
   getInterrupt,
@@ -142,6 +142,7 @@ export async function answerInterrupt(
     status: answer.status,
     payload,
     resolvedByUserId: userId,
+    resolvedBy: auth.actor ?? null,
     realtime,
   })
   if (!resolved) {
@@ -176,14 +177,18 @@ export async function answerInterrupt(
   }
 
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId,
-      type: 'agent_run.interrupt_resolved',
-      subjectType: 'AgentRun',
-      subjectId: runId,
-      metadata: { agentKey: run.agentKey, kind: resolved.kind, status: resolved.status },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId,
+        type: 'agent_run.interrupt_resolved',
+        subjectType: 'AgentRun',
+        subjectId: runId,
+        metadata: { agentKey: run.agentKey, kind: resolved.kind, status: resolved.status },
+      },
+      auth.actor
+    )
   )
   nudgeRun(realtime, tenantId, runId)
   nudgeInterrupts(realtime, tenantId, runId)

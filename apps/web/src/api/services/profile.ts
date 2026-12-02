@@ -14,20 +14,23 @@ import type {
 import { eq } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import { type User, users } from '../../db/schema/users'
+import type { AuthContext } from '../types'
 import { toPublicUser } from './auth'
 import { getUserPreferences, updateUserPreferences } from './tenants'
 
 /** The caller and, when one is selected, the tenant they act in. */
 export interface ProfileScope {
   db: KitDatabase
-  auth: { user: User; tenantId: string | null }
+  /** `actor`: who asks — the answer is always their own profile. */
+  auth: Pick<AuthContext, 'actor'> & { user: User; tenantId: string | null }
 }
 
 /** The caller and the tenant they act in — required for preferences. */
 export interface PreferencesScope {
   db: KitDatabase
   tenantId: string
-  auth: { user: { id: string } }
+  /** `actor`: who asks — the answer is always their own preferences. */
+  auth: Pick<AuthContext, 'actor'> & { user: { id: string } }
 }
 
 /**

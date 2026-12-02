@@ -24,7 +24,7 @@ import type { AppContext } from '../../types'
 import type { CoreUnit } from '../../units'
 import { ApiError } from '../../utils/core/errors'
 import { withAuthAndDb } from '../../utils/routes/route-helpers'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import {
   buildStorageKey,
   deleteStoredFile,
@@ -113,7 +113,7 @@ export function fileTarget(scope: Extract<FileScope, 'avatars' | 'uploads'>): Up
       return { key, contentType }
     },
     async confirm(c, upload) {
-      const { db, tenantId, user, defer } = withAuthAndDb(c)
+      const { db, tenantId, user, auth, defer } = withAuthAndDb(c)
       const row = await recordStoredFile(db, upload.storage, {
         tenantId,
         ownerUserId: user.id,
@@ -136,19 +136,23 @@ export function fileTarget(scope: Extract<FileScope, 'avatars' | 'uploads'>): Up
         }
       }
       defer(() =>
-        recordActivity(db, {
-          tenantId,
-          userId: user.id,
-          type: 'file.uploaded',
-          subjectType: 'File',
-          subjectId: row.id,
-          metadata: {
-            scope,
-            contentType: row.contentType,
-            sizeBytes: row.sizeBytes,
-            filename: row.filename,
+        recordActivityAs(
+          db,
+          {
+            tenantId,
+            userId: user.id,
+            type: 'file.uploaded',
+            subjectType: 'File',
+            subjectId: row.id,
+            metadata: {
+              scope,
+              contentType: row.contentType,
+              sizeBytes: row.sizeBytes,
+              filename: row.filename,
+            },
           },
-        })
+          auth.actor
+        )
       )
       return { status: 201, body: toStoredFile(row) }
     },

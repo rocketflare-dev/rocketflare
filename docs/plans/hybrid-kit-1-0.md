@@ -1371,7 +1371,7 @@ plugin out of an app for reuse is *export*.
 
 ## 22. Progress
 
-Updated 2026-12-01 (evening). This section is the handover: read it first when picking the work
+Updated 2026-12-02. This section is the handover: read it first when picking the work
 up. It is rewritten, not appended to, when it goes stale.
 
 ### Where the work is
@@ -1434,7 +1434,7 @@ each with its reason (it replaced the per-package ceilings).
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | **Done**: S1 to S9d (S5 as step 7 U7). The contracts object and the composers on the app's side, the agent directory from the units, the bare entity types retired, the config builder, runtime names, and every kit package typed against its own database view and config slice: no function takes the app's whole `Database` or `AppConfig` but five named carriers (`CARRIERS` in `scripts/lib/kit-wide-params.mjs`, each with its reason). As built: `hybrid-kit-1-0-step-6.md` §11. Left to Phase B: the per-package alone typecheck and the test-only registration per package (§18 B1, measured). |
 | 7 UI assembly and the CSS split | Done: U1 to U8 (as built: the step 7 doc's §11). The UI has no boundary line, no fat page and no import past kit-ui's 118 listed modules; the start-up set is pinned (5 files, 196 kB gzip of JavaScript). Left to later steps: step 8 narrows the list of public modules. |
-| 8 Ledger, deprecation rule, the actor rule | **In progress** (`hybrid-kit-1-0-step-8.md`, "As built"). Merged: L1 to L4 (the ledger, entry lists, the deprecation rule, the plugin side), H1a and H1b (one carrier), A1 (the actor), C1, C2a to C2c (the gate rule; every platform capability has a suite), C3a (route contracts: every CLI command calls its route through one, a suite per area the CLI calls; 14 of 38 contracts covered). Reported: C3b (the agents, ai, chat, knowledge and documents hooks and both AG-UI stream clients call their contracts; stream contracts say how they end; 18 of 38 covered). Left: A2a to A2c after roles slice 3; C3c (the other areas' hooks, the unit hooks, and `useGroups`' document-visibility call, which flips documents to covered; the pattern is at the end of C3a's "As built", corrected in C3b's); A3; the N slices; D. |
+| 8 Ledger, deprecation rule, the actor rule | **In progress** (`hybrid-kit-1-0-step-8.md`, "As built"). Merged: L1 to L4 (the ledger, entry lists, the deprecation rule, the plugin side), H1a and H1b (one carrier), A1 (the actor), C1, C2a to C2c (the gate rule; every platform capability has a suite), C3a (route contracts: every CLI command calls its route through one, a suite per area the CLI calls; 14 of 38 contracts covered). Reported: C3b (the agents, ai, chat, knowledge and documents hooks and both AG-UI stream clients call their contracts; stream contracts say how they end; 18 of 38 covered). Reported: A2a and A2b together (`kit/s8-a2-actor-retrofit`: `recordActivityAs` beside the deprecated `recordActivity`, `AuditInput.actor` required, every kit-written row names its actor, the readers answer `actorKind`/`actorUnit`/`actorVia`; the admin console and self-service take the caller's actor; the measure `pnpm kit:ledger --actors`: 104 failing functions reached from the app before, 18 after, 7 named exemptions; the plugin matrix not run, see its "As built"). Left: A2c (the SDK's `toolCtx`, `searchKnowledgeWith`, and the 16 remaining scopes the A2 "As built" lists); C3c (the other areas' hooks, the unit hooks, and `useGroups`' document-visibility call, which flips documents to covered; the pattern is at the end of C3a's "As built", corrected in C3b's); A3; the N slices; D. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
 | 11 Plugin preparation in both plugin repositories | Not started. |
@@ -1449,7 +1449,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 8 C3c: route contracts for the UI: every other area | `kit/s8-c3c-ui-routes` |
-| Step 8 A2a: the recorders take an actor (`hybrid-kit-1-0-step-8.md` §3, "As built" A1) | `kit/s8-a2a-recorders` |
+| Step 8 A2c and A3: the actor reaches the plugin SDK; the actor rule as a check | `kit/s8-a2c-a3-actor-check` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it

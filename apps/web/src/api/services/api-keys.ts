@@ -23,14 +23,14 @@ import type { AuthContext } from '../types'
 import { assertCan, requireUuid } from '../utils/core/ability'
 import { NotFoundError } from '../utils/core/errors'
 import type { Defer } from '../utils/routes/route-helpers'
-import { recordActivity } from './activity'
+import { recordActivityAs } from './activity'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface ApiKeyAdminScope {
   db: KitDatabase
   tenantId: string
   /** Only its `ability` (asserted) and, for the creator and the activity rows, `user.id`. */
-  auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
+  auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
 }
 
 /** A create or revoke: the activity row's `defer`. */
@@ -95,14 +95,18 @@ export async function createApiKeyAs(
     expiresAt: input.expiresAt ?? null,
   })
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'api_key.created',
-      subjectType: 'ApiKey',
-      subjectId: row.id,
-      metadata: { name: row.name, scopes: row.scopes },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'api_key.created',
+        subjectType: 'ApiKey',
+        subjectId: row.id,
+        metadata: { name: row.name, scopes: row.scopes },
+      },
+      auth.actor
+    )
   )
   return { ...toApiKeyDto(row), key: plaintext }
 }
@@ -122,13 +126,17 @@ export async function revokeApiKeyAs(deps: ApiKeyWriteDeps, keyId: string | unde
     .returning()
   if (!row) throw new NotFoundError('API key not found')
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'api_key.revoked',
-      subjectType: 'ApiKey',
-      subjectId: row.id,
-      metadata: { name: row.name },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'api_key.revoked',
+        subjectType: 'ApiKey',
+        subjectId: row.id,
+        metadata: { name: row.name },
+      },
+      auth.actor
+    )
   )
 }

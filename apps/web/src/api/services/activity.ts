@@ -1,7 +1,10 @@
 /**
  * Activity log writer. Every write route appends one row through `defer(() =>
- * recordActivity(...))` — fire-and-forget via `waitUntil`, so a failed audit write is logged, never
- * surfaced. Also called inside transactions (tenant create) where the caller passes the `tx`.
+ * recordActivityAs(db, input, actor))` — fire-and-forget via `waitUntil`, so a failed audit write is
+ * logged, never surfaced. Also called inside transactions (tenant create) where the caller passes
+ * the `tx`. The actor is who the row was written as (`actor_kind`, `actor_unit`, `actor_via`): the
+ * request's person (`auth.actor`), a job's (`ctx.actor`), a dispatcher's unit. `userId` keeps its
+ * meaning — the person the row is about acting, as the caller names them.
  *
  * The feed's reader is `listActivity` (`routes/activity.ts`): the tenant role must hold `read
  * ActivityEvent` in the matrix (`holdsIn`), and the feed is scoped to the auth context's tenant
@@ -12,6 +15,7 @@ import { and, desc, eq, gte, lte, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import { activityEvents } from '../../db/schema/activity-events'
 import { users } from '../../db/schema/users'
+import type { Actor } from '../../permissions/actor'
 import { holdsIn } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 import { ForbiddenError } from '../utils/core/errors'
@@ -28,6 +32,25 @@ export interface ActivityInput {
   metadata?: ActivityMetadata
 }
 
+/**
+ * Append one row to the tenant's activity log, written as `actor`. The argument is required: pass
+ * the actor at hand (`auth.actor`, `ctx.actor`); `undefined` or `null` writes the three actor
+ * columns null and is only right where no actor exists (a job enqueued before jobs carried one).
+ * A person acting in an organisation they are not a member of (a global admin's support visit) is
+ * recorded as they are, never refused.
+ */
+export async function recordActivityAs(
+  db: KitDatabase,
+  input: ActivityInput,
+  actor: Actor | null | undefined
+): Promise<void> {
+  await writeActivity(db, input, actor)
+}
+
+/**
+ * @deprecated Use `recordActivityAs`. This form records no actor: the row's three actor columns
+ * stay null, as every row before them.
+ */
 export async function recordActivity(db: KitDatabase, input: ActivityInput): Promise<void> {
   await writeActivity(db, input, null)
 }
@@ -36,8 +59,11 @@ export async function recordActivity(db: KitDatabase, input: ActivityInput): Pro
 export interface ActivityReadScope {
   db: KitDatabase
   tenantId: string
-  /** The tenant role, the platform flag, and the ability whose matrix is asked. */
-  auth: Pick<AuthContext, 'isGlobalAdmin' | 'tenantUser' | 'ability'>
+  /**
+   * The tenant role, the platform flag, and the ability whose matrix is asked; `actor` is who
+   * reads (the feed answers the same rows to every reader the matrix admits).
+   */
+  auth: Pick<AuthContext, 'isGlobalAdmin' | 'tenantUser' | 'ability' | 'actor'>
 }
 
 /**
@@ -72,8 +98,8 @@ export async function listActivity(scope: ActivityReadScope, query: ActivityList
       .offset(offset),
     db.select({ count: sql`count(*)` }).from(activityEvents).where(where),
   ])
-  // The actor columns stay off the feed's answer until its contract carries them.
-  const items = rows.map(({ event: { actorKind, actorUnit, actorVia, ...event }, ...r }) => ({
+  // With the three actor columns: who each row was written as (`actorKind`, `actorUnit`, `actorVia`).
+  const items = rows.map(({ event, ...r }) => ({
     ...event,
     actor: r.actorName && r.actorEmail ? { name: r.actorName, email: r.actorEmail } : null,
   }))
