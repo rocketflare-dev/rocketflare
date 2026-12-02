@@ -3,7 +3,7 @@
     "ok": true,
     "role": "admin",
     "bypass": true,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"]
+    "domains": ["fixture"]
   },
   "MCP connect under admins · gaMember": {
     "refused": "mcp_not_allowed"
@@ -21,7 +21,7 @@
     "ok": true,
     "role": "owner",
     "bypass": true,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"]
+    "domains": ["fixture"]
   },
   "MCP connect under admins · support": {
     "refused": "mcp_not_allowed"
@@ -30,37 +30,37 @@
     "ok": true,
     "role": "admin",
     "bypass": true,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"]
+    "domains": ["fixture"]
   },
   "MCP connect under everyone · gaMember": {
     "ok": true,
     "role": "member",
     "bypass": false,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"]
+    "domains": ["fixture"]
   },
   "MCP connect under everyone · m1": {
     "ok": true,
     "role": "member",
     "bypass": false,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"]
+    "domains": ["fixture"]
   },
   "MCP connect under everyone · m2": {
     "ok": true,
     "role": "member",
     "bypass": false,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"]
+    "domains": ["fixture"]
   },
   "MCP connect under everyone · m3": {
     "ok": true,
     "role": "member",
     "bypass": false,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"]
+    "domains": ["fixture"]
   },
   "MCP connect under everyone · owner": {
     "ok": true,
     "role": "owner",
     "bypass": true,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"]
+    "domains": ["fixture"]
   },
   "MCP connect under everyone · support": {
     "refused": "mcp_not_allowed"
@@ -69,7 +69,7 @@
     "ok": true,
     "role": "admin",
     "bypass": true,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"]
+    "domains": ["fixture"]
   },
   "MCP connect under groups · gaMember": {
     "refused": "mcp_not_allowed"
@@ -81,7 +81,7 @@
     "ok": true,
     "role": "member",
     "bypass": false,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"]
+    "domains": ["fixture"]
   },
   "MCP connect under groups · m3": {
     "refused": "mcp_not_allowed"
@@ -90,7 +90,7 @@
     "ok": true,
     "role": "owner",
     "bypass": true,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"]
+    "domains": ["fixture"]
   },
   "MCP connect under groups · support": {
     "refused": "mcp_not_allowed"
@@ -226,25 +226,25 @@
   "runRequester · admin": {
     "isAdmin": true,
     "bypass": false,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "domainRoles": null
   },
   "runRequester · gaMember": {
     "isAdmin": true,
     "bypass": false,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "domainRoles": null
   },
   "runRequester · m1": {
     "isAdmin": false,
     "bypass": false,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "domainRoles": null
   },
   "runRequester · m2": {
     "isAdmin": false,
     "bypass": false,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "domainRoles": {
       "fixture": "admin"
     }
@@ -252,19 +252,19 @@
   "runRequester · m3": {
     "isAdmin": false,
     "bypass": false,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "domainRoles": null
   },
   "runRequester · owner": {
     "isAdmin": true,
     "bypass": false,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "domainRoles": null
   },
   "runRequester · support": {
     "isAdmin": true,
     "bypass": false,
-    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "domains": ["fixture"],
     "domainRoles": null
   },
   "the review list: whose items, and mine=true · admin": {

@@ -1783,6 +1783,12 @@ Also left:
   reported from it.
 - A kit-only test that pins what the app composes compares it without added plugins
   (`tests/kit-only/added-plugins.ts`); the kit's own CI runs those tests with plugins installed.
+- A slice's plugin run includes the WHOLE web suite with the two CI canaries installed
+  (`.github/ci-plugins.json`, as kit.yml's `plugins` job installs them). A pin that records the
+  kit's makeup (open units, packed permissions, prompt or flag counts) passes the kit's own gate and
+  fails CI's plugin job; roles slice 3's session pins did. A shipped pin filters the answer to the
+  kit's part (core subjects, the fixture's unit, keys by name), so a copy that adds or removes a
+  unit passes it too.
 - A change to access-control or once-only code proves its tests with mutations and reports the
   table. A refactor pins today's behaviour with tests written against the base first.
 - Import a type by name; never derive it with `Parameters<typeof fn>` to keep it out of the lint.

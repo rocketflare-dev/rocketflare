@@ -141,7 +141,8 @@ describe('a hand-built agent context, through the plugin API', () => {
       loop([reader, accepted, submit])
     )
     expect(result.terminalInput).toEqual({ answer: 'ok' })
-    expect(calls).toEqual(['read_notes', 'fetch_page'])
+    // One turn's calls run on concurrent workers, so their order is not the loop's to promise.
+    expect([...calls].sort()).toEqual(['fetch_page', 'read_notes'])
     const rows = await toolRows(tenant.id)
     expect(rows.map(r => (r.data as { tool: string }).tool).sort()).toEqual([
       'fetch_page',

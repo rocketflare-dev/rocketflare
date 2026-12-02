@@ -23,8 +23,14 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { BARRELS, PLUGIN_MANIFEST_FILE } from '../../../../scripts/lib/plugin-lib.mjs'
+import {
+  BARREL_KINDS,
+  BARRELS,
+  PLUGIN_MANIFEST_FILE,
+  removeBarrelLine,
+} from '../../../../scripts/lib/plugin-lib.mjs'
 import { PLUGIN_LEDGER_FILE } from '../../../../scripts/lib/surface.mjs'
+import { ADDED_PLUGINS } from './added-plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const sandboxes: string[] = []
@@ -77,7 +83,6 @@ function makeHost({ ledger = true }: { ledger?: boolean } = {}): string {
     'package.json',
     'docs/plugin-api.md',
     'docs/plugin-surface.json',
-    ...Object.values(BARRELS).map(b => b.file),
     'tsconfig.base.json',
     'apps/web/tsconfig.json',
     'apps/cli/tsconfig.json',
@@ -87,6 +92,14 @@ function makeHost({ ledger = true }: { ledger?: boolean } = {}): string {
     'packages/shared/package.json',
   ]) {
     write(root, rel, readFileSync(path.join(REPO_ROOT, rel), 'utf8'))
+  }
+  // The barrels as the kit ships them: a plugin added to this checkout (kit.yml's plugins job) is
+  // not the throwaway host's, and its lines would name files the host does not have.
+  for (const kind of BARREL_KINDS) {
+    const { file } = BARRELS[kind]
+    let text = readFileSync(path.join(REPO_ROOT, file), 'utf8')
+    for (const id of ADDED_PLUGINS) text = removeBarrelLine(text, kind, id)
+    write(root, file, text)
   }
   write(root, 'apps/web/src/plugins/api/index.ts', 'export const requestCtx = 1\n')
   write(root, 'apps/web/src/plugins/api/http.ts', 'export const createRouter = 1\n')

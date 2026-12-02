@@ -128,9 +128,15 @@ function canonical(rules: readonly RuleLike[]): string[] {
       r.conditions && typeof r.conditions === 'object'
         ? ` when ${Object.keys(r.conditions).sort().join(',')}`
         : ''
-    for (const a of list(r.action)) for (const s of list(r.subject)) atoms.push(`${a} ${s}${when}`)
+    for (const a of list(r.action))
+      for (const s of list(r.subject)) if (!isAddedFlag(s)) atoms.push(`${a} ${s}${when}`)
   }
   return subsume(atoms)
+}
+
+/** `Feature:<key>` of a flag an added plugin declares: the plugin's, not the kit's. */
+function isAddedFlag(subject: string): boolean {
+  return subject.startsWith('Feature:') && ADDED_FEATURE_KEYS.has(subject.slice('Feature:'.length))
 }
 
 /** The subjects a default-matrix condition may sit on. */
@@ -355,7 +361,7 @@ async function record(): Promise<Record<string, unknown>> {
         )
         out[`tenantAuth|${role}${isGlobalAdmin ? '+globalAdmin' : ''}|${vName}`] = {
           ...(await probe(auth.ability)),
-          features: auth.features,
+          features: auth.features.filter(k => !ADDED_FEATURE_KEYS.has(k)),
           tenantUser: auth.tenantUser,
           isGlobalAdmin: auth.isGlobalAdmin,
           domainRoles: auth.domainRoles,
