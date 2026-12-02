@@ -17,7 +17,7 @@ The contracts, the Cloudflare platform, the plugin SDK, the CLI, the kit's tools
 - Platform: `notifications-hub` no longer re-exports `HUB_HEADERS` (import it from `apps/web/src/platform/cloudflare/hub-headers.ts`); `workflows/agent-run` no longer re-exports `withStepDatabase` (import it from `apps/web/src/api/workflows/agent-run-body.ts`); `HubAttachment`, `SOCKET_REVOKED_CODE`, `R2Signer`, `r2BucketOf` and `r2Signer` are module-private.
 - Plugin SDK files (`apps/web/src/plugins/api/*.ts`, behind the barrel): `AgentCtxOptions`, `AgentDefinition` (from `ai`), `Database`, `DatabaseHandle` (from `db`), `PluginEmailMessage`, `EmitterContext`, `JobContext`, `TaskContext`, `GenerationParams`, `SpanAttributes`, `Logger` (from `observability`), `NavigationUnit`, `RawUploadBucket` and `WorkflowInvocation` are no longer exported from those files. The plugin surface (`@/plugins/api` and the other declared entries) did not lose a member.
 - CLI: the commands' option types, `CliEnvNames`, `AUDIT_LIST_DEFAULT_LIMIT`, `auditDetail`, `DATASETS_DIR`, `CONFIG_FILE_NAME`, `REDACTED_KEY_EXTRA_CHARS`, `cliConfigSchema`, `LoggerOptions` and `OutputOptions` are module-private.
-- Tools and test kit: `ReplayApp`, `SeedApp`, `SeedAccount`, `SeedExampleAgents` (`apps/web/scripts/lib/`) and `TestApp`, `TestAppLoader` (`apps/web/tests/helpers/test-app.ts`) are module-private; the entries are still handed object literals.
+- Tools and test kit: `ReplayApp`, `SeedApp`, `SeedExampleAgents` (`apps/web/scripts/lib/`) and `TestApp`, `TestAppLoader` (`apps/web/tests/helpers/test-app.ts`) are module-private; the entries are still handed object literals.
 - No behaviour changed: the built Worker, UI and CLI carry the same code.
 
 ## How to apply
