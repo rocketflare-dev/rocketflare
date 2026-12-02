@@ -245,8 +245,7 @@ export function factsRun(corpus: Corpus): Promise<FactsRun> {
           world.db,
           world.cfg,
           testPlatform(world.env),
-          testHost.units,
-          testHost.contracts,
+          testHost,
           { tenantId: world.tenantId, documentId },
           { types }
         )

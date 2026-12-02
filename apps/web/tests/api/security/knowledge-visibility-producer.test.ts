@@ -155,8 +155,7 @@ const extract = (w: World, documentId: string, extra = {}) =>
     db,
     cfg,
     testPlatform(env),
-    testHost.units,
-    testHost.contracts,
+    testHost,
     { tenantId: w.tenantId, documentId },
     { jobs: testPlatform(env).jobs, ...extra }
   )
