@@ -44,7 +44,7 @@ export interface ApiKeyCreateDeps extends ApiKeyWriteDeps {
 }
 
 /** A key as it may leave the server after its creation: the prefix, never the hash or the key. */
-export function toApiKeyDto(row: ApiKey): ApiKeyDto {
+function toApiKeyDto(row: ApiKey): ApiKeyDto {
   return {
     id: row.id,
     name: row.name,

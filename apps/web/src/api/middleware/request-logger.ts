@@ -19,7 +19,7 @@ const rootLoggers = new WeakMap<object, Logger>()
 /** Fallback used only when the env fails validation; the real error surfaces from configMiddleware. */
 export const fallbackLogger: Logger = createLogger({ level: 'info' })
 
-export function rootLoggerFor(env: object, load: ConfigLoader): Logger {
+function rootLoggerFor(env: object, load: ConfigLoader): Logger {
   const cached = rootLoggers.get(env)
   if (cached) return cached
   let logger: Logger

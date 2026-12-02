@@ -24,7 +24,7 @@ import { rateLimit } from './rate-limit'
 export const PUBLIC_MOUNT_RATE_LIMIT = { max: 120, windowSeconds: 60 } as const
 
 /** The bucket a public mount's limiter writes, so two plugins (or two prefixes) never share one. */
-export function publicMountRateLimitName(prefix: string): string {
+function publicMountRateLimitName(prefix: string): string {
   return `hooks:${prefix}`
 }
 

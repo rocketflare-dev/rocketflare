@@ -475,7 +475,7 @@ type Emit = (
 ) => unknown
 
 /** Whether a cell is a plain list of actions (as opposed to a list of rules). */
-export const isActionList = (cell: RoleCell): cell is readonly Actions[] =>
+const isActionList = (cell: RoleCell): cell is readonly Actions[] =>
   (cell as readonly unknown[]).every(entry => typeof entry === 'string')
 
 const one = (actions: readonly Actions[]): Actions | Actions[] =>

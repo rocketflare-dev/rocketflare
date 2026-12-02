@@ -93,7 +93,7 @@ export class RateLimitedError extends ApiError {
   }
 }
 
-export class InternalServerError extends ApiError {
+class InternalServerError extends ApiError {
   constructor(message = 'Internal server error', details?: unknown) {
     super(500, message, undefined, details)
     this.name = 'InternalServerError'
@@ -113,7 +113,7 @@ export class ServiceUnavailableError extends ApiError {
  * took `tenantId` from the request instead of the auth context). The body stays generic; the
  * name exists to be greppable in logs.
  */
-export class TenantIsolationViolationError extends InternalServerError {
+class TenantIsolationViolationError extends InternalServerError {
   constructor(cause: unknown) {
     super()
     this.name = 'TenantIsolationViolationError'
@@ -121,7 +121,7 @@ export class TenantIsolationViolationError extends InternalServerError {
   }
 }
 
-export class DatabaseUnavailableError extends ServiceUnavailableError {
+class DatabaseUnavailableError extends ServiceUnavailableError {
   constructor() {
     super('Database temporarily unavailable', 'database_unavailable')
     this.name = 'DatabaseUnavailableError'

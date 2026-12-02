@@ -33,7 +33,7 @@ export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal', '
  * An app's machine name: lowercase letters, digits and hyphens, starting with a letter and not
  * ending with a hyphen (the rename's own rule for the slug it is given).
  */
-export const APP_SLUG_RE = /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/
+const APP_SLUG_RE = /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/
 
 /** The app's own defaults for the core keys that name it. */
 export interface CoreConfigDefaults {

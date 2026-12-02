@@ -26,12 +26,6 @@ import { tenantIsolation } from './rls'
 import { tenants } from './tenants'
 import { users } from './users'
 
-/**
- * The kit's four roles.
- *
- * @deprecated Use the app's roles (`contracts.roles.keys`): an app may add its own.
- */
-export const MEMBERSHIP_ROLES = ['owner', 'admin', 'member', 'support'] as const
 /** A role a membership row holds: the app's roles (`RegisteredRole`). */
 export type MembershipRole = SharedMembershipRole
 export const MEMBERSHIP_SOURCES = ['manual', 'idp'] as const

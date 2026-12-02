@@ -19,7 +19,8 @@ import type { Logger } from '../utils/core/logger'
 import { getSingleTenant } from '../utils/db/tenant-helpers'
 import { type CookieJar, clearSessionCookie, readSessionToken } from './cookies'
 import { type LoginMethodSource, pluginLoginMethods } from './plugin-login-methods'
-import { configuredProviders, oidcEndSessionUrl } from './providers'
+import { configuredProviders } from './providers'
+import { oidcEndSessionUrl } from './providers/oidc'
 import { deleteSessionByToken, updateSelectedTenant, userTenantIds } from './sessions'
 
 /**

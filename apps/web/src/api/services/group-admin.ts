@@ -102,7 +102,7 @@ function nudgeAccessChanged(realtime: Realtime, tenantId: string, userIds: strin
  * 409 `group_in_use` with the counts (one key per visibility resource, zeroes included) while any
  * of `groupIds` still grants access, unless `force`. Forcing narrows content; it never opens it.
  */
-export async function refuseWhileInUse(
+async function refuseWhileInUse(
   db: KitDatabase,
   units: readonly VisibilityUnit[],
   tenantId: string,

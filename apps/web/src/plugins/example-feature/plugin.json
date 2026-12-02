@@ -273,7 +273,7 @@
     "@/plugins/api#toolCtx": "83c658d250af",
     "@/plugins/api#validate": "00393b3a59e1",
     "@/plugins/api#verifyState": "db1c4e0f45ba",
-    "@/plugins/api/peers#AllTables": "f874d1b16970",
+    "@/plugins/api/peers#AllTables": "338d033f38ee",
     "@/plugins/api/peers#allTables": "0eb09f6a9b65",
     "@/plugins/api/ui#ApiRequestOptions": "51eff4731e89",
     "@/plugins/api/ui#EmptyState": "b9c80e8dd20f",
