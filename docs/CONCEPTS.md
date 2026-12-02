@@ -504,8 +504,10 @@ the operator's record of what it spent is lost with the organisation.
   button (`POST /verify`, same-origin only) spends the token, so mail security scanners that fetch
   every link on delivery (Defender Safe Links, Mimecast) cannot. Dev-login exists and 404s in production.
 - **OAuth is a registry** (D11): one generic `/auth/:provider` router over `ProviderDefinition`s
-  (Google, Microsoft), each an `openid-client` code + PKCE flow (`providers/openid.ts`, HTTP Basic
-  client auth). Microsoft discovers the `common` authority, so an `id_token` naming the person's own
+  (Google, Microsoft), each an `openid-client` code + PKCE flow (`providers/openid.ts`). Microsoft
+  authenticates the code exchange with HTTP Basic, Google with the client id and secret in the
+  body, because its token endpoint does not percent-decode Basic credentials. Microsoft discovers
+  the `common` authority, so an `id_token` naming the person's own
   tenant is accepted and one naming another is refused; for Google and Microsoft an `id_token`'s
   claims are checked but not its signature (identity comes from userinfo / Graph). A token
   response must be `application/json`; an error body of any other type is `oauth_failed`.
@@ -645,7 +647,10 @@ take a window's last slot, and two callers can both take an operation lock (`ten
 `tenant:create:<userId>`): a guard against a double click, not a mutex; no session management UI
 beyond "log out everywhere"; a personal Microsoft account cannot sign up or be matched by address
 — it signs in only after being linked from account settings, and a directory's verified domains
-are read on each sign-in, never cached; CLI keys differ from other keys only by name. The local
+are read on each sign-in, never cached; CLI keys differ from other keys only by name; Microsoft
+and the generic OIDC issuer send HTTP Basic credentials form-encoded (RFC 6749 §2.3.1: `-`, `_`
+and `.` as `%2D`, `%5F`, `%2E`), and whether a given issuer decodes them is untested against a
+real endpoint — one that does not answers `invalid_client`, as Google did. The local
 cookie naming (`dev-session-<port>`) separates apps by port only — two apps sharing ONE `APP_URL`
 still share a cookie — and an app signed into before it still holds `__Host-session`, which is read
 as a fallback until logout clears it (clearing it signs out any other local app still using that
