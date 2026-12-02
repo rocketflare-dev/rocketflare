@@ -3,7 +3,7 @@
  *
  * A copy never has a `kitOnly` file, nor the package.json script that runs one (the rename removes
  * both), but it does receive every other doc, and `kit:upgrade` ports each change to one as a
- * hunk. 0.51.3 added a `pnpm kit:boundaries` line to `CLAUDE.md` and a long bullet about it to
+ * hunk. 0.51.3 added a `pnpm kit:boundaries` line to the root `CLAUDE.md` (now `KIT.md`) and a long bullet about it to
  * `docs/CONCEPTS.md`: in copies those hunks rejected, or landed as text about a tool the copy does
  * not have. Text about a kit-only tool belongs in a kit-only document (`CONTRIBUTING.md`).
  *
@@ -42,7 +42,7 @@ const RELEASED_NOTE = /^docs\/upgrades\/(\d+\.\d+\.\d+\.md|rollups\/)/
  */
 const ALLOWED: Record<string, Record<string, number>> = {
   // The "in the kit repository only" porting-note paragraph and the commands block's pointer to it.
-  'CLAUDE.md': { 'kit:release': 2 },
+  'KIT.md': { 'kit:release': 2 },
   // Why `/rf-agent-docs` expects the scripts the rename removed (`kitOnlyScripts`) to be missing.
   '.claude/skills/rf-agent-docs/SKILL.md': { 'kit:release': 1, 'test:kit-only': 1 },
   // A plugin repository releases with the same script; the kit's check of `defaultPlugins`.

@@ -521,10 +521,10 @@ describe('loadConfig golden', () => {
     expect(Object.keys(got).sort()).toEqual(Object.keys(before).sort())
   })
 
-  it('has a valid value for every key, and every key of CLAUDE.md’s config model', () => {
+  it('has a valid value for every key, and every key of the root KIT.md’s config model', () => {
     const before = JSON.parse(readFileSync(FIXTURE, 'utf8')) as { keys: string[] }
     expect(Object.keys(VALID).sort()).toEqual(before.keys)
-    const model = readFileSync(path.join(REPO, 'CLAUDE.md'), 'utf8').split('## Config model')[1]
+    const model = readFileSync(path.join(REPO, 'KIT.md'), 'utf8').split('## Config model')[1]
     const section = model?.split('\n## ')[0] ?? ''
     const named = [...section.matchAll(/`([A-Z][A-Z0-9_]{2,})`/g)].map(m => m[1] as string)
     expect(named.length).toBeGreaterThan(30)
