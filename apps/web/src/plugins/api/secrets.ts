@@ -17,9 +17,12 @@
 
 import { decrypt, encrypt } from '../../api/auth/oauth-encryption'
 import { ServiceUnavailableError } from '../../api/utils/core/errors'
-import type { PluginConfig } from './types'
+import type { CoreConfig } from '../../kit-config/core'
 
-function encryptionKey(config: PluginConfig): string {
+/** What sealing and signing read: the one key, so any config that carries it will do. */
+type SecretsConfig = Pick<CoreConfig, 'OAUTH_ENCRYPTION_KEY'>
+
+function encryptionKey(config: SecretsConfig): string {
   if (!config.OAUTH_ENCRYPTION_KEY) {
     throw new ServiceUnavailableError(
       'OAUTH_ENCRYPTION_KEY is not configured; credentials cannot be stored or read',
@@ -30,12 +33,12 @@ function encryptionKey(config: PluginConfig): string {
 }
 
 /** Encrypt a credential for storage. The output is opaque base64; keep it in a `*_enc` column. */
-export async function sealSecret(config: PluginConfig, plaintext: string): Promise<string> {
+export async function sealSecret(config: SecretsConfig, plaintext: string): Promise<string> {
   return encrypt(plaintext, encryptionKey(config))
 }
 
 /** Decrypt what `sealSecret` produced. Throws on a value sealed under another key. */
-export async function openSecret(config: PluginConfig, sealed: string): Promise<string> {
+export async function openSecret(config: SecretsConfig, sealed: string): Promise<string> {
   return decrypt(sealed, encryptionKey(config))
 }
 
@@ -77,7 +80,7 @@ function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(padded), ch => ch.charCodeAt(0))
 }
 
-async function stateKey(config: PluginConfig): Promise<CryptoKey> {
+async function stateKey(config: SecretsConfig): Promise<CryptoKey> {
   const material = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(encryptionKey(config)),
@@ -101,7 +104,7 @@ async function stateKey(config: PluginConfig): Promise<CryptoKey> {
 
 /** Sign `payload` for `purpose`. The result is URL-safe: `<body>.<signature>`, both base64url. */
 export async function signState(
-  config: PluginConfig,
+  config: SecretsConfig,
   purpose: string,
   payload: Record<string, unknown>,
   opts: { ttlSeconds?: number } = {}
@@ -121,7 +124,7 @@ export async function signState(
  * the signature proves who wrote it, not that an older release wrote the fields you expect.
  */
 export async function verifyState<T = Record<string, unknown>>(
-  config: PluginConfig,
+  config: SecretsConfig,
   purpose: string,
   token: string
 ): Promise<T | null> {
