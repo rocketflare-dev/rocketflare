@@ -3,6 +3,7 @@
  * vitest.config.ts aliases the module here so files that `extends DurableObject` or
  * `extends WorkflowEntrypoint` still import.
  */
+import { durationMs, type RunInvocation, withinTimeout } from './runs'
 
 export class DurableObject<Env = unknown> {
   protected ctx: unknown
@@ -155,4 +156,70 @@ export function createFakeWorkflowStep(options: FakeWorkflowStepOptions = {}) {
       queue.push(payload)
     },
   }
+}
+
+// ---- The WorkflowStep a durable engine hands its Workflow ----------------------------------
+
+/** What Workflows applies to a step without a config of its own (its documented defaults). */
+export const WORKFLOW_STEP_DEFAULTS = {
+  retries: { limit: 5, delay: 10_000, backoff: 'exponential' },
+  timeout: '10 minutes',
+} as const
+
+/** How long Workflows waits for an event when the wait names no timeout. */
+export const WORKFLOW_WAIT_DEFAULT_TIMEOUT = '24 hours'
+
+/**
+ * The `WorkflowStep` Workflows hands `run()`, over one invocation of a served `RecordingRunEngine`
+ * instance (`./runs`): its journal replays a completed step; a step makes `1 + retries.limit`
+ * attempts (Workflows' defaults when the config gives none; the delay is not waited), each bounded
+ * by the config's `timeout`; a wait parks until its event or its timeout (24 hours by default). An
+ * RPC stub, as the real one is. The Cloudflare side of the runs conformance suite runs the kit's
+ * adapter (`cloudflareStep`) over it.
+ */
+export function workflowStepOf(invocation: RunInvocation): WorkflowStep {
+  const step: WorkflowStep = {
+    async do<T>(
+      name: string,
+      configOrFn: Record<string, unknown> | (() => Promise<T>),
+      maybeFn?: () => Promise<T>
+    ): Promise<T> {
+      const fn = typeof configOrFn === 'function' ? configOrFn : (maybeFn as () => Promise<T>)
+      const config = (typeof configOrFn === 'function' ? {} : configOrFn) as {
+        retries?: { limit?: number }
+        timeout?: string | number
+      }
+      const limit = config.retries?.limit ?? WORKFLOW_STEP_DEFAULTS.retries.limit
+      const timeoutMs = durationMs(config.timeout ?? WORKFLOW_STEP_DEFAULTS.timeout)
+      return invocation.step(name, async () => {
+        let failure: unknown
+        for (let attempt = 0; attempt <= limit; attempt++) {
+          if (!invocation.live) return new Promise<T>(() => {})
+          try {
+            return await withinTimeout(fn(), timeoutMs, name)
+          } catch (err) {
+            failure = err
+          }
+        }
+        throw failure
+      })
+    },
+    async sleep(name: string) {
+      await invocation.step(name, async () => null)
+    },
+    async sleepUntil(name: string) {
+      await invocation.step(name, async () => null)
+    },
+    async waitForEvent<T>(
+      name: string,
+      options: { type: string; timeout?: string | number }
+    ): Promise<T> {
+      return (await invocation.wait(
+        name,
+        options.type,
+        durationMs(options.timeout ?? WORKFLOW_WAIT_DEFAULT_TIMEOUT)
+      )) as T
+    },
+  }
+  return rpcStub(step)
 }

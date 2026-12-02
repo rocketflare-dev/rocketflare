@@ -17,6 +17,7 @@ const ALLOWED = new Set([
   'vitest',
   'zod',
   '@rocketflare/shared/kit/jobs',
+  '@rocketflare/shared/kit/realtime',
   '@/platform/types',
   '../index',
 ])
@@ -55,7 +56,9 @@ const SUITES = readdirSync(DIR).filter(f => f.endsWith('.ts'))
 
 describe('the platform conformance suites import only the neutral seam', () => {
   it('finds the suites', () => {
-    expect(SUITES).toEqual(expect.arrayContaining(['jobs.ts', 'storage.ts']))
+    expect(SUITES).toEqual(
+      expect.arrayContaining(['jobs.ts', 'realtime.ts', 'runs.ts', 'storage.ts'])
+    )
   })
 
   it.each(SUITES)('%s', file => {

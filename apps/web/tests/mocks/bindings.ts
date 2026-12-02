@@ -16,6 +16,7 @@
  */
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { deterministicEmbedding } from '@/api/services/ai/deterministic-embedding'
+import { createNotificationsHub } from '@/platform/cloudflare/notifications-hub'
 import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
 import { cloudflareRuns } from '@/platform/cloudflare/runs'
@@ -349,6 +350,163 @@ export class RecordingDurableObjectNamespace {
   }
   clear(): void {
     this.broadcasts.length = 0
+  }
+}
+
+// ---- Durable Object namespace hosting the real hub ------------------------------------------
+
+/**
+ * One end of a fake `WebSocketPair`: what one end sends, the other end's `frames` receive; closing
+ * either end closes both with that code. `send` on a closed end throws, as the runtime's does.
+ */
+export class FakeWebSocket {
+  /** The text frames this end received, in order. */
+  readonly frames: string[] = []
+  /** The close code; `null` while open. */
+  closeCode: number | null = null
+  private attachment: unknown = null
+  peer: FakeWebSocket | null = null
+
+  get open(): boolean {
+    return this.closeCode === null
+  }
+
+  send(data: string): void {
+    if (!this.open) throw new TypeError('WebSocket send() after close')
+    this.peer?.frames.push(data)
+  }
+
+  close(code = 1000, _reason = ''): void {
+    if (!this.open) return
+    this.closeCode = code
+    this.peer?.close(code)
+  }
+
+  serializeAttachment(value: unknown): void {
+    this.attachment = structuredClone(value)
+  }
+
+  deserializeAttachment(): unknown {
+    return structuredClone(this.attachment)
+  }
+}
+
+/** `new WebSocketPair()`: `[client, server]`, each the other's peer. */
+class FakeWebSocketPair {
+  0: FakeWebSocket
+  1: FakeWebSocket
+  constructor() {
+    this[0] = new FakeWebSocket()
+    this[1] = new FakeWebSocket()
+    this[0].peer = this[1]
+    this[1].peer = this[0]
+  }
+}
+
+/**
+ * The `Response` workerd builds: a `101` carries the client end as `webSocket` (undici refuses a
+ * status below 200, so it is built as a 200 and reports 101).
+ */
+function workersResponse(Base: typeof Response): typeof Response {
+  return class extends Base {
+    readonly webSocket: WebSocket | null = null
+    private readonly upgradeStatus: number | null = null
+    constructor(body?: BodyInit | null, init?: ResponseInit & { webSocket?: FakeWebSocket }) {
+      const upgrade = init?.status === 101
+      super(upgrade ? null : body, upgrade ? { ...init, status: 200 } : init)
+      if (upgrade) {
+        this.upgradeStatus = 101
+        this.webSocket = (init?.webSocket ?? null) as unknown as WebSocket | null
+      }
+    }
+    get status(): number {
+      return this.upgradeStatus ?? super.status
+    }
+  } as unknown as typeof Response
+}
+
+/**
+ * Run `fn` with the Workers globals the hub class reaches for (`WebSocketPair`,
+ * `WebSocketRequestResponsePair`, a `Response` that can carry a 101). `fn` must construct them
+ * before its first `await`: the globals are put back as soon as it returns.
+ */
+function withWorkersGlobals<T>(fn: () => T): T {
+  const scope = globalThis as Record<string, unknown>
+  const saved = {
+    Response: scope.Response,
+    WebSocketPair: scope.WebSocketPair,
+    WebSocketRequestResponsePair: scope.WebSocketRequestResponsePair,
+  }
+  scope.Response = workersResponse(saved.Response as typeof Response)
+  scope.WebSocketPair = FakeWebSocketPair
+  scope.WebSocketRequestResponsePair ??= class {
+    constructor(
+      readonly request: string,
+      readonly response: string
+    ) {}
+  }
+  try {
+    return fn()
+  } finally {
+    Object.assign(scope, saved)
+  }
+}
+
+/**
+ * A `NOTIFICATIONS_HUB` namespace that HOSTS the app's real hub class: one object per name, built
+ * over a fake `DurableObjectState` whose `getWebSockets(tag)` answers the open sockets it accepted
+ * (the runtime drops a closed one), reached by RPC (arguments and results copied, as RPC
+ * serialises them) and by `fetch` for the upgrade, whose 101 carries the client end of a
+ * `FakeWebSocket` pair as `webSocket`. `createTestEnv({ NOTIFICATIONS_HUB: new HostedHubNamespace()
+ * })` puts it in an env; the realtime conformance suite runs the Cloudflare hub over it.
+ */
+export class HostedHubNamespace {
+  private readonly objects = new Map<string, Record<string, unknown>>()
+
+  idFromName(name: string) {
+    return { toString: () => name, name, equals: (o: { name?: string }) => o.name === name }
+  }
+
+  /** The sockets the hub object for `name` accepted, server ends, open or not. */
+  readonly sockets = new Map<string, { socket: FakeWebSocket; tags: string[] }[]>()
+
+  get(id: { name: string }) {
+    const hub = this.objectFor(id.name)
+    return new Proxy(hub, {
+      get: (target, prop: string) => {
+        if (prop === 'fetch') {
+          return (request: Request) =>
+            withWorkersGlobals(() => (target.fetch as (r: Request) => Promise<Response>)(request))
+        }
+        const member = target[prop]
+        if (typeof member !== 'function') return member
+        return async (...args: unknown[]) =>
+          structuredClone(await member.apply(target, structuredClone(args)))
+      },
+    })
+  }
+
+  private objectFor(name: string): Record<string, unknown> {
+    const existing = this.objects.get(name)
+    if (existing) return existing
+    const accepted: { socket: FakeWebSocket; tags: string[] }[] = []
+    this.sockets.set(name, accepted)
+    const ctx = {
+      setWebSocketAutoResponse: () => {},
+      acceptWebSocket: (socket: FakeWebSocket, tags: string[]) => {
+        accepted.push({ socket, tags: [...tags] })
+      },
+      getWebSockets: (tag?: string) =>
+        accepted
+          .filter(({ socket, tags }) => socket.open && (tag === undefined || tags.includes(tag)))
+          .map(({ socket }) => socket),
+    }
+    class Hub extends createNotificationsHub() {}
+    const hub = withWorkersGlobals(
+      () => new Hub(ctx as unknown as DurableObjectState, {})
+    ) as unknown as Record<string, unknown>
+    this.objects.set(name, hub)
+    return hub
   }
 }
 
