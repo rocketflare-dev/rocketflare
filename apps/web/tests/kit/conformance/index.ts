@@ -33,7 +33,6 @@ export function conformance<Implementation>(
   title: (implementation: Implementation) => string,
   body: (implementation: Implementation) => void
 ): ConformanceSuite<Implementation> {
-  if (!contract.trim()) throw new Error('conformance(): the contract id is empty')
   const run = (implementation: Implementation) => {
     describe(title(implementation), { meta: { conformance: contract } }, () => body(implementation))
   }

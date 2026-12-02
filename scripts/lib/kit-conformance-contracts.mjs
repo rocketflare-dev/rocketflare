@@ -1,0 +1,257 @@
+/**
+ * The contracts each kit package offers or consumes across a seam (plan §8.11; step 8 §6), kit
+ * repository only. Keyed by package and contract id, never by path: a module is named by its
+ * future subpath in its package (`./db/client`), the form `scripts/lib/kit-packages.mjs` resolves
+ * before and after the move to `packages/`.
+ *
+ * Each contract:
+ *
+ * - `id` — what a conformance suite names (`conformance('<id>', …)`, `@testkit/conformance`).
+ * - `what` — the promise, in one line.
+ * - `offers` — how its callers are found: `[{ module, names?, package? }]`. A caller is a file of a
+ *   kit package that imports one of `names` (any name when absent) from `module` (of `package`,
+ *   this block's package when absent), or the whole module.
+ * - `routes` — for a route contract: the path prefixes a sealed client calls (`/api/agents`). A
+ *   caller is a file of a sealed client package holding a path literal under one; the longest
+ *   prefix owns a path, and a path no contract owns fails the rule.
+ * - `implementedBy` — `[{ package, prefix? }]`: files that implement the contract rather than call
+ *   it (a runtime, a fake), left out of the callers. A conformance suite is never a caller.
+ * - `callers` — the packages its callers live in. Derived from the tree and compared, never
+ *   trusted: emptied by hand, the rule names the packages the imports show.
+ * - `status` — `covered` (a marked suite exists and is run) or `declared, suite missing` (it does
+ *   not; the contract is a line of `scripts/kit-conformance-baseline.txt`, which only shrinks).
+ *
+ * `scripts/lib/kit-conformance.mjs` checks it; `pnpm kit:boundaries` runs the check.
+ */
+
+/** The sealed clients whose route literals are route-contract callers. */
+export const ROUTE_CALLER_PACKAGES = Object.freeze(['kit-ui', 'kit-cli'])
+
+const COVERED = 'covered'
+const MISSING = 'declared, suite missing'
+
+/** The Cloudflare runtime and kit-core's in-memory fakes implement the platform. */
+const PLATFORM_IMPLEMENTATIONS = Object.freeze([
+  { package: 'kit-platform-cloudflare' },
+  { package: 'kit-core', prefix: './testing/' },
+])
+
+/** A platform capability: the interface names in kit-core's `./platform/types` its callers use. */
+const platform = (id, what, names, callers) => ({
+  id,
+  what,
+  offers: [{ module: './platform/types', names }],
+  implementedBy: PLATFORM_IMPLEMENTATIONS,
+  callers,
+  status: MISSING,
+})
+
+/** A route contract: the paths of one area that kit-ui's hooks and kit-cli's commands call. */
+const routes = (id, what, prefixes, callers) => ({
+  id,
+  what,
+  routes: prefixes,
+  callers,
+  status: MISSING,
+})
+
+export const CONFORMANCE_CONTRACTS = Object.freeze({
+  'kit-core': Object.freeze([
+    {
+      id: 'database:driver',
+      what: 'raw results, driver errors and transactions read the same under every database driver',
+      offers: [
+        {
+          module: './db/client',
+          names: [
+            'rows',
+            'affected',
+            'pgErrorCode',
+            'isUniqueViolation',
+            'openDatabase',
+            'createDatabase',
+            'createNeonDatabase',
+            'createNeonPool',
+            'getScriptDatabase',
+            'closeAllDatabases',
+            // The handle itself: code querying through it depends on the seam holding.
+            'Database',
+            'KitDatabase',
+            'SchemaDatabase',
+            'DatabaseHandle',
+          ],
+        },
+      ],
+      callers: [
+        'kit-agents',
+        'kit-ai',
+        'kit-core',
+        'kit-mcp',
+        'kit-platform-cloudflare',
+        'kit-sdk',
+        'kit-testkit',
+        'kit-tools',
+      ],
+      status: COVERED,
+    },
+    platform(
+      'platform:jobs',
+      'a validated send is delivered once as its envelope, retried with backoff, stamped with its actor',
+      ['JobsQueue', 'ValidatedJobs', 'JobSendOptions', 'JobSendRequest', 'JobMessage', 'JobBatch'],
+      ['kit-core']
+    ),
+    platform(
+      'platform:storage',
+      'put, get, list, delete and presign an object; `ifAbsent` refuses an existing key; `bucket()` names a store',
+      [
+        'StorageService',
+        'StorageBody',
+        'PutOptions',
+        'StorageObjectExistsError',
+        'StoredObjectMeta',
+        'StoredObject',
+        'StorageListPage',
+        'PresignPutOptions',
+        'PresignedPut',
+      ],
+      ['kit-core', 'kit-testkit']
+    ),
+    platform(
+      'platform:runs',
+      'a durable run replays its named steps, waits for an event or a timeout, and reports its status',
+      ['RunEngine', 'RunInstance', 'RunStatus', 'Step', 'StepOptions', 'WaitForEventOptions'],
+      ['kit-agents', 'kit-sdk', 'kit-testkit']
+    ),
+    platform(
+      'platform:realtime',
+      'a broadcast reaches the tenant’s sockets, and a close reaches the ones it names',
+      ['RealtimeHub', 'Broadcaster', 'BroadcastResult', 'SocketCloseTarget', 'RealtimeMember'],
+      ['kit-agents', 'kit-core', 'kit-sdk']
+    ),
+    platform(
+      'platform:limits',
+      'the rate limiter allows up to its limit per window; a lock admits one holder at a time',
+      ['RateLimiter', 'RateLimitDecision', 'Locks'],
+      ['kit-ai', 'kit-core', 'kit-mcp']
+    ),
+    platform(
+      'platform:switches',
+      'a public-site switch flips the cache key for the site it names',
+      ['PublicSiteSwitches'],
+      ['kit-core']
+    ),
+    platform(
+      'platform:ai',
+      'the platform’s hosted models answer a chat, an embedding and a rerank in the kit’s shapes',
+      ['ModelRuntime'],
+      ['kit-ai', 'kit-evals']
+    ),
+    platform(
+      'platform:converter',
+      'a document converts to markdown, or says why it cannot',
+      ['DocumentConverter', 'MarkdownDocumentInput', 'MarkdownConversion'],
+      ['kit-ai']
+    ),
+    platform(
+      'platform:email',
+      'an inbound message reaches the handler for its recipient, which may reject or forward it',
+      ['InboundEmail'],
+      ['kit-core', 'kit-sdk', 'kit-testkit']
+    ),
+    {
+      id: 'units:hooks',
+      what: 'a unit’s hooks, job handlers, cron tasks, event subscribers and tools run when the kit dispatches them',
+      offers: [{ module: './units', names: ['CoreUnit', 'UnitHooks', 'UnitJobHandler'] }],
+      callers: ['kit-agents', 'kit-ai', 'kit-core', 'kit-mcp', 'kit-sdk', 'kit-tools'],
+      status: MISSING,
+    },
+  ]),
+  'kit-contracts': Object.freeze([
+    routes(
+      'route:access',
+      'access requests, a person’s and an admin’s',
+      ['/api/access-requests'],
+      ['kit-ui']
+    ),
+    routes('route:activity', 'the activity feed', ['/api/activity'], ['kit-cli', 'kit-ui']),
+    routes('route:admin', 'the global admin console', ['/api/admin'], ['kit-ui']),
+    routes(
+      'route:agents',
+      'agents, their runs, interrupts, steering and inventory',
+      ['/api/agents'],
+      ['kit-cli', 'kit-ui']
+    ),
+    routes(
+      'route:ai',
+      'AI configuration, agent models, prompts and usage',
+      ['/api/ai'],
+      ['kit-ui']
+    ),
+    routes(
+      'route:auth',
+      'sessions, sign-in methods, providers and the CLI sign-in',
+      ['/auth'],
+      ['kit-cli', 'kit-ui']
+    ),
+    routes('route:budgets', 'budget overrides', ['/api/budget-overrides'], ['kit-ui']),
+    routes('route:chat', 'chat conversations and their messages', ['/api/chat'], ['kit-ui']),
+    routes(
+      'route:documents',
+      'documents: list, ingest, search, retry and their passages',
+      ['/api/ai/documents'],
+      ['kit-cli', 'kit-ui']
+    ),
+    routes('route:domain-grants', 'domain grants', ['/api/domain-grants'], ['kit-cli', 'kit-ui']),
+    routes('route:evals', 'the eval export', ['/api/evals'], ['kit-cli']),
+    routes('route:features', 'a tenant’s features', ['/api/features'], ['kit-cli']),
+    routes('route:feedback', 'thumbs feedback', ['/api/feedback'], ['kit-cli', 'kit-ui']),
+    routes(
+      'route:groups',
+      'groups, group types and members',
+      ['/api/groups'],
+      ['kit-cli', 'kit-ui']
+    ),
+    routes('route:health', 'health and branding', ['/api/health'], ['kit-cli', 'kit-ui']),
+    routes('route:home', 'the signed-in Home', ['/api/home'], ['kit-ui']),
+    routes(
+      'route:invitations',
+      'invitations, sent and accepted',
+      ['/api/invitations', '/api/invite'],
+      ['kit-ui']
+    ),
+    routes('route:keys', 'API keys', ['/api/keys'], ['kit-cli', 'kit-ui']),
+    routes(
+      'route:knowledge',
+      'knowledge facts, entities and review',
+      ['/api/knowledge'],
+      ['kit-cli', 'kit-ui']
+    ),
+    routes(
+      'route:mcp',
+      'MCP settings, tools and connections',
+      ['/api/mcp', '/api/mcp-connections'],
+      ['kit-ui']
+    ),
+    routes(
+      'route:me',
+      'the signed-in person and their preferences',
+      ['/api/me'],
+      ['kit-cli', 'kit-ui']
+    ),
+    routes('route:members', 'members and their groups', ['/api/members'], ['kit-cli', 'kit-ui']),
+    routes('route:notifications', 'notifications', ['/api/notifications'], ['kit-ui']),
+    routes(
+      'route:tenant',
+      'the tenant, its settings, and the tenants a person holds',
+      ['/api/tenant', '/api/tenants'],
+      ['kit-cli', 'kit-ui']
+    ),
+    routes('route:traces', 'traces', ['/api/traces'], ['kit-cli']),
+    routes(
+      'route:uploads',
+      'direct uploads: presign and confirm',
+      ['/api/uploads'],
+      ['kit-cli', 'kit-ui']
+    ),
+  ]),
+})

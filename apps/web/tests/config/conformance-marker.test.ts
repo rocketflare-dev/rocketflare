@@ -1,7 +1,8 @@
 /**
  * The conformance marker (`@testkit/conformance`): a suite written once runs against each
  * implementation handed in, under the title the implementation gives, and every test in it carries
- * the contract it proves, so a failure names its contract.
+ * the contract it proves, so a failure names its contract. Its ids start `probe:`: fixtures of the
+ * marker, never contracts.
  */
 import { conformance, contractOf } from '@testkit/conformance'
 import { describe, expect, it } from 'vitest'
@@ -40,15 +41,5 @@ describe('the conformance marker', () => {
 
   it('leaves a test outside any conformance suite unmarked', ({ task }) => {
     expect(contractOf(task)).toBeNull()
-  })
-
-  it('refuses an empty contract id', () => {
-    expect(() =>
-      conformance(
-        ' ',
-        () => 'x',
-        () => {}
-      )
-    ).toThrow(/contract id is empty/)
   })
 })
