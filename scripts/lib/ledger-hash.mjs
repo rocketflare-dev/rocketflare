@@ -1293,6 +1293,18 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
     return parts.join(' & ')
   }
 
+  /**
+   * Where the export is declared, `<file>#<name>` (repo-relative when `repoRoot` is given): one
+   * symbol re-exported under several entries has one origin. Never written to a ledger file (a
+   * file moves); it lets a reader match a name imported through any entry to its rows.
+   */
+  function originOf(target) {
+    const decl = target?.declarations?.[0]
+    if (!decl) return null
+    const file = decl.getSourceFile().fileName
+    return `${root ? path.relative(root, file).split(path.sep).join('/') : file}#${target.name}`
+  }
+
   /** `{ since, use }` from a `@deprecated` tag on the export or its declaration, or null. */
   function deprecationOf(exportSymbol, target) {
     const nodes = [...(exportSymbol.declarations ?? []), ...(target.declarations ?? [])]
@@ -1351,6 +1363,7 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
         refs: [...ctx.refs].sort(),
         deprecated: target ? deprecationOf(exportSymbol, target) : null,
         fallbacks: ctx.fallbacks,
+        origin: originOf(target),
       })
     }
     return rows.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))

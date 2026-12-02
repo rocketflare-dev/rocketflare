@@ -46,6 +46,8 @@ export interface ExportRow {
   deprecated: Deprecation | null
   /** What the walk could not write canonically (none, in the kit). */
   fallbacks: string[]
+  /** Where it is declared, `<file>#<name>`; not written to a ledger file. */
+  origin: string | null
 }
 
 export interface LedgerHasher {
