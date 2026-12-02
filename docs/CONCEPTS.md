@@ -3316,7 +3316,12 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   scaffold file or REQUESTS one of its scaffold routes — hands the path to a call that is not an
   assertion, a test title or a string method, literally, through a constant, a template or
   `new URL`; an engine test does neither; a UI test is sorted by what it imports alone, since its
-  network is a stub. A route is scaffold when the file its router is declared in is: read from the
+  network is a stub. A TEST-SUPPORT file — under the tests tree, defining no test — is not a test:
+  it takes the class of the tests that import it, directly or through other support files (engine
+  if any engine test does, scaffold if only scaffold tests do; by its glob when none does), is
+  never flagged for requesting nothing, is held to the entries rule when scaffold, and may not
+  import the scaffold when engine; an engine test that depends on a support file under
+  `scaffold.tests` is warned, since that file moves with the scaffold. A route is scaffold when the file its router is declared in is: read from the
   `mounts` / `publicMounts` tuples, longest prefix first, so a query surface the engine's index
   mounts itself under an `apiPrefixes` entry is an engine route. A tuple's prefix may be a
   constant: the file's own `const`, or one imported from another plugin file up to two imports

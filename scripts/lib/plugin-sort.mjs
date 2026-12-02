@@ -436,15 +436,36 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
       .filter(t => underMount(path, t.prefix))
       .sort((a, b) => b.prefix.length - a.prefix.length)[0] ?? null
   const isScaffoldTest = matcher(scaffoldTests)
-  for (const s of sources) {
-    if (!CODE.test(s.file) || !isTestFile(s.file)) continue
+  const testSources = sources.filter(s => CODE.test(s.file) && isTestFile(s.file))
+  const support = testSupportClasses(testSources, importsOf, isScaffoldTest)
+  for (const s of testSources) {
     const imports = importsOf.get(s.file) ?? []
     const scaffoldImports = imports.filter(i => isScaffold(i.target) && !isTestFile(i.target))
     const drives = isUiTest(s.file)
       ? undefined
       : requestedPaths(s.text, s.file).find(r => mountOf(r.path)?.sort === 'scaffold')
-    if (isScaffoldTest(s.file)) {
-      if (scaffoldImports.length === 0 && !drives) {
+    const supportClass = support.supportFiles.has(s.file)
+      ? (support.classOf.get(s.file) ?? (isScaffoldTest(s.file) ? 'scaffold' : 'engine'))
+      : undefined
+    // An engine test leaning on a support file placed under `scaffold.tests`: that file moves into
+    // the app with the scaffold, and this test would lose it.
+    if (!supportClass && !isScaffoldTest(s.file)) {
+      const leaning = (support.reachedBy.get(s.file) ?? []).filter(f => isScaffoldTest(f))
+      if (leaning.length > 0) {
+        warn(
+          'test-sort',
+          s.file,
+          imports.find(i => leaning.includes(i.target))?.line ?? null,
+          `is an engine test, and depends on test-support files under "scaffold.tests": ${leaning.join(', ')}`,
+          'move those support files out of "scaffold.tests": an engine test needs them, so they stay with the engine'
+        )
+      }
+    }
+    // A test-support file (under the tests tree, defining no test) takes the class of the tests
+    // that reach it, and is never flagged for requesting nothing: it is not a test.
+    const asScaffold = supportClass ? supportClass === 'scaffold' : isScaffoldTest(s.file)
+    if (asScaffold) {
+      if (!supportClass && scaffoldImports.length === 0 && !drives) {
         warn(
           'test-sort',
           s.file,
@@ -461,21 +482,101 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
           'scaffold-imports-engine',
           s.file,
           crossing[0].line,
-          `is a scaffold test, and imports engine files past the entries: ${crossing.map(i => i.specifier).join(', ')}`,
+          `is a scaffold ${supportClass ? 'test-support file' : 'test'}, and imports engine files past the entries: ${crossing.map(i => i.specifier).join(', ')}`,
           'import them through one of "entries", as the scaffold it tests does'
         )
       }
     } else if (scaffoldImports.length > 0 || drives) {
+      const what = supportClass
+        ? 'a test-support file an engine test uses, and'
+        : 'an engine test that'
       warn(
         'test-sort',
         s.file,
         scaffoldImports[0]?.line ?? drives?.line ?? null,
-        `is an engine test that ${scaffoldImports.length > 0 ? `imports the scaffold (${scaffoldImports.map(i => i.specifier).join(', ')})` : `requests one of the plugin’s scaffold routes (${drives.path})`}`,
-        'move it under "scaffold.tests", or split it: what requests a route is scaffold, what calls a service is engine'
+        `is ${what} ${scaffoldImports.length > 0 ? `imports the scaffold (${scaffoldImports.map(i => i.specifier).join(', ')})` : `requests one of the plugin’s scaffold routes (${drives.path})`}`,
+        supportClass
+          ? 'split it: what an engine test uses calls services, never the scaffold'
+          : 'move it under "scaffold.tests", or split it: what requests a route is scaffold, what calls a service is engine'
       )
     }
   }
   return out
+}
+
+/** Calls that define a test (`describe`, `it`, `test`, `suite`, and their `.each` / `.skip` forms). */
+const TEST_DEFINERS = new Set(['describe', 'it', 'test', 'suite', 'bench'])
+
+/**
+ * Whether a file under the tests tree is a TEST-SUPPORT file: not named `*.test.*` / `*.spec.*`,
+ * and calling no `describe` / `it` / `test` (parsed, so a mention in a comment or a string does not
+ * count). A file that does not parse is taken as a test, as before.
+ */
+export function isTestSupport(file, text) {
+  if (/\.(test|spec)\.[cm]?[jt]sx?$/.test(file)) return false
+  let program
+  try {
+    program = parseProgram(text, file)
+  } catch {
+    return false
+  }
+  let defines = false
+  const visit = node => {
+    if (defines || !node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const n of node) visit(n)
+      return
+    }
+    if (node.type === 'CallExpression' && TEST_DEFINERS.has(calleeRoot(node.callee))) {
+      defines = true
+      return
+    }
+    for (const key of Object.keys(node)) {
+      if (SKIP_KEYS.has(key)) continue
+      const value = node[key]
+      if (value && typeof value === 'object') visit(value)
+    }
+  }
+  visit(program.body)
+  return !defines
+}
+
+/**
+ * The class of each test-support file, from the tests that reach it (directly, or through other
+ * support files): `engine` when any engine test does, `scaffold` when only scaffold tests do.
+ * A support file no test reaches (a fixture read from disk) is absent, and is sorted by its glob.
+ * `reachedBy` maps each TEST to every support file it reaches.
+ */
+function testSupportClasses(testSources, importsOf, isScaffoldTest) {
+  const supportFiles = new Set(
+    testSources.filter(s => isTestSupport(s.file, s.text)).map(s => s.file)
+  )
+  const reachedBy = new Map()
+  const users = new Map()
+  for (const s of testSources) {
+    if (supportFiles.has(s.file)) continue
+    const seen = new Set()
+    const queue = [s.file]
+    while (queue.length > 0) {
+      const file = queue.shift()
+      for (const i of importsOf.get(file) ?? []) {
+        if (!supportFiles.has(i.target) || seen.has(i.target)) continue
+        seen.add(i.target)
+        queue.push(i.target)
+      }
+    }
+    reachedBy.set(s.file, [...seen])
+    const cls = isScaffoldTest(s.file) ? 'scaffold' : 'engine'
+    for (const f of seen) {
+      if (!users.has(f)) users.set(f, new Set())
+      users.get(f).add(cls)
+    }
+  }
+  const classOf = new Map()
+  for (const [file, classes] of users) {
+    classOf.set(file, classes.has('engine') ? 'engine' : 'scaffold')
+  }
+  return { supportFiles, classOf, reachedBy }
 }
 
 // ---------------------------------------------------------------- the plugin's own mounts
