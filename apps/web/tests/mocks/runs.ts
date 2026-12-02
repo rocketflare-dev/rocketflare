@@ -2,7 +2,8 @@
  * A neutral `RunEngine` (`src/platform/types.ts`) that records what it was asked — the fake for
  * tests of the run services (start, wake, cancel, reconcile), which never need a Workflow binding.
  * `created` holds every instance in call order, `events` every `sendEvent`, `terminated` every
- * forced cancel, `statusCalls` every `status()`.
+ * forced cancel, `statusCalls` every `status()`. Params and payloads are recorded as copies taken
+ * at the call, as a runtime serialises them.
  *
  * It is also a durable engine once a test hands it the run's body (`serve(body)`): every `create`
  * then RUNS the body with a `Step` over a journal, and replays as a durable engine does. A wait with
@@ -139,7 +140,7 @@ export class RecordingRunEngine implements RunEngine {
     if (this.failCreate?.({ id, params: options.params })) {
       throw new Error(`workflow.internal_error: could not create ${id}`)
     }
-    this.created.push({ id, params: options.params })
+    this.created.push({ id, params: structuredClone(options.params) })
     this.start(id, options.params)
     return this.instance(id)
   }
@@ -153,7 +154,9 @@ export class RecordingRunEngine implements RunEngine {
         throw new Error(`workflow.internal_error: could not create ${options.id}`)
       }
     }
-    for (const options of batch) this.created.push({ id: options.id, params: options.params })
+    for (const options of batch) {
+      this.created.push({ id: options.id, params: structuredClone(options.params) })
+    }
     this.batches.push(batch.length)
     for (const options of batch) this.start(options.id, options.params)
     return batch.map(options => this.instance(options.id))
@@ -190,7 +193,11 @@ export class RecordingRunEngine implements RunEngine {
         if (this.notFoundOnSendEvent) {
           throw new Error(`instance.not_found: no instance with id ${id}`)
         }
-        this.events.push({ instanceId: id, type: event.type, payload: event.payload ?? null })
+        this.events.push({
+          instanceId: id,
+          type: event.type,
+          payload: structuredClone(event.payload ?? null),
+        })
         this.served.get(id)?.deliver(event.type, event.payload ?? null)
       },
     }
