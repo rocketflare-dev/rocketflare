@@ -2357,7 +2357,27 @@ The final boundaries numbers:
   - `systemActor` is importable from `@/permissions/system-actor` by the test kit only (it is
     kit-internal; the scan covers `src/` only).
 
-**Plugins unmodified.** See the table below.
+**Plugins unmodified**, on `d912b9ba` (after the H1b merge), in one scratch clone installed as
+kit.yml's `plugins` job does (`plugin add … --apply --allow-dirty`, then `db:generate --name
+plugin-<id>-<version>` each). Then `build:ui` (0), `plugin check` (0: "8 plugin(s) check out";
+7 warnings, all the private plugin's recorded crossings from before this slice), `pnpm typecheck`
+(0), `kit:boundaries` (0, 1783 files), every plugin's own tests (api 50 files / 875 tests, ui 29 /
+355, config 37 / 718, all passed) and the driver suite (3 / 20). The clone's test database was
+dropped by its exact name and the clone deleted.
+
+| Plugin line | add | db:generate |
+| --- | --- | --- |
+| `Plugin analytics@3.17.0 — Analytics` | 0 | `0049_plugin-analytics-3.17.0` |
+| `Plugin web-knowledge@3.17.0 — Web knowledge` | 0 | `0050_plugin-web-knowledge-3.17.0` |
+| `Plugin inbox@3.16.0 — Inbox` | 0 | `0051_plugin-inbox-3.16.0` |
+| `Plugin connectors@3.16.0 — Connectors` | 0 | `0052_plugin-connectors-3.16.0` |
+| `Plugin guide@3.16.0 — User guide` | 0 | no schema changes |
+| `Plugin sites@0.13.1 — Sites` | 0 | `0053_plugin-sites-0.13.1` |
+| `Plugin sso@0.11.0 — Single sign-on` | 0 | `0054_plugin-sso-0.11.0` |
+
+After the H1b merge, `pnpm plugin export example-feature --in-place` re-recorded the example's
+hashes (8 lines of `plugin.json`): the actor moved `PluginContext`, the job contracts and the
+test kit's option types, and `plugin check` warned 25 times until it ran.
 
 **Not verified.**
 - Each intermediate commit compiling on its own.
