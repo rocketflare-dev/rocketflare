@@ -25,6 +25,9 @@
  */
 import type { z } from 'zod'
 
+/** How a request's body is sent: JSON, a multipart form, or the raw bytes of a file. */
+export type RouteEncoding = 'json' | 'multipart' | 'binary'
+
 /** The verbs a route answers. */
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -34,8 +37,27 @@ export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
  */
 export type RouteAnswer = 'json' | 'ndjson' | 'sse' | 'redirect'
 
-/** Who may call it: anyone, or a signed-in caller (a session cookie or an API key). */
-export type RouteAuth = 'public' | 'signed-in'
+/**
+ * Who may call it: anyone; a signed-in caller (a session cookie or an API key); or a signed-in
+ * browser only (`'session'`: the session cookie, which an API key does not replace).
+ */
+export type RouteAuth = 'public' | 'signed-in' | 'session'
+
+/**
+ * Where a redirect sends the browser: a path of the app itself (`'app'`, `/login?…`), or another
+ * origin (`'external'`, an identity provider's authorisation URL).
+ */
+export type RouteRedirect = 'app' | 'external'
+
+/**
+ * The cookies a success writes and clears, by their deployed names (`__Host-session`): part of
+ * the promise for a sign-in route as much as its body. A local http app writes a `__Host-` cookie
+ * under its port's name; the suite asks the host for the name it uses.
+ */
+export interface RouteCookies {
+  readonly set: readonly string[]
+  readonly cleared: readonly string[]
+}
 
 /**
  * An error the contract promises: the status, the `code` of the envelope (`{ error, statusCode,
@@ -84,9 +106,9 @@ export interface RouteContract<
   readonly auth: RouteAuth
   /** The query a caller may send and the route validates. */
   readonly query: Q
-  /** The JSON body (`encoding: 'multipart'`: the form's fields). */
+  /** The JSON body (`encoding: 'multipart'`: the form's fields; `'binary'`: none, raw bytes). */
   readonly body: B
-  readonly encoding: 'json' | 'multipart'
+  readonly encoding: RouteEncoding
   /** What a success answers: its body, each NDJSON line, or each SSE event's data; null for none. */
   readonly response: R
   readonly answer: RouteAnswer
@@ -94,6 +116,10 @@ export interface RouteContract<
   readonly status: readonly number[]
   /** The errors the contract promises, beyond the 401 `auth: 'signed-in'` already states. */
   readonly errors: readonly RouteError[]
+  /** For `answer: 'redirect'`: where a success sends the browser; null otherwise. */
+  readonly redirect: RouteRedirect | null
+  /** The cookies a success writes and clears (none, unless stated). */
+  readonly cookies: RouteCookies
 }
 
 /** Any contract, whatever its parameters. */
@@ -156,13 +182,17 @@ interface RouteDefinition<
   auth?: RouteAuth
   query?: Q
   body?: B
-  encoding?: 'json' | 'multipart'
+  encoding?: RouteEncoding
   response: R
   /** Default `'json'`. */
   answer?: RouteAnswer
   /** Default `[200]`. */
   status?: readonly number[]
   errors?: readonly RouteError[]
+  /** Required for `answer: 'redirect'`. */
+  redirect?: RouteRedirect
+  /** Default: none set, none cleared. */
+  cookies?: { readonly set?: readonly string[]; readonly cleared?: readonly string[] }
 }
 
 /**
@@ -191,6 +221,11 @@ export function defineRoute<
     answer: definition.answer ?? 'json',
     status: Object.freeze([...(definition.status ?? [200])]),
     errors: Object.freeze([...(definition.errors ?? [])]),
+    redirect: definition.redirect ?? (definition.answer === 'redirect' ? 'app' : null),
+    cookies: Object.freeze({
+      set: Object.freeze([...(definition.cookies?.set ?? [])]),
+      cleared: Object.freeze([...(definition.cookies?.cleared ?? [])]),
+    }),
   })
 }
 

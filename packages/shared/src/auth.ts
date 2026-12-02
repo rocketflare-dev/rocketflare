@@ -175,3 +175,14 @@ export const devLoginRequestSchema = z.object({
   redirectTo: redirectToSchema.optional(),
 })
 export type DevLoginRequest = z.infer<typeof devLoginRequestSchema>
+
+/**
+ * `GET /auth/providers`: the sign-in providers linked to the signed-in person, each with when it
+ * was linked (read tolerantly: a server that omits the date still lists the provider).
+ */
+export const linkedProvidersSchema = z.object({
+  providers: z.array(
+    z.object({ provider: z.string(), createdAt: z.coerce.date().nullable().optional() })
+  ),
+})
+export type LinkedProviders = z.infer<typeof linkedProvidersSchema>

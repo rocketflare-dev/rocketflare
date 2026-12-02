@@ -1,8 +1,17 @@
 /**
- * `/api/tenant` — the caller's organisation (`route:tenant`).
+ * `/api/tenant` and `/api/tenants` — the caller's organisation, its settings, and creating another
+ * (`route:tenant`).
  */
-import { tenantSchema } from '../tenants'
+import { tenantSettingsSchema, updateTenantSettingsRequestSchema } from '../tenant-settings'
+import {
+  createTenantRequestSchema,
+  deleteTenantRequestSchema,
+  tenantSchema,
+  updateTenantRequestSchema,
+} from '../tenants'
 import { defineRoute } from './contract'
+
+const ADMIN_ONLY = { status: 403, code: 'forbidden', when: 'the caller is a member, not an admin' }
 
 /** `GET /api/tenant`: the organisation the session or API key acts in. Any member. */
 export const getTenantRoute = defineRoute({
@@ -10,4 +19,56 @@ export const getTenantRoute = defineRoute({
   method: 'GET',
   path: '/api/tenant',
   response: tenantSchema,
+})
+
+/** `PATCH /api/tenant`: rename it (or change its slug). Admin+. */
+export const updateTenantRoute = defineRoute({
+  id: 'tenant.update',
+  method: 'PATCH',
+  path: '/api/tenant',
+  body: updateTenantRequestSchema,
+  response: tenantSchema,
+  errors: [ADMIN_ONLY],
+})
+
+/** `DELETE /api/tenant` → 204: the owner deletes it, confirming with its slug. */
+export const deleteTenantRoute = defineRoute({
+  id: 'tenant.delete',
+  method: 'DELETE',
+  path: '/api/tenant',
+  body: deleteTenantRequestSchema,
+  response: null,
+  status: [204],
+  errors: [{ status: 403, code: 'forbidden', when: 'the caller is not the owner' }],
+})
+
+/** `GET /api/tenant/settings`: the organisation's settings. Any member. */
+export const getTenantSettingsRoute = defineRoute({
+  id: 'tenant.settings',
+  method: 'GET',
+  path: '/api/tenant/settings',
+  response: tenantSettingsSchema,
+})
+
+/** `PATCH /api/tenant/settings`: change any of them. Admin+. */
+export const updateTenantSettingsRoute = defineRoute({
+  id: 'tenant.update-settings',
+  method: 'PATCH',
+  path: '/api/tenant/settings',
+  body: updateTenantSettingsRequestSchema,
+  response: tenantSettingsSchema,
+  errors: [ADMIN_ONLY],
+})
+
+/**
+ * `POST /api/tenants` → 201: a new organisation the caller owns (multi-tenant only); the caller
+ * selects it next (`POST /auth/select-tenant`).
+ */
+export const createTenantRoute = defineRoute({
+  id: 'tenant.create',
+  method: 'POST',
+  path: '/api/tenants',
+  body: createTenantRequestSchema,
+  response: tenantSchema,
+  status: [201],
 })

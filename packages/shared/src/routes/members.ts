@@ -1,9 +1,21 @@
 /**
  * `/api/members` — the people of the caller's organisation (`route:members`).
  */
+import { myGroupsSchema, setMemberGroupsRequestSchema } from '../groups'
 import { paginatedResponse, paginationQuerySchema } from '../pagination'
-import { memberSchema } from '../tenants'
+import { memberSchema, updateMemberRoleRequestSchema } from '../tenants'
 import { defineRoute } from './contract'
+
+const NOT_ALLOWED = {
+  status: 403,
+  code: 'forbidden',
+  when: 'the caller may not manage members, or the change would break an ownership rule',
+}
+const NO_SUCH_MEMBER = {
+  status: 404,
+  code: 'not_found',
+  when: 'the organisation has no member with the id',
+}
 
 /** `GET /api/members?page&pageSize`: a page of members, newest first. Any member may list. */
 export const listMembersRoute = defineRoute({
@@ -12,4 +24,40 @@ export const listMembersRoute = defineRoute({
   path: '/api/members',
   query: paginationQuerySchema,
   response: paginatedResponse(memberSchema),
+})
+
+/**
+ * `PATCH /api/members/:userId`: a member's new role. The answer is the member and the role, not the
+ * whole row (re-read the list for the rest).
+ */
+export const updateMemberRoleRoute = defineRoute({
+  id: 'members.update-role',
+  method: 'PATCH',
+  path: '/api/members/:userId',
+  body: updateMemberRoleRequestSchema,
+  response: memberSchema.pick({ userId: true, role: true }),
+  errors: [NOT_ALLOWED, NO_SUCH_MEMBER],
+})
+
+/** `DELETE /api/members/:userId` → 204: the person leaves the organisation. */
+export const removeMemberRoute = defineRoute({
+  id: 'members.remove',
+  method: 'DELETE',
+  path: '/api/members/:userId',
+  response: null,
+  status: [204],
+  errors: [NOT_ALLOWED, NO_SUCH_MEMBER],
+})
+
+/** `PUT /api/members/:userId/groups`: one member's groups, replaced wholesale. Admin+. */
+export const setMemberGroupsRoute = defineRoute({
+  id: 'members.set-groups',
+  method: 'PUT',
+  path: '/api/members/:userId/groups',
+  body: setMemberGroupsRequestSchema,
+  response: myGroupsSchema,
+  errors: [
+    { status: 403, code: 'forbidden', when: 'the caller is a member, not an admin' },
+    NO_SUCH_MEMBER,
+  ],
 })
