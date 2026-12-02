@@ -262,6 +262,7 @@ describe('applyReplacements', () => {
 
   it('keeps the kit’s attribute namespace, and nothing else that starts with its name and a dot', () => {
     const input = [
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
       "attrs['rocketflare.tenant_id'] = 1; out[`rocketflare.${key}`] = v",
       "Symbol.for('rocketflare.publicUnit') rocketflare.feedback.rating",
       'admin@rocketflare.local https://app.rocketflare.dev ~/.rocketflare/config.json',
@@ -270,6 +271,7 @@ describe('applyReplacements', () => {
     ].join('\n')
     const { text } = applyReplacements(input, deriveNames('my-app', 'My App', { domain: 'x.io' }))
     expect(text.split('\n')).toEqual([
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
       "attrs['rocketflare.tenant_id'] = 1; out[`rocketflare.${key}`] = v",
       "Symbol.for('rocketflare.publicUnit') rocketflare.feedback.rating",
       'admin@x.io https://app.x.io ~/.my-app/config.json',

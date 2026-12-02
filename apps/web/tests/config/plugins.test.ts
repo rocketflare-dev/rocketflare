@@ -23,8 +23,8 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { AgentKey, CORE_AGENT_KEYS } from '@rocketflare/shared/ai/agents'
-import { KIT_NAME } from '@rocketflare/shared/kit/name'
 import type { CoreJobType, JobOf, JobType } from '@rocketflare/shared/jobs'
+import { KIT_NAME } from '@rocketflare/shared/kit/name'
 import type { Subjects } from '@rocketflare/shared/permissions'
 import {
   type AgentKeyOf,

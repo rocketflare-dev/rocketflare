@@ -144,31 +144,28 @@ const FILES: Record<string, string> = {
   'apps/web/src/api/services/ai/tracing.ts': 'a doc comment; services/ai is another slice’s',
 }
 
-export interface Allow {
+interface Allow {
   fixed: readonly RegExp[]
   stopped: readonly { file: string; text: string }[]
   files: Readonly<Record<string, string>>
 }
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Every way the rename keeps the kit's name, as global patterns. */
-export function keptPatterns(): RegExp[] {
+function keptPatterns(): RegExp[] {
   return [
     SCOPE,
     KIT.preservedPattern,
     KIT.sitePattern,
-    ...KIT.preserved.map(p => new RegExp(escape(p), 'g')),
-    ...KIT.fixed.map(f => new RegExp(`${escape(f)}(?![\\w-])`, 'g')),
+    ...KIT.preserved.map(p => new RegExp(escapeRegex(p), 'g')),
+    ...KIT.fixed.map(f => new RegExp(`${escapeRegex(f)}(?![\\w-])`, 'g')),
     ...KIT.fixedPatterns,
   ].map(p => new RegExp(p.source, 'g'))
 }
 
 /** `file:line: text` for each line that still names the kit once everything allowed is removed. */
-export function offenders(
-  files: readonly { file: string; text: string }[],
-  allow: Allow
-): string[] {
+function offenders(files: readonly { file: string; text: string }[], allow: Allow): string[] {
   const out: string[] = []
   for (const { file, text } of files) {
     if (file in allow.files) continue

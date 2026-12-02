@@ -63,6 +63,7 @@ describe('a renamed copy: the app’s names move', () => {
   it('the names stopped on, which a copy holds data under', () => {
     expect(renamed('apps/web/src/db/schema/rls.ts')).toContain("APP_ROLE = 'my_app_app'")
     expect(renamed('scripts/lib/test-db.mjs')).toContain("COMMENT_PREFIX = 'my-app-test-checkout:'")
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
     expect(renamed('apps/web/scripts/lib/seed.ts')).toContain('`my-app-demo:${key}`')
   })
 })
@@ -75,6 +76,7 @@ describe('a renamed copy: the kit’s names stay', () => {
   it('the span attributes and the process-wide Symbols', () => {
     const attrs = renamed('apps/web/src/api/observability/genai-attributes.ts')
     expect(attrs).toContain("tenantId: 'rocketflare.tenant_id'")
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
     expect(attrs).toContain('attrs[`rocketflare.${key}`]')
     expect(renamed('apps/web/src/api/services/traces.ts')).toContain(
       "attributes->>'rocketflare.name'"
@@ -92,6 +94,7 @@ describe('a renamed copy: the kit’s names stay', () => {
       "STATE_KEY_INFO = 'rocketflare:signed-state:v1'"
     )
     expect(renamed('apps/evals/kit/judge-harness.ts')).toContain("name: 'rocketflare-judge'")
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
     expect(renamed('apps/evals/kit/agent-target.ts')).toContain('`rocketflare-agent:${agentKey}`')
     expect(renamed('apps/evals/kit/skill-target.ts')).toContain('a copy of the Rocketflare kit')
     expect(renamed('scripts/kit-guard.mjs')).toContain('ROCKETFLARE_GUARD=0')
