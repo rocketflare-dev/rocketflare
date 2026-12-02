@@ -34,8 +34,10 @@ make a line go away without saying so in the commit; a page that needs a decisio
   packages may import (`INTERNAL_ENTRIES`), written as future subpaths (`PACKAGE_ROOTS`). A new
   module meant for callers joins its package's list in its group, in the same commit as its first
   importer from outside. A plugin imports only the declared plugin entries; a published plugin's
-  known deep import is recorded in `PUBLISHED_PLUGIN_CROSSINGS` with its reason, never in a
-  baseline.
+  known deep import is recorded in `PUBLISHED_PLUGIN_CROSSINGS` (`scripts/lib/surface.mjs`) with
+  its reason and the release it is recorded `through`, never in a baseline. After a change to a
+  plugin entry, run `pnpm kit:ledger` (it also writes `docs/ledger/plugin-entries.json`) and then
+  `pnpm plugin export example-feature --in-place`: the reference manifest's `hashes` are pinned.
 - `kit-ai` holds four contexts, lowest first: `spend`, `inference`, `knowledge`, `conversation`
   (`contexts` in the map; plan §17, decision 24). A new kit-ai file goes in one of them. If it
   needs a later context, take the value as a parameter or publish an event; do not add a line.

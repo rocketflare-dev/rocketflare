@@ -94,7 +94,11 @@ the `@/plugins/api` wrappers, as it gets `platform` and `units`.
 - **It composes, never redefines** — core tables, auth, tenancy, cross-cutting middleware are CORE
   changes. A tenant credential goes through `sealSecret` / `openSecret`, never its own crypto.
 - **Compatibility is OBSERVED, not versioned**: a top-level `minKit` floor (bare `X.Y.Z`) and
-  `uses` (written by `pnpm plugin export`, **never by hand**), checked as `uses \ ledger`.
+  `uses` + `hashes` (written by `pnpm plugin export`, **never by hand**), checked as
+  `uses \ ledger` and each hash against this kit's row. `plugin check` re-derives `uses` from your
+  source: an import past the declared entries fails (`@/plugins/api/ai` is the SDK file behind the
+  barrel — import from `@/plugins/api`), and once your manifest carries `hashes`, an import it does
+  not record fails too: re-export.
 - **Changed a member of a declared entry** (`plugins/api/**`, `@/plugins/types`, `@/db/schema/kit`,
   shared/CLI plugin APIs, `@testkit/*`)? Run `node scripts/plugin-api-doc.mjs`, commit its output.
 

@@ -661,8 +661,11 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
 
   /** A module's namespace: each export by name, as a reference (never its whole shape). */
   function moduleShape(ctx, moduleSymbol) {
+    // An ambient `declare module 'x'` (a dependency's types) declares a module with no source file
+    // of its own: its declaration's file is the one that holds it.
     const sf = moduleSymbol.valueDeclaration
-    if (sf && !repoFile(sf.fileName)) return `ext:module`
+    const file = sf?.getSourceFile?.().fileName
+    if (sf && (!file || !repoFile(file))) return `ext:module`
     const parts = []
     for (const s of checker.getExportsOfModule(moduleSymbol)) {
       const t = resolveAlias(s)

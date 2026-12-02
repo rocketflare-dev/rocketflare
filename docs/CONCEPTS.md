@@ -2980,6 +2980,23 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   and plugin repos call `plugin-ci.yml` (floor + newest kit), which installs a plugin's
   `requires.plugins` from the same checkout first and takes the highest `minKit` across the set
   as the floor.
+- **`uses` is re-derived at every check, and carries hashes.** `pnpm plugin check` does not trust
+  the recorded `uses`: it re-derives it from the plugin's source (`usesOf`) and reads every module
+  specifier its files name (a `typeof import('…')` included). One rule, `pluginImportFindings` in
+  `scripts/lib/plugin-lib.mjs` (also the host's `tests/config/plugins.test.ts`), over
+  `isDeclaredForPlugins` (`scripts/lib/surface.mjs`: under `@/plugins/api/` only the entries,
+  never the SDK file behind them; the app's scripts are host too): an import past the declared
+  entries FAILS, except a published crossing recorded for that release (`PUBLISHED_PLUGIN_CROSSINGS`,
+  each reported, not failed, up to its `through` release). A symbol used and not recorded fails a
+  manifest exported with `hashes` and warns for one without; one recorded and unused warns.
+  `pnpm plugin export` writes `hashes` beside `uses`: the row hash, at export, of every used
+  symbol and every type it reaches, from the kit's plugin ledger
+  (`docs/ledger/plugin-entries.json`, written by `pnpm kit:ledger`: one row per export of every
+  module a plugin may import, keyed `<entry>#<name>`; a re-export hashes as its package row, a
+  declaration in a declared entry file — the barrel's wrappers — from its own signature, one in an
+  app file (a composer) has no hash). `plugin add` and `plugin check` compare: a gone row fails, a
+  changed one warns with what changed. The plugin ledger is the kit's only (`kitOnly`), so in a
+  copy every comparison is by name.
 - **The plugin matrix** (`.github/workflows/plugin-matrix.yml`, logic in kit-only
   `scripts/plugin-matrix.mjs`): the LATEST release of every published plugin (each plugin's
   newest release tag of either form, below) against ONE kit ref — one `matrix <id>` job per plugin, its
@@ -3524,7 +3541,11 @@ subscribers run in queue order, with no ordering guarantee between events.
 cross-plugin FK tooling or `many()` onto core tables; `grants` is additive by convention only;
 provisioning never deletes resources and never creates an Email Routing rule; `d1`/`vectorize`/`analytics_engine` bindings are refused;
 the ledger judges only ledgered entries, ignores namespace imports, truncates types over 300
-chars, and `uses` is only as fresh as the last export; table collisions are caught by `check`, not
+chars, and `uses` is only as fresh as the last export (`check` re-derives it and reports the
+difference); a changed hash only warns until a release can declare a change compatible; a copy
+has no plugin ledger, so it compares names only; a ref resolves by name (a name two entries export
+resolves to the nearer); a type a composer merges (`@rocketflare/shared/ai/agents`) has no hash;
+table collisions are caught by `check`, not
 refused at `add`; the isolation check proves a test exists, not that it is right; no database-free
 test of data-touching handlers; one DO per row is unpurgeable (purge-intent ledger not built);
 `plugin-ci.yml` input changes reach callers only via `main`, and nothing tests versions between

@@ -1458,7 +1458,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
   'kit-sdk': Object.freeze([]),
   'kit-cli': Object.freeze([]),
   'kit-tools': Object.freeze([
-    // The database and source helpers the test kit runs.
+    // The database and source helpers the test kit runs; the plugin import rule its plugin test
+    // applies (one definition with `pnpm plugin check`).
+    'lib/plugin-lib',
     'lib/source-roots',
     'lib/surface',
     'lib/test-db',
@@ -1479,33 +1481,13 @@ export const INTERNAL_ENTRIES = Object.freeze({
 })
 
 /**
- * A published plugin's import past the entries, found by installing the seven published plugins
- * (step 8, L2) and recorded here rather than hidden: the plugin side's baseline. A plugin's
- * crossings are its own repository's business (`pnpm plugin check`), so the kit's baseline never
- * holds one; `pnpm kit:boundaries` lists an installed plugin's crossings and marks those recorded
- * here. A line goes when the plugin's next release no longer makes the import, or when the kit
- * offers the module through a declared entry. `target` is the module's file today.
+ * A published plugin's import past the entries, recorded rather than hidden: the plugin side's
+ * baseline. A plugin's crossings are its own repository's business (`pnpm plugin check`, which
+ * reports a recorded one and fails any other), so the kit's baseline never holds one;
+ * `pnpm kit:boundaries` lists an installed plugin's crossings and marks those recorded. Defined in
+ * `./surface.mjs`, which ships to copies with `pnpm plugin check`; this file is the kit's only.
  */
-export const PUBLISHED_PLUGIN_CROSSINGS = Object.freeze([
-  {
-    plugin: 'sites',
-    target: `${W}/plugins/api/ai.ts`,
-    reason:
-      'its tests take the type `AgentContext` from a deep SDK file; step 8 L4 re-exports it from `@/plugins/api`',
-  },
-  {
-    plugin: 'sites',
-    target: `${W}/db/client.ts`,
-    reason:
-      'its tests mock `@/db/client` and type the mock with `typeof import(...)`: public in kit-core, not a declared plugin entry',
-  },
-  {
-    plugin: 'sites',
-    target: 'apps/web/scripts/migrate.ts',
-    reason:
-      'a test climbs to the kit-internal migrator by a relative path, which `plugin check` does not walk (step 8 L4)',
-  },
-])
+export { PUBLISHED_PLUGIN_CROSSINGS } from './surface.mjs'
 
 /** An entry as a subpath: `'components/shared'` is `'./components/shared'`; `'.'` stays. */
 export const entrySubpath = entry => (entry === '.' ? '.' : `./${entry}`)
