@@ -76,12 +76,16 @@ export type {
 export { sharedWithMyGroups } from './access'
 export { eventBinding, eventTrigger } from './agent-runs'
 export type {
+  AgentContext,
   AgentCtx,
   AgentDecide,
   AgentInterruptAnswer,
   AgentInterruptAsk,
   AgentSummary,
+  AgentToolContext,
+  ChatModelContext,
   Decision,
+  DefinedTool,
   FusedItem,
   McpToolAnnotations,
   McpToolScope,

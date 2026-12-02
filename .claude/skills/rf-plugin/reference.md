@@ -190,6 +190,14 @@ Field notes, in the order they bite:
   difference — every symbol `uses` names that the ledger does not carry fails the install, naming
   the symbol and the import that replaces it. A hand-written `uses` is a claim rather than a
   measurement, which is the failure mode all of this replaced.
+- **`hashes`** sits beside `uses` and is derived with it: `{ "<entry>#<name>": "<hash>" }`, the kit's
+  row hash at export of every symbol in `uses` and of every type those reach (the kit's
+  `docs/ledger/plugin-entries.json`). `plugin add` and `plugin check` compare it with the installing
+  kit's rows: a used row that is gone is an error; a changed hash is a WARNING naming the symbol and
+  what changed under it (whether a change is compatible is the kit release's to declare). Written
+  only where that ledger exists (the kit and a plugin repository's kit checkout); a copy has none,
+  and there everything is checked by name. A manifest without `hashes` (every release exported
+  before it) is checked by name, as before. An older kit ignores the key.
 - **`requires.kit` and `requires.pluginApi` are gone**, and a manifest still carrying either fails
   LOUDLY naming the replacement rather than being ignored. Both were predictions about kits that did
   not exist yet, and both went stale (`docs/CONCEPTS.md` §16, decision 5c).
@@ -326,6 +334,15 @@ where the complaint is AT a place in a file, never fabricated. Per installed plu
   `docs/plugin-surface.json` provides. This is the compatibility check, and unlike the two version numbers
   it replaced it cannot go stale: `uses` is derived from the plugin's own imports and the ledger is
   generated from the kit's own source. Each finding names the symbol and its replacement import;
+- **`uses` re-derived from the plugin's source**, never only the record: every module the plugin's own
+  files name (a `typeof import('…')` included) must be a declared entry — under `@/plugins/api/`
+  the entries themselves, never the SDK file behind the barrel, and nothing in the app's scripts —
+  or it FAILS (`<id>:deep-import`), except a published crossing recorded for that release
+  (`PUBLISHED_PLUGIN_CROSSINGS`, reported as a warning; the plugin's next release is held to the
+  rule). A symbol the source imports and `uses` does not record FAILS for a manifest that carries
+  `hashes` (re-run `pnpm plugin export <id>`; `--in-place` for one authored here) and WARNS for one
+  without (a release published before hashes cannot change). A recorded symbol the source no
+  longer imports warns. Recorded `hashes` are then compared as above;
 - for each of the six barrels, the **line and the half agree both ways** — a barrel that names a
   plugin half that is not on disk, and a half on disk that no barrel names;
 - no **`*.rej`** anywhere under its directories ("an upgrade left work behind");

@@ -1590,3 +1590,354 @@ needs who acts takes the actor as its own parameter (or its context), not throug
 **Not verified:** each intermediate commit compiling on its own; the real run under the `neon`
 driver or with OAuth/OIDC sign-in, IdP reconciliation or the MCP routes (tests only); a deployed
 Worker.
+
+### C2a. Platform suites: jobs and storage (`kit/s8-c2a-platform-suites`)
+
+Built as C1's notes said, with the differences below. Tests and test fakes only: no file under
+`apps/web/src/` changed, and the suites found **no product bug**: every difference was a fake more
+permissive than the runtime it stands for.
+
+**The contract is the suite's doc comment.** `tests/kit/conformance/platform/jobs.ts` and
+`storage.ts` open with every rule as one sentence, each marked PROMISED (asserted, its id heading
+the test: `J4 answers the parsed envelope…`), PROMISED NOT CHECKED (only a live runtime can show
+it), NOT PROMISED (stated, so nobody adds it), or a Cloudflare detail (left in the Cloudflare
+test, which names it). Read from the interface and its callers: the enqueue sites, `enqueueJobs`,
+`processJobsBatch`, the upload presign, the Worker PUT and confirm, `purgeTenantObjects`, the
+nightly prune, document ingest, the file route's 304 and delete.
+
+| Jobs | |
+|---|---|
+| J1 | `contracts` is what the producer was built with |
+| J2 | `send` parses against them; outside (unknown type, bad payload, missing field) → `ZodError`, nothing queued |
+| J3 | only the given contracts count |
+| J4 | `send` answers the parsed envelope (unknown fields stripped); the queue holds exactly it |
+| J5 | `send`'s delay is the wait; none asked, none |
+| J6 | a batch is parsed whole before any is sent |
+| J7 | `sendBatch` answers the parsed envelopes in input order; the queue holds exactly those, in no promised order |
+| J8 | a batch message keeps its own delay; the call's is the default; its own wins |
+| J9 | a batch of any size is sent whole (250) |
+| J10 | an empty batch answers `[]`, sends nothing |
+| J11 | a send is fixed when it resolves (mutating the answer changes nothing queued or delivered) |
+| D1 | a delivered message's body deep-equals the envelope; a unique non-empty `id`; `attempts` 1 |
+| D2 | `ack()` / `retry({ delaySeconds })` reach the runtime |
+| D3 | `ackAll()` acks every message |
+| D4 | `queue` names the queue |
+| not checked | at-least-once redelivery with `attempts` + 1 (neither fake redelivers) |
+| not promised | deduplication either way (`id` is the consumer's idempotency key); delivery order; the 0–43200 range beyond being the caller's limit |
+| Cloudflare | the binding is `platform.jobs`, `null` without it; Queues' 100-message chunks; routing by the `<slug>-jobs` prefix; `max_retries` and the dead-letter queue (toml); V8 serialisation. Kit-core: a producer holding the same contracts is not wrapped twice |
+
+| Storage | |
+|---|---|
+| S1 | `put` then `get`: the same bytes (all 256 values, empty too), the type verbatim, the metadata |
+| S2 | `put` answers the meta (`size` the byte length, a quoted `etag`, `uploaded` the write's time, `metadata` `{}` when none); `head` and `get` answer the same |
+| S3 | string (UTF-8), `ArrayBuffer`, a view (its window only), `Blob` |
+| S4 | the store keeps its own copy of bytes and metadata given, and of every answer |
+| S5 | a missing key is `null` from `get` and `head` |
+| S6 | a plain put replaces whole (metadata never merged); new bytes, new etag (the 304 compares it) |
+| S7 | `ifAbsent` writes a missing key; an existing one → `StorageObjectExistsError` (its `key`), object untouched |
+| S8 | `delete` and `deleteMany` (missing keys skipped, `[]`, 1 000 keys at once) |
+| S9 | `listPage`: plain string prefix, at most `limit`, a cursor until the last page, empty only at the end, each object once, mixed case included, meta as `head` |
+| S10 | deleting a page before asking for the next loses nothing (the purge) |
+| S11 | `list` = walking the pages; `''` lists all |
+| S12 | when the store signs: an absolute URL, exactly `Content-Type` and `If-None-Match: *`, `expiresAt` now + the seconds; another key, type, length or expiry → another URL; nothing written |
+| S13 | kit-only `bucket()`: a store per bound name, the same objects every call, two names two stores, unbound `null` |
+| not checked | the presigned URL refusing another type, length, a second write or a late one (needs the store that serves it) |
+| not promised | listing order, default page size, cursor form, etag form beyond quotes, equal etags for rewritten bytes, `deleteMany` beyond 1 000, a size limit on `put` |
+| Cloudflare | `FILES` and named bindings, `null` unbound; presign only with the key pair AND the S3 name; SigV4 golden URL; `ifAbsent` one `onlyIf` put, a plain put none; an untyped object reads `application/octet-stream`; the neutral files name no R2 |
+
+**The implementation objects** (what Rocketpod supplies to run them):
+
+```ts
+interface JobsImplementation {
+  name: string
+  create(contracts: ValidatedJobs['contracts']): {
+    jobs: ValidatedJobs // its producer, validating against these contracts
+    queued(): { body: unknown; delaySeconds: number }[] // what waits on its queue; 0 = no delay
+    deliver(): { batch: JobBatch; outcome(id: string): JobOutcome | undefined } // first delivery
+  }
+}
+interface StorageImplementation {
+  name: string
+  create(): StorageService // fresh and empty
+  createSigning?(): StorageService // Rocketpod: its store (its presignPut is required)
+  createBuckets?(): { bucket(b: string): StorageService | null; bound: [string, string]; unbound: string }
+} // createBuckets is kit-only: Rocketpod leaves it out
+```
+
+The suite builds its own job contracts (`buildJobSchemas` over the kit's variants and one probe
+unit with `probe.ping`) and hands them to `create`, so no app is read. The suite modules import
+only `vitest`, `zod`, `@rocketflare/shared/kit/jobs`, `@/platform/types` and the marker
+(`../index`); `tests/config/platform-conformance-imports.test.ts` fails any other import (a
+Cloudflare import added to `storage.ts`: 1 failed). Rocketpod needs those five specifiers to
+resolve to its own modules of the same names; that was not tried (Rocketpod was not read).
+
+**Run files**: `tests/config/platform-jobs-conformance.test.ts` and
+`platform-storage-conformance.test.ts`, each calling its suite twice (`jobs: Cloudflare Queues` /
+`jobs: in-memory recorder`, `storage: Cloudflare R2` / `storage: in-memory store`): 55 tests. The
+Cloudflare jobs implementation is `platformWithContracts(cloudflarePlatform(env, config), …)` over
+`createTestEnv()`, its consumer side `jobBatchOf` (the queue entry's own adapter) over the Queues
+fake's new `deliver()`; storage is `cloudflarePlatform(…).storage`, `.bucket`, and a signing env.
+The memory side is `RecordingJobsQueue` (gains `deliver()`) and `MemoryStorage`, which has no
+`bucket()`: S13 runs on Cloudflare only. One file per capability holds both runs, not one per
+package as C1's note put it: the pair in one file is what makes the two names sit side by side.
+
+**Moved** (deleted where they were; the rule they became):
+
+| Test | Rule |
+|---|---|
+| `platform-jobs`: `%s refuses an envelope outside the registered variants` (4 producers) | J2, J6; what stays is `%s validates with the app's job contracts` (the wiring) |
+| `platform-jobs`: `parses with the contracts it was given, and only those` | J1, J3 |
+| `platform-jobs`: `sends the parsed envelope, and answers it` | J4 |
+| `platform-jobs`: `validates a batch whole, then sends it in chunks of 100 with each message's delay` | J6, J8, J9; the chunks stay as `Cloudflare: … hands Queues a batch in chunks of at most 100` |
+| `platform-jobs`: `the producer over a neutral queue` × 2 (a send's delay; a batch of 150 with its delay) | J5, J7, J8, J9 (stamping stays in `enqueue-behaviour.test.ts`) |
+| `platform-storage`: `a different length, type or expiry is a different signature` | S12 |
+| `platform-storage`: `ifAbsent writes once and refuses a second write` | S7; the single conditional put stays as Cloudflare |
+| `platform-storage`: `a plain put carries no condition and overwrites` | S6; no condition stays as Cloudflare |
+| `platform-storage`: `the neutral in-memory store keeps the store's rules` | S7, S8, S9, S11; "signs only when asked" stays |
+| `storage`: `createR2Storage put → head/get → list → delete round-trips` | S1, S2, S5, S8, S11 |
+| `storage`: `defaults an unknown content type to application/octet-stream` | moved to `platform-storage` as a Cloudflare detail |
+
+**Drift found** (commit 3, fakes only):
+
+| Rule | Fake | Was | Now |
+|---|---|---|---|
+| J8 | Queues (`RecordingQueue`) | every batch message's delay lost: it read a per-message `options` Queues has not, and ignored the call's options | `options: { delaySeconds }`, the message's own else the call's |
+| J11 | Queues, and `RecordingJobsQueue` | kept the sent object: mutating the answer changed the record | a `structuredClone` at the send |
+| S9, S11 | R2 (`MemoryR2Bucket`) | sorted with `localeCompare`, resumed the cursor with `>`: paging lost `p/B` after `p/a` | byte order |
+| S4 | R2 | aliased the caller's bytes and metadata, and its own in answers | copies in and out |
+| S6 | R2 | etag `"<length>-<ms>"`: two writes of one length in one millisecond shared it | a digest of the bytes |
+| S4 | `MemoryStorage` | `head`/`get` handed out the stored metadata object | copies |
+| S6 | `MemoryStorage` | etag from key length, size and object count: a second overwrite reused one | a digest of the bytes |
+| S12 | `MemoryStorage` | one URL whatever the type, length or expiry | the URL names them |
+
+After the fixes the whole `config` (1828) and `api` (2147) suites pass unchanged: no kit test had
+been passing on behaviour production lacks. The plugins: below.
+
+**Mutations** (a runner outside the repository: apply, run both files, read which suite's rules
+fail, restore). Each breaks one side's code: the Cloudflare side is `src/platform/cloudflare/*`,
+`platformWithContracts` (only the Cloudflare path runs it) and, where the rule IS the runtime's
+(serialisation), the Queues fake; the memory side is `tests/mocks/jobs-queue.ts` and `storage.ts`.
+
+| Rule | Cloudflare mutation → fails | Memory mutation → fails |
+|---|---|---|
+| J1 | `platformWithContracts` drops `contracts` → CF J1 | `contracts` answers a copy → mem J1 |
+| J2–J4 | `send` bypasses parsing → CF J2 J3 J4 | same in `RecordingJobsQueue.send` → mem J2 J3 J4 |
+| J6, J7 | `sendBatch` bypasses parsing → CF J6 J7 | same → mem J6 J7 |
+| J5 | adapter drops `send`'s options → CF J5 | transport drops the delay → mem J5 |
+| J8 | adapter drops the batch options → CF J8 | the call's delay wins → mem J8 |
+| J9 | adapter keeps 50 of a batch → CF J9 | transport keeps 50 → mem J9 |
+| J10 | an empty batch sends a stray → CF J10 | same → mem J10 (the first try put it in transport code no empty batch reaches: not caught, moved) |
+| J11 | the Queues fake keeps the reference → CF J11 | the recorder keeps it → mem J11 |
+| D1 | `jobBatchOf` attempts + 1 → CF D1 | `deliver()` attempts 0 → mem D1 |
+| D2 | `jobBatchOf` retry drops its options → CF D2 | `deliver()` ack a no-op → mem D2 |
+| D3 | `jobBatchOf` `ackAll` a no-op → CF D3 | `ackAll` skips one → mem D3 |
+| D4 | `jobBatchOf` queue `''` → CF D4 | `deliver('')` → mem D4 |
+| S1 | adapter drops metadata → CF S1 (S4 S6) | type cut at `;` → mem S1 (S2) |
+| S2 | `etag` unquoted → CF S2 | `size` + 1 → mem S1 S2 S3 |
+| S3 | a view stored as its whole buffer → CF S3 | same → mem S3 |
+| S4 | adapter hands out one held metadata object → CF S4 (S6) | `copyOf` shares metadata → mem S4 |
+| S5 | `head` of a missing key `{}` → CF S5 (S8 S12 S13) | same → mem S5 (S8 S12) |
+| S6 | metadata merged on overwrite → CF S6 | same → mem S6 |
+| S7 | no `onlyIf` → CF S7 | the existence check misses → mem S7 |
+| S8 | `deleteMany` keeps the 1 000th → CF S8 | same → mem S8 |
+| S9 | one more than `limit` → CF S9 | the prefix's last character dropped → mem S9 |
+| S10 | an offset cursor → CF S10 | same → mem S10 |
+| S11 | `list` stops after one page of 2 → CF S11 | same → mem S11 |
+| S12 | `Content-Length` listed → CF S12 | the length off the URL → mem S12 |
+| S13 | `bucket()` always `FILES` → CF S13 | — (no memory `bucket()`) |
+
+No mutation failed the other side. Shared code is the limit of "one side only": `jobsWithContracts`
+runs under both (the recorder validates through it), so a mutation there fails both, which is
+right for a rule both must keep and is why the table mutates the callers each side alone runs.
+
+**Numbers.** `pnpm kit:boundaries`: conformance 37 contracts, 3 covered, 34 without (was 1 and 36);
+3 crossings, 0 binding reads, 1 context, 0 internal imports; `kit:thin-pages` 0 of 78. The
+`platform()` helper in `kit-conformance-contracts.mjs` takes a status; the two contracts' `what`
+lines now say what the suites prove (the jobs one promised an actor stamp, which A1 adds: A1
+extends the J and D rules then). Ledger rows added: kit-testkit 10 (`describeJobs`,
+`JobsImplementation`, `JobsInstance`, `JobsDelivery`, `JobOutcome`, `QueuedJob`, `JobsContracts`,
+`describeStorage`, `StorageImplementation`, `StorageBuckets`), kit-core 3 (`./testing/jobs-queue`
+`recordDelivery`, `RecordedDelivery`, `DeliveryOutcome`); changed: `RecordingJobsQueue`,
+`RecordingQueue`. The suites joined `TESTKIT_ENTRIES` (their importers are tests, outside the
+lint); nothing joined `INTERNAL_ENTRIES` (they read only public modules). `@testkit/unit`'s
+`RecordingJobsQueue` gained `deliver()`; `docs/plugin-surface.json` is unchanged.
+
+**The published plugins** on the final code (this branch after merging `kit/1.0-phase-a` at
+593cb93e), installed from their tags into a scratch clone as `kit.yml`'s `plugins` job does
+(`plugin add … --apply --allow-dirty`, then `db:generate --name plugin-<id>-<version>`, the
+installs staged):
+
+| Plan line | add | generate |
+|---|---|---|
+| `Plugin analytics@3.17.0 — Analytics` | ok | ok |
+| `Plugin web-knowledge@3.17.0 — Web knowledge` | ok | ok |
+| `Plugin inbox@3.16.0 — Inbox` | ok | ok |
+| `Plugin connectors@3.16.0 — Connectors` | ok | ok |
+| `Plugin guide@3.16.0 — User guide` | ok | no tables |
+| `Plugin sites@0.13.1 — Sites` (the private checkout) | ok | ok |
+| `Plugin sso@0.11.0 — Single sign-on` (the private checkout) | ok | ok |
+
+Then `build:ui` ok, `plugin check` ok (8 plugins), `pnpm typecheck` ok, the plugins' tests (api 54
+files / 921 tests, ui 31 / 363, config 39 / 731, example-feature included), the platform tests with
+the plugins installed (5 files / 103) and the driver suite (3 / 20) pass; `kit:boundaries` ok.
+**No plugin test depended on the fakes' old behaviour**, sites' uploads and storage tests
+included, so the published `@testkit` fakes changed in place with no compatibility switch. The
+clone and its test database were removed after.
+
+**For C2b (runs, realtime) and C2c (limits, locks, switches, ai, converter, email)**, the pattern:
+
+1. Write the rules first, from the interface and every caller, into the module's doc comment;
+   ids in the test titles. Mark each promised, not checked, not promised, or a runtime detail.
+2. `tests/kit/conformance/platform/<capability>.ts`: `describeX = conformance('platform:<x>',
+   impl => '<x>: ' + impl.name, impl => …)`, imports within the guard's list (extend `ALLOWED` in
+   `platform-conformance-imports.test.ts` only for neutral modules). The suite owns its inputs
+   (build contracts from kit-contracts as jobs does); the app never enters.
+3. The implementation: `{ name, create() }`, `create` answering a fresh instance and the probes
+   the interface hides. An optional member (kit-only, or optional in the interface) is an
+   optional factory, its rules registered only when present; never branch on the runtime's name.
+   A probe worth having in tests generally goes on the fake as a public method (`deliver()`), so
+   the suite does not test the run file's own code.
+4. One run file, `tests/config/platform-<x>-conformance.test.ts`, calling the suite with the
+   Cloudflare implementation over `createTestEnv()` and with the `tests/mocks/` fake.
+5. Expect drift in the fakes (aliasing and ordering were the pattern here: a real runtime
+   serialises and sorts by bytes); fix the fake in its own commit, then run all of `api` and
+   `config`, then the seven plugins.
+6. Move every assertion of a promised rule out of `tests/config/platform-<x>.test.ts` and the
+   fakes' tests; rename what stays `Cloudflare: …`.
+7. `TESTKIT_ENTRIES`, `pnpm kit:ledger`, `platform(…, COVERED)`, `pnpm kit:boundaries --update`,
+   a porting fragment (`areas: [tests, docs]`: copies receive the fakes), CONCEPTS' known gaps.
+8. Mutate both sides per rule. Where one module serves both (as `jobsWithContracts`), mutate the
+   callers each side alone runs.
+
+C2b's runs suite meets the delivery problem in another form: `RecordingRunEngine` must replay
+steps for a `Step` rule to be checkable on the memory side, or the rule is Cloudflare-only and
+says so.
+
+### L4. The plugin side (`kit/s8-l4-plugin-side`)
+
+Built as §1 "The plugin side" and the L4 row say: `plugin check` re-derives `uses` and fails a
+deep import, `plugin export` records hashes, `plugin add` and `plugin check` compare them, one
+import rule serves the CLI and the host test, and `@/plugins/api` re-exports the `ai` types.
+Where it differed:
+
+- **Hashes are a separate manifest key, not part of `uses`.** `hashes: { "<entry>#<name>":
+  "<hash>" }` sits beside `uses` (still `{ entry: [names] }`). An older kit's manifest check
+  refuses a `uses` value that is not an array, so folding hashes into it would make every new
+  release uninstallable on every older kit. `hashes` holds each used row AND every row its `refs`
+  reach (transitively, inside the plugin ledger): a plugin that uses `toolCtx` is told when
+  `ToolCtx` or `Database` moved under it. The example plugin records 99 symbols, 356 hashes.
+- **The plugin ledger is its own file, keyed as a plugin spells it.**
+  `docs/ledger/plugin-entries.json` (`kitOnly`, written by `pnpm kit:ledger` from its own block of
+  `kit-ledger.mjs`): one row per export of every module a plugin may import (`LEDGER_ENTRIES`,
+  every `packages/shared/src` module outside plugin trees, the test kit): 81 modules, 3782 rows.
+  Where the export is declared (`origin`) decides the hash: in a package entry, the package row's
+  hash (the generator refuses to write if they disagree; 3401 rows); in a declared entry file
+  (the barrel's wrappers, `peers`), that signature's hash when both registries agree (24); in an
+  app file (a composer), `null` (357). `docs/plugin-surface.json` stays names only: it ships to
+  copies, the ledger does not.
+- **The 20: 19 have a hashed row, 1 is left.** The 12 wrappers took option (a), their own rows
+  from the barrel's signature: `@/plugins/api#toolCtx`, `agentCtx`, `ingestDocument`,
+  `ingestDocumentFile`, `deleteIngestedDocument`, `ingestPlatformDocument`,
+  `prunePlatformDocuments`, `memberCan`, `publicCtx`, `identityFor`, `provisionFor`; and `JobOf`
+  by a type re-export (`@rocketflare/shared/jobs`: `export type { JobOf } from './kit/jobs'`, the
+  same type), so it hashes as kit-contracts' row. Of the 8 with no row anywhere, 7 are declared in
+  a declared entry file and hash from it, with no source moved: `@/plugins/api/peers#allTables`,
+  `extensions`, `extensionSources`, `@/plugins/api#searchKnowledge`, `chatModelAvailable`,
+  `createStepRealtimeFor`, `listBindableAgents`. Left: `@rocketflare/shared/ai/agents#
+  bindableAgentListResponseSchema`, declared in an app contract file (`hash: null`), for step 11.
+  Of the seven tags' 212 distinct `uses`, 210 have a hashed row; the other is sites'
+  `@/plugins/api/ai#AgentContext`, a recorded crossing whose proper key, `@/plugins/api#
+  AgentContext`, is now hashed.
+- **The rule moved to `surface.mjs`.** `isDeclaredForPlugins` and `PUBLISHED_PLUGIN_CROSSINGS`
+  lived in `kit-boundaries.mjs` and `kit-packages.mjs`, both `kitOnly`, and `plugin check` runs in
+  copies. Both now live in `scripts/lib/surface.mjs`, re-exported from the old homes; the rule
+  itself (`pluginImportFindings`, `pluginImportCrossing`, `PLUGIN_HOST_ROOTS` with
+  `apps/web/scripts/`) is in `plugin-lib.mjs`, and `tests/helpers/plugins.ts` re-exports it
+  (kit-tools' `lib/plugin-lib` joined its kit-internal list for that importer). Each crossing
+  gained `through`, the last release it covers (sites `0.13.1`). The scan also reads
+  `typeof import('…')`, dynamic imports and `declare module`.
+- **Tiering by whether the manifest carries `hashes`.** Always FAILS: an import past the declared
+  entries (`<id>:deep-import`), unless recorded for that plugin at or below `through` (then a
+  warning); a used symbol the ledger no longer carries (by name, as before); a recorded hash whose
+  row is gone (at `add`: exit 6, nothing written). WARNS: a differing hash (naming the symbol and
+  which row under it changed), a vanished ref, a deprecated row (`use X`). For a manifest WITHOUT
+  `hashes` (all seven published tags), a symbol the source imports and `uses` does not record
+  warns, and one recorded and unused warns. **What fails for an author at the next export:**
+  `plugin export` now writes `hashes`, so from that release a stale `uses` (an import added
+  without re-exporting) fails `plugin check`; and sites' three crossings fail from 0.13.2: import
+  `AgentContext` from `@/plugins/api`, type the `@/db/client` mock with `Database` from
+  `@/plugins/api`, and stop climbing to `apps/web/scripts/migrate`.
+- **A changed hash is a warning until L3's records can pass it.** Whether a moved row is
+  compatible is the kit release's to say: L3's fragments record `{ row, change }` per moved public
+  row. The next step reads those records between the kit the plugin was exported against and this
+  one, and turns each warning into a pass (`compatible`) or a fail (`breaking`, `removed`). Not
+  built here: a plugin records `minKit`, not the kit release it was exported against.
+- **A copy has no ledger.** `readPluginLedger` answers `null` and every comparison is by name:
+  `check` notes "compared by name only", `add` prints no hash line, and a copy's `plugin export`
+  writes no `hashes`, so a plugin authored in a copy stays on the lenient tier (a stale `uses`
+  warns). Proven on a fixture host with no `docs/ledger`.
+- **`plugin export --in-place`** rewrites the anchor of a plugin authored in the checkout (how the
+  example's manifest is regenerated); its `uses` and `hashes` are pinned by `surface.test.ts`.
+- **Refs resolve by name inside the plugin ledger**, nearer entry first, not by origin as L3's
+  diff does. A name exported by two entries could pick the wrong row; none of the seven plugins'
+  closures hit one. Member deprecations (`deprecatedMembers`) are not warned and not copied into
+  the plugin ledger: a plugin records the names it imports, not the members it reads.
+- **`docs/plugin-api.md` unchanged.** It lists entries, not members, and ships to copies; a hash
+  there would need the kit-only ledger.
+- **One fix to the walk**: an ambient `declare module 'x'` (a dependency's types) reached as a
+  module namespace has no source file of its own; its declaration's file now decides `ext:` (it
+  crashed on the first run over the whole shared tree).
+
+**Tests.** `tests/kit-only/plugin-uses-check.test.ts` (8), end to end through `scripts/plugin.mjs`
+on a throwaway host and plugin repository. A deep import added after `uses` were recorded fails
+`check` (`@/plugins/api/http`; a `typeof import('@/db/client')`; a relative climb to
+`scripts/migrate`). Against the base branch's `scripts/`, 6 of the first 7 tests failed (the deep
+import: `check` exited 0); on this branch all pass. Also: a stale record warns without `hashes`
+and fails with them; a recorded crossing warns for sites 0.13.1 and `add --apply` exits 8 for
+0.13.2; hashes that match, change (`⚠` in the plan, `warn:` in check) and go missing (exit 6 at
+add, exit 1 at check); a host with no ledger compares names. `surface.test.ts` adds the pure
+halves and the example's freshness pin; `plugins.test.ts` the SDK file, the app scripts and a
+recorded crossing by version.
+
+**Mutations** (each reverted):
+
+| Mutation | Caught by |
+|---|---|
+| re-derivation skipped: the import scan given no files | plugin-uses-check "refuses a deep import…", "reports a crossing…" (2) |
+| re-derivation skipped: derived `uses` = the recorded one | plugin-uses-check "warns on a stale record…", "warns on a symbol recorded…" (2) |
+| the rule using the public prefix rule (`isDeclaredEntry`) instead of `isDeclaredForPlugins` | plugin-uses-check (2); plugins.test "refuses the SDK file behind the barrel…" (1) |
+| a recorded crossing failing the install | plugin-uses-check "reports a crossing recorded…" (1) |
+| a hash mismatch silently ignored (`hashDrift` records no change) | surface "finds a change through refs…"; plugin-uses-check "warns, naming what changed…" (2) |
+| a missing row not failing `check` (fail → warn) | plugin-uses-check "fails when a used row … is gone" (1) |
+| a missing row not refusing `add` | the same test, its exit-6 plan (1) |
+| the example plugin's `uses` stale (one symbol dropped) | surface "keeps the reference plugin manifest fresh" (1); `pnpm plugin check` exit 1 naming `verifyState` |
+
+The merges showed the pin working: step 12 slice 2 changed `usePermissions`, `AppAbilityFrom` and
+`rulesFor` and added `ShapedSubject`, and the example's recorded hashes moved with exactly those
+on regeneration.
+
+**Surface and ledger.** `docs/plugin-surface.json` 851 → 855 members (+`AgentContext`,
+`AgentToolContext`, `ChatModelContext`, `DefinedTool` on `@/plugins/api`), nothing removed. Of
+the package ledgers only kit-tools changed (new exports of `surface.mjs` and `plugin-lib.mjs`);
+the plugin ledger is new. The Worker, UI and CLI builds are byte-identical with and without the
+two source edits (the Worker's source map differs only by `plugins/api/index.ts`'s embedded text).
+
+**For the slices after.**
+
+- **A2c**: a new export on `@/plugins/api` or a shared contract module gets a plugin-ledger row on
+  the next `pnpm kit:ledger`; then run `pnpm plugin export example-feature --in-place` (the pin
+  fails otherwise). A wrapper declared in the barrel hashes from its own signature only if both
+  registries agree; one whose type reaches the app's registry gets no hash (the count shows it).
+- **N-SDK**: moving a module behind `@/plugins/api` keeps its plugin rows' keys (they are the
+  entry a plugin spells, never the file). Narrowing a declared entry is a removal for plugins:
+  `plugin check` fails one that still names it. When sites releases without its three crossings,
+  delete them from `PUBLISHED_PLUGIN_CROSSINGS`; `pnpm kit:boundaries` reports them stale.
+- **Step 11**: `bindableAgentListResponseSchema` is the one used symbol with no hash (an app
+  contract file); a kit-contracts home gives it one.
+- **After L3**: the compatibility records turn the changed-hash warning into pass or fail; a
+  plugin must then record the kit release it was exported against.
+
+**Not verified**: a plugin release exported WITH hashes installing on a kit whose hash differs
+(fixtures only: no published plugin carries hashes yet); refs resolving to the wrong row of a
+name two entries export; `plugin upgrade`'s own plan printing hash warnings (it ends with `check`,
+which compares them).

@@ -847,9 +847,9 @@ path); no per-PR previews.
 - **RLS** ships inert: every tenant table has `tenantIsolation()` (enforced by `rls-coverage`),
   and `TENANT_SCOPE_MODE=enforce` waits on the spike in `docs/RLS.md`.
 
-**Known gaps:** the RLS spike has not been run; no read replicas; the driver seam is the only
-contract with a conformance suite — the platform's capabilities and the routes the kit's UI hooks
-and CLI commands call have none yet; the close-after-deferred rule
+**Known gaps:** the RLS spike has not been run; no read replicas; the driver seam, platform jobs
+and platform storage are the only contracts with a conformance suite — the other platform
+capabilities and the routes the kit's UI hooks and CLI commands call have none yet; the close-after-deferred rule
 covers what goes through `deferOrAwait` / an invocation's `waitUntil` before the close starts —
 work a streaming body defers after the handler returned, or a direct `c.executionCtx.waitUntil`,
 is not waited for (streams write through `streamDatabase`); the kit pins postgres.js 4, under
@@ -958,6 +958,10 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   (`StorageObjectExistsError` when an object is there). A route passes `platformOf(c).storage`
   into the service (still `null` → 503 `storage_not_configured`), a job reads
   `ctx.platform.storage`.
+  What jobs and storage promise is a conformance suite each (`@testkit/conformance/platform/jobs`
+  and `/storage`: the rules at their head, each promised or a Cloudflare detail), run over the
+  Cloudflare implementation and over the in-memory fakes a test is handed, so the two cannot
+  drift; another runtime runs them with an implementation object of its own.
   Hosted models and document conversion are the fourth: `platform.ai` (`ModelRuntime`, `run(model,
   inputs)` — on Cloudflare the `AI` binding itself) and `platform.converter` (`DocumentConverter`,
   Workers AI `toMarkdown`), both `null` without the binding (§9), from
@@ -2995,6 +2999,23 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   and plugin repos call `plugin-ci.yml` (floor + newest kit), which installs a plugin's
   `requires.plugins` from the same checkout first and takes the highest `minKit` across the set
   as the floor.
+- **`uses` is re-derived at every check, and carries hashes.** `pnpm plugin check` does not trust
+  the recorded `uses`: it re-derives it from the plugin's source (`usesOf`) and reads every module
+  specifier its files name (a `typeof import('…')` included). One rule, `pluginImportFindings` in
+  `scripts/lib/plugin-lib.mjs` (also the host's `tests/config/plugins.test.ts`), over
+  `isDeclaredForPlugins` (`scripts/lib/surface.mjs`: under `@/plugins/api/` only the entries,
+  never the SDK file behind them; the app's scripts are host too): an import past the declared
+  entries FAILS, except a published crossing recorded for that release (`PUBLISHED_PLUGIN_CROSSINGS`,
+  each reported, not failed, up to its `through` release). A symbol used and not recorded fails a
+  manifest exported with `hashes` and warns for one without; one recorded and unused warns.
+  `pnpm plugin export` writes `hashes` beside `uses`: the row hash, at export, of every used
+  symbol and every type it reaches, from the kit's plugin ledger
+  (`docs/ledger/plugin-entries.json`, generated in the kit repository: one row per export of every
+  module a plugin may import, keyed `<entry>#<name>`; a re-export hashes as its package row, a
+  declaration in a declared entry file — the barrel's wrappers — from its own signature, one in an
+  app file (a composer) has no hash). `plugin add` and `plugin check` compare: a gone row fails, a
+  changed one warns with what changed. The plugin ledger is the kit's only (`kitOnly`), so in a
+  copy every comparison is by name.
 - **The plugin matrix** (`.github/workflows/plugin-matrix.yml`, logic in kit-only
   `scripts/plugin-matrix.mjs`): the LATEST release of every published plugin (each plugin's
   newest release tag of either form, below) against ONE kit ref — one `matrix <id>` job per plugin, its
@@ -3539,7 +3560,11 @@ subscribers run in queue order, with no ordering guarantee between events.
 cross-plugin FK tooling or `many()` onto core tables; `grants` is additive by convention only;
 provisioning never deletes resources and never creates an Email Routing rule; `d1`/`vectorize`/`analytics_engine` bindings are refused;
 the ledger judges only ledgered entries, ignores namespace imports, truncates types over 300
-chars, and `uses` is only as fresh as the last export; table collisions are caught by `check`, not
+chars, and `uses` is only as fresh as the last export (`check` re-derives it and reports the
+difference); a changed hash only warns until a release can declare a change compatible; a copy
+has no plugin ledger, so it compares names only; a ref resolves by name (a name two entries export
+resolves to the nearer); a type a composer merges (`@rocketflare/shared/ai/agents`) has no hash;
+table collisions are caught by `check`, not
 refused at `add`; the isolation check proves a test exists, not that it is right; no database-free
 test of data-touching handlers; one DO per row is unpurgeable (purge-intent ledger not built);
 `plugin-ci.yml` input changes reach callers only via `main`, and nothing tests versions between
