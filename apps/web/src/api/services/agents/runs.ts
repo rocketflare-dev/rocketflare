@@ -55,7 +55,9 @@ import {
 } from '../../../db/schema/pkg/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { tenants } from '../../../db/schema/pkg/core'
+import { roleMatrixOf } from '../../../permissions/abilities'
 import type { PersonActor } from '../../../permissions/actor'
+import type { RoleMatrix } from '../../../permissions/roles'
 import type { RunEngine, RunStatus } from '../../../platform/types'
 import { traceIdForRun } from '../../observability/trace-ids'
 import type { CoreUnit } from '../../units'
@@ -492,7 +494,7 @@ export async function enqueueRun(
     }
   }
   nudgeRun(input.realtime, input.tenantId, row.id)
-  nudgeSubject(db, input.realtime, row)
+  nudgeSubject(db, input.realtime, row, roleMatrixOf(input.units))
   return { run: row, deduplicated: false }
 }
 
@@ -854,9 +856,11 @@ export async function requestCancel(
   realtime: Realtime | undefined,
   runs: AgentRunEngine | null,
   /** The person cancelling, or `null` for the kit (a suspension): what `run.settled` records. */
-  settledBy: RunSettler
+  settledBy: RunSettler,
+  /** The app's role matrix (`roleMatrixOf(units)`): who hears the run's subject change. */
+  roles: RoleMatrix<string>
 ): Promise<AgentRunRow | null> {
-  const result = await requestCancelOne(db, tenantId, runId, realtime, runs, settledBy)
+  const result = await requestCancelOne(db, tenantId, runId, realtime, runs, settledBy, roles)
   // A child cancelled before its instance ran ends no Workflow, so nothing else wakes its parent.
   if (result?.parentRunId && !isRunActive(result.status)) {
     await wakeParent(db, runs, tenantId, result.parentRunId, realtime)
@@ -868,7 +872,7 @@ export async function requestCancel(
     .where(and(eq(agentRuns.tenantId, tenantId), eq(agentRuns.parentRunId, runId)))
   for (const child of children) {
     if (isRunActive(child.status)) {
-      await requestCancel(db, tenantId, child.id, realtime, runs, settledBy)
+      await requestCancel(db, tenantId, child.id, realtime, runs, settledBy, roles)
     }
   }
   return result
@@ -887,6 +891,8 @@ export async function cancelIdleRuns(
     runs: AgentRunEngine | null
     realtime: Realtime | undefined
     logger: Pick<Logger, 'warn'>
+    /** The app's role matrix: who hears a cancelled run's subject change. */
+    roles: RoleMatrix<string>
   }
 ): Promise<void> {
   const idle = await db
@@ -897,7 +903,7 @@ export async function cancelIdleRuns(
     )
   for (const run of idle) {
     try {
-      await requestCancel(db, tenantId, run.id, deps.realtime, deps.runs, null)
+      await requestCancel(db, tenantId, run.id, deps.realtime, deps.runs, null, deps.roles)
     } catch (err) {
       deps.logger.warn({ err, tenantId, runId: run.id }, 'suspend: could not cancel a run')
     }
@@ -910,7 +916,8 @@ async function requestCancelOne(
   runId: string,
   realtime: Realtime | undefined,
   runs: AgentRunEngine | null,
-  settledBy: RunSettler
+  settledBy: RunSettler,
+  roles: RoleMatrix<string>
 ): Promise<AgentRunRow | null> {
   const row = await getRun(db, tenantId, runId)
   if (!row) return null
@@ -942,7 +949,7 @@ async function requestCancelOne(
     }
     if (updated) await recordOutOfBandSettle(db, updated, 'cancel_requested', realtime)
     nudgeRun(realtime, tenantId, runId)
-    nudgeSubject(db, realtime, updated ?? row)
+    nudgeSubject(db, realtime, updated ?? row, roles)
     return updated ?? getRun(db, tenantId, runId)
   }
   if (row.status !== 'running') return row
@@ -955,7 +962,7 @@ async function requestCancelOne(
     const settled = await cancelRun(db, tenantId, runId, settledBy)
     if (settled) await recordOutOfBandSettle(db, settled, 'no_live_attempt', realtime)
     nudgeRun(realtime, tenantId, runId)
-    nudgeSubject(db, realtime, settled ?? row)
+    nudgeSubject(db, realtime, settled ?? row, roles)
     return settled ?? getRun(db, tenantId, runId)
   }
 
@@ -966,7 +973,7 @@ async function requestCancelOne(
       .where(and(eq(agentRuns.id, runId), eq(agentRuns.tenantId, tenantId)))
       .returning()
     nudgeRun(realtime, tenantId, runId)
-    nudgeSubject(db, realtime, updated ?? row)
+    nudgeSubject(db, realtime, updated ?? row, roles)
     return updated ?? row
   }
 
@@ -974,7 +981,7 @@ async function requestCancelOne(
   const forced = await cancelRun(db, tenantId, runId, settledBy)
   if (forced) await recordOutOfBandSettle(db, forced, 'forced', realtime)
   nudgeRun(realtime, tenantId, runId)
-  nudgeSubject(db, realtime, forced ?? row)
+  nudgeSubject(db, realtime, forced ?? row, roles)
   return forced ?? row
 }
 
@@ -1129,6 +1136,8 @@ export async function nudgeOrRestartInstance(
 export async function expireParkedRun(
   db: AgentsDatabase,
   run: AgentRunRow,
+  /** The app's role matrix (`roleMatrixOf(units)`): who hears the run's subject change. */
+  roles: RoleMatrix<string>,
   realtime?: Realtime,
   now: Date = new Date(),
   /**
@@ -1148,7 +1157,7 @@ export async function expireParkedRun(
   await expireInterrupts(db, run.tenantId, run.id, realtime)
   const settled = (await cancelRun(db, run.tenantId, run.id)) ?? run
   nudgeRun(realtime, run.tenantId, run.id)
-  nudgeSubject(db, realtime, settled)
+  nudgeSubject(db, realtime, settled, roles)
   return settled
 }
 
@@ -1357,21 +1366,34 @@ export async function sweepRun(
   db: AgentsDatabase,
   runs: AgentRunEngine | null,
   run: AgentRunRow,
-  options: { agents: AgentDirectory; lastEventAt?: Date | null; realtime?: Realtime }
+  options: {
+    agents: AgentDirectory
+    /** The app's role matrix: who hears the run's subject change. */
+    roles: RoleMatrix<string>
+    lastEventAt?: Date | null
+    realtime?: Realtime
+  }
 ): Promise<{ run: AgentRunRow; action: 'none' | 'dispatched' | 'settled' }> {
   if (run.status === 'queued' && !run.instanceId && runs) {
     const row = await ensureInstance(db, runs, run, run.tenantId)
     return { run: row, action: row.instanceId ? 'dispatched' : 'none' }
   }
   const reconciled = await reconcileRun(db, runs, run, { lastEventAt: options.lastEventAt })
-  const settled = await expireParkedRun(db, reconciled, options.realtime, new Date(), {
-    runs,
-    agents: options.agents,
-  })
+  const settled = await expireParkedRun(
+    db,
+    reconciled,
+    options.roles,
+    options.realtime,
+    new Date(),
+    {
+      runs,
+      agents: options.agents,
+    }
+  )
   if (settled.status === run.status) return { run: settled, action: 'none' }
   nudgeRun(options.realtime, run.tenantId, run.id)
   // A park the sweep expired has nudged its subject already (`expireParkedRun`).
-  if (reconciled.status !== run.status) nudgeSubject(db, options.realtime, settled)
+  if (reconciled.status !== run.status) nudgeSubject(db, options.realtime, settled, options.roles)
   return { run: settled, action: 'settled' }
 }
 

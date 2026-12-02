@@ -34,6 +34,7 @@ import type { ChatClient } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRunEffects, agentRuns, aiUsage, documents } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -92,7 +93,7 @@ async function runResearch(env: TestEnv, tenantId: string, userId: string, topic
     userId,
   }).then(r => ({ runId: r.run.id, tenantId }))
   const logger = fakeLogger()
-  expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), logger, params, { roles: kitRoles })).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
     units: testHost.units,
     contracts: testHost.contracts,
@@ -322,7 +323,7 @@ describe('research-topic agent', () => {
       userId: user.id,
     })
     const params = { runId: run.id, tenantId: tenant.id }
-    expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), logger, params, { roles: kitRoles })).toBe(true)
     await expect(
       executeRun(db, loadConfig(env), env, logger, params, {
         units: testHost.units,
@@ -419,7 +420,7 @@ describe('research-topic agent', () => {
       userId: user.id,
     })
     const params = { runId: run.id, tenantId: tenant.id }
-    expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), logger, params, { roles: kitRoles })).toBe(true)
     // A shape an older build might have written, or a corrupted value.
     await db
       .update(agentRuns)

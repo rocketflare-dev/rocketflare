@@ -22,6 +22,7 @@ import type {
 } from '@rocketflare/shared/kit/agents'
 import { isRunActive } from '@rocketflare/shared/kit/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import { roleMatrixOf } from '../../../permissions/abilities'
 import type { CoreUnit } from '../../units'
 import { assertCan, assertCanOn, requireUuid } from '../../utils/core/ability'
 import {
@@ -261,16 +262,29 @@ export async function startRunBatch(
  * `agent_run.cancelled` / `agent_run.cancel_requested` activity row.
  */
 export async function cancelRunAs(
-  deps: RunActionDeps & { runs: AgentRunEngine | null },
+  deps: RunActionDeps & {
+    runs: AgentRunEngine | null
+    /** The app's units (`unitsOf(c)`): its role matrix, who hears the run's subject change. */
+    units: readonly CoreUnit[]
+  },
   rawRunId: string | undefined
 ): Promise<AgentRun> {
-  const { db, runs, tenantId, auth, realtime, defer } = deps
+  const { db, runs, tenantId, auth, realtime, defer, units } = deps
   assertCan(auth.ability, 'update', 'AgentRun')
   const runId = requireUuid(rawRunId, 'id')
   const row = await getRun(db, tenantId, runId)
   if (!row || !canSeeRun(auth, row)) throw new NotFoundError('Agent run not found')
   if (!canActOnRun(auth, row)) throw new ForbiddenError('You may not cancel this run')
-  const run = (await requestCancel(db, tenantId, runId, realtime, runs, auth.actor ?? null)) ?? row
+  const run =
+    (await requestCancel(
+      db,
+      tenantId,
+      runId,
+      realtime,
+      runs,
+      auth.actor ?? null,
+      roleMatrixOf(units)
+    )) ?? row
   defer(() =>
     recordActivityAs(
       db,

@@ -79,7 +79,7 @@ async function assigneeIds(db: KitDatabase, ask: AgentRunInterruptRow): Promise<
   return members.map(m => m.userId)
 }
 
-async function tenantAdmins(
+export async function tenantAdmins(
   db: KitDatabase,
   tenantId: string,
   roles: readonly string[]

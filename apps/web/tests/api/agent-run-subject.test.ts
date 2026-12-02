@@ -43,6 +43,7 @@ import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRuns, domainSettings } from '@/db/schema'
 import { kit } from '@/kit'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import {
   createTestSession,
@@ -268,7 +269,7 @@ describe('the subject nudge', () => {
     const runs = testRuns(env)
     const cancel = async (runId: string) => {
       const realtime = collectingRealtime(testPlatform(env).realtime)
-      await requestCancel(db, o.tenantId, runId, realtime, runs, null)
+      await requestCancel(db, o.tenantId, runId, realtime, runs, null, kitRoles)
       await realtime.flush()
     }
     const count = () => subjectNudges(env, o.tenantId).length
@@ -279,17 +280,29 @@ describe('the subject nudge', () => {
     expect(count() - before).toBe(1)
 
     const parked = (await enqueue(env, o.tenantId, o.requester.userId, { subject: LEAD })).run
-    await claimStep(db, testPlatform(env), fakeLogger(), { runId: parked.id, tenantId: o.tenantId })
+    await claimStep(
+      db,
+      testPlatform(env),
+      fakeLogger(),
+      { runId: parked.id, tenantId: o.tenantId },
+      { roles: kitRoles }
+    )
     await parkRun(db, o.tenantId, parked.id)
     before = count()
     await cancel(parked.id)
     expect(count() - before).toBe(1)
 
     const running = (await enqueue(env, o.tenantId, o.requester.userId, { subject: LEAD })).run
-    await claimStep(db, testPlatform(env), fakeLogger(), {
-      runId: running.id,
-      tenantId: o.tenantId,
-    })
+    await claimStep(
+      db,
+      testPlatform(env),
+      fakeLogger(),
+      {
+        runId: running.id,
+        tenantId: o.tenantId,
+      },
+      { roles: kitRoles }
+    )
     before = count()
     await cancel(running.id) // requested
     expect(count() - before).toBe(1)
@@ -302,7 +315,13 @@ describe('the subject nudge', () => {
     const o = await org()
     const env = createTestEnv()
     const { run } = await enqueue(env, o.tenantId, o.requester.userId, { subject: LEAD })
-    await claimStep(db, testPlatform(env), fakeLogger(), { runId: run.id, tenantId: o.tenantId })
+    await claimStep(
+      db,
+      testPlatform(env),
+      fakeLogger(),
+      { runId: run.id, tenantId: o.tenantId },
+      { roles: kitRoles }
+    )
     await requestInterrupt(db, {
       tenantId: o.tenantId,
       runId: run.id,
@@ -314,7 +333,7 @@ describe('the subject nudge', () => {
     const parked = await parkRun(db, o.tenantId, run.id)
     const before = subjectNudges(env, o.tenantId).length
     const realtime = collectingRealtime(testPlatform(env).realtime)
-    const settled = await expireParkedRun(db, parked ?? run, realtime)
+    const settled = await expireParkedRun(db, parked ?? run, kitRoles, realtime)
     await realtime.flush()
     expect(settled.status).toBe('cancelled')
     expect(subjectNudges(env, o.tenantId).length - before).toBe(1)
@@ -358,7 +377,7 @@ describe('inside a run', () => {
   async function executed(env: TestEnv, tenantId: string, userId: string, subject?: RunSubject) {
     const { run } = await enqueue(env, tenantId, userId, subject ? { subject } : {})
     const params = { runId: run.id, tenantId }
-    await claimStep(db, testPlatform(env), fakeLogger(), params)
+    await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })
     const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
       units: testHost.units,
       contracts: testHost.contracts,

@@ -40,6 +40,7 @@ import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { tenants } from '../../../db/schema/pkg/core'
 import { asAppConfig } from '../../../kit-config/registry'
 import { roleMatrixOf } from '../../../permissions/abilities'
+import type { RoleMatrix } from '../../../permissions/roles'
 import type { Platform, RealtimeHub } from '../../../platform/types'
 import { ATTR, rootAttributes } from '../../observability/genai-attributes'
 import { databaseSpanStore } from '../../observability/span-store'
@@ -199,7 +200,9 @@ export async function claimStep(
   options: {
     /** Given by the workflow's claim step: the FIRST claim records the run's `run started` span. */
     cfg?: AgentsConfig
-  } = {}
+    /** The app's role matrix (`roleMatrixOf(units)`): who hears the run's subject change. */
+    roles: RoleMatrix<string>
+  }
 ): Promise<boolean> {
   const row = await claimRun(db, params.tenantId, params.runId)
   if (!row) {
@@ -209,7 +212,7 @@ export async function claimStep(
   const { realtime, settle } = createStepRealtime(platform.realtime, logger)
   const emit = await createEmitter(db, params, realtime, logger)
   await emit({ type: 'status', data: { status: 'running', attempt: row.attempt } })
-  nudgeSubject(db, realtime, row)
+  nudgeSubject(db, realtime, row, options.roles)
   await settle()
   if (options.cfg && row.attempt === 1) await recordRunStarted(db, options.cfg, logger, row)
   return true
@@ -1015,7 +1018,7 @@ export async function executeRun(
   } finally {
     cancel.stop()
     // Every exit of the step — a settle, a park, a retry — is a state change its subject hears.
-    nudgeSubject(db, realtime, run)
+    nudgeSubject(db, realtime, run, roleMatrixOf(units))
     await settle()
     await tracer.flush()
   }
@@ -1043,12 +1046,13 @@ export async function finishStep(
   platform: Pick<Platform, 'realtime' | 'runs'>,
   logger: Logger,
   params: AgentRunParams,
-  outcome?: ExecuteOutcome,
+  outcome: ExecuteOutcome | undefined,
   /**
    * Given ONLY by the workflow's final `finish` step, which records the run's root span
    * (`invoke_agent <key>`) — the expiry arm calls this too, and one root per run is the point.
+   * `roles` is the app's role matrix (`roleMatrixOf(units)`): who hears the run's subject change.
    */
-  options: { cfg?: AgentsConfig } = {}
+  options: { cfg?: AgentsConfig; roles: RoleMatrix<string> }
 ): Promise<ExecuteOutcome> {
   const { tenantId, runId } = params
   const { realtime, settle } = createStepRealtime(platform.realtime, logger)
@@ -1074,11 +1078,11 @@ export async function finishStep(
     await emit({ type: 'status', data: { status: 'cancelled', reason: 'expired' } })
   }
   nudgeRun(realtime, tenantId, runId)
-  if (row) nudgeSubject(db, realtime, row)
+  if (row) nudgeSubject(db, realtime, row, options.roles)
   if (row && !isRunActive(row.status)) {
     // A run that did not succeed takes its active children with it; one that did has none left.
     if (row.status !== 'succeeded')
-      await cancelChildren(db, platform.runs, tenantId, runId, realtime)
+      await cancelChildren(db, platform.runs, tenantId, runId, options.roles, realtime)
     // A child's settle is what wakes the parent parked on it.
     if (row.parentRunId) await wakeParent(db, platform.runs, tenantId, row.parentRunId, realtime)
   }

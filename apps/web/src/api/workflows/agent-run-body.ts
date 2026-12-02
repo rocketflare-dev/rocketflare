@@ -39,6 +39,7 @@ import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ki
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { DatabaseHandle, DatabaseSchema, SchemaDatabase } from '../../db/client'
+import { roleMatrixOf } from '../../permissions/abilities'
 import type { Duration, Step } from '../../platform/types'
 import type { AgentsConfig } from '../services/agents/config'
 import type { AgentDirectory, AnyAgentDefinition } from '../services/agents/definition'
@@ -128,10 +129,12 @@ export async function runAgentRun(
 ): Promise<ExecuteOutcome> {
   const logger = loggerFor(cfg, { handler: 'workflow', workflow: 'agent-run', ...params })
   const settled = { jobs: platform.jobs, units, logger }
+  // The app's role matrix: who hears the run's subject change at the claim and the finish.
+  const roles = roleMatrixOf(units)
 
   const claimed = await step.do('claim', () =>
     withStepDatabase(openDatabase, async db => {
-      const ok = await claimStep(db, platform, logger, params, { cfg })
+      const ok = await claimStep(db, platform, logger, params, { cfg, roles })
       // Not claimable: settled before it ran (a cancel while queued) — or gone, which announces
       // nothing. Inside the step, so a replayed claim does not announce again.
       if (!ok) await announceRunSettled(db, settled, params)
@@ -210,7 +213,9 @@ export async function runAgentRun(
       // parked row `cancelled` with `error` NULL — a cancel is a status, not a message.
       logger.info({ err, round }, 'agent-run: nobody answered, expiring the park')
       outcome = await step.do(`expire#${round}`, () =>
-        withStepDatabase(openDatabase, db => finishStep(db, platform, logger, params, outcome))
+        withStepDatabase(openDatabase, db =>
+          finishStep(db, platform, logger, params, outcome, { roles })
+        )
       )
       break
     }
@@ -218,7 +223,7 @@ export async function runAgentRun(
 
   return step.do('finish', () =>
     withStepDatabase(openDatabase, async db => {
-      const finished = await finishStep(db, platform, logger, params, outcome, { cfg })
+      const finished = await finishStep(db, platform, logger, params, outcome, { cfg, roles })
       await announceRunSettled(db, settled, params)
       return finished
     })

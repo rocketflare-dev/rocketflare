@@ -34,6 +34,7 @@ import {
 import { getPrompt } from '@/api/services/prompts'
 import { loggerFor } from '@/api/utils/core/logger'
 import { agentRunEvents } from '@/db/schema/pkg/agents'
+import { roleMatrixOf } from '@/permissions'
 import { testHost } from '../../web/tests/helpers/entry-points'
 import { testPlatform } from '../../web/tests/helpers/platform'
 import { caseWorld } from './fixtures'
@@ -66,7 +67,8 @@ export function agentHarness(
         })
         const params = { runId: run.id, tenantId: world.tenantId }
         let outcome: ExecuteOutcome | undefined
-        if (await claimStep(world.db, platform, logger, params)) {
+        const roles = roleMatrixOf(testHost.units)
+        if (await claimStep(world.db, platform, logger, params, { roles })) {
           for (let attempt = 0; attempt <= EXECUTE_RETRIES && !outcome; attempt++) {
             try {
               outcome = await executeRun(world.db, world.cfg, world.env, logger, params, {
@@ -81,7 +83,7 @@ export function agentHarness(
             }
           }
         }
-        await finishStep(world.db, platform, logger, params, outcome, { cfg: world.cfg })
+        await finishStep(world.db, platform, logger, params, outcome, { cfg: world.cfg, roles })
         return run.id
       })
       const totalMs = Date.now() - started

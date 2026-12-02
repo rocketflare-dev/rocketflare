@@ -45,6 +45,7 @@ import { loadConfig } from '@/config'
 import * as dbClient from '@/db/client'
 import { agentRuns, aiSpans, aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -557,10 +558,17 @@ describe('the suspend/resume loop', () => {
     const parked = await parkRun(db, tenant.id, run.id)
     expect(parked?.status).toBe('awaiting_input')
 
-    const outcome = await finishStep(db, testPlatform(env), fakeLogger(), {
-      runId: run.id,
-      tenantId: tenant.id,
-    })
+    const outcome = await finishStep(
+      db,
+      testPlatform(env),
+      fakeLogger(),
+      {
+        runId: run.id,
+        tenantId: tenant.id,
+      },
+      undefined,
+      { roles: kitRoles }
+    )
 
     expect(outcome.status).not.toBe('failed')
     expect(outcome).toMatchObject({ runId: run.id, status: 'cancelled', error: undefined })

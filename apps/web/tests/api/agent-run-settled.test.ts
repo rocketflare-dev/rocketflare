@@ -38,6 +38,7 @@ import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRuns, domainSettings, pluginEvents, tenantUsers } from '@/db/schema'
 import { kit } from '@/kit'
+import { kitRoles } from '@/permissions/roles'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
@@ -230,7 +231,7 @@ describe('announcing a settle', () => {
     const o = await org()
     const env = createTestEnv()
     const run = await start(env, o.tenantId, o.memberId)
-    await requestCancel(db, o.tenantId, run.id, undefined, testRuns(env), null)
+    await requestCancel(db, o.tenantId, run.id, undefined, testRuns(env), null, kitRoles)
     const { outcome, names } = await drive(env, run.id, o.tenantId)
     expect(outcome.status).toBe('skipped')
     expect(names).toEqual(['claim'])

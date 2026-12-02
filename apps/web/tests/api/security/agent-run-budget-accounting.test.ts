@@ -26,6 +26,7 @@ import { runSpend } from '@/api/services/ai/usage'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentModels, agentRuns, aiUsage } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient, scriptPlatformChat } from '../../helpers/ai'
 import {
   createTestSession,
@@ -232,7 +233,9 @@ describe("ctx.decide's chat fallback under the run meter", () => {
       userId: user.id,
     })
     const params = { runId: run.id, tenantId: tenant.id }
-    expect(await claimStep(db, testPlatform(testEnv), logger, params)).toBe(true)
+    expect(await claimStep(db, testPlatform(testEnv), logger, params, { roles: kitRoles })).toBe(
+      true
+    )
     const outcome = await executeRun(db, cfg, testEnv, logger, params, {
       units: testHost.units,
       contracts: testHost.contracts,

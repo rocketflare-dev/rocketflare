@@ -90,8 +90,13 @@ export function createKitAgentsUnit(agents: AgentDirectory<AnyAgentDefinition>) 
     eventSubscribers: () => agentTriggerSubscribers(agents),
     hooks: {
       // A suspended organisation runs no agents: what is queued or parked ends now.
-      onTenantSuspended: (db, tenantId, { platform, realtime, logger }) =>
-        cancelIdleRuns(db, tenantId, { runs: platform.runs, realtime, logger }),
+      onTenantSuspended: (db, tenantId, { platform, realtime, logger, units }) =>
+        cancelIdleRuns(db, tenantId, {
+          runs: platform.runs,
+          realtime,
+          logger,
+          roles: roleMatrixOf(units),
+        }),
     },
   } as const satisfies KitAgentsUnit
 }

@@ -276,7 +276,10 @@ agentsRouter.post('/runs/:id/cancel', async c => {
   const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
   const id = c.req.param('id')
   return c.json(
-    await cancelRunAs({ db, runs: platformOf(c).runs, tenantId, auth, realtime, defer }, id)
+    await cancelRunAs(
+      { db, runs: platformOf(c).runs, tenantId, auth, realtime, defer, units: unitsOf(c) },
+      id
+    )
   )
 })
 

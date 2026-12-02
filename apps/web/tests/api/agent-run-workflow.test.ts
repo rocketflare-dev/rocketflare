@@ -15,6 +15,7 @@ import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRunEffects, agentRuns, aiUsage, chunks, documents } from '@/db/schema'
 import { kit } from '@/kit'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -379,7 +380,7 @@ describe('AgentRunWorkflow', () => {
     const { run, tenant } = await queuedRun(env)
     const cfg = loadConfig(env)
     const params = { runId: run.id, tenantId: tenant.id }
-    await claimStep(db, testPlatform(env), fakeLogger(), params)
+    await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })
     // The step retry, as Workflows runs it: the same round again, `run.attempt` unchanged.
     await expect(
       executeRun(db, cfg, env, fakeLogger(), params, {

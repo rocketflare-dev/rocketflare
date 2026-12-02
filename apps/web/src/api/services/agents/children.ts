@@ -31,6 +31,7 @@ import { isRunActive } from '@rocketflare/shared/kit/agents'
 import { and, eq } from 'drizzle-orm'
 import { type AgentRunRow, agentRuns } from '../../../db/schema/pkg/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { RoleMatrix } from '../../../permissions/roles'
 import type { CoreUnit } from '../../units'
 import type { Logger } from '../../utils/core/logger'
 import type { Realtime } from '../realtime'
@@ -164,9 +165,13 @@ export async function cancelChildren(
   runs: AgentRunEngine | null,
   tenantId: string,
   parentRunId: string,
+  /** The app's role matrix: who hears a cancelled child's subject change. */
+  roles: RoleMatrix<string>,
   realtime?: Realtime
 ): Promise<number> {
   const children = await activeChildren(db, tenantId, parentRunId)
-  for (const child of children) await requestCancel(db, tenantId, child.id, realtime, runs, null)
+  for (const child of children) {
+    await requestCancel(db, tenantId, child.id, realtime, runs, null, roles)
+  }
   return children.length
 }

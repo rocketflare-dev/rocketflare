@@ -24,6 +24,7 @@ import { runSweepLostRuns, SWEEP_STALE_MS } from '@/api/services/agents/sweeps'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
@@ -179,7 +180,15 @@ describe('cancel without a live attempt', () => {
     async () => {
       const { run, tenant } = await staleRun(env)
       await silence(run.id)
-      const settled = await requestCancel(db, tenant.id, run.id, undefined, testRuns(env), null)
+      const settled = await requestCancel(
+        db,
+        tenant.id,
+        run.id,
+        undefined,
+        testRuns(env),
+        null,
+        kitRoles
+      )
       expect(settled?.status).toBe('cancelled')
       expect((await statusEvents(tenant.id, run.id)).at(-1)).toEqual({
         status: 'cancelled',
@@ -194,11 +203,13 @@ describe('cancel without a live attempt', () => {
       const { run, tenant } = await staleRun(env)
       await db.update(agentRuns).set({ updatedAt: new Date() }).where(eq(agentRuns.id, run.id))
       expect(
-        (await requestCancel(db, tenant.id, run.id, undefined, testRuns(env), null))?.status
+        (await requestCancel(db, tenant.id, run.id, undefined, testRuns(env), null, kitRoles))
+          ?.status
       ).toBe('running')
       expect(await statusEvents(tenant.id, run.id)).toEqual([])
       expect(
-        (await requestCancel(db, tenant.id, run.id, undefined, testRuns(env), null))?.status
+        (await requestCancel(db, tenant.id, run.id, undefined, testRuns(env), null, kitRoles))
+          ?.status
       ).toBe('cancelled')
       expect((await statusEvents(tenant.id, run.id)).at(-1)).toEqual({
         status: 'cancelled',

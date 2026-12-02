@@ -41,6 +41,7 @@ import { runAgentRun } from '@/api/workflows/agent-run-body'
 import { type AppConfig, loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
+import { kitRoles } from '@/permissions/roles'
 import type { CoreHost, EnvHost } from '@/platform/host'
 import type { Platform, Step } from '@/platform/types'
 import { FakeChatClient } from '../helpers/ai'
@@ -222,7 +223,7 @@ describe('the run engine seam: start → park → resume → finish', () => {
     const { run, tenant } = await startRun(env, engine)
     await engine.settled(run.id)
 
-    const cancelled = await requestCancel(db, tenant.id, run.id, undefined, engine, null)
+    const cancelled = await requestCancel(db, tenant.id, run.id, undefined, engine, null, kitRoles)
     expect(cancelled?.status).toBe('cancelled')
     await engine.settled(run.id)
     expect((await (await engine.get(run.id)).status()).status).toBe('complete')
@@ -233,7 +234,13 @@ describe('the run engine seam: start → park → resume → finish', () => {
     const env = bindinglessEnv()
     const engine = new RecordingRunEngine()
     const { run, tenant } = await startRun(env, engine)
-    await claimStep(db, testPlatform(env), fakeLogger(), { runId: run.id, tenantId: tenant.id })
+    await claimStep(
+      db,
+      testPlatform(env),
+      fakeLogger(),
+      { runId: run.id, tenantId: tenant.id },
+      { roles: kitRoles }
+    )
     await db.update(agentRuns).set({ status: 'awaiting_input' }).where(eq(agentRuns.id, run.id))
     const resumed = await resumeRun(db, tenant.id, run.id)
     if (!resumed) throw new Error('not parked')
@@ -252,7 +259,7 @@ describe('the run engine seam: cancel', () => {
     const { run, tenant } = await startRun(env, engine)
     await db.update(agentRuns).set({ status: 'awaiting_input' }).where(eq(agentRuns.id, run.id))
 
-    const settled = await requestCancel(db, tenant.id, run.id, undefined, engine, null)
+    const settled = await requestCancel(db, tenant.id, run.id, undefined, engine, null, kitRoles)
     expect(settled?.status).toBe('cancelled')
     expect(engine.events).toEqual([
       { instanceId: run.id, type: AGENT_RESUME_EVENT, payload: { interruptId: null } },
@@ -263,13 +270,19 @@ describe('the run engine seam: cancel', () => {
     const env = bindinglessEnv()
     const engine = new RecordingRunEngine()
     const { run, tenant } = await startRun(env, engine)
-    await claimStep(db, testPlatform(env), fakeLogger(), { runId: run.id, tenantId: tenant.id })
+    await claimStep(
+      db,
+      testPlatform(env),
+      fakeLogger(),
+      { runId: run.id, tenantId: tenant.id },
+      { roles: kitRoles }
+    )
 
-    const first = await requestCancel(db, tenant.id, run.id, undefined, engine, null)
+    const first = await requestCancel(db, tenant.id, run.id, undefined, engine, null, kitRoles)
     expect(first).toMatchObject({ status: 'running', cancelRequestedAt: expect.any(Date) })
     expect(engine.terminated).toEqual([])
 
-    const forced = await requestCancel(db, tenant.id, run.id, undefined, engine, null)
+    const forced = await requestCancel(db, tenant.id, run.id, undefined, engine, null, kitRoles)
     expect(forced?.status).toBe('cancelled')
     expect(engine.terminated).toEqual([run.id])
   })
@@ -278,9 +291,15 @@ describe('the run engine seam: cancel', () => {
     const env = bindinglessEnv()
     const engine = new RecordingRunEngine()
     const { run, tenant } = await startRun(env, engine)
-    await claimStep(db, testPlatform(env), fakeLogger(), { runId: run.id, tenantId: tenant.id })
-    await requestCancel(db, tenant.id, run.id, undefined, null, null)
-    const forced = await requestCancel(db, tenant.id, run.id, undefined, null, null)
+    await claimStep(
+      db,
+      testPlatform(env),
+      fakeLogger(),
+      { runId: run.id, tenantId: tenant.id },
+      { roles: kitRoles }
+    )
+    await requestCancel(db, tenant.id, run.id, undefined, null, null, kitRoles)
+    const forced = await requestCancel(db, tenant.id, run.id, undefined, null, null, kitRoles)
     expect(forced?.status).toBe('cancelled')
     expect(engine.terminated).toEqual([])
   })
