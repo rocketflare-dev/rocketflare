@@ -41,7 +41,7 @@ import { enqueueRun } from './runs'
 import { runToStart } from './visibility'
 
 /** What a started run answers — `StartedAgentRun` in the plugin API. */
-export interface EventRunResult {
+interface EventRunResult {
   runId: string
   status: Awaited<ReturnType<typeof enqueueRun>>['run']['status']
   deduplicated: boolean
@@ -65,7 +65,7 @@ interface StartContext {
 }
 
 /** The idempotency key an event's runs share: one run per (tenant, agent, event). */
-export const eventRunKey = (eventId: string) => `event:${eventId}`
+const eventRunKey = (eventId: string) => `event:${eventId}`
 
 /** Who a started run is for, and what it is about. Default: nobody (a system run), nothing. */
 interface StartAs {
@@ -145,7 +145,7 @@ export function agentTriggerSubscribers(agents: AgentDirectory): EventSubscriber
  * job; a cap, a budget or a missing binding retries. The kit's run-settled event is a follow-up
  * (`startFollowUp`).
  */
-export async function runTrigger(
+async function runTrigger(
   agent: AnyAgentEntry,
   trigger: AgentEventTrigger,
   event: DeliveredEvent,

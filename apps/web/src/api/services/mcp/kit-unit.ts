@@ -9,7 +9,7 @@ import { revokeMcpGrantsOf } from './connections'
 import { runPruneMcp } from './retention'
 
 /** Nightly retention for the MCP server: the call log, expired tokens, spent OAuth requests. */
-export const pruneMcp: ScheduledTask = {
+const pruneMcp: ScheduledTask = {
   name: 'pruneMcp',
   allTenants: true,
   async run({ db, config, logger }) {

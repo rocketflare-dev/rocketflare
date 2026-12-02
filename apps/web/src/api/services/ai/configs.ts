@@ -55,13 +55,13 @@ export interface AiConfigScope {
 }
 
 /** A read or probe that resolves through config and `platform.ai`. */
-export interface AiConfigResolveDeps extends AiConfigScope {
+interface AiConfigResolveDeps extends AiConfigScope {
   cfg: KitAiConfig
   platform: Pick<Platform, 'ai'>
 }
 
 /** A save or delete: the activity `defer`, a logger for a re-embed that could not be enqueued, the queue. */
-export interface AiConfigWriteDeps extends AiConfigResolveDeps {
+interface AiConfigWriteDeps extends AiConfigResolveDeps {
   /** The knowledge context's view: a save may start a re-embed (`reindex.ts`). */
   db: AiKnowledgeDatabase
   defer: Defer
@@ -70,7 +70,7 @@ export interface AiConfigWriteDeps extends AiConfigResolveDeps {
 }
 
 /** The row as it may leave the server: `hasCredential`, never the encrypted key. */
-export function toAiConfig(row: AiConfigRow): AiConfig {
+function toAiConfig(row: AiConfigRow): AiConfig {
   return {
     id: row.id,
     tenantId: row.tenantId,
@@ -92,10 +92,7 @@ export function toAiConfig(row: AiConfigRow): AiConfig {
  * A stored credential belongs to the provider and the endpoint it was entered for: it is never sent
  * anywhere the person who entered it did not choose, so changing either needs the key again.
  */
-export function keepsStoredKey(
-  existing: AiConfigRow | undefined,
-  body: UpsertAiConfigRequest
-): boolean {
+function keepsStoredKey(existing: AiConfigRow | undefined, body: UpsertAiConfigRequest): boolean {
   if (!existing?.apiKeyEnc) return false
   return existing.provider === body.provider && sameAiEndpoint(existing.baseUrl, body.baseUrl)
 }
@@ -241,7 +238,7 @@ export async function chatReadinessFor(deps: AiConfigResolveDeps): Promise<ChatR
 export const AI_CONFIG_TEST_RATE_LIMIT = { name: 'ai-test', max: 10, windowSeconds: 60 } as const
 
 /** A probe: the resolve deps, plus the limiter and the client it counts against. */
-export interface AiConfigTestDeps extends AiConfigResolveDeps {
+interface AiConfigTestDeps extends AiConfigResolveDeps {
   /** `platform.rateLimiter` — required, so a route cannot drop the limit by leaving it out. */
   rateLimiter: RateLimiter | null
   /** The caller's address (`clientIp` in `middleware/rate-limit.ts`): the limit's key. */

@@ -125,7 +125,7 @@ export function defaultEntityResolver(
  * At or above it a row's label (or alias) counts as MENTIONED in a free-text query — the same bar
  * the staging side uses (`MENTION_MIN_SCORE` in `entities.ts`).
  */
-export const DEFAULT_MENTION_MIN_SCORE = 0.7
+const DEFAULT_MENTION_MIN_SCORE = 0.7
 
 /** How far a word of the query must match: `word_similarity(label, query)` — the LABEL's share. */
 function mentionOf(column: AnyPgColumn, query: string): SQL {
@@ -142,7 +142,7 @@ function mentionOf(column: AnyPgColumn, query: string): SQL {
  * nobody wrote a fact on has nothing for the facts block, and leaving it out keeps the scan to
  * the rows knowledge already touches.
  */
-export function defaultMentionFinder(
+function defaultMentionFinder(
   reg: EntityTypeRegistration,
   minScore = DEFAULT_MENTION_MIN_SCORE
 ): EntityResolver {
@@ -190,7 +190,7 @@ export function mentionFinderFor(reg: EntityTypeRegistration): EntityResolver | 
 }
 
 /** Below it a typed query does not match a row in the Promote picker. */
-export const ROW_SEARCH_MIN_SCORE = 0.3
+const ROW_SEARCH_MIN_SCORE = 0.3
 
 /**
  * The Promote picker's search over a type's rows: what a PERSON typing finds, so a partial word
@@ -198,7 +198,7 @@ export const ROW_SEARCH_MIN_SCORE = 0.3
  * finds "Brightside Bakery Ltd") as well as a whole name (`similarity`). Never used to link a
  * mention — that is the resolver's stricter question, where a part-name must not win.
  */
-export function defaultRowSearch(
+function defaultRowSearch(
   reg: EntityTypeRegistration,
   minScore = ROW_SEARCH_MIN_SCORE
 ): EntityResolver {

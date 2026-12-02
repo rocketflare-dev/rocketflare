@@ -65,14 +65,14 @@ const MCP_FEATURE = 'mcp'
 type McpToolCallListQuery = z.output<typeof mcpToolCallListQuerySchema>
 
 /** An organisation's MCP administration. `tenantId` is the auth context's, never the request's. */
-export interface McpAdminScope {
+interface McpAdminScope {
   db: McpDatabase
   tenantId: string
   auth: AuthContext
 }
 
 /** A person acting on their own connections, in whichever organisation each was made. */
-export interface McpOwnScope {
+interface McpOwnScope {
   db: McpDatabase
   cfg: McpConfig
   /** The installed units: what they add to `FEATURES_ENABLED` decides whether MCP ships at all. */

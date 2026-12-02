@@ -32,14 +32,8 @@ import { searchKnowledgeTool } from './search-knowledge'
 import { guardMcpEgress, limitSurfaceTools, unitAutonomyLimits } from './surface-limits'
 import { hasApprovalGate, offeredOn } from './surfaces'
 
-export * from './egress-required'
-export * from './event-summary'
-export * from './get-document'
-export * from './list-documents'
-export * from './lookup-facts'
-export * from './search-knowledge'
-export * from './surface-limits'
-export * from './surfaces'
+export type { AgentToolContext, ToolSourceUnit } from './context'
+export { summariseToolResult } from './event-summary'
 
 /**
  * Every built-in tool a run gets on `ctx.tools`, in the order an agent normally needs them —

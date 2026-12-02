@@ -300,7 +300,7 @@
     "kit-tools/./web/lib/sql#toDirectNeonHost": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
     "kit-tools/./web/lib/sql#waitForDatabase": { "kind": "function", "tier": "kit-internal", "hash": "a7d3de9d5fee", "refs": [] },
     "kit-tools/./web/lib/tool-egress#ToolEgressApp": { "kind": "interface", "tier": "public", "hash": "a68cc62119da", "refs": ["AgentDirectory","ConfigLoader","InventorySourceUnit","KitContracts","ToolSourceUnit"] },
-    "kit-tools/./web/lib/tool-egress#toolEgressReport": { "kind": "function", "tier": "public", "hash": "ccdd50412d3b", "refs": ["GovernanceFinding","ToolEgressApp","ToolEgressEntry","ToolEgressUnit","UnreadableToolUnit"] },
+    "kit-tools/./web/lib/tool-egress#toolEgressReport": { "kind": "function", "tier": "public", "hash": "77f8bfc0367d", "refs": ["AutonomyTier","ToolEgressApp","ToolEgressEntry","ToolEgressUnit","UnreadableToolUnit"] },
     "kit-tools/./web/migrate#RunMigrationsOptions": { "kind": "interface", "tier": "kit-internal", "hash": "8889291cc38b", "refs": [] },
     "kit-tools/./web/migrate#isNeonUrl": { "kind": "function", "tier": "kit-internal", "hash": "6c2ad5efb37d", "refs": [] },
     "kit-tools/./web/migrate#runMigrations": { "kind": "function", "tier": "kit-internal", "hash": "753db219c1fe", "refs": ["RunMigrationsOptions"] },

@@ -20,7 +20,7 @@ import { aiHomeSections } from './home-sections'
 import { documentsUploadTarget } from './upload-target'
 
 /** The core job types kit-ai handles. */
-export type KitAiJobType = Extract<
+type KitAiJobType = Extract<
   CoreJobType,
   | 'document.index'
   | 'document.convert'
@@ -43,7 +43,7 @@ const jobHandlers: { [T in KitAiJobType]: JobHandler<T> } = {
  * A dropped index or conversion leaves its document `failed` rather than `pending` for ever, so
  * the document's Retry picks it up once the tenant is active again. Only a `pending` row moves.
  */
-export async function documentJobDropped(db: AiKnowledgeDatabase, job: JobEnvelope): Promise<void> {
+async function documentJobDropped(db: AiKnowledgeDatabase, job: JobEnvelope): Promise<void> {
   if (job.type !== 'document.index' && job.type !== 'document.convert') return
   const { tenantId, documentId } = job.payload
   await db

@@ -54,7 +54,7 @@ import {
 } from './visibility'
 
 /** Who reads or answers, in which tenant, and the agent registry the approver rules read. */
-export interface AskScope {
+interface AskScope {
   db: AgentsDatabase
   /** The auth context's tenant, never the request's. */
   tenantId: string
@@ -64,7 +64,7 @@ export interface AskScope {
 }
 
 /** What answering needs on top: the run engine (`platform.runs`), nudges, and `defer` for the activity row. */
-export interface AnswerDeps extends AskScope {
+interface AnswerDeps extends AskScope {
   runs: AgentRunEngine | null
   realtime: RunRealtime
   defer: Defer
@@ -203,7 +203,7 @@ export async function answerInterrupt(
  * platform admin is not counted as asked; `'requester'` → whoever started the run. An admin of a
  * unit through a domain grant is one of its runs' admins.
  */
-export function addressedToSql(scope: AskScope): SQL {
+function addressedToSql(scope: AskScope): SQL {
   const { db, auth, tenantId, agents } = scope
   const userId = auth.user.id
   const role = auth.tenantUser?.role

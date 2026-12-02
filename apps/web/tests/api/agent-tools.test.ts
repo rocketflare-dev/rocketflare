@@ -11,23 +11,26 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { ingestText } from '@/api/services/ai/ingest'
+import { buildAgentTools } from '@/api/services/ai/tools'
+import { EVENT_PREVIEW_CHARS, summariseToolResult } from '@/api/services/ai/tools/event-summary'
 import {
-  buildAgentTools,
-  EVENT_PREVIEW_CHARS,
   GET_DOCUMENT_DEFAULT_CHARS,
   GET_DOCUMENT_MAX_CHARS,
   GET_DOCUMENT_TOOL,
   type GetDocumentResult,
   getDocumentTool,
+} from '@/api/services/ai/tools/get-document'
+import {
   LIST_DOCUMENTS_TOOL,
   type ListDocumentsResult,
   listDocumentsTool,
+} from '@/api/services/ai/tools/list-documents'
+import {
   PASSAGE_MAX_CHARS,
   SEARCH_KNOWLEDGE_TOOL,
   type SearchKnowledgeResult,
   searchKnowledgeTool,
-  summariseToolResult,
-} from '@/api/services/ai/tools'
+} from '@/api/services/ai/tools/search-knowledge'
 import { loadConfig } from '@/config'
 import { documents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'

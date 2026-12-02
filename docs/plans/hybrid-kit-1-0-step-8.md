@@ -3818,3 +3818,117 @@ N-SDK owns `isAdminLevel` (deprecated, kit-internal here, re-exported by `@/plug
 **Not verified:** the published plugins fetched from GitHub (the local checkouts at the same tags
 were used); the routes under `neon` beyond the driver suite; a real run (no runtime code changed:
 the Worker differs only by the two deleted arrays).
+
+### N-AI, N-AGENTS, N-MCP. Narrowing kit-ai, kit-agents and kit-mcp (`kit/s8-n-ai`)
+
+Built as §5 and the N row say, one commit per package: each package's public modules now export
+only what something outside the package imports. No behaviour changed: the Worker, UI and CLI
+builds do the same work (below), and no signature changed.
+
+**Commits:** `722487a8` kit-mcp · `dde5ab1b` kit-agents · `ce8313c7` kit-ai · the porting note
+(`narrow-ai-agents-mcp.md`) · this note.
+
+**The measure** (a throwaway script outside the repository over `analyse()`, its resolver,
+`createExportReader` and an `oxc-parser` walk of every scope and test file): for every module on
+the three packages' lists, every exported name and each importer, classified as shell, domain,
+plugin, another kit package (the test kit and the eval kit included), the same package, or a test
+outside the lint's scope. Static imports, re-exports, `typeof import('…')`, dynamic `import()`
+(named by hand where a namespace was destructured) and `declare module` were all read. The seven
+published plugins reach these packages only through the declared entries, whose files are kit-sdk
+or shell and were measured as importers; no declared entry star-re-exports one of the three.
+
+**Modules: none moved.** Every public module still has an importer in the shell: the plugin API
+barrel's dynamic imports keep `services/agents/loop-admission` (`admissionOutsideRuntime`) and
+`services/agents/triggers` (`bindableAgents`) public, and the app schema barrel's `export *` keeps
+the three schema slices public. Every kit-internal module has an importer in another package. The
+"28/7/3 to become internal" of §5 were already internal since L2.
+
+| Package | Modules public / kit-internal / private | Ledger rows public | Kit-internal rows | Rows removed / changed / added | `export *` in public entries | Actor baseline lines removed | Left public by declaration |
+|---|---|---|---|---|---|---|---|
+| kit-ai | 22 / 29 / 54 (same) | 342 → 221 | 280 (same) | 121 / 63 / 0 | 21 → 13 | 4 | 44 (30 package, 14 tests) |
+| kit-agents | 20 / 8 / 28 (same) | 199 → 138 | 128 (same) | 61 / 43 / 0 | 10 → 10 | 12 | 32 (14 package, 18 tests) |
+| kit-mcp | 6 / 3 / 11 (same) | 38 → 34 | 23 (same) | 4 / 9 / 0 | 2 → 2 | 0 | 3 (1 package, 2 tests) |
+
+- **Unexported: 129 declarations** (kit-ai 64, kit-agents 61, kit-mcp 4) with no importer
+  anywhere: the scope, dependency and option types of the route-facing functions, the actor-less
+  old forms the `…As` functions wrap (kit-agents: `setAutonomyLimit`, `removeAutonomyLimit`,
+  `removeBudgetOverride`, `countActiveRunsWhere`, `exportEvalCase`, `recordFeedback`,
+  `withdrawFeedback`, `myFeedback`, `listFeedback`, `getTrace`, `listTraces`, `resolveTraceId`),
+  helpers and constants. None was dead: each is used inside its module (Biome found nothing unused).
+- **The `services/ai/tools` barrel**: its eight `export *` are written out as the three names
+  outside callers import (`AgentToolContext`, `ToolSourceUnit` from `./context`,
+  `summariseToolResult` from `./event-summary`); the 53 other names it passed through are gone from
+  it. `chat-turn.ts` and five tests that read 18 of them import the tool's own module now (tests may
+  reach private modules). `search-knowledge.ts` stops re-exporting the two context types (only the
+  barrel's star read them) and `ai/types.ts` stops re-exporting the platform's two markdown types
+  (`convert.ts` imports them from `platform/types`). The module evaluation order is unchanged (the
+  bundle shows it).
+- **The schema slices keep `export *`** (13 in `pkg/ai`, 10 in `pkg/agents`, 2 in `pkg/mcp`): the
+  app's schema barrel star-re-exports each slice, and drizzle and `db:generate` must see every table
+  and relation. Written out, a new table file left off the list would silently miss the schema and
+  its migration; `tests/kit-only/schema-slices.test.ts` proves "every table file in exactly one
+  slice" by reading those `export * from '../<file>'` lines. The slice is the place a table becomes
+  public by design. The same holds for kit-core's `pkg/core` (N-CORE's call).
+- **Rows changed, shape the same.** A public signature naming a type that is no longer exported is
+  written by the ledger walk in place instead of as `ref:Name` (the walk's rule for a local type),
+  so its hash moves while the shape does not. `answerInterrupt`, base and branch, from `--shapes`:
+  `fn(ref:AnswerDeps,{…})` became `fn(interface extends interface{agents:ref:AgentDirectory;…}{defer:…;
+  realtime:…;runs:…},{…})`, the members `AnswerDeps` declares. Outside the three packages: kit-sdk 5
+  rows (`./ai#Tool`, `ToolLoopResult`, `AgentContext`, `AgentDefinition`, `recordUsage`, the same
+  declarations re-exported) and kit-tools 1 (`toolEgressReport`); the plugin surface lost nothing
+  (865 members); the example plugin's recorded hashes of `Tool`, `ToolLoopResult` and
+  `AgentContext` moved with them (`plugin export --in-place`).
+- **Deprecated names removed: none.** None of the three packages had one.
+- **Left public by declaration (79):** declared in a public module and used by other files of the
+  package or by its tests, so the `export` stays (the module is itself the public entry). None was
+  moved to a private sibling: the candidates are the ingest pipeline (`indexDocument`,
+  `afterTextIndexed`, `convertAndIndexDocument`, `markDocumentFailed`), the knowledge meter
+  (`recordKnowledgeUsage`, `knowledgeExtractionAllowed`), the audit writers (`recordDecision`,
+  `recordRunSettled`, `auditedTools`), the budget chain (`assertChainCapacity`, `chainRunBudget`),
+  the model types `ai/types` declares for the adapters, the resolvers in `knowledge/resolve`, and the
+  tests' seams (`runStreamBody`, `tailRunEvents`, `settleOnRead`, `buildAgentTools`…). None is a
+  clean cut: each takes its module's private helpers with it. Phase B can split them when it
+  writes `exports`.
+- **Caller edits needed outside the packages: none.** Every name another package, the shell, a
+  domain, the vendored plugin or a declared entry imports stayed.
+
+**The actor baseline:** 50 → 34. Removed: kit-agents 12 (`removeAutonomyLimit`,
+`setAutonomyLimit`, `removeBudgetOverride`, `countActiveRunsWhere`, `exportEvalCase`, the four
+feedback old forms, `getTrace`, `listTraces`, `resolveTraceId`), kit-ai 4 (`findVisibleDocument`,
+`canReadOwningDocument`, `documentJobDropped`, `unitAutonomyLimits`, the last one no longer public
+through the barrel). Left in these packages: 24 (kit-ai 14, kit-agents 10), every one exported
+because the package's own files, its tests, kit-agents or the SDK call it.
+
+**Builds, base (`5696eec8`) against the branch** (`vite build`, `wrangler deploy --dry-run
+--outdir` with both tomls, the CLI's esbuild): the UI byte-identical; the CLI's `cli.js`
+byte-identical (its map differs only in the checkout's path); the Worker differs in 13 lines, the
+same under both tomls: the namespace objects esbuild builds for the two dynamically imported
+modules (`agents/triggers`, `agents/kit-unit`) no longer list `eventRunKey`, `runTrigger`,
+`pruneAgentTurns`, `pruneAuditEvents` and `sendRemindersTask` (their dynamic importers read only
+names that stayed); the tools barrel's init drops eight repeated `init_*()` calls (an `__esm`
+body runs once; the first calls, and so the order, are unchanged); and `chat-turn`'s init gains
+`init_get_document()` right after `init_tools4()`, which has already run it.
+
+**The gate** on the branch: lint 1 s, typecheck 7 s, test 176 s, build 4 s, passed.
+`release-check --unreleased --base kit/1.0-phase-a` ok; `kit:ledger --check` and
+`--registries` clean; `kit:boundaries` ok (0 internal imports); `kit:thin-pages` 0 of 78.
+
+**The plugin matrix** on the branch head, in scratch git repositories under `/tmp` installed as
+kit.yml's `plugins` job does (`plugin add … --apply --allow-dirty`, then `db:generate --name
+plugin-<id>-<version>`). The seven: `Plugin analytics@3.17.0`, `Plugin web-knowledge@3.17.0`,
+`Plugin inbox@3.16.0`, `Plugin connectors@3.16.0`, `Plugin guide@3.16.0` (from a local checkout of
+the same tags: the GitHub fetches failed in that run), `Plugin sites@0.13.1`, `Plugin sso@0.11.0`
+(the private repository's tags). The UI built; `plugin check` 8 plugins check out, only the known
+warnings (the deprecated `recordActivity` and `dispatchScheduled` uses, sites' recorded crossings);
+typecheck clean; the plugins' own tests: config 718, ui 355, api 875, all passed; `kit:boundaries`
+ok, 0 internal imports. The two CI canaries alone (analytics and web-knowledge, fetched from GitHub
+this time): the full gate passed (web 6420 passed, 9 skipped; the driver pass 2308 passed).
+
+**A renamed copy** (`rename.mjs my-app --domain example.com --force --skip-install`, install,
+`plugin-api-doc.mjs` 865 members up to date, `lint:fix` re-wrapped 38 files): its gate passed
+(web 4326 passed, 4 skipped; the driver pass 2217 passed).
+
+**Not verified:** the merge with the integration branch (it had not moved, so there was nothing to
+merge); a deployed Worker; the three other N slices' trees together with this one (`kit-packages.mjs`
+blocks are disjoint, the ledger and baselines must be regenerated at their merge, never merged by
+hand).

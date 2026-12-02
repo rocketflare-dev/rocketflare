@@ -1180,73 +1180,77 @@ const CORE_ENTRIES = Object.freeze([
 
 /** kit-ai's public modules. */
 const AI_ENTRIES = Object.freeze([
-  // The package's unit, config slice, schema slice and relations, the usage table the agents'
-  // relations name, and the AG-UI protocol router.
+  // The unit, its config slice, its schema slice and relations, and the usage table.
   'services/ai/kit-unit',
   'services/ai/config',
   'db/schema/pkg/ai',
   'db/schema/pkg/ai-relations',
   'db/schema/ai-usage',
+  // The AG-UI protocol router.
   'routes/agui',
-  // What the Example routes call: chat, conversations, documents, files, configs, models,
-  // prompts, usage, facts.
-  'services/ai/agent-models',
+  // Chat: a turn, conversations, the model types and the tool loop.
   'services/ai/chat-turn',
-  'services/ai/configs',
   'services/ai/conversations',
-  'services/ai/documents',
-  'services/ai/files',
-  'services/ai/prompt-admin',
-  'services/ai/usage',
-  'services/knowledge/facts-admin',
-  // What the example agents and the plugin API barrel build on: the tool loop, the tools, ingest,
-  // the AI types, the knowledge resolvers and their types.
+  'services/ai/types',
   'services/ai/agent-loop',
-  'services/ai/ingest',
+  // Tools: the one list for chat, agent runs and MCP, and the knowledge search tool.
   'services/ai/tools',
   'services/ai/tools/search-knowledge',
-  'services/ai/types',
+  // Documents and files: the knowledge base as a person acts on it, and ingest.
+  'services/ai/documents',
+  'services/ai/files',
+  'services/ai/ingest',
+  // Knowledge facts: review, entity types and their resolvers.
+  'services/knowledge/facts-admin',
   'services/knowledge/resolve',
   'services/knowledge/types',
+  // Models and prompts: provider configs, per-prompt models, prompt overrides.
+  'services/ai/configs',
+  'services/ai/agent-models',
+  'services/ai/prompt-admin',
+  // Spend: usage rows, the usage summary and the budget reads.
+  'services/ai/usage',
 ])
 
 /** kit-agents' public modules. */
 const AGENTS_ENTRIES = Object.freeze([
-  // The package's unit, config slice, schema slice and relations; what an agent is.
+  // The unit, its config slice, its schema slice and relations.
   'services/agents/kit-unit',
   'services/agents/config',
   'db/schema/pkg/agents',
   'db/schema/pkg/agents-relations',
+  // What an agent is, and what agents compose: fan-out, triggers, loop admission.
   'services/agents/definition',
-  // What the Example routes call: runs, asks, audit, autonomy, inventory, stats, budgets,
-  // feedback, evals, traces.
-  'services/agents/asks',
-  'services/agents/audit',
-  'services/agents/autonomy-limits',
-  'services/agents/inventory',
+  'services/agents/fanout',
+  'services/agents/triggers',
+  'services/agents/loop-admission',
+  // Runs: start, steer and cancel, read, stream, and their asks.
   'services/agents/run-actions',
   'services/agents/run-reads',
   'services/agents/run-stream',
-  'services/agents/stats',
+  'services/agents/asks',
+  // Governance: the audit record, autonomy limits, the inventory, budgets.
+  'services/agents/audit',
+  'services/agents/autonomy-limits',
+  'services/agents/inventory',
   'services/budgets',
-  'services/evals',
+  // Quality: stats, feedback, eval cases, traces.
+  'services/agents/stats',
   'services/feedback',
+  'services/evals',
   'services/traces',
-  // What the example agents and the plugin API barrel compose: fan-out, triggers, admission.
-  'services/agents/fanout',
-  'services/agents/loop-admission',
-  'services/agents/triggers',
 ])
 
 /** kit-mcp's public modules. */
 const MCP_ENTRIES = Object.freeze([
-  // Its two protocol routers, its unit, config slice and schema slice.
+  // The two protocol routers: the MCP server and its OAuth authorization server.
   'routes/mcp',
   'routes/oauth',
+  // The unit, its config slice and its schema slice.
   'services/mcp/kit-unit',
   'services/mcp/config',
   'db/schema/pkg/mcp',
-  // The connections and settings the Example settings routes call.
+  // Connections and settings, as the Example settings routes administer them.
   'services/mcp/admin',
 ])
 

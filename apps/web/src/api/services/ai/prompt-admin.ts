@@ -33,7 +33,7 @@ import {
 } from '../prompts'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
-export interface PromptAdminScope {
+interface PromptAdminScope {
   db: AiInferenceDatabase
   /** The app's units (`unitsOf(c)`): whose prompts join the registry, and who owns each. */
   units: readonly PromptUnit[]
@@ -43,7 +43,7 @@ export interface PromptAdminScope {
 }
 
 /** A write: the activity row's `defer`. */
-export interface PromptAdminDeps extends PromptAdminScope {
+interface PromptAdminDeps extends PromptAdminScope {
   defer: Defer
 }
 
