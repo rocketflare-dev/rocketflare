@@ -1449,8 +1449,8 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 8 A2c and A3: the actor reaches the plugin SDK; the actor rule as a check | `kit/s8-a2c-a3-actor-check` |
 | Step 12 slice 4: extensible roles (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-4-extensible-roles` |
+| CI fix: the role pins hold with plugins installed and in a copy without the examples | `kit/fix-role-pins-plugins` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
