@@ -18,8 +18,15 @@
  * platform's visiting role, may lose cells but never change or gain one. The global admin is not a
  * role of the matrix: `buildAbility` grants it `manage all` in code, before and apart from it.
  *
+ * **A cell may carry conditions and field rules** (`./conditions.ts`): a member's `update`/`delete
+ * Document` when they added it (`{ ownerUserId: actorRef('userId') }`), their `AgentRun`s, the roster
+ * fields a role reads. A condition names only the fields its subject declares
+ * (`@rocketflare/shared/kit/subjects`), in forms the list interpreter translates; the check refuses
+ * anything else at startup. Every check that may meet a conditional rule passes the INSTANCE.
+ *
  * Pure data and pure functions: no logger, no database.
  */
+import { AbilityBuilder, createMongoAbility } from '@casl/ability'
 import {
   ACTIONS,
   type Actions,
@@ -27,13 +34,58 @@ import {
   type CoreSubject,
 } from '@rocketflare/shared/kit/permissions'
 import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
+import {
+  type ShapedSubjectType,
+  SUBJECT_FIELDS,
+  TENANT_MEMBER_ALWAYS,
+  TENANT_MEMBER_FIELDS,
+  type TenantMemberField,
+} from '@rocketflare/shared/kit/subjects'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
+import {
+  type Actor,
+  abilityToQuery,
+  actorRef,
+  type CellCondition,
+  type ConditionValue,
+  conditionProblems,
+  resolveCondition,
+  textEmitter,
+  UntranslatableConditionError,
+} from './conditions'
 
-/** One role × one core subject: the actions held there. `[]` (or absent) holds nothing. */
-export type RoleCell = readonly Actions[]
+/**
+ * One rule of a cell: actions, held on every record (no `when`), on the records a condition
+ * matches, or (on the roster) over the named fields only.
+ */
+export interface CellRule<S extends CoreSubject = CoreSubject> {
+  readonly actions: readonly Actions[]
+  /** Only records matching this hold the actions (`SUBJECT_FIELDS[S]`; see `./conditions.ts`). */
+  readonly when?: S extends ShapedSubjectType ? CellCondition<S> : never
+  /** `TenantMember` `read` only: the roster fields this role reads (`TENANT_MEMBER_ALWAYS` among them). */
+  readonly fields?: S extends 'TenantMember' ? readonly TenantMemberField[] : never
+}
+
+/**
+ * One role x one core subject. A list of actions held on every record (`['create', 'read']`), or
+ * a list of {@link CellRule}s when some actions are conditional or field-limited. `[]` (or absent)
+ * holds nothing.
+ */
+export type RoleCell<S extends CoreSubject = CoreSubject> =
+  | readonly Actions[]
+  | readonly CellRule<S>[]
 
 /** A role's cells, by core subject. */
-export type RoleCells = Readonly<Partial<Record<CoreSubject, RoleCell>>>
+export type RoleCells = { readonly [S in CoreSubject]?: RoleCell<S> }
+
+/** Which actions a condition may limit, per subject: the rest are listed by SQL that reads no rule. */
+export const CONDITIONAL_ACTIONS: { readonly [S in ShapedSubjectType]: readonly Actions[] } = {
+  // Every run list and read is derived from the rules (`rulesToSql`), so any action may be.
+  AgentRun: ['manage', 'create', 'read', 'update', 'delete'],
+  // Who may READ a document or file is its visibility, a SQL predicate the rules do not reach yet.
+  Document: ['update', 'delete'],
+  File: ['update', 'delete'],
+}
 
 export interface RoleDefinition {
   readonly cells: RoleCells
@@ -69,6 +121,8 @@ export const OWNER_GOVERNANCE = [
 
 const manage: RoleCell = ['manage']
 const read: RoleCell = ['read']
+/** In a condition: the asking person. */
+const me = actorRef('userId')
 
 /** What an admin-level role manages; `owner`, `admin` and `support` share it. */
 const adminCells: RoleCells = {
@@ -112,12 +166,12 @@ function deepFreeze<T>(value: T): T {
  * | ApiKey         | manage | manage | manage  | read   |
  * | Notification   | manage | manage | manage  | manage |
  * | ActivityEvent  | manage | manage | manage  | read   |
- * | File           | manage | manage | manage  | create+read (own-file delete is the service's owner check) |
+ * | File           | manage | manage | manage  | create+read; delete when they uploaded it |
  * | AiConfig       | manage | manage | manage  | read   |
  * | Prompt         | manage | manage | manage  | read   |
  * | Conversation   | manage | manage | manage  | manage (own only — the service filters by user) |
- * | AgentRun       | manage | manage | manage  | manage (own only — admin+ see every run) |
- * | Document       | manage | manage | manage  | create+read (own-document delete is the service's owner check) |
+ * | AgentRun       | manage | manage | manage  | create; manage when they requested it |
+ * | Document       | manage | manage | manage  | create+read; update+delete when they added it |
  * | Group          | manage | manage | manage  | read (a member's reads are their OWN groups) |
  * | Trace          | read   | read   | read    | –      (spans hold other people's prompts) |
  * | Feedback       | create+read | create+read | create+read | create (on answers they can read) |
@@ -140,16 +194,24 @@ export const kitRoles: RoleMatrix<MembershipRole> = deepFreeze({
         ApiKey: read,
         Notification: manage,
         ActivityEvent: read,
-        // Anyone may upload; deleting someone else's file needs `delete File` (admin+).
-        File: ['create', 'read'],
+        // Anyone may upload, and delete what they uploaded; anyone else's needs `delete File`.
+        File: [{ actions: ['create', 'read'] }, { actions: ['delete'], when: { ownerUserId: me } }],
         AiConfig: read,
         Prompt: read,
         // Chat is for everyone; ownership is the service's user filter.
         Conversation: manage,
-        // Anyone may start a run; a member lists and cancels their OWN (a service predicate).
-        AgentRun: manage,
-        // Anyone may ingest text and search; deleting someone else's document needs `delete`.
-        Document: ['create', 'read'],
+        // Anyone may start a run; a member sees, answers and cancels the runs they requested
+        // (an admin IN the run's unit sees every one: `services/agents/visibility.ts`).
+        AgentRun: [
+          { actions: ['create'] },
+          { actions: ['manage'], when: { requestedByUserId: me } },
+        ],
+        // Anyone may ingest text and search; updating or deleting a document they added is
+        // theirs, anyone else's needs `update`/`delete Document`.
+        Document: [
+          { actions: ['create', 'read'] },
+          { actions: ['update', 'delete'], when: { ownerUserId: me } },
+        ],
         Group: read,
         // Anyone may rate an answer they can read; reading the ratings is admin+.
         Feedback: ['create'],
@@ -180,21 +242,60 @@ export function withCells<R extends string>(
 }
 
 /** `can` of a CASL `AbilityBuilder`, as far as the compile calls it. */
-type Emit = (action: Actions | Actions[], subject: CoreSubject) => unknown
+type Emit = (
+  action: Actions | Actions[],
+  subject: CoreSubject,
+  fieldsOrConditions?: string[] | Record<string, unknown>,
+  conditions?: Record<string, unknown>
+) => unknown
+
+/** Whether a cell is a plain list of actions (as opposed to a list of rules). */
+export const isActionList = (cell: RoleCell): cell is readonly Actions[] =>
+  (cell as readonly unknown[]).every(entry => typeof entry === 'string')
+
+const one = (actions: readonly Actions[]): Actions | Actions[] =>
+  actions.length === 1 ? (actions[0] as Actions) : [...actions]
 
 /**
- * Emit `role`'s rules: one `can` per non-empty cell, in `CORE_SUBJECTS` order, never a `cannot`.
- * `false` when the matrix has no such role (the caller decides what an unknown role gets).
+ * Emit `role`'s rules: per non-empty cell, in `CORE_SUBJECTS` order, one `can` per rule (a plain
+ * list is one rule), never a `cannot`. Conditions are resolved against `actor`; with no actor a
+ * conditional rule matches nothing. `false` when the matrix has no such role (the caller decides
+ * what an unknown role gets).
  */
-export function compileRole(can: Emit, matrix: RoleMatrix<string>, role: string): boolean {
+export function compileRole(
+  can: Emit,
+  matrix: RoleMatrix<string>,
+  role: string,
+  actor?: Actor | null
+): boolean {
   const definition = Object.hasOwn(matrix.roles, role) ? matrix.roles[role] : undefined
   if (!definition) return false
   for (const subject of CORE_SUBJECTS) {
-    const cell = definition.cells[subject]
+    const cell = definition.cells[subject] as RoleCell | undefined
     if (!cell || cell.length === 0) continue
-    can(cell.length === 1 ? (cell[0] as Actions) : [...cell], subject)
+    if (isActionList(cell)) {
+      can(one(cell), subject)
+      continue
+    }
+    for (const rule of cell as readonly CellRule[]) {
+      if (rule.actions.length === 0) continue
+      const when = rule.when
+        ? resolveCondition(rule.when as Readonly<Record<string, ConditionValue>>, actor)
+        : undefined
+      if (rule.fields) {
+        if (when) can(one(rule.actions), subject, [...rule.fields], when)
+        else can(one(rule.actions), subject, [...rule.fields])
+      } else if (when) can(one(rule.actions), subject, when)
+      else can(one(rule.actions), subject)
+    }
   }
   return true
+}
+
+/** The rules of a cell, a plain list read as one unconditional rule. */
+export function cellRules(cell: RoleCell | undefined): readonly CellRule[] {
+  if (!cell || cell.length === 0) return []
+  return isActionList(cell) ? [{ actions: cell }] : (cell as readonly CellRule[])
 }
 
 /** One named error listing every reason a matrix was refused. */
@@ -212,8 +313,105 @@ export function isCheckedMatrix(matrix: object): boolean {
   return checked.has(matrix)
 }
 
-const sameActions = (a: RoleCell | undefined, b: RoleCell | undefined) =>
-  [...(a ?? [])].sort().join(',') === [...(b ?? [])].sort().join(',')
+/** A cell in one canonical text: rules in order, actions sorted, so "the same cell" is comparable. */
+const canonicalCell = (cell: RoleCell | undefined): string =>
+  JSON.stringify(
+    cellRules(cell)
+      .filter(r => r.actions.length > 0)
+      .map(r => ({ ...r, actions: [...r.actions].sort() }))
+  )
+
+/** A cell as a person reads it: `[read]`, or its rules. */
+const showCell = (cell: RoleCell | undefined): string =>
+  !cell || isActionList(cell) ? `[${(cell ?? []).join(', ')}]` : JSON.stringify(cell)
+
+/** A probe actor: proves a condition resolves and translates, never compared with a record. */
+const PROBE_ACTOR: Actor = {
+  kind: 'session',
+  userId: '00000000-0000-4000-8000-000000000000',
+  tenantId: '00000000-0000-4000-8000-000000000000',
+  role: null,
+  groupIds: [],
+}
+
+/** Why one rule of `role`'s `subject` cell is refused. */
+function ruleProblems(role: string, subject: string, rule: unknown): string[] {
+  const v: string[] = []
+  const at = `${role} on ${subject}`
+  if (typeof rule !== 'object' || rule === null || Array.isArray(rule)) {
+    return [`${at}: a cell is a list of actions or a list of rules, not both`]
+  }
+  const r = rule as Record<string, unknown>
+  for (const key of Object.keys(r)) {
+    if (!['actions', 'when', 'fields'].includes(key)) v.push(`${at}: a rule has no "${key}"`)
+  }
+  const actions = Array.isArray(r.actions) ? (r.actions as unknown[]).map(String) : null
+  if (!actions || actions.length === 0) v.push(`${at}: a rule names at least one action`)
+  for (const action of actions ?? []) {
+    if (!(ACTIONS as readonly string[]).includes(action)) {
+      v.push(`${at}: "${action}" is not an action`)
+    }
+  }
+  if (r.when !== undefined) {
+    v.push(...conditionProblems(subject, r.when, at))
+    const allowed = (CONDITIONAL_ACTIONS as Readonly<Record<string, readonly string[]>>)[subject]
+    for (const action of actions ?? []) {
+      if (allowed && !allowed.includes(action)) {
+        v.push(
+          `${at}: "${action}" may not carry a condition (on ${subject} only ` +
+            `${allowed.join(', ')} may: its reads are listed by a predicate the rules do not reach)`
+        )
+      }
+    }
+  }
+  if (r.fields !== undefined) {
+    const fields = Array.isArray(r.fields) ? (r.fields as unknown[]).map(String) : null
+    if (subject !== 'TenantMember') {
+      v.push(`${at}: a field rule is written on TenantMember only`)
+    } else if (!fields) {
+      v.push(`${at}: fields is a list`)
+    } else {
+      if (actions?.length !== 1 || actions[0] !== 'read') {
+        v.push(`${at}: a field rule holds "read" alone`)
+      }
+      if (r.when !== undefined) v.push(`${at}: a field rule carries no condition`)
+      for (const f of fields) {
+        if (!(TENANT_MEMBER_FIELDS as readonly string[]).includes(f)) {
+          v.push(`${at}: "${f}" is not a roster field`)
+        }
+      }
+      for (const f of TENANT_MEMBER_ALWAYS) {
+        if (!fields.includes(f)) v.push(`${at}: every reader of the roster sees "${f}"`)
+      }
+    }
+  }
+  return v
+}
+
+/**
+ * Compile `role`'s cell on a conditioned subject and translate every action of it into a query: a
+ * condition with no translation is refused here, at startup, never met at query time.
+ */
+function translationProblems(role: string, subject: ShapedSubjectType, cell: RoleCell): string[] {
+  const { can, build } = new AbilityBuilder(createMongoAbility)
+  try {
+    compileRole(
+      can as unknown as Emit,
+      { roles: { [role]: { cells: { [subject]: cell } } } },
+      role,
+      PROBE_ACTOR
+    )
+    const ability = build()
+    for (const action of CONDITIONAL_ACTIONS[subject]) {
+      abilityToQuery(ability as never, action, subject, textEmitter)
+    }
+    return []
+  } catch (err) {
+    if (err instanceof UntranslatableConditionError)
+      return [`${role} on ${subject}: ${err.message}`]
+    return [`${role} on ${subject}: ${(err as Error).message}`]
+  }
+}
 
 /**
  * Refuse a matrix that breaks an invariant, naming every violation at once; return it otherwise.
@@ -241,15 +439,29 @@ export function checkMatrix<R extends string>(matrix: RoleMatrix<R>): RoleMatrix
             "subjects are granted by the unit's grants)"
         )
       }
-      for (const action of cell ?? []) {
-        if (!(ACTIONS as readonly string[]).includes(action)) {
-          v.push(`${role} on ${subject}: "${action}" is not an action`)
+      const list = (cell ?? []) as RoleCell
+      if (!Array.isArray(list)) {
+        v.push(`${role} on ${subject}: a cell is a list`)
+        continue
+      }
+      if (isActionList(list)) {
+        for (const action of list) {
+          if (!(ACTIONS as readonly string[]).includes(action)) {
+            v.push(`${role} on ${subject}: "${action}" is not an action`)
+          }
+        }
+      } else {
+        const before = v.length
+        for (const rule of list as readonly unknown[]) v.push(...ruleProblems(role, subject, rule))
+        const shaped = Object.hasOwn(SUBJECT_FIELDS, subject)
+        if (v.length === before && shaped && cellRules(list).some(r => r.when)) {
+          v.push(...translationProblems(role, subject as ShapedSubjectType, list))
         }
       }
       if (
         role !== 'support' &&
         (PLATFORM_SUBJECTS as readonly string[]).includes(subject) &&
-        (cell?.length ?? 0) > 0
+        list.length > 0
       ) {
         v.push(`${role} may not hold ${subject}: only the platform reaches it`)
       }
@@ -257,20 +469,26 @@ export function checkMatrix<R extends string>(matrix: RoleMatrix<R>): RoleMatrix
   }
   const owner = roles.owner?.cells
   for (const subject of OWNER_GOVERNANCE) {
-    if (owner && !owner[subject]?.includes('manage')) {
-      v.push(`owner must manage ${subject}`)
+    const held = owner ? cellRules(owner[subject] as RoleCell | undefined) : []
+    if (owner && !held.some(r => r.actions.includes('manage') && !r.when && !r.fields)) {
+      const partly = held.some(r => r.actions.includes('manage'))
+      v.push(
+        `owner must manage ${subject}` +
+          (partly ? ', on every record and every field (no condition, no field list)' : '')
+      )
     }
   }
   const support = roles.support?.cells
   if (support) {
     const kit = kitRoles.roles.support.cells
     for (const subject of CORE_SUBJECTS) {
-      const mine = support[subject]
+      const mine = support[subject] as RoleCell | undefined
       if (!mine || mine.length === 0) continue
-      if (!sameActions(mine, kit[subject])) {
+      const theirs = kit[subject] as RoleCell | undefined
+      if (canonicalCell(mine) !== canonicalCell(theirs)) {
         v.push(
           `support on ${subject}: the platform's visiting role may lose a cell, never change or ` +
-            `gain one (the kit's is [${(kit[subject] ?? []).join(', ')}])`
+            `gain one (the kit's is ${showCell(theirs)})`
         )
       }
     }

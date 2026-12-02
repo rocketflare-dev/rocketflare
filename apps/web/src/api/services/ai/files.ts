@@ -25,6 +25,7 @@ import { documents } from '../../../db/schema/documents'
 import { type FileRow, files } from '../../../db/schema/files'
 import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { users } from '../../../db/schema/users'
+import { tenantInstance } from '../../../permissions/subjects'
 import type { AuthContext } from '../../types'
 import { assertCan, requireUuid } from '../../utils/core/ability'
 import {
@@ -182,9 +183,9 @@ export async function deleteFile(
       'owned_by_document'
     )
   }
-  // "Owner or admin+": the uploader may always delete their own file; others need `delete File`.
+  // `delete` on THIS file: by default its uploader, or a role holding `delete File` (admin+).
   const user = auth.user
-  if (row.ownerUserId !== user.id && !auth.ability.can('delete', 'File')) {
+  if (!auth.ability.can('delete', tenantInstance('File', row, auth.tenantId))) {
     throw new ForbiddenError('You can only delete your own files')
   }
 

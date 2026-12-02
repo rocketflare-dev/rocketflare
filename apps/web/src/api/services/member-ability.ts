@@ -9,7 +9,12 @@
 
 import type { GroupRef } from '@rocketflare/shared/groups'
 import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
-import type { Actions, AppAbility, Subjects } from '@rocketflare/shared/kit/permissions'
+import type {
+  Actions,
+  AppAbility,
+  ShapedSubject,
+  Subjects,
+} from '@rocketflare/shared/kit/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
@@ -30,7 +35,12 @@ import { listDomainSettings, openDomainsFor, unitAccessDefaults, unitsOff } from
 import { listFeatureFlagRows } from './features'
 import { listUserGroups } from './groups'
 
-export type AbilityCheck = (action: Actions, subject: Subjects) => boolean
+/**
+ * One requester's CASL check. A subject that may carry a conditional rule (`AgentRun`, `Document`,
+ * `File`) is asked about by INSTANCE (`subject('AgentRun', runSubject(…))`): a name-only check
+ * answers "yes" whenever some rule could match.
+ */
+export type AbilityCheck = (action: Actions, subject: Subjects | ShapedSubject) => boolean
 
 /**
  * Who is behind a tool call, as the caller already knows it: the person's role in the tenant, the
@@ -63,7 +73,9 @@ export async function memberAbility(
   tenantId: string,
   userId: string
 ): Promise<AppAbility | null> {
-  return (await memberGrant(db, cfg, units, contracts, tenantId, userId))?.ability ?? null
+  return (
+    (await memberGrant(db, cfg, units, contracts, tenantId, userId, 'callback'))?.ability ?? null
+  )
 }
 
 async function memberGrant(
@@ -73,9 +85,12 @@ async function memberGrant(
   units: readonly CoreUnit[],
   contracts: KitContractsSlice<'features'>,
   tenantId: string,
-  userId: string
+  userId: string,
+  /** Which off-request path asks: the ability's actor kind. */
+  kind: 'runRequester' | 'callback'
 ): Promise<{
   ability: AppAbility
+  groups: GroupRef[]
   role: MembershipRole
   isGlobalAdmin: boolean
   domainRoles: DomainRoles
@@ -94,10 +109,11 @@ async function memberGrant(
     .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)))
     .limit(1)
   if (!row || row.blockedAt || row.status === 'suspended') return null
-  const [flagRows, grants, settings] = await Promise.all([
+  const [flagRows, grants, settings, groups] = await Promise.all([
     listFeatureFlagRows(db, tenantId),
     listUserDomainGrants(db, tenantId, userId),
     listDomainSettings(db, tenantId),
+    listUserGroups(db, tenantId, userId),
   ])
   const features = await resolveFeatures(cfg, units, contracts, flagRows, { tenantId, userId })
   const domainRoles = resolveDomainRoles(row.role, grants)
@@ -109,9 +125,16 @@ async function memberGrant(
   })
   return {
     ability: buildAbility(
-      { role: row.role, isGlobalAdmin: row.isGlobalAdmin, features, domainRoles },
+      {
+        role: row.role,
+        isGlobalAdmin: row.isGlobalAdmin,
+        features,
+        domainRoles,
+        actor: { kind, userId, tenantId, role: row.role, groupIds: groups.map(g => g.id) },
+      },
       units
     ),
+    groups,
     role: row.role,
     isGlobalAdmin: row.isGlobalAdmin,
     domainRoles,
@@ -157,10 +180,9 @@ export async function runRequester(
       can: () => false,
     }
   }
-  const [grant, groups] = await Promise.all([
-    memberGrant(db, cfg, units, contracts, tenantId, userId),
-    listUserGroups(db, tenantId, userId),
-  ])
+  const grant = await memberGrant(db, cfg, units, contracts, tenantId, userId, 'runRequester')
+  // The member's groups came with the grant; with no membership, whatever rows still name them.
+  const groups = grant ? grant.groups : await listUserGroups(db, tenantId, userId)
   const scope: AccessScope = {
     tenantId,
     userId,

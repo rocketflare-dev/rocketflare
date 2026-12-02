@@ -139,9 +139,10 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
 - **Every domain query filters by `tenantId`** from the auth context, and every tenant table calls
   `tenantIsolation()` in its `extraConfig` — `tests/api/rls-coverage.test.ts` fails the build without
   it. Cross-tenant reads live only in `routes/admin.ts` and the pre-tenant auth path.
-- **A new CASL subject** goes in `apps/web/src/permissions/abilities.ts` AND the matrix in
-  `docs/CONCEPTS.md` §1. Owner-only actions are an explicit `role === 'owner'` check (`guardOwner`),
-  never `manage`, because CASL conditions are not used anywhere in this kit.
+- **A new CASL subject** goes in `CORE_SUBJECTS` and a cell per role in `kitRoles`
+  (`apps/web/src/permissions/roles.ts`) AND the matrix in `docs/CONCEPTS.md` §1. Owner-only
+  actions are an explicit `role === 'owner'` check (`guardOwner`), never `manage Tenant`, which
+  support and the global admin hold too.
 - **Routes enqueue, never run.** Long work is `JOBS_QUEUE` or a Workflow; side effects go through
   `defer`. A new job type is a variant in `packages/shared/src/jobs.ts` plus a handler — and the
   `type` string is the version seam, so a breaking payload is a new type, never an edited schema.

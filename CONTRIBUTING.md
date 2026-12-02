@@ -286,6 +286,20 @@ the report); a Cloudflare type reached through a value's inferred type or a name
 followed; a dynamic import with a computed specifier is listed, not checked; a binding read off
 an object under another name (`const e = c.env; e.FILES`) is not seen.
 
+**Conformance** (plan §8.11): `pnpm kit:boundaries` also runs `scripts/lib/kit-conformance.mjs`.
+`scripts/lib/kit-conformance-contracts.mjs` declares, per package and contract id, each contract a
+sealed caller depends on: the database driver, the platform's capabilities, the unit hooks, the
+route areas kit-ui's hooks and kit-cli's commands call. Its callers are derived (imports of the
+names an `offers` entry lists; route literals under a `routes` prefix in kit-ui and kit-cli), and
+the declared caller packages and status must match. A suite marks its contract with
+`conformance('<id>', title, body)` from `@testkit/conformance` (parsed, so a comment never counts;
+the literal id is read without running it), and counts once a test file imports the name it is
+bound to. A contract with callers and no such suite fails unless it is a line of
+`scripts/kit-conformance-baseline.txt`, which only shrinks: `--update` drops a covered or
+caller-less line and never adds one, and a line its committed version (`HEAD`, the merge base with
+`origin/main`) lacks fails. A marker naming an undeclared id, and a sealed client calling a path
+no route contract owns, fail too. `tests/kit-only/kit-conformance.test.ts` has the fixtures.
+
 **Every guard already reads `packages/kit-*` and `packages/plugin-*`**, so moving a file into a
 package never takes it out of a check. Where source lives is one list, `scripts/lib/source-roots.mjs`
 (`APP_SOURCE`, the package prefixes, `CONTRACT_PACKAGES`, `UI_PACKAGES`, `sourceRoots()`), and the

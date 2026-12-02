@@ -22,6 +22,7 @@ import {
   packRules,
   unpackRules,
 } from '@/permissions'
+import { instanceOf } from '@/permissions/subjects'
 
 const ROLES = membershipRoleSchema.options
 const CRUD: Actions[] = ['create', 'read', 'update', 'delete']
@@ -31,8 +32,30 @@ const CRUD: Actions[] = ['create', 'read', 'update', 'delete']
  * (member on `Feedback`: they rate answers, and only admin+ read the ratings back). `review` =
  * read + update, never create or delete (member on `KnowledgeFact`: they settle their OWN review
  * items — the route's `reviewerUserId` predicate — and admin+ `manage` settles anyone's).
+ * `createOwn` = create + read on every record, update + delete only on the records the person
+ * added (member on `Document`; `File` likewise, delete only: `createOwnDelete`). `manageOwn` =
+ * create on every record, everything else only on the person's own (member on `AgentRun`).
  */
-type Level = 'manage' | 'read' | 'create' | 'createOnly' | 'review' | 'none'
+type Level =
+  | 'manage'
+  | 'read'
+  | 'create'
+  | 'createOwn'
+  | 'createOwnDelete'
+  | 'manageOwn'
+  | 'createOnly'
+  | 'review'
+  | 'none'
+
+/** The person every ability below is built for, and somebody else. */
+const ME = 'me-user'
+const SOMEONE = 'someone-else'
+
+/** A record of a conditioned subject, owned (or requested) by `who`. */
+const own = (subject: string, who: string | null) =>
+  subject === 'AgentRun'
+    ? instanceOf('AgentRun', { agentKey: 'any', requestedByUserId: who, domain: 'core' })
+    : instanceOf(subject as 'Document' | 'File', { ownerUserId: who })
 
 /** Subject → per-role level, transcribed from the matrix. */
 const MATRIX: Record<string, Record<Role, Level>> = {
@@ -42,12 +65,12 @@ const MATRIX: Record<string, Record<Role, Level>> = {
   ApiKey: { owner: 'manage', admin: 'manage', support: 'manage', member: 'read' },
   ActivityEvent: { owner: 'manage', admin: 'manage', support: 'manage', member: 'read' },
   Notification: { owner: 'manage', admin: 'manage', support: 'manage', member: 'manage' },
-  File: { owner: 'manage', admin: 'manage', support: 'manage', member: 'create' },
+  File: { owner: 'manage', admin: 'manage', support: 'manage', member: 'createOwnDelete' },
   AiConfig: { owner: 'manage', admin: 'manage', support: 'manage', member: 'read' },
   Prompt: { owner: 'manage', admin: 'manage', support: 'manage', member: 'read' },
   Conversation: { owner: 'manage', admin: 'manage', support: 'manage', member: 'manage' },
-  AgentRun: { owner: 'manage', admin: 'manage', support: 'manage', member: 'manage' },
-  Document: { owner: 'manage', admin: 'manage', support: 'manage', member: 'create' },
+  AgentRun: { owner: 'manage', admin: 'manage', support: 'manage', member: 'manageOwn' },
+  Document: { owner: 'manage', admin: 'manage', support: 'manage', member: 'createOwn' },
   // Administering groups is admin+; a member's own groups are a route-scoped read.
   Group: { owner: 'manage', admin: 'manage', support: 'manage', member: 'read' },
   AccessRequest: { owner: 'none', admin: 'none', support: 'none', member: 'none' },
@@ -66,7 +89,15 @@ const MATRIX: Record<string, Record<Role, Level>> = {
 }
 
 const build = (role: Role | null, features: string[] = [], isGlobalAdmin = false) =>
-  buildAbility({ role, isGlobalAdmin, features }, kit.units)
+  buildAbility(
+    {
+      role,
+      isGlobalAdmin,
+      features,
+      actor: { kind: 'session', userId: ME, tenantId: 't', role, groupIds: [] },
+    },
+    kit.units
+  )
 
 describe('ability matrix', () => {
   it('covers every core subject except `all`', () => {
@@ -94,6 +125,23 @@ describe('ability matrix', () => {
             expect(ability.can('read', s)).toBe(true)
             expect(ability.can('manage', s)).toBe(false)
             for (const a of ['update', 'delete'] as Actions[]) expect(ability.can(a, s)).toBe(false)
+          } else if (level === 'createOwn' || level === 'createOwnDelete') {
+            const mine = level === 'createOwn' ? ['update', 'delete'] : ['delete']
+            expect(ability.can('create', s)).toBe(true)
+            expect(ability.can('read', s)).toBe(true)
+            expect(ability.can('manage', s)).toBe(false)
+            for (const a of ['update', 'delete'] as Actions[]) {
+              expect(ability.can(a, own(s, ME))).toBe(mine.includes(a))
+              expect(ability.can(a, own(s, SOMEONE))).toBe(false)
+              expect(ability.can(a, own(s, null))).toBe(false)
+            }
+          } else if (level === 'manageOwn') {
+            expect(ability.can('create', own(s, SOMEONE))).toBe(true)
+            for (const a of ['manage', 'read', 'update', 'delete'] as Actions[]) {
+              expect(ability.can(a, own(s, ME))).toBe(true)
+              expect(ability.can(a, own(s, SOMEONE))).toBe(false)
+              expect(ability.can(a, own(s, null))).toBe(false)
+            }
           } else if (level === 'review') {
             expect(ability.can('read', s)).toBe(true)
             expect(ability.can('update', s)).toBe(true)

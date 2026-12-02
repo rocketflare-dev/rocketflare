@@ -1,6 +1,6 @@
 # Permissions (CASL)
 
-`buildAbility({ role, isGlobalAdmin, features }, units)` → typed `AppAbility` (`MongoAbility<[Actions, Subjects]>`,
+`buildAbility({ role, isGlobalAdmin, features, domainRoles?, actor? }, units)` → typed `AppAbility` (`MongoAbility<[Actions, Subjects | ShapedSubject]>`,
 vocabulary in `packages/shared/src/permissions.ts`). `units` is REQUIRED: the app's unit list (on a
 request `unitsOf(c)`, the host's `kit.units`), whose `grants` run after the core matrix in list
 order; nothing here imports a unit list. Built once per request by the auth middleware into
@@ -29,6 +29,44 @@ matrix lacks throws `UnknownRoleError`. `kitRoles` is frozen. A copy that edited
 `rolePermissions` / `ADMIN_MANAGED` / `MEMBER_READABLE` in `abilities.ts` writes the same change as
 cells in `kit.roles` instead.
 
+## Conditions, the actor and field rules (`conditions.ts`, `subjects.ts`)
+
+A cell is a list of actions (`['create', 'read']`) or a list of RULES — `{ actions, when?, fields? }`
+(`CellRule`). `when` is a condition over the fields the subject DECLARES (`SUBJECT_FIELDS` in
+`@rocketflare/shared/kit/subjects`: `AgentRun` `agentKey`/`requestedByUserId`/`domain`, `Document`
+and `File` `ownerUserId`), as data: a value, `null`, `actorRef('userId')` (the asking person), or
+one of `$eq` `$ne` `$in` `$nin`. `fields` is the roster's field rule (`read TenantMember` over named
+`TENANT_MEMBER_FIELDS`, `userId`/`name`/`role` always among them).
+
+- **The actor** (`Actor`, `conditions.ts`) is who is asking, on `AbilityContext.actor`: `{ kind:
+  'session' | 'apiKey' | 'mcp' | 'runRequester' | 'callback', userId, tenantId, role, groupIds }`.
+  Every build site sets it (the cookie session and `tenantAuthContext` in `middleware/auth.ts`, the
+  MCP caller passes `actorKind: 'mcp'`, `member-ability.ts` for a run's requester and `memberCan`).
+  The compile resolves `actorRef` against it; **with no actor a conditional rule matches nothing**
+  (`{ field: { $in: [] } }`), so a caller that forgot it fails closed. A condition never names
+  the tenant: isolation is the query's predicate, and `tenantInstance` (`subjects.ts`) throws
+  `CrossTenantInstanceError` for a row of another tenant before any rule is read.
+- **Instances.** A check about ONE record of `AgentRun`, `Document` or `File` passes the record:
+  `ability.can('delete', tenantInstance('Document', row, auth.tenantId))` on the server,
+  `can('delete', instanceOf('Document', doc))` in the UI (`AbilityContext.tsx`) — both shaped by the
+  shared `subjectFields`, so the browser answers as the server does. A NAME-only check on such a
+  pair answers "yes" whenever SOME record could match (CASL E3): it is a gate at most, and
+  `tests/config/instance-checks.test.ts` lists every one with the instance check behind it.
+- **Lists** derive their `WHERE` from the same rules: `rulesToSql(ability, action, subject, columns)`
+  (`api/services/rules-sql.ts` over the pure `abilityToQuery`): `undefined` = every row, `false` =
+  none, else the translated conditions, null-safe the way CASL is (`$ne` → `IS DISTINCT FROM`,
+  `$nin` keeps NULL). `visibleRunsSql` uses it; `tests/api/rules-sql-agreement.test.ts` proves the
+  instance check and the SQL agree for generated runs, documents and files and every role.
+- **What `checkMatrix` adds**: a condition only on a declared field (never `tenantId`), only in the
+  forms above, and translated at start with a probe actor — an untranslatable one is refused there,
+  never met at query time; on `Document`/`File` only `update`/`delete` may be conditional (their
+  READS are the visibility predicate, which the rules do not reach yet); a field rule only on
+  `TenantMember`, `read` alone, over roster fields, never hiding `userId`/`name`/`role`; owner's
+  governance cells hold an unconditional, field-free `manage`; `support` compared rule by rule.
+- **The roster**: `listMembers` projects each row through `rosterFieldsOf(ability)`; a withheld
+  field is absent (the contract marks it optional) and People draws only the columns the session
+  reads (`ability.can('read', 'TenantMember', field)`).
+
 **Unit grants are confined to the unit's own subjects — reported, not refused yet.**
 `unitGrantScope(units, contracts.units, CORE_SUBJECTS, features)` (`unit-grants.ts`) runs every
 unit's `grants` against a recorder and lists each subject outside the unit's declared `subjects`;
@@ -43,12 +81,12 @@ runs such a rule.
 | `Tenant` | manage | manage | read | manage | read |
 | `TenantMember`, `Invitation`, `ApiKey`, `ActivityEvent` | manage | manage | manage | manage | read |
 | `Notification` (own, route-scoped) | manage | manage | manage | manage | manage |
-| `File` | manage | manage | manage | manage | create + read (own-file delete is the `ownerUserId` check in `services/ai/files.ts` `deleteFile`, not CASL) |
+| `File` | manage | manage | manage | manage | create + read; `delete` when `ownerUserId` is theirs (a condition; `deleteFile` asks about the instance) |
 | `AiConfig`, `Prompt` | manage | manage | manage | manage | read (Settings → AI / Prompts are read-only for members; `/api/ai/usage` and `/api/ai/agent-models` writes need `manage AiConfig`) |
 | `Conversation` | manage | manage | manage | manage | manage (own only — `routes/chat.ts` filters every query by `userId`; another member's thread is 404, admins included) |
-| `AgentRun` (#17) | manage | manage | manage | manage | manage (asserted by the run services themselves from the `ability` they are passed — `routes/agents.ts` calls no `guardPermission`; own runs — the run services (`services/agents/visibility.ts`, applied by `run-reads.ts` / `run-actions.ts` / `asks.ts`) filter by `requestedByUserId` unless `isAdminLevel(auth, run.domain)`, which sees and cancels every run of the unit) |
+| `AgentRun` (#17) | manage | manage | manage | manage | create; `manage` when `requestedByUserId` is theirs (a condition). Asserted by the run services themselves from the `ability` they are passed — `routes/agents.ts` calls no `guardPermission`; `services/agents/visibility.ts` asks the instance (`canSeeRun` read, `canActOnRun` update) and lists through `rulesToSql`, unless `isAdminLevel(auth, run.domain)`, which sees and cancels every run of the unit; a start asks `create` on the run it would start (`runToStart`: this agent, this person) |
 | `Group` | manage | manage | manage | manage | read (administering groups is `manage Group`; a member's only read is `GET /api/groups/mine`. Which ROWS a group lets you see is a SQL predicate in `services/access.ts`, never a CASL condition) |
-| `Document` | manage | manage | manage | manage | create + read (anyone ingests and searches; own-document delete is the `ownerUserId` check in `services/ai/documents.ts` `deleteDocument`, others' need `delete Document`) |
+| `Document` | manage | manage | manage | manage | create + read (anyone ingests and searches); `update` + `delete` when `ownerUserId` is theirs (a condition: `deleteDocument`, `retryDocument` and `setDocumentVisibility` ask about the instance) |
 | `AccessRequest`, `User` (platform) | manage | – | – | – | – |
 | `Feature:<name>` via `access` | all | by `features` | by `features` | all | by `features` |
 | `FeatureFlag` (administering flags) | manage | – | – | – | – |
@@ -92,8 +130,9 @@ Add it to `CORE_SUBJECTS` in `packages/shared/src/kit/permissions.ts`, give it a
 `kitRoles` (default posture: owner/admin/support `manage` through `adminCells`, member `read`; a
 member `['create', 'read']` only when anyone may write, as `File` and `Document`; member `manage`
 only when ownership is enforced by the service's user filter, as `Conversation` and `AgentRun`),
-add the row above and to the matrix test (`tests/config/permissions.test.ts`). CASL conditions are
-never used — "own" is always a service predicate.
+add the row above and to the matrix test (`tests/config/permissions.test.ts`). A condition is
+written only on a subject that declares fields (`SUBJECT_FIELDS`); for any other subject "own" is
+a service predicate (conversations, notifications, review items, feedback).
 
 A PLUGIN never touches the matrix: it declares the noun in `SharedPlugin.subjects` (which
 `Subjects` unions in as `PluginSubject`) and its rules in `ServerPlugin.grants`, run after the
@@ -109,11 +148,10 @@ must not open a unit an admin restricted or turned off. Admins (`isAdminLevel`, 
 bypass set) open every `groups` unit; nobody opens one that is off.
 
 **Answering an agent's question is `update AgentRun` PLUS a policy the ABILITY cannot express**.
-`AgentMeta.approvers` is `'requester'` (the default — anyone who can see the run) or
+`AgentMeta.approvers` is `'requester'` (the default — whoever may act on the run) or
 `'admin'`, and `canAnswerRun` in `services/agents/visibility.ts` is `approversFor(agents, agentKey)
-=== 'admin' ? isRunAdmin(auth, run) : canSeeRun(auth, run)` — a service check, applied by
-`answerInterrupt` and the inbox (`asks.ts`), so a rewritten route cannot skip it, rather than a CASL condition
-for the reason every "is this row yours" check in this app is: an ability answers "may this role do
-this KIND of thing", and the rest is a predicate where the query is. The inbox
+=== 'admin' ? isRunAdmin(auth, run) : canActOnRun(auth, run)` (`update` on the instance) — a service
+check, applied by `answerInterrupt` and the inbox (`asks.ts`), so a rewritten route cannot skip it.
+The approver policy is the agent's code, not a cell: the matrix decides whose run it is. The inbox
 (`GET /api/agents/interrupts`) returns `canAnswer` **per item instead of filtering**, so somebody
 sees the question they may not answer rather than a hole they cannot explain.

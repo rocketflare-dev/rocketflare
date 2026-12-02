@@ -23,8 +23,13 @@ import type {
 import { isRunActive } from '@rocketflare/shared/kit/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import type { CoreUnit } from '../../units'
-import { assertCan, requireUuid } from '../../utils/core/ability'
-import { BadRequestError, ConflictError, NotFoundError } from '../../utils/core/errors'
+import { assertCan, assertCanOn, requireUuid } from '../../utils/core/ability'
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
 import { recordActivity } from '../activity'
 import { DomainUnavailableError, mayOpenUnit } from '../domain-settings'
@@ -42,7 +47,13 @@ import {
   toAgentRunEvent,
 } from './runs'
 import { bindableAgents } from './triggers'
-import { type AgentDirectory, canSeeRun, type RunCaller } from './visibility'
+import {
+  type AgentDirectory,
+  canActOnRun,
+  canSeeRun,
+  type RunCaller,
+  runToStart,
+} from './visibility'
 
 /** The person acting: the run caller (viewer + ability) plus the units open to them and their name. */
 export type RunActor = RunCaller & {
@@ -92,15 +103,20 @@ export function assertMayStart(
 
 /**
  * The agents of `list` this person may start (`GET /api/agents`): `read AgentRun` (403), then a
- * unit closed to them lists none of its agents.
+ * unit closed to them lists none of its agents, nor does an agent the matrix does not let them
+ * start (`create` on the run they would start: a cell may name the agents a role starts).
  */
 export function agentsOpenTo<T extends { key: string }>(
-  auth: Pick<RunActor, 'domains' | 'ability'>,
+  auth: Pick<RunActor, 'domains' | 'ability' | 'user'>,
   agents: AgentDirectory,
   list: readonly T[]
 ): T[] {
   assertCan(auth.ability, 'read', 'AgentRun')
-  return list.filter(a => mayStartAgent(auth, agents, a.key))
+  return list.filter(
+    a =>
+      mayStartAgent(auth, agents, a.key) &&
+      auth.ability.can('create', runToStart(auth, agents, a.key))
+  )
 }
 
 /**
@@ -110,7 +126,7 @@ export function agentsOpenTo<T extends { key: string }>(
  * agent here grants nothing: the start re-checks it. `read AgentRun` (403) comes first.
  */
 export function bindableAgentsOpenTo(
-  auth: Pick<RunActor, 'domains' | 'ability'>,
+  auth: Pick<RunActor, 'domains' | 'ability' | 'user'>,
   agents: AgentDirectory,
   /** Every unit (`unitsOf(c)`): the declared events are theirs. */
   units: readonly EventSourceUnit[],
@@ -137,6 +153,7 @@ export async function startRun(
   const { db, cfg, runs, tenantId, auth, realtime, defer, agents, units } = deps
   const { agentKey, input, subject, strict } = request
   assertCan(auth.ability, 'create', 'AgentRun')
+  assertCanOn(auth.ability, 'create', runToStart(auth, agents, agentKey))
   assertMayStart(auth, agents, agentKey)
   const { run, deduplicated } = await enqueueRun(db, cfg, runs, {
     agents,
@@ -191,6 +208,7 @@ export async function startRunBatch(
   const { db, cfg, runs, tenantId, auth, realtime, defer, agents, units } = deps
   const { agentKey, inputs } = request
   assertCan(auth.ability, 'create', 'AgentRun')
+  assertCanOn(auth.ability, 'create', runToStart(auth, agents, agentKey))
   assertMayStart(auth, agents, agentKey)
   const { batchId, items } = await enqueueRunBatch(db, cfg, runs, {
     agents,
@@ -243,6 +261,7 @@ export async function cancelRunAs(
   const runId = requireUuid(rawRunId, 'id')
   const row = await getRun(db, tenantId, runId)
   if (!row || !canSeeRun(auth, row)) throw new NotFoundError('Agent run not found')
+  if (!canActOnRun(auth, row)) throw new ForbiddenError('You may not cancel this run')
   const run = (await requestCancel(db, tenantId, runId, realtime, runs)) ?? row
   defer(() =>
     recordActivity(db, {
@@ -280,6 +299,7 @@ export async function steerRun(
   const runId = requireUuid(rawRunId, 'id')
   const run = await getRun(db, tenantId, runId)
   if (!run || !canSeeRun(auth, run)) throw new NotFoundError('Agent run not found')
+  if (!canActOnRun(auth, run)) throw new ForbiddenError('You may not steer this run')
   if (!isRunActive(run.status)) {
     throw new ConflictError('That run has finished, so it cannot be steered', undefined, {
       status: run.status,

@@ -19,6 +19,7 @@ import {
   type Role,
 } from '@rocketflare/shared/kit/permissions'
 import { type CoreUnit, KIT_UNIT_IDS, ownerUnitId } from '../api/units'
+import type { Actor } from './conditions'
 import { type DomainRoles, unitRoleOf } from './domains'
 import { compileRole, isCheckedMatrix, type RoleMatrix } from './roles'
 
@@ -35,6 +36,12 @@ export interface AbilityContext {
    * the core matrix always runs on `role`. Absent or `{}`: every unit runs on `role`, as before.
    */
   domainRoles?: DomainRoles
+  /**
+   * Who is asking (`./conditions.ts`): what a cell's condition names ("the runs THEY requested").
+   * Absent or null: every conditional rule matches nothing — a caller that did not say who is
+   * asking holds only the unconditional rules.
+   */
+  actor?: Actor | null
 }
 
 export type RoleGrant = (can: Can, cannot: Cannot, ctx: AbilityContext) => void
@@ -106,7 +113,7 @@ export function buildAbility(ctx: AbilityContext, units: readonly CoreUnit[]): A
   if (effective) {
     if (effective === 'globalAdmin') {
       can('manage', 'all')
-    } else if (!compileRole(can, roleMatrixOf(units), effective)) {
+    } else if (!compileRole(can as never, roleMatrixOf(units), effective, ctx.actor)) {
       throw new UnknownRoleError(effective)
     }
     // A unit's rules run AFTER core's, over its OWN subjects. Additive only: CASL has

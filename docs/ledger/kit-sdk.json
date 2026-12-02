@@ -353,7 +353,7 @@
     "kit-sdk/./ui-kit#useGroups": { "kind": "function", "tier": "public", "hash": "1eeebcb1f257", "refs": [] },
     "kit-sdk/./ui-kit#useMyGroups": { "kind": "function", "tier": "public", "hash": "6377adb2bf1a", "refs": [] },
     "kit-sdk/./ui-kit#useNavigationEntries": { "kind": "function", "tier": "public", "hash": "8e7f95d34264", "refs": ["NavigationEntry"] },
-    "kit-sdk/./ui-kit#usePermissions": { "kind": "function", "tier": "public", "hash": "9640cd2cc289", "refs": ["Actions","AppAbility","Subjects"] },
+    "kit-sdk/./ui-kit#usePermissions": { "kind": "function", "tier": "public", "hash": "3d20133a2112", "refs": ["Actions","AppAbility","ShapedSubject","Subjects"] },
     "kit-sdk/./ui-kit#useTenancyMode": { "kind": "function", "tier": "public", "hash": "fea2598fe893", "refs": ["TenancyMode"] },
     "kit-sdk/./ui-kit#useToastStore": { "kind": "const", "tier": "public", "hash": "87682520ac4e", "refs": ["Toast","ToastType"] },
     "kit-sdk/./ui-wiring#AnyUiDomain": { "kind": "type", "tier": "public", "hash": "616b230e6c78", "refs": ["SharedPlugin","UiDomain"] },

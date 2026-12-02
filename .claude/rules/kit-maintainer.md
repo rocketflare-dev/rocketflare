@@ -44,6 +44,11 @@ make a line go away without saying so in the commit; a page that needs a decisio
 - After removing a crossing or a read, run `pnpm kit:boundaries --update` and commit the shorter
   file. Never edit a baseline by hand, and never hand-merge one: resolve the source, run
   `--update`, and check the result holds no line that neither parent had.
+- The conformance rule runs with it: a contract a sealed caller depends on
+  (`scripts/lib/kit-conformance-contracts.mjs`) has a suite marked `conformance('<id>', …)`
+  (`@testkit/conformance`), or a line in `scripts/kit-conformance-baseline.txt`, which only
+  shrinks. A new contract arrives with its suite; correct a declaration's callers or status from
+  what the rule prints, never to silence it (`CONTRIBUTING.md`, "Conformance").
 - `--report` lists what is left by package and kind; `--matrix` shows every import between
   groups, then between kit-ai's contexts.
 - Import a type by name. Deriving it with `Parameters<typeof fn>` or `ReturnType<typeof fn>` to

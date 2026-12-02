@@ -8,11 +8,12 @@
  * to call. `../permissions.ts` reads `SubjectsFrom<typeof CONTRACT_UNITS>`; generic code reads
  * `Subjects`, the same function over the registry.
  */
-import type { MongoAbility, RawRuleOf } from '@casl/ability'
+import type { ForcedSubject, MongoAbility, RawRuleOf } from '@casl/ability'
 import type { PackRule } from '@casl/ability/extra'
 import { z } from 'zod'
 import { type MembershipRole, membershipRoleSchema } from '../tenants'
 import type { RegisteredUnits } from './registry'
+import type { ShapedSubjectType, SubjectShapes } from './subjects'
 import type { ContractUnit, DeclaredBy } from './units'
 
 export const ACTIONS = ['manage', 'create', 'read', 'update', 'delete', 'access'] as const
@@ -97,8 +98,17 @@ export type SubjectsFrom<U extends readonly ContractUnit[]> =
   | UnitSubject<U>
   | FeatureSubject
 
+/**
+ * A record asked about by instance — `subject('Document', documentSubject(row))` — carrying the
+ * fields its subject declares (`./subjects.ts`). A check that may meet a conditional rule passes
+ * one: a name-only check answers "yes" whenever SOME rule could match.
+ */
+export type ShapedSubject = {
+  [S in ShapedSubjectType]: SubjectShapes[S] & ForcedSubject<S>
+}[ShapedSubjectType]
+
 export type AppAbilityFrom<U extends readonly ContractUnit[]> = MongoAbility<
-  [Actions, SubjectsFrom<U>]
+  [Actions, SubjectsFrom<U> | ShapedSubject]
 >
 
 /** The roles the ability matrix knows; `globalAdmin` is the `users.isGlobalAdmin` flag, not a role. */

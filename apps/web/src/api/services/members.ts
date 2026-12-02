@@ -19,6 +19,7 @@ import { tenantUserSettings } from '../../db/schema/tenant-user-settings'
 import { tenantUsers } from '../../db/schema/tenant-users'
 import { userSessions } from '../../db/schema/user-sessions'
 import { users } from '../../db/schema/users'
+import { rosterFieldsOf } from '../../permissions/subjects'
 import { isOwnerLevel } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'
@@ -36,11 +37,16 @@ import { runMembershipEndedHooks } from './unit-hooks'
 export interface MemberListScope {
   db: KitDatabase
   tenantId: string
-  /** Only its `ability`, asserted for `read TenantMember`. */
+  /** Only its `ability`: asserted for `read TenantMember`, and the fields it reads project each row. */
   auth: Pick<AuthContext, 'ability'>
 }
 
-/** One page of the tenant's members, oldest first, `support` rows included (`GET /api/members`). */
+/**
+ * One page of the tenant's members, oldest first, `support` rows included (`GET /api/members`).
+ * Each row carries only the fields the reader's role reads (`rosterFieldsOf`: the matrix's field
+ * rule on `TenantMember`; every field by default) — a withheld field is absent, and the groups are
+ * not even queried when they are withheld.
+ */
 export async function listMembers(
   scope: MemberListScope,
   query: PaginationQuery
@@ -69,14 +75,20 @@ export async function listMembers(
       .offset(offset),
     db.select({ count: sql`count(*)` }).from(tenantUsers).where(eq(tenantUsers.tenantId, tenantId)),
   ])
+  const readable = rosterFieldsOf(auth.ability)
   // Group badges for the WHOLE page in one query — never the member list once per group, which
   // is N+1 in the number of groups.
-  const groups = await groupsForMembers(
-    db,
-    tenantId,
-    rows.map(r => r.userId)
-  )
-  const items: Member[] = rows.map(row => ({ ...row, groups: groups.get(row.userId) ?? [] }))
+  const groups = readable.includes('groups')
+    ? await groupsForMembers(
+        db,
+        tenantId,
+        rows.map(r => r.userId)
+      )
+    : new Map()
+  const items = rows.map(row => {
+    const full: Required<Member> = { ...row, groups: groups.get(row.userId) ?? [] }
+    return Object.fromEntries(readable.map(field => [field, full[field]])) as Member
+  })
   return { items, total: asCount(count?.count) }
 }
 

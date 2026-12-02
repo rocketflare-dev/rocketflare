@@ -165,13 +165,44 @@ describe('checkMatrix', () => {
 })
 
 describe('the compile', () => {
-  it('emits no inverted, conditional or field rule for any role, nor for the global admin', () => {
+  it('emits no inverted or field rule, and conditions only on the member’s own records', () => {
+    const actor = (role: MembershipRole | null) =>
+      ({ kind: 'session', userId: 'me', tenantId: 't', role, groupIds: [] }) as const
     for (const role of [...ROLES, null]) {
       for (const isGlobalAdmin of [false, true]) {
-        const rules = buildAbility({ role, isGlobalAdmin, features: ['x'] }, kit.units).rules
-        expect(rules.filter(r => r.inverted || r.conditions !== undefined || r.fields)).toEqual([])
+        const rules = buildAbility(
+          { role, isGlobalAdmin, features: ['x'], actor: actor(role) },
+          kit.units
+        ).rules
+        expect(rules.filter(r => r.inverted || r.fields)).toEqual([])
+        const conditional = rules.filter(r => r.conditions !== undefined)
+        if (role !== 'member' || isGlobalAdmin) {
+          expect(conditional).toEqual([])
+          continue
+        }
+        expect(conditional).toEqual([
+          { action: 'delete', subject: 'File', conditions: { ownerUserId: 'me' } },
+          { action: 'manage', subject: 'AgentRun', conditions: { requestedByUserId: 'me' } },
+          {
+            action: ['update', 'delete'],
+            subject: 'Document',
+            conditions: { ownerUserId: 'me' },
+          },
+        ])
       }
     }
+  })
+
+  it('with no actor, a conditional rule matches nothing (fail closed)', () => {
+    const rules = buildAbility(
+      { role: 'member', isGlobalAdmin: false, features: [] },
+      kit.units
+    ).rules
+    expect(rules.filter(r => r.conditions !== undefined).map(r => r.conditions)).toEqual([
+      { ownerUserId: { $in: [] } },
+      { requestedByUserId: { $in: [] } },
+      { ownerUserId: { $in: [] } },
+    ])
   })
 
   it('refuses a membership role the matrix does not define', () => {
@@ -356,5 +387,124 @@ describe('typing', () => {
   it('registers no role beyond the kit’s four', () => {
     expectTypeOf<RegisteredRole>().toEqualTypeOf<MembershipRole>()
     expectTypeOf(kit.roles).toEqualTypeOf<RoleMatrix<MembershipRole>>()
+  })
+})
+
+describe('checkMatrix: conditions and field rules', () => {
+  const me = { $actor: 'userId' }
+  type Loose = { roles: Record<string, { cells: Record<string, unknown> }> }
+  /** The kit's matrix with one cell of `role` set to `cell` (any shape, to break on purpose). */
+  const withCell = (role: string, subject: string, cell: unknown) => {
+    const m = copy(kitRoles) as unknown as Loose
+    ;(m.roles[role] as { cells: Record<string, unknown> }).cells[subject] = cell
+    return m
+  }
+  const memberCell = (subject: string, cell: unknown) => withCell('member', subject, cell)
+
+  it('accepts a condition on a declared field, in every form the interpreter translates', () => {
+    for (const test of [
+      'fixture-agent',
+      null,
+      me,
+      { $eq: 'x' },
+      { $ne: me },
+      { $in: ['a', null] },
+      { $nin: [] },
+    ]) {
+      expect(
+        refused(memberCell('AgentRun', [{ actions: ['read'], when: { agentKey: test } }]))
+      ).toEqual([])
+    }
+  })
+
+  it('refuses a field the subject does not declare, the tenant above all', () => {
+    expect(
+      refused(memberCell('AgentRun', [{ actions: ['read'], when: { tenantId: 't' } }]))
+    ).toEqual([expect.stringContaining('"tenantId" is not a field AgentRun declares')])
+    expect(
+      refused(memberCell('Document', [{ actions: ['delete'], when: { title: 'x' } }]))
+    ).toEqual([expect.stringContaining('"title" is not a field Document declares')])
+  })
+
+  it('refuses an operator or a value the interpreter has no translation for, at startup', () => {
+    const one = (test: unknown) =>
+      refused(memberCell('AgentRun', [{ actions: ['read'], when: { agentKey: test } }]))
+    expect(one({ $regex: 'x' })).toEqual([
+      expect.stringContaining('a test is one of $eq, $ne, $in, $nin'),
+    ])
+    expect(one(3)).toEqual([expect.stringContaining('unreadable test')])
+    expect(one({ $in: [{}] })).toEqual([expect.stringContaining('not a string, null or the actor')])
+    expect(one({ $actor: 'email' })).toEqual([
+      expect.stringContaining('actor.email, which is not an actor field'),
+    ])
+    expect(refused(memberCell('AgentRun', [{ actions: ['read'], when: {} }]))).toEqual([
+      expect.stringContaining('an empty condition'),
+    ])
+  })
+
+  it('refuses a condition on a subject with no declared fields, or on a document or file read', () => {
+    expect(
+      refused(memberCell('Conversation', [{ actions: ['read'], when: { ownerUserId: me } }]))
+    ).toEqual([expect.stringContaining('Conversation declares no condition fields')])
+    for (const subject of ['Document', 'File']) {
+      expect(
+        refused(memberCell(subject, [{ actions: ['read'], when: { ownerUserId: me } }]))
+      ).toEqual([expect.stringContaining('"read" may not carry a condition')])
+    }
+    expect(
+      refused(memberCell('Document', [{ actions: ['manage'], when: { ownerUserId: me } }]))
+    ).toEqual([expect.stringContaining('"manage" may not carry a condition')])
+  })
+
+  it('takes a field rule on the roster only, read alone, over roster fields, never hiding who', () => {
+    const roster = (rule: unknown) => refused(memberCell('TenantMember', [rule]))
+    expect(roster({ actions: ['read'], fields: ['userId', 'name', 'role'] })).toEqual([])
+    expect(roster({ actions: ['read'], fields: ['userId', 'name'] })).toEqual([
+      expect.stringContaining('every reader of the roster sees "role"'),
+    ])
+    expect(roster({ actions: ['read'], fields: ['userId', 'name', 'role', 'password'] })).toEqual([
+      expect.stringContaining('"password" is not a roster field'),
+    ])
+    expect(roster({ actions: ['update'], fields: ['userId', 'name', 'role'] })).toEqual([
+      expect.stringContaining('a field rule holds "read" alone'),
+    ])
+    expect(
+      refused(memberCell('Document', [{ actions: ['read'], fields: ['ownerUserId'] }]))
+    ).toEqual([expect.stringContaining('a field rule is written on TenantMember only')])
+  })
+
+  it("refuses owner's governance conditioned or field-limited", () => {
+    expect(refused(withCell('owner', 'TenantMember', [{ actions: ['manage'] }]))).toEqual([])
+    expect(
+      refused(
+        withCell('owner', 'TenantMember', [
+          { actions: ['manage'], fields: ['userId', 'name', 'role'] },
+        ])
+      )
+    ).toEqual([
+      expect.stringContaining('a field rule holds "read" alone'),
+      'owner must manage TenantMember, on every record and every field (no condition, no field list)',
+    ])
+    expect(
+      refused(
+        withCell('owner', 'TenantMember', [
+          { actions: ['read'], fields: ['userId', 'name', 'role'] },
+        ])
+      )
+    ).toEqual(['owner must manage TenantMember'])
+  })
+
+  it('refuses support given a condition its kit cell does not hold', () => {
+    expect(
+      refused(
+        withCell('support', 'AgentRun', [{ actions: ['manage'], when: { requestedByUserId: me } }])
+      )
+    ).toEqual([expect.stringMatching(/^support on AgentRun: .*\[manage\]\)$/)])
+  })
+
+  it('refuses a cell mixing actions and rules', () => {
+    expect(refused(memberCell('AgentRun', ['create', { actions: ['read'] }]))).toEqual([
+      expect.stringContaining('a cell is a list of actions or a list of rules, not both'),
+    ])
   })
 })

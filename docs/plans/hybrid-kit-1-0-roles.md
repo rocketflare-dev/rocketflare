@@ -731,3 +731,123 @@ deliberately, per subject. `withCells` and `RoleCells` are the extension seam sl
 truthful); the golden pins them, so that slice regenerates it on purpose with
 `ROLES_GOLDEN_WRITE=1`. Slice 5 moves `tests/config/permissions.test.ts`' default-matrix table to
 kit-only and builds testkit actors from `kit.roles`.
+
+### Slice 2. Conditions where the chat-only member needs them (`kit/s12-2-conditions`)
+
+Built as the "Slices" row says, behaviour frozen: pins first (`fc9da110`, passing on the base),
+then each rule moved, the pins passing unchanged. Rows 1 to 5, 20, 21 and 23 of the evidence
+table are now matrix data or derived from it.
+
+- **The actor** (`permissions/conditions.ts`), one small named type, in `AbilityContext.actor`:
+
+  ```ts
+  type ActorKind = 'session' | 'apiKey' | 'mcp' | 'runRequester' | 'callback'
+  interface Actor {
+    readonly kind: ActorKind
+    readonly userId: string
+    readonly tenantId: string | null   // the tenant the ability is for; null: none selected
+    readonly role: Role | null         // the membership role there; null: a visiting global admin
+    readonly groupIds: readonly string[]
+  }
+  ```
+
+  Every build site sets it: the cookie session, `tenantAuthContext` (`actorKind` `apiKey` or
+  `mcp`), `memberAbility` (`callback`) and `runRequester` (`runRequester`; `memberGrant` now loads
+  the groups in the same `Promise.all`). A condition may name only `ACTOR_FIELDS = ['userId']`;
+  `kind`, `tenantId`, `role` and `groupIds` are carried for slices 3 and 4 and read by no
+  condition yet. An ability built WITHOUT an actor resolves every actor reference to
+  `{ $in: [] }`: every conditional rule matches nothing (fail closed, tested).
+- **Conditions are data, not functions.** The design's `when: a => ({ ownerUserId: a.userId })`
+  became `when: { ownerUserId: actorRef('userId') }`: a function can be neither checked at start
+  nor translated to SQL. The closed set is a value, `null`, `actorRef`, `$eq`, `$ne`, `$in`,
+  `$nin`, over the fields a subject declares (`SUBJECT_FIELDS` in the new
+  `@rocketflare/shared/kit/subjects`: `AgentRun` agentKey/requestedByUserId/domain, `Document`
+  and `File` ownerUserId; `TENANT_MEMBER_FIELDS` for field rules). `tenantId` is never declared, so no
+  cell can widen or narrow the tenant; the tenant stays a code predicate (`tenantInstance` throws
+  `CrossTenantInstanceError` for another tenant's row before any rule is read; lists keep their
+  `tenant_id =` clause).
+- **A cell** is an action list (as before) or a list of `CellRule { actions, when?, fields? }`.
+  The kit's member cells: `AgentRun: [{create}, {manage when requestedByUserId = me}]`,
+  `Document: [{create, read}, {update, delete when ownerUserId = me}]`,
+  `File: [{create, read}, {delete when ownerUserId = me}]`. Where conditions may appear is
+  `CONDITIONAL_ACTIONS`: every `AgentRun` action; `update`/`delete` only on `Document` and `File`.
+  A READ condition on a document or file is refused: their reads stay the visibility SQL
+  (`accessScopeOf`), and "a member sees only their own documents" is NOT expressible yet.
+- **The design said** member runs `read`/`update` when own; built as `manage` when own, which
+  answers every action identically to the old unconditional `manage AgentRun` gated by the
+  requester check. Retry and re-share moved from `manage Document` to `update` on the instance
+  (identical answers under the kit's matrix; an app's `update` cell now governs them).
+- **Instance checks.** Server: `tenantInstance(type, row, tenantId)` + `can`/`assertCanOn`.
+  UI: `instanceOf(type, row)` (`AbilityContext.tsx`), both built from the same
+  `subjectFields(type, row)`, so the browser evaluates the same fields the server does (the
+  conditions arrive already resolved). The design's compile-time "assertCan requires an
+  instance" overload was NOT built: CASL's types would need a wrapper on every caller. In its
+  place `tests/config/instance-checks.test.ts` scans the source for a name-only check on a
+  conditional pair and fails on any not in its allowlist (11, each with the instance or SQL
+  check behind it, among them `run-stream.ts`'s `read AgentRun`, left type-level because
+  `loadRun` admits assignees).
+- **Rules to SQL.** `abilityToQuery(ability, action, subject, emitter)` walks CASL's
+  `rulesToAST`; `rulesToSql` (`api/services/rules-sql.ts`) is the drizzle emitter, null-safe
+  (`$ne` → `IS DISTINCT FROM`, `$nin` → `NOT IN … OR IS NULL`, `$in` with `null` → `OR IS
+  NULL`), so SQL and CASL agree on null. `visibleRunsSql` ANDs it with the tenant clause and the
+  group-visibility clause (both code). Run list SQL for a member and an admin is byte-identical
+  before and after (Postgres statement log), so the plan is too: an index scan on
+  `agent_runs_tenant_status_idx` filtered by requester, 13 of 32 rows for the seeded member.
+- **Untranslatable conditions fail closed, loudly, at start.** `checkMatrix` runs every
+  conditional rule through the text emitter with a probe actor; an operator, field or value it
+  cannot translate is a violation, so the isolate (and every test file) fails at import with
+  the list. At query time an unknown node throws `UntranslatableConditionError`, never "all rows".
+- **`checkMatrix` grew**: a condition on an undeclared field (`tenantId` above all) or an
+  unknown actor field; an operator outside the set, a non-string value, an empty condition; a
+  condition outside `CONDITIONAL_ACTIONS`; a field rule anywhere but `read TenantMember`, or one
+  hiding `userId`/`name`/`role` (`TENANT_MEMBER_ALWAYS`); owner's governance must stay an
+  unconditional, field-free `manage`; support is compared rule by rule (`canonicalCell`), still
+  "may lose, never change or gain". Plain cells keep slice 1's messages word for word.
+- **Packing for the UI.** `/auth/session.permissions` carries the rules with the actor already
+  substituted (the member's own user id, which the session already holds): nothing secret, no
+  function. Member payload +240 bytes raw (630 → 870), +48 gzip (552 → 600 for the whole
+  session); owner, admin and support unchanged. The UI's evaluator is CASL's own matcher, already
+  in the bundle: start-up JS went 192.3 → 192.5 kB gzip, 5 files (ceiling 196 kB).
+- **Roster field rules.** `rosterFieldsOf(ability)` = `permittedFieldsOf(read, TenantMember)`,
+  with a field-free rule meaning every field; `listMembers` projects each row through it and
+  queries groups only when readable. `memberSchema` makes every field but `userId`/`name`/`role`
+  optional (absent, not null; `source` lost its default). People draws a column only when
+  `can('read', 'TenantMember', field)`.
+- **Readiness split.** `GET /api/ai/config/readiness/chat` (`create Conversation`) answers
+  `{ ready }`; the chat page reads it. The full readiness still needs `read AiConfig`.
+- **Agent keys.** `startRun`, `startRunBatch`, a trigger's follow-up and `GET /api/agents`
+  (`agentsOpenTo`) ask `create` on `runToStart(...)` (the agent key and domain of the run that
+  would start), so a cell may list the agents a role starts. Cancel or steer of a run the caller
+  sees but may not `update` is now 403 (unreachable under the kit's matrix).
+- **The golden's `shape` relaxations.** `canonical` suffixes ` when <fields>` to a conditional
+  atom; `shape` still demands zero inverted rules and zero field rules, and conditions only on
+  `CONDITIONED` subjects. The fixture was NOT rewritten: `MEMBER_CONDITIONAL` applies exactly one
+  delta to member scenarios without the platform flag (type-level `update`/`delete Document` and
+  `delete File` 0 → 1, the conditional atoms), and every other answer is compared unchanged.
+  `units-grants-composition` takes the same delta.
+- **Fixture-app proof.** `tests/api/roles-chat-only-member.test.ts`: one `withCells(kitRoles,
+  'member', {...})` (AgentRun: create when `agentKey` is the fixture agent, read/update own;
+  Document: read; TenantMember: read of userId/name/role/avatarUrl; AiConfig: none) gives a member
+  who starts only that agent, sees and cancels only their own runs, cannot add, delete or share a
+  document, reads four roster fields, gets chat readiness but not the full one; owner and admin
+  sessions answer as in the kit; a Document read condition in the same call is refused at start.
+
+**Left as code, and why.** Spawn (`spawn_agent`, the parent run's authority), the plugin
+`agentRunStarter`, rerun, `runAudience` (`subject.ts`), `addressedToSql` (`asks.ts`) and
+`feedback.ts`'s trace read (row 6): each decides by unit admin or assignment, which is slice 3's
+`seesAllRows`/`rolesThatCan`. `isRunAdmin` (admin in the run's unit) stays code and ORs with the
+matrix. An assignee answers through `canAnswerAsk`, and the UI's `useMayAnswer` stays true for a
+run not your own (the assignee path), checking the instance only for your own.
+
+**Stale above:** the `when` function form; "member `read`/`update`" (it is `manage`); the
+`assertCan` overload and `isUnconditional` helper (not built; a source-scan gate instead);
+`rulesToAST` "ANDed" (it is an emitter over it, with null semantics of its own).
+
+**What slices 3 to 6 should know.** `CONDITIONAL_ACTIONS` and `SUBJECT_FIELDS` are the two
+lists to grow when a rule moves (a new subject or field needs both, plus its `SubjectColumns`
+for SQL and the agreement property test, `tests/api/rules-sql-agreement.test.ts`, which
+generates matrices over every declared field). `Actor` already carries `role` and `groupIds` for
+"admin of this unit" and group conditions; adding one to `ACTOR_FIELDS` needs the resolver, the
+emitter and `checkMatrix`'s probe. The instance-check allowlist shrinks as slice 3 moves its rows.
+Slice 5's testkit actors must pass an `actor`, or conditional rules match nothing. Slice 6 owns
+the CONCEPTS section; §1 and `permissions/CLAUDE.md` already say conditions exist.

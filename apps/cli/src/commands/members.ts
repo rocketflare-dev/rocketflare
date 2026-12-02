@@ -23,7 +23,7 @@ export async function runMembersList(
   })
   ctx.out.data(raw, () =>
     renderTable(data.items, [
-      { header: 'Email', value: m => m.email },
+      { header: 'Email', value: m => m.email ?? '-' },
       { header: 'Name', value: m => m.name },
       { header: 'Role', value: m => m.role },
       { header: 'Joined', value: m => formatDate(m.joinedAt) },

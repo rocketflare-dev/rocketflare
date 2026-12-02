@@ -16,6 +16,7 @@ import {
   aiProviderSchema,
   aiReadinessSchema,
   aiScopeSchema,
+  chatReadinessSchema,
   type TestAiConfigRequest,
   testAiConfigResponseSchema,
   type UpsertAiConfigRequest,
@@ -83,6 +84,14 @@ export function useAiProviders() {
 
 export function useAiReadiness() {
   return useQuery(aiReadinessQueryOptions())
+}
+
+/** Whether chat can answer here: anyone who may start a conversation asks it. */
+export function useChatReadiness() {
+  return useQuery({
+    queryKey: queryKeys.ai.chatReadiness,
+    queryFn: () => api.get('/api/ai/config/readiness/chat', { schema: chatReadinessSchema }),
+  })
 }
 
 /** Providers an adapter exists for in `scope` — the only ones the form may offer. */
