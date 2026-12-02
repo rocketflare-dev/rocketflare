@@ -1512,10 +1512,8 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 11 P2: sso prepared (commercial repository, local branch `prep/sso`) | plugin repo |
-| Step 11 P3: analytics prepared (`prep/analytics`) | plugin repo |
-| Step 11 P4–P6: connectors, freeagent, inbox (`prep/<id>`) | plugin repo |
-| Step 11 P7–P11: guide, global-search, web-knowledge, issue-reports, m365 (`prep/<id>`) | plugin repo |
+| Step 11 P12: sites, releases 0.15.0 and 0.16.0 (0.14.0 built on `prep/sites`) | plugin repo |
+| Step 11: the ten prepared plugin branches re-checked against the fixed kit and combined | plugin repos |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
