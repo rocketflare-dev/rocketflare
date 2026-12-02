@@ -66,7 +66,7 @@ const openCors = cors({
 
 /** Per IP — the hosted clients share theirs, so it is a backstop, not the limit. */
 const tokenIpLimit = rateLimit({ name: 'oauth-token', max: 600, windowSeconds: 60 })
-export const TOKEN_CALLS_PER_GRANT_PER_MINUTE = 30
+const TOKEN_CALLS_PER_GRANT_PER_MINUTE = 30
 
 oauthRouter.use('*', mcpDeploymentGate)
 oauthRouter.use('/token', openCors, tokenIpLimit)

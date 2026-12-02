@@ -1239,13 +1239,14 @@ const AGENTS_ENTRIES = Object.freeze([
 
 /** kit-mcp's public modules. */
 const MCP_ENTRIES = Object.freeze([
-  // Its two protocol routers, its unit, config slice and schema slice.
+  // The two protocol routers: the MCP server and its OAuth authorization server.
   'routes/mcp',
   'routes/oauth',
+  // The unit, its config slice and its schema slice.
   'services/mcp/kit-unit',
   'services/mcp/config',
   'db/schema/pkg/mcp',
-  // The connections and settings the Example settings routes call.
+  // Connections and settings, as the Example settings routes administer them.
   'services/mcp/admin',
 ])
 
