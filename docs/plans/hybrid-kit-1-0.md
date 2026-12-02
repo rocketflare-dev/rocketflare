@@ -1388,7 +1388,9 @@ up. It is rewritten, not appended to, when it goes stale.
   `kit.ts`); `hybrid-kit-1-0-step-6.md` (step 6's design: contracts, config, database typing,
   runtime names, and its slices); `hybrid-kit-1-0-step-7.md` (step 7's design: the UI assembly,
   `RunAgentModal` as a block, the CSS split, theme names and brand, kit-ui's entries, and slices
-  U1 to U8); `hybrid-kit-1-0-roles.md` (step 12's design); the two reviews,
+  U1 to U8); `hybrid-kit-1-0-step-8.md` (step 8's design: the ledger, the deprecation rule, the
+  actor rule, one carrier, narrowing, conformance, and its slices); `hybrid-kit-1-0-roles.md`
+  (step 12's design); the two reviews,
   `hybrid-kit-1-0-review.md` and `hybrid-kit-1-0-review-ddd.md`.
 - **Kit-only guidance** an agent loads in this repository: `.claude/rules/kit-maintainer.md`.
 - **Throwaway branches kept as evidence, never merged:** `spike/shared-inversion`,
@@ -1424,7 +1426,7 @@ each with its reason (it replaced the per-package ceilings).
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | **Done**: S1 to S9d (S5 as step 7 U7). The contracts object and the composers on the app's side, the agent directory from the units, the bare entity types retired, the config builder, runtime names, and every kit package typed against its own database view and config slice: no function takes the app's whole `Database` or `AppConfig` but five named carriers (`CARRIERS` in `scripts/lib/kit-wide-params.mjs`, each with its reason). As built: `hybrid-kit-1-0-step-6.md` §11. Left to Phase B: the per-package alone typecheck and the test-only registration per package (§18 B1, measured). |
 | 7 UI assembly and the CSS split | Done: U1 to U8 (as built: the step 7 doc's §11). The UI has no boundary line, no fat page and no import past kit-ui's 118 listed modules; the start-up set is pinned (5 files, 196 kB gzip of JavaScript). Left to later steps: step 8 narrows the list of public modules. |
-| 8 Ledger, deprecation rule, the actor rule | Not started. |
+| 8 Ledger, deprecation rule, the actor rule | **Designed** (`hybrid-kit-1-0-step-8.md`): slices L1 to L4, H1, A1 to A3, C1 to C3, the N slices and D, interleaved with step 12 slices 2 to 6; open questions there. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
 | 11 Plugin preparation in both plugin repositories | Not started. |
