@@ -1455,7 +1455,9 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 12 slice 5: testkit actors, the roles conformance suite, shipped tests that survive a copy without the examples | `kit/s12-5-testkit` |
+| Step 8 N-CORE: narrow kit-core | `kit/s8-n-core` |
+| Step 8 N-AI, N-AGENTS, N-MCP | `kit/s8-n-ai` |
+| Step 8 N-CONTRACTS, N-PLATFORM, N-TOOLS, N-TESTKIT, N-CLI, N-SDK | `kit/s8-n-rest` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
