@@ -1341,7 +1341,8 @@ it, and a ref the clone does not have fails with "fetch the release tags".
 No `since` in the file or the text: `deprecationHistory` walks the release tags and takes the
 first released ledger that carries the deprecation (row or member). A statement exporting several
 names deprecates none of them, so the deprecated name gets its own statement (`dispatchScheduled`
-was split out). A deprecation moves no hash (proved on the real tree: 0 of 4885 rows changed kind,
+was split out, as an import plus a local `export { runCron as dispatchScheduled }`: Biome's import
+organiser merges two re-exports of one module back into one). A deprecation moves no hash (proved on the real tree: 0 of 4885 rows changed kind,
 tier, hash or refs; and by a test).
 
 **Today's deprecations in the ledger** (the design's eleven, as found): rows

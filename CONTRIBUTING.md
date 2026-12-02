@@ -358,7 +358,7 @@ says what a hash sees and cannot see).
   one-name export statement) carries `@deprecated`, `deprecatedMembers` for its members. `use` is
   the name a tag opens with (`@deprecated Use X.`); `@deprecated No replacement: …` has none. A
   statement exporting several names deprecates none of them: give the deprecated name its own
-  statement. No version goes in the text: a deprecation's age is derived from the release tags.
+  statement, an import plus a local `export { a as b }` (Biome merges re-exports of one module). No version goes in the text: a deprecation's age is derived from the release tags.
 - `--diff [<ref>] [--json]` compares this tree with the ledger at a ref (default: the last
   release). It is the input of the deprecation rule, which `release-check --unreleased` and
   `pnpm kit:release` enforce against the last release tag (`scripts/lib/ledger-diff.mjs`; the
