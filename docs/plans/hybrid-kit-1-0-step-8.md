@@ -1952,8 +1952,8 @@ and private `runExtraction` in `knowledge/extract.ts`). Each takes one `host`; t
 `{ units, contracts }` calls into `tenantFeatures` became `host`; `PAIR_CEILINGS` is empty. `pnpm
 kit:boundaries`: `Host pairs: 0 function(s) take units and contracts apart, 0 named
 exception(s), ceilings: none`. Two commits (the signatures and callers with the ledger; the
-measure, proofs and note), then a merge of `kit/1.0-phase-a` (C2a; the ledger regenerated,
-unchanged by it). Where it differed from H1a:
+measure, proofs and note), then two merges of `kit/1.0-phase-a` (C2a, then L4; the ledger
+regenerated after each, unchanged by either). Where it differed from H1a:
 
 - **The slices.** Six of the eight read features only: `HostSlice<'features'>`. Two read the
   units as a narrower type, `EntityTypeUnit` (extract, enqueue); `knowledgeEntityTypes(host.units)`
@@ -1981,8 +1981,9 @@ and the contracts as two parameters". Type proofs in `host-slice.test.ts`, one t
 **The ledger**: kit-ai 5 rows changed (`contextualizeDocument`, `enqueueContextualize`,
 `afterTextIndexed`, `stubToolContext`, `extractDocumentFacts`; `enqueueKnowledgeExtraction` and
 the two private ones have no row), 0 added, 0 removed; only `afterTextIndexed` is public. None is
-in the seven plugins' `uses` at their tags; `node scripts/plugin-api-doc.mjs`: up to date (851
-members). `--check` and `--registries` ok (4961 rows after the merge).
+in the seven plugins' `uses` at their tags, and none is in `docs/ledger/plugin-entries.json`
+(L4); `node scripts/plugin-api-doc.mjs`: up to date (855 members after L4). `--check` and
+`--registries` ok (5169 rows after the merges).
 
 **No behaviour change**:
 
@@ -2018,7 +2019,8 @@ them, the UI built first:
 | `Plugin sso@0.11.0 — Single sign-on` (the private checkout) | ok | ok |
 
 Then `build:ui` ok (5 files, 193.6 kB gzip), `plugin check` ok (8 plugins; web-knowledge's
-tools read statically, as the stub's database refuses its builder), `pnpm typecheck` ok, the
+tools read statically, as the stub's database refuses its builder; L4's warnings for sites' seven
+recorded test crossings), `pnpm typecheck` ok, the
 seven plugins' api, ui and config tests (116 files, 1948 tests) and the driver suite (3 / 20)
 pass, `pnpm kit:boundaries` ok with the three recorded plugin crossings and host pairs 0. No
 plugin file changed. The clone and its test database were removed after.
