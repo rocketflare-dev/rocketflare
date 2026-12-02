@@ -8,6 +8,10 @@ The rules every UI edit follows (cache-only server data, realtime roots, SSE via
   for a direct upload (presign → `PUT` to storage, `credentials: 'omit'` → confirm), and the DEPRECATED `api.postForm(url, formData)` (also
   `api.upload(url, formData)`, an overload) for a plugin's own `uploadPaths` route — `request()`
   drops the JSON `Content-Type` for a `FormData` body. `queryClient.ts` routes `QueryCache` and `MutationCache` 401s into it.
+- `route-call.ts` — `callRoute(route, { params, query, body, contracts }, options)` /
+  `routeUrl(route, call)`: a request built from a route contract (`@rocketflare/shared/routes`),
+  through `api`; a hook never writes a path. A full-page navigation (`/auth/:provider`) uses
+  `pathOf`. `api.upload` builds its two calls from the uploads contracts with `pathOf`.
 - `query-keys.ts` — `queryKeys`, the kit's families only (a plain frozen object), plus
   `cleanFilters` / `toSearchParams`. `query-key-merge.ts` — `mergeQueryKeys`, which `createKitUi`
   calls once: the kit's, the app's own (`createKitUi({ queryKeys })`, unprefixed roots allowed, a
