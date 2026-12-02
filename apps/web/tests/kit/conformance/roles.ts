@@ -36,6 +36,8 @@
  * - R11 PROMISED: the session the browser is sent answers exactly as the server's ability, for
  *   every role, on every core subject and every shaped record.
  * - R12 PROMISED: a record of another tenant is refused before any rule is read.
+ * - R13 PROMISED: a field rule reads only its fields — a role whose every roster read names fields
+ *   reads exactly those, and one with an unlimited read reads every field.
  * - D1 PROMISED (database): for every role, the rules as SQL select exactly the rows the instance
  *   check passes — runs, documents, files; with and without the platform flag.
  * - D2 PROMISED (database, through the app): no role but owner makes, unmakes, removes or invites
@@ -55,7 +57,11 @@ import {
   type CoreSubject,
 } from '@rocketflare/shared/kit/permissions'
 import type { RoleContracts } from '@rocketflare/shared/kit/roles'
-import { type ShapedSubjectType, SUBJECT_FIELDS } from '@rocketflare/shared/kit/subjects'
+import {
+  type ShapedSubjectType,
+  SUBJECT_FIELDS,
+  TENANT_MEMBER_FIELDS,
+} from '@rocketflare/shared/kit/subjects'
 import { and, eq, type SQL } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createKitCoreUnit } from '@/api/kit-unit'
@@ -416,6 +422,24 @@ export const describeRoles = conformance(
           CrossTenantInstanceError
         )
         expect(() => tenantInstance(subject, row as never, null)).toThrow(CrossTenantInstanceError)
+      }
+    })
+
+    it('R13 a field rule reads only its fields', () => {
+      for (const role of keys()) {
+        const a = ability(role, personAt(role))
+        const rules = [
+          ...cellRules(matrix.roles[role]?.cells.TenantMember as never),
+          ...cellRules(matrix.roles[role]?.cells.all as never),
+        ].filter(r => r.actions.includes('read') || r.actions.includes('manage'))
+        if (rules.length === 0) continue
+        const unlimited = rules.some(r => !r.fields)
+        const allowed = new Set(rules.flatMap(r => (r.fields ?? []) as readonly string[]))
+        for (const field of TENANT_MEMBER_FIELDS) {
+          expect(a.can('read', 'TenantMember', field), `${role} reads ${field}`).toBe(
+            unlimited || allowed.has(field)
+          )
+        }
       }
     })
 
