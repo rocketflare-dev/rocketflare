@@ -36,9 +36,10 @@ must not.
 
 **A step name is its IDENTITY to the platform**, so every name inside the loop carries its round.
 A fixed `'execute'` called a second time replays the first call's cached result — the run re-asks
-the question it already had answered, and the bug reads as "the agent ignored my approval". Nothing
-in a Node suite can catch that; `tests/api/agent-run-workflow.test.ts` asserts the recorded names
-are distinct per round, which is the closest we get.
+the question it already had answered, and the bug reads as "the agent ignored my approval". `tests/api/agent-run-workflow.test.ts` asserts
+the recorded names are distinct per round, and `tests/api/agent-run-engine.test.ts` runs the body
+on an engine that replays it (`RecordingRunEngine.serve`), where a repeated name answers its
+recorded result exactly as on Workflows.
 
 Three more things the loop holds:
 
@@ -74,6 +75,9 @@ queueEvent }` out. `onWait` is the test's stand-in for the resolve route (write 
 row, return a payload); an empty queue with no `onWait` rejects the way the platform's timeout does,
 which is how the expiry path is driven. `names` is every step name in call order.
 `tests/api/agent-run-engine.test.ts` drives the body through the seam itself: a neutral
-`RecordingRunEngine` as `platform.runs`, a neutral `Step`, an env with no Workflow binding — start,
-park, the answer's wake, finish; cancel; the 429 and 503 gates; the factory's once-per-`run()`
-platform. `tests/config/platform-runs.test.ts` guards that the neutral files never name the binding.
+`RecordingRunEngine` as `platform.runs` that SERVES the body (`serve(body)`: each wake, or an
+`evict(id)`, runs it again from the top and a completed step answers its record, as Workflows
+replays), an env with no Workflow binding — start, park, the answer's wake, finish; an eviction
+while parked; cancel; the 429 and 503 gates; the factory's once-per-`run()` platform, and the class
+over Workflows' replaying step (`workflowStepOf`). What every engine and step promise is the
+conformance suite's (`tests/config/platform-runs-conformance.test.ts`). `tests/config/platform-runs.test.ts` guards that the neutral files never name the binding.

@@ -1312,6 +1312,8 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/platform/email',
   'conformance/platform/jobs',
   'conformance/platform/limits',
+  'conformance/platform/realtime',
+  'conformance/platform/runs',
   'conformance/platform/storage',
   'conformance/platform/switches',
   // What the app's test setup files hand the app to, and the fixture agents they install.

@@ -1,6 +1,8 @@
 /**
  * The run-engine members of the platform seam (`platform.runs`, `platform.versionId`), without a
- * database:
+ * database — what is Cloudflare's alone and the neutral side's guards; what every engine promises
+ * (start, replay, waits, status, terminate) is the conformance suite's
+ * (`platform-runs-conformance.test.ts`):
  *
  * - the Cloudflare builder (and the app's `kit.platform`) yields `runs` from the
  *   `AGENT_RUN_WORKFLOW` binding — `runs` IS the binding, so the binding fake records every call —
@@ -25,7 +27,7 @@ import { EMPTY_PLATFORM, type RunEngine } from '@/platform/types'
 import { createTestEnv, stubs } from '../mocks/bindings'
 import type { RecordingRunEngine } from '../mocks/runs'
 
-describe('the platform builder: runs and versionId', () => {
+describe('Cloudflare: the platform builder, runs and versionId', () => {
   it('yields runs from the Workflow binding, and runs is the binding itself', async () => {
     const env = createTestEnv({ CF_VERSION_METADATA: { id: 'v-123', tag: '', timestamp: '' } })
     for (const platform of [

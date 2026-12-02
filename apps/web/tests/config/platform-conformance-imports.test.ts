@@ -20,6 +20,7 @@ const ALLOWED = new Set([
   '@rocketflare/shared/kit/jobs',
   '@rocketflare/shared/ai/config',
   '@rocketflare/shared/ai/embeddings',
+  '@rocketflare/shared/kit/realtime',
   '@/platform/types',
   // The kit's Workers AI adapters: written against `ModelRuntime` alone (`platform-ai.test.ts`
   // holds them to it), they are how every caller reads a hosted model's answer.
@@ -71,6 +72,8 @@ describe('the platform conformance suites import only the neutral seam', () => {
         'email.ts',
         'jobs.ts',
         'limits.ts',
+        'realtime.ts',
+        'runs.ts',
         'storage.ts',
         'switches.ts',
       ])

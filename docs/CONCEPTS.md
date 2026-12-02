@@ -848,7 +848,7 @@ path); no per-PR previews.
   and `TENANT_SCOPE_MODE=enforce` waits on the spike in `docs/RLS.md`.
 
 **Known gaps:** the RLS spike has not been run; no read replicas; the driver seam and the platform
-capabilities have a conformance suite each (the run engine and realtime once theirs land) — the
+capabilities have a conformance suite each — the
 routes the kit's UI hooks and CLI commands call have none yet; a rate limit and a lock are not
 atomic (two calls racing for the last slot both win, on KV and on the fakes alike); the close-after-deferred rule
 covers what goes through `deferOrAwait` / an invocation's `waitUntil` before the close starts —
@@ -988,10 +988,13 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   What jobs and storage promise is a conformance suite each (`@testkit/conformance/platform/jobs`
   and `/storage`: the rules at their head, each promised or a Cloudflare detail), run over the
   Cloudflare implementation and over the in-memory fakes a test is handed, so the two cannot
-  drift; another runtime runs them with an implementation object of its own. So do rate limits
-  and locks (`/limits`), the public-site switches (`/switches`), the hosted models (`/ai`, read
-  through the kit's Workers AI adapters), the converter (`/converter`) and an inbound email
-  message (`/email`).
+  drift; another runtime runs them with an implementation object of its own. So do durable runs
+  (`/runs`), realtime (`/realtime`), rate limits and locks (`/limits`), the public-site switches
+  (`/switches`), the hosted models (`/ai`, read through the kit's Workers AI adapters), the
+  converter (`/converter`) and an inbound email message (`/email`). The runs suite's replay rule
+  (a completed step is answered from its record, never run again) holds on the in-memory engine
+  too: `RecordingRunEngine.serve` runs a body and replays it from the top on every wake, as
+  Workflows does.
   Hosted models and document conversion are the fourth: `platform.ai` (`ModelRuntime`, `run(model,
   inputs)` — on Cloudflare the `AI` binding itself) and `platform.converter` (`DocumentConverter`,
   Workers AI `toMarkdown`), both `null` without the binding (§9), from

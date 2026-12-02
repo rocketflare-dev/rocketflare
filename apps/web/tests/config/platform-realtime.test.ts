@@ -1,8 +1,11 @@
 /**
- * The realtime member of the platform seam, without a database: the Cloudflare builder with and
- * without the `NOTIFICATIONS_HUB` binding, `closeSockets` for every target shape, `accept`'s
- * forwarded request (the identity the route resolved, and nothing of the client's), and
- * `services/realtime.ts` over the neutral `RecordingRealtimeHub` — no Durable Object fake needed.
+ * The realtime member of the platform seam, without a database: what is Cloudflare's alone — the
+ * builder with and without the `NOTIFICATIONS_HUB` binding, `closeSockets` as one RPC on the tenant
+ * object for every target shape, `accept`'s forwarded request (a fresh one: the identity headers and
+ * the upgrade, nothing of the client's) — and `services/realtime.ts` over the neutral
+ * `RecordingRealtimeHub`. What every hub promises (who a publish reaches, the frame, the closes,
+ * that `accept` admits exactly its member) is the conformance suite's
+ * (`platform-realtime-conformance.test.ts`).
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -49,7 +52,7 @@ function hubWithForwarding() {
   return { env, hub, forwarded }
 }
 
-describe('cloudflarePlatform', () => {
+describe('Cloudflare: the platform builder', () => {
   it('builds the hub over NOTIFICATIONS_HUB, beside every other member', () => {
     const env = createTestEnv()
     const platform = cloudflarePlatform(env, loadConfig(env))
@@ -74,7 +77,7 @@ describe('cloudflarePlatform', () => {
   })
 })
 
-describe('the Cloudflare hub: closeSockets', () => {
+describe('Cloudflare: closeSockets is one RPC on the tenant object', () => {
   it.each([
     [{ tenantId: 't1' }, ['closeAll']],
     [{ tenantId: 't1', userId: 'u1' }, ['closeUser', 'u1']],
@@ -88,8 +91,8 @@ describe('the Cloudflare hub: closeSockets', () => {
   })
 })
 
-describe('the Cloudflare hub: accept', () => {
-  it("forwards the upgrade to the member's tenant object with exactly the member's identity", async () => {
+describe('Cloudflare: accept', () => {
+  it("forwards a fresh upgrade to the member's tenant object: the member's identity, nothing else", async () => {
     const { hub, forwarded } = hubWithForwarding()
     const res = await hub.accept(new Request('https://app.example/ws?tenantId=t1'), member)
     expect(res.status).toBe(204)
@@ -104,26 +107,6 @@ describe('the Cloudflare hub: accept', () => {
     expect(request.headers.get(HUB_HEADERS.tenantId)).toBe('t1')
     expect(request.headers.get(HUB_HEADERS.userId)).toBe('u1')
     expect(request.headers.get(HUB_HEADERS.sessionId)).toBe('s1')
-  })
-
-  it("never lets the client's own headers through, identity headers of the same name included", async () => {
-    const { hub, forwarded } = hubWithForwarding()
-    const forged = new Request('https://app.example/ws', {
-      headers: {
-        Upgrade: 'websocket',
-        Cookie: '__Host-session=secret',
-        [HUB_HEADERS.tenantId]: 'other-tenant',
-        [HUB_HEADERS.userId]: 'someone-else',
-        [HUB_HEADERS.sessionId]: 'their-session',
-      },
-    })
-    await hub.accept(forged, member)
-    const [{ tenant, request }] = forwarded
-    expect(tenant).toBe('t1')
-    expect(request.headers.get(HUB_HEADERS.tenantId)).toBe('t1')
-    expect(request.headers.get(HUB_HEADERS.userId)).toBe('u1')
-    expect(request.headers.get(HUB_HEADERS.sessionId)).toBe('s1')
-    expect(request.headers.get('Cookie')).toBeNull()
   })
 })
 
@@ -176,7 +159,7 @@ describe('services/realtime over a neutral hub', () => {
   })
 })
 
-describe('the platform builder outside the Workers runtime', () => {
+describe('Cloudflare: the platform builder outside the Workers runtime', () => {
   // Under vitest `cloudflare:workers` is aliased, so only the import graph shows the leak: the
   // plugin API and the scripts (`pnpm seed`) reach `cloudflarePlatform` under plain Node, which
   // cannot load that module. Only `worker.ts` may load the hub class itself.

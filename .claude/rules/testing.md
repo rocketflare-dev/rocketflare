@@ -224,7 +224,7 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   hand-built `Realtime` is `{ defer, hub: testHub(env) }` (`mocks/bindings.ts`: the hub the app
   builds over the namespace stub) when the test reads `stubs(env).hub`; code written against the
   platform takes the neutral `RecordingRealtimeHub` (`mocks/realtime-hub.ts`, also `@testkit/unit`:
-  `sends`, `closes`, `accepted`) and needs no Durable Object fake (`config/platform-realtime.test.ts`)
+  `sends`, `closes`, `accepted`) and needs no Durable Object fake
 - Workflow (`agent-run-workflow.test.ts`, a fake chat client through `overrideResolveChatForTests`):
   the step bodies are plain functions in `services/agents/runtime.ts` — `claimStep(db, platform,
   logger, params)`, `executeRun(db, cfg, env, logger, params, { agents, platform })`,
@@ -234,7 +234,7 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   assert on `calls` (`claim`, `execute#0` with its `retries`/`timeout` config, then `resume#0` /
   `expire#0` / `execute#1` for a parked run, `finish`) and on the `agent_runs` / `agent_run_events`
   rows. **Assert the step NAMES are distinct** — the platform replays a repeated name's recorded
-  result, which reads as "the agent ignored my approval", and only `names` can catch it. Test the claim-row gate: `claimRun` on a settled row returns
+  result; `RecordingRunEngine.serve(body)` replays a body as it does (`agent-run-engine.test.ts`). Test the claim-row gate: `claimRun` on a settled row returns
   `null` and `claimStep` returns `false`; a cancel while `queued` never reaches `execute`
 - A route that resolves chat through the REAL seam (a plugin's `streamChat`): `scriptPlatformChat(env,
   turns)` (`tests/mocks/bindings.ts`, re-exported by `@testkit/integration`) scripts the `AI` binding
