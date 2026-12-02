@@ -2,10 +2,11 @@
  * The CLI's browser sign-in (`/cli/confirm`): nothing is created until `approve`, whose POST mints
  * the key and answers the loopback URL the browser then goes to; `cancel` creates nothing.
  */
-import { cliConfirmResponseSchema } from '@rocketflare/shared/auth'
+import type { CliConfirmRequest } from '@rocketflare/shared/auth'
+import { confirmCliSignInRoute } from '@rocketflare/shared/routes/auth'
 import { useState } from 'react'
-import { api } from '@/ui/lib/api-client'
 import { hardNavigate } from '@/ui/lib/navigation'
+import { callRoute } from '@/ui/lib/route-call'
 
 export type CliSignInPhase = 'idle' | 'working' | 'cancelled' | 'failed'
 
@@ -34,11 +35,9 @@ export function useCliSignIn(request: {
   const approve = async () => {
     setPhase('working')
     try {
-      const { redirectTo } = await api.post(
-        '/auth/cli/confirm',
-        { redirectUri, hostname, state },
-        { schema: cliConfirmResponseSchema }
-      )
+      // A missing redirect_uri is sent as null, as it always was: the route answers its 400.
+      const body = { redirectUri, hostname, state } as CliConfirmRequest
+      const { redirectTo } = await callRoute(confirmCliSignInRoute, { body })
       hardNavigate(redirectTo)
     } catch {
       setPhase('failed')

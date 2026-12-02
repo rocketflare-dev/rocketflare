@@ -8,10 +8,11 @@
  * the server owes an answer — a run queued or running, a document still being indexed — in case
  * the socket is down, and never otherwise.
  */
-import { type HomeSummary, homeSummarySchema } from '@rocketflare/shared/home'
+import type { HomeSummary } from '@rocketflare/shared/home'
+import { getHomeSummaryRoute } from '@rocketflare/shared/routes/home'
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 /** How often Home re-reads itself while something on it is still in progress. */
 export const HOME_POLL_MS = 4000
@@ -29,7 +30,7 @@ export function homePollInterval(summary: HomeSummary | undefined): number | fal
 export function homeSummaryQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.home.summary,
-    queryFn: () => api.get('/api/home/summary', { schema: homeSummarySchema }),
+    queryFn: () => callRoute(getHomeSummaryRoute, {}),
     // Sections mount at different moments (the feature ones are lazy); without this each mount
     // would re-read a summary seconds old. Freshness comes from the nudges and the poll.
     staleTime: HOME_STALE_MS,

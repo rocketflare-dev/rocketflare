@@ -6,7 +6,7 @@
 import { EnvelopeIcon } from '@heroicons/react/24/outline'
 import { roleLabel } from '@rocketflare/shared/tenants'
 import { Link } from 'react-router'
-import { usePendingInvitations } from '@/ui/hooks/useInvitations'
+import { usePendingInvitations } from '@/ui/hooks/usePendingInvitations'
 
 export function PendingInvitationsBanner({ className = '' }: { className?: string }) {
   const { data } = usePendingInvitations()

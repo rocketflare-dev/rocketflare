@@ -29,10 +29,10 @@ export const ROUTE_CALLER_PACKAGES = Object.freeze(['kit-ui', 'kit-cli'])
 
 /**
  * The sealed clients that call every route through its contract (`packages/shared/src/routes`):
- * a path literal in one fails the rule wherever it points. kit-ui joins once its hooks are
- * converted, and the route contracts' `routes` prefixes go with its last literal.
+ * a path literal in one fails the rule wherever it points. Both clients do: every CLI command and
+ * every kit-ui hook builds its request from a contract, and no route contract keeps a prefix.
  */
-export const CONTRACT_ONLY_CALLER_PACKAGES = Object.freeze(['kit-cli'])
+export const CONTRACT_ONLY_CALLER_PACKAGES = Object.freeze(['kit-cli', 'kit-ui'])
 
 const COVERED = 'covered'
 const MISSING = 'declared, suite missing'
@@ -198,16 +198,21 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     },
   ]),
   'kit-contracts': Object.freeze([
-    routes(
-      'route:access',
-      'access requests, a person’s and an admin’s',
-      ['/api/access-requests'],
-      ['kit-ui']
-    ),
-    routes('route:activity', 'the activity feed', ['/api/activity'], ['kit-cli', 'kit-ui'], {
-      module: './routes/activity',
+    routes('route:access', 'a person’s access request', [], ['kit-ui'], {
+      module: './routes/access',
+      status: COVERED,
     }),
-    routes('route:admin', 'the global admin console', ['/api/admin'], ['kit-ui']),
+    routes('route:activity', 'the activity feed', [], ['kit-cli', 'kit-ui'], {
+      module: './routes/activity',
+      status: COVERED,
+    }),
+    routes(
+      'route:admin',
+      'the global admin console: access requests, organisations, people, feature flags',
+      [],
+      ['kit-ui'],
+      { module: './routes/admin', status: COVERED }
+    ),
     routes(
       'route:agents',
       'agents, their runs, interrupts, steering, inventory and the audit record',
@@ -222,11 +227,14 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     routes(
       'route:auth',
       'sessions, sign-in methods, providers and the CLI sign-in',
-      ['/auth'],
+      [],
       ['kit-cli', 'kit-ui'],
-      { module: './routes/auth' }
+      { module: ['./routes/auth', './routes/session'], status: COVERED }
     ),
-    routes('route:budgets', 'budget overrides', ['/api/budget-overrides'], ['kit-ui']),
+    routes('route:budgets', 'budget overrides', [], ['kit-ui'], {
+      module: './routes/budgets',
+      status: COVERED,
+    }),
     routes('route:chat', 'chat conversations and their messages', [], ['kit-ui'], {
       module: './routes/chat',
       status: COVERED,
@@ -234,12 +242,13 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     routes(
       'route:documents',
       'documents: list, read, ingest, search, retry, delete, visibility and the re-index',
-      ['/api/ai/documents'],
+      [],
       ['kit-cli', 'kit-ui'],
-      { module: './routes/documents' }
+      { module: './routes/documents', status: COVERED }
     ),
-    routes('route:domain-grants', 'domain grants', ['/api/domain-grants'], ['kit-cli', 'kit-ui'], {
+    routes('route:domain-grants', 'domain grants', [], ['kit-cli', 'kit-ui'], {
       module: './routes/domain-grants',
+      status: COVERED,
     }),
     routes('route:evals', 'the eval export', [], ['kit-cli'], {
       module: './routes/evals',
@@ -249,56 +258,56 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       module: './routes/features',
       status: COVERED,
     }),
-    routes('route:feedback', 'thumbs feedback', ['/api/feedback'], ['kit-cli', 'kit-ui'], {
+    routes('route:feedback', 'thumbs feedback', [], ['kit-cli', 'kit-ui'], {
       module: './routes/feedback',
+      status: COVERED,
     }),
-    routes(
-      'route:groups',
-      'groups, group types and members',
-      ['/api/groups'],
-      ['kit-cli', 'kit-ui'],
-      { module: './routes/groups' }
-    ),
-    routes('route:health', 'health and branding', ['/api/health'], ['kit-cli', 'kit-ui'], {
+    routes('route:groups', 'groups, group types and members', [], ['kit-cli', 'kit-ui'], {
+      module: './routes/groups',
+      status: COVERED,
+    }),
+    routes('route:health', 'health and branding', [], ['kit-cli', 'kit-ui'], {
       module: './routes/health',
+      status: COVERED,
     }),
-    routes('route:home', 'the signed-in Home', ['/api/home'], ['kit-ui']),
-    routes(
-      'route:invitations',
-      'invitations, sent and accepted',
-      ['/api/invitations', '/api/invite'],
-      ['kit-ui']
-    ),
-    routes('route:keys', 'API keys', ['/api/keys'], ['kit-cli', 'kit-ui'], {
+    routes('route:home', 'the signed-in Home', [], ['kit-ui'], {
+      module: './routes/home',
+      status: COVERED,
+    }),
+    routes('route:invitations', 'invitations, sent and accepted', [], ['kit-ui'], {
+      module: ['./routes/invitations', './routes/pending-invitations'],
+      status: COVERED,
+    }),
+    routes('route:keys', 'API keys', [], ['kit-cli', 'kit-ui'], {
       module: './routes/keys',
+      status: COVERED,
     }),
     routes('route:knowledge', 'knowledge facts, entities and review', [], ['kit-cli', 'kit-ui'], {
       module: './routes/knowledge',
       status: COVERED,
     }),
-    routes(
-      'route:mcp',
-      'MCP settings, tools and connections',
-      ['/api/mcp', '/api/mcp-connections'],
-      ['kit-ui']
-    ),
-    routes(
-      'route:me',
-      'the signed-in person and their preferences',
-      ['/api/me'],
-      ['kit-cli', 'kit-ui'],
-      { module: './routes/me' }
-    ),
-    routes('route:members', 'members and their groups', ['/api/members'], ['kit-cli', 'kit-ui'], {
-      module: './routes/members',
+    routes('route:mcp', 'MCP settings, tools and connections', [], ['kit-ui'], {
+      module: './routes/mcp',
+      status: COVERED,
     }),
-    routes('route:notifications', 'notifications', ['/api/notifications'], ['kit-ui']),
+    routes('route:me', 'the signed-in person and their preferences', [], ['kit-cli', 'kit-ui'], {
+      module: './routes/me',
+      status: COVERED,
+    }),
+    routes('route:members', 'members and their groups', [], ['kit-cli', 'kit-ui'], {
+      module: './routes/members',
+      status: COVERED,
+    }),
+    routes('route:notifications', 'notifications', [], ['kit-ui'], {
+      module: './routes/notifications',
+      status: COVERED,
+    }),
     routes(
       'route:tenant',
       'the tenant, its settings, and the tenants a person holds',
-      ['/api/tenant', '/api/tenants'],
+      [],
       ['kit-cli', 'kit-ui'],
-      { module: './routes/tenant' }
+      { module: './routes/tenant', status: COVERED }
     ),
     routes('route:traces', 'traces', [], ['kit-cli'], {
       module: './routes/traces',
@@ -306,10 +315,10 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     }),
     routes(
       'route:uploads',
-      'direct uploads: presign and confirm',
-      ['/api/uploads'],
+      'direct uploads: presign, the Worker’s own upload URL, and confirm',
+      [],
       ['kit-cli', 'kit-ui'],
-      { module: './routes/uploads' }
+      { module: './routes/uploads', status: COVERED }
     ),
   ]),
 })

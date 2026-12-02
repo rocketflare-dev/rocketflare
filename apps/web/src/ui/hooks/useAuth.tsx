@@ -10,18 +10,18 @@
  * AbilityProvider → BrowserRouter, so this file never calls `useNavigate`; it goes through
  * `lib/navigation.ts`.
  */
-import {
-  logoutResponseSchema,
-  type SessionResponse,
-  type SignupMode,
-  sessionResponseSchema,
-  type TenancyMode,
-  type TenantSummary,
-  type User,
+import type {
+  LogoutResponse,
+  SessionResponse,
+  SignupMode,
+  TenancyMode,
+  TenantSummary,
+  User,
 } from '@rocketflare/shared/auth'
+import { getSessionRoute, logoutRoute, selectTenantRoute } from '@rocketflare/shared/routes/session'
 import { type QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo } from 'react'
-import { ApiError, api, setUnauthorizedHandler } from '@/ui/lib/api-client'
+import { ApiError, setUnauthorizedHandler } from '@/ui/lib/api-client'
 import {
   currentPath,
   currentPathname,
@@ -30,6 +30,7 @@ import {
   navigateTo,
 } from '@/ui/lib/navigation'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated'
 
@@ -94,7 +95,7 @@ export const SESSION_STALE_TIME = 5 * 60 * 1000
 /** `null` = not signed in. Any other failure propagates (network, 5xx) for the retry panel. */
 async function fetchSession(): Promise<SessionResponse | null> {
   try {
-    return await api.get('/auth/session', { schema: sessionResponseSchema })
+    return await callRoute(getSessionRoute, {})
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null
     throw error
@@ -149,11 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const selectTenant = useCallback(
     async (tenantId: string) => {
-      const session = await api.post(
-        '/auth/select-tenant',
-        { tenantId },
-        { schema: sessionResponseSchema }
-      )
+      const session = await callRoute(selectTenantRoute, { body: { tenantId } })
       applySession(session)
       return session
     },
@@ -165,10 +162,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       let endSessionUrl: string | null = null
       try {
         // 204 → undefined; 200 → the OIDC issuer's end-session URL (RP-initiated logout).
-        const res = await api.post('/auth/logout', undefined, {
-          showErrorToast: false,
-          schema: logoutResponseSchema.optional(),
-        })
+        const res = await callRoute<typeof logoutRoute, LogoutResponse | undefined>(
+          logoutRoute,
+          {},
+          { showErrorToast: false }
+        )
         endSessionUrl = res?.endSessionUrl ?? null
       } finally {
         replaceSession(queryClient, null)

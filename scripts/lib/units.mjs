@@ -116,6 +116,7 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'idp',
   'index',
   'jobs',
+  'linked-providers',
   'mcp',
   'notifications',
   'oauth',

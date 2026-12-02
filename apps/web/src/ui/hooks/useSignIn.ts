@@ -7,11 +7,18 @@
  */
 import { type MagicLinkRequest, magicLinkRequestSchema } from '@rocketflare/shared/auth'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { pathOf } from '@rocketflare/shared/routes/contract'
+import {
+  devLoginRoute,
+  requestMagicLinkRoute,
+  startOAuthRoute,
+} from '@rocketflare/shared/routes/session'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import type { SetURLSearchParams } from 'react-router'
 import { fieldErrorFor } from '@/ui/components/shared'
-import { ApiError, api } from '@/ui/lib/api-client'
+import { ApiError } from '@/ui/lib/api-client'
 import { hardNavigate } from '@/ui/lib/navigation'
+import { callRoute } from '@/ui/lib/route-call'
 
 export function useSignIn({
   returnUrl,
@@ -37,7 +44,7 @@ export function useSignIn({
   const devLogin = async (devEmail: string) => {
     setBusy(`dev:${devEmail}`)
     try {
-      await api.post('/auth/dev-login', { email: devEmail, redirectTo })
+      await callRoute(devLoginRoute, { body: { email: devEmail, redirectTo } })
       hardNavigate(returnUrl)
     } catch (error) {
       setBusy(null)
@@ -61,7 +68,10 @@ export function useSignIn({
 
   const signInWith = (provider: string) => {
     setBusy(provider)
-    hardNavigate(`/auth/${provider}?returnUrl=${encodeURIComponent(returnUrl)}`)
+    // The query written by hand, not `routeUrl`: a space is `%20` here, as it always was.
+    hardNavigate(
+      `${pathOf(startOAuthRoute, { provider })}?returnUrl=${encodeURIComponent(returnUrl)}`
+    )
   }
 
   const requestMagicLink = async (e: FormEvent) => {
@@ -75,9 +85,11 @@ export function useSignIn({
     setFieldError(undefined)
     setBusy('magic-link')
     try {
-      await api.post('/auth/magic-link/request', parsed.data satisfies MagicLinkRequest, {
-        showErrorToast: false,
-      })
+      await callRoute(
+        requestMagicLinkRoute,
+        { body: parsed.data satisfies MagicLinkRequest },
+        { showErrorToast: false }
+      )
       setSentTo(parsed.data.email)
     } catch (error) {
       setSubmitError(error instanceof ApiError ? error.message : 'Could not send the link')

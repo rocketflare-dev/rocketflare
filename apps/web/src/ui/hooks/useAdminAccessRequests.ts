@@ -2,11 +2,10 @@
 import {
   type AccessRequest,
   type AccessRequestStatus,
-  accessRequestSchema,
   type DecideAccessRequest,
   decideAccessRequestSchema,
 } from '@rocketflare/shared/access-requests'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
+import { decideAccessRequestRoute, listAccessRequestsRoute } from '@rocketflare/shared/routes/admin'
 import { slugify, type TenantRole } from '@rocketflare/shared/tenants'
 import {
   keepPreviousData,
@@ -18,10 +17,10 @@ import {
 import { type FormEvent, useState } from 'react'
 import { useAdminTenants } from '@/ui/hooks/useAdminTenants'
 import { useAuth } from '@/ui/hooks/useAuth'
-import { api } from '@/ui/lib/api-client'
-import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
+import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
-export const accessRequestsResponseSchema = paginatedResponse(accessRequestSchema)
+export const accessRequestsResponseSchema = listAccessRequestsRoute.response
 
 export interface AccessRequestsFilters {
   page?: number
@@ -33,10 +32,7 @@ export interface AccessRequestsFilters {
 export function adminAccessRequestsQueryOptions(filters: AccessRequestsFilters = {}) {
   return queryOptions({
     queryKey: queryKeys.admin.accessRequests.list(cleanFilters(filters)),
-    queryFn: () =>
-      api.get(`/api/admin/access-requests${toSearchParams(filters)}`, {
-        schema: accessRequestsResponseSchema,
-      }),
+    queryFn: () => callRoute(listAccessRequestsRoute, { query: filters }),
     placeholderData: keepPreviousData,
   })
 }
@@ -48,8 +44,13 @@ export function useAdminAccessRequests(filters: AccessRequestsFilters = {}) {
 export function useDecideAccessRequest() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, decision }: { id: string; decision: DecideAccessRequest }) =>
-      api.post<unknown>(`/api/admin/access-requests/${id}/decide`, decision),
+    mutationFn: ({
+      id,
+      decision,
+    }: {
+      id: string
+      decision: DecideAccessRequest
+    }): Promise<unknown> => callRoute(decideAccessRequestRoute, { params: { id }, body: decision }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.all }),
   })
 }

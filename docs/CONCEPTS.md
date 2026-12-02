@@ -853,10 +853,10 @@ path); no per-PR previews.
   and `TENANT_SCOPE_MODE=enforce` waits on the spike in `docs/RLS.md`.
 
 **Known gaps:** the RLS spike has not been run; no read replicas; the driver seam and the platform
-capabilities have a conformance suite each, and so does every route area the CLI calls
-(`@testkit/conformance/routes/<area>`) — the routes only the kit's UI hooks call have none yet, and
-an area the UI also calls by a path literal stays on the conformance baseline until its hooks use
-the contract; a rate limit and a lock are not
+capabilities have a conformance suite each, and so does every route area the CLI or the kit's UI
+hooks call (`@testkit/conformance/routes/<area>`), a sign-in route's redirect target and cookies
+included, and neither client holds a path literal (the scan fails one); the unit hooks
+(`units:hooks`) have no suite yet; `/ws` (a WebSocket upgrade, the realtime capability's) and the OAuth consent page's `/oauth` calls have no route contract; a rate limit and a lock are not
 atomic (two calls racing for the last slot both win, on KV and on the fakes alike); the close-after-deferred rule
 covers what goes through `deferOrAwait` / an invocation's `waitUntil` before the close starts —
 work a streaming body defers after the handler returned, or a direct `c.executionCtx.waitUntil`,
@@ -1334,8 +1334,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   values (`owner`/`admin`/`member`/`support`) never change; an app whose people say "Manager"
   edits the labels there.
 - **Data**: `api-client.ts` parses with shared schemas, there is one hook file per resource, and
-  a hook in an area with route contracts (agents, ai, chat, knowledge, documents so far) builds
-  its request from the contract and parses with its answer (`callRoute` / `routeUrl`,
+  every kit hook builds its request from its route's contract and parses with its answer (`callRoute` / `routeUrl`,
   `ui/lib/route-call.ts`), so it writes no path; the two AG-UI stream clients take their URL,
   method and terminal events from the stream's contract. Keys come from `queryKeys` (the kit's) or the unit's own; the app's UI assembly merges the kit's,
   the app's own (`createKitUi({ queryKeys })`) and every unit's into `kitUi.queryKeys` and refuses a

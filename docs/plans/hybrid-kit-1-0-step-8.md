@@ -3278,6 +3278,178 @@ of headroom; an eager hook C3c converts must not add more than that, or its cont
 the suite; the routes under the `neon` driver in the browser run (tests only, through the gate);
 each intermediate commit compiling alone; a deployed Worker.
 
+### C3c. Route contracts for the UI: every area outside the AI ones (`kit/s8-c3c-ui-routes`)
+
+Every kit-ui hook outside agents, ai, chat, knowledge and documents builds its request from a
+route contract, and a suite per area holds the app's routes to them, a sign-in route's redirect
+and cookies included. Ten commits and three merges of the integration branch (roles slice 3,
+C3b, A2a/A2b): the helper (cherry-picked onto the integration branch as f6198b5d); the pins; the
+contracts; the conversion; the suites and the declaration; the docs, the porting note and the
+ledger; a test title; this note; the C3b merge, which also carries the closing steps (documents,
+kit-ui contract-only, the published signatures, the start-up split); the docs for those; the
+knowledge-review count apart.
+
+**Areas** (one owner each; C3b owns the AI five): access, activity, admin, auth, budgets,
+domain-grants, feedback, groups, health, home, invitations, keys, mcp, me, members,
+notifications, tenant, uploads (evals, features and traces were covered by C3a and the UI calls
+none of them by a path). Shared files, each changed only on C3c's own lines: `contract.ts` (the
+new fields), `kit-packages.mjs` and `kit-conformance-contracts.mjs` (one entry per area),
+`route-conformance.test.ts` (the host's new members and seven `describe…` lines), `host.ts`.
+
+**The helper** is `callRoute(route, call, options)` / `routeUrl(route, call)` in
+`apps/web/src/ui/lib/route-call.ts`, over the one client (`api`): the method and the path from the
+contract, the query through `toSearchParams` as every hook wrote it, the answer parsed with the
+contract's response (resolved against `useContracts()` for a slice), `options.schema` for a
+tolerant view, a `null` response not parsed. The plan's `routeQuery` became this: twenty hooks
+repeated it.
+
+| Area | Routes | Literals before → after | Hooks converted | Suite |
+|---|---|---|---|---|
+| access | 1 | 1 → 0 | useAccessRequests | covered (Q1–Q2) |
+| activity | 1 | 1 → 0 | useActivity | covered (C3a's suite) |
+| admin | 18 | 16 → 0 | useAdminAccessRequests, useAdminTenants, useAdminUsers, useFeatureFlags | covered (X1–X8) |
+| auth | 11 | 10 → 0 | useAuth, useAuthMethods, useCliSignIn, useSignIn, useProfile | covered (U1–U12) |
+| budgets | 3 | 2 → 0 | useBudgetOverrides | covered (G1–G4) |
+| domain-grants | 4 | 3 → 0 | useDomainGrants | covered (R1–R5) |
+| feedback | 4 | 3 → 0 | useFeedback | covered (B1–B6) |
+| groups | 12 | 7 → 0 | useGroups | covered (P1–P8) |
+| health | 1 | 1 → 0 | useAppInfo | covered |
+| home | 1 | 1 → 0 | useHome | covered (E1–E2) |
+| invitations | 8 | 7 → 0 | useInvitations | covered (I1–I9) |
+| keys | 3 | 2 → 0 | useApiKeys | covered (K1–K4) |
+| mcp | 8 | 7 → 0 | useMcp | covered (C1–C5) |
+| me | 4 | 2 → 0 | useProfile | covered (Y1–Y4) |
+| members | 4 | 3 → 0 | useMembers, useGroups | covered (M1–M5) |
+| notifications | 3 | 3 → 0 | useNotifications | covered (N1–N4) |
+| tenant | 6 | 3 → 0 | useTenant | covered (O1–O7) |
+| uploads | 3 | 1 → 0 | `api.upload` (api-client) | covered (L1–L5) |
+
+73 literals → 0. After C3b's merge, `useGroups`' document-visibility save is
+`setDocumentVisibilityRoute`, the last literal in kit-ui: `route:documents` is covered and kit-ui
+is in `CONTRACT_ONLY_CALLER_PACKAGES` beside kit-cli (a path literal in either fails
+`kit:boundaries`). **Conformance: 14 of 38 → 37 of 38 on the merged tree** (18 of 38 on the
+integration head before; left: `units:hooks`). The run file has 318 tests with C3b's, 10 s in all,
+each under 0.1 s.
+
+**Published signatures kept.** A converted mutation's `mutationFn` returned the contract's parsed
+type where it had returned `Promise<unknown>`; 27 mutation functions in 15 hook files say
+`: Promise<unknown>` again, so the kit-ui ledger moves only where it should: `useUpdateMemberRole`
+(it parsed a whole member and failed every time, change 1 below; not in the plugin surface), and
+the new rows of `hooks/usePendingInvitations`. `useProfile`'s `GET /api/me` keeps its `userSchema`
+view (`options.schema`), so its data has no `preferences`, as before. `useEnterSupport` and
+`useCreateTenant` read their `unknown` answers through a typed cast with a comment.
+
+**C3c's pin helper** moved to `tests/ui/helpers/hook-pins.tsx`: C3b's `route-pins.tsx` (the
+reusable `RouteHost` with seeds and `expectStream`) keeps the path.
+
+**The hard cases:**
+
+- **Auth: "302 to X with cookie Y".** Two contract fields: `redirect: 'app' | 'external' | null`
+  (where a 302 or 303 goes: the app's own origin, or another) and `cookies: { set, cleared }` (the
+  cookie names a success writes; `SESSION_COOKIE`, `OAUTH_STATE_COOKIE` exported). `expectAnswer`
+  checks both on every success: the `Location` origin against the app's, and each named cookie in
+  `Set-Cookie` (cleared = `Max-Age=0`, a past `Expires` or an empty value). A host whose cookies
+  are named otherwise maps them (`cookieName`). Proven on the CLI sign-in (302 to the app),
+  dev login (sets the session), logout (clears it) and the OAuth start (302 to Google, sets the
+  state cookie). A person's routes are `auth: 'session'`: an API key's 401 or 403
+  `insufficient_scope` is asserted (`itRefusesApiKeys`).
+- **Uploads.** Three contracts: `createUploadRoute` (201), `uploadContentRoute` (`PUT
+  /api/upload-content/:id?token=`, `auth: 'public'`, `encoding: 'binary'`: the Worker's own
+  stand-in for the presigned URL, ≤ 10 MB) and `confirmUploadRoute` (the target's answer,
+  `z.unknown()`, 200 or 201). L4 runs presign → the URL it answers → confirm; when the host has R2
+  keys the URL is the bucket's and the PUT is not ours, so the test stops at the ticket. A wrong
+  token is the PUT's 403.
+- **`/ws`: out of scope.** A WebSocket upgrade, not under `/api` or `/auth`, no JSON answer; the
+  realtime capability's suite (`platform:realtime`) owns it, and the scan does not match it.
+- **`GET /api/health`**: public, its contract answers `healthResponseSchema` (branding included);
+  `useAppInfo` parses a tolerant view (`appInfoSchema`) as before.
+
+**Pages left calling a route directly** (pages are the app's): `pages/MagicLinkConfirm.tsx` (a
+form posting to `/auth/magic-link/verify`) and `pages/Profile.tsx` (a full-page link to
+`/auth/:provider?link=1`). `useOAuthConsent`'s `/oauth/consent` is outside `/api` and `/auth`.
+
+**Corrections the suites made** to the first contracts: budgets' 404 is `budget_target_not_found`,
+domain grants' `unknown_domain`, feedback's `message_not_found` / `agent_run_not_found`; setting
+groups for a non-member is 400 `not_a_member`; `POST /api/tenants` and the reader's own MCP
+connections refuse an API key (403 `insufficient_scope`); a resend within the cool-down is 429
+`rate_limited`; listing invitations is open to members (no 403).
+
+**Behaviour changes, deliberate:** (1) `useUpdateMemberRole` parsed the answer as a whole member,
+and the route answers `{ userId, role }`: every role change applied on the server and then failed
+in the UI with "Response validation failed". It parses the contract now. (2) `useEnterSupport`
+applies the session the route answers (the second select-tenant request on a parse failure is
+gone). (3) `useCreateTenant` selects the tenant the route answers.
+
+**No change seen.** The 130 query keys unchanged; 108 UI files, 1106 tests pass, the pins
+(every request byte for byte) unchanged. Browser, run twice: before the C3b merge (base 98835f8d)
+and again on the merged tree after A2 (base `kit/1.0-phase-a` at 60e92c7e) — base and branch,
+each on its own freshly seeded database in one `pgvector/pgvector:pg17` container, served by
+`wrangler-dev.mjs` (`DEV_WORKERS_AI=off`), driven by headless Chrome over CDP: owner by dev login
+(home, all ten settings tabs, an invitation sent, a role change, an API key created and revoked,
+activity, notifications, profile and an avatar upload: presign → PUT → confirm), sign out; member
+by magic link (the logged URL) and the same pages; the global admin (access requests, tenants and
+one, users and one, feature flags, settings, activity, notifications). 367 requests on base, 369
+on the branch; ids, tokens and the usage page's clock masked, the only difference is the role
+change: two more `GET /api/members?page=1`, the list refetched after each success that base
+failed to parse (change 1 above). No console error or exception on either; the only logged
+failures are the expected 401s of `/auth/session` signed out, and on base nothing else. The second
+run gave the same: 367 against 369, the same two refetches, the avatar upload's presign → PUT →
+confirm with the uploads contracts loaded on the click.
+
+**Bundle.** After the C3b merge the start-up set was over its ceiling with the seven plugins
+installed (196.3 kB against 196.0; base 195.5, kit alone 194.4 against 195.7). Unused contracts
+were kept: a `defineRoute` whose arguments build a schema (`z.object(...)` for a query) is not
+dropped, whatever `@__NO_SIDE_EFFECTS__` says, and a hooks module that an eager component and a
+lazy page share lands whole in `index`. Split so eager code imports only the routes it calls:
+`routes/session` (session, select-tenant, logout, methods, dev login, the magic-link request, the
+OAuth start, `SESSION_COOKIE`, `OAUTH_STATE_COOKIE`) beside `routes/auth`;
+`routes/pending-invitations` (pending, invite one) beside `routes/invitations`, with
+`hooks/usePendingInvitations` re-exported from `useInvitations`; `linkedProvidersSchema` in its own
+module; `api.upload` loading its two contracts on the first upload (`lib/upload-routes.ts`, a
+static re-export so the conformance scan sees named imports); and the side nav's knowledge-review
+count, `hooks/useKnowledgeReviewCount`, re-exported from `useKnowledge` (C3b's: the nav pulled the
+whole knowledge hooks module and its contracts into `index`). Measured on the final tree:
+**kit alone 194,463 bytes (base 194,479); with the seven plugins 195,568 against 196,000** (432
+bytes of headroom; the base's, by the same plugin delta, about 195,565). The ceiling is not
+raised. CSS byte-identical; home beyond start-up 23.6 kB (ceiling 24.0). Chunks 75 → 79, each new
+one lazy: the `useInvitations`, `routes/auth` and `routes/documents` modules lazy pages now share,
+and `upload-routes`. Tried and dropped: loading dev login's and the magic link's contracts on the
+click (79 bytes, and a request's latency at sign-in), and moving `useAwaitingInterruptCount` out of
+`useAgents` (start-up −1.0 kB, but Home's runs section then loads the agents chunk: home 24.4 kB,
+over its ceiling).
+
+**Mutations:**
+
+| Mutation | Caught by |
+|---|---|
+| `GET /api/notifications/unread-count` answers `total` instead of `count` | N2 fails |
+| `not_a_member` renamed `not_member` in the groups service | M3 fails |
+| `getHomeSummaryRoute.path` → `/api/home/overview` | E1 fails; the UI: the home pin and `home.test.tsx` fail |
+| `SESSION_COOKIE` → `__Host-sess`; the OAuth start's `redirect` → `'app'` | U5, U8 (the cookie) and U10 (the redirect) fail |
+| `unreadCountRoute.response` loosened to `.partial()` | suite passes; `pnpm kit:ledger --diff HEAD`: `kit-contracts ~1 changed …routes/notifications#unreadCountRoute`, `kit-ui ~2 changed` (`unreadCountQueryOptions`, `useUnreadCount`) |
+| `useHome` calls `api.get('/api/home/summary', …)` again | `kit:boundaries`: `apps/web/src/ui/hooks/useHome.ts: calls /api/home/summary, which no route contract declares` |
+
+**Ledger** against `kit/1.0-phase-a` (regenerated after each merge, `pnpm kit:ledger --check`
+clean): kit-contracts gains the new contracts, `routes/session`, `routes/pending-invitations`,
+`linked-providers`, the pending-invitation schemas, and the additive `RouteAuth`, `RouteContract`
+and `defineRoute` changes; kit-testkit the new suites and `RouteHost`'s optional members; kit-ui
+~1 changed (`useUpdateMemberRole`) and +3 (`hooks/usePendingInvitations`); nothing removed,
+nothing deprecated. The plugin surface unchanged (859 members with A2's); the example plugin's
+hashes regenerated.
+
+**Plugins, on the merged tree in a scratch clone** (installed as kit.yml does, `db:generate` per
+plugin with tables): analytics 3.17.0, web-knowledge 3.17.0, inbox 3.16.0, connectors 3.16.0,
+guide 3.16.0, sites 0.13.1, sso 0.11.0: `pnpm plugin check` "8 plugin(s) check out"; build:ui
+start-up 195.6 kB (195,568 bytes) with all of them; typecheck clean; their api 921, ui 363 and
+config 731 tests pass; `kit:boundaries` ok. The clone's test database dropped by name and the
+clone deleted.
+
+**Not verified:** the AI areas' behaviour (C3b's); a deployed Worker; the browser run on the
+very last commit (the knowledge-review count's split came after it: the same request, its pin
+and the UI suite pass); the R2 presigned path in the browser (no
+keys locally: the Worker fallback ran); an app whose matrix removes an admin's invitation power
+(the 410 `invitation_revoked` is not in a contract: no kit hook branches on it).
+
 ### A2a and A2b. The recorders, the admin console and self-service take an actor (`kit/s8-a2-actor-retrofit`)
 
 Built as one branch, one family per commit. Every activity and audit row the kit writes on a

@@ -6,6 +6,7 @@
  */
 import { z } from 'zod'
 import { groupRefSchema } from './groups'
+import { paginationMetaSchema } from './pagination'
 
 export const tenantRoleSchema = z.enum(['owner', 'admin', 'member'])
 export type TenantRole = z.infer<typeof tenantRoleSchema>
@@ -200,6 +201,23 @@ export const invitationSchema = z.object({
   tenantName: z.string().optional(),
 })
 export type Invitation = z.infer<typeof invitationSchema>
+
+/**
+ * One of MY pending invitations, across organisations (`GET /api/invitations/pending`): the
+ * invitation, plus what the banner needs to say "join Acme" and link to `/invite/<token>` — the
+ * token and the organisation's name, optional so a server that omits them still lists the row.
+ */
+export const pendingInvitationSchema = invitationSchema.extend({
+  token: z.string().optional(),
+  tenant: z.object({ name: z.string(), slug: z.string() }).optional(),
+  tenantName: z.string().optional(),
+})
+export type PendingInvitation = z.infer<typeof pendingInvitationSchema>
+
+export const pendingInvitationsResponseSchema = z.object({
+  items: z.array(pendingInvitationSchema),
+  pagination: paginationMetaSchema.optional(),
+})
 
 /** One row of `POST /api/invitations/bulk`'s answer. */
 export const bulkInviteResultSchema = z.object({
