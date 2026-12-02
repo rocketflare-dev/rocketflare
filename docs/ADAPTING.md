@@ -123,10 +123,13 @@ tell it. That is what makes deleting safe.
   `packages/shared/src/<id>/`, and `apps/cli/src/example-sales/`), its tests in
   `apps/web/tests/<id>/`, one line (import and entry) in each of the five app lists
   (`apps/web/src/{app,app-ui,app-schema}.ts`, `packages/shared/src/app.ts`, `apps/cli/src/app.ts`)
-  and its surface in `.rocketflare.json`. Then:
+  and its surface in `.rocketflare.json`. With both gone, `app-schema.ts` is left with no
+  `export` line: end it with `export {}`, as a fresh copy's is, or it is not a module and
+  `apps/evals` fails to compile. Then:
 
   ```bash
   node scripts/unit-doors.mjs                      # units/public-functions.json names them until rewritten
+  pnpm lint:fix                                    # the emptied lists re-wrap
   pnpm db:generate --name remove-example-domains   # → DROP TABLE the example_* tables
   pnpm db:migrate && pnpm gate
   ```

@@ -11,8 +11,10 @@
  *
  * Delete it on its own (nothing depends on it) or with `example-hr`: the three trees, its tests in
  * `apps/web/tests/example-sales/`, its lines in the `app*.ts` files and its surface in
- * `.rocketflare.json`; then `node scripts/unit-doors.mjs` (the unit inventory's public functions,
- * `units/public-functions.json`, still name it until regenerated) and `pnpm db:generate`.
+ * `.rocketflare.json` (with no domain left, `app-schema.ts` keeps `export {}`, as a fresh copy's
+ * does); then `node scripts/unit-doors.mjs` (the unit inventory's public functions,
+ * `units/public-functions.json`, still name it until regenerated), `pnpm lint:fix` (an emptied
+ * list re-wraps) and `pnpm db:generate`. docs/ADAPTING.md §2 has the steps.
  */
 import {
   EXAMPLE_LEAD_FOLLOW_UP_AGENT,
