@@ -1448,9 +1448,9 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 12 slice 3: the rest of the hard-coded role rules (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-3-role-rules` |
 | Step 8 C3b: route contracts for the UI: agents, ai, chat, knowledge, documents (`hybrid-kit-1-0-step-8.md` "As built" C3a: THE PATTERN) | `kit/s8-c3b-ui-routes` |
 | Step 8 C3c: route contracts for the UI: every other area | `kit/s8-c3c-ui-routes` |
+| Step 8 A2a: the recorders take an actor (`hybrid-kit-1-0-step-8.md` §3, "As built" A1) | `kit/s8-a2a-recorders` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
@@ -1700,6 +1700,13 @@ other pre-merge tasks.
   platform-wide cell; its note is breaking.
 - **The integration branch is pushed with one draft pull request**, so the CI-only jobs run. It
   is not merged without the owner.
+
+**Settled by the orchestrator after roles slice 3 (say if wrong):** the rank used for "accepting
+an invitation never demotes" moves to slice 4's role registry; slice 4 threads the matrix to the
+run nudge's thirteen callers, closing the gap slice 3 recorded; renaming an organisation and its
+settings stay gated on `manage TenantMember`, so an admin's session does not change.
+`seesAllRows` off hides restricted rows only: "administer without reading" also needs the run
+cell narrowed, and the kit's admin pages are not checked under it.
 
 **Still open:** the form of the ten pending notes marked breaking with no `app_steps`
 (`kit:release 1.0.0` refuses until each names them).
