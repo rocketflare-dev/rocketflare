@@ -22,13 +22,12 @@
  * defined tool the values did not show, and `units` says which units have a builder at all, so
  * a builder that showed nothing and declares nothing readable is reported as unverifiable.
  */
-import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { Database } from '../../../../db/client'
-import type { ConfigLoader } from '../../../../platform/host'
+import type { ConfigLoader, CoreHost } from '../../../../platform/host'
 import { EMPTY_PLATFORM } from '../../../../platform/types'
 import type { Tool } from '../agent-loop'
 import { answersTrifecta } from '../egress-guard'
-import type { AgentToolContext, ToolSourceUnit } from './context'
+import type { AgentToolContext } from './context'
 
 /** Something that contributes tools: the kit's own list, a plugin, or any later kind of unit. */
 export interface ToolUnit {
@@ -96,16 +95,12 @@ function noDatabase(): Database {
 
 /**
  * The context every builder is called with: an owner who may do anything, every feature flag on
- * and no database, so each builder returns the most it ever would without reading a row. `units`
- * and `contracts` are the app's, which a builder's context carries like any other; "every flag"
+ * and no database, so each builder returns the most it ever would without reading a row. `host`
+ * is the app's units and contracts, which a builder's context carries like any other; "every flag"
  * is the app's registry (`contracts.features.FEATURE_KEYS`). Its config is the stub env's, validated by
  * the app's loader (`kit.config`), so the app's and its units' defaults apply.
  */
-export function stubToolContext(
-  units: readonly ToolSourceUnit[],
-  contracts: KitContracts,
-  loadConfig: ConfigLoader
-): AgentToolContext {
+export function stubToolContext(host: CoreHost, loadConfig: ConfigLoader): AgentToolContext {
   // Only what the config schema requires; no binding, so a builder reaching for one gets nothing.
   const env = {
     APP_ENV: 'development',
@@ -120,11 +115,11 @@ export function stubToolContext(
     platform: EMPTY_PLATFORM,
     scope: { tenantId: STUB_TENANT, userId: STUB_USER, groupIds: [], bypass: true },
     can: () => true,
-    features: [...contracts.features.FEATURE_KEYS],
+    features: [...host.contracts.features.FEATURE_KEYS],
     requesterUrls: new Set<string>(),
     requester: { userId: STUB_USER, role: 'owner', isAdmin: true, groups: [] },
-    units,
-    contracts,
+    units: host.units,
+    contracts: host.contracts,
   }
 }
 

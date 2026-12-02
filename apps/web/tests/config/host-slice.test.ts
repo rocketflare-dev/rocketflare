@@ -5,6 +5,8 @@
  * `pnpm typecheck`: a host whose contracts lack the units, or were built from fewer units than the
  * app's, does not compile; nor does the unit list alone where features are read. On a request
  * `hostOf(c)` hands both from the request, the same objects `unitsOf(c)` and `contractsOf(c)` hand.
+ * A kit-ai function (`enqueueKnowledgeExtraction`) is held the same way: the kit or a job's context
+ * is its host, the contracts alone or the units alone are not.
  */
 import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
 import { Hono } from 'hono'
@@ -15,11 +17,14 @@ import { hostOf } from '@/api/middleware/host'
 import { unitsMiddleware, unitsOf } from '@/api/middleware/units'
 import type { JobContext } from '@/api/queues/jobs'
 import type { TaskContext } from '@/api/scheduled'
+import type { AiConfig } from '@/api/services/ai/config'
 import { tenantFeatures } from '@/api/services/features'
+import { enqueueKnowledgeExtraction } from '@/api/services/knowledge/enqueue'
 import type { AppEnv } from '@/api/types'
 import type { CreateTenantForUserInput } from '@/api/utils/db/tenant-helpers'
 import type { AgentRunDeps } from '@/api/workflows/agent-run-body'
 import type { KitDatabase } from '@/db/client'
+import type { AiKnowledgeDatabase } from '@/db/schema/pkg/ai-knowledge-database'
 import { kit } from '@/kit'
 import type { CoreConfig } from '@/kit-config/core'
 import type { CoreHost, HostSlice } from '@/platform/host'
@@ -27,6 +32,10 @@ import type { PluginContext } from '@/plugins/api/types'
 
 declare const db: KitDatabase
 declare const cfg: CoreConfig
+declare const aiDb: AiKnowledgeDatabase
+declare const aiCfg: AiConfig
+declare const job: JobContext
+const input = { tenantId: 't', documentId: 'd', contentHash: null }
 
 describe('a host slice, as types', () => {
   it('is what every carrier of both lists already is', () => {
@@ -69,6 +78,30 @@ describe('a host slice, as types', () => {
       return [host.contracts.features, host.contracts.units, host.contracts.jobs]
     }
     expect(read).toBeTypeOf('function')
+  })
+})
+
+describe('a kit-ai function takes one host (enqueueKnowledgeExtraction)', () => {
+  it('accepts the kit', () => {
+    expect(() => enqueueKnowledgeExtraction(aiDb, aiCfg, null, kit, input)).toBeTypeOf('function')
+  })
+
+  it("accepts a job's context", () => {
+    expect(() => enqueueKnowledgeExtraction(aiDb, aiCfg, null, job, input)).toBeTypeOf('function')
+  })
+
+  it('refuses a contracts slice without the units', () => {
+    expect(() =>
+      // @ts-expect-error the contracts alone are not a host: the unit list is missing
+      enqueueKnowledgeExtraction(aiDb, aiCfg, null, { contracts: kit.contracts }, input)
+    ).toBeTypeOf('function')
+  })
+
+  it('refuses the units alone', () => {
+    expect(() =>
+      // @ts-expect-error the units are not a host: the flag registry is missing
+      enqueueKnowledgeExtraction(aiDb, aiCfg, null, kit.units, input)
+    ).toBeTypeOf('function')
   })
 })
 

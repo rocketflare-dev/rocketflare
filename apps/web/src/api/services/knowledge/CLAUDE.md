@@ -7,7 +7,7 @@ and why: `docs/CONCEPTS.md` §9 "Knowledge facts".
 |---|---|
 | `types.ts` · `registry.ts` · `resolve.ts` | `EntityTypeRegistration` (its header is the template), `knowledgeEntityTypes()` (every domain's and plugin's types, each `<unit id>.<name>` — a bare name is refused; validated; a test registers fixture types with `overrideKnowledgeEntityTypesForTests`, never `vi.mock`), `resolverFor` / `defaultEntityResolver` (which row IS this name — extraction, `lookup_facts`), `mentionFinderFor` / `defaultMentionFinder` (which rows does this QUERY name — the facts block; rows with facts only), `rowSearchFor` / `defaultRowSearch` (what a person typing finds — the Promote picker) |
 | `enqueue.ts` | `enqueueKnowledgeExtraction` — flag + registered types, never throws (reached lazily from `ai/ingest.ts`) |
-| `extract.ts` | `extractDocumentFacts(db, cfg, env, input, deps)` — the `knowledge.extract` job body; `deps.types` overrides the registry (the eval) |
+| `extract.ts` | `extractDocumentFacts(db, cfg, platform, host, input, deps)` — the `knowledge.extract` job body; `deps.types` overrides the registry (the eval) |
 | `entities.ts` | `resolveMention` — domain resolver → staging trigram → staging embedding → new staging entity; `chooseCandidate` and the thresholds; `findEntitiesByName` / `entitiesMentionedIn` for the readers (through the reader's scope) |
 | `state.ts` | `decideFactState` — the state table, pure; reads a `JudgedPair` |
 | `judge.ts` | `createKnowledgeJudge` / `knowledgeJudgeFor` — the decision-model questions (same entity? same value?) over `resolveDecisions`, prompt key `knowledge-decide` |

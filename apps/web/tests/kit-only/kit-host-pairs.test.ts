@@ -91,6 +91,11 @@ describe('comparePairs', () => {
     ).toEqual([])
   })
 
+  it('fails a ceiling left in place at zero', () => {
+    const zero = comparePairs({ counts, functions: [] }, { exceptions: [], ceilings: { b: 0 } })
+    expect(zero.map(p => p.problem)).toEqual(['stale-ceiling'])
+  })
+
   it('fails an exception that matches no function', () => {
     const problems = comparePairs(
       { counts, functions: [] },
@@ -101,11 +106,11 @@ describe('comparePairs', () => {
 })
 
 describe('this checkout', () => {
-  it('has no kit-core function taking the units and the contracts apart, and kit-ai at its ceiling', () => {
+  it('has no function taking the units and the contracts apart, and no ceiling left', () => {
     const measure = measureHostPairs(REPO_ROOT)
-    expect(measure.counts['kit-core']).toBe(0)
+    expect(measure.functions).toEqual([])
     expect(comparePairs(measure), 'see PAIR_CEILINGS in scripts/lib/kit-host-pairs.mjs').toEqual([])
-    expect(Object.keys(PAIR_CEILINGS)).not.toContain('kit-core')
+    expect(PAIR_CEILINGS).toEqual({})
   })
 
   it('has no file handing unitsOf(c) beside contractsOf(c)', () => {

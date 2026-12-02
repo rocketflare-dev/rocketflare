@@ -18,8 +18,8 @@
  *
  * The rule: none in a package, outside the named exceptions (`PAIR_EXCEPTIONS`) and the packages
  * whose count is still a ceiling (`PAIR_CEILINGS`, the ones not yet moved). An exception that no
- * longer matches a function fails, and so does a ceiling above its package's count, so neither
- * list outlives what it names.
+ * longer matches a function fails, and so does a ceiling above its package's count or at zero, so
+ * neither list outlives what it names.
  */
 
 import fs from 'node:fs'
@@ -36,12 +36,9 @@ export const PAIR_EXCEPTIONS = Object.freeze([])
 
 /**
  * Packages not yet moved to one host: their count today is a ceiling, never to rise, and the
- * entry is removed when the package reaches zero.
+ * entry is removed when the package reaches zero. None today: every package takes one host.
  */
-export const PAIR_CEILINGS = Object.freeze({
-  // contextualize, ingest, egress and the knowledge enqueue and extract: the next slice's.
-  'kit-ai': 8,
-})
+export const PAIR_CEILINGS = Object.freeze({})
 
 const FUNCTION_NODES = new Set([
   'FunctionDeclaration',
@@ -179,7 +176,8 @@ const exceptionKey = ({ file, name }) => `${file}#${name}`
  * Hold a measure to the lists: `[{ file?, name?, group, problem, … }]`, `problem` one of
  * `unjustified` (a pair in a package with no ceiling, not an exception: take one `host`),
  * `over-ceiling` (a package above its ceiling), `stale` (an exception no function matches) or
- * `stale-ceiling` (a ceiling above its package's count: lower it, or remove it at zero).
+ * `stale-ceiling` (a ceiling above its package's count, or a ceiling of zero: lower it, or remove
+ * it at zero).
  */
 export function comparePairs(
   { counts, functions },
@@ -199,7 +197,9 @@ export function comparePairs(
   for (const [group, ceiling] of Object.entries(ceilings)) {
     const n = counted[group] ?? 0
     if (n > ceiling) out.push({ group, count: n, ceiling, problem: 'over-ceiling' })
-    else if (n < ceiling) out.push({ group, count: n, ceiling, problem: 'stale-ceiling' })
+    else if (n < ceiling || ceiling === 0) {
+      out.push({ group, count: n, ceiling, problem: 'stale-ceiling' })
+    }
   }
   for (const e of exceptions) {
     if (!found.has(exceptionKey(e))) out.push({ ...e, problem: 'stale' })
