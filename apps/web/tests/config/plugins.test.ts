@@ -995,9 +995,18 @@ describe('installed plugins', () => {
   })
 
   it('keeps every UI entry free of pages and heavy dependencies', () => {
-    const entries = tracked.filter(
+    const indexes = tracked.filter(
       f => pluginIdOfPath(f) !== null && /\/(ui\.ts|ui\/index\.ts)$/.test(f)
     )
+    // A plugin that sorts its files declares its UI MOUNT (`scaffold.mounts.ui`): the route table
+    // its entry imports statically, so it ships in the main bundle under the same rule.
+    const manifests = [
+      ...new Set(indexes.map(f => `apps/web/src/plugins/${pluginIdOfPath(f)}/plugin.json`)),
+    ].filter(f => existsSync(path.join(REPO_ROOT, f)))
+    const mounts = manifests
+      .map(f => JSON.parse(readFileSync(path.join(REPO_ROOT, f), 'utf8'))?.scaffold?.mounts?.ui)
+      .filter((f): f is string => typeof f === 'string' && tracked.includes(f))
+    const entries = [...indexes, ...mounts]
     const issues = entries.flatMap(f =>
       uiEntryIssues(f, readFileSync(path.join(REPO_ROOT, f), 'utf8'))
     )
