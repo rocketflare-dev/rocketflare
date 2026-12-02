@@ -1,25 +1,34 @@
 /**
  * The conformance suite stays a conformance suite (tests/driver/CLAUDE.md).
  *
- * `tests/driver/` proves the driver seam: each test states one equivalence and passes UNCHANGED
- * under `postgres` and `neon`. The easy wrong fix for a test that fails under one driver is to
- * skip it there, or to branch its expectation on the driver — both of which turn a seam bug into
- * a green gate. So, over every file in the directory:
+ * `tests/driver/` proves the driver seam: it runs the database conformance suites
+ * (`@testkit/conformance/database`) over this app's database, and each of their tests states one
+ * equivalence and passes UNCHANGED under `postgres` and `neon`. The easy wrong fix for a test that
+ * fails under one driver is to skip it there, or to branch its expectation on the driver — both of
+ * which turn a seam bug into a green gate. So, over every file in the directory and the suites:
  *
  * 1. no `.skip`, `.skipIf`, `.runIf`, `.todo` or `.only` on `describe` / `it` / `test`;
  * 2. no conditional on the driver (`if`, `?:`, `&&`, `||`, `??`, `switch` naming `driver`,
- *    `DATABASE_DRIVER` or `databaseDriver(…)`) INSIDE a test. Module-level setup may still pick
- *    what to dial per driver (unreachable.test.ts points the proxy at the dead port), because that
- *    is setup, not an expectation.
+ *    `DATABASE_DRIVER` or `databaseDriver(…)`) INSIDE a test. Setup may still pick what to dial
+ *    per driver (`implementation.ts` points the proxy at the dead port), because that is setup,
+ *    not an expectation.
  *
- * And the suite ships to every copy: no `kitOnly` glob in `.rocketflare.json` may reach it.
+ * The implementation the suites run over is the driver the environment selects, so the second
+ * pass really is the other driver. And the suites ship to every copy: no `kitOnly` glob in
+ * `.rocketflare.json` may reach them.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
+import { databaseImplementation } from '../driver/implementation'
 
 const DRIVER_DIR = path.resolve(__dirname, '../driver')
+/** The suites the directory runs, kept in the test kit. */
+const SUITES = [
+  path.resolve(__dirname, '../kit/conformance/index.ts'),
+  path.resolve(__dirname, '../kit/conformance/database.ts'),
+]
 const REPO = path.resolve(__dirname, '../../../..')
 const RUNNERS = new Set(['describe', 'it', 'test'])
 const MODIFIERS = new Set(['skip', 'skipIf', 'runIf', 'todo', 'only'])
@@ -102,8 +111,8 @@ function driverFiles(dir: string): string[] {
 
 describe('the driver conformance suite (tests/driver/)', () => {
   it('skips nothing and expects the same under both drivers', () => {
-    const files = driverFiles(DRIVER_DIR)
-    expect(files.length).toBeGreaterThan(0)
+    const files = [...driverFiles(DRIVER_DIR), ...SUITES]
+    expect(files.length).toBeGreaterThan(SUITES.length)
     const violations = files.flatMap(f => findConformanceViolations(f, readFileSync(f, 'utf8')))
     expect(violations).toEqual([])
   })
@@ -138,13 +147,27 @@ describe('the driver conformance suite (tests/driver/)', () => {
     ])
   })
 
+  it('runs over the driver the environment selects, whichever it is', () => {
+    expect(databaseImplementation({ DATABASE_DRIVER: 'postgres' }).driver).toBe('postgres')
+    expect(databaseImplementation({ DATABASE_DRIVER: 'neon' }).driver).toBe('neon')
+    expect(databaseImplementation({}).driver).toBe('postgres')
+    expect(databaseImplementation(process.env).driver).toBe(
+      process.env.DATABASE_DRIVER || 'postgres'
+    )
+  })
+
   it('ships to every copy: no kitOnly glob reaches it', () => {
     const manifestPath = path.join(REPO, '.rocketflare.json')
     if (!existsSync(manifestPath)) return
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { kitOnly?: string[] }
+    const shipped = [
+      'apps/web/tests/driver/driver.test.ts',
+      'apps/web/tests/driver/implementation.ts',
+      ...SUITES.map(f => path.relative(REPO, f)),
+    ]
     for (const glob of manifest.kitOnly ?? []) {
       const prefix = glob.replace(/\*.*$/, '')
-      expect('apps/web/tests/driver/driver.test.ts'.startsWith(prefix), glob).toBe(false)
+      for (const file of shipped) expect(file.startsWith(prefix), `${glob}: ${file}`).toBe(false)
     }
   })
 })

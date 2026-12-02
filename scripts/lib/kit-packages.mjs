@@ -1294,6 +1294,9 @@ const TESTKIT_ENTRIES = Object.freeze([
   // The declared entries (`@testkit/integration`, `@testkit/unit`): what a plugin's tests import.
   'integration',
   'unit',
+  // The conformance marker and the database driver's suites, which the app's `tests/driver/` runs.
+  'conformance',
+  'conformance/database',
   // What the app's test setup files hand the app to, and the fixture agents they install.
   'helpers/test-app',
   'helpers/fixture-agents',
@@ -1339,6 +1342,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'auth/login-redirects',
     'auth/oauth-encryption',
     'auth/plugin-login-methods',
+    // The session resolver the database conformance suite reads through the driver.
+    'auth/sessions',
     'middleware/permissions',
     'middleware/public-types',
     'permissions',
@@ -1443,6 +1448,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'db/schema/pkg/agents-database',
     'services/agents/decisions',
     'services/agents/replay',
+    'services/agents/run-spend',
     'services/agents/runs',
     'services/agents/runtime',
     'services/agents/settled',

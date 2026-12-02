@@ -23,6 +23,11 @@
  * is not one of its listed public modules, `PACKAGE_ENTRIES`). The gate runs the same check through
  * `apps/web/tests/kit-only/kit-boundaries.test.ts`.
  *
+ * It also runs the conformance rule (`scripts/lib/kit-conformance.mjs`): every contract a sealed
+ * caller depends on (`scripts/lib/kit-conformance-contracts.mjs`) has a marked conformance suite,
+ * or a line in `scripts/kit-conformance-baseline.txt`, which only shrinks (`--update` removes
+ * lines and never adds one).
+ *
  * It also reports the wide-parameter measure (`scripts/lib/kit-wide-params.mjs`): the functions in
  * each kit package whose parameters name the app's whole `Database` or `AppConfig`. There are none
  * outside the named carriers (`CARRIERS` there, each with its reason). And the host-pair measure
@@ -53,6 +58,12 @@ import {
   parseBaseline,
   violationLine,
 } from './lib/kit-boundaries.mjs'
+import {
+  CONFORMANCE_BASELINE_FILE,
+  formatConformanceBaseline,
+  runConformance,
+  updatedBaseline,
+} from './lib/kit-conformance.mjs'
 import {
   comparePairs,
   formatPairs,
@@ -92,6 +103,7 @@ function main(argv) {
   const wide = measureWideParams(ROOT, { files: result.files })
   const pairs = measureHostPairs(ROOT, { files: result.files })
   const pairSites = measurePairSites(ROOT, { files: result.files })
+  const conformance = runConformance(ROOT, result)
   if (args.has('--json')) {
     const report = buildReport(result)
     console.log(
@@ -111,6 +123,11 @@ function main(argv) {
           internalLines: result.internalRatcheted.map(violationLine),
           pluginCrossings: result.pluginCrossings,
           stalePluginCrossings: result.stalePluginCrossings,
+          conformance: {
+            rows: conformance.rows,
+            failing: conformance.failing,
+            problems: conformance.problems,
+          },
         },
         null,
         2
@@ -176,7 +193,17 @@ function main(argv) {
     console.log(
       `kit:boundaries: wrote ${INTERNAL_BASELINE_FILE} (${result.internalRatcheted.length} internal imports)`
     )
-    return problemsExit(result)
+    // Only shrinks: a contract newly failing is never added (the first write takes them all).
+    const conformancePath = path.join(ROOT, CONFORMANCE_BASELINE_FILE)
+    const kept = fs.existsSync(conformancePath)
+      ? updatedBaseline(conformance.failing, conformance.baseline, conformance.committed)
+      : conformance.failing
+    fs.writeFileSync(conformancePath, formatConformanceBaseline(kept))
+    console.log(
+      `kit:boundaries: wrote ${CONFORMANCE_BASELINE_FILE} (${kept.length} contracts without a suite)`
+    )
+    const after = runConformance(ROOT, result)
+    return Math.max(problemsExit(result), conformanceExit(after))
   }
 
   const read = file => (fs.existsSync(file) ? parseBaseline(fs.readFileSync(file, 'utf8')) : [])
@@ -297,6 +324,7 @@ function main(argv) {
       `kit:boundaries: ${site.file}:${site.line} hands unitsOf(c) beside contractsOf(c); pass hostOf(c) (api/middleware/host.ts) instead.`
     )
   }
+  if (conformanceExit(conformance) !== 0) failed = true
   // Never a failure: an installed plugin's crossings are its own repository's business. Listed,
   // so a new one and a recorded one that no longer occurs are both seen.
   for (const line of formatPluginCrossings(result)) process.stdout.write(line)
@@ -304,6 +332,10 @@ function main(argv) {
     for (const line of formatMeasure(wide.counts)) console.log(`kit:boundaries: ${line}`)
     console.log(`kit:boundaries: ${formatPairs(pairs.counts)}`)
     for (const line of formatEntries(entriesReport(result))) console.log(`kit:boundaries: ${line}`)
+    const covered = conformance.rows.filter(r => r.status === 'covered').length
+    console.log(
+      `kit:boundaries: conformance — ${conformance.rows.length} contracts, ${covered} covered by a suite, ${conformance.baseline.length} without one (baseline)`
+    )
     console.log(
       `kit:boundaries: ok — ${result.files.length} files classified, ${result.ratcheted.length} known violations and ${result.bindingRatcheted.length} binding reads and ${result.contextViolations.length} context crossings and ${result.internalRatcheted.length} internal imports (baselines)`
     )
@@ -335,6 +367,17 @@ function formatPluginCrossings(result) {
     )
   }
   return out
+}
+
+/** The conformance rule's problems, printed; 1 when there are any. */
+function conformanceExit(conformance) {
+  if (conformance.problems.length === 0) return 0
+  console.error(`kit:boundaries: ${conformance.problems.length} conformance problem(s):`)
+  for (const p of conformance.problems) console.error(`  ${p}`)
+  console.error(
+    "  The contracts are scripts/lib/kit-conformance-contracts.mjs; a suite is conformance('<id>', …) from @testkit/conformance."
+  )
+  return 1
 }
 
 function problemsExit(result) {
