@@ -6,7 +6,7 @@
  * the auth stack by hand. Fixtures are post-parse shapes (real `Date`s), built by `makeSession`.
  */
 import type { SessionResponse, TenantSummary, User } from '@rocketflare/shared/auth'
-import type { MembershipRole } from '@rocketflare/shared/tenants'
+import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { type RenderOptions, render } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
@@ -225,11 +225,12 @@ export function makeTenant(overrides: Partial<TenantSummary> = {}): TenantSummar
 }
 
 /**
- * Packed rules EXACTLY as the server emits them for this role (same matrix, same packer), for
+ * Packed rules EXACTLY as the server emits them for this role — any role the app registers —
+ * (the app's matrix, the same packer), for
  * `IDS.user` in `IDS.tenant`: a conditional rule ("their own documents") names that person.
  */
 export function rulesFor(
-  role: MembershipRole | null,
+  role: RegisteredRole | null,
   isGlobalAdmin = false,
   features: string[] = [],
   userId: string = IDS.user

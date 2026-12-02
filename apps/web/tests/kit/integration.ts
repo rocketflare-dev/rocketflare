@@ -165,6 +165,22 @@ export {
   uniqueId,
 } from '../helpers/auth'
 
+// ---- the role matrix ---------------------------------------------------------------------------
+
+/**
+ * A test whose expectations are the KIT's default cells (a member reads every document, say) pins
+ * them for its file with `withKitDefaultRoles()`, so it answers the same in an app that changed its
+ * matrix; `withRoleMatrix(m)` runs a file over another matrix (restored after it). Without either,
+ * every builder and route answers from the app's own matrix, the one the plugin is installed in.
+ * `appRoleMatrix()` / `kitDefaultRoleMatrix()` read the two.
+ */
+export {
+  appRoleMatrix,
+  kitDefaultRoleMatrix,
+  withKitDefaultRoles,
+  withRoleMatrix,
+} from '../helpers/roles'
+
 // ---- the UI harness ----------------------------------------------------------------------------
 
 /**

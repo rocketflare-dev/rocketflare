@@ -12,11 +12,30 @@
  * is pinned by `tests/config/testkit-alias.test.ts`, which needs no database.
  */
 
-import { createTestEnv, setupTestDatabase, stubs } from '@testkit/integration'
-import { makeJobCtx, makeRequestCtx, makeToolCtx, makeWorkflowCtx } from '@testkit/unit'
+import { buildRoleContracts } from '@rocketflare/shared/kit/roles'
+import {
+  createTestEnv,
+  setupTestDatabase,
+  stubs,
+  withKitDefaultRoles,
+  withRoleMatrix,
+} from '@testkit/integration'
+import {
+  makeAgentToolContext,
+  makeCronCtx,
+  makeJobCtx,
+  makeRequestCtx,
+  makeToolCtx,
+  makeWorkflowCtx,
+} from '@testkit/unit'
 import { describe, expect, it } from 'vitest'
+import { KIT_UNIT_IDS } from '@/api/units'
+import { actorRef, kitRoles, withAppRoles, withCells } from '@/permissions'
+import { instanceOf } from '@/permissions/subjects'
 
 const db = setupTestDatabase()
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 const TENANT = '11111111-1111-4111-8111-111111111111'
 const GROUP = '22222222-2222-4222-8222-222222222222'
 
@@ -133,5 +152,82 @@ describe('the background and run contexts', () => {
       /has already run in this instance/
     )
     expect(ctx.recorded.names).toEqual(['sync#0'])
+  })
+})
+
+describe('who a built context acts for, and at which role', () => {
+  const ME = '33333333-3333-4333-8333-333333333333'
+  const OTHER = '44444444-4444-4444-8444-444444444444'
+  /** A run record, as a route checks one (`can(action, instance)`). */
+  const run = (requestedByUserId: string) =>
+    instanceOf('AgentRun', { agentKey: 'any', requestedByUserId, domain: 'core' }) as never
+
+  it('a request acts for its person, through the session or the key, at the role given', () => {
+    const session = makeRequestCtx({ ...base, db, userId: ME, role: 'member' })
+    expect(session.actor).toMatchObject({
+      kind: 'person',
+      via: 'session',
+      userId: ME,
+      role: 'member',
+    })
+    const key = makeRequestCtx({ ...base, db, userId: ME, apiKeyId: 'k' })
+    expect(key.actor).toMatchObject({ kind: 'person', via: 'apiKey', role: 'owner' })
+  })
+
+  it("a request's conditional rule names its person: their own run, never another's", () => {
+    const member = makeRequestCtx({ ...base, db, userId: ME, role: 'member' })
+    expect(member.can('update', run(ME))).toBe(true)
+    expect(member.can('update', run(OTHER))).toBe(false)
+  })
+
+  it('a background context acts as a unit: kit-core by default, the one named by `unit`', () => {
+    expect(makeJobCtx({ db }).actor).toEqual({ kind: 'system', unit: KIT_UNIT_IDS.core })
+    expect(makeCronCtx({ db, unit: 'inbox' }).actor).toEqual({ kind: 'system', unit: 'inbox' })
+  })
+
+  it("a tool acts for the run's requester, else its unit; `role` answers `can` from the matrix", () => {
+    expect(makeAgentToolContext({ ...base, db, userId: null }).actor).toEqual({
+      kind: 'system',
+      unit: KIT_UNIT_IDS.core,
+    })
+    const ctx = makeAgentToolContext({ ...base, db, userId: ME, role: 'member' })
+    expect(ctx.actor).toMatchObject({ kind: 'person', via: 'runRequester', userId: ME })
+    expect(ctx.can?.('update', run(ME))).toBe(true)
+    expect(ctx.can?.('update', run(OTHER))).toBe(false)
+    expect(ctx.can?.('manage', 'ApiKey')).toBe(false)
+    // An explicit actor wins; with no role and no `can`, every check is false (as before).
+    const actor = { kind: 'system', unit: 'inbox' } as never
+    expect(makeToolCtx({ ...base, db, actor }).can('read', 'Tenant')).toBe(false)
+  })
+
+  describe('at a role the app adds', () => {
+    // An app that declares `fixtureAuditor` (APP_ROLES) and gives it the AgentRun cell below.
+    withRoleMatrix(() =>
+      withCells(
+        withAppRoles(
+          kitRoles,
+          buildRoleContracts({ fixtureAuditor: { label: 'Auditor', rank: 120, like: 'member' } })
+        ),
+        'fixtureAuditor',
+        {
+          AgentRun: [
+            { actions: ['read'] },
+            { actions: ['update'], when: { requestedByUserId: actorRef('userId') } },
+          ],
+        }
+      )
+    )
+
+    it('every maker takes it and answers from its cells', () => {
+      const role = 'fixtureAuditor' as never
+      const req = makeRequestCtx({ ...base, db, userId: ME, role })
+      expect(req.can('read', run(OTHER))).toBe(true)
+      expect(req.can('update', run(OTHER))).toBe(false)
+      expect(req.can('update', run(ME))).toBe(true)
+      expect(req.isAdmin).toBe(false)
+      const tool = makeAgentToolContext({ ...base, db, userId: ME, role })
+      expect(tool.can?.('read', run(OTHER))).toBe(true)
+      expect(tool.can?.('delete', run(ME))).toBe(false)
+    })
   })
 })

@@ -4,13 +4,14 @@
  * request. Every factory suffixes `uniqueId()` so parallel files never collide, and rows are left
  * behind on purpose (see .claude/rules/testing.md — no per-file truncation).
  */
+
+import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
 import { apiKeyPrefix, generateApiKey, hashToken } from '@/api/utils/core/hash'
 import { randomToken } from '@/api/utils/core/ids'
 import type { KitDatabase } from '@/db/client'
 import {
   apiKeys,
-  type MembershipRole,
   type NewApiKey,
   type NewTenant,
   type NewUser,
@@ -73,12 +74,15 @@ export async function createTestTenant(db: KitDatabase, overrides: Partial<NewTe
   return tenant
 }
 
-/** Membership row. `support` is allowed here because fixtures must reach states only /admin mints. */
+/**
+ * Membership row, at ANY role the app registers (`RegisteredRole`: the kit's four and its own).
+ * `support` is allowed here because fixtures must reach states only /admin mints.
+ */
 export async function linkUserToTenant(
   db: KitDatabase,
   userId: string,
   tenantId: string,
-  role: MembershipRole = 'member',
+  role: RegisteredRole = 'member',
   invitedByUserId: string | null = null
 ) {
   const [membership] = await db
@@ -92,7 +96,7 @@ export async function linkUserToTenant(
 /** Tenant + one member in one call (default `owner`). */
 export async function createTestTenantWithUser(
   db: KitDatabase,
-  role: MembershipRole = 'owner',
+  role: RegisteredRole = 'owner',
   userOverrides: Partial<NewUser> = {},
   tenantOverrides: Partial<NewTenant> = {}
 ) {
@@ -174,7 +178,7 @@ export interface TestSeed {
   user: { id: string; email: string; name: string }
   tenant: { id: string; name: string; slug: string }
   /** `owner` membership of `user` in `tenant`. */
-  role: MembershipRole
+  role: RegisteredRole
   /** Plaintext API key for `tenant`, created by `user`. */
   apiKey: string
   /** Cookie value (raw session token) for `user`, selected tenant = `tenant`. */
