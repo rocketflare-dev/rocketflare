@@ -1054,6 +1054,46 @@ On a short-lived branch, re-runnable against current `main`.
     `vendor` group's `node_modules` test still matches once kit-ui is a workspace link resolved
     to `packages/kit-ui/src` (it is NOT under `node_modules`, so kit-ui's eager code stays in the
     entry). Check the printed start-up set after the move: `check-ui-bundle` holds the ceilings.
+  - **The carrier registration per package** (step 6 §6, "The carrier caveat"; measured at step 6
+    S9d). In the app's program `src/env.ts` registers the app's schema and config, so a carrier
+    (`c.get('db')`, `c.get('config')`, `JobContext`, `TaskContext`, `HomeContext`,
+    `PluginContext`, `AgentContext`, `testHost.config(env)`) fits every package's view. A package
+    compiled alone has no `src/env.ts`: `Database` falls back to kit-core's schema and `AppConfig`
+    to `CoreConfig`. Measured by removing the two registrations from the whole program, 42 package
+    files above kit-core then fail (kit-core none):
+    - kit-ai (17): `queues/handlers/{chat-compact,document-contextualize,document-convert,document-index,document-reembed,knowledge-extract}.ts`,
+      `routes/agui.ts`, `services/ai/{chat-turn,document-visibility,home-sections,home-spend,kit-unit,upload-target}.ts`,
+      `services/ai/tools/{index,get-document,lookup-facts,search-knowledge}.ts`;
+    - kit-agents (5): `services/agents/{inventory,kit-unit,run-stream,triggers}.ts`,
+      `workflows/agent-run-body.ts`;
+    - kit-mcp (3): `routes/{mcp,oauth}.ts`, `services/mcp/kit-unit.ts`;
+    - kit-platform-cloudflare (1): `api/workflows/agent-run.ts` (config only);
+    - kit-sdk (5): `plugins/api/{agent-runs,ai,chat,emit,knowledge}.ts`;
+    - kit-testkit (2): `tests/helpers/{agent-runs,mcp}.ts` (config only: `testHost.config(env)`);
+    - kit-tools (2): `scripts/lib/{agent-replay,seed}.ts`;
+    - kit-evals (7): `apps/evals/kit/{agent-target,chat-target,facts,fixtures,judge-harness,retrieval,skill-target}.ts`.
+
+    The fix the design recommends, a test-only `declare module` in each package's alone program
+    (as the fixture registry does for units), was then tried in the same whole program, one
+    registration at a time, and is enough:
+
+    | Package's alone program | `DatabaseRegistry.schema` | `ConfigRegistry.config` | Result |
+    |---|---|---|---|
+    | kit-core | none (the fallback) | none (the fallback) | kit-core compiles |
+    | kit-ai | `AiSchema` | `AiConfig` | kit-core and kit-ai compile |
+    | kit-agents | `AgentsSchema` | `AgentsConfig` | kit-core, kit-ai, kit-agents compile |
+    | kit-mcp | `McpSchema` | `McpConfig & AgentsConfig` | every kit package compiles |
+    | kit-platform-cloudflare, kit-sdk, kit-testkit, kit-tools, kit-evals | `McpSchema` | `McpConfig & AgentsConfig` | every kit package compiles |
+
+    kit-mcp needs `McpConfig & AgentsConfig`, not `McpConfig`: the configs do not stack as the
+    views do (`McpConfig = CoreConfig & McpSliceConfig`), and with `McpConfig` alone kit-mcp
+    compiles but the kit-ai and kit-agents sources its program reaches (12 and 2 files) do not; a
+    no-build workspace typechecks a dependency's source in the dependant's program. The codemod
+    writes one `src/registry.test-d.ts` (or the name the package typecheck settles) per package
+    above kit-core with those two lines, included by the package's tsconfig and never by its
+    exports, and `package-typecheck.test.ts` checks it is there. Not tried: the real per-package
+    tsconfig (the simulation kept every file in one program; a file's errors depend only on its
+    own reads, so the per-file lists stand).
   - B3: a plugin package's anchor (`packages/plugin-<id>/plugin.json`) — the plugin tooling still
     writes `apps/web/src/plugins/<id>/plugin.json`; the installed-plugin check, the surface parser
     and the units check already read `packages/plugin-*`.
@@ -1358,8 +1398,9 @@ up. It is rewritten, not appended to, when it goes stale.
 ### The measures
 
 `pnpm kit:boundaries` holds four baselines that may only shrink, and `pnpm kit:thin-pages` a
-fifth. Since step 6 S9a `pnpm kit:boundaries` also reports two measures with per-package
-ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
+fifth. Since step 6 S9a `pnpm kit:boundaries` also reports two measures
+(`scripts/lib/kit-wide-params.mjs`); since S9d the rule is zero outside a named list of carriers,
+each with its reason (it replaced the per-package ceilings).
 
 | Baseline | First measured | Now |
 |---|---|---|
@@ -1368,8 +1409,8 @@ ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
 | Imports from outside kit-ui of a file that is not one of its public modules (`KIT_UI_ENTRIES`, step 7 U8) | 1 (119 kit-ui modules imported from outside, 118 public) | 0 |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
-| Kit functions whose parameters name the app's whole `Database` (step 6 §6; a ceiling per package, `pnpm kit:boundaries`) | 535 (kit-core 190) | 36: kit-core 0 since step 6 S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c; kit-testkit 22, kit-tools 10, kit-evals 4 |
-| Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 11: kit-core 0 since S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c; kit-platform-cloudflare 6, kit-evals 3, kit-tools 1, kit-testkit 1 |
+| Kit functions whose parameters name the app's whole `Database` (step 6 §6; since S9d none outside the named carriers, `pnpm kit:boundaries`) | 535 (kit-core 190) | 3, all named carriers (kit-tools 2, kit-testkit 1): kit-core 0 since step 6 S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, the rest since S9d |
+| Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 2, both named carriers (kit-tools 1, kit-testkit 1): kit-core 0 since S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, kit-platform-cloudflare, kit-evals and the rest since S9d |
 
 ### Phase A, step by step (§18)
 
@@ -1381,7 +1422,7 @@ ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
 | 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). Pages: all 78 files thin; the reusable parts are kit-ui blocks (`components/agents`, including `RunAgentModal` since step 7 U4, `components/documents`, `components/ai/ChatStatsPanel`) and the logic hooks and lib. |
 | 4 Shared inversion | Done. |
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
-| 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. Designed in `hybrid-kit-1-0-step-6.md` (slices S1 to S9d). Kit-core retyped to its view in S9a (built, awaiting merge); kit-ai, agents, mcp and the rest are S9b to S9d. |
+| 6 Database typing, config builder, runtime names | Done once S9d merges: S1 to S9d (S5 as step 7 U7). The contracts object and the composers on the app's side, the agent directory from the units, the bare entity types retired, the config builder, runtime names, and every kit package typed against its own database view and config slice: no function takes the app's whole `Database` or `AppConfig` but five named carriers (`CARRIERS` in `scripts/lib/kit-wide-params.mjs`, each with its reason). As built: `hybrid-kit-1-0-step-6.md` §11. Left to Phase B: the per-package alone typecheck and the test-only registration per package (§18 B1, measured). |
 | 7 UI assembly and the CSS split | Done: U1 to U8 (as built: the step 7 doc's §11). The UI has no boundary line, no fat page and no import past kit-ui's 118 listed modules; the start-up set is pinned (5 files, 196 kB gzip of JavaScript). Left to later steps: step 8 narrows the list of public modules. |
 | 8 Ledger, deprecation rule, the actor rule | Not started. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
@@ -1433,7 +1474,8 @@ sites plugin installed and `dist/ui` built, `sites-bundles.test.ts` fails on `ki
 itself (the admin entry chunk holds `sites.unknown`); earlier plugin runs skipped that block.
 
 Step 6 S8 and step 7 U8 are merged, and the combined tree passes the gate. **Step 7 is done.**
-Step 6 has S9d left. U8 fixed the bundle regression below: the plugin's eager contracts (not a
+Step 6 S9d (the rest retyped) is built on `kit/s6-9d-rest-retyped`, awaiting merge; with it step 6
+is done. U8 fixed the bundle regression below: the plugin's eager contracts (not a
 lazy module) had been folded into the app's entry file by U7's chunk change; a third start-up
 group keeps plugins' eager modules out of the entry, and the bundle check now fails on a
 plugin's module in the entry and on a start-up module only a lazy import reaches.

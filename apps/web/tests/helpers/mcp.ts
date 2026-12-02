@@ -8,8 +8,8 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import type { McpScope, UpdateMcpSettingsRequest } from '@rocketflare/shared/mcp'
 import { updateMcpSettings } from '@/api/services/mcp/settings'
 import { createMcpGrant, issueMcpTokenPair, mcpResourceUrl } from '@/api/services/mcp/tokens'
-import type { Database } from '@/db/client'
 import type { McpGrantRow } from '@/db/schema/pkg/mcp'
+import type { McpDatabase } from '@/db/schema/pkg/mcp-database'
 import type { AppConfig } from '@/kit-config/registry'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 import { testHost } from './entry-points'
@@ -32,7 +32,7 @@ export interface TestMcpConnection {
 
 /** A live connection for `userId` in `tenantId` — what a completed consent leaves behind. */
 export async function connectMcp(
-  db: Database,
+  db: McpDatabase,
   env: TestEnv,
   input: {
     tenantId: string
@@ -66,7 +66,7 @@ export async function connectMcp(
 
 /** Turn MCP on for a tenant (plus any other settings), as an admin's PUT would. */
 export async function enableMcp(
-  db: Database,
+  db: McpDatabase,
   tenantId: string,
   userId: string,
   patch: UpdateMcpSettingsRequest = {}
@@ -158,7 +158,7 @@ export interface McpToolCallResult {
  * chat-only or flag-gated tool is unknown to the client, never an error it could probe.
  */
 export async function callMcpTool(
-  db: Database,
+  db: McpDatabase,
   toolName: string,
   options: {
     as: string

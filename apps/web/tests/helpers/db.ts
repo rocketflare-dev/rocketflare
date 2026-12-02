@@ -8,7 +8,13 @@
 
 import { readFileSync } from 'node:fs'
 import { sql } from 'drizzle-orm'
-import { closeAllDatabases, type Database, getScriptDatabase, rows } from '@/db/client'
+import {
+  closeAllDatabases,
+  type Database,
+  getScriptDatabase,
+  type KitDatabase,
+  rows,
+} from '@/db/client'
 import {
   checkoutComment,
   checkoutDatabaseName,
@@ -70,11 +76,11 @@ export function setupTestDatabase(): Database {
 const handedOut = new Map<string, Database>()
 
 /**
- * A `Database` that is the handle `open()` answers, read on every access. Methods are bound to that
+ * A handle of `open()`'s own type that is the one `open()` answers, read on every access. Methods are bound to that
  * handle, so a query builder, a transaction or `db.query.*` runs on it exactly; `instanceof` and
  * drizzle's `is()` see its prototype. `constructor` is not bound, so its statics stay readable.
  */
-function pooledHandle(open: () => Database): Database {
+function pooledHandle<D extends object>(open: () => D): D {
   return new Proxy(Object.create(null) as object, {
     get(_target, prop) {
       const db = open()
@@ -90,7 +96,7 @@ function pooledHandle(open: () => Database): Database {
     getPrototypeOf() {
       return Reflect.getPrototypeOf(open())
     },
-  }) as Database
+  }) as D
 }
 
 /**
@@ -144,7 +150,7 @@ export async function runTestMigrations(): Promise<void> {
 }
 
 /** TRUNCATE every table in `public` (drizzle's bookkeeping lives in schema `drizzle`). */
-export async function cleanDatabase(db: Database): Promise<void> {
+export async function cleanDatabase(db: KitDatabase): Promise<void> {
   safetyCheck()
   const tables = rows<{ ident: string }>(
     await db.execute(sql`

@@ -23,12 +23,15 @@
  *   (`import('@/db/client').Database`). A file that declares its own type of
  *   that name is not counted for it. A type alias of the whole type (`type PluginConfig =
  *   AppConfig`) is not followed: such an alias is a published name, counted by hand when retyped.
- * - **Carriers do not count**: an interface field or a variable typed `Database` is not a
+ * - **Carrier fields do not count**: an interface field or a variable typed `Database` is not a
  *   parameter (`c.get('db')`, `JobContext.db`, the handle `openDatabase` returns).
  *
- * Ceilings (`CEILINGS`, below) may only fall, like the boundary baselines: a package above its
- * ceiling fails, and so does one below it, until the ceiling is lowered to the new number in the
- * same commit. They are numbers in this file, not a baseline file (step 6 §6).
+ * The rule: none, outside the named carriers (`CARRIERS`, below). Every kit package takes its own
+ * view and slice, so a function that names a wide type is either a CARRIER in function form (it
+ * hands the app's handle or config on to app or plugin code typed against the app's whole type: a
+ * unit's seed hook, a plugin's public-site declaration), listed by file and name with its reason,
+ * or it is unretyped and fails. An entry that no longer matches a function fails too, so the list
+ * cannot outlive what it names. `pnpm kit:boundaries` reports each entry.
  */
 
 import fs from 'node:fs'
@@ -41,22 +44,48 @@ import { KIT_PACKAGES } from './kit-packages.mjs'
 export const WIDE_TYPES = Object.freeze(['Database', 'AppConfig'])
 
 /**
- * The most functions each package may hold that name each wide type. Lower a number when a slice
- * retypes functions; never raise one.
+ * The functions that take a wide type BY DESIGN: each hands the app's database or config on to
+ * code written against the app's whole type, so a narrower parameter would only move the widening
+ * to an `asAppDatabase` / `asAppConfig` call over a handle that was the app's all along. Matched by
+ * type, file and function name. Add one only with the callee that needs the whole type named.
  */
-export const CEILINGS = Object.freeze({
-  Database: Object.freeze({
-    'kit-tools': 10,
-    'kit-testkit': 22,
-    'kit-evals': 4,
+export const CARRIERS = Object.freeze([
+  Object.freeze({
+    type: 'Database',
+    file: 'apps/web/scripts/lib/seed-features.ts',
+    name: 'runPluginSeedHooks',
+    reason:
+      "hands the app's database to every unit's `hooks.seed` / `hooks.seedDemo` (`SeedUnit`), which a plugin or domain writes against its own tables",
   }),
-  AppConfig: Object.freeze({
-    'kit-platform-cloudflare': 6,
-    'kit-tools': 1,
-    'kit-testkit': 1,
-    'kit-evals': 3,
+  Object.freeze({
+    type: 'Database',
+    file: 'apps/web/scripts/lib/seed.ts',
+    name: 'seedDemo',
+    reason:
+      "writes kit-core, kit-ai and kit-agents rows, then hands the same handle to every unit's `hooks.seedDemo` through `runPluginSeedHooks`",
   }),
-})
+  Object.freeze({
+    type: 'Database',
+    file: 'apps/web/tests/helpers/events.ts',
+    name: 'deliverEvents',
+    reason:
+      "`@testkit/integration`: hands the test's handle to the real jobs consumer as `createDb`, so every subscriber's handler (a plugin's, an app's) receives it as `JobContext.db`",
+  }),
+  Object.freeze({
+    type: 'AppConfig',
+    file: 'apps/web/scripts/lib/agent-replay.ts',
+    name: 'borrowModels',
+    reason:
+      "hands the app's config to the app's own platform builder (`ReplayApp.platform`, the entry's `kit.platform`), which may read any of it",
+  }),
+  Object.freeze({
+    type: 'AppConfig',
+    file: 'apps/web/tests/helpers/plugins.ts',
+    name: 'publicSiteClaims',
+    reason:
+      "hands the app's config to each plugin's `publicSites.hosts(config)` and `csp(host, config, path)`, declared on the plugin type against `AppConfig`",
+  }),
+])
 
 const FUNCTION_NODES = new Set([
   'FunctionDeclaration',
@@ -201,31 +230,42 @@ export function measureWideParams(repoRoot, { files } = {}) {
 /** The total of one type's per-package counts. */
 export const total = byPackage => Object.values(byPackage).reduce((a, b) => a + b, 0)
 
+const carrierKey = ({ type, file, name }) => `${type} ${file}#${name}`
+
 /**
- * Compare a measure with the ceilings: `[{ type, group, count, ceiling, problem }]`, where
- * `problem` is `over` (a new wide parameter) or `under` (retyped: lower the ceiling).
+ * Hold a measure's functions to the carriers: `[{ type, file, name, line?, group?, problem }]`,
+ * where `problem` is `unjustified` (a function not in the list: type it with its package's view
+ * or slice) or `stale` (an entry no function matches: remove it).
  */
-export function compareCeilings(counts, ceilings = CEILINGS) {
+export function compareCarriers(functions, carriers = CARRIERS) {
+  const listed = new Set(carriers.map(carrierKey))
+  const found = new Set()
   const out = []
   for (const type of WIDE_TYPES) {
-    for (const [group, count] of Object.entries(counts[type])) {
-      const ceiling = ceilings[type]?.[group] ?? 0
-      if (count > ceiling) out.push({ type, group, count, ceiling, problem: 'over' })
-      else if (count < ceiling) out.push({ type, group, count, ceiling, problem: 'under' })
+    for (const fn of functions[type] ?? []) {
+      const key = carrierKey({ type, ...fn })
+      found.add(key)
+      if (!listed.has(key)) out.push({ type, ...fn, problem: 'unjustified' })
+    }
+  }
+  for (const c of carriers) {
+    if (!found.has(carrierKey(c))) {
+      out.push({ type: c.type, file: c.file, name: c.name, problem: 'stale' })
     }
   }
   return out
 }
 
-/** One line per package with a count or a ceiling, for the type: `kit-core 203`. */
-export function formatMeasure(counts) {
+/** One line per type: `Database: 3 function(s) take it (kit-tools 2, kit-testkit 1), 3 named carrier(s)`. */
+export function formatMeasure(counts, carriers = CARRIERS) {
   const lines = []
   for (const type of WIDE_TYPES) {
     const parts = Object.entries(counts[type])
       .filter(([, n]) => n > 0)
       .map(([g, n]) => `${g} ${n}`)
+    const named = carriers.filter(c => c.type === type).length
     lines.push(
-      `${type}: ${total(counts[type])} function(s) take it${parts.length ? ` (${parts.join(', ')})` : ''}`
+      `${type}: ${total(counts[type])} function(s) take it${parts.length ? ` (${parts.join(', ')})` : ''}, ${named} named carrier(s)`
     )
   }
   return lines

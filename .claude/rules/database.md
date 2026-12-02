@@ -184,7 +184,10 @@ predicate**, not SQL injection — the app role can `set_config` itself.
   is that view. Handing a view OUTWARD, to code typed against the app's whole schema (a unit hook, a
   visibility resource, a plugin's callback, an agent's `run(ctx)`, a tool builder's context), is `asAppDatabase(tx)` (`asAppConfig(cfg)` for the
   config), never a cast. Carriers keep `Database` (`c.get('db')`, job and task contexts,
-  `PluginContext.db`); app code, and a context the kit hands to it, keeps `Database`. On a view a
+  `PluginContext.db`); app code, and a context the kit hands to it, keeps `Database`. The test
+  kit, the seed, the eval kit and the platform builders take views and slices too (`createTestUser`
+  `KitDatabase`, the MCP fixtures `McpDatabase`), which only widens what they accept: a test passes
+  `setupTestDatabase()` as before. On a view a
   `with:` names only a relation its own package (or a lower one) declares in a table file: a
   relation part spread by the shell's `relations.ts` is absent there, and drizzle types the field
   `never` without an error (`tests/config/kit-with.test.ts`)

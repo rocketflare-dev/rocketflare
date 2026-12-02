@@ -5,7 +5,6 @@
  * never connected.
  */
 import { describe, expect, it } from 'vitest'
-import type { AppConfig } from '@/config'
 import { resolveDatabaseUrl } from '@/db/client'
 import { cloudflareDatabaseEnv } from '@/platform/cloudflare/database'
 
@@ -46,7 +45,7 @@ function resolveFor(c: Case): string {
     DATABASE_URL: c.url,
   }
   const env = c.hyperdrive === undefined ? {} : { HYPERDRIVE: { connectionString: c.hyperdrive } }
-  return resolveDatabaseUrl(cloudflareDatabaseEnv(env as never, config as unknown as AppConfig))
+  return resolveDatabaseUrl(cloudflareDatabaseEnv(env as never, config))
 }
 
 describe('the Cloudflare database URL', () => {

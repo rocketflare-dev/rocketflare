@@ -12,7 +12,6 @@ import {
   type DatabaseSchema,
   openDatabase,
 } from '../../db/client'
-import type { AppConfig } from '../../kit-config/registry'
 
 /** The binding this file reads. */
 export interface DatabaseBindings {
@@ -24,7 +23,7 @@ export interface DatabaseBindings {
  * Hyperdrive binding's connection string as the runtime's pooler (the `postgres` driver prefers it
  * to `DATABASE_URL`; `neon` ignores it).
  */
-export function cloudflareDatabaseEnv(env: DatabaseBindings, config: AppConfig): DatabaseEnv {
+export function cloudflareDatabaseEnv(env: DatabaseBindings, config: DatabaseEnv): DatabaseEnv {
   return { ...config, poolerUrl: env.HYPERDRIVE?.connectionString }
 }
 
@@ -34,7 +33,7 @@ export function cloudflareDatabaseEnv(env: DatabaseBindings, config: AppConfig):
  */
 export function cloudflareDatabase<S extends DatabaseSchema>(
   env: DatabaseBindings,
-  config: AppConfig,
+  config: DatabaseEnv,
   schema: S
 ): DatabaseHandle<S> {
   return openDatabase(cloudflareDatabaseEnv(env, config), schema)

@@ -12,9 +12,9 @@
 import type { AiProvider } from '@rocketflare/shared/ai/config'
 import { PROVIDER_PRESETS } from '@rocketflare/shared/ai/config'
 import { encrypt, requireEncryptionKey } from '@/api/auth/oauth-encryption'
-import type { Database } from '@/db/client'
 import { aiConfigs } from '@/db/schema/pkg/ai'
-import type { AppConfig } from '@/kit-config/registry'
+import type { AiInferenceDatabase } from '@/db/schema/pkg/ai-inference-database'
+import type { CoreConfig } from '@/kit-config/core'
 
 export interface EvalProvider {
   /** The env var holding its key (`apps/web/.dev.vars` or the environment). */
@@ -61,8 +61,8 @@ export function evalProvider(name: string | undefined): EvalProvider & { name: E
 
 /** Point a tenant at a provider: a default chat `ai_configs` row, or nothing for the platform tier. */
 export async function useProvider(
-  db: Database,
-  cfg: AppConfig,
+  db: AiInferenceDatabase,
+  cfg: CoreConfig,
   tenantId: string,
   provider: EvalProvider & { name: EvalProviderName },
   model: string | undefined
@@ -128,8 +128,8 @@ export function evalReranker(name: string | undefined): EvalRerankerName {
  * nothing (the retrieval target then searches with `rerank: false`).
  */
 export async function useRerank(
-  db: Database,
-  cfg: AppConfig,
+  db: AiInferenceDatabase,
+  cfg: CoreConfig,
   tenantId: string,
   name: EvalRerankerName
 ): Promise<void> {
@@ -169,7 +169,11 @@ export function evalEmbeddings(): { name: string; keyEnv: string; row: boolean }
 }
 
 /** Give a tenant the real embedder `evalEmbeddings()` picked (a row only for the Gemini tier). */
-export async function useEmbeddings(db: Database, cfg: AppConfig, tenantId: string): Promise<void> {
+export async function useEmbeddings(
+  db: AiInferenceDatabase,
+  cfg: CoreConfig,
+  tenantId: string
+): Promise<void> {
   const choice = evalEmbeddings()
   if (!choice)
     throw new Error('no real embeddings provider: set EMBEDDINGS_API_KEY or GEMINI_API_KEY')

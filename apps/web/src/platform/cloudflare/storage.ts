@@ -13,8 +13,7 @@
  * through `put(…, { ifAbsent: true })`. `wrangler dev` emulates the binding, never the S3 API.
  */
 
-import { r2SigningCredentials } from '../../kit-config/core'
-import type { AppConfig } from '../../kit-config/registry'
+import { type CoreConfig, r2SigningCredentials } from '../../kit-config/core'
 import {
   type PresignedPut,
   type PresignPutOptions,
@@ -126,7 +125,7 @@ export function createR2Storage(bucket: R2Bucket, signer: R2Signer | null = null
 }
 
 /** The signer for a bucket of this S3 name, or `null` without the key pair or the name. */
-export function r2Signer(config: AppConfig, bucketName: string | undefined): R2Signer | null {
+export function r2Signer(config: CoreConfig, bucketName: string | undefined): R2Signer | null {
   const credentials = r2SigningCredentials(config)
   return credentials && bucketName ? { ...credentials, bucketName } : null
 }
@@ -158,7 +157,7 @@ export function r2UploadBucket(env: object, binding: string): R2Bucket {
  */
 export function cloudflareBucket(
   env: object,
-  config: AppConfig,
+  config: CoreConfig,
   binding: string,
   s3Name?: string
 ): StorageService | null {
@@ -167,6 +166,6 @@ export function cloudflareBucket(
 }
 
 /** The kit's file store, `FILES` — presigning under `FILES_BUCKET_NAME` with the key pair. */
-export function cloudflareStorage(env: StorageBindings, config: AppConfig): StorageService | null {
+export function cloudflareStorage(env: StorageBindings, config: CoreConfig): StorageService | null {
   return cloudflareBucket(env, config, 'FILES', config.FILES_BUCKET_NAME)
 }

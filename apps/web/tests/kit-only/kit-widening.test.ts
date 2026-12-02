@@ -1,21 +1,24 @@
 /**
- * kit-core, kit-ai, kit-agents and kit-mcp widen a narrow handle in exactly one place each:
+ * The kit widens a narrow handle in exactly two places, both kit-core functions:
  * `asAppDatabase` (`db/client.ts`) for the database and `asAppConfig` (`kit-config/registry.ts`)
  * for the config, called where the kit hands its view OUTWARD to code typed against the app's
  * whole schema or config (a unit hook, a visibility resource, a plugin's declaration, an agent's
  * context, a tool builder's context). Any other assertion to `Database` or `AppConfig` in a file
- * of one of them (`x as Database`, `x as unknown as AppConfig`, `<Database>x`) fails
+ * of a kit package (`x as Database`, `x as unknown as AppConfig`, `<Database>x`) fails
  * here: it is the cast the retyping removed, back. One more assertion is allowed, and it is not a
  * widening: the egress check's stub database (`noDatabase`, `services/ai/tools/egress.ts`), a
  * `Proxy` whose every member throws, stands in for a handle in the tool context it builds; no
- * schema describes it, so it is asserted to the type the context carries. The packages above
- * kit-mcp are retyped in a later slice and join the scan when they are.
+ * schema describes it, so it is asserted to the type the context carries. The scan covers every
+ * kit package: the four service packages, the Cloudflare platform, the SDK, the test kit, the
+ * tools and the eval kit (the last five take their views too; what of them hands the app's whole
+ * type on is a named carrier in `scripts/lib/kit-wide-params.mjs`, a parameter, not a cast).
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { describe, expect, it } from 'vitest'
 import { analyse } from '../../../../scripts/lib/kit-boundaries.mjs'
+import { KIT_PACKAGES } from '../../../../scripts/lib/kit-packages.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const WIDE = new Set(['Database', 'AppConfig'])
@@ -25,8 +28,20 @@ const ALLOWED = new Map([
   ['apps/web/src/kit-config/registry.ts', 'asAppConfig'],
   ['apps/web/src/api/services/ai/tools/egress.ts', 'noDatabase'],
 ])
-/** The packages whose functions take their own views (one per retyping slice). */
-const SCANNED = new Set(['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'])
+/** Every kit package: each takes its own views. */
+const SCANNED = new Set(KIT_PACKAGES.map(p => p.id))
+/** The packages that can name `Database` or `AppConfig` at all (the rest never reach `apps/web`). */
+const SERVER = [
+  'kit-core',
+  'kit-ai',
+  'kit-agents',
+  'kit-mcp',
+  'kit-platform-cloudflare',
+  'kit-sdk',
+  'kit-tools',
+  'kit-testkit',
+  'kit-evals',
+]
 
 interface Widening {
   file: string
@@ -126,12 +141,37 @@ describe('widenings in the retyped kit packages', () => {
     }
   })
 
+  it('flags a cast in the test kit, the tools, the eval kit, the platform or the SDK', () => {
+    const text = `
+      export function pooled<D extends object>(open: () => D): D { return new Proxy({}, {}) as D }
+      export async function seed(db: KitDatabase) { return hooks.seed(db as unknown as Database) }
+      export function platform(cfg: CoreConfig) { return app.platform(env, cfg as AppConfig) }
+    `
+    for (const file of [
+      'apps/web/tests/helpers/db.ts',
+      'apps/web/scripts/lib/seed.ts',
+      'apps/evals/kit/providers.ts',
+      'apps/web/src/platform/cloudflare/platform.ts',
+      'apps/web/src/plugins/api/secrets.ts',
+    ]) {
+      expect(
+        widenings(file, text)
+          .filter(forbidden)
+          .map(w => `${w.type}@${w.line}`)
+      ).toEqual(['Database@3', 'AppConfig@4'])
+    }
+  })
+
   it('finds none in this checkout but the two widenings and the egress stub', () => {
     const files = analyse(REPO_ROOT).files.filter(
       f => SCANNED.has(f.group ?? '') && /\.tsx?$/.test(f.file)
     )
-    expect(new Set(files.map(f => f.group))).toEqual(SCANNED)
-    expect(files.length).toBeGreaterThan(200)
+    for (const group of SERVER)
+      expect(
+        files.some(f => f.group === group),
+        group
+      ).toBe(true)
+    expect(files.length).toBeGreaterThan(300)
     const all = files.flatMap(f =>
       widenings(f.file, readFileSync(path.join(REPO_ROOT, f.file), 'utf8'))
     )
