@@ -1,7 +1,7 @@
 ---
 breaking: false
 migrations:
-  - "0048_kit-actor-columns: nullable actor_kind, actor_unit, actor_via on audit_events and activity_events"
+  - "audit_events and activity_events gain nullable actor_kind, actor_unit, actor_via (no backfill)"
 areas: [api, shared, db, docs]
 touches_surfaces: []
 requires_surfaces: []
@@ -16,12 +16,12 @@ Every context now names who it acts for, a job carries its enqueuer as a stamp, 
 - `actor` is on the auth context, `JobContext`, `TaskContext` (cron and inbound email), the event delivery's context, the agent run's `AgentContext`, and on `PluginContext` and `AgentCtx` (optional and deprecated there: required at 1.0). The test kit's makers default it.
 - The job envelope gains an optional `actor` stamp (`jobActorStampSchema`). A request's `platform.jobs` stamps its person; a job, a cron task, an inbound email, an event delivery and an agent run stamp their own actor. An unstamped envelope (everything already queued at deploy) runs exactly as before.
 - The consumer re-derives a stamped person's access in the job's tenant when the job runs. `LOST_ACCESS_POLICY` (`apps/web/src/api/services/job-actor.ts`) is `'refuse'`: such a job is acknowledged without running, its unit's `onJobDropped` runs, and a `job.refused` row goes in the tenant's activity log. `tenant.purge`, `activity.record` and `event.deliver` are never refused.
-- Migration `0048_kit-actor-columns` adds nullable `actor_kind`, `actor_unit` and `actor_via` to `audit_events` and `activity_events`. Tool-call, decision, budget and autonomy audit rows and some activity rows fill them; older rows keep nulls. `GET /api/activity`, Home and the audit export answer exactly what they did.
+- A migration adds nullable `actor_kind`, `actor_unit` and `actor_via` to `audit_events` and `activity_events`. Tool-call, decision, budget and autonomy audit rows and some activity rows fill them; older rows keep nulls. `GET /api/activity`, Home and the audit export answer exactly what they did.
 
 ## How to apply
 
 - Take the kit's `apps/web/src/permissions/actor.ts`, `permissions/system-actor.ts`, `api/services/job-actor.ts` and `api/services/activity-writer.ts`, and the kit's changes to `permissions/{conditions,roles,index}.ts`, `api/middleware/auth.ts`, `api/routes/mcp.ts`, `api/queues/jobs.ts`, `api/queues/handlers/{activity-record,event-deliver}.ts`, `api/scheduled.ts`, `api/email.ts`, `api/services/{activity,home,jobs,member-ability,budgets}.ts`, `api/services/events/subscribers.ts`, `api/services/agents/{audit,autonomy-limits,decisions,definition,runtime,triggers}.ts`, `plugins/api/{types,ai,agent-runs,email,emit,http,jobs,public,workflow}.ts`, `db/schema/{activity-events,audit-events}.ts`, `packages/shared/src/kit/jobs.ts`, `apps/web/tests/kit/unit.ts` and `scripts/lib/kit-packages.mjs`.
-- Take the kit's migration `apps/web/migrations/0048_kit-actor-columns.sql` with its snapshot and journal entry only if the copy's last migration is the kit's `0047`; otherwise run `pnpm db:generate --name kit-actor-columns` after taking the two schema files, read the SQL (six `ADD COLUMN … text`), and run `pnpm db:migrate`.
+- After taking the two schema files, run `pnpm db:generate --name kit-actor-columns`, read the SQL (six nullable `ADD COLUMN … text`, no backfill), and run `pnpm db:migrate`.
 - Code of the copy's own that builds an ability actor by hand (`{ kind: 'session', userId, … }`) now builds `personActor('session', { userId, tenantId, role, groupIds })` from `@/permissions`; a test fixture may write the literal `{ kind: 'person', via: 'session', … }`.
 - Code of the copy's own that reads `actor.kind` for the credential reads `actor.via` (a person only).
 - Decide whether a member's queued job should still run after they are removed. To keep that, change `LOST_ACCESS_POLICY` to `'run-as-system'`: such a job then runs as its unit, on their behalf.

@@ -96,7 +96,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     },
     platform(
       'platform:jobs',
-      'a send is validated against its contracts, a batch whole, each with its delay; a consumer gets each envelope, attempts 1, and settles it by ack or retry',
+      'a send is validated against its contracts, a batch whole, each with its delay and its actor stamp; a consumer gets each envelope, stamp included, attempts 1, and settles it by ack or retry',
       ['JobsQueue', 'ValidatedJobs', 'JobSendOptions', 'JobSendRequest', 'JobMessage', 'JobBatch'],
       ['kit-core'],
       COVERED
