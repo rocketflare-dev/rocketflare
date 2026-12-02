@@ -329,6 +329,16 @@ an explicit `types`, so a package cannot borrow the app's alias or Node's types.
 proven on a fixture tree in the OS temp directory; a checkout with no package scans what it did
 before.
 
+**The actor rule** runs in the same command (`scripts/lib/kit-actor-rule.mjs`, plan §14 and step 8
+§3): every function a public entry exports — a server package's `public` tier, or a server-side
+plugin entry (`@/plugins/api`, `@/plugins/api/peers`, `@/plugins/types`, `@/db/schema/kit`), the
+shell barrel's own functions included — whose parameter types reach a database view and a tenant
+must reach `Actor` by type identity, be a constructor (it returns one), take a carrier (the Hono
+context), or be named in `ACTOR_EXEMPT` with a kind the checker confirms. A stale or unconfirmed
+exemption fails. `scripts/kit-actor-baseline.txt` holds the public functions that failed when the
+rule was made and only shrinks (`--update` removes lines, never adds). `pnpm kit:ledger --actors`
+prints the whole measure, including what the rule does not judge (kit-internal and private).
+
 ### <a name="kit-thin-pages"></a> Thin pages (`pnpm kit:thin-pages`)
 
 Kit-repository-only, like the boundaries tool (plan `docs/plans/hybrid-kit-1-0.md` §8.2). It reads

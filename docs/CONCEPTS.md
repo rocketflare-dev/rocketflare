@@ -3097,8 +3097,16 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   module a plugin may import, keyed `<entry>#<name>`; a re-export hashes as its package row, a
   declaration in a declared entry file — the barrel's wrappers — from its own signature, one in an
   app file (a composer) has no hash). `plugin add` and `plugin check` compare: a gone row fails, a
-  changed one warns with what changed. The plugin ledger is the kit's only (`kitOnly`), so in a
+  changed one warns with what changed. A used row the ledger marks deprecated warns BY NAME,
+  hashes recorded or not (a release published before hashes were recorded included), naming its
+  replacement; never a failure. The plugin ledger is the kit's only (`kitOnly`), so in a
   copy every comparison is by name.
+- **Who acts reaches every context.** `ctx.actor` (`Actor`, exported from `@/plugins/api`) is on
+  every context the kit builds: the request's person, a cron task's, an email's or an event
+  delivery's unit, a job's stamp, a run's actor, the public on a public mount, and on a tool's
+  `ToolCtx` the chatting person, the MCP client's person or the run's actor. A plugin passes it to
+  what records (`recordActivityAs`); it is optional on the published types until 1.0 so a
+  hand-built test context compiles. `recordActivity` is the deprecated form and records none.
 - **The plugin matrix** (`.github/workflows/plugin-matrix.yml`, logic in kit-only
   `scripts/plugin-matrix.mjs`): the LATEST release of every published plugin (each plugin's
   newest release tag of either form, below) against ONE kit ref — one `matrix <id>` job per plugin, its
@@ -3645,7 +3653,7 @@ provisioning never deletes resources and never creates an Email Routing rule; `d
 the ledger judges only ledgered entries, ignores namespace imports, truncates types over 300
 chars, and `uses` is only as fresh as the last export (`check` re-derives it and reports the
 difference); a changed hash only warns until a release can declare a change compatible; a copy
-has no plugin ledger, so it compares names only; a ref resolves by name (a name two entries export
+has no plugin ledger, so it compares names only (and warns about no deprecated form); a ref resolves by name (a name two entries export
 resolves to the nearer); a type a composer merges (`@rocketflare/shared/ai/agents`) has no hash;
 table collisions are caught by `check`, not
 refused at `add`; the isolation check proves a test exists, not that it is right; no database-free

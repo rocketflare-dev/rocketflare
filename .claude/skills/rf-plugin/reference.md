@@ -47,7 +47,8 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Park a run until somebody answers | `WorkflowCtx.waitForEvent` | `@/plugins/api` |
 | Tell open tabs a family of rows moved | `RequestCtx.nudge` | `@/plugins/api` |
 | Notify one person | `notify` | `@/plugins/api` |
-| Write to the audit log | `recordActivity` | `@/plugins/api` |
+| Write to the audit log, as who acted | `recordActivityAs(db, input, ctx.actor ?? null)` (`recordActivity` is deprecated: it records no actor) | `@/plugins/api` |
+| Know who a call acts for (to pass it on) | `ctx.actor` (`Actor`) on every context, `ToolCtx` included | `@/plugins/api` |
 | Reach a per-tenant Durable Object | `durableObject` | `@/plugins/api` |
 | Store or read a file | `RequestCtx.storage` | `@/plugins/api` |
 | Reach the runtime from any context (queue, store, hub, models) | `PluginContext.platform` | `@/plugins/api` |
