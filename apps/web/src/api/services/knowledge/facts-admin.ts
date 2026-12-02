@@ -58,10 +58,10 @@ import {
 } from './review'
 
 /** The feature these entry points serve; off for the tenant = the surface does not exist. */
-export const KNOWLEDGE_FACTS_FEATURE = 'knowledge-facts'
+const KNOWLEDGE_FACTS_FEATURE = 'knowledge-facts'
 
 /** Who reads, in which tenant. `tenantId` is the auth context's, never the request's. */
-export interface KnowledgeFactsScope {
+interface KnowledgeFactsScope {
   db: AiKnowledgeDatabase
   /** The app's units (`unitsOf(c)`): whose entity types are registered. */
   units: readonly EntityTypeUnit[]
@@ -70,7 +70,7 @@ export interface KnowledgeFactsScope {
 }
 
 /** An action: the activity row's `defer` and the nudges' `realtime`. */
-export interface KnowledgeFactsDeps extends KnowledgeFactsScope {
+interface KnowledgeFactsDeps extends KnowledgeFactsScope {
   defer: Defer
   realtime: Realtime
 }

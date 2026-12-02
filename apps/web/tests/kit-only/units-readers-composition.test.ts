@@ -20,13 +20,13 @@ import { buildInventory } from '@/api/services/agents/inventory'
 import { agentDirectory as appAgents } from '@/api/services/agents/registry'
 import {
   buildAgentTools,
-  offeredOn,
   openUnits,
   pluginKnowledgeSources,
   toolsFor,
   unitOfTool,
 } from '@/api/services/ai/tools'
 import { readToolEgress, stubToolContext } from '@/api/services/ai/tools/egress'
+import { offeredOn } from '@/api/services/ai/tools/surfaces'
 import { installedToolUnits } from '@/api/services/ai/tools/tool-units'
 import { assertBudgetTarget, budgetOverview, resolveBudgetChain } from '@/api/services/budgets'
 import { unitPlacement } from '@/api/services/domain-settings'

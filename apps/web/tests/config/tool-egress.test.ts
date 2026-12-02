@@ -12,18 +12,18 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { isRetryableRunError } from '@/api/services/agents/runtime'
 import type { Tool } from '@/api/services/ai/agent-loop'
-import {
-  buildAgentTools,
-  refuseUnansweredEgress,
-  ToolEgressUnansweredError,
-  unansweredEgress,
-} from '@/api/services/ai/tools'
+import { buildAgentTools } from '@/api/services/ai/tools'
 import {
   missingEgress,
   readToolEgress,
   stubToolContext,
   type ToolUnit,
 } from '@/api/services/ai/tools/egress'
+import {
+  refuseUnansweredEgress,
+  ToolEgressUnansweredError,
+  unansweredEgress,
+} from '@/api/services/ai/tools/egress-required'
 import {
   coreToolUnit,
   installedToolUnits,

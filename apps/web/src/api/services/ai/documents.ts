@@ -87,7 +87,7 @@ import { resolveEmbeddingsModel } from './resolve'
 import { searchKnowledgeChunks } from './retrieval'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
-export interface DocumentScope {
+interface DocumentScope {
   db: AiKnowledgeDatabase
   tenantId: string
   /** The caller's auth context: its `ability` is asserted, its groups and units scope the reads. */
@@ -95,16 +95,16 @@ export interface DocumentScope {
 }
 
 /** A read or write that also resolves the tenant's embedder (config and `platform.ai`). */
-export interface DocumentAiDeps extends DocumentScope {
+interface DocumentAiDeps extends DocumentScope {
   cfg: AiConfig
   platform: Pick<Platform, 'ai'>
 }
 
 /** The binding a job-enqueueing entry point is handed (`c.env.JOBS_QUEUE`); absent → its error. */
-export type DocumentJobs = ValidatedJobs | undefined | null
+type DocumentJobs = ValidatedJobs | undefined | null
 
 /** The document, or the 404 that an invisible one and an absent one share. */
-export async function findVisibleDocument(
+async function findVisibleDocument(
   db: AiKnowledgeDatabase,
   scope: AccessScope,
   id: string

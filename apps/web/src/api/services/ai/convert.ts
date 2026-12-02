@@ -12,8 +12,7 @@
  * retry.
  */
 import { resolveDocumentUploadType } from '@rocketflare/shared/ai/embeddings'
-import type { Platform } from '../../../platform/types'
-import type { MarkdownDocumentInput } from './types'
+import type { MarkdownDocumentInput, Platform } from '../../../platform/types'
 
 export class ConversionFailedError extends Error {
   constructor(message: string) {

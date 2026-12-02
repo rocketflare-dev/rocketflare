@@ -246,7 +246,7 @@ export interface ToolMcpOptions {
 }
 
 /** What a handler is told about the call it is answering. */
-export interface ToolCallInfo {
+interface ToolCallInfo {
   /** The model's id for this call; absent only when a handler is run outside a loop. */
   toolCallId?: string
   /**
@@ -288,7 +288,7 @@ export function toToolDefinition(tool: Tool): ToolDefinition {
  * database. `key` is what makes the two idempotent — `UNIQUE (run_id, key)` is why a re-entered
  * attempt finds the first ask's ANSWER instead of asking again.
  */
-export interface InterruptRequest {
+interface InterruptRequest {
   /** Stable across attempts. For a gated tool call it is the call's own id, which the checkpoint replays. */
   key: string
   spec: AgentInterruptSpec
@@ -473,7 +473,7 @@ export type ToolLoopEvent =
       isError: boolean
     }
 
-export interface ToolLoopStep {
+interface ToolLoopStep {
   turn: number
   toolNames: string[]
   terminal: boolean
@@ -623,7 +623,7 @@ export interface ToolLoopJournal {
  * recording its calls in the audit record and tightened to the organisation's limit, so an agent's
  * OWN tools are governed like `ctx.tools`. A tool already wrapped comes back as it is.
  */
-export interface ToolAdmissionCheck {
+interface ToolAdmissionCheck {
   admit(tools: readonly Tool[], key: string): void | Promise<void>
   auditTools?(tools: readonly Tool[]): Tool[]
 }
@@ -700,14 +700,14 @@ export interface TurnHashes {
 }
 
 /** The fingerprint of what one model turn answered: the transcript and the tools on offer. */
-export async function toolLoopRequestHash(
+async function toolLoopRequestHash(
   messages: ChatMessage[],
   toolNames: readonly string[]
 ): Promise<string> {
   return (await hashToken(canonicalJson({ messages, tools: toolNames }))).slice(0, 16)
 }
 
-export async function toolLoopSystemHash(system: SystemPrompt): Promise<string> {
+async function toolLoopSystemHash(system: SystemPrompt): Promise<string> {
   return (await hashToken(canonicalJson(system))).slice(0, 16)
 }
 
@@ -740,7 +740,7 @@ export function parseRecordedModelTurn(
 }
 
 /** The journal's turn number for a policy's forced final-answer call. */
-export const SALVAGE_TURN = 0
+const SALVAGE_TURN = 0
 
 /** What a `sideEffects` tool's call settles as when a retry cannot know whether it ran. */
 export const UNKNOWN_OUTCOME_RESULT =
@@ -836,7 +836,7 @@ export interface RunToolLoopOptions {
 }
 
 /** What {@link RunToolLoopOptions.authorizeTool} is asked about. `input` is the model's, unparsed. */
-export interface ToolCallToAuthorize {
+interface ToolCallToAuthorize {
   name: string
   input: unknown
   toolUseId: string
@@ -844,10 +844,10 @@ export interface ToolCallToAuthorize {
 }
 
 /** `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it. */
-export type ToolAuthorization = boolean | { allow: boolean; reason?: string }
+type ToolAuthorization = boolean | { allow: boolean; reason?: string }
 
 /** Why a loop under a {@link AgentPolicy} ran out of road. */
-export type ToolLoopExhaustion =
+type ToolLoopExhaustion =
   | 'max_turns'
   | 'no_tool_call'
   | 'max_tool_calls'
@@ -1696,7 +1696,7 @@ export interface StreamingToolCall {
   isError?: boolean
 }
 
-export interface RunStreamingChatOptions {
+interface RunStreamingChatOptions {
   model: string
   system: SystemPrompt
   messages: ChatMessage[]
@@ -1722,7 +1722,7 @@ export interface RunStreamingChatOptions {
   egress?: EgressProvenance
 }
 
-export interface StreamingChatResult {
+interface StreamingChatResult {
   /** The final, tool-free turn's text — what the reader saw. */
   text: string
   toolCalls: StreamingToolCall[]

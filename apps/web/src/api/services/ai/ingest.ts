@@ -82,9 +82,9 @@ import { embedCounted, recordKnowledgeUsage } from './usage'
 /** Documents with more chunks than this are indexed by the `document.index` job. */
 export const INLINE_CHUNK_LIMIT = 50
 /** Texts per embeddings request. */
-export const EMBED_BATCH_SIZE = 32
+const EMBED_BATCH_SIZE = 32
 
-export interface IngestTextInput {
+interface IngestTextInput {
   tenantId: string
   userId: string | null
   title: string
@@ -118,7 +118,7 @@ export interface IngestTextInput {
   reviewerUserId?: string | null
 }
 
-export interface IngestDeps {
+interface IngestDeps {
   /**
    * The app's units (`unitsOf(c)`, a job's or a tool's `units`): what decides, once the text is
    * indexed, whether a facts extraction or a contextual prefix is enqueued (their flags, and the
@@ -153,7 +153,7 @@ export class ConversionNotConfiguredError extends Error {
  * document, so reaching one here is a missing `tenant_id = $t` predicate upstream — fail loudly
  * rather than hand a platform document to a tenant view.
  */
-export function documentTenantId(row: Pick<DocumentRow, 'id' | 'tenantId'>): string {
+function documentTenantId(row: Pick<DocumentRow, 'id' | 'tenantId'>): string {
   if (!row.tenantId) throw new Error(`documents: ${row.id} is a platform document, not a tenant's`)
   return row.tenantId
 }
@@ -801,7 +801,7 @@ export async function deleteExternalDocument(
 
 // ---- Uploads -----------------------------------------------------------------------------------
 
-export interface IngestFileInput {
+interface IngestFileInput {
   tenantId: string
   /** Required: a `files` row always has an owner (it cascades from the user). */
   userId: string
@@ -831,7 +831,7 @@ export interface IngestFileInput {
 }
 
 /** An object already in storage under the tenant's prefix — a confirmed direct upload. */
-export interface StoredOriginal {
+interface StoredOriginal {
   key: string
   size: number
   read(): Promise<Blob>
@@ -840,13 +840,13 @@ export interface StoredOriginal {
 const isStoredOriginal = (file: Blob | StoredOriginal): file is StoredOriginal =>
   !(file instanceof Blob) && 'key' in file
 
-export interface IngestFileDeps extends IngestDeps {
+interface IngestFileDeps extends IngestDeps {
   /** `platform.storage` — the route answers 503 `storage_not_configured` without it. */
   storage: StorageService
 }
 
 /** `report.pdf` → `report`; a bare extension or empty name → `Untitled`. */
-export function titleFromFilename(filename: string): string {
+function titleFromFilename(filename: string): string {
   const base = filename.split(/[/\\]/).pop() ?? filename
   const dot = base.lastIndexOf('.')
   const stem = (dot > 0 ? base.slice(0, dot) : base).trim()

@@ -42,7 +42,7 @@ import type { StorageService } from '../storage'
 import { visibleDocuments } from './document-visibility'
 
 /** Who acts, in which tenant, and the storage seam (null = no `FILES` binding). */
-export interface FileScope {
+interface FileScope {
   db: AiKnowledgeDatabase
   /** The auth context's tenant, never the request's. */
   tenantId: string
@@ -51,7 +51,7 @@ export interface FileScope {
 }
 
 /** What a download answers with; the route only applies it (and the conditional 304). */
-export interface FileDownload {
+interface FileDownload {
   /** The object's bytes — a one-shot stream; cancel it when answering 304. */
   body: ReadableStream<Uint8Array>
   /** Quoted, compared verbatim with `If-None-Match`. */
@@ -86,7 +86,7 @@ async function findTenantFile(db: KitDatabase, tenantId: string, id: string): Pr
  * one; an orphan (the document was deleted but the row survived a failure) reads as NOT visible,
  * which is the safe direction.
  */
-export async function canReadOwningDocument(
+async function canReadOwningDocument(
   db: AiKnowledgeDatabase,
   scope: AccessScope,
   fileId: string
@@ -106,7 +106,7 @@ export async function canReadOwningDocument(
 }
 
 /** The headers a stored object is served with — the inline/attachment rule lives here. */
-export function fileResponseHeaders(
+function fileResponseHeaders(
   row: Pick<FileRow, 'contentType' | 'filename'>,
   object: { etag: string; size: number }
 ): Pick<FileDownload, 'cacheHeaders' | 'headers'> {

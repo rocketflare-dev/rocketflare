@@ -48,14 +48,14 @@ import { resolveChat } from './resolve'
 import type { AgentToolContext } from './tools/context'
 
 /** Whose conversations, in which tenant. `tenantId` is the auth context's, never the request's. */
-export interface ConversationScope {
+interface ConversationScope {
   db: AiDatabase
   tenantId: string
   /** Its `ability` (asserted) and `user.id` — the owner every query names. */
   auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
 }
 
-export function toConversation(row: ConversationRow): Conversation {
+function toConversation(row: ConversationRow): Conversation {
   return {
     id: row.id,
     tenantId: row.tenantId,
@@ -71,7 +71,7 @@ export function toConversation(row: ConversationRow): Conversation {
   }
 }
 
-export function toMessage(row: MessageRow): Message {
+function toMessage(row: MessageRow): Message {
   return {
     id: row.id,
     conversationId: row.conversationId,

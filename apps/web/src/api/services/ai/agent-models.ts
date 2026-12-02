@@ -30,7 +30,7 @@ import { requirePromptKey } from './prompt-admin'
 import { findChatConfigById, planChat, platformChat } from './resolve'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
-export interface AgentModelScope {
+interface AgentModelScope {
   db: AiInferenceDatabase
   /** The app's units (`unitsOf(c)`): whose prompt keys the registry holds. */
   units: readonly PromptUnit[]
@@ -39,7 +39,7 @@ export interface AgentModelScope {
   auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
 }
 
-export function toAssignment(row: AgentModelRow): AgentModelAssignment {
+function toAssignment(row: AgentModelRow): AgentModelAssignment {
   return {
     promptKey: row.promptKey,
     aiConfigId: row.aiConfigId,

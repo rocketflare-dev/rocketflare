@@ -1179,34 +1179,36 @@ const CORE_ENTRIES = Object.freeze([
 
 /** kit-ai's public modules. */
 const AI_ENTRIES = Object.freeze([
-  // The package's unit, config slice, schema slice and relations, the usage table the agents'
-  // relations name, and the AG-UI protocol router.
+  // The unit, its config slice, its schema slice and relations, and the usage table.
   'services/ai/kit-unit',
   'services/ai/config',
   'db/schema/pkg/ai',
   'db/schema/pkg/ai-relations',
   'db/schema/ai-usage',
+  // The AG-UI protocol router.
   'routes/agui',
-  // What the Example routes call: chat, conversations, documents, files, configs, models,
-  // prompts, usage, facts.
-  'services/ai/agent-models',
+  // Chat: a turn, conversations, the model types and the tool loop.
   'services/ai/chat-turn',
-  'services/ai/configs',
   'services/ai/conversations',
-  'services/ai/documents',
-  'services/ai/files',
-  'services/ai/prompt-admin',
-  'services/ai/usage',
-  'services/knowledge/facts-admin',
-  // What the example agents and the plugin API barrel build on: the tool loop, the tools, ingest,
-  // the AI types, the knowledge resolvers and their types.
+  'services/ai/types',
   'services/ai/agent-loop',
-  'services/ai/ingest',
+  // Tools: the one list for chat, agent runs and MCP, and the knowledge search tool.
   'services/ai/tools',
   'services/ai/tools/search-knowledge',
-  'services/ai/types',
+  // Documents and files: the knowledge base as a person acts on it, and ingest.
+  'services/ai/documents',
+  'services/ai/files',
+  'services/ai/ingest',
+  // Knowledge facts: review, entity types and their resolvers.
+  'services/knowledge/facts-admin',
   'services/knowledge/resolve',
   'services/knowledge/types',
+  // Models and prompts: provider configs, per-prompt models, prompt overrides.
+  'services/ai/configs',
+  'services/ai/agent-models',
+  'services/ai/prompt-admin',
+  // Spend: usage rows, the usage summary and the budget reads.
+  'services/ai/usage',
 ])
 
 /** kit-agents' public modules. */

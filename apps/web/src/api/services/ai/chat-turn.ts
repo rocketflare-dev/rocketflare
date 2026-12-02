@@ -65,13 +65,14 @@ import { workersAiStreamsTools } from './client'
 import type { EgressProvenance } from './egress-guard'
 import { AiError, describeAiError, normalizeAiError } from './errors'
 import { type ResolvedChat, resolveChat } from './resolve'
-import { CHAT_GET_DOCUMENT_MAX_CHARS, toolsFor } from './tools'
+import { toolsFor } from './tools'
+import { CHAT_GET_DOCUMENT_MAX_CHARS } from './tools/get-document'
 import { requesterUrlsFromTexts } from './tools/requester-urls'
 import { traceChatClient } from './tracing'
 import type { ChatMessage, SystemPrompt } from './types'
 import { recordUsage } from './usage'
 
-export interface ChatTurnParams {
+interface ChatTurnParams {
   conversation: ConversationRow
   /** The persisted user turn this run answers. */
   userMessage: MessageRow
@@ -300,7 +301,7 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
  */
 export const HISTORY_FETCH_LIMIT = CHAT_HISTORY_MAX_MESSAGES + 1
 
-export interface PrepareChatTurnOptions {
+interface PrepareChatTurnOptions {
   /** Already resolved by the caller (the AG-UI endpoint resolves before it adopts a thread). */
   resolved?: ResolvedChat
   /**

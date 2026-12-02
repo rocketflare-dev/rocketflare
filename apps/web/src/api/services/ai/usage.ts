@@ -33,7 +33,7 @@ import { BadRequestError } from '../../utils/core/errors'
 import type { AiConfig } from './config'
 import { estimateTokens } from './tokens'
 
-export interface UsageInput {
+interface UsageInput {
   tenantId: string
   userId?: string | null
   feature: string
@@ -188,7 +188,7 @@ export async function domainSpendToday(
 }
 
 /** The ledger features the kit's chat writes: a turn, and the summary that compacts a thread. */
-export const CHAT_USAGE_FEATURES = ['chat', 'chat:compaction'] as const
+const CHAT_USAGE_FEATURES = ['chat', 'chat:compaction'] as const
 
 /**
  * What the kit's chat has spent in a tenant today (UTC), in microcents — or one person's share of
@@ -244,7 +244,7 @@ export async function embedCounted(
  * What `embedCounted` calls: an `EmbeddingsClient` (`./types.ts`) satisfies it. Named here, by
  * shape, so the ledger imports nothing from the model layer above it.
  */
-export interface CountedEmbedder {
+interface CountedEmbedder {
   embed(texts: string[]): Promise<number[][]>
   embedWithUsage?(texts: string[]): Promise<{ vectors: number[][]; inputTokens: number | null }>
 }

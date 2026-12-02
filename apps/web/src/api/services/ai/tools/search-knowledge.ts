@@ -37,8 +37,6 @@ import { searchKnowledgeChunks } from '../retrieval'
 import type { AgentToolContext } from './context'
 import { type KnowledgeBaseEntry, listKnowledgeDocuments } from './list-documents'
 
-export type { AgentToolContext, ToolSourceUnit } from './context'
-
 export const SEARCH_KNOWLEDGE_TOOL = KNOWLEDGE_TOOLS.search
 /**
  * Per passage: a whole ~3 200-char chunk fits, but no more. The budgets below are the compromise
@@ -49,13 +47,13 @@ export const SEARCH_KNOWLEDGE_TOOL = KNOWLEDGE_TOOLS.search
  */
 export const PASSAGE_MAX_CHARS = 3_400
 /** Total passage text in one answer (~2 200 tokens) — hits past it are dropped and reported. */
-export const RESPONSE_MAX_CHARS = 9_000
+const RESPONSE_MAX_CHARS = 9_000
 /** Passages per call when the model does not say. */
-export const SEARCH_KNOWLEDGE_DEFAULT_LIMIT = 8
+const SEARCH_KNOWLEDGE_DEFAULT_LIMIT = 8
 /** Documents listed back when a search finds nothing, so the model can re-aim. */
-export const EMPTY_RESULT_DOCUMENTS = 20
+const EMPTY_RESULT_DOCUMENTS = 20
 
-export const searchKnowledgeInputSchema = z.object({
+const searchKnowledgeInputSchema = z.object({
   query: z
     .string()
     .trim()
@@ -77,10 +75,10 @@ export const searchKnowledgeInputSchema = z.object({
     .optional()
     .describe('Search inside ONE document only — a documentId from an earlier result'),
 })
-export type SearchKnowledgeInput = z.infer<typeof searchKnowledgeInputSchema>
+type SearchKnowledgeInput = z.infer<typeof searchKnowledgeInputSchema>
 
 /** One matching passage, whole unless it exceeded `PASSAGE_MAX_CHARS`. */
-export interface SearchKnowledgePassage {
+interface SearchKnowledgePassage {
   /** 1-based position in the fused ranking (1 = best match). */
   rank: number
   /** Which passage of the document this is, 1-based (`passage of totalPassages`). */
@@ -98,7 +96,7 @@ export interface SearchKnowledgePassage {
 }
 
 /** Hits for one document, in rank order. */
-export interface SearchKnowledgeDocument {
+interface SearchKnowledgeDocument {
   documentId: string
   title: string
   /** Passages this document is split into, so `passage 3` reads as "3 of 12". */
@@ -136,7 +134,7 @@ export interface SearchKnowledgeResult {
   factsNote?: string
 }
 
-export interface SearchKnowledgeToolOptions {
+interface SearchKnowledgeToolOptions {
   /**
    * PLATFORM sources this reader's search also covers — the union of the installed plugins'
    * `knowledgeSources(scope)`, computed by `buildAgentTools`. Absent or empty = the workspace's

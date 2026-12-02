@@ -5,16 +5,12 @@ apps/web/src/api/services/agents/autonomy-limits.ts#listAutonomyLimits
 apps/web/src/api/services/agents/autonomy-limits.ts#tenantAutonomyFor
 apps/web/src/api/services/agents/run-reads.ts#settleOnRead
 apps/web/src/api/services/agents/run-stream.ts#tailRunEvents
-apps/web/src/api/services/ai/documents.ts#findVisibleDocument
-apps/web/src/api/services/ai/files.ts#canReadOwningDocument
 apps/web/src/api/services/ai/ingest.ts#afterTextIndexed
 apps/web/src/api/services/ai/ingest.ts#convertAndIndexDocument
 apps/web/src/api/services/ai/ingest.ts#deleteExternalDocument
 apps/web/src/api/services/ai/ingest.ts#indexDocument
 apps/web/src/api/services/ai/ingest.ts#ingestFile
 apps/web/src/api/services/ai/ingest.ts#markDocumentFailed
-apps/web/src/api/services/ai/kit-unit.ts#documentJobDropped
-apps/web/src/api/services/ai/tools/surface-limits.ts#unitAutonomyLimits
 apps/web/src/api/services/ai/usage.ts#chatSpendToday
 apps/web/src/api/services/ai/usage.ts#domainSpendToday
 apps/web/src/api/services/ai/usage.ts#knowledgeExtractionAllowed

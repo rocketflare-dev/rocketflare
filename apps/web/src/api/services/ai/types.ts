@@ -21,7 +21,7 @@ export type ContentBlock =
  * the reasoning (and the cache) otherwise. Only the adapter that produced one reads `data`; every
  * other adapter drops it. It is never shown, persisted to chat history or counted as text.
  */
-export interface ReasoningBlock {
+interface ReasoningBlock {
   type: 'reasoning'
   provider: AiProvider
   data: unknown
@@ -47,7 +47,7 @@ export interface ToolDefinition {
   inputSchema: Record<string, unknown>
 }
 
-export type ToolChoice =
+type ToolChoice =
   | { type: 'auto' }
   | { type: 'none' }
   | { type: 'any' }
@@ -115,9 +115,6 @@ export interface RequestDefaults {
   serviceTier?: string | null
   thinking?: ThinkingSetting
 }
-
-/** One file handed to a converter, and what it answers: the platform's types, re-exported. */
-export type { MarkdownConversion, MarkdownDocumentInput } from '../../../platform/types'
 
 /** Sum two usage reports (multi-turn loops report the total). */
 export function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
