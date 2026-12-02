@@ -56,7 +56,7 @@ export function useAdminUser(id: string) {
 export function useSetGlobalAdmin(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (isGlobalAdmin: boolean) =>
+    mutationFn: (isGlobalAdmin: boolean): Promise<unknown> =>
       callRoute(setGlobalAdminRoute, {
         params: { id },
         body: { isGlobalAdmin } satisfies SetGlobalAdminRequest,
@@ -68,7 +68,7 @@ export function useSetGlobalAdmin(id: string) {
 export function useBlockUser(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (blocked: boolean) =>
+    mutationFn: (blocked: boolean): Promise<unknown> =>
       callRoute(blockUserRoute, {
         params: { id },
         body: { blocked } satisfies BlockUserRequest,

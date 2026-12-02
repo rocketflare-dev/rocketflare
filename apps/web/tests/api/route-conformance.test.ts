@@ -15,8 +15,10 @@ import { describeAccessRoutes } from '@testkit/conformance/routes/access'
 import { describeActivityRoutes } from '@testkit/conformance/routes/activity'
 import { describeAdminRoutes } from '@testkit/conformance/routes/admin'
 import { describeAgentsRoutes } from '@testkit/conformance/routes/agents'
+import { describeAiRoutes } from '@testkit/conformance/routes/ai'
 import { describeAuthRoutes } from '@testkit/conformance/routes/auth'
 import { describeBudgetsRoutes } from '@testkit/conformance/routes/budgets'
+import { describeChatRoutes } from '@testkit/conformance/routes/chat'
 import { describeDocumentsRoutes } from '@testkit/conformance/routes/documents'
 import { describeDomainGrantsRoutes } from '@testkit/conformance/routes/domain-grants'
 import { describeEvalsRoutes } from '@testkit/conformance/routes/evals'
@@ -38,15 +40,21 @@ import { describeTracesRoutes } from '@testkit/conformance/routes/traces'
 import { describeUploadsRoutes } from '@testkit/conformance/routes/uploads'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll } from 'vitest'
+import { z } from 'zod'
 import { databaseSpanStore } from '@/api/observability/span-store'
 import { tracerFor, withAgentTrace } from '@/api/observability/tracing'
-import { AGENTS } from '@/api/services/agents/registry'
+import { requestInterrupt } from '@/api/services/agents/interrupts'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
+import { enqueueRun, parkRun } from '@/api/services/agents/runs'
 import { setTenantOverride } from '@/api/services/features'
+import { overrideKnowledgeEntityTypesForTests } from '@/api/services/knowledge/registry'
+import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
 import { hashToken } from '@/api/utils/core/hash'
 import { randomToken } from '@/api/utils/core/ids'
 import { loadConfig } from '@/config'
 import {
   accessRequests,
+  agentRuns,
   conversations,
   documentGroups,
   documents,
@@ -66,19 +74,27 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
 import { connectMcp } from '../helpers/mcp'
 import { request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, scriptPlatformChat, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 // The deployment ships the MCP server, so its settings routes answer; `without: 'mcp'` is one
 // that does not.
 const env = createTestEnv({ FEATURES_ENABLED: 'mcp' })
 const noEmbeddings = createTestEnv({ AI: undefined, FEATURES_ENABLED: 'mcp' })
+const noRuns = createTestEnv({ AGENT_RUN_WORKFLOW: undefined, FEATURES_ENABLED: 'mcp' })
 const noMcp = createTestEnv()
+const envWithout = {
+  embeddings: noEmbeddings,
+  models: noEmbeddings,
+  runs: noRuns,
+  mcp: noMcp,
+} as const
 const cfg = loadConfig(env)
 
 /** An address a fixture unit puts behind single sign-on: the `sso_required` refusal's subject. */
@@ -100,6 +116,17 @@ withServerPlugins([
 const sessionFor = async (userId: string, tenantId?: string) =>
   sessionCookieHeader(await createTestSession(db, userId, tenantId))
 
+/** A registered entity type with a table (the kit's own `groups`), so a staging entity promotes. */
+const promotableTeam: EntityTypeRegistration = {
+  type: 'conformance.team',
+  label: 'Team',
+  table: groups,
+  labelColumn: groups.name,
+  facts: z.object({ size: z.number() }),
+}
+beforeAll(() => overrideKnowledgeEntityTypesForTests(() => [promotableTeam]))
+afterAll(() => overrideKnowledgeEntityTypesForTests(null))
+
 const original = AGENTS[FIXTURE_AGENT_B]
 beforeAll(() => {
   AGENTS[FIXTURE_AGENT_B] = { ...original, meta: { ...original.meta, exclusive: false } }
@@ -119,15 +146,7 @@ const host: RouteHost = {
     request(
       req.path,
       { method: req.method, headers: req.headers, body: req.raw },
-      {
-        env:
-          options?.without === 'embeddings'
-            ? noEmbeddings
-            : options?.without === 'mcp'
-              ? noMcp
-              : env,
-        json: req.json,
-      }
+      { env: options?.without ? envWithout[options.without] : env, json: req.json }
     ),
   async organisation(): Promise<RouteOrganisation> {
     const { user, tenant } = await createTestTenantWithUser(db, 'owner')
@@ -290,6 +309,108 @@ const host: RouteHost = {
       })
       return connection.grant.id
     },
+    async documentWithoutText(org, failed) {
+      const doc = await seedDocument(db, {
+        tenantId: org.id,
+        title: failed ? 'Could not convert' : 'Converting',
+        ownerUserId: owners.get(org.id) ?? null,
+      })
+      await db
+        .update(documents)
+        .set({ content: null, status: failed ? 'failed' : 'pending' })
+        .where(eq(documents.id, doc.id))
+      return doc.id
+    },
+    async knowledgeContext(org, on) {
+      const ownerId = owners.get(org.id)
+      if (!ownerId) throw new Error('not an organisation of this host')
+      await setTenantOverride(db, contracts, 'knowledge-context', org.id, on, ownerId)
+    },
+    async entities(org) {
+      const ownerId = owners.get(org.id) ?? null
+      const doc = await seedDocument(db, { tenantId: org.id, title: 'Entity source' })
+      const target = await seedEntity(db, { tenantId: org.id, name: 'Northwind Trading' })
+      const source = await seedEntity(db, {
+        tenantId: org.id,
+        name: 'Northwind Trading Ltd',
+        reviewerUserId: ownerId,
+        possibleMatches: [{ kind: 'staging', id: target.id, label: target.name, score: 0.5 }],
+      })
+      for (const entity of [source, target]) {
+        await seedFact(db, { tenantId: org.id, entityId: entity.id, documentId: doc.id, value: 1 })
+      }
+      return {
+        source: { id: source.id, type: source.type },
+        target: { id: target.id, type: target.type },
+        documentId: doc.id,
+      }
+    },
+    async promotable(org) {
+      const [type] = await db
+        .insert(groupTypes)
+        .values({ tenantId: org.id, name: 'Teams' })
+        .onConflictDoNothing()
+        .returning()
+      const typeId =
+        type?.id ??
+        (await db.query.groupTypes.findFirst({ where: eq(groupTypes.tenantId, org.id) }))?.id
+      const [row] = await db
+        .insert(groups)
+        .values({ tenantId: org.id, groupTypeId: typeId ?? '', name: 'Platform team' })
+        .returning()
+      const doc = await seedDocument(db, { tenantId: org.id, title: 'Team source' })
+      const entity = await seedEntity(db, {
+        tenantId: org.id,
+        type: promotableTeam.type,
+        name: 'Platform',
+        reviewerUserId: owners.get(org.id) ?? null,
+      })
+      await seedFact(db, {
+        tenantId: org.id,
+        entityId: entity.id,
+        entityType: promotableTeam.type,
+        documentId: doc.id,
+        key: 'size',
+        value: 4,
+      })
+      if (!row) throw new Error('no row')
+      return { entity: { id: entity.id, type: entity.type }, rowId: row.id }
+    },
+    async pendingAsk(org) {
+      const userId = owners.get(org.id)
+      if (!userId) throw new Error('not an organisation of this host')
+      const { run } = await enqueueRun(db, cfg, testRuns(env), {
+        units: testHost.units,
+        agents: agentDirectory,
+        tenantId: org.id,
+        agentKey: FIXTURE_AGENT_B,
+        input: { topic: 'conformance' },
+        userId,
+      })
+      await db.update(agentRuns).set({ status: 'running' }).where(eq(agentRuns.id, run.id))
+      const ask = await requestInterrupt(db, {
+        tenantId: org.id,
+        runId: run.id,
+        key: 'go-ahead',
+        spec: { kind: 'approval', message: 'Go ahead?' },
+      })
+      if (!(await parkRun(db, org.id, run.id))) throw new Error('the run did not park')
+      return { runId: run.id, interruptId: ask.id }
+    },
+    async pastTheWindow(org, conversationId) {
+      const long = 'x'.repeat(cfg.CHAT_HISTORY_MAX_CHARS)
+      await db.insert(messages).values(
+        (['user', 'assistant'] as const).map(role => ({
+          conversationId,
+          tenantId: org.id,
+          role,
+          content: long,
+        }))
+      )
+    },
+    chatReply(text) {
+      scriptPlatformChat(env, [{ text }])
+    },
   },
   agents: {
     exclusive: { key: FIXTURE_AGENT, input: { text: 'hello' } },
@@ -302,8 +423,10 @@ describeAccessRoutes(host)
 describeActivityRoutes(host)
 describeAdminRoutes(host)
 describeAgentsRoutes(host)
+describeAiRoutes(host)
 describeAuthRoutes(host)
 describeBudgetsRoutes(host)
+describeChatRoutes(host)
 describeDocumentsRoutes(host)
 describeDomainGrantsRoutes(host)
 describeEvalsRoutes(host)

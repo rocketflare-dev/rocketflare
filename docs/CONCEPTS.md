@@ -855,9 +855,8 @@ path); no per-PR previews.
 **Known gaps:** the RLS spike has not been run; no read replicas; the driver seam and the platform
 capabilities have a conformance suite each, and so does every route area the CLI or the kit's UI
 hooks call (`@testkit/conformance/routes/<area>`), a sign-in route's redirect target and cookies
-included — except the AI areas (agents, AI configuration, chat, documents, knowledge), whose hooks
-still write paths, so they stay on the conformance baseline; `/ws` (a WebSocket upgrade, the
-realtime capability's) and the OAuth consent page's `/oauth` calls have no route contract; a rate limit and a lock are not
+included, and neither client holds a path literal (the scan fails one); the unit hooks
+(`units:hooks`) have no suite yet; `/ws` (a WebSocket upgrade, the realtime capability's) and the OAuth consent page's `/oauth` calls have no route contract; a rate limit and a lock are not
 atomic (two calls racing for the last slot both win, on KV and on the fakes alike); the close-after-deferred rule
 covers what goes through `deferOrAwait` / an invocation's `waitUntil` before the close starts —
 work a streaming body defers after the handler returned, or a direct `c.executionCtx.waitUntil`,
@@ -1335,8 +1334,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   values (`owner`/`admin`/`member`/`support`) never change; an app whose people say "Manager"
   edits the labels there.
 - **Data**: `api-client.ts` parses with shared schemas, there is one hook file per resource, and
-  a hook builds each request from its route's contract (`@rocketflare/shared/routes/<area>`)
-  through `callRoute` / `routeUrl` (`lib/route-call.ts`), so no hook writes a path. Keys come from `queryKeys` (the kit's) or the unit's own; the app's UI assembly merges the kit's,
+  every kit hook builds its request from its route's contract and parses with its answer (`callRoute` / `routeUrl`,
+  `ui/lib/route-call.ts`), so it writes no path; the two AG-UI stream clients take their URL,
+  method and terminal events from the stream's contract. Keys come from `queryKeys` (the kit's) or the unit's own; the app's UI assembly merges the kit's,
   the app's own (`createKitUi({ queryKeys })`) and every unit's into `kitUi.queryKeys` and refuses a
   root two of them declare, at start. zustand holds only websocket state. Detail: `.claude/rules/ui.md`,
   `apps/web/src/ui/CLAUDE.md`.
@@ -2633,6 +2633,16 @@ barrels and `ai/agent-timeline.ts`, which only re-export what a composer built �
 `src/kit/` unchanged. Rules: `src/kit/` and every other non-app file never reach the unit lists, a
 unit's contract never imports a unit-derived type (both in `shared-imports.test.ts`), and generic
 code takes tables keyed by a registered union rather than switching over it.
+
+**Route contracts** (`src/routes/<area>.ts`, `defineRoute`) bind existing schemas to a route: the
+method, the path, what goes in, what comes back and the errors a caller branches on. A streamed
+route (`answer: 'sse'`) also says how it ends: `stream.terminal` names the events that close it
+(`RUN_FINISHED` / `RUN_ERROR` for both AG-UI streams), `onClose` what a close without one means
+(`reconnect` from the `cursor` query field for a run's stream, `cancelled` for a chat turn), and
+its `response` is the schema of one frame's event. A refusal (404, 503, a bad cursor) is JSON
+before the first frame. The route conformance suites read both streams to their terminal event
+with no model behind them (the chat turn from the scripted platform model, the run stream from a
+settled run).
 
 **Known gaps:** no own test suite; no OpenAPI; no contract versioning between web and CLI. The
 composers are still where `apps/web`, `apps/cli` and the plugins import the contracts from, so

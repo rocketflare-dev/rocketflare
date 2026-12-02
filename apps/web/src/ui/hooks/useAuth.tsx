@@ -18,7 +18,7 @@ import type {
   TenantSummary,
   User,
 } from '@rocketflare/shared/auth'
-import { getSessionRoute, logoutRoute, selectTenantRoute } from '@rocketflare/shared/routes/auth'
+import { getSessionRoute, logoutRoute, selectTenantRoute } from '@rocketflare/shared/routes/session'
 import { type QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo } from 'react'
 import { ApiError, setUnauthorizedHandler } from '@/ui/lib/api-client'

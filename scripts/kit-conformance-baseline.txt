@@ -1,9 +1,4 @@
 # Contracts with sealed callers and no conformance suite yet (pnpm kit:boundaries --update).
 # One contract id per line. It only shrinks: a suite for the contract, or its last caller gone,
 # removes a line; nothing adds one (scripts/lib/kit-conformance.mjs).
-route:agents
-route:ai
-route:chat
-route:documents
-route:knowledge
 units:hooks

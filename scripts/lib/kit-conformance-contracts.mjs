@@ -29,10 +29,10 @@ export const ROUTE_CALLER_PACKAGES = Object.freeze(['kit-ui', 'kit-cli'])
 
 /**
  * The sealed clients that call every route through its contract (`packages/shared/src/routes`):
- * a path literal in one fails the rule wherever it points. kit-ui joins once its hooks are
- * converted, and the route contracts' `routes` prefixes go with its last literal.
+ * a path literal in one fails the rule wherever it points. Both clients do: every CLI command and
+ * every kit-ui hook builds its request from a contract, and no route contract keeps a prefix.
  */
-export const CONTRACT_ONLY_CALLER_PACKAGES = Object.freeze(['kit-cli'])
+export const CONTRACT_ONLY_CALLER_PACKAGES = Object.freeze(['kit-cli', 'kit-ui'])
 
 const COVERED = 'covered'
 const MISSING = 'declared, suite missing'
@@ -55,7 +55,8 @@ const platform = (id, what, names, callers, status = MISSING) => ({
 
 /**
  * A route contract: the routes of one area that kit-ui's hooks and kit-cli's commands call. A
- * caller is a file importing the area's contract module (`./routes/<area>`, once it exists) or
+ * caller is a file importing one of the area's contract modules (`module`, one or a list: an
+ * area may split its contracts so eager code imports none of a lazy one's schemas) or
  * holding a path literal under one of `prefixes` (the hooks not converted yet). It is covered
  * when a marked suite takes every route a caller imports and no caller is left on a literal
  * (`routeCoverage` in `kit-conformance.mjs`); until then it stays on the baseline.
@@ -63,7 +64,7 @@ const platform = (id, what, names, callers, status = MISSING) => ({
 const routes = (id, what, prefixes, callers, { module, status = MISSING } = {}) => ({
   id,
   what,
-  ...(module && { offers: [{ module }] }),
+  ...(module && { offers: [module].flat().map(m => ({ module: m })) }),
   ...(prefixes.length > 0 && { routes: prefixes }),
   callers,
   status,
@@ -215,34 +216,35 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     routes(
       'route:agents',
       'agents, their runs, interrupts, steering, inventory and the audit record',
-      ['/api/agents'],
+      [],
       ['kit-cli', 'kit-ui'],
-      { module: './routes/agents' }
+      { module: ['./routes/agents', './routes/agents-stream'], status: COVERED }
     ),
-    routes(
-      'route:ai',
-      'AI configuration, agent models, prompts and usage',
-      ['/api/ai'],
-      ['kit-ui']
-    ),
+    routes('route:ai', 'AI configuration, agent models, prompts and usage', [], ['kit-ui'], {
+      module: './routes/ai',
+      status: COVERED,
+    }),
     routes(
       'route:auth',
       'sessions, sign-in methods, providers and the CLI sign-in',
       [],
       ['kit-cli', 'kit-ui'],
-      { module: './routes/auth', status: COVERED }
+      { module: ['./routes/auth', './routes/session'], status: COVERED }
     ),
     routes('route:budgets', 'budget overrides', [], ['kit-ui'], {
       module: './routes/budgets',
       status: COVERED,
     }),
-    routes('route:chat', 'chat conversations and their messages', ['/api/chat'], ['kit-ui']),
+    routes('route:chat', 'chat conversations and their messages', [], ['kit-ui'], {
+      module: './routes/chat',
+      status: COVERED,
+    }),
     routes(
       'route:documents',
-      'documents: list, ingest, search, retry and their passages',
-      ['/api/ai/documents'],
+      'documents: list, read, ingest, search, retry, delete, visibility and the re-index',
+      [],
       ['kit-cli', 'kit-ui'],
-      { module: './routes/documents' }
+      { module: './routes/documents', status: COVERED }
     ),
     routes('route:domain-grants', 'domain grants', [], ['kit-cli', 'kit-ui'], {
       module: './routes/domain-grants',
@@ -273,20 +275,17 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       status: COVERED,
     }),
     routes('route:invitations', 'invitations, sent and accepted', [], ['kit-ui'], {
-      module: './routes/invitations',
+      module: ['./routes/invitations', './routes/pending-invitations'],
       status: COVERED,
     }),
     routes('route:keys', 'API keys', [], ['kit-cli', 'kit-ui'], {
       module: './routes/keys',
       status: COVERED,
     }),
-    routes(
-      'route:knowledge',
-      'knowledge facts, entities and review',
-      ['/api/knowledge'],
-      ['kit-cli', 'kit-ui'],
-      { module: './routes/knowledge' }
-    ),
+    routes('route:knowledge', 'knowledge facts, entities and review', [], ['kit-cli', 'kit-ui'], {
+      module: './routes/knowledge',
+      status: COVERED,
+    }),
     routes('route:mcp', 'MCP settings, tools and connections', [], ['kit-ui'], {
       module: './routes/mcp',
       status: COVERED,

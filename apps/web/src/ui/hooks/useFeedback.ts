@@ -39,7 +39,7 @@ export interface RateAnswerInput {
 export function useRateAnswer() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ target, targetId, rating }: RateAnswerInput) =>
+    mutationFn: ({ target, targetId, rating }: RateAnswerInput): Promise<unknown> =>
       rating === null
         ? callRoute(withdrawFeedbackRoute, { params: { target, targetId } })
         : callRoute(rateAnswerRoute, { body: { target, targetId, rating } }),

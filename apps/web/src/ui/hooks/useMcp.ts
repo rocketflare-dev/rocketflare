@@ -87,7 +87,7 @@ function useRefetchConnections() {
 export function useRevokeMcpConnection(as: 'tenant' | 'own') {
   const refetch = useRefetchConnections()
   return useMutation({
-    mutationFn: (id: string) =>
+    mutationFn: (id: string): Promise<unknown> =>
       as === 'tenant'
         ? callRoute(revokeMcpConnectionRoute, { params: { id } }, { showErrorToast: true })
         : callRoute(revokeMyMcpConnectionRoute, { params: { id } }, { showErrorToast: true }),

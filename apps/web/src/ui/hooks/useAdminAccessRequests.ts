@@ -44,8 +44,13 @@ export function useAdminAccessRequests(filters: AccessRequestsFilters = {}) {
 export function useDecideAccessRequest() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, decision }: { id: string; decision: DecideAccessRequest }) =>
-      callRoute(decideAccessRequestRoute, { params: { id }, body: decision }),
+    mutationFn: ({
+      id,
+      decision,
+    }: {
+      id: string
+      decision: DecideAccessRequest
+    }): Promise<unknown> => callRoute(decideAccessRequestRoute, { params: { id }, body: decision }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.all }),
   })
 }

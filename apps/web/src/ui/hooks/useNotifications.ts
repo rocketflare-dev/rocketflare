@@ -54,7 +54,7 @@ export function useUnreadCount() {
 export function useMarkNotificationsRead() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: MarkNotificationsReadRequest) =>
+    mutationFn: (body: MarkNotificationsReadRequest): Promise<unknown> =>
       callRoute(markNotificationsReadRoute, { body }, { showErrorToast: true }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all }),
   })

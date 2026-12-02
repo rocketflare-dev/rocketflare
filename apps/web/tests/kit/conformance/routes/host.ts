@@ -68,11 +68,12 @@ export interface RouteHost {
   /** The app's contracts, for a contract whose schemas embed its agents or flags. */
   readonly contracts: KitContractsSlice<'agents' | 'features'>
   /**
-   * Send one request through the app. `without: 'embeddings'` sends it to the same app with no
-   * embeddings provider resolving (`ai_not_configured`); `without: 'mcp'`, to a deployment that
-   * does not ship the MCP server. Every other request shares one state, MCP shipped.
+   * Send one request through the app. `without` sends it to the same app missing one capability:
+   * `'embeddings'`, no embeddings provider resolving (`ai_not_configured`); `'models'`, no model
+   * at all, chat included; `'runs'`, no run engine (`agent_runs_not_configured`); `'mcp'`, a
+   * deployment that does not ship the MCP server. Every other request shares one state.
    */
-  send(request: HostRequest, options?: { without?: 'embeddings' | 'mcp' }): Promise<Response>
+  send(request: HostRequest, options?: { without?: Without }): Promise<Response>
   /** A new organisation, with its owner and a member. */
   organisation(): Promise<RouteOrganisation>
   /** A signed-in person who belongs to no organisation. */
@@ -114,6 +115,28 @@ export interface RouteHost {
     ): Promise<{ readonly target: 'message' | 'agent_run'; readonly targetId: string }>
     /** Restrict something of the organisation to the group, so the group controls access to it. */
     restrictTo?(org: RouteOrganisation, groupId: string): Promise<void>
+    /** A document of the owner's with no text: still converting, or (`failed`) never will. */
+    documentWithoutText(org: RouteOrganisation, failed: boolean): Promise<string>
+    /** Turn contextual prefixes (the `knowledge-context` flag) on or off for the organisation. */
+    knowledgeContext(org: RouteOrganisation, on: boolean): Promise<void>
+    /**
+     * A staging entity with a fact, which the owner reviews, and another of its type it may
+     * merge into, both from one document (knowledge facts on).
+     */
+    entities(
+      org: RouteOrganisation
+    ): Promise<{ source: Entity; target: Entity; documentId: string }>
+    /**
+     * A staging entity the owner may promote to a row of the app's, and that row's id; null when
+     * no unit of the app registers an entity type with a table.
+     */
+    promotable(org: RouteOrganisation): Promise<{ entity: Entity; rowId: string } | null>
+    /** A run of the exclusive agent, started by the owner, parked on one approval; the ids. */
+    pendingAsk(org: RouteOrganisation): Promise<{ runId: string; interruptId: string }>
+    /** Give a conversation of the owner's history older than the window a turn replays. */
+    pastTheWindow(org: RouteOrganisation, conversationId: string): Promise<void>
+    /** Make the app's chat model answer every following turn with `text`, calling no tool. */
+    chatReply(text: string): void
   }
   /** Agents of the app: an exclusive one and a batchable one, each with an input it takes. */
   readonly agents: {
@@ -127,6 +150,15 @@ export interface RouteHost {
     readonly contentType: string
     readonly text: string
   }
+}
+
+/** What a request may be sent without (`RouteHost.send`). */
+export type Without = 'embeddings' | 'models' | 'runs' | 'mcp'
+
+/** A knowledge entity as a route names it. */
+export interface Entity {
+  readonly id: string
+  readonly type: string
 }
 
 /** What one call of a contract carries: the path's holes, its query, its body. */
@@ -156,7 +188,7 @@ export function callAs(
   route: AnyRouteContract,
   as: Credentials | undefined,
   call: ContractCall = {},
-  options?: { without?: 'embeddings' | 'mcp' }
+  options?: { without?: Without }
 ): Promise<Response> {
   return host.send(
     {
@@ -240,6 +272,49 @@ export function expectCookies(host: RouteHost, route: AnyRouteContract, res: Res
   for (const cookie of route.cookies.cleared) {
     expect(written.get(named(cookie)), `${route.id}: clears ${named(cookie)}`).toBe('cleared')
   }
+}
+
+/**
+ * The stream rule (`answer: 'sse'`): a `text/event-stream` answer whose every frame is `data:`
+ * lines only (no `event:`; an `id:` allowed) holding one event that parses with the contract's
+ * response, ending with one of the contract's terminal events and nothing after it. Reads the body
+ * to its end, so call it on a stream the server closes. Answers the parsed events.
+ */
+export async function expectStream(
+  host: RouteHost,
+  route: AnyRouteContract,
+  res: Response
+): Promise<Array<{ type: string } & Record<string, unknown>>> {
+  expect(route.answer).toBe('sse')
+  const text = await res.text()
+  expect(route.status, `${route.id}: ${res.status} ${text.slice(0, 300)}`).toContain(res.status)
+  expect(res.headers.get('content-type') ?? '').toMatch(/^text\/event-stream/)
+  const schema = resolveSchema(route.response as NonNullable<typeof route.response>, host.contracts)
+  const frames = text
+    .replace(/\r\n/g, '\n')
+    .split('\n\n')
+    .filter(f => f.trim().length > 0)
+  const events = frames.map(frame => {
+    const lines = frame.split('\n').filter(l => l.length > 0 && !l.startsWith(':'))
+    const fields = lines.map(l => l.slice(0, l.indexOf(':')))
+    expect(
+      fields.every(f => f === 'data' || f === 'id'),
+      `${route.id}: ${frame}`
+    ).toBe(true)
+    const data = lines
+      .filter(l => l.startsWith('data:'))
+      .map(l => l.slice(5).replace(/^ /, ''))
+      .join('\n')
+    const parsed = schema.safeParse(JSON.parse(data))
+    expect(parsed.error?.issues, `${route.id}: ${data.slice(0, 200)}`).toBeUndefined()
+    return parsed.data as { type: string } & Record<string, unknown>
+  })
+  const terminal = route.stream?.terminal ?? []
+  const end = events.findIndex(e => terminal.includes(e.type))
+  expect(end, `${route.id}: no terminal event in ${events.map(e => e.type).join(', ')}`).toBe(
+    events.length - 1
+  )
+  return events
 }
 
 /** The error `route` declares with `status` (and `code`): a suite names only declared errors. */

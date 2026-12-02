@@ -18,12 +18,14 @@ import {
   acceptInvitationRoute,
   bulkInviteRoute,
   getInvitationDetailsRoute,
-  inviteMemberRoute,
   listInvitationsRoute,
-  listPendingInvitationsRoute,
   resendInvitationRoute,
   revokeInvitationRoute,
 } from '@rocketflare/shared/routes/invitations'
+import {
+  inviteMemberRoute,
+  listPendingInvitationsRoute,
+} from '@rocketflare/shared/routes/pending-invitations'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

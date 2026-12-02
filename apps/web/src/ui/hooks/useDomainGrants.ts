@@ -55,7 +55,7 @@ export function useSetDomainGrant() {
 export function useRemoveDomainGrant() {
   const invalidate = useGrantsInvalidation()
   return useMutation({
-    mutationFn: ({ domain, groupId }: { domain: string; groupId: string }) =>
+    mutationFn: ({ domain, groupId }: { domain: string; groupId: string }): Promise<unknown> =>
       callRoute(removeDomainGrantRoute, { params: { domain, groupId } }),
     onSuccess: invalidate,
   })

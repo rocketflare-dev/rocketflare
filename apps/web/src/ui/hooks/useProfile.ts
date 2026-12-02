@@ -6,13 +6,14 @@
  * Each request is its route's contract (`@rocketflare/shared/routes/me`, `routes/auth` for the
  * linked providers).
  */
-import { type LinkedProviders, linkedProvidersSchema } from '@rocketflare/shared/auth'
+import { userSchema } from '@rocketflare/shared/auth'
 import {
   AVATAR_MIME_TYPES,
   isAvatarMimeType,
   MAX_UPLOAD_BYTES,
   uploadResponseSchema,
 } from '@rocketflare/shared/files'
+import { type LinkedProviders, linkedProvidersSchema } from '@rocketflare/shared/linked-providers'
 import { listLinkedProvidersRoute, unlinkProviderRoute } from '@rocketflare/shared/routes/auth'
 import {
   getMeRoute,
@@ -33,7 +34,7 @@ import { callRoute } from '@/ui/lib/route-call'
 export function meQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.me.profile,
-    queryFn: () => callRoute(getMeRoute, {}),
+    queryFn: () => callRoute(getMeRoute, {}, { schema: userSchema }),
   })
 }
 
@@ -123,7 +124,8 @@ export function useLinkedProviders() {
 export function useUnlinkProvider() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (provider: string) => callRoute(unlinkProviderRoute, { params: { provider } }),
+    mutationFn: (provider: string): Promise<unknown> =>
+      callRoute(unlinkProviderRoute, { params: { provider } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.auth.providers }),
   })
 }

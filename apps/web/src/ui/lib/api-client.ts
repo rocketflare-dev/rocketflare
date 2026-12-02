@@ -15,7 +15,6 @@
 
 import { type ApiErrorBody, apiErrorSchema } from '@rocketflare/shared/errors'
 import { pathOf } from '@rocketflare/shared/routes/contract'
-import { confirmUploadRoute, createUploadRoute } from '@rocketflare/shared/routes/uploads'
 import type { z } from 'zod'
 import { showToast } from '../components/shared/Toast'
 
@@ -292,7 +291,9 @@ async function directUpload<T>(
   const { fields, ...rest } = options
   const toastOnError = rest.showErrorToast ?? true
   // The two calls are their routes' contracts (`@rocketflare/shared/routes/uploads`), built here
-  // rather than through `callRoute`, which is built on this client.
+  // rather than through `callRoute`, which is built on this client; loaded on the first upload, so
+  // the app's first page carries neither.
+  const { confirmUploadRoute, createUploadRoute } = await import('@/ui/lib/upload-routes')
   const ticket = await request(pathOf(createUploadRoute), {
     method: createUploadRoute.method,
     ...withBody({ target, name: file.name, contentType: file.type, size: file.size, fields }),

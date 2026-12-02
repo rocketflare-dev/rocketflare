@@ -1,6 +1,6 @@
 /**
  * Route pins, `/auth` (`route:auth`): the request each sign-in hook sends, byte for byte, and what
- * it does with each answer it branches on (`helpers/route-pins.tsx`). Written before the hooks
+ * it does with each answer it branches on (`helpers/hook-pins.tsx`). Written before the hooks
  * were built from their contracts; they must pass unchanged after.
  */
 import { act } from '@testing-library/react'
@@ -11,8 +11,8 @@ import { useCliSignIn } from '@/ui/hooks/useCliSignIn'
 import { linkedProvidersQueryOptions, useUnlinkProvider } from '@/ui/hooks/useProfile'
 import { useSignIn } from '@/ui/hooks/useSignIn'
 import { overrideHardNavigateForTests } from '@/ui/lib/navigation'
+import { mutate, pinHook, recordRequests, sentPins } from './helpers/hook-pins'
 import { errorResponse, IDS, jsonResponse, makeSession } from './helpers/renderWithProviders'
-import { mutate, pinHook, recordRequests, sentPins } from './helpers/route-pins'
 
 const navigations: string[] = []
 afterEach(() => {

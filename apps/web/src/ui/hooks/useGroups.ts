@@ -8,7 +8,6 @@
  * `WebSocketProvider` refreshes this whole area with no socket code in these hooks.
  */
 
-import { documentSchema } from '@rocketflare/shared/ai/embeddings'
 import type {
   AddGroupMembersRequest,
   CreateGroupRequest,
@@ -18,6 +17,7 @@ import type {
   UpdateGroupRequest,
   UpdateGroupTypeRequest,
 } from '@rocketflare/shared/groups'
+import { setDocumentVisibilityRoute } from '@rocketflare/shared/routes/documents'
 import {
   addGroupMembersRoute,
   createGroupRoute,
@@ -34,7 +34,6 @@ import {
 } from '@rocketflare/shared/routes/groups'
 import { setMemberGroupsRoute } from '@rocketflare/shared/routes/members'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
 import { queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
@@ -107,7 +106,7 @@ export function useUpdateGroupType() {
 export function useDeleteGroupType() {
   const invalidate = useGroupsInvalidation()
   return useMutation({
-    mutationFn: ({ id, force }: { id: string; force?: boolean }) =>
+    mutationFn: ({ id, force }: { id: string; force?: boolean }): Promise<unknown> =>
       callRoute(deleteGroupTypeRoute, { params: { id }, query: forceQuery(force) }),
     onSuccess: invalidate,
   })
@@ -133,7 +132,7 @@ export function useUpdateGroup() {
 export function useDeleteGroup() {
   const invalidate = useGroupsInvalidation()
   return useMutation({
-    mutationFn: ({ id, force }: { id: string; force?: boolean }) =>
+    mutationFn: ({ id, force }: { id: string; force?: boolean }): Promise<unknown> =>
       callRoute(deleteGroupRoute, { params: { id }, query: forceQuery(force) }),
     onSuccess: invalidate,
   })
@@ -156,7 +155,7 @@ export function useRemoveGroupMember() {
   const invalidate = useGroupsInvalidation()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, userId }: { id: string; userId: string }) =>
+    mutationFn: ({ id, userId }: { id: string; userId: string }): Promise<unknown> =>
       callRoute(removeGroupMemberRoute, { params: { id, userId } }),
     onSuccess: () => {
       invalidate()
@@ -189,7 +188,7 @@ export function useSetDocumentVisibility() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, ...body }: SetVisibilityInput) =>
-      api.put(`/api/ai/documents/${id}/visibility`, body, { schema: documentSchema }),
+      callRoute(setDocumentVisibilityRoute, { params: { id }, body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.documents.all }),
   })
 }

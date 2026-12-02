@@ -3133,6 +3133,151 @@ members); the example plugin's hashes unchanged.
 **Not verified:** the UI against the contracts (no hook converted); an SSE or multipart contract
 against a real route (test contracts only); Rocketpod running the route suites; a deployed Worker.
 
+### C3b. Route contracts for the UI: agents, ai, chat, knowledge, documents (`kit/s8-c3b-ui-routes`)
+
+Built as THE PATTERN says, with the corrections below. Every request the agents, ai, chat,
+knowledge and documents hooks and the two AG-UI stream clients make is now built from a route
+contract, and the conformance suites cover every route those callers use. No behaviour or visual
+change: requests byte-identical (pins and a browser diff), the query-key golden unchanged (130
+keys), the same 74 lazy chunks, CSS byte-identical.
+
+**Commits:** `34d70d47` pins (88 tests, written before any conversion) · `81f4a447` contracts ·
+`36326b85` conversion · `0e1b2bdd` suites · `4a02c8fc` merge of `kit/1.0-phase-a` (roles slice 3;
+nothing to regenerate) · `d1393156` `defineRoute` side-effect free · `01dbd9ee` published hook
+signatures kept · `f157a69c` docs and the porting note.
+
+**Shared files, by owner:** `route-conformance.test.ts` (the host: my seeds and `without`
+environments, two `describe…` lines), `conformance/routes/host.ts` (`Without`, `Entity`,
+`expectStream`, the new seed members), `kit-conformance-contracts.mjs` (my five areas' lines, and
+`routes()` taking a list of modules), `kit-packages.mjs` (five entry lines), the conformance
+baseline (regenerated) and `routes/contract.ts` (`stream`, the side-effect annotation). C3c's:
+`useGroups.ts` (untouched), `useProfile.ts`, `api-client.ts`, `route-call.ts` (used as is).
+
+| Area | Routes (new / extended) | Callers converted | kit-ui literals before → after | Status |
+|---|---|---|---|---|
+| agents | `routes/agents.ts` +9, `routes/agents-stream.ts` 2 (new module) | `useAgents`, `useUnitInventory`, `useRunStream`, `lib/runAguiStream` | 15 → 0 | covered |
+| ai | `routes/ai.ts` 14 (new) | `useAiConfig`, `useAgentModels`, `usePrompts`, `useAiUsage` | 14 → 0 | covered |
+| chat | `routes/chat.ts` 7 (new) | `useChat`, `lib/aguiStream` | 7 → 0 | covered |
+| knowledge | `routes/knowledge.ts` +8 | `useKnowledge` | 11 → 0 | covered |
+| documents | `routes/documents.ts` +9 (incl. `setDocumentVisibilityRoute`) | `useDocuments` | 13 → 1 | partial: `useGroups.ts` (C3c's) still writes `PUT /api/ai/documents/:id/visibility`; C3c converts it to `setDocumentVisibilityRoute` and flips the status |
+
+49 routes in all. Conformance: **18 of 38 contracts covered** (from 14): agents, ai, chat and
+knowledge. Pages call no route directly in these areas; every request was in a hook.
+
+**Streams.** A contract with `answer: 'sse'` now carries `stream: { terminal, onClose, cursor? }`
+and `defineRoute` refuses one without the other. `response` is the schema of ONE frame's event
+(`kitAguiEventSchema`). The chat turn (`sendMessageRoute`): `terminal: ['RUN_FINISHED',
+'RUN_ERROR']`, `onClose: 'cancelled'` (a close with neither is the caller gone). The run's tail
+(`agentRunAguiStreamRoute`): the same terminals, `onClose: 'reconnect'`, `cursor: 'afterSeq'`;
+`runAguiStream.ts` reads its terminal set from the contract. Refusals (no model 503, unknown run
+404, a bad cursor 400) are JSON before the first frame and are declared errors. The suite's
+`expectStream` reads the body to its end: `text/event-stream`, every frame `data:` lines only (an
+`id:` allowed), each one event that parses, the last a terminal one and nothing after it.
+**What the fakes prove:** chat runs the app's real turn (resolve, prompt, history, the Workers AI
+adapter, the AG-UI writer) against the `AI` binding stub scripted by `scriptPlatformChat`: the
+frames start `RUN_STARTED`, end `RUN_FINISHED`, and the text deltas join to the scripted reply.
+The run stream is read from a run started then cancelled (settled, so the server closes it).
+**Not proven:** a provider's real stream, `RUN_ERROR` mid-stream, a reconnect from a live cursor
+(the UI's `run-stream` tests pin the client side), the protobuf encoding, a run streaming while it
+runs (no model in the suite). The browser diff did open a live stream (below).
+
+**The run stream lives in its own module.** `useAgents` and `useKnowledge` are in the eager
+start-up chunk; `kitAguiEventSchema` pulls in `@ag-ui/core`. `routes/agents-stream.ts` holds the
+two AG-UI routes so the eager hook imports none of it; `routes/chat.ts` is imported only by lazy
+code.
+
+**Upload decision for C3c.** The kit's upload is three steps, no multipart: `createUploadRoute`
+(JSON presign) → `PUT` of the bytes to the `url` and `headers` the presign answered (R2, or the
+Worker's own `/api/upload-content/:id`) → `confirmUploadRoute` (JSON). Contract the two JSON steps
+(both exist since C3a) and call them with `callRoute` in `api.upload` / `directUpload`; the `PUT`
+is no route contract (its URL is data from the answer, never a path the client writes), so no
+`encoding: 'multipart'` is needed. The deprecated `FormData` upload posts to a PLUGIN's own
+`uploadPaths` route, which is the plugin's, not kit-ui's: leave it.
+
+**Where THE PATTERN was wrong or short:**
+- Step 5: hooks call `callRoute(route, { params, query, body, contracts }, toastOptions)` and the
+  stream clients `routeUrl(route, …)` (`ui/lib/route-call.ts`, from C3c), not
+  `api.get(pathOf(…))`. The toast defaults are `api`'s, unchanged.
+- Step 4: an SSE contract also needs `stream` (above).
+- Step 9: an eager hook importing one route of an area shipped the whole area: `defineRoute` is
+  a call, so the bundler kept every contract. It is now `/* @__NO_SIDE_EFFECTS__ */`; the
+  refusals it throws are still met where every contract is evaluated (the config tests).
+- New, step 5½: **a converted hook keeps its published signature.** `callRoute` types a 204 as
+  `null` where `api.delete` gave `unknown`, which changed four delete hooks and
+  `useSetAutonomyLimit` in the ledger; their `mutationFn`s now say `Promise<unknown>`, and
+  `agentRunsResponseSchema({ agents })` keeps its parameter and its cached schema. The kit-ui
+  ledger does not change against the integration branch.
+- Step 6: the scan counts an area covered only when its suite imports every route NAME a caller
+  imports; an area split over two modules lists both (`routes()` takes `module: [..]`).
+- Step 2: the pin helper is reusable: `apps/web/tests/ui/helpers/route-pins.tsx`
+  (`pinRequests(cases)`: the whole request with `toEqual`, then what the hook did with the answer).
+
+**Mutations** (each made, run, reverted):
+
+| Mutation | Caught by |
+|---|---|
+| `toConversation` drops `title` | the chat suite, 6 tests (C1 to C6) |
+| `interrupt_not_pending` renamed (`errors.ts`) | the agents suite, G12: expected `interrupt_not_pending` |
+| `agentStatsRoute.path` → `/api/agents/statistics` | the agents suite, G14 (404), and the pins `useAgentStats` × 2 |
+| `documentContentRoute.response` → `.passthrough()` | `pnpm kit:ledger --diff HEAD`: `~ kit-contracts/./routes/documents#documentContentRoute` |
+| `useChat` writes `/api/chat/conversations/${id}` again | `pnpm kit:boundaries`: `useChat.ts: calls /api/chat/conversations/${}, which no route contract declares` |
+
+**Browser diff.** One `pgvector/pgvector:pg17` container (:55741), two databases, `db:migrate`,
+`seed --demo`, knowledge facts and contextual prefixes switched on per tenant; base
+(`kit/1.0-phase-a` at `98835f8d`) and branch built and served by `wrangler-dev.mjs` on :38741 /
+:38742, `DEV_WORKERS_AI=off`. Headless Chrome over CDP, dev-login as owner and as member, 17 pages
+(Home, Agents, an agent, All runs, a settled run, a live run held `running` so its page opens the
+stream, Chat, a thread, Documents, a document, Search, Settings AI / Agent models / Prompts /
+Usage / Domains). Owner 158 requests, member 140, every `/api` and `/auth` request's method, path
+and query, body, `accept` / `content-type` / `x-requested-with` and status: **identical** once
+ids and clocks are masked (an earlier member pass differed by one Home request in flight at the
+cut-off, on alternate sides, and was rerun with a longer wait). The live run's
+`GET …/agui/stream?afterSeq=4` with `accept: text/event-stream` on both. Console: only the
+pre-sign-in 401 and the search's 503 (no embeddings with Workers AI off), on both; no exception,
+no validation error.
+
+**Bundle.** Start-up 5 files, **194.4 kB JS gzip** (base 192.6: +1.8 kB; ceiling 196 unchanged),
+37.5 kB CSS; Home beyond start-up 23.4 kB (base 22.5, ceiling 24). The eager `index` chunk
++1.7 kB: the agents and knowledge contracts the eager hooks read (ids, paths, error descriptions)
+and the contract helpers. Lazy: `useAiConfig` +0.63, `useDocuments` +0.49, `useHandOver` (chat)
++0.29, `RunPage` +0.21, `SettingsLayout` −0.37. Same 74 chunk names; CSS md5 identical. **For
+C3c:** 1.6 kB of start-up headroom is left; the eager members/tenant/auth hooks will spend some.
+Each `when` is prose shipped to the browser.
+
+**Ledger** against `kit/1.0-phase-a`: kit-contracts +57 (49 routes, `RouteStream`, the providers
+schemas, the two stream query schemas), ~2 (`RouteContract` gains `stream`; `defineRoute` through
+it); kit-testkit +5 (`describeAiRoutes`, `describeChatRoutes`, `Entity`, `Without`,
+`expectStream`), ~2 (`RouteHost`'s new seeds; `callAs` through it); kit-ui unchanged; nothing
+removed or deprecated. `docs/plugin-surface.json` unchanged (858 members); the example plugin's
+hashes unchanged.
+
+**The published plugins** on the final code (`f157a69c`, after the merge), installed from their
+tags into a scratch clone as `kit.yml`'s `plugins` job does (`plugin add … --apply --allow-dirty`,
+then `db:generate --name plugin-<id>-<version>`; guide generates nothing), the UI built first:
+
+| Plan line | add | generate |
+|---|---|---|
+| `Plugin analytics@3.17.0 — Analytics` | ok | ok |
+| `Plugin web-knowledge@3.17.0 — Web knowledge` | ok | ok |
+| `Plugin inbox@3.16.0 — Inbox` | ok | ok |
+| `Plugin connectors@3.16.0 — Connectors` | ok | ok |
+| `Plugin guide@3.16.0 — User guide` | ok | no tables |
+| `Plugin sites@0.13.1 — Sites` (the private checkout) | ok | ok |
+| `Plugin sso@0.11.0 — Single sign-on` (the private checkout) | ok | ok |
+
+Then `build:ui` ok (start-up 5 files, **195.5 kB** JS gzip with the seven, ceiling 196; C3a's run
+read 193.6), `plugin check` ok (8 plugins), `pnpm typecheck` ok, `pnpm kit:boundaries` ok (3
+crossings, host pairs 0), and the seven plugins' tests pass: api 50 files / 875 tests, ui 29 /
+355, config 37 / 718. No plugin file changed (only the three barrels `plugin add` writes). The
+clone and its test database (`rocketflare_test_3f0026d1`, by exact name) were removed after.
+**For C3c and the coordinator:** with every published plugin installed the start-up set has 0.5 kB
+of headroom; an eager hook C3c converts must not add more than that, or its contracts' error prose
+(`when`) has to stay out of the bundle.
+
+**Not verified:** a provider's real stream, `RUN_ERROR` mid-stream and a live cursor reconnect in
+the suite; the routes under the `neon` driver in the browser run (tests only, through the gate);
+each intermediate commit compiling alone; a deployed Worker.
+
 ### C3c. Route contracts for the UI: every area outside the AI ones (`kit/s8-c3c-ui-routes`)
 
 Every kit-ui hook outside agents, ai, chat, knowledge and documents builds its request from a

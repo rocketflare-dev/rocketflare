@@ -7,12 +7,12 @@
  */
 import { type MagicLinkRequest, magicLinkRequestSchema } from '@rocketflare/shared/auth'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { pathOf } from '@rocketflare/shared/routes/contract'
 import {
   devLoginRoute,
   requestMagicLinkRoute,
   startOAuthRoute,
-} from '@rocketflare/shared/routes/auth'
-import { pathOf } from '@rocketflare/shared/routes/contract'
+} from '@rocketflare/shared/routes/session'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import type { SetURLSearchParams } from 'react-router'
 import { fieldErrorFor } from '@/ui/components/shared'

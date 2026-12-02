@@ -58,7 +58,7 @@ export function useUpdateFeatureFlag(key: FeatureName) {
   const queryClient = useQueryClient()
   const contracts = useContracts()
   return useMutation({
-    mutationFn: (body: UpdateFeatureFlagRequest) =>
+    mutationFn: (body: UpdateFeatureFlagRequest): Promise<unknown> =>
       callRoute(updateFeatureFlagRoute, { params: { key }, body, contracts }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureFlags.all })
@@ -69,7 +69,10 @@ export function useUpdateFeatureFlag(key: FeatureName) {
 export function useSetTenantOverride(key: FeatureName) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ tenantId, ...body }: SetTenantOverrideRequest & { tenantId: string }) =>
+    mutationFn: ({
+      tenantId,
+      ...body
+    }: SetTenantOverrideRequest & { tenantId: string }): Promise<unknown> =>
       callRoute(setTenantOverrideRoute, { params: { key, tenantId }, body }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureFlags.all })
@@ -80,7 +83,7 @@ export function useSetTenantOverride(key: FeatureName) {
 export function useClearTenantOverride(key: FeatureName) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (tenantId: string) =>
+    mutationFn: (tenantId: string): Promise<unknown> =>
       callRoute(clearTenantOverrideRoute, { params: { key, tenantId } }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureFlags.all })

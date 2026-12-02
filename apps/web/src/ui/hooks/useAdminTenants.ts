@@ -4,6 +4,7 @@
  * is applied; leaving refreshes it.
  */
 import type { SetTenantExternalOrgRequest, SuspendTenantRequest } from '@rocketflare/shared/admin'
+import type { SessionResponse } from '@rocketflare/shared/auth'
 import {
   deleteAdminTenantRoute,
   enterSupportRoute,
@@ -65,7 +66,7 @@ export function useAdminTenant(id: string) {
 export function useSuspendTenant(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (suspended: boolean) =>
+    mutationFn: (suspended: boolean): Promise<unknown> =>
       callRoute(suspendTenantRoute, {
         params: { id },
         body: { suspended } satisfies SuspendTenantRequest,
@@ -77,7 +78,7 @@ export function useSuspendTenant(id: string) {
 export function useAdminDeleteTenant(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (confirm: string) =>
+    mutationFn: (confirm: string): Promise<unknown> =>
       callRoute(
         deleteAdminTenantRoute,
         { params: { id }, body: { confirm } },
@@ -93,7 +94,7 @@ export function useAdminDeleteTenant(id: string) {
 export function useSetTenantExternalOrg(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (externalOrgId: string | null) =>
+    mutationFn: (externalOrgId: string | null): Promise<unknown> =>
       callRoute(
         setTenantExternalOrgRoute,
         { params: { id }, body: { externalOrgId } satisfies SetTenantExternalOrgRequest },
@@ -106,9 +107,10 @@ export function useSetTenantExternalOrg(id: string) {
 export function useEnterSupport(id: string) {
   const { applySession } = useAuth()
   return useMutation({
-    mutationFn: () => callRoute(enterSupportRoute, { params: { id } }),
+    mutationFn: (): Promise<unknown> => callRoute(enterSupportRoute, { params: { id } }),
+    // The contract's answer, parsed: typed `unknown` only to keep the hook's published signature.
     onSuccess: session => {
-      applySession(session)
+      applySession(session as SessionResponse)
       navigateTo('/', { replace: true })
     },
   })
@@ -118,7 +120,7 @@ export function useLeaveSupport(id: string) {
   const queryClient = useQueryClient()
   const { refresh } = useAuth()
   return useMutation({
-    mutationFn: () => callRoute(leaveSupportRoute, { params: { id } }),
+    mutationFn: (): Promise<unknown> => callRoute(leaveSupportRoute, { params: { id } }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.tenants.all })
       await refresh()

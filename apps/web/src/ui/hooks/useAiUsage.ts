@@ -4,10 +4,10 @@
  * (`{ days }`), not on the timestamps: computing `new Date()` into the key would change it on
  * every render and refetch forever. The window is derived inside `queryFn`.
  */
-import { aiUsageSummarySchema } from '@rocketflare/shared/ai/usage'
+import { aiUsageSummaryRoute } from '@rocketflare/shared/routes/ai'
 import { queryOptions, useQuery } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
-import { queryKeys, toSearchParams } from '@/ui/lib/query-keys'
+import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 export const USAGE_RANGE_PRESETS = [7, 30, 90] as const
 export type UsageRangeDays = (typeof USAGE_RANGE_PRESETS)[number]
@@ -22,10 +22,7 @@ export function usageWindow(days: number, now = new Date()): { from: string; to:
 export function aiUsageSummaryQueryOptions(days: UsageRangeDays) {
   return queryOptions({
     queryKey: queryKeys.ai.usage.summary({ days }),
-    queryFn: () =>
-      api.get(`/api/ai/usage/summary${toSearchParams(usageWindow(days))}`, {
-        schema: aiUsageSummarySchema,
-      }),
+    queryFn: () => callRoute(aiUsageSummaryRoute, { query: usageWindow(days) }),
   })
 }
 

@@ -1,6 +1,7 @@
 /**
  * `/api/invitations` and `/api/invite` — invitations an organisation sends, and the public accept
- * flow keyed by the invitation's token (`route:invitations`).
+ * flow keyed by the invitation's token (`route:invitations`). The two the app's first page calls
+ * (the person's pending invitations, inviting one address) are `routes/pending-invitations`.
  */
 import { sessionResponseSchema } from '../auth'
 import { paginatedResponse, paginationQuerySchema } from '../pagination'
@@ -9,8 +10,6 @@ import {
   bulkInviteResponseSchema,
   invitationDetailsSchema,
   invitationSchema,
-  inviteMemberRequestSchema,
-  pendingInvitationsResponseSchema,
 } from '../tenants'
 import { defineRoute } from './contract'
 
@@ -28,17 +27,6 @@ export const listInvitationsRoute = defineRoute({
   path: '/api/invitations',
   query: paginationQuerySchema,
   response: paginatedResponse(invitationSchema),
-})
-
-/** `POST /api/invitations` → 201: invite one address with a role. Admin+. */
-export const inviteMemberRoute = defineRoute({
-  id: 'invitations.create',
-  method: 'POST',
-  path: '/api/invitations',
-  body: inviteMemberRequestSchema,
-  response: invitationSchema,
-  status: [201],
-  errors: [ADMIN_ONLY],
 })
 
 /** `POST /api/invitations/bulk`: invite many; each address answered on its own. Admin+. */
@@ -72,14 +60,6 @@ export const revokeInvitationRoute = defineRoute({
   response: null,
   status: [204],
   errors: [ADMIN_ONLY, NO_SUCH_INVITATION],
-})
-
-/** `GET /api/invitations/pending`: the signed-in person's own invitations, across organisations. */
-export const listPendingInvitationsRoute = defineRoute({
-  id: 'invitations.pending',
-  method: 'GET',
-  path: '/api/invitations/pending',
-  response: pendingInvitationsResponseSchema,
 })
 
 /**

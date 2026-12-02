@@ -1,6 +1,6 @@
 /**
  * Route pins for every kit hook outside `/auth` and the AI areas: the request each query factory,
- * query hook and mutation sends, byte for byte (`helpers/route-pins.tsx`). Written before the hooks
+ * query hook and mutation sends, byte for byte (`helpers/hook-pins.tsx`). Written before the hooks
  * were built from their route contracts (`@rocketflare/shared/routes/<area>`); they must pass
  * unchanged after. What a hook does with an answer it branches on is pinned in its own test below
  * the tables, or in the page test that already covers it.
@@ -107,8 +107,8 @@ import {
   useUpdateTenantSettings,
 } from '@/ui/hooks/useTenant'
 import { useContracts } from '@/ui/lib/kit-ui'
+import { itPins, mutate, pinHook, recordRequests, runQueryFn, sentPins } from './helpers/hook-pins'
 import { IDS, jsonResponse, makeSession } from './helpers/renderWithProviders'
-import { itPins, mutate, pinHook, recordRequests, runQueryFn, sentPins } from './helpers/route-pins'
 import { UPLOAD_ID, UPLOAD_PUT_URL, uploadRoutes } from './helpers/uploads'
 
 const NOW = '2026-01-01T00:00:00.000Z'

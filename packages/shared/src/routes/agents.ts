@@ -6,7 +6,20 @@
  * it holds, and a key no unit declares is refused, as it always was.
  */
 import { auditExportLineSchema, auditExportQuerySchema } from '../ai/audit'
-import { unitInventoryResponseSchema } from '../ai/governance'
+import {
+  autonomyLimitParamsSchema,
+  autonomyLimitSchema,
+  setAutonomyLimitRequestSchema,
+  unitInventoryResponseSchema,
+} from '../ai/governance'
+import {
+  agentRunInterruptSchema,
+  createSteeringNoteRequestSchema,
+  interruptInboxItemSchema,
+  interruptInboxQuerySchema,
+  resolveInterruptRequestSchema,
+} from '../ai/interrupts'
+import { agentRunEventSchema, agentRunRowQuerySchema, agentStatsQuerySchema } from '../kit/agents'
 import type { KitContractsSlice } from '../kit/contracts'
 import { paginatedResponse } from '../pagination'
 import { defineRoute, type RouteError } from './contract'
@@ -17,6 +30,12 @@ const ADMIN_ONLY: RouteError = {
   status: 403,
   code: 'forbidden',
   when: 'the caller is a member: only an admin may',
+}
+
+const NO_RUN: RouteError = {
+  status: 404,
+  code: 'not_found',
+  when: 'the caller can see no run with the id',
 }
 
 /** `GET /api/agents`: the agents the caller may start here, each with its unit and batch rule. */
@@ -63,6 +82,13 @@ export const startAgentRunRoute = defineRoute({
   body: ({ agents }: Agents) => agents.createAgentRunRequestSchema,
   response: ({ agents }: Agents) => agents.createAgentRunResponseSchema,
   status: [202],
+  errors: [
+    {
+      status: 503,
+      code: 'agent_runs_not_configured',
+      when: 'the deployment has no run engine (no Workflow binding)',
+    },
+  ],
 })
 
 /**
@@ -91,7 +117,111 @@ export const agentRunTimelineRoute = defineRoute({
   method: 'GET',
   path: '/api/agents/runs/:id/timeline',
   response: ({ agents }: Agents) => agents.agentRunTimelineSchema,
-  errors: [{ status: 404, code: 'not_found', when: 'the caller can see no run with the id' }],
+  errors: [NO_RUN],
+})
+
+/**
+ * `GET /api/agents/runs/:id`: the run with its events, asks, artifacts, decisions and spend. A
+ * read may settle a run whose engine instance ended.
+ */
+export const getAgentRunRoute = defineRoute({
+  id: 'agents.runs.get',
+  method: 'GET',
+  path: '/api/agents/runs/:id',
+  response: ({ agents }: Agents) => agents.agentRunWithEventsSchema,
+  errors: [NO_RUN],
+})
+
+/** `GET /api/agents/runs/:id?events=0`: the bare row, one indexed read. */
+export const getAgentRunRowRoute = defineRoute({
+  id: 'agents.runs.row',
+  method: 'GET',
+  path: '/api/agents/runs/:id',
+  query: agentRunRowQuerySchema,
+  response: ({ agents }: Agents) => agents.agentRunSchema,
+  errors: [NO_RUN],
+})
+
+/** `POST /api/agents/runs/:id/cancel`: the run, cancelled now or already settled. */
+export const cancelAgentRunRoute = defineRoute({
+  id: 'agents.runs.cancel',
+  method: 'POST',
+  path: '/api/agents/runs/:id/cancel',
+  response: ({ agents }: Agents) => agents.agentRunSchema,
+  errors: [NO_RUN],
+})
+
+/**
+ * `POST /api/agents/runs/:id/interrupts/:interruptId`: answer one of a run's asks, `resolved` or
+ * `cancelled`. Somebody else answering first is a 409 the caller shows as information.
+ */
+export const resolveInterruptRoute = defineRoute({
+  id: 'agents.runs.interrupts.resolve',
+  method: 'POST',
+  path: '/api/agents/runs/:id/interrupts/:interruptId',
+  body: resolveInterruptRequestSchema,
+  response: agentRunInterruptSchema,
+  errors: [
+    { status: 400, when: 'the answer does not fit the request or the ask' },
+    {
+      status: 409,
+      code: 'interrupt_not_pending',
+      when: 'the ask was answered first, or expired',
+    },
+  ],
+})
+
+/** `POST /api/agents/runs/:id/steering` → 201: a note to a run in flight, as its event row. */
+export const steerAgentRunRoute = defineRoute({
+  id: 'agents.runs.steering',
+  method: 'POST',
+  path: '/api/agents/runs/:id/steering',
+  body: createSteeringNoteRequestSchema,
+  response: agentRunEventSchema,
+  status: [201],
+})
+
+/** `GET /api/agents/stats?days`: per-agent runs, outcomes, tokens, cost, and each last run. */
+export const agentStatsRoute = defineRoute({
+  id: 'agents.stats',
+  method: 'GET',
+  path: '/api/agents/stats',
+  query: agentStatsQuerySchema,
+  response: ({ agents }: Agents) => agents.agentStatsResponseSchema,
+})
+
+/**
+ * `GET /api/agents/interrupts?status&mine&page&pageSize`: the asks the caller can see, newest
+ * first, each with whether they may answer it; `mine=true` only those put to them.
+ */
+export const listInterruptsRoute = defineRoute({
+  id: 'agents.interrupts.list',
+  method: 'GET',
+  path: '/api/agents/interrupts',
+  query: interruptInboxQuerySchema,
+  response: paginatedResponse(interruptInboxItemSchema),
+})
+
+/** `PUT /api/agents/autonomy-limits/:scope/:key`: this organisation's limit on an agent or unit. */
+export const setAutonomyLimitRoute = defineRoute({
+  id: 'agents.autonomy.set',
+  method: 'PUT',
+  path: '/api/agents/autonomy-limits/:scope/:key',
+  params: autonomyLimitParamsSchema,
+  body: setAutonomyLimitRequestSchema,
+  response: autonomyLimitSchema,
+  errors: [ADMIN_ONLY],
+})
+
+/** `DELETE /api/agents/autonomy-limits/:scope/:key` → 204: the limit removed. */
+export const removeAutonomyLimitRoute = defineRoute({
+  id: 'agents.autonomy.remove',
+  method: 'DELETE',
+  path: '/api/agents/autonomy-limits/:scope/:key',
+  params: autonomyLimitParamsSchema,
+  response: null,
+  status: [204],
+  errors: [ADMIN_ONLY],
 })
 
 /**

@@ -49,7 +49,8 @@ export function useUpdateMemberRole() {
 export function useRemoveMember() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (userId: string) => callRoute(removeMemberRoute, { params: { userId } }),
+    mutationFn: (userId: string): Promise<unknown> =>
+      callRoute(removeMemberRoute, { params: { userId } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
   })
 }

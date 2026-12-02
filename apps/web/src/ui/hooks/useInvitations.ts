@@ -10,15 +10,12 @@ import {
   acceptInvitationRoute,
   bulkInviteRoute,
   getInvitationDetailsRoute,
-  inviteMemberRoute,
   listInvitationsRoute,
-  listPendingInvitationsRoute,
   resendInvitationRoute,
   revokeInvitationRoute,
 } from '@rocketflare/shared/routes/invitations'
 import {
   type BulkInviteRequest,
-  type InviteMemberRequest,
   type PendingInvitation,
   pendingInvitationSchema,
 } from '@rocketflare/shared/tenants'
@@ -51,18 +48,10 @@ export function useInvitations(filters: InvitationsFilters = {}) {
   return useQuery(invitationsQueryOptions(filters))
 }
 
-export function useInviteMember() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (body: InviteMemberRequest) => callRoute(inviteMemberRoute, { body }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invitations.all }),
-  })
-}
-
 export function useBulkInvite() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: BulkInviteRequest) => callRoute(bulkInviteRoute, { body }),
+    mutationFn: (body: BulkInviteRequest): Promise<unknown> => callRoute(bulkInviteRoute, { body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invitations.all }),
   })
 }
@@ -70,7 +59,8 @@ export function useBulkInvite() {
 export function useResendInvitation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => callRoute(resendInvitationRoute, { params: { id } }),
+    mutationFn: (id: string): Promise<unknown> =>
+      callRoute(resendInvitationRoute, { params: { id } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invitations.all }),
   })
 }
@@ -78,7 +68,8 @@ export function useResendInvitation() {
 export function useRevokeInvitation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => callRoute(revokeInvitationRoute, { params: { id } }),
+    mutationFn: (id: string): Promise<unknown> =>
+      callRoute(revokeInvitationRoute, { params: { id } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invitations.all }),
   })
 }
@@ -109,16 +100,10 @@ export function useAcceptInvitation() {
 
 // ---- My pending invitations --------------------------------------------------------------
 
+export {
+  pendingInvitationsQueryOptions,
+  useInviteMember,
+  usePendingInvitations,
+} from './usePendingInvitations'
 /** Moved to `@rocketflare/shared/tenants`; re-exported where it always was. */
 export { type PendingInvitation, pendingInvitationSchema }
-
-export function pendingInvitationsQueryOptions() {
-  return queryOptions({
-    queryKey: queryKeys.pendingInvitations.all,
-    queryFn: () => callRoute(listPendingInvitationsRoute, {}),
-  })
-}
-
-export function usePendingInvitations() {
-  return useQuery(pendingInvitationsQueryOptions())
-}

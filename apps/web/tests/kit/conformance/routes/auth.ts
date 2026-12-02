@@ -23,16 +23,18 @@
 import {
   cliSignInRoute,
   confirmCliSignInRoute,
+  listLinkedProvidersRoute,
+  unlinkProviderRoute,
+} from '@rocketflare/shared/routes/auth'
+import {
   devLoginRoute,
   getAuthMethodsRoute,
   getSessionRoute,
-  listLinkedProvidersRoute,
   logoutRoute,
   requestMagicLinkRoute,
   selectTenantRoute,
   startOAuthRoute,
-  unlinkProviderRoute,
-} from '@rocketflare/shared/routes/auth'
+} from '@rocketflare/shared/routes/session'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

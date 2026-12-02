@@ -16,7 +16,7 @@ import {
   updateTenantSettingsRoute,
 } from '@rocketflare/shared/routes/tenant'
 import type { UpdateTenantSettingsRequest } from '@rocketflare/shared/tenant-settings'
-import type { CreateTenantRequest, UpdateTenantRequest } from '@rocketflare/shared/tenants'
+import type { CreateTenantRequest, Tenant, UpdateTenantRequest } from '@rocketflare/shared/tenants'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/ui/hooks/useAuth'
 import { navigateTo } from '@/ui/lib/navigation'
@@ -70,9 +70,11 @@ export function useUpdateTenantSettings() {
 export function useCreateTenant() {
   const { selectTenant } = useAuth()
   return useMutation({
-    mutationFn: (body: CreateTenantRequest) => callRoute(createTenantRoute, { body }),
+    mutationFn: (body: CreateTenantRequest): Promise<unknown> =>
+      callRoute(createTenantRoute, { body }),
+    // The contract's answer, parsed: typed `unknown` only to keep the hook's published signature.
     onSuccess: async tenant => {
-      await selectTenant(tenant.id)
+      await selectTenant((tenant as Tenant).id)
       navigateTo('/', { replace: true })
     },
   })
@@ -82,7 +84,8 @@ export function useCreateTenant() {
 export function useDeleteTenant() {
   const { refresh } = useAuth()
   return useMutation({
-    mutationFn: (confirm: string) => callRoute(deleteTenantRoute, { body: { confirm } }),
+    mutationFn: (confirm: string): Promise<unknown> =>
+      callRoute(deleteTenantRoute, { body: { confirm } }),
     onSuccess: async () => {
       await refresh()
       navigateTo('/', { replace: true })

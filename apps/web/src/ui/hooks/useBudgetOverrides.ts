@@ -44,7 +44,7 @@ export function useSetBudgetOverride() {
 export function useRemoveBudgetOverride() {
   const invalidate = useBudgetsInvalidation()
   return useMutation({
-    mutationFn: ({ scope, key }: { scope: BudgetOverrideScope; key: string }) =>
+    mutationFn: ({ scope, key }: { scope: BudgetOverrideScope; key: string }): Promise<unknown> =>
       callRoute(removeBudgetOverrideRoute, { params: { scope, key } }),
     onSuccess: invalidate,
   })

@@ -18,8 +18,10 @@
  * `@ag-ui/core` reaches the browser only through this module's import of
  * `@rocketflare/shared/ai/agui` — it must stay out of the eager shell (`.claude/rules/ui.md`).
  */
-import { AguiEventType, type KitAguiEvent, kitAguiEventSchema } from '@rocketflare/shared/ai/agui'
+import { type KitAguiEvent, kitAguiEventSchema } from '@rocketflare/shared/ai/agui'
+import { agentRunAguiStreamRoute } from '@rocketflare/shared/routes/agents-stream'
 import { ApiError, notifyUnauthorized, parseErrorBody } from './api-client'
+import { routeUrl } from './route-call'
 import { isAbortError, readSse } from './sse'
 
 export interface RunAguiStreamOptions {
@@ -42,6 +44,9 @@ export interface RunAguiStreamResult {
   /** The caller's signal fired. Not a failure and never a toast. */
   aborted: boolean
 }
+
+/** The events after which the contract says the server sends nothing more for the run. */
+const TERMINAL: ReadonlySet<string> = new Set(agentRunAguiStreamRoute.stream?.terminal)
 
 const parseAguiFrame = (json: unknown) => {
   const parsed = kitAguiEventSchema.safeParse(json)
@@ -72,8 +77,9 @@ export async function streamRunAgui({
   let response: Response
   try {
     response = await fetch(
-      `/api/agents/runs/${encodeURIComponent(runId)}/agui/stream?afterSeq=${afterSeq}`,
+      routeUrl(agentRunAguiStreamRoute, { params: { id: runId }, query: { afterSeq } }),
       {
+        method: agentRunAguiStreamRoute.method,
         credentials: 'include',
         headers: { Accept: 'text/event-stream', 'X-Requested-With': 'fetch' },
         signal,
@@ -101,9 +107,7 @@ export async function streamRunAgui({
       const seq = frame.id === undefined ? Number.NaN : Number(frame.id)
       if (Number.isInteger(seq) && seq >= result.lastSeq) result.lastSeq = seq
       result.received += 1
-      if (event.type === AguiEventType.RUN_FINISHED || event.type === AguiEventType.RUN_ERROR) {
-        result.terminal = true
-      }
+      if (TERMINAL.has(event.type)) result.terminal = true
       onEvent(event, result.lastSeq)
     },
     { signal }

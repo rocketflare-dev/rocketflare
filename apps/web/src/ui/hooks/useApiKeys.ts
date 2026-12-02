@@ -53,7 +53,7 @@ export function useCreateApiKey() {
 export function useRevokeApiKey() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => callRoute(revokeApiKeyRoute, { params: { id } }),
+    mutationFn: (id: string): Promise<unknown> => callRoute(revokeApiKeyRoute, { params: { id } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.keys.all }),
   })
 }
