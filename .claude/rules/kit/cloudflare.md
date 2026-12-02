@@ -138,7 +138,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   `ctx.env.JOBS_QUEUE`. Per message: invalid envelope → `ack()` (poison), handler ok → `ack()`, handler threw → `retry({
   delaySeconds })` (30 s doubling, 15 min cap; toml `max_retries = 3`, `retry_delay = 60` only for a
   retry without an explicit delay); own DB client per message, closed in `finally`; **no `waitUntil`
-  in a consumer**. Plain function so tests call it (`.claude/rules/testing.md`)
+  in a consumer**. Plain function so tests call it (`.claude/rules/kit/testing.md`)
 - `scheduledHandler(kit)` (`src/platform/cloudflare/scheduled.ts`): `invocationOf(host, env, ctx)`
   (config, platform, `kit.database`, a recorded `waitUntil`) → kit-core
   `dispatchScheduled(host, inv, controller.cron)`, the tasks of `kit.units` keyed on the cron (`'0 4 * * *'` →
@@ -228,7 +228,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   `instance.status()` per tick would blow the budget on a question the database already answers. And
   a run parked on `step.waitForEvent` must NOT hold the connection: the stream sends its terminal
   frame and closes, so a seven-day park costs no connection, no query and no invocation
-- Never run long work in `fetch`. Enqueue or create a workflow instance (`.claude/rules/api.md`)
+- Never run long work in `fetch`. Enqueue or create a workflow instance (`.claude/rules/kit/api.md`)
 
 ## Bundle size (the analytics plugin's caveat)
 
@@ -356,7 +356,7 @@ curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=15+*+*+*+*"    # the an
 # queued → running → succeeded and `GET /api/agents/runs/<id>` lists its events. Inspect deployed ones with
 pnpm --filter @rocketflare/web exec wrangler workflows instances describe rocketflare-agent-run <runId>
 # Workers AI: `wrangler dev` proxies the `AI` binding to Cloudflare (a logged-in account; the calls are
-# real). Tests never touch it — `RecordingAi` answers deterministic vectors (.claude/rules/testing.md).
+# real). Tests never touch it — `RecordingAi` answers deterministic vectors (.claude/rules/kit/testing.md).
 # Offline switch: `DEV_WORKERS_AI=off` in .dev.vars (`pnpm bootstrap --offline`; `--online` sets `on`).
 # Every local wrangler dev launch then runs from apps/web/.wrangler.offline.toml, a git-ignored copy of
 # wrangler.toml without [ai] (scripts/lib/dev-ai.mjs). The tracked tomls and worker-configuration.d.ts

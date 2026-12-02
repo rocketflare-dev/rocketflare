@@ -40,7 +40,7 @@ tunnel in §3 puts the dev instance on the internet, so explain that first.
 1. **Where.** In a plugin: `ServerPlugin.tools(ctx)` with `defineTool` from `@/plugins/api`. Copy
    `apps/web/src/plugins/example-feature/tools/list-example-notes.ts`. In the app: append it in
    `buildAgentTools` (`apps/web/src/api/services/ai/tools/index.ts`).
-2. **Follow `.claude/rules/tools.md`.** It loads when you open a tool file. Settle with the user:
+2. **Follow `.claude/rules/kit/tools.md`.** It loads when you open a tool file. Settle with the user:
    - a namespaced snake_case name (`orders_find`);
    - whether it changes anything (`sideEffects: true` → needs `mcp:write`, hidden under the
      default exposure);

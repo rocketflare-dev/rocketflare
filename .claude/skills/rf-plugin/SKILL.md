@@ -194,7 +194,7 @@ it to `false`. `<id>:trifecta` is a failure too: an egress tool sits in a set wi
 readers and nothing answers it. A tool that requests a URL gets a source rule
 (`egressGuard: { urlInput, urlFrom }`); one that sends only to a party the organisation chose gets a
 recorded acceptance (`egressAccepted: '<reason>'`); anything else gets `requiresApproval: true`
-(`.claude/rules/tools.md` "The trifecta"). Again, a published plugin's fix is its next release.
+(`.claude/rules/kit/tools.md` "The trifecta"). Again, a published plugin's fix is its next release.
 
 ## 5. `upgrade` and `remove`
 

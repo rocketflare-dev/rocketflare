@@ -27,7 +27,7 @@ The Worker's config is composed from one slice per kit package in `src/config.ts
 - In `api/index.ts`, mount `requestLogger(kit.config)` and `configMiddleware(kit.config)`; in `kit.ts`, set `config: loadConfig`. A test of the copy's own that mounts the two middlewares passes `loadConfig` from `@/config`.
 - A call of the copy's own to `stubToolContext` or `buildInventory` (without `ctx`) adds `loadConfig`; a script entry handing `runAgentReplay` or `toolEgressReport` its app adds `config: kit.config` (or `env => kit.config(env)`).
 - Move a test's `testStorage` import to `../helpers/platform` and call it in a `beforeAll` or a test, not while the file loads.
-- Take the kit's `tests/config/config-builder.test.ts`, `.claude/rules/api.md`, `.claude/rules/cloudflare.md`, `apps/web/src/api/middleware/CLAUDE.md`, the `CLAUDE.md` lines, `docs/ADAPTING.md`'s `[vars]` row and the `docs/CONCEPTS.md` §3 sentences.
+- Take the kit's `tests/config/config-builder.test.ts`, `.claude/rules/kit/api.md`, `.claude/rules/kit/cloudflare.md`, `apps/web/src/api/middleware/CLAUDE.md`, the `CLAUDE.md` lines, `docs/ADAPTING.md`'s `[vars]` row and the `docs/CONCEPTS.md` §3 sentences.
 
 ## Conflicts to expect
 

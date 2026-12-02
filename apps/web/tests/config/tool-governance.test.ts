@@ -78,7 +78,7 @@ describe('the installed units', () => {
     const say = (line: string) => process.stderr.write(`${line}\n`)
     const findings = governanceFindings(inventory)
     for (const f of findings.filter(f => f.kind === 'autonomy'))
-      say(`warn: ${f.message} (.claude/rules/tools.md)`)
+      say(`warn: ${f.message} (.claude/rules/kit/tools.md)`)
     // And over the defineTool calls of a builder the stub context could not call.
     const report = await readToolEgress(
       installedToolUnits(testHost.units),
@@ -92,7 +92,7 @@ describe('the installed units', () => {
     const trifectas = [
       ...findings.filter(f => f.kind === 'trifecta'),
       ...staticTrifectaFindings(judged, declarations),
-    ].map(f => `${f.message} — answer each egress tool (.claude/rules/tools.md "The trifecta")`)
+    ].map(f => `${f.message} — answer each egress tool (.claude/rules/kit/tools.md "The trifecta")`)
     expect(trifectas).toEqual([])
     expect(inventory.units[0]?.id).toBe('core')
     expect(inventory.trifectaEnforcement).toBe('refuse')

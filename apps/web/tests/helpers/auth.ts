@@ -2,7 +2,7 @@
  * Auth fixtures: users, tenants, memberships, sessions and API keys inserted the way
  * production writes them — credentials stored as `hashToken(raw)`, the raw value returned for the
  * request. Every factory suffixes `uniqueId()` so parallel files never collide, and rows are left
- * behind on purpose (see .claude/rules/testing.md — no per-file truncation).
+ * behind on purpose (see .claude/rules/kit/testing.md — no per-file truncation).
  */
 
 import type { RegisteredRole } from '@rocketflare/shared/kit/registry'

@@ -5,7 +5,7 @@
  * handle active; `traceToolCall` makes each tool span active for its handler; anything with no
  * active span (a plain route, a test) runs untraced at the cost of one `getStore()`.
  *
- * `AsyncLocalStorage` is one of the `nodejs_compat` APIs `.claude/rules/cloudflare.md` allows, and
+ * `AsyncLocalStorage` is one of the `nodejs_compat` APIs `.claude/rules/kit/cloudflare.md` allows, and
  * it is per request by construction — nothing here is module state shared across requests.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'

@@ -698,7 +698,7 @@ imports its MCP transport (MCP SDK + inlined chart rendering) even with MCP disa
 dominates the bundle — it is not the kit shipping React to the Worker. The ceiling is the Workers
 script limit (3 MiB gzip free / higher on Paid, which Workflows need anyway). If a deploy is
 refused for size, look at new `src/api` dependencies first; the structural fix is upstream or a thin
-adapter over `drizzle-cube/server` (`.claude/rules/cloudflare.md`). UI: the analytics chunk
+adapter over `drizzle-cube/server` (`.claude/rules/kit/cloudflare.md`). UI: the analytics chunk
 (drizzle-cube client + recharts + d3) is the largest and lazy — it must never merge into the main
 chunk.
 

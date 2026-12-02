@@ -5,7 +5,7 @@
  * target uses. A tenant per case is what makes retrieval honest: the
  * model can only find what THIS case put there, and nothing a previous case left behind.
  *
- * Rows are left in the test database, as the test suites leave theirs (`.claude/rules/testing.md`).
+ * Rows are left in the test database, as the test suites leave theirs (`.claude/rules/kit/testing.md`).
  */
 import type { EvalCase } from '@rocketflare/shared/ai/evals'
 import { and, eq } from 'drizzle-orm'

@@ -3092,7 +3092,7 @@ function cmdCheck(args, host) {
 
     // **The tenant-isolation test the kit cannot write for you.** A plugin's tables are
     // tenant-scoped like every other, and no kit suite can see them — which is why both
-    // `docs/CONCEPTS.md` §16 and `.claude/rules/testing.md` say a plugin MUST own this test, and
+    // `docs/CONCEPTS.md` §16 and `.claude/rules/kit/testing.md` say a plugin MUST own this test, and
     // why nothing verified it until now. With agents writing plugins, the one area the kit treats
     // as non-negotiable was the one with no enforcement at all.
     if (tables.length > 0) {

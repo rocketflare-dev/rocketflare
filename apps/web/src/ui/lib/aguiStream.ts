@@ -9,7 +9,7 @@
  * generic toast. Same cookie + `X-Requested-With` discipline as `lib/api-client.ts`.
  *
  * `@ag-ui/core` reaches the browser only through this module's import of
- * `@rocketflare/shared/ai/agui` — it must stay out of the eager shell (`.claude/rules/ui.md`).
+ * `@rocketflare/shared/ai/agui` — it must stay out of the eager shell (`.claude/rules/kit/ui.md`).
  */
 import {
   AguiEventType,

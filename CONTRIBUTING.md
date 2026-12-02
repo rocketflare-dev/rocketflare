@@ -103,8 +103,8 @@ The repo's **non-negotiables** are listed in `CLAUDE.md`; the ones contributors 
 - **Routes enqueue, never run** long work; concurrency is a database claim row, never a `Map`.
 - **Two tomls, one shape**: a binding, cron or `[vars]` key is added to both `wrangler*.toml` files.
 - **Docs in sync**: a behaviour change updates `docs/CONCEPTS.md` (and its "Known gaps"), `SETUP.md`,
-  `docs/DEPLOY.md` or the relevant `.claude/rules/*.md` in the same PR. The table in
-  `.claude/rules/code-quality.md` says which.
+  `docs/DEPLOY.md` or the relevant `.claude/rules/kit/*.md` in the same PR. The table in
+  `.claude/rules/kit/code-quality.md` says which.
 - **No secrets** in a toml, a test, a fixture comment or a response body; `gitleaks` runs in CI over
   the full history.
 
@@ -127,7 +127,7 @@ pnpm --filter @rocketflare/cli test
 pnpm test:coverage
 ```
 
-Conventions (`.claude/rules/testing.md`): tests never truncate tables — create unique data and let
+Conventions (`.claude/rules/kit/testing.md`): tests never truncate tables — create unique data and let
 it stay; a file that uses `vi.mock` / `vi.stubGlobal` / `vi.spyOn(globalThis…)` starts with exactly
 `// @vitest-isolate`; every API test file has a tenant-isolation assertion, a 401, a wrong-role 403
 and one error-envelope check. A new job type, cube, fact table, agent or realtime event has a named
@@ -355,7 +355,7 @@ generated and never hand-edited: a new line fails, so does a recorded one that n
 A page left fat because it needs a decision is listed in `AWAITING_DECISION`, which writes the
 decision above its line. Run `pnpm kit:thin-pages [--report|--json|--update]`; the check runs in
 the kit-only suite (`tests/kit-only/kit-thin-pages.test.ts`). The rule an app developer follows is
-`.claude/rules/ui.md` → Conventions ("A page is layout and choices"), which says it without the
+`.claude/rules/kit/ui.md` → Conventions ("A page is layout and choices"), which says it without the
 tool.
 
 ### <a name="kit-ledger"></a> The ledger (`pnpm kit:ledger`)
@@ -546,7 +546,7 @@ here for the rest. Of the maintainer tools, `CLAUDE.md` names only `pnpm kit:rel
   which; a new binding must choose.
 - **Frozen names.** Cube members, job `type` strings and realtime event types are contracts stored or
   consumed elsewhere — add, never rename.
-- **Agent-readable by default.** If you change a convention, change the `.claude/rules/*.md` or
+- **Agent-readable by default.** If you change a convention, change the `.claude/rules/kit/*.md` or
   directory `CLAUDE.md` that states it; a future contributor's coding agent reads those first.
 
 ## Getting help

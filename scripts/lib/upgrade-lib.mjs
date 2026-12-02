@@ -353,6 +353,8 @@ export const CLASSES = Object.freeze([
   'manual',
   'binary',
   'verbatim',
+  'replaced',
+  'guidance-split',
 ])
 
 /**
@@ -452,6 +454,8 @@ export function classifyPath(relPath, ctx) {
     change = 'modified',
     includeKitTooling = false,
     kitOnly = [],
+    guidance = null,
+    has = () => false,
   } = ctx
   // The kit's own tests are never in a copy, whatever the kit did to them — added, changed or
   // deleted, there is nothing here for an app to take. First, so no later rule (not even
@@ -543,6 +547,51 @@ export function classifyPath(relPath, ctx) {
       class: 'manual',
       translate,
       reason: 'yours to decide — read the diff, apply what you want',
+    }
+  }
+  // Agent guidance has one owner per file (`guidance`, the TARGET release's lists; docs/CONCEPTS.md
+  // §13). The app's is never written once it exists; the kit's is replaced whole, never patched —
+  // `scripts/upgrade.mjs` moves the copy's own text out of it first (`lib/guidance-split.mjs`).
+  if (guidance && change !== 'binary') {
+    const dir = relPath.includes('/') ? relPath.slice(0, relPath.lastIndexOf('/')) : '.'
+    if (matchesAny(relPath, guidance.app ?? [])) {
+      if (existsLocally || change === 'deleted') {
+        return {
+          class: 'skipped-app-owned',
+          translate: false,
+          reason: "app-owned guidance — the app's own file; the kit never changes it",
+        }
+      }
+      // A stub the app lacks: created in a directory the copy has (or the kit adds in this hop,
+      // which `has` answers too), never in one the copy removed.
+      if (change === 'added' && (dir === '.' || has(dir))) {
+        return { class: 'added', translate, reason: "the app's guidance stub, created once" }
+      }
+      return {
+        class: 'skipped-locally-deleted',
+        translate: false,
+        reason: `you deleted ${dir}/ (or this file); the app's guidance stub is not recreated`,
+      }
+    } else if (matchesAny(relPath, guidance.kit ?? []) && change !== 'deleted') {
+      // A `KIT.md` loads only through the import in the `CLAUDE.md` beside it: none, no file.
+      const sibling = /(^|\/)KIT\.md$/.test(relPath)
+        ? relPath.replace(/KIT\.md$/, 'CLAUDE.md')
+        : null
+      if (sibling && !existsLocally && !has(sibling)) {
+        return {
+          class: 'skipped-locally-deleted',
+          translate: false,
+          reason: `you deleted ${sibling}, which would import it`,
+        }
+      }
+      if (existsLocally || change === 'added' || sibling) {
+        return {
+          class: 'replaced',
+          translate,
+          reason:
+            "kit-owned guidance — replaced whole; this copy's own text moves to the app's file",
+        }
+      }
     }
   }
   if (change === 'binary') {

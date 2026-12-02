@@ -118,7 +118,43 @@ export const GUARD_RULES = [
     why: "The app's own: its lists of its domains (docs/CONCEPTS.md §20) and the two example domains. A domain of the app's own is open wherever it lives.",
   },
 
+  {
+    id: 'app-guidance',
+    tier: 'open',
+    // `guidance.app` in `.rocketflare.json`: the app's half of every guidance pair. A per-directory
+    // `CLAUDE.md` sits inside steered directories (`permissions/`, `api/middleware/`), and is the
+    // app's all the same.
+    paths: ['CLAUDE.md', '**/CLAUDE.md', '.claude/rules/app/**', 'docs/app/**'],
+    why: "The app's own guidance: every `CLAUDE.md` below its `@KIT.md` line, its rules and its documents. `kit:upgrade` never changes them.",
+  },
+
   // ------------------------------------------------------------------ steer
+  {
+    id: 'kit-guidance',
+    tier: 'steer',
+    // `guidance.kit` in `.rocketflare.json` (a config test keeps the two equal). First among the
+    // steer rules, so a `KIT.md` inside a steered directory is answered with the app's file.
+    paths: [
+      'KIT.md',
+      '**/KIT.md',
+      '.claude/rules/kit/**',
+      '.claude/skills/rf-*/**',
+      'SETUP.md',
+      'docs/CONCEPTS.md',
+      'docs/CONNECTORS.md',
+      'docs/DEPLOY.md',
+      'docs/DEPLOYER.md',
+      'docs/EVALS.md',
+      'docs/NEON-DRIVER.md',
+      'docs/POSITIONING.md',
+      'docs/RLS.md',
+      'docs/ROLES.md',
+      'docs/SECURITY-AUDIT.md',
+    ],
+    why: "The kit's guidance: `kit:upgrade` replaces it whole, so text added here is moved out on the next upgrade.",
+    instead:
+      "The app's file beside it, which an upgrade never touches: the directory's `CLAUDE.md` below its `@KIT.md` line (for a `KIT.md`); `.claude/rules/app/<name>.md` with the same `paths:` (for a kit rule); `docs/app/<name>.md` (for a kit document); a skill of your own under a new name (for an `rf-*` skill). Where the app differs from the kit, say so there. A correction to the kit's own text is a recorded local edit, and worth raising upstream.",
+  },
   {
     id: 'worker-entry',
     tier: 'steer',

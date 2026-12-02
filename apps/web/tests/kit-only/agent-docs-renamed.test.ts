@@ -3,7 +3,7 @@
  *
  * The rename deletes the kit-only files and every package.json script that runs one
  * (`kit:release`, `test:kit-only`), but kit text that stays true of the kit still names them —
- * root `CLAUDE.md` ("in the kit repository only"), `.claude/rules/testing.md`, the rf-plugin
+ * root `CLAUDE.md` ("in the kit repository only"), `.claude/rules/kit/testing.md`, the rf-plugin
  * reference. The check failed a brand-new copy on those four lines, before its builder had changed
  * anything. The rename now records the scripts it removed (`kitOnlyScripts` in
  * `.rocketflare.json`) and the check expects them to be missing in a copy.

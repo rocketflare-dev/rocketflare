@@ -14,7 +14,7 @@ Every search that builds a `LIKE`/`ILIKE` pattern from input now escapes `%`, `_
 - New `apps/web/src/api/utils/db/like.ts`: `escapeLike`, `containsPattern` (`%q%`) and `prefixPattern` (`q%`).
 - The admin searches (organisations by name or slug, people by email or name, access requests by email) used `` `%${q}%` ``: a search for `%` listed every row, and a search for `a_b` also matched `aXb`. It was never an injection, because the pattern is a bound parameter; the effect was wrong results and a pattern of wildcards scanning the whole table.
 - The knowledge entity search already escaped its pattern; it now uses the shared helper. `uniqueSlug`'s prefix lookup uses `prefixPattern` too.
-- `.claude/rules/database.md` names the helper.
+- `.claude/rules/kit/database.md` names the helper.
 
 ## How to apply
 

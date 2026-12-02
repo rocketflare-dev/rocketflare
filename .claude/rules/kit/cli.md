@@ -133,7 +133,7 @@ here (it is Node), but read it in `config.ts` only.
 
 ## Tests (`apps/cli/tests`)
 
-Vitest, Node, no database (`.claude/rules/testing.md`). Build a `CommandContext` with a fake `fetch`,
+Vitest, Node, no database (`.claude/rules/kit/testing.md`). Build a `CommandContext` with a fake `fetch`,
 a no-op `open`, a memory `Output` (`createMemoryOutput`), the app's contracts (`testContext` defaults
 them; pass wider ones to test a unit the app lacks) and a config store in a temp dir
 (`ROCKETFLARE_CONFIG_DIR`); call the command function; assert the thrown `CliError.exitCode` and the parsed

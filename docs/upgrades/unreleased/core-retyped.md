@@ -16,14 +16,14 @@ Kit-core's functions take kit-core's own view of the database (`KitDatabase`) an
 - New: `asAppDatabase(db)` in `db/client.ts` and `asAppConfig(cfg)` in `kit-config/registry.ts`, identity functions the kit calls where it hands its view outward: unit hooks (`onTenantCreated`, `onMembershipEnded`, `onUnitToggled`…), a visibility resource's `setGroups`, `grantRows` and `countGrants`, the governance audit writer, a plugin's `ssoPolicy` and `loginMethods`, a unit's `deploymentFeatures`, a public site's declaration. The types those receive are unchanged.
 - `withTenantScope` is generic: `fn` gets the handle's own type back (the app's `Database` stays `Database`).
 - Unchanged: every carrier (`c.get('db')`, `c.get('config')`, `JobContext`, `TaskContext`, `PluginContext`, the route contexts, `HomeContext`, `PublicCaller`), every hook and plugin type, and the plugin API. The built Worker differs only by the two identity functions and their calls.
-- `tests/config/kit-database.test.ts` proves the typing; `tests/config/kit-with.test.ts` proves the `with:` rule (on a package's view a `with:` over a relation only the shell's `relations.ts` composes is typed `never` without an error). Rationale: `.claude/rules/database.md`, "Connection".
+- `tests/config/kit-database.test.ts` proves the typing; `tests/config/kit-with.test.ts` proves the `with:` rule (on a package's view a `with:` over a relation only the shell's `relations.ts` composes is typed `never` without an error). Rationale: `.claude/rules/kit/database.md`, "Connection".
 
 ## How to apply
 
 - A copy that calls kit-core service functions from its own code needs nothing: its `Database`, `AppConfig` and transactions still fit every parameter.
 - Take the kit's versions of the kit-core files the release touches, `apps/web/src/db/client.ts`, `apps/web/src/db/tenant-scope.ts` and `apps/web/src/kit-config/registry.ts` among them.
 - Take `scripts/lib/kit-with.mjs` with `scripts/lib/kit-with.d.mts`, `tests/config/kit-with.test.ts` and the kit's `tests/config/kit-database.test.ts`.
-- Take the docs: `.claude/rules/database.md` (the `Database` bullet under "Connection"), `apps/web/src/db/CLAUDE.md` ("Package views") and `apps/web/src/api/services/CLAUDE.md` (the first "Shape" bullet).
+- Take the docs: `.claude/rules/kit/database.md` (the `Database` bullet under "Connection"), `apps/web/src/db/CLAUDE.md` ("Package views") and `apps/web/src/api/services/CLAUDE.md` (the first "Shape" bullet).
 - A service of the copy's own that lives beside the kit's keeps `Database`; type a new kit-core service function the kit's way (`db: KitDatabase`, `cfg: CoreConfig`).
 
 ## Conflicts to expect

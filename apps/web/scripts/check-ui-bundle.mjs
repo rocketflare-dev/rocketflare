@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Chunk discipline (`.claude/rules/ui.md`), checked on the build `vite build` just wrote: `build:ui`
+ * Chunk discipline (`.claude/rules/kit/ui.md`), checked on the build `vite build` just wrote: `build:ui`
  * runs this straight after it, so the check always reads a fresh bundle, never a stale one. The
  * eager shell must not carry the chat, analytics or markdown dependencies, the run workspace is
  * its own lazy chunk, and protobuf never reaches the browser: `@ag-ui/encoder` and `@ag-ui/proto`
@@ -334,7 +334,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const problems = checkUiBundle(DIST)
   if (problems.length) {
     console.error(
-      `✖ ui bundle (.claude/rules/ui.md, chunk discipline):\n  ${problems.join('\n  ')}`
+      `✖ ui bundle (.claude/rules/kit/ui.md, chunk discipline):\n  ${problems.join('\n  ')}`
     )
     process.exit(1)
   }

@@ -12,7 +12,7 @@ manual: false
 Biome's `complexity/useMathMinMax` rule is now off, because its fix rewrites `a < b ? a : b` over strings, such as ISO dates, into `Math.min(a, b)`, which returns `NaN`.
 
 - In Biome 2.6.4, the version the kit pins, the rule is in the recommended set as a warning, and `pnpm lint` fails on any warning. It fires on string comparisons too: on any untyped value, and on a typed `string` property such as `r.at < s.at ? r.at : s.at`. Its fix is marked unsafe, but an editor's fix-all or `biome check --write --unsafe` applies it.
-- `biome.json` sets `"useMathMinMax": "off"` under `linter.rules.complexity`. `.claude/rules/code-quality.md` says why.
+- `biome.json` sets `"useMathMinMax": "off"` under `linter.rules.complexity`. `.claude/rules/kit/code-quality.md` says why.
 
 ## How to apply
 

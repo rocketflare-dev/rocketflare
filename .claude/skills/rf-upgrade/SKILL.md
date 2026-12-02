@@ -99,6 +99,23 @@ route around:
   `kind: "fix"` entry, check whether this release carries the same fix (the note, the kit's
   hunk): if it does, take the kit side and **delete the entry**; if it does not, keep both.
 
+Agent guidance has one owner per file (`docs/CONCEPTS.md` §13), and two classes say so:
+
+- **`replaced`** — a kit-owned guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a
+  kit document such as `docs/CONCEPTS.md`): written whole from the target release, never patched,
+  so it never rejects. Any text this copy had written into it is moved first — to the `CLAUDE.md`
+  beside a `KIT.md`, `.claude/rules/app/<name>.md`, or `docs/app/<name>` — and the report says so
+  (`moved N block(s) … from X to Y`). Text that resembles a kit line but differs lands there inside
+  an HTML comment: read it with the user, keep what is still true as the app's own sentence above
+  it, and delete the comment.
+- **`guidance-split`** — the release that splits guidance: a `CLAUDE.md` becomes the app's file
+  (`@KIT.md` plus this copy's own text), and a rule at its old path moves to `.claude/rules/kit/`,
+  its own text to `.claude/rules/app/`. Everything written is under `.upgrade/work/<version>/guidance/`
+  and the copy's files as they were under `guidance-was/`, to compare before committing.
+
+An app-owned guidance file (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`) is
+`skipped-app-owned`: the kit never changes it, even when its stub changed.
+
 Four more things can appear, and each is the upgrader doing its job:
 
 - **a vendored-plugin file with `base: <version>`** in `plan.json` (reason "still the kit's

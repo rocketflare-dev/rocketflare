@@ -78,6 +78,14 @@ import {
   mirror,
   notesBetween,
 } from './lib/git-lib.mjs'
+import {
+  appendSeparated,
+  appFileFor,
+  frontmatterOf,
+  guidanceOwner,
+  importsKit,
+  separate,
+} from './lib/guidance-split.mjs'
 import { formatJson } from './lib/json-format.mjs'
 import { MANIFEST_FILE, pluginSurfaces, readManifest } from './lib/manifest.mjs'
 import { isVendored, unsupportedForKit } from './lib/plugin-lib.mjs'
@@ -255,6 +263,8 @@ function stampUpgrade(manifest, plan, { history = true } = {}) {
   for (const [k, v] of Object.entries(plan.manifestDefaults ?? {})) {
     if (!(k in manifest)) manifest[k] = v
   }
+  // The guidance lists describe the KIT's files, so they are the target release's, always.
+  for (const [k, v] of Object.entries(plan.manifestKit ?? {})) manifest[k] = v
   // Examples the release added, recorded so every later upgrade knows them — and, their anchors
   // missing, treats them as absent. Never their files.
   for (const a of plan.surfaces?.available ?? []) {
@@ -687,6 +697,10 @@ function main(argv) {
       targetKitOnly = []
     }
   }
+  // Who owns each guidance file, as the TARGET release says (the copy's manifest is never ported):
+  // null until the release that splits guidance, and then every class below is as before.
+  const targetGuidance =
+    target?.guidance && Array.isArray(target.guidance.kit) ? target.guidance : null
   // The same reason: an EXAMPLE the target release adds is a surface this copy's manifest has
   // never heard of, so its files would classify as new core and be ported. They are absent here —
   // reported as available, recorded absent at the stamp — because an example is for a fresh copy.
@@ -724,6 +738,17 @@ function main(argv) {
   const appLists = missingAppLists(p => localSet.has(p) || existsSync(path.join(REPO_ROOT, p)))
   const changes = collectChanges(kit, from, to)
   const renames = collectRenames(kit, from, to)
+  // What the copy has, for the guidance classes: a path on disk, or one the kit did not have at
+  // `from` (new in this hop, so not one the copy removed). Paths only: never a blob read.
+  const kitAtFrom = new Set()
+  if (targetGuidance) {
+    for (const f of kit.listFiles(from)) {
+      for (let p = f; p.includes('/'); p = p.slice(0, p.lastIndexOf('/'))) kitAtFrom.add(p)
+      kitAtFrom.add(f)
+    }
+  }
+  const has = p =>
+    localSet.has(p) || existsSync(path.join(REPO_ROOT, p)) || !kitAtFrom.has(p.replace(/\/$/, ''))
   const files = changes.map(c => ({
     ...c,
     ...classifyPath(c.path, {
@@ -733,8 +758,24 @@ function main(argv) {
       change: c.change,
       includeKitTooling: args.includeKitTooling,
       kitOnly: targetKitOnly,
+      guidance: targetGuidance,
+      has,
     }),
   }))
+  // The copy's own text in kit-owned guidance, moved to the app's files before the kit's text
+  // replaces it (`guidanceSplit`): `writes` is every guidance file this run writes whole.
+  const guidance = guidanceSplit({
+    kit,
+    from,
+    to,
+    fromVersion,
+    release: toVersion ?? to.slice(0, 12),
+    names,
+    files,
+    renames,
+    localSet,
+    guidance: targetGuidance,
+  })
 
   // A plugin's `registries[]` are the kit's own files (the five barrels), so the kit may change
   // them and this run may apply that change — but the line the plugin owns lives there, so a
@@ -933,6 +974,9 @@ function main(argv) {
     lookTokens = addOwnLookTokens({ kit, to, names, files, workRoot, workDir, write })
     for (const n of notes) write(path.join(NOTES_SUBDIR, path.basename(n.file)), n.text)
     write('apply.patch', patches.join(''))
+    // Every guidance file as this run will write it, and the copy's own before it: to review.
+    for (const [rel, text] of guidance.writes) write(path.join('guidance', rel), text)
+    for (const [rel, text] of guidance.was) write(path.join('guidance-was', rel), text)
   }
 
   const plan = {
@@ -985,14 +1029,25 @@ function main(argv) {
       ...(f.look ? { look: true } : {}),
       ...(f.merge ? { merge: f.merge } : {}),
     })),
-    // A move into a kit-only path is a file this copy never carries: nothing to carry across.
-    renames: renames.filter(r => !matchesAny(r.to, kitOnlyList)),
+    // A move into a kit-only path is a file this copy never carries: nothing to carry across. Nor
+    // is one the guidance split carried itself (its own text already moved to the app's file).
+    renames: renames.filter(
+      r => !matchesAny(r.to, kitOnlyList) && !guidance.removed.includes(r.from)
+    ),
     repairs: repairs.map(r => ({ path: r.path, repaired: r.repaired })),
     look: {
       diverged: lookDiverged,
       ...(lookTokens ? { added: lookTokens.added, failing: lookTokens.failing } : {}),
     },
     manifestDefaults: manifestDefaults(manifest, target),
+    manifestKit: targetGuidance
+      ? { ...(target.$guidance ? { $guidance: target.$guidance } : {}), guidance: targetGuidance }
+      : {},
+    guidance: {
+      written: [...guidance.writes.keys()],
+      moved: guidance.moved,
+      removed: guidance.removed,
+    },
     counts: byClass,
     warnings,
     workDir,
@@ -1119,6 +1174,18 @@ function main(argv) {
       }
     }
     toStage.push(...addedFiles)
+    // Guidance is written whole — the kit's replaced, the app's carrying what was moved into it —
+    // and a kit rule's old path removed once its text has a new home (`guidanceSplit`).
+    for (const [rel, text] of guidance.writes) {
+      const abs = containedPath(REPO_ROOT, rel)
+      mkdirSync(path.dirname(abs), { recursive: true })
+      writeFileSync(abs, text)
+      toStage.push(rel)
+    }
+    for (const rel of guidance.removed) {
+      if (gitQuiet(['rm', '-q', '--', rel]).ok) removed.push(rel)
+      else keptDeletes.push(rel)
+    }
     for (const l of appLists) {
       const abs = containedPath(REPO_ROOT, l.path)
       mkdirSync(path.dirname(abs), { recursive: true })
@@ -1195,6 +1262,10 @@ function main(argv) {
       out(`  merged      ${m} — the patch did not apply; a 3-way merge did`)
     for (const a of alreadyRemoved)
       out(`  already     ${a} — the kit removed text this copy does not have; that hunk is dropped`)
+    for (const m of guidance.moved)
+      out(
+        `  moved       ${m.app} block(s) of this app's own text${m.edited ? ` and ${m.edited} edited kit block(s), in a comment,` : ''} from ${m.from} to ${m.to}`
+      )
     for (const c of conflictedFiles) {
       warn(`conflict: ${c} — resolve the <<<<<<< / >>>>>>> blocks, then \`git add\` it`)
     }
@@ -1403,6 +1474,166 @@ function vendoredDrift({ kit, from, to, fromVersion, names, files, tracked, vend
     }
   }
   return out
+}
+
+/**
+ * The guidance split for this hop (docs/CONCEPTS.md §13, `lib/guidance-split.mjs`). Reclassifies
+ * in place and returns what to write: `writes` (path → whole text: every kit-owned file the target
+ * replaces, every app file that receives text), `was` (the copy's own text of each file it
+ * rewrites, kept for review), `moved` (one entry per file whose own text moved) and `removed`
+ * (pre-split paths whose text now lives elsewhere).
+ *
+ * Three cases, in this order so the app's file collects them all:
+ * - a `CLAUDE.md` the target splits (its target text imports `KIT.md`, the copy's does not): the
+ *   app's file becomes the kit's stub plus the copy's own blocks; the kit's go to `KIT.md`;
+ * - a kit file the target MOVES into a kit-owned path (`.claude/rules/x.md` → `kit/x.md`): the
+ *   copy's own blocks go to the app's namesake, and the old path is removed;
+ * - a kit-owned file the target changes (`replaced`): written whole, after its own blocks move.
+ * Kit blocks are recognised against every release up to `from`, so text from an older release
+ * that a rejected hunk left behind is the kit's too, not the app's.
+ */
+function guidanceSplit({
+  kit,
+  from,
+  to,
+  fromVersion,
+  release,
+  names,
+  files,
+  renames,
+  localSet,
+  guidance,
+}) {
+  const result = { writes: new Map(), was: new Map(), moved: [], removed: [] }
+  if (!guidance) return result
+  const translateText = (rel, text) =>
+    text === null || text === undefined ? null : isExcluded(rel) ? text : applyNames(text, names)
+  const localText = rel => readFileSync(path.join(REPO_ROOT, rel), 'utf8')
+  const targetText = rel => {
+    const r = kit.tryShow(to, rel)
+    return r.ok ? translateText(rel, r.out) : null
+  }
+  const owner = rel => guidanceOwner(rel, guidance)
+  const isClaude = rel => /(^|\/)CLAUDE\.md$/.test(rel)
+  const isKitMd = rel => /(^|\/)KIT\.md$/.test(rel)
+  const renameTo = new Map(renames.map(r => [r.from, r.to]))
+  const renameFrom = new Map(renames.map(r => [r.to, r.from]))
+
+  // 1. Which files, and which kit paths each one's kit text may have come from.
+  const jobs = []
+  for (const f of files) {
+    const local = localSet.has(f.path)
+    if (
+      f.class === 'skipped-app-owned' &&
+      f.change === 'modified' &&
+      local &&
+      isClaude(f.path) &&
+      owner(f.path) === 'app'
+    ) {
+      const stub = targetText(f.path)
+      const mine = localText(f.path)
+      if (stub === null || !importsKit(stub) || importsKit(mine)) continue
+      const kitPath = f.path.replace(/CLAUDE\.md$/, 'KIT.md')
+      f.class = 'guidance-split'
+      f.reason = `the kit's text moves to ${kitPath} (replaced whole); this file becomes the app's, keeping its own text`
+      jobs.push({ f, mine, appPath: f.path, base: stub, history: [f.path, kitPath], kitPath })
+      continue
+    }
+    if (f.class === 'deleted' && renameTo.has(f.path) && owner(renameTo.get(f.path)) === 'kit') {
+      const next = renameTo.get(f.path)
+      if (!local) continue
+      f.class = 'guidance-split'
+      f.reason = `moved to ${next} (replaced whole); this copy's own text goes to ${appFileFor(next)}`
+      result.removed.push(f.path)
+      jobs.push({
+        f,
+        mine: localText(f.path),
+        appPath: appFileFor(next),
+        history: [f.path, next],
+        kitPath: next,
+      })
+      continue
+    }
+    if (
+      f.class === 'replaced' &&
+      f.change === 'added' &&
+      renameFrom.has(f.path) &&
+      !localSet.has(renameFrom.get(f.path)) &&
+      !local
+    ) {
+      // The kit moved a file this copy had deleted: it stays deleted at its new path too.
+      f.class = 'skipped-locally-deleted'
+      f.reason = `you deleted ${renameFrom.get(f.path)}, which the kit moved here`
+    }
+  }
+  for (const f of files) {
+    if (f.class !== 'replaced') continue
+    const text = targetText(f.path)
+    if (text === null) continue
+    result.writes.set(f.path, text)
+    if (!localSet.has(f.path)) continue
+    const mine = localText(f.path)
+    if (mine === text) continue
+    result.was.set(f.path, mine)
+    const history = [f.path]
+    if (renameFrom.has(f.path)) history.push(renameFrom.get(f.path))
+    if (isKitMd(f.path)) history.push(f.path.replace(/KIT\.md$/, 'CLAUDE.md'))
+    jobs.push({ f, mine, appPath: appFileFor(f.path), history, kitPath: f.path })
+  }
+  if (jobs.length === 0) return result
+
+  // 2. Every kit version of those paths, up to the release this copy came from, in one read.
+  const refs = [
+    ...new Set([
+      ...kit.releaseTags().filter(t => !fromVersion || compareVersions(t, fromVersion) <= 0),
+      from,
+    ]),
+  ]
+  const paths = [...new Set(jobs.flatMap(j => j.history))]
+  kit.prefetchPaths(refs, paths)
+  const specs = refs.flatMap(ref => paths.map(p => `${ref}:${p}`))
+  const texts = kit.showMany(specs)
+  const versionsOf = rel =>
+    refs.map(ref => translateText(rel, texts.get(`${ref}:${rel}`) ?? null)).filter(t => t !== null)
+
+  // 3. Separate, and append the copy's own blocks to the app's file.
+  const appBase = (appPath, kitPath) => {
+    if (result.writes.has(appPath)) return result.writes.get(appPath)
+    if (localSet.has(appPath)) return localText(appPath)
+    const stub = targetText(appPath)
+    if (stub !== null) return stub
+    if (appPath.startsWith('.claude/rules/')) return frontmatterOf(targetText(kitPath) ?? '')
+    const name = appPath.split('/').pop().replace(/\.md$/, '')
+    return (
+      `# ${name}: this app's own\n\n` +
+      `The kit's \`${kitPath}\` is replaced whole by \`kit:upgrade\`; this file is the app's, and no ` +
+      'upgrade changes it.\n'
+    )
+  }
+  for (const job of jobs) {
+    const corpus = [...job.history.flatMap(versionsOf), targetText(job.kitPath)].filter(
+      t => t !== null
+    )
+    const sep = separate(job.mine, corpus)
+    if (job.f.class === 'guidance-split') result.was.set(job.f.path, job.mine)
+    if (sep.app.length === 0 && sep.edited.length === 0) {
+      if (job.base !== undefined && !result.writes.has(job.appPath))
+        result.writes.set(job.appPath, job.base)
+      continue
+    }
+    const base =
+      job.base !== undefined && !result.writes.has(job.appPath)
+        ? job.base
+        : appBase(job.appPath, job.kitPath)
+    result.writes.set(job.appPath, appendSeparated(base, sep, { source: job.f.path, release }))
+    result.moved.push({
+      from: job.f.path,
+      to: job.appPath,
+      app: sep.app.length,
+      edited: sep.edited.length,
+    })
+  }
+  return result
 }
 
 /**
