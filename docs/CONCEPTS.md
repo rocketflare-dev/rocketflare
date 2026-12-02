@@ -3255,7 +3255,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   - `fat-route`: the thin-route rule of `.claude/rules/api.md` as code (`routeReasons` in
     `scripts/lib/thin-rules.mjs`). A route that queries, guards, or decides by role itself, keeps
     helpers, or runs long;
-  - `fat-page`: the thin-pages rule (`pageReasons`, the same code as `pnpm kit:thin-pages`);
+  - `fat-page`: the thin-pages rule (`pageReasons`, the same code the kit's own pages are held to);
   - `platform`: a KIT binding read off env, a `cloudflare:*` import, or the cache API;
   - `role-name`;
   - `actorless`: a call with an `…As` form, when no ledger reports it deprecated;

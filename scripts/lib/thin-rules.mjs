@@ -7,8 +7,18 @@
  */
 
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
-import { parseSync } from 'oxc-parser'
+
+// The parser, loaded on first use rather than at the top, so `pnpm plugin` still loads in a
+// checkout with no `node_modules` (as `./surface.mjs` does). Only a parse needs it installed.
+const require = createRequire(import.meta.url)
+let cachedParseSync = null
+const parseSync = (...args) => {
+  cachedParseSync ??= require('oxc-parser').parseSync
+  return cachedParseSync(...args)
+}
+
 import { APP_SOURCE } from './source-roots.mjs'
 
 /** The folder measured. The plan's pages are the kit's; a domain's or plugin's are its own. */
