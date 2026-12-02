@@ -686,6 +686,33 @@ export class MemoryForwardableEmail {
   }
 }
 
+// ---- Email sending ---------------------------------------------------------------------------
+
+/**
+ * The `EMAIL` `send_email` binding (`EMAIL_SENDER=cloudflare`): `sent` keeps a copy of each message
+ * builder as the binding received it (`from` as `{ name, email }` or a bare address), answering
+ * ids `cf_msg_1`, `cf_msg_2`…; with `failWith` set, `send` rejects with it and keeps nothing. Not in
+ * the default env (neither shipped toml declares the binding): `createTestEnv({ EMAIL_SENDER:
+ * 'cloudflare', EMAIL: new RecordingSendEmail() })`.
+ */
+export class RecordingSendEmail implements SendEmail {
+  readonly sent: EmailMessageBuilder[] = []
+  failWith: Error | undefined
+
+  send(message: EmailMessage): Promise<EmailSendResult>
+  send(builder: EmailMessageBuilder): Promise<EmailSendResult>
+  async send(message: EmailMessage | EmailMessageBuilder): Promise<EmailSendResult> {
+    if (this.failWith) throw this.failWith
+    if (!('subject' in message)) {
+      throw new Error(
+        'RecordingSendEmail: a raw EmailMessage is not faked; the kit sends a builder'
+      )
+    }
+    this.sent.push(structuredClone(message))
+    return { messageId: `cf_msg_${this.sent.length}` }
+  }
+}
+
 // ---- Workflow --------------------------------------------------------------------------------
 
 // The `AGENT_RUN_WORKFLOW` fake is the neutral recording run engine: the binding already has the

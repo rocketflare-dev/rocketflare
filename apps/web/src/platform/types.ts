@@ -395,6 +395,35 @@ export interface InboundEmail {
   forward(rcptTo: string, headers?: Headers): Promise<unknown>
 }
 
+// ---- Outbound email -------------------------------------------------------------------------
+
+/** One rendered message, as a mailer sends it: a single recipient, both bodies. */
+export interface OutgoingEmail {
+  to: string
+  /** `Name <address>` or a bare address: an address the runtime may send from. */
+  from: string
+  subject: string
+  html: string
+  text: string
+}
+
+/**
+ * The runtime's own transactional sender (on Cloudflare, Email Sending through a `send_email`
+ * binding), used when `EMAIL_SENDER` names it; Resend is kit-core's over `fetch` and needs no
+ * platform. `send` resolves with the message id once the runtime accepted the message and REJECTS
+ * on any refusal (an unverified sender or recipient, a limit) — `services/email.ts` reports it and
+ * the `email.send` job retries. Absent = the deployment has no such sender: under
+ * `EMAIL_SENDER=cloudflare` mail is then logged, never sent.
+ *
+ * Rocketpod's `Mailer` has the same `send`; its `provider` names its two (`resend | ses`), and its
+ * `OutgoingEmail` carries extra `headers` no kit caller sends.
+ */
+export interface Mailer {
+  /** Which sender this is — what a log line names. */
+  readonly provider: string
+  send(message: OutgoingEmail): Promise<{ id?: string }>
+}
+
 // ---- The bundle -----------------------------------------------------------------------------
 
 /**
@@ -429,6 +458,8 @@ export interface Platform<Jobs extends JobsQueue = ValidatedJobs> {
   readonly ai: ModelRuntime | null
   /** Document → markdown; absent = only text-like uploads are indexable. */
   readonly converter: DocumentConverter | null
+  /** The runtime's own email sender; absent = Resend (or logging) only. */
+  readonly mailer: Mailer | null
   /** Kit-only: the deployed code version's id, recorded on an agent run; absent locally. */
   readonly versionId: string | null
 }
@@ -445,5 +476,6 @@ export const EMPTY_PLATFORM: Platform = Object.freeze({
   publicSiteSwitches: null,
   ai: null,
   converter: null,
+  mailer: null,
   versionId: null,
 })

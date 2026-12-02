@@ -446,7 +446,7 @@ the operator's record of what it spent is lost with the organisation.
   `POST /api/tenants`, `GET /api/invitations/pending`, `POST /api/access-requests` — answer 403
   `insufficient_scope` to a key (`withAccountAuth`, and `assertAccountSession` in the service).
 - **Magic link** is the zero-credential path: a 256-bit, 15-minute, single-use, SHA-256-hashed
-  token. With no `RESEND_API_KEY` the URL is logged, except when `APP_ENV=production`, where it is
+  token. With no email sender configured (§6) the URL is logged, except when `APP_ENV=production`, where it is
   never written to the logs. Past five sign-in mails to one mailbox in 15 minutes the route still
   answers 202 but mints nothing and sends nothing (KV, keyed by a hash of the canonical mailbox —
   lower-cased, a `+tag` dropped, and for `gmail.com` / `googlemail.com` the local part's dots
@@ -991,7 +991,8 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   drift; another runtime runs them with an implementation object of its own. So do durable runs
   (`/runs`), realtime (`/realtime`), rate limits and locks (`/limits`), the public-site switches
   (`/switches`), the hosted models (`/ai`, read through the kit's Workers AI adapters), the
-  converter (`/converter`) and an inbound email message (`/email`). The runs suite's replay rule
+  converter (`/converter`), an inbound email message (`/email`) and the outbound mailer
+  (`/mailer`). The runs suite's replay rule
   (a completed step is answered from its record, never run again) holds on the in-memory engine
   too: `RecordingRunEngine.serve` runs a body and replays it from the top on every wake, as
   Workflows does.
@@ -1006,6 +1007,11 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `runs: AgentRunEngine | null` as a REQUIRED argument (`null` → 503 `agent_runs_not_configured` on
   a start, a no-op on a wake). The Workflow class is `createAgentRunWorkflow(kit)`
   (`api/workflows/agent-run.ts`), declared by `worker.ts` as a class.
+  The runtime's own email sender is the sixth: `platform.mailer` (`Mailer`, `send(OutgoingEmail)` →
+  `{ id }`, rejecting on any refusal), on Cloudflare Email Sending through the `EMAIL`
+  `[[send_email]]` binding (`src/platform/cloudflare/mailer.ts`, the one file that reads it; `null`
+  without it, which neither shipped toml declares). `sendEmail` uses it only under
+  `EMAIL_SENDER=cloudflare` (§6); Resend is kit-core's over `fetch` and needs no platform.
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
 `activity.record` has no producer; a job refused for lost access is only logged when it names no
@@ -1026,9 +1032,19 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
 
 ## 6. Email and storage
 
-- **Email**: Resend over `fetch`, `sendEmail(...)`, neutral templates. With no key, messages are
-  logged (`[email:dev]`, without the link when `APP_ENV=production`), never errors. The magic link is sent inline; other email is `email.send`
-  jobs.
+- **Email**: `sendEmail(...)`, neutral templates, through the ONE sender `EMAIL_SENDER` names:
+  `resend` (the default: Resend over `fetch`, the `RESEND_API_KEY` secret) or `cloudflare`
+  (Cloudflare Email Sending through the `EMAIL` `[[send_email]]` binding, no key: the platform's
+  `mailer`, §5, which every caller with a platform in reach passes). There is no
+  fallback: the other sender is never tried, so a failed send is reported as one. When the named
+  sender is not configured (`hasEmail`: no key, or no binding), messages are logged (`[email:dev]`,
+  without the link when `APP_ENV=production`, which also warns), never errors. The magic link is
+  sent inline; other email is `email.send` jobs. A subject is sent on one line: `sendEmail` turns
+  each run of control characters or line separators into a space, whoever built the message, and
+  an organisation name (`tenantNameSchema`) refuses them. `docs/DEPLOY.md` § Email sender. Known gaps:
+  `pnpm provision` does not onboard a Cloudflare sending domain (by hand; `email verify` only checks
+  the binding), and `wrangler dev` simulates the binding, so under `cloudflare` the link is not
+  logged locally.
 - **Storage (D23)**: the `StorageService` seam, `platform.storage` (the `FILES` R2 binding on
   Cloudflare; §5 "The platform seam"). Keys are
   `tenants/<tenantId>/<scope>/<uuid>-<name>`. The `files` table is the immutable index and the only

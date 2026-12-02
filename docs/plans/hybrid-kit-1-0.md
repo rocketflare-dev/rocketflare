@@ -1383,6 +1383,12 @@ up. It is rewritten, not appended to, when it goes stale.
   one the agent gated. No per-slice pull requests.
 - **`main` is the 0.51 line.** Released from it today: 0.51.3 (two first-deploy fixes) and 0.51.4
   (three upgrader fixes). Both are merged back into the integration branch.
+- **The branch holds `main` through 0.52.0** (`kit/merge-main-0-52`, 2 December): `EMAIL_SENDER`
+  is a key of kit-core's config slice (the config golden re-recorded for it alone), the Cloudflare
+  sender is a platform member, `platform.mailer` (`platform/cloudflare/mailer.ts` the one reader of
+  `EMAIL`; contract `platform:mailer`, arrived covered by `@testkit/conformance/platform/mailer`),
+  and one-line subjects are in `sendEmail` as `main` has them. 0.52.0's `EmailBinding` is not in
+  the 1.0 line: the porting fragment `platform-mailer.md` says what replaces it.
 - **Documents in this folder:** this plan; `hybrid-kit-1-0-step-5.md` (the platform and units
   design, with an "as built" note per slice; its older notes say `host.ts` for what is now
   `kit.ts`); `hybrid-kit-1-0-step-6.md` (step 6's design: contracts, config, database typing,
@@ -1414,7 +1420,7 @@ each with its reason (it replaced the per-package ceilings).
 | Kit functions whose parameters name the app's whole `Database` (step 6 §6; since S9d none outside the named carriers, `pnpm kit:boundaries`) | 535 (kit-core 190) | 3, all named carriers (kit-tools 2, kit-testkit 1): kit-core 0 since step 6 S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, the rest since S9d |
 | Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 2, both named carriers (kit-tools 1, kit-testkit 1): kit-core 0 since S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, kit-platform-cloudflare, kit-evals and the rest since S9d |
 | Kit functions taking the app's units and contracts as two separate parameters (`scripts/lib/kit-host-pairs.mjs`, step 8 H1a; and route sites handing `unitsOf(c)` beside `contractsOf(c)`) | 23 functions (kit-core 15, kit-ai 8); 19 sites in 14 files (11 of them routes) | 0: kit-core since step 8 H1a, kit-ai since H1b; no ceilings left (a ceiling at 0 fails as stale), 0 sites, no named exceptions |
-| Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 27 of 37 (the database driver and nine platform contracts covered: jobs, storage, since C2c limits, switches, ai, converter, email, and since C2b runs and realtime; C3 empties it: `units:hooks` and the 26 route areas) |
+| Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 27 of 38 (the database driver and ten platform contracts covered: jobs, storage, since C2c limits, switches, ai, converter, email, since C2b runs and realtime, and `platform:mailer`, which arrived with its suite when `main`'s 0.52.0 was merged; C3 empties it: `units:hooks` and the 26 route areas) |
 
 ### Phase A, step by step (§18)
 

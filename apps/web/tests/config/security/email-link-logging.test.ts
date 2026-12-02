@@ -11,13 +11,17 @@ import { createTestEnv } from '../../mocks/bindings'
 const LINK = 'https://app.example/auth/magic-link/verify?token=secret-token-value'
 const message = { to: 'a@example.test', subject: 'Sign in', html: '', text: '', link: LINK }
 
-function logged(appEnv: 'production' | 'staging' | 'development') {
+function logged(
+  appEnv: 'production' | 'staging' | 'development',
+  sender: 'resend' | 'cloudflare' = 'resend'
+) {
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
   const cfg = loadConfig(
     createTestEnv({
       APP_ENV: appEnv,
       APP_URL: 'https://app.example',
       RESEND_API_KEY: '',
+      EMAIL_SENDER: sender,
     })
   )
   return { logger, cfg, text: () => JSON.stringify(logger.info.mock.calls) }
@@ -29,6 +33,19 @@ describe('sign-in links in logs', () => {
     await sendEmail(cfg, logger, message)
     expect(text()).not.toContain('secret-token-value')
     expect(logger.warn).toHaveBeenCalled()
+  })
+
+  it('production names the missing piece of the sender the setting chose', async () => {
+    const resend = logged('production')
+    await sendEmail(resend.cfg, resend.logger, message)
+    expect(resend.logger.warn).toHaveBeenCalledWith(expect.stringContaining('RESEND_API_KEY'))
+
+    const cloudflare = logged('production', 'cloudflare')
+    await sendEmail(cloudflare.cfg, cloudflare.logger, message)
+    expect(cloudflare.text()).not.toContain('secret-token-value')
+    expect(cloudflare.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('EMAIL send_email binding')
+    )
   })
 
   it.each(['development', 'staging'] as const)('are logged in %s', async appEnv => {

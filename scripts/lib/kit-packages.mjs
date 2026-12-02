@@ -1312,6 +1312,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/platform/email',
   'conformance/platform/jobs',
   'conformance/platform/limits',
+  'conformance/platform/mailer',
   'conformance/platform/realtime',
   'conformance/platform/runs',
   'conformance/platform/storage',
