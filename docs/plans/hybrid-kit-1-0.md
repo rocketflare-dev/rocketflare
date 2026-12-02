@@ -1441,7 +1441,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 8 L3: the deprecation rule, `kit-ledger --diff`, the `exports` fragment key (built, awaiting merge) | `kit/s8-l3-deprecation` |
 | Step 8 L4: the plugin side: `uses` with hashes, `plugin check` re-derives and refuses deep imports | `kit/s8-l4-plugin-side` |
 | Step 8 C2a: platform conformance suites for jobs and storage (`hybrid-kit-1-0-step-8.md` §6, "As built" C1) | `kit/s8-c2a-platform-suites` |
 | Step 8 H1a: one carrier in place of `units` and `contracts`, kit-core and the routes (`hybrid-kit-1-0-step-8.md` §4) | `kit/s8-h1a-one-carrier-core` |
@@ -1674,6 +1673,12 @@ The order for steps 8 and 12 together is in `hybrid-kit-1-0-step-8.md` "Slices":
 beside roles slice 2; then the one-carrier slices and the actor (A1) once slice 2 is merged; roles
 slice 3 before the actor retrofit of the recorders and the admin services; roles slice 5 after
 the actor reaches the SDK; narrowing last.
+
+**Before 1.0.0 can be cut** (found by step 8 L3's rehearsal): `kit:release 1.0.0` refuses today,
+because ten pending fragments are `breaking: true` and name no `app_steps`. They are the step 5
+to step 12 notes; settling their form is already listed under "Porting notes" below. The
+integration branch's root version is still 0.51.3; `main` is at 0.51.4 and is merged in with the
+other pre-merge tasks.
 
 **Open for the owner, none blocking the slices in flight:**
 
