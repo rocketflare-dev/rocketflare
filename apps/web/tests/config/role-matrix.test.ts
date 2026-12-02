@@ -1,0 +1,360 @@
+/**
+ * The role matrix as data (`src/permissions/roles.ts`): what no matrix may say, how an app
+ * narrows a role without touching a kit file, and where the matrix may live.
+ *
+ * - `checkMatrix` refuses, naming every violation at once, a matrix that drops a built-in role,
+ *   adds one, takes `owner`'s governance away, reaches a platform subject, or changes `support`
+ *   beyond removing a cell — and building kit-core's unit runs it, so such a matrix never serves;
+ * - the compile emits no inverted, conditional or field rule, for any role;
+ * - an app that replaces one cell gets exactly that cell changed, on every surface, and nothing
+ *   else (the composition's own matrix is not read: the fixture app builds its own unit list);
+ * - the global admin is `manage all` whatever the matrix says;
+ * - the matrix rides on kit-core's unit alone, and only a checked matrix compiles;
+ * - a unit granting outside its own subjects is reported (confinement), not refused.
+ */
+import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/shared/kit/permissions'
+import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
+import type { MembershipRole } from '@rocketflare/shared/tenants'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { createKitCoreUnit } from '@/api/kit-unit'
+import { tenantAuthContext } from '@/api/middleware/auth'
+import { authRequester } from '@/api/services/member-ability'
+import { type CoreUnit, KIT_UNIT_IDS } from '@/api/units'
+import { loadConfig } from '@/config'
+import { kit } from '@/kit'
+import {
+  type AbilityContext,
+  abilityFromPackedRules,
+  buildAbility,
+  checkMatrix,
+  type DomainRoles,
+  kitRoles,
+  packRules,
+  type RoleGrant,
+  type RoleMatrix,
+  RoleMatrixInvariantError,
+  RoleMatrixMissingError,
+  roleMatrixOf,
+  UnknownRoleError,
+  unitGrantScope,
+  withCells,
+} from '@/permissions'
+import { createTestEnv } from '../mocks/bindings'
+
+type Matrix = RoleMatrix<string>
+const ROLES = ['owner', 'admin', 'member', 'support'] as const
+
+/** A writable deep copy of a matrix, to break on purpose. */
+const copy = (
+  m: RoleMatrix<string>
+): { roles: Record<string, { cells: Record<string, string[]> }> } => JSON.parse(JSON.stringify(m))
+
+const refused = (m: unknown): string[] => {
+  try {
+    checkMatrix(m as Matrix)
+  } catch (err) {
+    if (err instanceof RoleMatrixInvariantError) return [...err.violations]
+    throw err
+  }
+  return []
+}
+
+/** The app's unit list with kit-core's unit rebuilt over another matrix: a fixture app. */
+const appWith = (roles: Matrix): readonly CoreUnit[] =>
+  kit.units.map(u => (u.id === KIT_UNIT_IDS.core ? createKitCoreUnit(roles) : u))
+
+/** Rules as `action subject` pairs, `manage` subsuming the rest on its subject. */
+function canonical(rules: readonly { action: unknown; subject?: unknown }[]): string[] {
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : [String(v)])
+  const atoms = new Set<string>()
+  for (const r of rules)
+    for (const a of list(r.action)) for (const s of list(r.subject)) atoms.add(`${a} ${s}`)
+  return [...atoms]
+    .filter(atom => atom.startsWith('manage ') || !atoms.has(`manage ${atom.split(' ')[1]}`))
+    .sort()
+}
+
+describe('checkMatrix', () => {
+  it("passes the kit's default and the app's composed matrix", () => {
+    expect(refused(kitRoles)).toEqual([])
+    expect(refused(kit.roles)).toEqual([])
+    expect(roleMatrixOf(kit.units)).toBe(kit.roles)
+  })
+
+  it("refuses a matrix that takes owner's governance away", () => {
+    for (const subject of ['Tenant', 'TenantMember', 'Invitation']) {
+      const m = copy(kitRoles)
+      m.roles.owner.cells[subject] = ['read']
+      expect(refused(m)).toEqual([`owner must manage ${subject}`])
+    }
+    const m = copy(kitRoles)
+    delete m.roles.owner.cells.Invitation
+    expect(refused(m)).toEqual(['owner must manage Invitation'])
+  })
+
+  it('refuses a missing built-in role, an added role, and a global-admin entry', () => {
+    const m = copy(kitRoles)
+    delete m.roles.admin
+    m.roles.guest = { cells: { Tenant: ['read'] } }
+    m.roles.globalAdmin = { cells: { all: ['manage'] } }
+    expect(refused(m)).toEqual([
+      'built-in role "admin" is missing',
+      'role "guest" is not a built-in role (adding roles is not supported yet)',
+      '"globalAdmin" is the platform flag, never a role of the matrix',
+    ])
+  })
+
+  it('refuses a tenant role on a platform subject', () => {
+    for (const subject of ['all', 'User', 'AccessRequest', 'FeatureFlag']) {
+      const m = copy(kitRoles)
+      m.roles.admin.cells[subject] = ['read']
+      expect(refused(m)).toEqual([`admin may not hold ${subject}: only the platform reaches it`])
+    }
+  })
+
+  it('refuses support widened or changed, and accepts it narrowed', () => {
+    const widened = copy(kitRoles)
+    widened.roles.support.cells.McpSettings = ['manage']
+    widened.roles.support.cells.Trace = ['manage']
+    widened.roles.support.cells.User = ['read']
+    expect(refused(widened)).toEqual([
+      expect.stringMatching(/^support on User: .*never change or gain one \(the kit's is \[\]\)$/),
+      expect.stringMatching(/^support on Trace: .*\(the kit's is \[read\]\)$/),
+      expect.stringMatching(/^support on McpSettings: .*\(the kit's is \[\]\)$/),
+    ])
+    const changed = copy(kitRoles)
+    changed.roles.support.cells.Feedback = ['create']
+    expect(refused(changed)).toHaveLength(1)
+    const narrowed = withCells(kitRoles, 'support', { Document: [], Conversation: [] })
+    expect(refused(narrowed)).toEqual([])
+  })
+
+  it('refuses a cell outside the core subjects and an unknown action', () => {
+    const m = copy(kitRoles)
+    m.roles.member.cells.ExampleNote = ['read']
+    m.roles.member.cells.Tenant = ['peek']
+    expect(refused(m)).toEqual([
+      expect.stringContaining('member on Tenant: "peek" is not an action'),
+      expect.stringContaining('member has a cell on "ExampleNote", which is not a core subject'),
+    ])
+  })
+
+  it('names every violation in one error', () => {
+    const m = copy(kitRoles)
+    m.roles.owner.cells.Tenant = []
+    m.roles.member.cells.User = ['read']
+    expect(() => checkMatrix(m as Matrix)).toThrow(
+      /member may not hold User[\s\S]*owner must manage Tenant/
+    )
+  })
+
+  it('refuses a bad matrix when the composition builds kit-core’s unit, before any request', () => {
+    const m = copy(kitRoles)
+    delete m.roles.owner.cells.TenantMember
+    expect(() => createKitCoreUnit(m as Matrix)).toThrow(RoleMatrixInvariantError)
+  })
+
+  it('keeps the default immutable, so no app can change it in place', () => {
+    expect(() => {
+      ;(kitRoles.roles.member.cells as Record<string, unknown>).ApiKey = ['manage']
+    }).toThrow(TypeError)
+    expect(() => {
+      ;(kitRoles.roles.member.cells.Tenant as string[]).push('manage')
+    }).toThrow(TypeError)
+  })
+})
+
+describe('the compile', () => {
+  it('emits no inverted, conditional or field rule for any role, nor for the global admin', () => {
+    for (const role of [...ROLES, null]) {
+      for (const isGlobalAdmin of [false, true]) {
+        const rules = buildAbility({ role, isGlobalAdmin, features: ['x'] }, kit.units).rules
+        expect(rules.filter(r => r.inverted || r.conditions !== undefined || r.fields)).toEqual([])
+      }
+    }
+  })
+
+  it('refuses a membership role the matrix does not define', () => {
+    expect(() =>
+      buildAbility({ role: 'guest' as never, isGlobalAdmin: false, features: [] }, kit.units)
+    ).toThrow(UnknownRoleError)
+  })
+
+  it('compiles the global admin apart from the matrix: no cell reaches it', () => {
+    const gutted = withCells(
+      kitRoles,
+      'member',
+      Object.fromEntries(CORE_SUBJECTS.map(s => [s, []]))
+    )
+    for (const role of [...ROLES, null]) {
+      const ability = buildAbility({ role, isGlobalAdmin: true, features: [] }, appWith(gutted))
+      expect(ability.can('manage', 'all')).toBe(true)
+      expect(ability.can('delete', 'User')).toBe(true)
+      expect(canonical(ability.rules)).toEqual(
+        canonical(buildAbility({ role, isGlobalAdmin: true, features: [] }, kit.units).rules)
+      )
+    }
+  })
+})
+
+describe('where the matrix lives', () => {
+  const core = kit.units.find(u => u.id === KIT_UNIT_IDS.core) as CoreUnit
+  const member = { role: 'member' as const, isGlobalAdmin: false, features: [] }
+
+  it('on kit-core’s unit, and nowhere else', () => {
+    const rogue: CoreUnit = { id: 'rogue', kind: 'plugin', roles: kitRoles }
+    expect(() => buildAbility(member, [...kit.units, rogue])).toThrow(RoleMatrixMissingError)
+    expect(() => buildAbility(member, [core, core])).toThrow(/two role matrices/)
+    expect(() =>
+      buildAbility(
+        member,
+        kit.units.filter(u => u !== core)
+      )
+    ).toThrow(/carries no role matrix/)
+  })
+
+  it('only once checked: a matrix slipped onto the unit by hand does not compile', () => {
+    const unchecked = { roles: { ...kitRoles.roles } } as Matrix
+    expect(() => buildAbility(member, [{ ...core, roles: unchecked }])).toThrow(
+      /did not pass checkMatrix/
+    )
+  })
+})
+
+describe('an app that narrows one cell (no kit file changed)', () => {
+  const narrowed = withCells(kitRoles, 'member', { ApiKey: [] })
+  const app = appWith(narrowed)
+  const env = createTestEnv()
+  const cfg = loadConfig(env)
+
+  it('changes exactly that cell: member loses `read ApiKey`, and nothing else moves', () => {
+    for (const role of [...ROLES, null]) {
+      for (const isGlobalAdmin of [false, true]) {
+        for (const domainRoles of [{}, { 'example-hr': 'admin' }] as DomainRoles[]) {
+          const ctx = { role, isGlobalAdmin, features: ['f'], domainRoles }
+          const kitRules = canonical(buildAbility(ctx, kit.units).rules)
+          const appRules = canonical(buildAbility(ctx, app).rules)
+          const removed = kitRules.filter(r => !appRules.includes(r))
+          const added = appRules.filter(r => !kitRules.includes(r))
+          const changed = role === 'member' && !isGlobalAdmin
+          expect({ removed, added }, `${role} ${isGlobalAdmin}`).toEqual({
+            removed: changed ? ['read ApiKey'] : [],
+            added: [],
+          })
+        }
+      }
+    }
+  })
+
+  it('reaches an API key, an MCP token, a run requester and the browser the same way', async () => {
+    const auth = await tenantAuthContext(cfg, {
+      units: app,
+      contracts: kit.contracts,
+      user: { id: 'u', isGlobalAdmin: false } as never,
+      tenant: { id: 't', name: 'T', slug: 't' },
+      role: 'member',
+      groups: [],
+      flagRows: [],
+      domainGrants: [],
+      domainSettings: [],
+      sessionId: 'key:x',
+      isGlobalAdmin: false,
+    })
+    expect(auth.ability.can('read', 'ApiKey')).toBe(false)
+    expect(auth.ability.can('read', 'Invitation')).toBe(true)
+    expect(abilityFromPackedRules(packRules(auth.ability)).can('read', 'ApiKey')).toBe(false)
+    expect(authRequester(auth, app).role).toBe('member')
+    for (const subject of CORE_SUBJECTS) {
+      for (const action of ACTIONS) {
+        const kitAnswer = buildAbility(
+          { role: 'member', isGlobalAdmin: false, features: [] },
+          kit.units
+        ).can(action, subject)
+        const expected = subject === 'ApiKey' && action === 'read' ? false : kitAnswer
+        expect(auth.ability.can(action, subject), `${action} ${subject}`).toBe(expected)
+      }
+    }
+  })
+})
+
+/** A unit's grant over subjects the kit's types do not know (fixtures for the confinement check). */
+type Rule = (action: string, subject: string | string[]) => void
+const grant = (fn: (can: Rule, cannot: Rule, ctx: AbilityContext) => void) =>
+  fn as unknown as RoleGrant
+
+describe('unit-grant confinement (reported, not yet refused)', () => {
+  const declared = [
+    { id: 'notes', subjects: ['Note'] },
+    { id: 'leads', subjects: ['Lead'] },
+  ]
+  const ownOnly: CoreUnit = {
+    id: 'notes',
+    kind: 'plugin',
+    grants: {
+      member: grant(can => can('read', 'Note')),
+      admin: grant(can => can('manage', 'Note')),
+    },
+  }
+
+  it('reports a grant on a core subject, naming the unit, role and subject', () => {
+    const core: CoreUnit = {
+      id: 'leads',
+      kind: 'domain',
+      grants: { admin: grant(can => can('manage', ['Lead', 'AiConfig'])) },
+    }
+    expect(unitGrantScope([ownOnly, core], declared, CORE_SUBJECTS, [])).toEqual([
+      { unit: 'leads', role: 'admin', subject: 'AiConfig', owner: 'core' },
+    ])
+  })
+
+  it("reports a grant on another unit's subject, and one behind a feature branch", () => {
+    const reaching: CoreUnit = {
+      id: 'leads',
+      kind: 'plugin',
+      grants: {
+        member: grant((can, _cannot, ctx) => {
+          if (ctx.features.includes('peek')) can('read', 'Note')
+        }),
+        support: grant((_can, cannot) => cannot('delete', 'Ghost')),
+      },
+    }
+    expect(unitGrantScope([reaching], declared, CORE_SUBJECTS, ['peek'])).toEqual([
+      { unit: 'leads', role: 'member', subject: 'Note', owner: 'unit:notes' },
+      { unit: 'leads', role: 'support', subject: 'Ghost', owner: 'none' },
+    ])
+  })
+
+  it('reports nothing for the kit’s own composition', () => {
+    const shipped = kit.units.filter(u => u.kind === 'kit' || u.id.startsWith('example-'))
+    expect(
+      unitGrantScope(
+        shipped,
+        kit.contracts.units,
+        CORE_SUBJECTS,
+        kit.contracts.features.FEATURE_KEYS
+      )
+    ).toEqual([])
+  })
+
+  it('leaves the rule in place: buildAbility still runs it', () => {
+    const core = kit.units.find(u => u.id === KIT_UNIT_IDS.core) as CoreUnit
+    const leaking: CoreUnit = {
+      id: 'leads',
+      kind: 'plugin',
+      grants: { member: grant(can => can('manage', 'ApiKey')) },
+    }
+    expect(
+      buildAbility({ role: 'member', isGlobalAdmin: false, features: [] }, [core, leaking]).can(
+        'manage',
+        'ApiKey'
+      )
+    ).toBe(true)
+  })
+})
+
+describe('typing', () => {
+  it('registers no role beyond the kit’s four', () => {
+    expectTypeOf<RegisteredRole>().toEqualTypeOf<MembershipRole>()
+    expectTypeOf(kit.roles).toEqualTypeOf<RoleMatrix<MembershipRole>>()
+  })
+})

@@ -659,3 +659,75 @@ PATH=~/.nvm/versions/node/v26.13.0/bin:$PATH ./node_modules/.bin/tsx scratch-rol
 PATH=~/.nvm/versions/node/v26.13.0/bin:$PATH ./node_modules/.bin/tsx scratch-roles-prototype/list-query.run.ts
 PATH=~/.nvm/versions/node/v26.13.0/bin:$PATH ./node_modules/.bin/tsc -p scratch-roles-prototype
 ```
+
+## As built
+
+(One note per slice, added when it lands.)
+
+### Slice 1. The matrix as data (`kit/s12-1-matrix-as-data`)
+
+Built as the "Slices" row says, behaviour frozen, with these differences from the design above.
+
+- **The matrix rides on kit-core's unit, not on a new parameter.** `src/kit.ts` declares
+  `const roles = kitRoles`, builds kit-core's unit from it (`createKitCoreUnit(roles)`,
+  `api/kit-unit.ts`) and exposes it as `kit.roles`. `buildAbility(ctx, units)` keeps its signature
+  and reads `roleMatrixOf(units)`: only the unit with kit-core's id and kind `kit` may carry one,
+  exactly one must, and it must have passed `checkMatrix` (a `WeakSet`), else
+  `RoleMatrixMissingError`. Every caller already passes the unit list, so none changed. So the
+  "four-part rule" claim above ("it cannot be derived from `units`") no longer holds: `kit.roles`
+  is the same object as the one on the unit, kept as a field for readers (the testkit, slice 5).
+  No kit package imports the app's matrix.
+- **Callers, recounted.** Three build sites, five surfaces, all reading the matrix from the unit
+  list they are handed: the cookie session (`api/middleware/auth.ts`, `unitsOf(c)`);
+  `tenantAuthContext` (same file) for an API key (`unitsOf(c)`) and an MCP token
+  (`services/mcp/caller.ts`, the units its route passes); `memberAbility`
+  (`api/services/member-ability.ts`, not `memberGrant`) for a run's requester (`runRequester`:
+  `agents/runtime.ts`, `triggers.ts`, `replay.ts`) and a plugin's `memberCan`
+  (`plugins/api/public.ts`). The UI compiles nothing: `AbilityProvider` unpacks
+  `/auth/session.permissions`, so it cannot be fed a different matrix than the server's (the golden
+  asserts the UI's answers equal the server's on every probe). The UI bundle is byte-identical.
+- **"Deep-equal" became "answer-equal".** The compile emits one `can` per non-empty cell in
+  `CORE_SUBJECTS` order, where the literal grouped subjects (`can('manage', [...ADMIN_MANAGED])`).
+  The rule LISTS differ; with no inverted, conditional or field rule (asserted on every compiled
+  ability), CASL answers `can(a, s)` true exactly when some rule names `a` or `manage` and `s` or
+  `all`, so order and grouping cannot change an answer. The freeze is therefore a golden of
+  ANSWERS (`tests/kit-only/roles-golden.test.ts`, recorded on the base in its own commit: every
+  action × subject for every role × the platform flag × feature sets × domain roles × four unit
+  lists, on `buildAbility`, `tenantAuthContext`, `runRequester`, `memberCan` and the UI's unpack),
+  plus `units-grants-composition`'s unchanged fixture compared in canonical `action subject` form.
+  Over HTTP, 680 calls (68 requests × 5 accounts, twice) answered identically on the base and here.
+- **Support holds `access all`.** The kit's own support cell is `all: ['access']`, a platform
+  subject. `checkMatrix` therefore exempts support from the platform-subject rule and relies on
+  "support may lose a cell, never change or gain one" for it.
+- **Not built in slice 1, though the design's data shape has them:** `reviewedAt` and each cell's
+  kit-version history (decision 5), role properties (`seesAllRows`, `platform`, `countsAsMember`),
+  a `change`/`add` builder (as built: `withCells(matrix, role, cells)`, replace only), app cells on
+  unit subjects and the "skip a unit grant where the app wrote a cell" rule (E14). A cell on a
+  non-core subject is REFUSED by `checkMatrix` until then; so is any role beyond the four, and a
+  `globalAdmin` key.
+- **An unknown stored role throws** `UnknownRoleError` (before: a `TypeError` from calling
+  `undefined`). Invariant 9's "empty ability, logged once" is slice 4's, when roles become
+  extensible.
+- **Where `checkMatrix` runs:** when kit-core's unit is built, at `src/kit.ts` import, not where
+  `loadConfig` runs. A refused matrix fails the isolate at start, and every test file, with the
+  list of violations. Its signature is `checkMatrix(matrix)`: confinement is a separate function.
+- **Confinement warns only.** `unitGrantScope(units, contracts.units, CORE_SUBJECTS, features)`
+  (`permissions/unit-grants.ts`) runs each unit's grants against a recorder, with no features and
+  with every feature, and `createApp` logs each subject outside the unit's declared `subjects` as
+  `[roles] unit "<id>" grants …`. Not `UnitGrantScopeError`, and the rule is not dropped at run
+  time: both are the enforcement step. The kit composition reports nothing; the seven plugins'
+  verdicts are in the slice's report.
+- **Stale references above:** `abilities.ts` line numbers and `rolePermissions` (gone);
+  `memberGrant` (it is `memberAbility`); `src/host.ts` (it is `src/kit.ts`);
+  `packages/shared/src/permissions.ts` (it is `kit/permissions.ts`); the prototype directory
+  (`apps/web/scratch-roles-prototype/`) is no longer in the tree.
+
+**What slices 2 to 6 should know.** The compile is `compileRole(can, matrix, role)` in
+`permissions/roles.ts`; a condition or field rule (slice 2) changes the "answer-equal" argument,
+so the golden's `shape` assertion (no inverted, conditional or field rule) must be relaxed
+deliberately, per subject. `withCells` and `RoleCells` are the extension seam slice 4 grows
+(`addRole`, `RegisteredRole` already exported from `@rocketflare/shared/kit/registry`). The member's
+`read ApiKey` and `read ActivityEvent` cells are still in `kitRoles` (slice 3 makes the matrix
+truthful); the golden pins them, so that slice regenerates it on purpose with
+`ROLES_GOLDEN_WRITE=1`. Slice 5 moves `tests/config/permissions.test.ts`' default-matrix table to
+kit-only and builds testkit actors from `kit.roles`.

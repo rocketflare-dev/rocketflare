@@ -9,11 +9,37 @@ order; nothing here imports a unit list. Built once per request by the auth midd
 list the same way, and the flag registry from the app's contracts (`contractsOf(c)`,
 `kit.contracts`) rather than importing the composer.
 
-## Matrix (`abilities.ts` implements exactly this)
+## The matrix is data (`roles.ts`)
+
+`kitRoles` is the default matrix: per role, per core subject, a cell (the actions held there).
+The app passes the matrix it wants as `kit.roles` in `src/kit.ts` — `kitRoles`, or
+`withCells(kitRoles, 'member', { ApiKey: [] })` with cells replaced — and the composition builds it
+into kit-core's unit (`createKitCoreUnit(roles)`, `api/kit-unit.ts`). `buildAbility` reads it from
+the unit list every caller already passes (`roleMatrixOf(units)`: kit-core's unit alone may carry
+one, and only one `checkMatrix` passed), so no surface can compile another. The compile emits one
+`can` per non-empty cell in `CORE_SUBJECTS` order and never a `cannot`: a role is NARROWED by
+replacing its cell, because CASL lets a later rule undo an earlier one and `manage` survives a
+`cannot`. `checkMatrix` (once, when kit-core's unit is built — a refusal fails the isolate at
+start, `RoleMatrixInvariantError` listing every violation) refuses: a built-in role missing or a
+role added; `owner` without `manage` on `Tenant`, `TenantMember`, `Invitation`; any role on
+`User`, `AccessRequest`, `FeatureFlag` or `all` (support's kit cell `access all` aside); `support`
+changed beyond removing a cell; a cell on a non-core subject; an unknown action. The global admin
+is `manage all` in `buildAbility`'s code, never compiled from the matrix. A stored role the
+matrix lacks throws `UnknownRoleError`. `kitRoles` is frozen. A copy that edited the old
+`rolePermissions` / `ADMIN_MANAGED` / `MEMBER_READABLE` in `abilities.ts` writes the same change as
+cells in `kit.roles` instead.
+
+**Unit grants are confined to the unit's own subjects — reported, not refused yet.**
+`unitGrantScope(units, contracts.units, CORE_SUBJECTS, features)` (`unit-grants.ts`) runs every
+unit's `grants` against a recorder and lists each subject outside the unit's declared `subjects`;
+`createApp` logs each as `[roles] unit "<id>" grants <role> on <subject>…`. `buildAbility` still
+runs such a rule.
+
+## Matrix (`kitRoles` in `roles.ts` holds exactly this; globalAdmin is code)
 
 | Subject \ Role | globalAdmin | owner | admin | support | member |
 |---|---|---|---|---|---|
-| `all` | manage | – | – | – | – |
+| `all` | manage | – | – | access (every feature) | – |
 | `Tenant` | manage | manage | read | manage | read |
 | `TenantMember`, `Invitation`, `ApiKey`, `ActivityEvent` | manage | manage | manage | manage | read |
 | `Notification` (own, route-scoped) | manage | manage | manage | manage | manage |
@@ -62,14 +88,14 @@ Tests: `tests/config/permissions.test.ts` asserts every cell above — change th
 
 ## Adding a subject
 
-Add it to `CORE_SUBJECTS` in `packages/shared/src/permissions.ts`, grant it per role here (default
-posture: owner/admin/support `manage` via `ADMIN_MANAGED`, member `read` via `MEMBER_READABLE`; add
-an explicit `can('create', …)` for the member only when anyone may write, as `File` and `Document`
-do; `can('manage', …)` for the member only when ownership is enforced by the route's `userId`
-filter, as `Conversation` and `AgentRun` are), add the row above and to the matrix test
-(`tests/config/permissions.test.ts`). CASL conditions are never used — "own" is always a route predicate.
+Add it to `CORE_SUBJECTS` in `packages/shared/src/kit/permissions.ts`, give it a cell per role in
+`kitRoles` (default posture: owner/admin/support `manage` through `adminCells`, member `read`; a
+member `['create', 'read']` only when anyone may write, as `File` and `Document`; member `manage`
+only when ownership is enforced by the service's user filter, as `Conversation` and `AgentRun`),
+add the row above and to the matrix test (`tests/config/permissions.test.ts`). CASL conditions are
+never used — "own" is always a service predicate.
 
-A PLUGIN never touches either literal: it declares the noun in `SharedPlugin.subjects` (which
+A PLUGIN never touches the matrix: it declares the noun in `SharedPlugin.subjects` (which
 `Subjects` unions in as `PluginSubject`) and its rules in `ServerPlugin.grants`, run after the
 core matrix in `buildAbility`. Those grants are **additive and over the plugin's OWN subjects** —
 CASL can only take a rule back with `cannot`, so a plugin that revoked a core grant would change what

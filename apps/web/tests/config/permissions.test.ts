@@ -18,8 +18,8 @@ import {
   buildAbility,
   emptyAbility,
   getEffectiveRole,
+  kitRoles,
   packRules,
-  rolePermissions,
   unpackRules,
 } from '@/permissions'
 
@@ -177,8 +177,8 @@ describe('getEffectiveRole', () => {
     expect(getEffectiveRole({ isGlobalAdmin: false, tenantUser: null })).toBeNull()
   })
 
-  it('rolePermissions has exactly one handler per effective role', () => {
-    expect(Object.keys(rolePermissions).sort()).toEqual([...ROLES, 'globalAdmin'].sort())
+  it('the kit matrix has exactly one entry per membership role, and none for the global admin', () => {
+    expect(Object.keys(kitRoles.roles).sort()).toEqual([...ROLES].sort())
   })
 })
 

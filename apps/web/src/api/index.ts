@@ -6,8 +6,10 @@
  * without dragging Worker-only classes into Node.
  */
 
+import { CORE_SUBJECTS } from '@rocketflare/shared/kit/permissions'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { kit } from '../kit'
+import { describeUnitGrantScope, unitGrantScope } from '../permissions/unit-grants'
 import type { AppUnit } from '../units/server'
 import {
   authMiddleware,
@@ -94,6 +96,9 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   // The MCP server and its authorization server own `/mcp`, `/oauth` and the OAuth `.well-known`
   // documents; a plugin claiming any of them would shadow or impersonate them. Refused at load.
   assertNoReservedPluginPaths(units)
+  // A unit granting on a subject it does not declare is reported once per app built, not refused
+  // yet: the rule still runs (`permissions/unit-grants.ts`).
+  warnUnitGrantScope(units)
 
   // 1. Error envelope first so every later failure (including config validation) uses it.
   app.onError(errorHandler)
@@ -309,6 +314,16 @@ function isShellNavigation(req: Request, pathname: string): boolean {
 }
 
 let built: Hono<AppEnv> | undefined
+
+function warnUnitGrantScope(units: readonly AppUnit[]): void {
+  const findings = unitGrantScope(
+    units,
+    kit.contracts.units,
+    CORE_SUBJECTS,
+    kit.contracts.features.FEATURE_KEYS
+  )
+  for (const finding of findings) console.warn(`[roles] ${describeUnitGrantScope(finding)}`)
+}
 
 /** The app's one Hono app over `kit.units`, built at its first request and reused after. */
 export function theApp(): Hono<AppEnv> {

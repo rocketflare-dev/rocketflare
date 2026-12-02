@@ -1428,7 +1428,7 @@ each with its reason (it replaced the per-package ceilings).
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
 | 11 Plugin preparation in both plugin repositories | Not started. |
-| 12 Roles as app data | Designed and agreed (decision 27). **Slice 1 in flight.** Slices 2 to 6 follow in the design's order. |
+| 12 Roles as app data | Designed and agreed (decision 27). **Slice 1 built** (`kit/s12-1-matrix-as-data`, awaiting merge): the tenant role matrix is `kitRoles` data, the app passes `kit.roles`, kit-core's unit carries it to every ability, `checkMatrix` refuses a bad one at start, unit grants outside their own subjects are logged; behaviour frozen by an answer golden and a 680-call HTTP diff. As built: the roles doc's "As built". Slices 2 to 6 follow in the design's order. |
 
 Also done on the branch: the seven fixes from #290 (§16); the three temporary extension points of
 decision 26 that needed no design (a run subject, `ctx.nudge`, the run-settled event with
