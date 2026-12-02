@@ -76,7 +76,7 @@ const FEATURE_REQUESTS = parseSeedFeatureArgs(process.argv.slice(2))
  * One seeded development account, as the entry hands it in: the app's `devAccounts(domain)`, the
  * ONE list the login page's quick-login buttons also read.
  */
-interface SeedAccount {
+export interface SeedAccount {
   readonly email: string
   readonly name: string
   /** The role in the seeded tenant; `null` for the global admin. */
