@@ -1,12 +1,17 @@
 /**
- * The AI members of the platform seam (`platform.ai`, `platform.converter`), without a database:
+ * The AI members of the platform seam (`platform.ai`, `platform.converter`), without a database.
+ * What every implementation answers (the chat, stream, embeddings and rerank shapes the adapters
+ * read; a conversion, its error answer and its outage) is the conformance suites'
+ * (`@testkit/conformance/platform/{ai,converter}`, run by `platform-{ai,converter}-conformance`).
+ * Here:
  *
- * - the Cloudflare builder (and the app's `kit.platform`) yields both from the `AI` binding — `ai`
+ * - Cloudflare: the builder (and the app's `kit.platform`) yields both from the `AI` binding — `ai`
  *   IS the binding, so the binding fake records every call — and neither without it, which is the
- *   zero-spend switch (no `[ai]`) and local dev under `DEV_WORKERS_AI=off`;
- * - a binding without `toMarkdown` gives models but no converter, as before;
- * - the converter declares every `convert`-kind upload type and calls `toMarkdown` on the binding;
- * - the adapters read the runtime they are handed and refuse a missing one exactly as before;
+ *   zero-spend switch (no `[ai]`) and local dev under `DEV_WORKERS_AI=off`; a binding without
+ *   `toMarkdown` gives models but no converter; the converter declares exactly the `convert`-kind
+ *   upload types and calls `toMarkdown` ON the binding;
+ * - kit-ai over the neutral fakes: `convertToText`'s branches, and the adapters refusing a missing
+ *   runtime;
  * - a guard, over the AST, that the neutral AI files name no `Ai` type, read no `.AI` and import
  *   nothing from `platform/cloudflare/`.
  */
@@ -15,7 +20,7 @@ import path from 'node:path'
 import { DOCUMENT_UPLOAD_TYPES } from '@rocketflare/shared/ai/embeddings'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
-import { createEmbeddingsClient } from '@/api/services/ai/client'
+import { createChatClient, createEmbeddingsClient } from '@/api/services/ai/client'
 import { ConversionFailedError, canConvert, convertToText } from '@/api/services/ai/convert'
 import { createWorkersAiRerankClient, RerankError } from '@/api/services/ai/rerank'
 import { loadConfig } from '@/config'
@@ -30,7 +35,7 @@ import { EMPTY_PLATFORM } from '@/platform/types'
 import { createTestEnv, RecordingAi, stubs } from '../mocks/bindings'
 import { RecordingConverter, RecordingModelRuntime } from '../mocks/models'
 
-describe('the platform builder: ai and converter', () => {
+describe('Cloudflare: the platform builder, ai and converter', () => {
   it('yields both from the AI binding, and ai is the binding itself', async () => {
     const env = createTestEnv()
     for (const platform of [
@@ -66,7 +71,7 @@ describe('the platform builder: ai and converter', () => {
     expect(cloudflareConverter({ AI: runOnly })).toBeNull()
   })
 
-  it('the converter declares every convert-kind upload type and converts through toMarkdown', async () => {
+  it('the converter declares exactly the convert-kind upload types and calls toMarkdown on the binding', async () => {
     const convertTypes = Object.entries(DOCUMENT_UPLOAD_TYPES)
       .filter(([, t]) => t.kind === 'convert')
       .map(([type]) => type)
@@ -131,15 +136,18 @@ describe('the neutral side over the neutral fakes', () => {
     ).rejects.toThrow('Conversion failed: corrupt')
   })
 
-  it('the adapters run on the runtime they are handed, and refuse a missing one as before', async () => {
-    const ai = new RecordingModelRuntime()
-    const embed = createEmbeddingsClient({ provider: 'workers_ai', model: '@cf/baai/bge-m3', ai })
-    expect(await embed.embed(['x'])).toHaveLength(1)
-    expect(ai.runs).toEqual([{ model: '@cf/baai/bge-m3', inputs: { text: ['x'] } }])
+  it('the adapters refuse a missing runtime', async () => {
     expect(() =>
       createEmbeddingsClient({ provider: 'workers_ai', model: '@cf/baai/bge-m3', ai: null })
     ).toThrow('The AI binding is not configured')
+    expect(() => createChatClient({ provider: 'workers_ai', ai: null })).toThrow(
+      'The AI binding is not configured'
+    )
     expect(() => createWorkersAiRerankClient({ ai: null })).toThrow(RerankError)
+  })
+
+  it('the reranker runs the Workers AI rerank model by default', async () => {
+    const ai = new RecordingModelRuntime()
     await createWorkersAiRerankClient({ ai }).rerank('q', ['a', 'b'])
     expect(ai.runs.at(-1)?.model).toBe('@cf/baai/bge-reranker-base')
   })

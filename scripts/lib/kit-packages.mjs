@@ -263,9 +263,11 @@ export const KIT_PACKAGES = Object.freeze([
       // runtime). A fake ships with the interface it fakes, so the Cloudflare binding fakes above
       // kit-core and the test kit can both build on them (Phase B: kit-core's testing entry).
       ...files('apps/web/tests/mocks', [
+        'email',
         'jobs-queue',
         'limits',
         'models',
+        'public-site-switches',
         'realtime-hub',
         'runs',
         'storage',
@@ -558,9 +560,11 @@ export const KIT_PACKAGES = Object.freeze([
       '!apps/web/tests/mocks/bindings.ts',
       '!apps/web/tests/mocks/cloudflare-workers.ts',
       ...files('apps/web/tests/mocks', [
+        'email',
         'jobs-queue',
         'limits',
         'models',
+        'public-site-switches',
         'realtime-hub',
         'runs',
         'storage',
@@ -1298,8 +1302,13 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance',
   'conformance/database',
   // The platform capabilities' suites, which the app's platform conformance tests run.
+  'conformance/platform/ai',
+  'conformance/platform/converter',
+  'conformance/platform/email',
   'conformance/platform/jobs',
+  'conformance/platform/limits',
   'conformance/platform/storage',
+  'conformance/platform/switches',
   // What the app's test setup files hand the app to, and the fixture agents they install.
   'helpers/test-app',
   'helpers/fixture-agents',
@@ -1404,6 +1413,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'utils/core/text',
     'kit-config/vars',
     // The neutral platform fakes the test kit and the Cloudflare fakes build on.
+    'testing/email',
     'testing/jobs-queue',
     'testing/limits',
     'testing/models',
@@ -1424,6 +1434,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'services/ai/client',
     'services/ai/egress-guard',
     'services/ai/errors',
+    'services/ai/rerank',
     'services/ai/resolve',
     'services/ai/tracing',
     'services/prompts',
