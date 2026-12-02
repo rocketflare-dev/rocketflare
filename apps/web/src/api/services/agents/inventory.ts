@@ -148,7 +148,7 @@ export async function buildInventory(options: InventoryOptions): Promise<UnitInv
   const agents = options.agents
   const built = await buildUnitTools(
     installedToolUnits(units),
-    options.ctx ?? stubToolContext(options.units, options.contracts, options.loadConfig)
+    options.ctx ?? stubToolContext(options, options.loadConfig)
   )
   const byUnit = new Map(built.map(b => [b.unit.id, b]))
   const all = built.flatMap(b => b.tools ?? [])

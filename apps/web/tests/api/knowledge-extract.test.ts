@@ -186,8 +186,7 @@ const extract = (w: { tenantId: string }, documentId: string, extra = {}) =>
     db,
     cfg,
     testPlatform(env),
-    testHost.units,
-    testHost.contracts,
+    testHost,
     { tenantId: w.tenantId, documentId },
     { jobs: testPlatform(env).jobs, ...extra }
   )
@@ -299,18 +298,11 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
     state.types = []
     expect(await extract(w, id)).toMatchObject({ status: 'skipped', reason: 'no_entity_types' })
     state.types = [customer]
-    const report = await extractDocumentFacts(
-      db,
-      cfg,
-      testPlatform(env),
-      testHost.units,
-      testHost.contracts,
-      {
-        tenantId: w.tenantId,
-        documentId: id,
-        contentHash: 'not-the-current-hash',
-      }
-    )
+    const report = await extractDocumentFacts(db, cfg, testPlatform(env), testHost, {
+      tenantId: w.tenantId,
+      documentId: id,
+      contentHash: 'not-the-current-hash',
+    })
     expect(report).toMatchObject({ status: 'skipped', reason: 'content_changed' })
     expect(state.client?.calls ?? []).toHaveLength(0)
   })

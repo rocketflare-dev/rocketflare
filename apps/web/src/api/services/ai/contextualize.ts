@@ -32,16 +32,15 @@
 
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
-import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { chunks, documents } from '../../../db/schema/pkg/ai'
 import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
+import type { HostSlice } from '../../../platform/host'
 import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
 import { withAgentTrace } from '../../observability/tracing'
-import type { CoreUnit } from '../../units'
 import type { Logger } from '../../utils/core/logger'
 import { stripControlChars } from '../../utils/core/text'
 import type { AccessScope } from '../access'
@@ -168,12 +167,11 @@ export async function contextualizeDocument(
   db: AiKnowledgeDatabase,
   cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
-  units: readonly CoreUnit[],
-  contracts: KitContractsSlice<'features'>,
+  host: HostSlice<'features'>,
   input: ContextualizeInput,
   deps: ContextualizeDeps = {}
 ): Promise<ContextualizeReport> {
-  const run = () => runContextualize(db, cfg, platform, units, contracts, input, deps)
+  const run = () => runContextualize(db, cfg, platform, host, input, deps)
   const describe = (r: ContextualizeReport) => ({
     output: { status: r.status, reason: r.reason, pending: r.pending, written: r.written },
   })
@@ -210,8 +208,7 @@ async function runContextualize(
   db: AiKnowledgeDatabase,
   cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
-  units: readonly CoreUnit[],
-  contracts: KitContractsSlice<'features'>,
+  host: HostSlice<'features'>,
   input: ContextualizeInput,
   deps: ContextualizeDeps
 ): Promise<ContextualizeReport> {
@@ -225,11 +222,7 @@ async function runContextualize(
   if (input.contentHash && doc.contentHash !== input.contentHash) {
     return report('skipped', 'content_changed')
   }
-  if (
-    !(await tenantFeatures(db, cfg, { units, contracts }, tenantId)).includes(
-      KNOWLEDGE_CONTEXT_FEATURE
-    )
-  ) {
+  if (!(await tenantFeatures(db, cfg, host, tenantId)).includes(KNOWLEDGE_CONTEXT_FEATURE)) {
     return report('skipped', 'feature_off')
   }
   const pending: PendingChunk[] = await db
@@ -271,7 +264,7 @@ async function runContextualize(
   // No embedder is the 503 an index would have hit too: let the queue retry it.
   const embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)
   const tenant = await db.query.tenants.findFirst({ where: (t, { eq }) => eq(t.id, tenantId) })
-  const instructions = await resolvePrompt(db, units, tenantId, 'knowledge-context', {
+  const instructions = await resolvePrompt(db, host.units, tenantId, 'knowledge-context', {
     appName: cfg.APP_NAME,
     tenantName: tenant?.name ?? '',
   })
@@ -459,12 +452,11 @@ export async function enqueueContextualize(
   db: AiKnowledgeDatabase,
   cfg: AiConfig,
   jobs: ValidatedJobs | null | undefined,
-  units: readonly CoreUnit[],
-  contracts: KitContractsSlice<'features'>,
+  host: HostSlice<'features'>,
   input: { tenantId: string; documentId: string; contentHash: string | null }
 ): Promise<boolean> {
   try {
-    const features = await tenantFeatures(db, cfg, { units, contracts }, input.tenantId)
+    const features = await tenantFeatures(db, cfg, host, input.tenantId)
     if (!features.includes(KNOWLEDGE_CONTEXT_FEATURE)) {
       return false
     }
