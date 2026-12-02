@@ -5,8 +5,6 @@
 import type { Tier } from './ledger-hash.mjs'
 
 export const TIERS: readonly Tier[]
-export const SUBPATH_ROOTS: readonly (readonly [string, string])[]
-export function subpathOf(file: string, roots?: readonly (readonly [string, string])[]): string
 
 export interface PackageEntry {
   subpath: string
@@ -14,19 +12,13 @@ export interface PackageEntry {
   tier: Tier
 }
 
-/** An entry list as `PACKAGE_ENTRIES` holds it: module paths under `root`, without extension. */
-export interface EntryList {
-  root: string
-  entries: readonly string[]
-}
-
+/** What the boundary map provides: its packages, and each one's listed modules. */
 export interface EntryLists {
   KIT_PACKAGES: readonly { id: string }[]
-  PACKAGE_ENTRIES?: Readonly<Record<string, EntryList | readonly EntryList[]>>
-  INTERNAL_ENTRIES?: Readonly<Record<string, EntryList | readonly EntryList[]>>
+  packageEntries(id: string, options?: { repoRoot?: string }): readonly PackageEntry[]
 }
 
 export function packageEntries(
   repoRoot: string,
-  options?: { analysis?: unknown; lists?: EntryLists }
+  options?: { lists?: EntryLists }
 ): Map<string, PackageEntry[]>

@@ -8,7 +8,7 @@
  */
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { packageEntries, subpathOf } from '../../../../scripts/lib/ledger-entries.mjs'
+import { packageEntries } from '../../../../scripts/lib/ledger-entries.mjs'
 import {
   createLedgerHasher,
   createProgram,
@@ -578,92 +578,36 @@ describe('the ledger files', () => {
 })
 
 describe('the entries of each package', () => {
-  it('a listed package takes its list (public, and kit-internal from INTERNAL_ENTRIES); the rest are measured', () => {
-    const analysis = {
-      files: [
-        { file: 'apps/web/src/api/services/x.ts', group: 'kit-core', kind: 'package' },
-        { file: 'apps/web/src/api/services/y.ts', group: 'kit-core', kind: 'package' },
-        { file: 'apps/web/src/api/services/ai/z.ts', group: 'kit-ai', kind: 'package' },
-        { file: 'apps/web/src/api/routes/r.ts', group: 'shell', kind: 'shell' },
-      ],
-      edges: [
-        {
-          from: 'apps/web/src/api/routes/r.ts',
-          to: 'apps/web/src/api/services/x.ts',
-          fromGroup: 'shell',
-          toGroup: 'kit-core',
-        },
-        {
-          from: 'apps/web/src/api/services/ai/z.ts',
-          to: 'apps/web/src/api/services/y.ts',
-          fromGroup: 'kit-ai',
-          toGroup: 'kit-core',
-        },
-        {
-          from: 'apps/web/src/api/routes/r.ts',
-          to: 'apps/web/src/api/services/ai/z.ts',
-          fromGroup: 'shell',
-          toGroup: 'kit-ai',
-        },
-      ],
+  it('every package of the map, each with the modules its lists name and their tiers, by subpath', () => {
+    const lists = {
+      KIT_PACKAGES: [{ id: 'kit-core' }, { id: 'kit-evals' }],
+      packageEntries: (id: string) =>
+        id === 'kit-core'
+          ? [
+              { subpath: './y', file: 'apps/web/src/api/y.ts', tier: 'kit-internal' as const },
+              { subpath: './x', file: 'apps/web/src/api/x.ts', tier: 'public' as const },
+            ]
+          : [],
     }
-    const measured = packageEntries(REPO_ROOT, {
-      analysis,
-      lists: { KIT_PACKAGES: [{ id: 'kit-core' }, { id: 'kit-ai' }] },
-    })
-    expect(measured.get('kit-core')).toEqual([
-      { subpath: './x', file: 'apps/web/src/api/services/x.ts', tier: 'public' },
-      { subpath: './y', file: 'apps/web/src/api/services/y.ts', tier: 'kit-internal' },
+    const got = packageEntries(REPO_ROOT, { lists })
+    expect([...got.keys()]).toEqual(['kit-core', 'kit-evals'])
+    expect(got.get('kit-core')).toEqual([
+      { subpath: './x', file: 'apps/web/src/api/x.ts', tier: 'public' },
+      { subpath: './y', file: 'apps/web/src/api/y.ts', tier: 'kit-internal' },
     ])
-    const listed = packageEntries(REPO_ROOT, {
-      analysis,
-      lists: {
-        KIT_PACKAGES: [{ id: 'kit-core' }, { id: 'kit-ai' }],
-        PACKAGE_ENTRIES: {
-          'kit-ai': { root: 'apps/web/src/api/services', entries: ['ai/kit-unit'] },
-        },
-        INTERNAL_ENTRIES: {
-          'kit-ai': { root: 'apps/web/src/api/services', entries: ['ai/budgets'] },
-        },
-      },
-    })
-    expect(listed.get('kit-ai')).toEqual([
-      {
-        subpath: './ai/budgets',
-        file: 'apps/web/src/api/services/ai/budgets.ts',
-        tier: 'kit-internal',
-      },
-      {
-        subpath: './ai/kit-unit',
-        file: 'apps/web/src/api/services/ai/kit-unit.ts',
-        tier: 'public',
-      },
-    ])
-    // A package under two roots today gives two lists; kit-core is still measured above.
-    const twoRoots = packageEntries(REPO_ROOT, {
-      analysis,
-      lists: {
-        KIT_PACKAGES: [{ id: 'kit-core' }],
-        PACKAGE_ENTRIES: {
-          'kit-core': [
-            { root: 'apps/web/src/api/services', entries: ['features'] },
-            { root: 'apps/web/tests/mocks', entries: ['storage'] },
-          ],
-        },
-      },
-    })
-    expect(twoRoots.get('kit-core')?.map(e => [e.subpath, e.file])).toEqual([
-      ['./features', 'apps/web/src/api/services/features.ts'],
-      ['./storage', 'apps/web/tests/mocks/storage.ts'],
-    ])
+    expect(got.get('kit-evals')).toEqual([])
   })
 
-  it('a measured module’s subpath is its path under the first matching source root', () => {
-    expect(subpathOf('apps/web/src/api/services/ai/chat-turn.ts')).toBe('./ai/chat-turn')
-    expect(subpathOf('apps/web/src/ui/components/shared/index.ts')).toBe('./components/shared')
-    expect(subpathOf('apps/web/tests/mocks/storage.ts')).toBe('./testing/storage')
-    expect(subpathOf('scripts/lib/surface.mjs')).toBe('./lib/surface')
-    expect(() => subpathOf('docs/x.md')).toThrow(/under no source root/)
+  it('the kit’s own lists: every listed module once, in one tier, keyed by a future subpath', () => {
+    const got = packageEntries(REPO_ROOT)
+    expect(got.size).toBe(12)
+    for (const [pkg, list] of got) {
+      expect(new Set(list.map(e => e.subpath)).size, pkg).toBe(list.length)
+      for (const e of list) {
+        expect(e.subpath, `${pkg} ${e.file}`).toMatch(/^\.(\/[\w.@/-]+)?$/)
+        expect(['public', 'kit-internal']).toContain(e.tier)
+      }
+    }
   })
 })
 

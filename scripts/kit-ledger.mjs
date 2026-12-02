@@ -12,8 +12,8 @@
  *     node scripts/kit-ledger.mjs --stats         rows per package and tier, deprecated rows, timings
  *     node scripts/kit-ledger.mjs --shapes <text> print the shape behind every row whose key has <text>
  *
- * **Which exports are rows** is `packageEntries` (`./lib/ledger-entries.mjs`): a package's listed
- * entries, or, until it has a list, every module of it imported from outside it, measured.
+ * **Which exports are rows** is `packageEntries` (`./lib/ledger-entries.mjs`): every module the
+ * boundary map lists for a package (`PACKAGE_ENTRIES` public, `INTERNAL_ENTRIES` kit-internal).
  * **What a hash is over** is `./lib/ledger-hash.mjs`. Each package is read in ONE program: the
  * web app's for the server, UI, SDK, test kit and the web scripts, the shared package's for
  * kit-contracts, the CLI's for kit-cli, the eval app's for kit-evals; a script's `.mjs` entry is
