@@ -10,7 +10,7 @@
  */
 import { KNOWLEDGE_FACTS_GUARD } from '@/ui/lib/feature-guards'
 import { useAwaitingInterruptCount } from './useAgents'
-import { useMyReviewCount } from './useKnowledge'
+import { useMyReviewCount } from './useKnowledgeReviewCount'
 import type { NavGuard } from './useNavGuard'
 import { useNavGuard } from './useNavGuard'
 

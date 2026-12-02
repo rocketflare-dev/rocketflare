@@ -60,15 +60,8 @@ export function useReviewItems(filters: ReviewFilters, enabled = true) {
   })
 }
 
-/** My open items, for the nav badge: one row fetched, the total read. Fed by the nudge. */
-export function useMyReviewCount(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.knowledgeReviewCount.all,
-    queryFn: () => callRoute(listKnowledgeReviewRoute, { query: { mine: true, pageSize: 1 } }),
-    enabled,
-    select: data => data.pagination.total,
-  })
-}
+/** My open items, for the nav badge (`useKnowledgeReviewCount`). */
+export { useMyReviewCount } from './useKnowledgeReviewCount'
 
 export function useEntityCard(type: string | undefined, id: string | undefined, enabled = true) {
   return useQuery({
