@@ -23,7 +23,7 @@ import type { DatabaseHandle } from '../../db/client'
 import { tenants } from '../../db/schema/tenants'
 import { users } from '../../db/schema/users'
 import type { AppConfig } from '../../kit-config/registry'
-import type { Actor, ActorVia } from '../../permissions/actor'
+import { type Actor, type ActorVia, actorColumns, actorUserId } from '../../permissions/actor'
 import { systemActor } from '../../permissions/system-actor'
 import type { JobBatch, JobMessage, Platform } from '../../platform/types'
 import { databaseSpanStore } from '../observability/span-store'
@@ -407,7 +407,13 @@ async function processMessage(
             )
             return 'jobs: refused, its enqueuer lost access, acknowledged without running'
           }
-          if (resolved.actor) ctx.actor = resolved.actor
+          if (resolved.actor) {
+            ctx.actor = resolved.actor
+            logger.debug(
+              { ...actorColumns(resolved.actor), userId: actorUserId(resolved.actor) },
+              'jobs: acting as'
+            )
+          }
           return null
         },
         async finish() {
