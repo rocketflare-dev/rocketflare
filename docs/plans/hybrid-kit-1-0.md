@@ -1455,8 +1455,8 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 12 slice 4: extensible roles (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-4-extensible-roles` |
-| CI fix: the role pins hold with plugins installed and in a copy without the examples | `kit/fix-role-pins-plugins` |
+| Step 12 slice 5: testkit actors, the roles conformance suite, shipped tests that survive a copy without the examples | `kit/s12-5-testkit` |
+| CI fix: the whole suite under neon ("Control plane request failed") | `kit/fix-neon-suite` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
