@@ -2221,7 +2221,9 @@ inline step could not see it.
 (the suites under `@testkit/conformance/platform/*`). Changed: `RecordingRunEngine` (and its alias
 `RecordingWorkflow`) and `RecordingRealtimeHub`, in kit-core, kit-testkit `./unit` and the plugin
 entries. The suites joined `TESTKIT_ENTRIES`; nothing joined `INTERNAL_ENTRIES`.
-`docs/plugin-surface.json` is unchanged by this slice.
+`docs/plugin-surface.json` is unchanged by this slice. After the merge brought L4's recorded hashes,
+the reference plugin's manifest was re-exported (`plugin export example-feature --in-place`): one
+hash moved, `@testkit/unit#RecordingRunEngine`, which a plugin recording hashes is told of.
 
 **The published plugins** on the final code (this branch after merging `kit/1.0-phase-a` at
 b9e97076), installed from their tags into a scratch clone as `kit.yml`'s `plugins` job does:
