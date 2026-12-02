@@ -31,8 +31,8 @@ import { filesStorage } from './storage'
 import type { PluginContext } from './types'
 
 export type { JobEnvelope, JobInput, JobOf, JobType } from '@rocketflare/shared/kit/jobs'
-export type { JobContext, JobHandler } from '../../api/queues/jobs'
-export type { ScheduledTask, TaskContext } from '../../api/scheduled'
+export type { JobHandler } from '../../api/queues/jobs'
+export type { ScheduledTask } from '../../api/scheduled'
 export type { StartAgentRun, StartAgentRunInput, StartedAgentRun } from './agent-runs'
 
 /** What every background context can do, tenant supplied per call. */

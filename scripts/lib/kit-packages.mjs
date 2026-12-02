@@ -1269,7 +1269,9 @@ const SDK_ENTRIES = Object.freeze([
   'plugins/types',
   'db/schema/kit',
   // What the app's plugin API barrels (`@/plugins/api`, its `ui`) re-export, and the upload
-  // targets the app's server units read. A plugin imports the barrel, never these.
+  // targets the app's server units read. A plugin imports the barrel, never these. `ai` is also
+  // a deprecated deep path one published plugin's tests still take a type from (a recorded
+  // crossing in `./surface.mjs`); the barrel re-exports every name it holds.
   'access',
   'agent-runs',
   'ai',

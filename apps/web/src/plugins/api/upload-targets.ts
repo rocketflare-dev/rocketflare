@@ -25,10 +25,7 @@ import type { PluginBindings } from './types'
 import type { PluginConfirmedUpload, PluginUploadTarget } from './uploads'
 
 /** The runtime's raw bucket under a binding — `PluginConfirmedUpload.bucket`. */
-export type RawUploadBucket = (
-  env: PluginBindings,
-  binding: string
-) => PluginConfirmedUpload['bucket']
+type RawUploadBucket = (env: PluginBindings, binding: string) => PluginConfirmedUpload['bucket']
 
 /** A plugin's declaration, adapted: its permission, its `RequestCtx`, its schema, its key rule. */
 export function adaptPluginUploadTarget(

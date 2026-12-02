@@ -75,7 +75,6 @@ export type {
 } from '../../api/services/agents/decisions'
 export type {
   AgentContext,
-  AgentDefinition,
   AgentInterruptAnswer,
   AgentInterruptAsk,
 } from '../../api/services/agents/definition'
@@ -417,7 +416,7 @@ export type PluginStructuredOptions<T> = Omit<
 }
 
 /** What {@link agentCtx} does with a context the runtime did not build. */
-export interface AgentCtxOptions {
+interface AgentCtxOptions {
   /**
    * The admission for a context that carries none (`ctx.admission` is not one the runtime built):
    * a real judgement of the loop's tools, never an open one. Without it such a loop is refused

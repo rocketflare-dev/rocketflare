@@ -100,7 +100,6 @@ export type {
   NavigationChecks,
   NavigationEntry,
   NavigationSources,
-  NavigationUnit,
 } from '../../ui/hooks/useNavigationEntries'
 export { UNLABELLED_NAV_GROUP, useNavigationEntries } from '../../ui/hooks/useNavigationEntries'
 export { useFeature, usePermissions } from '../../ui/hooks/usePermissions'

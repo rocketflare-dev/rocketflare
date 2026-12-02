@@ -82,7 +82,7 @@ export interface WorkflowCtx {
  * One run's invocation, as the engine's adapter builds it once per `run()`: the bindings handed
  * through to the plugin, the validated config, the platform, and how to open a database.
  */
-export interface WorkflowInvocation {
+interface WorkflowInvocation {
   env: PluginBindings
   config: AppConfig
   logger: Logger

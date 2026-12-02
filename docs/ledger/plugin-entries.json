@@ -89,7 +89,7 @@
     "@/plugins/api#EMAIL_CATCH_ALL": { "kind": "const", "hash": "30958b8c3699", "refs": [] },
     "@/plugins/api#EmailContext": { "kind": "type", "hash": "7b8db3b57dbe", "refs": ["TaskContext"] },
     "@/plugins/api#EmailCtx": { "kind": "interface", "hash": "179f871219d4", "refs": ["BackgroundMethods","PluginContext"] },
-    "@/plugins/api#EmailHandler": { "kind": "interface", "hash": "09a735ee0bd4", "refs": ["EmailHandler","PluginEmailMessage"] },
+    "@/plugins/api#EmailHandler": { "kind": "interface", "hash": "50d19d48dc41", "refs": ["EmailHandler","InboundEmail","RegisteredEmailMessage"] },
     "@/plugins/api#Emit": { "kind": "type", "hash": "c932be0225b3", "refs": ["EmitInput","EmittedEvent","PluginEventName"] },
     "@/plugins/api#EmitInput": { "kind": "interface", "hash": "ce809ed82cf3", "refs": ["EventName","EventPayload"] },
     "@/plugins/api#EmittedEvent": { "kind": "interface", "hash": "387ba026a400", "refs": [] },
