@@ -29,11 +29,11 @@ export const upsertAgentModelRequestSchema = z
   })
 export type UpsertAgentModelRequest = z.infer<typeof upsertAgentModelRequestSchema>
 
-export const agentModelSourceSchema = z.enum(['assignment', 'tenant', 'platform', 'none'])
+const agentModelSourceSchema = z.enum(['assignment', 'tenant', 'platform', 'none'])
 export type AgentModelSource = z.infer<typeof agentModelSourceSchema>
 
 /** One registered prompt key with what `resolveChat` would pick for it right now. */
-export const agentModelEntrySchema = z.object({
+const agentModelEntrySchema = z.object({
   promptKey: promptKeySchema,
   title: z.string(),
   assignment: agentModelAssignmentSchema.nullable(),
@@ -47,4 +47,3 @@ export const agentModelEntrySchema = z.object({
 export type AgentModelEntry = z.infer<typeof agentModelEntrySchema>
 
 export const agentModelsListResponseSchema = z.object({ items: z.array(agentModelEntrySchema) })
-export type AgentModelsListResponse = z.infer<typeof agentModelsListResponseSchema>

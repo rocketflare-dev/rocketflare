@@ -9,10 +9,7 @@
     "kit-platform-cloudflare/./database#cloudflareDatabaseEnv": { "kind": "function", "tier": "public", "hash": "6e4e09825965", "refs": ["DatabaseBindings","DatabaseEnv"] },
     "kit-platform-cloudflare/./email#emailHandler": { "kind": "function", "tier": "public", "hash": "9921fc5c586b", "refs": ["CoreHost","EnvHost","RegisteredBindings"] },
     "kit-platform-cloudflare/./invocation#invocationOf": { "kind": "function", "tier": "kit-internal", "hash": "996519b4eacd", "refs": ["EnvHost","Invocation","RegisteredBindings","WaitUntil"] },
-    "kit-platform-cloudflare/./notifications-hub#HUB_HEADERS": { "kind": "const", "tier": "public", "hash": "726b36d802fb", "refs": [] },
-    "kit-platform-cloudflare/./notifications-hub#HubAttachment": { "kind": "interface", "tier": "public", "hash": "6d3c3fdd2fe7", "refs": [] },
     "kit-platform-cloudflare/./notifications-hub#NotificationsHubObject": { "kind": "type", "tier": "public", "hash": "f001cabf33ef", "refs": ["createNotificationsHub"] },
-    "kit-platform-cloudflare/./notifications-hub#SOCKET_REVOKED_CODE": { "kind": "const", "tier": "public", "hash": "8b72bd40fff8", "refs": [] },
     "kit-platform-cloudflare/./notifications-hub#createNotificationsHub": { "kind": "function", "tier": "public", "hash": "7ca3a0356353", "refs": ["BroadcastResult","RealtimeEventType"] },
     "kit-platform-cloudflare/./platform#CloudflareBindings": { "kind": "type", "tier": "public", "hash": "b8907792cf94", "refs": ["AiBindings","HubBindings","JobsBindings","MailerBindings","RateLimitBindings","RunBindings","StorageBindings"] },
     "kit-platform-cloudflare/./platform#cloudflarePlatform": { "kind": "function", "tier": "public", "hash": "af258fe6468f", "refs": ["CloudflareBindings","CoreConfig","JobsQueue","Platform"] },
@@ -22,13 +19,10 @@
     "kit-platform-cloudflare/./realtime#cloudflareRealtime": { "kind": "function", "tier": "public", "hash": "7492f2a02822", "refs": ["HubBindings","RealtimeHub"] },
     "kit-platform-cloudflare/./scheduled#scheduledHandler": { "kind": "function", "tier": "public", "hash": "cc589605a3dd", "refs": ["CoreHost","EnvHost","RegisteredBindings"] },
     "kit-platform-cloudflare/./step#cloudflareStep": { "kind": "function", "tier": "public", "hash": "716e8a16bf93", "refs": ["Step"] },
-    "kit-platform-cloudflare/./storage#R2Signer": { "kind": "interface", "tier": "public", "hash": "0f41ae005e8c", "refs": [] },
     "kit-platform-cloudflare/./storage#StorageBindings": { "kind": "interface", "tier": "public", "hash": "b0431072e26f", "refs": [] },
     "kit-platform-cloudflare/./storage#cloudflareBucket": { "kind": "function", "tier": "public", "hash": "737e8a76e07f", "refs": ["CoreConfig","StorageService"] },
     "kit-platform-cloudflare/./storage#cloudflareStorage": { "kind": "function", "tier": "public", "hash": "b2af91de30d3", "refs": ["CoreConfig","StorageBindings","StorageService"] },
-    "kit-platform-cloudflare/./storage#createR2Storage": { "kind": "function", "tier": "public", "hash": "a405623a5346", "refs": ["R2Signer","StorageService"] },
-    "kit-platform-cloudflare/./storage#r2BucketOf": { "kind": "function", "tier": "public", "hash": "67b64ea91db0", "refs": [] },
-    "kit-platform-cloudflare/./storage#r2Signer": { "kind": "function", "tier": "public", "hash": "382470f5e45c", "refs": ["CoreConfig","R2Signer"] },
+    "kit-platform-cloudflare/./storage#createR2Storage": { "kind": "function", "tier": "public", "hash": "0566f64bb2c2", "refs": ["StorageService"] },
     "kit-platform-cloudflare/./storage#r2UploadBucket": { "kind": "function", "tier": "public", "hash": "1a0c915302de", "refs": [] },
     "kit-platform-cloudflare/./testing/bindings#FakeConversion": { "kind": "type", "tier": "kit-internal", "hash": "c17ce5fe50ca", "refs": [] },
     "kit-platform-cloudflare/./testing/bindings#FakeInstanceStatus": { "kind": "interface", "tier": "kit-internal", "hash": "0a751e9ca7ee", "refs": [] },
@@ -75,7 +69,6 @@
     "kit-platform-cloudflare/./testing/cloudflare-workers#createFakeWorkflowStep": { "kind": "function", "tier": "kit-internal", "hash": "065869cddcdc", "refs": ["FakeWorkflowStepOptions","RecordedStep","RecordedWait","WorkflowStep"] },
     "kit-platform-cloudflare/./testing/cloudflare-workers#env": { "kind": "const", "tier": "kit-internal", "hash": "5225e2e90b66", "refs": [] },
     "kit-platform-cloudflare/./testing/cloudflare-workers#workflowStepOf": { "kind": "function", "tier": "kit-internal", "hash": "06215b209c95", "refs": ["RunInvocation","WorkflowStep"] },
-    "kit-platform-cloudflare/./workflows/agent-run#createAgentRunWorkflow": { "kind": "function", "tier": "public", "hash": "72abf96ba2cd", "refs": ["AgentRunParams","CoreHost","EnvHost","ExecuteOutcome","RegisteredBindings"] },
-    "kit-platform-cloudflare/./workflows/agent-run#withStepDatabase": { "kind": "function", "tier": "public", "hash": "a6ffafe85079", "refs": ["DatabaseHandle","DatabaseSchema","SchemaDatabase"] }
+    "kit-platform-cloudflare/./workflows/agent-run#createAgentRunWorkflow": { "kind": "function", "tier": "public", "hash": "72abf96ba2cd", "refs": ["AgentRunParams","CoreHost","EnvHost","ExecuteOutcome","RegisteredBindings"] }
   }
 }

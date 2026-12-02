@@ -5,7 +5,7 @@
 import { z } from 'zod'
 import { paginationQuerySchema } from './pagination'
 
-export const notificationDataSchema = z.record(z.string(), z.unknown())
+const notificationDataSchema = z.record(z.string(), z.unknown())
 export type NotificationData = z.infer<typeof notificationDataSchema>
 
 export const notificationSchema = z.object({
@@ -30,7 +30,6 @@ export const notificationListQuerySchema = paginationQuerySchema.extend({
 export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>
 
 export const unreadCountSchema = z.object({ count: z.number().int().min(0) })
-export type UnreadCount = z.infer<typeof unreadCountSchema>
 
 /** Mark specific notifications read, or everything (`all: true`). */
 export const markNotificationsReadRequestSchema = z.union([

@@ -11,7 +11,7 @@ import { type CommandContext, requireClient } from '../context'
 import { callRoute } from '../routes'
 import { formatDate, formatPagination, renderTable } from '../utils/output'
 
-export interface FeedbackListOptions {
+interface FeedbackListOptions {
   rating?: 'up' | 'down'
   target?: 'message' | 'agent_run'
   page?: number

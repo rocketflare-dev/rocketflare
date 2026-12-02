@@ -29,7 +29,7 @@ export interface StorageBindings {
 }
 
 /** What signing one bucket's `PUT` URLs needs. */
-export interface R2Signer {
+interface R2Signer {
   accountId: string
   accessKeyId: string
   secretAccessKey: string
@@ -125,7 +125,7 @@ export function createR2Storage(bucket: R2Bucket, signer: R2Signer | null = null
 }
 
 /** The signer for a bucket of this S3 name, or `null` without the key pair or the name. */
-export function r2Signer(config: CoreConfig, bucketName: string | undefined): R2Signer | null {
+function r2Signer(config: CoreConfig, bucketName: string | undefined): R2Signer | null {
   const credentials = r2SigningCredentials(config)
   return credentials && bucketName ? { ...credentials, bucketName } : null
 }
@@ -134,7 +134,7 @@ export function r2Signer(config: CoreConfig, bucketName: string | undefined): R2
  * A bucket by its binding name, as the env holds it — `undefined` when nothing is bound there.
  * The name is a binding the app declared (an upload target's, a plugin's), never client input.
  */
-export function r2BucketOf(env: object, binding: string): R2Bucket | undefined {
+function r2BucketOf(env: object, binding: string): R2Bucket | undefined {
   return (env as Record<string, R2Bucket | undefined>)[binding]
 }
 

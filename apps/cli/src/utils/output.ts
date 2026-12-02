@@ -15,7 +15,7 @@ export interface Output {
   line(text: string): void
 }
 
-export interface OutputOptions {
+interface OutputOptions {
   json?: boolean
   write?: (chunk: string) => void
 }

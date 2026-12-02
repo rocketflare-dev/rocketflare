@@ -3932,3 +3932,96 @@ this time): the full gate passed (web 6420 passed, 9 skipped; the driver pass 23
 merge); a deployed Worker; the three other N slices' trees together with this one (`kit-packages.mjs`
 blocks are disjoint, the ledger and baselines must be regenerated at their merge, never merged by
 hand).
+
+### N-CONTRACTS, N-PLATFORM, N-SDK, N-CLI, N-TOOLS, N-TESTKIT. Six packages narrowed (`kit/s8-n-rest`)
+
+Built as §5's rows say, one commit per package with its numbers in the message, then the porting
+note `narrow-contracts-platform-sdk-cli-tools-testkit.md`, the merge of `kit/1.0-phase-a` (N-CORE),
+one follow-up (`SeedAccount`, below) and this note.
+
+**The measure** (a throwaway script over the boundary lint's `analyse()` and its resolver, as
+N-CORE's): for each module on a package's lists, every exported name and its importers, each
+classed as reached from outside the package (the shell, a domain, the vendored plugin, another kit
+package, a published plugin's `uses` at its tag, a declared entry's re-export), reached only
+through a same-package re-export, used by other files of the package, imported only by tests, or
+by nothing. A named re-export from outside counts as a demand on the name it re-exports (the first
+pass missed `ai/agent-timeline`'s, and typecheck caught it).
+
+| Package | Modules public / kit-internal / private | Ledger rows public / kit-internal | `--diff` against `5696eec8` | `export *` in a public entry |
+|---|---|---|---|---|
+| kit-contracts | 81 / 2 / 2 → 77 / 6 / 2 | 1429 / 13 → 1102 / 49 | 327 removed (36 of them public → kit-internal), 0 added | 39 → 0 (the two barrels) |
+| kit-platform-cloudflare | 10 / 3 / 8 → same | 27 / 46 → 20 / 46 | 7 removed, 0 added | 0 → 0 |
+| kit-sdk | 27 / 0 / 0 → same | 390 / 0 → 376 / 0 | 14 removed, 0 added | 0 → 0 |
+| kit-cli | 26 / 0 / 0 → same | 136 / 0 → 111 / 0 | 25 removed, 0 added | 0 → 0 |
+| kit-tools | 3 / 7 / 0 → same | 9 / 292 → 6 / 292 | 3 removed, 0 added | 0 → 0 |
+| kit-testkit | 45 / 6 / 0 → same | 220 / 49 → 218 / 49 | 2 removed, 0 added | 0 → 0 |
+
+Every "changed" row in the diff (kit-contracts 139, kit-cli 18, kit-sdk 6, the others 2 or 3, and
+14 in kit-core, kit-ai, kit-agents and kit-ui) is a hash that now expands a type it used to name by
+reference; no signature changed. The actor baseline holds no line of these six packages: 0 removed
+(49 after N-CORE). `docs/plugin-surface.json`: 865 members before and after.
+
+**What moved.** kit-contracts: `ai/decisions`, `ai/models`, `ai/traces` and `linked-providers` to
+kit-internal (only kit-agents, kit-ai, kit-ui, kit-core, kit-cli and the eval kit import them) and
+out of the app's barrels, which now name every re-export. 291 names unexported (the route
+contracts under `routes/*` and the plugin contracts left alone), and the 69 type aliases that
+then had no reader deleted. Platform: `HUB_HEADERS` and `withStepDatabase` re-exports dropped (their
+tests import the origin), 5 names unexported. SDK: 9 re-exports dropped and 5 names unexported
+from the files behind `@/plugins/api`; nothing a barrel or a published plugin reads. CLI: the
+commands' option types and 10 constants and schemas. Tools: `ReplayApp`, `SeedApp`,
+`SeedExampleAgents`. Test kit: `TestApp`, `TestAppLoader`.
+
+**Deprecated, removed** (no published plugin names them, nothing in the app uses them):
+`AUDIT_EXPORT_PATH`, `NON_MEMBER_ROLES`, `confirmUploadPath`; `ROLE_LABELS` unexported (its one
+test reads `roleLabel`). Kept, deprecated: `roleLabel` (kit-ui and the shell's Home read it), the
+SDK's `isAdminLevel` (on the plugin surface), `recordActivity` and `dispatchScheduled` (plugins).
+**N-SDK's deep path:** `@/plugins/api` already re-exports every name of `@/plugins/api/ai` (L4);
+`ai` stays on kit-sdk's public list with a comment saying it is the deprecated deep path sites
+0.13.1's tests take `AgentContext` from, which `PUBLISHED_PLUGIN_CROSSINGS` records. No
+`@deprecated` tag: it would follow the type through the barrel.
+
+**Left exported on purpose.** Runtime values nobody reads (contracts: 23, among them
+`budgetExceededDetailsSchema`, `jobEnvelopeBaseSchema`, `factKeySchema`, `resourceAccessSchema`;
+CLI: `activityListSchema`, `keysListSchema`, `membersListSchema`, `healthSchema`, `PACKAGE_NAME`):
+unexported they are dead code Biome makes you delete, and deleting a value changes the bundles,
+which this slice may not. `SeedAccount` (named by `seedAccounts`' signature): unexported, its row
+expands the app's role registry into the hash and `pnpm kit:ledger --registries` fails. The route
+host's helpers (`cookiesOf`, `expectCookies`, `pathFor`) and every conformance Implementation type:
+the plugin ledger records them under the declared `@testkit/*` entries.
+
+**Left public by declaration** (in a public module, imported from it by a file that needs it):
+kit-contracts 24 by other contract files and 8 only by tests (of the non-route modules);
+platform 4 by `platform.ts` and 5 only by tests; SDK 3 by other SDK files and 1 by a test; CLI 10
+by other CLI files and 7 only by tests; tools 1 by a test; test kit 3 by other test-kit files and
+2 by tests. None was moved to a private sibling: no case was a clean cut worth a new file.
+
+**Caller edits needed outside the packages:** none. Tests moved to the origin of a dropped
+re-export (`HUB_HEADERS`, `withStepDatabase`) and to `roleLabel`.
+
+**The proof that nothing changed.** Base `kit/1.0-phase-a` (`752096c1`) and the final commit built
+the same way. The UI: 94 of 96 files identical once Vite's content hashes are normalised; the
+other two (`index`, `plugins`) differ in minified import aliases, and built unminified the only
+code differences are constants: a module-private `const GROUP_NAME_MAX = 100` (and 6 more:
+`GROUP_DESCRIPTION_MAX`, `GROUP_MEMBERS_MAX`, `SLUG_MIN`, `SLUG_MAX`, `INTERRUPT_INPUT_MAX_CHARS`,
+`DECISION_MAX_OPTIONS`) is emitted as a `var` where the exported one was inlined as its literal,
+same values. Both Workers and the CLI: one array literal (`TRACE_SPAN_KINDS`) laid out on one line
+instead of nine after Biome reformatted its source, and one doc comment.
+
+**Gate:** `pnpm gate` passed on the final commit (cli 282, evals 50, web api 2217 + 2 skipped,
+the other web projects 6298 + 7 skipped, driver under `neon` 20).
+
+**The plugin matrix** (scratch clones of the final commit, installed as `kit.yml`'s plugins job
+does from the local checkouts at the tags, `db:generate --name plugin-<id>-<version>` after each,
+`build:ui` first): `Plugin analytics@3.17.0 — Analytics`, `Plugin web-knowledge@3.17.0 — Web
+knowledge`, `Plugin inbox@3.16.0 — Inbox`, `Plugin connectors@3.16.0 — Connectors`, `Plugin
+guide@3.16.0 — User guide`, `Plugin sites@0.13.1 — Sites`, `Plugin sso@0.11.0 — Single sign-on`.
+`plugin check` "8 plugin(s) check out" (the known deprecation warnings and sites' three recorded
+crossings only), typecheck 0, `kit:boundaries` ok; the plugins' own tests (the vendored example's
+included): ui 363, config 731, api 921, all passed. **The two CI canaries** (a second clone):
+"3 plugin(s) check out", typecheck 0, `kit:boundaries` ok, the whole `pnpm test`: cli 282, evals
+50, web api 2308 (2 skipped), the other web projects 6420 (9 skipped), driver under `neon` 20, all
+passed. **A renamed copy** (`rename.mjs my-app --domain example.com --force --skip-install` in a
+clone, install, `plugin-api-doc.mjs` (865 members), `lint:fix`): `pnpm gate` passed.
+
+**Not verified:** the published plugins fetched from GitHub (the local checkouts at the same tags
+were used); a real run (the Worker's code is unchanged).

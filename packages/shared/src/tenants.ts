@@ -31,7 +31,7 @@ export type MembershipRole = RegisteredRole
  * and changed by its identity events). An `idp` row is read-only in the app — edits and removals
  * answer 409 `idp_managed`.
  */
-export const membershipSourceSchema = z.enum(['manual', 'idp'])
+const membershipSourceSchema = z.enum(['manual', 'idp'])
 export type MembershipSource = z.infer<typeof membershipSourceSchema>
 
 /**
@@ -40,7 +40,7 @@ export type MembershipSource = z.infer<typeof membershipSourceSchema>
  * @deprecated Use `contracts.roles.definitions[role].label` (`roleLabelIn`): an app's labels and
  * added roles live in its role declaration (`APP_ROLES`).
  */
-export const ROLE_LABELS: Record<'owner' | 'admin' | 'member' | 'support', string> = {
+const ROLE_LABELS: Record<'owner' | 'admin' | 'member' | 'support', string> = {
   owner: 'Owner',
   admin: 'Admin',
   member: 'Member',
@@ -56,25 +56,18 @@ export function roleLabel(role: string): string {
   return Object.hasOwn(ROLE_LABELS, role) ? ROLE_LABELS[role as keyof typeof ROLE_LABELS] : role
 }
 
-/**
- * Roles excluded from "how many people use this org" counts (a visiting global admin).
- *
- * @deprecated Use the role's `countsAsMember` (`contracts.roles.definitions`).
- */
-export const NON_MEMBER_ROLES = ['support'] as const satisfies readonly MembershipRole[]
-
 export const tenantStatusSchema = z.enum(['active', 'suspended'])
 export type TenantStatus = z.infer<typeof tenantStatusSchema>
 
 // ---- Slugs --------------------------------------------------------------------------------
 
-export const SLUG_MIN = 2
-export const SLUG_MAX = 63
+const SLUG_MIN = 2
+const SLUG_MAX = 63
 /** Lower-case letters, digits and single hyphens; no leading/trailing hyphen. */
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
 
 /** Route prefixes and words a tenant slug must never shadow. */
-export const RESERVED_SLUGS = [
+const RESERVED_SLUGS = [
   'admin',
   'api',
   'auth',
@@ -150,7 +143,6 @@ export type UpdateTenantRequest = z.infer<typeof updateTenantRequestSchema>
 export const deleteTenantRequestSchema = z.object({
   confirm: z.string().trim().min(1),
 })
-export type DeleteTenantRequest = z.infer<typeof deleteTenantRequestSchema>
 
 // ---- Members ------------------------------------------------------------------------------
 
@@ -219,7 +211,7 @@ export type UpdateMemberRoleRequest = z.infer<
 // ---- Invitations --------------------------------------------------------------------------
 
 /** Derived server-side from the lifecycle timestamps (`acceptedAt`, `revokedAt`, `expiresAt`). */
-export const invitationStatusSchema = z.enum(['pending', 'accepted', 'revoked', 'expired'])
+const invitationStatusSchema = z.enum(['pending', 'accepted', 'revoked', 'expired'])
 export type InvitationStatus = z.infer<typeof invitationStatusSchema>
 
 export const invitationSchema = z.object({
@@ -257,16 +249,14 @@ export const pendingInvitationsResponseSchema = z.object({
 })
 
 /** One row of `POST /api/invitations/bulk`'s answer. */
-export const bulkInviteResultSchema = z.object({
+const bulkInviteResultSchema = z.object({
   email: z.string().email(),
   status: z.enum(['invited', 'skipped', 'failed']),
   reason: z.string().optional(),
   invitationId: z.string().uuid().optional(),
 })
-export type BulkInviteResult = z.infer<typeof bulkInviteResultSchema>
 
 export const bulkInviteResponseSchema = z.object({ results: z.array(bulkInviteResultSchema) })
-export type BulkInviteResponse = z.infer<typeof bulkInviteResponseSchema>
 
 /** What the PUBLIC accept page may see for a token — no ids, no other members. */
 export const invitationDetailsSchema = z.object({

@@ -21,17 +21,15 @@ import type { RealtimeEvent } from '@rocketflare/shared/kit/realtime'
 import type { BroadcastResult } from '../types'
 import { HUB_HEADERS } from './hub-headers'
 
-export { HUB_HEADERS }
-
 /** Survives hibernation via `serializeAttachment`; the tags carry tenant and user. */
-export interface HubAttachment {
+interface HubAttachment {
   userId: string
   sessionId: string
   connectedAt: string
 }
 
 /** The close code for a socket whose membership or session has ended. */
-export const SOCKET_REVOKED_CODE = 4001
+const SOCKET_REVOKED_CODE = 4001
 
 const PING = JSON.stringify({ type: 'ping' })
 const PONG = JSON.stringify({ type: 'pong' })

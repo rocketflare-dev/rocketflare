@@ -139,7 +139,7 @@ async function ensureMembership(
  * its whole schema (plugins' and domains' tables included), and the units whose tenant hooks and
  * seed hooks run (the installed plugins and the app's domains).
  */
-export interface SeedApp {
+interface SeedApp {
   openDatabase(url: string): Database
   readonly units: readonly (CoreUnit & SeedUnit)[]
   /** The app's contracts (`kit.contracts`): the flag registry `--feature` and `setFeature` write to. */
@@ -163,7 +163,7 @@ interface Parses<Output> {
  * The example agents the demo records a run of — the app's own (`ai/example-agents.ts`), handed
  * in by the entry so this library names no app contract.
  */
-export interface SeedExampleAgents {
+interface SeedExampleAgents {
   summarizeText: {
     maxChars: number
     input: Parses<unknown>

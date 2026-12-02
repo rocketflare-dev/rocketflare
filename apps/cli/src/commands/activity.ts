@@ -6,7 +6,7 @@ import { type CommandContext, requireClient } from '../context'
 import { callRoute } from '../routes'
 import { formatDate, formatPagination, renderTable } from '../utils/output'
 
-export interface ActivityListOptions {
+interface ActivityListOptions {
   page?: number
   pageSize?: number
   type?: string

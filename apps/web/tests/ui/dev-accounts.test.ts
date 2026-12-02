@@ -1,12 +1,12 @@
 /**
  * The one seeded-account list (`devAccounts(domain)` in `ui/lib/dev-accounts.ts`) and the role
- * labels it shows: the quick-login buttons are named from `ROLE_LABELS`, the `?as=` allow-list is
+ * labels it shows: the quick-login buttons are named by `roleLabel`, the `?as=` allow-list is
  * exactly the list, the global admin sits at the app's domain, and the app's assembly builds the
  * list from its brand's domain (`src/brand.ts`), the same one the seed's entry hands the seed.
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { ROLE_LABELS, roleLabel } from '@rocketflare/shared/tenants'
+import { roleLabel } from '@rocketflare/shared/tenants'
 import { testKitUi } from '@testkit/integration'
 import { describe, expect, it } from 'vitest'
 import { BRAND } from '@/brand'
@@ -32,8 +32,7 @@ describe('devAccounts', () => {
   it('labels each tenant account by its role label, and the platform account "Global admin"', () => {
     expect(ACME.map(devAccountLabel)).toEqual(['Owner', 'Admin', 'Member', 'Global admin'])
     for (const account of ACME) {
-      if (account.role)
-        expect(devAccountLabel(account)).toBe((ROLE_LABELS as Record<string, string>)[account.role])
+      if (account.role) expect(devAccountLabel(account)).toBe(roleLabel(account.role))
     }
   })
 

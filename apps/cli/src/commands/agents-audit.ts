@@ -26,23 +26,23 @@ import { CliError } from '../errors'
 import { routeLines } from '../routes'
 import { formatDate, renderTable } from '../utils/output'
 
-export interface AuditQueryOptions {
+interface AuditQueryOptions {
   from?: string
   to?: string
   type?: AuditEventType
   run?: string
 }
 
-export interface AuditExportOptions extends AuditQueryOptions {
+interface AuditExportOptions extends AuditQueryOptions {
   out?: string
 }
 
-export interface AuditListOptions extends AuditQueryOptions {
+interface AuditListOptions extends AuditQueryOptions {
   limit?: number
 }
 
 /** Rows `agents audit list` shows without `--limit`. */
-export const AUDIT_LIST_DEFAULT_LIMIT = 50
+const AUDIT_LIST_DEFAULT_LIMIT = 50
 
 function queryOf(options: AuditQueryOptions, limit?: number): Record<string, QueryValue> {
   return { from: options.from, to: options.to, type: options.type, runId: options.run, limit }
@@ -114,7 +114,7 @@ export async function runAuditExport(
 }
 
 /** What a row of `list` says about the event, beyond its type. */
-export function auditDetail(event: AuditEvent): string {
+function auditDetail(event: AuditEvent): string {
   const d = event.data
   const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '')
   switch (event.type) {

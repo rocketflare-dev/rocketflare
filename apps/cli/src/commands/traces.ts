@@ -14,7 +14,7 @@ import { type CommandContext, requireClient } from '../context'
 import { callRoute } from '../routes'
 import { formatDate, formatPagination, neutralise, renderTable } from '../utils/output'
 
-export interface TracesListOptions {
+interface TracesListOptions {
   page?: number
   pageSize?: number
   /** Agent key or surface — `chat`, `research-topic`. */
@@ -65,7 +65,7 @@ export async function runTracesList(
   ctx.out.text(formatPagination(data.pagination))
 }
 
-export interface TracesShowOptions {
+interface TracesShowOptions {
   /** Print content unclipped. */
   full?: boolean
 }

@@ -22,8 +22,6 @@ import type { AgentRunParams } from '../services/agents/runs'
 import type { ExecuteOutcome } from '../services/agents/runtime'
 import { runAgentRun } from './agent-run-body'
 
-export { withStepDatabase } from './agent-run-body'
-
 /**
  * The Workflow class over the app's host. Each `run()` builds the invocation's config and platform
  * once (`host.config`, `host.platform`) and shares them across the run's steps; nothing is cached

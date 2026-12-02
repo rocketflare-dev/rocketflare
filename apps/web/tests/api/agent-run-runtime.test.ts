@@ -39,8 +39,8 @@ import { AiError } from '@/api/services/ai/errors'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import type { ChatClient, ChatParams } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
-import * as workflowModule from '@/api/workflows/agent-run'
 import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
+import { withStepDatabase } from '@/api/workflows/agent-run-body'
 import { loadConfig } from '@/config'
 import * as dbClient from '@/db/client'
 import { agentRuns, aiSpans, aiUsage } from '@/db/schema'
@@ -410,7 +410,7 @@ describe('AgentRunWorkflow', () => {
   it('withStepDatabase closes the client even when the step body throws', async () => {
     const close = vi.fn(async () => {})
     await expect(
-      workflowModule.withStepDatabase(
+      withStepDatabase(
         () => ({ db, close }),
         async () => {
           throw new Error('boom')

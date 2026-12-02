@@ -26,7 +26,7 @@ import { callRoute } from '../routes'
 import { formatDate, formatPagination, neutralise, renderTable } from '../utils/output'
 
 const STATUSES = ['pending', 'indexed', 'failed'] as const
-export type DocumentStatusOption = (typeof STATUSES)[number]
+type DocumentStatusOption = (typeof STATUSES)[number]
 
 /** Text a terminal user can mean: anything else goes through the web upload, which converts it. */
 const TEXT_EXTENSIONS = new Set([
@@ -43,7 +43,7 @@ const TEXT_EXTENSIONS = new Set([
   '.log',
 ])
 
-export interface DocsListOptions {
+interface DocsListOptions {
   status?: string
   page?: number
   pageSize?: number
@@ -84,7 +84,7 @@ export async function runDocsList(
   }
 }
 
-export interface DocsSearchOptions {
+interface DocsSearchOptions {
   limit?: number
   document?: string
 }
@@ -130,7 +130,7 @@ export async function runDocsSearch(
   }
 }
 
-export interface DocsIngestOptions {
+interface DocsIngestOptions {
   title?: string
   source?: string
 }

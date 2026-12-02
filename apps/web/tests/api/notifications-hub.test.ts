@@ -8,7 +8,8 @@
  */
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createNotificationsHub, HUB_HEADERS } from '@/platform/cloudflare/notifications-hub'
+import { HUB_HEADERS } from '@/platform/cloudflare/hub-headers'
+import { createNotificationsHub } from '@/platform/cloudflare/notifications-hub'
 import { createTestEnv } from '../mocks/bindings'
 
 /** The class the app exports, made the way `worker.ts` makes it. */

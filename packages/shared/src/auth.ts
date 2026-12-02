@@ -21,7 +21,7 @@ export const userSchema = z.object({
 export type User = z.infer<typeof userSchema>
 
 /** A tenant as seen from one user's membership — what the org switcher lists. */
-export const tenantSummarySchema = z.object({
+const tenantSummarySchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   slug: z.string(),
@@ -29,10 +29,10 @@ export const tenantSummarySchema = z.object({
 })
 export type TenantSummary = z.infer<typeof tenantSummarySchema>
 
-export const tenancyModeSchema = z.enum(['multi', 'single'])
+const tenancyModeSchema = z.enum(['multi', 'single'])
 export type TenancyMode = z.infer<typeof tenancyModeSchema>
 
-export const signupModeSchema = z.enum(['open', 'invite_only', 'approval'])
+const signupModeSchema = z.enum(['open', 'invite_only', 'approval'])
 export type SignupMode = z.infer<typeof signupModeSchema>
 
 export const sessionResponseSchema = z.object({
@@ -84,7 +84,7 @@ export type OAuthProviderName = z.infer<typeof oauthProviderNameSchema>
  * front of the button and sends it as `?email=` (home-realm discovery: the plugin picks the
  * connection from the domain).
  */
-export const pluginLoginMethodSchema = z.object({
+const pluginLoginMethodSchema = z.object({
   /** `<plugin id>:<method id>` on the wire, so two plugins' methods never share a key. */
   id: z.string().min(1).max(120),
   label: z.string().min(1).max(80),
@@ -166,7 +166,6 @@ export type MagicLinkRequest = z.infer<typeof magicLinkRequestSchema>
 export const selectTenantRequestSchema = z.object({
   tenantId: z.string().uuid(),
 })
-export type SelectTenantRequest = z.infer<typeof selectTenantRequestSchema>
 
 /** Dev-only login without email; the server refuses it in production. */
 export const devLoginRequestSchema = z.object({
@@ -174,4 +173,3 @@ export const devLoginRequestSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   redirectTo: redirectToSchema.optional(),
 })
-export type DevLoginRequest = z.infer<typeof devLoginRequestSchema>

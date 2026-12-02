@@ -20,11 +20,10 @@ import { z } from 'zod'
  * namespaced exactly like its job types, so two plugins cannot collide and none can claim a core one.
  */
 export const CORE_UPLOAD_TARGETS = ['avatars', 'uploads', 'documents'] as const
-export type CoreUploadTarget = (typeof CORE_UPLOAD_TARGETS)[number]
 
 /** A core target, or `<pluginId>.<name>` — lowercase, hyphenated segments. */
 export const UPLOAD_TARGET_PATTERN = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/
-export const uploadTargetSchema = z.string().regex(UPLOAD_TARGET_PATTERN, 'Unknown upload target')
+const uploadTargetSchema = z.string().regex(UPLOAD_TARGET_PATTERN, 'Unknown upload target')
 
 /** How long the `PUT` URL stays valid. The store checks it when the request STARTS. */
 export const UPLOAD_URL_TTL_SECONDS = 10 * 60
@@ -55,10 +54,3 @@ export const createUploadResponseSchema = z.object({
   expiresAt: z.coerce.date(),
 })
 export type CreateUploadResponse = z.infer<typeof createUploadResponseSchema>
-
-/**
- * `uploadId` → the confirm path.
- * @deprecated Use `confirmUploadRoute` from `@rocketflare/shared/routes/uploads` with `pathOf`.
- */
-export const confirmUploadPath = (uploadId: string): string =>
-  `/api/uploads/${encodeURIComponent(uploadId)}/confirm`

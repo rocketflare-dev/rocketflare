@@ -15,7 +15,7 @@ export interface CliNames {
 }
 
 /** The environment variables the CLI reads, under the app's prefix. */
-export interface CliEnvNames {
+interface CliEnvNames {
   readonly apiKey: string
   readonly url: string
   readonly configDir: string

@@ -5,7 +5,7 @@
  * upgrade instead of reaching anything.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { HUB_HEADERS } from '@/platform/cloudflare/notifications-hub'
+import { HUB_HEADERS } from '@/platform/cloudflare/hub-headers'
 import {
   createTestSession,
   createTestTenant,

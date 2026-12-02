@@ -138,7 +138,7 @@ inline and framable are different properties, `filePath(id)`, `fileSchema`/`uplo
 `uploads.ts` — the direct upload: `CORE_UPLOAD_TARGETS`, `UPLOAD_TARGET_PATTERN`
 (`<name>` or `<plugin id>.<name>`), `UPLOAD_URL_TTL_SECONDS`, `createUploadRequestSchema`
 (`{ target, name, contentType, size, fields? }`), `createUploadResponseSchema` (`{ uploadId, method:
-'PUT', url, headers, expiresAt }`), `confirmUploadPath(id)` — `/api/uploads`, the UI's `api.upload`
+'PUT', url, headers, expiresAt }`); the confirm is `confirmUploadRoute` (`routes/uploads.ts`) — `/api/uploads`, the UI's `api.upload`
 and the CLI's `upload` ·
 `routes/` — the route contracts the sealed clients call, one module per area
 (`routes/<area>.ts`) over `routes/contract.ts` (`defineRoute`, `pathOf`, `responseSchemaOf`,
@@ -313,4 +313,5 @@ unit's `visibilityResources` (documents: `api/services/ai/document-visibility.ts
   under each app's registry; `{ [T in JobType]: Handler<T> }` asks the app that ASSEMBLES the table
   for every member instead (`JobHandlers` in `apps/web/src/api/queues/jobs.ts`)
 - A role on an INPUT is the app's `contracts.roles.assignableRoleSchema` (the `…SchemaFor(assignable)` request builders in `tenants.ts` / `access-requests.ts`; `tenantRoleSchema` is the kit's four); on an OUTPUT `heldRoleSchema` (`kit/roles.ts`), which passes a role the app no longer declares
-- Server code imports via `@rocketflare/shared/*`; UI too. Re-export every file from `index.ts`
+- Server code imports via `@rocketflare/shared/*`; UI too. `index.ts` and `ai/index.ts` re-export
+  every PUBLIC module by name, never `export *`: a name joins them when it is exported to callers

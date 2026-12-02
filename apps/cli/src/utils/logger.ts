@@ -16,7 +16,7 @@ export interface Logger {
   debug(message: string): void
 }
 
-export interface LoggerOptions {
+interface LoggerOptions {
   /** The app's command, prefixed to every status line; none, no prefix. */
   bin?: string
   write?: (line: string) => void

@@ -9,7 +9,7 @@ import { rowVisibilitySchema } from '../domain-grants'
 import { paginationQuerySchema } from '../pagination'
 import { aiProviderSchema } from './config'
 
-export const chatRoleSchema = z.enum(['user', 'assistant', 'system', 'tool'])
+const chatRoleSchema = z.enum(['user', 'assistant', 'system', 'tool'])
 export type ChatRole = z.infer<typeof chatRoleSchema>
 
 /** Provider-normalised token usage for one generation (cache fields only where the provider reports them). */
@@ -22,7 +22,7 @@ export const tokenUsageSchema = z.object({
 export type TokenUsage = z.infer<typeof tokenUsageSchema>
 
 /** A tool call the assistant made in a turn, with the result the loop fed back (if any). */
-export const toolCallRecordSchema = z.object({
+const toolCallRecordSchema = z.object({
   id: z.string(),
   name: z.string(),
   input: z.unknown(),
@@ -54,7 +54,7 @@ export const conversationSchema = z.object({
 })
 export type Conversation = z.infer<typeof conversationSchema>
 
-export const messageSchema = z.object({
+const messageSchema = z.object({
   id: z.string().uuid(),
   conversationId: z.string().uuid(),
   role: chatRoleSchema,
@@ -85,7 +85,6 @@ export const MAX_MESSAGE_LENGTH = 32_000
 export const sendMessageRequestSchema = z.object({
   content: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
 })
-export type SendMessageRequest = z.infer<typeof sendMessageRequestSchema>
 
 export const conversationListQuerySchema = paginationQuerySchema
 export type ConversationListQuery = z.infer<typeof conversationListQuerySchema>
@@ -133,7 +132,7 @@ export const CHAT_COMPACTION_MIN_CHARS = 2_000
 // no state to keep in step.
 
 /** One model's share of a thread. A thread is not pinned to a model, so there may be several. */
-export const conversationModelUsageSchema = z.object({
+const conversationModelUsageSchema = z.object({
   provider: aiProviderSchema.nullable(),
   model: z.string().nullable(),
   turns: z.number().int().nonnegative(),
@@ -147,7 +146,7 @@ export type ConversationModelUsage = z.infer<typeof conversationModelUsageSchema
  * What the NEXT turn will send: the window that fits the character budget, and the older prefix
  * that does not. `summarisedChars` is the part of that prefix already folded into the summary.
  */
-export const conversationContextStatsSchema = z.object({
+const conversationContextStatsSchema = z.object({
   budgetChars: z.number().int().nonnegative(),
   windowChars: z.number().int().nonnegative(),
   windowMessages: z.number().int().nonnegative(),
@@ -183,7 +182,7 @@ export const conversationContextStatsSchema = z.object({
 export type ConversationContextStats = z.infer<typeof conversationContextStatsSchema>
 
 /** The rolling summary and how far it reaches — the visible half of "has this compacted?". */
-export const conversationCompactionStatsSchema = z.object({
+const conversationCompactionStatsSchema = z.object({
   summary: z.string().nullable(),
   summarisedThroughId: z.string().uuid().nullable(),
   /** Messages outside the window that the summary does NOT yet cover (a job is owed, or running). */

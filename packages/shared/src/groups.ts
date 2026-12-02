@@ -15,10 +15,10 @@
  */
 import { z } from 'zod'
 
-export const GROUP_NAME_MAX = 100
-export const GROUP_DESCRIPTION_MAX = 500
+const GROUP_NAME_MAX = 100
+const GROUP_DESCRIPTION_MAX = 500
 /** How many members may be added to a group in one call. */
-export const GROUP_MEMBERS_MAX = 200
+const GROUP_MEMBERS_MAX = 200
 
 // ---- Group types ---------------------------------------------------------------------------
 
@@ -34,7 +34,7 @@ export const groupTypeSchema = z.object({
 })
 export type GroupType = z.infer<typeof groupTypeSchema>
 
-export const groupTypeNameSchema = z.string().trim().min(1).max(GROUP_NAME_MAX)
+const groupTypeNameSchema = z.string().trim().min(1).max(GROUP_NAME_MAX)
 const descriptionSchema = z.string().trim().max(GROUP_DESCRIPTION_MAX).nullable().optional()
 
 export const createGroupTypeRequestSchema = z.object({
@@ -53,7 +53,6 @@ export const updateGroupTypeRequestSchema = z
 export type UpdateGroupTypeRequest = z.infer<typeof updateGroupTypeRequestSchema>
 
 export const groupTypeListResponseSchema = z.object({ items: z.array(groupTypeSchema) })
-export type GroupTypeListResponse = z.infer<typeof groupTypeListResponseSchema>
 
 // ---- Groups --------------------------------------------------------------------------------
 
@@ -91,11 +90,10 @@ export const groupListQuerySchema = z.object({ typeId: z.string().uuid().optiona
 export type GroupListQuery = z.infer<typeof groupListQuerySchema>
 
 export const groupListResponseSchema = z.object({ items: z.array(groupSchema) })
-export type GroupListResponse = z.infer<typeof groupListResponseSchema>
 
 // ---- Members -------------------------------------------------------------------------------
 
-export const groupMemberSchema = z.object({
+const groupMemberSchema = z.object({
   userId: z.string().uuid(),
   email: z.string().email(),
   name: z.string(),
@@ -123,13 +121,11 @@ export type GroupRef = z.infer<typeof groupRefSchema>
 
 /** `GET /api/groups/mine` — what the signed-in user belongs to, for their profile. */
 export const myGroupsSchema = z.object({ items: z.array(groupRefSchema) })
-export type MyGroups = z.infer<typeof myGroupsSchema>
 
 /** `PUT /api/members/:userId/groups` — the member's group ids, replaced wholesale. */
 export const setMemberGroupsRequestSchema = z.object({
   groupIds: z.array(z.string().uuid()).max(GROUP_MEMBERS_MAX),
 })
-export type SetMemberGroupsRequest = z.infer<typeof setMemberGroupsRequestSchema>
 
 // ---- Resource visibility --------------------------------------------------------------------
 

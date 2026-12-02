@@ -28,7 +28,6 @@ import type { PluginContext } from './types'
  */
 export { affected, isUniqueViolation, pgErrorCode, rows } from '../../db/client'
 export type { Tenant } from '../../db/schema/pkg/core'
-export type { Database, DatabaseHandle } from './types'
 
 /**
  * A lifecycle hook: `onTenantCreated`, `onTenantDeleted`, `seed`, `seedDemo`.

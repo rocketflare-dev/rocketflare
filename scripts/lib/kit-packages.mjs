@@ -1007,7 +1007,6 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'domain-grants',
   'groups',
   'home',
-  'linked-providers',
   'notifications',
   'tenant-settings',
   'tenants',
@@ -1022,23 +1021,20 @@ const CONTRACTS_ENTRIES = Object.freeze([
   // MCP and the OAuth server.
   'mcp',
   'oauth',
-  // AI: chat, models and configs, prompts, usage and pricing, knowledge, traces and evals.
+  // AI: chat, configs and agent models, prompts, usage and pricing, knowledge, evals.
   'ai/agent-models',
   'ai/chat',
   'ai/config',
   'ai/embeddings',
   'ai/evals',
   'ai/knowledge-facts',
-  'ai/models',
   'ai/pricing',
   'ai/prompts',
-  'ai/traces',
   'ai/usage',
-  // Agents: the AG-UI wire format, artifacts, decisions, interrupts, governance, audit.
+  // Agents: the AG-UI wire format, artifacts, interrupts, governance, audit.
   'ai/agui',
   'ai/artifacts',
   'ai/audit',
-  'ai/decisions',
   'ai/governance',
   'ai/interrupts',
   // The builders the app's composers call, and the registry its `units.ts` and `env.ts` augment.
@@ -1278,7 +1274,9 @@ const SDK_ENTRIES = Object.freeze([
   'plugins/types',
   'db/schema/kit',
   // What the app's plugin API barrels (`@/plugins/api`, its `ui`) re-export, and the upload
-  // targets the app's server units read. A plugin imports the barrel, never these.
+  // targets the app's server units read. A plugin imports the barrel, never these. `ai` is also
+  // a deprecated deep path one published plugin's tests still take a type from (a recorded
+  // crossing in `./surface.mjs`); the barrel re-exports every name it holds.
   'access',
   'agent-runs',
   'ai',
@@ -1434,6 +1432,13 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // the kit's name for the OTLP exporter.
     'idp',
     'kit/name',
+    // What only the sealed packages parse: a run's decisions (kit-agents, kit-ai, kit-ui, the eval
+    // kit), the per-model request rules (kit-ai, kit-ui), the trace contracts (kit-core, kit-agents,
+    // kit-cli) and the person's linked sign-in providers (kit-ui).
+    'ai/decisions',
+    'ai/models',
+    'ai/traces',
+    'linked-providers',
   ]),
   'kit-core': Object.freeze([
     // Sessions, keys, secrets and abilities for the packages that authenticate, seal or check.

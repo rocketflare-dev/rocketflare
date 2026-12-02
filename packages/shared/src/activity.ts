@@ -9,8 +9,7 @@ export const activityMetadataSchema = z.record(z.string(), z.unknown())
 export type ActivityMetadata = z.infer<typeof activityMetadataSchema>
 
 /** Which of the three an actor is (`person`, `system`, `public`): who a record was written as. */
-export const actorKindSchema = z.enum(['person', 'system', 'public'])
-export type ActorKindValue = z.infer<typeof actorKindSchema>
+const actorKindSchema = z.enum(['person', 'system', 'public'])
 
 /**
  * Who a record was written as, beside the person it names: the actor's kind, the unit a system

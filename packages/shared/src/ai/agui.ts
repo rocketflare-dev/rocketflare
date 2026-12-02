@@ -167,15 +167,15 @@ export type KitCustomEventName = (typeof KIT_CUSTOM_EVENTS)[keyof typeof KIT_CUS
  * - `history_truncated`: the same, but no summary covers the trimmed prefix YET — compaction is a
  *   background job, so the turn that first crosses the budget answers without it.
  */
-export const KIT_NOTICE_CODES = [
+const KIT_NOTICE_CODES = [
   'workers_ai_no_token_streaming',
   'history_summarised',
   'history_truncated',
 ] as const
-export const kitNoticeCodeSchema = z.enum(KIT_NOTICE_CODES)
+const kitNoticeCodeSchema = z.enum(KIT_NOTICE_CODES)
 export type KitNoticeCode = z.infer<typeof kitNoticeCodeSchema>
 
-export const kitChatIdsSchema = z.object({
+const kitChatIdsSchema = z.object({
   conversationId: z.string().uuid(),
   userMessageId: z.string().uuid(),
   /** The id the assistant message is persisted under, whatever `messageId`s the text segments use. */
@@ -183,43 +183,42 @@ export const kitChatIdsSchema = z.object({
   provider: aiProviderSchema,
   model: z.string(),
 })
-export type KitChatIds = z.infer<typeof kitChatIdsSchema>
 
-export const kitUsageSchema = z.object({ usage: tokenUsageSchema })
+const kitUsageSchema = z.object({ usage: tokenUsageSchema })
 
-export const kitAgentStepSchema = z.object({
+const kitAgentStepSchema = z.object({
   key: z.string(),
   label: z.string(),
   status: z.enum(['running', 'done', 'error']),
   detail: z.string().optional(),
 })
 
-export const kitAgentRetrySchema = z.object({
+const kitAgentRetrySchema = z.object({
   message: z.string(),
   attempt: z.number().int().positive().optional(),
 })
 
 /** One document a tool call surfaced. The card is built from the tool's JSON, never a query. */
-export const kitDocumentSchema = z.object({ card: documentCardSchema })
+const kitDocumentSchema = z.object({ card: documentCardSchema })
 
 /** One knowledge-facts entity a tool call surfaced; built from the tool's JSON, never a query. */
-export const kitEntitySchema = z.object({ card: chatEntityCardSchema })
+const kitEntitySchema = z.object({ card: chatEntityCardSchema })
 
-export const kitNoticeSchema = z.object({
+const kitNoticeSchema = z.object({
   code: kitNoticeCodeSchema,
   message: z.string().optional(),
 })
 
 /** An ask, whole — the panel needs `spec` to draw the question, so the row travels, not a summary. */
-export const kitAgentInterruptSchema = z.object({ interrupt: agentRunInterruptSchema })
+const kitAgentInterruptSchema = z.object({ interrupt: agentRunInterruptSchema })
 
-export const kitAgentInterruptResolvedSchema = agentInterruptResolvedEventDataSchema
+const kitAgentInterruptResolvedSchema = agentInterruptResolvedEventDataSchema
 
-export const kitAgentSteeringSchema = z.object({ note: agentSteeringNoteSchema })
+const kitAgentSteeringSchema = z.object({ note: agentSteeringNoteSchema })
 
-export const kitAgentArtifactSchema = z.object({ artifact: agentArtifactSchema })
+const kitAgentArtifactSchema = z.object({ artifact: agentArtifactSchema })
 
-export const kitAgentDecisionSchema = agentDecisionEventDataSchema
+const kitAgentDecisionSchema = agentDecisionEventDataSchema
 
 /** `CUSTOM.value` keyed by `CUSTOM.name` — the mapping a consumer needs to read the namespace. */
 export const kitCustomPayloadSchema = {
@@ -310,7 +309,7 @@ export const kitRunAgentInputSchema = RunAgentInputSchema.extend({
   threadId: z.string().uuid(),
   messages: z.array(RunAgentInputSchema.shape.messages.element).min(1),
 })
-export type KitRunAgentInput = z.infer<typeof kitRunAgentInputSchema>
+type KitRunAgentInput = z.infer<typeof kitRunAgentInputSchema>
 
 /**
  * The reconciliation rule in one function: **the server is the transcript, the client supplies

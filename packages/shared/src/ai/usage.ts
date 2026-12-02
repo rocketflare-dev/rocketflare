@@ -40,7 +40,7 @@ export const aiUsageSchema = z.object({
 })
 export type AiUsage = z.infer<typeof aiUsageSchema>
 
-export const aiUsageRowSummarySchema = z.object({
+const aiUsageRowSummarySchema = z.object({
   provider: aiProviderSchema,
   model: z.string(),
   feature: z.string(),
@@ -78,4 +78,3 @@ export const aiUsageSummaryQuerySchema = z.object({
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
 })
-export type AiUsageSummaryQuery = z.infer<typeof aiUsageSummaryQuerySchema>

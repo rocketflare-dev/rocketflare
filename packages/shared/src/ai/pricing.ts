@@ -21,7 +21,7 @@ import type { AiProvider } from './config'
 export const PRICES_UPDATED = '2026-10-13'
 
 /** USD per MILLION tokens. `cacheRead`/`cacheWrite` default to the input rate when absent. */
-export interface ModelPrice {
+interface ModelPrice {
   input: number
   output: number
   cacheRead?: number
