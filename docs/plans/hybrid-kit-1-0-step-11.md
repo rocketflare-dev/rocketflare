@@ -517,7 +517,7 @@ tags (`<id>-v<version>`), as the others already are.
 
 | Finding (source) | Goes to |
 |---|---|
-| A plugin context built over its own unit list (`units: []`) that starts a run throws `AgentDirectoryMissingError` (plan §22, twice) | Kit-side guidance: one sentence in the plugin guidance (`apps/web/src/plugins/CLAUDE.md`, step 9's split), and the `rf-plugin` text in §10. No plugin does it. |
+| A plugin context built over its own unit list (`units: []`) that starts a run throws `AgentDirectoryMissingError` (plan §22, twice) | Kit-side guidance: one sentence in the plugin guidance (`apps/web/src/plugins/KIT.md` since step 9's split), and the `rf-plugin` text in §10. No plugin does it. |
 | `JobOf` / `AgentRun` composer imports to re-point to `kit/*` (step 6 §"What a published plugin sees") | Phase A: re-point `JobOf` to `@rocketflare/shared/plugins/api` (both kits) in P3–P7, P2, P12. `kit/*` is Phase B. |
 | `bindableAgentListResponseSchema` has no hash; needs a kit-contracts home (step 6 open question 2, step 8 L4 and N-SDK notes) | Kit-side, Phase B: give it a kit-contracts home and a hash; P12 moves to it in its major. |
 | `useContracts` not on the plugin UI entry (step 6 open question 2, step 7 U-notes) | Kit-side, Phase B (a 1.0-only name), then P12's major. |
