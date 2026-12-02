@@ -6,8 +6,10 @@ with agents acting on its records under each user's permissions (`docs/POSITIONI
 One section per subsystem: what it does, the invariant it protects, the decision behind it
 (D-numbers), and its **Known gaps**. Check here before assuming a capability exists; update it when
 you change one. **Keep it short** — a section states the rule and points at where the detail lives.
-Conventions and mechanics belong in `.claude/rules/kit/*.md` and the per-directory `CLAUDE.md` files;
-setup in `SETUP.md`; Cloudflare topology in `docs/DEPLOY.md`; RLS in `docs/RLS.md`.
+Conventions and mechanics belong in `.claude/rules/kit/*.md` and the per-directory `KIT.md` files;
+setup in `SETUP.md`; Cloudflare topology in `docs/DEPLOY.md`; RLS in `docs/RLS.md`. This document
+is the kit's: in a copy `kit:upgrade` replaces it whole, so an app records its own capabilities in
+`docs/app/CONCEPTS.md` and its conventions in its `CLAUDE.md` files and `.claude/rules/app/` (§13).
 
 | § | Section | § | Section |
 |---|---|---|---|
@@ -2726,6 +2728,20 @@ moving `src/kit/` into a package also re-points those imports.
   floor for a pre-0.15.8 manifest); `tests/config/kit-manifest.test.ts` fails a copy that carries
   one or a script or hook that calls one, and `kit.yml`'s renamed-copy gate asserts none survive
   and passes at an app version (`1.2.3`).
+- **Guidance has one owner per file** (`guidance` in `.rocketflare.json`, read from the TARGET
+  release like `kitOnly`). The kit's (`guidance.kit`): the root and every per-directory `KIT.md`,
+  `.claude/rules/kit/`, the `rf-*` skills, and the kit's documents (`SETUP.md`, `docs/CONCEPTS.md`,
+  `docs/DEPLOY.md`, `docs/RLS.md`, `docs/ROLES.md` and the rest the list names). The app's
+  (`guidance.app`): every `CLAUDE.md`, which opens with `@KIT.md` so Claude Code loads the kit's
+  text with it (an import counts against the 40,000-character cap as a file of its own, so each
+  half has the whole cap), `.claude/rules/app/` (any rule outside `kit/` is the app's), its own
+  skills and `docs/app/`. A plugin's guidance is the plugin's: a surface is classified before
+  `guidance`, so `plugins/<id>/CLAUDE.md` is never the app's and an absent feature's `KIT.md` is
+  never written. `.claude/settings.json` stays `manual`: Claude Code reads one shared project
+  settings file, so kit hooks cannot live apart from the app's; each kit hook entry calls a
+  kit-owned script and stays stable. `AGENTS.md` symlinks to the root `CLAUDE.md`. In a fresh copy
+  every `CLAUDE.md` is the kit's stub: the import and an ownership comment (the root adds a
+  `## This app` heading, which `/rf-adapt` fills).
 - **No test judges the checkout it runs in**: config tests travel into every copy, which is renamed
   and then provisioned with real ids, so the toml patcher's tests run on a snapshot of the shipped
   tomls, and the kit's own files are judged by `kit.yml` and `tests/kit-only/`.

@@ -479,13 +479,20 @@ before domains existed are the ones that need it.
 
 ## 4. Keep the docs true
 
-`CLAUDE.md` is auto-loaded by every agent session; `docs/CONCEPTS.md` is what it points to for
-"does this exist"; `SETUP.md` is what it *runs*. When you add a subsystem, add a CONCEPTS section
-with a "Known gaps" list; when you add an env name or a command, update `SETUP.md`,
-`apps/web/.dev.vars.example` and the `CLAUDE.md` commands block (and the root `package.json` scripts
-if it should be reachable from the root); when you change a convention, edit the
-`.claude/rules/kit/*.md` for that layer (`cli.md` for the CLI). The table in `.claude/rules/kit/code-quality.md` is the checklist.
-Drift is the one failure mode this kit's source apps suffered most; the rule exists because of it.
+`CLAUDE.md` is auto-loaded by every agent session, and imports the kit's `KIT.md`;
+`docs/CONCEPTS.md` is what it points to for "does this exist"; `SETUP.md` is what it *runs*. Those
+three, every `KIT.md`, `.claude/rules/kit/` and the kit's other documents are the KIT's: `kit:upgrade`
+replaces each whole, so text you add to them is not yours to keep (`docs/CONCEPTS.md` §13). Yours
+are every `CLAUDE.md` (below its `@KIT.md` line), `.claude/rules/app/`, your own skills and
+`docs/app/`. When you add a subsystem or a domain, add a section with a "Known gaps" list to
+`docs/app/CONCEPTS.md`; when you add an env name, a command or a setup step, put it in
+`docs/app/SETUP.md`, `apps/web/.dev.vars.example` and the root `CLAUDE.md` (and the root
+`package.json` scripts if it should be reachable from the root); when you change a convention, write
+it in the directory's `CLAUDE.md` or a rule of your own in `.claude/rules/app/` with the same
+`paths:` as the kit's rule it adds to. When you remove a part of the kit, say so in the root
+`CLAUDE.md` ("this app has no knowledge base"): the kit's text still describes it. The table in
+`.claude/rules/kit/code-quality.md` is the checklist. Drift is the one failure mode this kit's
+source apps suffered most; the rule exists because of it.
 
 ## 5. Single-tenant recipe (`TENANCY_MODE=single`)
 

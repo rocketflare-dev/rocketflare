@@ -6,7 +6,8 @@ workspace**: Hono API + React UI in one Cloudflare Worker (`apps/web`), a CLI (`
 zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which imports this file.
 
 > **How it works**: `docs/CONCEPTS.md` — one section per subsystem with its known gaps. **Check it
-> before assuming a capability exists; update it when you change one.**
+> before assuming a capability exists; update it when you change one** — in an app, record the app's
+> own in `docs/app/CONCEPTS.md` (the kit's documents are replaced whole on upgrade).
 > **Setup**: asked for setup help → run `/rf-setup` (it drives `scripts/bootstrap.sh --no-dev`, then
 > starts the server): show each `✔ n/10` line, stop on failure. By hand: `SETUP.md` Part 1.
 > **Starting a new app?** `/rf-start`: detach, setup, the design conversation (`/rf-design`, writes
@@ -235,7 +236,9 @@ Generated files are refused: run the command named. UI work passes `pnpm design:
   credentials; the CLI never prints a full key; `gitleaks` in CI
 - **No `process.env` / Node-only APIs in `apps/web/src/`** (`pg`, `ws`, `node:fs`…); `build:api` catches it
 - **Release = root version**: git tag == root `package.json` `version` (ships web + cli)
-- **Docs in sync**: a behaviour change updates CONCEPTS / SETUP / DEPLOY / rules in the same PR;
+- **Docs in sync**: a behaviour change updates the docs that describe it in the same PR — in the kit
+  CONCEPTS / SETUP / DEPLOY / `KIT.md` / rules, in an app its own (`docs/app/`, its `CLAUDE.md`
+  files, `.claude/rules/app/`);
   **in the kit repository** it also adds a fragment, `docs/upgrades/unreleased/<slug>.md` — copies absorb
   changes by reading those notes, so a change with no note never reaches them (`kit.yml` and the
   tag gate enforce it). An app writes no porting note
