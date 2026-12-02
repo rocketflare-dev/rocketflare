@@ -1382,12 +1382,12 @@ ceilings that may only fall (`scripts/lib/kit-wide-params.mjs`).
 | 4 Shared inversion | Done. |
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | Started by S13: the client takes the schema, and `KitDatabase<S>` with a view per package exists and is proven by `tests/config/kit-database.test.ts`. Left: retype package functions to their view, one signature at a time; the config builder; runtime names. Designed in `hybrid-kit-1-0-step-6.md` (slices S1 to S9d). Kit-core retyped to its view in S9a (built, awaiting merge); kit-ai, agents, mcp and the rest are S9b to S9d. |
-| 7 UI assembly and the CSS split | Done once U8 merges: U1 to U7 merged, U8 built and gated on `kit/s7-u8-entries` (as built: the step 7 doc's §11). Left to later steps: step 8 narrows the 118 kit-ui entries; the copy count and the single-copy test go live when `packages/kit-ui` exists (Phase B). |
+| 7 UI assembly and the CSS split | Done: U1 to U8 (as built: the step 7 doc's §11). The UI has no boundary line, no fat page and no import past kit-ui's 118 listed modules; the start-up set is pinned (5 files, 196 kB gzip of JavaScript). Left to later steps: step 8 narrows the list of public modules. |
 | 8 Ledger, deprecation rule, the actor rule | Not started. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
 | 11 Plugin preparation in both plugin repositories | Not started. |
-| 12 Roles as app data | Designed and agreed (decision 27). Not started; placed after step 5 and the guard widening, before step 8. |
+| 12 Roles as app data | Designed and agreed (decision 27). **Slice 1 in flight.** Slices 2 to 6 follow in the design's order. |
 
 Also done on the branch: the seven fixes from #290 (§16); the three temporary extension points of
 decision 26 that needed no design (a run subject, `ctx.nudge`, the run-settled event with
@@ -1398,7 +1398,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 6 S9d: the rest retyped: tools, testkit, evals, the Cloudflare platform (`hybrid-kit-1-0-step-6.md` §6, §11) | `kit/s6-9d-rest-retyped` |
-| Step 7 U8: kit-ui entries, the `internal` lint, one copy of each shared library, the start-up file count (`hybrid-kit-1-0-step-7.md` §5) | `kit/s7-u8-entries` |
+| Step 12 slice 1: the role matrix as data (`hybrid-kit-1-0-roles.md` "Slices") | `kit/s12-1-matrix-as-data` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
@@ -1431,6 +1431,20 @@ own plugin's edge into it declared, so guide's generated file classifies. Bundle
 init order (the example's shared module imports `../api`); otherwise identical. For U8: with the
 sites plugin installed and `dist/ui` built, `sites-bundles.test.ts` fails on `kit/1.0-phase-a`
 itself (the admin entry chunk holds `sites.unknown`); earlier plugin runs skipped that block.
+
+Step 6 S8 and step 7 U8 are merged, and the combined tree passes the gate. **Step 7 is done.**
+Step 6 has S9d left. U8 fixed the bundle regression below: the plugin's eager contracts (not a
+lazy module) had been folded into the app's entry file by U7's chunk change; a third start-up
+group keeps plugins' eager modules out of the entry, and the bundle check now fails on a
+plugin's module in the entry and on a start-up module only a lazy import reaches.
+
+**S8 stopped on three names and left them translated** (open question 14): the RLS role, the
+demo seed's salt and the test-database stamp. The role is the one that needs the owner: the
+replant supplement of decision 13 cannot work as written, because `db:migrate` creates the fixed
+role before the rename runs. S8 also found that `plugin check` reads a plugin's recorded `uses`
+and so does not refuse a deep import added after publishing; the host's `plugins.test.ts` does.
+Four doc comments still name the kit and are allowlisted by file (two UI feedback files,
+`ai/chat-turn.ts`, `ai/tracing.ts`): reword and drop the entries.
 
 Step 6 S6 is merged: the five composers, the agent timeline composer and both barrels are the
 app's; `kit-contracts` is 51 files that import nothing of the app's (pinned). A plugin's seeded
