@@ -56,6 +56,8 @@ export function newestReleases(
   own: Map<string, string>
 }
 export function newestTag(lsRemote: string): string | null
+/** Why `ref` cannot be the plugins ref (it holds '/' or ':', which `plugin add <repo>@<ref>` reads as a path), or null. */
+export function pluginsRefProblem(ref: string): string | null
 export function latestPlugins(
   tags: readonly string[],
   readAt: (tag: string) => PublishedPlugin[]
