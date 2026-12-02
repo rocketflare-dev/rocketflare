@@ -3269,7 +3269,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   mounts { server, ui }, hashes }` and `entries { server, ui, contracts, cli }`. Every file under
   `paths` is engine unless `scaffold.files` / `scaffold.tests` matches it; `mounts` are the only
   two files the engine's `ServerPlugin` / `UiPlugin` indexes import the scaffold through;
-  `entries` are what the scaffold imports the engine through. `scaffold.hashes` (file → SHA-256)
+  `entries` are what the scaffold imports the engine through; each is one file or a list of
+  files, so a heavy engine half (a charting library with CSS and module-init) gets a door of its
+  own and a light page never loads it. `scaffold.hashes` (file → SHA-256)
   is derived by `plugin export` (and `--in-place`), like `uses`. A wrongly TYPED key fails like any
   field; the rest warns under `<id>:shape:<kind>:<file>`: `unsorted` (once per plugin declaring
   neither key), `manifest-key`, `scaffold-outside-paths`, `scaffold-unmatched`, `mount`,

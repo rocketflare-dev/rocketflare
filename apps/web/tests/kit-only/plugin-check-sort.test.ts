@@ -405,3 +405,47 @@ describe('plugin check — a route is scaffold when its ROUTER file is', () => {
     ).toEqual([`${P}/tests/api/routes/notes.test.ts`])
   })
 })
+
+describe('plugin check — an entry may be a list of files', () => {
+  // A heavy UI engine (a charting library with CSS and module-init) behind its own door, so the
+  // light page never loads it: two UI entries, each page importing through one.
+  const withTwoUiEntries = () => {
+    const files = tree()
+    files[`${P}/ui/charts/Chart.tsx`] =
+      "import 'chart-lib/styles.css'\nexport function Chart() { return null }\n"
+    files[`${P}/ui/charts.ts`] = "export { Chart } from './charts/Chart'\n"
+    files[`${P}/ui/pages/ChartsPage.tsx`] =
+      "import { Chart } from '../charts'\nexport default function ChartsPage() { return Chart() }\n"
+    return files
+  }
+  const twoUi = (ui: unknown) => sorted({ entries: { ...sorted().entries, ui } })
+
+  it('accepts a string or a non-empty list of files, and fails anything else', () => {
+    expect(sortManifestProblems(twoUi([`${P}/ui/public.ts`, `${P}/ui/charts.ts`]))).toEqual([])
+    expect(sortManifestProblems(twoUi(`${P}/ui/public.ts`))).toEqual([])
+    for (const bad of [[], [1], [''], 7]) {
+      expect(sortManifestProblems(twoUi(bad)).map(p => p.field)).toEqual(['entries'])
+    }
+  })
+
+  it('lets a scaffold file import the engine through any listed entry', () => {
+    const files = withTwoUiEntries()
+    expect(check(twoUi([`${P}/ui/public.ts`, `${P}/ui/charts.ts`]), files)).toEqual([])
+    // With one entry, the heavy page imports past it.
+    expect(check(sorted(), files).map(p => [p.kind, p.file])).toEqual([
+      ['scaffold-imports-engine', `${P}/ui/pages/ChartsPage.tsx`],
+    ])
+  })
+
+  it('checks each listed entry as it checks one', () => {
+    const files = withTwoUiEntries()
+    const problems = check(
+      twoUi([`${P}/ui/charts.ts`, `${P}/ui/gone.ts`, `${P}/ui/routes.ts`]),
+      files
+    )
+    expect(problems.filter(p => p.kind === 'entry').map(p => p.file)).toEqual([
+      `${P}/ui/gone.ts`,
+      `${P}/ui/routes.ts`,
+    ])
+  })
+})

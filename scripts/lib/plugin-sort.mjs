@@ -9,6 +9,10 @@
  *                 "mounts": { "server": file, "ui": file }, "hashes": { file: sha256 } },
  *   "entries":  { "server": file, "ui": file, "contracts": file, "cli": file }
  *
+ * Each entry is one file or a list of files (`"ui": ["…/ui/public.ts", "…/ui/charts.ts"]`): a
+ * light page and a heavy one can each import the engine through their own door, so the light one
+ * never loads the heavy one's module-init. A single string stays valid.
+ *
  * - Everything under `paths` is ENGINE unless `scaffold.files` or `scaffold.tests` matches it.
  * - `mounts` are the only files through which the engine reaches the scaffold: the `ServerPlugin`
  *   index imports its routers from `mounts.server`, the `UiPlugin` index its lazy pages and nav
@@ -72,6 +76,8 @@ export const ENTRY_KEYS = Object.freeze(['server', 'ui', 'contracts', 'cli'])
 const isObj = v => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isStrArray = v => Array.isArray(v) && v.every(x => typeof x === 'string' && x.trim() !== '')
 const isStr = v => typeof v === 'string' && v.trim() !== ''
+/** An entry: one file, or a non-empty list of files. */
+const isEntryValue = v => isStr(v) || (isStrArray(v) && v.length > 0)
 const CODE = /\.[cm]?[jt]sx?$/
 
 /** A test file: under a `tests/` directory, or `*.test.*` / `*.spec.*`. */
@@ -140,12 +146,12 @@ export function sortManifestProblems(m) {
   if (m.entries !== undefined) {
     if (
       !isObj(m.entries) ||
-      ENTRY_KEYS.some(k => m.entries[k] !== undefined && !isStr(m.entries[k]))
+      ENTRY_KEYS.some(k => m.entries[k] !== undefined && !isEntryValue(m.entries[k]))
     ) {
       bad(
         'entries',
-        'declares entries as other than { "server"?, "ui"?, "contracts"?, "cli"? } of file paths',
-        'name the file each half of the scaffold imports the engine through'
+        'declares entries as other than { "server"?, "ui"?, "contracts"?, "cli"? }, each a file path or a non-empty list of them',
+        'name the file (or files) each half of the scaffold imports the engine through'
       )
     }
   }
@@ -190,8 +196,13 @@ const mountsOf = m =>
   isObj(m.scaffold) && isObj(m.scaffold.mounts)
     ? MOUNT_KEYS.filter(k => isStr(m.scaffold.mounts[k])).map(k => [k, m.scaffold.mounts[k]])
     : []
+/** Every declared entry as `[key, file]`, a listed entry once per file. */
 const entriesOf = m =>
-  isObj(m.entries) ? ENTRY_KEYS.filter(k => isStr(m.entries[k])).map(k => [k, m.entries[k]]) : []
+  isObj(m.entries)
+    ? ENTRY_KEYS.filter(k => isEntryValue(m.entries[k])).flatMap(k =>
+        (Array.isArray(m.entries[k]) ? m.entries[k] : [m.entries[k]]).map(f => [k, f])
+      )
+    : []
 
 /**
  * A module specifier → the plugin file it names, or null (a kit entry, a package, another unit).
