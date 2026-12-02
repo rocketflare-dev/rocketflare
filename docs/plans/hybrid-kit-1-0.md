@@ -1404,10 +1404,15 @@ app's; `kit-contracts` is 51 files that import nothing of the app's (pinned). A 
 
 **A regression found by S6's plugin run, on the integration branch itself:** with the commercial
 sites plugin installed and the UI built, its test "the admin entry chunk carries no Puck, Tiptap
-or blocks" fails; the entry chunk holds one of the plugin's lazy modules. It came with the chunk
-changes of U2 and U7. Earlier plugin runs skipped that test because it only runs when
-`dist/ui` exists. U8 owns the fix and a kit-side check that catches it without the plugin. From
-now on a plugin run builds the UI before the plugins' config tests.
+or blocks" fails: the entry chunk holds `sites.unknown`. Earlier plugin runs skipped that test
+because it only runs when `dist/ui` exists. From now on a plugin run builds the UI before the
+plugins' config tests. **Fixed by U8** (step 7 §11): the string is a constant of the plugin's
+CONTRACTS (`packages/shared/src/plugins/sites/document.ts`), which its eager `ui/index.ts` reads
+through the contracts barrel; no editor code was at start. The module was loaded at start before
+too, in a shared preloaded chunk (`LogoMark-*` at U1, `units-*` at U3); U7 (bisected: U1, U2
+and U3 merged pass, U7 merged fails) folded that chunk into the entry. U8's `plugins` group gives
+a plugin's eager code its own start-up chunk, and `check-ui-bundle` now refuses a plugin's module
+in the entry chunk and any start-up module only a lazy import reaches.
 
 Step 6 S9a and S9b are merged: kit-core and kit-ai take their own database view and config
 slice (kit-ai has a view per context: spend, inference, knowledge, then `AiDatabase`). Found and
@@ -1417,12 +1422,13 @@ the packages are cut (step 8, with the ledger, or sooner).
 
 Step 7 U8 is built on `kit/s7-u8-entries`, awaiting merge (as built: step 7 §11). kit-ui's
 public modules are listed (`KIT_UI_ENTRIES`, 118, grouped), and a fourth baseline, `internal`, is
-empty. The start-up set is pinned by a grouping rule in `vite.config.ts` (the entry and a `vendor`
-chunk, `$initial` modules only): 5 files at start where U7 left 13 and U2 21, the same 303
-modules, 229.0 kB gzip against 235.7 kB; 73 chunks; the same 34 route chunks; the CSS
-byte-identical. `check-ui-bundle` holds ceilings on the files and gzip bytes at start and for
-Home's lazy sections (from `vite.config.ts`), and counts copies of each shared library;
-`ui-single-copy.test.ts` holds resolution to one copy.
+empty. The start-up set is pinned by a grouping rule in `vite.config.ts` (the entry, a `vendor`
+chunk and a `plugins` chunk, `$initial` modules only): 6 files at start where U7 left 13 and U2
+21 (5 counted: the plugins' chunk is theirs), the same 303 modules, 230.5 kB gzip against
+235.7 kB; 74 chunks; the same 34 route chunks; the CSS byte-identical. `check-ui-bundle` holds
+ceilings on the files and gzip bytes of JavaScript at start and on Home's lazy sections (from
+`vite.config.ts`), refuses a plugin's module in the entry and a lazy-only module at start, and
+counts copies of each shared library; `ui-single-copy.test.ts` holds resolution to one copy.
 
 Step 7 U3 and U7 are merged. The UI has no boundary line left. With U7 the build is 82 chunks
 and the start loads 13 files: the agents composer left the eager set, so the bundler folded ten

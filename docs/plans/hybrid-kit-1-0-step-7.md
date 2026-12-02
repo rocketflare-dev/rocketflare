@@ -978,7 +978,11 @@ Built as §4 says, with these differences:
   mounts the toggle under a `MutationObserver` (every old value of `data-theme` across the mount
   is the OS theme: no repaint), then toggles. Mutation: `theme-init.js` accepting any saved
   value fails four of five cases.
-- **In a browser** (headless Chrome over CDP, the branch's built bundle served by `vite
+- **In a browser, final code** (headless Chrome over CDP, `wrangler dev` serving the built
+  bundle, the same database): cold `/login` 12 requests, 281,757 bytes (7 asset files: the six
+  start-up files and one font); cold Home as owner 30 requests, 353,234 bytes; the same
+  click-through, 32 chunk loads, none failed, no console error after sign-in.
+- **In a browser, base against the first cut** (before the `plugins` group; headless Chrome over CDP, the branch's built bundle served by `vite
   preview`, a log of every `data-theme` value installed before any page script):
   `localStorage.theme` = `my-app-light` or `my-app-dark`, reload, under
   `prefers-color-scheme: light` → `rocketflare-light`, under `dark` → `rocketflare-dark`, in all
@@ -1348,7 +1352,8 @@ differed, and what was measured:
   | before U2 (`670aaa21`) | 77 | 7 JS + CSS | 644,354 / 196,341 | 233.8 kB |
   | U2 (`64206884`) | 91 | 21 JS + CSS | 646,986 / 201,447 | |
   | U7, this slice's base | 81 | 11 JS + CSS (13 with `theme-init`) | 645,503 / 198,114 | 235.7 kB |
-  | U8 | 73 | 3 JS + CSS (5 with `theme-init`) | 643,614 / 191,549 | 229.0 kB |
+  | U8, two groups (first cut) | 73 | 3 JS + CSS (5 with `theme-init`) | 643,614 / 191,549 | 229.0 kB |
+  | U8 final, with the `plugins` group, S6 merged | 74 | 4 JS + CSS (6 with `theme-init`) | 192.3 kB of the kit's JS gzip | 230.5 kB |
 
   The 303 modules loaded at start are the same with and without the rule. Against before U2 the
   set differs only by files moved or renamed (the brand files, `dev-account-label`,
@@ -1358,32 +1363,64 @@ differed, and what was measured:
   `settings/tabs`), all eager before step 7 too: nothing a signed-out visitor did not already
   load. So the slice adds a rule rather than moving code.
 - **The rule.** `vite.config.ts`, `build.rolldownOptions.output.codeSplitting.groups`: `vendor`
-  (JavaScript under `node_modules`, `tags: ['$initial']`, priority 2) and `index` (the rest of
-  `$initial`, priority 1). `$initial` is what the entry imports statically, so no lazy page's code
-  can join either. Tried and rejected: one group for all JavaScript and CSS (the CSS split into a
+  (JavaScript under `node_modules`, `tags: ['$initial']`, priority 3), `plugins` (JavaScript under
+  `src/plugins/<id>/` but not `api/`, or `packages/plugin-*/`, `$initial`, priority 2) and
+  `index` (the rest of `$initial`, priority 1). `$initial` is what the entry imports statically,
+  so no lazy page's code can join any. The order matters: rolldown pulls a captured module's
+  dependencies into its group (`includeDependenciesRecursively`), so with `plugins` above `vendor`
+  the first cut put React and zod in the plugins' chunk; below it, `plugins` takes only the kit
+  modules the plugins import that `vendor` did not (in the kit, `pagination.ts` and Vite's preload
+  helper), and no chunk imports the entry back. Tried and rejected: one group for all JavaScript and CSS (the CSS split into a
   vendor stylesheet; §3 wants one file); a single `start` group (one JS file, the same 191.5 kB
   gzip, but a kit or app change re-downloads the libraries). Rolldown adds a `rolldown-runtime`
   chunk no group can capture, hence three JS files. Total JavaScript 1,254,401 bytes against
   1,258,043.
 - **The ceilings** (new `scripts/lib/ui-build-report.mjs`, a build plugin writing
-  `dist/ui-build.json` beside `dist/ui`, not served): `uiBuildReport({ startUp: { files: 5,
-  gzipBytes: 232_000 }, views: { home: { modules: ['src/ui/pages/home-sections.ts'], files: 12,
-  gzipBytes: 24_000 } } })`. `check-ui-bundle` measures the start-up set and each view (the view
-  modules' dynamic imports and their closure beyond the start-up set, CSS included) and fails
-  above a ceiling; it refuses a missing or stale report. Measured: start 5 files, 229.0 kB (229.6
-  kB with the vendored plugin); Home beyond start 12 files, 22.4 kB. Mutations: the rule removed,
-  "loads 13 files, above its ceiling of 5"; `SettingsLayout` imported eagerly, "263034 gzip
-  bytes, above its ceiling of 232000".
+  `dist/ui-build.json` beside `dist/ui`, not served, with every chunk's modules and every
+  module's static and lazy imports): `uiBuildReport({ startUp: { files: 5, jsGzipBytes: 196_000
+  }, views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 24_000 } } })`.
+  `check-ui-bundle` measures the start-up set and each view (the view modules' dynamic imports and
+  their closure beyond the start-up set) and fails above a ceiling; it refuses a missing or stale
+  report. Measured on the final kit: start 5 files counted (6 loaded), 192.3 kB of the kit's
+  JavaScript gzip (+0.7 kB the vendored plugin's), 37.5 kB of CSS; Home beyond start 12 files,
+  22.5 kB. With the seven plugins installed: 193.4 kB (+12.0 kB theirs), 40.8 kB of CSS; Home 14
+  files, 22.8 kB. Mutations on the kit: no rule at all, "loads 12 files, above its ceiling of 5"
+  and "198202 gzip bytes of JavaScript, above its ceiling of 196000"; earlier, an eager
+  `SettingsLayout` failed the gzip ceiling (263,034 bytes against the first cut's 232,000).
 - **Made about the kit, not its plugins.** A module under `src/plugins/<id>/` (not `api/`) or
   `packages/plugin-*/`, and a library only such modules import (a fixpoint over importers), is
   the plugin's: its share of a chunk is taken out of the gzip bytes in proportion to rendered
-  size, a chunk holding only plugin code does not count as a file, and a plugin's lazy facade is
-  never part of a view. The success line prints both figures.
+  size, the chunk carrying a plugin's source (`plugins`) is not counted as a file, and a plugin's
+  lazy facade is never part of a view. The first cut failed both ceilings with the plugins
+  installed, and two measures were changed rather than raised: **the gzip ceiling counts
+  JavaScript only**, since the stylesheet is generated from every class any page uses (the
+  plugins add 3.3 kB of CSS gzip, and no module owns a share of it); and **Home's ceiling is on
+  bytes, not files**, since which lazy chunks the bundler cuts depends on every other lazy page
+  sharing a module (the plugins' pages split `ArrowUpIcon` and the agent field set into chunks of
+  their own: 14 files, the same 22.8 kB). The split into four start-up files costs the kit 0.4 kB
+  of gzip against the first cut.
+- **The sites regression, found by step 6 S6's plugin run.** With the commercial sites plugin
+  installed and the UI built, its test "the admin entry chunk carries no Puck, Tiptap or blocks"
+  failed on the integration branch: the entry chunk held `sites.unknown`. Traced through the
+  report's import graph: the string is `SITES_UNKNOWN_TYPE` in the plugin's CONTRACTS
+  (`packages/shared/src/plugins/sites/document.ts`), reached statically `main.tsx` → `App.tsx` →
+  `ui/kit.ts` → `units/ui.ts` → `plugins/ui.ts` → the plugin's `ui/index.ts` → its contracts
+  barrel; no Puck, Tiptap or ProseMirror was at start. Bisected on scratch trees with only sites
+  installed: U1 merged (`4f9f6ef5`), U2 merged (`64206884`) and U3 merged (`0d0cf310`) pass, the
+  string in a preloaded shared chunk (`LogoMark-*` at U1, `units-*` at U3); U7 merged fails, the
+  chunk folded into the entry; U8's first cut failed too. So nothing lazy had moved to start; a
+  plugin's eager code had moved into the app's entry file, which the plugin's own test reads as
+  its proxy. The `plugins` group is the fix (the published plugin passes unmodified), and two
+  checks in `check-ui-bundle` catch it without the plugin, on fixtures in
+  `ui-bundle-check.test.ts` and by mutation on the kit: **a plugin's module in the entry chunk**
+  (the vendored example is enough: the group removed, "the entry chunk carries 4 module(s) of
+  installed plugins"), and **a start-up module only a lazy import reaches** (a group forcing
+  `HomeRuns` into the entry: "the start-up set carries 15 module(s) only a lazy import reaches").
 - **Route chunks.** The 34 lazy route chunk names are the same before and after (AccessRequests …
   UserList, with ExampleFeaturePage, LeadsPage, LeavePage, HomeComposer, HomeDocuments,
   HomeRuns). Ten shared chunks folded into the entry or `vendor` (LoadingIndicator,
   LockClosedIcon, LogoMark, domain-grants, format, groups, shared, tenants, useAuth,
-  useMutation); `vendor` and `rolldown-runtime` are new. The stylesheet is byte-identical
+  useMutation); `vendor`, `plugins` and `rolldown-runtime` are new. The stylesheet is byte-identical
   (`index-tfsoF9AL.css`, `cmp`).
 - **In a browser** (headless Chrome over CDP, `wrangler dev` serving each built bundle on its own
   port against one seeded pgvector database, `DEV_WORKERS_AI=off`, cache disabled): cold `/login`
@@ -1393,3 +1430,20 @@ differed, and what was measured:
   feature, leave, leads, Settings, Activity), two settings tabs and All runs, on both: the same
   page chunks load, 32 each, none failed, no console error after sign-in (the one before it is the
   signed-out `/auth/session` 401, on both).
+- **Plugins unmodified, on the final code** (the merge of `kit/1.0-phase-a` with S6 and S9b,
+  `4c70289d`): a scratch tree (`git archive`, `git init`, `pnpm install --frozen-lockfile`),
+  installed as `kit.yml`'s plugins job does (`pnpm plugin add <repo>@<id>-v<ver> --subdir
+  plugins/<id> --apply --allow-dirty`, then `db:generate --name plugin-<id>-<ver>` for each with
+  tables, migrations 0048 to 0053): `Plugin analytics@3.17.0`, `Plugin web-knowledge@3.17.0`,
+  `Plugin inbox@3.16.0`, `Plugin connectors@3.16.0`, `Plugin guide@3.16.0` (no tables), and from
+  the local commercial checkout `Plugin sites@0.13.1` and `Plugin sso@0.11.0`. `plugin check`: 8
+  plugins check out. `kit:boundaries` ok (1744 files, 3 known, 0 internal). Typecheck passes.
+  `pnpm web build:ui` FIRST: 221 chunks, discipline holds, start-up 5 files and 193.4 kB under the
+  ceilings, no `sites.unknown` in the entry; the sites plugin's site bundle is unchanged
+  (`site.css` 97,200 bytes, `sites-form.js` 7,683, as on U3). Then every plugin's ui tests (31
+  files, 363 tests) and config tests (39 files, 731 tests, none skipped: `sites-bundles.test.ts`
+  ran against the build) pass. A deep import of a kit-ui part from a plugin's UI entry
+  (`@/ui/components/shared/Modal` in guide's `ui/index.ts`, scratch only) is refused by the
+  host's `tests/config/plugins.test.ts` ("reaches the host only through a declared entry"), not
+  by `plugin check`, which reads the `uses` list recorded in the plugin's manifest when it was
+  published.
