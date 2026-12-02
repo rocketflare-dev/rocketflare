@@ -41,7 +41,6 @@ import {
   type IdpOrgClaim,
   idpOrgsClaimSchema,
 } from '@rocketflare/shared/idp'
-import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import type { MembershipRole, MembershipSource } from '@rocketflare/shared/tenants'
 import { and, eq, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
 import { isUniqueViolation, type KitDatabase } from '../../db/client'
@@ -57,6 +56,7 @@ import {
   users,
 } from '../../db/schema/pkg/core'
 import type { CoreConfig } from '../../kit-config/core'
+import type { HostSlice } from '../../platform/host'
 import { findProviderLink } from '../auth/oauth-providers'
 import { deleteUserSessions, deleteUserSessionsInTenant, userTenantIds } from '../auth/sessions'
 import type { CoreUnit } from '../units'
@@ -153,9 +153,8 @@ export async function reconcileIdpClaims(
   user: User,
   claims: IdpClaims,
   logger: IdpLogger,
-  /** Every unit (`kit.units`): a new tenant's created hooks, a removal's membership hooks. */
-  units: readonly CoreUnit[],
-  contracts: KitContracts,
+  /** The app's units and contracts (`kit`): a new tenant's hooks, a removal's membership hooks. */
+  host: HostSlice<'features'>,
   /** The deployment's config: a tenant created here hands its hooks its own features. */
   cfg: CoreConfig,
   realtime?: Realtime
@@ -166,7 +165,7 @@ export async function reconcileIdpClaims(
   for (const org of claims.orgs) {
     if (seen.has(org.id)) continue
     seen.add(org.id)
-    const tenant = await ensureOrgTenant(db, user, org, cfg, units, contracts, logger, at)
+    const tenant = await ensureOrgTenant(db, user, org, cfg, host, logger, at)
     await upsertIdpMembership(db, {
       tenantId: tenant.id,
       userId: user.id,
@@ -179,7 +178,7 @@ export async function reconcileIdpClaims(
   const removedTenantIds = await removeIdpMemberships(
     db,
     { userId: user.id, exceptTenantIds: tenantIds },
-    units,
+    host.units,
     realtime
   )
   const updated = await reconcileGlobalAdmin(db, user, claims.globalAdmin, logger, realtime)
@@ -199,8 +198,7 @@ async function ensureOrgTenant(
   user: User,
   org: IdpClaims['orgs'][number],
   cfg: CoreConfig,
-  units: readonly CoreUnit[],
-  contracts: KitContracts,
+  host: HostSlice<'features'>,
   logger: IdpLogger,
   at: Date
 ): Promise<Tenant> {
@@ -226,7 +224,7 @@ async function ensureOrgTenant(
     }
     if (org.slug && (await linkTenantBySlug(db, org.id, org.slug, logger))) continue
     try {
-      return await createOrgTenant(db, user, org, cfg, units, contracts, logger, at)
+      return await createOrgTenant(db, user, org, cfg, host, logger, at)
     } catch (err) {
       // Another first sign-in to the same org made it (found on the next pass), or another org
       // took the same free slug (the next pass picks again).
@@ -243,8 +241,7 @@ async function createOrgTenant(
   user: User,
   org: IdpClaims['orgs'][number],
   cfg: CoreConfig,
-  units: readonly CoreUnit[],
-  contracts: KitContractsSlice<'features'>,
+  host: HostSlice<'features'>,
   logger: IdpLogger,
   now: Date
 ): Promise<Tenant> {
@@ -258,8 +255,8 @@ async function createOrgTenant(
     externalOrgId: org.id,
     config: cfg,
     idpSyncedAt: now,
-    units,
-    contracts,
+    units: host.units,
+    contracts: host.contracts,
   })
   logger.info(
     { tenantId: created.id, externalOrgId: org.id },
