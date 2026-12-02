@@ -120,7 +120,7 @@
     "kit-sdk/./emit#Emit": { "kind": "type", "tier": "public", "hash": "c932be0225b3", "refs": ["EmitInput","EmittedEvent","PluginEventName"] },
     "kit-sdk/./emit#EmitInput": { "kind": "interface", "tier": "public", "hash": "ce809ed82cf3", "refs": ["EventName","EventPayload"] },
     "kit-sdk/./emit#EmittedEvent": { "kind": "interface", "tier": "public", "hash": "387ba026a400", "refs": [] },
-    "kit-sdk/./emit#EmitterContext": { "kind": "type", "tier": "public", "hash": "dd1d408fedf7", "refs": ["PluginContext"] },
+    "kit-sdk/./emit#EmitterContext": { "kind": "type", "tier": "public", "hash": "0370cd41cd26", "refs": ["PluginContext"], "deprecatedMembers": [{"member":"actor","use":null}] },
     "kit-sdk/./emit#EventContext": { "kind": "interface", "tier": "public", "hash": "10b4523325de", "refs": ["DeliveredEvent","JobContext"] },
     "kit-sdk/./emit#EventCtx": { "kind": "interface", "tier": "public", "hash": "f57e229f070f", "refs": ["AgentKey","DurableObjectNamespaceLike","JobEnvelope","JobInput","PluginContext","StartAgentRunInput","StartedAgentRun","StorageService","TenantEmit"], "deprecatedMembers": [{"member":"actor","use":null}] },
     "kit-sdk/./emit#EventHandler": { "kind": "interface", "tier": "public", "hash": "1bed04730bbf", "refs": ["DeliveredEvent","EventContext","EventName"] },

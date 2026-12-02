@@ -203,7 +203,7 @@
     "kit-agents/./services/agents/run-spend#runTreeSpend": { "kind": "function", "tier": "kit-internal", "hash": "46d9fbccdbda", "refs": ["AgentsDatabase","RunSpend"] },
     "kit-agents/./services/agents/run-stream#RunStreamDeps": { "kind": "interface", "tier": "public", "hash": "1a609ba170fe", "refs": [] },
     "kit-agents/./services/agents/run-stream#RunStreamOutcome": { "kind": "type", "tier": "public", "hash": "c09f6f7ebe37", "refs": [] },
-    "kit-agents/./services/agents/run-stream#RunStreamParams": { "kind": "interface", "tier": "public", "hash": "14d24c3d4e5a", "refs": ["AgentRunRow","AgentsDatabase"] },
+    "kit-agents/./services/agents/run-stream#RunStreamParams": { "kind": "interface", "tier": "public", "hash": "2f71f4815cf3", "refs": ["AgentRunRow","AgentsDatabase","AuthContext"] },
     "kit-agents/./services/agents/run-stream#RunStreamSink": { "kind": "interface", "tier": "public", "hash": "6079fb3299e4", "refs": [] },
     "kit-agents/./services/agents/run-stream#resolveStreamCursor": { "kind": "function", "tier": "public", "hash": "ce34f9b8646a", "refs": [] },
     "kit-agents/./services/agents/run-stream#runStreamBody": { "kind": "function", "tier": "public", "hash": "27a3b7940dc2", "refs": ["RunStreamDeps","RunStreamOutcome","RunStreamParams","RunStreamSink"] },
