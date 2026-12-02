@@ -1,10 +1,13 @@
+// @vitest-fixture-agents
 /**
  * Pins for WHO each kit record names: for every activity and audit event type a request, the admin
  * console or a run writes, the person in its `userId` / `actorUserId` column, and the three actor
  * columns. The userId half was written against the kit before the recorders took an actor and
  * passes unchanged after it; the actor half is what they write now. One test per event type, each
  * acting through the real app in a tenant of its own, so the row it reads is the one its action
- * wrote. A run's own rows are in `actor-record-mutations.test.ts`.
+ * wrote. A run's own rows are in `actor-record-mutations.test.ts`. A unit's settings, grants, budget
+ * and autonomy limit are set on the fixture's unit, which every app's tests have, never an example
+ * domain an app may delete.
  */
 
 import type { AuditEventType } from '@rocketflare/shared/ai/audit'
@@ -370,7 +373,7 @@ const CASES: Case[] = [
     type: 'domain_settings.changed',
     act: async () => {
       const o = await org()
-      await call('/api/domain-grants/example-hr', {
+      await call('/api/domain-grants/fixture', {
         method: 'PATCH',
         headers: o.cookie,
         json: { enabled: false },
@@ -383,7 +386,7 @@ const CASES: Case[] = [
     table: 'audit',
     act: async () => {
       const o = await org()
-      await call('/api/domain-grants/example-hr', {
+      await call('/api/domain-grants/fixture', {
         method: 'PATCH',
         headers: o.cookie,
         json: { enabled: false },
@@ -396,7 +399,7 @@ const CASES: Case[] = [
     act: async () => {
       const o = await org()
       const g = await group(o)
-      await call(`/api/domain-grants/example-hr/${g.id}`, {
+      await call(`/api/domain-grants/fixture/${g.id}`, {
         method: 'PUT',
         headers: o.cookie,
         json: { role: 'member' },
@@ -409,12 +412,12 @@ const CASES: Case[] = [
     act: async () => {
       const o = await org()
       const g = await group(o)
-      await call(`/api/domain-grants/example-hr/${g.id}`, {
+      await call(`/api/domain-grants/fixture/${g.id}`, {
         method: 'PUT',
         headers: o.cookie,
         json: { role: 'member' },
       })
-      await call(`/api/domain-grants/example-hr/${g.id}`, { method: 'DELETE', headers: o.cookie })
+      await call(`/api/domain-grants/fixture/${g.id}`, { method: 'DELETE', headers: o.cookie })
       return { tenantId: o.tenant.id, userId: o.owner.id }
     },
   },
@@ -422,7 +425,7 @@ const CASES: Case[] = [
     type: 'budget_override.set',
     act: async () => {
       const o = await org()
-      await call('/api/budget-overrides/domain/example-hr', {
+      await call('/api/budget-overrides/domain/fixture', {
         method: 'PUT',
         headers: o.cookie,
         json: { maxActiveRuns: 3 },
@@ -434,12 +437,12 @@ const CASES: Case[] = [
     type: 'budget_override.removed',
     act: async () => {
       const o = await org()
-      await call('/api/budget-overrides/domain/example-hr', {
+      await call('/api/budget-overrides/domain/fixture', {
         method: 'PUT',
         headers: o.cookie,
         json: { maxActiveRuns: 3 },
       })
-      await call('/api/budget-overrides/domain/example-hr', {
+      await call('/api/budget-overrides/domain/fixture', {
         method: 'DELETE',
         headers: o.cookie,
       })
@@ -588,7 +591,7 @@ const CASES: Case[] = [
     table: 'audit',
     act: async () => {
       const o = await org()
-      await call('/api/budget-overrides/domain/example-hr', {
+      await call('/api/budget-overrides/domain/fixture', {
         method: 'PUT',
         headers: o.cookie,
         json: { maxActiveRuns: 3 },
@@ -602,7 +605,7 @@ const CASES: Case[] = [
     act: async () => {
       const o = await org()
       const g = await group(o)
-      await call(`/api/domain-grants/example-hr/${g.id}`, {
+      await call(`/api/domain-grants/fixture/${g.id}`, {
         method: 'PUT',
         headers: o.cookie,
         json: { role: 'member' },
@@ -614,7 +617,7 @@ const CASES: Case[] = [
     type: 'autonomy_limit.set',
     act: async () => {
       const o = await org()
-      await call('/api/agents/autonomy-limits/domain/example-hr', {
+      await call('/api/agents/autonomy-limits/domain/fixture', {
         method: 'PUT',
         headers: o.cookie,
         json: { maxAutonomy: 'approve' },
@@ -626,7 +629,7 @@ const CASES: Case[] = [
     type: 'autonomy_limit.removed',
     act: async () => {
       const o = await org()
-      const path = '/api/agents/autonomy-limits/domain/example-hr'
+      const path = '/api/agents/autonomy-limits/domain/fixture'
       await call(path, { method: 'PUT', headers: o.cookie, json: { maxAutonomy: 'approve' } })
       await call(path, { method: 'DELETE', headers: o.cookie })
       return { tenantId: o.tenant.id, userId: o.owner.id }
