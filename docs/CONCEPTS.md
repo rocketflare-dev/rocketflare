@@ -61,8 +61,19 @@ suites on vitest 4, §9 — never part of the gate).
   agent allowance is bounded by `AGENT_TENANT_DAILY_COST_USD` × the ceiling × 2 at most.
 - **Roles (D10).** `owner | admin | member` plus `support` (minted from `/admin`, visible to the
   customer); `users.isGlobalAdmin` is a platform flag. Default for a new subject: owner/admin/support
-  `manage`, member `read` with route-scoped writes. "Own row" is always a route predicate — **CASL
-  conditions are used nowhere**. Deleting a tenant and changing `owner` need an explicit
+  `manage`, member `read` with route-scoped writes. **A cell may carry conditions, on three
+  subjects only**: the member's `AgentRun` (manage when they requested it), `Document`
+  update/delete and `File` delete (when they added it) are CASL conditions over the fields a
+  subject declares (`@rocketflare/shared/kit/subjects`), resolved against the ability's ACTOR
+  (who is asking, and through which credential). Every check about one of those records passes
+  the instance, and the run lists derive their `WHERE` from the same rules (`rulesToSql`), so a
+  list and a check cannot disagree; `checkMatrix` refuses at start a condition the interpreter
+  cannot translate, a condition on `read Document`/`File` (their reads are still the visibility
+  predicate), and any field but the declared ones (never `tenantId`). The roster takes a FIELD
+  rule (`read TenantMember` over named fields; the service returns only those). Every other
+  "own row" (conversations, notifications, review items, feedback) is still a route predicate.
+  Known gaps: "only their own documents" is not expressible yet (document reads are the
+  visibility predicate), and the `isAdminLevel` checks are code. Deleting a tenant and changing `owner` need an explicit
   `role === 'owner'` check. **The matrix is app data**: `kitRoles` (`apps/web/src/permissions/roles.ts`,
   + the directory's `CLAUDE.md`) holds one cell per role × core subject, and the app passes the
   matrix it wants as `kit.roles` in `src/kit.ts` — the default, or `withCells(kitRoles, role,

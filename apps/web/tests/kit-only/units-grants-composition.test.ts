@@ -54,9 +54,14 @@ vi.mock('@/api/services/ai/resolve', async orig => ({
  */
 function canonicalRules(packed: PackedRules): string[] {
   const atoms = new Set<string>()
-  for (const [actions, subjects] of packed) {
+  for (const [actions, subjects, conditions] of packed) {
+    // A conditional rule keeps the fields its condition names: `manage AgentRun when requestedByUserId`.
+    const when =
+      conditions && typeof conditions === 'object'
+        ? ` when ${Object.keys(conditions).sort().join(',')}`
+        : ''
     for (const a of String(actions).split(',')) {
-      for (const s of String(subjects).split(',')) atoms.add(`${a} ${s}`)
+      for (const s of String(subjects).split(',')) atoms.add(`${a} ${s}${when}`)
     }
   }
   return [...atoms]
@@ -65,6 +70,21 @@ function canonicalRules(packed: PackedRules): string[] {
       return action === 'manage' || !atoms.has(`manage ${subject}`)
     })
     .sort()
+}
+
+/**
+ * The member's cells that became conditional when the matrix took conditions: what the fixture
+ * (recorded before) said, and what the default matrix says now. Every other key is unchanged.
+ */
+const MEMBER_CONDITIONAL = {
+  removed: ['manage AgentRun'],
+  added: [
+    'create AgentRun',
+    'manage AgentRun when requestedByUserId',
+    'update Document when ownerUserId',
+    'delete Document when ownerUserId',
+    'delete File when ownerUserId',
+  ],
 }
 
 const before = JSON.parse(
@@ -131,10 +151,21 @@ describe('the kit composition across grants, features, Home and upload targets',
       Object.fromEntries(
         Object.entries(all).map(([k, packed]) => [k, canonicalRules(packed as PackedRules)])
       )
-    expect(canonical(grants)).toEqual(canonical(before.grants))
-    for (const packed of Object.values(grants) as PackedRules[]) {
-      // `[actions, subjects, conditions?, inverted?, fields?]`: nothing past the subjects.
-      expect(packed.filter(rule => rule.length > 2)).toEqual([])
+    const expected = canonical(before.grants)
+    for (const [key, atoms] of Object.entries(expected)) {
+      if (!key.startsWith('member:false:')) continue
+      expected[key] = [
+        ...atoms.filter(a => !MEMBER_CONDITIONAL.removed.includes(a)),
+        ...MEMBER_CONDITIONAL.added,
+      ].sort()
+    }
+    expect(canonical(grants)).toEqual(expected)
+    for (const [key, packed] of Object.entries(grants) as [string, PackedRules][]) {
+      // `[actions, subjects, conditions?, inverted?, fields?]`: a condition on the member's own
+      // records only, never an inverted or a field rule.
+      const extra = packed.filter(rule => rule.length > 2)
+      expect(extra.every(rule => rule.length === 3)).toBe(true)
+      if (!key.startsWith('member:false:')) expect(extra).toEqual([])
     }
   })
 

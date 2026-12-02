@@ -1431,7 +1431,7 @@ each with its reason (it replaced the per-package ceilings).
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
 | 11 Plugin preparation in both plugin repositories | Not started. |
-| 12 Roles as app data | Designed and agreed (decision 27). **Slice 1 built** (`kit/s12-1-matrix-as-data`, awaiting merge): the tenant role matrix is `kitRoles` data, the app passes `kit.roles`, kit-core's unit carries it to every ability, `checkMatrix` refuses a bad one at start, unit grants outside their own subjects are logged; behaviour frozen by an answer golden and a 680-call HTTP diff. As built: the roles doc's "As built". Slices 2 to 6 follow in the design's order. |
+| 12 Roles as app data | Designed and agreed (decision 27). **Slice 1 built** (`kit/s12-1-matrix-as-data`): the tenant role matrix is `kitRoles` data, the app passes `kit.roles`, kit-core's unit carries it to every ability, `checkMatrix` refuses a bad one at start, unit grants outside their own subjects are logged; behaviour frozen by an answer golden and a 680-call HTTP diff. **Slice 2 built** (`kit/s12-2-conditions`, awaiting merge): cells take rules with conditions and field rules; the actor (`Actor`) rides in every ability; the member's own runs, documents and files are conditions, checked on the instance (server and UI) and, for run lists, as SQL derived from the same rules; the roster returns the fields the role reads; chat asks its own readiness. Pinned first, mutation-proved, 703 HTTP observations and the UI identical on base and branch. As built: the roles doc's "As built". Slices 3 to 6 follow in the design's order. |
 
 Also done on the branch: the seven fixes from #290 (§16); the three temporary extension points of
 decision 26 that needed no design (a run subject, `ctx.nudge`, the run-settled event with
@@ -1444,7 +1444,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Step 8 L3: the deprecation rule, `kit-ledger --diff`, the `exports` fragment key | `kit/s8-l3-deprecation` |
 | Step 8 L4: the plugin side: `uses` with hashes, `plugin check` re-derives and refuses deep imports | `kit/s8-l4-plugin-side` |
 | Step 8 C1: conformance metadata and the gate rule (`hybrid-kit-1-0-step-8.md` §6, "Slices"; built, awaiting merge) | `kit/s8-c1-conformance` |
-| Step 12 slice 2: conditions, the actor in the ability context, instance checks (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-2-conditions` |
+| Step 8 H1a: one carrier in place of `units` and `contracts`, kit-core and the routes (`hybrid-kit-1-0-step-8.md` §4) | `kit/s8-h1a-one-carrier-core` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it

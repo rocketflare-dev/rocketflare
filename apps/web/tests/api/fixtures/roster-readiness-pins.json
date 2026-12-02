@@ -1,0 +1,1644 @@
+{
+  "owner|cookie": {
+    "roster": [
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "owner",
+          "email": "owner",
+          "name": "Person owner",
+          "avatarUrl": null,
+          "role": "owner",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": null,
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "admin",
+          "email": "admin",
+          "name": "Person admin",
+          "avatarUrl": null,
+          "role": "admin",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "member",
+          "email": "member",
+          "name": "Person member",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": null,
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "support",
+          "email": "support",
+          "name": "Person support",
+          "avatarUrl": null,
+          "role": "support",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "gaMember",
+          "email": "gaMember",
+          "name": "Person gaMember",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      }
+    ],
+    "readiness": {
+      "status": 200,
+      "body": {
+        "chat": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "embeddings": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-m3"
+        },
+        "decisions": {
+          "ready": true,
+          "source": "fallback",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "rerank": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-reranker-base"
+        }
+      }
+    }
+  },
+  "owner|key": {
+    "roster": [
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "owner",
+          "email": "owner",
+          "name": "Person owner",
+          "avatarUrl": null,
+          "role": "owner",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": null,
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "admin",
+          "email": "admin",
+          "name": "Person admin",
+          "avatarUrl": null,
+          "role": "admin",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "member",
+          "email": "member",
+          "name": "Person member",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": null,
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "support",
+          "email": "support",
+          "name": "Person support",
+          "avatarUrl": null,
+          "role": "support",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "gaMember",
+          "email": "gaMember",
+          "name": "Person gaMember",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      }
+    ],
+    "readiness": {
+      "status": 200,
+      "body": {
+        "chat": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "embeddings": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-m3"
+        },
+        "decisions": {
+          "ready": true,
+          "source": "fallback",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "rerank": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-reranker-base"
+        }
+      }
+    }
+  },
+  "admin|cookie": {
+    "roster": [
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "owner",
+          "email": "owner",
+          "name": "Person owner",
+          "avatarUrl": null,
+          "role": "owner",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": null,
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "admin",
+          "email": "admin",
+          "name": "Person admin",
+          "avatarUrl": null,
+          "role": "admin",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "member",
+          "email": "member",
+          "name": "Person member",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": null,
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "support",
+          "email": "support",
+          "name": "Person support",
+          "avatarUrl": null,
+          "role": "support",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "gaMember",
+          "email": "gaMember",
+          "name": "Person gaMember",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      }
+    ],
+    "readiness": {
+      "status": 200,
+      "body": {
+        "chat": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "embeddings": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-m3"
+        },
+        "decisions": {
+          "ready": true,
+          "source": "fallback",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "rerank": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-reranker-base"
+        }
+      }
+    }
+  },
+  "admin|key": {
+    "roster": [
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "owner",
+          "email": "owner",
+          "name": "Person owner",
+          "avatarUrl": null,
+          "role": "owner",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": null,
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "admin",
+          "email": "admin",
+          "name": "Person admin",
+          "avatarUrl": null,
+          "role": "admin",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "member",
+          "email": "member",
+          "name": "Person member",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": null,
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "support",
+          "email": "support",
+          "name": "Person support",
+          "avatarUrl": null,
+          "role": "support",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "gaMember",
+          "email": "gaMember",
+          "name": "Person gaMember",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      }
+    ],
+    "readiness": {
+      "status": 200,
+      "body": {
+        "chat": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "embeddings": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-m3"
+        },
+        "decisions": {
+          "ready": true,
+          "source": "fallback",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "rerank": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-reranker-base"
+        }
+      }
+    }
+  },
+  "member|cookie": {
+    "roster": [
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "owner",
+          "email": "owner",
+          "name": "Person owner",
+          "avatarUrl": null,
+          "role": "owner",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": null,
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "admin",
+          "email": "admin",
+          "name": "Person admin",
+          "avatarUrl": null,
+          "role": "admin",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "member",
+          "email": "member",
+          "name": "Person member",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": null,
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "support",
+          "email": "support",
+          "name": "Person support",
+          "avatarUrl": null,
+          "role": "support",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "gaMember",
+          "email": "gaMember",
+          "name": "Person gaMember",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      }
+    ],
+    "readiness": {
+      "status": 200,
+      "body": {
+        "chat": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "embeddings": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-m3"
+        },
+        "decisions": {
+          "ready": true,
+          "source": "fallback",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "rerank": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-reranker-base"
+        }
+      }
+    }
+  },
+  "member|key": {
+    "roster": [
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "owner",
+          "email": "owner",
+          "name": "Person owner",
+          "avatarUrl": null,
+          "role": "owner",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": null,
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "admin",
+          "email": "admin",
+          "name": "Person admin",
+          "avatarUrl": null,
+          "role": "admin",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "member",
+          "email": "member",
+          "name": "Person member",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": null,
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "support",
+          "email": "support",
+          "name": "Person support",
+          "avatarUrl": null,
+          "role": "support",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "gaMember",
+          "email": "gaMember",
+          "name": "Person gaMember",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      }
+    ],
+    "readiness": {
+      "status": 200,
+      "body": {
+        "chat": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "embeddings": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-m3"
+        },
+        "decisions": {
+          "ready": true,
+          "source": "fallback",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "rerank": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-reranker-base"
+        }
+      }
+    }
+  },
+  "support|cookie": {
+    "roster": [
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "owner",
+          "email": "owner",
+          "name": "Person owner",
+          "avatarUrl": null,
+          "role": "owner",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": null,
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "admin",
+          "email": "admin",
+          "name": "Person admin",
+          "avatarUrl": null,
+          "role": "admin",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "member",
+          "email": "member",
+          "name": "Person member",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": null,
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "support",
+          "email": "support",
+          "name": "Person support",
+          "avatarUrl": null,
+          "role": "support",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "gaMember",
+          "email": "gaMember",
+          "name": "Person gaMember",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      }
+    ],
+    "readiness": {
+      "status": 200,
+      "body": {
+        "chat": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "embeddings": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-m3"
+        },
+        "decisions": {
+          "ready": true,
+          "source": "fallback",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "rerank": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-reranker-base"
+        }
+      }
+    }
+  },
+  "support|key": {
+    "roster": [
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "owner",
+          "email": "owner",
+          "name": "Person owner",
+          "avatarUrl": null,
+          "role": "owner",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": null,
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "admin",
+          "email": "admin",
+          "name": "Person admin",
+          "avatarUrl": null,
+          "role": "admin",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "member",
+          "email": "member",
+          "name": "Person member",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": null,
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "support",
+          "email": "support",
+          "name": "Person support",
+          "avatarUrl": null,
+          "role": "support",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "gaMember",
+          "email": "gaMember",
+          "name": "Person gaMember",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      }
+    ],
+    "readiness": {
+      "status": 200,
+      "body": {
+        "chat": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "embeddings": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-m3"
+        },
+        "decisions": {
+          "ready": true,
+          "source": "fallback",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "rerank": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-reranker-base"
+        }
+      }
+    }
+  },
+  "gaMember|cookie": {
+    "roster": [
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "owner",
+          "email": "owner",
+          "name": "Person owner",
+          "avatarUrl": null,
+          "role": "owner",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": null,
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "admin",
+          "email": "admin",
+          "name": "Person admin",
+          "avatarUrl": null,
+          "role": "admin",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "member",
+          "email": "member",
+          "name": "Person member",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": null,
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "support",
+          "email": "support",
+          "name": "Person support",
+          "avatarUrl": null,
+          "role": "support",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "gaMember",
+          "email": "gaMember",
+          "name": "Person gaMember",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      }
+    ],
+    "readiness": {
+      "status": 200,
+      "body": {
+        "chat": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "embeddings": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-m3"
+        },
+        "decisions": {
+          "ready": true,
+          "source": "fallback",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "rerank": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-reranker-base"
+        }
+      }
+    }
+  },
+  "gaMember|key": {
+    "roster": [
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "owner",
+          "email": "owner",
+          "name": "Person owner",
+          "avatarUrl": null,
+          "role": "owner",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": null,
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "admin",
+          "email": "admin",
+          "name": "Person admin",
+          "avatarUrl": null,
+          "role": "admin",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "member",
+          "email": "member",
+          "name": "Person member",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": null,
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "support",
+          "email": "support",
+          "name": "Person support",
+          "avatarUrl": null,
+          "role": "support",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      },
+      {
+        "keys": [
+          "userId",
+          "email",
+          "name",
+          "avatarUrl",
+          "role",
+          "source",
+          "joinedAt",
+          "lastLoginAt",
+          "invitedByUserId",
+          "groups"
+        ],
+        "row": {
+          "userId": "gaMember",
+          "email": "gaMember",
+          "name": "Person gaMember",
+          "avatarUrl": null,
+          "role": "member",
+          "source": "manual",
+          "joinedAt": "string",
+          "lastLoginAt": "2026-11-30T10:00:00.000Z",
+          "invitedByUserId": "owner",
+          "groups": []
+        }
+      }
+    ],
+    "readiness": {
+      "status": 200,
+      "body": {
+        "chat": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "embeddings": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-m3"
+        },
+        "decisions": {
+          "ready": true,
+          "source": "fallback",
+          "provider": "workers_ai",
+          "model": "@cf/zai-org/glm-4.7-flash"
+        },
+        "rerank": {
+          "ready": true,
+          "source": "platform",
+          "provider": "workers_ai",
+          "model": "@cf/baai/bge-reranker-base"
+        }
+      }
+    }
+  },
+  "gaNone|cookie": {
+    "roster": 403,
+    "readiness": {
+      "status": 403,
+      "body": {
+        "error": "No organisation selected",
+        "statusCode": 403,
+        "code": "no_tenant"
+      }
+    }
+  },
+  "gaNone|key": "no credential"
+}

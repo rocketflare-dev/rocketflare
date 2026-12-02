@@ -13,7 +13,7 @@
  * `contractsOf(c)` on a request, `ctx.contracts` in a job), as it takes `units`.
  *
  * Writes are global-admin only (`globalAdminMiddleware` in `api/index.ts` is the gate; there is no
- * CASL condition here, as everywhere in the app). Flag KEYS are never written — they come from the
+ * CASL condition here). Flag KEYS are never written — they come from the
  * shared registry, so these functions upsert state onto a known key and nothing can invent one.
  *
  * `listFlagOverrides` reads across tenants ON PURPOSE: "which organisations override this flag" is

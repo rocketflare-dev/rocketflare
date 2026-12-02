@@ -1,7 +1,7 @@
 /**
  * Resource visibility — the ONE place "who may read this row" is expressed as SQL.
  *
- * The app never uses CASL conditions: an ability answers "may this role do this KIND of thing",
+ * Visibility is never a CASL condition: an ability answers "may this role do this KIND of thing",
  * and "is this particular row yours" is always a predicate in the query. Groups follow that rule
  * exactly — each restrictable resource's predicate returns a `SQL` fragment that is **ANDed with
  * the tenant predicate and never replaces it**. Every resource is a unit's `visibilityResources`

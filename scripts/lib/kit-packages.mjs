@@ -223,6 +223,8 @@ export const KIT_PACKAGES = Object.freeze([
         'member-ability',
         'members',
         'notifications',
+        // the role matrix's conditions as SQL, beside the visibility predicates
+        'rules-sql',
         'tenant-admin',
         'tenant-tasks',
         'tenants',
@@ -1032,6 +1034,7 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'kit/permissions',
   'kit/realtime',
   'kit/registry',
+  'kit/subjects',
   'kit/units',
   // The plugin contracts: a plugin's shared half (`@rocketflare/shared/plugins/api`, a declared
   // entry) and the unit types the app's lists are made of.
@@ -1346,6 +1349,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'permissions/abilities',
     'permissions/domains',
     'permissions/features',
+    'permissions/subjects',
     'utils/core/ability',
     // The schema helpers, the row-level security builder and the tables other packages reference.
     'db/schema/_helpers',
@@ -1381,6 +1385,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'services/groups',
     'services/idp-tenancy',
     'services/member-ability',
+    'services/rules-sql',
     // Observability: the tracer, its context, the span store and the attribute names.
     'observability/context',
     'observability/genai-attributes',

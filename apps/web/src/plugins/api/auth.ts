@@ -7,7 +7,7 @@
  * 1. **May this ROLE do this KIND of thing?** — `guard` / `can`, over CASL. A plugin declares its
  *    subject in `SharedPlugin.subjects` and grants it in `ServerPlugin.grants`.
  * 2. **Is this ROW theirs?** — never CASL. It is the route's own `ownerUserId` check, or a SQL
- *    predicate (`./access.ts`). The app uses no CASL conditions anywhere.
+ *    predicate (`./access.ts`). A plugin's grants carry no CASL conditions.
  * 3. **Does this deployment SHIP this surface?** — a feature flag, and it is configuration rather
  *    than a permission. `hasFeature(...)`, never `can('access', 'Feature:x')`: `globalAdmin` is
  *    `manage all`, which in CASL covers `access` on every `Feature:` subject, so the ability form

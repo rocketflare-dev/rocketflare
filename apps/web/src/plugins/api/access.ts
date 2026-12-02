@@ -3,8 +3,8 @@
  *
  * The core rule applies and is the whole of this file: **an ability answers "may this ROLE do
  * this KIND of thing", and "may this reader see this ROW" is always a SQL predicate ANDed with the
- * tenant predicate.** CASL conditions are used nowhere in this app, and a plugin inventing them
- * would be the only place they appear.
+ * tenant predicate.** The only CASL conditions are the role matrix's own (a member's runs,
+ * documents and files); a plugin's grants carry none.
  *
  * Three things a plugin adding a restrictable resource must keep, each of which has a failure mode:
  *

@@ -45,6 +45,7 @@ import { type DocumentRow, documents } from '../../../db/schema/documents'
 import { files } from '../../../db/schema/files'
 import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { hasFeature } from '../../../permissions/features'
+import { tenantInstance } from '../../../permissions/subjects'
 import type { Platform } from '../../../platform/types'
 import type { Tracer } from '../../observability/tracer'
 import type { AuthContext } from '../../types'
@@ -463,7 +464,7 @@ export async function requestContextualizeBackfill(
 
 /**
  * Delete a visible document (`DELETE /:id`): `read Document`, the id, the visible row (404), then
- * its owner or `delete Document` (403). Its facts go first, undoing what they did to other facts;
+ * `delete` on THIS document (403: by default its owner, or a role holding `delete Document`). Its facts go first, undoing what they did to other facts;
  * chunks cascade; the uploaded original (object + `files` row) goes with it — with `storage`
  * null the object is left behind and logged. One `document.deleted` row through `defer`.
  */
@@ -479,7 +480,7 @@ export async function deleteDocument(
   assertCan(auth.ability, 'read', 'Document')
   const id = requireUuid(documentId, 'id')
   const row = await findVisibleDocument(db, accessScopeOf(auth), id)
-  if (row.ownerUserId !== auth.user.id && !auth.ability.can('delete', 'Document')) {
+  if (!auth.ability.can('delete', tenantInstance('Document', row, auth.tenantId))) {
     throw new ForbiddenError('You can only delete documents you added')
   }
   await deleteDocumentsWithFacts(db, tenantId, eq(documents.id, id))
@@ -506,7 +507,7 @@ export async function deleteDocument(
 
 /**
  * Re-enqueue a `failed` document (`POST /:id/retry`): `read Document`, the id, the visible row
- * (404), its owner or `manage Document` (403), then 409 `document_not_failed` unless it is failed
+ * (404), `update` on THIS document (403: by default its owner, or `update Document`), then 409 `document_not_failed` unless it is failed
  * (also when a concurrent retry won the compare-and-set). No text yet → `document.convert`, text →
  * `document.index`; the row comes back `pending` with the `job`. One `document.retried` row.
  */
@@ -518,7 +519,7 @@ export async function retryDocument(
   assertCan(auth.ability, 'read', 'Document')
   const id = requireUuid(documentId, 'id')
   const row = await findVisibleDocument(db, accessScopeOf(auth), id)
-  if (row.ownerUserId !== auth.user.id && !auth.ability.can('manage', 'Document')) {
+  if (!auth.ability.can('update', tenantInstance('Document', row, auth.tenantId))) {
     throw new ForbiddenError('You can only retry documents you added')
   }
   const notFailed = () =>
@@ -544,7 +545,7 @@ export async function retryDocument(
 
 /**
  * Who may read a document (`PUT /:id/visibility`): `read Document`, the id, the visible row (404),
- * then its OWNER or `manage Document` (403) — the same rule as deleting it. A member may only name
+ * then `update` on THIS document (403: by default its OWNER, or `update Document`). A member may only name
  * groups they belong to (`resolveRequestedVisibility`). It deliberately does NOT check that the
  * caller can still see the document afterwards: restricting one to a group you are not in is a
  * legitimate thing for an admin to do, and the UI warns rather than the API refusing. Records
@@ -561,7 +562,7 @@ export async function setDocumentVisibility(
   const scope = accessScopeOf(auth)
   const id = requireUuid(documentId, 'id')
   const row = await findVisibleDocument(db, scope, id)
-  if (row.ownerUserId !== auth.user.id && !auth.ability.can('manage', 'Document')) {
+  if (!auth.ability.can('update', tenantInstance('Document', row, auth.tenantId))) {
     throw new ForbiddenError('You can only change the visibility of documents you added')
   }
   const requested = await resolveRequestedVisibility(db, scope, request)

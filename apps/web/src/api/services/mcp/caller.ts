@@ -175,6 +175,7 @@ export async function resolveMcpMember(
     domainSettings,
     sessionId: input.sessionId,
     isGlobalAdmin: false,
+    actorKind: 'mcp',
   })
   if (!auth.features.includes('mcp') || !settings.enabled) {
     throw new ForbiddenError(

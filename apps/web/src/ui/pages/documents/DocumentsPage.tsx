@@ -34,6 +34,7 @@ import { type ReactNode, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { IngestTextForm } from '@/ui/components/documents/IngestTextForm'
 import { UploadDocumentForm } from '@/ui/components/documents/UploadDocumentForm'
+import { instanceOf } from '@/ui/components/permissions/AbilityContext'
 import {
   AccessBadge,
   ConfirmModal,
@@ -204,11 +205,10 @@ function sourceLabel(doc: Document): string {
 }
 
 function DocumentsTable() {
-  const { user, tenant } = useAuth()
+  const { tenant } = useAuth()
   const { can } = usePermissions()
   const available = useShareableGroups()
   const setVisibility = useSetDocumentVisibility()
-  const canDeleteAny = can('delete', 'Document')
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<DocumentStatus | ''>('')
   const documents = useDocuments({ page, status })
@@ -218,10 +218,9 @@ function DocumentsTable() {
   const [sharing, setSharing] = useState<Document | null>(null)
   const rows = documents.data?.items ?? []
 
-  const canDelete = (doc: Document) => canDeleteAny || doc.ownerUserId === user?.id
-  // The same rule the route applies, so the control only appears where the save would succeed.
-  const canManageDocuments = can('manage', 'Document')
-  const canShare = (doc: Document) => canManageDocuments || doc.ownerUserId === user?.id
+  // The same rules the routes apply, on THIS document: the control appears where the call succeeds.
+  const canDelete = (doc: Document) => can('delete', instanceOf('Document', doc))
+  const canShare = (doc: Document) => can('update', instanceOf('Document', doc))
 
   return (
     <SectionPanel
