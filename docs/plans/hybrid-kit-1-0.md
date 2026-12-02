@@ -1512,7 +1512,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 11 P12: sites, releases 0.15.0 and 0.16.0 (0.14.0 built on `prep/sites`) | plugin repo |
 | Step 11: the ten prepared plugin branches re-checked against the fixed kit and combined | plugin repos |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
