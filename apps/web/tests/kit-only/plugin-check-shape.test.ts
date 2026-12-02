@@ -114,6 +114,23 @@ export default function Panel() { api.get('/api/gamma/x'); return null }
     expect(problems[0]?.problem).toMatch(/api \(/)
   })
 
+  it('takes the file that loads a page lazily as its route table, the UI mount included', () => {
+    const index = `import { routes } from './routes'\nexport const ui = { routes }\n`
+    const mount = `
+import { lazy } from 'react'
+const NotesPage = lazy(() => import('./pages/NotesPage'))
+export const routes = [{ path: 'notes', Component: NotesPage }]
+`
+    const page = `export default function NotesPage() { return null }\n`
+    expect(
+      shapeProblems('gamma', [
+        { file: `${P}/ui/index.ts`, text: index },
+        { file: `${P}/ui/routes.ts`, text: mount },
+        { file: `${P}/ui/pages/NotesPage.tsx`, text: page },
+      ])
+    ).toEqual([])
+  })
+
   it("warns on a kit binding read off env, never on the plugin's own", () => {
     const text = `
 export async function convert(env, bytes) {

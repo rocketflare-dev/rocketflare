@@ -167,13 +167,19 @@ export function shapeProblems(
 
   // Pages: what the UI tree loads lazily (but its components), and everything under `ui/pages/`.
   const pages = new Set(judged.filter(s => s.file.startsWith(`${uiRoot}pages/`)).map(s => s.file))
+  // Which file loads each page lazily: that file is the page's route table, whether it is the UI
+  // entry itself or the mount the entry imports its routes from (`scaffold.mounts.ui`).
+  const loaders = new Map()
   for (const s of judged.filter(x => x.file.startsWith(uiRoot))) {
     for (const m of code(s.text).matchAll(
       /lazy\(\s*(?:async\s*)?\(\)\s*=>\s*import\(\s*['"]([^'"]+)['"]/g
     )) {
       const target = resolveIn(files, s.file, m[1])
       // A lazily loaded COMPONENT (`ui/components/`) is a block the plugin keeps, not a page.
-      if (target && !/\/ui\/(components|hooks|lib)\//.test(target)) pages.add(target)
+      if (target && !/\/ui\/(components|hooks|lib)\//.test(target)) {
+        pages.add(target)
+        if (!loaders.has(target)) loaders.set(target, s.file)
+      }
     }
   }
   // Who imports what, inside the plugin (tests excluded): the page rule's `widget` reason.
@@ -225,7 +231,7 @@ export function shapeProblems(
           return file ? { file } : null
         },
         importers: importers.get(s.file) ?? [],
-        rules: pageRules,
+        rules: { ...pageRules, routeTable: loaders.get(s.file) ?? routeTable },
       })
       if (reasons.length > 0) {
         warn(

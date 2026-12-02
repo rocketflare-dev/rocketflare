@@ -19,7 +19,7 @@ import {
   useDeleteExampleNote,
   useExampleNotes,
   usePingExampleQueue,
-} from '../hooks/useExampleNotes'
+} from '../public'
 
 export default function ExampleFeaturePage() {
   const { user } = useAuth()

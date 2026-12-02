@@ -168,6 +168,7 @@ import {
   workerExportNames,
 } from './lib/plugin-lib.mjs'
 import { shapeProblems } from './lib/plugin-shape.mjs'
+import { scaffoldHashes, sortProblems, withScaffoldHashes } from './lib/plugin-sort.mjs'
 import { applyReplacements, deriveNames, isBinary, isLicenceFile } from './lib/rename-lib.mjs'
 import { containedPath, writePathProblem } from './lib/repo-paths.mjs'
 import {
@@ -2685,6 +2686,41 @@ function checkShape(s, anchor, { add, notes, ledger, pluginLedger, kitBindings }
   }
 }
 
+/**
+ * **The engine / scaffold sort** (`./lib/plugin-sort.mjs`, docs/CONCEPTS.md §16): which files
+ * become the plugin's sealed package and which are copied into the app as an example domain when
+ * plugins move into packages. One `unsorted` warning for a manifest that declares neither
+ * `scaffold` nor `entries`; otherwise the boundary between the two, each finding a WARNING under
+ * `<id>:shape:<kind>:<file>`. Exit code unchanged.
+ */
+function checkSort(s, anchor, { add }) {
+  const id = s.id
+  const sources = pluginCodeFiles(s).map(file => ({
+    file,
+    text: /\.[cm]?[jt]sx?$/.test(file) ? readFileSync(abs(file), 'utf8') : '',
+  }))
+  for (const p of sortProblems(id, anchor, sources, { anchor: s.anchor })) {
+    add('warn', `${id}:shape:${p.kind}:${p.file}`, {
+      file: p.file,
+      line: p.line,
+      problem: p.problem,
+      fix: p.fix,
+    })
+  }
+}
+
+/** Every file under an installed plugin's code trees, repo-relative. */
+function pluginCodeFiles(surface) {
+  return pluginCodeDirectories(surface)
+    .filter(d => existsSync(abs(d)))
+    .flatMap(d => walk(abs(d)).map(f => `${d}/${f}`))
+}
+
+/** `scaffold.hashes` for an installed plugin's manifest (null when it declares no scaffold). */
+function currentScaffoldHashes(surface, manifest) {
+  return scaffoldHashes(manifest, pluginCodeFiles(surface), file => readFileSync(abs(file)))
+}
+
 function cmdCheck(args, host) {
   const findings = []
   const ledger = requireLedger()
@@ -2859,6 +2895,7 @@ function cmdCheck(args, host) {
     }
     checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger })
     checkShape(s, anchor, { add, notes, ledger, pluginLedger, kitBindings: kitBindings() })
+    checkSort(s, anchor, { add })
     for (const kind of BARREL_KINDS) {
       const half = BARRELS[kind].half(id)
       const ships = existsSync(abs(half))
@@ -3172,7 +3209,7 @@ function cmdCheck(args, host) {
           fix:
             'add a case that creates a SECOND tenant and drives the real mount as it — copy the ' +
             "describe('tenant isolation') block from apps/web/src/plugins/example-feature/tests/" +
-            'api/example-feature.test.ts. This proves such a test EXISTS, not that it is correct',
+            'api/routes/notes.test.ts. This proves such a test EXISTS, not that it is correct',
         })
       }
     }
@@ -3466,7 +3503,10 @@ function cmdExport(args, host) {
       ),
     registries: surface.registries,
   }
-  writeFileSync(path.join(target, PLUGIN_MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`)
+  // `scaffold.hashes`, when the plugin sorts its files: each scaffold file AS RELEASED, so moving
+  // the scaffold into an app later can tell the app's edits from the release.
+  const sorted = withScaffoldHashes(manifest, currentScaffoldHashes(surface, manifest))
+  writeFileSync(path.join(target, PLUGIN_MANIFEST_FILE), `${JSON.stringify(sorted, null, 2)}\n`)
   out(
     `✔ ${copied} file(s) + ${PLUGIN_MANIFEST_FILE} written to ${target}`,
     '',
@@ -3507,14 +3547,18 @@ function exportInPlace(id, host) {
     next.uses = uses
     if (hashes) next.hashes = hashes
   }
-  writeFileSync(abs(surface.anchor), `${JSON.stringify(next, null, 2)}\n`)
+  const sorted = withScaffoldHashes(next, currentScaffoldHashes(surface, next))
+  writeFileSync(abs(surface.anchor), `${JSON.stringify(sorted, null, 2)}\n`)
   formatWritten([surface.anchor])
   const symbols = Object.values(uses).reduce((n, names) => n + names.length, 0)
   out(
     `✔ ${surface.anchor}: uses ${symbols} symbol(s)` +
       (hashes
         ? `, ${Object.keys(hashes).length} hash(es) recorded`
-        : ` — no plugin ledger in this checkout (${PLUGIN_LEDGER_FILE}), so no hashes`)
+        : ` — no plugin ledger in this checkout (${PLUGIN_LEDGER_FILE}), so no hashes`) +
+      (sorted.scaffold?.hashes
+        ? `; ${Object.keys(sorted.scaffold.hashes).length} scaffold file hash(es)`
+        : '')
   )
   return 0
 }

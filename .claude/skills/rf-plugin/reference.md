@@ -546,8 +546,8 @@ The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prov
   JSON route. Pass every address the sign-in involves (asserted and account). The kit's own flows
   (`api/auth/*-sign-in.ts`) take this as an `SsoCheck` the route binds.
 
-Worked examples: `apps/web/src/plugins/example-feature/api/sso.ts` (dev-only) and `sso-policy.ts`;
-`tests/api/identity.test.ts` under that plugin drives `provisionFor`.
+Worked examples: `apps/web/src/plugins/example-feature/api/sso.ts` (dev-only) and
+`services/sso-policy.ts`; `tests/api/identity.test.ts` under that plugin drives `provisionFor`.
 
 ## Events and agent triggers — "start an agent when X happens" (D42)
 

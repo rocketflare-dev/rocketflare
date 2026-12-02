@@ -119,11 +119,17 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
 
 ## Server slots (`ServerPlugin`)
 
-- **Its routes are kit routes in every respect** — `createRouter()`, `validate()` with a contract
-  from its own shared entry, `ctx.guard` with its own subject, typed errors (`ctx.notFound()`… in a
-  route; the same classes, `NotFoundError`, `ForbiddenError`…, from `@/plugins/api` in a tool or a
-  job), a tenant predicate on every query. Only REGISTRATION differs: `mounts` (`['/api/<id>', router, middleware?]`), spread
-  LAST.
+- **Its routes are kit routes in every respect, thin ones** — `createRouter()`, `validate()` with a
+  contract from its own shared entry, then ONE call to a service of the plugin taking the request
+  context WHOLE (`listThingsAs(ctx: RequestCtx, …)`, never a `Pick`) and the raw path id; the
+  service guards its own subject, checks the id's shape after the role, finds the row, applies any
+  own-row rule, in that order, and throws typed errors (`ctx.notFound()`…; `NotFoundError`… from
+  `@/plugins/api` in a tool or job). A rewritten route cannot drop a check (`plugin check`:
+  `fat-route`). Only REGISTRATION differs: `mounts` (`['/api/<id>', router, middleware?]`), spread
+  LAST. `example-feature/api/routes.ts` + `services/notes.ts` are the pattern.
+- **Sort its files** (manifest `scaffold` / `entries`, `docs/CONCEPTS.md` §16): routes, pages, nav,
+  CLI commands and the tests driving them are scaffold, reached through two `mounts`; the rest is
+  engine, reached from the scaffold only through `entries`. `example-feature/plugin.json`.
 - **A feature flag gates the MOUNT, not each route** — `requireFeature('<id>')` as the third element
   (404 `feature_disabled`); never `access Feature:<id>` (global admins' `manage all` passes it).
 - **A prefix outside `/api`** goes in `apiPrefixes` (else the SPA catch-all answers `index.html`)
@@ -167,7 +173,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   kit's way and turn it back on. Host side: **every sign-in path asks the policy before it admits** — a new
   path that skips it is a hole in every customer's SSO requirement. Never import `units/sso`
   statically from `plugins/api/**` (it reads the barrel; use `await import`). Worked examples:
-  `example-feature/api/sso.ts`, `sso-policy.ts`.
+  `example-feature/api/sso.ts`, `services/sso-policy.ts`.
 - **`emailHandlers` claim a recipient LOCAL PART** (`receipts` takes `receipts+tag@…`, `*` is the
   catch-all; two plugins on one part fail `plugins.test.ts`). The host rejects unclaimed mail and
   turns a throw into a sender retry, never a bounce; the handler (`emailCtx`, no tenant — an

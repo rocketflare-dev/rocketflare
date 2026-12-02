@@ -3263,6 +3263,27 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 
   Test files are never judged, and the exit code is unchanged. The `pnpm plugin check --json`
   warning count the plugin matrix reports includes these, so read the `shape:` keys apart.
+- **The engine / scaffold sort** (`scripts/lib/plugin-sort.mjs`): two optional manifest keys say
+  which files become the plugin's sealed package (the ENGINE) and which are copied into the app
+  as an example domain (the SCAFFOLD) when plugins move into packages. `scaffold { files, tests,
+  mounts { server, ui }, hashes }` and `entries { server, ui, contracts, cli }`. Every file under
+  `paths` is engine unless `scaffold.files` / `scaffold.tests` matches it; `mounts` are the only
+  two files the engine's `ServerPlugin` / `UiPlugin` indexes import the scaffold through;
+  `entries` are what the scaffold imports the engine through. `scaffold.hashes` (file → SHA-256)
+  is derived by `plugin export` (and `--in-place`), like `uses`. A wrongly TYPED key fails like any
+  field; the rest warns under `<id>:shape:<kind>:<file>`: `unsorted` (once per plugin declaring
+  neither key), `manifest-key`, `scaffold-outside-paths`, `scaffold-unmatched`, `mount`,
+  `engine-imports-scaffold`, `scaffold-imports-engine`, `test-sort` (a scaffold test imports a
+  scaffold file or names its own mount, `/api/<id>` or `/api/hooks/<id>`; an engine test does
+  neither) and `entry`. `add`, `upgrade` and `remove` still read `paths` alone, and an older kit
+  ignores both keys (0.52.0's `add` and `check` were run against a manifest carrying
+  them). `example-feature` is the sorted reference: `api/**`, `ui/pages/**`, `ui/routes.ts`, its
+  CLI tree and `tests/{api,ui}/routes/**` are scaffold; its routes are thin, each calling one
+  `…As(ctx, …)` service in `services/notes.ts` that takes the request context whole and guards
+  itself, reached through `public.ts` (`entries.server`) and `ui/public.ts` (`entries.ui`).
+- **A plugin context built over its own unit list** (`units: []`, a test's hand-built context)
+  that starts an agent run throws `AgentDirectoryMissingError`: the run starter finds agents in
+  the app's units. Build such a context with the `@testkit/unit` builders, which pass the app's.
 - **Tools**: `tools(ctx)` (renamed from `agentTools`, which is still read when `tools` is absent
   and draws a `pnpm plugin check` warning) may be async and may return `[]`. That is how a tool reaches
   only the tenants that turned it on: the plugin reads its own settings row for `ctx.scope.tenantId`,
@@ -3537,7 +3558,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   malformed answer, undeclared method, break-glass). Keep it to one indexed lookup on the domain,
   answer `null` for a domain no connection claims, and let a real failure throw (the host fails
   closed). The host does not verify the domain, end existing sessions or check `provisionFor`.
-  `example-feature/api/sso-policy.ts` claims `@sso-required.example.test`, development only.
+  `example-feature/services/sso-policy.ts` claims `@sso-required.example.test`, development only.
 - **Inbound email**: `emailHandlers` route Cloudflare Email Routing mail ("Send to a Worker") to
   a plugin by the recipient's LOCAL PART — `receipts` takes `receipts@…` and `receipts+tag@…`, `*`
   is the catch-all — through the Worker's `email` export (`emailHandler(kit)`,

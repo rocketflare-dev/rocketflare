@@ -1,7 +1,7 @@
 {
   "id": "example-feature",
   "label": "Example feature",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repo": "https://github.com/rocketflare-dev/rocketflare.git",
   "subdir": "",
   "anchor": "apps/web/src/plugins/example-feature/plugin.json",
@@ -25,6 +25,7 @@
       "eventTrigger",
       "HookCtx",
       "identityFor",
+      "IdpAppRole",
       "jobCtx",
       "JobCtx",
       "JobHandler",
@@ -486,6 +487,41 @@
     "apps/cli/src/plugins/example-feature/**",
     ".claude/skills/example-feature/**"
   ],
+  "scaffold": {
+    "files": [
+      "apps/web/src/plugins/example-feature/api/**",
+      "apps/web/src/plugins/example-feature/ui/pages/**",
+      "apps/web/src/plugins/example-feature/ui/routes.ts",
+      "apps/cli/src/plugins/example-feature/**"
+    ],
+    "tests": [
+      "apps/web/src/plugins/example-feature/tests/api/routes/**",
+      "apps/web/src/plugins/example-feature/tests/ui/routes/**"
+    ],
+    "mounts": {
+      "server": "apps/web/src/plugins/example-feature/api/mount.ts",
+      "ui": "apps/web/src/plugins/example-feature/ui/routes.ts"
+    },
+    "hashes": {
+      "apps/cli/src/plugins/example-feature/index.ts": "cbc314dc1dbae50699f8b6504535edc77c0852be3882bed18c057459b22ca1fa",
+      "apps/web/src/plugins/example-feature/api/mount.ts": "185cdb3b6f1c2f3fff817bff1afa837a35f3a3a23583b29fe0c1d9721d2efdfe",
+      "apps/web/src/plugins/example-feature/api/public.ts": "1cb025908ee65a4447db783947cf8e95ad9c67e07146a767b2b8048135d7bfd7",
+      "apps/web/src/plugins/example-feature/api/routes.ts": "3ea873caf13a47446c937d7e22356a3ff508ae44a4026e222ff7c1ba9b012718",
+      "apps/web/src/plugins/example-feature/api/sso.ts": "d66b2f1a3a40937500f7b90099b9a4c6dfb4bd030ff24ae63d8799706d685b00",
+      "apps/web/src/plugins/example-feature/tests/api/routes/notes-order.test.ts": "b4a3e3ca843330b975140b6de451d193d2031a9da414d2f56edc3a77465488d0",
+      "apps/web/src/plugins/example-feature/tests/api/routes/notes.test.ts": "e6c91a828b93d34ffcc35e9ac3d335c4397e2daa4ad8752cfa4a5a36ba38ea91",
+      "apps/web/src/plugins/example-feature/tests/api/routes/sso-required.test.ts": "f8da722e5b2f432b1460e5dc496ea72b44cadc742b08a685adce990e12fcfa02",
+      "apps/web/src/plugins/example-feature/tests/api/routes/sso.test.ts": "4dd346e2d2e160640f3f7f9780ac99bd7ac68ca54ade38aff73985c54e52e765",
+      "apps/web/src/plugins/example-feature/tests/ui/routes/feature-flag-nav.test.tsx": "a2802bf0d960b07695cb71a6818fd534edaf16e97f4d8b5474541b8c988d1efe",
+      "apps/web/src/plugins/example-feature/ui/pages/ExampleFeaturePage.tsx": "e3f8c96a6f3f8237f2939117dfd7803197bc9929a44256be8aff5e41d380f08e",
+      "apps/web/src/plugins/example-feature/ui/routes.ts": "47a918ac1f38737e3cf058fcc8e470a75feb0e257ec1703db3fd4a4e3c0359de"
+    }
+  },
+  "entries": {
+    "server": "apps/web/src/plugins/example-feature/public.ts",
+    "ui": "apps/web/src/plugins/example-feature/ui/public.ts",
+    "contracts": "packages/shared/src/plugins/example-feature/index.ts"
+  },
   "registries": [
     "apps/web/src/plugins/server.ts",
     "apps/web/src/plugins/ui.ts",

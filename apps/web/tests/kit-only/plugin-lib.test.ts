@@ -1421,7 +1421,7 @@ describe('the audit', () => {
    * one area the kit treats as non-negotiable had no enforcement whatsoever.
    */
   it("accepts the reference plugin's isolation test and refuses a stub", () => {
-    const real = read('apps/web/src/plugins/example-feature/tests/api/example-feature.test.ts')
+    const real = read('apps/web/src/plugins/example-feature/tests/api/routes/notes.test.ts')
     expect(isolationEvidence(real).ok).toBe(true)
     // Two signals, because either alone is noise. Naming the property proves nothing on its own…
     expect(isolationEvidence("describe('tenant isolation', () => {})").ok).toBe(false)
