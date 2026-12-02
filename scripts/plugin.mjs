@@ -1556,6 +1556,8 @@ function cmdUpgrade(args, host) {
   // and an add). One unchanged since install is REMOVED; one the app changed is reported and left.
   const goneRemoved = []
   const editedGone = []
+  // Files the app has not changed since install: written whole from the target (`added` too).
+  const replaced = []
   const inRepo = rel => (subdir === '' ? rel : `${subdir}/${rel}`)
   for (const f of files) {
     if (f.role === 'seed') {
@@ -1611,6 +1613,29 @@ function cmdUpgrade(args, host) {
       continue
     }
     if (f.role === 'repo-only' || f.change === 'deleted' || f.change === 'binary') continue
+    // **The anchor is never patched.** `add` writes it from the release's
+    // `rocketflare-plugin.json`, not from the copy in the plugin's tree (which may carry other
+    // `uses`, or other formatting), so a patch made between two tree copies does not fit it. It is
+    // written from the target's manifest below, exactly as `add` writes it.
+    if (f.target === surface.anchor) continue
+    // **A file unchanged since install is REPLACED, never patched.** `add` formats what it copies,
+    // so a release whose bytes are not Biome-formatted lands on disk as other bytes, and a patch
+    // made between two releases' raw bytes does not fit the file it lands on: a reject in an app
+    // that edited nothing. Unchanged — raw, or formatted the way `add` formats it, the test the
+    // removal above uses — means the target's bytes are what a fresh install would leave there.
+    if (
+      f.change !== 'added' &&
+      local.has(f.target) &&
+      goneFileState(f, { m, from, inRepo, names: host.names }) === 'unchanged'
+    ) {
+      artifacts.write(
+        path.join('added', f.target),
+        materialise(m.showRaw(to, inRepo(f.path)), host.names, f.path)
+      )
+      added.push(f.target)
+      replaced.push(f.target)
+      continue
+    }
     if (f.change === 'added' || !local.has(f.target)) {
       const body = materialise(
         m.showRaw(to, subdir === '' ? f.path : `${subdir}/${f.path}`),
@@ -1700,6 +1725,7 @@ function cmdUpgrade(args, host) {
     files,
     notes: noteFacts,
     appOwnedLeft,
+    replaced,
     removed: goneRemoved,
     removedButEdited: editedGone,
     hostFiles: { left: hostFilesLeft, seeded: newSeeds.map(s => s.target) },
@@ -1717,7 +1743,7 @@ function cmdUpgrade(args, host) {
   say(
     `${id}  ${source.version ?? '?'} → ${toVersion ?? to}`,
     `  source    ${source.repo}${subdir ? `#${subdir}` : ''}`,
-    `  files     ${files.length} changed: ${added.length} added, ${patches.length} patched` +
+    `  files     ${files.length} changed: ${added.length - replaced.length} added, ${replaced.length} replaced (unchanged since install), ${patches.length} patched` +
       `, ${goneRemoved.length} removed, ${editedGone.length} no longer shipped but edited here (left)`,
     `  artifacts ${path.relative(REPO_ROOT, workRoot)}`
   )
@@ -1905,6 +1931,15 @@ function cmdUpgrade(args, host) {
   // the PLUGIN's releases, which is what the next upgrade's `from` is read against.
   for (const n of notes) writeInto(`docs/plugins/${id}/upgrades/${path.basename(n.file)}`, n.text)
 
+  // The anchor: the same copy `add` writes — the target's `rocketflare-plugin.json`, translated,
+  // then formatted below with the rest. Never patched (above), so it is never a reject. `remove`
+  // and the next upgrade read this file, so a stale one would have them act on the manifest of the
+  // release before this.
+  const anchorWritten = Boolean(targetManifest)
+  if (anchorWritten) {
+    writeInto(surface.anchor, materialise(m.showRaw(to, pluginManifestPath), host.names))
+  }
+
   // The new release declares no `coreEdits` (refused above), so every line the INSTALLED release
   // wrote is reverted here, from its own manifest: a host moving to a release with a `dev` block
   // ends up with the kit's files as the kit wrote them.
@@ -1968,6 +2003,7 @@ function cmdUpgrade(args, host) {
         ...added,
         ...patches.map(p => p.path).filter(p => !rejectedPaths.includes(p)),
         ...coreEditFiles,
+        ...(anchorWritten ? [surface.anchor] : []),
       ]),
     ].filter(p => !p.startsWith(SKILLS_ROOT) && existsSync(abs(p)))
   )
@@ -1981,7 +2017,7 @@ function cmdUpgrade(args, host) {
 
   out(
     '',
-    `✔ ${added.length} added, ${patches.length - rejected} patched` +
+    `✔ ${added.length - replaced.length} added, ${replaced.length} replaced, ${patches.length - rejected} patched` +
       (goneRemoved.length > 0 ? `, ${goneRemoved.length} removed` : '') +
       (rejected > 0 ? `, ${rejected} with rejects (*.rej beside the file)` : '') +
       (appOwnedLeft.length > 0 ? `, ${appOwnedLeft.length} appOwned left alone` : '') +
@@ -2048,10 +2084,6 @@ function cmdUpgrade(args, host) {
     // `kit:upgrade` and `kit:release` all read the surface, so all three would keep agreeing with
     // a statement that is no longer true. Nothing ELSE on the entry is rewritten here.
     if (targetManifest) {
-      // The same copy `add` writes. `remove` and the next upgrade read this file, so a stale one
-      // would have them act on the manifest of the release before this.
-      writeInto(surface.anchor, materialise(m.showRaw(to, pluginManifestPath), host.names))
-      formatWritten([surface.anchor])
       entry.minKit = floorOf(targetManifest)
       entry.requires = {
         surfaces: targetManifest.requires?.surfaces ?? [],

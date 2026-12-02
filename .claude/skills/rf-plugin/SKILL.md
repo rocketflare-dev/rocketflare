@@ -215,6 +215,11 @@ are unchanged since install — `--apply` deletes them — and under **Left in p
 changed them. Show the second list: each is now their own code, to keep or `git rm`; nothing there
 is deleted for them.
 
+A file the release changes is **replaced** whole when the person has not changed it since install
+(the plan counts it as `replaced`), and **patched** only when they have: so an unedited install
+upgrades with no reject, whatever the release's formatting. The anchor `plugin.json` is never
+patched; it is written from the release's manifest, as `add` writes it.
+
 The plan ends with a **`Dependencies`** block: each dependency whose declaration the release
 changes, marked `+` added, `~` range changed or `-` removed, with what `--apply` will do — `install`
 (`pnpm add`, then the declared range written back and one `pnpm install --no-frozen-lockfile`),

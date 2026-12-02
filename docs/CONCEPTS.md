@@ -3243,7 +3243,11 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   is unchanged since install (its bytes the installed release's, as `add` wrote them, translated
   and formatted), and the directories it leaves empty go with it; one the app changed is listed and
   left in place, never deleted. The plan shows both lists (`--json`: `removed`,
-  `removedButEdited`).
+  `removedButEdited`). By the same test, a file the release CHANGES is replaced whole with the
+  target's bytes when it is unchanged since install (`replaced`), so an app that edited nothing
+  upgrades with no reject even when the release's bytes are not formatted as `add` leaves them;
+  only a file the app changed is patched. The anchor is never patched: it is written from the
+  target's `rocketflare-plugin.json` and formatted, exactly as `add` writes it.
 - **`plugin check` is an exhaustive oracle**: manifest fields, `minKit`, ledger diff, barrel lines,
   `*.rej`, migration tag, host dependencies (present, at a range inside the declared one —
   `add` writes the declared range, never pnpm's `^<resolved>`; `upgrade` installs what a release

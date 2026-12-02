@@ -591,18 +591,35 @@ describe('pnpm plugin, with skills, end to end', () => {
   it('upgrade patches the plugin’s files in the kit repository itself, which has no app names', () => {
     // There used to be a `deriveNames('rocketflare')` stand-in here, which throws ("the kit's own
     // name"): every patched file became a warning and the anchor stayed at the old version.
+    // A file the kit edited after install is the one that is patched (an unedited one is replaced
+    // whole, and the anchor is written from the target's manifest).
     const host = makeHost({ kit: true })
-    const plugin = makePlugin()
+    const P = 'apps/web/src/plugins/orders'
+    const lines = (first: string, last: string) =>
+      [first, ...Array.from({ length: 8 }, (_, i) => `// ${i}`), last, ''].join('\n')
+    const files = (last: string) => ({
+      'skills/orders/SKILL.md': skillMd('orders'),
+      [`${P}/notes.ts`]: lines('// one', last),
+    })
+    const plugin = makePlugin({ manifest: { paths: [`${P}/**`] }, files: files('// one') })
     const added = run(host, ['add', plugin, '--local', '--apply', '--allow-dirty'])
     expect(added.status, added.out).toBe(0)
+    write(host, `${P}/notes.ts`, lines('// the kit’s own', '// one'))
     git(host, ['add', '-A'])
     git(host, ['commit', '-qm', 'installed'])
-    writePluginVersion(plugin, { version: '1.1.0' })
+    writePluginVersion(plugin, {
+      version: '1.1.0',
+      manifest: { paths: [`${P}/**`] },
+      files: files('// two'),
+    })
 
     const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply', '--allow-dirty'])
     expect(up.status, up.out).toBe(0)
     expect(up.out).not.toContain("kit's own name")
     expect(up.out).toContain('1 patched')
+    expect(readFileSync(path.join(host, `${P}/notes.ts`), 'utf8')).toBe(
+      lines('// the kit’s own', '// two')
+    )
     const anchor = JSON.parse(
       readFileSync(path.join(host, 'apps/web/src/plugins/orders/plugin.json'), 'utf8')
     )
@@ -1329,5 +1346,102 @@ describe('pnpm plugin upgrade, files the new release no longer ships', () => {
         readFileSync(path.join(fresh, f), 'utf8')
       )
     }
+  })
+})
+
+describe('pnpm plugin upgrade, a release whose bytes are not what add left on disk', () => {
+  // `add` formats what it copies and writes the anchor from `rocketflare-plugin.json`. A release
+  // whose files are not Biome-formatted, or whose tree copy of the anchor carries stale `uses`,
+  // differs from the installed bytes although the app changed nothing: patched, that was a reject.
+  const P = 'apps/web/src/plugins/orders'
+  const ANCHOR = `${P}/plugin.json`
+  // Not formatted: double quotes, no spaces, semicolons. Biome rewrites every line.
+  const unformatted = (n: number) =>
+    `export const routes = {"list":${n}};\nexport const label = "orders";\n`
+  // Formatted already, and long enough that two edits far apart are separate hunks.
+  const formatted = (first: string, last: string) =>
+    [`export const first = '${first}'`, ...range(8), `export const last = '${last}'`, ''].join('\n')
+  function range(n: number) {
+    return Array.from({ length: n }, (_, i) => `export const line${i} = ${i}`)
+  }
+  // The anchor copy in the plugin's TREE: stale `uses`, and expanded the way an export wrote it.
+  const staleAnchor = (version: string) =>
+    `${JSON.stringify({ id: 'orders', label: 'orders', version, repo: 'x', subdir: '', minKit: '0.1.0', uses: { '@/plugins/api': ['requestCtx'] }, skills: [], paths: [`${P}/**`] }, null, 2)}\n`
+  const release = (n: number, last: string, version: string) => ({
+    version,
+    skills: [],
+    manifest: { paths: [`${P}/**`] },
+    files: {
+      [`${P}/routes.ts`]: unformatted(n),
+      [`${P}/kept.ts`]: formatted('one', last),
+      [ANCHOR]: staleAnchor(version),
+    },
+  })
+
+  /** A host running THIS checkout's Biome with its `biome.json`, as a copy does. */
+  function formattingHost() {
+    const host = makeHost()
+    write(
+      host,
+      'node_modules/.bin/biome',
+      `#!/bin/sh\nexec "${path.join(REPO_ROOT, 'node_modules/.bin/biome')}" "$@"\n`
+    )
+    chmodSync(path.join(host, 'node_modules/.bin/biome'), 0o755)
+    write(host, 'biome.json', readFileSync(path.join(REPO_ROOT, 'biome.json'), 'utf8'))
+    git(host, ['add', '-A'])
+    git(host, ['commit', '-qm', 'biome'])
+    return host
+  }
+  function installedThenReleased(edit?: (host: string) => void) {
+    const host = formattingHost()
+    const plugin = makePlugin(release(1, 'one', '1.0.0'))
+    const added = run(host, ['add', `${plugin}@1.0.0`, '--apply', '--allow-dirty'])
+    expect(added.status, added.out).toBe(0)
+    // What add left is NOT the release's bytes: the premise of the case.
+    expect(readFileSync(path.join(host, `${P}/routes.ts`), 'utf8')).not.toBe(unformatted(1))
+    expect(readFileSync(path.join(host, ANCHOR), 'utf8')).not.toContain('requestCtx')
+    edit?.(host)
+    git(host, ['add', '-A'])
+    git(host, ['commit', '-qm', 'installed'])
+    writePluginVersion(plugin, release(2, 'two', '1.1.0'))
+    return { host, plugin }
+  }
+  const ours = (root: string) => tree(root).filter(f => f.startsWith(`${P}/`))
+  const rejects = (root: string) => tree(root).filter(f => f.endsWith('.rej'))
+
+  it('upgrades an unedited copy with no reject, to what a fresh install of the target leaves', () => {
+    const { host, plugin } = installedThenReleased()
+    const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply'])
+    expect(up.status, up.out).toBe(0)
+    expect(up.out).toContain('2 replaced')
+    expect(rejects(host)).toEqual([])
+
+    const fresh = formattingHost()
+    expect(run(fresh, ['add', `${plugin}@1.1.0`, '--apply', '--allow-dirty']).status).toBe(0)
+    expect(ours(host)).toEqual(ours(fresh))
+    for (const f of ours(fresh)) {
+      expect(readFileSync(path.join(host, f), 'utf8'), f).toBe(
+        readFileSync(path.join(fresh, f), 'utf8')
+      )
+    }
+  })
+
+  it('still patches a file the app edited: a conflicting edit rejects, a separate one merges', () => {
+    const { host } = installedThenReleased(h => {
+      // routes.ts: the very line the release changes. kept.ts: its first line, far from the last.
+      write(
+        h,
+        `${P}/routes.ts`,
+        "export const routes = { list: 99 }\nexport const label = 'orders'\n"
+      )
+      write(h, `${P}/kept.ts`, formatted('mine', 'one'))
+    })
+    const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply'])
+    expect(up.status, up.out).toBe(4)
+    expect(up.out).toContain('0 replaced')
+    expect(rejects(host)).toEqual([`${P}/routes.ts.rej`])
+    expect(readFileSync(path.join(host, `${P}/kept.ts`), 'utf8')).toBe(formatted('mine', 'two'))
+    // The anchor is the target's manifest whatever was rejected: never patched, never a reject.
+    expect(JSON.parse(readFileSync(path.join(host, ANCHOR), 'utf8')).version).toBe('1.1.0')
   })
 })
