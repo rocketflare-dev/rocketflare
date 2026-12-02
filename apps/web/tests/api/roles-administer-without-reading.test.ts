@@ -26,7 +26,6 @@ import {
   groups,
   groupTypes,
 } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
 import { kit } from '@/kit'
 import { kitRoles, type RoleMatrix, roleMatrixOf, withCells, withProperties } from '@/permissions'
 import {
@@ -44,18 +43,18 @@ import { createTestEnv } from '../mocks/bindings'
 const db = setupTestDatabase()
 const env = createTestEnv()
 
-const appWith = (roles: RoleMatrix<MembershipRole>) => {
+const appWith = (roles: RoleMatrix<string>) => {
   const units = kit.units.map(u =>
     u.id === KIT_UNIT_IDS.core ? createKitCoreUnit(roles) : u
   ) as typeof kit.units
   return { app: createApp(units as never), units }
 }
-const blind = withProperties<MembershipRole>(kitRoles, 'admin', { seesAllRows: false })
-const ownRuns = withCells<MembershipRole>(blind, 'admin', {
+const blind = withProperties(kitRoles, 'admin', { seesAllRows: false })
+const ownRuns = withCells(blind, 'admin', {
   AgentRun: kitRoles.roles.member.cells.AgentRun,
 })
 /** Admin keeps `seesAllRows` but holds only the member's own-runs cell. */
-const ownCellOnly = withCells<MembershipRole>(kitRoles, 'admin', {
+const ownCellOnly = withCells(kitRoles, 'admin', {
   AgentRun: kitRoles.roles.member.cells.AgentRun,
 })
 const apps = {

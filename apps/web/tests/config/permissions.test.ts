@@ -3,6 +3,7 @@
  * table changes, this file changes with it.
  */
 
+import type { BuiltInRole } from '@rocketflare/shared/kit/roles'
 import {
   type Actions,
   CORE_SUBJECTS,
@@ -58,7 +59,7 @@ const own = (subject: string, who: string | null) =>
     : instanceOf(subject as 'Document' | 'File', { ownerUserId: who })
 
 /** Subject → per-role level, transcribed from the matrix. */
-const MATRIX: Record<string, Record<Role, Level>> = {
+const MATRIX: Record<string, Record<BuiltInRole, Level>> = {
   Tenant: { owner: 'manage', admin: 'read', support: 'manage', member: 'read' },
   TenantMember: { owner: 'manage', admin: 'manage', support: 'manage', member: 'read' },
   Invitation: { owner: 'manage', admin: 'manage', support: 'manage', member: 'read' },

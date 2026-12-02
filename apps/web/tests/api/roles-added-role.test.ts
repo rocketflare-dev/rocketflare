@@ -59,13 +59,15 @@ const cfg = loadConfig(createTestEnv())
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
 /** The app's declaration, as its `APP_ROLES` would hand it to `buildKitContracts`. */
-const APP_ROLES = buildRoleContracts({ reviewer: { label: 'Reviewer', rank: 150, like: 'member' } })
+const APP_ROLES = buildRoleContracts({
+  fixtureReviewer: { label: 'Reviewer', rank: 150, like: 'member' },
+})
 const me = actorRef('userId')
 type Can = (action: string, subject: string) => void
 
 /** Its matrix: member's cells, but every run read and no document created. */
 const REVIEWER: RoleMatrix<string> = checkMatrix(
-  withCells(withAppRoles(kitRoles, APP_ROLES), 'reviewer', {
+  withCells(withAppRoles(kitRoles, APP_ROLES), 'fixtureReviewer', {
     AgentRun: [
       { actions: ['create', 'read'] },
       { actions: ['manage'], when: { requestedByUserId: me } },
@@ -92,13 +94,13 @@ const UNITS = unitsWith(REVIEWER)
 const app = createApp(UNITS as never)
 const host = { units: UNITS, contracts: kit.contracts }
 
-type Role = 'owner' | 'admin' | 'member' | 'reviewer'
+type Role = 'owner' | 'admin' | 'member' | 'fixtureReviewer'
 
 async function org() {
   const tenant = await createTestTenant(db)
   const ids = {} as Record<Role, string>
   const cookies = {} as Record<Role, Record<string, string>>
-  for (const role of ['owner', 'admin', 'member', 'reviewer'] as const) {
+  for (const role of ['owner', 'admin', 'member', 'fixtureReviewer'] as const) {
     const user = await createTestUser(db)
     await linkUserToTenant(db, user.id, tenant.id, role as never)
     ids[role] = user.id
@@ -135,10 +137,16 @@ const newEmail = () => `role_${uniqueId().toLowerCase()}@example.test`
 describe('an app that adds a role', () => {
   it('declares it once: the contracts carry it in rank order, label and all', () => {
     const roles = roleContractsOf(REVIEWER)
-    expect(roles.keys).toEqual(['owner', 'admin', 'support', 'reviewer', 'member'])
-    expect(roles.definitions.reviewer).toMatchObject({ label: 'Reviewer', invite: true, idp: true })
-    expect(roles.assignableRoleSchema.safeParse('reviewer').success).toBe(true)
-    expect(kit.contracts.roles.assignableRoleSchema.safeParse('reviewer').success).toBe(false)
+    expect(roles.keys).toEqual(['owner', 'admin', 'support', 'fixtureReviewer', 'member'])
+    expect(roles.definitions.fixtureReviewer).toMatchObject({
+      label: 'Reviewer',
+      invite: true,
+      idp: true,
+    })
+    expect(roles.assignableRoleSchema.safeParse('fixtureReviewer').success).toBe(true)
+    expect(kit.contracts.roles.assignableRoleSchema.safeParse('fixtureReviewer').success).toBe(
+      false
+    )
   })
 
   it('is offered in an invitation by an admin, and accepted', async () => {
@@ -149,12 +157,12 @@ describe('an app that adds a role', () => {
       request(
         '/api/invitations',
         { method: 'POST', headers: o.cookies.admin },
-        { json: { email, role: 'reviewer' }, env, ...(target ? { app: target } : {}) }
+        { json: { email, role: 'fixtureReviewer' }, env, ...(target ? { app: target } : {}) }
       )
     expect((await offer()).status).toBe(400) // the kit's app has no such role
     const res = await offer(app)
     expect(res.status).toBe(201)
-    expect(await json(res)).toMatchObject({ role: 'reviewer' })
+    expect(await json(res)).toMatchObject({ role: 'fixtureReviewer' })
     const invitee = await createTestUser(db, { email })
     const cookie = sessionCookieHeader(await createTestSession(db, invitee.id))
     const accepted = await request(
@@ -163,7 +171,9 @@ describe('an app that adds a role', () => {
       { app }
     )
     expect(accepted.status).toBe(200)
-    expect((await json<SessionResponse>(accepted)).tenant).toMatchObject({ role: 'reviewer' })
+    expect((await json<SessionResponse>(accepted)).tenant).toMatchObject({
+      role: 'fixtureReviewer',
+    })
   })
 
   it('accepting never demotes, by the registry rank', async () => {
@@ -178,13 +188,13 @@ describe('an app that adds a role', () => {
       expect(res.status).toBe(201)
       return tokenSentTo(env, email)
     }
-    // A member already here, invited as reviewer: raised (150 > 100). An admin: kept (200 > 150).
+    // A member already here, invited as fixtureReviewer: raised (150 > 100). An admin: kept (200 > 150).
     for (const [held, after] of [
-      ['member', 'reviewer'],
+      ['member', 'fixtureReviewer'],
       ['admin', 'admin'],
     ] as const) {
       const user = await createTestUser(db, { email: newEmail() })
-      const token = await invite(user.email, 'reviewer')
+      const token = await invite(user.email, 'fixtureReviewer')
       await linkUserToTenant(db, user.id, o.tenant.id, held)
       const cookie = sessionCookieHeader(await createTestSession(db, user.id))
       const res = await request(
@@ -205,18 +215,18 @@ describe('an app that adds a role', () => {
         { method: 'PATCH', headers: o.cookies.owner },
         { json: { role }, app }
       )
-    expect((await to('reviewer')).status).toBe(200)
+    expect((await to('fixtureReviewer')).status).toBe(200)
     const roster = await request('/api/members?pageSize=100', { headers: o.cookies.admin }, { app })
     const items = (await json<{ items: { userId: string; role: string }[] }>(roster)).items
-    expect(items.find(m => m.userId === o.ids.member)?.role).toBe('reviewer')
-    expect(items.find(m => m.userId === o.ids.reviewer)?.role).toBe('reviewer')
+    expect(items.find(m => m.userId === o.ids.member)?.role).toBe('fixtureReviewer')
+    expect(items.find(m => m.userId === o.ids.fixtureReviewer)?.role).toBe('fixtureReviewer')
     expect((await to('member')).status).toBe(200)
     expect(await roleOf(o.tenant.id, o.ids.member)).toBe('member')
     // The kit's app refuses the role it does not have.
     const kitAnswer = await request(
       `/api/members/${o.ids.member}`,
       { method: 'PATCH', headers: o.cookies.owner },
-      { json: { role: 'reviewer' } }
+      { json: { role: 'fixtureReviewer' } }
     )
     expect(kitAnswer.status).toBe(400)
   })
@@ -229,9 +239,9 @@ describe('an app that adds a role', () => {
       idpRoles: APP_ROLES,
     }).shape.OIDC_ROLE_MAP
     const kitMap = coreConfig({ APP_SLUG: 'x', APP_NAME: 'x', EMAIL_FROM: 'x' }).shape.OIDC_ROLE_MAP
-    expect(kitMap.safeParse('rev:reviewer').success).toBe(false)
+    expect(kitMap.safeParse('rev:fixtureReviewer').success).toBe(false)
     expect(map.safeParse('rev:owner').success).toBe(false)
-    const parsed = map.parse('rev:reviewer')
+    const parsed = map.parse('rev:fixtureReviewer')
     const idpCfg = { ...cfg, OIDC_ROLE_MAP: parsed }
     const user = await createTestUser(db)
     const orgId = `org-${uniqueId()}`
@@ -240,7 +250,7 @@ describe('an app that adds a role', () => {
       { orgs: [{ id: orgId, name: 'Reviewers Inc', role: 'rev' }], iat: Date.now() / 1000 },
       logger
     )
-    expect(claims?.orgs[0]?.appRole).toBe('reviewer')
+    expect(claims?.orgs[0]?.appRole).toBe('fixtureReviewer')
     const { tenantIds } = await reconcileIdpClaims(
       db,
       user,
@@ -250,15 +260,15 @@ describe('an app that adds a role', () => {
       idpCfg
     )
     const [tenantId] = tenantIds as [string]
-    expect(await roleOf(tenantId, user.id)).toBe('reviewer')
+    expect(await roleOf(tenantId, user.id)).toBe('fixtureReviewer')
     const body = await session(sessionCookieHeader(await createTestSession(db, user.id, tenantId)))
-    expect(body.tenant).toMatchObject({ id: tenantId, role: 'reviewer' })
+    expect(body.tenant).toMatchObject({ id: tenantId, role: 'fixtureReviewer' })
   })
 
   it("gets a unit's member grants (its `like`), and the unit's own grant when it names the role", () => {
     const units = unitsWith(REVIEWER, [GRANTING_UNIT])
     const reviewer = buildAbility(
-      { role: 'reviewer' as never, isGlobalAdmin: false, features: [] },
+      { role: 'fixtureReviewer' as never, isGlobalAdmin: false, features: [] },
       units
     )
     expect(reviewer.can('read', 'RolesFixtureThing' as never)).toBe(true)
@@ -267,11 +277,11 @@ describe('an app that adds a role', () => {
       ...GRANTING_UNIT,
       grants: {
         ...GRANTING_UNIT.grants,
-        reviewer: (can: Can) => can('manage', 'RolesFixtureThing'),
+        fixtureReviewer: (can: Can) => can('manage', 'RolesFixtureThing'),
       },
     } as unknown as CoreUnit
     const own = buildAbility(
-      { role: 'reviewer' as never, isGlobalAdmin: false, features: [] },
+      { role: 'fixtureReviewer' as never, isGlobalAdmin: false, features: [] },
       unitsWith(REVIEWER, [naming])
     )
     expect(own.can('manage', 'RolesFixtureThing' as never)).toBe(true)
@@ -285,8 +295,8 @@ describe('an app that adds a role', () => {
       domain: 'core',
     } as never)
     // A session and an API key, through the app's routes.
-    const key = (await createTestApiKey(db, o.tenant.id, o.ids.reviewer)).key
-    for (const headers of [o.cookies.reviewer, bearerHeader(key)]) {
+    const key = (await createTestApiKey(db, o.tenant.id, o.ids.fixtureReviewer)).key
+    for (const headers of [o.cookies.fixtureReviewer, bearerHeader(key)]) {
       expect((await request('/api/ai/documents', { headers }, { app })).status).toBe(200)
       const ingest = await request(
         '/api/ai/documents/ingest',
@@ -314,14 +324,14 @@ describe('an app that adds a role', () => {
       {
         units: UNITS,
         contracts: kit.contracts,
-        userId: o.ids.reviewer,
+        userId: o.ids.fixtureReviewer,
         tenantId: o.tenant.id,
         sessionId: 'mcp-session',
       }
     )
-    expect(mcp?.role).toBe('reviewer')
-    const requester = await runRequester(db, cfg, host, o.tenant.id, o.ids.reviewer)
-    const member = await memberAbility(db, cfg, host, o.tenant.id, o.ids.reviewer)
+    expect(mcp?.role).toBe('fixtureReviewer')
+    const requester = await runRequester(db, cfg, host, o.tenant.id, o.ids.fixtureReviewer)
+    const member = await memberAbility(db, cfg, host, o.tenant.id, o.ids.fixtureReviewer)
     for (const ability of [mcp?.auth.ability, member]) {
       expect(ability?.can('read', other)).toBe(true)
       expect(ability?.can('create', 'Document')).toBe(false)
@@ -349,7 +359,7 @@ describe('an app that adds a role', () => {
     const all = [
       ...(await seed(o.ids.owner)),
       ...(await seed(o.ids.member)),
-      ...(await seed(o.ids.reviewer)),
+      ...(await seed(o.ids.fixtureReviewer)),
     ].map(r => r.id)
     const list = async (role: Role) => {
       const res = await request(
@@ -360,7 +370,7 @@ describe('an app that adds a role', () => {
       expect(res.status).toBe(200)
       return (await json<{ items: { id: string }[] }>(res)).items.map(r => r.id).sort()
     }
-    expect(await list('reviewer')).toEqual([...all].sort())
+    expect(await list('fixtureReviewer')).toEqual([...all].sort())
     expect(await list('member')).toEqual([all[1]])
   })
 
@@ -372,8 +382,8 @@ describe('an app that adds a role', () => {
       visibility: 'tenant',
       requestedByUserId: o.ids.member,
     }
-    expect(await runAudience(db, run as never, REVIEWER)).toContain(o.ids.reviewer)
-    expect(await runAudience(db, run as never, kitRoles)).not.toContain(o.ids.reviewer)
+    expect(await runAudience(db, run as never, REVIEWER)).toContain(o.ids.fixtureReviewer)
+    expect(await runAudience(db, run as never, kitRoles)).not.toContain(o.ids.fixtureReviewer)
     // Through a caller: a cancel threads the app's matrix down to the subject's nudge.
     const [queued] = await db
       .insert(agentRuns)
@@ -408,7 +418,7 @@ describe('an app that adds a role', () => {
       REVIEWER
     )
     await Promise.all(pending)
-    expect(heard.flat()).toContain(o.ids.reviewer)
+    expect(heard.flat()).toContain(o.ids.fixtureReviewer)
 
     // `cancelRunAs` with no `units`: the matrix comes from the caller's ability, the app's.
     const [second] = await db
@@ -423,7 +433,12 @@ describe('an app that adds a role', () => {
       } as never)
       .returning()
     heard.length = 0
-    const facts = { userId: o.ids.owner, tenantId: o.tenant.id, role: 'owner', groupIds: [] }
+    const facts = {
+      userId: o.ids.owner,
+      tenantId: o.tenant.id,
+      role: 'owner' as const,
+      groupIds: [],
+    }
     const actor = personActor('session', facts)
     const ability = buildAbility(
       { role: 'owner', isGlobalAdmin: false, features: [], actor },
@@ -452,20 +467,22 @@ describe('an app that adds a role', () => {
     )
     await Promise.all(pending)
     expect(cancelled.status).toBe('cancelled')
-    expect(heard.flat()).toContain(o.ids.reviewer)
+    expect(heard.flat()).toContain(o.ids.fixtureReviewer)
   })
 
   it('holds the owner backstops even when its cells try to govern people', async () => {
     expect(() =>
-      checkMatrix(withCells(withAppRoles(kitRoles, APP_ROLES), 'reviewer', { Tenant: ['manage'] }))
+      checkMatrix(
+        withCells(withAppRoles(kitRoles, APP_ROLES), 'fixtureReviewer', { Tenant: ['manage'] })
+      )
     ).toThrow(/reads the organisation at most/)
     const governing = checkMatrix(
-      withCells(REVIEWER, 'reviewer', { Invitation: ['manage'], TenantMember: ['manage'] })
+      withCells(REVIEWER, 'fixtureReviewer', { Invitation: ['manage'], TenantMember: ['manage'] })
     )
     const target = createApp(unitsWith(governing) as never)
     const o = await org()
     const asReviewer = (path: string, method: string, body?: unknown) =>
-      request(path, { method, headers: o.cookies.reviewer }, { app: target, json: body })
+      request(path, { method, headers: o.cookies.fixtureReviewer }, { app: target, json: body })
     expect(
       (await asReviewer('/api/invitations', 'POST', { email: newEmail(), role: 'owner' })).status
     ).toBe(403)

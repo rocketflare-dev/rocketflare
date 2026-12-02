@@ -24,7 +24,7 @@ import {
 const withReviewer = () =>
   testKitUi({
     contracts: buildKitContracts([], {
-      reviewer: { label: 'Reviewer', rank: 150, like: 'member', tone: 'info' },
+      fixtureReviewer: { label: 'Reviewer', rank: 150, like: 'member', tone: 'info' },
     }) as never,
   })
 
@@ -48,7 +48,7 @@ function people(role: 'owner' | 'admin' | 'member', kitUi = withReviewer()) {
   stubFetch({
     '/api/members': paged([
       row(IDS.user, 'Me', role),
-      row(OTHER, 'Rita', 'reviewer'),
+      row(OTHER, 'Rita', 'fixtureReviewer'),
       row(GHOST, 'Gus', 'ghost'),
     ]),
     '/api/invitations': paged([]),
@@ -73,7 +73,12 @@ describe('an app that adds a role, in the UI', () => {
   it('an owner is offered it in the role select, highest first, with its label', async () => {
     people('owner')
     const { select } = await rowControl('Rita')
-    expect(optionsOf(select as HTMLElement)).toEqual(['owner', 'admin', 'reviewer', 'member'])
+    expect(optionsOf(select as HTMLElement)).toEqual([
+      'owner',
+      'admin',
+      'fixtureReviewer',
+      'member',
+    ])
     expect((select as unknown as HTMLSelectElement).selectedOptions[0]?.textContent).toBe(
       'Reviewer'
     )
@@ -82,7 +87,7 @@ describe('an app that adds a role, in the UI', () => {
   it('an admin is offered it, but never the owner role', async () => {
     people('admin')
     const { select } = await rowControl('Rita')
-    expect(optionsOf(select as HTMLElement)).toEqual(['admin', 'reviewer', 'member'])
+    expect(optionsOf(select as HTMLElement)).toEqual(['admin', 'fixtureReviewer', 'member'])
   })
 
   it('a member sees its badge, labelled as the app declared it', async () => {
@@ -99,7 +104,7 @@ describe('an app that adds a role, in the UI', () => {
       'ghost(locked)',
       'owner',
       'admin',
-      'reviewer',
+      'fixtureReviewer',
       'member',
     ])
   })
@@ -108,7 +113,7 @@ describe('an app that adds a role, in the UI', () => {
     people('owner', testKitUi())
     const { select } = await rowControl('Rita')
     expect(optionsOf(select as HTMLElement)).toEqual([
-      'reviewer(locked)',
+      'fixtureReviewer(locked)',
       'owner',
       'admin',
       'member',
@@ -122,6 +127,6 @@ describe('an app that adds a role, in the UI', () => {
       kitUi: withReviewer(),
     })
     const picker = await screen.findByLabelText(/role/i, { selector: 'select' })
-    expect(optionsOf(picker)).toEqual(['admin', 'reviewer', 'member'])
+    expect(optionsOf(picker)).toEqual(['admin', 'fixtureReviewer', 'member'])
   })
 })
