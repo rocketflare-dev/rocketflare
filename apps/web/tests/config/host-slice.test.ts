@@ -73,7 +73,7 @@ describe('a host slice, as types', () => {
 })
 
 describe('hostOf(c)', () => {
-  function probe(mount: { units: boolean; contracts: boolean }) {
+  function probe(mount: { units: boolean; contracts: boolean }, path = '/') {
     const app = new Hono<AppEnv>()
     if (mount.units) app.use('*', unitsMiddleware(kit.units))
     if (mount.contracts) app.use('*', contractsMiddleware(kit.contracts))
@@ -84,8 +84,13 @@ describe('hostOf(c)', () => {
         contracts: host.contracts === contractsOf(c) && host.contracts === kit.contracts,
       })
     })
+    // Only `hostOf` reads the request here, so a missing middleware is ITS throw.
+    app.get('/host', c => {
+      hostOf(c)
+      return c.json({ ok: true })
+    })
     app.onError(err => new Response(err.name, { status: 500 }))
-    return app.request('/')
+    return app.request(path)
   }
 
   it("hands the request's own units and contracts, both from the app", async () => {
@@ -94,9 +99,9 @@ describe('hostOf(c)', () => {
   })
 
   it('throws on a router mounted without either middleware', async () => {
-    const noUnits = await probe({ units: false, contracts: true })
+    const noUnits = await probe({ units: false, contracts: true }, '/host')
     expect([noUnits.status, await noUnits.text()]).toEqual([500, 'UnitsNotMountedError'])
-    const noContracts = await probe({ units: true, contracts: false })
+    const noContracts = await probe({ units: true, contracts: false }, '/host')
     expect([noContracts.status, await noContracts.text()]).toEqual([
       500,
       'ContractsNotMountedError',
