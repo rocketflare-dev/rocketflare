@@ -1518,6 +1518,155 @@ container was removed.
   plugins installed (their own suites and the driver suite ran); a chat turn against a real
   provider.
 
+### S8. Runtime names (`kit/s6-8-runtime-names`)
+
+Built as §5 says for the server: `APP_SLUG` is a core var with no kit default, `src/config.ts`
+passes `coreConfig({ APP_SLUG: BRAND.slug, APP_NAME: BRAND.name, EMAIL_FROM: … })`, the jobs queue
+the consumer takes is `jobsQueuePrefix(cfg)` = `<APP_SLUG>-jobs` (`isJobsQueue(name, cfg)`), and a
+new key's prefix is `apiKeyPrefix(cfg)` = `<snake APP_SLUG>_`, its stored handle that prefix and 8
+more. Both helpers take `Pick<CoreConfig, 'APP_SLUG'>`. `mintApiKey`, `createApiKeyAs` and
+`confirmCliLogin` take `cfg`; the seed takes `appSlug`. Commits: `ef01a365` (pins first), `4e39c515`,
+`db88a0ed`, `1adb7cd7`, `bec1afb6`, `d5ef80ab`.
+
+**Inventory.** Every mention of the kit's name in kit-package source (`scripts/lib/kit-packages.mjs`),
+what it names, what a renamed copy had before S8, and what it is now:
+
+| Name | What it names | A renamed copy before | Stored data? | Now |
+|---|---|---|---|---|
+| `@rocketflare/` | the workspace scope | `@<slug>/` | no | unchanged (Phase B) |
+| `JOBS_QUEUE_NAME_PREFIX = 'rocketflare-jobs'` | the queue the consumer takes | `<slug>-jobs` | no (the toml names the queue) | derived: `<APP_SLUG>-jobs` |
+| `API_KEY_PREFIX = 'rocketflare_'`, `API_KEY_PREFIX_LENGTH = 20` | new keys' prefix, the stored handle | `<snake>_`, set to its length + 8 by rename row (a) | `api_keys.key_prefix` (display only; keys verify by hash) | derived: `<snake APP_SLUG>_`, handle prefix + 8 |
+| `APP_NAME`, `EMAIL_FROM` defaults | the server's name | the display name | no | from `BRAND.name` |
+| CLI `ENV_PREFIX`, `CONFIG_DIR_NAME`, `BIN_NAME`, `REDACTED_KEY_CHARS`, `utils/brand.ts`, the hints | the CLI's env, config dir, command, redaction | `<UPPER>`, `.<slug>`, `<slug>`, prefix + 4 | `~/.<slug>/config.json`, exported `<UPPER>_*` | the `NAMES` literal in `cli.ts` (shell), passed down; `cli-names.ts` |
+| `SCOPE_NAME = 'rocketflare'`, `isPluginId` | the OTLP scope, the reserved plugin-id word | `<slug>` | spans' scope | fixed: `KIT_NAME` (`@rocketflare/shared/kit/name`) |
+| `rocketflare.*` span attributes, `Symbol.for('rocketflare.*')` | trace wire format, process keys | `<slug>.*` | `ai_spans.attributes` | fixed (`KIT.fixedPatterns`) |
+| `rocketflare:signed-state:v1` | the HKDF label of signed OAuth/SAML state | `<slug>:signed-state:v1` | state in flight only (minutes) | fixed |
+| `rocketflare-{agent,chat,facts,judge,retrieval,skill}`, "a copy of the Rocketflare kit" | eval targets, the skill eval's prompt | `<slug>-*` | none (baselines key on suite and case) | fixed |
+| `ROCKETFLARE_{BOOTSTRAP_SKIP,ALLOW_ROOT,GUARD,UPDATE_CHECK,PROC_VERSION,WINDOWS_ROOT}` | kit tooling switches | `<UPPER>_*` | a CI job's or a profile's variable | fixed |
+| `rocketflare-light`, `rocketflare-dark` | theme names | fixed already (step 7 U6) | `localStorage` | fixed |
+| `rocketflare_test`, `'Rocketflare Test'` (`tests/mocks/bindings.ts`) | test fallbacks | `<snake>_test` | no | neutral: `app_test`, `Test App` |
+| `APP_ROLE = 'rocketflare_app'` (`rls.ts`, `db-roles.ts`) | the RLS role | `<snake>_app` | the role, its policies, an enforce-mode `APP_DATABASE_URL` | **STOPPED**, translated (below) |
+| `rocketflare-demo:` (`scripts/lib/seed.ts`) | the demo seed's id salt | `<slug>-demo:` | every demo row's id | **STOPPED**: a new spelling seeds the demo twice |
+| `rocketflare-test-checkout:` (`scripts/lib/test-db.mjs`) | the stamp on each checkout's test database | `<slug>-test-checkout:` | the test databases a copy made | **STOPPED**: a new spelling orphans them |
+| comments and kit tooling (`scripts/**`: rename, upgrade, plugin, bootstrap, guard, release…) | the kit the tooling manages | translated | no | allowlisted per file, each with its reason |
+
+Where it differed from the design:
+
+- **The CLI takes a `CliNames` literal, not `createCli({ names })`.** `apps/cli/src/cli.ts` holds
+  `NAMES` (`bin`, `envPrefix`, `configDir`, and `apiKeyPrefix`, which the design did not list:
+  redaction needs it) and passes it to `createContext({ names })`; every `CommandContext` carries
+  `names`, and `createConfigStore`, `resolveConfigDir`, `redactKey`, `redactConfig` take it. The
+  rename translates the literal (it is shell) and row (a) checks it against the slug instead of
+  rewriting two handle constants. `ENV_PREFIX`, `CONFIG_DIR_NAME`, `BIN_NAME`, `ENV`,
+  `REDACTED_KEY_CHARS` and `utils/brand.ts` are gone.
+- **`createApiClient` takes `bin` and an optional `urlEnv`, and the context's clients read
+  `ctx.binName`.** A first version passed `names`; the plugin matrix found a published plugin's
+  CLI tests building a `CommandContext` by hand, with no `names` (it predates them): 2 of its
+  config tests and its api files that drive its commands failed (`Cannot read properties of
+  undefined (reading 'bin')`, 40 times in the api log). `binName` was already on every context. A hand-built context without `names` now
+  gets a client whose network hint names only `--server` (pinned in `apps/cli/tests/names.test.ts`).
+  "What a published plugin sees: nothing" held only after this.
+- **The rename writes `slug` into `src/brand.ts`, not `APP_SLUG` into `config.ts`:** `config.ts`
+  reads `BRAND.slug`, as it reads `BRAND.name`.
+- **The guard is kit-only, not `tests/config`.** It reads `scripts/lib/kit-packages.mjs` and
+  `rename-lib`, both kit-only machinery: `tests/kit-only/runtime-names-guard.test.ts`. Its allowlist
+  is `FIXED` (a reason per `KIT.fixed` entry and per `KIT.fixedPatterns` source, held equal to them
+  both ways), `STOPPED` (file + text + reason) and `FILES` (per file, with a reason; a stale entry
+  fails). `offenders()` is a pure function, proven on fixtures.
+- **`KIT.fixed` grew; `KIT.fixedPatterns` is new** (`rocketflare.<x>` not followed by `dev`,
+  `local`, `json`, `git`, `example`). `applyReplacements` masks them before translating, so
+  rename, `kit:upgrade` and `plugin add` keep them. Consequence for a pre-1.0 copy: a `kit:upgrade`
+  hunk now carries these names untranslated where the copy has its own spelling. Accepted: 1.0 is
+  a replant, and the porting note says to keep the copy's spelling until then.
+- **Eval baselines are not re-recorded at replant** (§5 said they would be): they key on suite and
+  case, never on target name.
+- **The RLS role is STOPPED, not fixed** (decision 13 fixed it). `db:migrate` runs
+  `db-roles.ts --phase=role` before `migrate.ts`, and with a fixed `APP_ROLE` that phase creates
+  `rocketflare_app` when it is missing, so the replant's `ALTER ROLE <slug>_app RENAME TO
+  rocketflare_app` supplement fails with "role already exists". Also unsettled: an enforce-mode
+  `APP_DATABASE_URL` names the role, a rename clears an MD5 password, `launch.kit.json` `rlsRole` is
+  `{slug_snake}_app`, and two apps on one server would share the role. Main plan §21 question 14.
+  The seed salt and the test-database stamp are stopped for the same kind of reason (data under
+  the copy's spelling); neither has a migration path written.
+
+**Pins and goldens, first** (`ef01a365`, on the base, then unchanged):
+`tests/config/runtime-names.test.ts` (copy-safe: the toml queue names match the slug,
+`isJobsQueue` over `<slug>-jobs`, `-staging` and the DLQ, a generated key's prefix and stored
+handle, `APP_SLUG` validation, and the same under another app's slug, `acme-ops` →
+`acme-ops-jobs`, `acme_ops_`); `apps/cli/tests/names.test.ts` (the entry run as a process: help,
+config dir, env variables, User-Agent, redaction, hints, the `package.json` bin; then in-process
+under `acme` names). The config golden gains `APP_SLUG` (27 cases) and is otherwise identical
+(re-recorded with `RECORD_CONFIG_GOLDEN=1`, compared entry by entry); `config-type` and
+`config-slices` gain the member. `tests/kit-only/runtime-names-rename.test.ts` renames the kit's
+kit-package files in memory to `my-app` and lists what moved (the scope, the STOPPED names) and
+what stayed (every fixed name).
+
+**Mutations**, each reverted:
+
+| Mutation | Caught by |
+|---|---|
+| the queue prefix ignores `APP_SLUG` | config `runtime-names` (another app's slug), api `jobs-producer`, kit-only guard and rename test |
+| the key prefix back to a literal `'rocketflare_'` | config `runtime-names`, kit-only guard and rename test (the api suite passed: 23) |
+| the signed-state label dropped from `KIT.fixed` | 4 kit-only tests (guard, rename) |
+| `KIT.fixedPatterns` emptied | 6 kit-only tests |
+| the STOPPED `rls.ts` entry removed | 3 guard tests |
+| an allowlisted file's entry removed | 2 guard tests |
+| the CLI ignores its env prefix | CLI `names.test` |
+| the CLI redacts at a fixed 16 characters | CLI `names.test` |
+
+**Renamed copy, before and after** (a scratch clone renamed to `my-app`; base clone vs this
+branch). Unchanged: the tomls' queues `my-app-jobs[-staging]`; the server's derived queue
+`my-app-jobs` (a probe: consumes `my-app-jobs` and `-staging`, not `rocketflare-jobs`) and key
+prefix `my_app_` (handle 15); the CLI's `my-app` / `MY_APP_*` / `~/.my-app`, redaction `my_app_` +
+4; `my_app_app`, `my-app-test-checkout:`, `my-app-demo:` (stopped). Changed to the kit's:
+`KIT_NAME`/`SCOPE_NAME`, the `rocketflare.*` attributes and Symbols, the signed-state label, the
+eval targets, the tooling switches; the test fallbacks are neutral. The rename's row (a) prints
+the runtime names. The renamed copy's api (2117 passed, 2 skipped), config (1717, 3 skipped), ui
+(888) and CLI (130) suites pass, after one fix: `tests/config/plugins.test.ts` named
+`'rocketflare-extras'` as a literal, which the rename turned into an allowed id; it reads
+`KIT_NAME` now.
+
+**Plugins**, unmodified, from their tags into a scratch clone of this branch after merging
+`kit/1.0-phase-a` (`d5ef80ab`; the plan commit after it changes no code), installed as `kit.yml`'s
+plugins job does (`plugin add … --subdir plugins/<id> --apply --allow-dirty`, then
+`db:generate --name plugin-<id>-<version>`): the plan lines `Plugin analytics@3.17.0`, `Plugin
+web-knowledge@3.17.0`, `Plugin inbox@3.16.0`, `Plugin connectors@3.16.0`, `Plugin guide@3.16.0`
+(public), `Plugin sites@0.13.1`, `Plugin sso@0.11.0` (commercial, the local checkout at its tags).
+Six migrations generated (guide has no tables). `plugin check`: 8 plugins check out. Typecheck
+passes. Every plugin's own config (710 passed, 8 skipped), ui (355) and api (875) tests pass;
+the CLI's (131) and its build; the driver suite under `postgres` (20). On the first run, at
+`1d657982`, the sites plugin's CLI tests failed (the `createApiClient` difference above);
+`d5ef80ab` fixed it and the whole matrix was run again from a fresh clone. The scratch databases
+were on this slice's own Postgres container, and dropped with it.
+One plugin in the renamed copy (`my-app`, at `1d657982`): `Plugin analytics@3.17.0`, its theme
+names kept as `rocketflare-light`/`-dark` (fixed), `plugin check` ok, typecheck ok, its config
+(38), ui (26) and api (71) tests pass.
+
+**Local run** (its own `pgvector/pgvector:pg17` on :55481, `db:migrate`, `pnpm seed --demo`,
+`node scripts/wrangler-dev.mjs --port 38881` with `DEV_WORKERS_AI=off`): `/api/health` names the
+app from config; dev sign-in as the seeded owner; `POST /api/keys` minted `rocketflare_D3Sa8jca…`
+(55 characters, stored handle 20 = prefix + 8, as before S8) and `GET /api/me` with it answered
+200; the seed's key (handle `rocketflare_gJbpIKMt`) read `/api/members` and `/api/keys`; a bogus
+key is 401. An invitation was enqueued and the consumer took it: `QUEUE rocketflare-jobs 1/1`,
+`email.send` done, the magic link logged. `example-sales.qualify-lead` through the built CLI
+(`node apps/cli/dist/cli.js agents run … --input`, `ROCKETFLARE_API_KEY`/`ROCKETFLARE_URL`)
+`succeeded`; `agents inspect` showed its timeline, `traces list` the trace, `traces show --json` its
+spans with `rocketflare.name`, `rocketflare.run_id`, `rocketflare.tenant_id`. `whoami` showed the key
+as `rocketflare_gJbp…`; with no key the CLI said "Run `rocketflare login` first." (exit 2). Both
+`wrangler deploy --dry-run` configs bundle (5527.63 KiB, gzip 1079.42 KiB; `JOBS_QUEUE`
+`rocketflare-jobs` / `rocketflare-jobs-staging`).
+
+- `pnpm kit:boundaries`: 10 / 0 / 1, the two ceilings unchanged; `pnpm kit:thin-pages`: 0 of 78.
+- `node scripts/plugin-api-doc.mjs --check`: up to date (850 members). It records member names, not
+  shapes, so `CommandContext` gaining a required `names` does not show there; the matrix is what
+  found the break.
+- **Left:** the doc comments in four files other slices owned when S8 started
+  (`ui/components/ai/FeedbackThumbs.tsx`, `ui/hooks/useFeedback.ts`, `services/ai/chat-turn.ts`,
+  `services/ai/tracing.ts`) are allowlisted by file; reword them and drop the entries. The three
+  STOPPED names wait for question 14.
+- **Not verified:** `kit:upgrade` of a real pre-1.0 copy across this change; a deployed queue
+  (only local `wrangler dev`); an OAuth or SAML round trip across the label change.
+
 ### S5. UI contracts: done as step 7 U7 (`kit/s7-u7-ui-contracts`)
 
 Folded into step 7 as §8 said; the as-built note is `hybrid-kit-1-0-step-7.md` §11, U7. The
