@@ -23,7 +23,18 @@ export {
 } from './abilities'
 export {
   type Actor,
+  type ActorColumns,
   type ActorKind,
+  type ActorVia,
+  actorColumns,
+  actorUserId,
+  type PersonActor,
+  PUBLIC_ACTOR,
+  type PublicActor,
+  personActor,
+  type SystemActor,
+} from './actor'
+export {
   type ActorRef,
   abilityToQuery,
   actorRef,

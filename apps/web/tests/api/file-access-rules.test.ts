@@ -86,7 +86,8 @@ function authFor(
         features,
         domainRoles: {},
         actor: {
-          kind: 'session',
+          kind: 'person',
+          via: 'session',
           userId: user.id,
           tenantId: tenant.id,
           role,

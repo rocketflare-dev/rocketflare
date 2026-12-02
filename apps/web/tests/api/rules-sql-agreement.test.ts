@@ -8,7 +8,8 @@
  * CASL's way fails here by name.
  *
  * Also: the instance check refuses a record of another tenant outright (no condition names the
- * tenant), and an ability built with no actor matches no conditional record in either form.
+ * tenant), and an ability built with no actor, a system actor or the public actor matches no
+ * conditional record that names the asking person, in either form.
  */
 import type { Actions } from '@rocketflare/shared/kit/permissions'
 import type { ShapedSubjectType } from '@rocketflare/shared/kit/subjects'
@@ -29,11 +30,13 @@ import {
   type ConditionValue,
   checkMatrix,
   kitRoles,
+  PUBLIC_ACTOR,
   type RoleCells,
   type RoleMatrix,
   withCells,
 } from '@/permissions'
 import { CrossTenantInstanceError, instanceOf, tenantInstance } from '@/permissions/subjects'
+import { systemActor } from '@/permissions/system-actor'
 import { createTestTenant, createTestUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 
@@ -115,14 +118,21 @@ const unitsWith = (matrix: RoleMatrix<string>) =>
 const ROLES = ['owner', 'admin', 'member', 'support'] as const
 
 /** For one matrix: every role, the platform flag, every conditioned subject and action. */
-async function assertAgreement(matrix: RoleMatrix<string>, label: string, actor = true) {
+async function assertAgreement(
+  matrix: RoleMatrix<string>,
+  label: string,
+  actor: true | false | Actor = true
+) {
   const units = unitsWith(matrix)
   let compared = 0
   for (const role of ROLES) {
     for (const isGlobalAdmin of [false, true]) {
-      const who: Actor | null = actor
-        ? { kind: 'session', userId: me, tenantId, role, groupIds: [] }
-        : null
+      const who: Actor | null =
+        actor === true
+          ? { kind: 'person', via: 'session', userId: me, tenantId, role, groupIds: [] }
+          : actor === false
+            ? null
+            : actor
       const ability = buildAbility(
         { role, isGlobalAdmin, features: [], actor: who },
         units as never
@@ -227,13 +237,45 @@ describe('the instance check and the rules as SQL agree', () => {
     ).toEqual([])
   })
 
+  // A system or public actor has no person's facts: every reference to the asking person resolves
+  // to nobody, so a conditional rule that names them selects no row — in both forms.
+  for (const [kind, who] of [
+    ['system', systemActor('fixture')],
+    ['public', PUBLIC_ACTOR],
+  ] as const) {
+    it(`a ${kind} actor: both forms agree, and a rule naming the asking person selects nothing`, async () => {
+      await assertAgreement(kitRoles, kind, who)
+      for (let seed = 1; seed <= 40; seed++) {
+        const member: RoleMatrix<string> = withCells(kitRoles, 'member', generatedCells(seed))
+        const matrix = checkMatrix(withCells(member, 'admin', generatedCells(seed + 1000)))
+        await assertAgreement(matrix, `${kind} seed ${seed}`, who)
+      }
+      const ability = buildAbility(
+        { role: 'member', isGlobalAdmin: false, features: [], actor: who },
+        kit.units
+      )
+      expect(
+        await sqlIds(rulesToSql(ability, 'update', 'AgentRun', AGENT_RUN_COLUMNS), 'AgentRun')
+      ).toEqual([])
+      const own = rows.AgentRun.find(r => r.fields.requestedByUserId === me)
+      expect(ability.can('update', instanceOf('AgentRun', own?.fields as never))).toBe(false)
+    })
+  }
+
   it('the member’s run list is their own runs, by both forms (the kit matrix)', async () => {
     const ability = buildAbility(
       {
         role: 'member',
         isGlobalAdmin: false,
         features: [],
-        actor: { kind: 'session', userId: me, tenantId, role: 'member', groupIds: [] },
+        actor: {
+          kind: 'person',
+          via: 'session',
+          userId: me,
+          tenantId,
+          role: 'member',
+          groupIds: [],
+        },
       },
       kit.units
     )

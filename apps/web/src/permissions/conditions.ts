@@ -12,37 +12,23 @@
  * {@link conditionToQuery} an emitter; the matrix check hands it one that only proves translation.
  */
 import { rulesToAST } from '@casl/ability/extra'
-import type { Actions, AppAbility, Role } from '@rocketflare/shared/kit/permissions'
+import type { Actions, AppAbility } from '@rocketflare/shared/kit/permissions'
 import {
   type ShapedSubjectType,
   SUBJECT_FIELDS,
   type SubjectShapes,
 } from '@rocketflare/shared/kit/subjects'
+import type { Actor, PersonActor } from './actor'
 
 // ---- The actor -----------------------------------------------------------------------------------
 
-/** How the person reached the app: the credential the ability was built for. */
-export type ActorKind = 'session' | 'apiKey' | 'mcp' | 'runRequester' | 'callback'
-
-/**
- * WHO IS ASKING: the person an ability is compiled for, as conditions see them. One small named
- * type, so every surface (a session, an API key, an MCP token, an agent run's requester, a
- * plugin's `memberCan`) states the same facts. A condition may name only `userId` today
- * ({@link ActorRef}); `tenantId` is never one — tenant isolation is the query's predicate.
- */
-export interface Actor {
-  readonly kind: ActorKind
-  readonly userId: string
-  /** The tenant the ability is for; null for a session with none selected. */
-  readonly tenantId: string | null
-  /** The membership role in that tenant (null: none — a global admin visiting, or no tenant). */
-  readonly role: Role | null
-  /** The person's groups in that tenant. */
-  readonly groupIds: readonly string[]
-}
+// WHO IS ASKING is `Actor` (`./actor.ts`): a person, a system unit or the public. Only a PERSON
+// has facts a condition may name; a system or public actor resolves every actor reference to
+// "nobody", so a conditional rule matches nothing for it (fail closed, as with no actor).
+export type { Actor, ActorKind, ActorVia, PersonActor } from './actor'
 
 /** The actor facts a condition may refer to. */
-export const ACTOR_FIELDS = ['userId'] as const
+export const ACTOR_FIELDS = ['userId'] as const satisfies readonly (keyof PersonActor)[]
 export type ActorField = (typeof ACTOR_FIELDS)[number]
 
 /** A reference to the asking person, resolved when the ability is compiled: `{ $actor: 'userId' }`. */
@@ -139,15 +125,17 @@ export function conditionProblems(subject: string, condition: unknown, where: st
 /**
  * The condition with every actor reference replaced by the actor's value. With no actor, the
  * reference matches nothing (`$in: []`): a conditional rule fails CLOSED for a caller that did not
- * say who is asking.
+ * say who is asking, and for a system or public actor, which has no person's facts.
  */
 export function resolveCondition(
   condition: Readonly<Record<string, ConditionValue>>,
   actor: Actor | null | undefined
 ): Record<string, unknown> {
   const NOBODY = Symbol('nobody')
+  // Only a person has the facts a condition names: a system or public actor is "nobody" here.
+  const person = actor?.kind === 'person' ? actor : null
   const value = (v: Operand): Scalar | typeof NOBODY =>
-    isActorRef(v) ? (actor ? actor[v.$actor] : NOBODY) : v
+    isActorRef(v) ? (person ? person[v.$actor] : NOBODY) : v
   const out: Record<string, unknown> = {}
   for (const [field, test] of Object.entries(condition)) {
     if (test === null || typeof test === 'string' || isActorRef(test)) {

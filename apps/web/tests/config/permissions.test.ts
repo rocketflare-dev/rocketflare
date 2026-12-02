@@ -94,7 +94,7 @@ const build = (role: Role | null, features: string[] = [], isGlobalAdmin = false
       role,
       isGlobalAdmin,
       features,
-      actor: { kind: 'session', userId: ME, tenantId: 't', role, groupIds: [] },
+      actor: { kind: 'person', via: 'session', userId: ME, tenantId: 't', role, groupIds: [] },
     },
     kit.units
   )

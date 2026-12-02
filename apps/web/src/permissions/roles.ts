@@ -327,7 +327,8 @@ const showCell = (cell: RoleCell | undefined): string =>
 
 /** A probe actor: proves a condition resolves and translates, never compared with a record. */
 const PROBE_ACTOR: Actor = {
-  kind: 'session',
+  kind: 'person',
+  via: 'session',
   userId: '00000000-0000-4000-8000-000000000000',
   tenantId: '00000000-0000-4000-8000-000000000000',
   role: null,

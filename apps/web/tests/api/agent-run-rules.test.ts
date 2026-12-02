@@ -101,7 +101,8 @@ function actor(
         features: [],
         domainRoles: extra.domainRoles ?? {},
         actor: {
-          kind: 'session',
+          kind: 'person',
+          via: 'session',
           userId,
           tenantId,
           role,

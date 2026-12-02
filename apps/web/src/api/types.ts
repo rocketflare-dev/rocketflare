@@ -15,6 +15,7 @@ import type { PinoLogger } from 'hono-pino'
 import type { Database, DatabaseHandle } from '../db/client'
 import type { User } from '../db/schema/pkg/core'
 import type { AppConfig } from '../kit-config/registry'
+import type { PersonActor } from '../permissions/actor'
 import type { DomainRoles } from '../permissions/domains'
 import type { DeferredWork } from '../platform/deferred'
 import type { Platform } from '../platform/types'
@@ -42,6 +43,13 @@ export interface AuthContext {
   accessRequestStatus: 'pending' | 'approved' | 'rejected' | null
   /** `buildAbility({ role, isGlobalAdmin, features })` for this request. */
   ability: AppAbility
+  /**
+   * Who is asking: the person the ability was built for, and by which credential (`via`). Set by
+   * every kit build site (the cookie session, an API key, an MCP token); the request's
+   * `platform.jobs` stamps it on every job it enqueues. Optional only so a hand-built auth context
+   * (a test's) still compiles; the kit always sets it.
+   */
+  actor?: PersonActor
   isGlobalAdmin: boolean
   /** Feature flags on for the active tenant → `can('access', 'Feature:<f>')`. */
   features: string[]

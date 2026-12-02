@@ -20,8 +20,11 @@ import type { KitDatabase } from '../../db/client'
 import { tenants, tenantUsers, users } from '../../db/schema/pkg/core'
 import type { CoreConfig } from '../../kit-config/core'
 import {
+  type ActorVia,
   buildAbility,
   type DomainRoles,
+  type PersonActor,
+  personActor,
   resolveDomainRoles,
   resolveFeatures,
 } from '../../permissions'
@@ -82,9 +85,10 @@ async function memberGrant(
   host: HostSlice<'features'>,
   tenantId: string,
   userId: string,
-  /** Which off-request path asks: the ability's actor kind. */
-  kind: 'runRequester' | 'callback'
+  /** Which off-request path asks: the actor's credential. */
+  via: ActorVia
 ): Promise<{
+  actor: PersonActor
   ability: AppAbility
   groups: GroupRef[]
   role: MembershipRole
@@ -120,15 +124,16 @@ async function memberGrant(
     grants,
     settings,
   })
+  const actor = personActor(via, {
+    userId,
+    tenantId,
+    role: row.role,
+    groupIds: groups.map(g => g.id),
+  })
   return {
+    actor,
     ability: buildAbility(
-      {
-        role: row.role,
-        isGlobalAdmin: row.isGlobalAdmin,
-        features,
-        domainRoles,
-        actor: { kind, userId, tenantId, role: row.role, groupIds: groups.map(g => g.id) },
-      },
+      { role: row.role, isGlobalAdmin: row.isGlobalAdmin, features, domainRoles, actor },
       units
     ),
     groups,
@@ -137,6 +142,35 @@ async function memberGrant(
     domainRoles,
     domains,
   }
+}
+
+/**
+ * The person a queued job was stamped with, as they are NOW in the job's tenant — the same
+ * membership read a run's requester gets (`memberGrant`), so a job never runs on a role its
+ * enqueuer has since lost. A global admin (not blocked) holds every tenant, as on a request, with
+ * no membership role. With no tenant on the job, an account that still exists and is not blocked.
+ * `null`: they no longer have access — the consumer's lost-access policy decides what happens.
+ * The tenant is ALWAYS the job's own, never the one the stamp was made in.
+ */
+export async function currentEnqueuer(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
+  tenantId: string | null,
+  stamp: { userId: string; via: ActorVia }
+): Promise<PersonActor | null> {
+  if (tenantId) {
+    const grant = await memberGrant(db, cfg, host, tenantId, stamp.userId, stamp.via)
+    if (grant) return grant.actor
+  }
+  const [user] = await db
+    .select({ isGlobalAdmin: users.isGlobalAdmin, blockedAt: users.blockedAt })
+    .from(users)
+    .where(eq(users.id, stamp.userId))
+    .limit(1)
+  if (!user || user.blockedAt) return null
+  if (tenantId && !user.isGlobalAdmin) return null
+  return personActor(stamp.via, { userId: stamp.userId, tenantId, role: null, groupIds: [] })
 }
 
 /** `can` for one requester, or the answer "no" to everything when there is none. */

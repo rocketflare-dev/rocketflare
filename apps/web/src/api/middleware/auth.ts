@@ -26,6 +26,7 @@ import type { CoreConfig } from '../../kit-config/core'
 import {
   buildAbility,
   type HeldDomainGrant,
+  personActor,
   resolveDomainRoles,
   resolveFeatures,
   type StoredDomainSetting,
@@ -162,6 +163,12 @@ async function resolveCookie(
     settings: membership?.domainSettings ?? [],
   })
 
+  const actor = personActor('session', {
+    userId: user.id,
+    tenantId: membership?.tenantId ?? null,
+    role: membership?.role ?? null,
+    groupIds: (membership?.groups ?? []).map(g => g.id),
+  })
   const auth: AuthContext = {
     user,
     tenantId: membership?.tenantId ?? null,
@@ -176,16 +183,11 @@ async function resolveCookie(
         isGlobalAdmin: user.isGlobalAdmin,
         features,
         domainRoles,
-        actor: {
-          kind: 'session',
-          userId: user.id,
-          tenantId: membership?.tenantId ?? null,
-          role: membership?.role ?? null,
-          groupIds: (membership?.groups ?? []).map(g => g.id),
-        },
+        actor,
       },
       units
     ),
+    actor,
     isGlobalAdmin: user.isGlobalAdmin,
     features,
     groups: membership?.groups ?? [],
@@ -281,6 +283,12 @@ export async function tenantAuthContext(
     grants: input.domainGrants,
     settings: input.domainSettings,
   })
+  const actor = personActor(input.actorKind ?? 'apiKey', {
+    userId: input.user.id,
+    tenantId: input.tenant.id,
+    role: input.role,
+    groupIds: input.groups.map(g => g.id),
+  })
   return {
     user: input.user,
     tenantId: input.tenant.id,
@@ -293,16 +301,11 @@ export async function tenantAuthContext(
         isGlobalAdmin: input.isGlobalAdmin,
         features,
         domainRoles,
-        actor: {
-          kind: input.actorKind ?? 'apiKey',
-          userId: input.user.id,
-          tenantId: input.tenant.id,
-          role: input.role,
-          groupIds: input.groups.map(g => g.id),
-        },
+        actor,
       },
       input.units
     ),
+    actor,
     isGlobalAdmin: input.isGlobalAdmin,
     features,
     groups: input.groups,

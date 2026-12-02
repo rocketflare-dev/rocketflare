@@ -1103,6 +1103,8 @@ const CORE_ENTRIES = Object.freeze([
   'auth/providers',
   'auth/session-actions',
   'auth/sso-policy',
+  // Who a piece of work acts for: the one actor type, the public actor and the record's columns.
+  'permissions/actor',
   'permissions/roles',
   'permissions/unit-grants',
   // The organisation's services the Example routes call: admin, members, groups, invitations,
@@ -1351,6 +1353,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'permissions/domains',
     'permissions/features',
     'permissions/subjects',
+    // The system actor: built only by the dispatchers (the agent run's among them, in kit-agents).
+    'permissions/system-actor',
     'utils/core/ability',
     // The schema helpers, the row-level security builder and the tables other packages reference.
     'db/schema/_helpers',
