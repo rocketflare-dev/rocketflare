@@ -28,7 +28,7 @@
     "kit-mcp/./routes/oauth#oauthRouter": { "kind": "const", "tier": "public", "hash": "40502c31a67a", "refs": ["AppEnv"] },
     "kit-mcp/./routes/oauth#wellKnownRouter": { "kind": "const", "tier": "public", "hash": "40502c31a67a", "refs": ["AppEnv"] },
     "kit-mcp/./services/mcp/admin#McpAdminScope": { "kind": "interface", "tier": "public", "hash": "fb584dcdbdbe", "refs": ["AuthContext","McpDatabase"] },
-    "kit-mcp/./services/mcp/admin#McpOwnScope": { "kind": "interface", "tier": "public", "hash": "a1b635584d91", "refs": ["AuthContext","CoreUnit","McpConfig","McpDatabase"] },
+    "kit-mcp/./services/mcp/admin#McpOwnScope": { "kind": "interface", "tier": "public", "hash": "47f1191987ba", "refs": ["AuthContext","CoreUnit","McpConfig","McpDatabase"] },
     "kit-mcp/./services/mcp/admin#getMcpSettingsAs": { "kind": "function", "tier": "public", "hash": "77fc42bbbcd0", "refs": ["McpAdminScope","McpConfig","McpSettingsResponse"] },
     "kit-mcp/./services/mcp/admin#listMcpToolCallsAs": { "kind": "function", "tier": "public", "hash": "2eba68ceb41b", "refs": ["McpAdminScope","McpToolCallListResponse","mcpToolCallListQuerySchema"] },
     "kit-mcp/./services/mcp/admin#listMcpToolsAs": { "kind": "function", "tier": "public", "hash": "18b85cf56cb8", "refs": ["KitContracts","McpAdminScope","McpConfig","McpToolListResponse","Platform","ToolSourceUnit"] },

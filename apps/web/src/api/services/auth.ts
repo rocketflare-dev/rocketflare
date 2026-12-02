@@ -25,7 +25,7 @@ import { assertAccountSession } from '../auth/api-key-session'
 import type { AuthContext } from '../types'
 import type { Logger } from '../utils/core/logger'
 import { createTenantForUser, getSingleTenant } from '../utils/db/tenant-helpers'
-import { recordActivity } from './activity'
+import { recordActivityAs } from './activity'
 import { issuerMayIssue } from './invitations'
 import { tenantCreationRefusal } from './tenants'
 
@@ -315,6 +315,7 @@ export async function onNoTenant(
     if (!single) {
       if (!user.isGlobalAdmin) return null
       const created = await createTenantForUser(db, {
+        actor: null,
         name: cfg.APP_NAME,
         slug: 'default',
         userId: user.id,
@@ -333,18 +334,23 @@ export async function onNoTenant(
       .insert(tenantUsers)
       .values({ tenantId: single.id, userId: user.id, role: 'member' })
       .onConflictDoNothing()
-    await recordActivity(db, {
-      tenantId: single.id,
-      userId: user.id,
-      type: 'member.joined',
-      subjectType: 'TenantMember',
-      subjectId: user.id,
-      metadata: { via: 'single_tenant_auto_join' },
-    })
+    await recordActivityAs(
+      db,
+      {
+        tenantId: single.id,
+        userId: user.id,
+        type: 'member.joined',
+        subjectType: 'TenantMember',
+        subjectId: user.id,
+        metadata: { via: 'single_tenant_auto_join' },
+      },
+      null
+    )
     return single.id
   }
   if (cfg.SIGNUP_MODE === 'open') {
     const tenant = await createTenantForUser(db, {
+      actor: null,
       name: `${user.name}'s workspace`,
       userId: user.id,
       role: 'owner',

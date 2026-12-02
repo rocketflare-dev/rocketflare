@@ -167,6 +167,6 @@ export async function cancelChildren(
   realtime?: Realtime
 ): Promise<number> {
   const children = await activeChildren(db, tenantId, parentRunId)
-  for (const child of children) await requestCancel(db, tenantId, child.id, realtime, runs)
+  for (const child of children) await requestCancel(db, tenantId, child.id, realtime, runs, null)
   return children.length
 }

@@ -22,7 +22,7 @@ const ALLOWED: Record<string, readonly string[]> = {
     'api/scheduled.ts',
     'api/email.ts',
     'api/queues/handlers/event-deliver.ts',
-    'api/services/agents/runtime.ts',
+    'api/services/agents/run-actor.ts',
   ],
   personActor: [
     'permissions/actor.ts',

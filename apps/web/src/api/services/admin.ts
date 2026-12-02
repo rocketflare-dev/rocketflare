@@ -35,6 +35,7 @@ import {
 } from '../../db/schema/pkg/core'
 import type { CoreConfig } from '../../kit-config/core'
 import { isIdpManaged } from '../../kit-config/core'
+import type { Actor } from '../../permissions/actor'
 import type { Platform } from '../../platform/types'
 import { deleteUserSessions, updateSelectedTenant, userTenantIds } from '../auth/sessions'
 import type { CoreUnit } from '../units'
@@ -43,7 +44,7 @@ import type { Logger } from '../utils/core/logger'
 import { containsPattern } from '../utils/db/like'
 import { createTenantForUser, runTenantStatusChangedHooks } from '../utils/db/tenant-helpers'
 import { asCount, pageWindow } from '../utils/routes/pagination'
-import { recordActivity } from './activity'
+import { recordActivityAs } from './activity'
 import { nameFromEmail } from './auth'
 import { accessRequestDecidedEmail } from './email'
 import { revokeEveryInvitationIssuedBy } from './invitations'
@@ -113,6 +114,8 @@ export async function decideAccessRequest(
     id: string
     decision: DecideAccessRequest
     admin: User
+    /** Who decides (`auth.actor`): what the `member.joined` row is written as. */
+    actor: Actor | null | undefined
     /** Every unit (`kit.units`): a new organisation's `onTenantCreated` hooks. */
     units: readonly CoreUnit[]
     contracts: KitContracts
@@ -163,6 +166,7 @@ export async function decideAccessRequest(
       tenantName = tenant.name
     } else {
       const tenant = await createTenantForUser(db, {
+        actor: input.actor,
         name: approve.name,
         slug: approve.slug,
         userId,
@@ -189,14 +193,18 @@ export async function decideAccessRequest(
   if (!decided) throw new NotFoundError('Access request not found')
 
   if (tenantId && userId) {
-    await recordActivity(db, {
-      tenantId,
-      userId: input.admin.id,
-      type: 'member.joined',
-      subjectType: 'TenantMember',
-      subjectId: userId,
-      metadata: { via: 'access_request', accessRequestId: request.id },
-    })
+    await recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: input.admin.id,
+        type: 'member.joined',
+        subjectType: 'TenantMember',
+        subjectId: userId,
+        metadata: { via: 'access_request', accessRequestId: request.id },
+      },
+      input.actor
+    )
     await notify(db, {
       tenantId,
       userId,
@@ -324,7 +332,9 @@ export async function setTenantExternalOrg(
   db: KitDatabase,
   tenantId: string,
   externalOrgId: string | null,
-  admin: User
+  admin: User,
+  /** Who links (`auth.actor`): what the activity row is written as. */
+  actor: Actor | null | undefined
 ) {
   const holder = externalOrgId
     ? await db.query.tenants.findFirst({ where: eq(tenants.externalOrgId, externalOrgId) })
@@ -348,14 +358,18 @@ export async function setTenantExternalOrg(
     throw externalOrgTaken(taken)
   }
   if (!row) throw new NotFoundError('Organisation not found')
-  await recordActivity(db, {
-    tenantId,
-    userId: admin.id,
-    type: externalOrgId ? 'tenant.idp_linked' : 'tenant.idp_unlinked',
-    subjectType: 'Tenant',
-    subjectId: tenantId,
-    metadata: { from: before.externalOrgId, to: externalOrgId },
-  })
+  await recordActivityAs(
+    db,
+    {
+      tenantId,
+      userId: admin.id,
+      type: externalOrgId ? 'tenant.idp_linked' : 'tenant.idp_unlinked',
+      subjectType: 'Tenant',
+      subjectId: tenantId,
+      metadata: { from: before.externalOrgId, to: externalOrgId },
+    },
+    actor
+  )
   return row
 }
 
@@ -372,6 +386,8 @@ export interface SetTenantSuspendedInput {
   tenantId: string
   suspended: boolean
   admin: User
+  /** Who suspends (`auth.actor`): what the activity row is written as. */
+  actor: Actor | null | undefined
   env: RegisteredBindings
   /** The request's platform, handed to each unit's `onTenantSuspended`. */
   platform: Platform
@@ -403,13 +419,17 @@ export async function setTenantSuspended(db: KitDatabase, input: SetTenantSuspen
       logger: input.logger,
     })
   }
-  await recordActivity(db, {
-    tenantId,
-    userId: input.admin.id,
-    type: suspended ? 'tenant.suspended' : 'tenant.reactivated',
-    subjectType: 'Tenant',
-    subjectId: tenantId,
-  })
+  await recordActivityAs(
+    db,
+    {
+      tenantId,
+      userId: input.admin.id,
+      type: suspended ? 'tenant.suspended' : 'tenant.reactivated',
+      subjectType: 'Tenant',
+      subjectId: tenantId,
+    },
+    input.actor
+  )
   await runTenantStatusChangedHooks(db, tenantId, row.status, input.units, input.env, input.logger)
   return row
 }
@@ -419,7 +439,9 @@ export async function enterSupport(
   db: KitDatabase,
   tenantId: string,
   admin: User,
-  sessionId: string
+  sessionId: string,
+  /** The admin as an actor (`auth.actor`): what the `support.entered` row is written as. */
+  actor: Actor | null | undefined
 ) {
   const tenant = await db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) })
   if (!tenant) throw new NotFoundError('Organisation not found')
@@ -428,13 +450,17 @@ export async function enterSupport(
   })
   if (!existing) {
     await db.insert(tenantUsers).values({ tenantId, userId: admin.id, role: 'support' })
-    await recordActivity(db, {
-      tenantId,
-      userId: admin.id,
-      type: 'support.entered',
-      subjectType: 'TenantMember',
-      subjectId: admin.id,
-    })
+    await recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: admin.id,
+        type: 'support.entered',
+        subjectType: 'TenantMember',
+        subjectId: admin.id,
+      },
+      actor
+    )
   }
   await updateSelectedTenant(db, sessionId, tenantId)
   return tenant
@@ -446,6 +472,8 @@ export async function leaveSupport(
   tenantId: string,
   admin: User,
   sessionId: string,
+  /** The admin as an actor (`auth.actor`): what the `support.left` row is written as. */
+  actor: Actor | null | undefined,
   realtime?: Realtime
 ) {
   const removed = await db
@@ -459,13 +487,17 @@ export async function leaveSupport(
     )
     .returning({ userId: tenantUsers.userId })
   if (removed.length > 0) {
-    await recordActivity(db, {
-      tenantId,
-      userId: admin.id,
-      type: 'support.left',
-      subjectType: 'TenantMember',
-      subjectId: admin.id,
-    })
+    await recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: admin.id,
+        type: 'support.left',
+        subjectType: 'TenantMember',
+        subjectId: admin.id,
+      },
+      actor
+    )
     closeUserSockets(realtime, tenantId, admin.id)
   }
   await db
@@ -564,7 +596,14 @@ export async function getAdminUser(db: KitDatabase, userId: string): Promise<Adm
 
 export async function setGlobalAdmin(
   db: KitDatabase,
-  input: { userId: string; isGlobalAdmin: boolean; actor: User; realtime?: Realtime }
+  input: {
+    userId: string
+    isGlobalAdmin: boolean
+    actor: User
+    /** The acting admin as an actor (`auth.actor`): what an ended support row is written as. */
+    actingAs: Actor | null | undefined
+    realtime?: Realtime
+  }
 ) {
   const target = await db.query.users.findFirst({ where: eq(users.id, input.userId) })
   if (!target) throw new NotFoundError('User not found')
@@ -594,6 +633,7 @@ export async function setGlobalAdmin(
       : await endSupportMemberships(tx, {
           userId: input.userId,
           actorUserId: input.actor.id,
+          actor: input.actingAs,
         })
     return { updated: row, endedTenantIds: ended }
   })

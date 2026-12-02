@@ -448,7 +448,7 @@ describe('cancel reaches the call in flight', () => {
       cancelPollMs: 20,
     })
     await callStarted
-    await requestCancel(db, params.tenantId, params.runId, undefined, null)
+    await requestCancel(db, params.tenantId, params.runId, undefined, null, null)
 
     const outcome = await running
     expect(outcome.status).toBe('cancelled')

@@ -14,8 +14,9 @@ import { and, count, desc, eq, gte, inArray, isNotNull, isNull } from 'drizzle-o
 import { tenants, users } from '../../../db/schema/pkg/core'
 import { mcpGrants, mcpToolCalls, oauthClients } from '../../../db/schema/pkg/mcp'
 import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
+import type { Actor } from '../../../permissions/actor'
 import { NotFoundError } from '../../utils/core/errors'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import type { McpConfig } from './config'
 import { mcpGrantLapsed } from './tokens'
 
@@ -109,7 +110,13 @@ function hostOf(clientId: string): string {
   }
 }
 
-type Revoker = { byUserId: string | null; reason: string; by: 'admin' | 'self' | 'lifecycle' }
+type Revoker = {
+  byUserId: string | null
+  reason: string
+  by: 'admin' | 'self' | 'lifecycle'
+  /** What each row is written as: the admin or the person; none for the lifecycle rule. */
+  actor: Actor | null | undefined
+}
 
 /** Revoke the given live grants, one activity row each. Answers how many ended. */
 async function revokeWhere(
@@ -129,19 +136,23 @@ async function revokeWhere(
       userId: mcpGrants.userId,
     })
   for (const grant of ended) {
-    await recordActivity(db, {
-      tenantId: grant.tenantId,
-      userId: revoker.byUserId,
-      type: 'mcp.client_revoked',
-      subjectType: 'McpGrant',
-      subjectId: grant.id,
-      metadata: {
-        clientId: grant.clientId,
-        userId: grant.userId,
-        reason: revoker.reason,
-        by: revoker.by,
+    await recordActivityAs(
+      db,
+      {
+        tenantId: grant.tenantId,
+        userId: revoker.byUserId,
+        type: 'mcp.client_revoked',
+        subjectType: 'McpGrant',
+        subjectId: grant.id,
+        metadata: {
+          clientId: grant.clientId,
+          userId: grant.userId,
+          reason: revoker.reason,
+          by: revoker.by,
+        },
       },
-    })
+      revoker.actor
+    )
   }
   return ended.length
 }
@@ -149,7 +160,7 @@ async function revokeWhere(
 /** An admin revokes one connection in their organisation; 404 for one that is not in it. */
 export async function revokeTenantConnection(
   db: McpDatabase,
-  input: { tenantId: string; grantId: string; actorUserId: string },
+  input: { tenantId: string; grantId: string; actorUserId: string; actor: Actor | undefined },
   now = new Date()
 ): Promise<void> {
   const [grant] = await db
@@ -160,7 +171,7 @@ export async function revokeTenantConnection(
   await revokeWhere(
     db,
     and(eq(mcpGrants.tenantId, input.tenantId), eq(mcpGrants.id, input.grantId)),
-    { byUserId: input.actorUserId, reason: 'revoked_by_admin', by: 'admin' },
+    { byUserId: input.actorUserId, reason: 'revoked_by_admin', by: 'admin', actor: input.actor },
     now
   )
 }
@@ -168,13 +179,13 @@ export async function revokeTenantConnection(
 /** "Revoke all" — every live connection in the organisation. */
 export function revokeAllTenantConnections(
   db: McpDatabase,
-  input: { tenantId: string; actorUserId: string },
+  input: { tenantId: string; actorUserId: string; actor: Actor | undefined },
   now = new Date()
 ): Promise<number> {
   return revokeWhere(
     db,
     and(eq(mcpGrants.tenantId, input.tenantId)),
-    { byUserId: input.actorUserId, reason: 'revoked_by_admin', by: 'admin' },
+    { byUserId: input.actorUserId, reason: 'revoked_by_admin', by: 'admin', actor: input.actor },
     now
   )
 }
@@ -182,7 +193,7 @@ export function revokeAllTenantConnections(
 /** A person revokes one of their own connections (any organisation); 404 for anyone else's. */
 export async function revokeOwnConnection(
   db: McpDatabase,
-  input: { userId: string; grantId: string },
+  input: { userId: string; grantId: string; actor: Actor | undefined },
   now = new Date()
 ): Promise<void> {
   // The person's own grant, in whichever organisation it was made: found by owner, then revoked
@@ -199,7 +210,7 @@ export async function revokeOwnConnection(
       eq(mcpGrants.userId, input.userId),
       eq(mcpGrants.id, grant.id)
     ),
-    { byUserId: input.userId, reason: 'revoked_by_user', by: 'self' },
+    { byUserId: input.userId, reason: 'revoked_by_user', by: 'self', actor: input.actor },
     now
   )
 }
@@ -225,7 +236,8 @@ export function revokeMcpGrantsOf(
       eq(mcpGrants.userId, input.userId),
       input.tenantId ? eq(mcpGrants.tenantId, input.tenantId) : undefined
     ),
-    { byUserId: input.actorUserId ?? null, reason: input.reason, by: 'lifecycle' },
+    // A unit's membership-ended hook carries the acting person's id, not an actor.
+    { byUserId: input.actorUserId ?? null, reason: input.reason, by: 'lifecycle', actor: null },
     now
   )
 }

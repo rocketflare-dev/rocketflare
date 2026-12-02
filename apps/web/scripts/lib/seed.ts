@@ -217,6 +217,8 @@ async function main(app: SeedApp) {
     tenant =
       single ??
       (await createTenantForUser(db, {
+        // The seed acts as nobody: its rows record no actor.
+        actor: null,
         name: process.env.APP_NAME || app.appName,
         slug: 'default',
         userId: owner.id,
@@ -230,6 +232,8 @@ async function main(app: SeedApp) {
     tenant =
       acme ??
       (await createTenantForUser(db, {
+        // The seed acts as nobody: its rows record no actor.
+        actor: null,
         name: 'Acme',
         slug: 'acme',
         userId: owner.id,
@@ -1260,6 +1264,8 @@ async function seedDemo(
       const row =
         existing ??
         (await createTenantForUser(db, {
+          // The seed acts as nobody: its rows record no actor.
+          actor: null,
           name: t.name,
           slug: t.slug,
           userId: tenantOwner.id,

@@ -230,7 +230,7 @@ describe('announcing a settle', () => {
     const o = await org()
     const env = createTestEnv()
     const run = await start(env, o.tenantId, o.memberId)
-    await requestCancel(db, o.tenantId, run.id, undefined, testRuns(env))
+    await requestCancel(db, o.tenantId, run.id, undefined, testRuns(env), null)
     const { outcome, names } = await drive(env, run.id, o.tenantId)
     expect(outcome.status).toBe('skipped')
     expect(names).toEqual(['claim'])

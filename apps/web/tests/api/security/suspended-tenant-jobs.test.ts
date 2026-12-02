@@ -88,6 +88,7 @@ async function suspendedTenantWithDocument(env: ReturnType<typeof createTestEnv>
       tenantId: tenant.id,
       suspended,
       admin,
+      actor: null,
       env,
       platform: testPlatform(env),
       units: kit.units,

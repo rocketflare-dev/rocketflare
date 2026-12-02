@@ -186,6 +186,7 @@ async function answerAndResume(tenantId: string, runId: string, userId: string) 
       status: 'resolved',
       payload: { approved: true },
       resolvedByUserId: userId,
+      resolvedBy: null,
     })
   }
   await resumeRun(db, tenantId, runId)

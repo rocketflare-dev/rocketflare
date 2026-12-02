@@ -38,7 +38,7 @@ import { NotFoundError } from '../../utils/core/errors'
 import { pageWindow } from '../../utils/routes/pagination'
 import type { Defer } from '../../utils/routes/route-helpers'
 import { accessScopeOf } from '../access'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import type { Realtime } from '../realtime'
 import {
   getEntityCard,
@@ -171,14 +171,18 @@ export async function reviewFactAs(
   const id = requireUuid(rawId, 'id')
   const result = await reviewFact(db, reviewReaderOf(auth), id, action, realtime)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'knowledge.fact.reviewed',
-      subjectType: 'KnowledgeFact',
-      subjectId: id,
-      metadata: { action, state: result.fact.state, affected: result.affected.length },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'knowledge.fact.reviewed',
+        subjectType: 'KnowledgeFact',
+        subjectId: id,
+        metadata: { action, state: result.fact.state, affected: result.affected.length },
+      },
+      auth.actor
+    )
   )
   return result
 }
@@ -194,14 +198,18 @@ export async function mergeEntityAs(
   const id = requireUuid(rawId, 'id')
   const result = await mergeEntity(db, units, reviewReaderOf(auth), id, into, realtime)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: into.kind === 'domain' ? 'knowledge.entity.promoted' : 'knowledge.entity.merged',
-      subjectType: 'KnowledgeFact',
-      subjectId: id,
-      metadata: { into: result.into, movedFacts: result.movedFacts },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: into.kind === 'domain' ? 'knowledge.entity.promoted' : 'knowledge.entity.merged',
+        subjectType: 'KnowledgeFact',
+        subjectId: id,
+        metadata: { into: result.into, movedFacts: result.movedFacts },
+      },
+      auth.actor
+    )
   )
   return result
 }
@@ -217,14 +225,18 @@ export async function promoteEntityAs(
   const id = requireUuid(rawId, 'id')
   const result = await promoteEntity(db, units, reviewReaderOf(auth), id, domainId, realtime)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'knowledge.entity.promoted',
-      subjectType: 'KnowledgeFact',
-      subjectId: id,
-      metadata: { into: result.into, movedFacts: result.movedFacts },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'knowledge.entity.promoted',
+        subjectType: 'KnowledgeFact',
+        subjectId: id,
+        metadata: { into: result.into, movedFacts: result.movedFacts },
+      },
+      auth.actor
+    )
   )
   return result
 }
@@ -239,13 +251,17 @@ export async function keepEntitySeparateAs(
   const id = requireUuid(rawId, 'id')
   const result = await keepEntitySeparate(db, reviewReaderOf(auth), id, realtime)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'knowledge.entity.kept_separate',
-      subjectType: 'KnowledgeFact',
-      subjectId: id,
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'knowledge.entity.kept_separate',
+        subjectType: 'KnowledgeFact',
+        subjectId: id,
+      },
+      auth.actor
+    )
   )
   return result
 }

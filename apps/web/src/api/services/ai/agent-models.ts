@@ -23,7 +23,7 @@ import type { AuthContext } from '../../types'
 import { assertCan } from '../../utils/core/ability'
 import { NotFoundError } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import { type PromptUnit, promptRegistry, type RegistryPromptKey } from '../prompts'
 import type { AiConfig } from './config'
 import { requirePromptKey } from './prompt-admin'
@@ -36,7 +36,7 @@ export interface AgentModelScope {
   units: readonly PromptUnit[]
   tenantId: string
   /** Only its `ability` (asserted) and, for a write's activity row, `user.id` are read. */
-  auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
+  auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
 }
 
 export function toAssignment(row: AgentModelRow): AgentModelAssignment {
@@ -109,14 +109,18 @@ export async function assignAgentModelAs(
     .returning()
   if (!row) throw new Error('agent_models: upsert returned no row')
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'agent_model.assigned',
-      subjectType: 'Prompt',
-      subjectId: promptKey,
-      metadata: { aiConfigId: aiConfigId ?? undefined, model: model ?? undefined },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'agent_model.assigned',
+        subjectType: 'Prompt',
+        subjectId: promptKey,
+        metadata: { aiConfigId: aiConfigId ?? undefined, model: model ?? undefined },
+      },
+      auth.actor
+    )
   )
   return toAssignment(row)
 }
@@ -135,13 +139,17 @@ export async function revertAgentModelAs(
     .returning({ promptKey: agentModels.promptKey })
   if (deleted.length > 0) {
     defer(() =>
-      recordActivity(db, {
-        tenantId,
-        userId: auth.user.id,
-        type: 'agent_model.reverted',
-        subjectType: 'Prompt',
-        subjectId: promptKey,
-      })
+      recordActivityAs(
+        db,
+        {
+          tenantId,
+          userId: auth.user.id,
+          type: 'agent_model.reverted',
+          subjectType: 'Prompt',
+          subjectId: promptKey,
+        },
+        auth.actor
+      )
     )
   }
 }

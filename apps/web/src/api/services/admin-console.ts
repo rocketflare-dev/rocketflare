@@ -81,8 +81,11 @@ import { deleteTenantConfirmed } from './tenant-admin'
 
 type AdminLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 
-/** The caller: the platform flag (asserted) and the person, for the records they leave. */
-type AdminActor = Pick<AuthContext, 'isGlobalAdmin' | 'user'>
+/**
+ * The caller: the platform flag (asserted), the person and their `actor`, for the records they
+ * leave (a global admin's actor names another organisation, or none, while they act in this one).
+ */
+type AdminActor = Pick<AuthContext, 'isGlobalAdmin' | 'user' | 'actor'>
 
 /** Who acts. There is no tenant: the console reaches across them. */
 export interface AdminConsoleScope {
@@ -162,6 +165,7 @@ export async function decideAccessRequestAs(
     id,
     decision,
     admin: auth.user,
+    actor: auth.actor,
     units,
     contracts,
   })
@@ -201,7 +205,13 @@ export async function setTenantExternalOrgAs(
   const { db, cfg, auth } = scope
   assertGlobalAdmin(auth)
   requireMultiTenant(cfg)
-  const row = await setTenantExternalOrg(db, requireUuid(tenantId, 'id'), externalOrgId, auth.user)
+  const row = await setTenantExternalOrg(
+    db,
+    requireUuid(tenantId, 'id'),
+    externalOrgId,
+    auth.user,
+    auth.actor
+  )
   return { id: row.id, externalOrgId: row.externalOrgId }
 }
 
@@ -251,6 +261,7 @@ export async function setTenantSuspendedAs(
     tenantId: requireUuid(tenantId, 'id'),
     suspended,
     admin: auth.user,
+    actor: auth.actor,
     env,
     platform,
     units,
@@ -282,7 +293,7 @@ export async function enterSupportAs(
 ): Promise<SessionResponse> {
   const { db, cfg, auth } = deps
   assertGlobalAdmin(auth)
-  await enterSupport(db, requireUuid(tenantId, 'id'), auth.user, auth.session.id)
+  await enterSupport(db, requireUuid(tenantId, 'id'), auth.user, auth.session.id, auth.actor)
   return refreshedSession(db, cfg, refreshAuth)
 }
 
@@ -297,7 +308,14 @@ export async function leaveSupportAs(
 ): Promise<SessionResponse> {
   const { db, cfg, auth, realtime } = deps
   assertGlobalAdmin(auth)
-  await leaveSupport(db, requireUuid(tenantId, 'id'), auth.user, auth.session.id, realtime)
+  await leaveSupport(
+    db,
+    requireUuid(tenantId, 'id'),
+    auth.user,
+    auth.session.id,
+    auth.actor,
+    realtime
+  )
   return refreshedSession(db, cfg, refreshAuth)
 }
 
@@ -333,6 +351,7 @@ export async function setGlobalAdminAs(
     userId: requireUuid(userId, 'id'),
     isGlobalAdmin,
     actor: auth.user,
+    actingAs: auth.actor,
     realtime,
   })
   return { id: updated.id, isGlobalAdmin: updated.isGlobalAdmin }

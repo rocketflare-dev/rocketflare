@@ -179,7 +179,7 @@ describe('cancel without a live attempt', () => {
     async () => {
       const { run, tenant } = await staleRun(env)
       await silence(run.id)
-      const settled = await requestCancel(db, tenant.id, run.id, undefined, testRuns(env))
+      const settled = await requestCancel(db, tenant.id, run.id, undefined, testRuns(env), null)
       expect(settled?.status).toBe('cancelled')
       expect((await statusEvents(tenant.id, run.id)).at(-1)).toEqual({
         status: 'cancelled',
@@ -193,13 +193,13 @@ describe('cancel without a live attempt', () => {
     async () => {
       const { run, tenant } = await staleRun(env)
       await db.update(agentRuns).set({ updatedAt: new Date() }).where(eq(agentRuns.id, run.id))
-      expect((await requestCancel(db, tenant.id, run.id, undefined, testRuns(env)))?.status).toBe(
-        'running'
-      )
+      expect(
+        (await requestCancel(db, tenant.id, run.id, undefined, testRuns(env), null))?.status
+      ).toBe('running')
       expect(await statusEvents(tenant.id, run.id)).toEqual([])
-      expect((await requestCancel(db, tenant.id, run.id, undefined, testRuns(env)))?.status).toBe(
-        'cancelled'
-      )
+      expect(
+        (await requestCancel(db, tenant.id, run.id, undefined, testRuns(env), null))?.status
+      ).toBe('cancelled')
       expect((await statusEvents(tenant.id, run.id)).at(-1)).toEqual({
         status: 'cancelled',
         reason: 'forced',

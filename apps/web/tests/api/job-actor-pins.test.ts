@@ -205,8 +205,12 @@ describe('what the record readers answer', () => {
     expect(res.status).toBe(200)
     const body = await json<{ items: Record<string, unknown>[] }>(res)
     expect(body.items).toHaveLength(1)
+    // The three actor members are the readers' one addition since these pins were written.
     expect(Object.keys(body.items[0] ?? {}).sort()).toEqual([
       'actor',
+      'actorKind',
+      'actorUnit',
+      'actorVia',
       'createdAt',
       'id',
       'metadata',
@@ -224,6 +228,7 @@ describe('what the record readers answer', () => {
       tenantId: tenant.id,
       type: 'run.settled',
       actorUserId: user.id,
+      actor: null,
       data: { status: 'succeeded' },
     })
     const events: Record<string, unknown>[] = []
@@ -231,9 +236,13 @@ describe('what the record readers answer', () => {
       events.push(e as never)
     })
     expect(events).toHaveLength(1)
+    // The three actor members are the export's one addition since these pins were written.
     expect(Object.keys(events[0] ?? {}).sort()).toEqual([
       'actorEmail',
+      'actorKind',
+      'actorUnit',
       'actorUserId',
+      'actorVia',
       'agentKey',
       'at',
       'data',

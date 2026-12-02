@@ -13,6 +13,7 @@ import type { CoreConfig } from '../../kit-config/core'
 import { hasOidc, isOidcOnly } from '../../kit-config/core'
 import { unitsOff } from '../services/domain-switch'
 import { closeSessionSockets, type Realtime } from '../services/realtime'
+import type { AuthContext } from '../types'
 import { ForbiddenError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
 import { getSingleTenant } from '../utils/db/tenant-helpers'
@@ -70,20 +71,21 @@ export async function authMethods(
  */
 export async function selectSessionTenant(
   db: KitDatabase,
-  session: { sessionId: string; userId: string },
+  /** The caller (`auth`): their session is moved, to one of their own memberships. */
+  auth: Pick<AuthContext, 'actor'> & { session: { id: string }; user: { id: string } },
   tenantId: string
 ): Promise<void> {
   const [membership] = await db
     .select({ status: tenants.status })
     .from(tenantUsers)
     .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
-    .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, session.userId)))
+    .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, auth.user.id)))
     .limit(1)
   if (!membership) throw new ForbiddenError('You are not a member of that organisation')
   if (membership.status === 'suspended') {
     throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
   }
-  await updateSelectedTenant(db, session.sessionId, tenantId)
+  await updateSelectedTenant(db, auth.session.id, tenantId)
 }
 
 /**

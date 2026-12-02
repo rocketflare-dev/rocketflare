@@ -17,7 +17,7 @@ import { platformOf } from '../../middleware/platform'
 import { ApiError, ServiceUnavailableError, ValidationError } from '../../utils/core/errors'
 import { withAuthAndDb } from '../../utils/routes/route-helpers'
 import { accessScopeOf, grantsOn, resolveRequestedVisibility } from '../access'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import { buildStorageKey } from '../storage'
 import { FILES_BINDING, filesBucketName, type UploadTarget } from '../uploads/targets'
 import { canConvert } from './convert'
@@ -73,7 +73,7 @@ export const documentsUploadTarget: UploadTarget = {
     return { key, contentType: type.contentType, state }
   },
   async confirm(c, upload) {
-    const { db, tenantId, user, cfg, defer, tracer } = withAuthAndDb(c)
+    const { db, tenantId, user, auth, cfg, defer, tracer } = withAuthAndDb(c)
     const state = upload.state as DocumentUploadState
     let result: Awaited<ReturnType<typeof ingestFile>>
     try {
@@ -114,22 +114,26 @@ export const documentsUploadTarget: UploadTarget = {
     const { document, mode, deduplicated } = result
     if (!deduplicated) {
       defer(() =>
-        recordActivity(db, {
-          tenantId,
-          userId: user.id,
-          type: 'document.ingested',
-          subjectType: 'Document',
-          subjectId: document.id,
-          metadata: {
-            mode,
-            status: document.status,
-            chunkCount: document.chunkCount,
-            contentType: document.contentType,
-            sizeBytes: document.sizeBytes,
-            fileId: document.fileId,
-            visibility: document.visibility,
+        recordActivityAs(
+          db,
+          {
+            tenantId,
+            userId: user.id,
+            type: 'document.ingested',
+            subjectType: 'Document',
+            subjectId: document.id,
+            metadata: {
+              mode,
+              status: document.status,
+              chunkCount: document.chunkCount,
+              contentType: document.contentType,
+              sizeBytes: document.sizeBytes,
+              fileId: document.fileId,
+              visibility: document.visibility,
+            },
           },
-        })
+          auth.actor
+        )
       )
     }
     const groups =

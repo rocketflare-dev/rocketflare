@@ -29,26 +29,23 @@
 
 import type { AgentSteeringNote } from '@rocketflare/shared/ai/interrupts'
 import { rejectionFor, steeringNoteDataSchema } from '@rocketflare/shared/ai/interrupts'
-import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { type AgentRunStatus, isRunActive } from '@rocketflare/shared/kit/agents'
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { unitEntityProblem } from '@rocketflare/shared/kit/realtime'
 import { and, asc, eq } from 'drizzle-orm'
 import { asAppDatabase } from '../../../db/client'
-import { type AgentRunRow, agentRunEvents } from '../../../db/schema/pkg/agents'
+import { agentRunEvents } from '../../../db/schema/pkg/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { tenants } from '../../../db/schema/pkg/core'
 import { asAppConfig } from '../../../kit-config/registry'
 import { roleMatrixOf } from '../../../permissions/abilities'
-import type { Actor, PersonActor } from '../../../permissions/actor'
-import { systemActor } from '../../../permissions/system-actor'
 import type { Platform, RealtimeHub } from '../../../platform/types'
 import { ATTR, rootAttributes } from '../../observability/genai-attributes'
 import { databaseSpanStore } from '../../observability/span-store'
 import { rootSpanIdForRun, traceIdForRun } from '../../observability/trace-ids'
 import { tracerFor, withAgentTrace } from '../../observability/tracing'
-import { type CoreUnit, KIT_UNIT_IDS } from '../../units'
+import type { CoreUnit } from '../../units'
 import { classifyInfrastructureError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import {
@@ -100,6 +97,7 @@ import { approvalsForRun, expireInterrupts, requestInterrupt } from './interrupt
 import { attemptKeys, EffectKeyConflictError, effectKey } from './keys'
 import { runLoopAdmission } from './loop-admission'
 import { loopEventSink, recordingChatClient } from './recording'
+import { runActor } from './run-actor'
 import {
   AgentCancelledError,
   type AgentRunParams,
@@ -361,21 +359,8 @@ export async function takeSteeringNotes(
   return notes
 }
 
-/**
- * Who a run acts as. Its requester, while they still hold access (`runRequester`, read at every
- * attempt). Otherwise the system actor of the run's unit — `kit:agents` for a kit agent — on behalf
- * of the requester when there was one, so the record still names who asked.
- */
-export function runActor(
-  run: Pick<AgentRunRow, 'domain' | 'requestedByUserId'>,
-  requester: PersonActor | undefined
-): Actor {
-  if (requester) return requester
-  const unit = run.domain === CORE_UNIT_ID ? KIT_UNIT_IDS.agents : run.domain
-  return run.requestedByUserId
-    ? systemActor(unit, { onBehalfOf: run.requestedByUserId })
-    : systemActor(unit)
-}
+/** Who a run acts as (`./run-actor.ts`). */
+export { runActor }
 
 function spawnOf(spawner: ReturnType<typeof createSpawn> | undefined) {
   if (!spawner) throw new Error('ctx.spawn before the run meter exists')

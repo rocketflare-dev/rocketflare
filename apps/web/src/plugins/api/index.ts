@@ -191,6 +191,7 @@ export {
   nudgeUsers,
   realtimeEvent,
   recordActivity,
+  recordActivityAs,
 } from './events'
 export type {
   AppRouter,

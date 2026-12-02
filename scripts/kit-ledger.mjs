@@ -11,6 +11,10 @@
  *                                                 registry and the fixture registry
  *     node scripts/kit-ledger.mjs --stats         rows per package and tier, deprecated rows, timings
  *     node scripts/kit-ledger.mjs --shapes <text> print the shape behind every row whose key has <text>
+ *     node scripts/kit-ledger.mjs --actors [--uses <plugin.json>…] [--json]
+ *                                                 the actor rule's measure: exported server functions
+ *                                                 that touch a tenant's rows without an actor, by
+ *                                                 package, tier and reach (`./lib/kit-actor-rule.mjs`)
  *     node scripts/kit-ledger.mjs --diff [<ref>] [--json]
  *                                                 this tree against the ledger at a git ref (default:
  *                                                 the last release, the newest `docs/upgrades/X.Y.Z.md`):
@@ -38,6 +42,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { formatActorMeasure, measureActorRule, readUses } from './lib/kit-actor-rule.mjs'
 import {
   deprecationHistory,
   diffJson,
@@ -364,8 +369,22 @@ function diffMain(argv) {
   return 0
 }
 
+/**
+ * `--actors [--uses <plugin.json>…] [--json]`: the actor rule's measure (`./lib/kit-actor-rule.mjs`).
+ * Reports; exits 2 only on a stale exemption.
+ */
+function actorsMain(argv) {
+  const at = argv.indexOf('--uses')
+  const files = at >= 0 ? argv.slice(at + 1).filter(a => !a.startsWith('--')) : []
+  const measure = measureActorRule({ repoRoot: REPO_ROOT, uses: readUses(files) })
+  if (argv.includes('--json')) console.log(JSON.stringify(measure, null, 2))
+  else console.log(formatActorMeasure(measure).join('\n'))
+  return measure.stale.length > 0 ? 2 : 0
+}
+
 function main(argv) {
   if (argv.includes('--diff')) return diffMain(argv)
+  if (argv.includes('--actors')) return actorsMain(argv)
   const check = argv.includes('--check')
   const registries = argv.includes('--registries')
   const shapesAt = argv.indexOf('--shapes')

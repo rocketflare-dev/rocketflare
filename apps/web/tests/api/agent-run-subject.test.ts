@@ -268,7 +268,7 @@ describe('the subject nudge', () => {
     const runs = testRuns(env)
     const cancel = async (runId: string) => {
       const realtime = collectingRealtime(testPlatform(env).realtime)
-      await requestCancel(db, o.tenantId, runId, realtime, runs)
+      await requestCancel(db, o.tenantId, runId, realtime, runs, null)
       await realtime.flush()
     }
     const count = () => subjectNudges(env, o.tenantId).length

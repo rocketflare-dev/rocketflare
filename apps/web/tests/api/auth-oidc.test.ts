@@ -866,7 +866,7 @@ describe('OIDC_MANAGED_TENANCY', () => {
   it('a tenant made by hand and linked by an admin is the one the org signs in to', async () => {
     const org = newOrg()
     const { user: owner, tenant: made } = await createTestTenantWithUser(db, 'owner')
-    await setTenantExternalOrg(db, made.id, org.id, owner)
+    await setTenantExternalOrg(db, made.id, org.id, owner, null)
     const email = newEmail()
     managedToken(email, [org])
     const userId = await sessionUserId(await signIn(managedEnv()), managedEnv())

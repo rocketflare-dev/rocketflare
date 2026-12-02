@@ -12,7 +12,7 @@
  * invalidation can never reach another's cache.
  */
 
-import { recordActivity } from '../../api/services/activity'
+import { recordActivity, recordActivityAs } from '../../api/services/activity'
 import { notify, notifyMany } from '../../api/services/notifications'
 import type { Realtime } from '../../api/services/realtime'
 import { nudge, nudgeUser, nudgeUsers, realtimeEvent } from '../../api/services/realtime'
@@ -43,10 +43,21 @@ export function nudgeEntity(
  * notification about a row nobody can read yet is worse than a late one.
  */
 /**
- * Append to the tenant's audit log. Fire it through `ctx.defer(...)` from a route — it is a side
- * effect that must never fail the response — and `await` it everywhere else.
+ * Append to the tenant's activity log as the context's actor: `recordActivityAs(ctx.db, input,
+ * ctx.actor)`. Fire it through `ctx.defer(...)` from a route — it is a side effect that must never
+ * fail the response — and `await` it everywhere else. `recordActivity` is the older form, which
+ * records no actor.
  */
-export { notify, notifyMany, nudge, nudgeUser, nudgeUsers, realtimeEvent, recordActivity }
+export {
+  notify,
+  notifyMany,
+  nudge,
+  nudgeUser,
+  nudgeUsers,
+  realtimeEvent,
+  recordActivity,
+  recordActivityAs,
+}
 
 /**
  * A Durable Object stub for one tenant, **with the tenant prefix built here rather than by the
