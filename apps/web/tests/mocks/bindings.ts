@@ -21,7 +21,9 @@ import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
 import { cloudflareRuns } from '@/platform/cloudflare/runs'
 import type { Locks, ModelRuntime, RateLimiter, RealtimeHub, RunEngine } from '@/platform/types'
+import { headersOfRawEmail, type InboundEmailInit } from './email'
 import { type RecordedDelivery, recordDelivery } from './jobs-queue'
+import { defaultChatAnswer, rerankAnswer, workersAiChatAnswer } from './models'
 import { RecordingRunEngine } from './runs'
 
 // ---- KV -----------------------------------------------------------------------------------
@@ -559,21 +561,16 @@ export class RecordingAi {
     return this.convert(doc)
   }
   /**
-   * Default answers: a chat call (`inputs.messages`) gets `{ response: 'ok', usage }` in the
-   * non-streamed shape — override `respond` with an SSE `ReadableStream` to exercise streaming —
-   * an embeddings call (`inputs.text`) gets deterministic 1024-dim vectors, and a rerank call
-   * (`inputs.contexts`, `@cf/baai/bge-reranker-base`) scores the contexts in the order given —
-   * descending, inside [0, 1] — so the stub reranker never changes a search's order. A test that
-   * needs a real reordering overrides `respond`.
+   * Default answers: a chat call (`inputs.messages`) gets `{ response: 'ok', usage }`, and with
+   * `stream: true` the same turn as Workers AI streams it (an SSE byte stream ending
+   * `data: [DONE]`); an embeddings call (`inputs.text`) gets deterministic 1024-dim vectors, and a
+   * rerank call (`inputs.contexts`, `@cf/baai/bge-reranker-base`) scores the contexts in the order
+   * given — descending, inside [0, 1], at most `top_k` — so the stub reranker never changes a
+   * search's order. A test that needs a real reordering overrides `respond`.
    */
   respond: (model: string, inputs: Record<string, unknown>) => unknown = (_model, inputs) => {
-    if (Array.isArray(inputs.messages)) {
-      return { response: 'ok', usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 } }
-    }
-    if (Array.isArray(inputs.contexts)) {
-      const n = inputs.contexts.length
-      return { response: inputs.contexts.map((_, id) => ({ id, score: 1 - id / (n + 1) })) }
-    }
+    if (Array.isArray(inputs.messages)) return defaultChatAnswer(inputs)
+    if (Array.isArray(inputs.contexts)) return rerankAnswer(inputs)
     const text = inputs.text
     const texts = Array.isArray(text) ? text : [String(text ?? '')]
     return {
@@ -609,8 +606,10 @@ export interface PlatformChatCall {
  * Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat
  * client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no
  * module needs `vi.mock`. The way a plugin's test drives `streamChat` (or anything else that
- * resolves chat) with a deterministic model. Turns are answered in order and the last one repeats;
- * embeddings calls keep the stub's deterministic vectors. Returns the recorded chat calls.
+ * resolves chat) with a deterministic model. Turns are answered in order and the last one repeats,
+ * in Workers AI's shape: whole, or streamed as SSE when the call asks to stream
+ * (`workersAiChatAnswer`, the same answers the neutral runtime's `script` gives). Embeddings calls
+ * keep the stub's deterministic vectors. Returns the recorded chat calls.
  *
  * Needs `env.AI` (the default `createTestEnv()` has it) and no `ANTHROPIC_API_KEY` (the platform
  * prefers that key); a tenant `ai_configs` row would answer instead of the platform.
@@ -638,22 +637,53 @@ export function scriptPlatformChat(
       typeof script === 'function'
         ? script(call, index)
         : (script[index] ?? script[script.length - 1] ?? {})
-    const usage = turn.usage ?? { inputTokens: 10, outputTokens: 5 }
-    return {
-      response: turn.text ?? '',
-      tool_calls: (turn.toolCalls ?? []).map((t, i) => ({
-        id: t.id ?? `call_${index}_${i}`,
-        name: t.name,
-        arguments: t.input,
-      })),
-      usage: {
-        prompt_tokens: usage.inputTokens,
-        completion_tokens: usage.outputTokens,
-        total_tokens: usage.inputTokens + usage.outputTokens,
-      },
-    }
+    return workersAiChatAnswer(turn, index, inputs)
   }
   return calls
+}
+
+// ---- Email ---------------------------------------------------------------------------------
+
+/**
+ * The message Cloudflare Email Routing hands the Worker's `email` entry (`ForwardableEmailMessage`),
+ * built from an envelope and the raw RFC 822 text: the envelope, the headers parsed from the raw
+ * message, `raw` streaming its UTF-8 bytes once, and the runtime's own members (`canBeForwarded`,
+ * `reply`; `forward` resolving to a send result). What the handler answered is recorded:
+ * `rejected` (the reason, or null), `forwarded` (each forward) and `replies`.
+ */
+export class MemoryForwardableEmail {
+  readonly from: string
+  readonly to: string
+  readonly headers: Headers
+  readonly raw: ReadableStream<Uint8Array>
+  readonly rawSize: number
+  readonly canBeForwarded = true
+  rejected: string | null = null
+  readonly forwarded: { rcptTo: string; headers: Record<string, string> }[] = []
+  readonly replies: unknown[] = []
+
+  constructor(init: InboundEmailInit) {
+    this.from = init.from
+    this.to = init.to
+    this.headers = headersOfRawEmail(init.raw)
+    const bytes = new TextEncoder().encode(init.raw)
+    this.rawSize = bytes.byteLength
+    this.raw = new Response(bytes).body as ReadableStream<Uint8Array>
+  }
+
+  setReject(reason: string): void {
+    this.rejected = reason
+  }
+
+  async forward(rcptTo: string, headers?: Headers): Promise<EmailSendResult> {
+    this.forwarded.push({ rcptTo, headers: Object.fromEntries(headers ?? []) })
+    return { messageId: `<${crypto.randomUUID()}@forward.test>` }
+  }
+
+  async reply(message: unknown): Promise<EmailSendResult> {
+    this.replies.push(message)
+    return { messageId: `<${crypto.randomUUID()}@reply.test>` }
+  }
 }
 
 // ---- Workflow --------------------------------------------------------------------------------

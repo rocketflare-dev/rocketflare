@@ -1,9 +1,10 @@
 /**
  * The platform conformance suites (`tests/kit/conformance/platform/*.ts`) are run by every runtime
  * that implements the platform, this one's Cloudflare implementation and in-memory fakes among
- * them. So a suite reaches nothing but the neutral interface it proves, the job contracts' builder,
- * the marker and the test libraries: no runtime, no fake, no app module. Everything runtime- or
- * app-specific arrives through the implementation object a run file hands in.
+ * them. So a suite reaches nothing but the neutral interface it proves, the kit's contracts, the
+ * neutral adapters a caller reads a hosted model through, the marker and the test libraries: no
+ * runtime, no fake, no app module. Everything runtime- or app-specific arrives through the
+ * implementation object a run file hands in.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -17,8 +18,16 @@ const ALLOWED = new Set([
   'vitest',
   'zod',
   '@rocketflare/shared/kit/jobs',
+  '@rocketflare/shared/ai/config',
+  '@rocketflare/shared/ai/embeddings',
   '@rocketflare/shared/kit/realtime',
   '@/platform/types',
+  // The kit's Workers AI adapters: written against `ModelRuntime` alone (`platform-ai.test.ts`
+  // holds them to it), they are how every caller reads a hosted model's answer.
+  '@/api/services/ai/client',
+  '@/api/services/ai/errors',
+  '@/api/services/ai/rerank',
+  '@/api/services/ai/types',
   '../index',
 ])
 
@@ -57,7 +66,17 @@ const SUITES = readdirSync(DIR).filter(f => f.endsWith('.ts'))
 describe('the platform conformance suites import only the neutral seam', () => {
   it('finds the suites', () => {
     expect(SUITES).toEqual(
-      expect.arrayContaining(['jobs.ts', 'realtime.ts', 'runs.ts', 'storage.ts'])
+      expect.arrayContaining([
+        'ai.ts',
+        'converter.ts',
+        'email.ts',
+        'jobs.ts',
+        'limits.ts',
+        'realtime.ts',
+        'runs.ts',
+        'storage.ts',
+        'switches.ts',
+      ])
     )
   })
 

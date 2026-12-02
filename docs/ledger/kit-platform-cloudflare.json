@@ -34,6 +34,7 @@
     "kit-platform-cloudflare/./testing/bindings#FakeInstanceStatus": { "kind": "interface", "tier": "kit-internal", "hash": "0a751e9ca7ee", "refs": [] },
     "kit-platform-cloudflare/./testing/bindings#FakeWebSocket": { "kind": "class", "tier": "kit-internal", "hash": "ebd4dbfd5558", "refs": [] },
     "kit-platform-cloudflare/./testing/bindings#HostedHubNamespace": { "kind": "class", "tier": "kit-internal", "hash": "87b56685e33a", "refs": ["FakeWebSocket"] },
+    "kit-platform-cloudflare/./testing/bindings#MemoryForwardableEmail": { "kind": "class", "tier": "kit-internal", "hash": "a542ab224aca", "refs": ["InboundEmailInit"] },
     "kit-platform-cloudflare/./testing/bindings#MemoryKV": { "kind": "class", "tier": "kit-internal", "hash": "8918ad33a6f0", "refs": [] },
     "kit-platform-cloudflare/./testing/bindings#MemoryR2Bucket": { "kind": "class", "tier": "kit-internal", "hash": "baa9bde2552e", "refs": [] },
     "kit-platform-cloudflare/./testing/bindings#PlatformChatCall": { "kind": "interface", "tier": "kit-internal", "hash": "b953d4bac462", "refs": [] },
