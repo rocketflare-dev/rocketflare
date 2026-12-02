@@ -29,6 +29,7 @@ import {
   personActor,
   resolveDomainRoles,
   resolveFeatures,
+  roleMatrixOf,
   type StoredDomainSetting,
 } from '../../permissions'
 import { API_KEY_SESSION_PREFIX, isApiKeySession } from '../auth/api-key-session'
@@ -55,7 +56,7 @@ import type { CoreUnit } from '../units'
 import { ForbiddenError, UnauthorizedError } from '../utils/core/errors'
 import { deferOrAwait } from './database'
 import { hostOf } from './host'
-import { isAdminLevel } from './permissions'
+import { seesAllRows } from './permissions'
 
 export { API_KEY_SESSION_PREFIX, isApiKeySession }
 
@@ -156,9 +157,10 @@ async function resolveCookie(
   const domainRoles = resolveDomainRoles(membership?.role ?? null, membership?.domainGrants ?? [])
   const open = openDomainsFor(units, {
     tenantRole: membership?.role ?? null,
-    bypass: isAdminLevel({
+    bypass: seesAllRows({
       isGlobalAdmin: user.isGlobalAdmin,
       tenantUser: membership ? { role: membership.role } : null,
+      ...(membership ? { roles: roleMatrixOf(units) } : {}),
     }),
     grants: membership?.domainGrants ?? [],
     settings: membership?.domainSettings ?? [],
@@ -280,7 +282,11 @@ export async function tenantAuthContext(
   const domainRoles = resolveDomainRoles(input.role, input.domainGrants)
   const open = openDomainsFor(input.units, {
     tenantRole: input.role,
-    bypass: isAdminLevel({ isGlobalAdmin: input.isGlobalAdmin, tenantUser: { role: input.role } }),
+    bypass: seesAllRows({
+      isGlobalAdmin: input.isGlobalAdmin,
+      tenantUser: { role: input.role },
+      roles: roleMatrixOf(input.units),
+    }),
     grants: input.domainGrants,
     settings: input.domainSettings,
   })

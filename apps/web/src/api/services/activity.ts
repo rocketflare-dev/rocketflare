@@ -3,15 +3,16 @@
  * recordActivity(...))` — fire-and-forget via `waitUntil`, so a failed audit write is logged, never
  * surfaced. Also called inside transactions (tenant create) where the caller passes the `tx`.
  *
- * The feed's reader is `listActivity` (`routes/activity.ts`): admin-level only, decided on the
- * TENANT role (`isAdminLevel`), and scoped to the auth context's tenant before any filter.
+ * The feed's reader is `listActivity` (`routes/activity.ts`): the tenant role must hold `read
+ * ActivityEvent` in the matrix (`holdsIn`), and the feed is scoped to the auth context's tenant
+ * before any filter.
  */
 import type { ActivityListQuery, ActivityMetadata } from '@rocketflare/shared/activity'
 import { and, desc, eq, gte, lte, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import { activityEvents } from '../../db/schema/activity-events'
 import { users } from '../../db/schema/users'
-import { isAdminLevel } from '../middleware/permissions'
+import { holdsIn } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 import { ForbiddenError } from '../utils/core/errors'
 import { asCount, pageWindow } from '../utils/routes/pagination'
@@ -35,19 +36,22 @@ export async function recordActivity(db: KitDatabase, input: ActivityInput): Pro
 export interface ActivityReadScope {
   db: KitDatabase
   tenantId: string
-  /** The tenant role (and global-admin flag) `isAdminLevel` decides on. */
-  auth: Pick<AuthContext, 'isGlobalAdmin' | 'tenantUser'>
+  /** The tenant role, the platform flag, and the ability whose matrix is asked. */
+  auth: Pick<AuthContext, 'isGlobalAdmin' | 'tenantUser' | 'ability'>
 }
 
 /**
  * One page of the tenant's activity feed, newest first, filtered by type / subject / time range,
- * each row with its actor's name and email (null once the person is gone). 403 unless the caller
- * is admin-level in this tenant: a member is refused although the role matrix lets them `read
- * ActivityEvent`, and a domain grant does not count.
+ * each row with its actor's name and email (null once the person is gone). 403 unless the tenant
+ * role holds `read ActivityEvent` in the matrix (owner, admin and support in the kit's) or a
+ * global admin. Asked of the matrix on the tenant role: a domain grant does not count, and nor
+ * does a unit's grant on the subject.
  */
 export async function listActivity(scope: ActivityReadScope, query: ActivityListQuery) {
   const { db, tenantId, auth } = scope
-  if (!isAdminLevel(auth)) throw new ForbiddenError('Only admins can read the activity log')
+  if (!holdsIn(auth, undefined, 'read', 'ActivityEvent')) {
+    throw new ForbiddenError('Only admins can read the activity log')
+  }
   const where = and(
     eq(activityEvents.tenantId, tenantId),
     query.type ? eq(activityEvents.type, query.type) : undefined,

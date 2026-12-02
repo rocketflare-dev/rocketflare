@@ -123,6 +123,7 @@ export type {
   Subjects,
   User,
 } from './auth'
+/** @deprecated Use `seesAllRows(auth, unit)` for row visibility, or `ctx.can(...)` for a power. */
 export {
   DomainUnavailableError,
   definePublic,
@@ -132,6 +133,7 @@ export {
   isOwnerLevel,
   requireFeature,
   requireUnitOn,
+  seesAllRows,
 } from './auth'
 export type {
   StreamChatEmit,

@@ -25,6 +25,8 @@ import { and, eq } from 'drizzle-orm'
 import { tenants, tenantUsers, users } from '../../../db/schema/pkg/core'
 import type { McpGrantRow } from '../../../db/schema/pkg/mcp'
 import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
+import { roleMatrixOf } from '../../../permissions/abilities'
+import { roleProperties } from '../../../permissions/roles'
 import { tenantAuthContext } from '../../middleware/auth'
 import type { AuthContext } from '../../types'
 import type { CoreUnit } from '../../units'
@@ -148,7 +150,7 @@ export async function resolveMcpMember(
   if (row.tenant.status === 'suspended') {
     throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
   }
-  if (row.role === 'support') {
+  if (roleProperties(roleMatrixOf(input.units), row.role).platform) {
     throw new ForbiddenError(
       'A support role cannot use an AI client in an organisation',
       ERROR_CODES.mcpNotAllowed
@@ -187,7 +189,8 @@ export async function resolveMcpMember(
     !mayConnect(
       settings,
       row.role,
-      groups.map(g => g.id)
+      groups.map(g => g.id),
+      roleMatrixOf(input.units)
     )
   ) {
     throw new ForbiddenError(

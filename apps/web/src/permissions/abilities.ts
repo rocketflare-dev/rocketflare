@@ -110,10 +110,14 @@ export function roleMatrixOf(units: readonly CoreUnit[]): RoleMatrix<string> {
 export function buildAbility(ctx: AbilityContext, units: readonly CoreUnit[]): AppAbility {
   const { can, cannot, build } = new AbilityBuilder<AppAbility>(createMongoAbility)
   const effective = getEffectiveRole(ctx)
+  // The matrix is required to compile a role; a global admin, or nobody, compiles none, so a unit
+  // list without one still builds their ability (it is then read as having no role properties).
+  const matrix =
+    effective && effective !== 'globalAdmin' ? roleMatrixOf(units) : roleMatrixIfAny(units)
   if (effective) {
     if (effective === 'globalAdmin') {
       can('manage', 'all')
-    } else if (!compileRole(can as never, roleMatrixOf(units), effective, ctx.actor)) {
+    } else if (!compileRole(can as never, matrix as RoleMatrix<string>, effective, ctx.actor)) {
       throw new UnknownRoleError(effective)
     }
     // A unit's rules run AFTER core's, over its OWN subjects. Additive only: CASL has
@@ -134,7 +138,36 @@ export function buildAbility(ctx: AbilityContext, units: readonly CoreUnit[]): A
     }
   }
   applyFeatureFlags(can, ctx.features)
-  return build()
+  const ability = build()
+  if (matrix) COMPILED_FROM.set(ability, matrix)
+  return ability
+}
+
+/** Which matrix each ability `buildAbility` made was compiled from. */
+const COMPILED_FROM = new WeakMap<object, RoleMatrix<string>>()
+
+/** `roleMatrixOf(units)`, or undefined for a unit list that carries none (a hand-built one). */
+export function roleMatrixIfAny(
+  units: readonly CoreUnit[] | undefined
+): RoleMatrix<string> | undefined {
+  if (!units) return undefined
+  try {
+    return roleMatrixOf(units)
+  } catch (err) {
+    if (err instanceof RoleMatrixMissingError) return undefined
+    throw err
+  }
+}
+
+/**
+ * The role matrix `ability` was compiled from — the app's `kit.roles`, as kit-core's unit carried
+ * it to `buildAbility`. What the role PROPERTIES of a request are read from
+ * (`api/middleware/permissions.ts`), so they can never come from another matrix than its rules.
+ * Undefined for an ability `buildAbility` did not make (the empty ability, rules unpacked in the
+ * browser).
+ */
+export function abilityRoles(ability: object | null | undefined): RoleMatrix<string> | undefined {
+  return ability ? COMPILED_FROM.get(ability) : undefined
 }
 
 /** An ability with no rules — what an unauthenticated request carries. */

@@ -579,7 +579,7 @@
     "kit-ui/./lib/home-runs#runMeta": { "kind": "function", "tier": "public", "hash": "f232025cf3cc", "refs": ["HomeRun"] },
     "kit-ui/./lib/home-runs#runSummary": { "kind": "function", "tier": "public", "hash": "1ea0810e07d2", "refs": ["runHeadline"] },
     "kit-ui/./lib/home-runs#statusOf": { "kind": "const", "tier": "public", "hash": "a92d6452782f", "refs": ["AgentRunStatus"] },
-    "kit-ui/./lib/kit-nav#ACTIVITY_GUARD": { "kind": "const", "tier": "public", "hash": "0249445ae4b0", "refs": [] },
+    "kit-ui/./lib/kit-nav#ACTIVITY_GUARD": { "kind": "const", "tier": "public", "hash": "78cffedb3578", "refs": [] },
     "kit-ui/./lib/kit-nav#ADMIN_GUARD": { "kind": "const", "tier": "public", "hash": "ef78cbc27bc0", "refs": [] },
     "kit-ui/./lib/kit-nav#AGENTS_GUARD": { "kind": "const", "tier": "public", "hash": "1af0b92469d9", "refs": [] },
     "kit-ui/./lib/kit-nav#CHAT_GUARD": { "kind": "const", "tier": "public", "hash": "4f52d31e5281", "refs": [] },

@@ -50,7 +50,7 @@ describe('useNavGuard with a real ability unpacked from the session rules', () =
       globalAdmin: false,
       manageTenant: false,
       manageMembers: false,
-      readKeys: true,
+      readKeys: false,
       feature: false,
     })
   })

@@ -11,13 +11,14 @@
  * below.
  */
 import type { HomeSummary, HomeTeam } from '@rocketflare/shared/home'
-import type { TenantRole } from '@rocketflare/shared/tenants'
+import type { MembershipRole, TenantRole } from '@rocketflare/shared/tenants'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { activityEvents, tenantUsers, users } from '../../db/schema/pkg/core'
 import type { AppConfig } from '../../kit-config/registry'
+import { roleProperties, rolesWith } from '../../permissions/roles'
 import type { Platform } from '../../platform/types'
-import { isAdminLevel } from '../middleware/permissions'
+import { holdsIn, rolesOf } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import { listInvitations } from './invitations'
@@ -79,6 +80,9 @@ export async function homeSummary(
 async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {
   if (!auth.ability.can('read', 'TenantMember')) return null
   const inTenant = eq(tenantUsers.tenantId, auth.tenantId)
+  // The team is the roles the matrix counts as members; a platform role is counted apart.
+  const matrix = rolesOf(auth)
+  const counted = rolesWith(matrix, 'countsAsMember') as MembershipRole[]
   const [faces, byRole, invitations] = await Promise.all([
     db
       .select({
@@ -89,7 +93,7 @@ async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {
       })
       .from(tenantUsers)
       .innerJoin(users, eq(users.id, tenantUsers.userId))
-      .where(and(inTenant, inArray(tenantUsers.role, ['owner', 'admin', 'member'])))
+      .where(and(inTenant, inArray(tenantUsers.role, counted)))
       .orderBy(asc(tenantUsers.joinedAt))
       .limit(HOME_TEAM_FACES),
     db
@@ -106,8 +110,9 @@ async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {
   for (const row of byRole) {
     // A visiting support person is not one of the team — but People lists them, so they are
     // counted apart and the card says so.
-    if (row.role in roles) roles[row.role as TenantRole] = Number(row.n)
-    else if (row.role === 'support') support = Number(row.n)
+    if (counted.includes(row.role) && row.role in roles)
+      roles[row.role as TenantRole] = Number(row.n)
+    else if (roleProperties(matrix, row.role).platform) support += Number(row.n)
   }
   return {
     members: faces.map(f => ({ ...f, role: f.role as TenantRole })),
@@ -128,7 +133,8 @@ async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {
 }
 
 async function homeActivity({ db, auth }: HomeContext): Promise<HomeSummary['activity']> {
-  if (!isAdminLevel(auth)) return null
+  if (!holdsIn(auth, undefined, 'read', 'ActivityEvent')) return null
+  const matrix = rolesOf(auth)
   const rows = await db
     .select({
       event: activityEvents,
@@ -151,7 +157,7 @@ async function homeActivity({ db, auth }: HomeContext): Promise<HomeSummary['act
   return rows.map(({ event: { actorKind, actorUnit, actorVia, ...event }, ...r }) => ({
     ...event,
     actor:
-      r.actorName && r.actorEmail && r.memberRole && r.memberRole !== 'support'
+      r.actorName && r.actorEmail && roleProperties(matrix, r.memberRole).countsAsMember
         ? { name: r.actorName, email: r.actorEmail }
         : null,
   }))

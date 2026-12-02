@@ -39,7 +39,7 @@ import { loggerFor } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
-import { resolveOpenDomains } from '@/permissions'
+import { kitRoles, resolveOpenDomains } from '@/permissions'
 import {
   createRouter,
   DomainUnavailableError,
@@ -571,11 +571,13 @@ describe('an ask', () => {
     await o.grant(A, await o.group('HR', [hrMember.userId]), 'member')
     const ask = { assigneeUserIds: [], assigneeGroupIds: [] } as never
     const run = { tenantId: o.tenantId, requestedByUserId: null }
-    expect((await recipientsFor(db, { ...run, domain: A }, 'admin', ask)).sort()).toEqual(
+    expect((await recipientsFor(db, { ...run, domain: A }, 'admin', ask, kitRoles)).sort()).toEqual(
       [owner.userId, hrAdmin.userId].sort()
     )
-    expect(await recipientsFor(db, { ...run, domain: B }, 'admin', ask)).toEqual([owner.userId])
-    expect(await recipientsFor(db, { ...run, domain: 'core' }, 'admin', ask)).toEqual([
+    expect(await recipientsFor(db, { ...run, domain: B }, 'admin', ask, kitRoles)).toEqual([
+      owner.userId,
+    ])
+    expect(await recipientsFor(db, { ...run, domain: 'core' }, 'admin', ask, kitRoles)).toEqual([
       owner.userId,
     ])
   })

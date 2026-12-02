@@ -48,7 +48,7 @@
     "kit-mcp/./services/mcp/settings#exposedOverMcp": { "kind": "function", "tier": "kit-internal", "hash": "50aa50830381", "refs": ["McpSettings","Tool"] },
     "kit-mcp/./services/mcp/settings#getMcpSettings": { "kind": "function", "tier": "kit-internal", "hash": "afe0b778ade9", "refs": ["McpDatabase","McpSettings"] },
     "kit-mcp/./services/mcp/settings#isReadOnlyTool": { "kind": "function", "tier": "kit-internal", "hash": "c073e96f9e33", "refs": ["Tool"] },
-    "kit-mcp/./services/mcp/settings#mayConnect": { "kind": "function", "tier": "kit-internal", "hash": "5a09d6792f81", "refs": ["McpConnectPolicy","MembershipRole"] },
+    "kit-mcp/./services/mcp/settings#mayConnect": { "kind": "function", "tier": "kit-internal", "hash": "8b1c193482c2", "refs": ["McpConnectPolicy","MembershipRole","RoleMatrix"] },
     "kit-mcp/./services/mcp/settings#toMcpSettings": { "kind": "function", "tier": "kit-internal", "hash": "a80902bbe578", "refs": ["McpSettings","McpSettingsRow"] },
     "kit-mcp/./services/mcp/settings#updateMcpSettings": { "kind": "function", "tier": "kit-internal", "hash": "bbffd62dd942", "refs": ["McpDatabase","McpSettings","UpdateMcpSettingsRequest"] },
     "kit-mcp/./services/mcp/tokens#CreateMcpGrantInput": { "kind": "interface", "tier": "kit-internal", "hash": "6e13125c6133", "refs": ["McpScope"] },

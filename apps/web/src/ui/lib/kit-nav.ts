@@ -28,8 +28,11 @@ export const AGENTS_GUARD = { action: 'read', subject: 'AgentRun' } as const sat
 export const KNOWLEDGE_GUARD = { action: 'read', subject: 'Document' } as const satisfies NavGuard
 /** `/settings`: owners, admins, support and global admins; each tab may gate further. */
 export const SETTINGS_GUARD = 'admin' as const satisfies NavGuard
-/** `/activity`, the audit log. */
-export const ACTIVITY_GUARD = 'admin' as const satisfies NavGuard
+/** `/activity`, the audit log: the cell `listActivity` asks (owner, admin, support by default). */
+export const ACTIVITY_GUARD = {
+  action: 'read',
+  subject: 'ActivityEvent',
+} as const satisfies NavGuard
 /** `/admin/*`, reachable with no organisation. */
 export const ADMIN_GUARD = 'globalAdmin' as const satisfies NavGuard
 

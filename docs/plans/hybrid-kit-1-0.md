@@ -1438,7 +1438,7 @@ each with its reason (it replaced the per-package ceilings).
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
 | 11 Plugin preparation in both plugin repositories | Not started. |
-| 12 Roles as app data | Designed and agreed (decision 27). **Slice 1 built** (`kit/s12-1-matrix-as-data`): the tenant role matrix is `kitRoles` data, the app passes `kit.roles`, kit-core's unit carries it to every ability, `checkMatrix` refuses a bad one at start, unit grants outside their own subjects are logged; behaviour frozen by an answer golden and a 680-call HTTP diff. **Slice 2 built** (`kit/s12-2-conditions`, awaiting merge): cells take rules with conditions and field rules; the actor (`Actor`) rides in every ability; the member's own runs, documents and files are conditions, checked on the instance (server and UI) and, for run lists, as SQL derived from the same rules; the roster returns the fields the role reads; chat asks its own readiness. Pinned first, mutation-proved, 703 HTTP observations and the UI identical on base and branch. As built: the roles doc's "As built". Slices 3 to 6 follow in the design's order. |
+| 12 Roles as app data | Designed and agreed (decision 27). **Slice 1 built** (`kit/s12-1-matrix-as-data`): the tenant role matrix is `kitRoles` data, the app passes `kit.roles`, kit-core's unit carries it to every ability, `checkMatrix` refuses a bad one at start, unit grants outside their own subjects are logged; behaviour frozen by an answer golden and a 680-call HTTP diff. **Slice 2 built** (`kit/s12-2-conditions`, awaiting merge): cells take rules with conditions and field rules; the actor (`Actor`) rides in every ability; the member's own runs, documents and files are conditions, checked on the instance (server and UI) and, for run lists, as SQL derived from the same rules; the roster returns the fields the role reads; chat asks its own readiness. Pinned first, mutation-proved, 703 HTTP observations and the UI identical on base and branch. **Slice 3 built** (`kit/s12-3-role-rules`, awaiting merge): role properties (`seesAllRows`, `platform`, `countsAsMember`) beside the cells; every rule that compared role names reads the matrix (`seesAllRows`, `holdsIn`, `rolesThatCan`, `runAdminRoles`); the owner backstops and the platform's support row stay code, tested under a matrix granting them away; a kit-only scan lists what still names a role; the member matrix made truthful (no `read ApiKey`/`read ActivityEvent`). 433 pins unchanged, mutation-proved, 303 HTTP probes and the UI identical on base and branch but the member sessions' two rules. As built: the roles doc's "As built". Slices 4 to 6 follow in the design's order. |
 
 Also done on the branch: the seven fixes from #290 (§16); the three temporary extension points of
 decision 26 that needed no design (a run subject, `ctx.nudge`, the run-settled event with
@@ -1448,9 +1448,9 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 12 slice 3: the rest of the hard-coded role rules (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-3-role-rules` |
 | Step 8 C3b: route contracts for the UI: agents, ai, chat, knowledge, documents (`hybrid-kit-1-0-step-8.md` "As built" C3a: THE PATTERN) | `kit/s8-c3b-ui-routes` |
 | Step 8 C3c: route contracts for the UI: every other area | `kit/s8-c3c-ui-routes` |
+| Step 8 A2a: the recorders take an actor (`hybrid-kit-1-0-step-8.md` §3, "As built" A1) | `kit/s8-a2a-recorders` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
@@ -1700,6 +1700,13 @@ other pre-merge tasks.
   platform-wide cell; its note is breaking.
 - **The integration branch is pushed with one draft pull request**, so the CI-only jobs run. It
   is not merged without the owner.
+
+**Settled by the orchestrator after roles slice 3 (say if wrong):** the rank used for "accepting
+an invitation never demotes" moves to slice 4's role registry; slice 4 threads the matrix to the
+run nudge's thirteen callers, closing the gap slice 3 recorded; renaming an organisation and its
+settings stay gated on `manage TenantMember`, so an admin's session does not change.
+`seesAllRows` off hides restricted rows only: "administer without reading" also needs the run
+cell narrowed, and the kit's admin pages are not checked under it.
 
 **Still open:** the form of the ten pending notes marked breaking with no `app_steps`
 (`kit:release 1.0.0` refuses until each names them).

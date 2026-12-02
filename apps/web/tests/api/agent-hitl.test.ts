@@ -30,6 +30,7 @@ import {
   groupTypes,
   notifications,
 } from '@/db/schema'
+import { kitRoles } from '@/permissions'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -224,8 +225,8 @@ describe('reminders', () => {
       .set({ assigneeUserIds: [assignee.user.id] })
       .where(eq(agentRunInterrupts.id, ask.id))
 
-    await runSendReminders(db, agentDirectory, fakeLogger())
-    await runSendReminders(db, agentDirectory, fakeLogger())
+    await runSendReminders(db, agentDirectory, kitRoles, fakeLogger())
+    await runSendReminders(db, agentDirectory, kitRoles, fakeLogger())
     const sent = await db
       .select()
       .from(notifications)

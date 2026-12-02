@@ -87,6 +87,15 @@ const MEMBER_CONDITIONAL = {
   ],
 }
 
+/**
+ * The matrix made truthful: the member's `read ApiKey` and `read ActivityEvent`, which no service
+ * ever honoured, are gone. Applied after the conditional delta; nothing else moved.
+ */
+const MEMBER_TRUTHFUL = {
+  removed: ['read ApiKey', 'read ActivityEvent'],
+  added: [] as string[],
+}
+
 const before = JSON.parse(
   readFileSync(path.join(import.meta.dirname, 'fixtures/units-grants-before.json'), 'utf8')
 )
@@ -154,10 +163,11 @@ describe('the kit composition across grants, features, Home and upload targets',
     const expected = canonical(before.grants)
     for (const [key, atoms] of Object.entries(expected)) {
       if (!key.startsWith('member:false:')) continue
-      expected[key] = [
-        ...atoms.filter(a => !MEMBER_CONDITIONAL.removed.includes(a)),
-        ...MEMBER_CONDITIONAL.added,
-      ].sort()
+      let now = atoms
+      for (const delta of [MEMBER_CONDITIONAL, MEMBER_TRUTHFUL]) {
+        now = [...now.filter(a => !delta.removed.includes(a)), ...delta.added].sort()
+      }
+      expected[key] = now
     }
     expect(canonical(grants)).toEqual(expected)
     for (const [key, packed] of Object.entries(grants) as [string, PackedRules][]) {

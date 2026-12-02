@@ -27,6 +27,12 @@ import {
   users,
 } from '../../db/schema/pkg/core'
 import type { CoreConfig } from '../../kit-config/core'
+import {
+  organisationAdmins,
+  type RoleMatrix,
+  roleHolds,
+  roleProperties,
+} from '../../permissions/roles'
 import { isOwnerLevel, type RoleView } from '../middleware/permissions'
 import {
   ApiError,
@@ -132,18 +138,24 @@ function assertMayIssueRole(actor: RoleView, role: string): void {
 }
 
 /**
- * Whether a member holding `issuerRole` could issue an invitation for `role` — the rule
- * `assertMayIssueRole` and the invite routes apply: `owner` needs an owner, `admin` and `member`
- * an owner or an admin. A global admin may issue any; that is checked separately.
+ * Whether a member holding `issuerRole` could issue an invitation for `role` — the rule accept
+ * re-checks and a demotion revokes by: the role holds `manage Invitation` in `roles` (owner and
+ * admin in the kit's matrix) and is not a platform role (support is a global admin, checked
+ * separately), and `owner` needs an owner — the owner backstop, code whatever the matrix says.
  */
-export function roleMayIssue(issuerRole: string | null | undefined, role: InvitationRole): boolean {
-  if (role === 'owner') return issuerRole === 'owner'
-  return issuerRole === 'owner' || issuerRole === 'admin'
+export function roleMayIssue(
+  roles: RoleMatrix<string>,
+  issuerRole: string | null | undefined,
+  role: InvitationRole
+): boolean {
+  if (!issuerRole || roleProperties(roles, issuerRole).platform) return false
+  if (!roleHolds(roles, issuerRole, 'manage', 'Invitation')) return false
+  return role !== 'owner' || issuerRole === 'owner'
 }
 
 /** The invitation roles a member holding `role` could no longer issue — what a demotion ends. */
-export function rolesNotIssuableBy(role: string): InvitationRole[] {
-  return INVITATION_ROLES.filter(r => !roleMayIssue(role, r))
+export function rolesNotIssuableBy(roles: RoleMatrix<string>, role: string): InvitationRole[] {
+  return INVITATION_ROLES.filter(r => !roleMayIssue(roles, role, r))
 }
 
 /** Seconds until the next UTC day, when the send counters start again. */
@@ -553,13 +565,21 @@ export interface IssuerStanding {
  * sign-up (`hasPendingInvitation`): the issuer exists, is not blocked, and is a global admin or a
  * member of the invitation's tenant whose role could issue its role (`roleMayIssue`).
  */
-export function issuerMayIssue(issuer: IssuerStanding | undefined, role: InvitationRole): boolean {
+export function issuerMayIssue(
+  roles: RoleMatrix<string>,
+  issuer: IssuerStanding | undefined,
+  role: InvitationRole
+): boolean {
   if (!issuer || issuer.blockedAt !== null) return false
-  return issuer.isGlobalAdmin || roleMayIssue(issuer.role, role)
+  return issuer.isGlobalAdmin || roleMayIssue(roles, issuer.role, role)
 }
 
 /** `issuerMayIssue` over the issuer's rows as they are now. */
-async function issuerMayStillIssue(tx: KitDatabase, inv: TeamInvitation): Promise<boolean> {
+async function issuerMayStillIssue(
+  tx: KitDatabase,
+  roles: RoleMatrix<string>,
+  inv: TeamInvitation
+): Promise<boolean> {
   const [issuer] = await tx
     .select({
       blockedAt: users.blockedAt,
@@ -572,7 +592,7 @@ async function issuerMayStillIssue(tx: KitDatabase, inv: TeamInvitation): Promis
       and(eq(tenantUsers.userId, users.id), eq(tenantUsers.tenantId, inv.tenantId))
     )
     .where(eq(users.id, inv.invitedByUserId))
-  return issuerMayIssue(issuer, inv.role)
+  return issuerMayIssue(roles, issuer, inv.role)
 }
 
 /**
@@ -587,6 +607,8 @@ export async function acceptInvitation(
     token: string
     user: User
     sessionId: string | null
+    /** The app's matrix (`roleMatrixOf(units)`): whether the issuer may still issue is read from it. */
+    roles: RoleMatrix<string>
     realtime?: Realtime
     /**
      * `MAX_OWNED_TENANTS_PER_USER`: an owner invitation that would make the person an owner is
@@ -619,7 +641,7 @@ export async function acceptInvitation(
   const result = await db.transaction(async tx => {
     // The invitation is only as good as its issuer's authority NOW: a role change, a block or a
     // lost global-admin flag since it was sent ends it here, and the row says so once committed.
-    if (!(await issuerMayStillIssue(tx, inv))) {
+    if (!(await issuerMayStillIssue(tx, input.roles, inv))) {
       await tx
         .update(teamInvitations)
         .set({ revokedAt: new Date() })
@@ -690,7 +712,7 @@ export async function acceptInvitation(
         .where(
           and(
             eq(tenantUsers.tenantId, inv.tenantId),
-            sql`${tenantUsers.role} IN ('owner', 'admin')`,
+            inArray(tenantUsers.role, organisationAdmins(input.roles) as MembershipRole[]),
             sql`${tenantUsers.userId} <> ${inv.invitedByUserId}`,
             sql`${tenantUsers.userId} <> ${input.user.id}`
           )

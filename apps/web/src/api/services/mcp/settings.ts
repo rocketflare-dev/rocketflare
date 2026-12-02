@@ -15,6 +15,7 @@ import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { eq } from 'drizzle-orm'
 import { type McpSettingsRow, mcpSettings } from '../../../db/schema/pkg/mcp'
 import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
+import { type RoleMatrix, roleHolds, roleProperties } from '../../../permissions/roles'
 import type { Tool } from '../ai/agent-loop'
 import { mcpToolProfile, mcpUnavailableReason } from '../ai/tools/surfaces'
 
@@ -98,17 +99,19 @@ export function exposedOverMcp(
 }
 
 /**
- * May a person with this role and these groups connect a client under `policy`? Owners and admins
- * always may (they set the policy); `support` never — a visiting support role acts for the
- * platform, and a client acting as one would carry that reach out of the app.
+ * May a person with this role and these groups connect a client under `policy`? A role that sets
+ * the policy (`manage McpSettings` in `roles`: owner and admin in the kit's matrix) always may; a
+ * platform role (`support`) never — a visiting support role acts for the platform, and a client
+ * acting as one would carry that reach out of the app.
  */
 export function mayConnect(
   policy: { connectPolicy: McpConnectPolicy; connectGroupIds: readonly string[] },
   role: MembershipRole,
-  groupIds: readonly string[]
+  groupIds: readonly string[],
+  roles: RoleMatrix<string>
 ): boolean {
-  if (role === 'support') return false
-  if (role === 'owner' || role === 'admin') return true
+  if (roleProperties(roles, role).platform) return false
+  if (roleHolds(roles, role, 'manage', 'McpSettings')) return true
   switch (policy.connectPolicy) {
     case 'everyone':
       return true
