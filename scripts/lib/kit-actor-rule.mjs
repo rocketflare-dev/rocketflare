@@ -231,15 +231,17 @@ export function measureActorRule({ repoRoot = REPO_ROOT, cache = new Map(), uses
     }
     return out
   }
-  const isCarrier = t => {
-    const s = t.aliasSymbol ?? t.symbol
-    if (!s) return false
-    return CARRIER_TYPES.some(
-      c =>
-        c.name === s.name &&
-        (s.declarations ?? []).some(d => rel(d.getSourceFile().fileName).includes(c.file))
+  // An alias of a carrier (`type AppContext = Context<AppEnv>`) is the carrier: both symbols count.
+  const isCarrier = t =>
+    [t.aliasSymbol, t.symbol].some(
+      s =>
+        s &&
+        CARRIER_TYPES.some(
+          c =>
+            c.name === s.name &&
+            (s.declarations ?? []).some(d => rel(d.getSourceFile().fileName).includes(c.file))
+        )
     )
-  }
   const isView = t => VIEW_MEMBERS.every(m => t.getProperty(m))
   const isFunction = t => t.getCallSignatures().length > 0 && t.getProperties().length < 3
   const PRIMITIVE =

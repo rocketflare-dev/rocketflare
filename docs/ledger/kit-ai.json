@@ -557,7 +557,7 @@
     "kit-ai/./services/ai/usage#secondsUntilNextUtcDay": { "kind": "function", "tier": "public", "hash": "263bec58889a", "refs": [] },
     "kit-ai/./services/ai/usage#summarizeUsage": { "kind": "function", "tier": "public", "hash": "ac87e0b174dc", "refs": ["AiSpendDatabase","AiUsageSummary"] },
     "kit-ai/./services/ai/usage#tenantAgentSpendToday": { "kind": "function", "tier": "public", "hash": "3b0eb25d341b", "refs": ["AiSpendDatabase"] },
-    "kit-ai/./services/ai/usage#usageSummaryAs": { "kind": "function", "tier": "public", "hash": "65bcc26c2c50", "refs": ["AiSpendDatabase","AiUsageSummary","AuthContext"] },
+    "kit-ai/./services/ai/usage#usageSummaryAs": { "kind": "function", "tier": "public", "hash": "c1dfcfff00fe", "refs": ["AiSpendDatabase","AiUsageSummary","AuthContext"] },
     "kit-ai/./services/knowledge/extract#DropReason": { "kind": "type", "tier": "kit-internal", "hash": "b5e8171f2c2b", "refs": [] },
     "kit-ai/./services/knowledge/extract#ExtractDeps": { "kind": "interface", "tier": "kit-internal", "hash": "7e52eb5bf607", "refs": ["EntityTypeRegistration","KnowledgeJudge","Logger","Realtime","Tracer","ValidatedJobs"] },
     "kit-ai/./services/knowledge/extract#ExtractInput": { "kind": "interface", "tier": "kit-internal", "hash": "fa23629910fc", "refs": [] },
