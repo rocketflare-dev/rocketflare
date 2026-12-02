@@ -1,33 +1,11 @@
 /**
- * The reference plugin's server behaviour: the mount is dark until the flag is on, every
- * query is scoped to one organisation, ownership is the route's own check, the ping route enqueues
- * rather than doing the work, and the agent tool answers the run's tenant.
+ * The reference plugin's ENGINE behaviour, with no route of its own: the tenant hook, the flag read
+ * off-request, the agent tool (directly and over MCP) and the agent a picker offers. The routes
+ * are scaffold, tested in `routes/notes.test.ts`; this file creates its rows in the database
+ * rather than through them, so it would run beside the engine alone.
  *
- * It lives inside the plugin because it tests the plugin — the division of labour is
- * that **a plugin tests its behaviour and the host tests that it is a well-formed plugin**
- * (`tests/config/plugins.test.ts`). `vitest.config.ts` discovers this directory, so it runs in the
- * host's `api` project against the host's real Postgres, exactly like a core test.
- *
- * **It reaches the harness through `@testkit`, which is a DECLARED entry**, never through
- * relative climbs into `apps/web/tests/**` — symbols nobody has promised to keep. A plugin's
- * tests are in scope for the import rule, like the rest of the plugin.
- *
- * **The tenant-isolation case below drives the REAL mount through `request(...)` as a second
- * tenant**, and that is deliberate rather than incidental. A context builder from `@testkit/unit`
- * can prove a branch; only the real mount can prove a predicate, which is why the builders refuse a
- * fake `db` at all — a stub returning `[]` passes "tenant B sees no rows" whatever the query said.
- *
- * **The flag is turned on with a per-tenant OVERRIDE, never with the platform row.**
- * `feature_flags.state` is one row for the whole deployment: setting it to `on` here turns
- * `example-feature` on for EVERY tenant in the test database, including the seeded one that
- * `tests/api/auth-session.test.ts` asserts has `features: []` — and the `api` project runs files in
- * parallel workers, so that shows up as a failure in the OTHER file, only on some orders. An
- * override is scoped to one organisation and beats the platform state in both directions, so this
- * file can be as loud as it likes without being visible to anybody else.
- *
- * The platform row still has to EXIST, because `tenant_feature_overrides.flag_key` is a foreign key
- * to it — but it is written `off`, which evaluates identically to no row at all for every tenant
- * that has no override. That is the whole of this file's global footprint.
+ * The flag is turned on with a per-tenant OVERRIDE, never with the platform row, for the reason
+ * `routes/notes.test.ts` gives.
  */
 import {
   EXAMPLE_FEATURE_FLAG,
@@ -36,26 +14,22 @@ import {
 } from '@rocketflare/shared/plugins/example-feature/index'
 import {
   callMcpTool,
-  createTestEnv,
   createTestSession,
   createTestTenant,
   createTestUser,
-  deliverEvents,
   json,
   linkUserToTenant,
   request,
   sessionCookieHeader,
   setupTestDatabase,
-  stubs,
 } from '@testkit/integration'
 import { makeCronCtx, makeJobCtx, makeToolCtx } from '@testkit/unit'
 import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { listBindableAgents } from '@/plugins/api'
 import { allTables } from '@/plugins/api/peers'
-import { onTenantCreated } from '../../api/hooks'
 import { exampleNotes } from '../../db/schema'
-import { EXAMPLE_NOTE_CREATED_ACTIVITY } from '../../events/note-created'
+import { onTenantCreated } from '../../services/hooks'
 import { exampleAgentTools, listExampleNotesTool } from '../../tools/list-example-notes'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
@@ -63,19 +37,14 @@ vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 
-const BASE = '/api/example-feature'
-
 let tenantId: string
 let otherTenantId: string
-let ownerCookie: Record<string, string>
-let memberCookie: Record<string, string>
-let otherCookie: Record<string, string>
+let ownerId: string
 let memberId: string
 
 /**
- * The whole mount is gated, so the flag has to be on for anything below to be reachable at all —
- * and it is turned on for THIS FILE'S OWN organisations only, through an override. The platform
- * row exists solely to satisfy the override's foreign key and stays `off`.
+ * The flag, on for THIS FILE'S OWN organisations only, through an override. The platform row
+ * exists solely to satisfy the override's foreign key and stays `off`.
  *
  * `feature_flags` is a core table, so it is reached through `allTables()` — the declared way to
  * name the merged schema — and CALLED rather than read at module scope, because that module reads
@@ -96,10 +65,14 @@ async function setFlagFor(tenant: string, enabled: boolean) {
     })
 }
 
-async function createNote(headers: Record<string, string>, title: string) {
-  const res = await request(`${BASE}/notes`, { method: 'POST', headers }, { json: { title } })
-  expect(res.status).toBe(201)
-  return json<{ id: string; ownerUserId: string | null; title: string }>(res)
+/** A note written straight to the table: the engine's tests need no route to have rows. */
+async function createNote(owner: string, title: string) {
+  const [row] = await db
+    .insert(exampleNotes)
+    .values({ tenantId, ownerUserId: owner, title })
+    .returning()
+  if (!row) throw new Error('no row')
+  return row
 }
 
 beforeAll(async () => {
@@ -108,20 +81,15 @@ beforeAll(async () => {
   otherTenantId = (await createTestTenant(db)).id
 
   const owner = await createTestUser(db)
+  ownerId = owner.id
   await linkUserToTenant(db, owner.id, tenantId, 'owner')
-  ownerCookie = sessionCookieHeader(await createTestSession(db, owner.id, tenantId))
 
   const member = await createTestUser(db)
   memberId = member.id
   await linkUserToTenant(db, member.id, tenantId, 'member')
-  memberCookie = sessionCookieHeader(await createTestSession(db, member.id, tenantId))
 
-  const outsider = await createTestUser(db)
-  await linkUserToTenant(db, outsider.id, otherTenantId, 'owner')
-  otherCookie = sessionCookieHeader(await createTestSession(db, outsider.id, otherTenantId))
-
-  // Both of this file's organisations: the isolation case below drives the mount as tenant B, so
-  // B needs the surface to EXIST for it in order to prove it cannot see A's rows through it.
+  // Both of this file's organisations: the MCP isolation case asks as a member of tenant B, so B
+  // needs the tool to be OFFERED in order to prove it cannot read A's rows through it.
   await setFlagFor(tenantId, true)
   await setFlagFor(otherTenantId, true)
 })
@@ -137,126 +105,6 @@ afterAll(async () => {
         inArray(tenantFeatureOverrides.tenantId, [tenantId, otherTenantId])
       )
     )
-})
-
-describe('the feature gate', () => {
-  it('is a 401 without a credential, whatever the flag says', async () => {
-    const res = await request(`${BASE}/notes`)
-    expect(res.status).toBe(401)
-    expect(await json<{ error: string; statusCode: number }>(res)).toMatchObject({
-      statusCode: 401,
-    })
-  })
-
-  it('hides the whole mount as a 404 — never a 403, which would confirm it exists', async () => {
-    // The same override, flipped to `false`: an override beats the platform state in BOTH
-    // directions, so this is the dark case without touching one byte of global state.
-    await setFlagFor(tenantId, false)
-    try {
-      const res = await request(`${BASE}/notes`, { headers: ownerCookie })
-      expect(res.status).toBe(404)
-      expect(await json<{ code?: string }>(res)).toMatchObject({ code: 'feature_disabled' })
-    } finally {
-      await setFlagFor(tenantId, true)
-    }
-  })
-})
-
-describe('notes CRUD', () => {
-  it('creates, reads, lists, patches and deletes its own row', async () => {
-    const note = await createNote(memberCookie, 'Written by a member')
-    expect(note.ownerUserId).toBe(memberId)
-
-    const read = await request(`${BASE}/notes/${note.id}`, { headers: memberCookie })
-    expect(read.status).toBe(200)
-
-    const list = await request(`${BASE}/notes`, { headers: memberCookie })
-    const body = await json<{ items: { id: string }[]; pagination: { total: number } }>(list)
-    expect(body.items.map(n => n.id)).toContain(note.id)
-    expect(body.pagination.total).toBeGreaterThan(0)
-
-    const patched = await request(
-      `${BASE}/notes/${note.id}`,
-      { method: 'PATCH', headers: memberCookie },
-      { json: { body: 'and edited by them' } }
-    )
-    expect(patched.status).toBe(200)
-    expect(await json<{ body: string }>(patched)).toMatchObject({ body: 'and edited by them' })
-
-    const removed = await request(`${BASE}/notes/${note.id}`, {
-      method: 'DELETE',
-      headers: memberCookie,
-    })
-    expect(removed.status).toBe(204)
-    expect(await request(`${BASE}/notes/${note.id}`, { headers: memberCookie })).toHaveProperty(
-      'status',
-      404
-    )
-  })
-
-  it('rejects a body the contract refuses, with the shared envelope', async () => {
-    const res = await request(
-      `${BASE}/notes`,
-      { method: 'POST', headers: memberCookie },
-      { json: { title: '' } }
-    )
-    expect(res.status).toBe(400)
-    expect(await json<{ error: string; statusCode: number }>(res)).toMatchObject({
-      statusCode: 400,
-    })
-  })
-
-  it('lets a member read but not edit somebody else’s note, and an admin do both', async () => {
-    const note = await createNote(ownerCookie, 'Written by the owner')
-
-    expect(await request(`${BASE}/notes/${note.id}`, { headers: memberCookie })).toHaveProperty(
-      'status',
-      200
-    )
-    const refused = await request(
-      `${BASE}/notes/${note.id}`,
-      { method: 'PATCH', headers: memberCookie },
-      { json: { title: 'hijacked' } }
-    )
-    expect(refused.status).toBe(403)
-
-    const allowed = await request(`${BASE}/notes/${note.id}`, {
-      method: 'DELETE',
-      headers: ownerCookie,
-    })
-    expect(allowed.status).toBe(204)
-  })
-})
-
-describe('tenant isolation', () => {
-  it('never lets one organisation see, read or delete another’s notes', async () => {
-    const mine = await createNote(ownerCookie, 'Only ours')
-
-    // The list is the tenant predicate at work: another organisation's page simply does not
-    // contain the row.
-    const theirs = await request(`${BASE}/notes`, { headers: otherCookie })
-    const body = await json<{ items: { id: string }[] }>(theirs)
-    expect(body.items.map(n => n.id)).not.toContain(mine.id)
-
-    // …and naming the id directly is the SAME 404 as an id that does not exist, so the API is not
-    // an existence oracle.
-    expect(await request(`${BASE}/notes/${mine.id}`, { headers: otherCookie })).toHaveProperty(
-      'status',
-      404
-    )
-    const deleted = await request(`${BASE}/notes/${mine.id}`, {
-      method: 'DELETE',
-      headers: otherCookie,
-    })
-    expect(deleted.status).toBe(404)
-
-    // The row is still there — the 404 was a refusal, not a silent success.
-    const [row] = await db
-      .select()
-      .from(exampleNotes)
-      .where(and(eq(exampleNotes.tenantId, tenantId), eq(exampleNotes.id, mine.id)))
-    expect(row).toBeDefined()
-  })
 })
 
 describe('onTenantCreated', () => {
@@ -291,20 +139,6 @@ describe('onTenantCreated', () => {
   })
 })
 
-describe('the ping route', () => {
-  it('enqueues the plugin’s job and does not run it', async () => {
-    const env = createTestEnv()
-    const res = await request(`${BASE}/ping`, { method: 'POST', headers: memberCookie }, { env })
-    expect(res.status).toBe(202)
-    expect(await json<{ type: string }>(res)).toMatchObject({ type: 'example-feature.ping' })
-    const [message] = stubs(env).queue.messages
-    expect(message?.body).toMatchObject({
-      type: 'example-feature.ping',
-      payload: { tenantId },
-    })
-  })
-})
-
 describe('features(tenantId) off-request', () => {
   it('answers what the session would, for a tenant named per call, from a job and a cron', async () => {
     const dark = await createTestTenant(db)
@@ -312,53 +146,6 @@ describe('features(tenantId) off-request', () => {
       expect(await ctx.features(tenantId)).toContain(EXAMPLE_FEATURE_FLAG)
       expect(await ctx.features(dark.id)).not.toContain(EXAMPLE_FEATURE_FLAG)
     }
-  })
-})
-
-describe('the public ping link', () => {
-  async function mintLink(headers: Record<string, string>) {
-    const res = await request(`${BASE}/ping-link`, { method: 'POST', headers })
-    expect(res.status).toBe(200)
-    const { url } = await json<{ url: string }>(res)
-    return new URL(url)
-  }
-
-  it('is answered with NO credential, and pings the tenant the link was minted for', async () => {
-    const link = await mintLink(memberCookie)
-    expect(link.pathname).toBe('/api/hooks/example-feature/ping')
-    const env = createTestEnv()
-    const res = await request(`${link.pathname}${link.search}`, {}, { env })
-    expect(res.status).toBe(202)
-    const [message] = stubs(env).queue.messages
-    expect(message?.body).toMatchObject({ type: 'example-feature.ping', payload: { tenantId } })
-  })
-
-  it('refuses a tampered, foreign or missing state with the same 401', async () => {
-    const link = await mintLink(memberCookie)
-    const state = link.searchParams.get('state') ?? ''
-    const [body = '', sig = ''] = state.split('.')
-    const flipped = `${body.slice(0, -2)}${body.endsWith('A') ? 'B' : 'A'}${body.slice(-1)}.${sig}`
-    for (const bad of [flipped, `${body}.${sig.slice(1)}`, 'not-a-token', '']) {
-      const res = await request(`/api/hooks/example-feature/ping?state=${encodeURIComponent(bad)}`)
-      expect(res.status, bad).toBe(401)
-    }
-  })
-
-  it('goes dark with the flag, although no gate middleware can run without a session', async () => {
-    const link = await mintLink(memberCookie)
-    await setFlagFor(tenantId, false)
-    try {
-      const res = await request(`${link.pathname}${link.search}`)
-      expect(res.status).toBe(404)
-      expect(await json<{ code: string }>(res)).toMatchObject({ code: 'feature_disabled' })
-    } finally {
-      await setFlagFor(tenantId, true)
-    }
-  })
-
-  it('is not reachable at an unauthenticated path the plugin did not declare', async () => {
-    const res = await request('/api/hooks/example-feature/nope')
-    expect(res.status).toBe(404)
   })
 })
 
@@ -375,7 +162,7 @@ describe('tools', () => {
 
 describe('list_example_notes', () => {
   it('answers the run’s own tenant, and says so when there is nothing to read', async () => {
-    const note = await createNote(ownerCookie, 'Depot handover')
+    const note = await createNote(ownerId, 'Depot handover')
     const tool = listExampleNotesTool(makeToolCtx({ db, tenantId }))
     const answer = JSON.parse((await tool.handler?.({})) ?? '{}') as {
       total: number
@@ -402,7 +189,7 @@ describe('list_example_notes', () => {
  */
 describe('list_example_notes over MCP', () => {
   it('is listed with its title under the default read-only exposure and answers its own tenant', async () => {
-    const note = await createNote(ownerCookie, 'Shift rota')
+    const note = await createNote(ownerId, 'Shift rota')
     const result = await callMcpTool(db, 'list_example_notes', {
       as: memberId,
       tenant: tenantId,
@@ -418,7 +205,7 @@ describe('list_example_notes over MCP', () => {
   })
 
   it('never lets one organisation read another’s notes through it', async () => {
-    const note = await createNote(ownerCookie, 'Only for tenant A')
+    const note = await createNote(ownerId, 'Only for tenant A')
     const outsider = await createTestUser(db)
     await linkUserToTenant(db, outsider.id, otherTenantId, 'member')
     const result = await callMcpTool(db, 'list_example_notes', {
@@ -450,76 +237,6 @@ describe('list_example_notes over MCP', () => {
 })
 
 describe('its event (D42)', () => {
-  const post = (env: ReturnType<typeof createTestEnv>, title: string) =>
-    request(`${BASE}/notes`, { method: 'POST', headers: memberCookie }, { env, json: { title } })
-
-  it('a new note emits it once; the handler audits it and the trigger starts the agent', async () => {
-    const env = createTestEnv()
-    const res = await post(env, 'Quarterly plan for the team')
-    expect(res.status).toBe(201)
-    const note = await json<{ id: string }>(res)
-
-    const { pluginEvents, activityEvents, agentRuns } = allTables()
-    const [event] = await db
-      .select()
-      .from(pluginEvents)
-      .where(
-        and(eq(pluginEvents.tenantId, tenantId), eq(pluginEvents.idempotencyKey, `note:${note.id}`))
-      )
-    expect(event).toMatchObject({
-      name: EXAMPLE_NOTE_CREATED_EVENT,
-      payload: { noteId: note.id, title: 'Quarterly plan for the team', ownerUserId: memberId },
-    })
-
-    const deliveries = await deliverEvents(env, db)
-    expect(deliveries.map(d => [d.subscriber, d.outcome])).toEqual([
-      ['handler:example-feature:record-activity', 'ack'],
-      [`trigger:${EXAMPLE_NOTE_STATS_AGENT}:0`, 'ack'],
-    ])
-    const audit = await db
-      .select()
-      .from(activityEvents)
-      .where(
-        and(
-          eq(activityEvents.tenantId, tenantId),
-          eq(activityEvents.type, EXAMPLE_NOTE_CREATED_ACTIVITY),
-          eq(activityEvents.subjectId, note.id)
-        )
-      )
-    expect(audit).toHaveLength(1)
-    const runs = await db
-      .select()
-      .from(agentRuns)
-      .where(and(eq(agentRuns.tenantId, tenantId), eq(agentRuns.triggerEventId, event?.id ?? '')))
-    expect(runs).toMatchObject([
-      { agentKey: EXAMPLE_NOTE_STATS_AGENT, input: { noteId: note.id }, requestedByUserId: null },
-    ])
-  })
-
-  it('a draft starts no run, and the handler is idempotent on redelivery', async () => {
-    const env = createTestEnv()
-    const note = await json<{ id: string }>(await post(env, 'Draft: not yet'))
-    const queued = [...stubs(env).queue.messages]
-    await deliverEvents(env, db)
-    // Deliver the same messages again — at-least-once delivery.
-    stubs(env).queue.messages.push(...queued)
-    await deliverEvents(env, db)
-
-    const { activityEvents, agentRuns } = allTables()
-    const audit = await db
-      .select()
-      .from(activityEvents)
-      .where(and(eq(activityEvents.tenantId, tenantId), eq(activityEvents.subjectId, note.id)))
-    expect(audit.filter(a => a.type === EXAMPLE_NOTE_CREATED_ACTIVITY)).toHaveLength(1)
-    const runs = await db
-      .select()
-      .from(agentRuns)
-      .where(
-        and(eq(agentRuns.tenantId, tenantId), eq(agentRuns.agentKey, EXAMPLE_NOTE_STATS_AGENT))
-      )
-    expect(runs.filter(r => (r.input as { noteId: string }).noteId === note.id)).toEqual([])
-  })
-
   it('offers its agent to a picker for the event', async () => {
     expect((await listBindableAgents(EXAMPLE_NOTE_CREATED_EVENT)).map(a => a.key)).toContain(
       EXAMPLE_NOTE_STATS_AGENT

@@ -1,7 +1,7 @@
 /** The example `ssoPolicy` as a pure function: one domain, development only. */
 import { describe, expect, it } from 'vitest'
 import type { PluginConfig } from '@/plugins/api'
-import { EXAMPLE_SSO_METHOD_ID, exampleSsoPolicy } from '../../api/sso-policy'
+import { EXAMPLE_SSO_METHOD_ID, exampleSsoPolicy } from '../../services/sso-policy'
 
 const config = (APP_ENV: 'development' | 'staging' | 'production') =>
   ({ APP_ENV }) as unknown as PluginConfig

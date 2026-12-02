@@ -1,7 +1,7 @@
 /**
  * `ServerPlugin.ssoPolicy` for the example SSO: every address at `@sso-required.example.test`
  * must sign in through the `demo-sso` method, development only (like the pretend IdP behind it,
- * `./sso.ts`). The kit then refuses that domain a magic link, Google, Microsoft, OIDC and dev
+ * `../api/sso.ts`). The kit then refuses that domain a magic link, Google, Microsoft, OIDC and dev
  * login, and only this plugin's own `identityFor().signIn` lets it in.
  *
  * A real plugin answers from its connections' DNS-verified domains with ONE indexed lookup on the
@@ -9,7 +9,7 @@
  * claims, and lets a genuine failure throw — the kit fails closed for that email and logs it.
  *
  * Its own file, importing only TYPES from `@/plugins/api`, so a pure test can load it without
- * evaluating the plugin barrel (`./sso.ts` builds a router at module scope).
+ * evaluating the plugin barrel (`../api/sso.ts` builds a router at module scope).
  */
 import type { PluginConfig, SsoRequirement } from '@/plugins/api'
 

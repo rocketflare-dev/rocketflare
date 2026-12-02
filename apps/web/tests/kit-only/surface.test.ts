@@ -11,10 +11,11 @@
  *
  * The `config` project: no database, no network.
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { scaffoldHashes } from '../../../../scripts/lib/plugin-sort.mjs'
 import type { Ledger } from '../../../../scripts/lib/surface.d.mts'
 import {
   canonicalSpecifier,
@@ -531,5 +532,26 @@ describe('hashes, recorded against the plugin ledger', () => {
     expect(manifest.uses).toEqual(derived)
     expect(manifest.hashes).toEqual(usesHashes(derived, readPluginLedger(REPO_ROOT)))
     expect(Object.keys(manifest.hashes).length).toBeGreaterThan(0)
+  })
+
+  /** Its `scaffold.hashes` too: each scaffold file as this checkout has it. Stale? `--in-place`. */
+  it('keeps the reference plugin manifest fresh: the scaffold hashes', () => {
+    const manifest = JSON.parse(
+      readFileSync(path.join(REPO_ROOT, 'apps/web/src/plugins/example-feature/plugin.json'), 'utf8')
+    )
+    const files = [
+      'apps/web/src/plugins/example-feature',
+      'packages/shared/src/plugins/example-feature',
+      'apps/cli/src/plugins/example-feature',
+    ].flatMap(dir =>
+      readdirSync(path.join(REPO_ROOT, dir), { recursive: true, withFileTypes: true })
+        .filter(e => e.isFile())
+        .map(e =>
+          path.relative(REPO_ROOT, path.join(e.parentPath, e.name)).split(path.sep).join('/')
+        )
+    )
+    const hashes = scaffoldHashes(manifest, files, f => readFileSync(path.join(REPO_ROOT, f)))
+    expect(manifest.scaffold.hashes).toEqual(hashes)
+    expect(Object.keys(hashes ?? {}).length).toBeGreaterThan(0)
   })
 })

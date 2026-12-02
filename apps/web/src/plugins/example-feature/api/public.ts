@@ -24,7 +24,7 @@ import {
 import { z } from 'zod'
 import type { PublicCtx } from '@/plugins/api'
 import { createRouter, publicCtx, verifyState } from '@/plugins/api'
-import { EXAMPLE_PING_LINK_PURPOSE } from '../shared'
+import { EXAMPLE_PING_LINK_PURPOSE } from '../public'
 import { exampleSsoRouter } from './sso'
 
 /** What the link's state carries. Parsed even though it is signed: a signature proves the writer, not the shape. */

@@ -3209,7 +3209,7 @@ function cmdCheck(args, host) {
           fix:
             'add a case that creates a SECOND tenant and drives the real mount as it — copy the ' +
             "describe('tenant isolation') block from apps/web/src/plugins/example-feature/tests/" +
-            'api/example-feature.test.ts. This proves such a test EXISTS, not that it is correct',
+            'api/routes/notes.test.ts. This proves such a test EXISTS, not that it is correct',
         })
       }
     }
