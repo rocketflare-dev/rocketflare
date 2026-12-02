@@ -1455,7 +1455,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 8 N-CORE: narrow kit-core | `kit/s8-n-core` |
 | Step 8 N-AI, N-AGENTS, N-MCP | `kit/s8-n-ai` |
 | Step 8 N-CONTRACTS, N-PLATFORM, N-TOOLS, N-TESTKIT, N-CLI, N-SDK | `kit/s8-n-rest` |
 
