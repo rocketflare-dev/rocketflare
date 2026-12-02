@@ -11,8 +11,8 @@ import {
 } from '@heroicons/react/24/outline'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { showToast } from '@/ui/components/shared/Toast'
 import { useAuth } from '@/ui/hooks/useAuth'
-import { showToast } from '@/ui/lib/api-client'
 import { RoleBadge } from './RoleBadge'
 
 export function OrgSwitcher() {
@@ -104,5 +104,3 @@ export function OrgSwitcher() {
     </details>
   )
 }
-
-export default OrgSwitcher

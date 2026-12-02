@@ -22,8 +22,6 @@ import { useContracts } from '@/ui/lib/kit-ui'
 import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
-export const accessRequestsResponseSchema = listAccessRequestsRoute.response
-
 export interface AccessRequestsFilters {
   page?: number
   pageSize?: number

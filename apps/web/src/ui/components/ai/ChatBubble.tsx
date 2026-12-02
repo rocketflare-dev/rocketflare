@@ -47,7 +47,7 @@ export interface ChatBubbleProps {
 }
 
 /** `1,204 in · 87 out` (+ cache figures when the provider reported them). */
-export function formatUsage(usage: TokenUsage): string {
+function formatUsage(usage: TokenUsage): string {
   const parts = [
     `${usage.inputTokens.toLocaleString()} in`,
     `${usage.outputTokens.toLocaleString()} out`,

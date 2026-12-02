@@ -24,7 +24,7 @@ import type { NavGuard } from '@/ui/hooks/useNavGuard'
 export const featureGuard = (feature: NavGuard, guard: NavGuard): NavGuard => [feature, guard]
 
 /** Knowledge facts (D43): the flag alone — what `useFeature('knowledge-facts')` answers. */
-export const KNOWLEDGE_FACTS_FEATURE = { feature: 'knowledge-facts' } as const satisfies NavGuard
+const KNOWLEDGE_FACTS_FEATURE = { feature: 'knowledge-facts' } as const satisfies NavGuard
 
 /**
  * The flag AND `read KnowledgeFact`: the entity page's route, the review list on the Knowledge

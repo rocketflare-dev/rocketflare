@@ -1,7 +1,7 @@
 /**
  * The side nav: renders the app's nav (`useKitUi().nav`, the app's `ui/nav.ts` with every unit's
  * groups spliced in) filtered by `useNavGuard`, one item active at a time. The nav's shapes and
- * pure functions are `lib/nav-config.ts`, re-exported here under the names they always had.
+ * pure functions are `lib/nav-config.ts`; the shapes are re-exported here, where an app names them.
  */
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import { type ReactNode, useSyncExternalStore } from 'react'
@@ -21,18 +21,7 @@ import {
 } from '@/ui/lib/nav-config'
 import { LogoMark } from './shared/LogoMark'
 
-export {
-  activeNavTarget,
-  composeNav,
-  DEFAULT_NAV_ANCHOR,
-  filterNavConfig,
-  isNavGroup,
-  isPathActive,
-  type NavConfig,
-  type NavGroup,
-  type NavItem,
-  type PluginNavGroup,
-} from '@/ui/lib/nav-config'
+export type { NavConfig, NavGroup, NavItem } from '@/ui/lib/nav-config'
 
 /** Close the mobile drawer after navigating (the desktop drawer is always open). */
 function closeMobileDrawer() {

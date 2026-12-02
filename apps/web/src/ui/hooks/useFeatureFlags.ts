@@ -31,7 +31,7 @@ import { queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
 /** What these hooks parse with: the app's flag contracts (every unit's flag keys). */
-export type FeatureContracts = KitContractsSlice<'features'>
+type FeatureContracts = KitContractsSlice<'features'>
 
 export function featureFlagsQueryOptions(contracts: FeatureContracts) {
   return queryOptions({

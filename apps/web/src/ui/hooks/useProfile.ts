@@ -13,7 +13,6 @@ import {
   MAX_UPLOAD_BYTES,
   uploadResponseSchema,
 } from '@rocketflare/shared/files'
-import { type LinkedProviders, linkedProvidersSchema } from '@rocketflare/shared/linked-providers'
 import { listLinkedProvidersRoute, unlinkProviderRoute } from '@rocketflare/shared/routes/auth'
 import {
   getMeRoute,
@@ -92,10 +91,6 @@ export function preferencesQueryOptions() {
   })
 }
 
-export function usePreferences() {
-  return useQuery(preferencesQueryOptions())
-}
-
 export function useUpdatePreferences() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -106,9 +101,6 @@ export function useUpdatePreferences() {
 }
 
 // ---- Linked providers -----------------------------------------------------------------------
-
-/** Moved to `@rocketflare/shared/auth`; re-exported where it always was. */
-export { type LinkedProviders, linkedProvidersSchema }
 
 export function linkedProvidersQueryOptions() {
   return queryOptions({

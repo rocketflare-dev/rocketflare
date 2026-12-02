@@ -13,7 +13,7 @@ import { useAuth } from '@/ui/hooks/useAuth'
 import { usePermissions } from '@/ui/hooks/usePermissions'
 
 /** Pure: the approver policy against what the person holds. */
-export function mayAnswer(
+function mayAnswer(
   approvers: AgentApprovers,
   isAdminLevel: boolean,
   mayActOnOwnRun = true

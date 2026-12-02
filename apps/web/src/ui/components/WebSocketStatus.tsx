@@ -31,5 +31,3 @@ export function WebSocketStatus() {
     </span>
   )
 }
-
-export default WebSocketStatus

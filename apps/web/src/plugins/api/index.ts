@@ -79,16 +79,22 @@ export type {
   AgentContext,
   AgentCtx,
   AgentDecide,
+  AgentEvent,
   AgentInterruptAnswer,
   AgentInterruptAsk,
   AgentSummary,
   AgentToolContext,
+  ChatMessage,
   ChatModelContext,
   Decision,
   DefinedTool,
+  EgressGuard,
   FusedItem,
+  InterruptRequest,
+  MapOptions,
   McpToolAnnotations,
   McpToolScope,
+  OnceOptions,
   PickOptions,
   PickResult,
   PluginAgent,
@@ -96,14 +102,22 @@ export type {
   PluginToolLoopOptions,
   SiftOptions,
   SiftResult,
+  StopReason,
+  StreamingToolCall,
   Tool,
   ToolApproval,
+  ToolAuthorization,
+  ToolCallInfo,
+  ToolCallToAuthorize,
   ToolCtx,
   ToolLoopCheckpoint,
+  ToolLoopExhaustion,
   ToolLoopResult,
+  ToolLoopStep,
   ToolMcpOptions,
   ToolRequester,
   ToolSurface,
+  UsageInput,
 } from './ai'
 export {
   AiNotConfiguredError,
@@ -151,7 +165,7 @@ export {
 export type { HookCtx, SeedCtx, Tenant } from './db'
 export { affected, isUniqueViolation, pgErrorCode, rows, transaction } from './db'
 export { defineDomain, domainIdProblem } from './domain'
-export type { EmailContext, EmailCtx, EmailHandler } from './email'
+export type { EmailContext, EmailCtx, EmailHandler, PluginEmailMessage } from './email'
 export { EMAIL_CATCH_ALL, emailCtx, emailLocalPart, emailSubaddress } from './email'
 export type {
   AgentEventBinding,
@@ -240,6 +254,7 @@ export type {
   PluginIngestFileInput,
   PluginIngestResult,
   PluginIngestTextInput,
+  SearchKnowledgeContext,
   SearchKnowledgeHit,
   SearchKnowledgeInput,
   SearchKnowledgeResult,

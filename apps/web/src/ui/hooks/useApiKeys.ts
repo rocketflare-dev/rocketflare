@@ -22,7 +22,7 @@ import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
 /** The page member of the contract's answer: this server always pages. */
-export const apiKeysResponseSchema = listApiKeysRoute.response.options[1]
+const apiKeysResponseSchema = listApiKeysRoute.response.options[1]
 
 export interface ApiKeysFilters {
   page?: number

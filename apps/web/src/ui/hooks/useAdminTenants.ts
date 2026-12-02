@@ -27,8 +27,6 @@ import { navigateTo } from '@/ui/lib/navigation'
 import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
-export const adminTenantsResponseSchema = listAdminTenantsRoute.response
-
 export interface AdminTenantsFilters {
   page?: number
   pageSize?: number

@@ -33,7 +33,7 @@ import { BadRequestError } from '../../utils/core/errors'
 import type { AiConfig } from './config'
 import { estimateTokens } from './tokens'
 
-interface UsageInput {
+export interface UsageInput {
   tenantId: string
   userId?: string | null
   feature: string

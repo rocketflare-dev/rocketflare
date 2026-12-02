@@ -54,7 +54,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 }
 
-export function ErrorFallback({
+function ErrorFallback({
   error,
   onReset,
   fullPage = false,

@@ -19,7 +19,7 @@ export function usageWindow(days: number, now = new Date()): { from: string; to:
   return { from: new Date(now.getTime() - days * DAY_MS).toISOString(), to: now.toISOString() }
 }
 
-export function aiUsageSummaryQueryOptions(days: UsageRangeDays) {
+function aiUsageSummaryQueryOptions(days: UsageRangeDays) {
   return queryOptions({
     queryKey: queryKeys.ai.usage.summary({ days }),
     queryFn: () => callRoute(aiUsageSummaryRoute, { query: usageWindow(days) }),

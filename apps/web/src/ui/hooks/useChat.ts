@@ -38,20 +38,18 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { showToast } from '@/ui/components/shared/Toast'
 import { type ChatTurnResult, isAiNotConfigured, runChatTurn } from '@/ui/lib/aguiStream'
-import { ApiError, showToast } from '@/ui/lib/api-client'
+import { ApiError } from '@/ui/lib/api-client'
 import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
-
-/** `GET /api/chat/conversations`: a page — the contract's answer (`listConversationsRoute`). */
-export const conversationsResponseSchema = listConversationsRoute.response
 
 export interface ConversationsFilters {
   page?: number
   pageSize?: number
 }
 
-export function conversationsQueryOptions(filters: ConversationsFilters = {}) {
+function conversationsQueryOptions(filters: ConversationsFilters = {}) {
   return queryOptions({
     queryKey: queryKeys.chat.conversations.list(cleanFilters(filters)),
     queryFn: () => callRoute(listConversationsRoute, { query: filters }),
@@ -59,7 +57,7 @@ export function conversationsQueryOptions(filters: ConversationsFilters = {}) {
   })
 }
 
-export function conversationQueryOptions(id: string) {
+function conversationQueryOptions(id: string) {
   return queryOptions({
     queryKey: queryKeys.chat.conversations.detail(id),
     queryFn: () => callRoute(getConversationRoute, { params: { id } }),
@@ -138,7 +136,7 @@ const TOOL_LABELS: Record<string, string> = {
   lookup_facts: 'Looking up facts',
 }
 
-export function toolLabel(name: string): string {
+function toolLabel(name: string): string {
   return TOOL_LABELS[name] ?? name
 }
 
@@ -343,9 +341,9 @@ export function useSendMessage(conversationId: string | undefined) {
  * It polls only while the server still owes an answer — a queued summary — and stops the moment
  * nothing is pending, which is the polling rule (`.claude/rules/kit/ui.md`).
  */
-export const STATS_POLL_MS = 3_000
+const STATS_POLL_MS = 3_000
 
-export function statsPollInterval(stats: ConversationStats | undefined): number | false {
+function statsPollInterval(stats: ConversationStats | undefined): number | false {
   return stats && stats.compaction.pendingMessages > 0 ? STATS_POLL_MS : false
 }
 

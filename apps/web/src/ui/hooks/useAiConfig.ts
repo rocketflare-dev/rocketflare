@@ -5,7 +5,7 @@
  * or inline candidate) and `DELETE /:id`. Members hold `read AiConfig`, admins `manage`.
  *
  * Each request is built from its contract (`@rocketflare/shared/routes/ai`). The providers catalog's
- * schemas are re-exported from `@rocketflare/shared/ai/config`, where they now live.
+ * schemas live in `@rocketflare/shared/ai/config`; its row type is re-exported here.
  */
 import type {
   AiConfig,
@@ -27,21 +27,16 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
-export {
-  type AiProviderInfo,
-  type AiProvidersResponse,
-  aiProviderInfoSchema,
-  aiProvidersResponseSchema,
-} from '@rocketflare/shared/ai/config'
+export type { AiProviderInfo } from '@rocketflare/shared/ai/config'
 
-export function aiConfigsQueryOptions() {
+function aiConfigsQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.ai.configs,
     queryFn: () => callRoute(listAiConfigsRoute, {}),
   })
 }
 
-export function aiProvidersQueryOptions() {
+function aiProvidersQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.ai.providers,
     queryFn: () => callRoute(listAiProvidersRoute, {}),
@@ -50,7 +45,7 @@ export function aiProvidersQueryOptions() {
   })
 }
 
-export function aiReadinessQueryOptions() {
+function aiReadinessQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.ai.readiness,
     queryFn: () => callRoute(aiReadinessRoute, {}),

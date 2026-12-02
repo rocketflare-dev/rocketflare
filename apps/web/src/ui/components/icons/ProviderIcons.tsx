@@ -10,7 +10,7 @@ interface IconProps {
   className?: string
 }
 
-export function GoogleIcon({ className = 'w-5 h-5' }: IconProps) {
+function GoogleIcon({ className = 'w-5 h-5' }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M21.6 12.23c0-.68-.06-1.36-.18-2.02H12v3.83h5.4a4.62 4.62 0 0 1-2 3.03v2.5h3.23c1.9-1.74 2.97-4.32 2.97-7.34Z" />
@@ -27,7 +27,7 @@ export function GoogleIcon({ className = 'w-5 h-5' }: IconProps) {
   )
 }
 
-export function MicrosoftIcon({ className = 'w-5 h-5' }: IconProps) {
+function MicrosoftIcon({ className = 'w-5 h-5' }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <rect x="2" y="2" width="9.5" height="9.5" />
@@ -45,7 +45,7 @@ export const PROVIDER_ICONS: Record<OAuthProviderName, ComponentType<IconProps>>
   oidc: KeyIcon,
 }
 
-export const PROVIDER_LABELS: Record<OAuthProviderName, string> = {
+const PROVIDER_LABELS: Record<OAuthProviderName, string> = {
   google: 'Google',
   microsoft: 'Microsoft',
   oidc: 'Single sign-on',

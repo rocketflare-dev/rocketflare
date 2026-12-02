@@ -29,7 +29,7 @@ import { useDocumentCard } from '@/ui/hooks/useDocuments'
 const DOCUMENT_HREF =
   /^\/documents\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[?#]|$)/i
 
-export function documentIdFromHref(href: string | undefined): string | null {
+function documentIdFromHref(href: string | undefined): string | null {
   return href ? (DOCUMENT_HREF.exec(href)?.[1] ?? null) : null
 }
 

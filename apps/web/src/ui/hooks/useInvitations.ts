@@ -14,11 +14,7 @@ import {
   resendInvitationRoute,
   revokeInvitationRoute,
 } from '@rocketflare/shared/routes/invitations'
-import {
-  type BulkInviteRequest,
-  type PendingInvitation,
-  pendingInvitationSchema,
-} from '@rocketflare/shared/tenants'
+import type { BulkInviteRequest } from '@rocketflare/shared/tenants'
 import {
   keepPreviousData,
   queryOptions,
@@ -28,8 +24,6 @@ import {
 } from '@tanstack/react-query'
 import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
-
-export const invitationsResponseSchema = listInvitationsRoute.response
 
 export interface InvitationsFilters {
   page?: number
@@ -102,13 +96,6 @@ export function useAcceptInvitation() {
 
 // ---- My pending invitations --------------------------------------------------------------
 
-export {
-  pendingInvitationsQueryOptions,
-  useInviteMember,
-  usePendingInvitations,
-} from './usePendingInvitations'
+export { useInviteMember } from './usePendingInvitations'
 
 import { useContracts } from '@/ui/lib/kit-ui'
-
-/** Moved to `@rocketflare/shared/tenants`; re-exported where it always was. */
-export { type PendingInvitation, pendingInvitationSchema }
