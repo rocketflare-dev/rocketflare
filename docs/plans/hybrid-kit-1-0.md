@@ -1478,8 +1478,8 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 8 N-UI: narrow kit-ui (reported, awaiting merge) | `kit/s8-n-ui` |
 | Step 9: the guidance split (design, then build) | `kit/s9-guidance` |
+| Step 8 D: the docs for the ledger, the actor and conformance | `kit/s8-d-docs` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
