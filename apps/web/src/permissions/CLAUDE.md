@@ -25,7 +25,10 @@ role added; `owner` without `manage` on `Tenant`, `TenantMember`, `Invitation`; 
 `User`, `AccessRequest`, `FeatureFlag` or `all` (support's kit cell `access all` aside); `support`
 changed beyond removing a cell; a cell on a non-core subject; an unknown action. The global admin
 is `manage all` in `buildAbility`'s code, never compiled from the matrix. A stored role the
-matrix lacks throws `UnknownRoleError`. `kitRoles` is frozen. A copy that edited the old
+matrix lacks compiles to an EMPTY ability (no cell, no unit grant, no feature), remembered for
+`unknownRoleOf(ability)`; the auth middleware logs it once per isolate and records a
+`member.role_unknown` activity row, and an owner repairs the row in People (the roster reads a
+held role leniently). `UnknownRoleError` is deprecated. `kitRoles` is frozen. A copy that edited the old
 `rolePermissions` / `ADMIN_MANAGED` / `MEMBER_READABLE` in `abilities.ts` writes the same change as
 cells in `kit.roles` instead.
 
@@ -42,6 +45,23 @@ the core matrix on the role held there — a unit grant's own rules are not read
 `organisationAdmins(matrix)` for the role lists SQL filters by. What stays a name is listed, each
 with its reason, in `tests/kit-only/role-name-comparisons.test.ts`: the owner backstops, the
 platform's support row, display and ordering. `isAdminLevel` is deprecated (= `seesAllRows`).
+
+## An app's own roles (`withAppRoles`)
+
+An app ADDS a tenant role in one place, `APP_ROLES = defineRoles({ reviewer: { label, rank, like,
+… } })` in `packages/shared/src/units.ts` (`@rocketflare/shared/kit/roles`: `tone`, `invite`, `idp`,
+`countsAsMember`, `seesAllRows`, `unitGrantsAs`). `buildKitContracts(units, APP_ROLES)` carries it as
+`contracts.roles` (keys by rank, labels, `assignableRoleSchema`, `idpRoleSchema`, `joinRole`), and
+`RegisteredRole` is the app's union. `src/kit.ts` builds the matrix as
+`withAppRoles(kitRoles, contracts.roles)`: each added role a copy of its `like` base's cells and
+properties, then `withCells` like any role; the matrix carries the contracts
+(`roleContractsOf(matrix)`). `checkMatrix` also refuses a role nobody declared, a declared one
+missing, an added role marked `platform`, and an added role on `Tenant` beyond `read` (the owner's
+governance). `rank` is order only: display, "accepting an invitation never lowers a membership",
+a domain grant's raise. A unit grant for an added role is the unit's own entry for it when the unit
+names it, else its `unitGrantsAs` base's, run with that role (`grantOf` in `abilities.ts`). Requests
+validate a role per request (`validateFor` + `requestRoleContracts(c)`); responses read a held role
+with `heldRoleSchema`. The owner backstops stay code and name `owner`.
 
 ## Conditions, the actor and field rules (`conditions.ts`, `subjects.ts`)
 

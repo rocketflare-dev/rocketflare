@@ -22,7 +22,8 @@ import type {
 } from '@rocketflare/shared/kit/agents'
 import { isRunActive } from '@rocketflare/shared/kit/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
-import { roleMatrixOf } from '../../../permissions/abilities'
+import { abilityRoles, roleMatrixOf } from '../../../permissions/abilities'
+import type { RoleMatrix } from '../../../permissions/roles'
 import type { CoreUnit } from '../../units'
 import { assertCan, assertCanOn, requireUuid } from '../../utils/core/ability'
 import {
@@ -255,6 +256,13 @@ export async function startRunBatch(
   }
 }
 
+/** The role matrix `ability` was compiled from; an ability built by hand has none. */
+function callerMatrix(ability: object): RoleMatrix<string> {
+  const matrix = abilityRoles(ability)
+  if (!matrix) throw new Error('cancelRunAs: pass `units`; this ability names no role matrix')
+  return matrix
+}
+
 /**
  * Cancel a run this person can see: `update AgentRun` (403), the id's shape (404 `Not found: id`),
  * then the run (404 unless visible, the same as none): `requestCancel` — queued →
@@ -264,8 +272,11 @@ export async function startRunBatch(
 export async function cancelRunAs(
   deps: RunActionDeps & {
     runs: AgentRunEngine | null
-    /** The app's units (`unitsOf(c)`): its role matrix, who hears the run's subject change. */
-    units: readonly CoreUnit[]
+    /**
+     * The app's units (`unitsOf(c)`): its role matrix, who hears the run's subject change. Absent,
+     * the matrix the caller's ability was compiled from (the same one, on a request).
+     */
+    units?: readonly CoreUnit[]
   },
   rawRunId: string | undefined
 ): Promise<AgentRun> {
@@ -283,7 +294,7 @@ export async function cancelRunAs(
       realtime,
       runs,
       auth.actor ?? null,
-      roleMatrixOf(units)
+      units ? roleMatrixOf(units) : callerMatrix(auth.ability)
     )) ?? row
   defer(() =>
     recordActivityAs(

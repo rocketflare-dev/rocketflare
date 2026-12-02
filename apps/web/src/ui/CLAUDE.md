@@ -118,8 +118,10 @@ streaming, guards, bundle rules, tests) are `.claude/rules/ui.md`, loaded with t
   `useKitUi().devAccounts` (`devAccounts(brand.devAccountDomain)`, `lib/dev-accounts.ts` — the same
   call `scripts/seed.ts` hands the seed, and what the quick-login buttons show); never widen the
   allow-list beyond the seeded accounts.
-- Roles render through `roleLabel(role)` (`@rocketflare/shared/tenants` `ROLE_LABELS`), never the
-  raw value with `capitalize`: an app relabels them in one place.
+- Roles render through `useRoleLabel()` / `RoleBadge` (labels and tones from
+  `useContracts().roles`, so an app's added role is labelled where it is declared), never the raw
+  value with `capitalize`; pickers offer `useMemberAccess().offeredRoles` / `assignableRolesFor`.
+  `roleLabel` / `ROLE_LABELS` are deprecated (the kit's four only).
 - No active tenant → `noTenantRoute(session)`: access request → `/pending`; memberships →
   `/select-tenant`; `signupMode === 'approval'` → `/pending`; else `/no-access`. Exception: a
   global admin opens `/admin/*` with no membership (`isAdminPath`; the bootstrap admin must approve

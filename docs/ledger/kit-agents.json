@@ -180,7 +180,7 @@
     "kit-agents/./services/agents/run-actions#agentsOpenTo": { "kind": "function", "tier": "public", "hash": "7294ef9b86be", "refs": ["AgentDirectory","RunActor"] },
     "kit-agents/./services/agents/run-actions#assertMayStart": { "kind": "function", "tier": "public", "hash": "8a336590152b", "refs": ["AgentDirectory"] },
     "kit-agents/./services/agents/run-actions#bindableAgentsOpenTo": { "kind": "function", "tier": "public", "hash": "0a47fd8a2760", "refs": ["AgentDirectory","BindableAgent","EventSourceUnit","RunActor"] },
-    "kit-agents/./services/agents/run-actions#cancelRunAs": { "kind": "function", "tier": "public", "hash": "5ef43b8ffecd", "refs": ["AgentRun","AgentRunEngine","CoreUnit","RunActionDeps"] },
+    "kit-agents/./services/agents/run-actions#cancelRunAs": { "kind": "function", "tier": "public", "hash": "3ca47d1ed564", "refs": ["AgentRun","AgentRunEngine","CoreUnit","RunActionDeps"] },
     "kit-agents/./services/agents/run-actions#mayStartAgent": { "kind": "function", "tier": "public", "hash": "25af170bbedd", "refs": ["AgentDirectory"] },
     "kit-agents/./services/agents/run-actions#startRun": { "kind": "function", "tier": "public", "hash": "b33e06eaf9f2", "refs": ["AgentKey","CreateAgentRunResponse","RunStartDeps","RunSubject"] },
     "kit-agents/./services/agents/run-actions#startRunBatch": { "kind": "function", "tier": "public", "hash": "2174d97c68d1", "refs": ["AgentKey","CreateAgentRunBatchResponse","RunStartDeps"] },
