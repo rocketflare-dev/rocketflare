@@ -215,7 +215,7 @@ export function toolCtx(ctx: CoreAgentToolContext): ToolCtx {
     // The caller's resolved flags when it has them (chat, MCP); otherwise the tenant's, read once.
     features: ctx.features
       ? async () => ctx.features as readonly string[]
-      : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx.units, ctx.contracts, ctx.scope.tenantId)),
+      : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx, ctx.scope.tenantId)),
     requester: ctx.requester ?? null,
     ...unitRoleFor(ctx),
   }

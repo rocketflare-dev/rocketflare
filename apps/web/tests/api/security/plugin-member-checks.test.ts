@@ -106,31 +106,16 @@ describe('a plugin tool sees the requester’s grant', () => {
   it('in a run: the requester’s current role, and no requester holds nothing', async () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'admin')
     const { requesterCan } = await import('@/api/services/member-ability')
-    const can = await requesterCan(
-      db,
-      config,
-      testHost.units,
-      testHost.contracts,
-      tenant.id,
-      user.id
-    )
+    const can = await requesterCan(db, config, testHost, tenant.id, user.id)
     expect(can('manage', SUBJECT)).toBe(true)
     await db
       .update(tenantUsers)
       .set({ role: 'member' })
       .where(and(eq(tenantUsers.userId, user.id), eq(tenantUsers.tenantId, tenant.id)))
-    expect(
-      (await requesterCan(db, config, testHost.units, testHost.contracts, tenant.id, user.id))(
-        'manage',
-        SUBJECT
-      )
-    ).toBe(false)
-    expect(
-      (await requesterCan(db, config, testHost.units, testHost.contracts, tenant.id, null))(
-        'read',
-        SUBJECT
-      )
-    ).toBe(false)
+    expect((await requesterCan(db, config, testHost, tenant.id, user.id))('manage', SUBJECT)).toBe(
+      false
+    )
+    expect((await requesterCan(db, config, testHost, tenant.id, null))('read', SUBJECT)).toBe(false)
   })
 
   it('`toolCtx` answers false when the runtime passed no ability', async () => {

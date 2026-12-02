@@ -75,12 +75,8 @@ describe('seed --feature', () => {
       expect.stringMatching(new RegExp(`feature ${KEY} +on for ${seeded.tenant.slug}$`)),
       expect.stringMatching(new RegExp(`feature ${KEY} +off for ${other.tenant.slug}$`)),
     ])
-    expect(
-      await tenantFeatures(db, cfg, testHost.units, testHost.contracts, seeded.tenant.id)
-    ).toContain(KEY)
-    expect(
-      await tenantFeatures(db, cfg, testHost.units, testHost.contracts, other.tenant.id)
-    ).not.toContain(KEY)
+    expect(await tenantFeatures(db, cfg, testHost, seeded.tenant.id)).toContain(KEY)
+    expect(await tenantFeatures(db, cfg, testHost, other.tenant.id)).not.toContain(KEY)
   })
 
   it('refuses an unknown slug and an unknown key, writing nothing', async () => {

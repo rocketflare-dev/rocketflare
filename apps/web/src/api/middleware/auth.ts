@@ -51,10 +51,9 @@ import { listUserGroups } from '../services/groups'
 import type { AppContext, AppEnv, AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import { ForbiddenError, UnauthorizedError } from '../utils/core/errors'
-import { contractsOf } from './contracts'
 import { deferOrAwait } from './database'
+import { hostOf } from './host'
 import { isAdminLevel } from './permissions'
-import { unitsOf } from './units'
 
 export { API_KEY_SESSION_PREFIX, isApiKeySession }
 
@@ -146,8 +145,9 @@ async function resolveCookie(
   const flagRows = suspendedTenant
     ? resolved.flagRows.map(row => ({ ...row, override: null }))
     : resolved.flagRows
-  const units = unitsOf(c)
-  const features = await resolveFeatures(c.get('config'), units, contractsOf(c), flagRows, {
+  const host = hostOf(c)
+  const { units } = host
+  const features = await resolveFeatures(c.get('config'), host, flagRows, {
     tenantId: membership?.tenantId ?? null,
     userId: user.id,
   })
@@ -226,8 +226,7 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
   // the domain grants those groups hold are re-read the same way, so a rollout or a grant reaches
   // API-key callers on their next request too.
   return tenantAuthContext(c.get('config'), {
-    units: unitsOf(c),
-    contracts: contractsOf(c),
+    ...hostOf(c),
     user: result.user,
     tenant: result.tenant,
     role: result.role,
@@ -241,9 +240,9 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
 }
 
 export interface TenantAuthInput {
-  /** The app's units (`unitsOf(c)`): their grants, deployment features and access modes. */
+  /** The app's units (`hostOf(c)`): their grants, deployment features and access modes. */
   units: readonly CoreUnit[]
-  /** The app's contracts (`contractsOf(c)`): the flag registry the features are resolved over. */
+  /** The app's contracts (`hostOf(c)`): the flag registry the features are resolved over. */
   contracts: KitContractsSlice<'features'>
   user: User
   tenant: { id: string; name: string; slug: string }
@@ -271,7 +270,7 @@ export async function tenantAuthContext(
   cfg: CoreConfig,
   input: TenantAuthInput
 ): Promise<AuthContext> {
-  const features = await resolveFeatures(cfg, input.units, input.contracts, input.flagRows, {
+  const features = await resolveFeatures(cfg, input, input.flagRows, {
     tenantId: input.tenant.id,
     userId: input.user.id,
   })

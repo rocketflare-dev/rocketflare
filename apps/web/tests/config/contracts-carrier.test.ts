@@ -65,12 +65,10 @@ describe('the consumers read the contracts they are handed', () => {
   const subject = { tenantId: 't', userId: 'u' }
 
   it("resolves a unit's feature from the app's contracts, and not from a core-only object", async () => {
-    expect(await resolveFeatures(cfg, kit.units, kit.contracts, hrOn, subject)).toContain(
-      'example-hr'
-    )
-    expect(await resolveFeatures(cfg, kit.units, coreOnly, hrOn, subject)).not.toContain(
-      'example-hr'
-    )
+    expect(await resolveFeatures(cfg, kit, hrOn, subject)).toContain('example-hr')
+    expect(
+      await resolveFeatures(cfg, { units: kit.units, contracts: coreOnly }, hrOn, subject)
+    ).not.toContain('example-hr')
   })
 
   it("accepts a flag key the contracts declare, and 404s one they don't", () => {
