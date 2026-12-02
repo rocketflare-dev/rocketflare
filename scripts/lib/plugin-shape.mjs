@@ -23,7 +23,8 @@
  *                 (`recordActivity` → `recordActivityAs`), when the name is not already reported
  *                 as deprecated;
  * - `deprecated-member`  a deprecated member the ledger rows cannot show by name: the UI request
- *                 options `showSuccessToast` / `successMessage`, `api.postForm`, the CLI client's
+ *                 options `showSuccessToast` / `successMessage` (only as an option of the kit's
+ *                 `api` client, never a field of the plugin's own), `api.postForm`, the CLI client's
  *                 `postForm`, and a `ServerPlugin`'s `uploadPaths` / `uploadLimits`.
  *
  * Test files (under `tests/`, or `*.test.*` / `*.spec.*`) are not judged: a test sets up bindings,
@@ -58,12 +59,12 @@ const ROLE_NAMES = ['owner', 'admin', 'member', 'support']
 const DEPRECATED_MEMBERS = Object.freeze([
   {
     name: 'showSuccessToast',
-    re: /\bshowSuccessToast\s*:/g,
+    option: true,
     fix: 'delete it: the kit shows errors only, so a success needs no toast',
   },
   {
     name: 'successMessage',
-    re: /\bsuccessMessage\s*:/g,
+    option: true,
     fix: 'delete it: the kit shows errors only, so a success needs no toast',
   },
   {
@@ -333,17 +334,106 @@ export function shapeProblems(
       }
     }
 
+    const options = requestOptionKeys(program)
     for (const m of DEPRECATED_MEMBERS) {
-      const hits = [...stripped.matchAll(m.re)]
+      const hits = m.option
+        ? (options.get(m.name) ?? []).map(index => ({ index }))
+        : [...stripped.matchAll(m.re)]
       if (hits.length > 0) {
         warn(
           'deprecated-member',
           s.file,
-          lineAt(stripped, hits[0].index),
+          lineAt(s.text, hits[0].index),
           `uses ${m.name} (${hits.length}×), which is deprecated`,
           m.fix
         )
       }
+    }
+  }
+  return out
+}
+
+/** The entries the kit's UI request client is imported from. */
+const REQUEST_CLIENT_ENTRIES = new Set([
+  PLUGIN_UI_ENTRY,
+  '@/plugins/api/ui-kit',
+  '@/plugins/api/ui-wiring',
+  '@/ui/lib/api-client',
+])
+const REQUEST_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'upload', 'postForm'])
+
+/**
+ * The keys of the kit's REQUEST OPTIONS a source writes: `name → [offsets]` for every property of
+ * an object literal that is the options of a call of the kit's client (`api.post(url, body, {…})`,
+ * `api` imported from the kit's UI entry, under any local name), of an object constant such a call
+ * is passed, or of an object typed `ApiRequestOptions`. The same names anywhere else (a field of
+ * the plugin's own contract, a form's text) are the plugin's own and are not counted.
+ */
+function requestOptionKeys(program) {
+  const clients = new Set()
+  const optionTypes = new Set()
+  for (const stmt of program.body) {
+    if (stmt.type !== 'ImportDeclaration' || !REQUEST_CLIENT_ENTRIES.has(stmt.source?.value)) {
+      continue
+    }
+    for (const sp of stmt.specifiers ?? []) {
+      if (sp.type !== 'ImportSpecifier') continue
+      const imported = sp.imported?.name ?? sp.imported?.value
+      if (imported === 'api' && sp.importKind !== 'type') clients.add(sp.local.name)
+      if (imported === 'ApiRequestOptions') optionTypes.add(sp.local.name)
+    }
+  }
+  const objects = new Set()
+  const constants = new Map()
+  const named = []
+  const typeName = t => {
+    const n = t?.typeAnnotation ?? t
+    return n?.type === 'TSTypeReference' ? (n.typeName?.name ?? null) : null
+  }
+  const walk = node => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const n of node) walk(n)
+      return
+    }
+    if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
+      const init = node.init?.type === 'TSAsExpression' ? node.init.expression : node.init
+      if (init?.type === 'ObjectExpression') {
+        constants.set(node.id.name, init)
+        if (optionTypes.has(typeName(node.id.typeAnnotation))) objects.add(init)
+      }
+    }
+    if (
+      node.type === 'CallExpression' &&
+      node.callee?.type === 'MemberExpression' &&
+      !node.callee.computed &&
+      node.callee.object?.type === 'Identifier' &&
+      clients.has(node.callee.object.name) &&
+      REQUEST_METHODS.has(node.callee.property?.name)
+    ) {
+      // `get(url, options)`; every other method `(url | target, body, options)`.
+      const a = node.arguments[node.callee.property.name === 'get' ? 1 : 2]
+      if (a?.type === 'ObjectExpression') objects.add(a)
+      else if (a?.type === 'Identifier') named.push(a.name)
+    }
+    for (const key of Object.keys(node)) {
+      if (key === 'start' || key === 'end' || key === 'range' || key === 'loc') continue
+      const value = node[key]
+      if (value && typeof value === 'object') walk(value)
+    }
+  }
+  walk(program)
+  for (const name of named) {
+    const obj = constants.get(name)
+    if (obj) objects.add(obj)
+  }
+  const out = new Map()
+  for (const obj of objects) {
+    for (const p of obj.properties) {
+      if (p.type !== 'Property' || p.computed) continue
+      const key = p.key?.name ?? p.key?.value
+      if (typeof key !== 'string') continue
+      out.set(key, [...(out.get(key) ?? []), p.key.start])
     }
   }
   return out

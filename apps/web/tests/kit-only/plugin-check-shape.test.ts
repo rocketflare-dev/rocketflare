@@ -70,6 +70,35 @@ describe('plugin check — the shape before the split', () => {
     expect(problem?.fix).toMatch(/service/)
   })
 
+  // A handler is found whatever its path is written as; the verdict is per handler.
+  const BASE = '`$' + '{BASE}'
+  it.each([
+    ['a string', `'/gamma/notes'`, `'/gamma/notes/:id'`],
+    ['a template literal', `${BASE}/notes\``, `${BASE}/notes/:id\``],
+    ['a constant', 'NOTES', 'NOTE'],
+    ['an on(method, path) call', `'/gamma/notes'`, `'/gamma/notes/:id'`, true],
+  ])('counts handlers whose path is %s', (_form, list, one, on = false) => {
+    const reg = (method: string, p: string) =>
+      on ? `router.on('${method.toUpperCase()}', ${p},` : `router.${method}(${p},`
+    const text = `
+import { createRouter } from '@/plugins/api'
+import { listNotes, getNote } from '../services/notes'
+const BASE = '/gamma'
+const NOTES = '/gamma/notes'
+const NOTE = \`\${NOTES}/:id\`
+export const router = createRouter()
+${reg('get', list)} async c => c.json(await listNotes(c.get('ctx'))))
+${reg('get', one)} async c => {
+  c.get('ctx').guard('read', 'GammaNote')
+  return c.json(await getNote(c.get('ctx'), c.req.param('id')))
+})
+`
+    const [problem, ...rest] = shapeProblems('gamma', [{ file: `${P}/api/routes.ts`, text }])
+    expect(rest).toEqual([])
+    expect(problem).toMatchObject({ rule: 'fat-route', line: 9 })
+    expect(problem?.problem).toMatch(/; 1 of 2 handlers$/)
+  })
+
   it('warns on a long handler and on helpers the route file keeps', () => {
     const body = Array.from({ length: 41 }, (_, i) => `  const v${i} = ${i}`).join('\n')
     const helper = Array.from({ length: 26 }, (_, i) => `  const h${i} = ${i}`).join('\n')
@@ -200,8 +229,11 @@ export async function save(ctx) {
 
   it('warns on deprecated members no ledger row names', () => {
     const hook = `
+import { api } from '@/plugins/api/ui'
 export const useCreate = () =>
-  useMutation({ mutationFn: x => x, showSuccessToast: true, successMessage: 'Saved' })
+  useMutation({
+    mutationFn: x => api.post('/api/gamma/notes', x, { showSuccessToast: true, successMessage: 'Saved' }),
+  })
 `
     const server = `
 export const server = { id: 'gamma', uploadPaths: ['/api/gamma/files'], uploadLimits: {} }
@@ -222,6 +254,37 @@ export async function push(client, form) { return client.postForm('/api/gamma/fi
       'uses postForm (1×), which is deprecated',
     ])
     expect(new Set(rulesOf(problems))).toEqual(new Set(['deprecated-member']))
+  })
+
+  it('counts the toast options only where they are options of the kit client', () => {
+    const optionsOf = (text: string) =>
+      shapeProblems('gamma', [{ file: `${P}/ui/hooks/useSend.ts`, text }]).map(p => p.problem)
+    // The plugin's own contract and form text: the same names, not the kit's options.
+    const own = `
+import { z } from 'zod'
+import { api } from '@/plugins/api/ui'
+export const formSchema = z.object({ successMessage: z.string(), showSuccessToast: z.boolean() })
+export const defaults = { successMessage: 'Thanks, we got it' }
+export const send = (body: unknown) => api.post('/api/gamma/forms', { successMessage: 'Sent' })
+export const other = (x: { post: Function }) => x.post('/u', {}, { successMessage: 'no' })
+`
+    expect(optionsOf(own)).toEqual([])
+    // The deprecated option, however the call is written.
+    const renamed = `
+import { api as client } from '@/plugins/api/ui'
+export const a = () => client.delete('/api/gamma/x', undefined, { successMessage: 'Gone' })
+`
+    const constant = `
+import { api, type ApiRequestOptions } from '@/plugins/api/ui'
+const opts = { showSuccessToast: true }
+const typed: ApiRequestOptions = { successMessage: 'Saved' }
+export const b = () => api.patch('/api/gamma/x', {}, opts)
+`
+    expect(optionsOf(renamed)).toEqual(['uses successMessage (1×), which is deprecated'])
+    expect(optionsOf(constant)).toEqual([
+      'uses showSuccessToast (1×), which is deprecated',
+      'uses successMessage (1×), which is deprecated',
+    ])
   })
 
   it('never judges a test file', () => {

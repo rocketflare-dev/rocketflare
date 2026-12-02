@@ -736,7 +736,7 @@ holds).
 
 ### As built — kit fixes after P2
 
-Nine findings from preparing the published plugins, each a commit with its fixture tests on
+Eleven findings from preparing the published plugins, each a commit with its fixture tests on
 `kit/s11-kit-fixes` (warnings only unless stated; exit codes unchanged).
 
 1. **`test-sort` reads what a test requests** (`requestedPaths`, `plugin-sort.mjs`). Before, any
@@ -774,6 +774,15 @@ Nine findings from preparing the published plugins, each a commit with its fixtu
    in the file or in a test-support file it imports (two hops, the plugin's tests tree) counts per
    call.
 9. **Not built — a question** (open question 9 below): test-support files and the sort.
+10. **`deprecated-member` reads the kit client's options only** (`requestOptionKeys`):
+    `successMessage` / `showSuccessToast` count in the options argument of `api.<method>` (`api`
+    from the kit's UI entry, any local name), an object constant passed there, or an object typed
+    `ApiRequestOptions`; a plugin's own contract field of that name does not.
+11. **`fat-route` finds every handler** (`routeReasons`): a path written as a string, a template
+    literal, a constant or any expression; `on(method, path, …)`; a chain on `createRouter()`.
+    The kit's 46 route files: still the same 6 fat files and 4 fat handlers, 182 → 186 handlers
+    (`oauth.ts`'s `on([...], path, …)`). A plugin whose routes use template-literal paths went
+    from "0 of 0 handlers" on 7 files to 167 handlers read, 110 fat (was 90 read, 53 fat).
 
 **The seven, before → after** (scratch clones of `kit/1.0-phase-a` and of this branch, installed
 as `kit.yml` does from the local checkouts at their tags, `db:generate` after each): `plugin

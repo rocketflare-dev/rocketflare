@@ -3266,7 +3266,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   packages with copied examples. The rules are:
   - `fat-route`: the thin-route rule of `.claude/rules/api.md` as code (`routeReasons` in
     `scripts/lib/thin-rules.mjs`). A route that queries, guards, or decides by role itself, keeps
-    helpers, or runs long;
+    helpers, or runs long. A handler is found whatever its path is written as (a string, a
+    template literal, a constant, `on(method, path, …)`), and the warning counts the fat handlers
+    of all of them;
   - `fat-page`: the thin-pages rule (`pageReasons`, the same code the kit's own pages are held to);
   - `platform`: a KIT binding read off env, a `cloudflare:*` import, or the cache API;
   - `role-name`: `owner` / `admin` / `member` / `support` where the code around them is about a
@@ -3278,7 +3280,11 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
     "role-name", "file": "<path>", "reason": "<one line>" }]`: `plugin check` then shows the reason
     as a note, and warns on an entry that excuses nothing (`exception-unused`);
   - `actorless`: a call with an `…As` form, when no ledger reports it deprecated;
-  - `deprecated-member`: the toast options, `uploadPaths` / `uploadLimits`, `postForm`.
+  - `deprecated-member`: the toast options (`showSuccessToast` / `successMessage` only as options
+    of the kit's `api` client: the options argument of `api.get` / `post` / `put` / `patch` /
+    `delete` / `upload`, an object constant passed there, or an object typed
+    `ApiRequestOptions`; a field of the plugin's own with the same name is not counted),
+    `uploadPaths` / `uploadLimits`, `postForm`.
 
   Test files are never judged, and the exit code is unchanged. The `pnpm plugin check --json`
   warning count the plugin matrix reports includes these, so read the `shape:` keys apart.
