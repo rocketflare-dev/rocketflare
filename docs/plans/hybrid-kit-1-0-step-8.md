@@ -2506,7 +2506,10 @@ installed (4 / 92), `agent-run-engine` and `notifications-hub` (2 / 16) and the 
 agents and starts runs, passed on the replaying engine and the connecting hub. **No plugin test
 depended on the fakes' old behaviour**: `serve` is opt-in, so an engine nobody serves records
 exactly as before, and `RecordingRealtimeHub` keeps `sends`, `closes`, `accepted` and the 501.
-No plugin file changed. The clone and its test database were removed after.
+No plugin file changed. The clone and its test database were removed after. **After C2c's
+merge** (b01400b0) the whole matrix ran again from a fresh clone: the same seven plan lines, the
+same results (api 54 / 921, ui 31 / 363, config 39 / 731, platform 4 / 92, engine and hub 2 / 16,
+driver 3 / 20), `kit:boundaries` 10 covered, 27 without; the clone and its database removed.
 
 **Pattern notes** (written for C2c, which was built in parallel; for C3 and any later suite),
 beyond C2a's eight steps:
