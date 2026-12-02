@@ -3,8 +3,8 @@
  * may carry, how they are resolved against the actor when an ability is compiled, and how the
  * resolved rules become a query (the interpreter a list's `WHERE` is derived from).
  *
- * A condition is written over the fields a subject declares (`SUBJECT_FIELDS`,
- * `@rocketflare/shared/kit/subjects`) with a small closed set of forms — a value, `actorRef('userId')`,
+ * A condition is written over the fields a subject declares (`SUBJECT_FIELDS`, the
+ * contracts' `kit/subjects`) with a small closed set of forms — a value, `actorRef('userId')`,
  * `$eq`, `$ne`, `$in`, `$nin` — so every condition the matrix check accepts is one the interpreter
  * can translate. Anything else is refused at startup (`checkMatrix`), never at query time.
  *
