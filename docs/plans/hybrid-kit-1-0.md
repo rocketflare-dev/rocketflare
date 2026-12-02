@@ -1448,7 +1448,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 8 C3b: route contracts for the UI: agents, ai, chat, knowledge, documents (`hybrid-kit-1-0-step-8.md` "As built" C3b) — reported, to merge | `kit/s8-c3b-ui-routes` |
 | Step 8 C3c: route contracts for the UI: every other area | `kit/s8-c3c-ui-routes` |
 | Step 8 A2a: the recorders take an actor (`hybrid-kit-1-0-step-8.md` §3, "As built" A1) | `kit/s8-a2a-recorders` |
 
