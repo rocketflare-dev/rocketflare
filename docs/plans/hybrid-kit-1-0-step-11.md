@@ -414,7 +414,7 @@ Phase B:
 5. Every scaffold route and page is thin (the warnings already built in §8).
 6. Each `entries` file exists, and re-exports only engine files.
 
-Rules 1 to 4 and 6 need the manifest keys and are **not built** in this step (§8 says why). They
+Rules 1 to 4 and 6 are built in K3 as warnings (§8 "As built — K3", with its departures). They
 reuse the import graph `pluginImportFindings` already builds.
 
 ### How app edits are found at replant
@@ -449,7 +449,7 @@ on: both, or 1.0 only. The first five rows existed before this step; the rest ar
 | `<id>:shape:role-name:<file>` | `names roles: <n> comparison(s) …, <m> list(s) …` | ask the matrix: `ctx.can`, own `grants`, `isAdmin` / `seesAllRows` | no | partly both |
 | `<id>:shape:actorless:<file>` | `calls <name> (<n>×), which records no actor` | `<name>As(…, ctx.actor)` | yes | 1.0 |
 | `<id>:shape:deprecated-member:<file>` | `uses showSuccessToast (<n>×), which is deprecated` (also `successMessage`, `uploadPaths`, `uploadLimits`, `api.postForm`, `postForm`) | delete the toast options; declare `uploadTargets`; `upload(target, file)` | toasts yes, uploads no | both |
-| manifest rules 1–4, 6 (§3) | not built | §3 | no | both |
+| `<id>:shape:<kind>:<file>` (K3: `unsorted`, `manifest-key`, `scaffold-outside-paths`, `scaffold-unmatched`, `mount`, `engine-imports-scaffold`, `scaffold-imports-engine`, `test-sort`, `entry`) | the rule broken | sort the manifest; import through `entries` / `mounts` | no | both |
 
 `actorless` replaces `deprecated` where no ledger exists, so it appears **in a copy** (which has no
 `docs/ledger/`) for exactly the calls the kit reports as deprecated. Verified: with `docs/ledger`
@@ -605,6 +605,192 @@ tags (`<id>-v<version>`), as the others already are.
 - the `ci.yml` two-kit leg, which is a workflow change in the reusable workflow and wants the
   owner's agreement first.
 
+### As built — K3 (`ac1f464a`, `eeb45812`)
+
+- **Schema.** `rocketflare-plugin.json` (and a vendored `plugin.json`) may carry
+  `scaffold { files, tests, mounts { server, ui }, hashes }` and
+  `entries { server, ui, contracts, cli }`, in the shape of §3. A key of the wrong TYPE fails like
+  any manifest field (`sortManifestProblems`, called from `pluginManifestProblems`); everything
+  else is a warning. `paths` is unchanged and `add` / `upgrade` / `remove` read only it.
+- **Code.** `scripts/lib/plugin-sort.mjs` + `.d.mts` (new, ships): `classify`, `sortProblems`,
+  `scaffoldHashes`, `withScaffoldHashes`. `scripts/plugin.mjs`: `checkSort` runs after
+  `checkShape`; `plugin export` and `export <id> --in-place` write `scaffold.hashes` (SHA-256 of
+  every scaffold file, sorted, key order kept). Exit codes unchanged.
+- **Keys**, all `<id>:shape:<kind>:<file>` warnings: `unsorted` (one per plugin declaring
+  neither key, on the manifest), `manifest-key` (an unknown sub-key), `scaffold-outside-paths`
+  (rule 1), `scaffold-unmatched` (a glob matching no file), `mount` (a mount that is missing or
+  not scaffold), `engine-imports-scaffold` (rule 2), `scaffold-imports-engine` (rule 3),
+  `test-sort` (rule 4), `entry` (rule 6: missing, or re-exporting a scaffold file).
+- **Departures from §3.** Rule 4 is "a scaffold test imports a scaffold file or NAMES ITS OWN
+  MOUNT (`/api/<id>`, `/api/hooks/<id>`); an engine test does neither", not "drives a route":
+  an engine test may call a KIT route (`/api/tenants` to create an organisation) without being
+  scaffold. `scaffold-unmatched` and `manifest-key` are new. Scaffold tests are held to the
+  entries rule like scaffold files.
+- **Found while sorting P1, fixed here (`eeb45812`).** (a) The shape check took only the UI entry
+  as a page's route table, so a page loaded lazily from `ui/routes.ts` was a reused `widget`
+  (fat page). It now takes the file that lazily loads the page. (b) `tests/config/plugins.test.ts`
+  held only `ui/index.ts` to the main-bundle allowlist; a manifest's `scaffold.mounts.ui` is
+  statically imported by the entry and is now held to it too (proved by adding a `zod` import to
+  `ui/routes.ts`: the test fails naming it).
+- **0.52.0 accepts the keys.** In a worktree at tag `0.52.0`: its own `example-feature`
+  exported, `scaffold` (with `hashes`) and `entries` added, `plugin remove --apply` then
+  `plugin add <path> --apply`: the manifest was copied verbatim with both keys, the post-apply
+  check and `plugin check` exit 0, `--json` `ok: true`, 0 warnings. 0.52's `plugin export` also
+  carries both keys through (P1's proof below).
+- **Tests.** `apps/web/tests/kit-only/plugin-check-sort.test.ts`, 14 cases on a fixture plugin
+  `gamma`; one more in `plugin-check-shape.test.ts` (a page loaded from the UI mount); a
+  freshness test of `example-feature`'s `scaffold.hashes` in `surface.test.ts`.
+
+### As built — P1 (`a84e23f1`, `82bb79a3`, `f2f32485`)
+
+`example-feature` 0.1.0 → 0.2.0, vendored. `plugin check`: 0 warnings for it (before: fat-route 1,
+role-name 1). None wait for a 1.0-only name.
+
+- **Characterisation first** (`a84e23f1`, `tests/api/routes/notes-order.test.ts`, 8 tests,
+  green on the old code, unchanged after): a non-uuid id is 404 `Not found: id` / `not_found` on
+  GET, PATCH and DELETE; a missing uuid is 404 `Note not found` before any 403; a PATCH `{}` is
+  400 `Invalid json` / `validation_failed` before the id is read; the own-row 403 messages and
+  code; a member's 403 and the owner's 200 on an unowned note; the list's keys, order and
+  `pageSize=0` → 400; POST 201 with the row's keys, GET equal to it, DELETE 204 with an empty
+  body; ping 202 `[jobId, type, enqueuedAt]`; ping-link `{ url, expiresInSeconds: 600 }`. The
+  plugin's existing 75 tests were run before and after with no assertion edited.
+- **Routes, before → after** (lines per handler; each now validates, makes one call, answers):
+
+  | Route | Before | After | Service (`services/notes.ts`) |
+  |---|---|---|---|
+  | `POST /ping` | 15: guard, enqueue, shape the answer | 4 | `pingExampleQueueAs(ctx)` |
+  | `POST /ping-link` | 16: guard, sign, build the URL | 3 | `mintExamplePingLinkAs(ctx)` |
+  | `GET /notes` | 8: guard, page query | 4 | `listExampleNotesAs(ctx, query)` |
+  | `POST /notes` | 22: guard, insert, nudge, emit | 4 | `createExampleNoteAs(ctx, input)` |
+  | `GET /notes/:id` | 20: guard, uuid, get, 404 | 3 | `getExampleNoteAs(ctx, rawId)` |
+  | `PATCH /notes/:id` | 22: guard, uuid, get, own row, update, nudge | 9 | `updateExampleNoteAs(ctx, rawId, patch)` |
+  | `DELETE /notes/:id` | 10: the same, delete | 3 | `deleteExampleNoteAs(ctx, rawId)` |
+
+  `api/routes.ts` 185 → 90 lines. Each service takes `RequestCtx` whole, guards, checks the raw
+  id after the role (the same envelope `ctx.uuid` answers, so the bytes match on both kits),
+  finds the row, then applies the own-row rule. The page (`ExampleFeaturePage.tsx`) was already
+  thin; it now imports its hooks from `ui/public.ts`.
+- **Role name** (`api/sso.ts`): both `z.enum(['admin','member'])` became one
+  `z.custom<IdpAppRole>` (a short non-empty string). The kit's `signIn` validates the role
+  against the app's roles on both kits, so an unknown role is now refused at the callback
+  (`oauth_failed`) rather than 400 at `/start`. Development only; in the porting note.
+- **The sort.** `scaffold.files`: `api/**`, `ui/pages/**`, `ui/routes.ts`, the CLI tree.
+  `scaffold.tests`: `tests/api/routes/**`, `tests/ui/routes/**`. `mounts`: `api/mount.ts`
+  (re-exports the two routers), `ui/routes.ts` (the lazy page, nav, guard). `entries`:
+  `public.ts` (7 services, the table, the event's activity type, the signing constants),
+  `ui/public.ts` (the 4 hooks), the shared contracts. 12 scaffold hashes. `api/notes.ts`,
+  `api/hooks.ts`, `api/sso-policy.ts` moved to `services/`; `EXAMPLE_SSO_START_PATH` moved to
+  `shared.ts`. No `entries.cli`: the CLI tree imports only the shared contracts.
+- **The test split** (11 files, 75 tests, as before): `example-feature.test.ts` (22) → engine
+  9 (hooks, tool, MCP, picker; rows written straight to the table) + `routes/notes.test.ts` 13
+  (gate, CRUD, isolation, ping, public link, the event via POST); `identity.test.ts` (19) →
+  engine 8 (`provisionFor`) + `routes/sso.test.ts` 11; `sso-required.test.ts` and
+  `ui/feature-flag-nav.test.tsx` moved under `routes/`. The isolation template the kit points to
+  (`plugin check`'s `isolation` fix text, `.claude/rules/kit/testing.md`) is now
+  `routes/notes.test.ts`.
+- **Both kits.** The tree swapped into the 0.52.0 worktree (all four trees). `plugin check` fails
+  on four names, all already in the vendored example before P1 and none added by it:
+  `recordActivityAs` (`events/note-created.ts`), `testContracts` and
+  `@rocketflare/shared/kit/jobs` (`tests/config/contracts.test.ts`), `testKitUi`
+  (`tests/ui/notes-query-keys.test.ts`, a file 0.52 does not have). With those three files taken
+  from 0.52's own example (the last one deleted) and the manifest re-made by 0.52's
+  `plugin export` + `plugin add <path> --apply` (both keys kept, 12 scaffold hashes): `plugin
+  check` exit 0, 0 warnings; `pnpm typecheck` green; the plugin's api/ui/config tests 10 files,
+  73 tests green; `tests/config/plugins.test.ts` + `isolation-contract.test.ts` green; Biome
+  clean. **Decision: those four stay 1.0-only (Phase B for a published plugin; the vendored
+  example ships with the kit, so it keeps them). No backport needed: everything P1 added runs on
+  0.52.**
+
+### The plugins with K3 + P1 (scratch clone of this branch)
+
+Installed as `kit.yml` does: the five public at their tags from GitHub, sites 0.13.1 and sso
+0.11.0 from the local private checkout at their tags, `db:generate --name plugin-<id>-<ver>`
+after each. UI built first. `plugin check` exit 0, `ok: true`, 0 failures.
+
+| Plugin | Warnings before (branch base) → after | What was added |
+|---|---|---|
+| example-feature | 2 → 0 | (P1; with the base's scripts the new tree shows 1 fat page, the false positive fixed above) |
+| analytics 3.17.0 | 7 → 8 | `unsorted` |
+| web-knowledge 3.17.0 | 3 → 4 | `unsorted` |
+| inbox 3.16.0 | 3 → 4 | `unsorted` |
+| connectors 3.16.0 | 5 → 6 | `unsorted` |
+| guide 3.16.0 | 9 → 10 | `unsorted` |
+| sites 0.13.1 | 49 → 50 | `unsorted` |
+| sso 0.11.0 | 10 → 11 | `unsorted` |
+
+Every other warning is identical before and after (the K2 shape counts of §8 hold). Typecheck
+green. Each plugin's own api/ui/config tests: example-feature 11 files /
+75 tests, analytics 16 / 135, web-knowledge 3 / 69, inbox 4 / 63, connectors 2 / 39, guide 7 / 64,
+sites 73 / 1326, sso 11 / 252 — 2023 in all, every one green. Installs reported `Plugin analytics@3.17.0`, `web-knowledge@3.17.0`,
+`inbox@3.16.0`, `connectors@3.16.0`, `guide@3.16.0`, `sites@0.13.1`, `sso@0.11.0`.
+
+**The whole web suite with the two canaries only** (a second scratch clone, analytics 3.17.0 and
+web-knowledge 3.17.0, UI built first): `pnpm test web` green — api 198 files / 2316 tests
+(2 skipped), the rest 440 files / 6481 tests (9 skipped), the driver project under neon 3 / 20.
+
+**A renamed copy.** A scratch clone of this branch renamed (`rename.mjs my-app --domain
+example.com --force --skip-install`), installed, `plugin-api-doc.mjs` (up to date), `lint:fix`:
+`pnpm plugin check` exit 0, 0 warnings, with no `docs/ledger/` and no kit-only tests; `pnpm gate`
+green (web api 2225 tests, the rest 4333, driver 20, cli 282, evals 47; UI bundle discipline
+holds).
+
+### Recipe for P2–P12
+
+For each plugin, in its repository, on a branch from its latest tag:
+
+1. **Two hosts.** A scratch clone of `kit/1.0-phase-a` (or 1.0) and a worktree at `0.52.0`, each
+   with the plugin installed from the branch by path (`plugin add <path> --apply`) and
+   `db:generate --name plugin-<id>-<ver>`. Run the plugin's tests on both and write the counts
+   down: that is the baseline.
+2. **Characterise before you move.** For every route you will thin, a test under
+   `tests/api/routes/` pinning what the existing tests do not: every status and error code and
+   message on the failure paths, the ORDER of the checks (bad id vs no role vs missing row vs not
+   the owner vs invalid body), the response keys, empty bodies. It must pass on the old code.
+3. **Thin the routes.** One service per handler, `xAs(ctx: RequestCtx, …)`, in `services/`,
+   taking the raw path id. Order inside: guard, id shape (answer exactly what `ctx.uuid` answers,
+   or call it), find, own row, write, nudge / emit. Keep each status in the route. A route that
+   reads a body keeps its `validate()`; the validation 400 then comes before everything, as it
+   did.
+4. **Thin the pages** the shape check names: server calls and cache to `ui/hooks/`, reusable
+   parts to `ui/components/`, helpers to `ui/lib/`.
+5. **Doors.** `public.ts` re-exporting exactly what the routes and their tests import (services,
+   tables, constants); `ui/public.ts` for the page's hooks; `api/mount.ts` re-exporting the
+   routers; `ui/routes.ts` holding the lazy pages, nav and guard (only the UI-entry allowlist).
+   Point `index.ts` / `ui/index.ts` at the mounts. A constant both halves need goes in
+   `shared.ts`.
+6. **Sort the manifest** as `example-feature/plugin.json`; then `pnpm plugin export <id> <dir>`
+   (or `--in-place` when vendored).
+7. **Split the tests.** A test that names `/api/<id>` or `/api/hooks/<id>` or imports a scaffold
+   file goes under `tests/{api,ui}/routes/`; the rest stays engine and writes its rows straight
+   to the tables. Split by `describe`, never edit an assertion; keep the isolation case in the
+   routes half (that is the template the kit points to).
+8. **Check.** `plugin check` on both hosts: 0 `shape:` warnings but those whose fix names a
+   1.0-only member (`platform`, a role-name fix needing `ctx.contracts`, `actorless`). Typecheck
+   and the plugin's tests on both, counts ≥ the baseline, plus the characterisation file.
+9. **Release** a minor; the 0.52 host is the proof no backport is needed.
+
+Traps seen in P1: an api file's `describe` that drives a route AND a hook must be split by `it`;
+the UI test of the nav guard is scaffold (it imports `ui/routes.ts`); a page loaded from
+`ui/routes.ts` needs this branch's shape check (an older kit's reports it as a widget — a
+warning only).
+
+### Corrections to the design
+
+- §3's field shape: `ui/nav.ts` is not a separate file — the nav, guard and lazy routes are one
+  file, the UI mount `ui/routes.ts`; scaffold UI tests are `tests/ui/routes/**`, not
+  `tests/ui/pages/**`; `api/**` rather than `api/routes/**`, because the public mount and the
+  dev-only SSO routes are scaffold too.
+- §5 P1: "7 guarded handlers" is right; "`sso.ts`'s role enum read from contracts (1.0 names
+  allowed)" was unnecessary — a neutral `z.custom<IdpAppRole>` works on both kits, since the
+  kit's `signIn` already validates. "3 tests to split" was 2 split + 2 moved + 1 written. Size S
+  held for the code; the test split and the both-kits proof were most of the work.
+- §5's proof list item 1 ("no test assertion edited except a moved file's imports") held; an
+  engine half that used a route to create rows now inserts them, which changes setup, not an
+  assertion.
+- §2's crux holds for P1, with one qualification: the vendored example already carried four
+  1.0-only names before this step, so "the same tree on both kits" is true of P1's changes, not
+  of the vendored example as a whole.
+
 ---
 
 ## 9. App-owned plugin authors
@@ -630,7 +816,7 @@ step 9's split of the skill text. That branch is merged, so a one-paragraph foll
    sort, not its thin routes.
 2. **Manifest keys now or in Phase B?** **Recommend** adding `scaffold` / `entries` to the
    manifest schema now, with the §3 checks as warnings. Old kits ignore the keys (verified), so
-   P1 can declare them and prove the rules. Blocks the manifest half of every slice.
+   P1 can declare them and prove the rules. Blocks the manifest half of every slice. **Settled: built now (K3); 0.52.0 accepts the keys.**
 3. **A neutral type for a plugin's own bindings?** **Recommend** a Phase B `PluginBindings<K>` that
    names a binding by capability (object store, key-value, image) rather than by Cloudflare type.
    Blocks nothing now.
@@ -653,7 +839,7 @@ step 9's split of the skill text. That branch is merged, so a one-paragraph foll
 |---|---|---|
 | K1 | Measure the twelve; baseline in one scratch clone; this document | Done |
 | K2 | `thin-rules.mjs`, `binding-reads.mjs`, `plugin-shape.mjs`; `plugin check` shape warnings; fixture tests; porting fragment | Done |
-| K3 | Manifest `scaffold` / `entries` keys and the §3 checks as warnings | After open question 2 |
+| K3 | Manifest `scaffold` / `entries` keys and the §3 checks as warnings | Done (§8) |
 | K4 | `plugin-ci.yml` `kit-refs` input (two kits) | After open question 8 |
 | K5 | `rf-plugin` and plugin guidance text (§6 first row, §9) | After open question 6 |
 
