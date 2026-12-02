@@ -2,7 +2,7 @@
  * Hand-written types for `plugin-lib.mjs` (the workspace has no `allowJs`). Keep in step with the
  * exports there; `apps/web/tests/kit-only/plugin-lib.test.ts` is what typechecks against this.
  */
-import type { Ledger, PluginUses } from './surface.d.mts'
+import type { Ledger, PluginUses, PublishedCrossing } from './surface.d.mts'
 import type { Surface } from './upgrade-lib.d.mts'
 
 export const PLUGIN_ID_RE: RegExp
@@ -252,6 +252,12 @@ export interface PluginManifest {
    * imports. It is one side of the set difference that replaced `requires.pluginApi`.
    */
   uses?: PluginUses
+  /**
+   * `{ "<entry>#<name>": "<hash>" }`: the kit's row hash, at export, of every symbol in `uses` and
+   * every type those reach. Written by `pnpm plugin export` beside `uses` where the kit's plugin
+   * ledger exists; absent on every release exported before it (checked by name only).
+   */
+  hashes?: Record<string, string>
   paths?: string[]
   registries?: string[]
   /** Skill directories shipped at `skills/<dir>/`, each `<id>` or `<id>-*`; land in `.claude/skills/`. */
@@ -348,6 +354,8 @@ export interface AddPlan {
   host: { label: string; kitVersion: string; recordsIn: string; translated: boolean }
   vendored: boolean
   problems: string[]
+  /** Hash drift that does not stop the install: a changed shape, a deprecated row. */
+  hashWarnings?: string[]
   files: Array<{ path: string } & FileClassification>
   byRoot: Record<string, number>
   barrels: BarrelKind[]
@@ -523,6 +531,38 @@ export function unresolvedPluginImports(
     compilerOptions?: Record<string, unknown>
   }
 ): UnresolvedPluginImport[]
+
+/** Places in the repository a plugin could reach into; anything else is a third-party package. */
+export const PLUGIN_HOST_ROOTS: readonly string[]
+export function isPluginFile(repoPath: string): boolean
+export const HOST_FILES_DIR: string
+export function hostDirIdOf(repoPath: string): string | null
+/** The host module an import reaches past the declared entries, or null when it is allowed. */
+export function pluginImportCrossing(
+  importer: string,
+  specifier: string,
+  line?: number
+): { target: string; message: string } | null
+/** The import rule as one message, or null. */
+export function pluginImportIssue(importer: string, specifier: string, line?: number): string | null
+export interface PluginImportFinding {
+  file: string
+  line: number
+  specifier: string
+  target: string
+  message: string
+  /** The published crossing covering this release: reported, never failed. Null is a failure. */
+  recorded: PublishedCrossing | null
+}
+export function pluginImportFindings(
+  files: readonly string[],
+  read: (file: string) => string,
+  options?: {
+    pluginId?: string
+    version?: string | null
+    crossings?: readonly PublishedCrossing[]
+  }
+): PluginImportFinding[]
 export interface DeprecatedServerMember {
   name: string
   replacement: string

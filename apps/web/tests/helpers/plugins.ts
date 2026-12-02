@@ -31,7 +31,6 @@ import type {
 } from '@/plugins/types'
 import {
   DECLARED_ENTRIES,
-  isDeclaredEntry,
   normaliseModulePath,
   PLUGIN_ROOTS,
   pluginEntriesUnder,
@@ -39,7 +38,6 @@ import {
   RESERVED_PLUGIN_IDS,
   resolveSpecifier,
   staticImports,
-  suggestionFor,
 } from '../../../../scripts/lib/surface.mjs'
 
 export type { StaticImport } from '../../../../scripts/lib/surface.mjs'
@@ -486,74 +484,23 @@ export function publicSiteIssues(claims: readonly PublicSiteClaim[], appHost?: s
  * meaningless, because the plugin is pinned to core internals nobody promised to keep.
  */
 
-/** Packages of the repo a plugin could reach into. Anything else is a third-party dependency. */
-const HOST_ROOTS = [
-  'apps/web/src/',
-  'apps/web/tests/',
-  'apps/cli/src/',
-  'apps/cli/tests/',
-  'packages/shared/src/',
-  // The kit's workspace packages: reached only through a declared one (`DECLARED_PACKAGE_ENTRIES`).
-  'packages/kit-',
-]
-
 /**
- * Every file a plugin owns — its source AND its tests.
- *
- * The tests used to be out of scope, and the reason was honest rather than lenient: they import the
- * host's test harness, which is a coupling to the TEST rig rather than to the running application,
- * and there was no declared entry to point them at. `@testkit` is that entry, so the exemption has
- * gone with the gap that justified it. In practice this is where the worst of the coupling was —
- * six-level relative climbs into `apps/web/tests/**`, five modules, twenty-one symbols.
+ * The rule itself lives in `scripts/lib/plugin-lib.mjs`, so `pnpm plugin check` and this suite
+ * apply ONE definition: the predicate is `isDeclaredForPlugins` (under `@/plugins/api/` only the
+ * entries, never the SDK file behind them), the places a plugin could reach include the app's
+ * scripts, and every module specifier counts — a `typeof import('…')` included. A published
+ * plugin's recorded crossing (`PUBLISHED_PLUGIN_CROSSINGS`) is reported for the release it was
+ * recorded at and fails for a later one.
  */
-export function isPluginFile(repoPath: string): boolean {
-  return pluginIdOfPath(repoPath) !== null
-}
-
-/** Where a plugin's seeded host code lives: `apps/web/src/host/<id>/`, imported as `@/host/<id>/…`. */
-export const HOST_FILES_DIR = 'apps/web/src/host/'
-
-/** The plugin id a resolved `apps/web/src/host/<id>/…` path belongs to, or null. */
-export function hostDirIdOf(repoPath: string): string | null {
-  if (!repoPath.startsWith(HOST_FILES_DIR)) return null
-  return repoPath.slice(HOST_FILES_DIR.length).split('/')[0] || ''
-}
-
-/**
- * One message when a plugin file imports the host from anywhere but a declared entry, else null.
- *
- * Third-party packages (`react`, `zod`, `drizzle-orm`, `commander`) are not the host and are never
- * an issue; the rule is about coupling to core INTERNALS.
- */
-export function pluginImportIssue(
-  importer: string,
-  specifier: string,
-  line?: number
-): string | null {
-  if (!isPluginFile(importer)) return null
-  const target = resolveSpecifier(importer, specifier)
-  // A bare specifier that is not `@/` or `@rocketflare/shared/` — an ordinary dependency.
-  if (!target) return null
-  // Its own files are always fine; another plugin's are `deepImportIssue`'s to report — and a
-  // PUBLISHED entry of a plugin it requires is allowed, so every plugin path stops here.
-  if (pluginIdOfPath(target) !== null) return null
-  const normalised = normaliseModulePath(target)
-  // `@/host/<id>/…` is the developer's half of a plugin — files it seeded (`hostFiles`) and the
-  // developer owns since — so a plugin may import its OWN id's directory and nobody else's.
-  const hostId = hostDirIdOf(normalised)
-  if (hostId !== null) {
-    const own = pluginIdOfPath(importer)
-    if (hostId === own) return null
-    const where = `${importer.split('/').pop()}${line === undefined ? '' : `:${line}`}`
-    return `${where} imports '${specifier}' — a plugin imports only its own host files, '@/host/${own}/…'`
-  }
-  if (isDeclaredEntry(normalised)) return null
-  if (!HOST_ROOTS.some(root => `${normalised}/`.startsWith(root) || normalised.startsWith(root))) {
-    return null
-  }
-  const where = `${importer.split('/').pop()}${line === undefined ? '' : `:${line}`}`
-  return `${where} imports '${specifier}' — replace with: ${suggestionFor(normalised)}`
-}
+export {
+  HOST_FILES_DIR,
+  hostDirIdOf,
+  isPluginFile,
+  PLUGIN_HOST_ROOTS,
+  pluginImportCrossing,
+  pluginImportFindings,
+  pluginImportIssue,
+} from '../../../../scripts/lib/plugin-lib.mjs'
 
 /**
  * Whether the rule FAILS the suite or only reports.

@@ -704,3 +704,346 @@ export function missingFrom(uses, ledger) {
   }
   return missing
 }
+
+// ---------------------------------------------------------------- the plugin import rule's vocabulary
+
+/** The plugin API's folder: the SDK's files and the app's barrels over them. */
+const PLUGIN_API_DIR = 'apps/web/src/plugins/api'
+
+/**
+ * Whether a plugin may import `file`, a host module: it is a declared plugin entry. Under the
+ * plugin API's folder only the ledgered entries count (`LEDGER_ENTRIES`: the barrel, `peers`, `ui`,
+ * `ui-wiring`): its other files are what the barrel re-exports, a deep import for a plugin.
+ * Elsewhere, the declared entries: the plugin types, the schema symbols, every contract module, the
+ * CLI entries and the test kit.
+ *
+ * Narrower than `isDeclaredEntry` on purpose, and the one rule every reader applies:
+ * `pnpm plugin check` and the host's `tests/config/plugins.test.ts` (both through
+ * `pluginImportIssue` in `./plugin-lib.mjs`), and the kit's boundary lint.
+ */
+export function isDeclaredForPlugins(file) {
+  const n = normaliseModulePath(file)
+  if (n.startsWith(`${PLUGIN_API_DIR}/`)) {
+    return LEDGER_ENTRIES.some(e => normaliseModulePath(e.file) === n)
+  }
+  return isDeclaredEntry(n)
+}
+
+/**
+ * A PUBLISHED plugin's import past the declared entries, recorded rather than hidden. Found by
+ * installing the published plugins; each names the plugin, the module it reaches (today's file),
+ * why, and `through`: the last release of the plugin known to make it. `pnpm plugin check` and the
+ * host's plugin test REPORT a recorded crossing for a release at or below `through` and FAIL it
+ * for a later one, so the plugin's next release is held to the rule. A line goes when the plugin
+ * releases without the import; in the kit, `pnpm kit:boundaries` says when one no longer occurs.
+ */
+export const PUBLISHED_PLUGIN_CROSSINGS = Object.freeze([
+  Object.freeze({
+    plugin: 'sites',
+    target: 'apps/web/src/plugins/api/ai.ts',
+    through: '0.13.1',
+    reason:
+      'its tests take the type `AgentContext` from a deep SDK file; `@/plugins/api` re-exports it now, so its next release imports it from there',
+  }),
+  Object.freeze({
+    plugin: 'sites',
+    target: 'apps/web/src/db/client.ts',
+    through: '0.13.1',
+    reason:
+      'its tests mock `@/db/client` and type the mock with `typeof import(...)`: public in kit-core, not a declared plugin entry',
+  }),
+  Object.freeze({
+    plugin: 'sites',
+    target: 'apps/web/scripts/migrate.ts',
+    through: '0.13.1',
+    reason: 'a test climbs to the kit-internal migrator by a relative path',
+  }),
+])
+
+const versionParts = v => {
+  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v ?? ''))
+  return m ? m.slice(1).map(Number) : null
+}
+
+/**
+ * The recorded crossing covering plugin `pluginId` at `version` reaching `target`, or null. A
+ * release later than the record's `through`, or one with no readable version, is not covered.
+ */
+export function recordedCrossing(
+  pluginId,
+  version,
+  target,
+  crossings = PUBLISHED_PLUGIN_CROSSINGS
+) {
+  const t = normaliseModulePath(target)
+  const have = versionParts(version)
+  if (!have) return null
+  for (const c of crossings) {
+    if (c.plugin !== pluginId || normaliseModulePath(c.target) !== t) continue
+    const through = versionParts(c.through)
+    if (!through) continue
+    const cmp = have[0] - through[0] || have[1] - through[1] || have[2] - through[2]
+    if (cmp <= 0) return c
+  }
+  return null
+}
+
+/**
+ * EVERY module specifier a source names, with its line: static imports and re-exports, a dynamic
+ * `import('…')` with a literal specifier, a type-level `import('…')` (`typeof import('@/db/client')`)
+ * and a `declare module '…'` augmentation. `moduleImports` reads only the first two because it
+ * attributes NAMES; the import rule needs every edge, since a type-level import depends on a module
+ * as much as a declaration does.
+ */
+export function importSpecifiers(source, fileName = 'x.ts') {
+  const text = String(source)
+  const program = parseModule(fileName, text)
+  const lineStarts = [0]
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) lineStarts.push(i + 1)
+  const lineOf = offset => {
+    let lo = 0
+    let hi = lineStarts.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (lineStarts[mid] <= offset) lo = mid
+      else hi = mid - 1
+    }
+    return lo + 1
+  }
+  const literal = node => {
+    if (!node) return null
+    if (node.type === 'Literal' && typeof node.value === 'string') return node.value
+    if (node.type === 'TSLiteralType') return literal(node.literal)
+    if (node.type === 'TemplateLiteral' && node.expressions.length === 0) {
+      return node.quasis[0]?.value?.cooked ?? null
+    }
+    return null
+  }
+  const out = []
+  const seen = new Set()
+  const push = (specifier, typeOnly, start) => {
+    if (typeof specifier !== 'string') return
+    const line = lineOf(start)
+    const key = `${specifier}\0${line}`
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push({ specifier, typeOnly, line })
+  }
+  const visit = node => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const n of node) visit(n)
+      return
+    }
+    switch (node.type) {
+      case 'ImportDeclaration':
+        push(node.source?.value, node.importKind === 'type', node.start)
+        break
+      case 'ExportNamedDeclaration':
+      case 'ExportAllDeclaration':
+        if (node.source) push(node.source.value, node.exportKind === 'type', node.start)
+        break
+      case 'ImportExpression':
+        push(literal(node.source), false, node.start)
+        break
+      case 'TSImportType':
+        push(literal(node.source ?? node.argument), true, node.start)
+        break
+      case 'TSModuleDeclaration':
+        if (node.id?.type === 'Literal') push(node.id.value, true, node.start)
+        break
+    }
+    for (const key of Object.keys(node)) {
+      if (key === 'start' || key === 'end' || key === 'range') continue
+      const value = node[key]
+      if (value && typeof value === 'object') visit(value)
+    }
+  }
+  visit(program.body)
+  return out.sort((a, b) => a.line - b.line)
+}
+
+// ---------------------------------------------------------------- uses, recorded and derived
+
+/** The `uses` of a manifest as a set of `"<entry> :: <name>"`; a malformed one reads as empty. */
+function usesKeys(uses) {
+  const keys = new Set()
+  for (const [entry, names] of Object.entries(uses ?? {})) {
+    if (!Array.isArray(names)) continue
+    for (const name of names) if (typeof name === 'string') keys.add(`${entry} :: ${name}`)
+  }
+  return keys
+}
+
+/**
+ * Where a manifest's recorded `uses` and the `uses` derived from the plugin's source part:
+ * `unrecorded` is used and not recorded (the manifest is older than the code: the stale-manifest
+ * case), `unused` is recorded and not used. Each `{ entry, symbol }`, sorted. Pure.
+ */
+export function usesDrift(recorded, derived) {
+  const have = usesKeys(recorded)
+  const now = usesKeys(derived)
+  const split = key => {
+    const at = key.indexOf(' :: ')
+    return { entry: key.slice(0, at), symbol: key.slice(at + 4) }
+  }
+  const sorted = list => [...list].sort().map(split)
+  return {
+    unrecorded: sorted([...now].filter(k => !have.has(k))),
+    unused: sorted([...have].filter(k => !now.has(k))),
+  }
+}
+
+// ---------------------------------------------------------------- the plugin ledger (hashes)
+
+/**
+ * The kit's plugin-side ledger: one row per export of every module a plugin may import through a
+ * declared entry, keyed `<entry>#<name>` (the entry as `uses` spells it), with the hash of the
+ * row's shape. Written by `node scripts/kit-ledger.mjs` beside the package ledgers, and like them
+ * the KIT's only: a copy has no `docs/ledger`, so there `readPluginLedger` is null and every check
+ * over `uses` is by name.
+ */
+export const PLUGIN_LEDGER_FILE = 'docs/ledger/plugin-entries.json'
+
+/**
+ * The plugin ledger — `{ rows: Map<key, { kind, hash, refs, deprecated }>, get(entry, name) }` —
+ * or null when there is none (a copy) or it does not parse. `hash` is null for a row whose shape
+ * depends on the app's registries: it differs from one app to the next, so no hash is compared.
+ */
+export function readPluginLedger(repoRoot) {
+  const file = path.join(repoRoot, PLUGIN_LEDGER_FILE)
+  if (!fs.existsSync(file)) return null
+  let json
+  try {
+    json = JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {
+    return null
+  }
+  if (!json || typeof json.rows !== 'object' || json.rows === null) return null
+  const rows = new Map()
+  for (const [key, row] of Object.entries(json.rows)) {
+    if (!row || typeof row !== 'object') return null
+    rows.set(key, {
+      kind: row.kind,
+      hash: typeof row.hash === 'string' ? row.hash : null,
+      refs: Array.isArray(row.refs) ? row.refs : [],
+      deprecated: row.deprecated ?? null,
+    })
+  }
+  return { rows, get: (entry, name) => rows.get(`${entry}#${name}`) }
+}
+
+/** Entries in `LEDGER_ENTRIES` order, then the plugin ledger's other entries alphabetically. */
+function entryOrder(ledger) {
+  const all = new Set([...ledger.rows.keys()].map(k => k.slice(0, k.lastIndexOf('#'))))
+  const first = LEDGER_ENTRIES.map(e => e.import).filter(e => all.has(e))
+  return [...first, ...[...all].filter(e => !first.includes(e)).sort()]
+}
+
+/**
+ * The key a bare ref name resolves to in the plugin ledger: the same entry first, then the first
+ * entry in `entryOrder` that has it, else null. Refs are names (a ledger file records no origin),
+ * so a name two entries both export resolves to the nearer one.
+ */
+function refKey(ledger, entry, name, order) {
+  if (ledger.rows.has(`${entry}#${name}`)) return `${entry}#${name}`
+  for (const e of order) if (ledger.rows.has(`${e}#${name}`)) return `${e}#${name}`
+  return null
+}
+
+/** Every row `start` reaches through `refs`, transitively, `start` excluded. */
+function reached(ledger, start, order) {
+  const seen = new Set([start])
+  const out = []
+  const queue = [start]
+  while (queue.length > 0) {
+    const key = queue.pop()
+    const row = ledger.rows.get(key)
+    if (!row) continue
+    const entry = key.slice(0, key.lastIndexOf('#'))
+    for (const ref of row.refs) {
+      const next = refKey(ledger, entry, ref, order)
+      if (!next || seen.has(next)) continue
+      seen.add(next)
+      out.push(next)
+      queue.push(next)
+    }
+  }
+  return out
+}
+
+/**
+ * What `pnpm plugin export` records beside `uses`, as `hashes`: `{ "<entry>#<name>": "<hash>" }`
+ * for every used symbol with a hashed row AND every row those reach through `refs`, so a change to
+ * a type the plugin never imports by name (the `ToolCtx` that `toolCtx` returns) can still be named
+ * to it. Sorted by key. `{}` without a ledger; a row with no hash (registry-shaped) is left out.
+ */
+export function usesHashes(uses, ledger) {
+  if (!ledger) return {}
+  const order = entryOrder(ledger)
+  const keys = new Set()
+  for (const [entry, names] of Object.entries(uses ?? {})) {
+    for (const name of names ?? []) {
+      const key = `${entry}#${name}`
+      if (!ledger.rows.has(key)) continue
+      keys.add(key)
+      for (const k of reached(ledger, key, order)) keys.add(k)
+    }
+  }
+  const out = {}
+  for (const key of [...keys].sort()) {
+    const hash = ledger.rows.get(key)?.hash
+    if (typeof hash === 'string') out[key] = hash
+  }
+  return out
+}
+
+/**
+ * A plugin's recorded `hashes` against this kit's plugin ledger, per used symbol:
+ *
+ * - `missing` `{ entry, symbol }`: a used symbol with a recorded hash whose row is gone. An ERROR
+ *   wherever it is reported (the names check refuses the same symbol);
+ * - `changed` `{ entry, symbol, own, through }`: the symbol's own shape changed (`own`), and/or
+ *   rows it reaches through `refs` whose hash differs from the recorded one (`through`, keys).
+ *   A WARNING: whether a change is compatible is for a release to declare (the deprecation rule),
+ *   and until it does, a changed hash says "look", not "broken";
+ * - `goneRefs`: recorded rows a used symbol reached that this kit no longer has. A warning;
+ * - `deprecated` `{ entry, symbol, use }`: a used symbol whose row is deprecated. A warning.
+ *
+ * With no ledger (a copy) or no recorded `hashes` (every plugin exported before they were
+ * recorded) nothing is compared, and the check is by name alone.
+ */
+export function hashDrift(uses, recorded, ledger) {
+  const result = { missing: [], changed: [], goneRefs: [], deprecated: [] }
+  if (!ledger || !recorded || typeof recorded !== 'object') return result
+  const order = entryOrder(ledger)
+  for (const [entry, names] of Object.entries(uses ?? {})) {
+    for (const symbol of names ?? []) {
+      const key = `${entry}#${symbol}`
+      if (!Object.hasOwn(recorded, key)) continue
+      const row = ledger.rows.get(key)
+      if (!row) {
+        result.missing.push({ entry, symbol })
+        continue
+      }
+      if (row.deprecated) {
+        result.deprecated.push({ entry, symbol, use: row.deprecated.use ?? null })
+      }
+      const own = typeof row.hash === 'string' && row.hash !== recorded[key]
+      const through = reached(ledger, key, order).filter(k => {
+        const hash = ledger.rows.get(k)?.hash
+        return Object.hasOwn(recorded, k) && typeof hash === 'string' && hash !== recorded[k]
+      })
+      if (own || through.length > 0) {
+        result.changed.push({ entry, symbol, own, through: through.sort() })
+      }
+    }
+  }
+  const used = new Set(
+    Object.entries(uses ?? {}).flatMap(([e, names]) => (names ?? []).map(n => `${e}#${n}`))
+  )
+  result.goneRefs = Object.keys(recorded)
+    .filter(k => !used.has(k) && !ledger.rows.has(k))
+    .sort()
+  return result
+}

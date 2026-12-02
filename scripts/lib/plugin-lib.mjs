@@ -20,7 +20,17 @@ import { fileURLToPath } from 'node:url'
 import { pluginDevProblems } from './plugin-dev.mjs'
 import { KIT } from './rename-lib.mjs'
 import { repoPathProblem } from './repo-paths.mjs'
-import { missingFrom } from './surface.mjs'
+import {
+  importSpecifiers,
+  isDeclaredForPlugins,
+  missingFrom,
+  normaliseModulePath,
+  PUBLISHED_PLUGIN_CROSSINGS,
+  pluginIdOfPath,
+  recordedCrossing,
+  resolveSpecifier,
+  suggestionFor,
+} from './surface.mjs'
 import { compareVersions, fragmentsDir, isVendored } from './upgrade-lib.mjs'
 
 const require = createRequire(import.meta.url)
@@ -1896,13 +1906,15 @@ export function renderAddPlan(plan) {
               : ''),
       // The measured half: every symbol this plugin names is one this kit still provides. It is
       // the answer a version number used to guess at.
-      `  ✔ surface: all ${symbols} symbol(s) it uses are in this kit's ledger`,
+      `  ✔ surface: all ${symbols} symbol(s) it uses are in this kit's ledger` +
+        (m.hashes ? `, ${Object.keys(m.hashes).length} hash(es) recorded` : ''),
       `  ✔ surfaces: ${(m.requires?.surfaces ?? []).join(', ') || 'none required'}`,
       `  ✔ plugins:  ${(m.requires?.plugins ?? []).map(p => p?.id ?? p).join(', ') || 'none required'}`
     )
   } else {
     for (const p of plan.problems) lines.push(`  ✖ ${p}`)
   }
+  for (const w of plan.hashWarnings ?? []) lines.push(`  ⚠ ${w}`)
 
   lines.push('', `Files (${plan.files.filter(f => f.role === 'copy' || f.role === 'note').length})`)
   for (const [root, count] of Object.entries(plan.byRoot)) lines.push(`  ${pad(root, 44)}${count}`)
@@ -2289,6 +2301,7 @@ export function addPlanJson(plan) {
     host: plan.host,
     vendored: plan.vendored,
     problems: plan.problems,
+    hashWarnings: plan.hashWarnings ?? [],
     installable: plan.problems.length === 0,
     files: {
       copied: plan.files.filter(f => f.role === 'copy' || f.role === 'note').length,
@@ -2707,6 +2720,24 @@ export function pluginManifestProblems(manifest) {
           `set "uses"."${entry}" to an array of the symbols this plugin imports from it`
         )
       }
+    }
+  }
+  // Beside `uses`, never inside it: a kit older than the one that writes `hashes` reads `uses` as
+  // arrays of names and ignores a field it does not know, so a plugin exported here still installs
+  // there.
+  if (m.hashes !== undefined) {
+    const valid =
+      isObj(m.hashes) &&
+      Object.entries(m.hashes).every(
+        ([key, hash]) =>
+          key.includes('#') && typeof hash === 'string' && /^[0-9a-f]{12}$/.test(hash)
+      )
+    if (!valid) {
+      bad(
+        'hashes',
+        'declares hashes as other than { "<entry>#<name>": "<12 hex>" }',
+        'delete it and re-run `pnpm plugin export` — derived, never hand-written'
+      )
     }
   }
 
@@ -3526,6 +3557,120 @@ export function unresolvedPluginImports(files, options = {}) {
   }
 
   return unresolved
+}
+
+// ---------------------------------------------------------------- the plugin import rule
+
+/**
+ * **A plugin imports only from declared entries, and receives everything else as injected
+ * context.** One rule, here, read by `pnpm plugin check` (over the plugin's own files, at install
+ * and on demand) and by the host's `tests/config/plugins.test.ts` (over every installed plugin,
+ * through `tests/helpers/plugins.ts`), so the two can never disagree about what a deep import is.
+ * The predicate is `isDeclaredForPlugins` (`./surface.mjs`): under `@/plugins/api/` only the
+ * entries themselves, never the SDK file behind them.
+ */
+
+/** Places in the repository a plugin could reach into. Anything else is a third-party package. */
+export const PLUGIN_HOST_ROOTS = Object.freeze([
+  'apps/web/src/',
+  'apps/web/tests/',
+  // The app's scripts: a relative climb to the migrator or the seeder is kit internals too.
+  'apps/web/scripts/',
+  'apps/cli/src/',
+  'apps/cli/tests/',
+  'packages/shared/src/',
+  // The kit's workspace packages: reached only through a declared one (`DECLARED_PACKAGE_ENTRIES`).
+  'packages/kit-',
+])
+
+/** Every file a plugin owns — its source AND its tests (`@testkit` is where its tests point). */
+export function isPluginFile(repoPath) {
+  return pluginIdOfPath(repoPath) !== null
+}
+
+/** Where a plugin's seeded host code lives: `apps/web/src/host/<id>/`, imported as `@/host/<id>/…`. */
+export const HOST_FILES_DIR = 'apps/web/src/host/'
+
+/** The plugin id a resolved `apps/web/src/host/<id>/…` path belongs to, or null. */
+export function hostDirIdOf(repoPath) {
+  if (!repoPath.startsWith(HOST_FILES_DIR)) return null
+  return repoPath.slice(HOST_FILES_DIR.length).split('/')[0] || ''
+}
+
+/**
+ * The host module a plugin file's import reaches past the declared entries — `{ target, message }`
+ * — or null when the import is allowed: a third-party package, the plugin's own files, another
+ * plugin (that is the inter-plugin rule's), its OWN `@/host/<id>/` directory, or a declared entry.
+ */
+export function pluginImportCrossing(importer, specifier, line) {
+  if (!isPluginFile(importer)) return null
+  const target = resolveSpecifier(importer, specifier)
+  // A bare specifier that is not `@/` or `@rocketflare/shared/` — an ordinary dependency.
+  if (!target) return null
+  // Its own files are always fine; another plugin's are the inter-plugin rule's to report.
+  if (pluginIdOfPath(target) !== null) return null
+  const normalised = normaliseModulePath(target)
+  const where = `${importer.split('/').pop()}${line === undefined ? '' : `:${line}`}`
+  // `@/host/<id>/…` is the developer's half of a plugin — files it seeded (`hostFiles`) and the
+  // developer owns since — so a plugin may import its OWN id's directory and nobody else's.
+  const hostId = hostDirIdOf(normalised)
+  if (hostId !== null) {
+    const own = pluginIdOfPath(importer)
+    if (hostId === own) return null
+    return {
+      target: normalised,
+      message: `${where} imports '${specifier}' — a plugin imports only its own host files, '@/host/${own}/…'`,
+    }
+  }
+  if (isDeclaredForPlugins(normalised)) return null
+  if (
+    !PLUGIN_HOST_ROOTS.some(
+      root => `${normalised}/`.startsWith(root) || normalised.startsWith(root)
+    )
+  ) {
+    return null
+  }
+  return {
+    target: normalised,
+    message: `${where} imports '${specifier}' — replace with: ${suggestionFor(normalised)}`,
+  }
+}
+
+/** The import rule as one message, or null: `pluginImportCrossing`'s message. */
+export function pluginImportIssue(importer, specifier, line) {
+  return pluginImportCrossing(importer, specifier, line)?.message ?? null
+}
+
+/**
+ * Every crossing in a plugin's files, each `{ file, line, specifier, target, message, recorded }`:
+ * `recorded` is the `PUBLISHED_PLUGIN_CROSSINGS` line covering this release (`version`), reported
+ * and never failed, or null — a FAILURE. `files` are repo-relative; `read(file)` gives a source.
+ * Every module specifier counts (`importSpecifiers`): a `typeof import('…')` reaches as far as an
+ * import declaration does.
+ */
+export function pluginImportFindings(
+  files,
+  read,
+  { pluginId, version, crossings = PUBLISHED_PLUGIN_CROSSINGS } = {}
+) {
+  const out = []
+  for (const file of files) {
+    if (!/\.[cm]?[jt]sx?$/.test(file)) continue
+    const id = pluginId ?? pluginIdOfPath(file)
+    for (const { specifier, line } of importSpecifiers(read(file), file)) {
+      const crossing = pluginImportCrossing(file, specifier, line)
+      if (!crossing) continue
+      out.push({
+        file,
+        line,
+        specifier,
+        target: crossing.target,
+        message: crossing.message,
+        recorded: id ? recordedCrossing(id, version, crossing.target, crossings) : null,
+      })
+    }
+  }
+  return out
 }
 
 /**

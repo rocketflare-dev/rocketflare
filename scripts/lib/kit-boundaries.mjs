@@ -107,13 +107,7 @@ import {
   packageOfPath,
   packageSpecifierTarget,
 } from './source-roots.mjs'
-import {
-  isDeclaredEntry,
-  LEDGER_ENTRIES,
-  normaliseModulePath,
-  pluginIdOfPath,
-  unalias,
-} from './surface.mjs'
+import { isDeclaredForPlugins, pluginIdOfPath, unalias } from './surface.mjs'
 import { appDomainIds, DOMAIN_ROOTS } from './units.mjs'
 import { isVendored } from './upgrade-lib.mjs'
 
@@ -141,24 +135,11 @@ export const INTERNAL_BASELINE_FILE = 'scripts/kit-boundaries-internal-baseline.
  */
 export const INTERNAL = 'internal'
 
-/** The plugin API's folder: the SDK's files and the app's barrels over them. */
-const PLUGIN_API_DIR = 'apps/web/src/plugins/api'
-
 /**
- * Whether a plugin may import `file`, a kit package's module: it is a declared plugin entry
- * (`./surface.mjs`). Under the plugin API's folder only the ledgered entries count
- * (`LEDGER_ENTRIES`: `ui-wiring`; the barrel, `peers` and `ui` are the app's): its other files are
- * what the app's barrel re-exports, a deep import for a plugin. Elsewhere, the declared entries as
- * `plugin check` reads them: the plugin types, the schema symbols, every contract module, the CLI
- * entries and the test kit.
+ * Whether a plugin may import `file`: the one rule, defined in `./surface.mjs` (it ships with
+ * `pnpm plugin check`; this file is the kit's only) and re-exported here for the lint's readers.
  */
-export function isDeclaredForPlugins(file) {
-  const n = normaliseModulePath(file)
-  if (n.startsWith(`${PLUGIN_API_DIR}/`)) {
-    return LEDGER_ENTRIES.some(e => normaliseModulePath(e.file) === n)
-  }
-  return isDeclaredEntry(n)
-}
+export { isDeclaredForPlugins } from './surface.mjs'
 
 /** The violation kinds, in report order. */
 export const KINDS = Object.freeze(['shell', 'upward', 'plugin', 'cloudflare', 'cloudflare-alias'])

@@ -88,7 +88,9 @@ blocks and **"Nothing written. Read the plan, then re-run with --apply to instal
 - `Requirements` — four `✔` lines or one `✖` per unmet requirement: the kit is at or above the
   plugin's `minKit` floor (or `⚠` when it declares none, meaning no kit version is ever checked
   against it); **`surface`, the measured one** — every symbol the plugin `uses` is in this kit's
-  ledger; then `surfaces` and `plugins`. **Any `✖` is exit 6 and nothing is written** — report it
+  ledger (with the count of recorded `hashes`, when it has them); then `surfaces` and `plugins`. A
+  `⚠` line below them is a recorded hash that differs from this kit's row: report it, it does not
+  stop the install. **Any `✖` is exit 6 and nothing is written** — report it
   and stop. A surface `✖` names the symbol and the import that replaces it, so it is actionable
   without reading anything else.
 - `Files (n)` — a count per root, plus `(not copied) migrations/` for any install fragment.
@@ -296,7 +298,10 @@ compatibility, and only one of them is written by a person: a top-level **`minKi
 supports, a floor with no ceiling — and **`uses`**, the host symbols it imports. **Never hand-write
 `uses`**: `pnpm plugin export` derives it from the plugin's own imports, and a hand-written one is
 exactly the prediction this replaced. Re-export after any change to what the plugin imports, and
-paste the block it writes into the manifest.
+paste the block it writes into the manifest — `uses` and, in the kit, `hashes` beside it (the row
+hash of everything it uses). `plugin check` re-derives `uses` from the source: once a manifest
+carries `hashes`, an import it does not record fails, and an import past the declared entries
+fails always (`export <id> --in-place` rewrites both in a plugin authored in this checkout).
 
 **Test only your own contributions to anything shared.** A test over a registry other plugins also
 write to (providers, tools, nav, events) asserts that the plugin's OWN entries are there —

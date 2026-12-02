@@ -51,6 +51,8 @@ export interface PluginCrossingRecord {
   plugin: string
   /** The module's file today. */
   target: string
+  /** The last release of the plugin known to make it; a later release is held to the rule. */
+  through: string
   reason: string
 }
 

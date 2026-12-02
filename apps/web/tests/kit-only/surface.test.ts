@@ -11,20 +11,29 @@
  *
  * The `config` project: no database, no network.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { Ledger } from '../../../../scripts/lib/surface.d.mts'
 import {
   canonicalSpecifier,
+  hashDrift,
+  importSpecifiers,
+  isDeclaredForPlugins,
   LEDGER_ENTRIES,
   ledgerEntryOfModule,
   missingFrom,
   moduleImports,
+  PLUGIN_LEDGER_FILE,
+  PUBLISHED_PLUGIN_CROSSINGS,
   pluginIdOfPath,
   readLedger,
+  readPluginLedger,
+  recordedCrossing,
   resolveSpecifier,
+  usesDrift,
+  usesHashes,
   usesOf,
 } from '../../../../scripts/lib/surface.mjs'
 
@@ -371,5 +380,156 @@ describe('a plugin or kit code built as a workspace package', () => {
       '@rocketflare/kit-contracts/pagination': ['paginationQuerySchema'],
       '@rocketflare/kit-sdk': ['createRouter'],
     })
+  })
+})
+
+// ---- the plugin side of the ledger (step 8 L4) --------------------------------------------------
+
+describe('the plugin import rule vocabulary', () => {
+  it('declares the plugin API entries, never the SDK files behind the barrel', () => {
+    expect(isDeclaredForPlugins('apps/web/src/plugins/api/index.ts')).toBe(true)
+    expect(isDeclaredForPlugins('apps/web/src/plugins/api/ui-wiring.ts')).toBe(true)
+    expect(isDeclaredForPlugins('apps/web/src/plugins/api/ai.ts')).toBe(false)
+    expect(isDeclaredForPlugins('apps/web/src/plugins/api/http')).toBe(false)
+    expect(isDeclaredForPlugins('packages/shared/src/pagination.ts')).toBe(true)
+    expect(isDeclaredForPlugins('apps/web/src/db/client.ts')).toBe(false)
+  })
+
+  it('covers a recorded crossing for the release it was recorded at and earlier, never later', () => {
+    const [ai] = PUBLISHED_PLUGIN_CROSSINGS
+    expect(ai?.plugin).toBe('sites')
+    expect(recordedCrossing('sites', '0.13.1', 'apps/web/src/plugins/api/ai')).toBe(ai)
+    expect(recordedCrossing('sites', '0.12.0', 'apps/web/src/plugins/api/ai.ts')).toBe(ai)
+    expect(recordedCrossing('sites', '0.13.2', 'apps/web/src/plugins/api/ai.ts')).toBeNull()
+    expect(recordedCrossing('sites', null, 'apps/web/src/plugins/api/ai.ts')).toBeNull()
+    expect(recordedCrossing('inbox', '0.13.1', 'apps/web/src/plugins/api/ai.ts')).toBeNull()
+  })
+
+  it('reads every module specifier, a type-level and a dynamic import included', () => {
+    const source = [
+      "import type { A } from '@/plugins/api'",
+      "export { b } from './b'",
+      "type Db = typeof import('@/db/client')",
+      "const lazy = () => import('./page')",
+      "declare module '@rocketflare/shared/kit/registry' {}",
+      "const notAnImport = 'import(@/x)'",
+    ].join('\n')
+    expect(importSpecifiers(source, 'x.ts')).toEqual([
+      { specifier: '@/plugins/api', typeOnly: true, line: 1 },
+      { specifier: './b', typeOnly: false, line: 2 },
+      { specifier: '@/db/client', typeOnly: true, line: 3 },
+      { specifier: './page', typeOnly: false, line: 4 },
+      { specifier: '@rocketflare/shared/kit/registry', typeOnly: true, line: 5 },
+    ])
+  })
+})
+
+describe('uses, recorded against derived', () => {
+  it('names what is used and not recorded, and what is recorded and not used', () => {
+    expect(
+      usesDrift(
+        { '@/plugins/api': ['requestCtx', 'gone'], '@/db/schema/kit': ['tenantRef'] },
+        { '@/plugins/api': ['createRouter', 'requestCtx'], '@/db/schema/kit': ['tenantRef'] }
+      )
+    ).toEqual({
+      unrecorded: [{ entry: '@/plugins/api', symbol: 'createRouter' }],
+      unused: [{ entry: '@/plugins/api', symbol: 'gone' }],
+    })
+    expect(usesDrift(undefined, {})).toEqual({ unrecorded: [], unused: [] })
+  })
+})
+
+describe('hashes, recorded against the plugin ledger', () => {
+  type FixtureRow = { hash: string | null; refs?: string[]; deprecated?: unknown }
+  const ledgerOf = (rows: Record<string, FixtureRow>) => {
+    const root = fixtureRepo({
+      [PLUGIN_LEDGER_FILE]: JSON.stringify({
+        rows: Object.fromEntries(
+          Object.entries(rows).map(([k, r]) => [k, { kind: 'type', refs: [], ...r }])
+        ),
+      }),
+    })
+    const ledger = readPluginLedger(root)
+    if (!ledger) throw new Error('fixture ledger did not read')
+    return ledger
+  }
+  const rows: Record<string, FixtureRow> = {
+    '@/plugins/api#toolCtx': { hash: 'aaaaaaaaaaaa', refs: ['ToolCtx'] },
+    '@/plugins/api#ToolCtx': { hash: 'bbbbbbbbbbbb', refs: ['Database'] },
+    '@/plugins/api#Database': { hash: 'cccccccccccc' },
+    '@rocketflare/shared/jobs#JobType': { hash: null },
+  }
+  const uses = { '@/plugins/api': ['toolCtx'], '@rocketflare/shared/jobs': ['JobType'] }
+  const without = (key: string) =>
+    Object.fromEntries(Object.entries(rows).filter(([k]) => k !== key))
+
+  it('records each used row and every row it reaches, never a registry-shaped one', () => {
+    expect(usesHashes(uses, ledgerOf(rows))).toEqual({
+      '@/plugins/api#Database': 'cccccccccccc',
+      '@/plugins/api#ToolCtx': 'bbbbbbbbbbbb',
+      '@/plugins/api#toolCtx': 'aaaaaaaaaaaa',
+    })
+    expect(usesHashes(uses, null)).toEqual({})
+  })
+
+  it('finds a change through refs, a missing row, a vanished ref and a deprecation', () => {
+    const recorded = usesHashes(uses, ledgerOf(rows))
+    expect(hashDrift(uses, recorded, ledgerOf(rows))).toEqual({
+      missing: [],
+      changed: [],
+      goneRefs: [],
+      deprecated: [],
+    })
+    const moved = ledgerOf({ ...rows, '@/plugins/api#Database': { hash: '000000000000' } })
+    expect(hashDrift(uses, recorded, moved).changed).toEqual([
+      {
+        entry: '@/plugins/api',
+        symbol: 'toolCtx',
+        own: false,
+        through: ['@/plugins/api#Database'],
+      },
+    ])
+    const own = ledgerOf({
+      ...rows,
+      '@/plugins/api#toolCtx': {
+        hash: '111111111111',
+        refs: ['ToolCtx'],
+        deprecated: { since: null, use: 'agentCtx' },
+      },
+    })
+    expect(hashDrift(uses, recorded, own).changed).toEqual([
+      { entry: '@/plugins/api', symbol: 'toolCtx', own: true, through: [] },
+    ])
+    expect(hashDrift(uses, recorded, own).deprecated).toEqual([
+      { entry: '@/plugins/api', symbol: 'toolCtx', use: 'agentCtx' },
+    ])
+    expect(hashDrift(uses, recorded, ledgerOf(without('@/plugins/api#toolCtx'))).missing).toEqual([
+      { entry: '@/plugins/api', symbol: 'toolCtx' },
+    ])
+    expect(hashDrift(uses, recorded, ledgerOf(without('@/plugins/api#Database'))).goneRefs).toEqual(
+      ['@/plugins/api#Database']
+    )
+  })
+
+  it('compares nothing without a ledger (a copy) or without recorded hashes (a published release)', () => {
+    const empty = { missing: [], changed: [], goneRefs: [], deprecated: [] }
+    expect(hashDrift(uses, { '@/plugins/api#toolCtx': 'ffffffffffff' }, null)).toEqual(empty)
+    expect(hashDrift(uses, undefined, ledgerOf(rows))).toEqual(empty)
+    expect(readPluginLedger(fixtureRepo({ 'x.txt': '' }))).toBeNull()
+  })
+
+  /**
+   * The vendored reference plugin is the first manifest to carry hashes, and it stays FRESH: its
+   * recorded `uses` is what its source imports and its `hashes` are this checkout's rows. Stale?
+   * Run `pnpm kit:ledger`, then `pnpm plugin export example-feature --in-place`.
+   */
+  it('keeps the reference plugin manifest fresh: uses and hashes as this checkout derives them', () => {
+    const manifest = JSON.parse(
+      readFileSync(path.join(REPO_ROOT, 'apps/web/src/plugins/example-feature/plugin.json'), 'utf8')
+    )
+    const derived = usesOf(REPO_ROOT, 'example-feature')
+    expect(manifest.uses).toEqual(derived)
+    expect(manifest.hashes).toEqual(usesHashes(derived, readPluginLedger(REPO_ROOT)))
+    expect(Object.keys(manifest.hashes).length).toBeGreaterThan(0)
   })
 })
