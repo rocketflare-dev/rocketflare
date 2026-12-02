@@ -8,7 +8,8 @@
  *
  * Delete it with `example-sales` (which depends on it): the three trees, its tests in
  * `apps/web/tests/example-hr/`, the lines in the five `app*.ts` files and its surface in
- * `.rocketflare.json`, then `pnpm db:generate`.
+ * `.rocketflare.json`; then `node scripts/unit-doors.mjs` (the unit inventory's public functions,
+ * `units/public-functions.json`, still name it until regenerated) and `pnpm db:generate`.
  */
 import {
   EXAMPLE_HR_FLAG,

@@ -33,7 +33,7 @@ import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { FIXTURE_AGENT, FIXTURE_FLAG } from '../helpers/fixture-agents'
 import { createTestEnv, stubs, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -265,35 +265,35 @@ describe('a hand-written tool context with no platform', () => {
 })
 
 describe('a hand-built context with no contracts', () => {
-  // `example-hr` is declared by an app domain, so only the app's contracts know the flag: a
-  // fallback to anything narrower would answer it off.
-  async function tenantWithHrOn() {
+  // The fixture unit's flag is declared by a unit, so only the app's contracts know it: a fallback
+  // to anything narrower would answer it off.
+  async function tenantWithFlagOn() {
     const { tenant, user } = await createTestTenantWithUser(db, 'member')
-    await setTenantOverride(db, testHost.contracts, 'example-hr', tenant.id, true, user.id)
+    await setTenantOverride(db, testHost.contracts, FIXTURE_FLAG as never, tenant.id, true, user.id)
     return { tenantId: tenant.id, userId: user.id }
   }
 
   it("reads the tenant's flags through the app's contracts in `toolCtx`", async () => {
     const env = createTestEnv()
-    const { tenantId } = await tenantWithHrOn()
+    const { tenantId } = await tenantWithFlagOn()
     const literal: PluginToolContext = {
       db,
       cfg: loadConfig(env),
       env,
       scope: { tenantId, userId: null, groupIds: [], bypass: true },
     }
-    expect(await toolCtx(literal).features()).toContain('example-hr')
+    expect(await toolCtx(literal).features()).toContain(FIXTURE_FLAG)
   })
 
   it("answers `memberCan` through the app's contracts", async () => {
     const env = createTestEnv()
-    const who = await tenantWithHrOn()
+    const who = await tenantWithFlagOn()
     const ctx = {
       db,
       config: loadConfig(env),
       env,
       logger: quietLogger(),
     } as unknown as PluginContext
-    expect(await memberCan(ctx, who, 'access', featureSubject('example-hr'))).toBe(true)
+    expect(await memberCan(ctx, who, 'access', featureSubject(FIXTURE_FLAG))).toBe(true)
   })
 })

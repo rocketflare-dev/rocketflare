@@ -11,7 +11,8 @@
  *
  * Delete it on its own (nothing depends on it) or with `example-hr`: the three trees, its tests in
  * `apps/web/tests/example-sales/`, its lines in the `app*.ts` files and its surface in
- * `.rocketflare.json`, then `pnpm db:generate`.
+ * `.rocketflare.json`; then `node scripts/unit-doors.mjs` (the unit inventory's public functions,
+ * `units/public-functions.json`, still name it until regenerated) and `pnpm db:generate`.
  */
 import {
   EXAMPLE_LEAD_FOLLOW_UP_AGENT,

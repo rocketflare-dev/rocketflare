@@ -19,15 +19,19 @@ import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { resolveFeatures } from '@/permissions/features'
 import { testContractsMiddleware, testHost } from '../helpers/entry-points'
+import { FIXTURE_FLAG, fixtureShared } from '../helpers/fixture-agents'
 import { createTestEnv } from '../mocks/bindings'
 
-// The kit alone. Its closed sets are narrower than the app's, so the compiler refuses it where the
-// app's contracts are expected (the exact unions); the runtime cases pass it `as never` on purpose.
+// The kit alone, and the kit with one unit (the fixture unit, which declares a flag). Their closed
+// sets differ from the app's, so the compiler refuses them where the app's contracts are expected
+// (the exact unions); the runtime cases pass them `as never` on purpose. The fixture, not one of
+// the app's units: an app may delete any of its own.
 const coreOnly = buildKitContracts([] as const) as never
+const withUnit = buildKitContracts([fixtureShared] as const) as never
 const cfg = loadConfig(createTestEnv())
-/** A row turning `example-hr` on for the tenant: the feature exists only in the app's contracts. */
-const hrOn = [
-  { key: 'example-hr', state: 'on', override: true, percentage: null, rolloutUnit: 'tenant' },
+/** A row turning the fixture unit's flag on for the tenant: only contracts with the unit know it. */
+const flagOn = [
+  { key: FIXTURE_FLAG, state: 'on', override: true, percentage: null, rolloutUnit: 'tenant' },
 ] as never
 
 describe('the request contracts', () => {
@@ -64,22 +68,21 @@ describe("the test kit's contracts", () => {
 describe('the consumers read the contracts they are handed', () => {
   const subject = { tenantId: 't', userId: 'u' }
 
-  it("resolves a unit's feature from the app's contracts, and not from a core-only object", async () => {
-    expect(await resolveFeatures(cfg, kit, hrOn, subject)).toContain('example-hr')
-    expect(
-      await resolveFeatures(cfg, { units: kit.units, contracts: coreOnly }, hrOn, subject)
-    ).not.toContain('example-hr')
+  it("resolves a unit's feature from the contracts holding the unit, and not from a core-only object", async () => {
+    const host = (contracts: never) => ({ units: kit.units, contracts })
+    expect(await resolveFeatures(cfg, host(withUnit), flagOn, subject)).toContain(FIXTURE_FLAG)
+    expect(await resolveFeatures(cfg, host(coreOnly), flagOn, subject)).not.toContain(FIXTURE_FLAG)
   })
 
   it("accepts a flag key the contracts declare, and 404s one they don't", () => {
-    expect(requireFeatureKey(kit.contracts, 'example-hr')).toBe('example-hr')
-    expect(() => requireFeatureKey(coreOnly, 'example-hr')).toThrow(/Not found/)
+    expect(requireFeatureKey(withUnit, FIXTURE_FLAG)).toBe(FIXTURE_FLAG)
+    expect(() => requireFeatureKey(coreOnly, FIXTURE_FLAG)).toThrow(/Not found/)
   })
 
   it("lists a tool context's features from its contracts", () => {
     const features = (contracts: typeof kit.contracts) =>
       stubToolContext({ units: kit.units, contracts }, loadConfig).features
-    expect(features(kit.contracts)).toContain('example-hr')
-    expect(features(coreOnly)).not.toContain('example-hr')
+    expect(features(withUnit)).toContain(FIXTURE_FLAG)
+    expect(features(coreOnly)).not.toContain(FIXTURE_FLAG)
   })
 })

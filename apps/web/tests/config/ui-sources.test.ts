@@ -62,7 +62,6 @@ const SERVER_SIDE = [
   'src/brand-new-domain/index.ts',
   'src/brand-new-domain/server/routes.ts',
   'src/brand-new-domain/db/schema.ts',
-  'src/example-hr/server/routes.ts',
   'src/api/routes/health.ts',
   'src/db/schema/index.ts',
   'src/worker.ts',
@@ -71,10 +70,20 @@ const SERVER_SIDE = [
 ]
 
 describe('Tailwind scans every UI folder outside src/ui', () => {
-  it('finds the domain UI folders the kit ships', () => {
-    expect(uiFolders()).toEqual(
-      expect.arrayContaining(['src/example-hr/ui', 'src/example-sales/ui'])
-    )
+  it("finds the UI folder of every unit the app's UI lists import", () => {
+    // `import … from './<domain>/ui'` in app-ui.ts, `'./<id>/ui'` in plugins/ui.ts (import lines
+    // only, never a comment): whatever the app has installed.
+    const imported = (file: string) =>
+      [
+        ...readFileSync(path.join(SRC, file), 'utf8').matchAll(
+          /^import .* from '\.\/([^/']+)\/ui'$/gm
+        ),
+      ].map(m => m[1])
+    const listed = [
+      ...imported('app-ui.ts').map(id => `src/${id}/ui`),
+      ...imported('plugins/ui.ts').map(id => `src/plugins/${id}/ui`),
+    ]
+    expect(uiFolders()).toEqual(expect.arrayContaining(listed))
   })
 
   it('scans every .ts/.tsx file in a domain or plugin ui/ folder', () => {
