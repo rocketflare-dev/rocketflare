@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Mechanical checks over the files a coding agent loads: every CLAUDE.md / AGENTS.md,
- * every `.md` under `.claude/rules/` and `.claude/skills/*` (SKILL.md and its supporting markdown).
+ * Mechanical checks over the files a coding agent loads: every CLAUDE.md / AGENTS.md and the
+ * kit's `KIT.md` each one imports, every `.md` under `.claude/rules/` and `.claude/skills/*`
+ * (SKILL.md and its supporting markdown).
  *
  * It proves EXISTENCE, not correctness: a path, script or skill a doc names is still there, a
  * rule's globs still match something, a file is small enough to load whole, a skill's frontmatter
@@ -46,7 +47,9 @@ for (const f of files) {
 }
 const exists = (p) => fileSet.has(p) || dirSet.has(p.replace(/\/$/, ''))
 
-const isMemory = (f) => /(^|\/)(CLAUDE|AGENTS|CLAUDE\.local)\.md$/.test(f)
+const isMemory = (f) => /(^|\/)(CLAUDE|AGENTS|CLAUDE\.local|KIT)\.md$/.test(f)
+// Loaded at launch, so outside the on-demand cap: the root file and the root `KIT.md` it imports.
+const atLaunch = (f) => f === 'CLAUDE.md' || f === 'AGENTS.md' || f === 'KIT.md'
 const isRule = (f) => f.startsWith('.claude/rules/') && f.endsWith('.md')
 const isSkillDoc = (f) => f.startsWith('.claude/skills/') && f.endsWith('.md')
 const docs = files.filter((f) => isMemory(f) || isRule(f) || isSkillDoc(f))
@@ -108,6 +111,31 @@ function checkLoading() {
   }
   for (const f of files.filter((x) => x.endsWith('CLAUDE.local.md')))
     fail(f, 0, 'CLAUDE.local.md is personal — it must be gitignored, not tracked')
+  checkImports()
+}
+
+/**
+ * `@path` imports (code.claude.com/docs/en/memory): a line's `@…` outside a code span or fence is
+ * read relative to the importing file, and a missing target loads nothing, silently. Every
+ * `CLAUDE.md` beside a `KIT.md` must import it on its first line: the kit's text for that directory
+ * reaches the agent only through that import, and the app's text below it is read after it.
+ */
+function checkImports() {
+  for (const f of files.filter((x) => /(^|\/)(CLAUDE|KIT)\.md$/.test(x))) {
+    const lines = read(f).split('\n')
+    let fenced = false
+    lines.forEach((line, i) => {
+      if (/^\s*```/.test(line)) fenced = !fenced
+      if (fenced) return
+      for (const [, target] of line.replace(/`[^`\n]*`/g, '').matchAll(/(?:^|\s)@([\w./-]+\.md)\b/g)) {
+        const to = path.posix.normalize(path.posix.join(path.posix.dirname(f), target))
+        if (!fileSet.has(to)) fail(f, i + 1, `imports \`@${target}\`, which does not exist — it loads nothing`)
+      }
+    })
+    const kit = path.posix.join(path.posix.dirname(f), 'KIT.md')
+    if (f.endsWith('CLAUDE.md') && fileSet.has(kit) && lines[0]?.trim() !== '@KIT.md')
+      fail(f, 1, 'a KIT.md sits beside this file but its first line is not `@KIT.md` — the kit\'s guidance for this directory never loads')
+  }
 }
 
 // ── 2. size: a file over budget is paid every session, or cut off ──────────────────────────────
@@ -115,12 +143,12 @@ function checkSize() {
   for (const f of docs) {
     const text = read(f)
     const lines = text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
-    const onDemand = f !== 'CLAUDE.md' && f !== 'AGENTS.md'
+    const onDemand = !atLaunch(f)
     if (onDemand && !isSkillDoc(f) && text.length > LIMITS.onDemandChars)
       fail(f, 0, `${text.length.toLocaleString()} chars — over the ${LIMITS.onDemandChars.toLocaleString()}-char per-file cap on a 200K-context model, so the tail is not read; split it or move detail into a skill`)
     if (isMemory(f) && lines > LIMITS.memoryLines)
       warn(f, 0, `${lines} lines — Anthropic's target is under ${LIMITS.memoryLines} per CLAUDE.md`)
-    if (f === 'CLAUDE.md' && lines > LIMITS.memoryLines - 20 && lines <= LIMITS.memoryLines)
+    if (atLaunch(f) && f !== 'AGENTS.md' && lines > LIMITS.memoryLines - 20 && lines <= LIMITS.memoryLines)
       warn(f, 0, `${lines} lines — within ${LIMITS.memoryLines - lines} of the ${LIMITS.memoryLines}-line target; adding a line means moving one`)
   }
 }
@@ -240,6 +268,8 @@ const resolves = (f, p) => {
     return true
   if (!clean.startsWith('../') && forms.some((c) => all.some((x) => x.endsWith(`/${c}`))))
     return true
+  // Where an app writes its own guidance (`guidance.app`): named by the kit before any exists.
+  if (appGuidance.some((re) => re.test(clean) || re.test(`${clean}/x.md`))) return true
   return ignored(clean) // `.dev.vars`, `.provision.env`: absent by design
 }
 // Placeholders in a path are a template, not a reference.
@@ -261,6 +291,10 @@ function looksLikePath(tok) {
 function checkReferences(skillDirs) {
   const scan = [...docs, ...(fileSet.has('README.md') ? ['README.md'] : [])]
   for (const f of scan) {
+    // In a copy, a kit-owned file describes the kit as shipped and `kit:upgrade` replaces it whole:
+    // a name in it the copy removed is a fact about the app, which the app's own file states, not a
+    // stale line the copy could fix. Warned there, failed in the kit.
+    const fail = refFail(f)
     const text = read(f)
     // A worked example of files that do not exist yet: `<!-- agent-docs-check: hypothetical -->`
     // (HTML comments are stripped before Claude Code injects a file, so the marker costs nothing).
@@ -304,6 +338,20 @@ function checkReferences(skillDirs) {
  * `pnpm web test:kit-only` are named by kit text that stays true of the kit ("in the kit repository
  * only"), so a missing one is expected there, not a stale reference. In the kit, an empty set.
  */
+const manifest = (() => {
+  try {
+    return JSON.parse(read('.rocketflare.json'))
+  } catch {
+    return {}
+  }
+})()
+const failRef = fail
+const appGuidance = (manifest.guidance?.app ?? []).map(globToRegExp)
+const kitGuidance = manifest.app ? (manifest.guidance?.kit ?? []).map(globToRegExp) : []
+const kitOwnedInCopy = (f) => kitGuidance.some((re) => re.test(f))
+const refFail = (f) =>
+  kitOwnedInCopy(f) ? (file, line, msg) => warn(file, line, `${msg} (kit text — not this copy's to fix)`) : failRef
+
 const kitOnlyScripts = (() => {
   try {
     const m = JSON.parse(read('.rocketflare.json'))
@@ -315,6 +363,7 @@ const kitOnlyScripts = (() => {
 
 const webDir = () => byName.get('@rocketflare/web') ?? 'apps/web'
 function checkScript(f, at, own, flags, script, rest) {
+  const fail = refFail(f)
   if (PNPM_BUILTINS.has(script) || /^(-|\d)/.test(script) || /[*]|:$/.test(script)) return
   if (script === 'web' || /^web\s/.test(rest.replace(/^\S*pnpm\s+/, ''))) {
     const sub = rest.match(/pnpm\s+web\s+([\w:.-]+)/)?.[1]
