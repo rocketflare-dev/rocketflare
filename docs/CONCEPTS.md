@@ -3308,8 +3308,14 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   two files the engine's `ServerPlugin` / `UiPlugin` indexes import the scaffold through;
   `entries` are what the scaffold imports the engine through; each is one file or a list of
   files, so a heavy engine half (a charting library with CSS and module-init) gets a door of its
-  own and a light page never loads it. `scaffold.hashes` (file → SHA-256)
-  is derived by `plugin export` (and `--in-place`), like `uses`. A wrongly TYPED key fails like any
+  own and a light page never loads it. `scaffold.hashes` (file → SHA-256 of every scaffold file,
+  its tests and any doc under a scaffold glob included: the move into the app copies all of them,
+  and each needs its hash to tell an app's edit from the release) is derived by `plugin export`
+  (and `--in-place`), like `uses`. `plugin check --source` — in the plugin's own repository host,
+  or for a plugin authored in this checkout — warns once per plugin (`<id>:scaffold-hashes`) naming
+  every scaffold file whose hash no longer matches, so an edit after the last export is caught
+  before a release; a plain `check` never compares them, because in an app a differing scaffold
+  file is the app's edit, which is what the hashes exist to find. A wrongly TYPED key fails like any
   field; the rest warns under `<id>:shape:<kind>:<file>`: `unsorted` (once per plugin declaring
   neither key), `manifest-key`, `scaffold-outside-paths`, `scaffold-unmatched`, `mount`,
   `engine-imports-scaffold`, `scaffold-imports-engine`, `test-sort` (a scaffold test imports a

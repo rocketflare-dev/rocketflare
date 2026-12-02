@@ -10,6 +10,7 @@
  * `config` project: no database.
  */
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   chmodSync,
   cpSync,
@@ -1532,5 +1533,57 @@ describe('pnpm plugin upgrade, which commit a ref names', () => {
     expect(git(mirrorDir, ['remote', 'get-url', 'origin']).trim()).toBe(plugin)
     // Only upgrade takes it.
     expect(run(host, ['add', plugin, '--rehearse', fork]).status).toBe(2)
+  })
+})
+
+describe('pnpm plugin check --source, stale scaffold hashes', () => {
+  const P = 'apps/web/src/plugins/orders'
+  const files = {
+    'skills/orders/SKILL.md': skillMd('orders'),
+    [`${P}/index.ts`]: 'export const orders = 1\n',
+    [`${P}/api/routes.ts`]: 'export const routes = 1\n',
+    [`${P}/tests/api/routes/notes.test.ts`]: "it('x', () => 1)\n",
+  }
+  const sha = (text: string) => createHash('sha256').update(text).digest('hex')
+  const manifest = {
+    paths: [`${P}/**`],
+    scaffold: {
+      files: [`${P}/api/**`],
+      tests: [`${P}/tests/api/routes/**`],
+      hashes: Object.fromEntries(
+        [`${P}/api/routes.ts`, `${P}/tests/api/routes/notes.test.ts`].map(f => [
+          f,
+          sha(files[f] as string),
+        ])
+      ),
+    },
+  }
+  const keys = (out: string) =>
+    (JSON.parse(out).warnings as { id: string; message: string }[]).filter(w =>
+      w.id.endsWith(':scaffold-hashes')
+    )
+
+  it('says nothing while the files are as released, and nothing in a plain check', () => {
+    const host = makeHost()
+    expect(run(host, ['add', makePlugin({ manifest, files }), '--local', '--apply']).status).toBe(0)
+    expect(keys(run(host, ['check', '--source', '--json']).out)).toEqual([])
+
+    // The app (or the author) edits a scaffold test and removes a scaffold file.
+    write(host, `${P}/tests/api/routes/notes.test.ts`, "it('y', () => 2)\n")
+    rmSync(path.join(host, `${P}/api/routes.ts`))
+    write(host, `${P}/api/more.ts`, 'export const more = 1\n')
+    // A plain check: an app's edit is what the hashes exist to find, never a warning.
+    expect(keys(run(host, ['check', '--json']).out)).toEqual([])
+    const source = keys(run(host, ['check', '--source', '--json']).out)
+    expect(source).toHaveLength(1)
+    expect(source[0]?.message).toContain(
+      `3 scaffold file(s): ${P}/api/more.ts (new), ${P}/api/routes.ts (gone), ${P}/tests/api/routes/notes.test.ts`
+    )
+    expect(source[0]?.message).toContain('pnpm plugin export orders')
+
+    // Re-exporting in place refreshes them.
+    expect(run(host, ['export', 'orders', '--in-place']).status).toBe(0)
+    expect(keys(run(host, ['check', '--source', '--json']).out)).toEqual([])
+    expect(run(host, ['list', '--source']).status).toBe(2)
   })
 })

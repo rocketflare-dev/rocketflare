@@ -322,7 +322,10 @@ Export writes the same manifest to the anchor `plugin.json` in the tree, as the 
 bytes, so re-exporting an untouched plugin changes neither file. `plugin check` re-derives
 `uses` from the source: once a manifest carries `hashes`, an import it does not record fails, and
 an import past the declared entries fails always (`export <id> --in-place` rewrites both in a
-plugin authored in this checkout).
+plugin authored in this checkout). Before a release of a sorted plugin, run `pnpm plugin check
+--source`: it warns when `scaffold.hashes` no longer match the scaffold files (a test or a doc
+edited after the last export) — re-export, then release. Never pass `--source` in an app: there a
+changed scaffold file is the app's own edit.
 
 **Test only your own contributions to anything shared.** A test over a registry other plugins also
 write to (providers, tools, nav, events) asserts that the plugin's OWN entries are there —

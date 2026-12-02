@@ -272,6 +272,9 @@ export const USAGE = `usage: node scripts/plugin.mjs <command> [options]
                           repository is listed only when your git credentials can read it
   check                   audit every installed plugin; one line per failure, exit 1 on any.
                           add --apply and upgrade --apply run it last, over the tree they wrote
+    --source              also as the plugin's SOURCE (its repository's host, or authored here):
+                          warn when scaffold.hashes no longer match the scaffold files (re-export
+                          before a release). Never in an app, where a differing file is its edit
 
   export <id> <dir>       copy a plugin back out into a plugin repository checkout (authoring);
                           its manifest records \`uses\` re-derived from the source, written to the
@@ -303,6 +306,7 @@ export function parseArgs(argv) {
     to: null,
     from: null,
     rehearse: null,
+    source: false,
     apply: false,
     local: false,
     archive: false,
@@ -340,6 +344,7 @@ export function parseArgs(argv) {
     else if (a === '--json') args.json = true
     else if (a === '--available') args.available = true
     else if (a === '--in-place') args.inPlace = true
+    else if (a === '--source') args.source = true
     else if (a === '--hashes') args.hashes = true
     else if (a === '--no-hashes') args.hashes = false
     else if (a.startsWith('-')) return { error: `unknown option '${a}'` }
@@ -2892,6 +2897,28 @@ function checkSort(s, anchor, { add }) {
   }
 }
 
+/**
+ * `check --source`: the recorded `scaffold.hashes` against the scaffold files as they are, for a
+ * plugin's SOURCE (its own repository's host, or a plugin authored in this checkout). One warning
+ * per plugin naming every file whose hash differs, is missing, or has none. Never run in an app's
+ * plain `check`: there a differing scaffold file is the app's edit, which is the point of the hashes.
+ */
+function checkScaffoldHashes(s, anchor, anchorSource, { add }) {
+  const recorded = anchor?.scaffold?.hashes
+  if (!recorded || typeof recorded !== 'object') return
+  const current = currentScaffoldHashes(s, anchor) ?? {}
+  const files = [...new Set([...Object.keys(recorded), ...Object.keys(current)])].sort()
+  const stale = files.filter(f => recorded[f] !== current[f])
+  if (stale.length === 0) return
+  const what = f => (!(f in current) ? `${f} (gone)` : !(f in recorded) ? `${f} (new)` : f)
+  add('warn', `${s.id}:scaffold-hashes`, {
+    file: s.anchor,
+    line: jsonKeyLine(anchorSource, 'scaffold'),
+    problem: `records scaffold.hashes that no longer match ${stale.length} scaffold file(s): ${stale.map(what).join(', ')}`,
+    fix: `re-export before the release: \`pnpm plugin export ${s.id} <plugin repo>\` (or \`pnpm plugin export ${s.id} --in-place\` for a plugin authored in this checkout)`,
+  })
+}
+
 /** Every file under an installed plugin's code trees, repo-relative. */
 function pluginCodeFiles(surface) {
   return pluginCodeDirectories(surface)
@@ -3079,6 +3106,7 @@ function cmdCheck(args, host) {
     checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger })
     checkShape(s, anchor, { add, notes, ledger, pluginLedger, kitBindings: kitBindings() })
     checkSort(s, anchor, { add })
+    if (args.source) checkScaffoldHashes(s, anchor, anchorSource, { add })
     for (const kind of BARREL_KINDS) {
       const half = BARRELS[kind].half(id)
       const ships = existsSync(abs(half))
@@ -3824,6 +3852,10 @@ function main(argv) {
   }
   if (args.rehearse && args.command !== 'upgrade') {
     warn('error: --rehearse is an option of upgrade only (a rehearsal)', '', USAGE)
+    return 2
+  }
+  if (args.source && args.command !== 'check') {
+    warn('error: --source is an option of check only', '', USAGE)
     return 2
   }
   return command(args, loadHost())
