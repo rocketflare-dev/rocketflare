@@ -205,7 +205,8 @@ This tool is kit-repository-only, so it is described here and not in `CLAUDE.md`
 
 **The kit holds itself to its future package boundaries** (kit repository only, every file
 `kitOnly`; the plan is `docs/plans/hybrid-kit-1-0.md` §6–§7): `pnpm kit:boundaries` places every
-file of `apps/web/src`, `apps/cli/src`, `packages/shared/src`, `apps/evals/kit`, the test support
+file of `apps/web/src`, `apps/cli/src`, `packages/shared/src`, `apps/evals/kit` (and the app's eval
+suites, `apps/evals/suites`, as shell), the test support
 and the tooling in one of twelve future `packages/kit-*` packages (coarse on purpose: every
 import across a package line becomes a public export to keep), the app's shell, a plugin's tree or a
 domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first), parses every
@@ -239,16 +240,35 @@ package: its unit, its Home sections, its schema slice). An import of a pure `ex
 `<barrel>#<name>`, because the barrel re-exports every context. Context crossings are kept apart
 from the package-level counts, which do not change when a package gains contexts; `--report`
 and `--matrix` add a matrix between the contexts, and `--json` lists them as `contextLines`.
-A package may also list its public modules (`PACKAGE_ENTRIES`; only kit-ui, `KIT_UI_ENTRIES`:
-the 118 modules a page, the shell, another package or a plugin imports, grouped by what each is
-for). An import from outside the package into any other of its files is an `internal` crossing,
-ratcheted in a fourth baseline, `scripts/kit-boundaries-internal-baseline.txt` (empty): import the
-public module that offers it, or, if callers are meant to use the module, list it with the group
-it belongs to. Phase B turns the list into the package's `exports`, one subpath each, so the lint
-fails before the move would. `--json` lists them as `internalLines`, `--report` prints them. A
-test (`kit-boundaries.test.ts`) also holds the published plugin UI entries (`@/plugins/api/ui`,
-`ui-kit`, `ui-wiring`) to listed modules only; kit-ui's own tests (`tests/ui/`, outside the
-lint's scope) may reach a part, since they move with the package.
+**Entries.** Every package lists what it offers outside itself, in the map, as **future
+subpaths** (`PACKAGE_ROOTS`: a file's path in place maps to `packages/<id>/src/<subpath>`, so
+kit-core's `api/services/jobs.ts` is `./services/jobs`, kit-ui's `ui/hooks/useAuth.ts` is
+`./hooks/useAuth`, `@testkit/unit` is `./unit`; `subpathOf`). Two lists, grouped by what each
+module is for: `PACKAGE_ENTRIES`, the **public** modules an app's shell, its domains and its
+plugins may import (kit-ui's is `KIT_UI_ENTRIES`), and `INTERNAL_ENTRIES`, the **kit-internal**
+ones only another kit package may import. A module on neither is **private**. The lists were
+taken from what was imported from outside each package (step 8 L2), wide as that is; the N
+slices of step 8 narrow them. `packageEntries(id)` reads them back with each module's tier and
+file: the ledger and the Phase B codemod read that, and Phase B writes each listed module as one
+key of the package's `exports`. An import from outside a package into a private module, from
+the shell, a domain or a plugin into a kit-internal one, or from a plugin into a public module
+that is not a declared plugin entry (`isDeclaredForPlugins`: under `@/plugins/api/` only the
+ledgered `ui-wiring`, else `plugin check`'s declared entries), is an `internal` crossing,
+ratcheted in a fourth baseline, `scripts/kit-boundaries-internal-baseline.txt` (empty): import
+a public module that offers it, or, if callers are meant to use the module, list it in its
+group in the same commit as its first outside importer. A `declare module '…'` augmentation
+counts as a type-only import of the module it augments. An installed plugin's crossings are
+never ratcheted: `pnpm kit:boundaries` lists them, marking those recorded in
+`PUBLISHED_PLUGIN_CROSSINGS` (the plugin side's baseline, each with its reason) and any recorded
+one that no longer occurs. The ok output prints, per package, its modules by tier and its
+importers from outside by kind; `--json` lists `internalLines`, `pluginCrossings` and `entries`,
+`--report` prints them. `kit-boundaries.test.ts` holds each listed module to one file of its
+package, no module to two lists, every kit-internal module to an importer in another package,
+the published plugin UI entries (`@/plugins/api/ui`, `ui-kit`, `ui-wiring`) to kit-ui's public
+modules, and the plugin entries to the plugin surface (`LEDGER_ENTRIES` in a package are public
+there, and `DECLARED_PACKAGE_ENTRIES` is `DECLARED_ENTRIES` under the subpath mapping). Tests
+outside the lint's scope (`tests/{api,ui,config,driver}/`, `apps/cli/tests`) may reach any
+module: they move with their package.
 The ratchet covers the kit's files and the plugins it
 vendors (a plugin surface whose source is the kit repository itself, the rule `pnpm plugin`
 uses: `example-feature`); a plugin installed on top, as CI's plugin gate installs the published

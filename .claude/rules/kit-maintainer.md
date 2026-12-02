@@ -28,10 +28,14 @@ make a line go away without saying so in the commit; a page that needs a decisio
 - Four baselines, and all may only shrink: imports that cross a package line
   (`scripts/kit-boundaries-baseline.txt`), reads of a binding off an env object in kit code
   (`scripts/kit-boundaries-bindings-baseline.txt`), imports from a context inside `kit-ai`
-  to a later one (`scripts/kit-boundaries-contexts-baseline.txt`), and imports from outside
-  kit-ui of a file that is not one of its public modules (`KIT_UI_ENTRIES`,
-  `scripts/kit-boundaries-internal-baseline.txt`). A new kit-ui module meant for callers joins
-  `KIT_UI_ENTRIES` in its group, in the same commit as its first importer.
+  to a later one (`scripts/kit-boundaries-contexts-baseline.txt`), and imports of a package's
+  module the importer may not reach (`scripts/kit-boundaries-internal-baseline.txt`).
+- Every package lists its public modules (`PACKAGE_ENTRIES`) and the ones only other kit
+  packages may import (`INTERNAL_ENTRIES`), written as future subpaths (`PACKAGE_ROOTS`). A new
+  module meant for callers joins its package's list in its group, in the same commit as its first
+  importer from outside. A plugin imports only the declared plugin entries; a published plugin's
+  known deep import is recorded in `PUBLISHED_PLUGIN_CROSSINGS` with its reason, never in a
+  baseline.
 - `kit-ai` holds four contexts, lowest first: `spend`, `inference`, `knowledge`, `conversation`
   (`contexts` in the map; plan §17, decision 24). A new kit-ai file goes in one of them. If it
   needs a later context, take the value as a parameter or publish an event; do not add a line.
