@@ -495,11 +495,16 @@ export function checkConformance({
       suites: suites.map(s => `${s.file}:${s.line}`),
       ...(suites.length > 0 && !coverage.complete && { partial: coverage.literals }),
     })
-    if (found.length > 0 && suites.length === 0) failing.push(c.id)
+    if (found.length > 0 && status !== COVERED) failing.push(c.id)
   }
   const held = new Set(baseline)
   for (const id of failing) {
-    if (!held.has(id)) {
+    if (held.has(id)) continue
+    if (rows.find(r => r.id === id).suites.length > 0) {
+      problems.push(
+        `contract ${id} has a suite that does not reach every sealed caller yet: cover them, or keep it on the baseline`
+      )
+    } else {
       problems.push(
         `contract ${id} has sealed callers and no conformance suite: write one (conformance('${id}', …)), or remove its callers`
       )
@@ -614,5 +619,7 @@ export function runConformance(
     markers,
     callers: derived.callers,
     routes: derived.routes,
+    callerNames: derived.callerNames,
+    suiteNames: derived.suiteNames,
   }
 }

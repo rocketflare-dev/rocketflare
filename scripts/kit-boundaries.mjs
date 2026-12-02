@@ -335,8 +335,10 @@ function main(argv) {
     console.log(`kit:boundaries: ${formatPairs(pairs.counts)}`)
     for (const line of formatEntries(entriesReport(result))) console.log(`kit:boundaries: ${line}`)
     const covered = conformance.rows.filter(r => r.status === 'covered').length
+    // A route contract whose suite does not reach every caller yet: on the baseline, and counted.
+    const partial = conformance.rows.filter(r => r.partial !== undefined).length
     console.log(
-      `kit:boundaries: conformance — ${conformance.rows.length} contracts, ${covered} covered by a suite, ${conformance.baseline.length} without one (baseline)`
+      `kit:boundaries: conformance — ${conformance.rows.length} contracts, ${covered} covered by a suite, ${conformance.baseline.length} without one (baseline${partial > 0 ? `; ${partial} of them with a suite that does not reach every caller yet` : ''})`
     )
     console.log(
       `kit:boundaries: ok — ${result.files.length} files classified, ${result.ratcheted.length} known violations and ${result.bindingRatcheted.length} binding reads and ${result.contextViolations.length} context crossings and ${result.internalRatcheted.length} internal imports (baselines)`

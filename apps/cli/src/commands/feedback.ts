@@ -5,9 +5,10 @@
  * target (`message` / `agent_run`) and its id, which is exactly what the CLI's `evals promote`
  * and the CLI's `traces show` take.
  */
-import { feedbackListResponseSchema } from '@rocketflare/shared/ai/evals'
+import { listFeedbackRoute } from '@rocketflare/shared/routes/feedback'
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
+import { callRoute } from '../routes'
 import { formatDate, formatPagination, renderTable } from '../utils/output'
 
 export interface FeedbackListOptions {
@@ -21,8 +22,7 @@ export async function runFeedbackList(
   ctx: CommandContext,
   options: FeedbackListOptions = {}
 ): Promise<void> {
-  const { data, raw } = await requireClient(ctx).request('GET', '/api/feedback', {
-    schema: feedbackListResponseSchema,
+  const { data, raw } = await callRoute(requireClient(ctx), listFeedbackRoute, {
     query: {
       rating: options.rating,
       target: options.target,

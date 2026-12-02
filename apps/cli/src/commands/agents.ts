@@ -9,7 +9,6 @@
  * batch.
  */
 import { readFile } from 'node:fs/promises'
-import { unitInventoryResponseSchema } from '@rocketflare/shared/ai/governance'
 import {
   AGENT_RUN_BATCH_MAX,
   type AgentRunBatchItem,
@@ -17,25 +16,29 @@ import {
   parseRunSubject,
   type RunSubject,
 } from '@rocketflare/shared/kit/agents'
-import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
-import { startAgentRunRoute } from '@rocketflare/shared/routes/agents'
+import {
+  agentInventoryRoute,
+  agentRunTimelineRoute,
+  listAgentRunsRoute,
+  listAgentsRoute,
+  startAgentRunBatchRoute,
+  startAgentRunRoute,
+} from '@rocketflare/shared/routes/agents'
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
 import { callRoute } from '../routes'
 import { formatDate, formatPagination, renderTable } from '../utils/output'
 
-/**
- * The agent contracts these commands parse with: the app's, from the context, so a run, a list or
- * a timeline naming any agent of the app's plugins and domains parses, and one naming an agent no
- * unit declares is refused.
+/*
+ * The run, roster and timeline contracts are built from the app's agent contracts, handed in from
+ * the context: a run, a list or a timeline naming any agent of the app's plugins and domains
+ * parses, and one naming an agent no unit declares is refused.
  */
-const agentContracts = ({ agents }: KitContractsSlice<'agents'>) => agents
 
 export async function runAgentsList(ctx: CommandContext): Promise<void> {
-  const { data, raw } = await requireClient(ctx).request('GET', '/api/agents', {
-    schema: agentContracts(ctx.contracts).agentListResponseSchema,
+  const { data, raw } = await callRoute(requireClient(ctx), listAgentsRoute, {
+    contracts: ctx.contracts,
   })
   ctx.out.data(raw, () =>
     renderTable(data.items, [
@@ -59,9 +62,7 @@ export async function runAgentsList(ctx: CommandContext): Promise<void> {
  * (with the units that call it); `--json` is the whole response.
  */
 export async function runAgentsInventory(ctx: CommandContext): Promise<void> {
-  const { data, raw } = await requireClient(ctx).request('GET', '/api/agents/inventory', {
-    schema: unitInventoryResponseSchema,
-  })
+  const { data, raw } = await callRoute(requireClient(ctx), agentInventoryRoute, {})
   ctx.out.data(raw, () => {
     const rows = data.units.flatMap(u => [
       ...u.agents.map(a => ({
@@ -206,13 +207,12 @@ async function runBatch(
 ): Promise<void> {
   if (lines.length === 0) throw new CliError('The batch file has no inputs')
   const client = requireClient(ctx)
-  const { createAgentRunBatchResponseSchema } = agentContracts(ctx.contracts)
   const responses: unknown[] = []
   const rows: { line: number; item: AgentRunBatchItem; batchId: string }[] = []
   for (let start = 0; start < lines.length; start += AGENT_RUN_BATCH_MAX) {
     const chunk = lines.slice(start, start + AGENT_RUN_BATCH_MAX)
-    const { data, raw } = await client.request('POST', '/api/agents/runs/batch', {
-      schema: createAgentRunBatchResponseSchema,
+    const { data, raw } = await callRoute(client, startAgentRunBatchRoute, {
+      contracts: ctx.contracts,
       body: { agentKey, inputs: chunk.map(l => l.input) },
     })
     responses.push(raw)
@@ -297,8 +297,8 @@ export async function runAgentRunsList(
   ctx: CommandContext,
   options: AgentRunsListOptions = {}
 ): Promise<void> {
-  const { data, raw } = await requireClient(ctx).request('GET', '/api/agents/runs', {
-    schema: paginatedResponse(agentContracts(ctx.contracts).agentRunSchema),
+  const { data, raw } = await callRoute(requireClient(ctx), listAgentRunsRoute, {
+    contracts: ctx.contracts,
     query: {
       agentKey: options.agent,
       status: options.status,
@@ -345,11 +345,10 @@ const usd = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`
  */
 export async function runAgentsInspect(ctx: CommandContext, runId: string): Promise<void> {
   if (!runId) throw new CliError(`Give the run id: ${ctx.binName} agents inspect <runId>`)
-  const { data, raw } = await requireClient(ctx).request(
-    'GET',
-    `/api/agents/runs/${encodeURIComponent(runId)}/timeline`,
-    { schema: agentContracts(ctx.contracts).agentRunTimelineSchema }
-  )
+  const { data, raw } = await callRoute(requireClient(ctx), agentRunTimelineRoute, {
+    contracts: ctx.contracts,
+    params: { id: runId },
+  })
   ctx.out.data(raw, () => {
     const { run, versions, spend, children, entries } = data
     const status = run.status === 'failed' ? chalk.red(run.status) : run.status

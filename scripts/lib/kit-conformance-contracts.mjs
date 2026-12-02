@@ -32,7 +32,7 @@ export const ROUTE_CALLER_PACKAGES = Object.freeze(['kit-ui', 'kit-cli'])
  * a path literal in one fails the rule wherever it points. kit-ui joins once its hooks are
  * converted, and the route contracts' `routes` prefixes go with its last literal.
  */
-export const CONTRACT_ONLY_CALLER_PACKAGES = Object.freeze([])
+export const CONTRACT_ONLY_CALLER_PACKAGES = Object.freeze(['kit-cli'])
 
 const COVERED = 'covered'
 const MISSING = 'declared, suite missing'
@@ -196,7 +196,9 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       ['/api/access-requests'],
       ['kit-ui']
     ),
-    routes('route:activity', 'the activity feed', ['/api/activity'], ['kit-cli', 'kit-ui']),
+    routes('route:activity', 'the activity feed', ['/api/activity'], ['kit-cli', 'kit-ui'], {
+      module: './routes/activity',
+    }),
     routes('route:admin', 'the global admin console', ['/api/admin'], ['kit-ui']),
     routes(
       'route:agents',
@@ -215,7 +217,8 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       'route:auth',
       'sessions, sign-in methods, providers and the CLI sign-in',
       ['/auth'],
-      ['kit-cli', 'kit-ui']
+      ['kit-cli', 'kit-ui'],
+      { module: './routes/auth' }
     ),
     routes('route:budgets', 'budget overrides', ['/api/budget-overrides'], ['kit-ui']),
     routes('route:chat', 'chat conversations and their messages', ['/api/chat'], ['kit-ui']),
@@ -223,19 +226,29 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       'route:documents',
       'documents: list, ingest, search, retry and their passages',
       ['/api/ai/documents'],
-      ['kit-cli', 'kit-ui']
+      ['kit-cli', 'kit-ui'],
+      { module: './routes/documents' }
     ),
-    routes('route:domain-grants', 'domain grants', ['/api/domain-grants'], ['kit-cli', 'kit-ui']),
-    routes('route:evals', 'the eval export', ['/api/evals'], ['kit-cli']),
-    routes('route:features', 'a tenant’s features', ['/api/features'], ['kit-cli']),
-    routes('route:feedback', 'thumbs feedback', ['/api/feedback'], ['kit-cli', 'kit-ui']),
+    routes('route:domain-grants', 'domain grants', ['/api/domain-grants'], ['kit-cli', 'kit-ui'], {
+      module: './routes/domain-grants',
+    }),
+    routes('route:evals', 'the eval export', [], ['kit-cli'], { module: './routes/evals' }),
+    routes('route:features', 'a tenant’s features', [], ['kit-cli'], {
+      module: './routes/features',
+    }),
+    routes('route:feedback', 'thumbs feedback', ['/api/feedback'], ['kit-cli', 'kit-ui'], {
+      module: './routes/feedback',
+    }),
     routes(
       'route:groups',
       'groups, group types and members',
       ['/api/groups'],
-      ['kit-cli', 'kit-ui']
+      ['kit-cli', 'kit-ui'],
+      { module: './routes/groups' }
     ),
-    routes('route:health', 'health and branding', ['/api/health'], ['kit-cli', 'kit-ui']),
+    routes('route:health', 'health and branding', ['/api/health'], ['kit-cli', 'kit-ui'], {
+      module: './routes/health',
+    }),
     routes('route:home', 'the signed-in Home', ['/api/home'], ['kit-ui']),
     routes(
       'route:invitations',
@@ -243,12 +256,15 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       ['/api/invitations', '/api/invite'],
       ['kit-ui']
     ),
-    routes('route:keys', 'API keys', ['/api/keys'], ['kit-cli', 'kit-ui']),
+    routes('route:keys', 'API keys', ['/api/keys'], ['kit-cli', 'kit-ui'], {
+      module: './routes/keys',
+    }),
     routes(
       'route:knowledge',
       'knowledge facts, entities and review',
       ['/api/knowledge'],
-      ['kit-cli', 'kit-ui']
+      ['kit-cli', 'kit-ui'],
+      { module: './routes/knowledge' }
     ),
     routes(
       'route:mcp',
@@ -260,7 +276,8 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       'route:me',
       'the signed-in person and their preferences',
       ['/api/me'],
-      ['kit-cli', 'kit-ui']
+      ['kit-cli', 'kit-ui'],
+      { module: './routes/me' }
     ),
     routes('route:members', 'members and their groups', ['/api/members'], ['kit-cli', 'kit-ui'], {
       module: './routes/members',
@@ -270,14 +287,16 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       'route:tenant',
       'the tenant, its settings, and the tenants a person holds',
       ['/api/tenant', '/api/tenants'],
-      ['kit-cli', 'kit-ui']
+      ['kit-cli', 'kit-ui'],
+      { module: './routes/tenant' }
     ),
     routes('route:traces', 'traces', [], ['kit-cli'], { module: './routes/traces' }),
     routes(
       'route:uploads',
       'direct uploads: presign and confirm',
       ['/api/uploads'],
-      ['kit-cli', 'kit-ui']
+      ['kit-cli', 'kit-ui'],
+      { module: './routes/uploads' }
     ),
   ]),
 })

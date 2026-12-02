@@ -1051,9 +1051,23 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'plugins/types',
   // The route contracts: one module per area the sealed clients call, and the contract itself.
   'routes/contract',
+  'routes/activity',
   'routes/agents',
+  'routes/auth',
+  'routes/documents',
+  'routes/domain-grants',
+  'routes/evals',
+  'routes/features',
+  'routes/feedback',
+  'routes/groups',
+  'routes/health',
+  'routes/keys',
+  'routes/knowledge',
+  'routes/me',
   'routes/members',
+  'routes/tenant',
   'routes/traces',
+  'routes/uploads',
 ])
 
 /** kit-core's public modules. */

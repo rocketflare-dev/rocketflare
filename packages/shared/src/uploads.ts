@@ -56,6 +56,9 @@ export const createUploadResponseSchema = z.object({
 })
 export type CreateUploadResponse = z.infer<typeof createUploadResponseSchema>
 
-/** `uploadId` → the confirm path. */
+/**
+ * `uploadId` → the confirm path.
+ * @deprecated Use `confirmUploadRoute` from `@rocketflare/shared/routes/uploads` with `pathOf`.
+ */
 export const confirmUploadPath = (uploadId: string): string =>
   `/api/uploads/${encodeURIComponent(uploadId)}/confirm`

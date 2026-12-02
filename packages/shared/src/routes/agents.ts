@@ -6,7 +6,9 @@
  * it holds, and a key no unit declares is refused, as it always was.
  */
 import { auditExportLineSchema, auditExportQuerySchema } from '../ai/audit'
+import { unitInventoryResponseSchema } from '../ai/governance'
 import type { KitContractsSlice } from '../kit/contracts'
+import { paginatedResponse } from '../pagination'
 import { defineRoute, type RouteError } from './contract'
 
 type Agents = KitContractsSlice<'agents'>
@@ -16,6 +18,39 @@ const ADMIN_ONLY: RouteError = {
   code: 'forbidden',
   when: 'the caller is a member: only an admin may',
 }
+
+/** `GET /api/agents`: the agents the caller may start here, each with its unit and batch rule. */
+export const listAgentsRoute = defineRoute({
+  id: 'agents.list',
+  method: 'GET',
+  path: '/api/agents',
+  response: ({ agents }: Agents) => agents.agentListResponseSchema,
+})
+
+/**
+ * `GET /api/agents/inventory`: every unit's agents, tools and public functions, the autonomy tier
+ * each computes to, egress and the trifecta. Admin+.
+ */
+export const agentInventoryRoute = defineRoute({
+  id: 'agents.inventory',
+  method: 'GET',
+  path: '/api/agents/inventory',
+  response: unitInventoryResponseSchema,
+  errors: [ADMIN_ONLY],
+})
+
+/**
+ * `GET /api/agents/runs?agentKey&status&batchId&parentRunId&since&until&agentVersion&domain&
+ * subjectType&subjectId&page&pageSize`: newest first; a member's own runs, an admin's every run.
+ * Children are left out unless `parentRunId` names their parent.
+ */
+export const listAgentRunsRoute = defineRoute({
+  id: 'agents.runs.list',
+  method: 'GET',
+  path: '/api/agents/runs',
+  query: ({ agents }: Agents) => agents.agentRunListQuerySchema,
+  response: ({ agents }: Agents) => paginatedResponse(agents.agentRunListItemSchema),
+})
 
 /**
  * `POST /api/agents/runs` → 202 with the run to poll (`GET /runs/:id`). An exclusive agent's
@@ -28,6 +63,35 @@ export const startAgentRunRoute = defineRoute({
   body: ({ agents }: Agents) => agents.createAgentRunRequestSchema,
   response: ({ agents }: Agents) => agents.createAgentRunResponseSchema,
   status: [202],
+})
+
+/**
+ * `POST /api/agents/runs/batch` → 202: up to `AGENT_RUN_BATCH_MAX` runs of one non-exclusive agent,
+ * one batch id. 202 even when some inputs did not start: the items say which, by index.
+ */
+export const startAgentRunBatchRoute = defineRoute({
+  id: 'agents.runs.batch',
+  method: 'POST',
+  path: '/api/agents/runs/batch',
+  body: ({ agents }: Agents) => agents.createAgentRunBatchRequestSchema,
+  response: ({ agents }: Agents) => agents.createAgentRunBatchResponseSchema,
+  status: [202],
+  errors: [
+    {
+      status: 400,
+      code: 'agent_exclusive',
+      when: 'the agent is exclusive: one run at a time cannot batch',
+    },
+  ],
+})
+
+/** `GET /api/agents/runs/:id/timeline`: every record the run left, by time. Read-only. */
+export const agentRunTimelineRoute = defineRoute({
+  id: 'agents.runs.timeline',
+  method: 'GET',
+  path: '/api/agents/runs/:id/timeline',
+  response: ({ agents }: Agents) => agents.agentRunTimelineSchema,
+  errors: [{ status: 404, code: 'not_found', when: 'the caller can see no run with the id' }],
 })
 
 /**

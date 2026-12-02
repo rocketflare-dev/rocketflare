@@ -130,4 +130,6 @@ export function runConformance(
   markers: Marker[]
   callers: Map<string, Caller[]>
   routes: RouteCall[]
+  callerNames: NamesByContract
+  suiteNames: NamesByContract
 }

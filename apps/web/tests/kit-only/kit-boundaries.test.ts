@@ -386,7 +386,7 @@ describe('packages/shared/src: the kit’s contracts and the app’s', () => {
   it('leaves exactly the unit lists, the contracts object and what publishes it to the app', () => {
     // The app's domains' contract trees (`src/<domain>/`) are the app's too; they are discovered
     // from the domain list, not listed in the map.
-    const kitDirs = new Set(['ai', 'kit', 'plugins'])
+    const kitDirs = new Set(['ai', 'kit', 'plugins', 'routes'])
     const domainTree = (file: string) => {
       const top = file.slice(SHARED.length).split('/')
       return top.length > 1 && !kitDirs.has(top[0])

@@ -140,7 +140,8 @@
         "apps/cli/src/commands/members.ts",
         "apps/cli/src/commands/keys.ts",
         "apps/cli/src/commands/activity.ts",
-        "apps/cli/tests/commands.test.ts"
+        "apps/cli/tests/commands.test.ts",
+        "apps/cli/tests/route-pins-examples.test.ts"
       ],
       "registries": ["apps/cli/src/cli.ts"]
     },

@@ -18,6 +18,7 @@ import {
   formatConformanceBaseline,
   type Marker,
   parseConformanceBaseline,
+  routeCoverage,
   routeLiterals,
   runConformance,
   scanMarkers,
@@ -60,6 +61,12 @@ describe('the conformance rule over this checkout', () => {
   it('finds every sealed client route literal under a route contract', () => {
     expect(run.routes.length).toBeGreaterThan(0)
     expect(run.routes.filter(r => !r.owner)).toEqual([])
+  })
+
+  it('finds no path literal in the CLI: every command calls a route through its contract', () => {
+    expect(run.routes.filter(r => r.package === 'kit-cli')).toEqual([])
+    const viaContract = run.callerNames.get('route:members') ?? []
+    expect(viaContract.map(c => c.file)).toContain('apps/cli/src/commands/members.ts')
   })
 })
 
@@ -298,6 +305,104 @@ describe('the rule, on fixtures', () => {
       'contract probe-db is declared twice',
       "contract probe-db: status must be 'covered' or 'declared, suite missing'",
     ])
+  })
+})
+
+describe('route contracts, on fixtures', () => {
+  const ROUTED: ContractDeclaration = {
+    ...THINGS,
+    routes: undefined,
+    offers: [{ module: './routes/things' }],
+  }
+  const suite = (file = 'kit/suite.ts'): Marker => ({ ...marker('route:things'), file })
+  const names = (...entries: [string, string[]][]) =>
+    new Map([['route:things', entries.map(([file, n]) => ({ file, names: n }))]])
+
+  it('fails a path literal in a package that calls routes only through their contracts', () => {
+    const list = contracts({ 'kit-contracts': [THINGS] })
+    const derived = deriveCallers(
+      list,
+      { files: FILES.map(f => ({ ...f, lines: 1 })), edges: [] },
+      {
+        read: f => TEXT[f] ?? '',
+        resolve: resolve as never,
+        roots: ROOTS as never,
+        contractOnlyPackages: ['kit-ui'],
+      }
+    )
+    const result = checkConformance({
+      contracts: list,
+      markers: [],
+      callers: derived.callers,
+      routes: derived.routes,
+      baseline: ['route:things'],
+    })
+    expect(result.problems).toEqual([
+      'ui/useThings.ts: calls /api/other by its path; kit-ui calls a route only through its contract (packages/shared/src/routes)',
+      'ui/useThings.ts: calls /api/things by its path; kit-ui calls a route only through its contract (packages/shared/src/routes)',
+      `ui/useThings.ts: calls /api/things/${HOLE} by its path; kit-ui calls a route only through its contract (packages/shared/src/routes)`,
+    ])
+  })
+
+  it('covers a route contract only when its suites take every route a caller imports', () => {
+    const [c] = contracts({ 'kit-contracts': [ROUTED] })
+    const callerNames = names(['ui/a.ts', ['getThing', 'listThings']])
+    expect(
+      routeCoverage(c as Contract, {
+        suites: [suite()],
+        callerNames,
+        suiteNames: names(['kit/suite.ts', ['listThings']]),
+      })
+    ).toEqual({ complete: false, uncovered: [{ file: 'ui/a.ts', name: 'getThing' }], literals: 0 })
+    expect(
+      routeCoverage(c as Contract, {
+        suites: [suite()],
+        callerNames,
+        suiteNames: names(['kit/suite.ts', ['getThing', 'listThings']]),
+      })
+    ).toEqual({ complete: true, uncovered: [], literals: 0 })
+    // A suite file not marked with the id takes nothing for it.
+    expect(
+      routeCoverage(c as Contract, {
+        suites: [suite()],
+        callerNames,
+        suiteNames: names(['kit/other.ts', ['getThing', 'listThings']]),
+      }).complete
+    ).toBe(false)
+  })
+
+  it('names the route a suite misses, and holds the contract on the baseline until it is taken', () => {
+    const list = contracts({ 'kit-contracts': [ROUTED] })
+    const result = checkConformance({
+      contracts: list,
+      markers: [suite()],
+      callers: new Map([['route:things', [{ file: 'ui/a.ts', package: 'kit-ui' }]]]),
+      callerNames: names(['ui/a.ts', ['getThing']]),
+      suiteNames: names(['kit/suite.ts', ['listThings']]),
+      baseline: ['route:things'],
+    })
+    expect(result.failing).toEqual(['route:things'])
+    expect(result.problems).toEqual([
+      'contract route:things: ui/a.ts calls getThing, which no suite of route:things takes — add its rule to the suite',
+    ])
+  })
+
+  it('reads a contract whose suites take every import as partial while a caller keeps a literal', () => {
+    const list = contracts({ 'kit-contracts': [{ ...THINGS, callers: ['kit-ui'] }] })
+    const result = checkConformance({
+      contracts: list,
+      markers: [suite()],
+      callers: new Map([['route:things', [{ file: 'ui/useThings.ts', package: 'kit-ui' }]]]),
+      routes: [
+        { file: 'ui/useThings.ts', package: 'kit-ui', path: '/api/things', owner: 'route:things' },
+      ],
+      callerNames: names(),
+      suiteNames: names(['kit/suite.ts', ['listThings']]),
+      baseline: ['route:things'],
+    })
+    expect(result.problems).toEqual([])
+    expect(result.failing).toEqual(['route:things'])
+    expect(result.rows.find(r => r.id === 'route:things')?.partial).toBe(1)
   })
 })
 

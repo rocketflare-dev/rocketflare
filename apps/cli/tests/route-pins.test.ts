@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { FetchLike } from '../src/api'
-import { runActivityList } from '../src/commands/activity'
 import {
   runAgentRunsList,
   runAgentsInspect,
@@ -26,13 +25,12 @@ import { runFactsReview, runFactsSettle } from '../src/commands/facts'
 import { runFeaturesList } from '../src/commands/features'
 import { runFeedbackList } from '../src/commands/feedback'
 import { runGroupGrants, runGroupMembers, runGroupsList } from '../src/commands/groups'
-import { runKeysList } from '../src/commands/keys'
-import { runMembersList } from '../src/commands/members'
 import { runStatus } from '../src/commands/status'
 import { runTracesList, runTracesShow } from '../src/commands/traces'
 import { runWhoami } from '../src/commands/whoami'
 import type { CommandContext } from '../src/context'
-import { captureError, jsonResponse, TEST_KEY, tempStore, testContext } from './helpers'
+import { captureError, jsonResponse } from './helpers'
+import { type Case, contextFor, pinCases } from './route-pins-harness'
 
 const RUN_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 const DOC_ID = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
@@ -48,34 +46,9 @@ beforeAll(async () => {
 })
 afterAll(() => rm(dir, { recursive: true, force: true }))
 
-/** One wire request, as the server sees it: method, path with its query, JSON body. */
-interface Sent {
-  method: string
-  path: string
-  body?: unknown
-}
-
-interface Case {
-  name: string
-  run: (ctx: CommandContext) => Promise<unknown>
-  /** What the command sends first; a failing first request is the one these pins answer. */
-  sends: Sent
-}
-
 const CASES: Case[] = [
   { name: 'status', run: runStatus, sends: { method: 'GET', path: '/api/health' } },
   { name: 'whoami', run: runWhoami, sends: { method: 'GET', path: '/api/me' } },
-  {
-    name: 'members list --page 2 --page-size 5',
-    run: ctx => runMembersList(ctx, { page: 2, pageSize: 5 }),
-    sends: { method: 'GET', path: '/api/members?page=2&pageSize=5' },
-  },
-  { name: 'keys list', run: runKeysList, sends: { method: 'GET', path: '/api/keys' } },
-  {
-    name: 'activity list --type member.invited --page 3',
-    run: ctx => runActivityList(ctx, { type: 'member.invited', page: 3 }),
-    sends: { method: 'GET', path: '/api/activity?page=3&type=member.invited' },
-  },
   { name: 'features list', run: runFeaturesList, sends: { method: 'GET', path: '/api/features' } },
   {
     name: 'feedback list --rating down --target message',
@@ -102,56 +75,56 @@ const CASES: Case[] = [
   {
     name: 'agents run --input --subject',
     run: ctx =>
-      runAgentsRun(ctx, 'example-sales.qualify-lead', {
+      runAgentsRun(ctx, 'fixture-domain.qualify-lead', {
         input: join(dir, 'one.json'),
-        subject: 'example-sales:leads:l-1',
+        subject: 'fixture-domain:leads:l-1',
       }),
     sends: {
       method: 'POST',
       path: '/api/agents/runs',
       body: {
-        agentKey: 'example-sales.qualify-lead',
+        agentKey: 'fixture-domain.qualify-lead',
         input: { leadId: 'l-1' },
-        subject: { type: 'example-sales:leads', id: 'l-1' },
+        subject: { type: 'fixture-domain:leads', id: 'l-1' },
       },
     },
   },
   {
     name: 'agents run --batch',
-    run: ctx => runAgentsRun(ctx, 'research-topic', { batch: join(dir, 'many.jsonl') }),
+    run: ctx => runAgentsRun(ctx, 'fixture-batchable', { batch: join(dir, 'many.jsonl') }),
     sends: {
       method: 'POST',
       path: '/api/agents/runs/batch',
-      body: { agentKey: 'research-topic', inputs: [{ q: 1 }, { q: 2 }] },
+      body: { agentKey: 'fixture-batchable', inputs: [{ q: 1 }, { q: 2 }] },
     },
   },
   {
     name: 'agents runs list (every filter)',
     run: ctx =>
       runAgentRunsList(ctx, {
-        agent: 'research-topic',
+        agent: 'fixture-batchable',
         status: 'failed',
         batch: 'b-1',
         parent: RUN_ID,
         domain: 'core',
         since: '2026-12-01',
         agentVersion: 2,
-        subject: 'example-sales:leads:l-1',
+        subject: 'fixture-domain:leads:l-1',
         page: 2,
         pageSize: 10,
       }),
     sends: {
       method: 'GET',
       path:
-        '/api/agents/runs?agentKey=research-topic&status=failed&batchId=b-1' +
+        '/api/agents/runs?agentKey=fixture-batchable&status=failed&batchId=b-1' +
         `&parentRunId=${RUN_ID}&domain=core&since=2026-12-01&agentVersion=2` +
-        '&subjectType=example-sales%3Aleads&subjectId=l-1&page=2&pageSize=10',
+        '&subjectType=fixture-domain%3Aleads&subjectId=l-1&page=2&pageSize=10',
     },
   },
   {
     name: 'agents runs list --subject <type>',
-    run: ctx => runAgentRunsList(ctx, { subject: 'example-sales:leads' }),
-    sends: { method: 'GET', path: '/api/agents/runs?subjectType=example-sales%3Aleads' },
+    run: ctx => runAgentRunsList(ctx, { subject: 'fixture-domain:leads' }),
+    sends: { method: 'GET', path: '/api/agents/runs?subjectType=fixture-domain%3Aleads' },
   },
   {
     name: 'agents inspect <runId>',
@@ -249,86 +222,8 @@ const CASES: Case[] = [
   },
 ]
 
-type Answer = number | 'network'
-
-/** A fetch answering every request with `answer`, and the requests it saw. */
-function answering(answer: Answer) {
-  const sent: Sent[] = []
-  const fetch: FetchLike = async (input, init = {}) => {
-    const url = new URL(input)
-    sent.push({
-      method: init.method ?? 'GET',
-      path: `${url.pathname}${url.search}`,
-      ...(typeof init.body === 'string' ? { body: JSON.parse(init.body) } : {}),
-    })
-    if (answer === 'network') throw new TypeError('fetch failed')
-    return jsonResponse(
-      { error: `refused with ${answer}`, statusCode: answer, code: `code_${answer}` },
-      answer
-    )
-  }
-  return { fetch, sent }
-}
-
-/** What each answer ends in: exit code, message, code and hint. */
-const OUTCOMES: Record<string, { answer: Answer; exitCode: number; hint?: string }> = {
-  '401': { answer: 401, exitCode: 2, hint: 'Run `rocketflare login` to authenticate.' },
-  '403': { answer: 403, exitCode: 3, hint: 'Your role in this tenant does not allow that.' },
-  '404': { answer: 404, exitCode: 1 },
-  '500': { answer: 500, exitCode: 1 },
-}
-
-async function contextFor(fetch: FetchLike) {
-  const { store, cleanup } = await tempStore({
-    ROCKETFLARE_API_KEY: TEST_KEY,
-    ROCKETFLARE_URL: 'http://api.test',
-  })
-  const { ctx } = await testContext({ store, fetch })
-  return { ctx, cleanup }
-}
-
 describe('each command sends its request, and ends an error status in its exit code', () => {
-  for (const c of CASES) {
-    for (const [label, outcome] of Object.entries(OUTCOMES)) {
-      it(`${c.name}: ${label} → exit ${outcome.exitCode}`, async () => {
-        const { fetch, sent } = answering(outcome.answer)
-        const { ctx, cleanup } = await contextFor(fetch)
-        try {
-          const error = await captureError(c.run(ctx))
-          // `evals promote` without `--run` would retry a 404 as a run: with `--run` it sends one.
-          expect(sent[0]).toEqual(c.sends)
-          expect({
-            exitCode: error.exitCode,
-            message: error.message,
-            code: error.code,
-            hint: error.hint,
-          }).toEqual({
-            exitCode: outcome.exitCode,
-            message: `refused with ${label}`,
-            code: `code_${label}`,
-            hint: outcome.hint,
-          })
-        } finally {
-          await cleanup()
-        }
-      })
-    }
-    it(`${c.name}: the server unreachable → exit 1, network_error`, async () => {
-      const { fetch, sent } = answering('network')
-      const { ctx, cleanup } = await contextFor(fetch)
-      try {
-        const error = await captureError(c.run(ctx))
-        expect(sent[0]).toEqual(c.sends)
-        expect({ exitCode: error.exitCode, code: error.code, message: error.message }).toEqual({
-          exitCode: 1,
-          code: 'network_error',
-          message: 'Could not reach http://api.test (fetch failed)',
-        })
-      } finally {
-        await cleanup()
-      }
-    })
-  }
+  pinCases(CASES)
 })
 
 /** A fetch answering by path: a status, or a JSON body with 200. */
