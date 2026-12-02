@@ -249,18 +249,19 @@ beforeAll(async () => {
 })
 
 describe('the AI, budget and MCP routes', () => {
-  it('answer each role as they always have', async () => {
-    const seen: string[] = []
-    const want: string[] = []
-    for (const [probe, expected] of MATRIX) {
+  // One test per probe: the whole matrix in one test ran close to the limit on a loaded machine.
+  for (const [n, [probe, expected]] of MATRIX.entries()) {
+    it(`answer each role as they always have: #${n + 1} ${probe.method} ${probe.path}`, async () => {
+      const seen: string[] = []
+      const want: string[] = []
       for (const [i, role] of ROLES.entries()) {
         const exp = typeof expected === 'string' ? expected : expected[i]
-        seen.push(`${probe.method} ${probe.path} [${role}] ${await answer(probe, cookies[role])}`)
-        want.push(`${probe.method} ${probe.path} [${role}] ${exp}`)
+        seen.push(`[${role}] ${await answer(probe, cookies[role])}`)
+        want.push(`[${role}] ${exp}`)
       }
-    }
-    expect(seen).toEqual(want)
-  })
+      expect(seen).toEqual(want)
+    })
+  }
 
   it('answer a malformed id with the 403 first where the role may not act at all', async () => {
     // A member cannot `manage AiConfig`: the ability is refused before the id is read.
