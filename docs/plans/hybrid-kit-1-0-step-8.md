@@ -3730,3 +3730,91 @@ scratch test database was dropped by its exact name and the clone removed.
 intermediate commit's gate alone; a deployed Worker; the 35 role-rules failures at the base in a
 plugin host (inferred from the diff, not run); the public plugins fetched from GitHub (a local
 checkout of the same tags was used).
+
+### N-CORE. kit-core narrowed (`kit/s8-n-core`)
+
+Built as §5's N-CORE row says, smaller than its estimate. **Commits:** the narrowing (one commit,
+the package's numbers in its message), the porting note `core-narrowed.md`, this note.
+
+**The measure** (a throwaway script over the boundary lint's `analyse()`, its resolver and
+`createExportReader`: for each module on kit-core's public list, every exported name and its
+importers by kind; the seven published plugins' `uses` at their tags all go through declared
+entries, so they reach kit-core only through kit-sdk, the test kit and the shell's schema
+barrel, and count as those importers). Of 72 public modules, 71 are imported by the shell;
+`permissions/actor` only by other kit packages. Of the 689 names they export, 437 are imported
+from outside kit-core; the design's "~450 to unexport" counted only the app's imports (179), not
+the other kit packages' (the SDK, the test kit, kit-ai, kit-agents, kit-mcp re-export or call most
+of the rest). 252 were imported by nothing outside.
+
+| | Before | After |
+|---|---|---|
+| Modules public / kit-internal / private | 72 / 68 / 38 | 71 / 69 / 38 |
+| Ledger rows public / kit-internal | 689 / 581 | 648 / 589 |
+| `pnpm kit:ledger --diff` | | 44 removed (11 of them public → kit-internal), 0 added, 1 changed |
+| `export *` in a public entry | 1 statement group (25 lines, `db/schema/pkg/core`) | 0 |
+| Actor baseline | 50 | 49 (`refuseWhileInUse`) |
+| Public names nothing outside kit-core imports | 252 | 219, all left exported (below) |
+
+**What moved.** `permissions/actor` to kit-internal (an app and a plugin reach `Actor` through
+`@/plugins/api`). 23 names declared and used only in their module unexported, among them seven of
+`services/invitations` and three error classes of `utils/core/errors`; 4 re-exports dropped
+(`API_KEY_SESSION_PREFIX`, `isApiKeySession` from `middleware/auth`; `SESSION_COOKIE_NAME` from
+`middleware/csrf`; `oidcEndSessionUrl` from the providers barrel: `session-actions.ts` and
+`tests/api/health.test.ts` import from the origin); `IDP_SESSION_MAX_AGE_DEFAULT_DAYS` deleted (read
+by nothing). The schema slice names every export of its 25 files; `schema-slices.test.ts` accepts
+either form and now fails a table file name the slice leaves out (mutation: one name dropped, 3
+tests fail, the new assertion naming it).
+
+**Deprecated, removed** (no published plugin names them, nothing in the app uses them, checked in
+both plugin repositories' trees too): `INVITATION_ROLES` and `MEMBERSHIP_ROLES` (use
+`contracts.roles`; the barrel fixture loses the two lines), `UnknownRoleError` (never thrown;
+kit-internal), `MAX_UPLOAD_PATH_BODY_BYTES` unexported (the deprecated `uploadPaths` cap still
+uses it; its test computes it). Kept, deprecated: `MAX_PLUGIN_UPLOAD_LIMIT_BYTES` (the shell's
+`plugins/types.ts` and the test kit's plugin helper read it), `recordActivity` (six plugins),
+`isAdminLevel` (kit-internal, re-exported by the SDK: N-SDK's call).
+
+**Left public by declaration: 219 names**, each still imported from its public module by a file
+that needs it: 84 by other kit-core files (the most: `permissions/roles` 17, used by the kit-internal
+`permissions` barrel and the ability builder; `services/invitations` 13, used by
+`invitation-admin`, `auth`, `members`, `admin`, `home`, `idp-tenancy`, `scheduled`); 81 only by
+tests (`services/auth` 11, `auth/magic-link-sign-in` 8, `auth/oauth-sign-in` 7, the
+`admin-console` scopes, `api-prefixes` 5…); 39 types a kept public signature names (from the
+ledger rows' `refs`, transitively: a scope or deps type of a reached function stays nameable);
+15 that a conformance contract offers (`platform/types`, `units`, `permissions/roles`). None was
+moved to a private sibling: no case was a clean cut. The largest candidate is
+`services/invitations` (two names the shell's `routes/invite.ts` imports, 13 for kit-core and 6
+actor-baseline lines): splitting the store from the accept path would make the six lines private,
+but `acceptInvitation` shares its helpers with the rest, so it is a refactor, not a move.
+
+**Caller edits needed outside kit-core:** none.
+
+**The proof that nothing changed.** Base (`5696eec8`) and branch built the same way (`vite build`,
+`wrangler deploy --dry-run` with both tomls, the CLI's esbuild): the UI and the CLI byte-identical;
+both Workers differ only by the two deleted arrays (`MEMBERSHIP_ROLES`, `INVITATION_ROLES`: their
+`var`, their value and their two schema-namespace getters), the source map with them, and the
+README's timestamp. `docs/plugin-surface.json` unchanged (865 members); the plugin ledger's
+`peers#AllTables` hash moved (the barrel lost the two arrays), so the example plugin's recorded
+hashes were regenerated.
+
+**The plugin matrix** (scratch clones of the final commit under `/tmp`, installed as `kit.yml`'s
+plugins job does, `db:generate --name plugin-<id>-<version>` after each, from the local checkouts at
+the tags; `build:ui` first): `Plugin analytics@3.17.0 — Analytics`, `Plugin web-knowledge@3.17.0 —
+Web knowledge`, `Plugin inbox@3.16.0 — Inbox`, `Plugin connectors@3.16.0 — Connectors`, `Plugin
+guide@3.16.0 — User guide`, `Plugin sites@0.13.1 — Sites`, `Plugin sso@0.11.0 — Single sign-on`.
+`plugin check` "8 plugin(s) check out" (the known deprecation warnings only), typecheck 0,
+`kit:boundaries` ok, the seven plugins' own tests: ui 355, config 718, api 875, all passed.
+
+**The two CI canaries** (analytics and web-knowledge, a second clone, as above): `plugin check` "3
+plugin(s) check out", typecheck 0, `kit:boundaries` ok; the whole `pnpm test`: cli 282, evals 50,
+web api 2308 (2 skipped), the other web projects 6420 (9 skipped), driver under `neon` 20, all
+passed. **A renamed copy** (`rename.mjs my-app --domain example.com --force --skip-install` in a
+clone, install, `plugin-api-doc.mjs`, `lint:fix`): `pnpm gate` passed.
+
+**For the slices after.** The measure's script reads `PACKAGE_ENTRIES` by subpath; a test
+importing a name is not a reason to keep it public, but its declaration stays exported, so the
+"left by declaration" count only falls by moving declarations (`services/invitations` first).
+N-SDK owns `isAdminLevel` (deprecated, kit-internal here, re-exported by `@/plugins/api`).
+
+**Not verified:** the published plugins fetched from GitHub (the local checkouts at the same tags
+were used); the routes under `neon` beyond the driver suite; a real run (no runtime code changed:
+the Worker differs only by the two deleted arrays).
