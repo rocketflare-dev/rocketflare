@@ -1443,7 +1443,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 |---|---|
 | Step 8 L3: the deprecation rule, `kit-ledger --diff`, the `exports` fragment key | `kit/s8-l3-deprecation` |
 | Step 8 L4: the plugin side: `uses` with hashes, `plugin check` re-derives and refuses deep imports | `kit/s8-l4-plugin-side` |
-| Step 8 C1: conformance metadata and the gate rule (`hybrid-kit-1-0-step-8.md` §6, "Slices"; built, awaiting merge) | `kit/s8-c1-conformance` |
+| Step 8 C2a: platform conformance suites for jobs and storage (`hybrid-kit-1-0-step-8.md` §6, "As built" C1) | `kit/s8-c2a-platform-suites` |
 | Step 8 H1a: one carrier in place of `units` and `contracts`, kit-core and the routes (`hybrid-kit-1-0-step-8.md` §4) | `kit/s8-h1a-one-carrier-core` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
