@@ -1414,7 +1414,7 @@ each with its reason (it replaced the per-package ceilings).
 | Kit functions whose parameters name the app's whole `Database` (step 6 §6; since S9d none outside the named carriers, `pnpm kit:boundaries`) | 535 (kit-core 190) | 3, all named carriers (kit-tools 2, kit-testkit 1): kit-core 0 since step 6 S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, the rest since S9d |
 | Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 2, both named carriers (kit-tools 1, kit-testkit 1): kit-core 0 since S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, kit-platform-cloudflare, kit-evals and the rest since S9d |
 | Kit functions taking the app's units and contracts as two separate parameters (`scripts/lib/kit-host-pairs.mjs`, step 8 H1a; and route sites handing `unitsOf(c)` beside `contractsOf(c)`) | 23 functions (kit-core 15, kit-ai 8); 19 sites in 14 files (11 of them routes) | kit-core 0, kit-ai 8 (a ceiling for H1b), 0 sites; no named exceptions |
-| Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 34 of 37 (the database driver, platform jobs and platform storage covered; C2b, C2c and C3 empty it) |
+| Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 32 of 37 (the database driver and platform jobs, storage, runs and realtime covered; C2c and C3 empty it) |
 
 ### Phase A, step by step (§18)
 

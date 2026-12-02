@@ -5,8 +5,6 @@ platform:ai
 platform:converter
 platform:email
 platform:limits
-platform:realtime
-platform:runs
 platform:switches
 route:access
 route:activity

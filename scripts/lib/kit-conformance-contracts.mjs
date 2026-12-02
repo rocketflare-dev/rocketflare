@@ -120,15 +120,17 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     ),
     platform(
       'platform:runs',
-      'a durable run replays its named steps, waits for an event or a timeout, and reports its status',
+      'an instance starts once per id with its params; a completed step is replayed, never rerun; a wait answers its event or times out; status, wake and terminate reach that instance',
       ['RunEngine', 'RunInstance', 'RunStatus', 'Step', 'StepOptions', 'WaitForEventOptions'],
-      ['kit-agents', 'kit-sdk', 'kit-testkit']
+      ['kit-agents', 'kit-sdk', 'kit-testkit'],
+      COVERED
     ),
     platform(
       'platform:realtime',
-      'a broadcast reaches the tenant’s sockets, and a close reaches the ones it names',
+      'a publish reaches the open connections of the tenant, person or people it names, once, as the event’s JSON, and counts them; a close ends the ones it names with 4001',
       ['RealtimeHub', 'Broadcaster', 'BroadcastResult', 'SocketCloseTarget', 'RealtimeMember'],
-      ['kit-agents', 'kit-core', 'kit-sdk']
+      ['kit-agents', 'kit-core', 'kit-sdk'],
+      COVERED
     ),
     platform(
       'platform:limits',

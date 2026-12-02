@@ -1299,6 +1299,8 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/database',
   // The platform capabilities' suites, which the app's platform conformance tests run.
   'conformance/platform/jobs',
+  'conformance/platform/realtime',
+  'conformance/platform/runs',
   'conformance/platform/storage',
   // What the app's test setup files hand the app to, and the fixture agents they install.
   'helpers/test-app',
