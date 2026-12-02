@@ -20,6 +20,7 @@ import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
 import { cloudflareRuns } from '@/platform/cloudflare/runs'
 import type { Locks, ModelRuntime, RateLimiter, RealtimeHub, RunEngine } from '@/platform/types'
+import { MemoryInboundEmail } from './email'
 import { type RecordedDelivery, recordDelivery } from './jobs-queue'
 import { RecordingRunEngine } from './runs'
 
@@ -496,6 +497,29 @@ export function scriptPlatformChat(
     }
   }
   return calls
+}
+
+// ---- Email ---------------------------------------------------------------------------------
+
+/**
+ * The message Cloudflare Email Routing hands the Worker's `email` entry (`ForwardableEmailMessage`),
+ * built from an envelope and the raw RFC 822 text: the neutral fake's members, plus the runtime's
+ * own (`canBeForwarded`, `reply`, and `forward` resolving to a send result). `replies` records each
+ * `reply`.
+ */
+export class MemoryForwardableEmail extends MemoryInboundEmail {
+  readonly canBeForwarded = true
+  readonly replies: unknown[] = []
+
+  override async forward(rcptTo: string, headers?: Headers): Promise<EmailSendResult> {
+    await super.forward(rcptTo, headers)
+    return { messageId: `<${crypto.randomUUID()}@forward.test>` }
+  }
+
+  async reply(message: unknown): Promise<EmailSendResult> {
+    this.replies.push(message)
+    return { messageId: `<${crypto.randomUUID()}@reply.test>` }
+  }
 }
 
 // ---- Workflow --------------------------------------------------------------------------------

@@ -42,6 +42,9 @@ export class MemoryLocks implements Locks {
   readonly acquired: { key: string; ttlSeconds: number }[] = []
   readonly released: string[] = []
 
+  /** `now` is injectable so a test can move past a lock's TTL without fake timers. */
+  constructor(protected readonly now: () => number = Date.now) {}
+
   async acquire(key: string, ttlSeconds: number): Promise<boolean> {
     if (this.held.has(key)) return false
     this.held.set(key, ttlSeconds)

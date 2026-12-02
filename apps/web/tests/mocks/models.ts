@@ -38,6 +38,67 @@ export class RecordingModelRuntime implements ModelRuntime {
     this.runs.push({ model, inputs })
     return this.respond(model, inputs)
   }
+
+  /**
+   * Script the chat model: each chat call (`inputs.messages`) is answered by the next turn, the
+   * last one repeating, in Workers AI's shape; every other call keeps the default answers. Returns
+   * the recorded chat calls. The binding fake's `scriptPlatformChat` answers the same turns the
+   * same way.
+   */
+  script(turns: ScriptedChatTurn[]): ScriptedChatCall[] {
+    const calls: ScriptedChatCall[] = []
+    const fallback = this.respond
+    this.respond = (model, inputs) => {
+      if (!Array.isArray(inputs.messages)) return fallback(model, inputs)
+      const index = calls.length
+      calls.push({
+        model,
+        messages: inputs.messages,
+        tools: Array.isArray(inputs.tools) ? inputs.tools : [],
+      })
+      return workersAiChatAnswer(turns[index] ?? turns[turns.length - 1] ?? {}, index, inputs)
+    }
+    return calls
+  }
+}
+
+/** One answer of a scripted chat model: its text, tool calls and usage. */
+export interface ScriptedChatTurn {
+  text?: string
+  toolCalls?: Array<{ id?: string; name: string; input: unknown }>
+  usage?: { inputTokens: number; outputTokens: number }
+}
+
+/** What a scripted chat model was asked, one entry per chat call. */
+export interface ScriptedChatCall {
+  model: string
+  messages: unknown[]
+  tools: unknown[]
+}
+
+/**
+ * A scripted turn as Workers AI answers a chat call: `{ response, tool_calls, usage }`. A call's id
+ * is the turn's, else `call_<call index>_<position>`; the usage defaults to 10 in, 5 out.
+ */
+export function workersAiChatAnswer(
+  turn: ScriptedChatTurn,
+  index: number,
+  _inputs: Record<string, unknown>
+): unknown {
+  const usage = turn.usage ?? { inputTokens: 10, outputTokens: 5 }
+  return {
+    response: turn.text ?? '',
+    tool_calls: (turn.toolCalls ?? []).map((t, i) => ({
+      id: t.id ?? `call_${index}_${i}`,
+      name: t.name,
+      arguments: t.input,
+    })),
+    usage: {
+      prompt_tokens: usage.inputTokens,
+      completion_tokens: usage.outputTokens,
+      total_tokens: usage.inputTokens + usage.outputTokens,
+    },
+  }
 }
 
 /** Every `convert`-kind upload type, as the Workers AI converter declares. */
