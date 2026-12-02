@@ -172,7 +172,7 @@ export async function changeMemberRole(
     const revokedInvitations = await revokeInvitationsIssuedBy(tx, {
       tenantId: input.tenantId,
       userId: targetUserId,
-      roles: rolesNotIssuableBy(input.role),
+      roles: rolesNotIssuableBy(rolesOf(input.actor), input.role),
     })
     return { updated, revokedInvitations }
   })

@@ -6,6 +6,8 @@
  */
 import { resolveCookieAuth } from '../middleware/auth'
 import { platformOf } from '../middleware/platform'
+import { unitsOf } from '../middleware/units'
+import { roleMatrixOf } from '../../permissions'
 import { buildSessionResponse } from '../services/auth'
 import { acceptInvitation, getInvitationDetails } from '../services/invitations'
 import { NotFoundError, UnauthorizedError } from '../utils/core/errors'
@@ -29,6 +31,7 @@ inviteRouter.post('/:token/accept', async c => {
     token: c.req.param('token'),
     user: auth.user,
     sessionId: auth.session.id,
+    roles: roleMatrixOf(unitsOf(c)),
     realtime: { defer: makeDefer(c), hub: platformOf(c).realtime },
     maxOwnedTenants: cfg.MAX_OWNED_TENANTS_PER_USER,
   })

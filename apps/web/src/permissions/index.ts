@@ -72,6 +72,7 @@ export {
   type RoleDefinition,
   type RoleMatrix,
   RoleMatrixInvariantError,
+  organisationAdmins,
   type RoleProperties,
   roleHolds,
   roleProperties,

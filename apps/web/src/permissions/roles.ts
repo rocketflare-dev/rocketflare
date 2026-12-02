@@ -370,6 +370,15 @@ export function rolesThatCan(
   )
 }
 
+/**
+ * The organisation's own admins: the roles that administer its people (`manage TenantMember`),
+ * the platform's visiting role left out — owner and admin in the kit's matrix. Who is told a
+ * member joined, and who an ask falls back to.
+ */
+export function organisationAdmins(matrix: RoleMatrix<string>): string[] {
+  return rolesThatCan(matrix, 'manage', 'TenantMember')
+}
+
 /** The roles of `matrix` with property `name` on, in the matrix's order. */
 export function rolesWith(matrix: RoleMatrix<string>, name: keyof RoleProperties): string[] {
   return Object.keys(matrix.roles).filter(role => roleProperties(matrix, role)[name])
