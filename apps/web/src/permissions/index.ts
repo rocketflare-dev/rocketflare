@@ -20,7 +20,6 @@ export {
   RoleMatrixMissingError,
   roleMatrixIfAny,
   roleMatrixOf,
-  UnknownRoleError,
   unknownRoleOf,
   unpackRules,
 } from './abilities'

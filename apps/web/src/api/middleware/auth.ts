@@ -36,7 +36,7 @@ import {
   type StoredDomainSetting,
   unknownRoleOf,
 } from '../../permissions'
-import { API_KEY_SESSION_PREFIX, isApiKeySession } from '../auth/api-key-session'
+import { API_KEY_SESSION_PREFIX } from '../auth/api-key-session'
 import { touchApiKeyUsage, validateApiKey } from '../auth/api-keys'
 import { cookieJar, readSessionToken } from '../auth/cookies'
 import {
@@ -62,8 +62,6 @@ import { ForbiddenError, UnauthorizedError } from '../utils/core/errors'
 import { deferOrAwait } from './database'
 import { hostOf } from './host'
 import { seesAllRows } from './permissions'
-
-export { API_KEY_SESSION_PREFIX, isApiKeySession }
 
 /** Fire-and-forget side effect: `waitUntil` when available, awaited inline otherwise; never throws. */
 export function fireAndForget(c: AppContext, work: () => Promise<unknown>, what: string): void {

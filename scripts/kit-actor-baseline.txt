@@ -37,7 +37,6 @@ apps/web/src/api/services/feedback.ts#listFeedback
 apps/web/src/api/services/feedback.ts#myFeedback
 apps/web/src/api/services/feedback.ts#recordFeedback
 apps/web/src/api/services/feedback.ts#withdrawFeedback
-apps/web/src/api/services/group-admin.ts#refuseWhileInUse
 apps/web/src/api/services/invitations.ts#bulkInvite
 apps/web/src/api/services/invitations.ts#createInvitation
 apps/web/src/api/services/invitations.ts#listInvitations

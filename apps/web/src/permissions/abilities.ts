@@ -74,19 +74,6 @@ export class RoleMatrixMissingError extends Error {
 }
 
 /**
- * A membership role the matrix does not define.
- *
- * @deprecated No longer thrown: `buildAbility` gives a role the matrix lacks the empty ability
- * (`isUnknownRoleAbility` tells it apart, and the auth middleware logs it).
- */
-export class UnknownRoleError extends Error {
-  constructor(readonly role: string) {
-    super(`buildAbility: role "${role}" is not in the role matrix (kit.roles)`)
-    this.name = 'UnknownRoleError'
-  }
-}
-
-/**
  * The role matrix `units` carries: kit-core's unit holds it, no other unit may, and it must have
  * passed `checkMatrix` (which building kit-core's unit does).
  */

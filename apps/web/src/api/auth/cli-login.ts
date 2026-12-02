@@ -42,7 +42,7 @@ export function validateCliRedirectUri(value: string | undefined): URL | null {
 }
 
 /** `cli:<hostname>`, the hostname reduced to `[a-z0-9._-]`, at most 64 characters. */
-export function cliKeyName(hostname: string | undefined): string {
+function cliKeyName(hostname: string | undefined): string {
   const clean = (hostname ?? '')
     .trim()
     .toLowerCase()

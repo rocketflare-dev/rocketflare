@@ -30,7 +30,7 @@ closes a cycle back through `plugins/schema.ts`.
 | `magic_link_tokens` | `magic-link-tokens.ts` | — | **revoked** | keyed by email; `consumedAt` single-use |
 | `access_requests` | `access-requests.ts` | — | **revoked** | gated sign-up queue; `status` enum |
 | `tenants` | `tenants.ts` | `id` | `tenantIsolation('tenants', sql\`id\`)` | `status` enum, `seedDataCreated`, `lastAccessedAt` |
-| `tenant_users` | `tenant-users.ts` | `tenant_id` | ✓ | PK `(tenant_id, user_id)`; `role` text enum `MEMBERSHIP_ROLES` |
+| `tenant_users` | `tenant-users.ts` | `tenant_id` | ✓ | PK `(tenant_id, user_id)`; `role` plain text: the app's roles (`contracts.roles.keys`) |
 | `team_invitations` | `team-invitations.ts` | `tenant_id` | ✓ | `tokenHash`; partial unique pending `(tenant_id, lower(email))` |
 | `api_keys` | `api-keys.ts` | `tenant_id` | ✓ | `keyHash` unique, `keyPrefix`, `scopes[]`, soft `revokedAt` |
 | `tenant_settings` | `tenant-settings.ts` | `tenant_id` (PK) | ✓ | `timezone`, `notificationsEnabled`, `settings` jsonb |

@@ -67,7 +67,7 @@ const corsHandler = cors({
   maxAge: 600,
 })
 
-export function isWebSocketUpgrade(c: { req: { header(name: string): string | undefined } }) {
+function isWebSocketUpgrade(c: { req: { header(name: string): string | undefined } }) {
   return c.req.header('Upgrade')?.toLowerCase() === 'websocket'
 }
 

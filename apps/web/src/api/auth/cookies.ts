@@ -22,14 +22,12 @@ import type { CookieOptions } from 'hono/utils/cookie'
 import type { CoreConfig } from '../../kit-config/core'
 import type { AppContext } from '../types'
 
-/** The login cookie. `middleware/csrf.ts` re-exports this so the CSRF check names the same cookie. */
+/** The login cookie: the CSRF check reads it through `readSessionToken`, so both name the same one. */
 export const SESSION_COOKIE_NAME = '__Host-session'
 /** Carries `{ provider, state, verifier, redirectTo?, link? }` for one OAuth round trip. */
 export const OAUTH_STATE_COOKIE_NAME = '__Host-oauth_state'
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
-/** `OIDC_SESSION_MAX_AGE_DAYS` when unset: how long an IdP-managed sign-in lasts. */
-export const IDP_SESSION_MAX_AGE_DEFAULT_DAYS = 7
 const FLOW_COOKIE_TTL_S = 10 * 60
 
 /** Read the request's cookies, write the response's `Set-Cookie`. */
@@ -49,7 +47,7 @@ export type CookieScopeConfig = Pick<CoreConfig, 'APP_ENV' | 'APP_URL'> &
  * The port a local http development app's cookies are named for, or `null` when the cookies keep
  * their `__Host-` names (deployed, or an https `APP_URL`).
  */
-export function localCookieScope(cfg: CookieScopeConfig): string | null {
+function localCookieScope(cfg: CookieScopeConfig): string | null {
   if (cfg.APP_ENV !== 'development' || cfg.DEV_COOKIE_SCOPE === 'host') return null
   let url: URL
   try {
@@ -74,7 +72,7 @@ export function cookieNameFor(cfg: CookieScopeConfig, name: string): string {
  * `Secure`. A read falls back to the `__Host-` name, which an app signed into before this naming
  * still holds; clearing a cookie clears that one too, so signing out cannot leave it behind.
  */
-export function scopedCookieJar(jar: CookieJar, cfg: CookieScopeConfig): CookieJar {
+function scopedCookieJar(jar: CookieJar, cfg: CookieScopeConfig): CookieJar {
   if (localCookieScope(cfg) === null) return jar
   const local = (name: string) => cookieNameFor(cfg, name)
   return {

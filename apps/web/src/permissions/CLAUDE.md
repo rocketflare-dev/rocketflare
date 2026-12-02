@@ -28,7 +28,7 @@ is `manage all` in `buildAbility`'s code, never compiled from the matrix. A stor
 matrix lacks compiles to an EMPTY ability (no cell, no unit grant, no feature), remembered for
 `unknownRoleOf(ability)`; the auth middleware logs it once per isolate and records a
 `member.role_unknown` activity row, and an owner repairs the row in People (the roster reads a
-held role leniently). `UnknownRoleError` is deprecated. `kitRoles` is frozen. A copy that edited the old
+held role leniently). `kitRoles` is frozen. A copy that edited the old
 `rolePermissions` / `ADMIN_MANAGED` / `MEMBER_READABLE` in `abilities.ts` writes the same change as
 cells in `kit.roles` instead.
 
