@@ -9,8 +9,8 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { expect } from 'vitest'
-import type { Database } from '@/db/client'
 import { oauthClients } from '@/db/schema/pkg/mcp'
+import type { McpDatabase } from '@/db/schema/pkg/mcp-database'
 import type { TestEnv } from '../mocks/bindings'
 import { sessionCookieHeader } from './auth'
 import { request } from './request'
@@ -30,7 +30,7 @@ export function pkcePair() {
 
 /** A client whose document is cached and fresh — what a first authorize would have written. */
 export async function seedOAuthClient(
-  db: Database,
+  db: McpDatabase,
   input: {
     clientId?: string
     redirectUris?: string[]
