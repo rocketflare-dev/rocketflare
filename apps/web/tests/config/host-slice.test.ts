@@ -1,0 +1,105 @@
+/**
+ * One carrier for the app's units and contracts (`HostSlice<K>`, `platform/host.ts`): a kit
+ * function reading both takes one `host`, and every context that already carries the two members
+ * is one as it stands. The `expectTypeOf` and `@ts-expect-error` lines are checked by
+ * `pnpm typecheck`: a host whose contracts lack the units, or were built from fewer units than the
+ * app's, does not compile; nor does the unit list alone where features are read. On a request
+ * `hostOf(c)` hands both from the request, the same objects `unitsOf(c)` and `contractsOf(c)` hand.
+ */
+import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
+import { Hono } from 'hono'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { MagicLinkDeps } from '@/api/auth/magic-link-sign-in'
+import { contractsMiddleware, contractsOf } from '@/api/middleware/contracts'
+import { hostOf } from '@/api/middleware/host'
+import { unitsMiddleware, unitsOf } from '@/api/middleware/units'
+import type { JobContext } from '@/api/queues/jobs'
+import type { TaskContext } from '@/api/scheduled'
+import { tenantFeatures } from '@/api/services/features'
+import type { AppEnv } from '@/api/types'
+import type { CreateTenantForUserInput } from '@/api/utils/db/tenant-helpers'
+import type { AgentRunDeps } from '@/api/workflows/agent-run-body'
+import type { KitDatabase } from '@/db/client'
+import { kit } from '@/kit'
+import type { CoreConfig } from '@/kit-config/core'
+import type { CoreHost, HostSlice } from '@/platform/host'
+import type { PluginContext } from '@/plugins/api/types'
+
+declare const db: KitDatabase
+declare const cfg: CoreConfig
+
+describe('a host slice, as types', () => {
+  it('is what every carrier of both lists already is', () => {
+    expectTypeOf(kit).toExtend<HostSlice<'features'>>()
+    expectTypeOf<JobContext>().toExtend<HostSlice<'features'>>()
+    expectTypeOf<PluginContext>().toExtend<HostSlice<'features'>>()
+    expectTypeOf<TaskContext>().toExtend<HostSlice<'features'>>()
+    expectTypeOf<MagicLinkDeps>().toExtend<HostSlice<'features'>>()
+    expectTypeOf<CreateTenantForUserInput>().toExtend<HostSlice<'features'>>()
+    expectTypeOf<AgentRunDeps>().toExtend<HostSlice<'features' | 'jobs' | 'agents'>>()
+    expectTypeOf<CoreHost>().toExtend<HostSlice<'features' | 'jobs' | 'agents' | 'realtime'>>()
+    expectTypeOf<ReturnType<typeof hostOf>>().toEqualTypeOf<CoreHost>()
+  })
+
+  it('refuses contracts without their units', () => {
+    const { units: _units, ...withoutUnits } = kit.contracts
+    // @ts-expect-error contracts with no `units` member: nothing ties them to the app's tuple
+    const host: HostSlice<'features'> = { units: kit.units, contracts: withoutUnits }
+    expect(host).toBeDefined()
+  })
+
+  it("refuses contracts built from fewer units than the app's", () => {
+    const coreOnly = buildKitContracts([] as const)
+    // @ts-expect-error the kit's own contracts: a narrower unit tuple, a narrower flag registry
+    const host: HostSlice<'features'> = { units: kit.units, contracts: coreOnly }
+    expect(host).toBeDefined()
+  })
+
+  it('refuses the unit list alone where features are read', () => {
+    // @ts-expect-error the units are not a host: the flag registry is missing
+    void (() => tenantFeatures(db, cfg, kit.units, 't'))
+    // @ts-expect-error nor is an object carrying the units only
+    const host: HostSlice<'features'> = { units: kit.units }
+    expect(host).toBeDefined()
+  })
+
+  it('names the contract parts a function may read, and no others', () => {
+    const read = (host: HostSlice<'features'>) => {
+      // @ts-expect-error `jobs` is not in a `HostSlice<'features'>`
+      return [host.contracts.features, host.contracts.units, host.contracts.jobs]
+    }
+    expect(read).toBeTypeOf('function')
+  })
+})
+
+describe('hostOf(c)', () => {
+  function probe(mount: { units: boolean; contracts: boolean }) {
+    const app = new Hono<AppEnv>()
+    if (mount.units) app.use('*', unitsMiddleware(kit.units))
+    if (mount.contracts) app.use('*', contractsMiddleware(kit.contracts))
+    app.get('/', c => {
+      const host = hostOf(c)
+      return c.json({
+        units: host.units === unitsOf(c) && host.units === kit.units,
+        contracts: host.contracts === contractsOf(c) && host.contracts === kit.contracts,
+      })
+    })
+    app.onError(err => new Response(err.name, { status: 500 }))
+    return app.request('/')
+  }
+
+  it("hands the request's own units and contracts, both from the app", async () => {
+    const res = await probe({ units: true, contracts: true })
+    expect(await res.json()).toEqual({ units: true, contracts: true })
+  })
+
+  it('throws on a router mounted without either middleware', async () => {
+    const noUnits = await probe({ units: false, contracts: true })
+    expect([noUnits.status, await noUnits.text()]).toEqual([500, 'UnitsNotMountedError'])
+    const noContracts = await probe({ units: true, contracts: false })
+    expect([noContracts.status, await noContracts.text()]).toEqual([
+      500,
+      'ContractsNotMountedError',
+    ])
+  })
+})

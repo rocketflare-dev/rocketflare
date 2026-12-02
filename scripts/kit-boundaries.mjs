@@ -25,7 +25,10 @@
  *
  * It also reports the wide-parameter measure (`scripts/lib/kit-wide-params.mjs`): the functions in
  * each kit package whose parameters name the app's whole `Database` or `AppConfig`. There are none
- * outside the named carriers (`CARRIERS` there, each with its reason).
+ * outside the named carriers (`CARRIERS` there, each with its reason). And the host-pair measure
+ * (`scripts/lib/kit-host-pairs.mjs`): the functions taking the app's units and contracts as two
+ * parameters where one `host` carries both, none outside its named exceptions and the ceilings of
+ * packages not yet moved, and no route handing `unitsOf(c)` beside `contractsOf(c)`.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -50,6 +53,14 @@ import {
   parseBaseline,
   violationLine,
 } from './lib/kit-boundaries.mjs'
+import {
+  comparePairs,
+  formatPairs,
+  measureHostPairs,
+  measurePairSites,
+  PAIR_CEILINGS,
+  PAIR_EXCEPTIONS,
+} from './lib/kit-host-pairs.mjs'
 import {
   CARRIERS,
   compareCarriers,
@@ -79,6 +90,8 @@ function main(argv) {
 
   const result = analyse(ROOT)
   const wide = measureWideParams(ROOT, { files: result.files })
+  const pairs = measureHostPairs(ROOT, { files: result.files })
+  const pairSites = measurePairSites(ROOT, { files: result.files })
   if (args.has('--json')) {
     const report = buildReport(result)
     console.log(
@@ -86,6 +99,12 @@ function main(argv) {
         {
           ...report,
           wideParams: { ...wide, carriers: CARRIERS },
+          hostPairs: {
+            ...pairs,
+            sites: pairSites,
+            exceptions: PAIR_EXCEPTIONS,
+            ceilings: PAIR_CEILINGS,
+          },
           violations: result.violations.map(violationLine),
           bindingReadLines: result.bindingReads.map(bindingReadLine),
           contextLines: result.contextViolations.map(violationLine),
@@ -127,6 +146,13 @@ function main(argv) {
         .join('')}\nNamed carriers\n${CARRIERS.map(
         c => `  ${c.type} ${c.file}#${c.name}\n    ${c.reason}\n`
       ).join('')}`
+    )
+    process.stdout.write(
+      `\nHost pairs\n  ${formatPairs(pairs.counts)}\n${pairs.functions
+        .map(f => `  ${f.file}:${f.line} ${f.name} (${f.group})\n`)
+        .join(
+          ''
+        )}${PAIR_EXCEPTIONS.map(e => `  exception ${e.file}#${e.name}\n    ${e.reason}\n`).join('')}`
     )
     return 0
   }
@@ -242,11 +268,41 @@ function main(argv) {
       )
     }
   }
+  for (const p of comparePairs(pairs)) {
+    failed = true
+    if (p.problem === 'unjustified') {
+      console.error(
+        `kit:boundaries: ${p.file}:${p.line} ${p.name} (${p.group}) takes the units and the contracts as two parameters.`
+      )
+      console.error(
+        '  Take one `host: HostSlice<K>` (`platform/host.ts`) naming the contract parts it reads; a caller passes `hostOf(c)`, its context or `kit` (docs/plans/hybrid-kit-1-0-step-8.md §4).'
+      )
+    } else if (p.problem === 'over-ceiling') {
+      console.error(
+        `kit:boundaries: ${p.group} has ${p.count} function(s) taking the units and the contracts apart, above its ceiling of ${p.ceiling} (PAIR_CEILINGS in scripts/lib/kit-host-pairs.mjs). Take one \`host\` instead.`
+      )
+    } else if (p.problem === 'stale-ceiling') {
+      console.error(
+        `kit:boundaries: ${p.group} has ${p.count} function(s) taking the units and the contracts apart, below its ceiling of ${p.ceiling}: lower it in PAIR_CEILINGS (scripts/lib/kit-host-pairs.mjs), or remove it at 0.`
+      )
+    } else {
+      console.error(
+        `kit:boundaries: the host-pair exception ${p.file}#${p.name} matches no function: remove it from PAIR_EXCEPTIONS in scripts/lib/kit-host-pairs.mjs.`
+      )
+    }
+  }
+  for (const site of pairSites) {
+    failed = true
+    console.error(
+      `kit:boundaries: ${site.file}:${site.line} hands unitsOf(c) beside contractsOf(c); pass hostOf(c) (api/middleware/host.ts) instead.`
+    )
+  }
   // Never a failure: an installed plugin's crossings are its own repository's business. Listed,
   // so a new one and a recorded one that no longer occurs are both seen.
   for (const line of formatPluginCrossings(result)) process.stdout.write(line)
   if (!failed) {
     for (const line of formatMeasure(wide.counts)) console.log(`kit:boundaries: ${line}`)
+    console.log(`kit:boundaries: ${formatPairs(pairs.counts)}`)
     for (const line of formatEntries(entriesReport(result))) console.log(`kit:boundaries: ${line}`)
     console.log(
       `kit:boundaries: ok — ${result.files.length} files classified, ${result.ratcheted.length} known violations and ${result.bindingRatcheted.length} binding reads and ${result.contextViolations.length} context crossings and ${result.internalRatcheted.length} internal imports (baselines)`
