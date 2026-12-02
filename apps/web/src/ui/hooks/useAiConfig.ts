@@ -4,64 +4,47 @@
  * chat/embeddings WOULD resolve to), `POST /` upsert on (scope, label), `POST /test` (saved row
  * or inline candidate) and `DELETE /:id`. Members hold `read AiConfig`, admins `manage`.
  *
- * Contract gap: the providers catalog has no schema in `@rocketflare/shared/ai/config` (it is server
- * data, `services/ai/providers.ts`), so a permissive one lives here — only the fields the form
- * reads, `passthrough` for anything newer.
+ * Each request is built from its contract (`@rocketflare/shared/routes/ai`). The providers catalog's
+ * schemas are re-exported from `@rocketflare/shared/ai/config`, where they now live.
  */
-import {
-  type AiConfig,
-  type AiScope,
-  aiConfigListResponseSchema,
-  aiConfigSchema,
-  aiProviderSchema,
-  aiReadinessSchema,
-  aiScopeSchema,
-  chatReadinessSchema,
-  type TestAiConfigRequest,
-  testAiConfigResponseSchema,
-  type UpsertAiConfigRequest,
+import type {
+  AiConfig,
+  AiProviderInfo,
+  AiScope,
+  TestAiConfigRequest,
+  UpsertAiConfigRequest,
 } from '@rocketflare/shared/ai/config'
+import {
+  aiReadinessRoute,
+  chatReadinessRoute,
+  deleteAiConfigRoute,
+  listAiConfigsRoute,
+  listAiProvidersRoute,
+  testAiConfigRoute,
+  upsertAiConfigRoute,
+} from '@rocketflare/shared/routes/ai'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { z } from 'zod'
-import { api } from '@/ui/lib/api-client'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
-export const aiProviderInfoSchema = z
-  .object({
-    id: aiProviderSchema,
-    name: z.string(),
-    scopes: z.array(aiScopeSchema),
-    needsApiKey: z.boolean(),
-    needsBaseUrl: z.boolean(),
-    supportsThinking: z.boolean(),
-    supportsServiceTier: z.boolean(),
-    defaultModel: z.string(),
-    suggestedModels: z.record(z.string(), z.array(z.string())).default({}),
-    /** The suggested list is the whole catalog — the form offers it and no free text. */
-    modelsFixed: z.boolean().default(false),
-  })
-  .passthrough()
-export type AiProviderInfo = z.infer<typeof aiProviderInfoSchema>
-
-export const aiProvidersResponseSchema = z
-  .object({
-    items: z.array(aiProviderInfoSchema),
-    defaultMaxOutputTokens: z.number().int().positive().optional(),
-  })
-  .passthrough()
-export type AiProvidersResponse = z.infer<typeof aiProvidersResponseSchema>
+export {
+  type AiProviderInfo,
+  type AiProvidersResponse,
+  aiProviderInfoSchema,
+  aiProvidersResponseSchema,
+} from '@rocketflare/shared/ai/config'
 
 export function aiConfigsQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.ai.configs,
-    queryFn: () => api.get('/api/ai/config', { schema: aiConfigListResponseSchema }),
+    queryFn: () => callRoute(listAiConfigsRoute, {}),
   })
 }
 
 export function aiProvidersQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.ai.providers,
-    queryFn: () => api.get('/api/ai/config/providers', { schema: aiProvidersResponseSchema }),
+    queryFn: () => callRoute(listAiProvidersRoute, {}),
     // The catalog is code: it changes with a deploy, not with a click.
     staleTime: Number.POSITIVE_INFINITY,
   })
@@ -70,7 +53,7 @@ export function aiProvidersQueryOptions() {
 export function aiReadinessQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.ai.readiness,
-    queryFn: () => api.get('/api/ai/config/readiness', { schema: aiReadinessSchema }),
+    queryFn: () => callRoute(aiReadinessRoute, {}),
   })
 }
 
@@ -90,7 +73,7 @@ export function useAiReadiness() {
 export function useChatReadiness() {
   return useQuery({
     queryKey: queryKeys.ai.chatReadiness,
-    queryFn: () => api.get('/api/ai/config/readiness/chat', { schema: chatReadinessSchema }),
+    queryFn: () => callRoute(chatReadinessRoute, {}),
   })
 }
 
@@ -120,8 +103,7 @@ function invalidateAi(queryClient: ReturnType<typeof useQueryClient>) {
 export function useUpsertAiConfig() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: UpsertAiConfigRequest) =>
-      api.post('/api/ai/config', body, { schema: aiConfigSchema }),
+    mutationFn: (body: UpsertAiConfigRequest) => callRoute(upsertAiConfigRoute, { body }),
     onSuccess: () => invalidateAi(queryClient),
   })
 }
@@ -129,7 +111,7 @@ export function useUpsertAiConfig() {
 export function useDeleteAiConfig() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/api/ai/config/${id}`),
+    mutationFn: (id: string) => callRoute(deleteAiConfigRoute, { params: { id } }),
     onSuccess: () => invalidateAi(queryClient),
   })
 }
@@ -141,7 +123,6 @@ export function useDeleteAiConfig() {
  */
 export function useTestAiConfig() {
   return useMutation({
-    mutationFn: (body: TestAiConfigRequest) =>
-      api.post('/api/ai/config/test', body, { schema: testAiConfigResponseSchema }),
+    mutationFn: (body: TestAiConfigRequest) => callRoute(testAiConfigRoute, { body }),
   })
 }

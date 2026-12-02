@@ -10,32 +10,37 @@
  */
 import {
   type ContextualizeBackfillResponse,
-  contextualizeBackfillResponseSchema,
   DOCUMENT_WINDOW_CHARS,
   type DocumentCard,
   type DocumentContent,
   type DocumentStatus,
-  documentCardSchema,
-  documentContentSchema,
-  documentFacetsSchema,
-  documentPassageSchema,
-  documentSchema,
   type IngestDocumentResponse,
   type IngestTextRequest,
   ingestDocumentResponseSchema,
   type ReembedResponse,
   type RetryDocumentResponse,
-  reembedResponseSchema,
-  retryDocumentResponseSchema,
   type SearchRequest,
   type SearchResponse,
-  searchResponseSchema,
   type UploadDocumentFields,
   validateDocumentFile,
   windowStart,
 } from '@rocketflare/shared/ai/embeddings'
 import { MAX_UPLOAD_BYTES } from '@rocketflare/shared/files'
-import { type PaginationQuery, paginatedResponse } from '@rocketflare/shared/pagination'
+import type { PaginationQuery } from '@rocketflare/shared/pagination'
+import {
+  contextualizeDocumentsRoute,
+  deleteDocumentRoute,
+  documentCardRoute,
+  documentContentRoute,
+  documentFacetsRoute,
+  documentPassagesRoute,
+  getDocumentRoute,
+  ingestDocumentRoute,
+  listDocumentsRoute,
+  reembedDocumentsRoute,
+  retryDocumentRoute,
+  searchDocumentsRoute,
+} from '@rocketflare/shared/routes/documents'
 import {
   keepPreviousData,
   queryOptions,
@@ -45,9 +50,11 @@ import {
 } from '@tanstack/react-query'
 import type { z } from 'zod'
 import { api } from '@/ui/lib/api-client'
-import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
+import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
-export const documentsResponseSchema = paginatedResponse(documentSchema)
+/** `GET /api/ai/documents`: a page — the contract's answer (`listDocumentsRoute`). */
+export const documentsResponseSchema = listDocumentsRoute.response
 
 /** A `pending` document is still being indexed by the queue — re-read the list while any is. */
 export const DOCUMENT_POLL_MS = 5000
@@ -70,8 +77,7 @@ export interface DocumentsFilters {
 export function documentsQueryOptions(filters: DocumentsFilters = {}) {
   return queryOptions({
     queryKey: queryKeys.documents.list(cleanFilters(filters)),
-    queryFn: () =>
-      api.get(`/api/ai/documents${toSearchParams(filters)}`, { schema: documentsResponseSchema }),
+    queryFn: () => callRoute(listDocumentsRoute, { query: filters }),
     placeholderData: keepPreviousData,
   })
 }
@@ -79,8 +85,7 @@ export function documentsQueryOptions(filters: DocumentsFilters = {}) {
 export function documentQueryOptions(id: string) {
   return queryOptions({
     queryKey: queryKeys.documents.detail(id),
-    queryFn: () =>
-      api.get(`/api/ai/documents/${encodeURIComponent(id)}`, { schema: documentSchema }),
+    queryFn: () => callRoute(getDocumentRoute, { params: { id } }),
   })
 }
 
@@ -100,7 +105,8 @@ export function useDocument(id: string | undefined) {
   })
 }
 
-export const documentPassagesResponseSchema = paginatedResponse(documentPassageSchema)
+/** `GET /api/ai/documents/:id/passages`: a page — the contract's answer. */
+export const documentPassagesResponseSchema = documentPassagesRoute.response
 export type DocumentPassagesResponse = z.infer<typeof documentPassagesResponseSchema>
 
 /**
@@ -112,11 +118,11 @@ export function documentContentQueryOptions(id: string, offset = 0) {
   const start = windowStart(offset)
   return queryOptions({
     queryKey: queryKeys.documents.content(id, start),
-    queryFn: () =>
-      api.get<DocumentContent>(
-        `/api/ai/documents/${encodeURIComponent(id)}/content?offset=${start}&maxChars=${DOCUMENT_WINDOW_CHARS}`,
-        { schema: documentContentSchema }
-      ),
+    queryFn: (): Promise<DocumentContent> =>
+      callRoute(documentContentRoute, {
+        params: { id },
+        query: { offset: start, maxChars: DOCUMENT_WINDOW_CHARS },
+      }),
     placeholderData: keepPreviousData,
     // A 409 means the text is not there yet (or never will be); retrying cannot change that, and
     // the page renders a converting/failed state instead.
@@ -134,11 +140,8 @@ export function useDocumentContent(id: string | undefined, offset = 0, enabled =
 export function documentPassagesQueryOptions(id: string, filters: Partial<PaginationQuery> = {}) {
   return queryOptions({
     queryKey: queryKeys.documents.passages(id, cleanFilters(filters)),
-    queryFn: () =>
-      api.get<DocumentPassagesResponse>(
-        `/api/ai/documents/${encodeURIComponent(id)}/passages${toSearchParams(filters)}`,
-        { schema: documentPassagesResponseSchema }
-      ),
+    queryFn: (): Promise<DocumentPassagesResponse> =>
+      callRoute(documentPassagesRoute, { params: { id }, query: filters }),
     placeholderData: keepPreviousData,
   })
 }
@@ -158,10 +161,7 @@ export function useDocumentPassages(
 export function documentCardQueryOptions(id: string) {
   return queryOptions({
     queryKey: queryKeys.documents.card(id),
-    queryFn: () =>
-      api.get<DocumentCard>(`/api/ai/documents/${encodeURIComponent(id)}/card`, {
-        schema: documentCardSchema,
-      }),
+    queryFn: (): Promise<DocumentCard> => callRoute(documentCardRoute, { params: { id } }),
   })
 }
 
@@ -172,10 +172,8 @@ export function useDocumentCard(id: string | undefined) {
 export function useIngestText() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: IngestTextRequest) =>
-      api.post<IngestDocumentResponse>('/api/ai/documents/ingest', body, {
-        schema: ingestDocumentResponseSchema,
-      }),
+    mutationFn: (body: IngestTextRequest): Promise<IngestDocumentResponse> =>
+      callRoute(ingestDocumentRoute, { body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.documents.all }),
   })
 }
@@ -208,7 +206,7 @@ export function useUploadDocument() {
 export function useDeleteDocument() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/api/ai/documents/${encodeURIComponent(id)}`),
+    mutationFn: (id: string) => callRoute(deleteDocumentRoute, { params: { id } }),
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: queryKeys.documents.detail(id) })
       return queryClient.invalidateQueries({ queryKey: queryKeys.documents.all })
@@ -223,12 +221,8 @@ export function useDeleteDocument() {
 export function useRetryDocument() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) =>
-      api.post<RetryDocumentResponse>(
-        `/api/ai/documents/${encodeURIComponent(id)}/retry`,
-        undefined,
-        { schema: retryDocumentResponseSchema }
-      ),
+    mutationFn: (id: string): Promise<RetryDocumentResponse> =>
+      callRoute(retryDocumentRoute, { params: { id } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.documents.all }),
   })
 }
@@ -265,7 +259,7 @@ export function useDocumentFacets({
 } = {}) {
   return useQuery({
     queryKey: queryKeys.documents.facets,
-    queryFn: () => api.get('/api/ai/documents/facets', { schema: documentFacetsSchema }),
+    queryFn: () => callRoute(documentFacetsRoute, {}),
     refetchInterval: q =>
       facetsPollInterval(
         reindexing,
@@ -289,11 +283,7 @@ export function useContextualizeDocuments() {
       let response: ContextualizeBackfillResponse
       let calls = 0
       do {
-        response = await api.post<ContextualizeBackfillResponse>(
-          '/api/ai/documents/contextualize',
-          undefined,
-          { schema: contextualizeBackfillResponseSchema }
-        )
+        response = await callRoute(contextualizeDocumentsRoute, {})
         calls += 1
       } while (response.remaining > 0 && response.enqueued > 0 && calls < CONTEXTUALIZE_MAX_CALLS)
       return response
@@ -312,10 +302,7 @@ export const CONTEXTUALIZE_MAX_CALLS = 25
 export function useReembedDocuments() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () =>
-      api.post<ReembedResponse>('/api/ai/documents/reembed', undefined, {
-        schema: reembedResponseSchema,
-      }),
+    mutationFn: (): Promise<ReembedResponse> => callRoute(reembedDocumentsRoute, {}),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.documents.all }),
   })
 }
@@ -323,7 +310,7 @@ export function useReembedDocuments() {
 /** `POST /api/ai/documents/search` — the hits are the mutation's `data`, ranked by fused score. */
 export function useSearch() {
   return useMutation({
-    mutationFn: (body: SearchRequest) =>
-      api.post<SearchResponse>('/api/ai/documents/search', body, { schema: searchResponseSchema }),
+    mutationFn: (body: SearchRequest): Promise<SearchResponse> =>
+      callRoute(searchDocumentsRoute, { body }),
   })
 }

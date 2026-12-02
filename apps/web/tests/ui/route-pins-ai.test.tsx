@@ -109,11 +109,11 @@ describe('ai: what each hook requests', () => {
     {
       name: 'useUpdatePrompt',
       hook: () => useUpdatePrompt(),
-      run: mutate({ key: KEY, template: 'Hi {{name}}' }),
+      run: mutate({ key: KEY, text: 'Hi {{name}}' }),
       sends: {
         method: 'PUT',
         url: `/api/ai/prompts/${encodeURIComponent(KEY)}`,
-        body: { template: 'Hi {{name}}' },
+        body: { text: 'Hi {{name}}' },
       },
     },
     {

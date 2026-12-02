@@ -4,28 +4,25 @@
  * this organisation's autonomy limits. Mostly code, which changes only with a deploy: read once
  * per visit, never refetched on focus, and refetched after a limit is changed here.
  */
+import type { AutonomyLimitScope, MaxAutonomy } from '@rocketflare/shared/ai/governance'
 import {
-  type AutonomyLimitScope,
-  autonomyLimitSchema,
-  type MaxAutonomy,
-  unitInventoryResponseSchema,
-} from '@rocketflare/shared/ai/governance'
+  agentInventoryRoute,
+  removeAutonomyLimitRoute,
+  setAutonomyLimitRoute,
+} from '@rocketflare/shared/routes/agents'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 export function useUnitInventory(enabled = true) {
   return useQuery({
     queryKey: queryKeys.agents.inventory,
-    queryFn: () => api.get('/api/agents/inventory', { schema: unitInventoryResponseSchema }),
+    queryFn: () => callRoute(agentInventoryRoute, {}),
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
     enabled,
   })
 }
-
-const limitPath = (scope: AutonomyLimitScope, key: string) =>
-  `/api/agents/autonomy-limits/${scope}/${encodeURIComponent(key)}`
 
 /**
  * Set, replace or (with `maxAutonomy: null`) remove this organisation's autonomy limit on one
@@ -44,8 +41,8 @@ export function useSetAutonomyLimit() {
       maxAutonomy: MaxAutonomy | null
     }) =>
       maxAutonomy
-        ? api.put(limitPath(scope, key), { maxAutonomy }, { schema: autonomyLimitSchema })
-        : api.delete(limitPath(scope, key)),
+        ? callRoute(setAutonomyLimitRoute, { params: { scope, key }, body: { maxAutonomy } })
+        : callRoute(removeAutonomyLimitRoute, { params: { scope, key } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.agents.inventory }),
   })
 }
