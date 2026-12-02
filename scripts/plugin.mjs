@@ -1979,6 +1979,14 @@ function cmdUpgrade(args, host) {
   // The plugin's own notes are kept beside it, in the host's vocabulary-free corner: they describe
   // the PLUGIN's releases, which is what the next upgrade's `from` is read against.
   for (const n of notes) writeInto(`docs/plugins/${id}/upgrades/${path.basename(n.file)}`, n.text)
+  // `add` copies every note file, the unversioned ones (`README.md`, `unreleased.md`) too; an
+  // upgrade that left those at the installed release would leave a tree no fresh install has.
+  const notesDir = subdir === '' ? 'docs/upgrades' : `${subdir}/docs/upgrades`
+  const listedNotes = m.quiet(['ls-tree', '--name-only', `${to}:${notesDir}`]).out.trim()
+  for (const f of listedNotes === '' ? [] : listedNotes.split('\n')) {
+    if (!f.endsWith('.md') || /^\d+\.\d+\.\d+\.md$/.test(f)) continue
+    writeInto(`docs/plugins/${id}/upgrades/${f}`, m.quiet(['show', `${to}:${notesDir}/${f}`]).out)
+  }
 
   // The anchor: the same copy `add` writes — the target's `rocketflare-plugin.json`, translated,
   // then formatted below with the rest. Never patched (above), so it is never a reject. `remove`

@@ -1376,6 +1376,9 @@ describe('pnpm plugin upgrade, a release whose bytes are not what add left on di
       [`${P}/routes.ts`]: unformatted(n),
       [`${P}/kept.ts`]: formatted('one', last),
       [ANCHOR]: staleAnchor(version),
+      // The unversioned notes, which `add` copies too and which change with each release.
+      'docs/upgrades/README.md': `# Releases of orders, as of ${version}\n`,
+      'docs/upgrades/unreleased.md': `---\nprevious: ${version}\n---\n`,
     },
   })
 
@@ -1407,7 +1410,8 @@ describe('pnpm plugin upgrade, a release whose bytes are not what add left on di
     writePluginVersion(plugin, release(2, 'two', '1.1.0'))
     return { host, plugin }
   }
-  const ours = (root: string) => tree(root).filter(f => f.startsWith(`${P}/`))
+  const ours = (root: string) =>
+    tree(root).filter(f => f.startsWith(`${P}/`) || f.startsWith('docs/plugins/orders/'))
   const rejects = (root: string) => tree(root).filter(f => f.endsWith('.rej'))
 
   it('upgrades an unedited copy with no reject, to what a fresh install of the target leaves', () => {
