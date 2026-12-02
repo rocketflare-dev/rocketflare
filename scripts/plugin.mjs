@@ -253,7 +253,7 @@ export const USAGE = `usage: node scripts/plugin.mjs <command> [options]
   upgrade <id>            port the plugin's own later releases in, exactly as \`pnpm kit:upgrade\`,
                           and move the host's dependencies to what the new release declares
     --to <ref> / --from <ref> / --apply / --no-fetch / --allow-dirty
-    --source <path|url>   REHEARSAL: read the releases from this repository (a local checkout, an
+    --rehearse <path|url> REHEARSAL: read the releases from this repository (a local checkout, an
                           unpushed branch's fork) instead of the recorded repo. Never inferred; the
                           record keeps its repo, and the stamp's history entry names the source
     --continue           after an --apply that left rejects: once every *.rej is resolved and
@@ -302,7 +302,7 @@ export function parseArgs(argv) {
     subdir: null,
     to: null,
     from: null,
-    source: null,
+    rehearse: null,
     apply: false,
     local: false,
     archive: false,
@@ -319,7 +319,7 @@ export function parseArgs(argv) {
     '--subdir': 'subdir',
     '--to': 'to',
     '--from': 'from',
-    '--source': 'source',
+    '--rehearse': 'rehearse',
   }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
@@ -1392,15 +1392,15 @@ function cmdUpgrade(args, host) {
       `If it is your own plugin, it lives only in this app: edit it in place under ${surface.anchor ? path.dirname(surface.anchor) : `apps/web/src/plugins/${id}`}/.`,
       'If it is published, check the repo URL recorded for it and your access, then re-run.'
     )
-  // **A rehearsal reads another repository, and says so.** `--source` is the only way to read
+  // **A rehearsal reads another repository, and says so.** `--rehearse` is the only way to read
   // releases from anywhere but the recorded `repo` — a local checkout holding an unpushed branch,
   // to try a release before it is published. It is never inferred, it has its own mirror (so the
   // published one is never repointed), the recorded `repo` is never rewritten, and the stamp's
   // history entry names it.
-  const rehearsal = args.source
-    ? existsSync(args.source)
-      ? path.resolve(args.source)
-      : args.source
+  const rehearsal = args.rehearse
+    ? existsSync(args.rehearse)
+      ? path.resolve(args.rehearse)
+      : args.rehearse
     : null
   const readFrom = rehearsal ?? source.repo
   const mirrorDir = !readFrom
@@ -1419,7 +1419,7 @@ function cmdUpgrade(args, host) {
       : pluginMirrorDir(source.repo)
   if (!mirrorDir) unreachable()
   if (!existsSync(mirrorDir) && args.fetch && !repoReachable(readFrom, REPO_ROOT)) {
-    if (rehearsal) stop(3, `error: --source ${rehearsal} cannot be read as a git repository.`)
+    if (rehearsal) stop(3, `error: --rehearse ${rehearsal} cannot be read as a git repository.`)
     unreachable()
   }
   let m
@@ -1432,7 +1432,7 @@ function cmdUpgrade(args, host) {
   if (rehearsal) {
     warn(
       `note: rehearsal — reading ${id}'s releases from ${rehearsal}, not ${source.repo ?? 'its recorded repo'}.`,
-      '      The record keeps its repo; a later `plugin upgrade` without --source reads that again.'
+      '      The record keeps its repo; a later `plugin upgrade` without --rehearse reads that again.'
     )
   }
   const subdir = (source.subdir ?? '').replace(/^\/|\/$/g, '')
@@ -3822,8 +3822,8 @@ function main(argv) {
     warn(`error: unknown command '${args.command}'`, '', USAGE)
     return 2
   }
-  if (args.source && args.command !== 'upgrade') {
-    warn('error: --source is an option of upgrade only (a rehearsal)', '', USAGE)
+  if (args.rehearse && args.command !== 'upgrade') {
+    warn('error: --rehearse is an option of upgrade only (a rehearsal)', '', USAGE)
     return 2
   }
   return command(args, loadHost())

@@ -3252,7 +3252,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   target's `rocketflare-plugin.json` and formatted, exactly as `add` writes it. A mirror fetches
   the remote's branches onto its own heads (`+refs/heads/*:refs/heads/*`, set on every fetch), so
   `--to <branch>` reads the branch where it is now, and a ref naming both a tag and a branch at
-  different commits is refused (pass `refs/tags/<x>` or `refs/heads/<x>`). `upgrade --source
+  different commits is refused (pass `refs/tags/<x>` or `refs/heads/<x>`). `upgrade --rehearse
   <path|url>` is a REHEARSAL: the releases are read from that repository (a local checkout with an
   unpushed branch) through a mirror of its own, the recorded `repo` is never rewritten, and the
   stamp's history entry carries `rehearsal: <source>`; it is never inferred.

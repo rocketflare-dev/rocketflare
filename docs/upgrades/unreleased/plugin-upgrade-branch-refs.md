@@ -9,11 +9,11 @@ manual: false
 
 ## What changed
 
-`pnpm plugin upgrade --to <branch>` now reads the branch where it is now, refuses a name that is both a tag and a branch, and takes `--source <path|url>` to rehearse an unpublished release.
+`pnpm plugin upgrade --to <branch>` now reads the branch where it is now, refuses a name that is both a tag and a branch, and takes `--rehearse <path|url>` to rehearse an unpublished release.
 
 - Before, a mirror under `.upgrade/plugins/` fetched branches into `refs/remotes/origin/*` while `--to <branch>` (and `HEAD`) resolved to the heads the clone made, so a second upgrade to a branch that had moved read the old commit. Now a mirror fetches the remote's branches onto its own heads; an existing mirror is switched by its next fetch. Tags behaved correctly and are unchanged. The same mirrors serve `pnpm kit:upgrade`, which gains the same fix.
 - A ref that names a tag and a branch at different commits is refused with both full names to choose from.
-- `--source <path|url>` (upgrade only) reads the releases from another repository through a mirror of its own: the recorded `repo` is never rewritten, the plan says `(rehearsal)`, and the stamp's history entry carries `rehearsal: <source>`. Without it, the upgrader reads only the recorded `repo`, as before.
+- `--rehearse <path|url>` (upgrade only) reads the releases from another repository through a mirror of its own: the recorded `repo` is never rewritten, the plan says `(rehearsal)`, and the stamp's history entry carries `rehearsal: <source>`. Without it, the upgrader reads only the recorded `repo`, as before.
 
 ## How to apply
 

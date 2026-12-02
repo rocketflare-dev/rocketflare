@@ -1512,7 +1512,15 @@ describe('pnpm plugin upgrade, which commit a ref names', () => {
     expect(plain.status).toBe(1)
     expect(plain.out).toContain(`'prep/orders' is not in ${plugin}`)
 
-    const up = run(host, ['upgrade', 'orders', '--source', fork, '--to', 'prep/orders', '--apply'])
+    const up = run(host, [
+      'upgrade',
+      'orders',
+      '--rehearse',
+      fork,
+      '--to',
+      'prep/orders',
+      '--apply',
+    ])
     expect(up.status, up.out).toBe(0)
     expect(up.out).toContain(`  source    ${fork} (rehearsal)`)
     expect(skill(host)).toContain('v1.1.0')
@@ -1523,6 +1531,6 @@ describe('pnpm plugin upgrade, which commit a ref names', () => {
     const mirrorDir = path.join(host, '.upgrade/plugins', `${path.basename(plugin)}.git`)
     expect(git(mirrorDir, ['remote', 'get-url', 'origin']).trim()).toBe(plugin)
     // Only upgrade takes it.
-    expect(run(host, ['add', plugin, '--source', fork]).status).toBe(2)
+    expect(run(host, ['add', plugin, '--rehearse', fork]).status).toBe(2)
   })
 })
