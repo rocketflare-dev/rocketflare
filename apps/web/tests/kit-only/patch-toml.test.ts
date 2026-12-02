@@ -582,6 +582,13 @@ describe('plugin crons, vars and run_worker_first', () => {
     expect((TOML.parse(renamed) as any).vars.TOMLFIXTURE_MAX_ITEMS).toBe('50')
   })
 
+  it('writes a cron the toml only names in a comment (the analytics plugin’s)', () => {
+    expect(prodText).toContain('"15 * * * *"')
+    expect(before.triggers.crons).not.toContain('15 * * * *')
+    const withAnalytics = TOML.parse(patchToml(prodText, { crons: ['15 * * * *'] })) as any
+    expect(withAnalytics.triggers.crons).toEqual([...before.triggers.crons, '15 * * * *'])
+  })
+
   it('throws when the array it was asked to append to does not exist', () => {
     expect(() => patchToml('name = "x"\n', { crons: ['0 0 * * *'] })).toThrowError(TomlPatchError)
   })
