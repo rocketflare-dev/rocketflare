@@ -4,6 +4,13 @@
   "shapeVersion": 1,
   "package": "kit-testkit",
   "rows": {
+    "kit-testkit/./conformance#ConformanceSuite": { "kind": "interface", "tier": "public", "hash": "705df1be9634", "refs": [] },
+    "kit-testkit/./conformance#conformance": { "kind": "function", "tier": "public", "hash": "5308c938aced", "refs": ["ConformanceSuite"] },
+    "kit-testkit/./conformance#contractOf": { "kind": "function", "tier": "public", "hash": "b76a11b3ad68", "refs": [] },
+    "kit-testkit/./conformance/database#DatabaseImplementation": { "kind": "interface", "tier": "public", "hash": "546e0f1bcd1f", "refs": ["AppConfig","DatabaseHandle","Platform","RegisteredBindings"] },
+    "kit-testkit/./conformance/database#describeDatabase": { "kind": "const", "tier": "public", "hash": "36d8292d4eb8", "refs": ["ConformanceSuite","DatabaseImplementation"] },
+    "kit-testkit/./conformance/database#describeIdentitySeam": { "kind": "const", "tier": "public", "hash": "36d8292d4eb8", "refs": ["ConformanceSuite","DatabaseImplementation"] },
+    "kit-testkit/./conformance/database#describeUnreachableDatabase": { "kind": "const", "tier": "public", "hash": "36d8292d4eb8", "refs": ["ConformanceSuite","DatabaseImplementation"] },
     "kit-testkit/./helpers/ai#ADMIT_ALL": { "kind": "const", "tier": "kit-internal", "hash": "232ea79ec924", "refs": ["ToolLoopAdmission"] },
     "kit-testkit/./helpers/ai#FakeChatClient": { "kind": "class", "tier": "kit-internal", "hash": "eb8aab4d5432", "refs": ["AiProvider","ChatClient","ChatDelta","ChatParams","ChatResult","FakeScript"] },
     "kit-testkit/./helpers/ai#FakeScript": { "kind": "type", "tier": "kit-internal", "hash": "b912be89e2f5", "refs": ["ChatParams","FakeTurn"] },
