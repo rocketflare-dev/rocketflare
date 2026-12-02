@@ -79,8 +79,12 @@ import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
 import { connectMcp } from '../helpers/mcp'
 import { request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv, scriptPlatformChat, testRuns } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 // The deployment ships the MCP server, so its settings routes answer; `without: 'mcp'` is one

@@ -57,6 +57,7 @@ import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import {
   createExecutionContext,
   createTestEnv,
@@ -65,6 +66,9 @@ import {
   testRuns,
 } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 

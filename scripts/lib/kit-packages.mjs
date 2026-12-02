@@ -1382,6 +1382,8 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/routes/tenant',
   'conformance/routes/traces',
   'conformance/routes/uploads',
+  // The role matrix's suite, which the app's roles conformance test runs over its own matrix.
+  'conformance/roles',
   // What the app's test setup files hand the app to, and the fixture agents they install.
   'helpers/test-app',
   'helpers/fixture-agents',

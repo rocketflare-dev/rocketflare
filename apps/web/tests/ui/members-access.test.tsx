@@ -9,6 +9,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import General from '@/ui/pages/settings/General'
 import People from '@/ui/pages/settings/People'
+import { withKitDefaultRoles } from '../helpers/roles'
 import {
   IDS,
   makeSession,
@@ -18,6 +19,9 @@ import {
   renderWithProviders,
   stubFetch,
 } from './helpers/renderWithProviders'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 type Actor = 'owner' | 'admin' | 'member' | 'support' | 'globalAdmin'
 const ACTORS: Actor[] = ['owner', 'admin', 'member', 'support', 'globalAdmin']

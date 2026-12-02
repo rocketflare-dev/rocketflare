@@ -73,6 +73,7 @@ import {
 } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { withServerPlugins } from '../helpers/server-plugins'
 import {
   createExecutionContext,
@@ -80,6 +81,9 @@ import {
   stubs,
   waitOnExecutionContext,
 } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

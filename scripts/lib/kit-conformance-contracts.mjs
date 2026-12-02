@@ -190,6 +190,18 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       COVERED
     ),
     {
+      id: 'roles',
+      what: 'whatever cells an app composes, owner governs, no tenant role reaches the platform, a condition never widens its cell, nothing matches without a person to name, and SQL, instance and session agree',
+      offers: [
+        {
+          module: './permissions/roles',
+          names: ['RoleMatrix', 'checkMatrix', 'withCells', 'withProperties', 'withAppRoles'],
+        },
+      ],
+      callers: ['kit-agents', 'kit-core', 'kit-mcp'],
+      status: COVERED,
+    },
+    {
       id: 'units:hooks',
       what: 'a unit’s hooks, job handlers, cron tasks, event subscribers and tools run when the kit dispatches them',
       offers: [{ module: './units', names: ['CoreUnit', 'UnitHooks', 'UnitJobHandler'] }],

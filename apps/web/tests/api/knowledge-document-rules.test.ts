@@ -57,7 +57,11 @@ import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/a
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform, testStorage } from '../helpers/platform'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { createTestEnv, stubs, testHub } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const env = createTestEnv()
