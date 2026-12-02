@@ -68,6 +68,13 @@ one hash per export of every kit package's entries. A change to a kit package's 
 regenerates it in the same commit (`kit.yml` runs `--check` and `--registries`). Never edit or
 hand-merge a ledger file: regenerate it after the merge.
 
+A change to a PUBLIC row is declared in its fragment's `exports` (`compatible`, `breaking`,
+`removed`; `docs/upgrades/unreleased/README.md`); `release-check --unreleased` fails an
+undeclared one once the last release shipped a ledger. A removal or incompatible change needs the
+row deprecated in a RELEASED ledger first (`@deprecated Use X.` or `No replacement: …`, one
+name per export statement), and ships at least one minor later. `pnpm kit:ledger --diff` shows
+what the rule sees.
+
 ## The 1.0 programme
 
 - `docs/plans/hybrid-kit-1-0.md` §22 is the handover: what is done, what is in flight, what is

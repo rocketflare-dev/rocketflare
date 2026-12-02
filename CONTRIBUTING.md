@@ -356,6 +356,17 @@ says what a hash sees and cannot see).
   expected outcome); a change to the walk changes that file, and a change to the shape's meaning
   bumps `SHAPE_VERSION`.
 - `--stats` prints rows per package and tier; `--shapes <text>` prints the shape behind a row.
+- **Deprecations** are read from JSDoc: `deprecated: { use }` on a row whose declaration (or a
+  one-name export statement) carries `@deprecated`, `deprecatedMembers` for its members. `use` is
+  the name a tag opens with (`@deprecated Use X.`); `@deprecated No replacement: …` has none. A
+  statement exporting several names deprecates none of them: give the deprecated name its own
+  statement, an import plus a local `export { a as b }` (Biome merges re-exports of one module). No version goes in the text: a deprecation's age is derived from the release tags.
+- `--diff [<ref>] [--json]` compares this tree with the ledger at a ref (default: the last
+  release). It is the input of the deprecation rule, which `release-check --unreleased` and
+  `pnpm kit:release` enforce against the last release tag (`scripts/lib/ledger-diff.mjs`; the
+  fragment's `exports` key, `docs/upgrades/unreleased/README.md`). A released ledger is the files
+  at the tag; `kit:release` refuses a stale one so the tag carries a fresh one. Before the first
+  release that ships a ledger there is no baseline, and nothing is enforced.
 - `docs/ledger/plugin-entries.json` is the plugin side: one row per export of every module a
   plugin may import (the declared entries, every shared contract module, the test kit), keyed
   `<entry>#<name>` as a plugin spells it. A name re-exported from a package hashes as its package

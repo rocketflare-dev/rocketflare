@@ -127,3 +127,20 @@ export function pluginMatrixLines(
   verdicts: ReadonlyArray<{ plugin: string; ok: boolean; conclusion: string; step: string | null; url: string | null }>,
   url: string
 ): string[]
+
+/**
+ * The ledger half of a kit release: refuses a stale ledger, then holds the exports changed since
+ * `previous` to the parts' `exports` and the deprecation age, at `version`.
+ */
+export function releaseLedger(options: {
+  repoRoot: string
+  version: string
+  previous: string | null
+  parts: readonly { name: string; text: string }[]
+  stale: () => Promise<readonly string[]> | readonly string[]
+  gate?: typeof import('./lib/ledger-diff.mjs').ledgerGate
+}): Promise<{
+  problems: string[]
+  lines: string[]
+  exports: ReturnType<typeof import('./lib/ledger-diff.mjs').noteExports>
+}>

@@ -369,10 +369,26 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
       params: new Map(),
       next: 0,
       refs: new Set(),
+      // name -> the origins (`file#name`) that name stands for in this row: two kit types may
+      // share a name (`User`), so a reader resolves a ref through its origin, never its name.
+      refOrigins: new Map(),
       fallbacks: [],
       expanding: new Set(),
       typeStack: [],
     }
+  }
+
+  /** Record a `ref:` name and the declaration it stands for. */
+  function addRef(ctx, symbol, name = nameOf(symbol)) {
+    ctx.refs.add(name)
+    const origin = originOf(resolveAlias(symbol))
+    if (!origin) return
+    let set = ctx.refOrigins.get(name)
+    if (!set) {
+      set = new Set()
+      ctx.refOrigins.set(name, set)
+    }
+    set.add(origin)
   }
 
   function bindParam(ctx, symbol) {
@@ -395,7 +411,7 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
 
   function ref(ctx, symbol, args) {
     const name = nameOf(symbol)
-    if (resolveAlias(symbol) !== ctx.self) ctx.refs.add(name)
+    if (resolveAlias(symbol) !== ctx.self) addRef(ctx, symbol, name)
     return `ref:${name}${args.length ? `<${args.join(',')}>` : ''}`
   }
 
@@ -652,7 +668,7 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
       return moduleShape(ctx, symbol)
     }
     if (where === 'ref') {
-      if (symbol !== ctx.self) ctx.refs.add(nameOf(symbol))
+      if (symbol !== ctx.self) addRef(ctx, symbol)
       return `typeof:ref:${nameOf(symbol)}${suffix}`
     }
     if (where === 'ext') return `typeof:ext:${nameOf(symbol)}${suffix}`
@@ -676,7 +692,7 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
         t.flags & SF.Type && !(t.flags & SF.Value)
           ? `${where === 'ref' ? 'ref' : 'ext'}:${nameOf(t)}`
           : ''
-      if (where === 'ref') ctx.refs.add(nameOf(t))
+      if (where === 'ref') addRef(ctx, t)
       parts.push(`${s.name}=${[value, type].filter(Boolean).join('&') || `${where}:${nameOf(t)}`}`)
     }
     return `module{${parts.sort().join(';')}}`
@@ -1061,7 +1077,7 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
         }
         const where = classify(symbol)
         if (where === 'ref') {
-          ctx.refs.add(nameOf(symbol))
+          addRef(ctx, symbol)
           return `typeof:ref:${nameOf(symbol)}`
         }
         if (where === 'ext') return `typeof:ext:${nameOf(symbol)}`
@@ -1318,7 +1334,13 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
     return `${root ? path.relative(root, file).split(path.sep).join('/') : file}#${target.name}`
   }
 
-  /** `{ since, use }` from a `@deprecated` tag on the export or its declaration, or null. */
+  /**
+   * `{ use }` from a `@deprecated` tag on the export or its declaration, or null. The tag's
+   * text names a replacement only when it OPENS with `Use X.` (`Use \`X\`.`, `Use {@link X}.`):
+   * anything else is a deprecation with no replacement. WHEN it was deprecated is not read from
+   * the text: it is the first released ledger that carries the row deprecated, which
+   * `kit-ledger --diff` derives from the release tags (`scripts/lib/ledger-diff.mjs`).
+   */
   function deprecationOf(exportSymbol, target) {
     const nodes = [...(exportSymbol.declarations ?? []), ...(target.declarations ?? [])]
     for (const node of nodes) {
@@ -1331,15 +1353,55 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
       }
       const tag = ts.getJSDocDeprecatedTag(holder) ?? ts.getJSDocDeprecatedTag(node)
       if (!tag) continue
-      const text = ts.getTextOfJSDocComment(tag.comment) ?? ''
-      const use =
-        /\b[Uu]se\s+(?:\{@link\s+)?`?([A-Za-z_$][\w$.]*(?:\(\))?)/.exec(text)?.[1] ??
-        /\{@link\s+([A-Za-z_$][\w$.]*)/.exec(text)?.[1] ??
-        null
-      const since = /\bsince\s+v?(\d+\.\d+(?:\.\d+)?)/i.exec(text)?.[1] ?? null
-      return { since, use }
+      return { use: useOf(tag) }
     }
     return null
+  }
+
+  /** The replacement a `@deprecated` tag's text opens with (`Use X.`), or null. */
+  function useOf(tag) {
+    const text = (ts.getTextOfJSDocComment(tag.comment) ?? '').trim()
+    return /^Use\s+(?:\{@link\s+)?`?([A-Za-z_$][\w$.]*(?:\(\))?)/.exec(text)?.[1] ?? null
+  }
+
+  /**
+   * The members of a row's type that carry `@deprecated`, `[{ member, use, overload? }]` sorted
+   * by member, or null. A hash cannot see a tag, and a deprecated member (an optional field kept
+   * for old callers) is the commonest deprecation the kit has. Only members declared in the
+   * repository's own source (never a `.d.ts`: the platform's generated types carry their own);
+   * `overload: true` when only some of a method's signatures are deprecated.
+   */
+  function deprecatedMembersOf(target, kind) {
+    if (kind === 'function' || kind === 'external') return null
+    const declared =
+      target.flags & (SF.Interface | SF.TypeAlias | SF.Class) && !(target.flags & SF.Variable)
+    const type = declared
+      ? checker.getDeclaredTypeOfSymbol(target)
+      : checker.getTypeOfSymbol(target)
+    if (!type || !(type.flags & (TF.Object | TF.Intersection))) return null
+    const out = []
+    for (const prop of checker.getPropertiesOfType(type)) {
+      const decls = (prop.declarations ?? []).flatMap(d => {
+        if (!ts.isShorthandPropertyAssignment(d)) return [d]
+        const value = checker.getShorthandAssignmentValueSymbol(d)
+        return value?.declarations?.length ? value.declarations : [d]
+      })
+      // A signature, not an implementation: `function f(a): X; function f(b): Y; function f(x) {}`.
+      const own = decls.filter(d => {
+        const file = d.getSourceFile().fileName
+        if (!repoFile(file) || file.endsWith('.d.ts')) return false
+        return !(ts.isFunctionLike(d) && d.body && decls.filter(ts.isFunctionLike).length > 1)
+      })
+      const tagged = own.map(d => ts.getJSDocDeprecatedTag(d)).filter(Boolean)
+      if (tagged.length === 0) continue
+      out.push({
+        member: prop.name,
+        use: useOf(tagged[0]),
+        ...(tagged.length < own.length ? { overload: true } : {}),
+      })
+    }
+    out.sort((a, b) => (a.member < b.member ? -1 : a.member > b.member ? 1 : 0))
+    return out.length > 0 ? out : null
   }
 
   /**
@@ -1374,7 +1436,13 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
         shape,
         hash: hashShape(shape),
         refs: [...ctx.refs].sort(),
+        refOrigins: Object.fromEntries(
+          [...ctx.refOrigins]
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+            .map(([n, o]) => [n, [...o].sort()])
+        ),
         deprecated: target ? deprecationOf(exportSymbol, target) : null,
+        deprecatedMembers: kind === 'external' ? null : deprecatedMembersOf(target, kind),
         fallbacks: ctx.fallbacks,
         origin: originOf(target),
       })
@@ -1409,6 +1477,9 @@ export function renderLedger(pkg, rows) {
         `"refs": ${q(r.refs)}`,
       ]
       if (r.deprecated) fields.push(`"deprecated": ${q(r.deprecated)}`)
+      if (r.deprecatedMembers?.length) {
+        fields.push(`"deprecatedMembers": ${q(r.deprecatedMembers)}`)
+      }
       return `    ${q(r.key)}: { ${fields.join(', ')} }`
     })
   return `{

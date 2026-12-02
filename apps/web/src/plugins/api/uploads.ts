@@ -62,7 +62,7 @@ export interface PluginConfirmedUpload {
    */
   storage: StorageService
   /**
-   * @deprecated Read the object through `storage`. The same bucket as the runtime's raw binding (a
+   * @deprecated Use `storage`: read the object through it. The same bucket as the runtime's raw binding (a
    * Cloudflare `R2Bucket`, as the app registers it: `KitRegistry['objectBucket']`, `src/env.ts`),
    * kept so a `confirm` written against it keeps compiling and working; a host on another runtime
    * has no such object.
