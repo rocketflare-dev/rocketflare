@@ -3,8 +3,9 @@
  * package slices: the list below was printed by the compiler from that type. A composition that
  * widened a member (to `string`, `unknown` or `any`), dropped one, or let an index signature in
  * fails `pnpm typecheck` here. Kit-only: it pins the kit's own keys, and a copy's `appConfig` adds
- * its own. One member was added since, on purpose: `APP_SLUG` (the app's machine name, which the
- * jobs queue and the API-key prefix derive from).
+ * its own. Two members were added since, on purpose: `APP_SLUG` (the app's machine name, which the
+ * jobs queue and the API-key prefix derive from) and `EMAIL_SENDER` (0.52.0: the deployment's
+ * email sender).
  */
 import { describe, expectTypeOf, it } from 'vitest'
 import type { AppConfig } from '@/config'
@@ -39,6 +40,7 @@ interface AppConfigBefore {
   DEPLOYMENT_ID?: string | undefined
   DEV_COOKIE_SCOPE: 'port' | 'host'
   EMAIL_FROM: string
+  EMAIL_SENDER: 'resend' | 'cloudflare'
   EMBEDDINGS_API_KEY?: string | undefined
   EVENTS_RETENTION_DAYS: number
   FEATURES_ENABLED: string[]

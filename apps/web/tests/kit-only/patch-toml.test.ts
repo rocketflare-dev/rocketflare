@@ -18,9 +18,11 @@ import {
 import {
   DEFAULT_LOCAL_CONNECTION_STRING,
   hasHyperdriveBlock,
+  hasSendEmailBlock,
   hyperdrivePlaceholder,
   patchToml,
   readDatabaseDriver,
+  readEmailSender,
   readTomlString,
   TomlPatchError,
   tomlPlaceholders,
@@ -700,5 +702,36 @@ describe('plugin workflow and Durable Object blocks', () => {
     expect(() =>
       patchToml(prodText, { bindings: [{ type: 'durable_object', binding: 'X' }] })
     ).toThrowError(TomlPatchError)
+  })
+})
+
+describe('patch-toml: EMAIL_SENDER and the [[send_email]] block', () => {
+  const asCloudflare = (text: string) =>
+    text
+      .replace(/^EMAIL_SENDER = "resend"/m, 'EMAIL_SENDER = "cloudflare"')
+      .replace('[[kv_namespaces]]', '[[send_email]]\nname = "EMAIL"\n\n[[kv_namespaces]]')
+
+  it('the shipped tomls send through Resend and declare no send_email binding', () => {
+    for (const text of [shippedStaging, shippedProd]) {
+      expect(readEmailSender(text)).toBe('resend')
+      expect(hasSendEmailBlock(text)).toBe(false)
+    }
+  })
+
+  it('a toml with no EMAIL_SENDER (every copy before this release) means resend', () => {
+    const old = shippedProd.replace(/^EMAIL_SENDER\s*=[^\n]*\n/m, '')
+    expect(readTomlString(old, 'EMAIL_SENDER')).toBeUndefined()
+    expect(readEmailSender(old)).toBe('resend')
+  })
+
+  it('reads a cloudflare toml and its EMAIL binding', () => {
+    const text = asCloudflare(shippedProd)
+    expect(readEmailSender(text)).toBe('cloudflare')
+    expect(hasSendEmailBlock(text)).toBe(true)
+  })
+
+  it('a send_email block under another name is not the EMAIL binding', () => {
+    const other = asCloudflare(shippedProd).replace('\nname = "EMAIL"', '\nname = "ALERTS"')
+    expect(hasSendEmailBlock(other)).toBe(false)
   })
 })

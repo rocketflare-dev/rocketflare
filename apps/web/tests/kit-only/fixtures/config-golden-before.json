@@ -29,6 +29,7 @@
     "DEPLOYMENT_ID",
     "DEV_COOKIE_SCOPE",
     "EMAIL_FROM",
+    "EMAIL_SENDER",
     "EMBEDDINGS_API_KEY",
     "EVENTS_RETENTION_DAYS",
     "FEATURES_ENABLED",
@@ -111,6 +112,7 @@
     "DATABASE_DRIVER": "postgres",
     "DEV_COOKIE_SCOPE": "port",
     "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+    "EMAIL_SENDER": "resend",
     "EVENTS_RETENTION_DAYS": 7,
     "FEATURES_ENABLED": [],
     "GOLDEN_DOMAIN_MODE": "a",
@@ -272,6 +274,7 @@
       "DEPLOYMENT_ID": "20261201120000",
       "DEV_COOKIE_SCOPE": "host",
       "EMAIL_FROM": "Acme <hello@example.org>",
+      "EMAIL_SENDER": "cloudflare",
       "EMBEDDINGS_API_KEY": "emb",
       "EVENTS_RETENTION_DAYS": 3,
       "FEATURES_ENABLED": ["mcp", "example-sales"],
@@ -375,6 +378,7 @@
         "DATABASE_URL": "postgres://u:p@db.example.org/app",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files",
@@ -435,6 +439,7 @@
         "DATABASE_DRIVER": "neon",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files",
@@ -510,6 +515,7 @@
         "DATABASE_URL": "postgres://u:p@db.example.org/app",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files-staging",
@@ -570,6 +576,7 @@
         "DATABASE_DRIVER": "neon",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files-staging",
@@ -632,6 +639,7 @@
       "DATABASE_URL": "postgresql://test:test@localhost:5433/rocketflare_test",
       "DEV_COOKIE_SCOPE": "port",
       "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+      "EMAIL_SENDER": "resend",
       "EVENTS_RETENTION_DAYS": 7,
       "FEATURES_ENABLED": [],
       "GOLDEN_DOMAIN_MODE": "a",
@@ -811,6 +819,11 @@
     "EMAIL_FROM": {
       "ok": {
         "EMAIL_FROM": "Acme <hello@example.org>"
+      }
+    },
+    "EMAIL_SENDER": {
+      "ok": {
+        "EMAIL_SENDER": "cloudflare"
       }
     },
     "EMBEDDINGS_API_KEY": {
@@ -1507,6 +1520,12 @@
       "ok": {
         "EMAIL_FROM": "  "
       }
+    },
+    "EMAIL_SENDER=''": {
+      "ok": {}
+    },
+    "EMAIL_SENDER='  '": {
+      "ok": {}
     },
     "EMBEDDINGS_API_KEY=''": {
       "ok": {
@@ -2350,6 +2369,7 @@
         "DATABASE_DRIVER": "postgres",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -2404,6 +2424,7 @@
         "DATABASE_DRIVER": "postgres",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -3147,6 +3168,7 @@
         "DATABASE_DRIVER": "postgres",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -3292,6 +3314,7 @@
         "DATABASE_DRIVER": "postgres",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -3346,6 +3369,7 @@
         "DATABASE_DRIVER": "postgres",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -3610,6 +3634,45 @@
             "path": ["EMAIL_FROM"],
             "code": "invalid_type",
             "message": "Invalid input: expected string, received object"
+          }
+        ]
+      }
+    },
+    "EMAIL_SENDER=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EMAIL_SENDER: Invalid option: expected one of \"resend\"|\"cloudflare\"",
+        "issues": [
+          {
+            "path": ["EMAIL_SENDER"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"resend\"|\"cloudflare\""
+          }
+        ]
+      }
+    },
+    "EMAIL_SENDER=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EMAIL_SENDER: Invalid option: expected one of \"resend\"|\"cloudflare\"",
+        "issues": [
+          {
+            "path": ["EMAIL_SENDER"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"resend\"|\"cloudflare\""
+          }
+        ]
+      }
+    },
+    "EMAIL_SENDER=\"sendgrid\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EMAIL_SENDER: Invalid option: expected one of \"resend\"|\"cloudflare\"",
+        "issues": [
+          {
+            "path": ["EMAIL_SENDER"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"resend\"|\"cloudflare\""
           }
         ]
       }
@@ -4739,6 +4802,7 @@
         "DATABASE_DRIVER": "postgres",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -4793,6 +4857,7 @@
         "DATABASE_DRIVER": "postgres",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -5159,6 +5224,7 @@
         "DATABASE_DRIVER": "postgres",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -5408,6 +5474,7 @@
         "DATABASE_DRIVER": "postgres",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -5462,6 +5529,7 @@
         "DATABASE_DRIVER": "postgres",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -5815,6 +5883,7 @@
         "DATABASE_DRIVER": "postgres",
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",

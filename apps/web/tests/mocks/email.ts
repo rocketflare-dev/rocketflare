@@ -1,11 +1,12 @@
 /**
- * A neutral `InboundEmail` (`src/platform/types.ts`) built from an envelope and the raw RFC 822
+ * The neutral email fakes. `MemoryInboundEmail`: a neutral `InboundEmail` (`src/platform/types.ts`) built from an envelope and the raw RFC 822
  * text: the fake for a test of an email handler, or of anything handed an inbound message, that
  * needs no runtime. The headers are read from the raw message's header block (folded lines
  * unfolded), `raw` streams its UTF-8 bytes once and `rawSize` is their length. What the handler
  * answered is recorded: `rejected` (the reason, or null) and `forwarded` (each `forward`).
+ * `RecordingMailer`: a neutral outbound `Mailer`, for a test of anything handed `platform.mailer`.
  */
-import type { InboundEmail } from '@/platform/types'
+import type { InboundEmail, Mailer, OutgoingEmail } from '@/platform/types'
 
 /** An inbound message as a test describes it. */
 export interface InboundEmailInit {
@@ -56,5 +57,21 @@ export class MemoryInboundEmail implements InboundEmail {
   async forward(rcptTo: string, headers?: Headers): Promise<unknown> {
     this.forwarded.push({ rcptTo, headers: Object.fromEntries(headers ?? []) })
     return undefined
+  }
+}
+
+/**
+ * A `Mailer` that keeps a copy of every message it accepted in `sent`, answering ids `mail_1`,
+ * `mail_2`…; with `failWith` set, `send` rejects with it and keeps nothing.
+ */
+export class RecordingMailer implements Mailer {
+  readonly provider = 'memory'
+  readonly sent: OutgoingEmail[] = []
+  failWith: Error | undefined
+
+  async send(message: OutgoingEmail): Promise<{ id?: string }> {
+    if (this.failWith) throw this.failWith
+    this.sent.push(structuredClone(message))
+    return { id: `mail_${this.sent.length}` }
   }
 }

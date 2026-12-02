@@ -30,11 +30,12 @@ declare global {
 }
 
 /**
- * The generated `Cloudflare.Env` plus the one binding that exists only under
- * `DATABASE_DRIVER = "postgres"`: the tomls ship without `[[hyperdrive]]`, so
- * `wrangler types` omits it, while a copy on postgres has it. Optional either way.
+ * The generated `Cloudflare.Env` plus the two bindings the tomls ship without, so `wrangler types`
+ * omits them: `HYPERDRIVE` (`DATABASE_DRIVER = "postgres"`) and the `send_email` binding `EMAIL`
+ * (`EMAIL_SENDER = "cloudflare"`, read only in `platform/cloudflare/mailer.ts`). A copy on either
+ * has it. Optional either way.
  */
-export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive }
+export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive; EMAIL?: SendEmail }
 
 // Augment the module that DECLARES `KitRegistry`: augmenting one that re-exports it is TS2664.
 // `emailMessage` is what a plugin's email handler receives: the runtime's message as it arrived;

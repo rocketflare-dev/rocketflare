@@ -16,7 +16,9 @@
  * pinned within one case only where every issue comes from one package's keys; see
  * `crossSliceOrder` below.
  *
- * Record (on the base only): `RECORD_CONFIG_GOLDEN=1 pnpm test kit-only config-golden`.
+ * Record (on the base only): `RECORD_CONFIG_GOLDEN=1 pnpm test kit-only config-golden`. Re-recorded
+ * once since, on purpose, for a key `main` added: `EMAIL_SENDER` (0.52.0), the recording's diff
+ * exactly that key's entries.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -79,6 +81,7 @@ const VALID: Record<string, string> = {
   DEPLOYMENT_ID: '20261201120000',
   LOG_LEVEL: 'debug',
   EMAIL_FROM: 'Acme <hello@example.org>',
+  EMAIL_SENDER: 'cloudflare',
   TENANCY_MODE: 'single',
   SIGNUP_MODE: 'open',
   TENANT_SCOPE_MODE: 'enforce',
@@ -174,6 +177,7 @@ const INVALID_STRINGS: Record<string, string[]> = {
   APP_LOGO_URL: ['logo.svg', 'http://insecure.example.org/a.svg'],
   APP_FAVICON_URL: ['ftp://x/y.ico'],
   LOG_LEVEL: ['verbose'],
+  EMAIL_SENDER: ['sendgrid'],
   TENANCY_MODE: ['many'],
   SIGNUP_MODE: ['anyone'],
   TENANT_SCOPE_MODE: ['pin'],

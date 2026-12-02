@@ -519,6 +519,20 @@ function setDriverVar(text: string, driver: DatabaseDriver): string {
   return `${text.slice(0, at)}DATABASE_DRIVER = "${driver}"\n${text.slice(at)}`
 }
 
+// ---- email sender -------------------------------------------------------------------------
+
+export type EmailSender = 'resend' | 'cloudflare'
+
+/** The sender the toml selects: `[vars] EMAIL_SENDER`, missing meaning `resend` (as `loadConfig`). */
+export function readEmailSender(text: string): EmailSender {
+  return readTomlString(text, 'EMAIL_SENDER') === 'cloudflare' ? 'cloudflare' : 'resend'
+}
+
+/** Does the text declare the `EMAIL` `[[send_email]]` binding? (What `cloudflare` sends through.) */
+export function hasSendEmailBlock(text: string): boolean {
+  return blockHasKeyValue(text, '[[send_email]]', 'name', 'EMAIL')
+}
+
 /** Drop every HYPERDRIVE block and the blank line that separated it from the next. */
 function removeHyperdriveBlocks(text: string): string {
   let out = text

@@ -260,7 +260,7 @@ pnpm dev              # apps/web: wrangler dev :3001 + vite :3000 (strict ports;
 
 Verify: both processes report ready; `curl -s localhost:3001/api/health` returns `{"status":"ok",…}`;
 http://localhost:3000 renders the shell. Sign in: enter the seeded owner email, copy the magic-link
-URL from the **wrangler dev console** (no `RESEND_API_KEY` → links are logged, not sent), open it,
+URL from the **wrangler dev console** (no email sender configured → links are logged, not sent), open it,
 press **Sign in** on the confirm page, land on Home. Shortcut (dev only): `http://localhost:3000/login?as=owner@example.test` signs in
 through `/auth/dev-login` on load — honoured only when the server reports `devLogin`
 (`APP_ENV=development`). The page's shortcut acts only for the seeded accounts, but the
@@ -386,7 +386,14 @@ None of these block local development. Each states what happens when it is absen
 `apps/web/.dev.vars` locally and `wrangler secret put` when deployed (Part 3); `[vars]` live in
 `apps/web/wrangler.toml` and `apps/web/wrangler.staging.toml`.
 
-### 2.1 Email — Resend
+### 2.1 Email — Resend or Cloudflare Email Sending
+
+`[vars] EMAIL_SENDER` (both tomls) names the one sender: `resend` (the default, and what a toml
+without the var means) or `cloudflare`. There is no fallback between them — `docs/DEPLOY.md`
+§ Email sender has the comparison and how to switch.
+
+**Resend** (`EMAIL_SENDER = "resend"`):
+
 1. resend.com → verify your sending domain (SPF/DKIM)
 2. Create an API key → `RESEND_API_KEY`
 3. `EMAIL_FROM` in `[vars]` (both tomls) and `apps/web/.dev.vars`: a verified sender,
@@ -398,8 +405,25 @@ Resend domain, writes its DNS records into the Cloudflare zone and sets `EMAIL_F
 `pnpm provision email verify <env>` polls verification and mints a per-environment sending key into
 the Worker's `RESEND_API_KEY`; `email status` shows which records are present.
 
-Absent: magic links, invitations and admin notifications are logged, never sent. Verify: request a
-magic link — it arrives by email.
+**Cloudflare Email Sending** (`EMAIL_SENDER = "cloudflare"`, no API key):
+
+1. Cloudflare dashboard → onboard the sending domain for Email Sending. It must be a zone in the
+   same account as the Worker, on Cloudflare DNS. `pnpm provision` does not do this step yet.
+2. Add the binding to BOTH tomls, and set `EMAIL_SENDER = "cloudflare"` in each:
+   ```toml
+   [[send_email]]
+   name = "EMAIL"
+   ```
+3. `EMAIL_FROM` in `[vars]` (both tomls): an address on the onboarded domain.
+4. Deploy, then `pnpm provision email verify <env>` checks the binding is declared and the Worker
+   offers the magic link.
+
+Locally keep `EMAIL_SENDER=resend` in `apps/web/.dev.vars` (the example file has it): `wrangler
+dev` simulates the `EMAIL` binding, so under `cloudflare` the sign-in link is not logged.
+
+Absent (no `RESEND_API_KEY` under `resend`, no `EMAIL` binding under `cloudflare`): magic links,
+invitations and admin notifications are logged, never sent. Verify: request a magic link — it
+arrives by email.
 
 ### 2.2 Google OAuth
 1. Google Cloud Console → APIs & Services → OAuth consent screen: External; scopes `openid`,
@@ -860,7 +884,9 @@ deployed; the CLI is built by CI but not published (publishing it is an app deci
    means `DATABASE_DRIVER = "postgres"` and Hyperdrive — `docs/DEPLOY.md` § Database driver; the
    provisioning below assumes Neon.)
 3. **Resend** — the free tier is fine; it verifies the domain from (1). `--skip-email` skips it
-   (magic links are logged in `wrangler tail`).
+   (magic links are logged in `wrangler tail`). It is also skipped when the tomls set
+   `EMAIL_SENDER = "cloudflare"`: no Resend token is asked for, `email create|status` exit 2, and
+   `email verify <env>` checks the `EMAIL` binding instead (§2.1).
 
 **Recommended: `/rf-provision`** in Claude Code, or `pnpm provision all` by hand
 (`apps/web/scripts/provision.ts`; `pnpm provision --help` lists every phase and flag). It is REST
@@ -907,7 +933,7 @@ pnpm provision all [--deploy staging|both] [--skip-email] [--rotate]   # 10–20
 | `urls` | `APP_URL` + `routes` (custom host) or the `workers.dev` host in both tomls; parity test | `urls ok — staging=… production=…; parity test passed` |
 | `deploy <env>` | `pnpm deploy[:staging]` (under `neon` it puts the Worker's `DATABASE_URL` right after the first deploy), then `/api/health` and `/api/ready` | `deploy <env> ok — <url>/api/health ok (version …), /api/ready ok, deployments listed` |
 | `secrets <env>` | `OAUTH_ENCRYPTION_KEY` (generated) + every optional secret exported or in `apps/web/.provision.env`, over stdin; under `neon` also `DATABASE_URL` (the pooled Neon URI; `--rotate` re-puts it) | `secrets <env> ok — wrangler secret list shows n secret(s): …` |
-| `email verify <env>` | Resend verification (polls ≤ 10 min), a per-environment sending key into `RESEND_API_KEY` | `email verify <env> ok — domain=… verified, RESEND_API_KEY set, …/auth/methods reports magic link` |
+| `email verify <env>` | Resend verification (polls ≤ 10 min), a per-environment sending key into `RESEND_API_KEY`; under `EMAIL_SENDER = "cloudflare"` only checks the `EMAIL` binding is declared | `email verify <env> ok — domain=… verified, RESEND_API_KEY set, …/auth/methods reports magic link` |
 | `all` | every phase in order (`--deploy staging` by default), then a close-out checklist | `all ok — n phases passed; deployed …` |
 
 Close-out: sign in with the admin's magic link — with `SIGNUP_MODE=invite_only` the first login lands

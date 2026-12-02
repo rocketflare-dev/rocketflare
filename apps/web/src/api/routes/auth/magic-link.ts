@@ -38,8 +38,9 @@ function magicLinkDeps(c: AppContext): MagicLinkDeps {
 }
 
 magicLinkRouter.post('/request', validate('json', magicLinkRequestSchema), async c => {
+  const platform = platformOf(c)
   await requestEmailSignIn(
-    { ...magicLinkDeps(c), rateLimiter: platformOf(c).rateLimiter },
+    { ...magicLinkDeps(c), rateLimiter: platform.rateLimiter, mailer: platform.mailer },
     c.req.valid('json')
   )
   return c.json({ ok: true }, 202)
