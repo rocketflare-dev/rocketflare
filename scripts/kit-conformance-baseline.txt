@@ -4,11 +4,8 @@
 route:access
 route:activity
 route:admin
-route:agents
-route:ai
 route:auth
 route:budgets
-route:chat
 route:documents
 route:domain-grants
 route:feedback
@@ -17,7 +14,6 @@ route:health
 route:home
 route:invitations
 route:keys
-route:knowledge
 route:mcp
 route:me
 route:members

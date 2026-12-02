@@ -55,7 +55,8 @@ const platform = (id, what, names, callers, status = MISSING) => ({
 
 /**
  * A route contract: the routes of one area that kit-ui's hooks and kit-cli's commands call. A
- * caller is a file importing the area's contract module (`./routes/<area>`, once it exists) or
+ * caller is a file importing one of the area's contract modules (`module`, one or a list: an
+ * area may split its contracts so eager code imports none of a lazy one's schemas) or
  * holding a path literal under one of `prefixes` (the hooks not converted yet). It is covered
  * when a marked suite takes every route a caller imports and no caller is left on a literal
  * (`routeCoverage` in `kit-conformance.mjs`); until then it stays on the baseline.
@@ -63,7 +64,7 @@ const platform = (id, what, names, callers, status = MISSING) => ({
 const routes = (id, what, prefixes, callers, { module, status = MISSING } = {}) => ({
   id,
   what,
-  ...(module && { offers: [{ module }] }),
+  ...(module && { offers: [module].flat().map(m => ({ module: m })) }),
   ...(prefixes.length > 0 && { routes: prefixes }),
   callers,
   status,
@@ -210,16 +211,14 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     routes(
       'route:agents',
       'agents, their runs, interrupts, steering, inventory and the audit record',
-      ['/api/agents'],
+      [],
       ['kit-cli', 'kit-ui'],
-      { module: './routes/agents' }
+      { module: ['./routes/agents', './routes/agents-stream'], status: COVERED }
     ),
-    routes(
-      'route:ai',
-      'AI configuration, agent models, prompts and usage',
-      ['/api/ai'],
-      ['kit-ui']
-    ),
+    routes('route:ai', 'AI configuration, agent models, prompts and usage', [], ['kit-ui'], {
+      module: './routes/ai',
+      status: COVERED,
+    }),
     routes(
       'route:auth',
       'sessions, sign-in methods, providers and the CLI sign-in',
@@ -228,10 +227,13 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       { module: './routes/auth' }
     ),
     routes('route:budgets', 'budget overrides', ['/api/budget-overrides'], ['kit-ui']),
-    routes('route:chat', 'chat conversations and their messages', ['/api/chat'], ['kit-ui']),
+    routes('route:chat', 'chat conversations and their messages', [], ['kit-ui'], {
+      module: './routes/chat',
+      status: COVERED,
+    }),
     routes(
       'route:documents',
-      'documents: list, ingest, search, retry and their passages',
+      'documents: list, read, ingest, search, retry, delete, visibility and the re-index',
       ['/api/ai/documents'],
       ['kit-cli', 'kit-ui'],
       { module: './routes/documents' }
@@ -270,13 +272,10 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     routes('route:keys', 'API keys', ['/api/keys'], ['kit-cli', 'kit-ui'], {
       module: './routes/keys',
     }),
-    routes(
-      'route:knowledge',
-      'knowledge facts, entities and review',
-      ['/api/knowledge'],
-      ['kit-cli', 'kit-ui'],
-      { module: './routes/knowledge' }
-    ),
+    routes('route:knowledge', 'knowledge facts, entities and review', [], ['kit-cli', 'kit-ui'], {
+      module: './routes/knowledge',
+      status: COVERED,
+    }),
     routes(
       'route:mcp',
       'MCP settings, tools and connections',

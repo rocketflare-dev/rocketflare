@@ -145,6 +145,37 @@ export const testAiConfigRequestSchema = z.union([
 ])
 export type TestAiConfigRequest = z.infer<typeof testAiConfigRequestSchema>
 
+/**
+ * `GET /api/ai/config/providers` — one provider the form may offer: the scopes an adapter exists
+ * for, what it needs, its default and suggested models. Only the fields the form reads;
+ * `passthrough` for anything a newer server adds.
+ */
+export const aiProviderInfoSchema = z
+  .object({
+    id: aiProviderSchema,
+    name: z.string(),
+    scopes: z.array(aiScopeSchema),
+    needsApiKey: z.boolean(),
+    needsBaseUrl: z.boolean(),
+    supportsThinking: z.boolean(),
+    supportsServiceTier: z.boolean(),
+    defaultModel: z.string(),
+    suggestedModels: z.record(z.string(), z.array(z.string())).default({}),
+    /** The suggested list is the whole catalog — the form offers it and no free text. */
+    modelsFixed: z.boolean().default(false),
+  })
+  .passthrough()
+export type AiProviderInfo = z.infer<typeof aiProviderInfoSchema>
+
+/** `GET /api/ai/config/providers` — the catalog, and the output cap a row defaults to. */
+export const aiProvidersResponseSchema = z
+  .object({
+    items: z.array(aiProviderInfoSchema),
+    defaultMaxOutputTokens: z.number().int().positive().optional(),
+  })
+  .passthrough()
+export type AiProvidersResponse = z.infer<typeof aiProvidersResponseSchema>
+
 /** `error` is a normalised sentence from the failure's STATUS — never the upstream body. */
 export const testAiConfigResponseSchema = z.object({
   ok: z.boolean(),
