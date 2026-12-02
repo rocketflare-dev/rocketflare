@@ -98,6 +98,8 @@ const CORE_QUERY_KEYS = {
     configs: ['ai', 'configs'] as const,
     providers: ['ai', 'providers'] as const,
     readiness: ['ai', 'readiness'] as const,
+    /** Under `readiness`: invalidating it invalidates this too. */
+    chatReadiness: ['ai', 'readiness', 'chat'] as const,
     prompts: ['ai', 'prompts'] as const,
     usage: {
       all: ['ai', 'usage'] as const,

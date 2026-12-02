@@ -1,0 +1,259 @@
+/**
+ * The two forms of one rule agree: for generated runs, documents and files, every role and every
+ * conditional action, `can(action, instance)` row by row equals membership in the rows the SAME
+ * ability's rules select as SQL (`rulesToSql`), on real Postgres. Over the kit's matrix and over
+ * matrices with generated conditions — every operator the matrix accepts (a value, the actor, `$eq`,
+ * `$ne`, `$in`, `$nin`), NULL among the values, several rules in one cell — so an interpreter that
+ * widened a condition (returned every row), narrowed one, or treated NULL the SQL way rather than
+ * CASL's way fails here by name.
+ *
+ * Also: the instance check refuses a record of another tenant outright (no condition names the
+ * tenant), and an ability built with no actor matches no conditional record in either form.
+ */
+import type { Actions } from '@rocketflare/shared/kit/permissions'
+import type { ShapedSubjectType } from '@rocketflare/shared/kit/subjects'
+import { and, eq, type SQL } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { createKitCoreUnit } from '@/api/kit-unit'
+import { AGENT_RUN_COLUMNS } from '@/api/services/agents/visibility'
+import { rulesToSql } from '@/api/services/rules-sql'
+import { KIT_UNIT_IDS } from '@/api/units'
+import { agentRuns, documents, files } from '@/db/schema'
+import { kit } from '@/kit'
+import {
+  type Actor,
+  actorRef,
+  buildAbility,
+  type CellRule,
+  CONDITIONAL_ACTIONS,
+  type ConditionValue,
+  checkMatrix,
+  kitRoles,
+  type RoleCells,
+  type RoleMatrix,
+  withCells,
+} from '@/permissions'
+import { CrossTenantInstanceError, instanceOf, tenantInstance } from '@/permissions/subjects'
+import { createTestTenant, createTestUser } from '../helpers/auth'
+import { setupTestDatabase } from '../helpers/db'
+
+const db = setupTestDatabase()
+
+let tenantId: string
+let me: string
+let other: string
+const AGENTS = ['agent-a', 'agent-b', 'agent-c']
+const DOMAINS = ['core', 'fixture']
+
+type Row = { id: string; fields: Record<string, string | null> }
+const rows: Record<ShapedSubjectType, Row[]> = { AgentRun: [], Document: [], File: [] }
+
+beforeAll(async () => {
+  tenantId = (await createTestTenant(db)).id
+  me = (await createTestUser(db)).id
+  other = (await createTestUser(db)).id
+  for (const requestedByUserId of [me, other, null]) {
+    for (const agentKey of AGENTS) {
+      for (const domain of DOMAINS) {
+        const [row] = await db
+          .insert(agentRuns)
+          .values({
+            tenantId,
+            agentKey: agentKey as never,
+            status: 'succeeded',
+            input: {},
+            requestedByUserId,
+            domain,
+          })
+          .returning()
+        rows.AgentRun.push({ id: row?.id ?? '', fields: { agentKey, requestedByUserId, domain } })
+      }
+    }
+  }
+  for (const ownerUserId of [me, other, null]) {
+    const [doc] = await db
+      .insert(documents)
+      .values({ tenantId, title: 'd', content: 'x', status: 'indexed', ownerUserId })
+      .returning()
+    rows.Document.push({ id: doc?.id ?? '', fields: { ownerUserId } })
+  }
+  for (const ownerUserId of [me, other]) {
+    const [file] = await db
+      .insert(files)
+      .values({
+        tenantId,
+        ownerUserId,
+        scope: 'uploads',
+        key: `tenants/${tenantId}/uploads/${crypto.randomUUID()}-f.txt`,
+        filename: 'f.txt',
+        contentType: 'text/plain',
+        sizeBytes: 1,
+      })
+      .returning()
+    rows.File.push({ id: file?.id ?? '', fields: { ownerUserId } })
+  }
+})
+
+const TABLES = {
+  AgentRun: { table: agentRuns, columns: AGENT_RUN_COLUMNS },
+  Document: { table: documents, columns: { ownerUserId: documents.ownerUserId } },
+  File: { table: files, columns: { ownerUserId: files.ownerUserId } },
+} as const
+
+async function sqlIds(where: SQL | undefined, subject: ShapedSubjectType): Promise<string[]> {
+  const { table } = TABLES[subject]
+  const found = await db
+    .select({ id: table.id })
+    .from(table)
+    .where(and(eq(table.tenantId, tenantId), where))
+  return found.map(r => r.id).sort()
+}
+
+const unitsWith = (matrix: RoleMatrix<string>) =>
+  kit.units.map(u => (u.id === KIT_UNIT_IDS.core ? createKitCoreUnit(matrix) : u))
+
+const ROLES = ['owner', 'admin', 'member', 'support'] as const
+
+/** For one matrix: every role, the platform flag, every conditioned subject and action. */
+async function assertAgreement(matrix: RoleMatrix<string>, label: string, actor = true) {
+  const units = unitsWith(matrix)
+  let compared = 0
+  for (const role of ROLES) {
+    for (const isGlobalAdmin of [false, true]) {
+      const who: Actor | null = actor
+        ? { kind: 'session', userId: me, tenantId, role, groupIds: [] }
+        : null
+      const ability = buildAbility(
+        { role, isGlobalAdmin, features: [], actor: who },
+        units as never
+      )
+      for (const subject of Object.keys(TABLES) as ShapedSubjectType[]) {
+        for (const action of CONDITIONAL_ACTIONS[subject] as Actions[]) {
+          const where = rulesToSql(ability, action, subject, TABLES[subject].columns as never)
+          const bySql = await sqlIds(where, subject)
+          const byInstance = rows[subject]
+            .filter(r => ability.can(action, instanceOf(subject, r.fields as never)))
+            .map(r => r.id)
+            .sort()
+          expect(
+            bySql,
+            `${label}: ${role}${isGlobalAdmin ? '+ga' : ''} ${action} ${subject}`
+          ).toEqual(byInstance)
+          compared++
+        }
+      }
+    }
+  }
+  return compared
+}
+
+/** A seeded generator, so a failure names a matrix that can be rebuilt. */
+function generator(seed: number) {
+  let s = seed >>> 0
+  const next = () => {
+    s = (s * 1664525 + 1013904223) >>> 0
+    return s / 2 ** 32
+  }
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)] as T
+  return { next, pick }
+}
+
+function generatedCells(seed: number): RoleCells {
+  const { next, pick } = generator(seed)
+  const pools: Record<string, readonly (string | null)[]> = {
+    agentKey: AGENTS,
+    domain: DOMAINS,
+    requestedByUserId: [null, '00000000-0000-4000-8000-00000000abcd'],
+    ownerUserId: [null, '00000000-0000-4000-8000-00000000abcd'],
+  }
+  const operand = (field: string): string | null | ReturnType<typeof actorRef> =>
+    (field === 'requestedByUserId' || field === 'ownerUserId') && next() < 0.5
+      ? actorRef('userId')
+      : pick(pools[field] ?? [null])
+  const test = (field: string): ConditionValue => {
+    const form = pick(['value', '$eq', '$ne', '$in', '$nin'] as const)
+    if (form === 'value') return operand(field) as ConditionValue
+    if (form === '$in' || form === '$nin') {
+      const list = Array.from({ length: Math.floor(next() * 3) }, () => operand(field))
+      return { [form]: list } as unknown as ConditionValue
+    }
+    return { [form]: operand(field) } as ConditionValue
+  }
+  const rule = <S extends ShapedSubjectType>(subject: S, actions: readonly Actions[]) => {
+    const fields = TABLES[subject].columns
+    const names = Object.keys(fields).filter(() => next() < 0.7)
+    const when = Object.fromEntries(
+      (names.length ? names : Object.keys(fields)).map(f => [f, test(f)])
+    )
+    return { actions, when } as CellRule
+  }
+  const conditional = (subject: ShapedSubjectType) => CONDITIONAL_ACTIONS[subject]
+  const someActions = (subject: ShapedSubjectType) => {
+    const all = conditional(subject)
+    const chosen = all.filter(() => next() < 0.5)
+    return chosen.length ? chosen : [pick(all)]
+  }
+  const cell = (subject: ShapedSubjectType, base: Actions[]) => [
+    ...(base.length ? [{ actions: base }] : []),
+    ...Array.from({ length: 1 + Math.floor(next() * 2) }, () =>
+      rule(subject, someActions(subject))
+    ),
+  ]
+  return {
+    AgentRun: cell('AgentRun', next() < 0.5 ? ['create'] : []),
+    Document: cell('Document', ['create', 'read']),
+    File: cell('File', ['create', 'read']),
+  } as RoleCells
+}
+
+describe('the instance check and the rules as SQL agree', () => {
+  it('over the kit’s matrix, for every role and conditional action', async () => {
+    expect(await assertAgreement(kitRoles, 'kit')).toBeGreaterThan(0)
+  })
+
+  it('over 40 generated matrices (member and admin cells with conditions)', async () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const member: RoleMatrix<string> = withCells(kitRoles, 'member', generatedCells(seed))
+      const matrix = checkMatrix(withCells(member, 'admin', generatedCells(seed + 1000)))
+      await assertAgreement(matrix, `seed ${seed}`)
+    }
+  })
+
+  it('with no actor: a conditional rule selects no row in either form', async () => {
+    await assertAgreement(kitRoles, 'no actor', false)
+    const ability = buildAbility({ role: 'member', isGlobalAdmin: false, features: [] }, kit.units)
+    expect(
+      await sqlIds(rulesToSql(ability, 'update', 'AgentRun', AGENT_RUN_COLUMNS), 'AgentRun')
+    ).toEqual([])
+  })
+
+  it('the member’s run list is their own runs, by both forms (the kit matrix)', async () => {
+    const ability = buildAbility(
+      {
+        role: 'member',
+        isGlobalAdmin: false,
+        features: [],
+        actor: { kind: 'session', userId: me, tenantId, role: 'member', groupIds: [] },
+      },
+      kit.units
+    )
+    const own = rows.AgentRun.filter(r => r.fields.requestedByUserId === me)
+      .map(r => r.id)
+      .sort()
+    expect(own).toHaveLength(AGENTS.length * DOMAINS.length)
+    expect(
+      await sqlIds(rulesToSql(ability, 'read', 'AgentRun', AGENT_RUN_COLUMNS), 'AgentRun')
+    ).toEqual(own)
+  })
+
+  it('refuses an instance of another tenant before any rule is read', () => {
+    const run = { agentKey: 'agent-a', requestedByUserId: me, domain: 'core' }
+    expect(() =>
+      tenantInstance('AgentRun', { ...run, tenantId: crypto.randomUUID() }, tenantId)
+    ).toThrow(CrossTenantInstanceError)
+    expect(() => tenantInstance('AgentRun', { ...run, tenantId }, null)).toThrow(
+      CrossTenantInstanceError
+    )
+    expect(tenantInstance('AgentRun', { ...run, tenantId }, tenantId)).toBeDefined()
+  })
+})

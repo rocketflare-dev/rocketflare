@@ -66,13 +66,26 @@ async function member() {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
   const auth: RunActor = {
     user: { id: user.id, name: 'Someone' },
+    tenantId: tenant.id,
     isGlobalAdmin: false,
     tenantUser: { role: 'member' },
     domainRoles: {},
     grantedDomains: [],
     domains: [],
     ability: buildAbility(
-      { role: 'member', isGlobalAdmin: false, features: [], domainRoles: {} },
+      {
+        role: 'member',
+        isGlobalAdmin: false,
+        features: [],
+        domainRoles: {},
+        actor: {
+          kind: 'session',
+          userId: user.id,
+          tenantId: tenant.id,
+          role: 'member',
+          groupIds: [],
+        },
+      },
       kit.units
     ),
   }

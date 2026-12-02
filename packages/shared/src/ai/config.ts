@@ -186,6 +186,14 @@ export const aiReadinessSchema = z.object({
 })
 export type AiReadiness = z.infer<typeof aiReadinessSchema>
 
+/**
+ * Whether chat can answer here (`GET /api/ai/config/readiness/chat`): the chat scope's readiness
+ * and nothing else — no provider, no model — so it is anyone's who may start a conversation
+ * (`create Conversation`), whether or not they may read the AI settings (`read AiConfig`).
+ */
+export const chatReadinessSchema = z.object({ ready: z.boolean() })
+export type ChatReadiness = z.infer<typeof chatReadinessSchema>
+
 /** Default model per provider — what a new config lands on and what the platform fallback uses. */
 export const DEFAULT_MODELS: Record<AiProvider, string> = {
   anthropic: 'claude-haiku-5-5',

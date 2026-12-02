@@ -69,6 +69,7 @@ const KIT_GOLDEN = {
   'ai.configs': ['ai', 'configs'],
   'ai.providers': ['ai', 'providers'],
   'ai.readiness': ['ai', 'readiness'],
+  'ai.chatReadiness': ['ai', 'readiness', 'chat'],
   'ai.prompts': ['ai', 'prompts'],
   'ai.usage.all': ['ai', 'usage'],
   'ai.usage.summary()': ['ai', 'usage', 'summary', {}],

@@ -53,7 +53,7 @@
     "kit-cli/./commands/login#runLogin": { "kind": "function", "tier": "public", "hash": "e17e7065f369", "refs": ["CommandContext"] },
     "kit-cli/./commands/logout#runLogout": { "kind": "function", "tier": "public", "hash": "e17e7065f369", "refs": ["CommandContext"] },
     "kit-cli/./commands/members#ListOptions": { "kind": "interface", "tier": "public", "hash": "a8c287e045a4", "refs": [] },
-    "kit-cli/./commands/members#membersListSchema": { "kind": "const", "tier": "public", "hash": "ac4aea096d53", "refs": [] },
+    "kit-cli/./commands/members#membersListSchema": { "kind": "const", "tier": "public", "hash": "b5afd00ff02b", "refs": [] },
     "kit-cli/./commands/members#runMembersList": { "kind": "function", "tier": "public", "hash": "9b25819bd742", "refs": ["CommandContext","ListOptions"] },
     "kit-cli/./commands/status#healthSchema": { "kind": "const", "tier": "public", "hash": "b220a0c1862a", "refs": [] },
     "kit-cli/./commands/status#runStatus": { "kind": "function", "tier": "public", "hash": "e17e7065f369", "refs": ["CommandContext"] },

@@ -5,7 +5,13 @@
  * (`middleware/permissions.ts`) throws through {@link assertCan}, so the 403 is the same text
  * wherever it is raised.
  */
-import type { Actions, AppAbility, Subjects } from '@rocketflare/shared/kit/permissions'
+import { detectSubjectType } from '@casl/ability'
+import type {
+  Actions,
+  AppAbility,
+  ShapedSubject,
+  Subjects,
+} from '@rocketflare/shared/kit/permissions'
 import { ForbiddenError, NotFoundError } from './errors'
 
 /** 403 `forbidden` unless `ability` allows `action` on `subject`. */
@@ -25,4 +31,21 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function requireUuid(value: string | undefined, name: string): string {
   if (!value || !UUID_RE.test(value)) throw new NotFoundError(`Not found: ${name}`)
   return value
+}
+
+/**
+ * 403 `forbidden` unless `ability` allows `action` on this INSTANCE (`subject(type, fields)`, from
+ * `permissions/subjects.ts`). The check for any subject a matrix cell may condition: a name-only
+ * check answers "yes" whenever some rule could match.
+ */
+export function assertCanOn(
+  ability: Pick<AppAbility, 'can'>,
+  action: Actions,
+  instance: ShapedSubject
+): void {
+  if (!ability.can(action, instance)) {
+    throw new ForbiddenError(
+      `You do not have permission to ${action} ${detectSubjectType(instance)}`
+    )
+  }
 }

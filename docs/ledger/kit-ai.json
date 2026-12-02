@@ -191,6 +191,7 @@
     "kit-ai/./services/ai/configs#AiConfigWriteDeps": { "kind": "interface", "tier": "public", "hash": "85560f973ad6", "refs": ["AiConfigResolveDeps","AiKnowledgeDatabase","Defer","Logger","ValidatedJobs"] },
     "kit-ai/./services/ai/configs#aiProviderCatalog": { "kind": "function", "tier": "public", "hash": "dbdcbc9fd318", "refs": ["AiConfig","AuthContext","ProviderInfo"] },
     "kit-ai/./services/ai/configs#aiReadinessFor": { "kind": "function", "tier": "public", "hash": "6a45c95610b6", "refs": ["AiConfigResolveDeps","AiReadiness"] },
+    "kit-ai/./services/ai/configs#chatReadinessFor": { "kind": "function", "tier": "public", "hash": "82c3d52c19c1", "refs": ["AiConfigResolveDeps","ChatReadiness"] },
     "kit-ai/./services/ai/configs#deleteAiConfig": { "kind": "function", "tier": "public", "hash": "7bc7a7d2ae38", "refs": ["AiConfigWriteDeps"] },
     "kit-ai/./services/ai/configs#keepsStoredKey": { "kind": "function", "tier": "public", "hash": "b759863870a7", "refs": ["AiConfigRow","UpsertAiConfigRequest"] },
     "kit-ai/./services/ai/configs#listAiConfigs": { "kind": "function", "tier": "public", "hash": "89a927333496", "refs": ["AiConfig","AiConfigScope"] },

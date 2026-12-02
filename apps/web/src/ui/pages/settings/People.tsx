@@ -15,6 +15,7 @@ import {
   UserGroupIcon,
   UserPlusIcon,
 } from '@heroicons/react/24/outline'
+import type { TenantMemberField } from '@rocketflare/shared/kit/subjects'
 import { type Member, roleLabel, type TenantRole } from '@rocketflare/shared/tenants'
 import { useState } from 'react'
 import { RoleBadge } from '@/ui/components/RoleBadge'
@@ -67,6 +68,16 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
     canRemove,
   } = useMemberAccess()
   const members = data?.items ?? []
+  // The roster fields this role reads (the matrix's field rule; every field by default): a
+  // withheld field is absent from every row, so its column is not drawn at all.
+  const { ability } = usePermissions()
+  const reads = (field: TenantMemberField) => ability.can('read', 'TenantMember', field)
+  const show = {
+    email: reads('email'),
+    groups: reads('groups'),
+    joinedAt: reads('joinedAt'),
+    lastLoginAt: reads('lastLoginAt'),
+  }
 
   return (
     <SectionPanel
@@ -99,9 +110,9 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
               <tr>
                 <th>Person</th>
                 <th>Role</th>
-                <th>Groups</th>
-                <th>Joined</th>
-                <th>Last sign-in</th>
+                {show.groups && <th>Groups</th>}
+                {show.joinedAt && <th>Joined</th>}
+                {show.lastLoginAt && <th>Last sign-in</th>}
                 {canManage && <th className="text-right">Actions</th>}
               </tr>
             </thead>
@@ -115,7 +126,7 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
                         <span className="ml-2 text-xs text-muted">(you)</span>
                       )}
                     </div>
-                    <div className="text-xs text-secondary">{m.email}</div>
+                    {show.email && <div className="text-xs text-secondary">{m.email}</div>}
                   </td>
                   <td>
                     {roleLocked(m) ? (
@@ -151,25 +162,31 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
                       </select>
                     )}
                   </td>
-                  <td>
-                    {m.groups.length === 0 ? (
-                      <span className="text-xs text-muted">—</span>
-                    ) : (
-                      <span className="flex flex-wrap gap-1">
-                        {m.groups.map(group => (
-                          <span
-                            key={group.id}
-                            className="badge badge-sm badge-ghost"
-                            title={`${group.typeName}: ${group.name}`}
-                          >
-                            {group.name}
-                          </span>
-                        ))}
-                      </span>
-                    )}
-                  </td>
-                  <td className="text-secondary whitespace-nowrap">{formatDate(m.joinedAt)}</td>
-                  <td className="text-secondary whitespace-nowrap">{timeAgo(m.lastLoginAt)}</td>
+                  {show.groups && (
+                    <td>
+                      {!m.groups?.length ? (
+                        <span className="text-xs text-muted">—</span>
+                      ) : (
+                        <span className="flex flex-wrap gap-1">
+                          {m.groups.map(group => (
+                            <span
+                              key={group.id}
+                              className="badge badge-sm badge-ghost"
+                              title={`${group.typeName}: ${group.name}`}
+                            >
+                              {group.name}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </td>
+                  )}
+                  {show.joinedAt && (
+                    <td className="text-secondary whitespace-nowrap">{formatDate(m.joinedAt)}</td>
+                  )}
+                  {show.lastLoginAt && (
+                    <td className="text-secondary whitespace-nowrap">{timeAgo(m.lastLoginAt)}</td>
+                  )}
                   {canManage && (
                     <td className="text-right whitespace-nowrap">
                       {canManageGroups && (

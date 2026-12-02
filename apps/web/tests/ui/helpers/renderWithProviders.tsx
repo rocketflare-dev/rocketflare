@@ -224,13 +224,27 @@ export function makeTenant(overrides: Partial<TenantSummary> = {}): TenantSummar
   return { id: IDS.tenant, name: 'Acme', slug: 'acme', role: 'owner', ...overrides }
 }
 
-/** Packed rules EXACTLY as the server emits them for this role (same matrix, same packer). */
+/**
+ * Packed rules EXACTLY as the server emits them for this role (same matrix, same packer), for
+ * `IDS.user` in `IDS.tenant`: a conditional rule ("their own documents") names that person.
+ */
 export function rulesFor(
   role: MembershipRole | null,
   isGlobalAdmin = false,
-  features: string[] = []
+  features: string[] = [],
+  userId: string = IDS.user
 ) {
-  return packRules(buildAbility({ role, isGlobalAdmin, features }, kit.units))
+  return packRules(
+    buildAbility(
+      {
+        role,
+        isGlobalAdmin,
+        features,
+        actor: { kind: 'session', userId, tenantId: IDS.tenant, role, groupIds: [] },
+      },
+      kit.units
+    )
+  )
 }
 
 /**

@@ -22,6 +22,17 @@ export {
   unpackRules,
 } from './abilities'
 export {
+  type Actor,
+  type ActorKind,
+  type ActorRef,
+  abilityToQuery,
+  actorRef,
+  type CellCondition,
+  type ConditionValue,
+  type QueryEmitter,
+  UntranslatableConditionError,
+} from './conditions'
+export {
   accessModeOf,
   type DomainRoles,
   type HeldDomainGrant,
@@ -35,6 +46,9 @@ export {
 export { type FeatureSubjectContext, hasFeature, resolveFeatures } from './features'
 export {
   BUILT_IN_ROLES,
+  type CellRule,
+  CONDITIONAL_ACTIONS,
+  cellRules,
   checkMatrix,
   compileRole,
   isCheckedMatrix,

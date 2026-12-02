@@ -61,8 +61,19 @@ suites on vitest 4, §9 — never part of the gate).
   agent allowance is bounded by `AGENT_TENANT_DAILY_COST_USD` × the ceiling × 2 at most.
 - **Roles (D10).** `owner | admin | member` plus `support` (minted from `/admin`, visible to the
   customer); `users.isGlobalAdmin` is a platform flag. Default for a new subject: owner/admin/support
-  `manage`, member `read` with route-scoped writes. "Own row" is always a route predicate — **CASL
-  conditions are used nowhere**. Deleting a tenant and changing `owner` need an explicit
+  `manage`, member `read` with route-scoped writes. **A cell may carry conditions, on three
+  subjects only**: the member's `AgentRun` (manage when they requested it), `Document`
+  update/delete and `File` delete (when they added it) are CASL conditions over the fields a
+  subject declares (`@rocketflare/shared/kit/subjects`), resolved against the ability's ACTOR
+  (who is asking, and through which credential). Every check about one of those records passes
+  the instance, and the run lists derive their `WHERE` from the same rules (`rulesToSql`), so a
+  list and a check cannot disagree; `checkMatrix` refuses at start a condition the interpreter
+  cannot translate, a condition on `read Document`/`File` (their reads are still the visibility
+  predicate), and any field but the declared ones (never `tenantId`). The roster takes a FIELD
+  rule (`read TenantMember` over named fields; the service returns only those). Every other
+  "own row" (conversations, notifications, review items, feedback) is still a route predicate.
+  Known gaps: "only their own documents" is not expressible yet (document reads are the
+  visibility predicate), and the `isAdminLevel` checks are code. Deleting a tenant and changing `owner` need an explicit
   `role === 'owner'` check. **The matrix is app data**: `kitRoles` (`apps/web/src/permissions/roles.ts`,
   + the directory's `CLAUDE.md`) holds one cell per role × core subject, and the app passes the
   matrix it wants as `kit.roles` in `src/kit.ts` — the default, or `withCells(kitRoles, role,
@@ -715,8 +726,10 @@ path); no per-PR previews.
   a raw result, a driver import, a SQLSTATE compared by hand, session state (a statement `SET`,
   `set_config(…, false)`, a session advisory lock, a temp table) outside a transaction callback —
   neon-http runs every other query on a fresh connection — and `LISTEN` anywhere.
-- **Proved under both drivers.** The `driver` vitest project is the conformance suite for the seam:
-  each test states one equivalence and passes unchanged under both drivers
+- **Proved under both drivers.** The `driver` vitest project runs the seam's conformance suites:
+  `@testkit/conformance/database`, each marked `conformance('database:driver', …)` and run over
+  the database `tests/driver/implementation.ts` hands in (`openDatabase` under the driver the
+  environment selects). Each test states one equivalence and passes unchanged under both drivers
   (`tests/config/driver-conformance.test.ts` fails a skip or a per-driver expectation).
   `pnpm test` runs the suite under `postgres`, then the `driver` project under `neon` through the
   local proxy — so every gate, a copy's CI included, proves the deployed path. `kit.yml` runs the
@@ -834,7 +847,9 @@ path); no per-PR previews.
 - **RLS** ships inert: every tenant table has `tenantIsolation()` (enforced by `rls-coverage`),
   and `TENANT_SCOPE_MODE=enforce` waits on the spike in `docs/RLS.md`.
 
-**Known gaps:** the RLS spike has not been run; no read replicas; the close-after-deferred rule
+**Known gaps:** the RLS spike has not been run; no read replicas; the driver seam is the only
+contract with a conformance suite — the platform's capabilities and the routes the kit's UI hooks
+and CLI commands call have none yet; the close-after-deferred rule
 covers what goes through `deferOrAwait` / an invocation's `waitUntil` before the close starts —
 work a streaming body defers after the handler returned, or a direct `c.executionCtx.waitUntil`,
 is not waited for (streams write through `streamDatabase`); the kit pins postgres.js 4, under
