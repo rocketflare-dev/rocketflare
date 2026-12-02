@@ -1714,6 +1714,11 @@ settings stay gated on `manage TenantMember`, so an admin's session does not cha
 `seesAllRows` off hides restricted rows only: "administer without reading" also needs the run
 cell narrowed, and the kit's admin pages are not checked under it.
 
+**Decided by the owner, later on 2026-12-02:** the UI start-up size ceiling is not a constraint
+for now: a slice that goes over raises it to the measured value and notes it; the ceiling is set
+again before 1.0. The role-change bug found by step 8 C3c (the UI parsed the answer as a whole
+member; probably on `main` too) is not patched on `main`; it ships fixed in 1.0.
+
 **Still open:** the form of the ten pending notes marked breaking with no `app_steps`
 (`kit:release 1.0.0` refuses until each names them).
 
