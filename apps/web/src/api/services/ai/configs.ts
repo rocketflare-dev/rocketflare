@@ -20,6 +20,8 @@ import {
   type AiReadiness,
   type AiScope,
   aiReadinessSchema,
+  type ChatReadiness,
+  chatReadinessSchema,
   sameAiEndpoint,
   type TestAiConfigRequest,
   type UpsertAiConfigRequest,
@@ -219,6 +221,18 @@ export async function aiReadinessFor(deps: AiConfigResolveDeps): Promise<AiReadi
   const { db, cfg, platform, tenantId, auth } = deps
   assertCan(auth.ability, 'read', 'AiConfig')
   return aiReadinessSchema.parse(await readiness(db, cfg, platform, tenantId))
+}
+
+/**
+ * Whether chat can answer (`GET /readiness/chat`): the chat scope's `ready` alone, for whoever may
+ * start a conversation (`create Conversation`) — the chat page's question, which must not need the
+ * AI settings' `read AiConfig`.
+ */
+export async function chatReadinessFor(deps: AiConfigResolveDeps): Promise<ChatReadiness> {
+  const { db, cfg, platform, tenantId, auth } = deps
+  assertCan(auth.ability, 'create', 'Conversation')
+  const { chat } = await readiness(db, cfg, platform, tenantId)
+  return chatReadinessSchema.parse({ ready: chat.ready })
 }
 
 // ---- writes (manage AiConfig) ---------------------------------------------------------------------

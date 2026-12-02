@@ -7,7 +7,8 @@
  * (`hasCredential` only), a stored key survives a re-save only for the same provider and endpoint,
  * and the scope's default swaps inside one transaction. `POST /test` spends money at a provider
  * on demand, so its service rate-limits it per IP (`testAiConfigAs`, handed the platform's limiter
- * and the client address). `GET /readiness` is what the Home checklist reads.
+ * and the client address). `GET /readiness` is what the Home checklist and Settings read;
+ * `GET /readiness/chat` (`create Conversation`) is the chat page's, the chat scope's `ready` alone.
  */
 import {
   testAiConfigRequestSchema,
@@ -18,6 +19,7 @@ import { clientIp } from '../middleware/rate-limit'
 import {
   aiProviderCatalog,
   aiReadinessFor,
+  chatReadinessFor,
   deleteAiConfig,
   listAiConfigs,
   saveAiConfig,
@@ -46,6 +48,11 @@ aiConfigRouter.get('/providers', async c => {
 aiConfigRouter.get('/readiness', async c => {
   const { db, tenantId, cfg, auth } = withAuthAndDb(c)
   return c.json(await aiReadinessFor({ db, cfg, platform: platformOf(c), tenantId, auth }))
+})
+
+aiConfigRouter.get('/readiness/chat', async c => {
+  const { db, tenantId, cfg, auth } = withAuthAndDb(c)
+  return c.json(await chatReadinessFor({ db, cfg, platform: platformOf(c), tenantId, auth }))
 })
 
 // ---- POST /api/ai/config/test --------------------------------------------------------------------
