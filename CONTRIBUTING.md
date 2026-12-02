@@ -253,13 +253,15 @@ file: the ledger and the Phase B codemod read that, and Phase B writes each list
 key of the package's `exports`. An import from outside a package into a private module, from
 the shell, a domain or a plugin into a kit-internal one, or from a plugin into a public module
 that is not a declared plugin entry (`isDeclaredForPlugins`: under `@/plugins/api/` only the
-ledgered `ui-wiring`, else `plugin check`'s declared entries), is an `internal` crossing,
+ledgered `ui-wiring`, else `plugin check`'s declared entries; defined in `surface.mjs`, so
+`pnpm plugin check` applies the same rule in a copy), is an `internal` crossing,
 ratcheted in a fourth baseline, `scripts/kit-boundaries-internal-baseline.txt` (empty): import
 a public module that offers it, or, if callers are meant to use the module, list it in its
 group in the same commit as its first outside importer. A `declare module '…'` augmentation
 counts as a type-only import of the module it augments. An installed plugin's crossings are
 never ratcheted: `pnpm kit:boundaries` lists them, marking those recorded in
-`PUBLISHED_PLUGIN_CROSSINGS` (the plugin side's baseline, each with its reason) and any recorded
+`PUBLISHED_PLUGIN_CROSSINGS` (the plugin side's baseline, each with its reason and the last
+release `through` which `pnpm plugin check` reports it rather than failing it) and any recorded
 one that no longer occurs. The ok output prints, per package, its modules by tier and its
 importers from outside by kind; `--json` lists `internalLines`, `pluginCrossings` and `entries`,
 `--report` prints them. `kit-boundaries.test.ts` holds each listed module to one file of its
@@ -365,6 +367,15 @@ says what a hash sees and cannot see).
   fragment's `exports` key, `docs/upgrades/unreleased/README.md`). A released ledger is the files
   at the tag; `kit:release` refuses a stale one so the tag carries a fresh one. Before the first
   release that ships a ledger there is no baseline, and nothing is enforced.
+- `docs/ledger/plugin-entries.json` is the plugin side: one row per export of every module a
+  plugin may import (the declared entries, every shared contract module, the test kit), keyed
+  `<entry>#<name>` as a plugin spells it. A name re-exported from a package hashes as its package
+  row (the generator refuses when the two disagree); a name declared in a declared entry file
+  (the barrel's wrappers) is hashed from its own signature, when that is the same under both
+  registries; a name declared in an app file (a composer) has `hash: null`. `pnpm plugin export`
+  records these hashes in a plugin's manifest; `pnpm plugin add|check` compare them. The vendored
+  `example-feature` manifest is pinned to this file: after `pnpm kit:ledger`, run
+  `pnpm plugin export example-feature --in-place`.
 
 ### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
 

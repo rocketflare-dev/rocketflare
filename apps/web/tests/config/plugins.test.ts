@@ -59,6 +59,7 @@ import { SERVER_PLUGINS, serverPlugins } from '@/plugins/server'
 import { UI_PLUGINS, uiPlugins } from '@/plugins/ui'
 import { queryKeys } from '@/ui/lib/query-keys'
 import { serverUnits } from '@/units/server'
+import { pluginSurfaces, readManifest } from '../../../../scripts/lib/manifest.mjs'
 import {
   DECLARED_ENTRIES,
   deepImportIssue,
@@ -70,6 +71,7 @@ import {
   MAX_UPLOAD_TARGET_BYTES,
   PLUGIN_IMPORT_ENFORCEMENT,
   pluginIdOfPath,
+  pluginImportFindings,
   pluginImportIssue,
   publicMountIssues,
   publicMountOptionIssues,
@@ -759,6 +761,30 @@ describe('the plugin import rule', () => {
     expect(pluginImportIssue(TEST, '@testkit/integration')).toBeNull()
     expect(pluginImportIssue(TEST, '@testkit/unit')).toBeNull()
   })
+
+  it('refuses the SDK file behind the barrel, the app scripts and a type-level import', () => {
+    const TEST = 'apps/web/src/plugins/orders/tests/api/orders.test.ts'
+    // `@/plugins/api` is the entry; `@/plugins/api/ai` is the SDK file it re-exports.
+    expect(pluginImportIssue(TEST, '@/plugins/api/ai')).toMatch(/replace with/)
+    expect(pluginImportIssue(ROUTE, '@/plugins/api/http')).toMatch(/replace with/)
+    expect(pluginImportIssue(TEST, '../../../../../scripts/migrate')).toMatch(/replace with/)
+    const read = () =>
+      "import type { AgentContext } from '@/plugins/api/ai'\ntype Db = typeof import('@/db/client')\n"
+    const at = (version: string) =>
+      pluginImportFindings(['apps/web/src/plugins/sites/tests/api/x.test.ts'], read, {
+        pluginId: 'sites',
+        version,
+      }).map(f => [f.specifier, f.line, f.recorded !== null])
+    // Recorded for the published release, reported; the next release is held to the rule.
+    expect(at('0.13.1')).toEqual([
+      ['@/plugins/api/ai', 1, true],
+      ['@/db/client', 2, true],
+    ])
+    expect(at('0.14.0')).toEqual([
+      ['@/plugins/api/ai', 1, false],
+      ['@/db/client', 2, false],
+    ])
+  })
 })
 
 // ---- the same helpers, against what is actually installed ----------------------------------------
@@ -986,14 +1012,22 @@ describe('installed plugins', () => {
      * measured from a plugin's `uses` against the kit's ledger — and with it the tier, so there is
      * nothing here a released plugin cannot satisfy by being re-exported.
      */
+    // Each installed plugin's release, for its recorded crossings (`PUBLISHED_PLUGIN_CROSSINGS`):
+    // reported for the release they were recorded at, failed for a later one.
+    const versions = new Map(
+      pluginSurfaces(readManifest(REPO_ROOT).manifest).map(s => [s.id, s.source?.version ?? null])
+    )
     const issues: string[] = []
-    for (const file of tracked.filter(isPluginFile)) {
-      const id = pluginIdOfPath(file)
-      if (!id) continue
-      const source = readFileSync(path.join(REPO_ROOT, file), 'utf8')
-      for (const { specifier, line } of staticImports(source)) {
-        const issue = pluginImportIssue(file, specifier, line)
-        if (issue) issues.push(issue)
+    const files = tracked.filter(isPluginFile)
+    const read = (file: string) => readFileSync(path.join(REPO_ROOT, file), 'utf8')
+    for (const id of new Set(files.map(f => pluginIdOfPath(f) as string))) {
+      for (const f of pluginImportFindings(
+        files.filter(file => pluginIdOfPath(file) === id),
+        read,
+        { pluginId: id, version: versions.get(id) ?? null }
+      )) {
+        if (f.recorded) console.warn(`recorded crossing (${f.recorded.reason}): ${f.message}`)
+        else issues.push(f.message)
       }
     }
 
