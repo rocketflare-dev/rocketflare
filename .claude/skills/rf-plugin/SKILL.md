@@ -215,6 +215,18 @@ are unchanged since install — `--apply` deletes them — and under **Left in p
 changed them. Show the second list: each is now their own code, to keep or `git rm`; nothing there
 is deleted for them.
 
+A file the release changes is **replaced** whole when the person has not changed it since install
+(the plan counts it as `replaced`), and **patched** only when they have: so an unedited install
+upgrades with no reject, whatever the release's formatting. The anchor `plugin.json` is never
+patched; it is written from the release's manifest, as `add` writes it.
+
+`--to <branch>` reads the branch where it is now (the mirror's heads follow every fetch). A name
+that is both a tag and a branch at different commits stops with exit 1: ask which one, then pass
+`refs/tags/<name>` or `refs/heads/<name>`. To try a plugin release before it is published (an
+unpushed branch in a local checkout), `--rehearse <path>` reads the releases from there; it is a
+rehearsal, recorded as one in the stamp's history, and the plugin's recorded `repo` stays as it was.
+Never suggest `--rehearse` to make an upgrade work against a repository the person did not name.
+
 The plan ends with a **`Dependencies`** block: each dependency whose declaration the release
 changes, marked `+` added, `~` range changed or `-` removed, with what `--apply` will do — `install`
 (`pnpm add`, then the declared range written back and one `pnpm install --no-frozen-lockfile`),
@@ -306,10 +318,14 @@ exactly the prediction this replaced. Re-export after any change to what the plu
 paste the block it writes into the manifest — `uses`, and `hashes` beside it only where the
 manifest already had them or `--hashes` asks (the row hash of everything it uses, from the kit's
 ledger: never for a release meant for a kit that publishes no ledger; `--no-hashes` drops them).
-Export writes the same manifest to the anchor `plugin.json` in the tree. `plugin check` re-derives
+Export writes the same manifest to the anchor `plugin.json` in the tree, as the same Biome-formatted
+bytes, so re-exporting an untouched plugin changes neither file. `plugin check` re-derives
 `uses` from the source: once a manifest carries `hashes`, an import it does not record fails, and
 an import past the declared entries fails always (`export <id> --in-place` rewrites both in a
-plugin authored in this checkout).
+plugin authored in this checkout). Before a release of a sorted plugin, run `pnpm plugin check
+--source`: it warns when `scaffold.hashes` no longer match the scaffold files (a test or a doc
+edited after the last export) — re-export, then release. Never pass `--source` in an app: there a
+changed scaffold file is the app's own edit.
 
 **Test only your own contributions to anything shared.** A test over a registry other plugins also
 write to (providers, tools, nav, events) asserts that the plugin's OWN entries are there —

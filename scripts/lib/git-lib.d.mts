@@ -68,6 +68,8 @@ export function ensureMirror(
 
 /** Where a plugin repository's mirror lives, relative to the repository root. */
 export const PLUGIN_MIRROR_ROOT: string
+/** What a mirror fetches: the remote's branches onto its own heads. */
+export const MIRROR_REFSPEC: string
 /** `<root>/<last segment of repo>.git`. One rule, so two scripts share one clone. */
 export function mirrorDirFor(repo: string, root: string): string
 

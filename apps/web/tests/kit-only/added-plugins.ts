@@ -10,6 +10,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { sharedUnits } from '@rocketflare/shared/units'
+import { KIT_CRONS, manifestCrons } from '../../../../scripts/lib/plugin-lib.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
@@ -46,3 +47,23 @@ export function addedPluginSchemaFiles(): string[] {
 export const ADDED_FEATURE_KEYS: ReadonlySet<string> = new Set(
   sharedUnits.filter(u => ADDED_PLUGINS.has(u.id)).flatMap(u => Object.keys(u.features ?? {}))
 )
+
+/** The crons the added plugins declare (their anchor `plugin.json`) that the kit does not run itself. */
+export const ADDED_CRONS: ReadonlySet<string> = new Set(
+  [...ADDED_PLUGINS]
+    .map(id => path.join(REPO_ROOT, `apps/web/src/plugins/${id}/plugin.json`))
+    .filter(f => existsSync(f))
+    .flatMap(f => manifestCrons(JSON.parse(readFileSync(f, 'utf8'))) as string[])
+    .filter(c => !KIT_CRONS.includes(c))
+)
+
+/** A wrangler toml's text without the `[triggers]` lines `pnpm plugin add` wrote for ADDED_CRONS. */
+export function withoutAddedCrons(text: string): string {
+  return text
+    .split('\n')
+    .filter(line => {
+      const cron = /^\s*"([^"]+)",\s*(#.*)?$/.exec(line)?.[1]
+      return cron === undefined || !ADDED_CRONS.has(cron)
+    })
+    .join('\n')
+}

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { pluginManifestProblems } from '../../../../scripts/lib/plugin-lib.mjs'
 import {
   classify,
+  isTestSupport,
   requestedPaths,
   SORT_KINDS,
   scaffoldHashes,
@@ -447,5 +448,171 @@ describe('plugin check — an entry may be a list of files', () => {
       `${P}/ui/gone.ts`,
       `${P}/ui/routes.ts`,
     ])
+  })
+})
+
+describe('plugin check — a mount prefix may be a constant', () => {
+  const HEAD = "import { request } from '@testkit/integration'\n"
+  // An engine query router the engine's index mounts under the plugin's own prefix: a test
+  // requesting it is an engine test ONLY if the prefix is read, since `/api/gamma` is scaffold by
+  // default. Each case writes the prefix another way: `head` lines go above the declaration.
+  const withPrefix = (head: string, prefixExpr: string, more: Record<string, string> = {}) => {
+    const files = { ...tree(), ...more }
+    files[`${P}/index.ts`] = [
+      "import { gammaRouter } from './api/mount'",
+      "import { queryRouter } from './query/router'",
+      head,
+      `export const gammaServer = { mounts: [['/api/gamma', gammaRouter], [${prefixExpr}, queryRouter]] }`,
+      '',
+    ].join('\n')
+    files[`${P}/query/router.ts`] = 'export const queryRouter = {}\n'
+    files[`${P}/tests/api/query.test.ts`] =
+      `${HEAD}it('x', () => request('/api/gamma/query/run'))\n`
+    return check(sorted(), files).filter(p => p.kind === 'test-sort')
+  }
+  const SHARED_WITH_ROOT = {
+    [`${S}/index.ts`]:
+      "export const GAMMA = 'gamma'\nexport const GAMMA_QUERY_ROOT = '/api/gamma/query'\n",
+  }
+
+  const resolved: Record<string, [string, string, Record<string, string>]> = {
+    'a const of the same file': ["const QUERY_ROOT = '/api/gamma/query'", 'QUERY_ROOT', {}],
+    'imported from the shared contracts': [
+      "import { GAMMA_QUERY_ROOT } from '@rocketflare/shared/plugins/gamma/index'",
+      'GAMMA_QUERY_ROOT',
+      SHARED_WITH_ROOT,
+    ],
+    'two hops: re-exported, renamed, by the file it is imported from': [
+      "import { ROOT } from './public'",
+      'ROOT',
+      {
+        [`${P}/public.ts`]:
+          "export { listGammaNotesAs } from './services/notes'\nexport { QUERY_ROOT as ROOT } from './paths'\n",
+        [`${P}/paths.ts`]: "export const QUERY_ROOT = '/api/gamma/query' as const\n",
+      },
+    ],
+    'a template of constants': [
+      "import { GAMMA } from '@rocketflare/shared/plugins/gamma/index'\nconst API = '/api'",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the fixture's source text
+      '`${API}/${GAMMA}/query`',
+      {},
+    ],
+    'a concatenation of constants': [
+      "const BASE = '/api/gamma'\nconst QUERY = BASE + '/query'",
+      'QUERY',
+      {},
+    ],
+  }
+
+  it.each(Object.entries(resolved))('reads the prefix: %s', (_, [head, expr, more]) => {
+    expect(withPrefix(head, expr, more)).toEqual([])
+  })
+
+  it('skips a prefix it cannot resolve, as before (the default sorts it scaffold)', () => {
+    // A call, and a name three hops away: neither is read, so `/api/gamma` claims the path.
+    expect(withPrefix('const QUERY = rootOf()', 'QUERY')).toHaveLength(1)
+    expect(
+      withPrefix("import { ROOT } from './public'", 'ROOT', {
+        [`${P}/public.ts`]: "export { ROOT } from './a'\n",
+        [`${P}/a.ts`]: "export { ROOT } from './b'\n",
+        [`${P}/b.ts`]: "export const ROOT = '/api/gamma/query'\n",
+      })
+    ).toHaveLength(1)
+  })
+})
+
+describe('plugin check — a test-support file takes the class of the tests that reach it', () => {
+  const SCAFFOLD_TEST = `${P}/tests/api/routes/notes.test.ts`
+  const ENGINE_TEST = `${P}/tests/api/notes.test.ts`
+  const SCAFFOLD_TEST_TEXT =
+    "import { request } from '@testkit/integration'\nimport { seedNotes } from './support/notes'\nit('lists', async () => { await seedNotes(); await request('/api/gamma/notes') })\n"
+  const ENGINE_TEST_TEXT =
+    "import { listGammaNotesAs } from '../../services/notes'\nimport { seedNotes } from './fixtures'\nit('lists', () => { seedNotes(); listGammaNotesAs })\n"
+  // A support file that only feeds scaffold tests, requests nothing and imports only another
+  // support file: the case the largest plugin had to work around.
+  const chain = (dir: string): Record<string, string> => ({
+    [`${dir}/notes.ts`]:
+      "import { gammaRow } from './rows'\nexport const seedNotes = () => gammaRow\n",
+    [`${dir}/rows.ts`]: 'export const gammaRow = { title: "x" }\n',
+  })
+  const files = (over: Record<string, string>): Record<string, string> => ({
+    ...tree(),
+    [SCAFFOLD_TEST]: SCAFFOLD_TEST_TEXT,
+    ...over,
+  })
+  const problems = (over: Record<string, string>) => check(sorted(), files(over))
+
+  it('never flags a scaffold-only support file for requesting nothing, under either placement', () => {
+    // Under `scaffold.tests` (tests/api/routes/support/…).
+    expect(problems(chain(`${P}/tests/api/routes/support`))).toEqual([])
+    // In the engine's tests tree, imported from there.
+    const outside = files(chain(`${P}/tests/api/support`))
+    outside[SCAFFOLD_TEST] = SCAFFOLD_TEST_TEXT.replace('./support/notes', '../support/notes')
+    expect(check(sorted(), outside)).toEqual([])
+  })
+
+  it('holds a scaffold-only support file to the entries rule, like any scaffold file', () => {
+    const deep = chain(`${P}/tests/api/support`)
+    deep[`${P}/tests/api/support/rows.ts`] =
+      "import { listGammaNotesAs } from '../../../services/notes'\nexport const gammaRow = listGammaNotesAs\n"
+    const outside = files(deep)
+    outside[SCAFFOLD_TEST] = SCAFFOLD_TEST_TEXT.replace('./support/notes', '../support/notes')
+    expect(check(sorted(), outside).map(p => [p.kind, p.file])).toEqual([
+      ['scaffold-imports-engine', `${P}/tests/api/support/rows.ts`],
+    ])
+    // Through the entry, it is fine.
+    outside[`${P}/tests/api/support/rows.ts`] =
+      "import { listGammaNotesAs } from '../../../public'\nexport const gammaRow = listGammaNotesAs\n"
+    expect(check(sorted(), outside)).toEqual([])
+  })
+
+  it('sorts a support file an engine test also reaches as engine: the scaffold is off limits', () => {
+    const shared: Record<string, string> = {
+      [ENGINE_TEST]: ENGINE_TEST_TEXT,
+      [`${P}/tests/api/fixtures.ts`]:
+        "import { gammaRouter } from '../../api/routes'\nexport const seedNotes = () => gammaRouter\n",
+    }
+    const both = files(shared)
+    both[SCAFFOLD_TEST] = SCAFFOLD_TEST_TEXT.replace('./support/notes', '../fixtures')
+    expect(check(sorted(), both).map(p => [p.kind, p.file])).toEqual([
+      ['test-sort', `${P}/tests/api/fixtures.ts`],
+    ])
+    // The same file reached by the scaffold test alone is scaffold, and may import the scaffold.
+    const scaffoldOnly = { ...both }
+    delete scaffoldOnly[ENGINE_TEST]
+    expect(check(sorted(), scaffoldOnly)).toEqual([])
+  })
+
+  it('warns on an engine test that depends on a support file under scaffold.tests', () => {
+    const over = {
+      ...chain(`${P}/tests/api/routes/support`),
+      [ENGINE_TEST]: ENGINE_TEST_TEXT.replace('./fixtures', './routes/support/notes'),
+    }
+    expect(problems(over).map(p => [p.kind, p.file, p.problem.split(':')[0]])).toEqual([
+      [
+        'test-sort',
+        ENGINE_TEST,
+        'is an engine test, and depends on test-support files under "scaffold.tests"',
+      ],
+    ])
+  })
+
+  it('takes a file that defines a test as a test, whatever its name, and a mention as nothing', () => {
+    expect(isTestSupport(`${P}/tests/api/x.ts`, "describe('x', () => {})\n")).toBe(false)
+    expect(isTestSupport(`${P}/tests/api/x.ts`, "it.each([1])('x', () => {})\n")).toBe(false)
+    expect(isTestSupport(`${P}/tests/api/x.test.ts`, 'export const a = 1\n')).toBe(false)
+    expect(
+      isTestSupport(`${P}/tests/api/x.ts`, "// it('x')\nexport const d = 'describe(1)'\n")
+    ).toBe(true)
+    // A file under scaffold.tests defining a test that requests nothing is still flagged.
+    expect(
+      problems({ [`${P}/tests/api/routes/plain.ts`]: "it('x', () => 1)\n" }).map(p => p.file)
+    ).toEqual([`${P}/tests/api/routes/plain.ts`])
+  })
+
+  it('leaves alone a support file no test imports (a fixture read from disk)', () => {
+    expect(
+      problems({ [`${P}/tests/api/routes/fixtures/page.ts`]: 'export default () => null\n' })
+    ).toEqual([])
   })
 })

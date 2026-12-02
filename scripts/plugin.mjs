@@ -33,6 +33,7 @@
  * 7 the target path already exists. Zero dependencies, Node ≥ 24.
  */
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   lstatSync,
@@ -252,7 +253,10 @@ export const USAGE = `usage: node scripts/plugin.mjs <command> [options]
   upgrade <id>            port the plugin's own later releases in, exactly as \`pnpm kit:upgrade\`,
                           and move the host's dependencies to what the new release declares
     --to <ref> / --from <ref> / --apply / --no-fetch / --allow-dirty
-    --continue            after an --apply that left rejects: once every *.rej is resolved and
+    --rehearse <path|url> REHEARSAL: read the releases from this repository (a local checkout, an
+                          unpushed branch's fork) instead of the recorded repo. Never inferred; the
+                          record keeps its repo, and the stamp's history entry names the source
+    --continue           after an --apply that left rejects: once every *.rej is resolved and
                           deleted, finish it — re-apply the idempotent parts and stamp the surface
 
   remove <id>             uninstall: delete its directories, its barrel lines and its surface
@@ -268,6 +272,9 @@ export const USAGE = `usage: node scripts/plugin.mjs <command> [options]
                           repository is listed only when your git credentials can read it
   check                   audit every installed plugin; one line per failure, exit 1 on any.
                           add --apply and upgrade --apply run it last, over the tree they wrote
+    --source              also as the plugin's SOURCE (its repository's host, or authored here):
+                          warn when scaffold.hashes no longer match the scaffold files (re-export
+                          before a release). Never in an app, where a differing file is its edit
 
   export <id> <dir>       copy a plugin back out into a plugin repository checkout (authoring);
                           its manifest records \`uses\` re-derived from the source, written to the
@@ -298,6 +305,8 @@ export function parseArgs(argv) {
     subdir: null,
     to: null,
     from: null,
+    rehearse: null,
+    source: false,
     apply: false,
     local: false,
     archive: false,
@@ -310,7 +319,12 @@ export function parseArgs(argv) {
     inPlace: false,
     hashes: null,
   }
-  const takesValue = { '--subdir': 'subdir', '--to': 'to', '--from': 'from' }
+  const takesValue = {
+    '--subdir': 'subdir',
+    '--to': 'to',
+    '--from': 'from',
+    '--rehearse': 'rehearse',
+  }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '-h' || a === '--help') return { help: true }
@@ -330,6 +344,7 @@ export function parseArgs(argv) {
     else if (a === '--json') args.json = true
     else if (a === '--available') args.available = true
     else if (a === '--in-place') args.inPlace = true
+    else if (a === '--source') args.source = true
     else if (a === '--hashes') args.hashes = true
     else if (a === '--no-hashes') args.hashes = false
     else if (a.startsWith('-')) return { error: `unknown option '${a}'` }
@@ -1382,15 +1397,48 @@ function cmdUpgrade(args, host) {
       `If it is your own plugin, it lives only in this app: edit it in place under ${surface.anchor ? path.dirname(surface.anchor) : `apps/web/src/plugins/${id}`}/.`,
       'If it is published, check the repo URL recorded for it and your access, then re-run.'
     )
-  const mirrorDir = source.repo ? pluginMirrorDir(source.repo) : null
+  // **A rehearsal reads another repository, and says so.** `--rehearse` is the only way to read
+  // releases from anywhere but the recorded `repo` — a local checkout holding an unpushed branch,
+  // to try a release before it is published. It is never inferred, it has its own mirror (so the
+  // published one is never repointed), the recorded `repo` is never rewritten, and the stamp's
+  // history entry names it.
+  const rehearsal = args.rehearse
+    ? existsSync(args.rehearse)
+      ? path.resolve(args.rehearse)
+      : args.rehearse
+    : null
+  const readFrom = rehearsal ?? source.repo
+  const mirrorDir = !readFrom
+    ? null
+    : rehearsal
+      ? mirrorDirFor(
+          rehearsal,
+          abs(
+            path.join(
+              WORK_DIR,
+              'rehearsal',
+              createHash('sha256').update(rehearsal).digest('hex').slice(0, 12)
+            )
+          )
+        )
+      : pluginMirrorDir(source.repo)
   if (!mirrorDir) unreachable()
-  if (!existsSync(mirrorDir) && args.fetch && !repoReachable(source.repo, REPO_ROOT)) unreachable()
+  if (!existsSync(mirrorDir) && args.fetch && !repoReachable(readFrom, REPO_ROOT)) {
+    if (rehearsal) stop(3, `error: --rehearse ${rehearsal} cannot be read as a git repository.`)
+    unreachable()
+  }
   let m
   try {
-    m = ensureMirror(source.repo, mirrorDir, { fetch: args.fetch, cwd: REPO_ROOT, warn })
+    m = ensureMirror(readFrom, mirrorDir, { fetch: args.fetch, cwd: REPO_ROOT, warn })
   } catch (err) {
-    if (err?.exitCode === 3) unreachable()
+    if (err?.exitCode === 3 && !rehearsal) unreachable()
     throw err
+  }
+  if (rehearsal) {
+    warn(
+      `note: rehearsal — reading ${id}'s releases from ${rehearsal}, not ${source.repo ?? 'its recorded repo'}.`,
+      '      The record keeps its repo; a later `plugin upgrade` without --rehearse reads that again.'
+    )
   }
   const subdir = (source.subdir ?? '').replace(/^\/|\/$/g, '')
   const relative = subdir === '' ? null : subdir
@@ -1403,9 +1451,9 @@ function cmdUpgrade(args, host) {
       'Pass --from <ref> with the release it was installed at (its CHANGELOG is the best guess).'
     )
   }
-  if (!m.resolves(from)) stop(1, `error: '${from}' is not in ${source.repo}`)
+  if (!m.resolves(from)) stop(1, `error: '${from}' is not in ${readFrom}`)
   const to = m.releaseRef(id, args.to) ?? m.latestTagFor(id, { manifest: manifestInRepo }) ?? 'HEAD'
-  if (!m.resolves(to)) stop(1, `error: '${to}' is not in ${source.repo}`)
+  if (!m.resolves(to)) stop(1, `error: '${to}' is not in ${readFrom}`)
   if (m.commitOf(from) === m.commitOf(to)) {
     out(`${id} is already at ${to} — nothing to do.`)
     return 0
@@ -1556,6 +1604,8 @@ function cmdUpgrade(args, host) {
   // and an add). One unchanged since install is REMOVED; one the app changed is reported and left.
   const goneRemoved = []
   const editedGone = []
+  // Files the app has not changed since install: written whole from the target (`added` too).
+  const replaced = []
   const inRepo = rel => (subdir === '' ? rel : `${subdir}/${rel}`)
   for (const f of files) {
     if (f.role === 'seed') {
@@ -1611,6 +1661,29 @@ function cmdUpgrade(args, host) {
       continue
     }
     if (f.role === 'repo-only' || f.change === 'deleted' || f.change === 'binary') continue
+    // **The anchor is never patched.** `add` writes it from the release's
+    // `rocketflare-plugin.json`, not from the copy in the plugin's tree (which may carry other
+    // `uses`, or other formatting), so a patch made between two tree copies does not fit it. It is
+    // written from the target's manifest below, exactly as `add` writes it.
+    if (f.target === surface.anchor) continue
+    // **A file unchanged since install is REPLACED, never patched.** `add` formats what it copies,
+    // so a release whose bytes are not Biome-formatted lands on disk as other bytes, and a patch
+    // made between two releases' raw bytes does not fit the file it lands on: a reject in an app
+    // that edited nothing. Unchanged — raw, or formatted the way `add` formats it, the test the
+    // removal above uses — means the target's bytes are what a fresh install would leave there.
+    if (
+      f.change !== 'added' &&
+      local.has(f.target) &&
+      goneFileState(f, { m, from, inRepo, names: host.names }) === 'unchanged'
+    ) {
+      artifacts.write(
+        path.join('added', f.target),
+        materialise(m.showRaw(to, inRepo(f.path)), host.names, f.path)
+      )
+      added.push(f.target)
+      replaced.push(f.target)
+      continue
+    }
     if (f.change === 'added' || !local.has(f.target)) {
       const body = materialise(
         m.showRaw(to, subdir === '' ? f.path : `${subdir}/${f.path}`),
@@ -1696,10 +1769,12 @@ function cmdUpgrade(args, host) {
   const planDoc = {
     id,
     from: m.commitOf(from),
+    rehearsal,
     to: { ref: to, commit: m.commitOf(to), version: toVersion },
     files,
     notes: noteFacts,
     appOwnedLeft,
+    replaced,
     removed: goneRemoved,
     removedButEdited: editedGone,
     hostFiles: { left: hostFilesLeft, seeded: newSeeds.map(s => s.target) },
@@ -1716,8 +1791,8 @@ function cmdUpgrade(args, host) {
 
   say(
     `${id}  ${source.version ?? '?'} → ${toVersion ?? to}`,
-    `  source    ${source.repo}${subdir ? `#${subdir}` : ''}`,
-    `  files     ${files.length} changed: ${added.length} added, ${patches.length} patched` +
+    `  source    ${readFrom}${rehearsal ? ' (rehearsal)' : ''}${subdir ? `#${subdir}` : ''}`,
+    `  files     ${files.length} changed: ${added.length - replaced.length} added, ${replaced.length} replaced (unchanged since install), ${patches.length} patched` +
       `, ${goneRemoved.length} removed, ${editedGone.length} no longer shipped but edited here (left)`,
     `  artifacts ${path.relative(REPO_ROOT, workRoot)}`
   )
@@ -1904,6 +1979,23 @@ function cmdUpgrade(args, host) {
   // The plugin's own notes are kept beside it, in the host's vocabulary-free corner: they describe
   // the PLUGIN's releases, which is what the next upgrade's `from` is read against.
   for (const n of notes) writeInto(`docs/plugins/${id}/upgrades/${path.basename(n.file)}`, n.text)
+  // `add` copies every note file, the unversioned ones (`README.md`, `unreleased.md`) too; an
+  // upgrade that left those at the installed release would leave a tree no fresh install has.
+  const notesDir = subdir === '' ? 'docs/upgrades' : `${subdir}/docs/upgrades`
+  const listedNotes = m.quiet(['ls-tree', '--name-only', `${to}:${notesDir}`]).out.trim()
+  for (const f of listedNotes === '' ? [] : listedNotes.split('\n')) {
+    if (!f.endsWith('.md') || /^\d+\.\d+\.\d+\.md$/.test(f)) continue
+    writeInto(`docs/plugins/${id}/upgrades/${f}`, m.quiet(['show', `${to}:${notesDir}/${f}`]).out)
+  }
+
+  // The anchor: the same copy `add` writes — the target's `rocketflare-plugin.json`, translated,
+  // then formatted below with the rest. Never patched (above), so it is never a reject. `remove`
+  // and the next upgrade read this file, so a stale one would have them act on the manifest of the
+  // release before this.
+  const anchorWritten = Boolean(targetManifest)
+  if (anchorWritten) {
+    writeInto(surface.anchor, materialise(m.showRaw(to, pluginManifestPath), host.names))
+  }
 
   // The new release declares no `coreEdits` (refused above), so every line the INSTALLED release
   // wrote is reverted here, from its own manifest: a host moving to a release with a `dev` block
@@ -1968,6 +2060,7 @@ function cmdUpgrade(args, host) {
         ...added,
         ...patches.map(p => p.path).filter(p => !rejectedPaths.includes(p)),
         ...coreEditFiles,
+        ...(anchorWritten ? [surface.anchor] : []),
       ]),
     ].filter(p => !p.startsWith(SKILLS_ROOT) && existsSync(abs(p)))
   )
@@ -1981,7 +2074,7 @@ function cmdUpgrade(args, host) {
 
   out(
     '',
-    `✔ ${added.length} added, ${patches.length - rejected} patched` +
+    `✔ ${added.length - replaced.length} added, ${replaced.length} replaced, ${patches.length - rejected} patched` +
       (goneRemoved.length > 0 ? `, ${goneRemoved.length} removed` : '') +
       (rejected > 0 ? `, ${rejected} with rejects (*.rej beside the file)` : '') +
       (appOwnedLeft.length > 0 ? `, ${appOwnedLeft.length} appOwned left alone` : '') +
@@ -2035,6 +2128,7 @@ function cmdUpgrade(args, host) {
         from: source.commit ?? from,
         to: m.commitOf(to),
         at: new Date().toISOString().slice(0, 10),
+        ...(rehearsal ? { rehearsal } : {}),
       },
     ]
     entry.source = {
@@ -2048,10 +2142,6 @@ function cmdUpgrade(args, host) {
     // `kit:upgrade` and `kit:release` all read the surface, so all three would keep agreeing with
     // a statement that is no longer true. Nothing ELSE on the entry is rewritten here.
     if (targetManifest) {
-      // The same copy `add` writes. `remove` and the next upgrade read this file, so a stale one
-      // would have them act on the manifest of the release before this.
-      writeInto(surface.anchor, materialise(m.showRaw(to, pluginManifestPath), host.names))
-      formatWritten([surface.anchor])
       entry.minKit = floorOf(targetManifest)
       entry.requires = {
         surfaces: targetManifest.requires?.surfaces ?? [],
@@ -2815,6 +2905,28 @@ function checkSort(s, anchor, { add }) {
   }
 }
 
+/**
+ * `check --source`: the recorded `scaffold.hashes` against the scaffold files as they are, for a
+ * plugin's SOURCE (its own repository's host, or a plugin authored in this checkout). One warning
+ * per plugin naming every file whose hash differs, is missing, or has none. Never run in an app's
+ * plain `check`: there a differing scaffold file is the app's edit, which is the point of the hashes.
+ */
+function checkScaffoldHashes(s, anchor, anchorSource, { add }) {
+  const recorded = anchor?.scaffold?.hashes
+  if (!recorded || typeof recorded !== 'object') return
+  const current = currentScaffoldHashes(s, anchor) ?? {}
+  const files = [...new Set([...Object.keys(recorded), ...Object.keys(current)])].sort()
+  const stale = files.filter(f => recorded[f] !== current[f])
+  if (stale.length === 0) return
+  const what = f => (!(f in current) ? `${f} (gone)` : !(f in recorded) ? `${f} (new)` : f)
+  add('warn', `${s.id}:scaffold-hashes`, {
+    file: s.anchor,
+    line: jsonKeyLine(anchorSource, 'scaffold'),
+    problem: `records scaffold.hashes that no longer match ${stale.length} scaffold file(s): ${stale.map(what).join(', ')}`,
+    fix: `re-export before the release: \`pnpm plugin export ${s.id} <plugin repo>\` (or \`pnpm plugin export ${s.id} --in-place\` for a plugin authored in this checkout)`,
+  })
+}
+
 /** Every file under an installed plugin's code trees, repo-relative. */
 function pluginCodeFiles(surface) {
   return pluginCodeDirectories(surface)
@@ -3002,6 +3114,7 @@ function cmdCheck(args, host) {
     checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger })
     checkShape(s, anchor, { add, notes, ledger, pluginLedger, kitBindings: kitBindings() })
     checkSort(s, anchor, { add })
+    if (args.source) checkScaffoldHashes(s, anchor, anchorSource, { add })
     for (const kind of BARREL_KINDS) {
       const half = BARRELS[kind].half(id)
       const ships = existsSync(abs(half))
@@ -3620,17 +3733,15 @@ function cmdExport(args, host) {
   // `scaffold.hashes`, when the plugin sorts its files: each scaffold file AS RELEASED, so moving
   // the scaffold into an app later can tell the app's edits from the release.
   const sorted = withScaffoldHashes(manifest, currentScaffoldHashes(surface, manifest))
-  const json = `${JSON.stringify(sorted, null, 2)}\n`
-  writeFileSync(path.join(target, PLUGIN_MANIFEST_FILE), json)
-  // **The anchor copy in the tree gets the same manifest.** The loop above copied the HOST's
+  // **Both copies get the same manifest, as the same bytes.** The loop above copied the HOST's
   // anchor, which still holds the `uses` it was installed with, so a plugin repository kept two
   // manifests that disagreed. `add` writes the anchor from the release manifest (the source of
   // truth), so this changes nothing a host installs; it keeps the repository's own copy true.
-  // Formatted as `add` leaves it in a host, so it diffs only where the content moved.
-  writeFileSync(
-    path.join(target, surface.anchor),
-    formattedLikeAdd(surface.anchor, Buffer.from(json))
-  )
+  // Both are formatted as `add` leaves the anchor in a host (Biome, at the anchor's path), so the
+  // two are byte-identical and re-exporting an untouched plugin rewrites nothing.
+  const json = formattedLikeAdd(surface.anchor, Buffer.from(`${JSON.stringify(sorted, null, 2)}\n`))
+  writeFileSync(path.join(target, PLUGIN_MANIFEST_FILE), json)
+  writeFileSync(path.join(target, surface.anchor), json)
   out(
     `✔ ${copied} file(s) + ${PLUGIN_MANIFEST_FILE} written to ${target}` +
       ` (and ${surface.anchor}, the same manifest)`,
@@ -3745,6 +3856,14 @@ function main(argv) {
   const command = COMMANDS[args.command]
   if (!command) {
     warn(`error: unknown command '${args.command}'`, '', USAGE)
+    return 2
+  }
+  if (args.rehearse && args.command !== 'upgrade') {
+    warn('error: --rehearse is an option of upgrade only (a rehearsal)', '', USAGE)
+    return 2
+  }
+  if (args.source && args.command !== 'check') {
+    warn('error: --source is an option of check only', '', USAGE)
     return 2
   }
   return command(args, loadHost())

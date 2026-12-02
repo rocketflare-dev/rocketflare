@@ -21,6 +21,8 @@ export const ENTRY_KEYS: readonly string[]
 
 export function isTestFile(file: string): boolean
 export function isUiTest(file: string): boolean
+/** A file under the tests tree that defines no test (not `*.test.*`, no `describe` / `it` call). */
+export function isTestSupport(file: string, text: string): boolean
 
 /** The paths a test file requests (hands to a call that is not an assertion), with their lines. */
 export function requestedPaths(text: string, file?: string): { path: string; line: number }[]

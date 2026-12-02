@@ -436,15 +436,36 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
       .filter(t => underMount(path, t.prefix))
       .sort((a, b) => b.prefix.length - a.prefix.length)[0] ?? null
   const isScaffoldTest = matcher(scaffoldTests)
-  for (const s of sources) {
-    if (!CODE.test(s.file) || !isTestFile(s.file)) continue
+  const testSources = sources.filter(s => CODE.test(s.file) && isTestFile(s.file))
+  const support = testSupportClasses(testSources, importsOf, isScaffoldTest)
+  for (const s of testSources) {
     const imports = importsOf.get(s.file) ?? []
     const scaffoldImports = imports.filter(i => isScaffold(i.target) && !isTestFile(i.target))
     const drives = isUiTest(s.file)
       ? undefined
       : requestedPaths(s.text, s.file).find(r => mountOf(r.path)?.sort === 'scaffold')
-    if (isScaffoldTest(s.file)) {
-      if (scaffoldImports.length === 0 && !drives) {
+    const supportClass = support.supportFiles.has(s.file)
+      ? (support.classOf.get(s.file) ?? (isScaffoldTest(s.file) ? 'scaffold' : 'engine'))
+      : undefined
+    // An engine test leaning on a support file placed under `scaffold.tests`: that file moves into
+    // the app with the scaffold, and this test would lose it.
+    if (!supportClass && !isScaffoldTest(s.file)) {
+      const leaning = (support.reachedBy.get(s.file) ?? []).filter(f => isScaffoldTest(f))
+      if (leaning.length > 0) {
+        warn(
+          'test-sort',
+          s.file,
+          imports.find(i => leaning.includes(i.target))?.line ?? null,
+          `is an engine test, and depends on test-support files under "scaffold.tests": ${leaning.join(', ')}`,
+          'move those support files out of "scaffold.tests": an engine test needs them, so they stay with the engine'
+        )
+      }
+    }
+    // A test-support file (under the tests tree, defining no test) takes the class of the tests
+    // that reach it, and is never flagged for requesting nothing: it is not a test.
+    const asScaffold = supportClass ? supportClass === 'scaffold' : isScaffoldTest(s.file)
+    if (asScaffold) {
+      if (!supportClass && scaffoldImports.length === 0 && !drives) {
         warn(
           'test-sort',
           s.file,
@@ -461,21 +482,101 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
           'scaffold-imports-engine',
           s.file,
           crossing[0].line,
-          `is a scaffold test, and imports engine files past the entries: ${crossing.map(i => i.specifier).join(', ')}`,
+          `is a scaffold ${supportClass ? 'test-support file' : 'test'}, and imports engine files past the entries: ${crossing.map(i => i.specifier).join(', ')}`,
           'import them through one of "entries", as the scaffold it tests does'
         )
       }
     } else if (scaffoldImports.length > 0 || drives) {
+      const what = supportClass
+        ? 'a test-support file an engine test uses, and'
+        : 'an engine test that'
       warn(
         'test-sort',
         s.file,
         scaffoldImports[0]?.line ?? drives?.line ?? null,
-        `is an engine test that ${scaffoldImports.length > 0 ? `imports the scaffold (${scaffoldImports.map(i => i.specifier).join(', ')})` : `requests one of the plugin’s scaffold routes (${drives.path})`}`,
-        'move it under "scaffold.tests", or split it: what requests a route is scaffold, what calls a service is engine'
+        `is ${what} ${scaffoldImports.length > 0 ? `imports the scaffold (${scaffoldImports.map(i => i.specifier).join(', ')})` : `requests one of the plugin’s scaffold routes (${drives.path})`}`,
+        supportClass
+          ? 'split it: what an engine test uses calls services, never the scaffold'
+          : 'move it under "scaffold.tests", or split it: what requests a route is scaffold, what calls a service is engine'
       )
     }
   }
   return out
+}
+
+/** Calls that define a test (`describe`, `it`, `test`, `suite`, and their `.each` / `.skip` forms). */
+const TEST_DEFINERS = new Set(['describe', 'it', 'test', 'suite', 'bench'])
+
+/**
+ * Whether a file under the tests tree is a TEST-SUPPORT file: not named `*.test.*` / `*.spec.*`,
+ * and calling no `describe` / `it` / `test` (parsed, so a mention in a comment or a string does not
+ * count). A file that does not parse is taken as a test, as before.
+ */
+export function isTestSupport(file, text) {
+  if (/\.(test|spec)\.[cm]?[jt]sx?$/.test(file)) return false
+  let program
+  try {
+    program = parseProgram(text, file)
+  } catch {
+    return false
+  }
+  let defines = false
+  const visit = node => {
+    if (defines || !node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const n of node) visit(n)
+      return
+    }
+    if (node.type === 'CallExpression' && TEST_DEFINERS.has(calleeRoot(node.callee))) {
+      defines = true
+      return
+    }
+    for (const key of Object.keys(node)) {
+      if (SKIP_KEYS.has(key)) continue
+      const value = node[key]
+      if (value && typeof value === 'object') visit(value)
+    }
+  }
+  visit(program.body)
+  return !defines
+}
+
+/**
+ * The class of each test-support file, from the tests that reach it (directly, or through other
+ * support files): `engine` when any engine test does, `scaffold` when only scaffold tests do.
+ * A support file no test reaches (a fixture read from disk) is absent, and is sorted by its glob.
+ * `reachedBy` maps each TEST to every support file it reaches.
+ */
+function testSupportClasses(testSources, importsOf, isScaffoldTest) {
+  const supportFiles = new Set(
+    testSources.filter(s => isTestSupport(s.file, s.text)).map(s => s.file)
+  )
+  const reachedBy = new Map()
+  const users = new Map()
+  for (const s of testSources) {
+    if (supportFiles.has(s.file)) continue
+    const seen = new Set()
+    const queue = [s.file]
+    while (queue.length > 0) {
+      const file = queue.shift()
+      for (const i of importsOf.get(file) ?? []) {
+        if (!supportFiles.has(i.target) || seen.has(i.target)) continue
+        seen.add(i.target)
+        queue.push(i.target)
+      }
+    }
+    reachedBy.set(s.file, [...seen])
+    const cls = isScaffoldTest(s.file) ? 'scaffold' : 'engine'
+    for (const f of seen) {
+      if (!users.has(f)) users.set(f, new Set())
+      users.get(f).add(cls)
+    }
+  }
+  const classOf = new Map()
+  for (const [file, classes] of users) {
+    classOf.set(file, classes.has('engine') ? 'engine' : 'scaffold')
+  }
+  return { supportFiles, classOf, reachedBy }
 }
 
 // ---------------------------------------------------------------- the plugin's own mounts
@@ -489,17 +590,165 @@ function staticString(node) {
   return null
 }
 
+/** How many imports a constant is followed through (`export … from` re-exports included). */
+const CONSTANT_HOPS = 2
+
+/**
+ * A resolver of STRING CONSTANTS across the plugin's own files: `(node, file) → string | null`.
+ * A node resolves when it is a string literal, a template or `+` concatenation whose every part
+ * resolves, or a name bound to one — a top-level `const` of the file, or a name imported from
+ * another plugin file (`import { BASE } from '@rocketflare/shared/plugins/x'`) that declares it
+ * `export const` or re-exports it, followed through at most `CONSTANT_HOPS` imports. Anything
+ * else (a call, a parameter, a kit or package import) is null: the caller skips it, as before.
+ */
+function constantResolver(sources, fileSet, byModule) {
+  const textOf = new Map(sources.map(s => [s.file, s.text]))
+  const modules = new Map()
+  const moduleOf = file => {
+    if (modules.has(file)) return modules.get(file)
+    let info = null
+    const text = textOf.get(file)
+    if (typeof text === 'string' && CODE.test(file)) {
+      try {
+        info = moduleConstants(parseProgram(text, file))
+      } catch {
+        info = null
+      }
+    }
+    modules.set(file, info)
+    return info
+  }
+  const target = (file, specifier) => pluginFileOf(fileSet, byModule, file, specifier)
+
+  // The value a module EXPORTS under `name`, `hops` imports left.
+  const exportValue = (file, name, hops, seen) => {
+    const key = `${file}\0${name}`
+    if (seen.has(key)) return null
+    seen.add(key)
+    const info = moduleOf(file)
+    if (!info) return null
+    const e = info.exported.get(name)
+    if (typeof e === 'string') return nameValue(file, e, hops, seen)
+    if (hops <= 0) return null
+    if (e) {
+      const next = target(file, e.from)
+      return next ? exportValue(next, e.imported, hops - 1, seen) : null
+    }
+    for (const spec of info.stars) {
+      const next = target(file, spec)
+      const v = next ? exportValue(next, name, hops - 1, seen) : null
+      if (v !== null) return v
+    }
+    return null
+  }
+  // The value a name has inside `file`: its own const, or what it was imported as.
+  const nameValue = (file, name, hops, seen) => {
+    const info = moduleOf(file)
+    if (!info) return null
+    if (info.consts.has(name)) {
+      const key = `${file}\0=${name}`
+      if (seen.has(key)) return null
+      seen.add(key)
+      return constValue(info.consts.get(name), file, hops, seen)
+    }
+    const imp = info.imports.get(name)
+    if (!imp || hops <= 0) return null
+    const next = target(file, imp.from)
+    return next ? exportValue(next, imp.imported, hops - 1, seen) : null
+  }
+  const constValue = (node, file, hops, seen) => {
+    if (!node) return null
+    switch (node.type) {
+      case 'Literal':
+        return typeof node.value === 'string' ? node.value : null
+      case 'TemplateLiteral': {
+        let out = node.quasis[0]?.value?.cooked ?? ''
+        for (let i = 0; i < node.expressions.length; i++) {
+          const part = constValue(node.expressions[i], file, hops, seen)
+          if (part === null) return null
+          out += part + (node.quasis[i + 1]?.value?.cooked ?? '')
+        }
+        return out
+      }
+      case 'BinaryExpression': {
+        if (node.operator !== '+') return null
+        const left = constValue(node.left, file, hops, seen)
+        const right = left === null ? null : constValue(node.right, file, hops, seen)
+        return right === null ? null : left + right
+      }
+      case 'TSAsExpression':
+      case 'TSSatisfiesExpression':
+      case 'TSNonNullExpression':
+      case 'TSTypeAssertion':
+      case 'ParenthesizedExpression':
+        return constValue(node.expression, file, hops, seen)
+      case 'Identifier':
+        return nameValue(file, node.name, hops, seen)
+      default:
+        return null
+    }
+  }
+  return (node, file) => staticString(node) ?? constValue(node, file, CONSTANT_HOPS, new Set())
+}
+
+/**
+ * A module's top-level string-constant facts: `consts` (name → the init of a top-level `const`),
+ * `imports` (local → `{ from, imported }`), `exported` (name → a local name, or `{ from, imported }`
+ * for a re-export) and `stars` (the specifiers of `export * from`).
+ */
+function moduleConstants(program) {
+  const consts = new Map()
+  const imports = new Map()
+  const exported = new Map()
+  const stars = []
+  const declare = decl => {
+    if (decl?.type !== 'VariableDeclaration' || decl.kind !== 'const') return []
+    const names = []
+    for (const d of decl.declarations ?? []) {
+      if (d.id?.type === 'Identifier' && d.init) {
+        consts.set(d.id.name, d.init)
+        names.push(d.id.name)
+      }
+    }
+    return names
+  }
+  for (const node of program.body) {
+    if (node.type === 'ImportDeclaration') {
+      for (const sp of node.specifiers ?? []) {
+        if (sp.type !== 'ImportSpecifier') continue
+        const imported = sp.imported?.name ?? sp.imported?.value
+        imports.set(sp.local?.name, { from: node.source.value, imported })
+      }
+    } else if (node.type === 'VariableDeclaration') {
+      declare(node)
+    } else if (node.type === 'ExportNamedDeclaration') {
+      for (const name of declare(node.declaration)) exported.set(name, name)
+      for (const sp of node.specifiers ?? []) {
+        const local = sp.local?.name ?? sp.local?.value
+        const name = sp.exported?.name ?? sp.exported?.value
+        exported.set(name, node.source ? { from: node.source.value, imported: local } : local)
+      }
+    } else if (node.type === 'ExportAllDeclaration' && !node.exported) {
+      stars.push(node.source.value)
+    }
+  }
+  return { consts, imports, exported, stars }
+}
+
 /**
  * The plugin's own mount prefixes, each `{ prefix, sort, router }`: `sort` is the class of the file
  * the router is declared in. Read from every non-test source declaring `mounts` / `publicMounts` as
  * literal tuples (`['/cubejs-api', cubeApiRouter]`): the router name is followed to the plugin file
- * that it is imported from (or this file, when declared here). A tuple whose path is not one static
+ * that it is imported from (or this file, when declared here). The path may be a constant
+ * (`[ISSUES_API_ROOT, router]`), resolved by `constantResolver`: the file's own `const`, or one
+ * imported from a plugin file, one or two hops away. A tuple whose path does not resolve to one
  * string, or whose router is not a plain name, is skipped. Then, unless a declaration said
  * otherwise, `/api/<id>`, `/api/hooks/<id>` and every manifest `apiPrefixes` entry are scaffold —
  * the routes a plugin serves are scaffold by default.
  */
 export function mountTable(pluginId, manifest, sources, { fileSet, byModule, sortClass }) {
   const table = []
+  const constant = constantResolver(sources, fileSet, byModule)
   for (const s of sources) {
     if (!CODE.test(s.file) || isTestFile(s.file) || /\.d\.ts$/.test(s.file)) continue
     if (!/\b(publicMounts|mounts)\b/.test(s.text)) continue
@@ -524,7 +773,7 @@ export function mountTable(pluginId, manifest, sources, { fileSet, byModule, sor
       if ((key === 'mounts' || key === 'publicMounts') && node.value?.type === 'ArrayExpression') {
         for (const el of node.value.elements) {
           if (el?.type !== 'ArrayExpression') continue
-          const prefix = staticString(el.elements[0])
+          const prefix = constant(el.elements[0], s.file)
           const router = el.elements[1]
           if (!prefix || router?.type !== 'Identifier') continue
           const from = imported.get(router.name)

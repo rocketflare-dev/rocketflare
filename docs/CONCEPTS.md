@@ -3163,7 +3163,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   each reported, not failed, up to its `through` release). A symbol used and not recorded fails a
   manifest exported with `hashes` and warns for one without; one recorded and unused warns.
   `pnpm plugin export` writes `uses` to the release manifest AND to the anchor copy in the
-  exported tree (the two used to drift: the anchor kept the `uses` it was installed with). It
+  exported tree (the two used to drift: the anchor kept the `uses` it was installed with), as the
+  same bytes, Biome-formatted as `add` leaves the anchor, so re-exporting an untouched plugin
+  rewrites neither. It
   refreshes `hashes` beside `uses` only where the installed manifest already carries them, records
   them on `--hashes` and drops them on `--no-hashes`: never added silently, because hashes are
   taken from this kit's ledger and a release for a kit that publishes none (0.52 and before) must
@@ -3243,7 +3245,17 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   is unchanged since install (its bytes the installed release's, as `add` wrote them, translated
   and formatted), and the directories it leaves empty go with it; one the app changed is listed and
   left in place, never deleted. The plan shows both lists (`--json`: `removed`,
-  `removedButEdited`).
+  `removedButEdited`). By the same test, a file the release CHANGES is replaced whole with the
+  target's bytes when it is unchanged since install (`replaced`), so an app that edited nothing
+  upgrades with no reject even when the release's bytes are not formatted as `add` leaves them;
+  only a file the app changed is patched. The anchor is never patched: it is written from the
+  target's `rocketflare-plugin.json` and formatted, exactly as `add` writes it. A mirror fetches
+  the remote's branches onto its own heads (`+refs/heads/*:refs/heads/*`, set on every fetch), so
+  `--to <branch>` reads the branch where it is now, and a ref naming both a tag and a branch at
+  different commits is refused (pass `refs/tags/<x>` or `refs/heads/<x>`). `upgrade --rehearse
+  <path|url>` is a REHEARSAL: the releases are read from that repository (a local checkout with an
+  unpushed branch) through a mirror of its own, the recorded `repo` is never rewritten, and the
+  stamp's history entry carries `rehearsal: <source>`; it is never inferred.
 - **`plugin check` is an exhaustive oracle**: manifest fields, `minKit`, ledger diff, barrel lines,
   `*.rej`, migration tag, host dependencies (present, at a range inside the declared one —
   `add` writes the declared range, never pnpm's `^<resolved>`; `upgrade` installs what a release
@@ -3296,18 +3308,31 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   two files the engine's `ServerPlugin` / `UiPlugin` indexes import the scaffold through;
   `entries` are what the scaffold imports the engine through; each is one file or a list of
   files, so a heavy engine half (a charting library with CSS and module-init) gets a door of its
-  own and a light page never loads it. `scaffold.hashes` (file → SHA-256)
-  is derived by `plugin export` (and `--in-place`), like `uses`. A wrongly TYPED key fails like any
+  own and a light page never loads it. `scaffold.hashes` (file → SHA-256 of every scaffold file,
+  its tests and any doc under a scaffold glob included: the move into the app copies all of them,
+  and each needs its hash to tell an app's edit from the release) is derived by `plugin export`
+  (and `--in-place`), like `uses`. `plugin check --source` — in the plugin's own repository host,
+  or for a plugin authored in this checkout — warns once per plugin (`<id>:scaffold-hashes`) naming
+  every scaffold file whose hash no longer matches, so an edit after the last export is caught
+  before a release; a plain `check` never compares them, because in an app a differing scaffold
+  file is the app's edit, which is what the hashes exist to find. A wrongly TYPED key fails like any
   field; the rest warns under `<id>:shape:<kind>:<file>`: `unsorted` (once per plugin declaring
   neither key), `manifest-key`, `scaffold-outside-paths`, `scaffold-unmatched`, `mount`,
   `engine-imports-scaffold`, `scaffold-imports-engine`, `test-sort` (a scaffold test imports a
   scaffold file or REQUESTS one of its scaffold routes — hands the path to a call that is not an
   assertion, a test title or a string method, literally, through a constant, a template or
   `new URL`; an engine test does neither; a UI test is sorted by what it imports alone, since its
-  network is a stub. A route is scaffold when the file its router is declared in is: read from the
+  network is a stub. A TEST-SUPPORT file — under the tests tree, defining no test — is not a test:
+  it takes the class of the tests that import it, directly or through other support files (engine
+  if any engine test does, scaffold if only scaffold tests do; by its glob when none does), is
+  never flagged for requesting nothing, is held to the entries rule when scaffold, and may not
+  import the scaffold when engine; an engine test that depends on a support file under
+  `scaffold.tests` is warned, since that file moves with the scaffold. A route is scaffold when the file its router is declared in is: read from the
   `mounts` / `publicMounts` tuples, longest prefix first, so a query surface the engine's index
-  mounts itself under an `apiPrefixes` entry is an engine route; `/api/<id>`, `/api/hooks/<id>` and
-  any `apiPrefixes` entry no literal tuple mounts are scaffold) and `entry`. `add`, `upgrade` and `remove` still read `paths` alone, and an older kit
+  mounts itself under an `apiPrefixes` entry is an engine route. A tuple's prefix may be a
+  constant: the file's own `const`, or one imported from another plugin file up to two imports
+  away, a template or `+` of such constants included. `/api/<id>`, `/api/hooks/<id>` and any
+  `apiPrefixes` entry no tuple mounts are scaffold) and `entry`. `add`, `upgrade` and `remove` still read `paths` alone, and an older kit
   ignores both keys (0.52.0's `add` and `check` were run against a manifest carrying
   them). `example-feature` is the sorted reference: `api/**`, `ui/pages/**`, `ui/routes.ts`, its
   CLI tree and `tests/{api,ui}/routes/**` are scaffold; its routes are thin, each calling one

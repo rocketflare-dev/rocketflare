@@ -41,7 +41,8 @@ const before: Composition = JSON.parse(
   readFileSync(path.join(import.meta.dirname, 'fixtures/contracts-composition-before.json'), 'utf8')
 )
 
-const added = (key: string) => [...ADDED_PLUGINS].some(id => key.startsWith(`${id}.`))
+// A plugin namespaces a key with its id: `<id>.x`, or the id itself (one agent named after it).
+const added = (key: string) => [...ADDED_PLUGINS].some(id => key === id || key.startsWith(`${id}.`))
 const addedRoot = (root: readonly string[]) =>
   [...ADDED_PLUGINS].some(id => String(root[0]).startsWith(`${id}:`))
 

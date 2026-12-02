@@ -41,7 +41,7 @@ on:
         type: boolean
         default: true
       plugins_ref:
-        description: A plugins-repository branch or tag instead of its newest release (a coordinated change).
+        description: A plugins-repository branch or tag instead of its newest release (a coordinated change); no '/' or ':' in it, which `plugin add <repo>@<ref>` reads as part of the path.
         type: string
         default: ''
       force_fail:
@@ -70,6 +70,7 @@ on:
         type: string
         default: https://github.com/rocketflare-dev/rocketflare-plugins.git
       plugins_ref:
+        description: As above; no '/' or ':'.
         type: string
         default: ''
       tools_ref:

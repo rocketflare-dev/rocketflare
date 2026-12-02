@@ -790,6 +790,96 @@ check` exit 0, `ok: true`, 0 failures on both. Warnings: analytics 8 → 8, web-
 inbox 4 → 4, connectors 6 → 6, guide 10 → 8 (`shape:role-name` 2 → 0), sites 50 → 50, sso 11 → 11.
 No warning is new. The sort rules (1, 5, 6) do not run on these releases: none declares the sort.
 
+### As built — kit fixes, second batch
+
+Eight defects found by preparing the published and commercial plugins (`prep/*`), one commit
+each with fixture tests and a porting fragment, on `kit/s11-kit-fixes-2`; plus two found on the
+way.
+
+1. **A mount prefix may be a constant** (`constantResolver`, `plugin-sort.mjs`). `mountTable`
+   read only a string literal as a mount's prefix, so `[[API_ROOT, router]]` gave no own route.
+   Now a literal, template, `+`, or a `const` in the file or imported from a plugin file (through
+   re-exports, two hops) resolves; anything else still answers "unresolved".
+2. **`plugin upgrade` replaces what nobody edited** (`cmdUpgrade`). `add` formats what it copies
+   and writes the anchor from `rocketflare-plugin.json`; upgrade diffed the releases' raw bytes, so
+   an unedited install got `.rej` files (the anchor in 8 of 11 plugins). A changed file whose disk
+   bytes are the installed release's (raw, or formatted like `add`) is now written whole from the
+   target and formatted; the anchor is never patched, written from the target's manifest; the
+   unversioned notes (`README.md`, `unreleased.md`) follow the target as `add` copies them.
+3. **A moved branch is read where it is** (`ensureMirror`, `releaseRef`). The bare mirror fetched
+   into `refs/remotes/origin/*`, leaving the branch heads as cloned; it now fetches onto the
+   heads. A name both a tag and a branch at different commits is refused, naming
+   `refs/tags/<x>` / `refs/heads/<x>`. `plugin upgrade <id> --rehearse <path|url>` reads the
+   releases from another repository (a local checkout, a fork) in a mirror of its own; the record
+   keeps its repo and the history notes the rehearsal. `plugin add <path>@<ref>` already reads the
+   ref, not the working tree.
+4. **`plugin export` writes both manifests as the same bytes** (`cmdExport`): Biome-formatted as
+   the host formats `plugin.json`, so the root copy no longer differs from the anchor in layout.
+5. **A test-support file takes the class of its tests** (`testSupportClasses`, `isTestSupport`):
+   a file under `tests/` that is not a test and declares none is sorted by the tests reaching it
+   (followed through other support files). Reached by a scaffold test, it is scaffold-side and
+   held to the entries rule; reached by an engine test, engine-side; an engine test reaching one
+   under `scaffold.tests` is a `test-sort` warning. Open question 9, option (a).
+6. **`plugin check --source`** warns, once per plugin (`<id>:scaffold-hashes`), when
+   `scaffold.hashes` no longer match the scaffold files (`(gone)`, `(new)`, changed), with the
+   export command. Never in a plain check: in an app a differing scaffold file is the app's edit,
+   which is what the hashes exist to find. Tests and docs under a scaffold glob stay hashed: the
+   replant copies them into the app and needs each one's hash to tell an edit from the release.
+   (The upgrade's rehearsal flag is `--rehearse`, not `--source`, for this reason.)
+7. **The plugin matrix refuses a `--plugins-ref` with `/` or `:`** before cloning:
+   `plugin add <repo>@<ref>` reads such a ref as part of the repository path, and the matrix
+   installs with older kits' `plugin.mjs`, so the ref must be a plain name.
+8. **The toml patcher wrote no cron the toml names in a comment** (`appendToArray`,
+   `patch-toml.ts`). The kit's crons comment quotes the analytics plugin's `"15 * * * *"`, so
+   `add` reported the cron written and never wrote it, in every copy with analytics: its
+   fact-table refresh never ran. Found while measuring item 9.
+9. **Kit-only tests indifferent to installed plugins** (`added-plugins.ts`: `ADDED_CRONS`,
+   `withoutAddedCrons`). With the nine public `prep/*` plugins installed, six kit-only tests
+   failed on what the plugins add, not on the kit: an agent key that is a plugin's bare id
+   (`issue-reports`) read as the kit's (`contract-builders`, `contracts-composition`); the
+   plugins' crons read as the kit's (`cron-rules` ×2); throwaway hosts inheriting an installed
+   `connectors`' barrel lines, colliding with a fixture plugin of that name (`plugin-host-seams`
+   ×2, and a third once item 8 wrote the crons). Two more failures were the clone's missing
+   per-checkout test database, not plugin-related. After: every kit-only test passes with all nine installed; the CI
+   canaries alone (analytics 3.17.0, web-knowledge 3.17.0) triggered none before, only because
+   item 8 hid analytics' cron, and trigger none after.
+
+**Upgrade rehearsal, previous release → `prep/<id>`** (scratch clones of `kit/1.0-phase-a` and
+of this branch; each plugin installed at its tag, committed, upgraded with `--apply`, then compared
+with a fresh `add` of the prepared branch; m365 over connectors 3.16.0):
+
+| Plugin | Rejects before → after | Removed | Tree vs fresh install, after |
+|---|---|---|---|
+| analytics 3.17.0 | 1 (anchor) → 0 | 7 | 125 = 125 files, 0 differ |
+| connectors 3.16.0 | 1 (anchor) → 0 | 3 | 67 = 67, 0 differ |
+| freeagent 3.17.0 | 2 (anchor, a config test) → 0 | 2 | 64 = 64, 0 differ |
+| guide 3.16.0 | 3 (anchor, shared index, a config test) → 0 | 3 | 62 = 62, 0 differ |
+| inbox 3.16.0 | 1 (anchor) → 0 | 4 | 50 = 50, 0 differ |
+| web-knowledge 3.17.0 | 1 (an api test) → 0 | 2 | 63 = 63, 0 differ |
+| global-search 3.14.0 | 1 (anchor) → 0 | 3 | 57 = 57, 0 differ |
+| issue-reports 3.14.0 | 1 (anchor) → 0 | 1 | 42 = 42, 0 differ |
+| m365 3.14.0 | 0 → 0 | 0 | 31 = 31, 0 differ |
+| sso 0.11.0 | 0 → 0 | 17 | 117 = 117, 0 differ |
+| sites 0.13.1 | 0 → 0 | 50 | 459 = 459, 0 differ |
+
+Before, every row also differed from a fresh install in `upgrades/unreleased.md` (and two in
+`upgrades/README.md`); the "before" upgrades ran with `--no-fetch` over a hand-pointed mirror,
+which `--rehearse` replaces.
+
+**Sort warnings with the prepared branches** (`sortProblems` over each branch's code, base lib
+→ this branch): all nine public plugins 0 → 0 (and 0 with `prep/all` installed together); the
+commercial SSO plugin 0 → 0; the commercial sites plugin 0 → 1 — a `scaffold-imports-engine` on
+a scaffold-only test-support fixtures file that imports the plugin's tables past its entries
+(the server entry re-exports them). That is the hole open question 9 named, now seen; the fix is
+the plugin's, one import through its entry.
+
+**Export, three prepared branches** (analytics, inbox, guide: installed from `prep/<id>`,
+exported to a copy of the plugin directory): exit 0; root and anchor byte-identical; the anchor
+equal to the committed anchor; the root equal in value to the committed root, differing in layout
+only (52–56 lines, short arrays collapsed as the anchor already had them).
+
+**The seven released tags** (`plugin check`, base → this branch): exit 0, `ok: true`, 0 failures on both; warnings analytics 8 → 8, web-knowledge 4 → 4, inbox 4 → 4, connectors 6 → 6, guide 8 → 8, sites 48 → 48, sso 11 → 11, the same ids on both sides. No warning is new.
+
 ### Recipe for P2–P12
 
 For each plugin, in its repository, on a branch from its latest tag:
@@ -815,9 +905,10 @@ For each plugin, in its repository, on a branch from its latest tag:
    Point `index.ts` / `ui/index.ts` at the mounts. A constant both halves need goes in
    `shared.ts`.
 6. **Sort the manifest** as `example-feature/plugin.json`; then `pnpm plugin export <id> <dir>`
-   (or `--in-place` when vendored). The export writes the same manifest to
-   `rocketflare-plugin.json` and to the anchor `apps/web/src/plugins/<id>/plugin.json`; commit
-   both. A release for 0.52 carries NO top-level `hashes` (0.52 publishes no plugin ledger): the
+   (or `--in-place` when vendored). The export writes the same manifest, as the same
+   Biome-formatted bytes, to `rocketflare-plugin.json` and to the anchor
+   `apps/web/src/plugins/<id>/plugin.json`; commit both. Edit nothing under `scaffold` after
+   the last export: `pnpm plugin check --source` names any file whose hash went stale. A release for 0.52 carries NO top-level `hashes` (0.52 publishes no plugin ledger): the
    export adds none to a manifest that has none, and `--no-hashes` drops ones an earlier export
    wrote. It keeps `uses` and `scaffold.hashes` (the plugin's own files, not the kit's).
 7. **Split the tests.** An API test that REQUESTS one of the plugin's scaffold routes (hands the
@@ -827,13 +918,19 @@ For each plugin, in its repository, on a branch from its latest tag:
    `apiPrefixes` whose router the engine's index mounts from an engine file is an engine route.
    The rest stays engine and writes its rows straight to the tables. Split by `describe`, never
    edit an assertion; keep the isolation case in the routes half (that is the template the kit
-   points to); a tenant-making helper may live in a shared fixtures file.
+   points to); a tenant-making helper may live in a shared fixtures file. Such a file takes the
+   class of the tests that reach it: used by a scaffold test, it imports the engine only through
+   the entries; used by an engine test, it lives outside `scaffold.tests`.
 8. **Check.** `plugin check` on both hosts: 0 `shape:` warnings but those whose fix names a
    1.0-only member (`platform`, a role-name fix needing `ctx.contracts`, `actorless`). Typecheck
    and the plugin's tests on both, counts ≥ the baseline, plus the characterisation file.
 9. **Release** a minor; the 0.52 host is the proof no backport is needed. An app upgrading to it
    on this kit needs no manual `git rm`: `plugin upgrade` removes the files the release moved or
-   deleted when they are unchanged since install (on 0.52 they are still left in place).
+   deleted when they are unchanged since install (on 0.52 they are still left in place), and
+   replaces, rather than patches, every file unchanged since install. Before the release,
+   rehearse it in a scratch clone with the previous tag installed: `pnpm plugin upgrade <id>
+   --rehearse <plugin checkout> --to <branch> --apply` must leave no `.rej` (a branch whose name
+   has `/` is fine here; `plugin add <repo>@<ref>` and the matrix need a plain name).
 
 Traps seen in P1: an api file's `describe` that drives a route AND a hook must be split by `it`;
 the UI test of the nav guard is scaffold (it imports `ui/routes.ts`); a page loaded from
@@ -903,20 +1000,33 @@ step 9's split of the skill text. That branch is merged, so a one-paragraph foll
    it must import the engine only through the entries; (b) keep support files unsorted, but follow
    a scaffold test's imports through them and count an engine file reached past the entries as
    that test's `scaffold-imports-engine`. Which is right depends on where a support file goes in
-   Phase B (copied with the scaffold, or published by the engine package as test kit). Not built;
-   (b) is the smaller change if Phase B copies support files with the scaffold. Blocks nothing.
+   Phase B (copied with the scaffold, or published by the engine package as test kit).
+   **Settled: (a), built (kit fixes, second batch, item 5).** A support file reached by a scaffold
+   test is copied with the scaffold, so it must reach the engine as any scaffold file does. Its
+   first catch is in the commercial sites plugin's prepared branch (a fixtures file importing
+   tables past the entry); that plugin's fix, not the kit's.
 10. **Which ledger a plugin's `hashes` were taken against.** Export no longer adds `hashes`
     silently (§8, kit fixes 2), but a manifest that carries them still does not record the kit
     ledger they came from, so a changed hash only warns. **Recommend** recording it when the
     first kit that publishes a plugin ledger is released: a `hashesFrom` naming that release, and
     `plugin check` reading L3's records between it and the installing kit. Until then a plugin
-    for 0.52 carries none. Blocks nothing.
-11. **`plugin export`'s formatting.** The release manifest is written as `JSON.stringify(…, 2)`,
-    as every earlier export wrote it, so it diffs only where the content moved against a manifest
-    an export wrote; a repository that Biome-formatted its manifest by hand sees its short arrays
-    expanded once (`prep/sso`: 25 lines, content equal). The anchor copy is Biome-formatted, as
-    `plugin add` leaves it. **Recommend** leaving it; a plugin repository that formats JSON should
-    exclude the manifest or format after export. Blocks nothing.
+    for 0.52 carries none. A stale `scaffold.hashes` (the plugin's own files) is a separate
+    matter, now caught at the source by `plugin check --source` (second batch, item 6). Blocks
+    nothing.
+11. **`plugin export`'s formatting.** **Settled the other way (second batch, item 4):** both
+    copies are written as the same Biome-formatted bytes, as `plugin add` leaves the anchor. The
+    one-time cost falls on manifests an earlier export wrote raw: their short arrays collapse once
+    (52–56 lines on each of three prepared branches, content equal); a re-export after that
+    changes nothing. Blocks nothing.
+12. **The kit's crons comment quotes a plugin's expression** (`"15 * * * *"`). The patcher is
+    fixed (second batch, item 8), but every copy with analytics installed before it lacks that
+    cron in both tomls, and nothing told it: the fragment says to run `pnpm provision
+    declarations`. **Recommend** also a `plugin check` failure when an installed plugin's cron is
+    missing from either toml (provisioning's deploy check already reads the parsed list). Blocks
+    nothing in this step; it is the analytics plugin's data at stake.
+13. **Upgrading from a tag to a branch named with `/`** works only through the upgrade (`--to`);
+    `plugin add <repo>@prep/x` reads the ref as part of the path. **Recommend** leaving it: release
+    refs are tags, and the matrix now refuses such a ref with the reason.
 
 ---
 
