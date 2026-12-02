@@ -1179,6 +1179,12 @@ There is no in-place upgrader for the hop to 1.0.
        (step 6 §5 said they would be);
      - the tooling switches go from `<UPPER>_{BOOTSTRAP_SKIP,ALLOW_ROOT,GUARD,UPDATE_CHECK,…}` to
        `ROCKETFLARE_*`: a CI job or shell profile that sets one renames it.
+   - **Roles** (step 12 slice 4). A copy that hand-added a role by editing enums
+     (`MEMBERSHIP_ROLES`, `tenantRoleSchema`, `ROLE_LABELS`, the role matrix) declares the same
+     key in its registry (`APP_ROLES = defineRoles({ <key>: { label, rank, like } })` in
+     `packages/shared/src/units.ts`), gives its cells with `withCells` in `src/kit.ts`, and drops
+     the enum edits, with no data migration: roles are stored as text and the stored key is the
+     same. A stored role the app no longer declares grants nothing and stays repairable in People.
    - **Still the copy's own, by decision (S8 stopped on them):** the RLS role `<snake>_app`, the
      test-database stamp `<slug>-test-checkout:` and the demo seed's salt `<slug>-demo:`. The
      role-rename supplement above does not work as written: `db:migrate` runs
