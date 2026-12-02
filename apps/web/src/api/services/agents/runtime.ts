@@ -612,6 +612,7 @@ export async function executeRun(
               platform: actingPlatform,
               units,
               contracts,
+              actor,
               scope: toolScope,
               can: requester.can,
               ...(requester.requester

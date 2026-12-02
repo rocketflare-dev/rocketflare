@@ -207,6 +207,7 @@ export async function listMcpToolsAs(
       platform,
       units,
       contracts,
+      actor: auth.actor,
       scope: accessScopeOf(auth),
       can: (action, subject) => auth.ability.can(action, subject),
       features: auth.features,

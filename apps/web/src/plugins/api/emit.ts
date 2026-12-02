@@ -55,7 +55,7 @@ export type {
  * What an emitter needs: the unit of work's database and logger, and its platform's queue (the
  * deliveries are jobs).
  */
-export type EmitterContext = Pick<PluginContext, 'db' | 'logger' | 'units'> & {
+export type EmitterContext = Pick<PluginContext, 'db' | 'logger' | 'units' | 'actor'> & {
   platform: Pick<PluginContext['platform'], 'jobs'>
 }
 

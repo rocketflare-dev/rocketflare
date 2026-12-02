@@ -292,6 +292,7 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
               platform: platformOf(c),
               units,
               contracts,
+              actor: auth.actor,
               scope,
               can: (action, subject) => auth.ability.can(action, subject),
             }),

@@ -1013,6 +1013,23 @@ export function usesHashes(uses, ledger) {
  * With no ledger (a copy) or no recorded `hashes` (every plugin exported before they were
  * recorded) nothing is compared, and the check is by name alone.
  */
+/**
+ * The used symbols whose plugin-ledger row is deprecated, BY NAME: `[{ entry, symbol, use }]`
+ * (`use` is the replacement the row names, or null). Independent of recorded hashes, so a plugin
+ * published before hashes were recorded is told too. No ledger (a copy): none.
+ */
+export function deprecatedUses(uses, ledger) {
+  const out = []
+  if (!ledger) return out
+  for (const [entry, names] of Object.entries(uses ?? {})) {
+    for (const symbol of names ?? []) {
+      const row = ledger.rows.get(`${entry}#${symbol}`)
+      if (row?.deprecated) out.push({ entry, symbol, use: row.deprecated.use ?? null })
+    }
+  }
+  return out
+}
+
 export function hashDrift(uses, recorded, ledger) {
   const result = { missing: [], changed: [], goneRefs: [], deprecated: [] }
   if (!ledger || !recorded || typeof recorded !== 'object') return result

@@ -169,6 +169,7 @@ import {
 import { applyReplacements, deriveNames, isBinary, isLicenceFile } from './lib/rename-lib.mjs'
 import { containedPath, writePathProblem } from './lib/repo-paths.mjs'
 import {
+  deprecatedUses,
   hashDrift,
   missingFrom,
   PLUGIN_LEDGER_FILE,
@@ -1048,7 +1049,8 @@ function cmdAdd(args, host) {
   if (drift.goneRefs.length > 0) {
     hashWarnings.push(`built against types this kit no longer has: ${drift.goneRefs.join(', ')}`)
   }
-  for (const d of drift.deprecated) {
+  // By name, hashes recorded or not: a published release is told what it uses that is deprecated.
+  for (const d of deprecatedUses(m.uses, readPluginLedger(REPO_ROOT))) {
     hashWarnings.push(`${d.entry} :: ${d.symbol} is deprecated${d.use ? ` — use ${d.use}` : ''}`)
   }
 
@@ -2514,9 +2516,11 @@ function hostSkillDirs() {
  *    does not provide FAILS like a recorded one.
  * 3. **Hashes** (`hashDrift`), when the manifest recorded them and this checkout has the plugin
  *    ledger (the kit; a copy has none and compares names only): a used symbol whose row is gone
- *    FAILS; a changed shape, a changed or vanished type it reaches, a deprecated row WARN. Whether
+ *    FAILS; a changed shape, or a changed or vanished type it reaches, WARNS. Whether
  *    a change is compatible is declared by the release that made it (the deprecation rule), which
  *    is what will turn the warning into a pass or a failure.
+ * 4. **Deprecations** (`deprecatedUses`), by name over the derived `uses`, hashes or not: each
+ *    deprecated row the source uses WARNS with its replacement; never a failure.
  */
 function checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger }) {
   const id = s.id
@@ -2582,6 +2586,18 @@ function checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger }
     })
   }
 
+  // A deprecated row the source uses WARNS, by name, whether or not the manifest recorded hashes
+  // (every plugin published before they were recorded included). Never a failure: a deprecated
+  // form keeps working until the release that removes it.
+  for (const d of deprecatedUses(derived, pluginLedger)) {
+    add('warn', `${id}:deprecated:${d.entry}:${d.symbol}`, {
+      file: s.anchor,
+      line: usesLine,
+      problem: `uses ${d.symbol} from ${d.entry}, which is deprecated`,
+      fix: d.use ? `use ${d.use} instead` : 'see docs/plugin-api.md for its replacement',
+    })
+  }
+
   if (!exportedWithHashes) return
   if (!pluginLedger) {
     notes.push(
@@ -2616,14 +2632,6 @@ function checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger }
       line: jsonKeyLine(anchorSource, 'hashes'),
       problem: `was built against types this kit no longer has: ${hashes.goneRefs.join(', ')}`,
       fix: `rebuild the plugin against this kit, run its tests, and re-export (\`pnpm plugin export ${id}\`)`,
-    })
-  }
-  for (const d of hashes.deprecated) {
-    add('warn', `${id}:deprecated:${d.entry}:${d.symbol}`, {
-      file: s.anchor,
-      line: usesLine,
-      problem: `uses ${d.symbol} from ${d.entry}, which is deprecated`,
-      fix: d.use ? `use ${d.use} instead` : 'see docs/plugin-api.md for its replacement',
     })
   }
 }
