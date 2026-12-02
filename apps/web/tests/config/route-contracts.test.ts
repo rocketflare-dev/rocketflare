@@ -9,6 +9,7 @@ import { kitAguiEventSchema } from '@rocketflare/shared/ai/agui'
 import { resolveInterruptRequestSchema } from '@rocketflare/shared/ai/interrupts'
 import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { exportAuditRoute, startAgentRunRoute } from '@rocketflare/shared/routes/agents'
+import { agentRunAguiStreamRoute } from '@rocketflare/shared/routes/agents-stream'
 import {
   type AnyRouteContract,
   bodySchemaOf,
@@ -36,16 +37,6 @@ const answerAskRoute = defineRoute({
   path: '/api/agents/runs/:id/interrupts/:interruptId',
   body: resolveInterruptRequestSchema,
   response: z.object({ ok: z.boolean() }),
-})
-
-/** A server-sent stream: each event's `data` is an AG-UI event; a caller need not read it all. */
-const runStreamRoute = defineRoute({
-  id: 'probe.runs.stream',
-  method: 'GET',
-  path: '/api/agents/runs/:id/agui/stream',
-  query: z.object({ after: z.coerce.number().int().optional() }),
-  response: kitAguiEventSchema,
-  answer: 'sse',
 })
 
 /** A multipart form: `body` is the form's fields, the file travels beside them. */
@@ -110,8 +101,28 @@ describe('the defaults and the declared shapes', () => {
   it('a 202 names its status; a stream and a form say how they travel', () => {
     expect(startAgentRunRoute.status).toEqual([202])
     expect(exportAuditRoute.answer).toBe('ndjson')
-    expect(runStreamRoute.answer).toBe('sse')
+    expect(agentRunAguiStreamRoute.answer).toBe('sse')
     expect(uploadFormRoute.encoding).toBe('multipart')
+  })
+
+  it('a stream says which events end it and what a close without one means; only a stream', () => {
+    expect(agentRunAguiStreamRoute.stream).toEqual({
+      terminal: ['RUN_FINISHED', 'RUN_ERROR'],
+      onClose: 'reconnect',
+      cursor: 'afterSeq',
+    })
+    expect(Object.isFrozen(agentRunAguiStreamRoute.stream?.terminal)).toBe(true)
+    expect(listMembersRoute.stream).toBeNull()
+    const sse = {
+      id: 'probe.sse',
+      method: 'GET',
+      path: '/x',
+      response: kitAguiEventSchema,
+    } as const
+    expect(() => defineRoute({ ...sse, answer: 'sse' })).toThrow(/how it ends/)
+    expect(() =>
+      defineRoute({ ...sse, stream: { terminal: ['RUN_FINISHED'], onClose: 'cancelled' } })
+    ).toThrow(/how it ends/)
   })
 })
 
@@ -129,7 +140,7 @@ describe('the types a route and a caller read', () => {
     >()
     expectTypeOf<RouteBody<typeof startAgentRunRoute>>().toHaveProperty('agentKey')
     expectTypeOf<RouteResponse<typeof startAgentRunRoute>>().toHaveProperty('deduplicated')
-    expectTypeOf<RouteResponse<typeof runStreamRoute>>().toEqualTypeOf<
+    expectTypeOf<RouteResponse<typeof agentRunAguiStreamRoute>>().toEqualTypeOf<
       z.output<typeof kitAguiEventSchema>
     >()
     expectTypeOf<typeof uploadFormRoute>().toExtend<AnyRouteContract>()

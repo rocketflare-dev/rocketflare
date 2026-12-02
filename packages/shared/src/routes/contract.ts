@@ -34,6 +34,21 @@ export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
  */
 export type RouteAnswer = 'json' | 'ndjson' | 'sse' | 'redirect'
 
+/**
+ * How a server-sent event stream (`answer: 'sse'`) ends. `terminal`: the event types (each data's
+ * `type`) after which the server sends nothing more. `onClose`: what a close with no terminal event
+ * means to the caller — `reconnect` (a read-only tail: a redeploy, an idle or duration cap, a
+ * dropped connection; open it again from `cursor`) or `cancelled` (the caller went away; a normal
+ * end, never an error). `cursor`: the query parameter that takes the SSE `id:` of the last frame
+ * received, when the stream resumes. Everything that can fail does so before the first frame, as
+ * the shared JSON envelope with a status `errors` lists.
+ */
+export interface RouteStream {
+  readonly terminal: readonly string[]
+  readonly onClose: 'reconnect' | 'cancelled'
+  readonly cursor?: string
+}
+
 /** Who may call it: anyone, or a signed-in caller (a session cookie or an API key). */
 export type RouteAuth = 'public' | 'signed-in'
 
@@ -90,6 +105,8 @@ export interface RouteContract<
   /** What a success answers: its body, each NDJSON line, or each SSE event's data; null for none. */
   readonly response: R
   readonly answer: RouteAnswer
+  /** For `answer: 'sse'`, how the stream ends; null for any other answer. */
+  readonly stream: RouteStream | null
   /** The success statuses, the first the usual one. */
   readonly status: readonly number[]
   /** The errors the contract promises, beyond the 401 `auth: 'signed-in'` already states. */
@@ -160,6 +177,8 @@ interface RouteDefinition<
   response: R
   /** Default `'json'`. */
   answer?: RouteAnswer
+  /** Required with `answer: 'sse'`, refused with any other. */
+  stream?: RouteStream
   /** Default `[200]`. */
   status?: readonly number[]
   errors?: readonly RouteError[]
@@ -178,6 +197,10 @@ export function defineRoute<
   B extends SchemaSource | undefined = undefined,
   Pa extends z.ZodType | undefined = undefined,
 >(definition: RouteDefinition<P, M, R, Q, B, Pa>): RouteContract<P, M, R, Q, B, Pa> {
+  const answer = definition.answer ?? 'json'
+  if ((answer === 'sse') !== (definition.stream !== undefined)) {
+    throw new Error(`${definition.id}: a stream says how it ends, and only a stream does`)
+  }
   return Object.freeze({
     id: definition.id,
     method: definition.method,
@@ -188,7 +211,13 @@ export function defineRoute<
     body: definition.body as B,
     encoding: definition.encoding ?? 'json',
     response: definition.response,
-    answer: definition.answer ?? 'json',
+    answer,
+    stream: definition.stream
+      ? Object.freeze({
+          ...definition.stream,
+          terminal: Object.freeze([...definition.stream.terminal]),
+        })
+      : null,
     status: Object.freeze([...(definition.status ?? [200])]),
     errors: Object.freeze([...(definition.errors ?? [])]),
   })

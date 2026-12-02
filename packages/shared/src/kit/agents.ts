@@ -550,6 +550,19 @@ export const RUN_STREAM_MAX_MS = 600_000
  */
 export const RUN_STREAM_FALLBACK_ATTEMPTS = 3
 
+/**
+ * `GET /api/agents/runs/:id/agui/stream?afterSeq=`: the resume cursor, the `agent_run_events.seq`
+ * already rendered (0, or absent, from the beginning). It wins over a `Last-Event-ID` header; a
+ * value that is not a non-negative integer is a 400.
+ */
+export const agentRunStreamQuerySchema = z.object({
+  afterSeq: z.coerce.number().int().nonnegative().optional(),
+})
+export type AgentRunStreamQuery = z.infer<typeof agentRunStreamQuerySchema>
+
+/** `GET /api/agents/runs/:id?events=0`: the bare row, without its events, asks and spend. */
+export const agentRunRowQuerySchema = z.object({ events: z.literal('0') })
+
 // ---- The contracts that embed the closed key set ---------------------------------------------
 
 /**
