@@ -8,7 +8,6 @@
 
 import type { CreateAccessRequest } from '@rocketflare/shared/access-requests'
 import type { SessionResponse, TenantSummary } from '@rocketflare/shared/auth'
-import type { KitContracts, KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import {
@@ -21,9 +20,9 @@ import {
 } from '../../db/schema/pkg/core'
 import type { CoreConfig } from '../../kit-config/core'
 import { packRules } from '../../permissions'
+import type { HostSlice } from '../../platform/host'
 import { assertAccountSession } from '../auth/api-key-session'
 import type { AuthContext } from '../types'
-import type { CoreUnit } from '../units'
 import type { Logger } from '../utils/core/logger'
 import { createTenantForUser, getSingleTenant } from '../utils/db/tenant-helpers'
 import { recordActivity } from './activity'
@@ -150,9 +149,8 @@ export async function admitUser(
   cfg: CoreConfig,
   input: AdmitInput,
   logger: AdmitLogger,
-  /** Every unit (`kit.units`): the organisation a first sign-in may create runs their hooks. */
-  units: readonly CoreUnit[],
-  contracts: KitContracts
+  /** The app's units and contracts (`kit`): a first sign-in's new organisation runs their hooks. */
+  host: HostSlice<'features'>
 ): Promise<AdmitResult> {
   const email = input.email.toLowerCase()
   // Only the kit's own login earns the platform role: a plugin's IdP may assert any address.
@@ -181,7 +179,7 @@ export async function admitUser(
       user = updated ?? existing
     }
     if (bootstrap && (await membershipCount(db, user.id)) === 0) {
-      await onNoTenant(db, cfg, user, logger, units, contracts)
+      await onNoTenant(db, cfg, user, logger, host)
     }
     return { ok: true, user, created: false }
   }
@@ -192,7 +190,7 @@ export async function admitUser(
       { email },
       'BOOTSTRAP_ADMIN_EMAILS: created the first GLOBAL ADMIN on verified login'
     )
-    await onNoTenant(db, cfg, user, logger, units, contracts)
+    await onNoTenant(db, cfg, user, logger, host)
     return { ok: true, user, created: true }
   }
 
@@ -213,7 +211,7 @@ export async function admitUser(
       return { ok: false, reason: 'not_invited' }
     case 'open': {
       const user = await createUser(db, { ...input, email }, { isGlobalAdmin: false })
-      await onNoTenant(db, cfg, user, logger, units, contracts)
+      await onNoTenant(db, cfg, user, logger, host)
       return { ok: true, user, created: true }
     }
     case 'approval': {
@@ -304,9 +302,8 @@ export async function onNoTenant(
   cfg: CoreConfig,
   user: User,
   logger: AdmitLogger,
-  /** Every unit (`kit.units`): a tenant created here runs their `onTenantCreated`. */
-  units: readonly CoreUnit[],
-  contracts: KitContractsSlice<'features'>
+  /** The app's units and contracts (`kit`): a tenant created here runs their `onTenantCreated`. */
+  host: HostSlice<'features'>
 ): Promise<string | null> {
   if (cfg.TENANCY_MODE === 'single') {
     const single = await getSingleTenant(db)
@@ -318,8 +315,8 @@ export async function onNoTenant(
         userId: user.id,
         role: 'owner',
         config: cfg,
-        units,
-        contracts,
+        units: host.units,
+        contracts: host.contracts,
       })
       logger.warn(
         { tenantId: created.id },
@@ -347,8 +344,8 @@ export async function onNoTenant(
       userId: user.id,
       role: 'owner',
       config: cfg,
-      units,
-      contracts,
+      units: host.units,
+      contracts: host.contracts,
     })
     return tenant.id
   }

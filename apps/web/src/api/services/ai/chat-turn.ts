@@ -47,9 +47,8 @@ import { stream } from 'hono/streaming'
 import type { Database } from '../../../db/client'
 import type { ConversationRow, MessageRow } from '../../../db/schema/pkg/ai'
 import { conversations, messages } from '../../../db/schema/pkg/ai'
-import { contractsOf } from '../../middleware/contracts'
+import { hostOf } from '../../middleware/host'
 import { platformOf } from '../../middleware/platform'
-import { unitsOf } from '../../middleware/units'
 import { withAgentTrace } from '../../observability/tracing'
 import type { AppContext } from '../../types'
 import { ConflictError, isUniqueViolation } from '../../utils/core/errors'
@@ -333,8 +332,7 @@ export async function prepareChatTurn(
   options: PrepareChatTurnOptions = {}
 ): Promise<ChatTurnParams> {
   const { db, tenantId, user, cfg, auth, defer } = withAuthAndDb(c)
-  const units = unitsOf(c)
-  const contracts = contractsOf(c)
+  const { units, contracts } = hostOf(c)
   const scope = accessScopeOf(auth)
   if (!options.budgetChecked) await assertChatBudget(db, cfg, tenantId, user.id)
   const resolved =

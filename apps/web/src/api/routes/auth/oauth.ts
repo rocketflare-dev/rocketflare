@@ -10,9 +10,8 @@ import { ssoDecisionFor } from '../../../units/sso'
 import { cookieJar } from '../../auth/cookies'
 import { finishOAuthSignIn, startOAuthSignIn } from '../../auth/oauth-sign-in'
 import { resolveCookieAuth } from '../../middleware/auth'
-import { contractsOf } from '../../middleware/contracts'
+import { hostOf } from '../../middleware/host'
 import { platformOf } from '../../middleware/platform'
-import { unitsOf } from '../../middleware/units'
 import { makeDefer } from '../../utils/routes/route-helpers'
 import { createRouter } from '../../utils/routes/router'
 
@@ -44,8 +43,7 @@ oauthRouter.get('/:provider/callback', async c => {
       logger,
       sso: emails => ssoDecisionFor(db, config, emails, logger),
       realtime: { defer: makeDefer(c), hub: platformOf(c).realtime },
-      units: unitsOf(c),
-      contracts: contractsOf(c),
+      ...hostOf(c),
     },
     cookieJar(c),
     {

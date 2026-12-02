@@ -222,14 +222,7 @@ describe('with every domain table empty', () => {
     expect(await listed(other.cookie)).toEqual([])
 
     // Every unit's tools, and a requester with no unit list.
-    const requester = await runRequester(
-      db,
-      cfg,
-      testHost.units,
-      testHost.contracts,
-      tenantId,
-      member.userId
-    )
+    const requester = await runRequester(db, cfg, testHost, tenantId, member.userId)
     expect(requester.requester).not.toHaveProperty('domains')
     const tools = await buildAgentTools({
       units: testHost.units,

@@ -42,7 +42,7 @@ async function memberInFinance(role: 'member' | 'admin' = 'member') {
 describe('runRequester', () => {
   it('gives the requester’s role, groups and grant, and the same scope as before', async () => {
     const { tenant, user, finance } = await memberInFinance()
-    const r = await runRequester(db, cfg, testHost.units, testHost.contracts, tenant.id, user.id)
+    const r = await runRequester(db, cfg, testHost, tenant.id, user.id)
     // The same read scope as before, plus the units whose knowledge collections they may read:
     // every installed unit, since none is restricted or off here.
     const allUnits = unitAccessDefaults(kit.units).map(u => u.id)
@@ -62,15 +62,14 @@ describe('runRequester', () => {
 
   it('marks an admin as admin-level', async () => {
     const { tenant, user } = await memberInFinance('admin')
-    expect(
-      (await runRequester(db, cfg, testHost.units, testHost.contracts, tenant.id, user.id))
-        .requester?.isAdmin
-    ).toBe(true)
+    expect((await runRequester(db, cfg, testHost, tenant.id, user.id)).requester?.isAdmin).toBe(
+      true
+    )
   })
 
   it('holds nothing for a run nobody started, or a blocked requester', async () => {
     const { tenant, user } = await memberInFinance()
-    const none = await runRequester(db, cfg, testHost.units, testHost.contracts, tenant.id, null)
+    const none = await runRequester(db, cfg, testHost, tenant.id, null)
     expect(none.requester).toBeUndefined()
     expect(none.can('read', 'Document')).toBe(false)
     expect(none.scope).toEqual({
@@ -83,14 +82,7 @@ describe('runRequester', () => {
     })
 
     await db.update(users).set({ blockedAt: new Date() }).where(eq(users.id, user.id))
-    const blocked = await runRequester(
-      db,
-      cfg,
-      testHost.units,
-      testHost.contracts,
-      tenant.id,
-      user.id
-    )
+    const blocked = await runRequester(db, cfg, testHost, tenant.id, user.id)
     expect(blocked.requester).toBeUndefined()
     expect(blocked.can('read', 'Document')).toBe(false)
   })

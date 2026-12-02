@@ -142,7 +142,7 @@ export function eventCtx(ctx: EventContext): EventCtx {
       await stepRealtime(ctx.platform.realtime).nudgeEntity(tenantId, entity, id)
     },
     emit: tenantEmitter(base, tenantId),
-    features: () => tenantFeatures(ctx.db, ctx.config, ctx.units, ctx.contracts, tenantId),
+    features: () => tenantFeatures(ctx.db, ctx.config, ctx, tenantId),
     storage: () => filesStorage(ctx.platform.storage),
     durableObject: (namespace, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),

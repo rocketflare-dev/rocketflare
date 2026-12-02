@@ -128,14 +128,17 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 
 ## Feature flags (`features.ts`, `../../permissions/features.ts`)
 
-- **One seam**: `resolveFeatures(cfg, units, contracts, flagRows, { tenantId, userId })` is the only place the
+- **One seam**: `resolveFeatures(cfg, host, flagRows, { tenantId, userId })` is the only place the
   two layers combine — `deploymentFeatures(cfg, units)` (`FEATURES_ENABLED` plus each unit's own
   `deploymentFeatures`; fail-closed, consulted only for an `environmentGated` flag) and the
-  `feature_flags` / `tenant_feature_overrides` rollout. `units` is the request's `unitsOf(c)` and
-  `contracts` its `contractsOf(c)` (the flag registry: `contracts.features`, never the composer);
-  `tenantFeatures(db, cfg, units, contracts, …)` takes both like every other reader, and so do
-  `listFeatureFlags`, `updateFeatureFlag` and `setTenantOverride(db, contracts, …)`;
-  `newTenantFeatures(db, cfg, units, contracts, tenantId)` is what a new organisation's `onTenantCreated`
+  `feature_flags` / `tenant_feature_overrides` rollout. `host` (`HostSlice<'features'>`,
+  `platform/host.ts`) carries the app's units and its contracts as ONE value: the request's
+  `hostOf(c)`, a job's or plugin's `ctx`, `kit` in a script (the flag registry is
+  `host.contracts.features`, never the composer); `tenantFeatures(db, cfg, host, …)`,
+  `listFeatureFlags`, `updateFeatureFlag`, `memberAbility`, `requesterCan`, `runRequester`,
+  `admitUser`, `onNoTenant` and `reconcileIdpClaims` take it the same way, and one reading the
+  contracts alone keeps taking `contracts` (`setTenantOverride(db, contracts, …)`);
+  `newTenantFeatures(db, cfg, host, tenantId)` is what a new organisation's `onTenantCreated`
   hooks are handed — resolved for THAT tenant once it has committed, never the creator's selected
   organisation's. A third source unions in there and no consumer changes. `[]` without a tenant
 - **Keys are code**: `CORE_FEATURES` (`@rocketflare/shared/permissions`) + metadata in

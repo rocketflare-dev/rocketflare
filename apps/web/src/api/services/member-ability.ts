@@ -8,7 +8,6 @@
  */
 
 import type { GroupRef } from '@rocketflare/shared/groups'
-import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import type {
   Actions,
   AppAbility,
@@ -26,6 +25,7 @@ import {
   resolveDomainRoles,
   resolveFeatures,
 } from '../../permissions'
+import type { HostSlice } from '../../platform/host'
 import { isAdminLevel } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'
@@ -68,22 +68,18 @@ export interface ToolRequester {
 export async function memberAbility(
   db: KitDatabase,
   cfg: CoreConfig,
-  units: readonly CoreUnit[],
-  contracts: KitContractsSlice<'features'>,
+  host: HostSlice<'features'>,
   tenantId: string,
   userId: string
 ): Promise<AppAbility | null> {
-  return (
-    (await memberGrant(db, cfg, units, contracts, tenantId, userId, 'callback'))?.ability ?? null
-  )
+  return (await memberGrant(db, cfg, host, tenantId, userId, 'callback'))?.ability ?? null
 }
 
 async function memberGrant(
   db: KitDatabase,
   cfg: CoreConfig,
-  /** The app's units (`kit.units`): their grants, deployment features and access modes. */
-  units: readonly CoreUnit[],
-  contracts: KitContractsSlice<'features'>,
+  /** The app's units and contracts (`kit`): their grants, deployment features and access modes. */
+  host: HostSlice<'features'>,
   tenantId: string,
   userId: string,
   /** Which off-request path asks: the ability's actor kind. */
@@ -115,7 +111,8 @@ async function memberGrant(
     listDomainSettings(db, tenantId),
     listUserGroups(db, tenantId, userId),
   ])
-  const features = await resolveFeatures(cfg, units, contracts, flagRows, { tenantId, userId })
+  const features = await resolveFeatures(cfg, host, flagRows, { tenantId, userId })
+  const { units } = host
   const domainRoles = resolveDomainRoles(row.role, grants)
   const { domains } = openDomainsFor(units, {
     tenantRole: row.role,
@@ -146,12 +143,11 @@ async function memberGrant(
 export async function requesterCan(
   db: KitDatabase,
   cfg: CoreConfig,
-  units: readonly CoreUnit[],
-  contracts: KitContractsSlice<'features'>,
+  host: HostSlice<'features'>,
   tenantId: string,
   userId: string | null
 ): Promise<AbilityCheck> {
-  const ability = userId ? await memberAbility(db, cfg, units, contracts, tenantId, userId) : null
+  const ability = userId ? await memberAbility(db, cfg, host, tenantId, userId) : null
   return (action, subject) => ability?.can(action, subject) ?? false
 }
 
@@ -164,15 +160,14 @@ export async function requesterCan(
 export async function runRequester(
   db: KitDatabase,
   cfg: CoreConfig,
-  units: readonly CoreUnit[],
-  contracts: KitContractsSlice<'features'>,
+  host: HostSlice<'features'>,
   tenantId: string,
   userId: string | null
 ): Promise<{ scope: AccessScope; can: AbilityCheck; requester?: ToolRequester }> {
   if (!userId) {
     // Nobody's doors to ask: a system run reads every unit's collection except those turned off.
     const off = await unitsOff(db, tenantId)
-    const domains = unitAccessDefaults(units)
+    const domains = unitAccessDefaults(host.units)
       .map(u => u.id)
       .filter(id => !off.has(id))
     return {
@@ -180,7 +175,7 @@ export async function runRequester(
       can: () => false,
     }
   }
-  const grant = await memberGrant(db, cfg, units, contracts, tenantId, userId, 'runRequester')
+  const grant = await memberGrant(db, cfg, host, tenantId, userId, 'runRequester')
   // The member's groups came with the grant; with no membership, whatever rows still name them.
   const groups = grant ? grant.groups : await listUserGroups(db, tenantId, userId)
   const scope: AccessScope = {
@@ -202,7 +197,7 @@ export async function runRequester(
       isAdmin: isAdminLevel({ isGlobalAdmin: grant.isGlobalAdmin, tenantUser: { role } }),
       groups,
       ...withDomainRoles(grant.domainRoles),
-      ...withDomains(units, grant.domains),
+      ...withDomains(host.units, grant.domains),
     },
   }
 }

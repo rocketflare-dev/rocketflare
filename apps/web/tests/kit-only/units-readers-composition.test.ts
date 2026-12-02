@@ -151,8 +151,8 @@ async function compose() {
       stubToolContext(units, contracts, loadConfig)
     ),
     requester: {
-      system: (await runRequester(db, cfg, units, contracts, 't', null)).scope,
-      member: await runRequester(db, cfg, units, contracts, 't', 'u'),
+      system: (await runRequester(db, cfg, { units, contracts }, 't', null)).scope,
+      member: await runRequester(db, cfg, { units, contracts }, 't', 'u'),
       allOpen: member(unitIds),
       someClosed: member(unitIds.slice(0, -1)),
     },
@@ -162,14 +162,13 @@ async function compose() {
     // An added plugin's flag on by default resolves from the flag registry, not the list.
     tenantFeatures: {
       none: shipped(
-        await tenantFeatures(db, { ...cfg, FEATURES_ENABLED: [] }, units, contracts, 't')
+        await tenantFeatures(db, { ...cfg, FEATURES_ENABLED: [] }, { units, contracts }, 't')
       ),
       all: shipped(
         await tenantFeatures(
           db,
           { ...cfg, FEATURES_ENABLED: [...SHIPPED_FEATURE_KEYS] },
-          units,
-          contracts,
+          { units, contracts },
           't'
         )
       ),

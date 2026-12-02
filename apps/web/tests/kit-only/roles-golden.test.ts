@@ -362,7 +362,7 @@ async function record(): Promise<Record<string, unknown>> {
           domain_grants: v.domainGrants ?? [],
           domain_settings: v.domainSettings ?? [],
         })
-        const run = await runRequester(db, cfg, units, contracts, tenant.id, 'u')
+        const run = await runRequester(db, cfg, { units, contracts }, tenant.id, 'u')
         const name = `${role}${isGlobalAdmin ? '+globalAdmin' : ''}|${vName}`
         out[`runRequester|${name}`] = {
           answers: await answers(run.can),
@@ -380,11 +380,13 @@ async function record(): Promise<Record<string, unknown>> {
   }
   const nobody = scriptedDatabase({})
   out['runRequester|noMembership'] = {
-    answers: await answers((await runRequester(nobody, cfg, units, contracts, tenant.id, 'u')).can),
+    answers: await answers(
+      (await runRequester(nobody, cfg, { units, contracts }, tenant.id, 'u')).can
+    ),
   }
   out['runRequester|system'] = {
     answers: await answers(
-      (await runRequester(nobody, cfg, units, contracts, tenant.id, null)).can
+      (await runRequester(nobody, cfg, { units, contracts }, tenant.id, null)).can
     ),
   }
   return out

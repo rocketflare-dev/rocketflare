@@ -16,9 +16,8 @@ import {
   requestEmailSignIn,
   verifyMagicLinkSignIn,
 } from '../../auth/magic-link-sign-in'
-import { contractsOf } from '../../middleware/contracts'
+import { hostOf } from '../../middleware/host'
 import { platformOf } from '../../middleware/platform'
-import { unitsOf } from '../../middleware/units'
 import type { AppContext } from '../../types'
 import { createRouter } from '../../utils/routes/router'
 import { validate } from '../../utils/routes/validate'
@@ -34,8 +33,7 @@ function magicLinkDeps(c: AppContext): MagicLinkDeps {
     config,
     logger,
     sso: emails => ssoDecisionFor(db, config, emails, logger),
-    units: unitsOf(c),
-    contracts: contractsOf(c),
+    ...hostOf(c),
   }
 }
 

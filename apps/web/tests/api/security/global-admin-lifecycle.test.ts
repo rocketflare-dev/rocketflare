@@ -101,8 +101,7 @@ describe('losing the global-admin role', () => {
       row as typeof users.$inferSelect,
       { orgs: [], admit: false, globalAdmin: false, issuedAt: new Date() },
       logger,
-      kit.units,
-      kit.contracts,
+      kit,
       loadConfig(createTestEnv())
     )
     expect(await supportRows(admin.id)).toEqual([])

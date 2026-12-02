@@ -14,7 +14,6 @@
  * entitlement, say) would be unioned in here and nothing else would change.
  */
 
-import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import {
   evaluateFeaturesIn,
   type FeatureFlagEvaluationBase,
@@ -23,6 +22,7 @@ import {
 import type { CoreUnit } from '../api/units'
 import type { CoreConfig } from '../kit-config/core'
 import { asAppConfig } from '../kit-config/registry'
+import type { HostSlice } from '../platform/host'
 
 /**
  * **A feature flag is configuration, not a permission, and is deliberately NOT read through CASL.**
@@ -65,13 +65,12 @@ export interface FeatureSubjectContext {
  * back to its registry default, so a fresh database is simply every flag at its default. A row
  * whose key has left the registry is inert: evaluation iterates the registry, not the rows.
  *
- * The registry is the app's (`contracts.features`, `kit.contracts`), handed in like `units`.
+ * The registry and the units are the app's, handed in as one `host` (`kit`, `hostOf(c)`).
  * Order is stable (`FEATURE_KEYS`) so tests can compare arrays.
  */
 export async function resolveFeatures(
   cfg: CoreConfig,
-  units: readonly CoreUnit[],
-  contracts: KitContractsSlice<'features'>,
+  host: HostSlice<'features'>,
   rows: readonly FeatureFlagEvaluationBase[],
   subject: FeatureSubjectContext
 ): Promise<FeatureName[]> {
@@ -79,9 +78,9 @@ export async function resolveFeatures(
   // chosen one has nothing a feature could be on FOR — and this keeps "no membership means no
   // permissions" literally true, which `auth-session` asserts on the packed rules.
   if (!subject.tenantId) return []
-  return evaluateFeaturesIn(contracts.features.FEATURE_FLAGS, rows, {
+  return evaluateFeaturesIn(host.contracts.features.FEATURE_FLAGS, rows, {
     tenantId: subject.tenantId,
     userId: subject.userId,
-    environmentEnabled: deploymentFeatures(cfg, units),
+    environmentEnabled: deploymentFeatures(cfg, host.units),
   })
 }

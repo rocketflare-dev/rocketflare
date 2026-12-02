@@ -24,6 +24,7 @@ import {
   users,
 } from '../../../db/schema/pkg/core'
 import type { CoreConfig } from '../../../kit-config/core'
+import type { HostSlice } from '../../../platform/host'
 import { recordActivity } from '../../services/activity'
 import { newTenantFeatures } from '../../services/features'
 import type { CoreUnit } from '../../units'
@@ -186,7 +187,7 @@ export async function createTenantForUser(
     })
     return tenant
   })
-  await onTenantCreated(db, input.config, input.units, input.contracts, tenant, input.userId)
+  await onTenantCreated(db, input.config, input, tenant, input.userId)
   return tenant
 }
 
@@ -204,18 +205,17 @@ export async function createTenantForUser(
 async function onTenantCreated(
   db: KitDatabase,
   cfg: CoreConfig | null,
-  units: readonly CoreUnit[],
-  contracts: KitContractsSlice<'features'>,
+  host: HostSlice<'features'>,
   tenant: Tenant,
   userId: string
 ): Promise<void> {
   let features: readonly string[] = []
   try {
-    if (cfg) features = await newTenantFeatures(db, cfg, units, contracts, tenant.id)
+    if (cfg) features = await newTenantFeatures(db, cfg, host, tenant.id)
   } catch {
     // Best-effort like the hooks: a hook seeded with no features is repaired lazily, as ever.
   }
-  for (const unit of units) {
+  for (const unit of host.units) {
     try {
       await unit.hooks?.onTenantCreated?.(asAppDatabase(db), tenant, userId, features)
     } catch {
