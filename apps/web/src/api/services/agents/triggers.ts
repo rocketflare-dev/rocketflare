@@ -181,8 +181,7 @@ async function startFollowUp(
     const { can, requester, scope } = await runRequester(
       ctx.db,
       ctx.config,
-      ctx.units,
-      ctx.contracts,
+      ctx,
       event.tenantId,
       userId
     )
