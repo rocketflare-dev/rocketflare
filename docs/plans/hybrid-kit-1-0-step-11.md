@@ -1,0 +1,672 @@
+# Rocketflare 1.0, Phase A step 11: plugin preparation in both plugin repositories
+
+The working design for step 11 of `hybrid-kit-1-0.md` (§15, §18 "Plugins: moving the two
+repositories", §22). Written 2026-12-02 from a read of `kit/1.0-phase-a` at `6194c445` (step 8
+done) and of every plugin at its latest tag. Step 11 prepares the twelve plugins for Phase B,
+where each becomes a sealed package (`packages/plugin-<id>`, the **engine**) plus routes, pages,
+nav and tests copied into the app as a domain (the **scaffold**). This step changes no plugin. It
+measures them, designs the preparation, and adds the warnings that make the preparation visible.
+
+**Paths** are relative to the repository root. A plugin's server tree is
+`apps/web/src/plugins/<id>/`, written from `<id>/` where plain.
+
+**Commercial plugins.** The commercial repository is private. Its two plugins (`sso`, `sites`) are
+given here as counts and categories only.
+
+**Method.** Each plugin was extracted from its tag with `git archive` into a scratch directory and
+measured by throwaway scripts using the kit's own parser (`oxc-parser`, through
+`scripts/lib/thin-rules.mjs`). All twelve were then installed with `pnpm plugin add` into one
+scratch clone of `kit/1.0-phase-a`, as `kit.yml`'s plugins job installs them, and the baseline was
+run there. The scratch database (`rocketflare_test_f8a30e24`) was dropped by name and the clone
+deleted. **Kit 0.52.0** (`2f38331b`) was extracted the same way to settle which names exist on
+both kits. The scripts were not committed; the rules they used are, in `scripts/lib/thin-rules.mjs`
+and `scripts/lib/plugin-shape.mjs` (§8).
+
+---
+
+## 1. Measured: the twelve plugins
+
+### Versions
+
+| Plugin | Tag | minKit | Repository |
+|---|---|---|---|
+| analytics | `analytics-v3.17.0` | 0.50.0 | public |
+| connectors | `connectors-v3.16.0` | 0.48.0 | public |
+| freeagent | `freeagent-v3.17.0` | 0.48.0 | public |
+| global-search | `3.14.0` (lockstep tag) | 0.31.0 | public |
+| guide | `guide-v3.16.0` | 0.48.0 | public |
+| inbox | `inbox-v3.16.0` | 0.48.0 | public |
+| issue-reports | `3.14.0` (lockstep tag) | 0.29.0 | public |
+| m365 | `3.14.0` (lockstep tag) | 0.29.0 | public |
+| web-knowledge | `web-knowledge-v3.17.0` | 0.51.0 | public |
+| sso | `sso-v0.11.0` | 0.49.0 | commercial |
+| sites | `sites-v0.13.1` | 0.50.0 | commercial |
+| example-feature | 0.1.0, vendored in the kit | 0.8.0 | kit |
+
+Each repository's `main` holds the tagged version of every plugin. The plan's §18 says sso 0.12
+and sites 0.11. Neither tag exists: the latest are sso 0.11.0 and sites 0.13.1.
+
+### Size: files / lines by tree
+
+| Plugin | server | ui | shared | cli | tests |
+|---|---|---|---|---|---|
+| analytics | 42 / 3512 | 15 / 1974 | 2 / 223 | 1 / 104 | 18 / 3883 |
+| connectors | 22 / 3154 | 5 / 750 | 1 / 303 | 1 / 113 | 2 / 1330 |
+| freeagent | 24 / 3778 | 5 / 550 | 2 / 318 | 1 / 60 | 4 / 1562 |
+| global-search | 17 / 1552 | 13 / 1690 | 2 / 589 | – | 9 / 2097 |
+| guide | 12 / 1087 | 13 / 1557 | 3 / 1288 | – | 8 / 1438 |
+| inbox | 16 / 2377 | 5 / 654 | 1 / 241 | 1 / 66 | 4 / 1930 |
+| issue-reports | 8 / 766 | 5 / 628 | 1 / 126 | – | 4 / 498 |
+| m365 | 6 / 760 | – | 1 / 30 | – | 3 / 638 |
+| web-knowledge | 20 / 1354 | 4 / 343 | 1 / 157 | 1 / 45 | 3 / 665 |
+| sso | 42 / 6186 | 6 / 1336 | 1 / 427 | – | 40 / 5119 |
+| sites | 131 / 31303 | 121 / 23512 | 25 / 4639 | 9 / 3979 | 91 / 31112 |
+| example-feature | 17 / 1646 | 4 / 294 | 1 / 172 | 1 / 82 | 8 / 1436 |
+
+`server` is the plugin's `apps/web/src/plugins/<id>/` tree without `ui/` and `tests/`.
+
+### Routes, by the thin-route rule
+
+The kit has no mechanical thin-route checker. Its routes are held to the convention in
+`.claude/rules/api.md` ("Routes are thin": no database in a route, no security check in a route,
+guards in services) by review. The rule was therefore written as code (`routeReasons`, §8) and
+calibrated on the kit's own 46 route files and 182 handlers. It flags six files, which are
+exactly the ones step 3 left fat on purpose: the protocol routers (`agui`, `mcp`, `oauth`,
+`identity-events`, `ws`) and `health`'s database ping. Four handlers are fat.
+
+A route file is one that makes a router (`createRouter()`, `new Hono()`). It is fat for:
+
+- **query**: it imports `drizzle-orm` or a schema module, or calls `select`, `insert`, `update`,
+  `delete`, `execute` or `transaction` on `db` or `tx`;
+- **guard**: it calls `ctx.guard` or `ctx.can`;
+- **access**: it reads `isAdmin`, `isOwner` or `isGlobalAdmin`, or compares a role with a role's
+  name;
+- **logic**: it holds 25 or more lines of helpers that register no handler;
+- **long**: it has a handler of 40 or more lines.
+
+The guard reason is the adaptation for plugins. The kit's routes call no guard (§8.1), but the
+plugin API hands routes `ctx.guard`, so a plugin's route can guard itself. The rule says the guard
+belongs in the service, so that a rewritten scaffold route cannot drop it.
+
+| Plugin | route files / handlers | fat files | fat handlers | reasons |
+|---|---|---|---|---|
+| analytics | 2 / 12 | 2 | 9 | query, guard ×2, access, long |
+| connectors | 2 / 8 | 2 | 8 | query, guard, access, long ×2 |
+| freeagent | 2 / 7 | 2 | 7 | query, guard, long ×2 |
+| global-search | 1 / 5 | 1 | 3 | guard, access |
+| guide | 1 / 4 | 1 | 4 | access, long |
+| inbox | 1 / 9 | 1 | 9 | query, guard, logic, long |
+| issue-reports | 1 / 1 | 1 | 1 | guard |
+| m365 | 0 | – | – | – |
+| web-knowledge | 1 / 3 | 1 | 3 | guard |
+| sso | 4 / 40 | 2 | 4 | – |
+| sites | 30 / 90 | 29 | 53 | all five |
+| example-feature | 3 / 10 | 1 | 7 | guard |
+
+The kit's own reference plugin guards in its routes (7 of its 10 handlers). Every plugin author
+copied that, so the reference is fixed first (§4, slice P1).
+
+### Pages, by the thin-pages rule
+
+A plugin's pages are every file a `lazy(() => import(…))` of its UI tree loads, except components,
+hooks and lib, plus every file under `ui/pages/`. They are judged by `pageReasons`, the same rule
+`pnpm kit:thin-pages` holds the kit's 78 pages to. The plugin's transport is `api` from
+`@/plugins/api/ui`, and its route table is its `ui/index.ts`.
+
+| Plugin | pages | fat | reasons |
+|---|---|---|---|
+| analytics | 3 | 0 | – |
+| connectors | 2 | 1 | hook (a hook declared in the page) |
+| freeagent | 2 | 1 | hook (the same) |
+| global-search | 4 | 0 | – (its command palette is a lazily loaded component: `state`, `widget`) |
+| guide | 8 | 4 | query ×2, state ×2, logic (a remark plugin under `pages/`) |
+| inbox | 2 | 0 | – |
+| issue-reports | 2 | 1 | logic (66 lines of helpers) |
+| m365 | 0 | – | – |
+| web-knowledge | 1 | 0 | – |
+| sso | 2 | 1 | – |
+| sites | 7 | 4 | – |
+| example-feature | 1 | 0 | – |
+
+### Platform reached past the context
+
+There are no `cloudflare:` imports and no `caches` uses anywhere. `crypto.subtle` is web
+standard and is not counted.
+
+- **guide** reads the kit's `AI` binding (`services/sync.ts:66`), a `Pick<PluginBindings, 'AI'>`
+  that chooses the platform embedder. Neither kit exports a "which platform model" helper.
+- **web-knowledge** calls `AI.toMarkdown` (`services/fetch-page.ts:62`). Its replacement,
+  `ctx.platform.converter`, exists on 1.0 only.
+- **inbox** names `ForwardableEmailMessage` in four test spots. 1.0 has the neutral
+  `PluginEmailMessage`; 0.52 has none.
+- **One commercial plugin** reads its own three declared bindings (about 19 read sites through one
+  accessor) and names their Cloudflare types in 5 source files. They are its own bindings, which
+  is allowed, and the kit has no neutral type for a plugin-declared binding.
+
+### Role names
+
+The table counts comparisons and lists by name. Reads of the sanctioned `isAdmin` / `isOwner`
+flags are in the last column.
+
+| Plugin | by name | flags read |
+|---|---|---|
+| analytics | 3: `eq(tenantUsers.role, 'owner' / 'admin' / 'member')` in `cubes/tenant-users.ts` | 11 |
+| inbox | 1: `eq(tenantUsers.role, 'owner')` in `services/knowledge.ts` | – |
+| guide | 2 comparisons + 2 lists, in its shared `content.ts` / `index.ts` | 26 |
+| example-feature | 1 list: `z.enum(['admin', 'member'])` in `api/sso.ts` | – |
+| global-search | – | 3 |
+| sso | 9 | 9 |
+| sites | 3 | 8 |
+
+The four public spots are the four the roles doc names (its "For slices 5–6, the replant and
+step 11").
+
+### Deprecated kit names called (call sites, source + tests)
+
+| Plugin | name → replacement: sites |
+|---|---|
+| analytics | `recordActivity` → `recordActivityAs`: 5 · `showSuccessToast` / `successMessage` → delete: 4 + 4 · `dispatchScheduled` → `runCron`: 1 (test) · `JobOf` via `@rocketflare/shared/jobs` → `@rocketflare/shared/plugins/api`: 1 |
+| connectors | `recordActivity` 3 · `dispatchScheduled` 1 (test) · `shared/jobs` 1 |
+| freeagent | `recordActivity` 2 · `dispatchScheduled` 2 (test) · `shared/jobs` 1 |
+| global-search | `recordActivity` 1 |
+| guide | `dispatchScheduled` 1 (test) · `shared/jobs` 1 |
+| inbox | `recordActivity` 2 · `shared/jobs` 1 |
+| issue-reports | `@rocketflare/shared/ai/agents` 3 + 1 (test), a composer path that stays valid |
+| web-knowledge | `recordActivity` 1 |
+| sso | 3 names, 5 sites |
+| sites | 10 names, 24 sites, 3 of them deep imports (recorded crossings) |
+| m365, example-feature | none (the example already calls `recordActivityAs`) |
+
+### Calls without an actor
+
+The only `…As` pair on the plugin entries is `recordActivity` / `recordActivityAs`. So the actorless
+calls are exactly the `recordActivity` sites above: 14 in the public plugins and 4 in the
+commercial ones.
+
+### Dependencies, tables, crons, jobs, bindings, guidance
+
+- **Third-party dependencies:**
+  - analytics: `d3`, `drizzle-cube`, `react-grid-layout`, `react-is`, `recharts`;
+  - guide: `react-markdown`, `rehype-raw`, `rehype-sanitize`, `remark-gfm`;
+  - inbox: `postal-mime`;
+  - issue-reports: `react-markdown`, `remark-gfm`;
+  - m365: `jose`;
+  - the commercial plugins: 6 and 2.
+- **Crons** (all hourly or slower):
+  - analytics `15 * * * *`;
+  - connectors `17 * * * *`;
+  - freeagent `18 * * * *`;
+  - guide `20 4 * * *`;
+  - one commercial plugin hourly.
+- **Requires:**
+  - m365 requires connectors;
+  - global-search, guide and inbox need the knowledge feature;
+  - issue-reports needs agents.
+- **Own bindings:** one commercial plugin, 3.
+- **Shipped guidance:**
+  - analytics ships 4 skills;
+  - one commercial plugin ships 8;
+  - guide ships 1 skill with scripts and 7 seeded host files;
+  - the others ship 0 or 1.
+- **Tables:** example-feature has one (`example_notes`). Installing the eleven others made the
+  host generate eight plugin migrations in the scratch clone (`0049` to `0056`); issue-reports,
+  guide and m365 add none.
+
+### The first sort of every file
+
+Each file was classed by where it lives and what it imports:
+
+- **md**: the manifest, docs, skills and seeds;
+- **engine**: services, db, jobs, crons, tools, agents, shared contracts, hooks, components;
+- **example**: routes, pages, nav, CLI commands;
+- **t-eng / t-ex**: a test that drives only services, or one that drives routes through
+  `request(…)` or renders pages;
+- **mixed**: a test that does both.
+
+| Plugin | md | engine | example | t-eng | t-ex | mixed | total |
+|---|---|---|---|---|---|---|---|
+| analytics | 45 | 42 | 11 | 11 | 2 | 5 | 116 |
+| connectors | 30 | 22 | 4 | 0 | 1 | 1 | 58 |
+| freeagent | 22 | 25 | 4 | 3 | 0 | 1 | 55 |
+| global-search | 14 | 24 | 5 | 5 | 3 | 1 | 52 |
+| guide | 22 | 16 | 16 | 6 | 1 | 1 | 62 |
+| inbox | 21 | 17 | 3 | 1 | 0 | 3 | 45 |
+| issue-reports | 19 | 9 | 3 | 2 | 2 | 0 | 35 |
+| m365 | 25 | 4 | 0 | 2 | 1 | 0 | 32 |
+| web-knowledge | 31 | 21 | 2 | 1 | 1 | 1 | 57 |
+| sso | 20 | 40 | 6 | 35 | 1 | 4 | 106 |
+| sites | 51 | 237 | 37 | 57 | 5 | 28 | 415 |
+| example-feature | 3 | 17 | 4 | 5 | 2 | 1 | 32 |
+
+**Tests by where they would run.** The engine package would run the t-eng tests, which need no
+route. The scaffold needs t-ex. A mixed test splits. Across the public nine: 31 engine, 11
+scaffold, 13 to split.
+
+**Doubtful files, in every plugin:**
+- the two declaration files: the `ServerPlugin` `index.ts` and the `UiPlugin` `ui/index.ts`. Both
+  are engine by meaning but import the routes and pages;
+- CLI commands: example by shape, but they call example routes, so they are sealed callers of the
+  scaffold;
+- dashboard templates (analytics);
+- seeded host files (guide);
+- test support files;
+- the mixed tests.
+
+**Engine files that import an example file**, apart from the two declaration files:
+- analytics: 2. Its `extensions.ts` and `services/dashboard-templates.ts` import its dashboards,
+  because `onTenantCreated` seeds dashboard templates;
+- one commercial plugin: 5;
+- every other plugin: 0.
+
+### The baseline (all twelve in one scratch clone of `kit/1.0-phase-a`)
+
+`pnpm plugin add <repo>#<tag>` for each, `pnpm db:generate`, then:
+
+- **`pnpm plugin check`**: exit 0, `ok: true`, 0 failures, 21 warnings, 1 note. Verbatim for
+  the public plugins:
+  ```
+  analytics:deprecated:@/plugins/api:recordActivity :: uses recordActivity from @/plugins/api, which is deprecated || use recordActivityAs instead
+  analytics:deprecated:@testkit/integration:dispatchScheduled :: uses dispatchScheduled from @testkit/integration, which is deprecated || use runCron instead
+  web-knowledge:deprecated:@/plugins/api:recordActivity :: (the same)
+  connectors:deprecated:@/plugins/api:recordActivity :: (the same)
+  connectors:deprecated:@testkit/integration:dispatchScheduled :: (the same)
+  freeagent:deprecated:@/plugins/api:recordActivity :: (the same)
+  freeagent:deprecated:@testkit/integration:dispatchScheduled :: (the same)
+  global-search:deprecated:@/plugins/api:recordActivity :: (the same)
+  guide:deprecated:@testkit/integration:dispatchScheduled :: (the same)
+  inbox:deprecated:@/plugins/api:recordActivity :: (the same)
+  note: web-knowledge: tools(ctx) could not be called with the stub context (the egress check builds tools with no database), so its egress was read statically
+  ```
+  sso: 2 deprecated. sites: 2 deprecated, 7 recorded crossings.
+- **`pnpm typecheck`**: exit 0.
+- **Each plugin's own tests** (`node scripts/test.mjs api ui config apps/web/src/plugins/<id>/tests`):
+
+  | Plugin | files | tests | time |
+  |---|---|---|---|
+  | example-feature | 8 | 67 | 14 s |
+  | analytics | 16 | 135 | 9 s |
+  | web-knowledge | 3 | 69 | 4 s |
+  | connectors | 2 | 39 | 5 s |
+  | freeagent | 4 | 36 | 4 s |
+  | global-search | 9 | 97 | 7 s |
+  | guide | 7 | 64 | 7 s |
+  | inbox | 4 | 63 | 5 s |
+  | issue-reports | 4 | 17 | 4 s |
+  | m365 | 2 | 20 | 4 s |
+  | sso | 11 | 252 | 10 s |
+  | sites | 72 + 1 skipped | 1318 + 8 skipped | 31 s |
+
+  Every test passed. This is the baseline each slice keeps green.
+
+---
+
+## 2. The crux: one plugin version on released 0.52 and on 1.0
+
+**Answer: yes, without a kit backport.** Each slice splits the work into two groups.
+
+**Group N (neutral): works on both kits, so ships now as a minor.**
+- Thin routes. Move the query, the guard and the helpers into the plugin's own services, which
+  take the whole kit context (`RequestCtx` / `JobCtx`). `ctx.guard` and `ctx.can` exist on both.
+- Thin pages. Move the query and the state into the plugin's own hooks under `ui/hooks/`.
+- The manifest sort (§3). 0.52's `pluginManifestProblems` ignores unknown manifest keys. This was
+  verified on the 0.52 extract: a manifest with extra keys got only its usual "declares no minKit"
+  report.
+- The test split (by directory, which both kits walk recursively: `testDirs` / `testFiles` in
+  `tests/helpers/isolation.ts`).
+- Dropping `showSuccessToast` / `successMessage`. Both kits accept a request without them.
+- Re-pointing `JobOf` from `@rocketflare/shared/jobs` to `@rocketflare/shared/plugins/api`. Both
+  kits export it there.
+- Each plugin's own entries (§3).
+
+**Group B: names only 1.0 has.** These wait for the Phase B major, which needs a kit 1.0 anyway.
+- `recordActivityAs`, `Actor`, `ctx.actor`;
+- `seesAllRows`, `roleLabelIn`, roles from `ctx.contracts`, `withKitDefaultRoles`, `testContracts`;
+- `runCron`;
+- `ctx.platform` (`converter`, `ai`, `bucket`) and the confirmed-upload `storage`;
+- `@rocketflare/shared/kit/*`;
+- `PluginEmailMessage`;
+- `AgentContext` from `@/plugins/api`, the replacement for one commercial plugin's crossing.
+
+Why no backport is needed: by the owner's decision on step 8's open question 2, the plugin-named
+deprecated rows stay in 1.0 and go in 1.1. A Group-N release therefore still installs on 1.0 and
+passes `plugin check` with exit 0, with warnings. The Phase B major makes the Group-B renames,
+which are mechanical and need no judgement: `recordActivity(db, x)` →
+`recordActivityAs(db, x, ctx.actor)`, and `dispatchScheduled` → `runCron`.
+
+One trap, measured: `Pick<RequestCtx, 'actor'>` does not compile on 0.52. A service that wants the
+actor later must take the whole context now. On 1.0 that context reaches `Actor` through its
+member, which also satisfies the actor rule (step 8 §3).
+
+**The optional 0.53 shim**, if the owner wants Group B to ship before 1.0 as well. Every item is
+signature-compatible and adds nothing a 0.52 plugin would notice:
+- `recordActivityAs(db, input, actor)` delegating to `recordActivity`;
+- the `Actor` type;
+- an optional `ctx.actor`, always `undefined`;
+- `seesAllRows = isAdminLevel`;
+- a `runCron` alias;
+- `roleLabelIn`.
+
+**Recommendation: no 0.53.** It is a release whose only purpose is a release the plugins then make
+again.
+
+---
+
+## 3. The manifest's engine / example sort
+
+### Field shape
+
+Two new keys in `rocketflare-plugin.json`, beside `paths` and `anchor`:
+
+```json
+"scaffold": {
+  "files": [
+    "apps/web/src/plugins/<id>/api/routes/**",
+    "apps/web/src/plugins/<id>/ui/pages/**",
+    "apps/web/src/plugins/<id>/ui/nav.ts",
+    "apps/cli/src/plugins/<id>/**"
+  ],
+  "tests": [
+    "apps/web/src/plugins/<id>/tests/api/routes/**",
+    "apps/web/src/plugins/<id>/tests/ui/pages/**"
+  ],
+  "mounts": {
+    "server": "apps/web/src/plugins/<id>/api/mount.ts",
+    "ui": "apps/web/src/plugins/<id>/ui/routes.ts"
+  }
+},
+"entries": {
+  "server": "apps/web/src/plugins/<id>/public.ts",
+  "ui": "apps/web/src/plugins/<id>/ui/public.ts",
+  "contracts": "packages/shared/src/plugins/<id>/index.ts",
+  "cli": "apps/cli/src/plugins/<id>/public.ts"
+}
+```
+
+- **Default rule.** Everything under `paths` is engine unless `scaffold.files` or
+  `scaffold.tests` matches it. The manifest, docs, skills and seeds are classed by location (they
+  already are, by `paths` and `skills`), so no third list is needed.
+- **`mounts`** names the only two files through which the engine reaches the scaffold. The
+  `ServerPlugin` index imports its routers only from `mounts.server`, and the `UiPlugin` index
+  imports its lazy pages and nav only from `mounts.ui`. This settles the two doubtful declaration
+  files: they stay engine, and their scaffold half is one file each.
+- **`entries`** are what a scaffold file may import from the engine. `public.ts` stays the gated
+  cross-unit entry (another unit reaches the plugin through it along `dependsOn`). The scaffold's
+  entry is wider, because the scaffold is the plugin's own example code.
+
+### Relation to `paths`, `anchor` and the registries
+
+`paths` is unchanged: it still lists every file the plugin installs, and `plugin add` / `remove` /
+`upgrade` still read only it. `anchor` is unchanged. The registries (`grants`, `jobs`, `crons`,
+`tools`, `agents`, `uploadTargets`, `events`) are engine by definition and are never scaffold. In
+Phase B:
+- the engine (all of `paths` minus `scaffold.*`) becomes `packages/plugin-<id>`, sealed;
+- `scaffold.files` and `scaffold.tests` are copied once into `apps/web/src/<id>/` as an app domain
+  that `dependsOn` the plugin;
+- `mounts` becomes the domain's own `routes` / `pages` registration.
+
+### What `plugin check` validates (Phase A: warns; Phase B: fails)
+
+1. Every `scaffold.*` glob lies under `paths`.
+2. No engine file imports a scaffold file, except the two `mounts` files.
+3. No scaffold file imports an engine file except through `entries` (or the declared kit entries).
+4. Every `scaffold.tests` file imports a scaffold file or drives a route (`request(…)`), and every
+   engine test imports neither.
+5. Every scaffold route and page is thin (the warnings already built in §8).
+6. Each `entries` file exists, and re-exports only engine files.
+
+Rules 1 to 4 and 6 need the manifest keys and are **not built** in this step (§8 says why). They
+reuse the import graph `pluginImportFindings` already builds.
+
+### How app edits are found at replant
+
+At Phase B replant the scaffold is the app's. The plugin release that introduces the split
+records, in its manifest, a `scaffold.hashes` map: file → SHA-256 of the released content, made by
+the same `plugin export` that writes `uses` and `hashes` today.
+- A file whose hash matches is unedited, and replant moves it into the domain silently.
+- A differing file is an app edit. Replant moves it as is and lists it in the report.
+- An engine file that differs from its release is a local edit to a sealed file. Replant refuses
+  it with the file and the diff, and the app either drops the edit or keeps it as a domain
+  override.
+- No three-way merge, by §8's decision 11.
+
+---
+
+## 4. Phase A warnings that become Phase B failures
+
+`M` marks a fix that is mechanical (a codemod could make it). Each row says which kit the fix runs
+on: both, or 1.0 only. The first five rows existed before this step; the rest are new (§8).
+
+| Key | Message (verbatim shape) | Fix | M | Kit |
+|---|---|---|---|---|
+| `<id>:deprecated:<entry>:<name>` | `uses <name> from <entry>, which is deprecated` | `use <replacement> instead` | yes | 1.0 (replacements are 1.0-only) |
+| `<id>:deprecated:<member>` | `declares \`agentTools\`, which the kit renamed \`tools\`` | rename the member | yes | both |
+| `<id>:recorded-crossing:…` | the crossing's reason | import from the declared entry | yes | 1.0 |
+| `<id>:uses-drift:…` (no hashes) | used and not recorded | re-export with `plugin export` | yes | both |
+| `<id>:hash:…` | a changed shape | re-export, check the call | no | both |
+| `<id>:shape:fat-route:<file>` | `is a fat route: <reasons>; <n> of <m> handlers` | move the query, guard and helpers into a service taking `ctx` whole | no | both |
+| `<id>:shape:fat-page:<file>` | `is a fat page: <reasons>` | server calls and cache into `ui/hooks/`, parts into `ui/components/` | no | both |
+| `<id>:shape:platform:<file>` | `uses the platform directly: reads <B> off env` | through the context where it offers one | no | 1.0 (`ctx.platform`) |
+| `<id>:shape:role-name:<file>` | `names roles: <n> comparison(s) …, <m> list(s) …` | ask the matrix: `ctx.can`, own `grants`, `isAdmin` / `seesAllRows` | no | partly both |
+| `<id>:shape:actorless:<file>` | `calls <name> (<n>×), which records no actor` | `<name>As(…, ctx.actor)` | yes | 1.0 |
+| `<id>:shape:deprecated-member:<file>` | `uses showSuccessToast (<n>×), which is deprecated` (also `successMessage`, `uploadPaths`, `uploadLimits`, `api.postForm`, `postForm`) | delete the toast options; declare `uploadTargets`; `upload(target, file)` | toasts yes, uploads no | both |
+| manifest rules 1–4, 6 (§3) | not built | §3 | no | both |
+
+`actorless` replaces `deprecated` where no ledger exists, so it appears **in a copy** (which has no
+`docs/ledger/`) for exactly the calls the kit reports as deprecated. Verified: with `docs/ledger`
+moved aside in the scratch clone, the six public plugins' `recordActivity` deprecations (one per
+plugin) became 12 actorless findings, one per calling file (8 public, 4 commercial).
+
+**Removal version.** The ledger rows carry `deprecated: { use }` and no removal version. Removal
+versions come from `removableFrom(since)` in the kit-only `scripts/lib/ledger-diff.mjs`, which a
+copy does not have. No released ledger exists yet (0.52.0 shipped none), so every current
+deprecation is removable from **1.1.0 at the earliest**, and the plugin-named ones are kept until
+1.1 by decision. The warning text is therefore not extended with a version. That waits for the
+first release that ships a ledger (step 8 L3's note).
+
+---
+
+## 5. Per-plugin slices
+
+The order follows the task: the reference first, then a small commercial one, then the largest
+public one, the other eight, and sites last. Every slice is a **minor** release made in the
+plugin's repository by its owner, never by this step. Every slice:
+
+- **must not change** route paths, methods, status codes, response bodies, error codes or who gets
+  a 403; table names or columns (no migration); job types, cron expressions, event names, query-key
+  roots, grants, tool names; the manifest `id`; `minKit`. An exception is a slice that names a
+  newer kit symbol, and none in Group N does.
+- **proves**:
+  1. the plugin's own tests pass on a 0.52 scratch host **and** a `kit/1.0-phase-a` scratch host,
+     at least the baseline counts above, with no test assertion edited except a moved file's
+     imports;
+  2. `pnpm plugin check` exit 0 on both, with the shape warnings below gone;
+  3. `pnpm typecheck` on both;
+  4. on 1.0, the same tests with an added app role (the roles slice 4 fixture).
+
+Sizes count the work units Part 1 measured: a handler to thin, a page to thin, a call site to
+touch, a test to move.
+
+| # | Plugin | Version | Group-N work (from §1) | Size | Shape warnings after |
+|---|---|---|---|---|---|
+| P1 | example-feature | 0.1.0 → 0.2.0 (vendored, kit commit) | 7 guarded handlers into services; `sso.ts`'s role enum read from contracts (1.0 names allowed: the example ships with the kit); manifest `scaffold` / `entries`; 3 tests to split | S | 0 |
+| P2 | sso | 0.11.0 → 0.12.0 | 4 fat handlers in 2 route files; 1 page; 5 files naming roles (Group B for most); manifest sort over 106 files, 35 engine tests | M | role-name only |
+| P3 | analytics | 3.17.0 → 3.18.0 | 9 handlers in 2 files (query, guard, access, long); toasts 4 + 4; `JobOf` 1; the cube's fixed role counts become one grouped count by role; dashboards (open question 1); 5 mixed tests | L | 0 |
+| P4 | connectors | 3.16.0 → 3.17.0 | 8 handlers in 2 files (one 97-line callback); 1 page hook to `ui/hooks/`; `JobOf` 1 | M | 0 |
+| P5 | freeagent | 3.17.0 → 3.18.0 | 7 handlers in 2 files; 1 page hook; `JobOf` 1 | M | 0 |
+| P6 | inbox | 3.16.0 → 3.17.0 | 9 handlers, 47 lines of helpers; `JobOf` 1; the `'owner'` pick (open question 4); 3 mixed tests | M | role-name until resolved |
+| P7 | guide | 3.16.0 → 3.17.0 | 4 handlers (access, long); 4 pages (2 queries, 2 state, a remark plugin out of `pages/`); `JobOf` 1; audiences (Group B) | M | platform, role-name |
+| P8 | global-search | 3.14.0 → 3.15.0 | 3 handlers (guard, access) | S | 0 |
+| P9 | web-knowledge | 3.17.0 → 3.18.0 | 3 guarded handlers | S | platform (Group B) |
+| P10 | issue-reports | 3.14.0 → 3.15.0 | 1 handler; 1 page's 66 lines of helpers to `ui/lib/` | S | 0 |
+| P11 | m365 | 3.14.0 → 3.15.0 | manifest sort only (no routes, no pages) | XS | 0 |
+| P12 | sites | 0.13.1 → 0.14.0 | 53 handlers in 29 files; 4 pages; 5 files with deprecated members, uploads included; 28 mixed tests; 5 engine → example imports | XL (split into 3–4 releases by area) | role-name (Group B) |
+
+The global-search, issue-reports and m365 slices also move them off the lockstep tag to per-plugin
+tags (`<id>-v<version>`), as the others already are.
+
+**Phase B (one major per plugin, after kit 1.0):**
+- the Group B renames (mechanical: `recordActivityAs`, `runCron`, `PluginEmailMessage`);
+- `ctx.platform.converter` (web-knowledge) and the platform model (guide);
+- roles from `ctx.contracts` (guide audiences, sso);
+- the recorded crossings (sites);
+- the move into `packages/plugin-<id>` and the scaffold.
+
+---
+
+## 6. Findings from §22 and the "As built" notes, mapped
+
+| Finding (source) | Goes to |
+|---|---|
+| A plugin context built over its own unit list (`units: []`) that starts a run throws `AgentDirectoryMissingError` (plan §22, twice) | Kit-side guidance: one sentence in the plugin guidance (`apps/web/src/plugins/KIT.md` since step 9's split), and the `rf-plugin` text in §10. No plugin does it. |
+| `JobOf` / `AgentRun` composer imports to re-point to `kit/*` (step 6 §"What a published plugin sees") | Phase A: re-point `JobOf` to `@rocketflare/shared/plugins/api` (both kits) in P3–P7, P2, P12. `kit/*` is Phase B. |
+| `bindableAgentListResponseSchema` has no hash; needs a kit-contracts home (step 6 open question 2, step 8 L4 and N-SDK notes) | Kit-side, Phase B: give it a kit-contracts home and a hash; P12 moves to it in its major. |
+| `useContracts` not on the plugin UI entry (step 6 open question 2, step 7 U-notes) | Kit-side, Phase B (a 1.0-only name), then P12's major. |
+| The 7 deprecated rows: plugin-named ones carried to 1.0, removed in 1.1 (step 8 open question 2) | Group N removes the toast options; the rest are Phase B majors, before 1.1. |
+| One commercial plugin's three recorded crossings (step 8 N-SDK) | P12's Phase B major. The replacement (`AgentContext` on `@/plugins/api`) is 1.0-only; then delete the crossings from `PUBLISHED_PLUGIN_CROSSINGS`. |
+| A plugin release must record the kit release it was exported against (step 8, "After L3") | Plugin tooling, Phase B (§7). |
+| Four places ignore an added role (roles doc, step 11 list) | analytics → P3 (neutral); inbox → P6 (open question 4); guide → P7 (Group B); example `sso.ts` → P1. |
+| The `isAdmin` / `isOwner` flags change meaning for added roles (roles doc, risk 7) | Every slice's proof 4 (tests with an added role on 1.0). |
+| Kit-only tests fail with the five non-canary plugins installed: their crons, and their docs naming kit-only scripts (roles doc) | Kit-side: no action for crons (kit composition tests are kit-only by rule). The docs that name kit-only scripts: the slice of each plugin whose docs do (not identified here, see §12). |
+| Plugin-offered roles (roles doc, decisions) | Open question 5. |
+| The example reference plugin guards in its routes (this step) | P1. |
+| `guide` needs a "which platform model" helper; none on either kit (this step) | Kit-side, Phase B (`ctx.platform.ai`'s model). |
+| A plugin-declared binding has no neutral type (this step) | Kit-side, Phase B: open question 3. |
+| The plugin matrix counts `plugin check` warnings as a readiness signal (this step) | §7: the new warnings raise every count; the matrix's threshold needs to read `shape:` keys separately. |
+
+---
+
+## 7. The plugin repositories' tooling
+
+**Today.** Both repositories:
+- call the kit's reusable workflows at `@main` (`ci.yml` proves a plugin against the newest kit
+  tag only; `plugin-matrix.yml` runs the compatibility matrix);
+- release with their own `scripts/release-plugin.mjs`;
+- have no name translator. The fork's `plugin-lib.mjs` translates names on `plugin add`; neither
+  repository does.
+
+**Now (step 11, with the slices):**
+- **`ci.yml` proves on two kits.** It needs a second leg: the newest tag (0.52) **and**
+  `kit/1.0-phase-a`, until 1.0 is tagged. This is the crux's proof made routine. It is the one
+  workflow change in the kit's reusable `plugin-ci.yml`: a `kit-refs` input, defaulting to the
+  newest tag.
+- **The matrix keeps counting**, but reports `shape:` warnings as their own column. Otherwise the
+  first run after this step reads as a regression in all twelve.
+- **`release-plugin.mjs`** writes per-plugin tags, which only the three lockstep plugins still
+  lack.
+
+**Phase B:**
+- each repository grows a `packages/` layout per plugin;
+- `plugin export` writes `scaffold.hashes`;
+- `release-plugin.mjs` records the kit release a plugin was exported against;
+- `ci.yml` runs the engine's tests alone, without a host, for the t-eng half.
+
+---
+
+## 8. As built (kit side, Part 3)
+
+- **`scripts/lib/thin-rules.mjs`** (new, ships to copies). The thin-pages rule's core moved out of
+  the kit-only `kit-thin-pages.mjs`, with its page knowledge passed in as `rules` (`KIT_PAGE_RULES`
+  by default), so a plugin's pages are judged by the same code. It adds `routeReasons`, the
+  thin-route rule of §1, calibrated as stated there. `kit-thin-pages.mjs` re-exports what it
+  exported, and `pnpm kit:thin-pages` still says 0 of 78 pages fat.
+- **`scripts/lib/binding-reads.mjs`** (new, ships). The binding-read rule moved out of the
+  kit-only `kit-boundaries.mjs`, which re-exports it. `pnpm kit:boundaries` is unchanged.
+- **`scripts/lib/plugin-shape.mjs`** + `.d.mts` (new, ships): `shapeProblems(pluginId, sources,
+  { kitBindings, ownBindings, actorForms })` and the six rules of §4. Test files are never judged.
+- **`scripts/plugin.mjs`**: `checkShape` runs after `checkUses` for every installed plugin and adds
+  each finding as a **warning** under `<id>:shape:<rule>:<file>`. `actorForms` are the names the
+  plugin uses whose entry also has `<name>As` and that the ledger does not already report as
+  deprecated. `ownBindings` come from the plugin's `plugin.json` `bindings`. The exit code is
+  unchanged.
+- **Removal versions**: not added (§4).
+- **Tests**: `apps/web/tests/kit-only/plugin-check-shape.test.ts`, 11 cases on fixture plugins
+  (`gamma`), none from a real plugin.
+- **The twelve, after**: in the scratch clone, `plugin check` gave exit 0, `ok: true`,
+  0 failures, 97 warnings (21 before):
+
+  | Plugin | shape warnings (by rule) |
+  |---|---|
+  | example-feature | fat-route 1, role-name 1 |
+  | analytics | fat-route 2, role-name 1, deprecated-member 2 |
+  | web-knowledge | fat-route 1, platform 1 |
+  | connectors | fat-route 2, fat-page 1 |
+  | freeagent | fat-route 2, fat-page 1 |
+  | global-search | fat-route 1 |
+  | guide | fat-route 1, platform 1, fat-page 4, role-name 2 |
+  | inbox | fat-route 1, role-name 1 |
+  | issue-reports | fat-route 1, fat-page 1 |
+  | m365 | – |
+  | sso | fat-route 2, fat-page 1, role-name 5 |
+  | sites | fat-route 29, fat-page 4, role-name 2, deprecated-member 5 |
+
+**Not built, on purpose:**
+- the manifest rules of §3, which need the new keys, and so a manifest-schema change and a
+  decision (open question 2);
+- the `ci.yml` two-kit leg, which is a workflow change in the reusable workflow and wants the
+  owner's agreement first.
+
+---
+
+## 9. App-owned plugin authors
+
+**Are the docs enough?** For Phase A, yes. A copy's own plugin gets the same warnings from
+`pnpm plugin check`, read from its source; `thin-rules`, `binding-reads` and `plugin-shape` ship.
+Each warning names its fix. What is missing is the *why* in one place.
+
+**What `rf-plugin` should say**, after its `check` step: "Warnings under `shape:` are the shape
+the plugin needs before plugins move into packages. They never fail now. Fix routes and pages
+first, because the move copies them into your app as examples. Leave a `role-name` or `platform`
+warning whose fix names a context member your kit lacks until you upgrade." This belongs to
+step 9's split of the skill text. That branch is merged, so a one-paragraph follow-up suffices
+(open question 6).
+
+---
+
+## 10. Open questions
+
+1. **Analytics' dashboards are seeded by the engine** (`onTenantCreated`). Are they engine or
+   scaffold? **Recommend** scaffold content that the engine seeds through its own `extensions`
+   registry, so the scaffold contributes and the engine never imports it. Blocks P3's manifest
+   sort, not its thin routes.
+2. **Manifest keys now or in Phase B?** **Recommend** adding `scaffold` / `entries` to the
+   manifest schema now, with the §3 checks as warnings. Old kits ignore the keys (verified), so
+   P1 can declare them and prove the rules. Blocks the manifest half of every slice.
+3. **A neutral type for a plugin's own bindings?** **Recommend** a Phase B `PluginBindings<K>` that
+   names a binding by capability (object store, key-value, image) rather than by Cloudflare type.
+   Blocks nothing now.
+4. **Inbox picks the tenant's owner by role name.** **Recommend** the matrix's `holdsIn` (1.0) in
+   its major; on 0.52 there is no neutral equivalent, so it stays a warning. Blocks P6's last
+   warning only.
+5. **May a plugin offer a role?** **Recommend** no for 1.0: grants only, roles are app data.
+   Blocks nothing.
+6. **`rf-plugin`'s text (§9)**: **recommend** a follow-up commit after this step, against the
+   merged guidance split. Blocks nothing.
+7. **A 0.53 shim (§2)?** **Recommend** no. Blocks nothing, since Group N needs none.
+8. **The plugin CI's second kit leg (§7)**: **recommend** yes, before P1. Blocks the proof of
+   every slice being routine rather than manual.
+
+---
+
+## 11. Slices of this step (kit side)
+
+| Slice | What | State |
+|---|---|---|
+| K1 | Measure the twelve; baseline in one scratch clone; this document | Done |
+| K2 | `thin-rules.mjs`, `binding-reads.mjs`, `plugin-shape.mjs`; `plugin check` shape warnings; fixture tests; porting fragment | Done |
+| K3 | Manifest `scaffold` / `entries` keys and the §3 checks as warnings | After open question 2 |
+| K4 | `plugin-ci.yml` `kit-refs` input (two kits) | After open question 8 |
+| K5 | `rf-plugin` and plugin guidance text (§6 first row, §9) | After open question 6 |
+
+---
+
+## 12. Claims not verified
+
+- The baseline on **0.52**: each plugin's tests were run on the 1.0 scratch clone only. Their
+  release CI ran them on 0.52 (or earlier), which is not the same proof.
+- That every Group-N change compiles on 0.52 was checked by name, against the 0.52 extract's
+  exports, not by building a changed plugin.
+- The test sort (t-eng / t-ex / mixed) is by import heuristics; a slice reclassifies what it
+  moves.
+- Which plugins' docs name kit-only scripts (§6) was not re-measured here.
+- The plugin matrix's threshold logic was read, not run, with the new warnings.
+- The commercial plugins' numbers come from the same scripts. Their internals are not described.

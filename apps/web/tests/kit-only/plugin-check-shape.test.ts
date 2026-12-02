@@ -1,0 +1,213 @@
+/**
+ * `pnpm plugin check` over the shape a plugin takes before it is split into an engine and copied
+ * examples (`shapeProblems` in `scripts/lib/plugin-shape.mjs`), on fixture sources. Every finding
+ * is a WARNING — a released plugin cannot satisfy a rule retroactively — so this pins what each
+ * rule sees and what it leaves alone. Kit tooling, so kit-only.
+ */
+import { describe, expect, it } from 'vitest'
+import { SHAPE_RULES, shapeProblems } from '../../../../scripts/lib/plugin-shape.mjs'
+
+const P = 'apps/web/src/plugins/gamma'
+const rulesOf = (problems: { rule: string }[]) => problems.map(p => p.rule)
+
+const thinRoute = `
+import { createRouter } from '@/plugins/api'
+import { listNotes } from '../services/notes'
+export const router = createRouter()
+router.get('/notes', async c => c.json(await listNotes(c.get('ctx'))))
+`
+
+const fatRoute = `
+import { createRouter } from '@/plugins/api'
+import { eq } from 'drizzle-orm'
+import { gammaNotes } from '../db/schema'
+export const router = createRouter()
+router.get('/notes', async c => {
+  const ctx = c.get('ctx')
+  ctx.guard('read', 'GammaNote')
+  if (ctx.isAdmin) return c.json([])
+  const rows = await ctx.db.select().from(gammaNotes).where(eq(gammaNotes.tenantId, ctx.tenantId))
+  return c.json(rows)
+})
+`
+
+describe('plugin check — the shape before the split', () => {
+  it('names its rules in report order', () => {
+    expect(SHAPE_RULES).toEqual([
+      'fat-route',
+      'fat-page',
+      'platform',
+      'role-name',
+      'actorless',
+      'deprecated-member',
+    ])
+  })
+
+  it('finds nothing in a thin route that calls a service', () => {
+    expect(shapeProblems('gamma', [{ file: `${P}/api/routes.ts`, text: thinRoute }])).toEqual([])
+  })
+
+  it('warns on a route that queries, guards and decides by role itself', () => {
+    const [problem, ...rest] = shapeProblems('gamma', [
+      { file: `${P}/api/routes.ts`, text: fatRoute },
+    ])
+    expect(rest).toEqual([])
+    expect(problem).toMatchObject({
+      severity: 'warn',
+      rule: 'fat-route',
+      pluginId: 'gamma',
+      file: `${P}/api/routes.ts`,
+      line: 6,
+    })
+    expect(problem?.problem).toMatch(/query .*guard .*access/)
+    expect(problem?.problem).toMatch(/1 of 1 handlers/)
+    expect(problem?.fix).toMatch(/service/)
+  })
+
+  it('warns on a long handler and on helpers the route file keeps', () => {
+    const body = Array.from({ length: 41 }, (_, i) => `  const v${i} = ${i}`).join('\n')
+    const helper = Array.from({ length: 26 }, (_, i) => `  const h${i} = ${i}`).join('\n')
+    const text = `
+import { createRouter } from '@/plugins/api'
+export const router = createRouter()
+function shape(x) {
+${helper}
+  return x
+}
+router.get('/long', async c => {
+${body}
+  return c.json(shape(1))
+})
+`
+    const [problem] = shapeProblems('gamma', [{ file: `${P}/api/routes.ts`, text }])
+    expect(problem?.problem).toMatch(/logic \(\d+ lines of helpers \(shape\)\)/)
+    expect(problem?.problem).toMatch(/long \(GET \/long is \d+ lines\)/)
+  })
+
+  it('judges a lazily loaded page by the thin-pages rule, with the plugin UI entry as transport', () => {
+    const ui = `
+import { lazy } from 'react'
+const NotesPage = lazy(() => import('./pages/NotesPage'))
+const Panel = lazy(() => import('./components/Panel'))
+export const ui = { routes: [{ path: 'notes', element: NotesPage }, { path: 'x', element: Panel }] }
+`
+    const page = `
+import { api } from '@/plugins/api/ui'
+import { useEffect, useState } from 'react'
+export default function NotesPage() {
+  const [notes, setNotes] = useState([])
+  useEffect(() => { api.get('/api/gamma/notes').then(setNotes) }, [])
+  return <ul>{notes.length}</ul>
+}
+`
+    const panel = `
+import { api } from '@/plugins/api/ui'
+export default function Panel() { api.get('/api/gamma/x'); return null }
+`
+    const problems = shapeProblems('gamma', [
+      { file: `${P}/ui/index.ts`, text: ui },
+      { file: `${P}/ui/pages/NotesPage.tsx`, text: page },
+      { file: `${P}/ui/components/Panel.tsx`, text: panel },
+    ])
+    expect(rulesOf(problems)).toEqual(['fat-page'])
+    expect(problems[0]?.file).toBe(`${P}/ui/pages/NotesPage.tsx`)
+    expect(problems[0]?.problem).toMatch(/api \(/)
+  })
+
+  it("warns on a kit binding read off env, never on the plugin's own", () => {
+    const text = `
+export async function convert(env, bytes) {
+  const out = await env.AI.toMarkdown([bytes])
+  await env.GAMMA_BUCKET.put('k', bytes)
+  return out
+}
+`
+    const problems = shapeProblems('gamma', [{ file: `${P}/services/convert.ts`, text }], {
+      kitBindings: new Set(['AI', 'FILES']),
+      ownBindings: new Set(['GAMMA_BUCKET']),
+    })
+    expect(rulesOf(problems)).toEqual(['platform'])
+    expect(problems[0]?.problem).toBe('uses the platform directly: reads AI off env')
+    expect(problems[0]?.line).toBe(3)
+  })
+
+  it('warns on cloudflare: imports and the cache API', () => {
+    const text = `
+import { DurableObject } from 'cloudflare:workers'
+export const hit = () => caches.default.match('x')
+`
+    const [problem] = shapeProblems('gamma', [{ file: `${P}/services/edge.ts`, text }])
+    expect(problem?.problem).toBe(
+      'uses the platform directly: imports cloudflare:workers, caches.default'
+    )
+  })
+
+  it('warns on roles compared or listed by name, and leaves prose and flags alone', () => {
+    const text = `
+// an owner may do this; role === 'owner' in prose is not code
+import { eq } from 'drizzle-orm'
+export const owners = (t) => eq(t.role, 'owner')
+export const mayEdit = (m) => m.role === 'admin' || m.isAdmin
+export const roles = ['admin', 'member']
+export const one = ['admin']
+`
+    const [problem, ...rest] = shapeProblems('gamma', [{ file: `${P}/services/members.ts`, text }])
+    expect(rest).toEqual([])
+    expect(problem).toMatchObject({ rule: 'role-name', line: 4 })
+    expect(problem?.problem).toMatch(/2 comparison\(s\).*1 list\(s\)/)
+  })
+
+  it('warns on a call that has an actor-taking form, by the local name it was imported under', () => {
+    const text = `
+import { recordActivity as log } from '@/plugins/api'
+export async function save(ctx) {
+  await log(ctx.db, { action: 'gamma.saved' })
+  await log(ctx.db, { action: 'gamma.saved.again' })
+}
+`
+    const [problem] = shapeProblems('gamma', [{ file: `${P}/services/save.ts`, text }], {
+      actorForms: [
+        { entry: '@/plugins/api', symbol: 'recordActivity', replacement: 'recordActivityAs' },
+      ],
+    })
+    expect(problem).toMatchObject({ rule: 'actorless', line: 4 })
+    expect(problem?.problem).toBe('calls recordActivity (2×), which records no actor')
+    expect(problem?.fix).toMatch(/recordActivityAs/)
+  })
+
+  it('warns on deprecated members no ledger row names', () => {
+    const hook = `
+export const useCreate = () =>
+  useMutation({ mutationFn: x => x, showSuccessToast: true, successMessage: 'Saved' })
+`
+    const server = `
+export const server = { id: 'gamma', uploadPaths: ['/api/gamma/files'], uploadLimits: {} }
+`
+    const cli = `
+export async function push(client, form) { return client.postForm('/api/gamma/files', form) }
+`
+    const problems = shapeProblems('gamma', [
+      { file: `${P}/ui/hooks/useCreate.ts`, text: hook },
+      { file: `${P}/index.ts`, text: server },
+      { file: 'apps/cli/src/plugins/gamma/index.ts', text: cli },
+    ])
+    expect(problems.map(p => p.problem)).toEqual([
+      'uses showSuccessToast (1×), which is deprecated',
+      'uses successMessage (1×), which is deprecated',
+      'uses uploadPaths (1×), which is deprecated',
+      'uses uploadLimits (1×), which is deprecated',
+      'uses postForm (1×), which is deprecated',
+    ])
+    expect(new Set(rulesOf(problems))).toEqual(new Set(['deprecated-member']))
+  })
+
+  it('never judges a test file', () => {
+    const text = `${fatRoute}\nexport const roles = ['admin', 'member']\n`
+    expect(
+      shapeProblems('gamma', [
+        { file: `${P}/tests/api/routes.test.ts`, text },
+        { file: `${P}/api/routes.spec.ts`, text },
+      ])
+    ).toEqual([])
+  })
+})
