@@ -104,7 +104,12 @@ export type {
  * `Database` and `Logger` are the two the measurement actually found being imported for exactly
  * this reason. The other two are here because the same argument covers them.
  */
-export type { Database, DatabaseHandle, Logger }
+/**
+ * Who a call acts for (`ctx.actor`): a person, a unit's system actor, or the public. Named so a
+ * plugin's own function can take it and pass it on (`recordActivityAs(db, input, actor)`). Read
+ * one from a context; never build one.
+ */
+export type { Actor, Database, DatabaseHandle, Logger }
 
 /** What `ctx.config` is, named so a plugin's own function signature can take it. */
 export type PluginConfig = AppConfig

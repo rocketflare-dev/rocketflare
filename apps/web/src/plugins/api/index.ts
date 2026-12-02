@@ -265,6 +265,7 @@ export { PUBLIC_MOUNT_ROOT, PUBLIC_SITE_PAGE_CSP_HEADER } from './public'
 export type { StepRealtime } from './realtime-step'
 export { openSecret, sealSecret, signState, verifyState } from './secrets'
 export type {
+  Actor,
   Database,
   DatabaseHandle,
   Logger,

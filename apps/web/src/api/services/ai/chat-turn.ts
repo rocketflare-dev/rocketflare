@@ -435,6 +435,7 @@ export async function prepareChatTurn(
             platform: platformOf(c),
             units,
             contracts,
+            actor: auth.actor,
             // The chatting person's own visibility — chat cannot surface a document its
             // reader could not open on the Knowledge page.
             scope,

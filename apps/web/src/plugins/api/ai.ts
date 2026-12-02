@@ -189,6 +189,17 @@ export interface ToolCtx {
   unitRole: MembershipRole | null
   /** Admin-level inside this unit (a global admin always is); `false` with no requester. */
   isUnitAdmin: boolean
+  /**
+   * Who the tools act for: the chatting person, the MCP client's person, or the run's actor (its
+   * requester while they still hold access, else its unit's system actor). Pass it on to what
+   * records (`recordActivityAs`) or reads as the caller (`searchKnowledgeAs`). Read it; never build
+   * one.
+   *
+   * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
+   * still compiles; every context the kit builds for tools that run carries it. It becomes
+   * required at 1.0.
+   */
+  actor?: Actor
 }
 
 /** One lazy read, shared by every call of the returned function. */
@@ -221,6 +232,7 @@ export function toolCtx(ctx: CoreAgentToolContext): ToolCtx {
       : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx, ctx.scope.tenantId)),
     requester: ctx.requester ?? null,
     ...unitRoleFor(ctx),
+    ...(ctx.actor !== undefined && { actor: ctx.actor }),
   }
 }
 

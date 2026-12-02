@@ -7,6 +7,7 @@ import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { Database } from '../../../../db/client'
 import type { AppConfig } from '../../../../kit-config/registry'
+import type { Actor } from '../../../../permissions/actor'
 import type { Platform } from '../../../../platform/types'
 import type { CoreUnit } from '../../../units'
 import type { AccessScope } from '../../access'
@@ -77,6 +78,14 @@ export interface AgentToolContext {
   units: readonly ToolSourceUnit[]
   /** The app's contracts (`kit.contracts`), held beside `units`: the flag registry features resolve over. */
   contracts: KitContracts
+  /**
+   * Who the tools act for: the chat or MCP caller's person, a run's actor (`runActor`: its
+   * requester while their grant holds, else its unit on their behalf), the inventory's admin.
+   * Every context the kit builds for tools that run sets it; absent only where the tools are
+   * built and never run (the egress check's stub) or a context was assembled by hand, as
+   * `AuthContext.actor` is optional for a hand-built request.
+   */
+  actor?: Actor
 }
 
 /** What the tool list reads from a unit: its builders and the platform sources it adds. */

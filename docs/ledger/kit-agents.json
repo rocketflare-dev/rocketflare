@@ -124,7 +124,7 @@
     "kit-agents/./services/agents/fanout#SCOPE_SEPARATOR": { "kind": "const", "tier": "public", "hash": "e59e9d0239ba", "refs": [] },
     "kit-agents/./services/agents/fanout#withFanout": { "kind": "function", "tier": "public", "hash": "2564151b567e", "refs": ["AgentContext","BaseAgentContext"] },
     "kit-agents/./services/agents/inventory#GovernanceFinding": { "kind": "interface", "tier": "public", "hash": "1c7a4a58be5f", "refs": ["InventoryUnit","ToolSetAssessment"] },
-    "kit-agents/./services/agents/inventory#InventoryContextBase": { "kind": "interface", "tier": "public", "hash": "52c5d49e45cb", "refs": ["AgentToolContext"] },
+    "kit-agents/./services/agents/inventory#InventoryContextBase": { "kind": "interface", "tier": "public", "hash": "74425acfe86d", "refs": ["AgentToolContext"] },
     "kit-agents/./services/agents/inventory#InventoryOptions": { "kind": "type", "tier": "public", "hash": "eeed0ddff5d5", "refs": ["AgentDirectory","AutonomyLimit","InventorySourceUnit","InventoryToolContext","KitContracts","UnitPublicFunctions"] },
     "kit-agents/./services/agents/inventory#InventorySourceUnit": { "kind": "interface", "tier": "public", "hash": "41327069bb29", "refs": ["ToolSourceUnit"] },
     "kit-agents/./services/agents/inventory#InventoryToolContext": { "kind": "type", "tier": "public", "hash": "7d0940fa1baa", "refs": ["AgentToolContext","ConfigLoader"] },

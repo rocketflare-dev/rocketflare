@@ -99,7 +99,7 @@ export async function buildConversationStats(
    * What the next turn's tools and prompt are built with: the request's bindings, its platform and
    * the app's units.
    */
-  invocation: Pick<AgentToolContext, 'env' | 'platform' | 'units' | 'contracts'>,
+  invocation: Pick<AgentToolContext, 'env' | 'platform' | 'units' | 'contracts' | 'actor'>,
   tenantId: string,
   input: ConversationStatsInput
 ): Promise<ConversationStats> {
