@@ -15,6 +15,7 @@ import { isAdminLevel } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 import { ForbiddenError } from '../utils/core/errors'
 import { asCount, pageWindow } from '../utils/routes/pagination'
+import { writeActivity } from './activity-writer'
 
 export interface ActivityInput {
   tenantId: string
@@ -27,14 +28,7 @@ export interface ActivityInput {
 }
 
 export async function recordActivity(db: KitDatabase, input: ActivityInput): Promise<void> {
-  await db.insert(activityEvents).values({
-    tenantId: input.tenantId,
-    userId: input.userId,
-    type: input.type,
-    subjectType: input.subjectType ?? null,
-    subjectId: input.subjectId ?? null,
-    metadata: input.metadata ?? {},
-  })
+  await writeActivity(db, input, null)
 }
 
 /** Who reads the feed, in which tenant. `tenantId` is the auth context's, never the request's. */
@@ -74,8 +68,9 @@ export async function listActivity(scope: ActivityReadScope, query: ActivityList
       .offset(offset),
     db.select({ count: sql`count(*)` }).from(activityEvents).where(where),
   ])
-  const items = rows.map(r => ({
-    ...r.event,
+  // The actor columns stay off the feed's answer until its contract carries them.
+  const items = rows.map(({ event: { actorKind, actorUnit, actorVia, ...event }, ...r }) => ({
+    ...event,
     actor: r.actorName && r.actorEmail ? { name: r.actorName, email: r.actorEmail } : null,
   }))
   return { items, total: asCount(total?.count) }

@@ -37,6 +37,7 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import {
   BINDABLE_AGENT,
+  FIXTURE_EVENTS_ID,
   flaky,
   handled,
   OTHER_EVENT,
@@ -129,6 +130,45 @@ async function emit(env: TestEnv, tenantId: string, body: unknown, idempotencyKe
 
 const runsOf = (tenantId: string) =>
   db.select().from(agentRuns).where(eq(agentRuns.tenantId, tenantId))
+
+describe('who a delivery acts as', () => {
+  it('a handler runs as its own unit’s system actor', async () => {
+    const env = createTestEnv()
+    const { tenant } = await createTestTenantWithUser(db)
+    await emit(env, tenant.id, payload())
+    await consume(
+      env,
+      drain(env).filter(m => subscriberOf(m).startsWith('handler:'))
+    )
+    expect(handled.map(h => h.actor)).toEqual([
+      { kind: 'system', unit: FIXTURE_EVENTS_ID },
+      { kind: 'system', unit: FIXTURE_EVENTS_ID },
+    ])
+  })
+
+  it('a trigger’s run is requested as the agents unit, and the row records it', async () => {
+    const env = createTestEnv()
+    const { tenant } = await createTestTenantWithUser(db)
+    await emit(env, tenant.id, payload({ text: 'Triage this.' }))
+    await consume(
+      env,
+      drain(env).filter(m => subscriberOf(m) === `trigger:${TRIGGERED_AGENT}:0`)
+    )
+    const [run] = await runsOf(tenant.id)
+    const [row] = await db
+      .select()
+      .from(activityEvents)
+      .where(
+        and(eq(activityEvents.tenantId, tenant.id), eq(activityEvents.subjectId, run?.id ?? ''))
+      )
+    expect(row).toMatchObject({
+      type: 'agent_run.requested',
+      actorKind: 'system',
+      actorUnit: 'kit:agents',
+      actorVia: null,
+    })
+  })
+})
 
 describe('emit', () => {
   it('records the event once and queues one delivery per subscriber, carrying ids only', async () => {

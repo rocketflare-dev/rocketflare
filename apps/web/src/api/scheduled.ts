@@ -20,13 +20,16 @@ import { aiSpans } from '../db/schema/ai-spans'
 import { pluginEvents } from '../db/schema/plugin-events'
 import { userSessions } from '../db/schema/user-sessions'
 import type { AppConfig } from '../kit-config/registry'
+import type { Actor } from '../permissions/actor'
+import { systemActor } from '../permissions/system-actor'
 import type { CoreHost, Invocation } from '../platform/host'
 import type { Platform } from '../platform/types'
 import { pruneMagicLinkTokens } from './auth/magic-link'
 import { tenantsWithUnitOff } from './services/domain-switch'
 import { pruneInvitationSendCounters, pruneInvitations } from './services/invitations'
+import { platformActingAs } from './services/job-actor'
 import { prunePendingUploads } from './services/uploads/service'
-import { type CoreUnit, ownerUnitId } from './units'
+import { type CoreUnit, KIT_UNIT_IDS, ownerUnitId } from './units'
 import { type Logger, loggerFor } from './utils/core/logger'
 import { pruneTenantCreationCounters } from './utils/db/tenant-helpers'
 
@@ -65,6 +68,12 @@ export interface TaskContext {
    * kit unit's task, which nothing turns off.
    */
   tenantsOff?: ReadonlySet<string>
+  /**
+   * The system actor of the unit that registered the task: who a cron task acts as. The jobs it
+   * enqueues through `platform.jobs` carry the same stamp. Optional only so a hand-built context
+   * (a test's) still compiles; the dispatcher always sets it.
+   */
+  actor?: Actor
 }
 
 /** What every cron task has: a name for the logs and the report, and the run. */
@@ -256,6 +265,14 @@ function unitOfTask(task: ScheduledTask, units: readonly CoreUnit[]): string | u
   )
 }
 
+/** The unit that registered `task`, kit units included: whose system actor runs it. */
+function unitIdOfTask(task: ScheduledTask, units: readonly CoreUnit[]): string {
+  const unit = units.find(u =>
+    Object.values(u.scheduledTasks ?? {}).some(tasks => tasks.includes(task))
+  )
+  return unit?.id ?? KIT_UNIT_IDS.core
+}
+
 /**
  * Runs every task the host's units register for `cron` in one invocation and returns a per-task
  * report. The invocation's handle is opened here and closed through `closeWhenSettled`, so a task's
@@ -293,12 +310,14 @@ export async function dispatchScheduled(
         if (unit && tenantsOff?.size && !declaresTenancy(task)) {
           throw new UnitTaskUndeclaredError(unit, task.name)
         }
+        const actor = systemActor(unitIdOfTask(task, host.units))
         await task.run({
           env,
           config,
           db: handle.db,
           logger: taskLogger,
-          platform,
+          platform: platformActingAs(platform, actor),
+          actor,
           units: host.units,
           contracts: host.contracts,
           waitUntil: p => inv.waitUntil(p),

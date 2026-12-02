@@ -33,6 +33,7 @@ import { hostOf } from '../middleware/host'
 import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'
 import { noopTracer } from '../observability/tracer'
+import { platformActingAs } from '../services/job-actor'
 import { McpChallengeError, resolveMcpCaller } from '../services/mcp/caller'
 import { buildMcpServer } from '../services/mcp/server'
 import { mcpResourceMetadataUrl, mcpResourceUrl, touchMcpGrant } from '../services/mcp/tokens'
@@ -172,7 +173,8 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
       db: sdb,
       cfg,
       env: c.env,
-      platform: platformOf(c),
+      // A tool's enqueue is the caller's: stamped with the person the token was issued to.
+      platform: platformActingAs(platformOf(c), auth.actor),
       ...hostOf(c),
       auth,
       settings: caller.settings,

@@ -197,7 +197,13 @@ export async function runRequester(
   host: HostSlice<'features'>,
   tenantId: string,
   userId: string | null
-): Promise<{ scope: AccessScope; can: AbilityCheck; requester?: ToolRequester }> {
+): Promise<{
+  scope: AccessScope
+  can: AbilityCheck
+  requester?: ToolRequester
+  /** The requester as an actor, while they still hold access; absent otherwise. */
+  actor?: PersonActor
+}> {
   if (!userId) {
     // Nobody's doors to ask: a system run reads every unit's collection except those turned off.
     const off = await unitsOff(db, tenantId)
@@ -225,6 +231,7 @@ export async function runRequester(
   return {
     scope,
     can: (action, subject) => grant.ability.can(action, subject),
+    actor: grant.actor,
     requester: {
       userId,
       role,

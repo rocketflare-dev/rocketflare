@@ -60,8 +60,10 @@ export function requireJobsQueue(queue: ValidatedJobs | undefined | null): Valid
 
 /**
  * Stamp an input's envelope: a fresh `id` and `enqueuedAt`, and no `attempt` (a producer's own
- * re-enqueue count is never taken from an input). It does NOT validate: the platform's producer
- * parses every envelope it sends. Pure; exported so a test can build a consumer's message.
+ * re-enqueue count is never taken from an input) and no `actor` (who enqueued it is stamped by the
+ * context's producer, `platformActingAs` in `./job-actor.ts`, never taken from an input). It does
+ * NOT validate: the platform's producer parses every envelope it sends. Pure; exported so a test
+ * can build a consumer's message.
  */
 export function buildJobEnvelope(input: JobInput): JobEnvelope {
   const job = {
@@ -70,6 +72,7 @@ export function buildJobEnvelope(input: JobInput): JobEnvelope {
     enqueuedAt: new Date().toISOString(),
   } as JobEnvelope & { attempt?: number }
   delete job.attempt
+  delete job.actor
   return job
 }
 

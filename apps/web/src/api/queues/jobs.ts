@@ -21,13 +21,24 @@ import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { eq } from 'drizzle-orm'
 import type { DatabaseHandle } from '../../db/client'
 import { tenants } from '../../db/schema/tenants'
+import { users } from '../../db/schema/users'
 import type { AppConfig } from '../../kit-config/registry'
+import type { Actor, ActorVia } from '../../permissions/actor'
+import { systemActor } from '../../permissions/system-actor'
 import type { JobBatch, JobMessage, Platform } from '../../platform/types'
 import { databaseSpanStore } from '../observability/span-store'
 import type { Tracer } from '../observability/tracer'
 import { tracerFor } from '../observability/tracing'
+import { writeActivity } from '../services/activity-writer'
 import { isUnitOff } from '../services/domain-switch'
-import { type CoreUnit, ownerUnitId, type UnitJobHandler } from '../units'
+import {
+  LOST_ACCESS_POLICY,
+  type LostAccessPolicy,
+  platformActingAs,
+  UNGATED_JOB_TYPES,
+} from '../services/job-actor'
+import { currentEnqueuer } from '../services/member-ability'
+import { type CoreUnit, KIT_UNIT_IDS, ownerUnitId, type UnitJobHandler } from '../units'
 import type { Logger } from '../utils/core/logger'
 
 /** What every handler receives: the bindings, validated config, a job-scoped logger and a DB. */
@@ -60,6 +71,14 @@ export interface JobContext {
    * handler that checks a key against the app's reads, never a composer of its own.
    */
   contracts: KitContracts
+  /**
+   * Who this job acts for, from its envelope's stamp (`services/job-actor.ts`): the system actor of
+   * the unit that enqueued it, or the person who did — re-derived NOW in the job's tenant. Absent
+   * when the envelope carries no stamp (enqueued before stamps existed, or by a producer outside
+   * the kit's contexts), which is dispatched exactly as before. Whatever it is, the jobs this
+   * handler enqueues through `platform.jobs` carry its unit's system stamp.
+   */
+  actor?: Actor
 }
 
 export type JobHandler<T extends JobType> = (
@@ -83,6 +102,8 @@ export interface JobsConsumerDeps {
    * the consumer's `finally`, after everything its handler awaited.
    */
   createDb: () => DatabaseHandle
+  /** What a person-stamped job whose person lost access does; the kit's `LOST_ACCESS_POLICY`. */
+  lostAccess?: LostAccessPolicy
 }
 
 /**
@@ -170,6 +191,77 @@ async function tenantMayRun(db: DatabaseHandle['db'], job: JobEnvelope): Promise
     .from(tenants)
     .where(eq(tenants.id, tenantId))
   return row?.status === 'active'
+}
+
+/** Who a job runs as, or why it does not run (`services/job-actor.ts`). */
+export type JobActorResolution =
+  | { readonly run: true; readonly actor?: Actor }
+  | { readonly run: false; readonly userId: string; readonly via: ActorVia }
+
+/**
+ * The actor of one job from its stamp. None: none (as before). A system stamp: that unit's system
+ * actor. A person stamp on an `UNGATED_JOB_TYPES` job: its unit's system actor standing in for
+ * them. Any other person stamp: the person as they are NOW in the JOB's tenant (never the
+ * stamp's), through the same membership read an agent run's requester gets; when they have lost
+ * access, `policy` refuses the job or runs it as its unit's.
+ */
+export async function resolveJobActor(
+  db: DatabaseHandle['db'],
+  host: Pick<JobsConsumerDeps, 'config' | 'units' | 'contracts'>,
+  job: JobEnvelope,
+  unit: string,
+  policy: LostAccessPolicy = LOST_ACCESS_POLICY
+): Promise<JobActorResolution> {
+  const stamp = job.actor
+  if (!stamp) return { run: true }
+  if (stamp.kind === 'system') return { run: true, actor: systemActor(stamp.unit) }
+  if (UNGATED_JOB_TYPES.has(job.type)) {
+    return { run: true, actor: systemActor(unit, { onBehalfOf: stamp.userId }) }
+  }
+  const person = await currentEnqueuer(db, host.config, host, tenantIdOf(job), stamp)
+  if (person) return { run: true, actor: person }
+  if (policy === 'run-as-system') {
+    return { run: true, actor: systemActor(unit, { onBehalfOf: stamp.userId }) }
+  }
+  return { run: false, userId: stamp.userId, via: stamp.via }
+}
+
+/**
+ * The record of a refused job: a `job.refused` row in the job's tenant's activity log, written as
+ * the job consumer (kit-core's system actor), naming the person, the job and why. A job naming no
+ * tenant has no log to write to; the consumer's warning is its record.
+ */
+async function recordRefusal(
+  db: DatabaseHandle['db'],
+  job: JobEnvelope,
+  refusal: { userId: string; via: ActorVia }
+): Promise<void> {
+  const tenantId = tenantIdOf(job)
+  if (!tenantId) return
+  // The person's row may be gone (an account deleted): the log keeps their id in the metadata.
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, refusal.userId))
+    .limit(1)
+  await writeActivity(
+    db,
+    {
+      tenantId,
+      userId: user?.id ?? null,
+      type: 'job.refused',
+      subjectType: 'Job',
+      subjectId: job.id,
+      metadata: {
+        jobType: job.type,
+        reason: 'enqueuer_lost_access',
+        enqueuedBy: refusal.userId,
+        via: refusal.via,
+        enqueuedAt: job.enqueuedAt,
+      },
+    },
+    systemActor(KIT_UNIT_IDS.core)
+  )
 }
 
 export async function processJobsBatch(batch: JobBatch, deps: JobsConsumerDeps): Promise<void> {
@@ -275,17 +367,21 @@ async function processMessage(
     openSession(job, logger) {
       const handle = deps.createDb()
       const tracer = tracerFor(deps.config, { logger, store: databaseSpanStore(handle.db) })
+      // The unit whose job this is: what its follow-on jobs are stamped with, and whose system
+      // actor stands in for a person the job no longer runs as.
+      const unit = dispatch.unitOf(job.type)?.id ?? KIT_UNIT_IDS.core
+      const ctx: JobContext = {
+        env: deps.env,
+        config: deps.config,
+        logger,
+        db: handle.db,
+        tracer,
+        platform: platformActingAs(deps.platform, systemActor(unit)),
+        units: deps.units,
+        contracts: deps.contracts,
+      }
       return {
-        ctx: {
-          env: deps.env,
-          config: deps.config,
-          logger,
-          db: handle.db,
-          tracer,
-          platform: deps.platform,
-          units: deps.units,
-          contracts: deps.contracts,
-        },
+        ctx,
         async dropReason() {
           if (!(await tenantMayRun(handle.db, job))) {
             // Dropped, not deferred: every chain restarts from its own state once the tenant is
@@ -299,6 +395,19 @@ async function processMessage(
             // run, and the unit restarts its own work from its own state when it is turned back on.
             return 'jobs: the job’s unit is off for this organisation, acknowledged without running'
           }
+          const resolved = await resolveJobActor(handle.db, deps, job, unit, deps.lostAccess)
+          if (!resolved.run) {
+            // Refused, not deferred: the person who asked for it no longer may. Its unit restarts
+            // its own state as for a dropped job (a pending document is left `failed` for Retry).
+            await dispatch.unitOf(job.type)?.onJobDropped?.(handle.db, job)
+            await recordRefusal(handle.db, job, resolved)
+            logger.warn(
+              { enqueuedBy: resolved.userId, via: resolved.via },
+              'jobs: the person who enqueued it no longer has access; refused'
+            )
+            return 'jobs: refused, its enqueuer lost access, acknowledged without running'
+          }
+          if (resolved.actor) ctx.actor = resolved.actor
           return null
         },
         async finish() {

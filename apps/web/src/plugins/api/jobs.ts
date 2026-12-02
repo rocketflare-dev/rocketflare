@@ -144,6 +144,7 @@ export function jobCtx(ctx: JobContext): JobCtx {
     platform: ctx.platform,
     units: ctx.units,
     contracts: ctx.contracts,
+    ...(ctx.actor && { actor: ctx.actor }),
     ...backgroundMethods(ctx),
   }
 }
@@ -180,6 +181,7 @@ export function cronCtx(ctx: TaskContext): CronCtx {
     platform: ctx.platform,
     units: ctx.units,
     contracts: ctx.contracts,
+    ...(ctx.actor && { actor: ctx.actor }),
     waitUntil: ctx.waitUntil,
     ...backgroundMethods(ctx),
   }

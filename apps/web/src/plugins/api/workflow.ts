@@ -35,6 +35,7 @@
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { DatabaseHandle } from '../../db/client'
 import type { AppConfig } from '../../kit-config/registry'
+import type { Actor } from '../../permissions/actor'
 import type { Duration, Step, StepOptions } from '../../platform/types'
 import { type StepRealtime, stepRealtime } from './realtime-step'
 import type { Logger, PluginBindings, PluginContext, PluginPlatform, PluginUnits } from './types'
@@ -92,6 +93,11 @@ export interface WorkflowInvocation {
   contracts: KitContracts
   /** A fresh handle; each step opens its own and closes it when the step ends. */
   openDatabase(): DatabaseHandle
+  /**
+   * Who the run acts as, handed to every step (`ctx.actor`). Absent: the steps carry none — a
+   * plugin's own Workflow class does not say which unit started it.
+   */
+  actor?: Actor
 }
 
 /** Thrown when a run reuses a step name — see rule 1. */
@@ -137,6 +143,7 @@ export function workflowCtxOn(step: Step, invocation: WorkflowInvocation): Workf
           platform,
           units,
           contracts,
+          ...(invocation.actor && { actor: invocation.actor }),
           name,
           realtime,
         })

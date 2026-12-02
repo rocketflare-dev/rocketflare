@@ -49,6 +49,7 @@ import {
 } from '../services/domain-settings'
 import { listFeatureFlagRows } from '../services/features'
 import { listUserGroups } from '../services/groups'
+import { platformActingAs } from '../services/job-actor'
 import type { AppContext, AppEnv, AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import { ForbiddenError, UnauthorizedError } from '../utils/core/errors'
@@ -333,11 +334,22 @@ function bearerToken(c: AppContext): string | undefined {
   return header?.startsWith('Bearer ') ? header.slice(7).trim() : undefined
 }
 
+/**
+ * The request is authenticated: its auth context, and from here on a `platform` whose `jobs` stamps
+ * every job this request enqueues with its person (`services/job-actor.ts`), so the consumer runs
+ * the job as that person — re-derived when it runs — or refuses it once they have lost access.
+ */
+function setAuth(c: AppContext, auth: AuthContext): void {
+  c.set('auth', auth)
+  const platform = c.get('platform')
+  if (platform && auth.actor) c.set('platform', platformActingAs(platform, auth.actor))
+}
+
 export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {
   const bearer = bearerToken(c)
   const auth = bearer ? await resolveBearerAuth(c, bearer) : await resolveCookieAuth(c)
   if (!auth) throw new UnauthorizedError('Authentication required')
-  c.set('auth', auth)
+  setAuth(c, auth)
   await next()
 })
 
@@ -345,7 +357,7 @@ export const globalAdminMiddleware = createMiddleware<AppEnv>(async (c, next) =>
   const auth = await resolveCookieAuth(c)
   if (!auth) throw new UnauthorizedError('Authentication required')
   if (!auth.isGlobalAdmin) throw new ForbiddenError('Global admin access required')
-  c.set('auth', auth)
+  setAuth(c, auth)
   await next()
 })
 

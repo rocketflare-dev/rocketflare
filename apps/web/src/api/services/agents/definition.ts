@@ -23,6 +23,7 @@ import type {
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { Database } from '../../../db/client'
 import type { AppConfig } from '../../../kit-config/registry'
+import type { Actor } from '../../../permissions/actor'
 import type { Platform } from '../../../platform/types'
 import type { Tracer } from '../../observability/tracer'
 import type { CoreUnit } from '../../units'
@@ -127,6 +128,12 @@ export interface AgentContext<Input = unknown> {
   runId: string
   /** Who asked (attached to usage and the trace); null for a system-triggered run. */
   userId: string | null
+  /**
+   * Who the run acts as: the requester while they still hold access, else its unit's system actor
+   * (on their behalf, when there was one). Optional only so a hand-built context (a test's) still
+   * compiles; the runtime always sets it.
+   */
+  actor?: Actor
   /**
    * The record the run is about (`{ type, id }`), set when it was started; null for none. A child
    * run has its parent's. The kit nudges it on each state change of the run.

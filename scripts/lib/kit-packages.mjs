@@ -192,6 +192,8 @@ export const KIT_PACKAGES = Object.freeze([
       ...files(SVC, [
         'email',
         'features',
+        // who a job runs as: its envelope's stamp and the lost-access policy
+        'job-actor',
         'jobs',
         'realtime',
         'storage',
@@ -209,6 +211,7 @@ export const KIT_PACKAGES = Object.freeze([
         'access',
         'access-sql',
         'activity',
+        'activity-writer',
         'admin',
         'admin-console',
         'domain-grant-admin',
@@ -1376,6 +1379,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'services/events/subscribers',
     'services/events/types',
     'services/features',
+    'services/job-actor',
     'services/jobs',
     'services/realtime',
     'services/storage',
@@ -1384,6 +1388,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // The organisation as other packages read it: access, grants, settings, groups, abilities.
     'services/access',
     'services/access-sql',
+    'services/activity-writer',
     'services/domain-grants',
     'services/domain-settings',
     'services/domain-switch',

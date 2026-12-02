@@ -18,6 +18,7 @@
  */
 import type { AuditEventData, AuditEventType } from '@rocketflare/shared/ai/audit'
 import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import type { ActorKind, ActorVia } from '../../permissions/actor'
 import { tenantRef } from './_helpers'
 import { tenantIsolation } from './rls'
 import { tenants } from './tenants'
@@ -37,6 +38,14 @@ export const auditEvents = pgTable(
     data: jsonb('data').$type<AuditEventData>().notNull().default({}),
     dedupeKey: text('dedupe_key'),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * Who it acted as (`permissions/actor.ts`): `person`, `system` or `public`; with the unit of a
+     * system actor and the credential of a person. NULL for a row written before the columns
+     * existed, or by a writer handed no actor.
+     */
+    actorKind: text('actor_kind').$type<ActorKind>(),
+    actorUnit: text('actor_unit'),
+    actorVia: text('actor_via').$type<ActorVia>(),
   },
   table => [
     // The export's keyset order, and the nightly prune's cutoff.

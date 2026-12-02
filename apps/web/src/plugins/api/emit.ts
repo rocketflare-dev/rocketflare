@@ -127,6 +127,7 @@ export function eventCtx(ctx: EventContext): EventCtx {
     platform: ctx.platform,
     units: ctx.units,
     contracts: ctx.contracts,
+    ...(ctx.actor && { actor: ctx.actor }),
   }
   const event: DeliveredEvent = ctx.event
   const tenantId = event.tenantId

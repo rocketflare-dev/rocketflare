@@ -337,6 +337,13 @@
       "when": 1796140419393,
       "tag": "0047_kit-agent-run-subject",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796179440720,
+      "tag": "0048_kit-actor-columns",
+      "breakpoints": true
     }
   ]
 }

@@ -530,7 +530,7 @@ export interface BudgetAdminScope {
   /** The app's units (`unitsOf(c)`): the governed ones are the domain targets, with their caps. */
   units: readonly BudgetUnit[]
   /** Its `ability` (asserted) and, for a change's audit and activity rows, `user.id`. */
-  auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
+  auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
 }
 
 /** `GET /api/budget-overrides`: `manage AiConfig`, then every unit and agent with its caps. */
@@ -563,6 +563,7 @@ export async function setBudgetOverrideAs(
       tenantId,
       type: 'budget_override.set',
       actorUserId: auth.user.id,
+      actor: auth.actor,
       ...(scope === 'domain' ? { domain: key } : { agentKey: key }),
       data: { scope, key, dailyCostUsd: saved.dailyCostUsd, maxActiveRuns: saved.maxActiveRuns },
     })
@@ -598,6 +599,7 @@ export async function removeBudgetOverrideAs(
       tenantId,
       type: 'budget_override.removed',
       actorUserId: auth.user.id,
+      actor: auth.actor,
       ...(scope === 'domain' ? { domain: key } : { agentKey: key }),
       data: { scope, key },
     })

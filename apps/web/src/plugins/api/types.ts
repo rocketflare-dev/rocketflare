@@ -29,6 +29,7 @@ import type { CoreUnit } from '../../api/units'
 import type { Logger } from '../../api/utils/core/logger'
 import type { Database, DatabaseHandle } from '../../db/client'
 import type { AppConfig } from '../../kit-config/registry'
+import type { Actor } from '../../permissions/actor'
 import type { Platform } from '../../platform/types'
 
 /**
@@ -73,6 +74,16 @@ export interface PluginContext {
    * store.
    */
   contracts: KitContracts
+  /**
+   * Who this invocation acts for (`Actor`): the signed-in person on a request, the unit's system
+   * actor in a cron task, an inbound email or an event delivery, the job's actor in a job (absent
+   * for an envelope that carries no stamp), the public on a public mount. Read it; never build one.
+   *
+   * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
+   * still compiles; every context the kit builds carries it where it knows it. It becomes required
+   * at 1.0.
+   */
+  actor?: Actor
 }
 
 // ---- Bare types a plugin NAMES rather than receives ----------------------------------------------

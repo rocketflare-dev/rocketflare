@@ -23,12 +23,13 @@ import {
   runSettledPayloadSchema,
 } from '@rocketflare/shared/kit/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { Actor } from '../../../permissions/actor'
 import type { Platform } from '../../../platform/types'
 import type { JobContext } from '../../queues/jobs'
-import type { CoreUnit } from '../../units'
+import { type CoreUnit, KIT_UNIT_IDS } from '../../units'
 import { ForbiddenError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
-import { recordActivity } from '../activity'
+import { writeActivity } from '../activity-writer'
 import { DomainUnavailableError, mayOpenUnit } from '../domain-settings'
 import type { EventSubscriber } from '../events/subscribers'
 import type { AgentEventTrigger, DeliveredEvent } from '../events/types'
@@ -59,6 +60,8 @@ interface StartContext {
    * goes (no hub = no nudge).
    */
   platform: Pick<Platform, 'realtime' | 'runs'>
+  /** Who the delivery acts as (the trigger's system actor): what the activity row records. */
+  actor?: Actor
 }
 
 /** The idempotency key an event's runs share: one run per (tenant, agent, event). */
@@ -100,14 +103,18 @@ async function startForEvent(
   await Promise.all(pending)
   if (!deduplicated) {
     // Logged, never thrown: the run has started, and a throw would make the delivery retry.
-    await recordActivity(ctx.db, {
-      tenantId: event.tenantId,
-      userId: as.userId,
-      type: 'agent_run.requested',
-      subjectType: 'AgentRun',
-      subjectId: run.id,
-      metadata: { agentKey, via: 'event', event: event.name, eventId: event.id, mode },
-    }).catch(err =>
+    await writeActivity(
+      ctx.db,
+      {
+        tenantId: event.tenantId,
+        userId: as.userId,
+        type: 'agent_run.requested',
+        subjectType: 'AgentRun',
+        subjectId: run.id,
+        metadata: { agentKey, via: 'event', event: event.name, eventId: event.id, mode },
+      },
+      ctx.actor
+    ).catch(err =>
       ctx.logger.warn({ err, runId: run.id }, 'event run: could not record the activity row')
     )
   }
@@ -122,6 +129,7 @@ export function agentTriggerSubscribers(agents: AgentDirectory): EventSubscriber
         id: `trigger:${agent.meta.key}:${index}`,
         event: trigger.event,
         owner: agents.unitOf(agent.meta.key),
+        actingUnit: KIT_UNIT_IDS.agents,
         deliver: async (event, ctx) => {
           await runTrigger(agent, trigger, event, { ...ctx, agents })
         },

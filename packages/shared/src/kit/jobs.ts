@@ -176,12 +176,33 @@ export type UnitJobVariant<U extends readonly ContractUnit[]> = NonNullable<
   DeclaredBy<U[number], 'jobs'>
 >[number]
 
+/**
+ * Who enqueued a job, as the producer stamps it: the person a request acts for (by which
+ * credential, in which tenant), or the unit whose dispatcher enqueued it. A RECORD, never
+ * authority: the consumer re-derives a person in the JOB's tenant at run time and builds a unit's
+ * system actor itself. Optional: an envelope without one (enqueued before the stamp existed, or by
+ * a producer outside the kit's contexts) is dispatched exactly as before.
+ */
+export const jobActorStampSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('person'),
+    userId: z.string().uuid(),
+    via: z.enum(['session', 'apiKey', 'mcp', 'runRequester', 'callback']),
+    /** The tenant the person acted in when the job was enqueued: recorded, never trusted. */
+    tenantId: z.string().uuid().nullable(),
+  }),
+  z.object({ kind: z.literal('system'), unit: z.string().min(1).max(200) }),
+])
+export type JobActorStamp = z.infer<typeof jobActorStampSchema>
+
 const envelopeFields = {
   id: z.string().uuid(),
   /** ISO-8601; set once by the producer. */
   enqueuedAt: z.string().datetime(),
   /** Reserved for producers that re-enqueue by hand; the platform's count is `message.attempts`. */
   attempt: z.number().int().min(1).optional(),
+  /** Who enqueued it ({@link jobActorStampSchema}); stamped by the kit's producer, never an input. */
+  actor: jobActorStampSchema.optional(),
 }
 
 type EnvelopeFields = typeof envelopeFields
