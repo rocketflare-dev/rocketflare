@@ -20,6 +20,8 @@ export interface Contract extends Required<Omit<ContractDeclaration, 'callers'>>
 export interface Marker {
   id: string | null
   line: number
+  /** The binding the suite is held in, when it is held in one. */
+  name?: string
   problem?: string
   file: string
   runBy: string[]
@@ -58,7 +60,7 @@ export function declaredContracts(declaration?: Readonly<Record<string, readonly
 export function findMarkers(
   file: string,
   text: string
-): { id: string | null; line: number; problem?: string }[]
+): { id: string | null; line: number; name?: string; problem?: string }[]
 export function scanMarkers(input: {
   files: readonly string[]
   read: (file: string) => string
@@ -87,7 +89,11 @@ export function checkConformance(input: {
   baseline: readonly string[]
   committed?: readonly { ref: string; lines: readonly string[] }[]
 }): ConformanceResult
-export function updatedBaseline(failing: readonly string[], baseline: readonly string[]): string[]
+export function updatedBaseline(
+  failing: readonly string[],
+  baseline: readonly string[],
+  committed?: readonly { ref: string; lines: readonly string[] }[]
+): string[]
 export function committedBaselines(repoRoot: string): { ref: string; lines: string[] }[]
 export function runConformance(
   repoRoot: string,
@@ -95,6 +101,7 @@ export function runConformance(
   options?: { committed?: readonly { ref: string; lines: readonly string[] }[] }
 ): ConformanceResult & {
   baseline: string[]
+  committed: { ref: string; lines: string[] }[]
   markers: Marker[]
   callers: Map<string, Caller[]>
   routes: RouteCall[]

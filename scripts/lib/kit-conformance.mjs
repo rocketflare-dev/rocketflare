@@ -126,6 +126,13 @@ export function findMarkers(file, text) {
       callees.add(n.local.name)
     }
   })
+  // The binding a suite is held in (`export const describeX = conformance(…)`): what a test runs.
+  const bound = new Map()
+  walk(program, n => {
+    if (n.type === 'VariableDeclarator' && n.id?.type === 'Identifier' && n.init) {
+      bound.set(n.init.start, n.id.name)
+    }
+  })
   const found = []
   walk(program, n => {
     if (n.type !== 'CallExpression') return
@@ -138,9 +145,10 @@ export function findMarkers(file, text) {
     if (!named) return
     const line = lineAt(text, n.start)
     const id = literalString(n.arguments[0])
+    const name = bound.get(n.start) ? { name: bound.get(n.start) } : {}
     if (id === null) {
-      found.push({ id: null, line, problem: 'the contract id is not a string literal' })
-    } else found.push({ id, line })
+      found.push({ id: null, line, ...name, problem: 'the contract id is not a string literal' })
+    } else found.push({ id, line, ...name })
   })
   return found
 }
@@ -160,8 +168,9 @@ function sourceFilesUnder(repoRoot, rel) {
 
 /**
  * Every marker in `files` (repo-relative), each with the test files that run it: itself when it is
- * a test file, else every test file importing it. `read(file)` gives a file's text, `resolve` is
- * the boundary lint's resolver.
+ * a test file, else every test file importing the suite by the name it is bound to (or, for a suite
+ * bound to no name, importing its module). `read(file)` gives a file's text, `resolve` is the
+ * boundary lint's resolver.
  */
 export function scanMarkers({ files, read, resolve }) {
   const markers = []
@@ -174,20 +183,28 @@ export function scanMarkers({ files, read, resolve }) {
     for (const m of findMarkers(file, text(file))) markers.push({ ...m, file })
   }
   const modules = new Set(markers.filter(m => !TEST_FILE.test(m.file)).map(m => m.file))
-  const runners = new Map([...modules].map(m => [m, []]))
+  // `<module>` → importing test files; `<module>#<name>` → test files importing that name.
+  const runners = new Map()
+  const ran = (key, file) => runners.set(key, [...(runners.get(key) ?? []), file])
   if (modules.size > 0) {
     for (const file of files) {
       if (!TEST_FILE.test(file) || !text(file).includes('conformance')) continue
-      for (const imp of readDependencies(file, text(file)).imports) {
+      const deps = readDependencies(file, text(file))
+      for (const imp of deps.imports) {
         const target = resolve(file, imp.specifier).file
-        if (target && runners.has(target)) runners.get(target).push(file)
+        if (!target || !modules.has(target)) continue
+        ran(target, file)
+        for (const n of deps.types.named) {
+          if (n.specifier === imp.specifier) ran(`${target}#${n.imported}`, file)
+        }
       }
     }
   }
-  return markers.map(m => ({
-    ...m,
-    runBy: TEST_FILE.test(m.file) ? [m.file] : [...new Set(runners.get(m.file))].sort(),
-  }))
+  return markers.map(m => {
+    if (TEST_FILE.test(m.file)) return { ...m, runBy: [m.file] }
+    const key = m.name ? `${m.file}#${m.name}` : m.file
+    return { ...m, runBy: [...new Set(runners.get(key) ?? [])].sort() }
+  })
 }
 
 // ---------------------------------------------------------------- the callers
@@ -370,7 +387,9 @@ export function checkConformance({
         `${at}: conformance('${m.id}') names no declared contract — declare it in scripts/lib/kit-conformance-contracts.mjs`
       )
     } else if (m.runBy.length === 0) {
-      problems.push(`${at}: conformance('${m.id}') is never run — no test file imports ${m.file}`)
+      problems.push(
+        `${at}: conformance('${m.id}') is never run — no test file imports ${m.name ? `${m.name} from ` : ''}${m.file}`
+      )
     }
   }
   const rows = []
@@ -440,10 +459,12 @@ export function checkConformance({
   return { rows, failing, problems }
 }
 
-/** What `--update` writes: the failing contracts already held. Nothing new is ever added. */
-export function updatedBaseline(failing, baseline) {
-  const held = new Set(baseline)
-  return failing.filter(id => held.has(id))
+/**
+ * What `--update` writes: the failing contracts the baseline already holds, in the working tree
+ * and at every committed ref it is held to. Nothing new is ever added.
+ */
+export function updatedBaseline(failing, baseline, committed = []) {
+  return failing.filter(id => baseline.includes(id) && committed.every(c => c.lines.includes(id)))
 }
 
 // ---------------------------------------------------------------- the checkout
@@ -507,6 +528,7 @@ export function runConformance(
     ...result,
     problems: [...declared.problems, ...derived.problems, ...result.problems],
     baseline,
+    committed,
     markers,
     callers: derived.callers,
     routes: derived.routes,

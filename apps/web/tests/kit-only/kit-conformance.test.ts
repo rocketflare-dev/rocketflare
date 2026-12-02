@@ -284,6 +284,10 @@ describe('the rule, on fixtures', () => {
 
   it('never adds a line on update, only drops the ones that pass', () => {
     expect(updatedBaseline(['a', 'new'], ['a', 'b'])).toEqual(['a'])
+    // A line added by hand since the last commit is dropped, not kept.
+    expect(updatedBaseline(['a', 'new'], ['a', 'new'], [{ ref: 'HEAD', lines: ['a'] }])).toEqual([
+      'a',
+    ])
   })
 
   it('refuses a duplicated id and an unknown status', () => {
@@ -311,16 +315,19 @@ describe('the markers, parsed', () => {
       "export const d = conformance(ID, () => 'x', () => {})",
     ].join('\n')
     expect(findMarkers('x.ts', text)).toEqual([
-      { id: 'plain', line: 6 },
-      { id: 'aliased', line: 7 },
-      { id: 'templated', line: 8 },
-      { id: null, line: 9, problem: 'the contract id is not a string literal' },
+      { id: 'plain', line: 6, name: 'a' },
+      { id: 'aliased', line: 7, name: 'b' },
+      { id: 'templated', line: 8, name: 'c' },
+      { id: null, line: 9, name: 'd', problem: 'the contract id is not a string literal' },
     ])
   })
 
   it('says which test files run a suite module, and that a marked test file runs itself', () => {
     const texts: Record<string, string> = {
-      'kit/suite.ts': "export const s = conformance('x', () => 't', () => {})",
+      'kit/suite.ts': [
+        "export const s = conformance('x', () => 't', () => {})",
+        "export const left = conformance('x', () => 't', () => {})",
+      ].join('\n'),
       'kit/unused.ts': "export const u = conformance('y', () => 't', () => {})",
       'app/run.test.ts': "import { s } from '../kit/suite'\ns({}) // conformance",
       'app/own.test.ts': "conformance('z', () => 't', () => {})({})",
@@ -330,10 +337,12 @@ describe('the markers, parsed', () => {
       read: f => texts[f] ?? '',
       resolve: resolve as never,
     })
-    expect(markers.map(m => [m.id, m.runBy])).toEqual([
-      ['x', ['app/run.test.ts']],
-      ['y', []],
-      ['z', ['app/own.test.ts']],
+    // `left` shares its module with a suite that runs, and is still never run itself.
+    expect(markers.map(m => [m.id, m.name, m.runBy])).toEqual([
+      ['x', 's', ['app/run.test.ts']],
+      ['x', 'left', []],
+      ['y', 'u', []],
+      ['z', undefined, ['app/own.test.ts']],
     ])
   })
 })

@@ -170,7 +170,7 @@ function main(argv) {
     // Only shrinks: a contract newly failing is never added (the first write takes them all).
     const conformancePath = path.join(ROOT, CONFORMANCE_BASELINE_FILE)
     const kept = fs.existsSync(conformancePath)
-      ? updatedBaseline(conformance.failing, conformance.baseline)
+      ? updatedBaseline(conformance.failing, conformance.baseline, conformance.committed)
       : conformance.failing
     fs.writeFileSync(conformancePath, formatConformanceBaseline(kept))
     console.log(
