@@ -370,6 +370,8 @@
     "scripts/lib/kit-wide-params.d.mts",
     "scripts/lib/kit-host-pairs.mjs",
     "scripts/lib/kit-host-pairs.d.mts",
+    "scripts/lib/kit-actor-rule.mjs",
+    "scripts/lib/kit-actor-rule.d.mts",
     "scripts/kit-ledger.mjs",
     "scripts/lib/ledger-hash.mjs",
     "scripts/lib/ledger-hash.d.mts",
