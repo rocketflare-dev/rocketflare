@@ -1441,7 +1441,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 8 L1: the ledger generator (`hybrid-kit-1-0-step-8.md` §1, "Slices") | `kit/s8-l1-ledger` |
-| Step 8 L2: entry lists for every package, the `internal` lint for all twelve (built, awaiting merge) | `kit/s8-l2-entry-lists` |
+| Step 8 C1: conformance metadata and the gate rule (`hybrid-kit-1-0-step-8.md` §6, "Slices") | `kit/s8-c1-conformance` |
 | Step 12 slice 2: conditions, the actor in the ability context, instance checks (`hybrid-kit-1-0-roles.md` "Slices", "As built") | `kit/s12-2-conditions` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
