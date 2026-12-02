@@ -530,12 +530,12 @@ describe('plugin check — a test-support file takes the class of the tests that
     "import { listGammaNotesAs } from '../../services/notes'\nimport { seedNotes } from './fixtures'\nit('lists', () => { seedNotes(); listGammaNotesAs })\n"
   // A support file that only feeds scaffold tests, requests nothing and imports only another
   // support file: the case the largest plugin had to work around.
-  const chain = (dir: string) => ({
+  const chain = (dir: string): Record<string, string> => ({
     [`${dir}/notes.ts`]:
       "import { gammaRow } from './rows'\nexport const seedNotes = () => gammaRow\n",
     [`${dir}/rows.ts`]: 'export const gammaRow = { title: "x" }\n',
   })
-  const files = (over: Record<string, string>) => ({
+  const files = (over: Record<string, string>): Record<string, string> => ({
     ...tree(),
     [SCAFFOLD_TEST]: SCAFFOLD_TEST_TEXT,
     ...over,
@@ -567,7 +567,7 @@ describe('plugin check — a test-support file takes the class of the tests that
   })
 
   it('sorts a support file an engine test also reaches as engine: the scaffold is off limits', () => {
-    const shared = {
+    const shared: Record<string, string> = {
       [ENGINE_TEST]: ENGINE_TEST_TEXT,
       [`${P}/tests/api/fixtures.ts`]:
         "import { gammaRouter } from '../../api/routes'\nexport const seedNotes = () => gammaRouter\n",

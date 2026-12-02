@@ -1542,7 +1542,7 @@ describe('pnpm plugin upgrade, which commit a ref names', () => {
 
 describe('pnpm plugin check --source, stale scaffold hashes', () => {
   const P = 'apps/web/src/plugins/orders'
-  const files = {
+  const files: Record<string, string> = {
     'skills/orders/SKILL.md': skillMd('orders'),
     [`${P}/index.ts`]: 'export const orders = 1\n',
     [`${P}/api/routes.ts`]: 'export const routes = 1\n',
