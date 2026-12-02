@@ -2028,3 +2028,249 @@ plugin file changed. The clone and its test database were removed after.
 **Not verified:** the producer half (`afterTextIndexed`, both enqueue functions) and fact
 extraction in a real run, which need an embeddings and a chat model; the slice row's "an agent run
 completes" (H1b touches no run code); the neon driver for the real run; a deployed Worker.
+
+### C2b. Platform suites: runs and realtime (`kit/s8-c2b-platform-suites`)
+
+Built on C2a's pattern. Tests and test fakes only: no source file under `apps/web/src/` changed
+(the workflows `CLAUDE.md` did), and the suites found **no product bug**. The run body, driven by
+an engine that replays it, does what Workflows needs: `claim` and `execute#0` ran once each across
+a park, a wake and a lost invocation, and the run's `attempt` stayed 1.
+
+**Step replay: the in-memory engine replays.** Before this slice no kit test ran the body on an
+engine that replays: `agent-run-engine.test.ts` drove it inline over a step that only called `fn`,
+and `createFakeWorkflowStep` records and runs inline too. `RecordingRunEngine.serve(body)` now
+runs each created instance: steps are journaled by name with a `structuredClone` of their result;
+a wait with no event parks the instance (`waiting`) and abandons the invocation; `sendEvent` of the
+awaited type re-invokes the body from the top, which answers recorded steps from the journal; a
+wait's timeout records its error and replays; `evict(id)` loses the invocation (an abandoned one
+never settles a step: a generation counter); `terminate` ends it. Probes: `settled(id)`,
+`evict(id)`, `stepsRun(id)`, `invocations(id)`. `workflowStepOf(invocation)` in the
+`cloudflare:workers` fake builds a `WorkflowStep` over the same invocation with Workflows'
+defaults (5 retries, 10 s exponential, a 10-minute attempt, a 24-hour wait), so the kit's
+`cloudflareStep` adapter and the `createAgentRunWorkflow` class run on a replaying engine too.
+Every T rule runs on both sides; none is Cloudflare-only. `createFakeWorkflowStep` stays the
+recorder the body tests use, now documented as one that neither replays nor retries.
+
+**The rules** (the doc comments of `tests/kit/conformance/platform/runs.ts` and `realtime.ts`):
+
+| Runs | |
+|---|---|
+| R1 | `create({ id, params })` answers that id; the body sees the params as they were at the call |
+| R2 | a second `create` of an existing id rejects; the body is not started again |
+| R3 | an id never created is not found (`get`, or the handle's first call), in words `reconcileRun` reads |
+| R4 | a handle addresses its own instance: an event to one wakes no other |
+| R5 | `status()`: `complete`, `errored` with the message, `waiting` while parked, `terminated` (three tests) |
+| R6 | `sendEvent` wakes a wait of that type with the payload as sent; another type wakes nothing |
+| R7 | `terminate()` stops it: `terminated`, no further step, a later event included |
+| R8 | `createBatch` where it exists (kit-only, an optional factory): ids in order, all or nothing |
+| T1 | `do` answers what `fn` resolved |
+| T2 | a completed step is not run again on replay (a wake, a lost invocation): its record answers |
+| T3 | a step lost before completing runs again; the second result is recorded, the lost one reaches nothing |
+| T4 | a returned wait is recorded: a replay answers the payload without a second event |
+| T5 | `retries.limit` n: at most n + 1 runs, the first success answers, then the last failure's message (two tests) |
+| T6 | `timeout`: a pending attempt fails as a throw does and is retried within the limit |
+| T7 | a wait's timeout with no event rejects; a body catching it completes |
+| not checked | an instance outliving the process (the fakes live in one; `evict` loses the invocation, never the record) |
+| not promised | an event before its wait (Cloudflare buffers, OpenWorkflow drops); whether the body has begun when `create` resolves; `sendEvent`/`terminate` on an ended instance; a batch id twice or over 100; retention; the error's `name`; `sleep` (the neutral `Step` has none); `isControlFlow`; retries without `retries`; a failed step recorded; non-JSON values; one name twice; code outside a step running once; a deploy beyond resuming |
+| Cloudflare | `platform.runs` is the binding, `null` without it; `versionId` from `CF_VERSION_METADATA`; `cloudflareStep` calls `do` as a method; Workflows' defaults; `AGENT_RESUME_EVENT`'s pattern |
+
+| Realtime | |
+|---|---|
+| H1 | `toTenant` reaches every open connection of the tenant once, none of another; answers `delivered` |
+| H2 | `toUser` reaches every session of that person in that tenant, nobody else (the same person elsewhere included) |
+| H3 | `toUsers`: each listed person's connections once, an id twice counted once, `[]` reaches nobody |
+| H4 | a publish nobody hears resolves `{ delivered: 0 }`, never rejects |
+| H5 | one publish is one text frame, the event's JSON, deep-equal when parsed |
+| H6 | `accept` admits exactly the member handed: forged identity headers and a cookie change nothing |
+| H7 | `closeSockets` ends with 4001 the tenant's, the person's, or the session's only (`sessionId` wins); nothing elsewhere; a closed one hears nothing more (three tests) |
+| H8 | a connection its client closed receives nothing and is not counted |
+| H9 | one publish reaches all of 200 connections |
+| not promised | delivery beyond best effort (no queue for a later connection, no retry); order across publishes; a cap; the others when one send fails (Cloudflare: 1011, not counted); `accept`'s response beyond a `Response` |
+| Cloudflare | one object per tenant (`idFromName`), sends and closes by RPC, the private identity headers, `ping` → `pong`, a 400 for a non-upgrade, `null` without the binding |
+
+**The implementation objects** (what Rocketpod supplies):
+
+```ts
+type RunBody = (params: unknown, step: Step, instanceId: string) => Promise<unknown>
+interface RunsInstance {
+  runs: RunEngine // its engine; every instance it creates runs the body handed to create
+  settled(id: string): Promise<void> // once the instance is complete, errored, terminated or parked
+  evict(id: string): void // lose the in-flight invocation as a restart would; the engine resumes it
+}
+interface RunsImplementation {
+  name: string
+  create(body: RunBody): RunsInstance
+  createBatching?(body: RunBody): RunsInstance // kit-only (`createBatch`): Rocketpod leaves it out
+}
+interface RealtimeImplementation {
+  name: string
+  create(): {
+    hub: RealtimeHub // fresh, no connections
+    // the client end of the connection `hub.accept` answered `response` for
+    clientOf(response: Response): { frames(): string[]; closeCode(): number | null; close(): void } | null
+  }
+}
+```
+
+The suites own their inputs (their bodies, members and events) and import only `vitest`,
+`@/platform/types`, `@rocketflare/shared/kit/realtime` (added to the guard's `ALLOWED`: a neutral
+contract) and the marker. Rocketpod's `evict` is where its engine proves it resumes from its
+journal rather than from memory; `settled` is a probe, so it may poll its own store.
+
+**Run files**: `tests/config/platform-runs-conformance.test.ts` (`runs: Cloudflare Workflows`,
+`runs: in-memory engine`, 36 tests: R8 is Cloudflare's alone) and
+`platform-realtime-conformance.test.ts` (`realtime: Cloudflare Durable Object`,
+`realtime: in-memory hub`, 22 tests). Cloudflare runs is `cloudflarePlatform(env, …).runs` over
+`createTestEnv()`, whose `AGENT_RUN_WORKFLOW` fake IS `RecordingRunEngine` (`RecordingWorkflow` is
+its alias), served with `invocation => cloudflareStep(workflowStepOf(invocation))`; the memory side
+is `new RecordingRunEngine().serve(body)` over the neutral step. Cloudflare realtime is
+`cloudflareRealtime` over a new `HostedHubNamespace` in `testing/bindings`, which hosts the REAL
+hub class (`createNotificationsHub()`) per tenant with a fake `DurableObjectState` (hibernation
+tags, attachments), RPC arguments and answers `structuredClone`d, and a `FakeWebSocketPair` whose
+ends close each other; the 101 is built under `withWorkersGlobals`, which lends Node a
+Workers-shaped `Response`, `WebSocketPair` and `WebSocketRequestResponsePair` for one synchronous
+call. The memory side is `RecordingRealtimeHub`, which now admits connections
+(`connectionOf(response)`, `MemoryRealtimeConnection`) and delivers to them.
+
+`agent-run-engine.test.ts` now runs the real body on the serving engine: the park, the answer
+(`resolveInterrupt` → `resumeRun` → `nudgeOrRestartInstance`) and its replay; an eviction while
+parked (three invocations, `attempt` 1); a cancel while parked; and the `createAgentRunWorkflow`
+class over `workflowStepOf` to `succeeded`.
+
+**Moved** (deleted where they were; the rule they became):
+
+| Test | Rule |
+|---|---|
+| `notifications-hub`: `broadcast sends the serialised event to every socket and counts deliveries` | H1, H5 |
+| `notifications-hub`: `broadcastToUser targets the user tag only` | H2 |
+| `notifications-hub`: `broadcastToUsers de-duplicates users and sockets` | H3 |
+| `platform-realtime`: `never lets the client's own headers through, identity headers of the same name included` | H6; the exact forwarded request stays as `Cloudflare: accept` |
+
+The rest of `notifications-hub.test.ts` (ping, the 400, attachments, close codes, the 1011 on a
+failed send), `platform-realtime.test.ts` (one RPC per close target, the forwarded request) and
+`platform-runs.test.ts` (the builder, `versionId`, the adapter) is Cloudflare's and is named
+`Cloudflare: …`. `platform-runs.test.ts` held no engine rule to move: before this slice no test
+asserted an R or T rule on either side.
+
+**Drift found:**
+
+| Rule | Fake | Was | Now |
+|---|---|---|---|
+| R1, R6 | `RecordingRunEngine` (also the Workflows binding fake) | `created` and `events` kept the caller's objects: mutating them after the call changed the record (Workflows serialises both) | `structuredClone` copies (its own commit) |
+| R5–R7, T1–T7 | `RecordingRunEngine` | no execution: a recorder | `serve(body)` runs, parks and replays (with the suites) |
+| H1–H9 | `RecordingRealtimeHub` | no connections: `delivered` always 0, `accept` admitted nobody | connections, delivery, closes (with the suites) |
+
+The first is the only permissive drift; the suite cannot observe it (it is the recorder's probe,
+not the interface), so it was found by reading and fixed on its own. After it the whole `config`
+(1898) and `api` (2215) suites passed unchanged but one timeout (`rules-sql-agreement`, 40
+generated matrices: 3.9 s alone, under load in the full run; unrelated). **Tests that had been
+passing on behaviour production lacks:** the old `agent-run-engine` tests ran the body
+continuously across a park, which Workflows never does (it replays from the top). The body was
+right, so they pass on the replaying engine as well, which they now prove. No Cloudflare-side
+drift.
+
+**Mutations** (a runner outside the repository: apply, run the run file, read which side's rules
+fail, restore). Cloudflare runs code alone is `src/platform/cloudflare/runs.ts` (wrapped per
+member), `cloudflareStep` and the `WorkflowStep` fake (`workflowStepOf`); memory alone is
+`invocationStep`. The engine itself is SHARED, because the binding fake is the neutral engine: an
+engine mutation fails both sides, which is right (both must keep the rule), and has its own
+column. Cloudflare realtime alone is `cloudflareRealtime` and the hub class; memory alone is
+`RecordingRealtimeHub`.
+
+| Rule | Cloudflare → fails | Memory → fails | Shared engine → fails |
+|---|---|---|---|
+| R1 | `create` drops params → CF R1 R4 | — | no clone at start AND at invocation → CF R1, mem R1 (either alone is masked by the other: not caught) |
+| R2 | a duplicate's rejection swallowed → CF R2 | — | no duplicate check → CF R2, mem R2 |
+| R3 | a missing id answers a complete handle → CF R3 R8 | — | — |
+| R4 | `sendEvent` goes to the newest instance → CF R4 (to the first: not caught, it is the one the test wakes) | — | — |
+| R5 | `waiting` read as `running` → CF R4 R5 R6 T2 T4; the error dropped → CF R5 | — | — |
+| R6 | the payload dropped → CF R6 T4 | — | any buffered type wakes → CF R6, mem R6 |
+| R7 | `terminate` a no-op → CF R7 | — | the served instance not terminated → CF R7, mem R7 |
+| R8 | a batch's failures swallowed → CF R8 | — (no memory batch) | — |
+| T1 | `cloudflareStep` drops the result → CF T1 T2 T3 | `invocationStep` drops it → mem T1 T2 T3 T5 T6 | — |
+| T2 | the fake step bypasses the journal → CF T2 T3 | same in `invocationStep` → mem T2 T3 | the journal never answers → CF T2, mem T2 |
+| T3 | — | — | a lost invocation records its step → CF T3, mem T3 |
+| T4 | the wait's name randomised → CF T4 T7 | same → mem T4 T7 | — |
+| T5 | the config dropped → CF T5 T6 | one try too many → mem T5 | — |
+| T6 | the timeout dropped → CF T6 | same → mem T6 | — |
+| T7 | the wait's timeout dropped → CF T7 | same → mem T7 | — |
+| H1 | one object for every tenant → CF H1 H5 H7 H8 H9; `delivered` doubled → CF H1 H2 H3 H6 H7 H8 H9 | every tenant → mem H1 H6 H7; doubled → mem H1 H2 H3 H6 H7 H8 H9 | |
+| H2 | every socket → CF H2 H4 H6 | another tenant's person too → mem H2 | |
+| H3 | no dedupe → CF H3 | counted per id → mem H3 | |
+| H4 | throws on nobody → CF H3 H4 H6 H7 | same → mem H3 H4 H6 H7 | |
+| H5 | two frames → CF H1 H2 H3 H5 H6 H8 H9 | the type, not JSON → mem H1 H2 H3 H5 H6 | |
+| H6 | the client's headers forwarded → CF H6 | a header names the user → mem H6 | |
+| H7 | a session close closes the person → CF H7; code 4000 → CF H7 | same → mem H7; code 1000 → mem H7 | |
+| H8 | closed sockets listed AND a send on one not throwing → CF H7 H8 (either alone: not caught; the hub's catch or the runtime's reaping holds it) | closed ones delivered to → mem H7 H8 | |
+| H9 | the first 100 sockets → CF H9 | the first 100 → mem H9 | |
+
+No one-side mutation failed the other side. Three first tries were not caught and are recorded
+with what caught them: R1's single clone, R4 aimed at the woken instance, H8's single mechanism.
+One more, on the product: `agent-run-body.ts` with a fixed `'execute'` step name, the trap the
+workflows guide warns of, fails 5 of 11 `agent-run-engine` tests on the replaying engine; the old
+inline step could not see it.
+
+**Numbers.** `pnpm kit:boundaries`: conformance 37 contracts, 5 covered, 32 without (was 3 and
+34); 3 crossings, 0 binding reads, 1 context, 0 internal imports; host pairs 0; `kit:thin-pages`
+0 of 78. Ledger rows added: kit-testkit 8 (`describeRuns`, `RunBody`, `RunsInstance`,
+`RunsImplementation`, `describeRealtime`, `RealtimeClient`, `RealtimeInstance`,
+`RealtimeImplementation`); kit-core 6 (`./testing/runs` `RunInvocation`, `RunWaitTimeoutError`,
+`durationMs`, `withinTimeout`, `invocationStep`; `./testing/realtime-hub`
+`MemoryRealtimeConnection`); kit-platform-cloudflare 5 (`FakeWebSocket`, `HostedHubNamespace`,
+`workflowStepOf`, `WORKFLOW_STEP_DEFAULTS`, `WORKFLOW_WAIT_DEFAULT_TIMEOUT`); plugin entries 8
+(the suites under `@testkit/conformance/platform/*`). Changed: `RecordingRunEngine` (and its alias
+`RecordingWorkflow`) and `RecordingRealtimeHub`, in kit-core, kit-testkit `./unit` and the plugin
+entries. The suites joined `TESTKIT_ENTRIES`; nothing joined `INTERNAL_ENTRIES`.
+`docs/plugin-surface.json` is unchanged by this slice.
+
+**The published plugins** on the final code (this branch after merging `kit/1.0-phase-a` at
+b9e97076), installed from their tags into a scratch clone as `kit.yml`'s `plugins` job does:
+
+| Plan line | add | generate |
+|---|---|---|
+| `Plugin analytics@3.17.0 — Analytics` | ok | ok |
+| `Plugin web-knowledge@3.17.0 — Web knowledge` | ok | ok |
+| `Plugin inbox@3.16.0 — Inbox` | ok | ok |
+| `Plugin connectors@3.16.0 — Connectors` | ok | ok |
+| `Plugin guide@3.16.0 — User guide` | ok | no tables |
+| `Plugin sites@0.13.1 — Sites` (the private checkout) | ok | ok |
+| `Plugin sso@0.11.0 — Single sign-on` (the private checkout) | ok | ok |
+
+Then `build:ui` ok, `plugin check` ok (8 plugins; L4's warnings for sites' recorded test
+crossings), `pnpm typecheck` ok, the plugins' tests (api 54 files / 921 tests, ui 31 / 363, config
+39 / 731, example-feature included), the run and realtime platform files with the plugins
+installed (4 / 92), `agent-run-engine` and `notifications-hub` (2 / 16) and the driver suite
+(3 / 20) pass; `kit:boundaries` ok (the three recorded sites crossings). Sites, which defines
+agents and starts runs, passed on the replaying engine and the connecting hub. **No plugin test
+depended on the fakes' old behaviour**: `serve` is opt-in, so an engine nobody serves records
+exactly as before, and `RecordingRealtimeHub` keeps `sends`, `closes`, `accepted` and the 501.
+No plugin file changed. The clone and its test database were removed after.
+
+**For C2c (limits, locks, switches, ai, converter, email)**, beyond C2a's eight steps:
+
+1. **A stateful capability needs a probe for time and loss, not a clock.** Runs needed `settled`
+   (wait on the instance's own signal) and `evict` (lose what a restart loses); locks and limits
+   want the same: a probe that expires a lease or a window now, so no test waits on a budget.
+2. **Host the real class over a binding fake** where the Cloudflare side is a class
+   (`HostedHubNamespace` runs `createNotificationsHub()` per name): the suite then tests the
+   kit's own Durable Object code, not a stub's guess at it. Clone RPC arguments and answers, as
+   the runtime serialises them.
+3. **Where the binding fake IS the neutral fake**, a mutation of it fails both sides: mutate the
+   adapter each side alone runs, and give the shared code its own column rather than calling it
+   one side's.
+4. **A rule two mechanisms hold** (H8: the runtime's reaping and the hub's catch) survives a
+   single mutation; mutate both together and say so, or the rule looks uncaught.
+5. **Clone at each boundary once, and expect a double guard to mask a mutation** (R1's two
+   clones). A rule caught only by breaking two places is still caught; record which two.
+6. **Check what a caller relies on beyond the interface** before writing the rules: the
+   not-found regex, a duplicate create throwing for the restart walk, the statuses
+   `reconcileRun` reads. Those were the rules; the interface's types named none of them.
+7. **An opt-in capability on a published fake keeps the tag's tests green**: add behaviour
+   behind a call (`serve`), never by changing what the recorder already answers.
+
+**Not verified:** an instance outliving a process (PROMISED, not checkable in one process); the
+Workflows engine itself (the Cloudflare side runs the kit's adapter and step over the same
+replaying fake, so a Workflows behaviour the fake lacks is still invisible: what it models is
+written from the documentation, not measured); the 101 upgrade and a real socket (Node cannot
+build them; `withWorkersGlobals` stands in); Rocketpod running the suites (Rocketpod was not
+read); a deployed Worker; a real local run (no source changed, so none was required).
