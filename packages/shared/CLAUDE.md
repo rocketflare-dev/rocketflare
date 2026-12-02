@@ -140,6 +140,13 @@ inline and framable are different properties, `filePath(id)`, `fileSchema`/`uplo
 (`{ target, name, contentType, size, fields? }`), `createUploadResponseSchema` (`{ uploadId, method:
 'PUT', url, headers, expiresAt }`), `confirmUploadPath(id)` — `/api/uploads`, the UI's `api.upload`
 and the CLI's `upload` ·
+`routes/` — the route contracts the sealed clients call, one module per area
+(`routes/<area>.ts`) over `routes/contract.ts` (`defineRoute`, `pathOf`, `responseSchemaOf`,
+`RouteResponse`, `RouteQuery`, `RouteBody`, `RouteSlice`): an id, the method, the path template
+(`:id` holes), `params`, `query`, `body`, `response`, `answer` (`json | ndjson | sse | redirect`),
+`status`, `errors` (only those a caller branches on, each `{ status, code, when }`), `auth`. It binds
+existing schemas, never redefines one; one that embeds the app's agents or flags is a FUNCTION of
+`KitContractsSlice<…>`. A kit directory, so no domain may be called `routes` ·
 `jobs.ts` also carries `document.index` (`{ tenantId, documentId }` — re-index a `documents` row) ·
 **`ai/`** (barrel `ai/index.ts`, deep imports `@rocketflare/shared/ai/<file>` equally valid):
 `config.ts` — `AI_PROVIDERS`/`aiProviderSchema` (append LAST: the DB column is a text enum; `typesafe`
