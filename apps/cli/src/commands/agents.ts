@@ -139,7 +139,7 @@ export async function runAgentsInventory(ctx: CommandContext): Promise<void> {
   })
 }
 
-export interface AgentsRunOptions {
+interface AgentsRunOptions {
   /** A JSON file holding ONE input. */
   input?: string
   /** A JSONL file, one input per line. */
@@ -275,7 +275,7 @@ async function readText(path: string): Promise<string> {
   }
 }
 
-export interface AgentRunsListOptions {
+interface AgentRunsListOptions {
   agent?: string
   status?: string
   batch?: string

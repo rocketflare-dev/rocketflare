@@ -10,11 +10,11 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { type CliNames, envNames } from './cli-names'
 
-export const CONFIG_FILE_NAME = 'config.json'
+const CONFIG_FILE_NAME = 'config.json'
 /** The local `wrangler dev` port; a real app sets its production URL here. */
 export const DEFAULT_SERVER_URL = 'http://localhost:3001'
 
-export const cliConfigSchema = z.object({
+const cliConfigSchema = z.object({
   serverUrl: z.string().url().optional(),
   apiKey: z.string().min(1).optional(),
   tenantId: z.string().optional(),
@@ -170,7 +170,7 @@ export async function fileMode(path: string): Promise<number | null> {
 }
 
 /** Characters of a key shown after the app's prefix — never the full secret. */
-export const REDACTED_KEY_EXTRA_CHARS = 4
+const REDACTED_KEY_EXTRA_CHARS = 4
 
 /** Show only the key's prefix and four characters — never the full secret. `my_app_ab12…` */
 export function redactKey(key: string | undefined, names: Pick<CliNames, 'apiKeyPrefix'>): string {

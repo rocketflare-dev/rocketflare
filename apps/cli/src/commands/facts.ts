@@ -22,7 +22,7 @@ import { CliError } from '../errors'
 import { callRoute } from '../routes'
 import { formatPagination, neutralise, renderTable } from '../utils/output'
 
-export interface FactsReviewOptions {
+interface FactsReviewOptions {
   mine?: boolean
   kind?: string
   page?: number

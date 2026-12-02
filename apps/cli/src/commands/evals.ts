@@ -23,10 +23,10 @@ import { CliError } from '../errors'
 import { callRoute } from '../routes'
 import { neutralise } from '../utils/output'
 
-export const DATASETS_DIR = path.join('apps', 'evals', 'datasets')
+const DATASETS_DIR = path.join('apps', 'evals', 'datasets')
 const DATASET_NAME_RE = /^[a-z0-9][a-z0-9._-]*$/
 
-export interface EvalsPromoteOptions {
+interface EvalsPromoteOptions {
   dataset: string
   /** Directory holding `<dataset>.jsonl`; default: `apps/evals/datasets` found from the cwd up. */
   dir?: string
