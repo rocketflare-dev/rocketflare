@@ -1,0 +1,2874 @@
+{
+  "GET /api/activity · admin": {
+    "status": 200
+  },
+  "GET /api/activity · gaMember": {
+    "status": 200
+  },
+  "GET /api/activity · gaNone": {
+    "status": 403
+  },
+  "GET /api/activity · keyAdmin": {
+    "status": 200
+  },
+  "GET /api/activity · keyM1": {
+    "status": 403
+  },
+  "GET /api/activity · keyOwner": {
+    "status": 200
+  },
+  "GET /api/activity · m1": {
+    "status": 403
+  },
+  "GET /api/activity · m2": {
+    "status": 403
+  },
+  "GET /api/activity · m3": {
+    "status": 403
+  },
+  "GET /api/activity · owner": {
+    "status": 200
+  },
+  "GET /api/activity · support": {
+    "status": 200
+  },
+  "GET /api/agents/audit/export · admin": {
+    "status": 200
+  },
+  "GET /api/agents/audit/export · gaMember": {
+    "status": 200
+  },
+  "GET /api/agents/audit/export · gaNone": {
+    "status": 403
+  },
+  "GET /api/agents/audit/export · keyAdmin": {
+    "status": 200
+  },
+  "GET /api/agents/audit/export · keyM1": {
+    "status": 403
+  },
+  "GET /api/agents/audit/export · keyOwner": {
+    "status": 200
+  },
+  "GET /api/agents/audit/export · m1": {
+    "status": 403
+  },
+  "GET /api/agents/audit/export · m2": {
+    "status": 403
+  },
+  "GET /api/agents/audit/export · m3": {
+    "status": 403
+  },
+  "GET /api/agents/audit/export · owner": {
+    "status": 200
+  },
+  "GET /api/agents/audit/export · support": {
+    "status": 200
+  },
+  "GET /api/agents/interrupts mine · admin": {
+    "status": 200,
+    "items": [
+      "askSystem"
+    ]
+  },
+  "GET /api/agents/interrupts mine · gaMember": {
+    "status": 200,
+    "items": []
+  },
+  "GET /api/agents/interrupts mine · gaNone": {
+    "status": 403,
+    "body": {
+      "error": "No organisation selected",
+      "statusCode": 403,
+      "code": "no_tenant"
+    }
+  },
+  "GET /api/agents/interrupts mine · keyAdmin": {
+    "status": 200,
+    "items": [
+      "askSystem"
+    ]
+  },
+  "GET /api/agents/interrupts mine · keyM1": {
+    "status": 200,
+    "items": [
+      "askM1",
+      "askM1groups"
+    ]
+  },
+  "GET /api/agents/interrupts mine · keyOwner": {
+    "status": 200,
+    "items": [
+      "askSystem"
+    ]
+  },
+  "GET /api/agents/interrupts mine · m1": {
+    "status": 200,
+    "items": [
+      "askM1",
+      "askM1groups"
+    ]
+  },
+  "GET /api/agents/interrupts mine · m2": {
+    "status": 200,
+    "items": [
+      "askM2",
+      "askSystem"
+    ]
+  },
+  "GET /api/agents/interrupts mine · m3": {
+    "status": 200,
+    "items": [
+      "askM3",
+      "askOwner-assignedM3"
+    ]
+  },
+  "GET /api/agents/interrupts mine · owner": {
+    "status": 200,
+    "items": [
+      "askSystem"
+    ]
+  },
+  "GET /api/agents/interrupts mine · support": {
+    "status": 200,
+    "items": []
+  },
+  "GET /api/agents/interrupts · admin": {
+    "status": 200,
+    "items": [
+      {
+        "row": "askM1",
+        "canAnswer": true
+      },
+      {
+        "row": "askM1groups",
+        "canAnswer": true
+      },
+      {
+        "row": "askM2",
+        "canAnswer": true
+      },
+      {
+        "row": "askM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askOwner-assignedM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askSystem",
+        "canAnswer": true
+      }
+    ]
+  },
+  "GET /api/agents/interrupts · gaMember": {
+    "status": 200,
+    "items": [
+      {
+        "row": "askM1",
+        "canAnswer": true
+      },
+      {
+        "row": "askM1groups",
+        "canAnswer": true
+      },
+      {
+        "row": "askM2",
+        "canAnswer": true
+      },
+      {
+        "row": "askM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askOwner-assignedM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askSystem",
+        "canAnswer": true
+      }
+    ]
+  },
+  "GET /api/agents/interrupts · gaNone": {
+    "status": 403,
+    "body": {
+      "error": "No organisation selected",
+      "statusCode": 403,
+      "code": "no_tenant"
+    }
+  },
+  "GET /api/agents/interrupts · keyAdmin": {
+    "status": 200,
+    "items": [
+      {
+        "row": "askM1",
+        "canAnswer": true
+      },
+      {
+        "row": "askM1groups",
+        "canAnswer": true
+      },
+      {
+        "row": "askM2",
+        "canAnswer": true
+      },
+      {
+        "row": "askM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askOwner-assignedM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askSystem",
+        "canAnswer": true
+      }
+    ]
+  },
+  "GET /api/agents/interrupts · keyM1": {
+    "status": 200,
+    "items": [
+      {
+        "row": "askM1",
+        "canAnswer": true
+      },
+      {
+        "row": "askM1groups",
+        "canAnswer": true
+      }
+    ]
+  },
+  "GET /api/agents/interrupts · keyOwner": {
+    "status": 200,
+    "items": [
+      {
+        "row": "askM1",
+        "canAnswer": true
+      },
+      {
+        "row": "askM1groups",
+        "canAnswer": true
+      },
+      {
+        "row": "askM2",
+        "canAnswer": true
+      },
+      {
+        "row": "askM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askOwner-assignedM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askSystem",
+        "canAnswer": true
+      }
+    ]
+  },
+  "GET /api/agents/interrupts · m1": {
+    "status": 200,
+    "items": [
+      {
+        "row": "askM1",
+        "canAnswer": true
+      },
+      {
+        "row": "askM1groups",
+        "canAnswer": true
+      }
+    ]
+  },
+  "GET /api/agents/interrupts · m2": {
+    "status": 200,
+    "items": [
+      {
+        "row": "askM1",
+        "canAnswer": true
+      },
+      {
+        "row": "askM1groups",
+        "canAnswer": true
+      },
+      {
+        "row": "askM2",
+        "canAnswer": true
+      },
+      {
+        "row": "askM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askOwner-assignedM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askSystem",
+        "canAnswer": true
+      }
+    ]
+  },
+  "GET /api/agents/interrupts · m3": {
+    "status": 200,
+    "items": [
+      {
+        "row": "askM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askOwner-assignedM3",
+        "canAnswer": true
+      }
+    ]
+  },
+  "GET /api/agents/interrupts · owner": {
+    "status": 200,
+    "items": [
+      {
+        "row": "askM1",
+        "canAnswer": true
+      },
+      {
+        "row": "askM1groups",
+        "canAnswer": true
+      },
+      {
+        "row": "askM2",
+        "canAnswer": true
+      },
+      {
+        "row": "askM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askOwner-assignedM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askSystem",
+        "canAnswer": true
+      }
+    ]
+  },
+  "GET /api/agents/interrupts · support": {
+    "status": 200,
+    "items": [
+      {
+        "row": "askM1",
+        "canAnswer": true
+      },
+      {
+        "row": "askM1groups",
+        "canAnswer": true
+      },
+      {
+        "row": "askM2",
+        "canAnswer": true
+      },
+      {
+        "row": "askM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askOwner-assignedM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askSystem",
+        "canAnswer": true
+      }
+    ]
+  },
+  "GET /api/agents/runs · admin": {
+    "status": 200,
+    "items": [
+      "rGaMember",
+      "rM1",
+      "rM1groups",
+      "rM2",
+      "rM3",
+      "rM3core",
+      "rOwner",
+      "rSystem"
+    ]
+  },
+  "GET /api/agents/runs · gaMember": {
+    "status": 200,
+    "items": [
+      "rGaMember",
+      "rM1",
+      "rM1groups",
+      "rM2",
+      "rM3",
+      "rM3core",
+      "rOwner",
+      "rSystem"
+    ]
+  },
+  "GET /api/agents/runs · gaNone": {
+    "status": 403,
+    "body": {
+      "error": "No organisation selected",
+      "statusCode": 403,
+      "code": "no_tenant"
+    }
+  },
+  "GET /api/agents/runs · keyAdmin": {
+    "status": 200,
+    "items": [
+      "rGaMember",
+      "rM1",
+      "rM1groups",
+      "rM2",
+      "rM3",
+      "rM3core",
+      "rOwner",
+      "rSystem"
+    ]
+  },
+  "GET /api/agents/runs · keyM1": {
+    "status": 200,
+    "items": [
+      "rM1",
+      "rM1groups"
+    ]
+  },
+  "GET /api/agents/runs · keyOwner": {
+    "status": 200,
+    "items": [
+      "rGaMember",
+      "rM1",
+      "rM1groups",
+      "rM2",
+      "rM3",
+      "rM3core",
+      "rOwner",
+      "rSystem"
+    ]
+  },
+  "GET /api/agents/runs · m1": {
+    "status": 200,
+    "items": [
+      "rM1",
+      "rM1groups"
+    ]
+  },
+  "GET /api/agents/runs · m2": {
+    "status": 200,
+    "items": [
+      "rGaMember",
+      "rM1",
+      "rM1groups",
+      "rM2",
+      "rM3",
+      "rOwner",
+      "rSystem"
+    ]
+  },
+  "GET /api/agents/runs · m3": {
+    "status": 200,
+    "items": [
+      "rM3",
+      "rM3core"
+    ]
+  },
+  "GET /api/agents/runs · owner": {
+    "status": 200,
+    "items": [
+      "rGaMember",
+      "rM1",
+      "rM1groups",
+      "rM2",
+      "rM3",
+      "rM3core",
+      "rOwner",
+      "rSystem"
+    ]
+  },
+  "GET /api/agents/runs · support": {
+    "status": 200,
+    "items": [
+      "rGaMember",
+      "rM1",
+      "rM1groups",
+      "rM2",
+      "rM3",
+      "rM3core",
+      "rOwner",
+      "rSystem"
+    ]
+  },
+  "GET /api/agents/runs/:id · admin": {
+    "rOwner": 200,
+    "rM1": 200,
+    "rM1groups": 200,
+    "rM2": 200,
+    "rM3": 200,
+    "rSystem": 200,
+    "rM3core": 200,
+    "rGaMember": 200,
+    "rOther": 404
+  },
+  "GET /api/agents/runs/:id · gaMember": {
+    "rOwner": 200,
+    "rM1": 200,
+    "rM1groups": 200,
+    "rM2": 200,
+    "rM3": 200,
+    "rSystem": 200,
+    "rM3core": 200,
+    "rGaMember": 200,
+    "rOther": 404
+  },
+  "GET /api/agents/runs/:id · gaNone": {
+    "rOwner": 403,
+    "rM1": 403,
+    "rM1groups": 403,
+    "rM2": 403,
+    "rM3": 403,
+    "rSystem": 403,
+    "rM3core": 403,
+    "rGaMember": 403,
+    "rOther": 403
+  },
+  "GET /api/agents/runs/:id · keyAdmin": {
+    "rOwner": 200,
+    "rM1": 200,
+    "rM1groups": 200,
+    "rM2": 200,
+    "rM3": 200,
+    "rSystem": 200,
+    "rM3core": 200,
+    "rGaMember": 200,
+    "rOther": 404
+  },
+  "GET /api/agents/runs/:id · keyM1": {
+    "rOwner": 404,
+    "rM1": 200,
+    "rM1groups": 200,
+    "rM2": 404,
+    "rM3": 404,
+    "rSystem": 404,
+    "rM3core": 404,
+    "rGaMember": 404,
+    "rOther": 404
+  },
+  "GET /api/agents/runs/:id · keyOwner": {
+    "rOwner": 200,
+    "rM1": 200,
+    "rM1groups": 200,
+    "rM2": 200,
+    "rM3": 200,
+    "rSystem": 200,
+    "rM3core": 200,
+    "rGaMember": 200,
+    "rOther": 404
+  },
+  "GET /api/agents/runs/:id · m1": {
+    "rOwner": 404,
+    "rM1": 200,
+    "rM1groups": 200,
+    "rM2": 404,
+    "rM3": 404,
+    "rSystem": 404,
+    "rM3core": 404,
+    "rGaMember": 404,
+    "rOther": 404
+  },
+  "GET /api/agents/runs/:id · m2": {
+    "rOwner": 200,
+    "rM1": 200,
+    "rM1groups": 200,
+    "rM2": 200,
+    "rM3": 200,
+    "rSystem": 200,
+    "rM3core": 404,
+    "rGaMember": 200,
+    "rOther": 404
+  },
+  "GET /api/agents/runs/:id · m3": {
+    "rOwner": 200,
+    "rM1": 404,
+    "rM1groups": 404,
+    "rM2": 404,
+    "rM3": 200,
+    "rSystem": 404,
+    "rM3core": 200,
+    "rGaMember": 404,
+    "rOther": 404
+  },
+  "GET /api/agents/runs/:id · owner": {
+    "rOwner": 200,
+    "rM1": 200,
+    "rM1groups": 200,
+    "rM2": 200,
+    "rM3": 200,
+    "rSystem": 200,
+    "rM3core": 200,
+    "rGaMember": 200,
+    "rOther": 404
+  },
+  "GET /api/agents/runs/:id · support": {
+    "rOwner": 200,
+    "rM1": 200,
+    "rM1groups": 200,
+    "rM2": 200,
+    "rM3": 200,
+    "rSystem": 200,
+    "rM3core": 200,
+    "rGaMember": 200,
+    "rOther": 404
+  },
+  "GET /api/ai/documents · admin": {
+    "status": 200,
+    "items": [
+      "dGroupA",
+      "dPrivateM3",
+      "dPrivateOwner",
+      "dTenant",
+      "dTenantM3"
+    ]
+  },
+  "GET /api/ai/documents · gaMember": {
+    "status": 200,
+    "items": [
+      "dGroupA",
+      "dPrivateM3",
+      "dPrivateOwner",
+      "dTenant",
+      "dTenantM3"
+    ]
+  },
+  "GET /api/ai/documents · gaNone": {
+    "status": 403,
+    "body": {
+      "error": "No organisation selected",
+      "statusCode": 403,
+      "code": "no_tenant"
+    }
+  },
+  "GET /api/ai/documents · keyAdmin": {
+    "status": 200,
+    "items": [
+      "dGroupA",
+      "dPrivateM3",
+      "dPrivateOwner",
+      "dTenant",
+      "dTenantM3"
+    ]
+  },
+  "GET /api/ai/documents · keyM1": {
+    "status": 200,
+    "items": [
+      "dGroupA",
+      "dTenant",
+      "dTenantM3"
+    ]
+  },
+  "GET /api/ai/documents · keyOwner": {
+    "status": 200,
+    "items": [
+      "dGroupA",
+      "dPrivateM3",
+      "dPrivateOwner",
+      "dTenant",
+      "dTenantM3"
+    ]
+  },
+  "GET /api/ai/documents · m1": {
+    "status": 200,
+    "items": [
+      "dGroupA",
+      "dTenant",
+      "dTenantM3"
+    ]
+  },
+  "GET /api/ai/documents · m2": {
+    "status": 200,
+    "items": [
+      "dTenant",
+      "dTenantM3"
+    ]
+  },
+  "GET /api/ai/documents · m3": {
+    "status": 200,
+    "items": [
+      "dPrivateM3",
+      "dTenant",
+      "dTenantM3"
+    ]
+  },
+  "GET /api/ai/documents · owner": {
+    "status": 200,
+    "items": [
+      "dGroupA",
+      "dPrivateM3",
+      "dPrivateOwner",
+      "dTenant",
+      "dTenantM3"
+    ]
+  },
+  "GET /api/ai/documents · support": {
+    "status": 200,
+    "items": [
+      "dGroupA",
+      "dPrivateM3",
+      "dPrivateOwner",
+      "dTenant",
+      "dTenantM3"
+    ]
+  },
+  "GET /api/ai/prompts · admin": {
+    "status": 200,
+    "keys": [
+      "agent-decide tenant",
+      "chat tenant",
+      "chat-compaction tenant",
+      "evals-judge tenant",
+      "example-feature-note-stats tenant",
+      "example-sales-lead-follow-up tenant",
+      "example-sales-qualify-lead tenant",
+      "fixture-agent tenant",
+      "fixture-agent-b groups",
+      "knowledge-context tenant",
+      "knowledge-decide tenant",
+      "knowledge-extract tenant",
+      "research-topic tenant",
+      "summarize-text tenant",
+      "triage-research tenant"
+    ]
+  },
+  "GET /api/ai/prompts · gaMember": {
+    "status": 200,
+    "keys": [
+      "agent-decide tenant",
+      "chat tenant",
+      "chat-compaction tenant",
+      "evals-judge tenant",
+      "example-feature-note-stats tenant",
+      "example-sales-lead-follow-up tenant",
+      "example-sales-qualify-lead tenant",
+      "fixture-agent tenant",
+      "fixture-agent-b groups",
+      "knowledge-context tenant",
+      "knowledge-decide tenant",
+      "knowledge-extract tenant",
+      "research-topic tenant",
+      "summarize-text tenant",
+      "triage-research tenant"
+    ]
+  },
+  "GET /api/ai/prompts · gaNone": {
+    "status": 403,
+    "body": {
+      "error": "No organisation selected",
+      "statusCode": 403,
+      "code": "no_tenant"
+    }
+  },
+  "GET /api/ai/prompts · keyAdmin": {
+    "status": 200,
+    "keys": [
+      "agent-decide tenant",
+      "chat tenant",
+      "chat-compaction tenant",
+      "evals-judge tenant",
+      "example-feature-note-stats tenant",
+      "example-sales-lead-follow-up tenant",
+      "example-sales-qualify-lead tenant",
+      "fixture-agent tenant",
+      "fixture-agent-b groups",
+      "knowledge-context tenant",
+      "knowledge-decide tenant",
+      "knowledge-extract tenant",
+      "research-topic tenant",
+      "summarize-text tenant",
+      "triage-research tenant"
+    ]
+  },
+  "GET /api/ai/prompts · keyM1": {
+    "status": 200,
+    "keys": [
+      "agent-decide tenant",
+      "chat tenant",
+      "chat-compaction tenant",
+      "evals-judge tenant",
+      "example-feature-note-stats tenant",
+      "example-sales-lead-follow-up tenant",
+      "example-sales-qualify-lead tenant",
+      "fixture-agent tenant",
+      "fixture-agent-b groups",
+      "knowledge-context tenant",
+      "knowledge-decide tenant",
+      "knowledge-extract tenant",
+      "research-topic tenant",
+      "summarize-text tenant",
+      "triage-research tenant"
+    ]
+  },
+  "GET /api/ai/prompts · keyOwner": {
+    "status": 200,
+    "keys": [
+      "agent-decide tenant",
+      "chat tenant",
+      "chat-compaction tenant",
+      "evals-judge tenant",
+      "example-feature-note-stats tenant",
+      "example-sales-lead-follow-up tenant",
+      "example-sales-qualify-lead tenant",
+      "fixture-agent tenant",
+      "fixture-agent-b groups",
+      "knowledge-context tenant",
+      "knowledge-decide tenant",
+      "knowledge-extract tenant",
+      "research-topic tenant",
+      "summarize-text tenant",
+      "triage-research tenant"
+    ]
+  },
+  "GET /api/ai/prompts · m1": {
+    "status": 200,
+    "keys": [
+      "agent-decide tenant",
+      "chat tenant",
+      "chat-compaction tenant",
+      "evals-judge tenant",
+      "example-feature-note-stats tenant",
+      "example-sales-lead-follow-up tenant",
+      "example-sales-qualify-lead tenant",
+      "fixture-agent tenant",
+      "fixture-agent-b groups",
+      "knowledge-context tenant",
+      "knowledge-decide tenant",
+      "knowledge-extract tenant",
+      "research-topic tenant",
+      "summarize-text tenant",
+      "triage-research tenant"
+    ]
+  },
+  "GET /api/ai/prompts · m2": {
+    "status": 200,
+    "keys": [
+      "agent-decide tenant",
+      "chat tenant",
+      "chat-compaction tenant",
+      "evals-judge tenant",
+      "example-feature-note-stats tenant",
+      "example-sales-lead-follow-up tenant",
+      "example-sales-qualify-lead tenant",
+      "fixture-agent tenant",
+      "fixture-agent-b groups",
+      "knowledge-context tenant",
+      "knowledge-decide tenant",
+      "knowledge-extract tenant",
+      "research-topic tenant",
+      "summarize-text tenant",
+      "triage-research tenant"
+    ]
+  },
+  "GET /api/ai/prompts · m3": {
+    "status": 200,
+    "keys": [
+      "agent-decide tenant",
+      "chat tenant",
+      "chat-compaction tenant",
+      "evals-judge tenant",
+      "example-feature-note-stats tenant",
+      "example-sales-lead-follow-up tenant",
+      "example-sales-qualify-lead tenant",
+      "knowledge-context tenant",
+      "knowledge-decide tenant",
+      "knowledge-extract tenant",
+      "research-topic tenant",
+      "summarize-text tenant",
+      "triage-research tenant"
+    ]
+  },
+  "GET /api/ai/prompts · owner": {
+    "status": 200,
+    "keys": [
+      "agent-decide tenant",
+      "chat tenant",
+      "chat-compaction tenant",
+      "evals-judge tenant",
+      "example-feature-note-stats tenant",
+      "example-sales-lead-follow-up tenant",
+      "example-sales-qualify-lead tenant",
+      "fixture-agent tenant",
+      "fixture-agent-b groups",
+      "knowledge-context tenant",
+      "knowledge-decide tenant",
+      "knowledge-extract tenant",
+      "research-topic tenant",
+      "summarize-text tenant",
+      "triage-research tenant"
+    ]
+  },
+  "GET /api/ai/prompts · support": {
+    "status": 200,
+    "keys": [
+      "agent-decide tenant",
+      "chat tenant",
+      "chat-compaction tenant",
+      "evals-judge tenant",
+      "example-feature-note-stats tenant",
+      "example-sales-lead-follow-up tenant",
+      "example-sales-qualify-lead tenant",
+      "fixture-agent tenant",
+      "fixture-agent-b groups",
+      "knowledge-context tenant",
+      "knowledge-decide tenant",
+      "knowledge-extract tenant",
+      "research-topic tenant",
+      "summarize-text tenant",
+      "triage-research tenant"
+    ]
+  },
+  "GET /api/home/summary · admin": {
+    "status": 200,
+    "spend": null,
+    "activity": "present",
+    "team": {
+      "total": 6,
+      "roles": {
+        "owner": 1,
+        "admin": 1,
+        "member": 4
+      },
+      "support": 1
+    }
+  },
+  "GET /api/home/summary · gaMember": {
+    "status": 200,
+    "spend": null,
+    "activity": "present",
+    "team": {
+      "total": 6,
+      "roles": {
+        "owner": 1,
+        "admin": 1,
+        "member": 4
+      },
+      "support": 1
+    }
+  },
+  "GET /api/home/summary · gaNone": {
+    "status": 403,
+    "body": {
+      "error": "No organisation selected",
+      "statusCode": 403,
+      "code": "no_tenant"
+    }
+  },
+  "GET /api/home/summary · keyAdmin": {
+    "status": 200,
+    "spend": null,
+    "activity": "present",
+    "team": {
+      "total": 6,
+      "roles": {
+        "owner": 1,
+        "admin": 1,
+        "member": 4
+      },
+      "support": 1
+    }
+  },
+  "GET /api/home/summary · keyM1": {
+    "status": 200,
+    "spend": null,
+    "activity": null,
+    "team": {
+      "total": 6,
+      "roles": {
+        "owner": 1,
+        "admin": 1,
+        "member": 4
+      },
+      "support": 1
+    }
+  },
+  "GET /api/home/summary · keyOwner": {
+    "status": 200,
+    "spend": null,
+    "activity": "present",
+    "team": {
+      "total": 6,
+      "roles": {
+        "owner": 1,
+        "admin": 1,
+        "member": 4
+      },
+      "support": 1
+    }
+  },
+  "GET /api/home/summary · m1": {
+    "status": 200,
+    "spend": null,
+    "activity": null,
+    "team": {
+      "total": 6,
+      "roles": {
+        "owner": 1,
+        "admin": 1,
+        "member": 4
+      },
+      "support": 1
+    }
+  },
+  "GET /api/home/summary · m2": {
+    "status": 200,
+    "spend": null,
+    "activity": null,
+    "team": {
+      "total": 6,
+      "roles": {
+        "owner": 1,
+        "admin": 1,
+        "member": 4
+      },
+      "support": 1
+    }
+  },
+  "GET /api/home/summary · m3": {
+    "status": 200,
+    "spend": null,
+    "activity": null,
+    "team": {
+      "total": 6,
+      "roles": {
+        "owner": 1,
+        "admin": 1,
+        "member": 4
+      },
+      "support": 1
+    }
+  },
+  "GET /api/home/summary · owner": {
+    "status": 200,
+    "spend": null,
+    "activity": "present",
+    "team": {
+      "total": 6,
+      "roles": {
+        "owner": 1,
+        "admin": 1,
+        "member": 4
+      },
+      "support": 1
+    }
+  },
+  "GET /api/home/summary · support": {
+    "status": 200,
+    "spend": null,
+    "activity": "present",
+    "team": {
+      "total": 6,
+      "roles": {
+        "owner": 1,
+        "admin": 1,
+        "member": 4
+      },
+      "support": 1
+    }
+  },
+  "GET /api/invitations · admin": {
+    "status": 200
+  },
+  "GET /api/invitations · gaMember": {
+    "status": 200
+  },
+  "GET /api/invitations · gaNone": {
+    "status": 403
+  },
+  "GET /api/invitations · keyAdmin": {
+    "status": 200
+  },
+  "GET /api/invitations · keyM1": {
+    "status": 200
+  },
+  "GET /api/invitations · keyOwner": {
+    "status": 200
+  },
+  "GET /api/invitations · m1": {
+    "status": 200
+  },
+  "GET /api/invitations · m2": {
+    "status": 200
+  },
+  "GET /api/invitations · m3": {
+    "status": 200
+  },
+  "GET /api/invitations · owner": {
+    "status": 200
+  },
+  "GET /api/invitations · support": {
+    "status": 200
+  },
+  "GET /api/keys · admin": {
+    "status": 200
+  },
+  "GET /api/keys · gaMember": {
+    "status": 200
+  },
+  "GET /api/keys · gaNone": {
+    "status": 403
+  },
+  "GET /api/keys · keyAdmin": {
+    "status": 200
+  },
+  "GET /api/keys · keyM1": {
+    "status": 403
+  },
+  "GET /api/keys · keyOwner": {
+    "status": 200
+  },
+  "GET /api/keys · m1": {
+    "status": 403
+  },
+  "GET /api/keys · m2": {
+    "status": 403
+  },
+  "GET /api/keys · m3": {
+    "status": 403
+  },
+  "GET /api/keys · owner": {
+    "status": 200
+  },
+  "GET /api/keys · support": {
+    "status": 200
+  },
+  "GET /api/members · admin": {
+    "status": 200,
+    "items": [
+      {
+        "row": "admin",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "gaMember",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m1",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m2",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m3",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "owner",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "support",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      }
+    ]
+  },
+  "GET /api/members · gaMember": {
+    "status": 200,
+    "items": [
+      {
+        "row": "admin",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "gaMember",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m1",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m2",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m3",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "owner",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "support",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      }
+    ]
+  },
+  "GET /api/members · gaNone": {
+    "status": 403,
+    "body": {
+      "error": "No organisation selected",
+      "statusCode": 403,
+      "code": "no_tenant"
+    }
+  },
+  "GET /api/members · keyAdmin": {
+    "status": 200,
+    "items": [
+      {
+        "row": "admin",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "gaMember",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m1",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m2",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m3",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "owner",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "support",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      }
+    ]
+  },
+  "GET /api/members · keyM1": {
+    "status": 200,
+    "items": [
+      {
+        "row": "admin",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "gaMember",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m1",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m2",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m3",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "owner",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "support",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      }
+    ]
+  },
+  "GET /api/members · keyOwner": {
+    "status": 200,
+    "items": [
+      {
+        "row": "admin",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "gaMember",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m1",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m2",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m3",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "owner",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "support",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      }
+    ]
+  },
+  "GET /api/members · m1": {
+    "status": 200,
+    "items": [
+      {
+        "row": "admin",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "gaMember",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m1",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m2",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m3",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "owner",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "support",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      }
+    ]
+  },
+  "GET /api/members · m2": {
+    "status": 200,
+    "items": [
+      {
+        "row": "admin",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "gaMember",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m1",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m2",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m3",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "owner",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "support",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      }
+    ]
+  },
+  "GET /api/members · m3": {
+    "status": 200,
+    "items": [
+      {
+        "row": "admin",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "gaMember",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m1",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m2",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m3",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "owner",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "support",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      }
+    ]
+  },
+  "GET /api/members · owner": {
+    "status": 200,
+    "items": [
+      {
+        "row": "admin",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "gaMember",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m1",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m2",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m3",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "owner",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "support",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      }
+    ]
+  },
+  "GET /api/members · support": {
+    "status": 200,
+    "items": [
+      {
+        "row": "admin",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "gaMember",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m1",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m2",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "m3",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "owner",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      },
+      {
+        "row": "support",
+        "fields": [
+          "avatarUrl",
+          "email",
+          "groups",
+          "invitedByUserId",
+          "joinedAt",
+          "lastLoginAt",
+          "name",
+          "role",
+          "source",
+          "userId"
+        ]
+      }
+    ]
+  },
+  "GET /api/tenant/settings · admin": {
+    "status": 200
+  },
+  "GET /api/tenant/settings · gaMember": {
+    "status": 200
+  },
+  "GET /api/tenant/settings · gaNone": {
+    "status": 403
+  },
+  "GET /api/tenant/settings · keyAdmin": {
+    "status": 200
+  },
+  "GET /api/tenant/settings · keyM1": {
+    "status": 200
+  },
+  "GET /api/tenant/settings · keyOwner": {
+    "status": 200
+  },
+  "GET /api/tenant/settings · m1": {
+    "status": 200
+  },
+  "GET /api/tenant/settings · m2": {
+    "status": 200
+  },
+  "GET /api/tenant/settings · m3": {
+    "status": 200
+  },
+  "GET /api/tenant/settings · owner": {
+    "status": 200
+  },
+  "GET /api/tenant/settings · support": {
+    "status": 200
+  },
+  "GET /auth/session · admin": {
+    "status": 200,
+    "tenant": "T",
+    "role": "admin",
+    "domains": [
+      "example-feature",
+      "example-hr",
+      "example-sales",
+      "fixture"
+    ],
+    "permissions": [
+      "can create+read Feedback",
+      "can manage ActivityEvent",
+      "can manage AgentRun",
+      "can manage AiConfig",
+      "can manage ApiKey",
+      "can manage Conversation",
+      "can manage Document",
+      "can manage ExampleLead",
+      "can manage ExampleLeaveRequest",
+      "can manage ExampleNote",
+      "can manage File",
+      "can manage Group",
+      "can manage Invitation",
+      "can manage KnowledgeFact",
+      "can manage McpSettings",
+      "can manage Notification",
+      "can manage Prompt",
+      "can manage TenantMember",
+      "can read Tenant",
+      "can read Trace"
+    ]
+  },
+  "GET /auth/session · gaMember": {
+    "status": 200,
+    "tenant": "T",
+    "role": "member",
+    "domains": [
+      "example-feature",
+      "example-hr",
+      "example-sales",
+      "fixture"
+    ],
+    "permissions": [
+      "can manage all"
+    ]
+  },
+  "GET /auth/session · gaNone": {
+    "status": 200,
+    "tenant": null,
+    "role": null,
+    "domains": [],
+    "permissions": [
+      "can manage all"
+    ]
+  },
+  "GET /auth/session · keyAdmin": {
+    "status": 401
+  },
+  "GET /auth/session · keyM1": {
+    "status": 401
+  },
+  "GET /auth/session · keyOwner": {
+    "status": 401
+  },
+  "GET /auth/session · m1": {
+    "status": 200,
+    "tenant": "T",
+    "role": "member",
+    "domains": [
+      "example-feature",
+      "example-hr",
+      "example-sales",
+      "fixture"
+    ],
+    "permissions": [
+      "can create AgentRun",
+      "can create ExampleLead",
+      "can create ExampleLeaveRequest",
+      "can create ExampleNote",
+      "can create Feedback",
+      "can create+read Document",
+      "can create+read File",
+      "can delete File when {\"ownerUserId\":\"m1\"}",
+      "can delete+update Document when {\"ownerUserId\":\"m1\"}",
+      "can manage AgentRun when {\"requestedByUserId\":\"m1\"}",
+      "can manage Conversation",
+      "can manage Notification",
+      "can read ActivityEvent",
+      "can read AiConfig",
+      "can read ApiKey",
+      "can read ExampleLead",
+      "can read ExampleLeaveRequest",
+      "can read ExampleNote",
+      "can read Group",
+      "can read Invitation",
+      "can read Prompt",
+      "can read Tenant",
+      "can read TenantMember",
+      "can read+update KnowledgeFact",
+      "can update ExampleLead"
+    ]
+  },
+  "GET /auth/session · m2": {
+    "status": 200,
+    "tenant": "T",
+    "role": "member",
+    "domains": [
+      "example-feature",
+      "example-hr",
+      "example-sales",
+      "fixture"
+    ],
+    "permissions": [
+      "can create AgentRun",
+      "can create ExampleLead",
+      "can create ExampleLeaveRequest",
+      "can create ExampleNote",
+      "can create Feedback",
+      "can create+read Document",
+      "can create+read File",
+      "can delete File when {\"ownerUserId\":\"m2\"}",
+      "can delete+update Document when {\"ownerUserId\":\"m2\"}",
+      "can manage AgentRun when {\"requestedByUserId\":\"m2\"}",
+      "can manage Conversation",
+      "can manage Notification",
+      "can read ActivityEvent",
+      "can read AiConfig",
+      "can read ApiKey",
+      "can read ExampleLead",
+      "can read ExampleLeaveRequest",
+      "can read ExampleNote",
+      "can read Group",
+      "can read Invitation",
+      "can read Prompt",
+      "can read Tenant",
+      "can read TenantMember",
+      "can read+update KnowledgeFact",
+      "can update ExampleLead"
+    ]
+  },
+  "GET /auth/session · m3": {
+    "status": 200,
+    "tenant": "T",
+    "role": "member",
+    "domains": [
+      "example-feature",
+      "example-hr",
+      "example-sales"
+    ],
+    "permissions": [
+      "can create AgentRun",
+      "can create ExampleLead",
+      "can create ExampleLeaveRequest",
+      "can create ExampleNote",
+      "can create Feedback",
+      "can create+read Document",
+      "can create+read File",
+      "can delete File when {\"ownerUserId\":\"m3\"}",
+      "can delete+update Document when {\"ownerUserId\":\"m3\"}",
+      "can manage AgentRun when {\"requestedByUserId\":\"m3\"}",
+      "can manage Conversation",
+      "can manage Notification",
+      "can read ActivityEvent",
+      "can read AiConfig",
+      "can read ApiKey",
+      "can read ExampleLead",
+      "can read ExampleLeaveRequest",
+      "can read ExampleNote",
+      "can read Group",
+      "can read Invitation",
+      "can read Prompt",
+      "can read Tenant",
+      "can read TenantMember",
+      "can read+update KnowledgeFact",
+      "can update ExampleLead"
+    ]
+  },
+  "GET /auth/session · owner": {
+    "status": 200,
+    "tenant": "T",
+    "role": "owner",
+    "domains": [
+      "example-feature",
+      "example-hr",
+      "example-sales",
+      "fixture"
+    ],
+    "permissions": [
+      "can create+read Feedback",
+      "can manage ActivityEvent",
+      "can manage AgentRun",
+      "can manage AiConfig",
+      "can manage ApiKey",
+      "can manage Conversation",
+      "can manage Document",
+      "can manage ExampleLead",
+      "can manage ExampleLeaveRequest",
+      "can manage ExampleNote",
+      "can manage File",
+      "can manage Group",
+      "can manage Invitation",
+      "can manage KnowledgeFact",
+      "can manage McpSettings",
+      "can manage Notification",
+      "can manage Prompt",
+      "can manage Tenant",
+      "can manage TenantMember",
+      "can read Trace"
+    ]
+  },
+  "GET /auth/session · support": {
+    "status": 200,
+    "tenant": "T",
+    "role": "support",
+    "domains": [
+      "example-feature",
+      "example-hr",
+      "example-sales",
+      "fixture"
+    ],
+    "permissions": [
+      "can manage all"
+    ]
+  },
+  "PATCH /api/tenant name (same name) · admin": {
+    "status": 200,
+    "body": "ok"
+  },
+  "PATCH /api/tenant name (same name) · gaMember": {
+    "status": 200,
+    "body": "ok"
+  },
+  "PATCH /api/tenant name (same name) · gaNone": {
+    "status": 403,
+    "body": {
+      "error": "No organisation selected",
+      "statusCode": 403,
+      "code": "no_tenant"
+    }
+  },
+  "PATCH /api/tenant name (same name) · keyAdmin": {
+    "status": 200,
+    "body": "ok"
+  },
+  "PATCH /api/tenant name (same name) · keyM1": {
+    "status": 403,
+    "body": {
+      "error": "Only admins can update the organisation",
+      "statusCode": 403,
+      "code": "forbidden"
+    }
+  },
+  "PATCH /api/tenant name (same name) · keyOwner": {
+    "status": 200,
+    "body": "ok"
+  },
+  "PATCH /api/tenant name (same name) · m1": {
+    "status": 403,
+    "body": {
+      "error": "Only admins can update the organisation",
+      "statusCode": 403,
+      "code": "forbidden"
+    }
+  },
+  "PATCH /api/tenant name (same name) · m2": {
+    "status": 403,
+    "body": {
+      "error": "Only admins can update the organisation",
+      "statusCode": 403,
+      "code": "forbidden"
+    }
+  },
+  "PATCH /api/tenant name (same name) · m3": {
+    "status": 403,
+    "body": {
+      "error": "Only admins can update the organisation",
+      "statusCode": 403,
+      "code": "forbidden"
+    }
+  },
+  "PATCH /api/tenant name (same name) · owner": {
+    "status": 200,
+    "body": "ok"
+  },
+  "PATCH /api/tenant name (same name) · support": {
+    "status": 200,
+    "body": "ok"
+  },
+  "PATCH /api/tenant/settings (no change) · admin": {
+    "status": 200,
+    "body": "ok"
+  },
+  "PATCH /api/tenant/settings (no change) · gaMember": {
+    "status": 200,
+    "body": "ok"
+  },
+  "PATCH /api/tenant/settings (no change) · gaNone": {
+    "status": 403,
+    "body": {
+      "error": "No organisation selected",
+      "statusCode": 403,
+      "code": "no_tenant"
+    }
+  },
+  "PATCH /api/tenant/settings (no change) · keyAdmin": {
+    "status": 200,
+    "body": "ok"
+  },
+  "PATCH /api/tenant/settings (no change) · keyM1": {
+    "status": 403,
+    "body": {
+      "error": "Only admins can update settings",
+      "statusCode": 403,
+      "code": "forbidden"
+    }
+  },
+  "PATCH /api/tenant/settings (no change) · keyOwner": {
+    "status": 200,
+    "body": "ok"
+  },
+  "PATCH /api/tenant/settings (no change) · m1": {
+    "status": 403,
+    "body": {
+      "error": "Only admins can update settings",
+      "statusCode": 403,
+      "code": "forbidden"
+    }
+  },
+  "PATCH /api/tenant/settings (no change) · m2": {
+    "status": 403,
+    "body": {
+      "error": "Only admins can update settings",
+      "statusCode": 403,
+      "code": "forbidden"
+    }
+  },
+  "PATCH /api/tenant/settings (no change) · m3": {
+    "status": 403,
+    "body": {
+      "error": "Only admins can update settings",
+      "statusCode": 403,
+      "code": "forbidden"
+    }
+  },
+  "PATCH /api/tenant/settings (no change) · owner": {
+    "status": 200,
+    "body": "ok"
+  },
+  "PATCH /api/tenant/settings (no change) · support": {
+    "status": 200,
+    "body": "ok"
+  },
+  "POST /api/feedback on runs · admin": {
+    "rOwner": 201,
+    "rM1": 201,
+    "rM1groups": 201,
+    "rM2": 201,
+    "rM3": 201,
+    "rSystem": 201,
+    "rM3core": 201,
+    "rGaMember": 201,
+    "rOther": [
+      404,
+      "agent_run_not_found"
+    ]
+  },
+  "POST /api/feedback on runs · gaMember": {
+    "rOwner": 201,
+    "rM1": 201,
+    "rM1groups": 201,
+    "rM2": 201,
+    "rM3": 201,
+    "rSystem": 201,
+    "rM3core": 201,
+    "rGaMember": 201,
+    "rOther": [
+      404,
+      "agent_run_not_found"
+    ]
+  },
+  "POST /api/feedback on runs · gaNone": {
+    "rOwner": [
+      403,
+      "no_tenant"
+    ],
+    "rM1": [
+      403,
+      "no_tenant"
+    ],
+    "rM1groups": [
+      403,
+      "no_tenant"
+    ],
+    "rM2": [
+      403,
+      "no_tenant"
+    ],
+    "rM3": [
+      403,
+      "no_tenant"
+    ],
+    "rSystem": [
+      403,
+      "no_tenant"
+    ],
+    "rM3core": [
+      403,
+      "no_tenant"
+    ],
+    "rGaMember": [
+      403,
+      "no_tenant"
+    ],
+    "rOther": [
+      403,
+      "no_tenant"
+    ]
+  },
+  "POST /api/feedback on runs · keyAdmin": {
+    "rOwner": 201,
+    "rM1": 201,
+    "rM1groups": 201,
+    "rM2": 201,
+    "rM3": 201,
+    "rSystem": 201,
+    "rM3core": 201,
+    "rGaMember": 201,
+    "rOther": [
+      404,
+      "agent_run_not_found"
+    ]
+  },
+  "POST /api/feedback on runs · keyM1": {
+    "rOwner": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rM1": 201,
+    "rM1groups": 201,
+    "rM2": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rM3": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rSystem": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rM3core": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rGaMember": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rOther": [
+      404,
+      "agent_run_not_found"
+    ]
+  },
+  "POST /api/feedback on runs · keyOwner": {
+    "rOwner": 201,
+    "rM1": 201,
+    "rM1groups": 201,
+    "rM2": 201,
+    "rM3": 201,
+    "rSystem": 201,
+    "rM3core": 201,
+    "rGaMember": 201,
+    "rOther": [
+      404,
+      "agent_run_not_found"
+    ]
+  },
+  "POST /api/feedback on runs · m1": {
+    "rOwner": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rM1": 201,
+    "rM1groups": 201,
+    "rM2": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rM3": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rSystem": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rM3core": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rGaMember": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rOther": [
+      404,
+      "agent_run_not_found"
+    ]
+  },
+  "POST /api/feedback on runs · m2": {
+    "rOwner": 201,
+    "rM1": 201,
+    "rM1groups": 201,
+    "rM2": 201,
+    "rM3": 201,
+    "rSystem": 201,
+    "rM3core": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rGaMember": 201,
+    "rOther": [
+      404,
+      "agent_run_not_found"
+    ]
+  },
+  "POST /api/feedback on runs · m3": {
+    "rOwner": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rM1": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rM1groups": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rM2": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rM3": 201,
+    "rSystem": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rM3core": 201,
+    "rGaMember": [
+      404,
+      "agent_run_not_found"
+    ],
+    "rOther": [
+      404,
+      "agent_run_not_found"
+    ]
+  },
+  "POST /api/feedback on runs · owner": {
+    "rOwner": 201,
+    "rM1": 201,
+    "rM1groups": 201,
+    "rM2": 201,
+    "rM3": 201,
+    "rSystem": 201,
+    "rM3core": 201,
+    "rGaMember": 201,
+    "rOther": [
+      404,
+      "agent_run_not_found"
+    ]
+  },
+  "POST /api/feedback on runs · support": {
+    "rOwner": 201,
+    "rM1": 201,
+    "rM1groups": 201,
+    "rM2": 201,
+    "rM3": 201,
+    "rSystem": 201,
+    "rM3core": 201,
+    "rGaMember": 201,
+    "rOther": [
+      404,
+      "agent_run_not_found"
+    ]
+  }
+}
