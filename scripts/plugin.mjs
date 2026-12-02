@@ -1532,6 +1532,7 @@ function cmdUpgrade(args, host) {
         .filter(f => (f.role === 'copy' || f.role === 'note') && f.change !== 'deleted')
         .map(f => f.target),
       ...newSeeds.map(s => s.target),
+      ...files.filter(f => f.role === 'copy' && f.change !== 'added').map(f => f.target),
       ...manifestWriteTargets(targetManifest ?? {}),
       ...manifestWriteTargets(installedManifest),
       ...(settings.changed ? [CLAUDE_SETTINGS_FILE] : []),
@@ -1551,6 +1552,11 @@ function cmdUpgrade(args, host) {
   const skillDeletes = []
   const appOwnedLeft = []
   const hostFilesLeft = []
+  // Files the release no longer ships (deleted, or moved: `--no-renames` sees a move as a delete
+  // and an add). One unchanged since install is REMOVED; one the app changed is reported and left.
+  const goneRemoved = []
+  const editedGone = []
+  const inRepo = rel => (subdir === '' ? rel : `${subdir}/${rel}`)
   for (const f of files) {
     if (f.role === 'seed') {
       hostFilesLeft.push(f.target)
@@ -1593,6 +1599,15 @@ function cmdUpgrade(args, host) {
           m.show(to, subdir === '' ? f.path : `${subdir}/${f.path}`)
         )
       }
+      continue
+    }
+    const gone =
+      f.role === 'copy' &&
+      (f.change === 'deleted' || (f.change === 'binary' && !m.tryShow(to, inRepo(f.path)).ok))
+    if (gone) {
+      const left = goneFileState(f, { m, from, inRepo, names: host.names })
+      if (left === 'unchanged') goneRemoved.push(f.target)
+      else if (left === 'edited') editedGone.push(f.target)
       continue
     }
     if (f.role === 'repo-only' || f.change === 'deleted' || f.change === 'binary') continue
@@ -1685,6 +1700,8 @@ function cmdUpgrade(args, host) {
     files,
     notes: noteFacts,
     appOwnedLeft,
+    removed: goneRemoved,
+    removedButEdited: editedGone,
     hostFiles: { left: hostFilesLeft, seeded: newSeeds.map(s => s.target) },
     claudeHooks: { file: CLAUDE_SETTINGS_FILE, added: settings.added, removed: settings.removed },
     warnings,
@@ -1701,7 +1718,7 @@ function cmdUpgrade(args, host) {
     `${id}  ${source.version ?? '?'} → ${toVersion ?? to}`,
     `  source    ${source.repo}${subdir ? `#${subdir}` : ''}`,
     `  files     ${files.length} changed: ${added.length} added, ${patches.length} patched` +
-      `, ${files.filter(f => f.change === 'deleted').length} deleted in the plugin (left in place)`,
+      `, ${goneRemoved.length} removed, ${editedGone.length} no longer shipped but edited here (left)`,
     `  artifacts ${path.relative(REPO_ROOT, workRoot)}`
   )
   if (notes.length > 0) {
@@ -1714,6 +1731,21 @@ function cmdUpgrade(args, host) {
           say(`    ${key}: ${Array.isArray(v) ? v.join('; ') : v}`)
       }
     }
+  }
+  if (goneRemoved.length > 0) {
+    say(
+      '',
+      'Removed (this release no longer ships them, and they are unchanged since install):',
+      ...goneRemoved.map(f => `  ${f}`)
+    )
+  }
+  if (editedGone.length > 0) {
+    say(
+      '',
+      'Left in place (this release no longer ships them, and you changed them — keep them as',
+      'your own code, or `git rm` them):',
+      ...editedGone.map(f => `  ${f}`)
+    )
   }
   if (appOwnedLeft.length > 0) {
     say(
@@ -1828,6 +1860,10 @@ function cmdUpgrade(args, host) {
   }
   writeClaudeSettings(settings)
   for (const rel of skillDeletes) rmSync(abs(rel), { force: true })
+  for (const rel of goneRemoved) {
+    rmSync(abs(rel), { force: true })
+    pruneEmptyDirs(rel, surface.paths ?? [])
+  }
   // A skill the new release no longer declares goes as a WHOLE directory — the surface stops
   // naming it below, so anything left would be a file no surface claims.
   for (const dir of droppedSkills) rmSync(abs(skillTarget(dir)), { recursive: true, force: true })
@@ -1946,10 +1982,17 @@ function cmdUpgrade(args, host) {
   out(
     '',
     `✔ ${added.length} added, ${patches.length - rejected} patched` +
+      (goneRemoved.length > 0 ? `, ${goneRemoved.length} removed` : '') +
       (rejected > 0 ? `, ${rejected} with rejects (*.rej beside the file)` : '') +
       (appOwnedLeft.length > 0 ? `, ${appOwnedLeft.length} appOwned left alone` : '') +
       (hostFilesLeft.length > 0 ? `, ${hostFilesLeft.length} host file(s) left alone` : '') +
       (newSeeds.length > 0 ? `, ${newSeeds.length} host file(s) seeded` : ''),
+    ...(editedGone.length > 0
+      ? [
+          `  ${editedGone.length} file(s) this release no longer ships were left in place, because you changed them:`,
+          ...editedGone.map(f => `    ${f}`),
+        ]
+      : []),
     ...(settings.changed ? [`✔ Claude Code hooks replaced in ${CLAUDE_SETTINGS_FILE}`] : []),
     ...(coreEditFiles.length > 0
       ? [`✔ old core edit(s) reverted in ${coreEditFiles.join(', ')}`]
@@ -2057,6 +2100,40 @@ function cmdUpgrade(args, host) {
 }
 
 // ---------------------------------------------------------------- remove
+
+/**
+ * A file the new release no longer ships, as it stands in the host: `absent` (already gone),
+ * `unchanged` (its bytes are the installed release's, as `add` wrote them: translated into the
+ * app's names, and formatted) or `edited` (the app changed it, or the installed release's bytes
+ * cannot be read to compare — never deleted on a guess).
+ */
+function goneFileState(f, { m, from, inRepo, names }) {
+  if (!existsSync(abs(f.target))) return 'absent'
+  const shown = m.tryShow(from, inRepo(f.path))
+  if (!shown.ok) return 'edited'
+  const disk = lstatSync(abs(f.target)).isSymbolicLink()
+    ? Buffer.from(readlinkSync(abs(f.target)))
+    : readFileSync(abs(f.target))
+  const pristine = Buffer.from(materialise(m.showRaw(from, inRepo(f.path)), names, f.path))
+  if (disk.equals(pristine)) return 'unchanged'
+  if (isBinary(pristine)) return 'edited'
+  return disk.equals(Buffer.from(formattedLikeAdd(f.target, pristine))) ? 'unchanged' : 'edited'
+}
+
+/**
+ * Remove the directories a removal left empty, from the file's up, stopping at the first that
+ * holds anything and never above the plugin's own roots (the literal start of each `paths` glob).
+ */
+function pruneEmptyDirs(rel, paths) {
+  const roots = paths.map(p => p.replace(/\/?\*.*$/, '').replace(/\/$/, '')).filter(Boolean)
+  let dir = path.posix.dirname(rel)
+  while (dir && dir !== '.' && roots.some(r => dir.startsWith(`${r}/`))) {
+    const full = abs(dir)
+    if (!existsSync(full) || readdirSync(full).length > 0) return
+    rmSync(full, { recursive: true, force: true })
+    dir = path.posix.dirname(dir)
+  }
+}
 
 /** Every file on disk under a host-relative path. */
 function filesUnder(rel) {

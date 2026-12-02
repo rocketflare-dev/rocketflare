@@ -210,6 +210,11 @@ With no `--to` it moves to the plugin's newest release of either tag form (above
 means its own `<id>-vX.Y.Z` when that tag exists. A plugin installed at a lockstep tag upgrades to
 its own tag with no extra step.
 
+Files the release no longer ships (deleted or moved) are in the plan under **Removed** when they
+are unchanged since install — `--apply` deletes them — and under **Left in place** when the person
+changed them. Show the second list: each is now their own code, to keep or `git rm`; nothing there
+is deleted for them.
+
 The plan ends with a **`Dependencies`** block: each dependency whose declaration the release
 changes, marked `+` added, `~` range changed or `-` removed, with what `--apply` will do — `install`
 (`pnpm add`, then the declared range written back and one `pnpm install --no-frozen-lockfile`),

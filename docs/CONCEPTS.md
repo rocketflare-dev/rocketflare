@@ -3238,7 +3238,12 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   assertion) or human** — a printed instruction is not a mechanism. The host generates the
   migration (`db:generate --name plugin-<id>-<version>`). `pnpm provision cloudflare <env>` writes
   a plugin's bindings (`kv|queue|r2|workflow|durable_object|images`), crons, prefixes and vars into BOTH
-  tomls. DO migration tags `plugin-<id>-vN` are append-only.
+  tomls. DO migration tags `plugin-<id>-vN` are append-only. A file the new release no longer
+  ships (deleted, or moved: a move is a delete and an add) is REMOVED by `upgrade --apply` when it
+  is unchanged since install (its bytes the installed release's, as `add` wrote them, translated
+  and formatted), and the directories it leaves empty go with it; one the app changed is listed and
+  left in place, never deleted. The plan shows both lists (`--json`: `removed`,
+  `removedButEdited`).
 - **`plugin check` is an exhaustive oracle**: manifest fields, `minKit`, ledger diff, barrel lines,
   `*.rej`, migration tag, host dependencies (present, at a range inside the declared one —
   `add` writes the declared range, never pnpm's `^<resolved>`; `upgrade` installs what a release
