@@ -33,7 +33,7 @@ import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { aiUsage } from '../../../db/schema/pkg/ai'
 import { users } from '../../../db/schema/pkg/core'
 import { type Actor, actorColumns } from '../../../permissions/actor'
-import { isAdminLevel, type RoleView } from '../../middleware/permissions'
+import { holdsIn, type RoleView } from '../../middleware/permissions'
 import { ForbiddenError } from '../../utils/core/errors'
 import { hashToken } from '../../utils/core/hash'
 import type { Logger } from '../../utils/core/logger'
@@ -417,18 +417,20 @@ export type AuditExportRun = (
 ) => Promise<number>
 
 /**
- * `GET /api/agents/audit/export`: admin-level of the organisation (`isAdminLevel` on the tenant
- * role: owner, admin, support or a global admin), else 403. A unit's own admin is not enough,
+ * `GET /api/agents/audit/export`: the tenant role holds `read ActivityEvent` in the matrix (owner,
+ * admin, support in the kit's) or a global admin, else 403. A unit's own admin is not enough,
  * because the record spans every unit. Asserted HERE, when the export is asked for, so the caller
  * learns of a refusal before it opens a stream; the run handed back reads only `tenantId`'s
- * events. Not a CASL action: no subject is granted to exactly these four in every app (a unit's
- * grants may add to any of them).
+ * events. Asked of the core matrix (`holdsIn`), not the ability: a unit's grants may add to any
+ * subject and must not open the record.
  */
 export function exportAuditAs(
   scope: { tenantId: string; auth: RoleView },
   query: AuditExportQuery
 ): AuditExportRun {
-  if (!isAdminLevel(scope.auth)) throw new ForbiddenError('Only admins can export the audit record')
+  if (!holdsIn(scope.auth, undefined, 'read', 'ActivityEvent')) {
+    throw new ForbiddenError('Only admins can export the audit record')
+  }
   const { tenantId } = scope
   return (db, write, shouldStop) => exportAudit(db, tenantId, query, write, shouldStop)
 }

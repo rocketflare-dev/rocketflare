@@ -3,10 +3,20 @@
  * `c.get('auth')` — set by `authMiddleware` — and THROWS typed errors so `error-handler.ts` renders
  * the shared envelope; nothing here builds a Response. Owner-only decisions use `isOwnerLevel`
  * (explicit role), never `can('manage', 'Tenant')`, which `support` and global admins also hold.
+ * What a role IS beyond its rules (sees every row, the platform's role) is read from the matrix's
+ * role properties (`seesAllRows`, `rolePropertiesOf`), never from its name.
  */
-import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
+import type { Actions, CoreSubject, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
+import { abilityRoles } from '../../permissions/abilities'
 import { type DomainRoles, unitRoleOf } from '../../permissions/domains'
+import {
+  kitRoles,
+  type RoleMatrix,
+  type RoleProperties,
+  roleHolds,
+  roleProperties,
+} from '../../permissions/roles'
 import type { AppContext, AuthContext } from '../types'
 import { assertCan } from '../utils/core/ability'
 import { ForbiddenError, UnauthorizedError } from '../utils/core/errors'
@@ -39,6 +49,17 @@ export interface RoleView {
   tenantUser: { role: MembershipRole } | null
   /** Per-unit roles raised by domain grants (`AuthContext.domainRoles`); read only with a unit. */
   domainRoles?: DomainRoles
+  /**
+   * The request's ability (`AuthContext.ability`). The role's PROPERTIES are read from the matrix
+   * it was compiled from (`abilityRoles`), so they always agree with its rules. A view without
+   * one — a hand-built test context, the empty ability — is read against the kit's default.
+   */
+  ability?: object
+  /**
+   * The app's matrix, for a site that decides before the ability exists (the open units and read
+   * scope in `middleware/auth.ts`, a run's requester): `roleMatrixOf(units)`. Wins over `ability`.
+   */
+  roles?: RoleMatrix<string>
 }
 
 /** `users.isGlobalAdmin` — the platform flag, independent of any tenant role. */
@@ -51,17 +72,64 @@ export function isOwnerLevel(session: RoleView): boolean {
   return isGlobalAdmin(session) || session.tenantUser?.role === 'owner'
 }
 
+/** The view's matrix (`roles`, else its ability's); the kit's default for a view with neither. */
+export function rolesOf(session: Pick<RoleView, 'ability' | 'roles'>): RoleMatrix<string> {
+  return session.roles ?? abilityRoles(session.ability) ?? kitRoles
+}
+
 /**
- * May administer members / invitations / keys: owner, admin, support, or global admin.
+ * The role this person acts with: in `unit` (a domain grant may raise it there), else the tenant
+ * role; null without a membership.
+ */
+export function roleIn(session: RoleView, unit?: string): MembershipRole | null {
+  return unitRoleOf(session.tenantUser?.role ?? null, session.domainRoles, unit)
+}
+
+/**
+ * The properties of the role this person acts with (in `unit`, else the tenant). A global admin
+ * holds none through a role: ask {@link seesAllRows}, which counts the platform flag.
+ */
+export function rolePropertiesOf(session: RoleView, unit?: string): RoleProperties {
+  return roleProperties(rolesOf(session), roleIn(session, unit))
+}
+
+/**
+ * Row visibility does not narrow this person (in `unit`, else the tenant): a global admin, or a
+ * role with `seesAllRows` (owner, admin and support in the kit's matrix). The bypass of every
+ * visibility predicate (`accessScopeOf`), the opener of units restricted to groups, and who sees a
+ * unit's `groups`-stamped prompts.
+ */
+export function seesAllRows(session: RoleView, unit?: string): boolean {
+  return isGlobalAdmin(session) || rolePropertiesOf(session, unit).seesAllRows
+}
+
+/**
+ * The role this person acts with in `unit` (else the tenant) holds `action` on every record of
+ * `subject` in the matrix (`roleHolds`), or they are a global admin. How a decision about a UNIT is
+ * asked of the matrix: the request's ability is compiled on the tenant role, and a domain grant
+ * raises the role inside one unit only.
+ */
+export function holdsIn(
+  session: RoleView,
+  unit: string | undefined,
+  action: Actions,
+  subject: CoreSubject
+): boolean {
+  return (
+    isGlobalAdmin(session) || roleHolds(rolesOf(session), roleIn(session, unit), action, subject)
+  )
+}
+
+/**
+ * @deprecated Use `seesAllRows(session, unit)` for row visibility, or ask the ability what is being
+ * decided (`ability.can('manage', 'TenantMember')`).
  *
- * With no `unit` this is the TENANT answer, and every existing caller keeps that meaning. With a
- * unit id (an app domain or a plugin) it is the answer inside that unit: a domain grant may raise
- * a member to admin there. `'core'` and an id no grant names answer as the tenant does.
+ * The same set that bypasses row visibility: a global admin, or a role with `seesAllRows` (owner,
+ * admin and support in the kit's matrix), in `unit` when one is named (a domain grant may raise a
+ * member to admin there; `'core'` and an id no grant names answer as the tenant does).
  */
 export function isAdminLevel(session: RoleView, unit?: string): boolean {
-  if (isGlobalAdmin(session)) return true
-  const role = unitRoleOf(session.tenantUser?.role ?? null, session.domainRoles, unit)
-  return role === 'owner' || role === 'admin' || role === 'support'
+  return seesAllRows(session, unit)
 }
 
 /** Throw 403 unless `isOwnerLevel` — the explicit check the matrix defers to routes. */

@@ -56,7 +56,7 @@ import { uuidParam, withAuthAndDb } from '../../api/utils/routes/route-helpers'
 import { createRouter } from '../../api/utils/routes/router'
 import { validate } from '../../api/utils/routes/validate'
 import { unitRoleOf } from '../../permissions/domains'
-import { isAdminLevel, isGlobalAdmin, isOwnerLevel, type PluginAuth } from './auth'
+import { isGlobalAdmin, isOwnerLevel, type PluginAuth, seesAllRows } from './auth'
 import { tenantEmitter } from './emit'
 import { type DurableObjectNamespaceLike, durableObject, nudgeEntity } from './events'
 import { filesStorage } from './storage'
@@ -281,7 +281,7 @@ export function requestCtx(c: AppContext): RequestCtx {
   const unitId = c.get('unitId')
   const role = auth.tenantUser?.role ?? null
   const unitRole = unitRoleOf(role, auth.domainRoles, unitId)
-  const isUnitAdmin = isAdminLevel(auth, unitId)
+  const isUnitAdmin = seesAllRows(auth, unitId)
   const platform = platformOf(c)
   const { units, contracts } = hostOf(c)
 
@@ -300,7 +300,7 @@ export function requestCtx(c: AppContext): RequestCtx {
     apiKeyId: apiKeyIdOf(auth),
     tenantId: route.tenantId,
     role,
-    isAdmin: isAdminLevel(auth),
+    isAdmin: seesAllRows(auth),
     unitRole,
     isUnitAdmin,
     isOwner: isOwnerLevel(auth),
@@ -408,7 +408,7 @@ export function requestCtx(c: AppContext): RequestCtx {
       tenantId: route.tenantId,
       userId: route.user.id,
       role,
-      isAdmin: isAdminLevel(auth),
+      isAdmin: seesAllRows(auth),
       unitRole,
       isUnitAdmin,
       features: auth.features,

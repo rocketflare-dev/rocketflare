@@ -19,7 +19,7 @@ import {
   users,
 } from '../../db/schema/pkg/core'
 import type { CoreConfig } from '../../kit-config/core'
-import { packRules } from '../../permissions'
+import { packRules, type RoleMatrix, roleMatrixOf } from '../../permissions'
 import type { HostSlice } from '../../platform/host'
 import { assertAccountSession } from '../auth/api-key-session'
 import type { AuthContext } from '../types'
@@ -80,7 +80,11 @@ export async function findUserByEmail(db: KitDatabase, email: string): Promise<U
  * applies — decides. An invitation whose issuer was blocked or lost the role that issued it is no
  * invitation at all.
  */
-export async function hasPendingInvitation(db: KitDatabase, email: string): Promise<boolean> {
+export async function hasPendingInvitation(
+  db: KitDatabase,
+  roles: RoleMatrix<string>,
+  email: string
+): Promise<boolean> {
   const rows = await db
     .select({
       role: teamInvitations.role,
@@ -107,6 +111,7 @@ export async function hasPendingInvitation(db: KitDatabase, email: string): Prom
     )
   return rows.some(row =>
     issuerMayIssue(
+      roles,
       { blockedAt: row.blockedAt, isGlobalAdmin: row.isGlobalAdmin, role: row.issuerRole },
       row.role
     )
@@ -200,7 +205,7 @@ export async function admitUser(
     return { ok: true, user, created: true }
   }
 
-  if (await hasPendingInvitation(db, email)) {
+  if (await hasPendingInvitation(db, roleMatrixOf(host.units), email)) {
     // Membership comes from accepting the invitation; any SIGNUP_MODE admits an invitee.
     const user = await createUser(db, { ...input, email }, { isGlobalAdmin: false })
     return { ok: true, user, created: true }

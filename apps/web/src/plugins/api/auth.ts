@@ -18,7 +18,12 @@
 import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { requireFeature } from '../../api/middleware/feature'
-import { isAdminLevel, isGlobalAdmin, isOwnerLevel } from '../../api/middleware/permissions'
+import {
+  isAdminLevel,
+  isGlobalAdmin,
+  isOwnerLevel,
+  seesAllRows,
+} from '../../api/middleware/permissions'
 import type { User } from '../../db/schema/pkg/core'
 
 export type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
@@ -53,9 +58,16 @@ export type { User } from '../../db/schema/pkg/core'
  *
  * `isOwnerLevel` is the one to reach for when an action is irreversible (deleting the tenant,
  * transferring ownership): `manage Tenant` is held by `support` and by every global admin, so it is
- * the wrong question. `isAdminLevel` is the same set that bypasses row visibility.
+ * the wrong question. `seesAllRows(auth, unit?)` is row visibility: a global admin, or a role the
+ * app's matrix gives `seesAllRows` (owner, admin and support in the kit's), in the unit if named.
+ * For a power, ask the ability (`ctx.can`) instead.
  */
-export { isAdminLevel, isGlobalAdmin, isOwnerLevel, requireFeature }
+/**
+ * @deprecated Use `seesAllRows(auth, unit)` for row visibility, or `ctx.can(...)` for a power.
+ * Answers exactly as `seesAllRows`: once an app turns `seesAllRows` off for a role, that role is no
+ * longer "admin-level" here.
+ */
+export { isAdminLevel, isGlobalAdmin, isOwnerLevel, requireFeature, seesAllRows }
 
 /**
  * Who is asking, flattened — the half of the auth context a plugin has any business reading.

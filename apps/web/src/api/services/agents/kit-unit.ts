@@ -9,6 +9,7 @@
  * no directory of its own — the Workflow body, a plugin context's `startAgentRun` — reads the
  * app's agents back with `agentDirectoryOf(units)` instead of importing the app's registry.
  */
+import { roleMatrixOf } from '../../../permissions'
 import type { ScheduledTask } from '../../scheduled'
 import { type CoreUnit, KIT_UNIT_IDS } from '../../units'
 import type { AgentDirectory, AnyAgentDefinition } from './definition'
@@ -60,8 +61,8 @@ export function sendRemindersTask(agents: AgentDirectory): ScheduledTask {
   return {
     name: 'sendReminders',
     allTenants: true,
-    async run({ db, logger }) {
-      const result = await runSendReminders(db, agents, logger)
+    async run({ db, logger, units }) {
+      const result = await runSendReminders(db, agents, roleMatrixOf(units), logger)
       if (result.due > 0) logger.info(result, 'sendReminders: reminded pending asks')
     },
   }

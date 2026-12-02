@@ -10,6 +10,7 @@ export type {
 export {
   type AbilityContext,
   abilityFromPackedRules,
+  abilityRoles,
   applyFeatureFlags,
   buildAbility,
   emptyAbility,
@@ -65,13 +66,20 @@ export {
   isCheckedMatrix,
   kitRoles,
   OWNER_GOVERNANCE,
+  organisationAdmins,
   PLATFORM_SUBJECTS,
   type RoleCell,
   type RoleCells,
   type RoleDefinition,
   type RoleMatrix,
   RoleMatrixInvariantError,
+  type RoleProperties,
+  roleHolds,
+  roleProperties,
+  rolesThatCan,
+  rolesWith,
   withCells,
+  withProperties,
 } from './roles'
 export {
   type DeclaredSubjects,

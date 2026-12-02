@@ -189,8 +189,8 @@ TanStack Query owns server state — never add a store for it. zustand owns only
 ## Guards
 
 - One guard primitive, `RequireGuard`, decided in ONE place, `useNavGuard` (`AdminRoute` /
-  `GlobalAdminRoute` are sugar). Coarse guards are role flags (`'admin'` =
-  owner/admin/support/globalAdmin, `'globalAdmin'`); fine gates are abilities
+  `GlobalAdminRoute` are sugar). Coarse guards are `'admin'` (`manage
+  TenantMember`: owner/admin/support/globalAdmin by default) and `'globalAdmin'`; fine gates are abilities
   (`{ action, subject }`, `<IfCan>` / `<IfCannot>`). Owner-ONLY actions (delete org, assign/strip
   owner) check `tenant.role === 'owner'` — `manage Tenant` is also held by support and global
   admins. A `SideNav` item uses the SAME guard as its page. All cosmetic; the server enforces

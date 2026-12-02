@@ -40,6 +40,7 @@ import { type AgentRunRow, agentRunEvents } from '../../../db/schema/pkg/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { tenants } from '../../../db/schema/pkg/core'
 import { asAppConfig } from '../../../kit-config/registry'
+import { roleMatrixOf } from '../../../permissions/abilities'
 import type { Actor, PersonActor } from '../../../permissions/actor'
 import { systemActor } from '../../../permissions/system-actor'
 import type { Platform, RealtimeHub } from '../../../platform/types'
@@ -858,7 +859,15 @@ export async function executeRun(
         // re-notifying everybody who was told the first time.
         if (await claimEffect(db, tenantId, runId, `notify:${row.id}`)) {
           try {
-            await notifyApprovers(db, run, agentTitle, approverPolicy, row, realtime)
+            await notifyApprovers(
+              db,
+              run,
+              agentTitle,
+              approverPolicy,
+              row,
+              realtime,
+              roleMatrixOf(units)
+            )
           } catch (notifyErr) {
             logger.warn({ err: notifyErr }, 'agent-run: could not notify approvers')
           }

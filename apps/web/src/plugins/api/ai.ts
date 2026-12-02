@@ -56,8 +56,10 @@ import type { TenantEmit } from '../../api/services/events/types'
 import { tenantFeatures } from '../../api/services/features'
 import type { ToolRequester } from '../../api/services/member-ability'
 import type { StorageService } from '../../api/services/storage'
+import { roleMatrixIfAny } from '../../permissions/abilities'
 import type { Actor } from '../../permissions/actor'
 import { unitRoleOf } from '../../permissions/domains'
+import { kitRoles, roleProperties } from '../../permissions/roles'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
 import { filesStorage } from './storage'
@@ -222,7 +224,11 @@ export function toolCtx(ctx: CoreAgentToolContext): ToolCtx {
   }
 }
 
-/** The requester's role in `ctx.unitId` (a requester's `isAdmin` already folds in a global admin). */
+/**
+ * The requester's role in `ctx.unitId`, and whether it sees every row there (`seesAllRows` of that
+ * role in the app's matrix; a requester's `isAdmin` already folds in a global admin). The kit's
+ * default matrix answers a hand-built context with no units.
+ */
 function unitRoleFor(ctx: CoreAgentToolContext): {
   unitRole: MembershipRole | null
   isUnitAdmin: boolean
@@ -230,8 +236,8 @@ function unitRoleFor(ctx: CoreAgentToolContext): {
   const requester = ctx.requester
   if (!requester) return { unitRole: null, isUnitAdmin: false }
   const unitRole = unitRoleOf(requester.role, requester.domainRoles, ctx.unitId)
-  const isUnitAdmin =
-    requester.isAdmin || unitRole === 'owner' || unitRole === 'admin' || unitRole === 'support'
+  const roles = roleMatrixIfAny(ctx.units) ?? kitRoles
+  const isUnitAdmin = requester.isAdmin || roleProperties(roles, unitRole).seesAllRows
   return { unitRole, isUnitAdmin }
 }
 

@@ -321,6 +321,7 @@ describe('the activity feed', () => {
     isGlobalAdmin: false,
     tenantUser: { role },
     domainRoles,
+    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles }, kit.units),
   })
 
   it('refuses a member, and a member granted admin of a unit, with the route’s 403', async () => {

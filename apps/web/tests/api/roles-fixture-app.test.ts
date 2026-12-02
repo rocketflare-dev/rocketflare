@@ -4,8 +4,8 @@
  * kit-core's unit. Here the "app" is the real Hono app built over the real unit list with kit-core's
  * unit rebuilt from that matrix (`createApp(units)`); the composition's own `kit.roles` is untouched.
  *
- * - a member who reads no API keys: the session the browser is sent differs from the kit's by
- *   exactly `read ApiKey`, and an owner's not at all;
+ * - a member who reads no invitations: the session the browser is sent differs from the kit's by
+ *   exactly `read Invitation`, and an owner's not at all;
  * - a member who reads no prompts: `GET /api/ai/prompts` answers them 403 where the kit's app
  *   answers 200, while an admin is unaffected.
  */
@@ -75,11 +75,11 @@ async function permissions(headers: Record<string, string>, app?: ReturnType<typ
 
 describe('an app that replaces one member cell', () => {
   it('changes the session by exactly that cell, and only for a member', async () => {
-    const app = appNarrowing({ ApiKey: [] })
+    const app = appNarrowing({ Invitation: [] })
     const { owner, member } = await people()
     const kitMember = await permissions(member)
     const appMember = await permissions(member, app)
-    expect(kitMember.filter(r => !appMember.includes(r))).toEqual(['read ApiKey'])
+    expect(kitMember.filter(r => !appMember.includes(r))).toEqual(['read Invitation'])
     expect(appMember.filter(r => !kitMember.includes(r))).toEqual([])
     expect(await permissions(owner, app)).toEqual(await permissions(owner))
   })
