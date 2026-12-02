@@ -1427,7 +1427,7 @@ each with its reason (it replaced the per-package ceilings).
 | Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 2, both named carriers (kit-tools 1, kit-testkit 1): kit-core 0 since S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, kit-platform-cloudflare, kit-evals and the rest since S9d |
 | Kit functions taking the app's units and contracts as two separate parameters (`scripts/lib/kit-host-pairs.mjs`, step 8 H1a; and route sites handing `unitsOf(c)` beside `contractsOf(c)`) | 23 functions (kit-core 15, kit-ai 8); 19 sites in 14 files (11 of them routes) | 0: kit-core since step 8 H1a, kit-ai since H1b; no ceilings left (a ceiling at 0 fails as stale), 0 sites, no named exceptions |
 | Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 1 of 38 on C3c's branch (`units:hooks`, which has no suite yet; 20 of 38 on the integration head). Covered: the database driver and eleven platform contracts (jobs, storage, since C2c limits, switches, ai, converter, email, since C2b runs and realtime, and `platform:mailer`, which arrived with its suite when `main`'s 0.52.0 was merged); since C3a the CLI-only route areas evals, features and traces; since C3b agents, ai, chat and knowledge; since C3c documents and every other route area the UI calls. kit-cli and kit-ui are both contract-only callers: a path literal in either fails `kit:boundaries` |
-| Public kit functions that reach tenant data and no actor (the actor rule, step 8 A3: a public package entry or a server-side plugin entry, the shell barrel's functions included; `scripts/kit-actor-baseline.txt`, `--update` only removes; `pnpm kit:boundaries`) | 65 public failing at A2a (316 in all, the plugin barrel not judged) | 50 in the baseline (kit-core 10, kit-ai 18, kit-agents 22; none reached from the app), 8 named exemptions each with a checked kind; 0 failing functions reached from the app (18 before A2c) |
+| Public kit functions that reach tenant data and no actor (the actor rule, step 8 A3: a public package entry or a server-side plugin entry, the shell barrel's functions included; `scripts/kit-actor-baseline.txt`, `--update` only removes; `pnpm kit:boundaries`) | 65 public failing at A2a (316 in all, the plugin barrel not judged) | 50 in the baseline (kit-core 10, kit-ai 18, kit-agents 22; none reached from the app), 8 named exemptions each with a checked kind; 0 failing functions reached from the app (18 before A2c). 34 on `kit/s8-n-ai` (kit-ai 14, kit-agents 10: N-AI and N-AGENTS unexported 16) |
 
 ### Phase A, step by step (§18)
 
@@ -1456,7 +1456,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 8 N-CORE: narrow kit-core | `kit/s8-n-core` |
-| Step 8 N-AI, N-AGENTS, N-MCP | `kit/s8-n-ai` |
+| Step 8 N-AI, N-AGENTS, N-MCP | `kit/s8-n-ai`, **reported** (awaiting merge): 186 names unexported (kit-ai 121, kit-agents 61, kit-mcp 4), the `ai/tools` barrel written out, no module moved, actor baseline 50 → 34, see the step-8 doc's "As built" |
 | Step 8 N-CONTRACTS, N-PLATFORM, N-TOOLS, N-TESTKIT, N-CLI, N-SDK | `kit/s8-n-rest` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
