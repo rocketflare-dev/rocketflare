@@ -219,6 +219,7 @@ there list every known gap.
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Cloudflare topology, the two tomls, resources, release dance, rollback, bundle size |
 | [`docs/DEPLOYER.md`](docs/DEPLOYER.md) | you are building a service that deploys kit apps from CI (the versioned v1 protocol behind `DEPLOYER_URL`) |
 | [`docs/RLS.md`](docs/RLS.md) | tenant isolation posture and how to turn row-level security on |
+| [`docs/KIT-API.md`](docs/KIT-API.md) | you import from the kit: which names are public and how one is retired, the actor every piece of work carries, and the conformance suites your gate runs |
 | [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) | what a security review should try to break, including what a plugin author must prove — yours to rewrite in a copy |
 | [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) | running `/rf-security`: modes, cost, the sandbox, reading the results, cadence |
 | `.claude/rules/*.md` | layer conventions (api, database, ui, cli, testing, code-quality, cloudflare) — auto-loaded by path |

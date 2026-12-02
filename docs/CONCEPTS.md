@@ -23,6 +23,7 @@ setup in `SETUP.md`; Cloudflare topology in `docs/DEPLOY.md`; RLS in `docs/RLS.m
 |  |  | 18 | [Security testing](#18-security-testing) |
 |  |  | 19 | [MCP server](#19-mcp-server) |
 |  |  | 20 | [App domains](#20-app-domains) |
+|  |  | 21 | [The kit's API](#21-the-kits-api-what-is-public-who-acts-what-conformance-proves) |
 
 **Layout (D26).** A pnpm workspace: `apps/web` (the Worker — Hono API + React UI, §§1–10),
 `apps/cli` (§11), `packages/shared` (zod contracts, §12), and `apps/evals` (developer-run eval
@@ -896,7 +897,8 @@ path); no per-PR previews.
 **Known gaps:** the RLS spike has not been run; no read replicas; the driver seam and the platform
 capabilities have a conformance suite each, and so does every route area the CLI or the kit's UI
 hooks call (`@testkit/conformance/routes/<area>`), a sign-in route's redirect target and cookies
-included, and neither client holds a path literal (the scan fails one); the unit hooks have one
+included, and neither client holds a path literal (checked in the kit repository only: a copy that
+adds one is not refused); the unit hooks have one
 (`@testkit/conformance/units-hooks`: when each runs, in what order, inside or after the
 transaction, what a throw does), though `onJobDropped` and the seed hooks are stated there, not
 driven; `/ws` (a WebSocket upgrade, the realtime capability's) and the OAuth consent page's `/oauth` calls have no route contract; a rate limit and a lock are not
@@ -968,8 +970,10 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   their unit's system actor on the person's behalf. **Lost access** is one value,
   `LOST_ACCESS_POLICY` in `services/job-actor.ts`: `'refuse'` (the kit's) acks the job without
   running it, runs its unit's `onJobDropped` and writes a `job.refused` activity row (as kit-core's
-  system actor, naming the person, the job type and `via`); `'run-as-system'` runs it as its unit
-  on their behalf.
+  system actor, naming the person, the job type and `via`; a job whose payload names no tenant is
+  only logged, `jobs: the person who enqueued it no longer has access; refused`);
+  `'run-as-system'` runs it as its unit on their behalf. How an app reads and passes the actor:
+  `docs/KIT-API.md` §2.
 - **Workflow**: `AgentRunWorkflow` (§9). **Concurrency is a DB claim row, never a `Map`**:
   `ACTIVE_RUN_STATUSES` (exclusive index, includes parked runs) ⊃ `CLAIMABLE_RUN_STATUSES`
   (the claim). Keep those two lists separate. A lost instance is settled on read, and by the
@@ -2614,8 +2618,9 @@ pruned to the newest `BUNDLE_KEEP_DRAFTS` (5) after each attach.
 A thin client over `/api/*` using a tenant API key. It parses with shared schemas and never keeps
 a second copy of the contract (D26). `api.ts` is the only `fetch` site. Every request is built from a
 route contract (`@rocketflare/shared/routes/<area>`: method, path, query, body, response, the errors
-it promises) through `callRoute` (`routes.ts`), so no command writes a path; the conformance scan
-fails a path literal in the CLI, and a suite per area holds the app's routes to the contracts. Config lives in
+it promises) through `callRoute` (`routes.ts`), so no command writes a path (the kit repository
+fails a path literal in the CLI; a copy does not check it), and a suite per area holds the app's
+routes to the contracts (§21). Config lives in
 `~/.rocketflare/config.json` (0600); `ROCKETFLARE_API_KEY`/`ROCKETFLARE_URL` override it for CI.
 Those names are the app's: its entry (`cli.ts`) passes a `CliNames` literal (the command, the env
 prefix, the config directory, the API-key prefix it redacts to) to every command's context
@@ -4189,3 +4194,44 @@ they are handed: the agent registry (`AGENTS`, read once and memoised — the ag
 frozen at import, so a fixture spliced in later is not seen there), the peer extension points
 (`plugins/api/peers.ts`), and the plugin-only login methods and SSO policy (`/auth/methods`,
 `units/sso.ts` — slots a kit unit cannot declare).
+
+## 21. The kit's API: what is public, who acts, what conformance proves
+
+**An app relies on the kit's public exports, every piece of work names who it acts for, and a
+conformance suite per contract proves the kit's parts keep their rules.** The guide is
+`docs/KIT-API.md`; this section is the summary.
+
+- **Three tiers.** Every module the kit exports from is `public` (an app, its domains and its
+  plugins may import it), `kit-internal` (only another part of the kit may) or `private`. A domain
+  or a plugin is held to the declared plugin entries (`docs/plugin-api.md`): the boundary check
+  (§20) and `pnpm plugin check` (§16) fail anything else, naming the entry to import instead. The
+  rest of an app's code is not checked; a kit-internal or private name it imports carries no
+  promise.
+- **The promise, from 1.0.0.** A public name stays for the major. The kit keeps a ledger of its
+  public exports (name, kind, signature hash) in its own repository, and every release is checked
+  against the last one: a changed shape is declared `compatible` or `breaking` in the release
+  notes, and a removal or a breaking change ships only for a name deprecated in an earlier release,
+  at least one minor after it (a major lifts the wait, not the declaration). A deprecated name
+  carries `@deprecated Use X.` (or `No replacement:` and why). Each release's notes end with a
+  table of the public exports it changed. Before 1.0.0 the kit narrowed its public names (contracts
+  1429 → 1102, core 689 → 648, AI 342 → 228, agents 199 → 139, UI 650 → 566, CLI 136 → 111; the
+  rest in the guide).
+- **The actor** (§5): one `Actor`, a `person`, a unit's `system` actor or the `public`. The kit
+  builds every one; code reads it as `auth.actor` or `ctx.actor` and passes it to the `…As` forms
+  (`recordActivityAs`). A queued job carries its enqueuer's stamp and is refused if they have lost
+  access. `actor` is optional on the published context types until 1.0, then required.
+- **One host** (§20): a kit function reading the units and the contracts takes one
+  `HostSlice<K>`; a route passes `hostOf(c)`.
+- **Conformance.** 39 contracts, each with a suite in `@testkit/conformance/*` declared by
+  `conformance('<contract>', …)`: the database driver, ten platform capabilities, the role matrix,
+  the unit hooks, and 26 route areas. The app's gate runs them all (`tests/driver/`,
+  `tests/config/platform-*-conformance.test.ts`, `tests/api/{route,roles,units-hooks}-conformance.test.ts`).
+  A route the CLI or the UI calls is a `defineRoute` contract (§12); the clients are built from it
+  (`callRoute`, `routeUrl`), and a route an app edits must still answer it.
+
+**Known gaps:** an app cannot read a module's tier (the lists and the ledger are the kit
+repository's); only domains and plugins are checked for what they import; the upgrader does not
+scan an app for the changed or deprecated exports it calls; a compatible change is declared, not
+proved; a changed plugin hash only warns; the platform suites run on binding fakes, not real
+Cloudflare services; the route suites use the kit's default member cells and have no contract for
+`/ws` or the OAuth endpoints. The full list is in the guide.

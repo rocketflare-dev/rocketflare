@@ -31,7 +31,7 @@ Kit-ui stops exporting 84 names nothing outside it imported, before the 1.0 ledg
   - `PluginSettingsTab` from `useNavigationEntries` → `@/ui/components/plugin-slots`;
   - a contract re-exported by a hook (`PendingInvitation`, `pendingInvitationSchema`, `LinkedProviders`, `linkedProvidersSchema`, `AiProvidersResponse`, `aiProvidersResponseSchema`, `aiProviderInfoSchema`, `ResourceVisibility`, `AppAbility`) → its contract module (`@rocketflare/shared/tenants`, `…/ai/config`, `…/groups`, `…/kit/permissions`);
   - a hook's `…ResponseSchema` → the route contract's `.response` (`listMembersRoute.response`);
-  - an unexported helper or query-option factory → the hook that uses it, or keep `export` on it as a recorded local edit if the copy's own code needs the name.
+  - any other name, the first answer that fits: a re-export → import it from the module that declares it; a type alias of a zod schema or a route contract → `z.infer<typeof schema>`, or the contract's `RouteResponse<typeof route>` / `RouteBody<typeof route>`; any other type → type the value where it is used (never `Parameters<typeof fn>`, which moves when the function does); a module's own helper → copy it into the copy's own code, or keep `export` on it in the kit file as a recorded local edit (`localEdits`).
 
 ## Conflicts to expect
 

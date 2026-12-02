@@ -13,7 +13,7 @@ The web app's agents, AI settings, chat, knowledge and documents hooks build eve
 
 - `packages/shared/src/routes/contract.ts`: a contract gains `stream` (`{ terminal, onClose, cursor? }`), required with `answer: 'sse'` and refused with any other; `defineRoute` is marked free of side effects, so a bundle keeps only the contracts it reads.
 - New modules `routes/ai.ts`, `routes/chat.ts` and `routes/agents-stream.ts` (the run's AG-UI snapshot and stream, apart from `routes/agents.ts` so eager code never loads `@ag-ui/core`); `routes/agents.ts`, `routes/documents.ts` and `routes/knowledge.ts` gain the routes the web app calls. Forty-nine routes in all.
-- `ai/config.ts` gains `aiProviderInfoSchema` / `aiProvidersResponseSchema` (the providers catalog, which `useAiConfig` declared itself and now re-exports); `kit/agents.ts` gains `agentRunStreamQuerySchema` and `agentRunRowQuerySchema`.
+- `ai/config.ts` gains `aiProviderInfoSchema` / `aiProvidersResponseSchema` (the providers catalog, which `useAiConfig` used to declare itself; import both from `@rocketflare/shared/ai/config`, as the hook re-exports only the `AiProviderInfo` type); `kit/agents.ts` gains `agentRunStreamQuerySchema` and `agentRunRowQuerySchema`.
 - The hooks `useAgents`, `useUnitInventory`, `useRunStream`, `useAiConfig`, `useAgentModels`, `usePrompts`, `useAiUsage`, `useChat`, `useDocuments`, `useKnowledge` and the stream clients `lib/aguiStream.ts` and `lib/runAguiStream.ts` call `callRoute` / `routeUrl` (`ui/lib/route-call.ts`). Their names, signatures, requests, query keys and invalidations are unchanged.
 - The conformance suites `@testkit/conformance/routes/ai` and `…/chat` are new and `agents`, `documents` and `knowledge` cover every route a hook calls, both streams read to their terminal event. `RouteHost.send` takes `without: 'embeddings' | 'models' | 'runs'`, and `RouteHost.seed` gains `documentWithoutText`, `knowledgeContext`, `entities`, `promotable`, `pendingAsk`, `pastTheWindow` and `chatReply`; `expectStream` is the stream rule.
 
@@ -26,11 +26,10 @@ The web app's agents, AI settings, chat, knowledge and documents hooks build eve
 
 ## Conflicts to expect
 
-- `apps/web/src/ui/hooks/useAiConfig.ts` where the copy widened the providers schema → widen `aiProviderInfoSchema` in `packages/shared/src/ai/config.ts` instead; the hook re-exports it under the same names.
+- `apps/web/src/ui/hooks/useAiConfig.ts` where the copy widened the providers schema → widen `aiProviderInfoSchema` in `packages/shared/src/ai/config.ts` instead, and import it from there; the hook re-exports only the `AiProviderInfo` type.
 - `apps/web/tests/api/route-conformance.test.ts` where the copy edited the host → keep the copy's host and add the new `seed` members and the `without` environments.
 
 ## Verify
 
 - `pnpm test ui route-pins-` and `pnpm test api apps/web/tests/api/route-conformance.test.ts` pass.
-- `pnpm kit:boundaries` passes.
 - `pnpm gate` passes.
