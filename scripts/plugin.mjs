@@ -167,7 +167,7 @@ import {
   withoutDependencies,
   workerExportNames,
 } from './lib/plugin-lib.mjs'
-import { shapeProblems } from './lib/plugin-shape.mjs'
+import { shapeExceptionsOf, shapeProblems } from './lib/plugin-shape.mjs'
 import { scaffoldHashes, sortProblems, withScaffoldHashes } from './lib/plugin-sort.mjs'
 import { applyReplacements, deriveNames, isBinary, isLicenceFile } from './lib/rename-lib.mjs'
 import { containedPath, writePathProblem } from './lib/repo-paths.mjs'
@@ -2671,12 +2671,33 @@ function checkShape(s, anchor, { add, notes, ledger, pluginLedger, kitBindings }
       .map(b => b?.binding ?? b?.name)
       .filter(b => typeof b === 'string')
   )
+  // A recorded exception (`shapeExceptions`) turns its file's finding into a note naming the
+  // reason; one that excuses nothing warns, so a stale record does not outlive its cause.
+  const exceptions = shapeExceptionsOf(anchor)
+  const excused = new Set()
   for (const p of shapeProblems(id, sources, { kitBindings, ownBindings, actorForms })) {
+    const recorded = exceptions.find(e => e.rule === p.rule && e.file === p.file)
+    if (recorded) {
+      excused.add(recorded)
+      notes.push(
+        `${id}: shape:${p.rule} in ${p.file} recorded as not a role use — ${recorded.reason}`
+      )
+      continue
+    }
     add('warn', `${id}:shape:${p.rule}:${p.file}`, {
       file: p.file,
       line: p.line,
       problem: p.problem,
       fix: p.fix,
+    })
+  }
+  for (const e of exceptions) {
+    if (excused.has(e)) continue
+    add('warn', `${id}:shape:exception-unused:${e.file}`, {
+      file: s.anchor,
+      line: null,
+      problem: `records a ${e.rule} exception for ${e.file}, which ${e.rule} no longer finds anything in`,
+      fix: 'delete the entry from "shapeExceptions"',
     })
   }
   if (kitBindings.size === 0) {

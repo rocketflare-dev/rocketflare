@@ -1231,3 +1231,32 @@ describe('pnpm plugin upgrade, with dependencies, end to end', () => {
     expect(pnpm.calls().length).toBe(callsBefore)
   })
 })
+
+describe('pnpm plugin check, a recorded shape exception', () => {
+  it('shows the reason as a note in place of the warning, and warns on one that excuses nothing', () => {
+    const host = makeHost()
+    const words = 'apps/web/src/plugins/orders/services/visibility.ts'
+    const clean = 'apps/web/src/plugins/orders/services/clean.ts'
+    const plugin = makePlugin({
+      manifest: {
+        shapeExceptions: [
+          { rule: 'role-name', file: words, reason: 'stored row kinds, not roles' },
+          { rule: 'role-name', file: clean, reason: 'kept after the code changed' },
+        ],
+      },
+      files: {
+        'skills/orders/SKILL.md': skillMd('orders'),
+        [words]: "export const isTeam = (row: { role: string }) => row.role === 'member'\n",
+        [clean]: 'export const one = 1\n',
+      },
+    })
+    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(0)
+    expect(checked.out).toContain(
+      `note: orders: shape:role-name in ${words} recorded as not a role use — stored row kinds, not roles`
+    )
+    expect(checked.out).not.toMatch(/warn: .*role-name.*visibility/)
+    expect(checked.out).toMatch(/warn: .*records a role-name exception for .*clean\.ts/)
+  })
+})

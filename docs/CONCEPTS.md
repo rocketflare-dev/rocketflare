@@ -3257,7 +3257,14 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
     helpers, or runs long;
   - `fat-page`: the thin-pages rule (`pageReasons`, the same code the kit's own pages are held to);
   - `platform`: a KIT binding read off env, a `cloudflare:*` import, or the cache API;
-  - `role-name`;
+  - `role-name`: `owner` / `admin` / `member` / `support` where the code around them is about a
+    role — the other side of a comparison, another argument of the call, the receiver of
+    `.includes` or the name they are bound to mentions `role` (`m.role === 'admin'`,
+    `eq(t.role, 'owner')`, `roles: [...]`, an SQL template naming a role column). The same words as
+    the plugin's own values (an audience label, a stored measure name) are not counted. A use the
+    rule still misreads is declared once in the manifest, `"shapeExceptions": [{ "rule":
+    "role-name", "file": "<path>", "reason": "<one line>" }]`: `plugin check` then shows the reason
+    as a note, and warns on an entry that excuses nothing (`exception-unused`);
   - `actorless`: a call with an `…As` form, when no ledger reports it deprecated;
   - `deprecated-member`: the toast options, `uploadPaths` / `uploadLimits`, `postForm`.
 

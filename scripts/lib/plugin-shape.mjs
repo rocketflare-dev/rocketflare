@@ -55,14 +55,6 @@ const PLUGIN_UI_ENTRY = '@/plugins/api/ui'
 const PLUGIN_UI_FILE = 'apps/web/src/plugins/api/ui.ts'
 
 const ROLE_NAMES = ['owner', 'admin', 'member', 'support']
-const ROLE_RE = new RegExp(
-  [
-    `(?:[!=]==|\\bIN\\s*\\(|\\bincludes\\(|\\beq\\([^()]*?,)\\s*['"](?:${ROLE_NAMES.join('|')})['"]`,
-    `['"](?:${ROLE_NAMES.join('|')})['"]\\s*[!=]==`,
-  ].join('|'),
-  'g'
-)
-
 const DEPRECATED_MEMBERS = Object.freeze([
   {
     name: 'showSuccessToast',
@@ -95,6 +87,54 @@ const DEPRECATED_MEMBERS = Object.freeze([
     fix: "use the CLI client's `upload(target, file)` against an `uploadTargets` entry",
   },
 ])
+
+/** The shape rules a manifest may record an exception to (`shapeExceptions`). */
+export const EXCEPTABLE_RULES = Object.freeze(['role-name'])
+
+/**
+ * The TYPE problems of a manifest's `shapeExceptions`, as `pluginManifestProblems` reports every
+ * field (`{ field, problem, fix }`): a list of `{ rule, file, reason }`, `rule` one of
+ * `EXCEPTABLE_RULES`, `file` a repo-relative file of the plugin, `reason` one line. A use of the same words that
+ * is not a role (an audience label, a stored measure name) is declared once, with its reason, and
+ * `plugin check` shows it as a note instead of warning on every run.
+ */
+export function shapeExceptionProblems(m) {
+  if (m?.shapeExceptions === undefined) return []
+  const fix =
+    'set "shapeExceptions" to [{ "rule": "role-name", "file": "<a file under paths>", "reason": "<one line: why these words are not roles>" }]'
+  if (!Array.isArray(m.shapeExceptions)) {
+    return [
+      { field: 'shapeExceptions', problem: 'declares shapeExceptions as other than a list', fix },
+    ]
+  }
+  const out = []
+  for (const e of m.shapeExceptions) {
+    const ok =
+      typeof e === 'object' &&
+      e !== null &&
+      EXCEPTABLE_RULES.includes(e.rule) &&
+      typeof e.file === 'string' &&
+      e.file.trim() !== '' &&
+      typeof e.reason === 'string' &&
+      e.reason.trim() !== '' &&
+      !/\n/.test(e.reason) &&
+      e.reason.length <= 200
+    if (!ok) {
+      out.push({
+        field: 'shapeExceptions',
+        problem: `carries the entry ${JSON.stringify(e)}`,
+        fix: `${fix} — rule one of ${EXCEPTABLE_RULES.join(', ')}, reason at most 200 characters`,
+      })
+    }
+  }
+  return out
+}
+
+/** The recorded exceptions of a manifest that parse, as `{ rule, file, reason }`. */
+export const shapeExceptionsOf = m =>
+  Array.isArray(m?.shapeExceptions) && shapeExceptionProblems(m).length === 0
+    ? m.shapeExceptions
+    : []
 
 /** A test file is never judged by these rules. */
 export const isTestFile = file =>
@@ -260,30 +300,14 @@ export function shapeProblems(
       )
     }
 
-    const roles = [...stripped.matchAll(ROLE_RE)]
-    let lists = 0
-    let firstList = null
-    for (const node of literalArrays(program)) {
-      const named = node.elements.filter(
-        e => e?.type === 'Literal' && typeof e.value === 'string' && ROLE_NAMES.includes(e.value)
-      )
-      if (named.length >= 2) {
-        lists++
-        firstList ??= node.start
-      }
-    }
-    if (roles.length + lists > 0) {
-      // Both on the source's line: `code` keeps every line break, and a list's offset is the
-      // parser's, into the source itself.
-      const lines = [
-        ...(roles[0] ? [lineAt(stripped, roles[0].index)] : []),
-        ...(firstList === null ? [] : [lineAt(s.text, firstList)]),
-      ]
+    const uses = roleUses(program, s.text)
+    if (uses.comparisons.length + uses.lists.length > 0) {
+      const first = Math.min(...uses.comparisons, ...uses.lists)
       warn(
         'role-name',
         s.file,
-        lines.length > 0 ? Math.min(...lines) : null,
-        `names roles: ${roles.length} comparison(s) with a role's name, ${lists} list(s) of role names — an app's added role matches none of them`,
+        lineAt(s.text, first),
+        `names roles: ${uses.comparisons.length} comparison(s) with a role's name, ${uses.lists.length} list(s) of role names — an app's added role matches none of them`,
         "ask the matrix instead: `ctx.can(action, subject)`, the plugin's own `grants`, `ctx.isAdmin` / `seesAllRows` for row visibility (docs/ROLES.md §9)"
       )
     }
@@ -325,24 +349,91 @@ export function shapeProblems(
   return out
 }
 
-/** Every array literal in a program. */
-function literalArrays(program) {
-  const out = []
+/**
+ * Where a source NAMES ROLES: `{ comparisons, lists }`, each a list of source offsets. A string
+ * `'owner' | 'admin' | 'member' | 'support'` counts only when the code around it is about a role —
+ * the other side of a comparison, another argument of the call it is passed to, the receiver of
+ * `.includes`, or the name it is bound to (a property key, a variable) mentions `role`:
+ * `m.role === 'admin'`, `eq(t.role, 'owner')`, `inArray(t.role, ['admin', 'member'])`,
+ * `ROLES.includes(x)`, `roles: ['admin', 'member']`, `role: z.enum([...])`, and an SQL template
+ * whose text names a role column. The same words as a plugin's own values (an audience label, a
+ * stored measure name) are not roles, and are left alone. A list is two or more of the names.
+ */
+export function roleUses(program, text) {
+  const comparisons = []
+  const lists = []
+  const src = node => (node ? text.slice(node.start, node.end) : '')
+  const ROLE_WORD = /role/i
+  const isRoleString = n => n?.type === 'Literal' && ROLE_NAMES.includes(n.value)
+  const roleList = n => n?.type === 'ArrayExpression' && n.elements.filter(isRoleString).length >= 2
+  // The context a value sits in: the nearest name or operand that says what it is.
+  const aboutRole = (node, parents) => {
+    let child = node
+    for (let i = parents.length - 1, depth = 0; i >= 0 && depth < 4; i--, depth++) {
+      const p = parents[i]
+      switch (p.type) {
+        case 'BinaryExpression':
+        case 'LogicalExpression':
+          if (ROLE_WORD.test(src(p.left === child ? p.right : p.left))) return true
+          break
+        case 'CallExpression':
+        case 'NewExpression':
+          if (ROLE_WORD.test(src(p.callee))) return true
+          if (p.arguments.some(a => a !== child && ROLE_WORD.test(src(a)))) return true
+          break
+        case 'MemberExpression':
+          // `['admin', 'member'].includes(m.role)`: the call's arguments are read one level up.
+          break
+        case 'Property':
+          return ROLE_WORD.test(String(p.key?.name ?? p.key?.value ?? ''))
+        case 'VariableDeclarator':
+          return ROLE_WORD.test(p.id?.name ?? '')
+        case 'AssignmentExpression':
+          return ROLE_WORD.test(src(p.left))
+        case 'ExpressionStatement':
+        case 'ReturnStatement':
+        case 'BlockStatement':
+        case 'ArrowFunctionExpression':
+        case 'FunctionDeclaration':
+          return false
+      }
+      child = p
+    }
+    return false
+  }
+  const SQL_ROLE = new RegExp(`(?:[!=]?=|<>|\\bIN\\s*\\()\\s*'(?:${ROLE_NAMES.join('|')})'`, 'i')
+  const parents = []
   const walk = node => {
     if (!node || typeof node !== 'object') return
     if (Array.isArray(node)) {
       for (const n of node) walk(n)
       return
     }
-    if (node.type === 'ArrayExpression') out.push(node)
+    if (isRoleString(node)) {
+      const parent = parents.at(-1)
+      const inList = parent?.type === 'ArrayExpression'
+      const compared = parent?.type === 'BinaryExpression' && /^[!=]==?$/.test(parent.operator)
+      const argument =
+        (parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
+        parent.arguments.includes(node)
+      if ((compared || argument) && !inList && aboutRole(node, parents)) {
+        comparisons.push(node.start)
+      }
+    }
+    if (roleList(node) && aboutRole(node, parents)) lists.push(node.start)
+    if (node.type === 'TemplateLiteral' && ROLE_WORD.test(src(node))) {
+      if (node.quasis.some(q => SQL_ROLE.test(q.value?.raw ?? ''))) comparisons.push(node.start)
+    }
+    parents.push(node)
     for (const key of Object.keys(node)) {
       if (key === 'start' || key === 'end' || key === 'range' || key === 'loc') continue
       const value = node[key]
       if (value && typeof value === 'object') walk(value)
     }
+    parents.pop()
   }
   walk(program)
-  return out
+  return { comparisons, lists }
 }
 
 /** The local names `symbol` is imported under from `entry` (`import { a as b }` → `b`). */

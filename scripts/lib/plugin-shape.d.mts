@@ -34,3 +34,18 @@ export function shapeProblems(
     actorForms?: { entry: string; symbol: string; replacement: string }[]
   }
 ): ShapeProblem[]
+
+/** Where a parsed source names roles: source offsets of comparisons and of role-name lists. */
+export function roleUses(program: unknown, text: string): { comparisons: number[]; lists: number[] }
+
+export const EXCEPTABLE_RULES: readonly ShapeRule[]
+
+export interface ShapeException {
+  rule: ShapeRule
+  file: string
+  reason: string
+}
+export function shapeExceptionProblems(
+  manifest: unknown
+): { field: string; problem: string; fix: string }[]
+export function shapeExceptionsOf(manifest: unknown): ShapeException[]

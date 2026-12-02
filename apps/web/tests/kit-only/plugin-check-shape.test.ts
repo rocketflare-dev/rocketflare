@@ -5,7 +5,13 @@
  * rule sees and what it leaves alone. Kit tooling, so kit-only.
  */
 import { describe, expect, it } from 'vitest'
-import { SHAPE_RULES, shapeProblems } from '../../../../scripts/lib/plugin-shape.mjs'
+import { pluginManifestProblems } from '../../../../scripts/lib/plugin-lib.mjs'
+import {
+  SHAPE_RULES,
+  shapeExceptionProblems,
+  shapeExceptionsOf,
+  shapeProblems,
+} from '../../../../scripts/lib/plugin-shape.mjs'
 
 const P = 'apps/web/src/plugins/gamma'
 const rulesOf = (problems: { rule: string }[]) => problems.map(p => p.rule)
@@ -226,5 +232,71 @@ export async function push(client, form) { return client.postForm('/api/gamma/fi
         { file: `${P}/api/routes.spec.ts`, text },
       ])
     ).toEqual([])
+  })
+})
+
+describe('plugin check — role-name counts the words only where they are roles', () => {
+  const roleNames = (text: string) =>
+    shapeProblems('gamma', [{ file: `${P}/services/members.ts`, text }]).filter(
+      p => p.rule === 'role-name'
+    )
+  // Each names a role in a way an app's added role never matches: every one must still warn.
+  const roleUsesTable: Record<string, string> = {
+    'a role property compared': "export const f = (m) => m.role === 'admin'\n",
+    'the literal first': "export const f = (m) => 'owner' !== m.tenantRole\n",
+    'a drizzle eq on a role column':
+      "import { eq } from 'drizzle-orm'\nexport const f = (t) => eq(t.role, 'owner')\n",
+    'a role list in inArray':
+      "import { inArray } from 'drizzle-orm'\nexport const f = (t) => inArray(t.role, ['admin', 'member'])\n",
+    'a list including a role': "export const f = (ctx) => ['owner', 'admin'].includes(ctx.role)\n",
+    'a role list includes a literal':
+      "export const f = (allowedRoles) => allowedRoles.includes('admin')\n",
+    'a list bound to a role name': "export const ADMIN_ROLES = ['owner', 'admin']\n",
+    'a role key in a schema':
+      "import { z } from 'zod'\nexport const s = z.object({ role: z.enum(['admin', 'member']) })\n",
+    'an SQL role column':
+      "import { sql } from 'drizzle-orm'\nexport const q = (t) => sql`$" + "{t.role} = 'admin'`\n",
+  }
+  // The same words as the plugin's own values: none is a role.
+  const notRoles: Record<string, string> = {
+    'an audience label in a contract':
+      "import { z } from 'zod'\nexport const fm = z.object({ audience: z.enum(['member', 'admin']) })\n",
+    'stored measure names': "export const measures = ['member', 'admin', 'owner']\n",
+    'a kind compared': "export const f = (doc) => doc.audience === 'member'\n",
+    'a value passed to a non-role call': "export const f = (track) => track('admin', 1)\n",
+  }
+
+  it.each(Object.entries(roleUsesTable))('warns on %s', (_, text) => {
+    expect(roleNames(text)).toHaveLength(1)
+  })
+
+  it.each(Object.entries(notRoles))('leaves alone %s', (_, text) => {
+    expect(roleNames(text)).toEqual([])
+  })
+
+  it('records an exception as a file and a one-line reason, and fails a malformed one', () => {
+    const ok = {
+      shapeExceptions: [
+        { rule: 'role-name', file: `${P}/contracts.ts`, reason: 'audience labels, not roles' },
+      ],
+    }
+    expect(shapeExceptionProblems(ok)).toEqual([])
+    expect(shapeExceptionsOf(ok)).toEqual(ok.shapeExceptions)
+    expect(shapeExceptionProblems({})).toEqual([])
+    for (const bad of [
+      { shapeExceptions: {} },
+      { shapeExceptions: [{ rule: 'fat-route', file: 'x', reason: 'y' }] },
+      { shapeExceptions: [{ rule: 'role-name', file: 'x' }] },
+      { shapeExceptions: [{ rule: 'role-name', file: 'x', reason: 'two\nlines' }] },
+    ]) {
+      expect(shapeExceptionProblems(bad).map(p => p.field)).toEqual(['shapeExceptions'])
+      expect(shapeExceptionsOf(bad)).toEqual([])
+    }
+    // The same problems reach the list `plugin add` and `plugin check` fail on.
+    expect(
+      pluginManifestProblems({ id: 'gamma', shapeExceptions: 'all' }).map(
+        (p: { field: string }) => p.field
+      )
+    ).toContain('shapeExceptions')
   })
 })

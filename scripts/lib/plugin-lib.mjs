@@ -18,6 +18,7 @@ import { createRequire, isBuiltin } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pluginDevProblems } from './plugin-dev.mjs'
+import { shapeExceptionProblems } from './plugin-shape.mjs'
 import { sortManifestProblems } from './plugin-sort.mjs'
 import { KIT } from './rename-lib.mjs'
 import { repoPathProblem } from './repo-paths.mjs'
@@ -2856,6 +2857,8 @@ export function pluginManifestProblems(manifest) {
   // The engine / scaffold sort: its TYPES fail like any field's; what it claims only warns
   // (`./plugin-sort.mjs`, `pnpm plugin check`), and a kit older than this one ignores both keys.
   for (const p of sortManifestProblems(m)) bad(p.field, p.problem, p.fix)
+  // A recorded exception to a shape rule: a file whose words are not what the rule takes them for.
+  for (const p of shapeExceptionProblems(m)) bad(p.field, p.problem, p.fix)
 
   for (const problem of appOwnedProblems(m)) {
     bad(
