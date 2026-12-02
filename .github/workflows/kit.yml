@@ -67,6 +67,16 @@ jobs:
           node scripts/plugin-api-doc.mjs
           git diff --exit-code -- docs/plugin-api.md docs/plugin-surface.json
 
+      # The ledger (`docs/ledger/<package>.json`): one hash per export of every kit package's
+      # entries. `--check` fails when a committed file differs from a fresh one (run
+      # `pnpm kit:ledger` and commit what it writes); `--registries` fails when a row's hash moves
+      # with the app's registry (a row naming the app's agent keys, job types, schema or config
+      # instead of the kit type). The kit's check, not a copy's: a copy publishes no ledger.
+      - name: docs/ledger is up to date and independent of the app's registry
+        run: |
+          node scripts/kit-ledger.mjs --check
+          node scripts/kit-ledger.mjs --registries
+
       # The same audit `plugin add|upgrade --apply` ends with, over the vendored reference plugin.
       - name: pnpm plugin check
         run: node scripts/plugin.mjs check
