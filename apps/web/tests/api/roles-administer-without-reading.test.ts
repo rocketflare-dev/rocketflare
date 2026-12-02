@@ -54,7 +54,16 @@ const blind = withProperties<MembershipRole>(kitRoles, 'admin', { seesAllRows: f
 const ownRuns = withCells<MembershipRole>(blind, 'admin', {
   AgentRun: kitRoles.roles.member.cells.AgentRun,
 })
-const apps = { kit: appWith(kitRoles), blind: appWith(blind), ownRuns: appWith(ownRuns) }
+/** Admin keeps `seesAllRows` but holds only the member's own-runs cell. */
+const ownCellOnly = withCells<MembershipRole>(kitRoles, 'admin', {
+  AgentRun: kitRoles.roles.member.cells.AgentRun,
+})
+const apps = {
+  kit: appWith(kitRoles),
+  blind: appWith(blind),
+  ownRuns: appWith(ownRuns),
+  ownCellOnly: appWith(ownCellOnly),
+}
 type AppName = keyof typeof apps
 
 const ids: Record<string, string> = {}
@@ -171,6 +180,23 @@ describe('seesAllRows off alone: the restricted rows are hidden', () => {
       'dAdmin',
       'dTenantMember',
     ])
+  })
+})
+
+describe('the own-runs cell alone: seeing every row does not make a run admin', () => {
+  it('lists only the runs they requested', async () => {
+    expect(await rows('ownCellOnly', '/api/agents/runs?pageSize=100')).toEqual(['rAdmin'])
+  })
+  it('still lists every document', async () => {
+    expect(await rows('ownCellOnly', '/api/ai/documents?pageSize=100')).toEqual([
+      'dAdmin',
+      'dSharedWithGroup',
+      'dTenantMember',
+    ])
+  })
+  it('cannot cancel another person’s run', async () => {
+    const res = await call('ownCellOnly', 'admin', 'POST', `/api/agents/runs/${ids.rMember}/cancel`)
+    expect(res.status).toBe(404)
   })
 })
 

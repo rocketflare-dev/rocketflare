@@ -166,6 +166,8 @@ describe('accept: the issuer must still be able to issue it', () => {
       const tenantId = (await createTestTenant(db)).id
       const owner = await person(tenantId, 'owner')
       const admin = await person(tenantId, 'admin')
+      // A bystander member, told nothing: who is told is the organisation's admins alone.
+      await person(tenantId, 'member')
       const by = await actorIn(tenantId, issuer)
       const invitee = await person(tenantId, null)
       const { token } = await invitation(tenantId, by.id, invitee.email, role)
