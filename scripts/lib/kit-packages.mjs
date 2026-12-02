@@ -820,14 +820,20 @@ export const KIT_UI_ROOT = `${W}/ui`
  * so a module missing here is not importable from outside. An area barrel is one entry
  * (`components/shared` is its `index.ts`); a module two folders deep is listed by its own path.
  * Any other kit-ui file is internal, and an import of one from outside kit-ui is an `internal`
- * crossing (`./kit-boundaries.mjs`), ratcheted in its own baseline. Taken from what was imported
- * from outside when the rule was written, then reviewed file by file; step 8 narrows it.
+ * crossing (`./kit-boundaries.mjs`), ratcheted in its own baseline.
+ *
+ * Grouped by AREA, one comment line each. The areas are not barrels: measured in step 8, a barrel
+ * per area pulled lazy pages' code into the start-up set or Home's view (`settings`, `auth`,
+ * `shared`, `agents`, `chat`, `documents`) while kit-ui has no `sideEffects` declaration; a page
+ * keeps importing the module itself. Each module exports only what something outside kit-ui
+ * names, or what a public signature refers to.
  */
 export const KIT_UI_ENTRIES = Object.freeze([
-  // The assembly the app builds (`createKitUi`), the nav model and its guard consts, the slot
-  // types a unit fills, and the readers of the assembled lists.
+  // nav: the assembly the app builds (`createKitUi`), the nav model, the guards, the slot types a
+  // unit fills and the readers of the assembled lists.
   'lib/kit-ui',
   'lib/kit-nav',
+  // Reached only by the SDK, but public: `ui-wiring` publishes its names to every plugin.
   'lib/nav-config',
   'lib/settings-path',
   'lib/plugin-extensions',
@@ -837,7 +843,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useNavigationEntries',
   'hooks/useNavGuard',
 
-  // The frame `App.tsx` mounts: providers, guards, the header's parts and the query client.
+  // frame: what `App.tsx` mounts: providers, route guards, the header's parts, the query client.
   'components/BrandFavicon',
   'components/ConnectionBanner',
   'components/ErrorBoundary',
@@ -858,16 +864,18 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'lib/queryClient',
   'lib/navigation',
 
-  // The primitives every page is built from: the eager barrel and the small shared helpers.
+  // shared: the primitives every page is built from: the eager barrel and the small helpers.
   'components/shared',
   'components/RoleBadge',
   'components/icons/ProviderIcons',
   'lib/api-client',
-  'lib/format',
   'lib/highlight',
   'lib/stacked-table',
 
-  // Signing in: the card the auth pages share, the dev accounts (the seed reads them too) and the
+  // format: dates, numbers, sizes and durations as the kit writes them.
+  'lib/format',
+
+  // auth: the card the sign-in pages share, the dev accounts (the seed reads them too) and the
   // session hooks.
   'components/AuthCard',
   'components/MagicLinkSentCard',
@@ -879,12 +887,14 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useCliSignIn',
   'hooks/useOAuthConsent',
 
-  // The organisation: people, groups, access, invitations, activity, Home's data, admin.
-  'hooks/useAccessRequests',
-  'hooks/useActivity',
+  // admin: the platform console's tenants, users and access requests.
   'hooks/useAdminAccessRequests',
   'hooks/useAdminTenants',
   'hooks/useAdminUsers',
+
+  // settings: the organisation: people, groups, access, invitations, activity, Home's data.
+  'hooks/useAccessRequests',
+  'hooks/useActivity',
   'hooks/useApiKeys',
   'hooks/useArrivals',
   'hooks/useBudgetOverrides',
@@ -909,13 +919,13 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'lib/group-in-use',
   'lib/notificationLink',
 
-  // Form and page plumbing a settings or admin page composes with.
+  // hooks/forms: the form and page plumbing a settings or admin page composes with.
   'hooks/useDebounce',
   'hooks/useDraft',
   'hooks/useFlash',
   'hooks/useInUseDelete',
 
-  // Agents: the run modal and its form lookup (the app owns the registry), the run workspace's
+  // agents: the run modal and its form lookup (the app owns the registry), the run workspace's
   // timeline and its model, the runs table and badges, and the hooks over runs.
   'components/agents/RunAgentModal',
   'components/agents/RunInputSummary',
@@ -936,34 +946,40 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useMayAnswer',
   'lib/home-runs',
 
-  // AI: chat, its stream, the inspectors' rows, feedback, model settings, prompts, MCP.
-  'components/ai/ChatBubble',
+  // ai: the answer's markdown, the inspectors' rows, feedback, model settings, usage, prompts.
   'components/ai/ChatStatsPanel',
   'components/ai/FeedbackThumbs',
   'components/ai/Markdown',
   'components/ai/StatRows',
-  'components/mcp/McpConnectionsTable',
   'hooks/useAiConfig',
   'hooks/useAiConfigForm',
   'hooks/useAiUsage',
+  'hooks/useFeedback',
+  'hooks/usePrompts',
+
+  // chat: the bubble, the conversation hooks, the stream, citations and the hand-over.
+  'components/ai/ChatBubble',
   'hooks/useChat',
   'hooks/useCitationSources',
-  'hooks/useFeedback',
   'hooks/useHandOver',
-  'hooks/useMcp',
-  'hooks/usePrompts',
   'lib/aguiStream',
 
-  // Knowledge: documents, the upload and ingest forms, facts and entities, search.
-  'components/documents/IngestTextForm',
-  'components/documents/UploadDocumentForm',
+  // knowledge: facts and entities, their review, and search.
   'components/knowledge/EntityFactsCard',
   'components/knowledge/FactParts',
   'components/knowledge/PossibleMatch',
   'components/knowledge/ReviewItem',
-  'hooks/useDocuments',
   'hooks/useKnowledge',
   'lib/knowledge-search',
+
+  // documents: the upload and ingest forms and the document hooks.
+  'components/documents/IngestTextForm',
+  'components/documents/UploadDocumentForm',
+  'hooks/useDocuments',
+
+  // mcp: the connections table and the MCP settings hooks.
+  'components/mcp/McpConnectionsTable',
+  'hooks/useMcp',
 ])
 
 /** kit-ui's stylesheet, imported by the app's `index.css`; Phase B exports it as `./styles.css`. */
@@ -1433,12 +1449,12 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'idp',
     'kit/name',
     // What only the sealed packages parse: a run's decisions (kit-agents, kit-ai, kit-ui, the eval
-    // kit), the per-model request rules (kit-ai, kit-ui), the trace contracts (kit-core, kit-agents,
-    // kit-cli) and the person's linked sign-in providers (kit-ui).
+    // kit), the per-model request rules (kit-ai, kit-ui) and the trace contracts (kit-core,
+    // kit-agents, kit-cli). The linked sign-in providers' schema is private: only
+    // `routes/auth` reads it.
     'ai/decisions',
     'ai/models',
     'ai/traces',
-    'linked-providers',
   ]),
   'kit-core': Object.freeze([
     // Sessions, keys, secrets and abilities for the packages that authenticate, seal or check.

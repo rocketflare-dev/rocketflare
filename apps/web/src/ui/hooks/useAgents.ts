@@ -17,7 +17,6 @@ import type {
   CreateAgentRunRequest,
 } from '@rocketflare/shared/kit/agents'
 import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
 import {
   agentRunTimelineRoute,
   agentStatsRoute,
@@ -38,33 +37,14 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { ApiError, showToast } from '@/ui/lib/api-client'
+import { showToast } from '@/ui/components/shared/Toast'
+import { ApiError } from '@/ui/lib/api-client'
 import { useContracts } from '@/ui/lib/kit-ui'
 import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
 /** What these hooks parse with: the app's agent contracts (every unit's agent keys). */
-export type AgentContracts = KitContractsSlice<'agents'>
-
-const runsResponseSchemas = new WeakMap<
-  AgentContracts['agents'],
-  ReturnType<typeof runsResponseSchemaFor>
->()
-const runsResponseSchemaFor = (agents: AgentContracts['agents']) =>
-  paginatedResponse(agents.agentRunListItemSchema)
-
-/**
- * `GET /api/agents/runs`: a page of runs, each row's agent one of the app's. Built once per
- * contracts. The same shape as `listAgentRunsRoute`'s answer, which `useAgentRuns` parses with.
- */
-export function agentRunsResponseSchema({ agents }: AgentContracts) {
-  let schema = runsResponseSchemas.get(agents)
-  if (!schema) {
-    schema = runsResponseSchemaFor(agents)
-    runsResponseSchemas.set(agents, schema)
-  }
-  return schema
-}
+type AgentContracts = KitContractsSlice<'agents'>
 
 /** How often an open, still-active run re-reads its row + events without a nudge. */
 export const RUN_POLL_MS = 3000
@@ -280,9 +260,6 @@ export function useSendSteering(runId: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.agentRuns.all }),
   })
 }
-
-/** `GET /api/agents/interrupts`: a page of asks — the contract's answer (`listInterruptsRoute`). */
-export const interruptInboxResponseSchema = listInterruptsRoute.response
 
 /**
  * How many asks are waiting on this person — the SideNav badge.

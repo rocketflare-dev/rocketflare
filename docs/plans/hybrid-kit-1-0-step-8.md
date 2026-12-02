@@ -4025,3 +4025,101 @@ clone, install, `plugin-api-doc.mjs` (865 members), `lint:fix`): `pnpm gate` pas
 
 **Not verified:** the published plugins fetched from GitHub (the local checkouts at the same tags
 were used); a real run (the Worker's code is unchanged).
+
+### N-UI. kit-ui narrowed (`kit/s8-n-ui`)
+
+Built as §5's row says, in two commits (kit-ui, then the plugin API's one allowed edit), the
+porting note `narrow-ui.md`, the merge of `kit/1.0-phase-a` (step 12's docs) and this note.
+
+**The measure** (a throwaway script over the boundary lint's resolver, `classifyFile` and the
+export reader): for each of kit-ui's 120 public modules, every exported name and who imports it
+(static imports, re-exports, dynamic imports and `import('…')` types), classed as reached from
+outside kit-ui (a page, the shell, a domain, the SDK's plugin UI entries, the test kit, a published
+plugin's `uses` at its tag), used by other kit-ui files, named by a kept signature, imported only
+by tests, or by nothing.
+
+| | Before | After |
+|---|---|---|
+| Modules public / kit-internal / private | 120 / 0 / 60 | 120 / 0 / 60 |
+| Names exported by public modules (ledger public rows) | 650 | 566 (`--diff`: 84 removed, 9 changed, 0 added) |
+| of them reached from outside kit-ui | 398 | 398 |
+| `export *` in a public entry | 0 | 0 |
+| Actor-baseline lines of kit-ui | 0 (33 in all) | 0 (33) |
+
+The nine "changed" rows (`pluginHeaderItems`, `pluginHomeCards`, the four agent-run and agents
+query-option factories, `featureFlagsQueryOptions`, `useRateAnswer`, `runChatTurn`) expand a type
+they used to name by reference; no signature changed. kit-contracts' `linked-providers` went from
+kit-internal to private (kit-ui no longer re-exports it: 77 / 6 / 2 → 77 / 5 / 3, 2 kit-internal
+rows removed).
+
+**What moved.** 46 names unexported (the eight duplicate default exports of the frame
+components, eight query-option factories no page reads, helpers, constants and option types); 11
+dead values deleted (nine `…ResponseSchema` aliases of a route's `.response`, `agentRunsResponseSchema`
+with its cache, `usePreferences`); re-exports dropped from `SideNav` (the nav functions: tests import
+`lib/nav-config`), `api-client` (`showToast`), `components/shared` (`LoadingIndicator`),
+`useInvitations`, `useProfile`, `useAiConfig`, `useGroups`, `useNavigationEntries` and
+`AbilityContext` (contract types the hooks passed through). `KIT_UI_ENTRIES` is grouped in 14 areas
+with one comment line each; `lib/nav-config` stays public because `ui-wiring` publishes its names.
+**Deprecated, removed:** none (kit-ui's `showSuccessToast` and `api.postForm` are named by
+published plugins).
+
+**Area barrels: not built.** Measured one prototype barrel per area and all fourteen together
+(start-up gzip JS / Home beyond start-up, base 195.8 / 23.6 kB, ceilings 197.5 / 24.0): all fourteen
+204.5 / 91.3, failing both; settings alone 202.6 (start-up), agents 85.4, chat 77.4 and documents
+26.9 (Home); shared +1.0 and auth +1.4 on start-up; the other eight neutral (ai 0.5 kB smaller on
+Home). Rolldown keeps a barrel's side-effect-free re-exports only when the package says so: with
+`"sideEffects": ["**/*.css"]` in `apps/web/package.json` and all fourteen barrels the start-up is
+189.7 and Home 25.8 (over), without barrels 189.5 / 25.8. So the barrels wait for B1, where kit-ui
+becomes its own package with that declaration, to be measured again there; the old module paths
+are the entries until then.
+
+**Left public by declaration:** 168 names in public modules that nothing outside kit-ui imports —
+53 named by a kept signature, 49 imported by other kit-ui files, 66 only by tests. None moved to a
+private sibling (no clean cut).
+
+**The plugin API** (`@/plugins/api`, the one edit outside kit-ui): 16 types that a published
+signature already named but no plugin could import are re-exported, types only — `ToolCallInfo`,
+`EgressGuard`, `InterruptRequest`, `ToolLoopExhaustion`, `ToolLoopStep`, `ToolCallToAuthorize`,
+`ToolAuthorization`, `StreamingToolCall`, `ChatMessage`, `StopReason`, `AgentEvent`, `OnceOptions`,
+`MapOptions`, `UsageInput`, `PluginEmailMessage`, `SearchKnowledgeContext`. Surface 865 → 881
+members, none lost; ledger kit-ai +7, kit-agents +1, kit-sdk +15 rows. Left unnameable on purpose
+(runtime plumbing a plugin never writes): `ToolLoopJournal`, `ToolLoopAdmission`, `AgentRunEnv`,
+`MeteredCall`, `ChatClient` and the recorded-turn types.
+
+**Caller edits needed outside kit-ui:** none. Two tests import from the origin (`sidenav`,
+`route-pins-areas`).
+
+**The proof that nothing changed.** Base `kit/1.0-phase-a` (`84f973fb`) and the final commit
+built the same way in one scratch path. Both Workers' `worker.js` and the CLI's `cli.js` (and its
+map): byte-identical (the Workers' maps and the generated README differ only in source paths).
+The UI: 87 of 96 files identical once content hashes are normalised, start-up 195.8 kB and Home
+23.6 kB on both, 80 chunks; built unminified, the nine others differ only in (a) the deleted
+`<route>.response;` statements the dead aliases left (activity, members, access requests, admin
+tenants and users, interrupts, notifications, conversations, invitations), (b) three constants
+emitted as a `var` where the exported one was inlined, same values (`TIMELINE_WINDOW_GROUPS = 40`,
+`DEGRADED_AFTER_MS = 5e3`, `AI_NOT_CONFIGURED`), and (c) doc comments.
+
+**Gate:** `pnpm gate` passed on the merged commit (cli 282, evals 50, web api 2217 + 2 skipped, the
+other web projects 6298 + 7 skipped, driver under `neon` 20). `design:lint` 278 files, 0 bans;
+`kit:thin-pages` 0 of 78; `kit:boundaries` 0 internal imports; ledger `--check` and `--registries`
+clean.
+
+**The plugin matrix** (scratch clones of the merged commit, installed as `kit.yml`'s plugins job
+does — the five public plugins fetched from GitHub at their tags, sites and sso from the local
+commercial checkout — `db:generate --name plugin-<id>-<version>` after each, `build:ui` first):
+`Plugin analytics@3.17.0 — Analytics`, `Plugin web-knowledge@3.17.0 — Web knowledge`, `Plugin
+inbox@3.16.0 — Inbox`, `Plugin connectors@3.16.0 — Connectors`, `Plugin guide@3.16.0 — User
+guide`, `Plugin sites@0.13.1 — Sites`, `Plugin sso@0.11.0 — Single sign-on`. "8 plugin(s) check
+out" (the known deprecation warnings and sites' recorded crossings only), typecheck 0,
+`kit:boundaries` ok, start-up with all seven 196.9 kB; the seven plugins' own tests: api 875, ui
+355, config 718, all passed.
+**The two CI canaries** (a second clone, analytics and web-knowledge from GitHub): "3 plugin(s)
+check out", typecheck 0, `kit:boundaries` ok, start-up 196.7 kB; the whole `pnpm test`: cli 282,
+evals 50, web api 2308 (2 skipped), the other web projects 6420 (9 skipped), driver under `neon`
+20, all passed. **A renamed copy** (`rename.mjs my-app --domain example.com --force
+--skip-install` in a clone, install, `plugin-api-doc.mjs` (881 members), `lint:fix`): `pnpm gate`
+passed (cli 282, evals 47 + 1 skipped, web api 2217 + 2 skipped, the other web projects 4326 + 4
+skipped, driver 20).
+
+**Not verified:** a real run (the Worker's code is unchanged); the area barrels under B1's own
+package (measured here only with a `sideEffects` declaration added to `apps/web`, then reverted).

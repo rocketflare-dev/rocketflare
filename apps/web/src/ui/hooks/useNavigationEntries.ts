@@ -33,8 +33,6 @@ import { settingsTabPath } from '@/ui/lib/settings-path'
 import { type NavGuard, useNavGuard } from './useNavGuard'
 import { usePermissions } from './usePermissions'
 
-export type { PluginSettingsTab } from '@/ui/components/plugin-slots'
-
 export interface NavigationEntry {
   /** Stable: `nav:<to>`, `settings:<tab id>` or `link:<to>`. */
   id: string

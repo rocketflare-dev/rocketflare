@@ -1,9 +1,9 @@
 /** Permission primitives for pages: provider, `IfCan`/`IfCannot`, `usePermissions`. */
 
+export type { AppAbility } from '@rocketflare/shared/kit/permissions'
 export { usePermissions } from '@/ui/hooks/usePermissions'
 export {
   AbilityProvider,
-  type AppAbility,
   abilityFromPackedRules,
   emptyAbility,
   useAbility,

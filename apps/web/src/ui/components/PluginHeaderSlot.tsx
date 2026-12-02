@@ -12,7 +12,7 @@ import { useNavGuard } from '@/ui/hooks/useNavGuard'
 import { ErrorBoundary } from './ErrorBoundary'
 import type { HeaderSlotUnit, PluginHeaderItem, PluginHeaderPlacement } from './plugin-slots'
 
-export interface PlacedHeaderItem extends PluginHeaderItem {
+interface PlacedHeaderItem extends PluginHeaderItem {
   pluginId: string
   /** `<plugin id>:<item id>` — the React key. */
   key: string

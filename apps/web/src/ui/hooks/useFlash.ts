@@ -10,7 +10,7 @@
  */
 import { useEffect, useState } from 'react'
 
-export const FLASH_MS = 2000
+const FLASH_MS = 2000
 
 export function useFlash<T>(ms = FLASH_MS): [T | null, (value: T) => void, () => void] {
   const [value, setValue] = useState<T | null>(null)

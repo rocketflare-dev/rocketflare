@@ -18,9 +18,6 @@ import { pathOf } from '@rocketflare/shared/routes/contract'
 import type { z } from 'zod'
 import { showToast } from '../components/shared/Toast'
 
-// Re-export so hooks that fire a toast around a request need one import
-export { showToast }
-
 /** Thrown for every non-2xx response. `body` is the parsed error envelope. */
 export class ApiError extends Error {
   readonly status: number

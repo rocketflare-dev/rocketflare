@@ -18,7 +18,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
-export function agentModelsQueryOptions() {
+function agentModelsQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.ai.agentModels,
     queryFn: () => callRoute(listAgentModelsRoute, {}),

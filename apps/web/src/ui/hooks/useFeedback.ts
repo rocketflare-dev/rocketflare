@@ -29,7 +29,7 @@ export function useMyFeedback(target: FeedbackTarget, targetIds: readonly string
   })
 }
 
-export interface RateAnswerInput {
+interface RateAnswerInput {
   target: FeedbackTarget
   targetId: string
   /** `null` withdraws the vote. */

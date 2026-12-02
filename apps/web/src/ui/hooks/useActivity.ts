@@ -4,8 +4,6 @@ import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
-export const activityResponseSchema = listActivityRoute.response
-
 export interface ActivityFilters {
   page?: number
   pageSize?: number

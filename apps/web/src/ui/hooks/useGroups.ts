@@ -12,7 +12,6 @@ import type {
   AddGroupMembersRequest,
   CreateGroupRequest,
   CreateGroupTypeRequest,
-  ResourceVisibility,
   SetVisibilityRequest,
   UpdateGroupRequest,
   UpdateGroupTypeRequest,
@@ -192,5 +191,3 @@ export function useSetDocumentVisibility() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.documents.all }),
   })
 }
-
-export type { ResourceVisibility }

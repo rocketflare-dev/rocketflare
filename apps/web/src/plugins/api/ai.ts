@@ -75,19 +75,32 @@ export type {
 } from '../../api/services/agents/decisions'
 export type {
   AgentContext,
+  AgentEvent,
   AgentInterruptAnswer,
   AgentInterruptAsk,
+  OnceOptions,
 } from '../../api/services/agents/definition'
+export type { MapOptions } from '../../api/services/agents/fanout'
+// The types a tool's, a loop's or an agent's own signatures name: a plugin writing one names
+// them too (the call a handler is told about, a loop's steps, asks and limits, the authoriser).
 export type {
+  InterruptRequest,
   McpToolAnnotations,
   McpToolScope,
+  StreamingToolCall,
   Tool,
   ToolApproval,
+  ToolAuthorization,
+  ToolCallInfo,
+  ToolCallToAuthorize,
   ToolLoopCheckpoint,
+  ToolLoopExhaustion,
   ToolLoopResult,
+  ToolLoopStep,
   ToolMcpOptions,
   ToolSurface,
 } from '../../api/services/ai/agent-loop'
+export type { EgressGuard } from '../../api/services/ai/egress-guard'
 /**
  * The retrieval primitives, for a plugin that searches a corpus of its own the way the kit
  * searches `chunks`: `anyTermTsquery` (the lexical half's ANY-word tsquery), `candidatePoolSize`
@@ -95,6 +108,8 @@ export type {
  */
 export type { FusedItem } from '../../api/services/ai/fusion'
 export { anyTermTsquery, candidatePoolSize, fuseByRank } from '../../api/services/ai/fusion'
+export type { ChatMessage, StopReason } from '../../api/services/ai/types'
+export type { UsageInput } from '../../api/services/ai/usage'
 /**
  * What a unit's `tools(ctx)` builder is handed: the runtime's tool context, as the plugin surface
  * publishes it. Every context the kit builds carries `platform`; a plugin that assembles one by

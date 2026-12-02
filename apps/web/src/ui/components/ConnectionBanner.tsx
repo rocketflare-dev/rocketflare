@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import { useWebSocketStore } from '@/ui/stores/websocketStore'
 
-export const DEGRADED_AFTER_MS = 5000
+const DEGRADED_AFTER_MS = 5000
 
 function useNow(active: boolean, everyMs = 1000): number {
   const [now, setNow] = useState(() => Date.now())
@@ -36,5 +36,3 @@ export function ConnectionBanner({ className = '' }: { className?: string }) {
     </div>
   )
 }
-
-export default ConnectionBanner
