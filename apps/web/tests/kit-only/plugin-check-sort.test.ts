@@ -335,3 +335,73 @@ describe('plugin check — a test drives a route when it REQUESTS the path', () 
     ).toEqual([`${P}/tests/ui/routes/stub.test.tsx`, `${P}/tests/ui/page.test.tsx`])
   })
 })
+
+describe('plugin check — a route is scaffold when its ROUTER file is', () => {
+  const HEAD = "import { request } from '@testkit/integration'\n"
+  // An engine query surface the engine's index mounts itself (under an `apiPrefixes` entry and
+  // under the plugin's own prefix), beside the scaffold routes it mounts through `api/mount.ts`.
+  const withEngineRouters = () => {
+    const files = tree()
+    files[`${P}/index.ts`] = [
+      "import { gammaRouter } from './api/mount'",
+      "import { cubeRouter, queryRouter } from './query/router'",
+      'export const gammaServer = {',
+      '  mounts: [',
+      "    ['/api/gamma', gammaRouter],",
+      "    ['/api/gamma/query', queryRouter],",
+      "    ['/cube-api', cubeRouter],",
+      '  ],',
+      '}',
+      '',
+    ].join('\n')
+    files[`${P}/query/router.ts`] = 'export const cubeRouter = {}\nexport const queryRouter = {}\n'
+    return files
+  }
+  const m = () => sorted({ apiPrefixes: ['/cube-api', '/gamma-pages'] })
+  const engineTest = (files: Record<string, string>, body: string) => {
+    files[`${P}/tests/api/style.test.ts`] = HEAD + body
+    return check(m(), files)
+      .filter(p => p.kind === 'test-sort')
+      .map(p => p.problem)
+  }
+
+  it('leaves alone an engine test requesting an apiPrefixes route whose router is engine', () => {
+    expect(
+      engineTest(withEngineRouters(), "it('x', () => request('/cube-api/v1/load'))\n")
+    ).toEqual([])
+  })
+
+  it('takes the longest mount: an engine router under the plugin’s own prefix is engine', () => {
+    const files = withEngineRouters()
+    expect(engineTest(files, "it('x', () => request('/api/gamma/query/run'))\n")).toEqual([])
+    expect(engineTest(files, "it('x', () => request('/api/gamma/notes'))\n")).toEqual([
+      expect.stringContaining('requests one of the plugin’s scaffold routes (/api/gamma/notes)'),
+    ])
+  })
+
+  it('catches an engine test requesting an apiPrefixes route whose router is scaffold', () => {
+    const files = withEngineRouters()
+    files[`${P}/index.ts`] = files[`${P}/index.ts`]?.replace(
+      "import { cubeRouter, queryRouter } from './query/router'",
+      "import { gammaRouter as cubeRouter, gammaRouter as queryRouter } from './api/mount'"
+    ) as string
+    expect(engineTest(files, "it('x', () => request('/cube-api/v1/load'))\n")).toHaveLength(1)
+  })
+
+  it('takes an apiPrefixes entry no declaration mounts as scaffold, by default', () => {
+    expect(
+      engineTest(withEngineRouters(), "it('x', () => request('/gamma-pages/home'))\n")
+    ).toHaveLength(1)
+  })
+
+  it('warns on a scaffold test that only requests an engine route', () => {
+    const files = withEngineRouters()
+    files[`${P}/tests/api/routes/notes.test.ts`] =
+      `${HEAD}it('x', () => request('/cube-api/v1/load'))\n`
+    expect(
+      check(m(), files)
+        .filter(p => p.kind === 'test-sort')
+        .map(p => p.file)
+    ).toEqual([`${P}/tests/api/routes/notes.test.ts`])
+  })
+})

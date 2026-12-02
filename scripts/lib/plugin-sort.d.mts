@@ -25,6 +25,16 @@ export function isUiTest(file: string): boolean
 /** The paths a test file requests (hands to a call that is not an assertion), with their lines. */
 export function requestedPaths(text: string, file?: string): { path: string; line: number }[]
 export function underMount(path: string, prefix: string): boolean
+export function mountTable(
+  pluginId: string,
+  manifest: unknown,
+  sources: { file: string; text: string }[],
+  context: {
+    fileSet: Set<string>
+    byModule: Map<string, string>
+    sortClass: Map<string, 'engine' | 'scaffold'>
+  }
+): { prefix: string; sort: 'engine' | 'scaffold'; router: string | null }[]
 export function isSorted(manifest: unknown): boolean
 
 export interface SortManifestProblem {

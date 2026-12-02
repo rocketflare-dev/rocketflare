@@ -33,9 +33,11 @@
  * - `engine-imports-scaffold` an engine file importing a scaffold file other than a mount;
  * - `scaffold-imports-engine` a scaffold file importing an engine file other than an entry;
  * - `test-sort`               a scaffold test that neither imports a scaffold file nor REQUESTS one
- *                             of the plugin's own mounts (`/api/<id>`, `/api/hooks/<id>`) — hands
- *                             the path to a call that is not an assertion (`requestedPaths`) — or
- *                             an engine test that does either;
+ *                             of the plugin's scaffold routes — hands the path to a call that is
+ *                             not an assertion (`requestedPaths`) — or an engine test that does
+ *                             either. A route is scaffold when its router file is (`mountTable`:
+ *                             `mounts` / `publicMounts` tuples, then `/api/<id>`, `/api/hooks/<id>`
+ *                             and `apiPrefixes` by default); a UI test is sorted by its imports;
  * - `entry`                   an entry file that is missing, is a scaffold file, or re-exports one.
  *
  * Every scaffold route and page being thin is `fat-route` / `fat-page` (`./plugin-shape.mjs`).
@@ -413,7 +415,15 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
   // declaration, a test title, a comment, a fetch stub's key — drives nothing. A UI test
   // (`isUiTest`) is sorted by what it renders, i.e. imports, alone: one that renders an engine
   // component and stubs `fetch` for the path its engine hook calls is an engine test.
-  const ownMounts = [`/api/${pluginId}`, `/api/hooks/${pluginId}`]
+  //
+  // Which of the plugin's own paths are scaffold routes is decided by where the ROUTER lives
+  // (`mountTable`): a path whose router file is engine (a query surface the engine's index mounts
+  // itself, under one of `apiPrefixes`) is driven by an engine test.
+  const routes = mountTable(pluginId, m, sources, { fileSet, byModule, sortClass })
+  const mountOf = path =>
+    routes
+      .filter(t => underMount(path, t.prefix))
+      .sort((a, b) => b.prefix.length - a.prefix.length)[0] ?? null
   const isScaffoldTest = matcher(scaffoldTests)
   for (const s of sources) {
     if (!CODE.test(s.file) || !isTestFile(s.file)) continue
@@ -421,16 +431,14 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
     const scaffoldImports = imports.filter(i => isScaffold(i.target) && !isTestFile(i.target))
     const drives = isUiTest(s.file)
       ? undefined
-      : requestedPaths(s.text, s.file).find(r =>
-          ownMounts.some(prefix => underMount(r.path, prefix))
-        )
+      : requestedPaths(s.text, s.file).find(r => mountOf(r.path)?.sort === 'scaffold')
     if (isScaffoldTest(s.file)) {
       if (scaffoldImports.length === 0 && !drives) {
         warn(
           'test-sort',
           s.file,
           null,
-          'is a scaffold test that neither imports a scaffold file nor requests one of the plugin’s routes',
+          'is a scaffold test that neither imports a scaffold file nor requests one of the plugin’s scaffold routes',
           'move it to the engine tests (out of "scaffold.tests"): it needs no route to run'
         )
       }
@@ -451,12 +459,88 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
         'test-sort',
         s.file,
         scaffoldImports[0]?.line ?? drives?.line ?? null,
-        `is an engine test that ${scaffoldImports.length > 0 ? `imports the scaffold (${scaffoldImports.map(i => i.specifier).join(', ')})` : `requests one of the plugin’s own routes (${drives.path})`}`,
+        `is an engine test that ${scaffoldImports.length > 0 ? `imports the scaffold (${scaffoldImports.map(i => i.specifier).join(', ')})` : `requests one of the plugin’s scaffold routes (${drives.path})`}`,
         'move it under "scaffold.tests", or split it: what requests a route is scaffold, what calls a service is engine'
       )
     }
   }
   return out
+}
+
+// ---------------------------------------------------------------- the plugin's own mounts
+
+/** A path written as one static string (a literal, or a template with no placeholder), else null. */
+function staticString(node) {
+  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value
+  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) {
+    return node.quasis[0]?.value?.cooked ?? null
+  }
+  return null
+}
+
+/**
+ * The plugin's own mount prefixes, each `{ prefix, sort, router }`: `sort` is the class of the file
+ * the router is declared in. Read from every non-test source declaring `mounts` / `publicMounts` as
+ * literal tuples (`['/cubejs-api', cubeApiRouter]`): the router name is followed to the plugin file
+ * that it is imported from (or this file, when declared here). A tuple whose path is not one static
+ * string, or whose router is not a plain name, is skipped. Then, unless a declaration said
+ * otherwise, `/api/<id>`, `/api/hooks/<id>` and every manifest `apiPrefixes` entry are scaffold —
+ * the routes a plugin serves are scaffold by default.
+ */
+export function mountTable(pluginId, manifest, sources, { fileSet, byModule, sortClass }) {
+  const table = []
+  for (const s of sources) {
+    if (!CODE.test(s.file) || isTestFile(s.file) || /\.d\.ts$/.test(s.file)) continue
+    if (!/\b(publicMounts|mounts)\b/.test(s.text)) continue
+    let program
+    try {
+      program = parseProgram(s.text, s.file)
+    } catch {
+      continue
+    }
+    const imported = new Map()
+    for (const node of program.body) {
+      if (node.type !== 'ImportDeclaration') continue
+      for (const sp of node.specifiers ?? []) imported.set(sp.local?.name, node.source.value)
+    }
+    const visit = node => {
+      if (!node || typeof node !== 'object') return
+      if (Array.isArray(node)) {
+        for (const n of node) visit(n)
+        return
+      }
+      const key = node.type === 'Property' ? (node.key?.name ?? node.key?.value) : null
+      if ((key === 'mounts' || key === 'publicMounts') && node.value?.type === 'ArrayExpression') {
+        for (const el of node.value.elements) {
+          if (el?.type !== 'ArrayExpression') continue
+          const prefix = staticString(el.elements[0])
+          const router = el.elements[1]
+          if (!prefix || router?.type !== 'Identifier') continue
+          const from = imported.get(router.name)
+          const file = from ? pluginFileOf(fileSet, byModule, s.file, from) : s.file
+          if (!file) continue
+          table.push({
+            prefix: prefix.replace(/\/$/, ''),
+            sort: sortClass.get(file) ?? 'engine',
+            router: file,
+          })
+        }
+      }
+      for (const k of Object.keys(node)) {
+        if (SKIP_KEYS.has(k)) continue
+        const value = node[k]
+        if (value && typeof value === 'object') visit(value)
+      }
+    }
+    visit(program.body)
+  }
+  const prefixes = isStrArray(manifest?.apiPrefixes) ? manifest.apiPrefixes : []
+  for (const prefix of [`/api/${pluginId}`, `/api/hooks/${pluginId}`, ...prefixes]) {
+    const clean = prefix.replace(/\/\*+$/, '').replace(/\/$/, '')
+    if (!table.some(t => t.prefix === clean))
+      table.push({ prefix: clean, sort: 'scaffold', router: null })
+  }
+  return table
 }
 
 // ---------------------------------------------------------------- the routes a test requests
