@@ -37,7 +37,12 @@ export interface RouteCall {
   package: string
   path: string
   owner: string | null
+  /** The package calls routes only through their contracts: this literal is a problem. */
+  viaContract?: true
 }
+
+/** Per contract id, each importer's names from the contract's modules (`*`: the whole module). */
+export type NamesByContract = Map<string, { file: string; names: string[] }[]>
 
 export interface ConformanceRow {
   id: string
@@ -45,6 +50,8 @@ export interface ConformanceRow {
   status: ContractStatus
   callers: Record<string, number>
   suites: string[]
+  /** A route contract with a suite and callers it cannot see yet: how many path literals remain. */
+  partial?: number
 }
 
 export interface ConformanceResult {
@@ -77,8 +84,24 @@ export function deriveCallers(
     resolve?: ((importer: string, specifier: string) => Resolution) | null
     roots?: Readonly<Record<string, readonly (readonly [string, string])[]>>
     routeCallerPackages?: readonly string[]
+    contractOnlyPackages?: readonly string[]
   }
-): { callers: Map<string, Caller[]>; routes: RouteCall[]; problems: string[] }
+): {
+  callers: Map<string, Caller[]>
+  routes: RouteCall[]
+  problems: string[]
+  callerNames: NamesByContract
+  suiteNames: NamesByContract
+}
+export function routeCoverage(
+  contract: Pick<Contract, 'id'>,
+  input: {
+    suites: readonly Marker[]
+    routes?: readonly RouteCall[]
+    callerNames?: NamesByContract
+    suiteNames?: NamesByContract
+  }
+): { complete: boolean; uncovered: { file: string; name: string }[]; literals: number }
 export function parseConformanceBaseline(text: string): string[]
 export function formatConformanceBaseline(ids: Iterable<string>): string
 export function checkConformance(input: {
@@ -86,6 +109,8 @@ export function checkConformance(input: {
   markers: readonly Marker[]
   callers: ReadonlyMap<string, readonly Caller[]>
   routes?: readonly RouteCall[]
+  callerNames?: NamesByContract
+  suiteNames?: NamesByContract
   baseline: readonly string[]
   committed?: readonly { ref: string; lines: readonly string[] }[]
 }): ConformanceResult
@@ -105,4 +130,6 @@ export function runConformance(
   markers: Marker[]
   callers: Map<string, Caller[]>
   routes: RouteCall[]
+  callerNames: NamesByContract
+  suiteNames: NamesByContract
 }

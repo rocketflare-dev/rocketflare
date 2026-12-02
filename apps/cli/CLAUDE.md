@@ -16,6 +16,9 @@ pnpm --filter @rocketflare/cli typecheck · test · build   # vitest node env, n
 - `src/cli-names.ts` — `CliNames` (command, env prefix, config dir, key prefix) and `envNames`; the
   values are the app's `NAMES` literal in `cli.ts`, handed to every context as `ctx.names`
 - `src/api.ts` — `createApiClient` → `request/get/post/del`, envelope → `CliApiError { status, code, body }`
+- `src/routes.ts` — `callRoute(client, route, call)` / `routeLines`: every kit command's request,
+  built from its contract in `@rocketflare/shared/routes/<area>`; no kit command holds a path
+  literal. Pins: `tests/route-pins*.ts`
 - `src/auth.ts` — loopback `127.0.0.1:8765–8770/callback`, `/auth/cli?redirect_uri=&state=` (a callback without this login's `state` is ignored), 5-min timeout, `/api/me`
 - `src/commands/*.ts` — thin `run<X>(ctx, opts)`; `src/utils/{logger,output}.ts`
 - `src/plugins/{index.ts,types.ts}` + `src/plugins/<id>/index.ts` (D31) — the `CLI_PLUGINS` barrel

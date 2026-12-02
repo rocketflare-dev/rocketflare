@@ -32,6 +32,15 @@ The package is **private**; publishing it is an app decision (docs/DEPLOY.md).
   credential), then confirm; a refused `PUT` is `CliApiError` `upload_refused`. `postForm(path,
   form, { schema })` is DEPRECATED, kept only for a plugin command posting to its own
   `uploadPaths` route; never write a new call
+- **A command calls a route through its contract, never by its path.** The contract is
+  `@rocketflare/shared/routes/<area>` (`defineRoute`: method, path template, query, body, response,
+  status, errors); `callRoute(client, route, { params, query, body, contracts })` (`routes.ts`)
+  fills the holes (`pathOf`, URI-encoded), sends it through the client and parses with the
+  contract's response, resolved against `ctx.contracts` when it embeds the app's agents or flags.
+  `routeLines` is the NDJSON read. A tolerant read passes a view DERIVED from the response
+  (`getMeRoute.response.partial()`), never a schema of its own. No kit command holds a path
+  literal under `/api` or `/auth`. A new command: the contract first, then the command, then the
+  area's suite in `apps/web/tests/kit/conformance/routes/<area>.ts`
 - `apps/cli/src/errors.ts` — `CliError { exitCode, hint }`, `NotLoggedInError`, the `EXIT_*` constants.
   Commands throw; they never print errors or call `process.exit()`
 - `apps/cli/src/config.ts` — `~/.rocketflare/config.json` (`ROCKETFLARE_CONFIG_DIR` relocates it; tests use a temp

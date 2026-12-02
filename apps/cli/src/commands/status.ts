@@ -1,18 +1,16 @@
-/** The CLI's `status` — `GET /api/health` on the configured server plus the local login state. */
+/** The CLI's `status` — `getHealthRoute` on the configured server plus the local login state. */
+import { getHealthRoute, healthResponseSchema } from '@rocketflare/shared/routes/health'
 import chalk from 'chalk'
-import { z } from 'zod'
 import { redactKey } from '../config'
 import { type CommandContext, publicClient } from '../context'
+import { callRoute } from '../routes'
 import { neutralise } from '../utils/output'
 
-export const healthSchema = z
-  .object({ status: z.string(), version: z.string().optional(), env: z.string().optional() })
-  .passthrough()
+/** The answer `status` parses: the health contract's (`@rocketflare/shared/routes/health`). */
+export const healthSchema = healthResponseSchema
 
 export async function runStatus(ctx: CommandContext): Promise<void> {
-  const { data, raw } = await publicClient(ctx).request('GET', '/api/health', {
-    schema: healthSchema,
-  })
+  const { data, raw } = await callRoute(publicClient(ctx), getHealthRoute, {})
   const loggedIn = Boolean(ctx.config.apiKey)
   ctx.out.data(
     {

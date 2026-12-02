@@ -48,7 +48,10 @@ make a line go away without saying so in the commit; a page that needs a decisio
   (`scripts/lib/kit-conformance-contracts.mjs`) has a suite marked `conformance('<id>', …)`
   (`@testkit/conformance`), or a line in `scripts/kit-conformance-baseline.txt`, which only
   shrinks. A new contract arrives with its suite; correct a declaration's callers or status from
-  what the rule prints, never to silence it (`CONTRIBUTING.md`, "Conformance").
+  what the rule prints, never to silence it (`CONTRIBUTING.md`, "Conformance"). A route contract
+  (`route:<area>`, `offers: ./routes/<area>`) is covered only when its suite imports every route
+  a sealed caller imports and no caller keeps a path literal under its prefixes; kit-cli may hold
+  none at all (`CONTRACT_ONLY_CALLER_PACKAGES`).
 - `--report` lists what is left by package and kind; `--matrix` shows every import between
   groups, then between kit-ai's contexts.
 - Import a type by name. Deriving it with `Parameters<typeof fn>` or `ReturnType<typeof fn>` to

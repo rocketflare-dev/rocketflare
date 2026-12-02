@@ -138,6 +138,8 @@ export const KIT_PACKAGES = Object.freeze([
       `${SHARED}/ai/**`,
       // The kit's generic contract builders and registry: they import nothing app-owned.
       `${SHARED}/kit/**`,
+      // The route contracts the sealed clients call and the app's routes keep.
+      `${SHARED}/routes/**`,
       `${SHARED}/plugins/api.ts`,
       `${SHARED}/plugins/types.ts`,
       `!${SHARED}/app.ts`,
@@ -1047,6 +1049,25 @@ const CONTRACTS_ENTRIES = Object.freeze([
   // entry) and the unit types the app's lists are made of.
   'plugins/api',
   'plugins/types',
+  // The route contracts: one module per area the sealed clients call, and the contract itself.
+  'routes/contract',
+  'routes/activity',
+  'routes/agents',
+  'routes/auth',
+  'routes/documents',
+  'routes/domain-grants',
+  'routes/evals',
+  'routes/features',
+  'routes/feedback',
+  'routes/groups',
+  'routes/health',
+  'routes/keys',
+  'routes/knowledge',
+  'routes/me',
+  'routes/members',
+  'routes/tenant',
+  'routes/traces',
+  'routes/uploads',
 ])
 
 /** kit-core's public modules. */
@@ -1317,6 +1338,25 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/platform/runs',
   'conformance/platform/storage',
   'conformance/platform/switches',
+  // The route contracts' suites, which the app's route conformance test runs, and their host.
+  'conformance/routes/activity',
+  'conformance/routes/agents',
+  'conformance/routes/auth',
+  'conformance/routes/documents',
+  'conformance/routes/domain-grants',
+  'conformance/routes/evals',
+  'conformance/routes/features',
+  'conformance/routes/feedback',
+  'conformance/routes/groups',
+  'conformance/routes/health',
+  'conformance/routes/host',
+  'conformance/routes/keys',
+  'conformance/routes/knowledge',
+  'conformance/routes/me',
+  'conformance/routes/members',
+  'conformance/routes/tenant',
+  'conformance/routes/traces',
+  'conformance/routes/uploads',
   // What the app's test setup files hand the app to, and the fixture agents they install.
   'helpers/test-app',
   'helpers/fixture-agents',

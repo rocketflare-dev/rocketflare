@@ -1,6 +1,6 @@
 /**
- * The CLI's `docs list|search|ingest|retry` — the knowledge base from a terminal, over
- * `/api/ai/documents` with the same shared schemas the web UI parses.
+ * The CLI's `docs list|search|ingest|retry` — the knowledge base from a terminal, through
+ * the route contracts of `@rocketflare/shared/routes/documents`.
  *
  * - `list [--status]` — `GET /` (paginated, newest first; only what the key's user may see).
  * - `search <query> [--limit] [--document]` — `POST /search`: the same hybrid search chat uses.
@@ -12,21 +12,18 @@
  */
 import { readFile } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
+import { INGEST_TEXT_MAX_CHARS, SEARCH_MAX_LIMIT } from '@rocketflare/shared/ai/embeddings'
 import {
-  documentSchema,
-  INGEST_TEXT_MAX_CHARS,
-  ingestDocumentResponseSchema,
-  retryDocumentResponseSchema,
-  SEARCH_MAX_LIMIT,
-  searchResponseSchema,
-} from '@rocketflare/shared/ai/embeddings'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
+  ingestDocumentRoute,
+  listDocumentsRoute,
+  retryDocumentRoute,
+  searchDocumentsRoute,
+} from '@rocketflare/shared/routes/documents'
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
+import { callRoute } from '../routes'
 import { formatDate, formatPagination, neutralise, renderTable } from '../utils/output'
-
-const documentListSchema = paginatedResponse(documentSchema)
 
 const STATUSES = ['pending', 'indexed', 'failed'] as const
 export type DocumentStatusOption = (typeof STATUSES)[number]
@@ -59,8 +56,7 @@ export async function runDocsList(
   if (options.status && !STATUSES.includes(options.status as DocumentStatusOption)) {
     throw new CliError(`--status must be one of ${STATUSES.join(', ')}`)
   }
-  const { data, raw } = await requireClient(ctx).request('GET', '/api/ai/documents', {
-    schema: documentListSchema,
+  const { data, raw } = await callRoute(requireClient(ctx), listDocumentsRoute, {
     query: { status: options.status, page: options.page, pageSize: options.pageSize },
   })
   ctx.out.data(raw, () =>
@@ -103,8 +99,7 @@ export async function runDocsSearch(
   if (options.limit !== undefined && options.limit > SEARCH_MAX_LIMIT) {
     throw new CliError(`--limit is at most ${SEARCH_MAX_LIMIT}`)
   }
-  const { data, raw } = await requireClient(ctx).request('POST', '/api/ai/documents/search', {
-    schema: searchResponseSchema,
+  const { data, raw } = await callRoute(requireClient(ctx), searchDocumentsRoute, {
     body: {
       query: q,
       ...(options.limit ? { limit: options.limit } : {}),
@@ -165,8 +160,7 @@ export async function runDocsIngest(
     )
   }
   const title = (options.title ?? basename(path, extname(path))).trim().slice(0, 200)
-  const { data, raw } = await requireClient(ctx).request('POST', '/api/ai/documents/ingest', {
-    schema: ingestDocumentResponseSchema,
+  const { data, raw } = await callRoute(requireClient(ctx), ingestDocumentRoute, {
     body: { title, text, ...(options.source ? { source: options.source } : {}) },
   })
   ctx.out.data(raw, () =>
@@ -178,10 +172,8 @@ export async function runDocsIngest(
 
 export async function runDocsRetry(ctx: CommandContext, id: string): Promise<void> {
   if (!id) throw new CliError('Give the id of the failed document')
-  const { data, raw } = await requireClient(ctx).request(
-    'POST',
-    `/api/ai/documents/${encodeURIComponent(id)}/retry`,
-    { schema: retryDocumentResponseSchema }
-  )
+  const { data, raw } = await callRoute(requireClient(ctx), retryDocumentRoute, {
+    params: { id },
+  })
   ctx.out.data(raw, () => `Retrying "${neutralise(data.title)}" — it is ${data.status} again.`)
 }

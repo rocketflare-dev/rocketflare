@@ -54,6 +54,9 @@ export function gitRead(root, args) {
 }
 
 /** Does `ref` name a commit here? */
+/** The plugin entries' ledger in `docs/ledger/`, which `readLedgerAt` leaves out. */
+const PLUGIN_ENTRIES_LEDGER = 'plugin-entries.json'
+
 export function refExists(root, ref, { git = gitRead } = {}) {
   return git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]) !== null
 }
@@ -71,7 +74,9 @@ export function readLedgerAt(root, ref, { git = gitRead } = {}) {
   const files = (list ?? '')
     .split('\n')
     .map(l => l.trim())
-    .filter(l => l.endsWith('.json'))
+    // The package ledgers only: the plugin entries' ledger is keyed by import specifier and
+    // carries no tier, so its rows are not a package's.
+    .filter(l => l.endsWith('.json') && path.basename(l) !== PLUGIN_ENTRIES_LEDGER)
   if (files.length === 0) return null
   const rows = new Map()
   for (const file of files) {

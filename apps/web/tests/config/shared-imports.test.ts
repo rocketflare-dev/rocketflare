@@ -362,7 +362,7 @@ function resolveIn(files: ReadonlySet<string>, target: string): string | null {
 }
 
 /** The top-level directories of `src/` that are app DOMAINS (anything but the kit's own folders). */
-const KIT_DIRS = new Set(['ai', 'kit', 'plugins'])
+const KIT_DIRS = new Set(['ai', 'kit', 'plugins', 'routes'])
 
 /** App-owned shared files: the unit lists, the units themselves, and the composers that read them. */
 function isAppOwned(file: string): boolean {

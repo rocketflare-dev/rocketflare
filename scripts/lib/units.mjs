@@ -122,6 +122,7 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'pagination',
   'paths',
   'realtime',
+  'routes',
   'tenant-settings',
   'tenants',
   'uploads',
