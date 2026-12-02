@@ -90,6 +90,7 @@ function makeHost({ ledger = true }: { ledger?: boolean } = {}): string {
   }
   write(root, 'apps/web/src/plugins/api/index.ts', 'export const requestCtx = 1\n')
   write(root, 'apps/web/src/plugins/api/http.ts', 'export const createRouter = 1\n')
+  write(root, 'apps/web/src/plugins/api/ai.ts', 'export type AgentContext = { x: 1 }\n')
   if (ledger) {
     write(root, PLUGIN_LEDGER_FILE, `${JSON.stringify({ rows: LEDGER_ROWS }, null, 2)}\n`)
   }
@@ -120,10 +121,12 @@ function makePlugin(manifest: Record<string, unknown> = {}, source = SOURCE): st
   const root = mkdtempSync(path.join(tmpdir(), 'rf-uses-plugin-'))
   sandboxes.push(root)
   git(root, ['init', '-q'])
+  const id = String(manifest.id ?? 'orders')
+  const version = String(manifest.version ?? '1.0.0')
   const text = `${JSON.stringify(
     {
-      id: 'orders',
-      label: 'orders',
+      id,
+      label: id,
       version: '1.0.0',
       repo: root,
       subdir: '',
@@ -135,11 +138,11 @@ function makePlugin(manifest: Record<string, unknown> = {}, source = SOURCE): st
     2
   )}\n`
   write(root, PLUGIN_MANIFEST_FILE, text)
-  write(root, 'apps/web/src/plugins/orders/plugin.json', text)
-  write(root, 'apps/web/src/plugins/orders/index.ts', source)
+  write(root, `apps/web/src/plugins/${id}/plugin.json`, text)
+  write(root, `apps/web/src/plugins/${id}/index.ts`, source)
   git(root, ['add', '-A'])
-  git(root, ['commit', '-qm', '1.0.0'])
-  git(root, ['tag', '-a', '-m', '1.0.0', '1.0.0'])
+  git(root, ['commit', '-qm', version])
+  git(root, ['tag', '-a', '-m', version, version])
   return root
 }
 
@@ -221,6 +224,28 @@ describe('pnpm plugin check re-derives uses from the plugin source', () => {
     expect(failed.status, failed.out).toBe(1)
     expect(failed.out).toMatch(/✖ .*does not record createRouter from @\/plugins\/api/)
     expect(failed.out).toContain('pnpm plugin export orders')
+  })
+
+  it('reports a crossing recorded for a published release, and holds the next release to the rule', () => {
+    // The recorded crossings belong to one published plugin; its id and versions are the record's.
+    const source = `${SOURCE}import type { AgentContext } from '@/plugins/api/ai'\nexport type A = AgentContext\n`
+    const published = makeHost()
+    installThenEdit(published, makePlugin({ id: 'sites', version: '0.13.1' }, source))
+    const reported = run(published, ['check'])
+    expect(reported.status, reported.out).toBe(0)
+    expect(reported.out).toMatch(/warn: .*index\.ts:3 .*imports '@\/plugins\/api\/ai'/)
+
+    const next = makeHost()
+    // `add --apply` ends with `plugin check`: 8 is "applied, but the tree fails plugin check".
+    const refused = run(next, [
+      'add',
+      makePlugin({ id: 'sites', version: '0.13.2' }, source),
+      '--local',
+      '--apply',
+      '--allow-dirty',
+    ])
+    expect(refused.status, refused.out).toBe(8)
+    expect(refused.out).toContain("imports '@/plugins/api/ai', past the declared entries")
   })
 
   it('warns on a symbol recorded and no longer used', () => {
