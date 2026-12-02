@@ -1452,6 +1452,7 @@ Built as S9a, with these differences:
   `buildTools: (db: Database) => …` (a caller's callback handed the stream's handle).
 - **Found, not changed:** `runSpend` (`usage.ts`, spend) reads `agent_runs` by raw SQL for a run's
   descendants. A kit-agents table read by name from kit-ai's lowest context; no type sees it.
+  Moved to kit-agents in S9c, with `agentSpendToday`.
 
 **Bundles**, base `kit/1.0-phase-a` against the branch merged to the same commit, measured at
 7024b8f9 and again on the final merge (fe672709 against 75dc3257), with the same result: the UI
@@ -1517,6 +1518,145 @@ container was removed.
   `AgentsDatabase` builds on `AiDatabase` unchanged. Not verified: the whole web suite with the
   plugins installed (their own suites and the driver suite ran); a chat turn against a real
   provider.
+
+### S9c. Agents and MCP retyped (`kit/s6-9c-agents-mcp-retyped`)
+
+**The measure**: kit-agents **`Database` 129 → 0, `AppConfig` 26 → 0**; kit-mcp **`Database` 36
+→ 0, `AppConfig` 25 → 0**; every other package unchanged (after the slice: `Database` 36 —
+kit-testkit 22, kit-tools 10, kit-evals 4; `AppConfig` 11 — kit-platform-cloudflare 6, kit-evals
+3, kit-tools 1, kit-testkit 1). Per commit, callee first: kit-agents 129/26 → 111/19 (budgets,
+autonomy limits, audit) → 15/3 (runs, runtime, journal, decisions, settle) → 1/0 (triggers, evals,
+feedback, traces) → 0/0 (the Workflow body); kit-mcp 36/25 → 0/0 (authorization, tools, admin).
+Their lines left `CEILINGS`.
+
+Built as S9a and S9b, with these differences:
+
+- **The `runSpend` move came first, pinned before it moved** (below). kit-ai's ledger no longer
+  reads `agent_runs`; kit-agents builds the run set and hands it down as a subquery.
+- **Commit areas.** `decisions.ts` and `settled.ts` went with runs and the runtime, not with
+  inventory and triggers: `runs.ts` and `runtime.ts` call them and they call `runs.ts` back, a
+  cycle no callee-first order splits. Inventory needed no retyping (it names neither type).
+- **`withStepDatabase` became generic** (`<S, T>(open: () => DatabaseHandle<S>, fn: (db:
+  SchemaDatabase<S>) => …)`): it hands its callback what `open()` returns, so the Workflow body
+  passes the app's handle to kit-agents' functions with no assertion. `AgentRunDeps.config` is
+  `AgentsConfig`.
+- **The configs do not stack as the views do.** `AgentsConfig = AiConfig & AgentsSliceConfig`, but
+  `McpConfig = CoreConfig & McpSliceConfig`; the MCP files that read an agents key do not exist, so
+  nothing needed `McpConfig & AgentsConfig`. The database views do stack (`McpDatabase` ⊃
+  `AgentsDatabase`), and kit-mcp's view passes into kit-agents' functions.
+- **The narrowest view, by rule.** Eighteen functions read less and take less: `KitDatabase` for
+  the asks' recipients (`hitl.ts` `assigneeIds`, `tenantAdmins`, `runAdmins`, `recipientsFor`,
+  `notifyApprovers`, `canAnswerAsk`), a run's audience (`subject.ts` `runAudience`,
+  `nudgeSubject`), `interrupts.ts` `clearAskNotifications`, the tenant and unit checks (`runs.ts`
+  `assertTenantActive`, `assertUnitOn`), `feedback.ts` `rootSpanOf` and MCP authorization's
+  `resourceTarget` and `candidateTenants`; kit-ai's `AiInferenceDatabase` for the autonomy-limit
+  reads (`listAutonomyLimits`, `tenantAutonomyFor`, `strictestTenantAutonomy`); `AiSpendDatabase`
+  for `assertTenantDailyBudget`.
+- **Input objects narrowed too:** `RunActionDeps`, `AskScope`, `RunMeterDeps`, the spawn, decide
+  and timeline deps, the MCP authorization and admin scopes and `mcpToolsFor`'s input.
+- **The casts, all five gone, none outward.** `agents/replay.ts` cast a transaction to
+  `Database` twice (`replayInside(tx …)` and `refuseWrites(tx …)`); `mcp/authorization.ts` aliased
+  `txh as unknown as …` three times. Each was a transaction on the package's own view handed to
+  the package's own function, which the view now accepts, so each became the bare `tx`.
+- **The hand-outward sites, found by the compiler** (each `asAppDatabase` + `asAppConfig`):
+  `agents/runtime.ts` `executeRun` — the agent's `run(ctx)` context (`withFanout`, received by
+  every unit's agent as `AgentContext`) and the tool context `toolsFor('agents', …)` hands every
+  unit's tool builder (`AgentToolContext`); `agents/replay.ts` — the same two, for the replayed
+  agent and its tools; `mcp/tools.ts` `mcpToolsFor` — the tool context `toolsFor('mcp', …)` hands
+  every unit's tool builder; `mcp/admin.ts` `listMcpToolsAs` — the tool-build context
+  `listMcpTools` passes to the same builders. Eight identity calls in the Worker; replay's four are
+  in the replay script only.
+- **The scan and the measure missed an inline import type.** `x as import('@/db/client').Database`
+  and a parameter typed `import('…').AppConfig` bind no import line, so neither the widening scan
+  nor the wide-parameter measure saw them (a mutation found it). Both now read `TSImportType`, with
+  a fixture each; the measure also counts a file that imports neither name.
+- **Left wide, by design:** `AgentContext` (`definition.ts`), `AgentToolContext`, `HomeContext`,
+  the job, task, route and workflow contexts, every hook and plugin type.
+- **A doc cap.** The `run-spend.ts` row pushed `services/agents/CLAUDE.md` over the 40,000-char
+  per-file cap once renamed (`agent-docs-renamed.test.ts`, kit-only); the `budget.ts` and
+  `runtime.ts` rows were shortened to fit.
+
+**The `runSpend` move.** Before it, kit-ai's `usage.ts` (its lowest context) read `agent_runs` by
+raw SQL twice: `runSpend(…, { descendants: true })` (the run tree, for the meter and the timeline)
+and `agentSpendToday` (an agent's daily cap; the brief named only the first). Pinned first by
+`tests/api/security/agent-run-tree-spend.test.ts` (fixture agents; a tree root → child →
+grandchild, a sibling, a foreign-tenant run whose parent is the root, an agent's runs in two
+tenants): the meter starts from the tree, a descendant's spend trips the root's caps, the
+timeline's `own` and `tree`, the agent daily cap counts that agent in that tenant only. Then
+`services/agents/run-spend.ts` builds the run sets (`runTreeIds`, `agentRunIds`) and kit-ai's
+ledger takes them (`runSpend(db, tenantId, runs: string | SQL)`, `runsSpendToday`). The SQL sent is
+identical (rendered and compared before and after). Mutations, each reverted:
+
+| Mutation | Before the move | After the move |
+|---|---|---|
+| drop the tenant predicate from the tree's recursion | 3 tests fail | 3 tests fail |
+| the tree is the run and its children only (no recursion) | — | 3 tests fail |
+| the tree is the run alone (before: the meter's call; after: `runTreeSpend`, meter and timeline) | 2 fail (meter, caps) | 3 fail |
+| the timeline's `tree` reads the run alone | 1 fails | 1 fails |
+| drop the tenant predicate from the agent's runs | 1 fails | 1 fails |
+| drop the agent predicate from the agent's runs | 1 fails | 1 fails |
+
+**Bundles**, base `kit/1.0-phase-a` (94273f9d) against the branch merged to it (c94fdbac; the
+final c6c9a9e1 adds only docs): the UI (every file) and `dist/cli.js` byte-identical; `worker.js`
+940 bytes larger, the same diff in both configs. Normalising the eight identity calls, their
+`init_client()` / `init_registry2()` lines and the three `txh` aliases leaves only the move:
+`runSpend`'s and `runsSpendToday`'s parameters, the new `run-spend.ts` module and its two callers.
+
+**Type proofs** (`tests/config/kit-database.test.ts`): `getRun`, `lastEventSeq` and
+`getMcpSettings` take the app's `Database`, an `McpDatabase` (into kit-agents) and a transaction on
+each; kit-ai's view into kit-agents, a transaction on kit-ai's view into `lastEventSeq`, and
+kit-agents' view into kit-mcp are `@ts-expect-error`; kit-agents' and kit-mcp's views and a
+transaction on them into a function typed `Database` are `@ts-expect-error`, and `asAppDatabase`
+compiles. The widening scan covers all four retyped packages.
+
+**Mutations**, each reverted:
+
+| Mutation | tsc | Caught by |
+|---|---|---|
+| `getRun` back to `Database` | 22 errors (3 in the type proofs) | tsc |
+| `getMcpSettings` back to `Database` | 5 errors (1 in the type proofs) | tsc |
+| `runtime.ts` hands the agent `db as unknown as import(…).Database` | clean | kit-only widening scan (after the fix above) |
+| `mcp/authorization.ts` re-aliases `txh as unknown as Database` | clean | kit-only widening scan |
+| `mcp/tools.ts` drops its `asAppDatabase` | 1 error | tsc |
+| a new `wideAgain(db: import(…).Database)` in `agents/hitl.ts` | clean | `kit:boundaries` (after the fix above) |
+
+**Plugins**, unmodified, from their tags into a scratch clone of the final branch (c6c9a9e1, after
+merging `kit/1.0-phase-a`), installed as `kit.yml`'s plugins job does (`plugin add … --subdir
+plugins/<id> --apply --allow-dirty`, then `db:generate --name plugin-<id>-<version>`): the plan
+lines `Plugin analytics@3.17.0`, `Plugin web-knowledge@3.17.0`, `Plugin inbox@3.16.0`, `Plugin
+connectors@3.16.0`, `Plugin guide@3.16.0` (public), `Plugin sites@0.13.1`, `Plugin sso@0.11.0`
+(commercial, the local checkout at its tags). 54 migrations. `plugin check`: 8 plugins check out.
+**Typecheck passes**; sites, which defines agents and starts runs, compiles against the unchanged
+`AgentContext` and the background contexts. The UI builds (243 chunks). The plugins' own tests:
+ui 363 passed, api 921 passed (54 files), config 730 passed and 1 failed: sites' "the admin entry
+chunk carries no Puck, Tiptap or blocks", the regression `kit/1.0-phase-a` already records for U8
+(not rerun on the base here; this slice changes no UI byte, per the bundles above). The driver suite passes (20). The scratch's
+test database was dropped.
+
+**Local run** (`pgvector/pgvector:pg17` on :5691, `db:migrate`, `seed --demo`, `node
+scripts/wrangler-dev.mjs --port 3791` with `DEV_WORKERS_AI=off`, `FEATURES_ENABLED=mcp`,
+`AGENT_TENANT_DAILY_COST_USD=5`, `CHAT_TENANT_DAILY_COST_USD=5`): dev sign-in as the seeded owner;
+an `example-sales.qualify-lead` run with the lead as its subject 202 → `succeeded` through the
+Workflow; its `kit.agent-run.settled` event delivered through the queue started the follow-up run
+(trigger `kit.agent-run.settled`, same subject), which parked on its approval, was answered
+(`POST …/interrupts/:id` 200) and `succeeded`; `GET /api/agents/runs` 200 (24); the timeline
+(`GET /runs/:id/timeline`) 200 with `spend.own` / `spend.tree`; after one `ai_usage` row was
+written against the qualify run, `own` and `tree` both read 1 call, 1,500 tokens, $0.025 and the
+budgets overview (`GET /api/budget-overrides`) showed the agent's and the tenant's
+`spentTodayUsd` 0.025 against the $5 caps; `GET /api/agents/inventory` 200; `PUT
+/api/agents/autonomy-limits/agent/example-sales.lead-follow-up` `{ maxAutonomy: 'suggest' }` 200;
+both OAuth discovery documents 200; `POST /mcp` with no token 401 `invalid_token` with
+`WWW-Authenticate: Bearer resource_metadata=…/.well-known/oauth-protected-resource/mcp,
+scope="mcp:read"`; the `16 * * * *` cron: `sweepLostRuns:ok`, `sendReminders:ok`. No ERROR line in
+the log (one 400 of my own, an answer with the wrong status word). The container was removed.
+
+- The plugin surface is unchanged (`plugin-api-doc.mjs`: up to date, 850 members).
+- `kit:boundaries` ok (3 crossings after merging `kit/1.0-phase-a`, whose S6 took it from 10; this
+  slice moves none; 0 binding reads; 1 context crossing, unchanged), `kit:thin-pages` 0 of 78,
+  `release-check --unreleased` ok. Porting note: `agents-mcp-retyped.md`.
+- **Left for S9d:** kit-tools (10/1), kit-testkit (22/1), kit-evals (4/3), kit-platform-cloudflare
+  (0/6). Not verified: a run against a real model (the example agents call none); an MCP call with
+  a real OAuth token (the 401 and discovery only).
 
 ### S5. UI contracts: done as step 7 U7 (`kit/s7-u7-ui-contracts`)
 
