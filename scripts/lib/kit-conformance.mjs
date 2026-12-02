@@ -30,7 +30,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { createResolver, readDependencies } from './kit-boundaries.mjs'
-import { CONFORMANCE_CONTRACTS, ROUTE_CALLER_PACKAGES } from './kit-conformance-contracts.mjs'
+import {
+  CONFORMANCE_CONTRACTS,
+  CONTRACT_ONLY_CALLER_PACKAGES,
+  ROUTE_CALLER_PACKAGES,
+} from './kit-conformance-contracts.mjs'
 import { PACKAGE_ROOTS, subpathOf } from './kit-packages.mjs'
 
 export const CONFORMANCE_BASELINE_FILE = 'scripts/kit-conformance-baseline.txt'
@@ -263,7 +267,13 @@ const isImplementer = (c, pkg, file, roots) =>
 export function deriveCallers(
   contracts,
   { files, edges },
-  { read, resolve = null, roots = PACKAGE_ROOTS, routeCallerPackages = ROUTE_CALLER_PACKAGES } = {}
+  {
+    read,
+    resolve = null,
+    roots = PACKAGE_ROOTS,
+    routeCallerPackages = ROUTE_CALLER_PACKAGES,
+    contractOnlyPackages = CONTRACT_ONLY_CALLER_PACKAGES,
+  } = {}
 ) {
   const groupOf = new Map(files.map(f => [f.file, f]))
   const isKitFile = file => groupOf.get(file)?.kind === 'package'
@@ -284,9 +294,21 @@ export function deriveCallers(
     return deps.get(file)
   }
   const callers = new Map(contracts.map(c => [c.id, new Map()]))
+  // Per contract, the names each importer takes from its modules (`*`: the whole module): a
+  // caller's and a suite's apart, so a route contract can say which routes no suite holds.
+  const callerNames = new Map(contracts.map(c => [c.id, new Map()]))
+  const suiteNames = new Map(contracts.map(c => [c.id, new Map()]))
   const problems = []
-  const add = (c, file) => {
+  const add = (c, file, names = []) => {
     const pkg = groupOf.get(file).group
+    const suite = SUITES.some(
+      s => s.package === pkg && (subpathOf(pkg, file, roots) ?? '').startsWith(s.prefix ?? '')
+    )
+    const into = suite ? suiteNames : isImplementer(c, pkg, file, roots) ? null : callerNames
+    if (into) {
+      const held = into.get(c.id)
+      held.set(file, new Set([...(held.get(file) ?? []), ...names]))
+    }
     if (!isImplementer(c, pkg, file, roots)) callers.get(c.id).set(file, pkg)
   }
 
@@ -301,21 +323,19 @@ export function deriveCallers(
       }
       for (const from of importers.get(anchor) ?? []) {
         if (!isKitFile(from) || from === anchor) continue
-        if (!offer.names) {
-          add(c, from)
-          continue
-        }
         const { imports, types } = depsOf(from)
         // Without a resolver (a fixture), every specifier of an importer of the anchor may be it.
         const toAnchor = spec => (resolve ? resolve(from, spec).file === anchor : true)
         const specs = new Set(imports.map(i => i.specifier).filter(toAnchor))
         const named = [...types.named, ...types.reexports].filter(n => specs.has(n.specifier))
-        const byName = named.some(n => offer.names.includes(n.imported))
+        const offered = named.filter(n => !offer.names || offer.names.includes(n.imported))
         // A namespace import or `export *` of the module reaches every name.
         const whole =
           types.stars.some(s => specs.has(s)) ||
           [...specs].some(s => !named.some(n => n.specifier === s))
-        if (byName || whole) add(c, from)
+        if (offered.length > 0 || whole) {
+          add(c, from, [...offered.map(n => n.imported), ...(whole ? ['*'] : [])])
+        }
       }
     }
   }
@@ -327,7 +347,14 @@ export function deriveCallers(
     if (!SOURCE_FILE.test(f.file)) continue
     for (const p of routeLiterals(f.file, read(f.file))) {
       const owner = routeOwner(routeContracts, p)
-      routes.push({ file: f.file, package: f.group, path: p, owner })
+      const viaContract = contractOnlyPackages.includes(f.group)
+      routes.push({
+        file: f.file,
+        package: f.group,
+        path: p,
+        owner,
+        ...(viaContract && { viaContract }),
+      })
       if (owner)
         add(
           contracts.find(c => c.id === owner),
@@ -336,6 +363,13 @@ export function deriveCallers(
     }
   }
 
+  const named = held =>
+    new Map(
+      [...held].map(([id, byFile]) => [
+        id,
+        [...byFile].map(([file, n]) => ({ file, names: [...n].sort() })),
+      ])
+    )
   const result = new Map()
   for (const [id, found] of callers) {
     result.set(
@@ -345,7 +379,13 @@ export function deriveCallers(
         .sort((a, b) => a.file.localeCompare(b.file))
     )
   }
-  return { callers: result, routes, problems }
+  return {
+    callers: result,
+    routes,
+    problems,
+    callerNames: named(callerNames),
+    suiteNames: named(suiteNames),
+  }
 }
 
 // ---------------------------------------------------------------- the check
@@ -363,6 +403,33 @@ export function formatConformanceBaseline(ids) {
 }
 
 /**
+ * How far a route contract's suites reach (`route:<area>`): every route contract a sealed caller
+ * imports from the area's module must be imported by a suite marked with the id (`uncovered`
+ * lists the ones that are not, each a failure once the area has a suite), and no sealed caller may
+ * still call the area by a path literal (`literals`: a caller the suites cannot see). The contract
+ * is covered only when both hold, so an area a suite covers for one client never reads covered
+ * while another client's calls in it are untested. Any other contract is complete with a suite.
+ */
+export function routeCoverage(
+  c,
+  { suites, routes = [], callerNames = new Map(), suiteNames = new Map() }
+) {
+  if (!c.id.startsWith('route:')) return { complete: true, uncovered: [], literals: 0 }
+  const suiteFiles = new Set(suites.map(s => s.file))
+  const taken = new Set(
+    (suiteNames.get(c.id) ?? []).filter(s => suiteFiles.has(s.file)).flatMap(s => s.names)
+  )
+  const uncovered =
+    suites.length === 0 || taken.has('*')
+      ? []
+      : (callerNames.get(c.id) ?? []).flatMap(({ file, names }) =>
+          names.filter(n => !taken.has(n)).map(name => ({ file, name }))
+        )
+  const literals = routes.filter(r => r.owner === c.id).length
+  return { complete: uncovered.length === 0 && literals === 0, uncovered, literals }
+}
+
+/**
  * The rule. `baseline` is the working tree's lines; `committed` the same file at each ref it is
  * held to (`[{ ref, lines }]`; a ref without the file is not listed). Returns `rows` (one per
  * contract: id, package, status found, callers by package, suites), `failing` (ids with callers
@@ -373,6 +440,8 @@ export function checkConformance({
   markers,
   callers,
   routes = [],
+  callerNames = new Map(),
+  suiteNames = new Map(),
   baseline,
   committed = [],
 }) {
@@ -398,7 +467,13 @@ export function checkConformance({
     const suites = markers.filter(m => m.id === c.id && m.runBy.length > 0)
     const found = callers.get(c.id) ?? []
     const packages = [...new Set(found.map(f => f.package))].sort()
-    const status = suites.length > 0 ? COVERED : MISSING
+    const coverage = routeCoverage(c, { suites, routes, callerNames, suiteNames })
+    for (const u of coverage.uncovered) {
+      problems.push(
+        `contract ${c.id}: ${u.file} calls ${u.name}, which no suite of ${c.id} takes — add its rule to the suite`
+      )
+    }
+    const status = suites.length > 0 && coverage.complete ? COVERED : MISSING
     if (c.status !== status) {
       problems.push(
         `contract ${c.id}: declared '${c.status}', the scan finds '${status}' — correct its status`
@@ -418,12 +493,18 @@ export function checkConformance({
       status,
       callers: byPackage,
       suites: suites.map(s => `${s.file}:${s.line}`),
+      ...(suites.length > 0 && !coverage.complete && { partial: coverage.literals }),
     })
-    if (found.length > 0 && suites.length === 0) failing.push(c.id)
+    if (found.length > 0 && status !== COVERED) failing.push(c.id)
   }
   const held = new Set(baseline)
   for (const id of failing) {
-    if (!held.has(id)) {
+    if (held.has(id)) continue
+    if (rows.find(r => r.id === id).suites.length > 0) {
+      problems.push(
+        `contract ${id} has a suite that does not reach every sealed caller yet: cover them, or keep it on the baseline`
+      )
+    } else {
       problems.push(
         `contract ${id} has sealed callers and no conformance suite: write one (conformance('${id}', …)), or remove its callers`
       )
@@ -450,7 +531,11 @@ export function checkConformance({
     }
   }
   for (const r of routes) {
-    if (!r.owner) {
+    if (r.viaContract) {
+      problems.push(
+        `${r.file}: calls ${r.path} by its path; ${r.package} calls a route only through its contract (packages/shared/src/routes)`
+      )
+    } else if (!r.owner) {
       problems.push(
         `${r.file}: calls ${r.path}, which no route contract declares — add it to a route contract's routes`
       )
@@ -521,6 +606,8 @@ export function runConformance(
     markers,
     callers: derived.callers,
     routes: derived.routes,
+    callerNames: derived.callerNames,
+    suiteNames: derived.suiteNames,
     baseline,
     committed,
   })
@@ -532,5 +619,7 @@ export function runConformance(
     markers,
     callers: derived.callers,
     routes: derived.routes,
+    callerNames: derived.callerNames,
+    suiteNames: derived.suiteNames,
   }
 }

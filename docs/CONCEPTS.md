@@ -848,8 +848,10 @@ path); no per-PR previews.
   and `TENANT_SCOPE_MODE=enforce` waits on the spike in `docs/RLS.md`.
 
 **Known gaps:** the RLS spike has not been run; no read replicas; the driver seam and the platform
-capabilities have a conformance suite each — the
-routes the kit's UI hooks and CLI commands call have none yet; a rate limit and a lock are not
+capabilities have a conformance suite each, and so does every route area the CLI calls
+(`@testkit/conformance/routes/<area>`) — the routes only the kit's UI hooks call have none yet, and
+an area the UI also calls by a path literal stays on the conformance baseline until its hooks use
+the contract; a rate limit and a lock are not
 atomic (two calls racing for the last slot both win, on KV and on the fakes alike); the close-after-deferred rule
 covers what goes through `deferOrAwait` / an invocation's `waitUntil` before the close starts —
 work a streaming body defers after the handler returned, or a direct `c.executionCtx.waitUntil`,
@@ -2555,7 +2557,10 @@ pruned to the newest `BUNDLE_KEEP_DRAFTS` (5) after each attach.
 ## 11. CLI
 
 A thin client over `/api/*` using a tenant API key. It parses with shared schemas and never keeps
-a second copy of the contract (D26). `api.ts` is the only `fetch` site. Config lives in
+a second copy of the contract (D26). `api.ts` is the only `fetch` site. Every request is built from a
+route contract (`@rocketflare/shared/routes/<area>`: method, path, query, body, response, the errors
+it promises) through `callRoute` (`routes.ts`), so no command writes a path; the conformance scan
+fails a path literal in the CLI, and a suite per area holds the app's routes to the contracts. Config lives in
 `~/.rocketflare/config.json` (0600); `ROCKETFLARE_API_KEY`/`ROCKETFLARE_URL` override it for CI.
 Those names are the app's: its entry (`cli.ts`) passes a `CliNames` literal (the command, the env
 prefix, the config directory, the API-key prefix it redacts to) to every command's context

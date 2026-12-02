@@ -13,16 +13,17 @@
 import { once } from 'node:events'
 import { createWriteStream, type WriteStream } from 'node:fs'
 import {
-  AUDIT_EXPORT_PATH,
   type AuditEvent,
   type AuditEventType,
   auditEventSchema,
   auditExportEndSchema,
   auditExportErrorSchema,
 } from '@rocketflare/shared/ai/audit'
+import { exportAuditRoute } from '@rocketflare/shared/routes/agents'
 import type { QueryValue } from '../api'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
+import { routeLines } from '../routes'
 import { formatDate, renderTable } from '../utils/output'
 
 export interface AuditQueryOptions {
@@ -56,7 +57,7 @@ async function* auditLines(
   query: Record<string, QueryValue>
 ): AsyncGenerator<{ text: string; event: AuditEvent }> {
   let ended = false
-  for await (const text of requireClient(ctx).getLines(AUDIT_EXPORT_PATH, { query })) {
+  for await (const text of routeLines(requireClient(ctx), exportAuditRoute, { query })) {
     if (ended) throw new CliError('The export sent data after its last line')
     let value: unknown
     try {

@@ -6,7 +6,8 @@
  * people's prompts and tool results, so this is not a member surface even for their own runs. The
  * CLI's `rocketflare traces list|show` is the main reader.
  */
-import { traceListQuerySchema, traceLookupParamSchema } from '@rocketflare/shared/ai/traces'
+import type { RouteResponse } from '@rocketflare/shared/routes/contract'
+import { getTraceRoute, listTracesRoute } from '@rocketflare/shared/routes/traces'
 import { getTraceAs, listTracesAs } from '../services/traces'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
@@ -14,12 +15,16 @@ import { validate } from '../utils/routes/validate'
 
 export const tracesRouter = createRouter()
 
-tracesRouter.get('/', validate('query', traceListQuerySchema), async c => {
+// Both handlers adopt their route contract (`@rocketflare/shared/routes/traces`): its schemas
+// validate the input, its response types the answer.
+tracesRouter.get('/', validate('query', listTracesRoute.query), async c => {
   const { db, cfg, tenantId, auth } = withAuthAndDb(c)
-  return c.json(await listTracesAs({ db, cfg, tenantId, auth }, c.req.valid('query')))
+  const body = await listTracesAs({ db, cfg, tenantId, auth }, c.req.valid('query'))
+  return c.json(body satisfies RouteResponse<typeof listTracesRoute>)
 })
 
-tracesRouter.get('/:id', validate('param', traceLookupParamSchema), async c => {
+tracesRouter.get('/:id', validate('param', getTraceRoute.params), async c => {
   const { db, cfg, tenantId, auth } = withAuthAndDb(c)
-  return c.json(await getTraceAs({ db, cfg, tenantId, auth }, c.req.valid('param').id))
+  const body = await getTraceAs({ db, cfg, tenantId, auth }, c.req.valid('param').id)
+  return c.json(body satisfies RouteResponse<typeof getTraceRoute>)
 })

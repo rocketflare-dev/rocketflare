@@ -304,7 +304,12 @@ bound to. A contract with callers and no such suite fails unless it is a line of
 `scripts/kit-conformance-baseline.txt`, which only shrinks: `--update` drops a covered or
 caller-less line and never adds one, and a line its committed version (`HEAD`, the merge base with
 `origin/main`) lacks fails. A marker naming an undeclared id, and a sealed client calling a path
-no route contract owns, fail too. `tests/kit-only/kit-conformance.test.ts` has the fixtures.
+no route contract owns, fail too. A route contract with a module (`offers: ./routes/<area>`,
+`packages/shared/src/routes/`) is covered only when the suites marked with its id import every
+route a sealed caller imports from it and no caller still holds a literal under its prefixes; until
+then it stays on the baseline and the summary counts it as reaching only some callers. kit-cli calls
+every route through a contract (`CONTRACT_ONLY_CALLER_PACKAGES`): any path literal there fails.
+`tests/kit-only/kit-conformance.test.ts` has the fixtures.
 
 **Every guard already reads `packages/kit-*` and `packages/plugin-*`**, so moving a file into a
 package never takes it out of a check. Where source lives is one list, `scripts/lib/source-roots.mjs`

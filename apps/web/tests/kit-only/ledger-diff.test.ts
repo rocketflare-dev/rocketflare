@@ -788,6 +788,22 @@ describe('released ledgers are the files at the tag', () => {
     expect(() => readLedgerAt(dir, '7.7.7')).toThrow(/7\.7\.7 does not resolve here/)
   })
 
+  it('reads the package ledgers at the ref, never the plugin entries’ ledger', () => {
+    const files: Record<string, string> = {
+      'docs/ledger/kit-fx.json': JSON.stringify({ rows: { [A]: { tier: 'public', hash: 'a' } } }),
+      'docs/ledger/plugin-entries.json': JSON.stringify({
+        rows: { "'../api' (x.ts)#Thing": { hash: 'b' } },
+      }),
+    }
+    const git = (_root: string, args: string[]) => {
+      if (args[0] === 'rev-parse') return 'ok'
+      if (args[0] === 'ls-tree') return Object.keys(files).join('\n')
+      if (args[0] === 'show') return files[(args[1] ?? '').replace(/^HEAD:/, '')] ?? null
+      return null
+    }
+    expect([...(readLedgerAt('/repo', 'HEAD', { git: git as never })?.keys() ?? [])]).toEqual([A])
+  })
+
   it('`since` is the first release whose ledger carries the deprecation, unbroken up to the ref', () => {
     const { dir } = history([])
     const since = deprecationHistory({

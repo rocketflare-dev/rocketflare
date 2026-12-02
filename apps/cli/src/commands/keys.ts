@@ -1,18 +1,16 @@
-/** The CLI's `keys list` — `GET /api/keys`; accepts a bare array or a paginated envelope of `apiKeySchema`. */
+/** The CLI's `keys list` — `listApiKeysRoute`; accepts a bare array or a paginated envelope of `apiKeySchema`. */
 // EXAMPLE (surface `example-cli-commands` in .rocketflare.json): one of the three read-list
 // commands that document the pattern. Delete the ones you do not want — `docs/ADAPTING.md` §2.
-import { apiKeySchema } from '@rocketflare/shared/api-keys'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
-import { z } from 'zod'
+import { listApiKeysRoute } from '@rocketflare/shared/routes/keys'
 import { type CommandContext, requireClient } from '../context'
+import { callRoute } from '../routes'
 import { formatDate, formatPagination, renderTable } from '../utils/output'
 
-export const keysListSchema = z.union([z.array(apiKeySchema), paginatedResponse(apiKeySchema)])
+/** The answer `keys list` parses: the contract's. */
+export const keysListSchema = listApiKeysRoute.response
 
 export async function runKeysList(ctx: CommandContext): Promise<void> {
-  const { data, raw } = await requireClient(ctx).request('GET', '/api/keys', {
-    schema: keysListSchema,
-  })
+  const { data, raw } = await callRoute(requireClient(ctx), listApiKeysRoute, {})
   const items = Array.isArray(data) ? data : data.items
   ctx.out.data(raw, () =>
     renderTable(items, [

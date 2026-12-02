@@ -94,5 +94,6 @@ export const auditExportQuerySchema = z
   })
 export type AuditExportQuery = z.infer<typeof auditExportQuerySchema>
 
+/** @deprecated Use `exportAuditRoute` from `@rocketflare/shared/routes/agents`. */
 export const AUDIT_EXPORT_PATH = '/api/agents/audit/export'
 export const AUDIT_EXPORT_CONTENT_TYPE = 'application/x-ndjson; charset=utf-8'

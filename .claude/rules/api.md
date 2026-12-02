@@ -126,6 +126,14 @@ A new or changed surface starts as a zod schema in `packages/shared/src/<module>
 the CLI (`apps/cli/src/api.ts`): schema → route → CLI command. Never a response type in a route
 file. `packages/shared` is **private** and never imports `apps/web` or `apps/cli`.
 
+**A route a sealed client calls has a route contract** (`packages/shared/src/routes/<area>.ts`,
+`defineRoute`), and its conformance suite (`apps/web/tests/kit/conformance/routes/<area>.ts`) holds
+the route to it: the answer parses, each declared error has its status and code, a signed-in route
+refuses no credentials. The route keeps its own path string; adopting the contract is two lines:
+`validate('query', listMembersRoute.query)` and `c.json(body satisfies RouteResponse<typeof
+listMembersRoute>)`. Changing what a contracted route answers changes the contract (and its row in
+`docs/ledger/kit-contracts.json`) or fails the suite.
+
 ## Streaming routes
 
 Streams speak AG-UI through `services/ai/chat-turn.ts` (write: chat) or

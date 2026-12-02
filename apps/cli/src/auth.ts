@@ -10,28 +10,32 @@
 
 import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { tenantSchema } from '@rocketflare/shared/tenants'
-import { meResponseSchema as sharedMeResponseSchema } from '@rocketflare/shared/user-settings'
+import { cliSignInRoute } from '@rocketflare/shared/routes/auth'
+import { getMeRoute } from '@rocketflare/shared/routes/me'
+import { getTenantRoute } from '@rocketflare/shared/routes/tenant'
 import type { z } from 'zod'
 import { type ApiClient, CliApiError, createApiClient, type FetchLike } from './api'
 import { envNames } from './cli-names'
 import { type CliConfig, type ConfigStore, redactKey } from './config'
 import type { OpenLike } from './context'
 import { CliError } from './errors'
+import { callRoute } from './routes'
 import type { Logger } from './utils/logger'
 
 export const CALLBACK_PORT_START = 8765
 export const CALLBACK_PORT_END = 8770
 export const CALLBACK_PATH = '/callback'
 export const LOGIN_TIMEOUT_MS = 5 * 60 * 1000
-/** Server route that starts the browser side of the handoff. */
-export const AUTH_CLI_PATH = '/auth/cli'
+/** Server route that starts the browser side of the handoff (`cliSignInRoute`). */
+export const AUTH_CLI_PATH = cliSignInRoute.path
 
-/** Tolerant: the CLI only needs email/name, and the server may add fields. */
-/** `/api/me` is the flat `meResponseSchema` from `@rocketflare/shared/user-settings`. */
-export const meResponseSchema = sharedMeResponseSchema.partial()
+/**
+ * Tolerant views of the `/api/me` and `/api/tenant` contracts: the CLI only needs a few fields,
+ * so it parses with each contract's response made partial, never a schema of its own.
+ */
+export const meResponseSchema = getMeRoute.response.partial()
 export type MeResponse = z.infer<typeof meResponseSchema>
-export const tenantResponseSchema = tenantSchema.partial()
+export const tenantResponseSchema = getTenantRoute.response.partial()
 
 export interface CallbackData {
   key: string
@@ -119,11 +123,11 @@ export async function whoAmI(client: ApiClient): Promise<{
   tenant: z.infer<typeof tenantResponseSchema> | null
   raw: { me: unknown; tenant: unknown }
 }> {
-  const me = await client.request('GET', '/api/me', { schema: meResponseSchema })
+  const me = await callRoute(client, getMeRoute, {}, { schema: meResponseSchema })
   let tenant: z.infer<typeof tenantResponseSchema> | null = null
   let tenantRaw: unknown = null
   try {
-    const res = await client.request('GET', '/api/tenant', { schema: tenantResponseSchema })
+    const res = await callRoute(client, getTenantRoute, {}, { schema: tenantResponseSchema })
     tenant = res.data
     tenantRaw = res.raw
   } catch (error) {
@@ -141,7 +145,7 @@ export function buildAuthUrl(serverUrl: string, callbackUrl: string, state: stri
 
 async function fetchUser(client: ApiClient, log: Logger): Promise<CliConfig['user'] | undefined> {
   try {
-    const me = await client.get('/api/me', { schema: meResponseSchema })
+    const { data: me } = await callRoute(client, getMeRoute, {}, { schema: meResponseSchema })
     return { email: me.email, name: me.name }
   } catch (error) {
     // An invalid key must fail the login; a missing/unfinished `/api/me` should not.
