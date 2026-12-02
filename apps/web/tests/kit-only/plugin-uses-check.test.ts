@@ -293,17 +293,27 @@ describe('recorded hashes against the plugin ledger', () => {
 
   it('fails when a used row with a recorded hash is gone from the ledger', () => {
     const host = makeHost()
-    installThenEdit(
-      host,
-      makePlugin({
+    const source =
+      "import { createRouter, requestCtx } from '@/plugins/api'\nexport const o = { createRouter, requestCtx }\n"
+    const plugin = makePlugin(
+      {
         uses: { '@/plugins/api': ['createRouter', 'requestCtx'] },
         hashes: hashes({ '@/plugins/api#createRouter': 'eeeeeeeeeeee' }),
-      }),
-      "import { createRouter, requestCtx } from '@/plugins/api'\nexport const o = { createRouter, requestCtx }\n"
+      },
+      source
     )
+    installThenEdit(host, plugin)
     const ledger = JSON.parse(readFileSync(path.join(host, PLUGIN_LEDGER_FILE), 'utf8'))
     delete ledger.rows['@/plugins/api#createRouter']
     write(host, PLUGIN_LEDGER_FILE, JSON.stringify(ledger))
+
+    // At install, before any file is copied: exit 6, a requirement unmet.
+    const fresh = makeHost()
+    write(fresh, PLUGIN_LEDGER_FILE, JSON.stringify(ledger))
+    const plan = run(fresh, ['add', plugin, '--local'])
+    expect(plan.status, plan.out).toBe(6)
+    expect(plan.out).toContain("@/plugins/api :: createRouter has no row in this kit's ledger")
+
     const checked = run(host, ['check'])
     expect(checked.status, checked.out).toBe(1)
     expect(checked.out).toContain(
