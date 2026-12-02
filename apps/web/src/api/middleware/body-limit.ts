@@ -38,10 +38,10 @@ const tooLarge = (c: Context) =>
 export const jsonBodyLimit = bodyLimit({ maxSize: MAX_JSON_BODY_BYTES, onError: tooLarge })
 
 /**
- * @deprecated No replacement: it goes with `ServerPlugin.uploadPaths`. What a non-JSON body beneath a plugin's upload
- * prefix may carry before its route sees it. The route's own limit is the real one.
+ * What a non-JSON body beneath a plugin's deprecated upload prefix (`ServerPlugin.uploadPaths`) may
+ * carry before its route sees it. The route's own limit is the real one.
  */
-export const MAX_UPLOAD_PATH_BODY_BYTES = MAX_PUBLIC_MOUNT_BODY_BYTES + MULTIPART_OVERHEAD_BYTES
+const MAX_UPLOAD_PATH_BODY_BYTES = MAX_PUBLIC_MOUNT_BODY_BYTES + MULTIPART_OVERHEAD_BYTES
 
 /**
  * @deprecated No replacement: it goes with `ServerPlugin.uploadLimits`. The most an exact plugin upload path may ask for

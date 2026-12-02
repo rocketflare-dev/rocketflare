@@ -98,8 +98,17 @@ describe('the schema barrel across its split into package slices', () => {
     const sliceOf = new Map<string, string>()
     for (const slice of slices) {
       const source = readFileSync(path.join(REPO_ROOT, SCHEMA_DIR, `pkg/${slice}.ts`), 'utf8')
-      for (const [, file] of source.matchAll(/^export \* from '\.\.\/([a-z_-]+)'$/gm)) {
+      // A slice re-exports each file whole: `export *`, or every name written out (kit-core's).
+      for (const [, file] of source.matchAll(
+        /^export (?:\*|\{[^}]*\}) from '\.\.\/([a-z_-]+)'$/gm
+      )) {
         expect(sliceOf.has(file as string), `${file} is in two slices`).toBe(false)
+        const own = reader.exportsOf(`${SCHEMA_DIR}/${file}.ts`).map(e => e.name)
+        const sliced = new Set(reader.exportsOf(`${SCHEMA_DIR}/pkg/${slice}.ts`).map(e => e.name))
+        expect(
+          own.filter(n => !sliced.has(n)),
+          `${file}: names the slice leaves out`
+        ).toEqual([])
         sliceOf.set(file as string, slice)
         // The slice's package owns the file (the package map in scripts/lib/kit-packages.mjs).
         const owner = classifyFile(`${SCHEMA_DIR}/${file}.ts`, { map, domains: [] })

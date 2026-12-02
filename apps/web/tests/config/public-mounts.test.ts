@@ -17,7 +17,7 @@ import {
   apiBodyLimit,
   MAX_JSON_BODY_BYTES,
   MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
-  MAX_UPLOAD_PATH_BODY_BYTES,
+  MAX_PUBLIC_MOUNT_BODY_BYTES,
   MULTIPART_OVERHEAD_BYTES,
   pluginUploadLimits,
 } from '@/api/middleware/body-limit'
@@ -34,6 +34,9 @@ import { cloudflareRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { EMPTY_PLATFORM } from '@/platform/types'
 import type { PluginPublicMount } from '@/plugins/types'
 import { MemoryKV } from '../mocks/bindings'
+
+/** What a non-JSON body beneath a deprecated `uploadPaths` prefix may carry (the module's own). */
+const MAX_UPLOAD_PATH_BODY_BYTES = MAX_PUBLIC_MOUNT_BODY_BYTES + MULTIPART_OVERHEAD_BYTES
 
 const OVERRIDE_BYTES = 3 * 1024 * 1024
 

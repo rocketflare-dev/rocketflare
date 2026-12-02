@@ -54,12 +54,12 @@ import { enqueueJob, type ValidatedJobs } from './jobs'
 import { notify, notifyMany } from './notifications'
 import { nudge, type Realtime, realtimeEvent } from './realtime'
 
-export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
+const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
 /** How long after an invitation email another can be sent for the same invitation. */
-export const INVITATION_RESEND_COOLDOWN_SECONDS = 300
+const INVITATION_RESEND_COOLDOWN_SECONDS = 300
 
-export function invitationStatus(
+function invitationStatus(
   row: Pick<TeamInvitation, 'acceptedAt' | 'revokedAt' | 'expiresAt'>
 ): InvitationStatus {
   if (row.acceptedAt) return 'accepted'
@@ -68,11 +68,11 @@ export function invitationStatus(
   return 'pending'
 }
 
-export function acceptUrl(cfg: CoreConfig, token: string): string {
+function acceptUrl(cfg: CoreConfig, token: string): string {
   return new URL(`/invite/${token}`, cfg.APP_URL).toString()
 }
 
-export function toInvitation(
+function toInvitation(
   row: TeamInvitation,
   invitedByName: string | null,
   tenantName?: string
@@ -143,7 +143,7 @@ function assertMayIssueRole(actor: RoleView, role: string): void {
  * admin in the kit's matrix) and is not a platform role (support is a global admin, checked
  * separately), and `owner` needs an owner — the owner backstop, code whatever the matrix says.
  */
-export function roleMayIssue(
+function roleMayIssue(
   roles: RoleMatrix<string>,
   issuerRole: string | null | undefined,
   role: InvitationRole
@@ -158,7 +158,7 @@ export function roleMayIssue(
  * Whether `role` may be given at all: a role the app declares with `invite` (the kit's owner,
  * admin and member; an added role unless it says otherwise), never the platform's.
  */
-export function isAssignable(roles: RoleMatrix<string>, role: string): boolean {
+function isAssignable(roles: RoleMatrix<string>, role: string): boolean {
   const contract = roleIn(roleContractsOf(roles), role)
   return !!contract && contract.invite && !contract.platform
 }

@@ -14,13 +14,6 @@ import { tenantIsolation } from './rls'
 import { tenants } from './tenants'
 import { users } from './users'
 
-/**
- * The kit's three assignable roles — `support` is deliberately absent (minted only via /admin).
- *
- * @deprecated Use the app's assignable roles (`contracts.roles.assignableRoleSchema`): an app may
- * add its own, and `role` is stored as plain text with no constraint, so it holds them.
- */
-export const INVITATION_ROLES = ['owner', 'admin', 'member'] as const
 /** A role an invitation may give: the app's assignable roles (`TenantRole`). */
 export type InvitationRole = TenantRole
 

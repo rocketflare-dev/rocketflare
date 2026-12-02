@@ -15,17 +15,10 @@
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { createMiddleware } from 'hono/factory'
 import type { CoreConfig } from '../../kit-config/core'
-import { cookieJar, readSessionToken, SESSION_COOKIE_NAME } from '../auth/cookies'
+import { cookieJar, readSessionToken } from '../auth/cookies'
 import type { AppContext, AppEnv } from '../types'
 import { ForbiddenError } from '../utils/core/errors'
 import { allowedOrigins } from './cors'
-
-/**
- * `__Host-` prefix = Secure, Path=/, no Domain — defined once in auth/cookies.ts. The check reads
- * the cookie through the same jar as the auth middleware, so it sees the session under the name a
- * local http app writes it (`dev-session-<port>`) too.
- */
-export { SESSION_COOKIE_NAME }
 
 const SAME_SITE_FETCH_VALUES = new Set(['same-origin', 'same-site', 'none'])
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
@@ -61,13 +54,15 @@ export function assertSameOrigin(cfg: CoreConfig, requestUrl: string, headers: H
 }
 
 /** `assertSameOrigin` over the request in hand. */
-export function assertSameOriginRequest(c: AppContext): void {
+function assertSameOriginRequest(c: AppContext): void {
   assertSameOrigin(c.get('config'), c.req.url, c.req.raw.headers)
 }
 
 export const csrfProtection = createMiddleware<AppEnv>(async (c, next) => {
   if (SAFE_METHODS.has(c.req.method.toUpperCase())) return next()
   if (c.req.header('Authorization')?.startsWith('Bearer ')) return next()
+  // The session cookie (`__Host-session`, auth/cookies.ts), read through the same jar as the auth
+  // middleware, so it is seen under the name a local http app writes it (`dev-session-<port>`) too.
   if (!readSessionToken(cookieJar(c))) return next()
   assertSameOriginRequest(c)
   await next()

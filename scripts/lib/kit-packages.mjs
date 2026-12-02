@@ -1092,14 +1092,15 @@ const CONTRACTS_ENTRIES = Object.freeze([
 
 /** kit-core's public modules. */
 const CORE_ENTRIES = Object.freeze([
-  // The host's types, the unit types and kit-core's own unit, the platform interface, and the
-  // config builder with kit-core's slice and the registry the app's `env.ts` augments.
+  // The host: the context types, the unit types and kit-core's own unit.
   'types',
   'units',
   'kit-unit',
+  // The platform: the interface the app builds, its host and the job sender over the contracts.
   'platform/host',
   'platform/types',
   'platform/validated-jobs',
+  // Config: the builder, kit-core's slice and the registry the app's `env.ts` augments.
   'kit-config/build',
   'kit-config/core',
   'kit-config/registry',
@@ -1110,7 +1111,7 @@ const CORE_ENTRIES = Object.freeze([
   'db/schema/pkg/core-relations',
   'db/schema/tenants',
   'db/schema/users',
-  // Each middleware the app's `api/index.ts` mounts, and the helpers its routes are made of.
+  // Middleware: each one the app's `api/index.ts` mounts.
   'middleware/auth',
   'middleware/body-limit',
   'middleware/config',
@@ -1129,18 +1130,19 @@ const CORE_ENTRIES = Object.freeze([
   'middleware/security-headers',
   'middleware/tracing',
   'middleware/units',
-  'utils/core/errors',
-  'utils/core/live-record',
-  'utils/core/logger',
+  // Routes: the helpers the app's routes are made of, and the protocol routers it mounts.
   'utils/routes/api-prefixes',
   'utils/routes/pagination',
   'utils/routes/route-helpers',
   'utils/routes/router',
   'utils/routes/validate',
-  // The protocol routers kit-core owns (plan §8.12), mounted by the app.
   'routes/identity-events',
   'routes/ws',
-  // Signing in, as the app's auth routes call it, and the role matrix and unit grants it composes.
+  // Errors and logging: the typed errors a route throws, the logger, a record's live updates.
+  'utils/core/errors',
+  'utils/core/live-record',
+  'utils/core/logger',
+  // Auth: signing in, as the app's auth routes call it.
   'auth/cli-login',
   'auth/cookies',
   'auth/dev-login',
@@ -1151,28 +1153,27 @@ const CORE_ENTRIES = Object.freeze([
   'auth/providers',
   'auth/session-actions',
   'auth/sso-policy',
-  // Who a piece of work acts for: the one actor type, the public actor and the record's columns.
-  'permissions/actor',
+  // Permissions: the role matrix the app composes, its table for `roles:table`, and unit grants.
   'permissions/roles',
-  // The role matrix as a table: the app's `roles:table` script renders its own matrix with it.
   'permissions/roles-table',
   'permissions/unit-grants',
-  // The organisation's services the Example routes call: admin, members, groups, invitations,
-  // grants, tenants, profile, keys, activity, notifications, Home, the event registry, uploads.
-  'services/activity',
+  // Services, the organisation: admin, people, groups, invitations, grants, tenants, keys, profile.
   'services/admin-console',
   'services/api-keys',
   'services/auth',
   'services/domain-grant-admin',
-  'services/events/registry',
   'services/group-admin',
-  'services/home',
   'services/invitation-admin',
   'services/invitations',
   'services/members',
-  'services/notifications',
   'services/profile',
   'services/tenant-admin',
+  // Services, what people see: activity, notifications, Home and the event registry.
+  'services/activity',
+  'services/events/registry',
+  'services/home',
+  'services/notifications',
+  // Services, uploads: the upload service and its targets.
   'services/uploads/service',
   'services/uploads/targets',
 ])
@@ -1448,7 +1449,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'permissions/domains',
     'permissions/features',
     'permissions/subjects',
-    // The system actor: built only by the dispatchers (the agent run's among them, in kit-agents).
+    // Who a piece of work acts for: the actor type (an app and a plugin reach it through the SDK)
+    // and the system actor, built only by the dispatchers (the agent run's among them).
+    'permissions/actor',
     'permissions/system-actor',
     'utils/core/ability',
     // The schema helpers, the row-level security builder and the tables other packages reference.

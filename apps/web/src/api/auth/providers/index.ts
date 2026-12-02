@@ -10,7 +10,7 @@ import { microsoftProvider } from './microsoft'
 import { oidcProvider } from './oidc'
 import type { ProviderDefinition } from './types'
 
-export const PROVIDERS: Record<OAuthProviderName, ProviderDefinition> = {
+const PROVIDERS: Record<OAuthProviderName, ProviderDefinition> = {
   google: googleProvider,
   microsoft: microsoftProvider,
   oidc: oidcProvider,
@@ -37,7 +37,6 @@ export function scopesOf(def: ProviderDefinition, cfg: CoreConfig): string[] {
   return def.scopesFor?.(cfg) ?? def.scopes
 }
 
-export { oidcEndSessionUrl } from './oidc'
 export type {
   OAuthClient,
   OAuthProfile,
