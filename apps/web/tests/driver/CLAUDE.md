@@ -4,11 +4,17 @@ This directory proves the driver seam (`src/db/CLAUDE.md`): app code behaves the
 `postgres` and `neon`. `pnpm test` runs it twice on a local target (postgres, then neon through the
 local proxy) and once under neon on a remote Neon gate branch. It ships to every copy.
 
+- **The tests live in the test kit**, `tests/kit/conformance/database.ts`
+  (`@testkit/conformance/database`): suites marked `conformance('database:driver', …)`, each a
+  function of a `DatabaseImplementation`. This directory runs them: `implementation.ts` hands in
+  `openDatabase` under the driver the environment selects, and each `*.test.ts` calls one suite.
+  A new equivalence goes into a suite there; a test of your own driver code may sit here as a plain
+  test file, under the same rules.
 - **Each test states ONE equivalence** and passes **unchanged** under both drivers: the same
   input, the same expected value.
 - **No `skip`, `skipIf`, `runIf`, `todo` or `only`, and no branching on the driver inside a
-  test.** `tests/config/driver-conformance.test.ts` fails all of them. Module-level setup may pick
-  what to dial per driver (`unreachable.test.ts` does); an expectation may not.
+  test.** `tests/config/driver-conformance.test.ts` fails all of them, here and in the suites.
+  Setup may pick what to dial per driver (`implementation.ts` does); an expectation may not.
 - **A test that fails under one driver means the seam has a hole.** Fix `src/db/client.ts`
   (normalise it) or `tests/config/driver-results.test.ts` (ban the pattern). Never weaken the
   test to match one driver's behaviour.

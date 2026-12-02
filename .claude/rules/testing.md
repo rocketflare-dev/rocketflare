@@ -12,8 +12,8 @@ paths:
 
 Vitest in `apps/web` (all commands below are root scripts that delegate there, or run inside
 `apps/web`), nine projects (`apps/web/vitest.config.ts`): `api` + `api-isolated` + `api-fixtures` (Node, **real Postgres** on 5433, a database per checkout),
-`driver` (D35: `tests/driver/**` — the CONFORMANCE suite for the driver seam, through
-`openDatabase`, against the real database, run under both drivers; `tests/driver/CLAUDE.md`),
+`driver` (D35: `tests/driver/**` runs the driver seam's CONFORMANCE suites,
+`@testkit/conformance/database`, through `openDatabase`, under both drivers; `tests/driver/CLAUDE.md`),
 `ui` + `ui-isolated` (jsdom + Testing Library), `config` (Node, no database: wrangler parity, env schema, pure
 helpers, the driver guards `driver-results.test.ts` and `driver-conformance.test.ts`, and every
 installed plugin's own `src/plugins/*/tests/config/**`), and `kit-only` (Node, no database:

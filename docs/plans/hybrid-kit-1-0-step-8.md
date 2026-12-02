@@ -1138,3 +1138,181 @@ Union: 212 distinct (entry, name) pairs, **192 with a row, 20 without** (design:
   (deterministic, imprecise); an alias that resolves to `never` (an app with no agents) cannot be
   given back its name; the `ext:` name is the declaration's (zod's `infer` is written `output`);
   the timings are one laptop's.
+
+### C1. Conformance metadata and the gate rule (`kit/s8-c1-conformance`)
+
+Built as §6 and the C1 row say, with the differences below. Kit-only: the declaration, the scan,
+the baseline and their test are `kitOnly`; what a copy receives is the marker, the database suites
+and `tests/driver/`, which run in its gate as before.
+
+**The marker.** `conformance(contract, title, body)` in `apps/web/tests/kit/conformance/index.ts`
+(`@testkit/conformance`, kit-testkit `./conformance`) returns a suite: calling it with an
+implementation registers `describe(title(implementation), { meta: { conformance: contract } },
+() => body(implementation))`. Every test inherits the id in `task.meta` (`contractOf(task)`; a
+JSON reporter shows `"meta": {"conformance": "database:driver"}`), so a failure names its contract.
+The title is the implementation's, which is what kept the driver suite's test names identical (the
+design's `conformance('<id>', factory => …)` would have added a describe level to every name).
+`tests/config/conformance-marker.test.ts` (ships to copies) proves the id is recorded and that one
+suite runs over two implementations in one file; its ids start `probe:`, which the scan skips.
+
+**The driver suite.** `@testkit/conformance/database` holds three suites marked
+`'database:driver'`: `describeDatabase`, `describeIdentitySeam`, `describeUnreachableDatabase`,
+each a function of a `DatabaseImplementation`:
+
+```ts
+interface DatabaseImplementation {
+  readonly driver: string // in each suite's title
+  open(): DatabaseHandle // the runtime's own opener, the test database
+  openUnreachable(): DatabaseHandle // the same opener, nothing listening
+  migrate(): Promise<void>
+  env(overrides?: Record<string, string>): RegisteredBindings
+  config(env: RegisteredBindings): AppConfig
+  platform(env: RegisteredBindings): Platform
+}
+```
+
+`tests/driver/implementation.ts` builds it from `process.env` (`openDatabase` under
+`DATABASE_DRIVER`; the dead proxy address under `neon` moved there from `unreachable.test.ts`), and
+each `tests/driver/*.test.ts` is one line calling one suite. The bodies are the old ones; the only
+edits are where a value now comes from the implementation (`createTestEnv` → `env`, `loadConfig` →
+`config`, `testPlatform` → `platform`, the migrator → `migrate`, `openDatabase` → `open`) and the
+app-side imports the boundary lint refused in kit-testkit: the app's schema barrel → the package
+slices, `AGENTS`/`agentDirectory` (shell) → `agentDirectoryOf(testHost.units)` (the same object),
+`AgentKey` from `@rocketflare/shared/kit/agents`. `config` comes from the implementation because
+`testHost.config` reads the app, which is not loaded while a file is being collected.
+
+Proof, from vitest's JSON reporter: the 20 `status fullName` lines are identical before and after
+under `postgres` and under `neon`, in the same three files. Mutating the neon branch of `rows()`
+(the `{ rows }` result mapped to a wrong shape) fails 3 tests under `neon` and none under
+`postgres`; mutating the postgres.js branch fails the same 3 under `postgres` and none under
+`neon`. `pnpm test driver`, vitest's duration over three runs each: 1.65–1.71 s before, 1.81–1.84 s
+after under `postgres`; 2.62–2.75 s before, 2.78–2.82 s after under `neon` (one laptop).
+
+`driver-conformance.test.ts` now scans the two suite files as well as `tests/driver/`, checks the
+implementation follows `DATABASE_DRIVER` (pinning it to `postgres` fails it), and keeps every
+`kitOnly` glob off the suite files and `implementation.ts`.
+
+**The declaration.** One kit-only file, `scripts/lib/kit-conformance-contracts.mjs`, with a block
+per package, not `src/contracts.conformance.ts` per package: a copy must not carry the tooling,
+and a file inside each package would ship with it. Contracts are keyed by package and id, modules
+by future subpath (`./db/client`), so the move to `packages/` changes nothing. Each contract has
+`id`, `what`, how its callers are found (`offers: [{ module, names?, package? }]`, or `routes:
+[prefix…]`), `implementedBy` (left out of the callers: kit-platform-cloudflare and kit-core's
+`./testing/` fakes for the platform), `callers` (packages, not modules: the driver alone has 91
+files) and `status`. The callers are derived and compared, never trusted.
+
+| Contract | Package | Found by | Callers (files) | Status |
+|---|---|---|---|---|
+| `database:driver` | kit-core | `./db/client`: `rows`, `affected`, the error readers, the openers, `Database`, `KitDatabase`, `SchemaDatabase`, `DatabaseHandle` | kit-core 49, kit-ai 11, kit-agents 11, kit-testkit 6, kit-tools 6, kit-sdk 4, kit-mcp 3, kit-platform-cloudflare 1 | covered (3 suites) |
+| `platform:jobs` | kit-core | `./platform/types` job names | kit-core 3 | suite missing |
+| `platform:storage` | kit-core | storage names | kit-core 2, kit-testkit 1 | suite missing |
+| `platform:runs` | kit-core | run names | kit-agents 2, kit-sdk 1, kit-testkit 1 | suite missing |
+| `platform:realtime` | kit-core | hub names | kit-agents 1, kit-core 1, kit-sdk 1 | suite missing |
+| `platform:limits` | kit-core | `RateLimiter`, `RateLimitDecision`, `Locks` | kit-core 4, kit-ai 1, kit-mcp 1 | suite missing |
+| `platform:switches` | kit-core | `PublicSiteSwitches` | kit-core 1 | suite missing |
+| `platform:ai` | kit-core | `ModelRuntime` | kit-ai 2, kit-evals 1 | suite missing |
+| `platform:converter` | kit-core | converter names | kit-ai 1 | suite missing |
+| `platform:email` | kit-core | `InboundEmail` | kit-core 1, kit-sdk 1, kit-testkit 1 | suite missing |
+| `units:hooks` | kit-core | `./units`: `CoreUnit`, `UnitHooks`, `UnitJobHandler` | kit-core 33, kit-agents 13, kit-ai 7, kit-mcp 4, kit-tools 2, kit-sdk 1 | suite missing |
+| 26 `route:<area>` | kit-contracts | path prefixes, kit-ui and kit-cli literals | kit-ui 36 files, kit-cli 14 | suite missing |
+
+The route areas: access, activity, admin, agents, ai, auth, budgets, chat, documents (the longer
+prefix `/api/ai/documents` wins over `ai`), domain-grants, evals, features, feedback, groups,
+health, home, invitations (`/api/invitations`, `/api/invite`), keys, knowledge, mcp (`/api/mcp`,
+`/api/mcp-connections`), me, members, notifications, tenant (`/api/tenant`, `/api/tenants`),
+traces, uploads. **Re-measured**: kit-ui calls 123 distinct paths from 36 files and kit-cli 27
+from 14. The design's 99 and 28 from 17 counted differently: here a query string is dropped, an
+appended query hole (`/api/activity${}`) is the bare path, and an id hole stays a segment
+(`/api/agents/runs/${}`).
+
+**The baseline**, `scripts/kit-conformance-baseline.txt`, 36 lines: the nine `platform:*`, the 26
+`route:*`, `units:hooks`.
+
+**The scan and the rule** (`scripts/lib/kit-conformance.mjs`, run by `pnpm kit:boundaries`, which
+prints `conformance — 37 contracts, 1 covered by a suite, 36 without one (baseline)`, about 0.5 s
+on top of the lint; kit-only test `tests/kit-only/kit-conformance.test.ts`, 18 tests):
+
+- Markers are found by parsing (oxc) every source file under `apps/` and `packages/`: a call of
+  `conformance` (under any import alias) or `x.conformance`, its id a literal; a non-literal id is
+  a problem. A suite counts as run only when a test file imports the name it is bound to (a marked
+  call inside a test file runs itself), so deleting `tests/driver/identity.test.ts` fails with
+  `conformance('database:driver') is never run — no test file imports describeIdentitySeam from …`.
+- Callers are derived: an `offers` caller is a file of a kit package (not an implementer, not a
+  suite under kit-testkit `./conformance`) that imports one of the names from the module, or the
+  whole module (namespace import, `export *`), the specifier resolved with the boundary lint's
+  resolver; a `routes` caller is a kit-ui or kit-cli file with a path literal the contract's
+  longest prefix owns. The declared `callers` and `status` must equal what the scan finds.
+- It fails: a contract with callers and no run suite that is not in the baseline; a marker with
+  an undeclared id, or one never run; a baseline line whose contract has a suite, has no callers
+  or is not declared (stale: `--update`); a baseline line its committed version lacks (at `HEAD`,
+  and at the merge base with `origin/main` when that has the file); a sealed client path no route
+  contract owns; a mismatched caller list or status; a duplicated id; an `offers` module the
+  package lacks. A contract whose last caller goes passes with no suite.
+- `--update` writes the failing contracts the baseline already holds in the working tree AND at
+  every committed ref: it drops lines, never adds one, and drops a line added by hand since the
+  last commit.
+
+**Mutations** (each reverted):
+
+| Mutation | Caught by |
+|---|---|
+| The marker records no id (`describe(title, body)` without `meta`) | `conformance-marker.test.ts`: 2 tests (`contractOf(task)` is null) |
+| The scan reads raw text (a regex for `conformance('…'`) | the fixture "never a comment or a string"; the checkout test and the lint (the commented and string ids listed as undeclared) |
+| `database:driver`'s `callers` emptied by hand | `pnpm kit:boundaries`: `declared callers [], imports show [kit-agents, …]`; the checkout test |
+| A new contract declared with callers and its line hand-added to the baseline | `baseline line platform:bucket is not in … at HEAD: the baseline only shrinks`; `--update` then drops the line and the contract fails as uncovered |
+| A baseline line for no contract added | `is no longer declared` and `is not in … at HEAD` |
+| The driver suite run under one driver: the test plan's neon pass removed | `tests/kit-only/gate.test.ts`: 5 tests |
+| … the implementation's driver pinned to `postgres` | `driver-conformance.test.ts`, "runs over the driver the environment selects" |
+| One run file deleted (`identity.test.ts`) | the rule: `describeIdentitySeam` never run |
+| The neon branch of `rows()` broken; the postgres.js branch broken | the `driver` project, 3 tests under that driver only |
+
+**Not caught:** an `implementation.ts` that reports the right `driver` but opens the other one
+(the check reads the name, not the connection); a baseline line added and committed on a branch
+whose merge base with `origin/main` predates the baseline file. That is every branch of the 1.0
+line today: `origin/main` has no baseline, so only `HEAD` holds it until the 1.0 branch merges.
+
+**Plugins.** `@testkit/conformance` is NOT a declared plugin entry (`surface.mjs` unchanged, and
+with it `docs/plugin-surface.json` and `docs/plugin-api.md`): no published plugin needs it, and
+publishing makes its shape a promise. When a plugin offers a platform capability or a sealed
+caller (§6, "What a published plugin sees"), B3 adds the entry.
+
+**The boundary lint and the ledger.** `conformance` and `conformance/database` joined
+`TESTKIT_ENTRIES` (their importers, `tests/driver/`, are outside the lint's scope, as every test
+directory is); the suite's reads of kit-core `./auth/sessions` and kit-agents
+`./services/agents/run-spend` joined their `INTERNAL_ENTRIES`. `pnpm kit:ledger` added 25 rows:
+kit-testkit 7 (`ConformanceSuite`, `conformance`, `contractOf`, `DatabaseImplementation`, the three
+suites), kit-core `./auth/sessions` 14, kit-agents `./services/agents/run-spend` 4.
+
+**For C2 (platform suites):**
+
+- One module per capability, `apps/web/tests/kit/conformance/platform/<capability>.ts`, exporting
+  for example `describeJobs = conformance('platform:jobs', impl => 'jobs: ' + impl.name, impl =>
+  …)`. The implementation is an object, not a bare instance: `{ name, create() }`, where `create()`
+  answers a fresh instance per test together with what the suite must observe that the interface
+  does not expose (what was sent, what a delivery did), so the Cloudflare fake (`RecordingQueue`)
+  and the memory one (`RecordingJobsQueue`) each answer through their own probes.
+  `DatabaseImplementation` is the precedent: everything runtime- or app-specific arrives through it.
+- Both implementations in one run: one test file calls the suite twice,
+  `describeJobs(cloudflareJobs)` and `describeJobs(memoryJobs)`, as `conformance-marker.test.ts`
+  does; the titles differ, so the test names do. A run file importing the Cloudflare fakes is the
+  platform package's test; one importing only `tests/mocks/*` neutral fakes is kit-core's. The
+  suite module imports neither, nor the app (`@/config`, `@/db/schema`, registries): the boundary
+  lint refuses a kit-testkit import of the shell, and a kit-package module the suite reads joins
+  that package's `INTERNAL_ENTRIES` in the same commit, then `pnpm kit:ledger`.
+- When a suite lands: set the contract's `status: 'covered'`, run `pnpm kit:boundaries --update`
+  (it removes the line), commit both. The platform callers are under-counted: only files naming
+  a capability's interface types count; a file reaching `platform.jobs` through `Platform` does
+  not. Widen a contract's `names` if it shows fewer callers than it has.
+
+**For C3 (route contracts):**
+
+- A route contract object lives in kit-contracts, `packages/shared/src/routes/<area>.ts` (method,
+  path, request and response schema). Once kit-ui's hooks and kit-cli's commands import it instead
+  of a literal, replace the contract's `routes` with `offers: [{ package: 'kit-contracts',
+  module: './routes/<area>' }]` and its callers derive from imports; the literal scan
+  (`ROUTE_CALLER_PACKAGES`) keeps failing any literal no contract owns.
+- The suites are `apps/web/tests/kit/conformance/routes/<area>.ts`, run over `testHost` (the app's
+  own routes) by a test file in the app's tree, so a copy runs them against its edited routes.
+- A contract may split (`route:agents` into finer ids, each with its own prefixes): the old id's
+  baseline line goes stale and `--update` removes it, and the new ids must arrive covered, because
+  the baseline cannot take them.
