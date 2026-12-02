@@ -346,8 +346,8 @@ with fake timers; `run-page` mounts inside `WebSocketProvider` with the `FakeSoc
 (`aguiRun({ text, tools, unterminated })` for a whole turn, `sseResponse(frames)`,
 `streamResponse` for arbitrary chunk boundaries, `hangingSseResponse` for the Stop button); assert with `waitFor`, not `findBy` — bubbles
 remount when the optimistic id becomes the persisted one. Pure parsers (`chunking.test.ts`,
-`permissions.test.ts` — the matrix incl. `AiConfig`/`Prompt`/`Conversation`/`AgentRun`/`Document`/
-plus whatever a plugin declares) live in the `config` project, as do every installed plugin's own
+`permissions.test.ts` — the compile over the app's roles; which role tests an app runs is
+`docs/ROLES.md` §8) live in the `config` project, as do every installed plugin's own
 `tests/config/**` — the analytics plugin's `all-templates.test.ts` is the pattern: a pure structural
 check over a registry, with no database, that would otherwise only fail at runtime in somebody's
 tenant.

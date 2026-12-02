@@ -243,7 +243,11 @@ hand-port anything drizzle cannot derive from schema: data backfills, `CREATE EX
 pnpm install && pnpm gate
 ```
 
-Expect exit 0. Then commit — one commit per kit release, message `Upgrade to kit <version>`, so the
+Expect exit 0. A failing `tests/config/roles-table.test.ts` means the release changed a default
+cell your matrix inherits: run `pnpm web roles:table`, read the diff of `docs/roles-table.md` (a
+subject the kit added reaches every role, a narrowed or added one too: replace the cell in
+`apps/web/src/kit.ts` if it should not, `docs/ROLES.md`), and commit it with the upgrade. Then
+commit — one commit per kit release, message `Upgrade to kit <version>`, so the
 next upgrade can be read against it.
 
 ## 6. Then upgrade each plugin — separately, and after the kit

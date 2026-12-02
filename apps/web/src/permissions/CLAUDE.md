@@ -1,7 +1,7 @@
 # Permissions (CASL)
 
 `buildAbility({ role, isGlobalAdmin, features, domainRoles?, actor? }, units)` → typed `AppAbility` (`MongoAbility<[Actions, Subjects | ShapedSubject]>`,
-vocabulary in `packages/shared/src/permissions.ts`). `units` is REQUIRED: the app's unit list (on a
+vocabulary in `@rocketflare/shared/kit/permissions`, composed for the app by `packages/shared/src/permissions.ts`). `units` is REQUIRED: the app's unit list (on a
 request `unitsOf(c)`, the host's `kit.units`), whose `grants` run after the core matrix in list
 order; nothing here imports a unit list. Built once per request by the auth middleware into
 `c.get('auth').ability`; shipped to the UI as `packRules(ability)` on `/auth/session.permissions`.
@@ -9,7 +9,7 @@ order; nothing here imports a unit list. Built once per request by the auth midd
 subject)` takes the list and the app's contracts (the flag registry) as one `host`
 (`HostSlice<'features'>`: `hostOf(c)`, a context, `kit`) rather than importing the composer.
 
-## The matrix is data (`roles.ts`)
+## The matrix is data (`roles.ts`; how an app changes a role: `docs/ROLES.md`)
 
 `kitRoles` is the default matrix: per role, per core subject, a cell (the actions held there).
 The app passes the matrix it wants as `kit.roles` in `src/kit.ts` — `kitRoles`, or
@@ -21,7 +21,7 @@ one, and only one `checkMatrix` passed), so no surface can compile another. The 
 replacing its cell, because CASL lets a later rule undo an earlier one and `manage` survives a
 `cannot`. `checkMatrix` (once, when kit-core's unit is built — a refusal fails the isolate at
 start, `RoleMatrixInvariantError` listing every violation) refuses: a built-in role missing or a
-role added; `owner` without `manage` on `Tenant`, `TenantMember`, `Invitation`; any role on
+role the app did not declare; `owner` without `manage` on `Tenant`, `TenantMember`, `Invitation`; any role on
 `User`, `AccessRequest`, `FeatureFlag` or `all` (support's kit cell `access all` aside); `support`
 changed beyond removing a cell; a cell on a non-core subject; an unknown action. The global admin
 is `manage all` in `buildAbility`'s code, never compiled from the matrix. A stored role the
@@ -136,6 +136,7 @@ runs such a rule.
 | `Trace` | manage | read | read | read | – |
 | `Feedback` (thumbs on AI answers) | manage | create + read | create + read | create + read | create only (on an answer they can read — `services/feedback.ts` checks the target; reading ratings back is admin+) |
 | `KnowledgeFact` (D43: facts + staging entities) | manage | manage | manage | manage | read + update (own review items — `routes/knowledge.ts` checks `reviewerUserId === user.id` unless `manage KnowledgeFact`; which facts you may see at all is the source document's visibility, a SQL predicate) |
+| `McpSettings` (who may connect an AI client) | manage | manage | manage | – | – (a member's own connections are a service predicate; support never connects: `platform`) |
 
 - Actions: `manage` (wildcard) · `create` · `read` · `update` · `delete` · `access` (features only)
 - Roles come from `tenant_users.role`; `support` is minted only from `/admin`. `globalAdmin` is `users.isGlobalAdmin`

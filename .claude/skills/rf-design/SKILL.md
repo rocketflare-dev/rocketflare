@@ -182,7 +182,7 @@ not suggestions:
   "owner": { "legalName": "<legal name>", "licence": "all-rights-reserved" },
   "tenancy": { "mode": "<multi|single>", "shape": "<shape id>", "why": "<one line>" },
   "signup": { "mode": "<open|invite_only|approval>", "sso": null },
-  "roles": [{ "screen": "<their word>", "kitRole": "<owner|admin|member|support>" }],
+  "roles": [{ "screen": "<their word>", "kitRole": "<owner|admin|member|support|new>", "key": "<role key, for new>", "like": "<admin|member, for new>", "differs": ["<subject: what changes>"] }],
   "outsiders": [{ "who": "<e.g. guests>", "access": "<none|link|api-key|account>" }],
   "ai": "<on|off>",
   "plugins": [{ "id": "<plugin id>", "stage": 1 }],
@@ -194,6 +194,9 @@ not suggestions:
 
 `app.tagline` is one line in their words, shown on the sign-in panel; the rename writes it into
 `APP_TAGLINE` in both wrangler tomls, where it stays a setting they can change later. `tenancy.mode` is the kit's `TENANCY_MODE`. `shape` is one of the ids in `shape.md` §1.
+A `roles` entry with `kitRole: "new"` is a role the app adds in `APP_ROLES` (`key`, `like`);
+`differs` lists what changes per subject, for any role, and becomes `withCells` lines in
+`apps/web/src/kit.ts` when the app is built (`docs/ROLES.md`).
 `signup.mode` is `SIGNUP_MODE`, and `sso` is null or the identity provider's name. `licence` is an
 SPDX id, or `all-rights-reserved`. The glossary and the non-functional requirements live in
 `03-glossary.md` and `02-shape.md` only.

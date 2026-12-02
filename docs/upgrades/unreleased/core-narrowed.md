@@ -22,7 +22,7 @@ Kit-core stops exporting 23 names only their own module uses, drops 4 re-exports
 - Run `pnpm typecheck`. A copy's own code importing one of these names fails there, naming the import:
   - a re-export dropped: import the name from the file it is now only exported from (above);
   - `INVITATION_ROLES`: the app's assignable roles, `contracts.roles.assignableRoleSchema`; `MEMBERSHIP_ROLES`: the app's roles, `contracts.roles.keys`;
-  - `UnknownRoleError`: nothing throws it; tell an unknown role's empty ability apart with `isUnknownRoleAbility`;
+  - `UnknownRoleError`: nothing throws it; tell an unknown role's empty ability apart with `unknownRoleOf(ability)` (it names the role);
   - any other name: it was a module's own helper; keep a copy of it in your own code.
 
 ## Conflicts to expect

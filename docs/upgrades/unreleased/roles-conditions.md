@@ -34,10 +34,10 @@ Whose run, document or file it is now lives in the role matrix as a condition, s
 - `apps/web/src/api/services/agents/visibility.ts` → `canSeeRun`/`visibleRunsSql` take a `RunCaller` and read the rules → take the kit's file; a copy's own visibility rule becomes a cell.
 - `apps/web/src/permissions/roles.ts` → the member's `AgentRun`, `Document` and `File` cells are rule lists → keep the copy's other cells.
 - `apps/web/src/ui/pages/documents/DocumentsPage.tsx`, `ui/pages/agents/RunPage.tsx`, `ui/hooks/useMayAnswer.ts` (now takes the run), `ui/pages/settings/People.tsx`, `ui/pages/chat/ChatPage.tsx` → instance checks, readable columns, chat readiness → take the kit's lines.
-- A test comparing `/auth/session.permissions` or a type-level `can('delete', 'Document')` for a member → the member's cells are conditional → compare by instance.
+- A copy's own test comparing `/auth/session.permissions` or a type-level `can('delete', 'Document')` for a member → the member's cells are conditional → compare by instance. A kit test the copy edited → take the kit's (the roles-tests-testkit note).
 
 ## Verify
 
-- `pnpm test api apps/web/tests/api/run-access-pins.test.ts apps/web/tests/api/owner-of-record-pins.test.ts apps/web/tests/api/roster-readiness-pins.test.ts apps/web/tests/api/rules-sql-agreement.test.ts` passes (the pins fail on purpose where the copy's matrix differs from the kit's).
+- `pnpm test api apps/web/tests/api/run-access-pins.test.ts apps/web/tests/api/owner-of-record-pins.test.ts apps/web/tests/api/roster-readiness-pins.test.ts apps/web/tests/api/rules-sql-agreement.test.ts` passes. The pins test the kit's own cells whatever the copy's matrix says (`withKitDefaultRoles()`, the roles-tests-testkit note): never edit them to match the copy.
 - `pnpm test config apps/web/tests/config/role-matrix.test.ts apps/web/tests/config/instance-checks.test.ts` passes.
 - `pnpm gate` passes.

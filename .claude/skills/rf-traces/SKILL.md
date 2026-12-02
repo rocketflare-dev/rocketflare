@@ -27,8 +27,8 @@ pnpm cli traces show <traceId | runId | messageId> [--full] [--json]
 - "The latest failure" → `traces list --status error`, newest first; `--agent chat` for chat turns.
 - `show … --json` is the whole span list (parse it with `jq` when the tree is large); `--full`
   prints tool and model content unclipped (default clip: 400 chars).
-- **401** → `pnpm cli login`. **403 (exit 3)** → the key's role is below admin: `/api/traces` is
-  `read Trace`, admin+ only, because spans hold other people's prompts. **404 `trace_not_found`** →
+- **401** → `pnpm cli login`. **403 (exit 3)** → the key's role holds no `read Trace`: `/api/traces`
+  is admin+ in the kit's matrix, because spans hold other people's prompts. **404 `trace_not_found`** →
   nothing recorded yet (a run still `queued`), another tenant's id, or pruned — spans older than
   `OBSERVABILITY_SPAN_RETENTION_DAYS` (default 14) are deleted by the nightly `pruneAiSpans`.
 

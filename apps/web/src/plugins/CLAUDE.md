@@ -296,7 +296,11 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   stay the tenant's. `ctx.unitRole` / `ctx.isUnitAdmin` (`RequestCtx`, `DetachedCtx`, `ToolCtx`)
   carry the effective role; use `ctx.isUnitAdmin` for unit-level power that grants should reach.
   In a function another unit calls, decide with `ctx.can` on your own subjects — `isUnitAdmin`
-  there names the CALLER's unit.
+  there names the CALLER's unit. Grants are keyed by role, and an app may add roles
+  (`docs/ROLES.md`): an added role runs the entry of its `unitGrantsAs` built-in role unless you
+  name it, and `ctx.isAdmin` / `isUnitAdmin` are the role property `seesAllRows`, not a role name.
+  Never compare `ctx.role` with a built-in name to decide a power; ask `ctx.can`. A plugin cannot
+  offer a role or narrow a built-in one.
 - **A function another unit calls is `definePublic(MY_ID, async (caller, …) => …)`** (every
   function a domain's `public.ts` or a plugin's server entry exports — the boundary check fails
   one that is not, in both). The
