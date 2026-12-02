@@ -3,9 +3,12 @@
  * as a flagged conflict, how they map to planted ids, and which side is preferred. And the corpus
  * types it registers must pass the app's own registry rules.
  */
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { entityTypeIssues } from '@/api/services/knowledge/registry'
 import { type Corpus, loadCorpus } from '../kit/corpus'
+import { DATASETS_DIR } from '../kit/dataset'
 import { corpusEntityTypes, type StoredFact, scoreConflicts } from '../kit/facts'
 
 const corpus = {
@@ -176,12 +179,16 @@ describe('scoreConflicts', () => {
   })
 })
 
+const BRIGHTSIDE_DOCS = path.join(DATASETS_DIR, 'kit-only', 'brightside', 'docs')
+
 describe('corpusEntityTypes', () => {
   it('passes the registry rules a domain type must', () => {
     expect(entityTypeIssues([{ owner: 'example-sales', types: corpusEntityTypes() }])).toEqual([])
   })
 
-  it('names every type the Brightside answer keys use', () => {
+  // The Brightside corpus is the kit's own (an app built from the kit does not carry it), so this
+  // runs where the corpus is.
+  it.runIf(existsSync(BRIGHTSIDE_DOCS))('names every type the Brightside answer keys use', () => {
     const registered = new Set(corpusEntityTypes().map(t => t.type))
     const corpus = loadCorpus('kit-only/brightside')
     const used = [...corpus.entities, ...corpus.facts, ...corpus.conflicts].map(x => x.entityType)

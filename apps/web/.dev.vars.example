@@ -84,7 +84,11 @@ KNOWLEDGE_TENANT_DAILY_COST_USD=
 # the PUT lands in R2 and the confirm looks for it in the local bucket.
 R2_ACCESS_KEY_ID=
 R2_SECRET_ACCESS_KEY=
-# Email via Resend. Absent → magic-link URLs are logged to the wrangler dev console.
+# Email sender: overrides the toml's EMAIL_SENDER (the DEPLOYED sender) for wrangler dev. `resend`
+# with a blank RESEND_API_KEY → magic-link URLs are logged to the wrangler dev console, which is
+# how you sign in locally. Under `cloudflare`, wrangler dev simulates the EMAIL binding and the link
+# is not logged — so keep `resend` here unless you are testing that binding.
+EMAIL_SENDER=resend
 RESEND_API_KEY=
 # Comma-separated emails promoted to global admin on their first *verified* login.
 BOOTSTRAP_ADMIN_EMAILS=

@@ -8,7 +8,7 @@
  * an address whose domain a plugin's connection claims (`ServerPlugin.ssoPolicy`), NO token is
  * minted: a token-free "use single sign-on" email points at `/login?error=sso_required&method=…`.
  * Otherwise a magic link, `${APP_URL}/auth/magic-link/verify?token=…` (logged instead of sent with
- * no `RESEND_API_KEY`).
+ * no email sender configured).
  *
  * **Verify** (`verifyMagicLinkSignIn`), the only consuming step, in this order: the Origin /
  * fetch-metadata check (the CSRF middleware skips a request with no session cookie, so this runs
@@ -23,7 +23,7 @@ import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { KitDatabase } from '../../db/client'
 import type { CoreConfig } from '../../kit-config/core'
 import { isOidcOnly } from '../../kit-config/core'
-import type { RateLimiter } from '../../platform/types'
+import type { Mailer, RateLimiter } from '../../platform/types'
 import { assertSameOrigin } from '../middleware/csrf'
 import { admitUser } from '../services/auth'
 import { magicLinkEmail, sendEmail, ssoRequiredEmail } from '../services/email'
@@ -48,6 +48,11 @@ export interface MagicLinkDeps {
   /** Every unit (`kit.units`): a sign-in that creates an organisation runs their hooks. */
   units: readonly CoreUnit[]
   contracts: KitContracts
+  /**
+   * The platform's own sender (`platform.mailer`), which `EMAIL_SENDER=cloudflare` sends through;
+   * without it that deployment logs the mail instead of sending it.
+   */
+  mailer?: Mailer | null
 }
 
 export function verifyUrl(cfg: CoreConfig, token: string): string {
@@ -66,12 +71,13 @@ export async function requestMagicLink(
   db: KitDatabase,
   cfg: CoreConfig,
   logger: MailLogger,
-  input: { email: string; redirectTo?: string | null }
+  input: { email: string; redirectTo?: string | null },
+  mailer?: Mailer | null
 ): Promise<{ verifyUrl: string; expiresAt: Date }> {
   const redirectTo = input.redirectTo ? safeRedirectPath(input.redirectTo) : null
   const { token, expiresAt } = await issueMagicLinkToken(db, input.email, redirectTo)
   const url = verifyUrl(cfg, token)
-  await sendEmail(cfg, logger, magicLinkEmail(cfg, input.email.toLowerCase(), url))
+  await sendEmail(cfg, logger, magicLinkEmail(cfg, input.email.toLowerCase(), url), mailer)
   return { verifyUrl: url, expiresAt }
 }
 
@@ -88,17 +94,18 @@ export async function requestSignInEmail(
   deps: MagicLinkDeps,
   input: { email: string; redirectTo?: string | null }
 ): Promise<SignInEmailResult> {
-  const { db, config: cfg, logger } = deps
+  const { db, config: cfg, logger, mailer } = deps
   const email = input.email.toLowerCase()
   const decision = await deps.sso([email])
   if (ssoAllows(decision, 'core')) {
-    return { kind: 'magic_link', ...(await requestMagicLink(db, cfg, logger, input)) }
+    return { kind: 'magic_link', ...(await requestMagicLink(db, cfg, logger, input, mailer)) }
   }
   const returnUrl = input.redirectTo ? safeRedirectPath(input.redirectTo) : null
   // The mail goes only to the address itself, so prefilling it on the login page is no leak.
   const loginUrl = new URL(ssoRequiredLoginPath(decision, { returnUrl, email }), cfg.APP_URL)
   const label = decision.required ? decision.label : undefined
-  await sendEmail(cfg, logger, ssoRequiredEmail(cfg, email, loginUrl.toString(), label))
+  const message = ssoRequiredEmail(cfg, email, loginUrl.toString(), label)
+  await sendEmail(cfg, logger, message, mailer)
   return { kind: 'sso_required', loginUrl: loginUrl.toString() }
 }
 

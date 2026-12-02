@@ -9,6 +9,7 @@ import {
   loadConfig,
   oauthRedirectUri,
 } from '@/config'
+import { RecordingMailer } from '../mocks/email'
 
 const base = {
   APP_ENV: 'development',
@@ -65,6 +66,24 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, OAUTH_ENCRYPTION_KEY: 'short' })).toThrow(
       /OAUTH_ENCRYPTION_KEY/
     )
+  })
+
+  it('EMAIL_SENDER names the sender: resend when missing or blank, else resend or cloudflare', () => {
+    expect(loadConfig(base).EMAIL_SENDER).toBe('resend')
+    expect(loadConfig({ ...base, EMAIL_SENDER: ' ' }).EMAIL_SENDER).toBe('resend')
+    expect(loadConfig({ ...base, EMAIL_SENDER: 'cloudflare' }).EMAIL_SENDER).toBe('cloudflare')
+    expect(() => loadConfig({ ...base, EMAIL_SENDER: 'sendgrid' })).toThrow(/EMAIL_SENDER/)
+  })
+
+  it('hasEmail follows EMAIL_SENDER: the Resend key under resend, the platform mailer under cloudflare', () => {
+    const mailer = new RecordingMailer()
+    const resend = loadConfig({ ...base, RESEND_API_KEY: 're_test_123' })
+    expect(hasEmail(resend)).toBe(true)
+    expect(hasEmail(loadConfig(base), mailer)).toBe(false)
+    const cloudflare = loadConfig({ ...base, EMAIL_SENDER: 'cloudflare', RESEND_API_KEY: 're_x' })
+    expect(hasEmail(cloudflare)).toBe(false)
+    expect(hasEmail(cloudflare, null)).toBe(false)
+    expect(hasEmail(cloudflare, mailer)).toBe(true)
   })
 
   it('leaves the branding unset unless a deployment declares it', () => {

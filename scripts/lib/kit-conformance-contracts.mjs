@@ -167,6 +167,13 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       ['kit-core', 'kit-sdk', 'kit-testkit'],
       COVERED
     ),
+    platform(
+      'platform:mailer',
+      'the runtime’s own sender accepts one message, its sender, recipient, subject and bodies as given, answers its id, and rejects a refusal with nothing sent',
+      ['Mailer', 'OutgoingEmail'],
+      ['kit-core'],
+      COVERED
+    ),
     {
       id: 'units:hooks',
       what: 'a unit’s hooks, job handlers, cron tasks, event subscribers and tools run when the kit dispatches them',

@@ -36,7 +36,10 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 - The only paths to a binding: `jobs.ts` (`enqueueJob`) → the platform's queue (`platform.jobs`,
   never the binding), `realtime.ts` (`nudge*`) →
   the platform's hub (`platform.realtime`, never the binding), `ai/resolve.ts` → `ai_configs` / `agent_models` / `AI`, `agents/runs.ts` →
-  the platform's run engine (`platform.runs`, never the binding)
+  the platform's run engine (`platform.runs`, never the binding), `email.ts`
+  (`sendEmail(cfg, logger, message, mailer?)`) → the platform's sender (`platform.mailer`, the
+  `EMAIL` binding under `EMAIL_SENDER=cloudflare`). A caller with a platform in reach always passes
+  it: without it a `cloudflare` deployment logs the mail instead of sending it
 - **Deleting a tenant**: `deleteTenant` proves the queue binding (`requireJobsQueue`) BEFORE the
   `DELETE` — a deployment that cannot purge must fail while the tenant still exists — then enqueues
   `tenant.purge` with the id and slug (`../queues/CLAUDE.md`)

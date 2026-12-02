@@ -9,8 +9,9 @@
  * (Cloudflare's `ForwardableEmailMessage` is one `InboundEmail`). Which handler a message reaches
  * (the recipient's local part, the catch-all, the bounce of an address nobody claims) and the
  * handler's context are kit-core's dispatch, the same on every runtime
- * (`tests/api/email-inbound.test.ts`). Outbound email is not a platform member on this kit at all:
- * it is kit-core over `fetch` (Resend), with no runtime dependency.
+ * (`tests/api/email-inbound.test.ts`). Outbound email is another contract: the runtime's own
+ * sender, `platform:mailer` (`./mailer.ts`); Resend is kit-core over `fetch`, with no runtime
+ * dependency.
  *
  * The callers: a unit's `emailHandlers` (the inbox plugin's receiver stores `raw`, reads the
  * headers and decides the tenant from the recipient), and the dispatch, which reads `to` and calls

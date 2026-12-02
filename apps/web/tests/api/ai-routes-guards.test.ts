@@ -249,21 +249,19 @@ beforeAll(async () => {
 })
 
 describe('the AI, budget and MCP routes', () => {
-  // One test per route: 65 routes × 5 roles in one test was 325 requests against one time limit.
-  describe('answer each role as they always have', () => {
-    for (const [n, [probe, expected]] of MATRIX.entries()) {
-      it(`#${n} ${probe.method} ${probe.path}`, async () => {
-        const seen: string[] = []
-        const want: string[] = []
-        for (const [i, role] of ROLES.entries()) {
-          const exp = typeof expected === 'string' ? expected : expected[i]
-          seen.push(`[${role}] ${await answer(probe, cookies[role])}`)
-          want.push(`[${role}] ${exp}`)
-        }
-        expect(seen).toEqual(want)
-      })
-    }
-  })
+  // One test per probe: the whole matrix in one test ran close to the limit on a loaded machine.
+  for (const [n, [probe, expected]] of MATRIX.entries()) {
+    it(`answer each role as they always have: #${n + 1} ${probe.method} ${probe.path}`, async () => {
+      const seen: string[] = []
+      const want: string[] = []
+      for (const [i, role] of ROLES.entries()) {
+        const exp = typeof expected === 'string' ? expected : expected[i]
+        seen.push(`[${role}] ${await answer(probe, cookies[role])}`)
+        want.push(`[${role}] ${exp}`)
+      }
+      expect(seen).toEqual(want)
+    })
+  }
 
   it('answer a malformed id with the 403 first where the role may not act at all', async () => {
     // A member cannot `manage AiConfig`: the ability is refused before the id is read.

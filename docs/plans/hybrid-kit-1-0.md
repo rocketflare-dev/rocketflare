@@ -1383,6 +1383,12 @@ up. It is rewritten, not appended to, when it goes stale.
   one the agent gated. No per-slice pull requests.
 - **`main` is the 0.51 line.** Released from it today: 0.51.3 (two first-deploy fixes) and 0.51.4
   (three upgrader fixes). Both are merged back into the integration branch.
+- **The branch holds `main` through 0.52.0** (`kit/merge-main-0-52`, 2 December): `EMAIL_SENDER`
+  is a key of kit-core's config slice (the config golden re-recorded for it alone), the Cloudflare
+  sender is a platform member, `platform.mailer` (`platform/cloudflare/mailer.ts` the one reader of
+  `EMAIL`; contract `platform:mailer`, arrived covered by `@testkit/conformance/platform/mailer`),
+  and one-line subjects are in `sendEmail` as `main` has them. 0.52.0's `EmailBinding` is not in
+  the 1.0 line: the porting fragment `platform-mailer.md` says what replaces it.
 - **Documents in this folder:** this plan; `hybrid-kit-1-0-step-5.md` (the platform and units
   design, with an "as built" note per slice; its older notes say `host.ts` for what is now
   `kit.ts`); `hybrid-kit-1-0-step-6.md` (step 6's design: contracts, config, database typing,
@@ -1414,7 +1420,7 @@ each with its reason (it replaced the per-package ceilings).
 | Kit functions whose parameters name the app's whole `Database` (step 6 §6; since S9d none outside the named carriers, `pnpm kit:boundaries`) | 535 (kit-core 190) | 3, all named carriers (kit-tools 2, kit-testkit 1): kit-core 0 since step 6 S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, the rest since S9d |
 | Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 2, both named carriers (kit-tools 1, kit-testkit 1): kit-core 0 since S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, kit-platform-cloudflare, kit-evals and the rest since S9d |
 | Kit functions taking the app's units and contracts as two separate parameters (`scripts/lib/kit-host-pairs.mjs`, step 8 H1a; and route sites handing `unitsOf(c)` beside `contractsOf(c)`) | 23 functions (kit-core 15, kit-ai 8); 19 sites in 14 files (11 of them routes) | 0: kit-core since step 8 H1a, kit-ai since H1b; no ceilings left (a ceiling at 0 fails as stale), 0 sites, no named exceptions |
-| Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 27 of 37 (the database driver and nine platform contracts covered: jobs, storage, since C2c limits, switches, ai, converter, email, and since C2b runs and realtime; C3 empties it: `units:hooks` and the 26 route areas) |
+| Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 27 of 38 (the database driver and ten platform contracts covered: jobs, storage, since C2c limits, switches, ai, converter, email, since C2b runs and realtime, and `platform:mailer`, which arrived with its suite when `main`'s 0.52.0 was merged; C3 empties it: `units:hooks` and the 26 route areas) |
 
 ### Phase A, step by step (§18)
 
@@ -1680,17 +1686,22 @@ to step 12 notes; settling their form is already listed under "Porting notes" be
 integration branch's root version is still 0.51.3; `main` is at 0.51.4 and is merged in with the
 other pre-merge tasks.
 
-**Open for the owner, none blocking the slices in flight:**
+**Decided by the owner, 2026-12-02:**
 
-- The database role at replant (question 14): the migrate step renames an old role it finds
-  (recommended), a manual rename before the first 1.0 migrate, or the role stays the app's own.
-- Deprecated exports at 1.0.0: remove before 1.0 those no published plugin names; carry the five
-  that plugins still use (`dispatchScheduled` in five plugins, `agentTools` in three, three
-  others in one each) into 1.0 as deprecated and remove them in 1.1 (recommended).
-- A job enqueued by a person who has since lost access: refuse it, with an audit row
-  (recommended), or run it.
-- Roles slice 1's choices, accepted provisionally: the matrix rides on kit-core's unit; support
-  keeps one platform-wide cell as the only exception; its porting note is marked breaking.
+- **The database role at replant (question 14):** the migrate step's role phase renames an old
+  `<slug>_app` role when it finds one; no manual step. To build with the replant tooling (B4),
+  with a test on a database that holds the old role, its grants and an enforce-mode URL.
+- **Deprecated exports at 1.0.0:** those no published plugin names are removed before 1.0; the
+  five that plugins still use are carried into 1.0 as deprecated and removed in 1.1.
+- **A job whose enqueuer has lost access is refused**, with an activity row (the default built
+  in step 8 A1).
+- **Roles slice 1's choices stand:** the matrix rides on kit-core's unit; support keeps one
+  platform-wide cell; its note is breaking.
+- **The integration branch is pushed with one draft pull request**, so the CI-only jobs run. It
+  is not merged without the owner.
+
+**Still open:** the form of the ten pending notes marked breaking with no `app_steps`
+(`kit:release 1.0.0` refuses until each names them).
 
 ### Left by step 5, and where each goes
 
