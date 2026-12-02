@@ -20,6 +20,7 @@ import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
 import { cloudflareRuns } from '@/platform/cloudflare/runs'
 import type { Locks, ModelRuntime, RateLimiter, RealtimeHub, RunEngine } from '@/platform/types'
+import { type RecordedDelivery, recordDelivery } from './jobs-queue'
 import { RecordingRunEngine } from './runs'
 
 // ---- KV -----------------------------------------------------------------------------------
@@ -117,6 +118,29 @@ export class RecordingQueue<T = unknown> {
   }
   async sendBatch(messages: Iterable<{ body: T; options?: unknown }>): Promise<void> {
     for (const m of messages) this.messages.push({ body: m.body, options: m.options })
+  }
+  /**
+   * Everything sent so far, delivered once as the Workers runtime hands a consumer a
+   * `MessageBatch` (`queue` is its name): give `batch` to the queue entry, then read how each
+   * message was settled from `outcomes`. Nothing is taken off `messages`.
+   */
+  deliver(queue = 'jobs'): RecordedDelivery<MessageBatch<T>> {
+    const timestamp = new Date()
+    const { messages, outcomes } = recordDelivery(
+      this.messages.map(m => m.body),
+      message => ({ ...message, timestamp }) as unknown as Message<T>
+    )
+    const batch = {
+      queue,
+      messages,
+      ackAll: () => {
+        for (const message of messages) message.ack()
+      },
+      retryAll: (options?: QueueRetryOptions) => {
+        for (const message of messages) message.retry(options)
+      },
+    } as unknown as MessageBatch<T>
+    return { batch, outcomes }
   }
   clear(): void {
     this.messages.length = 0

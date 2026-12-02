@@ -12,7 +12,9 @@
  */
 import type { JobEnvelope } from '@rocketflare/shared/kit/jobs'
 import type {
+  JobBatch,
   JobContracts,
+  JobMessage,
   JobSendOptions,
   JobSendRequest,
   JobsQueue,
@@ -23,6 +25,44 @@ import { jobsWithContracts } from '@/platform/validated-jobs'
 export interface RecordedJob {
   body: JobEnvelope
   delaySeconds?: number
+}
+
+/** How a consumer settled one delivered message. */
+export type DeliveryOutcome = { kind: 'ack' } | { kind: 'retry'; delaySeconds?: number }
+
+/** A batch handed to a consumer, and how the consumer settled each message (by message id). */
+export interface RecordedDelivery<Batch = JobBatch> {
+  readonly batch: Batch
+  readonly outcomes: ReadonlyMap<string, DeliveryOutcome>
+}
+
+/**
+ * `messages` as one first delivery: each a `{ id, body, attempts: 1, ack, retry }` whose `ack` and
+ * `retry` write `outcomes`. Shared with the Cloudflare queue fake, which wraps the same messages in
+ * the binding's shape.
+ */
+export function recordDelivery<M extends JobMessage>(
+  bodies: readonly unknown[],
+  wrap: (message: JobMessage) => M = message => message as M
+): { messages: M[]; outcomes: Map<string, DeliveryOutcome> } {
+  const outcomes = new Map<string, DeliveryOutcome>()
+  const messages = bodies.map(body => {
+    const id = crypto.randomUUID()
+    return wrap({
+      id,
+      body,
+      attempts: 1,
+      ack: () => void outcomes.set(id, { kind: 'ack' }),
+      retry: options =>
+        void outcomes.set(
+          id,
+          options?.delaySeconds === undefined
+            ? { kind: 'retry' }
+            : { kind: 'retry', delaySeconds: options.delaySeconds }
+        ),
+    })
+  })
+  return { messages, outcomes }
 }
 
 export class RecordingJobsQueue implements ValidatedJobs {
@@ -56,6 +96,23 @@ export class RecordingJobsQueue implements ValidatedJobs {
 
   sendBatch(messages: Iterable<JobSendRequest>, options?: JobSendOptions): Promise<JobEnvelope[]> {
     return jobsWithContracts(this.#transport, this.contracts).sendBatch(messages, options)
+  }
+
+  /**
+   * Everything sent so far, delivered once to a consumer as a `JobBatch` (`queue` names it): hand
+   * `batch` to the consumer, then read how it settled each message from `outcomes`. Nothing is
+   * taken off `sent`.
+   */
+  deliver(queue = 'jobs'): RecordedDelivery {
+    const { messages, outcomes } = recordDelivery(this.sent.map(m => m.body))
+    const batch: JobBatch = {
+      queue,
+      messages,
+      ackAll: () => {
+        for (const message of messages) message.ack()
+      },
+    }
+    return { batch, outcomes }
   }
 
   clear(): void {

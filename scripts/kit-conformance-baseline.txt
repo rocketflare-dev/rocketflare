@@ -4,11 +4,9 @@
 platform:ai
 platform:converter
 platform:email
-platform:jobs
 platform:limits
 platform:realtime
 platform:runs
-platform:storage
 platform:switches
 route:access
 route:activity
