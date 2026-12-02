@@ -477,8 +477,7 @@ All steps run at the repository root; the root scripts fan out with `pnpm -r` / 
                                         └─ plugins    → plugin add each `defaultPlugins` +
                                                           `.github/ci-plugins.json` entry at its ref
                                                         → db:generate → db:migrate:ci
-                                                        → GATE_SUITE_DRIVER=neon pnpm gate (the whole
-                                                          suite under neon; skipped with none)
+                                                        → pnpm gate (skipped with none)
 
  push tag X.Y.Z ──► deploy.yml ─► guard: anything to deploy? (release-check.mjs --deployable)
                                   ├─ no  → gated, ci and both deploys skipped; the step summary says why
@@ -599,8 +598,7 @@ draft — builds from the tag as before; an asset that fails verification fails 
 
 The gate's steps live in ONE place, `pnpm gate` (`scripts/lib/gate-lib.mjs`), and every workflow
 runs that command rather than restating it: a copy's `ci.yml` once, and in the kit `kit.yml` twice
-more — renamed to a hyphenated slug, and with every CI plugin installed and the whole suite
-under `neon` (`GATE_SUITE_DRIVER=neon`). The CI plugins are `defaultPlugins` (what a fresh clone
+more — renamed to a hyphenated slug, and with every CI plugin installed. The CI plugins are `defaultPlugins` (what a fresh clone
 installs — empty in the kit, where analytics is opt-in) plus the kit-only `.github/ci-plugins.json`
 (analytics, as a canary: the plugin with the most tables, cubes, crons and UI, so a kit change that
 breaks an installed plugin fails on the kit's pull request). A second copy of the steps would prove nothing about the

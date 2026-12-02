@@ -8,9 +8,9 @@ name: Kit
 #               change carries its porting note, the plugin lists are well formed — no database;
 #   renamed     the gate on the checkout renamed to a HYPHENATED slug, as every copy is born;
 #   plugins     the gate with every CI plugin installed — `defaultPlugins` (empty) plus the
-#               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone) — and the WHOLE
-#               suite under `neon`, the backstop for the driver seam, which a copy's gate proves
-#               through the conformance pass alone (apps/web/src/db/CLAUDE.md).
+#               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone). The
+#               driver seam is proven as in every gate: the `driver` conformance pass under both
+#               drivers (apps/web/src/db/CLAUDE.md).
 #
 # A required pull-request check through branch protection, never a deploy precondition: the kit
 # does not deploy (deploy.yml's guard says so and skips), and a deploy of a copy must not wait on a
@@ -159,7 +159,7 @@ jobs:
       - run: pnpm gate
 
   plugins:
-    name: Gate with the CI plugins, the whole suite under neon
+    name: Gate with the CI plugins
     needs: kit-checks
     if: needs.kit-checks.outputs.count != '0'
     runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
@@ -215,7 +215,6 @@ jobs:
         run: |
           docker compose -f apps/web/docker-compose.test.yml --profile neon up -d --wait
           pnpm db:migrate:ci
-      # The suite under `neon` through the proxy, the conformance pass under `postgres`.
+      # The same gate a copy runs: the suite under `postgres`, the `driver` conformance pass under
+      # `neon` through the proxy.
       - run: pnpm gate
-        env:
-          GATE_SUITE_DRIVER: neon

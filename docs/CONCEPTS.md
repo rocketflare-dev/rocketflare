@@ -756,9 +756,8 @@ path); no per-PR previews.
   environment selects). Each test states one equivalence and passes unchanged under both drivers
   (`tests/config/driver-conformance.test.ts` fails a skip or a per-driver expectation).
   `pnpm test` runs the suite under `postgres`, then the `driver` project under `neon` through the
-  local proxy — so every gate, a copy's CI included, proves the deployed path. `kit.yml` runs the
-  whole suite under `neon` with the CI plugins installed (`GATE_SUITE_DRIVER=neon`); locally
-  `GATE_SUITE_DRIVER=neon pnpm gate test` does the same, and `pnpm dev:db:up --neon` runs the
+  local proxy — so every gate, a copy's CI included, proves the deployed path. No CI job runs the
+  whole suite under `neon`: locally `GATE_SUITE_DRIVER=neon pnpm gate test` does, on demand, and `pnpm dev:db:up --neon` runs the
   deployed driver on the local database. Time limits scale by one latency factor per target
   (`vitest.config.ts`: 1 local `postgres`, 4 through the proxy, 12 on a real Neon branch); no test
   carries a budget of its own.

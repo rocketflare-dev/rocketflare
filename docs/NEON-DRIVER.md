@@ -89,8 +89,8 @@ It is set in two layers:
   (`tests/config/driver-conformance.test.ts` fails a skip or a per-driver expectation). `pnpm test`
   runs it under `postgres` with the suite, then again under `neon` through the proxy — in every
   gate, a copy's CI included; on a remote Neon gate branch the whole suite runs under `neon`
-  instead. `kit.yml`'s plugins pass runs the whole suite, default plugins installed, under `neon`
-  (`GATE_SUITE_DRIVER=neon`, ~35 s locally).
+  instead. No CI job runs the whole suite under `neon`; `GATE_SUITE_DRIVER=neon` does it
+  locally, on demand.
 
 ## 4. The local Neon proxy
 
@@ -146,7 +146,7 @@ HTTP and inside a transaction.
 | `neon` has no read cache and a round trip per query | measured per app when it switches (staging p95 against the Hyperdrive baseline); first fix: batch session + membership in one neon-http `batch()` |
 | A WebSocket handshake per transaction under `neon` (every chat retrieval's `SET LOCAL`) | accepted — it sits inside a multi-second model call |
 | A community image in every local `pnpm test` and `dev:db:up --neon` | digest pin, our own start script, the mirror/build fallback (§4); `pnpm dev` and the narrow test scripts never pull it |
-| drizzle-cube (analytics) reads results from the handle it is given | drizzle-cube normalises both shapes itself; analytics 3.4.1 passes the handle as drizzle-cube's type. Checked once before release: all four plugins' 241 tests, `cube-isolation` included, pass under both drivers. In CI `kit.yml`'s plugins pass runs the whole suite with the default plugins installed under `neon`, and a copy's gate runs the conformance pass under both |
+| drizzle-cube (analytics) reads results from the handle it is given | drizzle-cube normalises both shapes itself; analytics 3.4.1 passes the handle as drizzle-cube's type. Checked once before release: all four plugins' 241 tests, `cube-isolation` included, pass under both drivers. In CI `kit.yml`'s plugins pass runs the gate with the CI plugins installed (the suite under `postgres`, the conformance pass under both drivers), and a copy's gate runs the conformance pass under both |
 
 ## 7. Considered and rejected
 
@@ -160,9 +160,10 @@ HTTP and inside a transaction.
   cost of the proxy's latency on every query of every run. The seam covers the difference instead,
   including code no test reaches: normalise in `client.ts`, ban in the guard, prove with the
   `driver` conformance project under both drivers in every `pnpm test`. The proxy image IS now in
-  every local `pnpm test`, for that one project. The whole suite runs under `neon` only in
-  `kit.yml`'s plugins pass — the backstop for a kind of divergence the guard does not know yet —
-  and on demand (`GATE_SUITE_DRIVER=neon`).
+  every local `pnpm test`, for that one project. The whole suite runs under `neon` only on
+  demand (`GATE_SUITE_DRIVER=neon`) and on a remote Neon gate branch. It ran in `kit.yml`'s plugins
+  pass until the 1.0 line: through the local proxy it tested the proxy's limits more than the
+  seam (the proxy opens a connection to Postgres per query and ran out of ports).
 - **Per-test time budgets for the slow-link cases.** Two tests carried `30_000` and still timed out
   on a real Neon branch (whose default was 60 s — the budget SHRANK it). Time limits now scale with
   the target by one latency factor in `vitest.config.ts` (1 local `postgres`, 4 through the proxy,
