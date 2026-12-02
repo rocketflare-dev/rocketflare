@@ -221,13 +221,15 @@ describe('the instance check and the rules as SQL agree', () => {
     expect(await assertAgreement(kitRoles, 'kit')).toBeGreaterThan(0)
   })
 
-  it('over 40 generated matrices (member and admin cells with conditions)', async () => {
-    for (let seed = 1; seed <= 40; seed++) {
+  // Forty generated matrices (member and admin cells with conditions), one test each: together
+  // they ran close to the test limit on a loaded machine.
+  for (let seed = 1; seed <= 40; seed++) {
+    it(`over generated matrix ${seed}`, async () => {
       const member: RoleMatrix<string> = withCells(kitRoles, 'member', generatedCells(seed))
       const matrix = checkMatrix(withCells(member, 'admin', generatedCells(seed + 1000)))
       await assertAgreement(matrix, `seed ${seed}`)
-    }
-  })
+    })
+  }
 
   it('with no actor: a conditional rule selects no row in either form', async () => {
     await assertAgreement(kitRoles, 'no actor', false)
