@@ -1316,3 +1316,123 @@ suites), kit-core `./auth/sessions` 14, kit-agents `./services/agents/run-spend`
 - A contract may split (`route:agents` into finer ids, each with its own prefixes): the old id's
   baseline line goes stale and `--update` removes it, and the new ids must arrive covered, because
   the baseline cannot take them.
+
+### L3. The deprecation rule (`kit/s8-l3-deprecation`)
+
+Built as §2 says, with the differences listed at the end. All of it is kit-only:
+`scripts/lib/ledger-diff.mjs` (and its `.d.mts`) is `kitOnly`; `release-check.mjs`, which copies
+receive, loads it with a dynamic import only when the tree has both `docs/ledger` and the lib, so
+a copy's `release-check` behaves as before. The fragment key is documented in
+`docs/upgrades/unreleased/README.md` (kit-only); `docs/upgrades/README.md` names only the
+released note's `exports` field.
+
+**The baseline.** The rule starts with the first release whose tag carries `docs/ledger`. A
+released ledger is the files at the tag (`git show <tag>:docs/ledger/<pkg>.json`); no other
+artefact is stored, and `kit:release` refuses a stale ledger so the tag's files are fresh. Every
+0.x tag has none: `--diff` against one prints "`<ref>` shipped no ledger … baseline" and exits 0,
+and `release-check` says the same and passes. So the 1.0.0 release records the baseline and the
+fragments written before it (all of today's, about 60) carry no `exports` and need none. The last
+release is the newest `docs/upgrades/X.Y.Z.md` (tags are plain `X.Y.Z`); `--ledger-ref` overrides
+it, and a ref the clone does not have fails with "fetch the release tags".
+
+**What a deprecation is.** JSDoc only. A row records `deprecated: { use }` and
+`deprecatedMembers: [{ member, use, overload? }]`; `use` is the name a tag OPENS with
+(`@deprecated Use X.`, `` Use `X`. ``, `Use {@link X}.`), `null` for `@deprecated No replacement: …`.
+No `since` in the file or the text: `deprecationHistory` walks the release tags and takes the
+first released ledger that carries the deprecation (row or member). A statement exporting several
+names deprecates none of them, so the deprecated name gets its own statement (`dispatchScheduled`
+was split out, as an import plus a local `export { runCron as dispatchScheduled }`: Biome's import
+organiser merges two re-exports of one module back into one). A deprecation moves no hash (proved on the real tree: 0 of 4885 rows changed kind,
+tier, hash or refs; and by a test).
+
+**Today's deprecations in the ledger** (the design's eleven, as found): rows
+`kit-testkit/./integration#dispatchScheduled` → `runCron`,
+`kit-core/./middleware/body-limit#MAX_PLUGIN_UPLOAD_LIMIT_BYTES` and `#MAX_UPLOAD_PATH_BODY_BYTES`
+(no replacement); members `agentTools` → `tools`, `uploadPaths` / `uploadLimits` → `uploadTargets`
+on `ServerPlugin`, `ServerDomain`, `AnyServerPlugin`, `AnyServerDomain`, `ServerUnit`;
+`ApiRequestOptions.showSuccessToast` / `.successMessage` (none; kit-sdk `./ui-kit` and kit-ui
+`./lib/api-client`); `api.postForm` and the `api.upload` overload → `api.upload`; CLI
+`ApiClient.postForm` → `upload`; `PluginConfirmedUpload.bucket` → `storage`;
+`AgentToolContext.platform` / `.units` / `.contracts` (none: they become required);
+`ApiBodyLimitOptions.pluginUploadPaths` / `.uploadLimits` (none). `AppBindings` no longer exists;
+only a stale line in `api/middleware/CLAUDE.md` said otherwise, now fixed.
+
+**`--diff`.** `pnpm kit:ledger --diff [<ref>] [--json]`. Per package: a header
+`pkg  +a added · -r removed · ~c changed · d deprecated`, then one line per row (`+`, `-`, `~`,
+`!`), its tier, its key and, for a change, the refs that changed ("through `User` (key)"), how
+many rows name it ("named by N row(s)"), or "= key (same declaration)" when the row re-exports a
+changed one. Refs resolve through ORIGINS (`file#name`), never bare names: two types called `User`
+are two refs. A tier move is a removal (public → kit-internal) or an addition (the reverse). A
+file move with the same key and shape is no change. `--json` is `{ baseline, ref, packages: { pkg:
+{ added, removed, changed, deprecated } } }`.
+
+**The fragment's `exports`.** A block list of maps:
+
+```yaml
+exports:
+  - row: kit-sdk/./ai#AgentToolContext
+    change: breaking
+    member: platform
+```
+
+The closed set in a fragment is `compatible`, `breaking`, `removed`; `member` only with
+`breaking`; `use` never (it comes from the JSDoc). `breaking` and `removed` need `breaking: true`,
+and so an `app_steps` entry. A released note may also say `added` and `deprecated` and carry
+`use`. `upgrade-lib`'s `noteProblems` checks the shape; the ledger checks the meaning:
+
+| Error | When |
+|---|---|
+| undeclared | a public row changed or removed (or moved to kit-internal) that no pending fragment names |
+| not deprecated | `breaking` / `removed` of a row (or `member`) not deprecated in the released ledger at the ref |
+| too young | `--next` / `kit:release` version below the minor after the deprecation's first release |
+| names nothing | a row that does not exist, did not change, or is new (an addition needs no entry) |
+| wrong change | `removed` for a row that still exists, `compatible` / `breaking` for one that is gone |
+
+A declaration on one key covers every changed key with the same origin (a type re-exported by
+two entries is declared once). Kit-internal changes are listed as a count, never refused. A major
+release lifts the age, never the declaration.
+
+**Where it runs.** `release-check --unreleased` (CI on every PR) gathers the `exports` of every
+pending fragment plus `unreleased.md`; without `--next` it cannot know the version, so an age it
+cannot judge becomes a note ("the release that ships this must be Y or later") and `kit:release`
+enforces it. `kit:release <v>` refuses a stale ledger, then runs the same gate with `v`, then
+writes the public rows into the note: `exports:` front matter and a table at the end of "What
+changed", plus a line counting kit-internal changes. The first ledgered release adds the line
+"`<v>`'s ledger is the baseline the next release is held to".
+
+**Rehearsal** (a scratch clone, tags 1.0.0 and 1.1.0 made there, none here): an added export, an
+undeclared required parameter and an undeclared removal failed with three "no fragment declares
+it" lines; an optional parameter declared `compatible` and the removal turned into
+`@deprecated No replacement` passed; a declared removal of a never-deprecated row failed "was not
+deprecated in the released ledger at 1.0.0"; after tagging 1.1.0, the declared removal of the
+row deprecated there failed `--next 1.1.1` ("may ship from 1.2.0") and passed `--next 1.2.0`.
+
+**For L4, A2 and the N slices.**
+
+- Before 1.0.0 nothing is enforced: write no `exports`. From 1.0.0 every PR that moves a public
+  hash declares the row (`compatible` or `breaking`), and `pnpm kit:ledger --diff` lists what it
+  must name.
+- Narrowing a public entry to kit-internal (the N slices) is a REMOVAL for the rule: do it before
+  1.0.0, or deprecate first and narrow a minor later.
+- Making `AgentToolContext.platform` / `.units` / `.contracts` required (A2, H1) is `breaking`
+  with `member`; before 1.0.0 it is free.
+- A new deprecation: `@deprecated Use X.` or `@deprecated No replacement: …` as the first words,
+  one name per export statement, regenerate the ledger. Never write a version in it.
+- L4 reads `deprecated.use` and `deprecatedMembers` for `plugin check`'s warnings; `since` and the
+  removable release come from `deprecationHistory` / `removableFrom` in `ledger-diff.mjs`.
+
+**Where it differs from §2.** `deprecated` is `{ use }`, never `{ since, use }` (derived from
+tags); `removed` is its own change rather than a kind of `breaking`; member changes are `breaking`
+with `member`; `added` and `deprecated` appear only in released notes; `release-check` takes
+`--next` (and `--ledger-ref`) because a PR does not know its release; the release note's
+frontmatter is a flat list of `{ row, change, member?, use? }`, not `{ added, changed, … }`
+buckets. Registry keys (jobs, prompts, flags) are still not diffed (§16's #290 item, left).
+
+**Tests.** `tests/kit-only/ledger-diff.test.ts` (35): the hasher's `use`/members/overloads and the
+split statement; refs through origins with two `User`s; every rule both ways on hand-built rows;
+`exports` parsing and every real pending fragment still valid; the note writer; and a fixture git
+history (tags 0.9.0 without a ledger, 1.0.0, 1.1.0, 1.1.1) driving `release-check` and
+`release.mjs` end to end, including a tree with no ledger releasing as before. Mutations, each
+caught: age check skipped (4 failed), not-deprecated check skipped (3), a removal treated as
+kit-internal (7), a fragment's `exports` not required (7), refs resolved by bare name (2), tier
+changes ignored (1).

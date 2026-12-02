@@ -21,6 +21,8 @@
  * that one is.
  */
 
+import { runCron } from '../helpers/entry-points'
+
 // ---- the database ------------------------------------------------------------------------------
 
 /**
@@ -99,16 +101,19 @@ export type { ScheduledTask, TaskReport } from '@/api/scheduled'
  * outcome and the settled row: a real run, its tools built from every unit for the requester.
  */
 export { type RunAgentOptions, runAgent } from '../helpers/agent-runs'
-/**
- * @deprecated Renamed `runCron`, same signature: `dispatchScheduled` is also the kit's own
- * dispatcher (`@/api/scheduled`), which takes a host and an invocation. Kept for plugins' tests.
- */
-export { runCron, runCron as dispatchScheduled, SCHEDULED_TASKS } from '../helpers/entry-points'
+export { runCron, SCHEDULED_TASKS } from '../helpers/entry-points'
 /**
  * D42: run the `event.deliver` jobs an emit queued through the real consumer — each subscriber's
  * own delivery — and report `{ subscriber, eventId, outcome }` for each. Other jobs stay queued.
  */
 export { deliverEvents, type EventDelivery } from '../helpers/events'
+// Its own statement, not a re-export beside `runCron`'s: the import organiser merges re-exports
+// of one module, and a tag on a merged statement deprecates every name in it.
+/**
+ * @deprecated Use `runCron`. Renamed, same signature: `dispatchScheduled` is also the kit's own
+ * dispatcher (`@/api/scheduled`), which takes a host and an invocation. Kept for plugins' tests.
+ */
+export { runCron as dispatchScheduled }
 
 // ---- the MCP server ----------------------------------------------------------------------------
 

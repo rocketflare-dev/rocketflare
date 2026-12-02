@@ -38,13 +38,13 @@ const tooLarge = (c: Context) =>
 export const jsonBodyLimit = bodyLimit({ maxSize: MAX_JSON_BODY_BYTES, onError: tooLarge })
 
 /**
- * @deprecated with `ServerPlugin.uploadPaths`: what a non-JSON body beneath a plugin's upload
+ * @deprecated No replacement: it goes with `ServerPlugin.uploadPaths`. What a non-JSON body beneath a plugin's upload
  * prefix may carry before its route sees it. The route's own limit is the real one.
  */
 export const MAX_UPLOAD_PATH_BODY_BYTES = MAX_PUBLIC_MOUNT_BODY_BYTES + MULTIPART_OVERHEAD_BYTES
 
 /**
- * @deprecated with `ServerPlugin.uploadLimits`: the most an exact plugin upload path may ask for
+ * @deprecated No replacement: it goes with `ServerPlugin.uploadLimits`. The most an exact plugin upload path may ask for
  * (the Worker holds the whole body in memory). Values above it are clamped, and
  * `tests/config/plugins.test.ts` refuses them.
  */
@@ -91,9 +91,9 @@ export interface WorkerUploadLimit {
 export interface ApiBodyLimitOptions {
   overrides?: readonly BodyLimitOverride[]
   workerUpload?: WorkerUploadLimit
-  /** @deprecated — `ServerPlugin.uploadPaths`. */
+  /** @deprecated No replacement: it goes with `ServerPlugin.uploadPaths`. */
   pluginUploadPaths?: readonly string[]
-  /** @deprecated — `ServerPlugin.uploadLimits`. */
+  /** @deprecated No replacement: it goes with `ServerPlugin.uploadLimits`. */
   uploadLimits?: readonly UploadLimit[]
 }
 

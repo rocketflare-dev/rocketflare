@@ -4,6 +4,7 @@
  *
  *   node scripts/release-check.mjs --tag <X.Y.Z>      the hard stop, run by deploy.yml at the tag
  *   node scripts/release-check.mjs --unreleased       the PR gate, run by ci.yml
+ *        [--ledger-ref <ref>] [--next <X.Y.Z>]      and, in the kit, the export rule (below)
  *   node scripts/release-check.mjs --deployable       "is there anything here to deploy?" (deploy.yml);
  *                                                     also warns when a deploy toml has no live [ai]
  *   node scripts/release-check.mjs --version-only <parent>   is HEAD only a root-version bump over it?
@@ -22,18 +23,27 @@
  * `--deployable`, `--version-only` and `--gated` answer deploy questions, so they run everywhere —
  * a copy's deploy.yml is where they matter.
  *
+ * **The export rule** (kit repository only, when the tree has `docs/ledger`): `--unreleased` also
+ * diffs this tree's ledger against the one released at the last release tag (`--ledger-ref`
+ * overrides it) and holds every public change to the pending fragments' `exports`
+ * (`scripts/lib/ledger-diff.mjs`). A tree with no ledger (the 0.51 line) or a ref that shipped
+ * none (every release before 1.0.0) skips it and says so. `--next` names the release this will
+ * ship in, to check a deprecation's age now rather than at `kit:release`. The lib is loaded only
+ * then, because a copy has neither the lib nor a ledger.
+ *
  * Exit 0 ok · 1 a check failed · 2 usage.
  */
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { aiBindingWarnings } from './lib/bootstrap-lib.mjs'
 import { MANIFEST_FILE } from './lib/manifest.mjs'
 import { PLUGIN_MANIFEST_FILE } from './lib/plugin-lib.mjs'
 import {
   behaviourFiles,
   compareVersions,
+  exportDeclarations,
   FRAGMENT_README,
   fragmentProblems,
   fragmentsDir,
@@ -56,7 +66,7 @@ const warn = (...lines) => {
   for (const l of lines) process.stderr.write(`${l}\n`)
 }
 
-export const USAGE = `usage: node scripts/release-check.mjs --tag <X.Y.Z> | --unreleased [--base <ref>] | --deployable
+export const USAGE = `usage: node scripts/release-check.mjs --tag <X.Y.Z> | --unreleased [--base <ref>] [--ledger-ref <ref>] [--next <X.Y.Z>] | --deployable
                             | --version-only <parent> | --gated <sha>   [--repo-root <path>]`
 
 /** `git rev-parse --show-toplevel` as an answer or a null: not a checkout, or no git at all. */
@@ -675,7 +685,43 @@ function checkUnreleased(root, base, problems, pluginManifests = []) {
   }
 }
 
-function main(argv) {
+/**
+ * The export rule for a pull request: `problems` gains each violation, and the lines it prints
+ * say what was compared. Nothing at all when the tree has no ledger or no lib (a copy, the 0.51
+ * line, a plugin repository).
+ */
+export async function checkUnreleasedExports(
+  root,
+  problems,
+  { ledgerRef = null, next = null, gate = null, print = out } = {}
+) {
+  const lib = path.join(root, 'scripts/lib/ledger-diff.mjs')
+  if (!existsSync(path.join(root, 'docs/ledger')) || !existsSync(lib)) return null
+  const { ledgerGate, lastReleasedVersion } = await import(pathToFileURL(lib).href)
+  const parts = [
+    ...(existsSync(path.join(root, 'docs/upgrades/unreleased.md'))
+      ? [{ name: 'docs/upgrades/unreleased.md', text: read(root, 'docs/upgrades/unreleased.md') }]
+      : []),
+    ...listFragments('docs/upgrades', { root }).map(f => ({ name: f.file, text: f.text })),
+  ]
+  const ref = ledgerRef ?? lastReleasedVersion(root)
+  const result = await (gate ?? ledgerGate)({
+    root,
+    ref,
+    nextVersion: next,
+    declarations: exportDeclarations(parts),
+  })
+  if (result.status === 'no-ledger') return result
+  for (const note of result.notes) print(`release-check: exports: ${note}`)
+  if (result.status === 'checked' && result.problems.length === 0) {
+    const n = result.diff.changes.length
+    print(`release-check: exports: ${n} row(s) changed since ${ref}, every public change declared`)
+  }
+  problems.push(...result.problems)
+  return result
+}
+
+async function main(argv) {
   const { root, rest, error } = resolveRepoRoot(argv)
   if (error) {
     warn(`error: ${error}`, '', USAGE)
@@ -685,6 +731,8 @@ function main(argv) {
   let tag = null
   let base = null
   let ref = null
+  let ledgerRef = null
+  let next = null
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === '--tag') {
       mode = 'tag'
@@ -699,7 +747,14 @@ function main(argv) {
     } else if (rest[i] === '--unreleased') mode = 'unreleased'
     else if (rest[i] === '--deployable') mode = 'deployable'
     else if (rest[i] === '--base') base = rest[++i]
-    else if (rest[i] === '-h' || rest[i] === '--help') {
+    else if (rest[i] === '--ledger-ref') ledgerRef = rest[++i]
+    else if (rest[i] === '--next') {
+      next = rest[++i]
+      if (!VERSION_RE.test(next ?? '')) {
+        warn('error: --next needs a version like 1.2.0', '', USAGE)
+        return 2
+      }
+    } else if (rest[i] === '-h' || rest[i] === '--help') {
       out(USAGE)
       return 0
     } else {
@@ -788,6 +843,7 @@ function main(argv) {
     else checkPluginTag(root, tag, pluginManifests, problems)
   } else {
     checkUnreleased(root, base, problems, pluginManifests)
+    if (hasManifest) await checkUnreleasedExports(root, problems, { ledgerRef, next })
   }
 
   if (problems.length > 0) {
@@ -805,7 +861,7 @@ function main(argv) {
 // Guarded so `scripts/release.mjs` can import `releaseNotes` without running the checks.
 if (import.meta.url === `file://${process.argv[1]}`) {
   try {
-    process.exitCode = main(process.argv.slice(2))
+    process.exitCode = await main(process.argv.slice(2))
   } catch (err) {
     warn(`error: ${err instanceof Error ? err.message : String(err)}`)
     process.exitCode = 1

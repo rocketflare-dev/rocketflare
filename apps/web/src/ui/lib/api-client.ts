@@ -93,12 +93,12 @@ export interface ApiRequestOptions<T = unknown> extends Omit<RequestInit, 'body'
   /** Show an error toast on failure (default: false for GET, true for mutations) */
   showErrorToast?: boolean
   /**
-   * @deprecated Toasts are for errors only: the kit never shows a success toast, the changed UI
+   * @deprecated No replacement: toasts are for errors only. The kit never shows a success toast, the changed UI
    * is the answer (a row that updates or goes, a form back to clean, a button saying "Copied").
    * Kept so a plugin that passes it still compiles; it will be removed in a later release.
    */
   showSuccessToast?: boolean
-  /** @deprecated See `showSuccessToast`. */
+  /** @deprecated No replacement: see `showSuccessToast`. */
   successMessage?: string
   /** Transform the error message before it is displayed */
   errorMessageTransform?: (message: string) => string
@@ -255,8 +255,9 @@ function upload<T>(target: string, file: File, options?: UploadOptions<T>): Prom
 /**
  * The 0.45 call: multipart `POST` of `form` to `url`, exactly as {@link postForm}.
  *
- * @deprecated Kept so a plugin UI posting to its own `uploadPaths` route keeps compiling. Move the
- * route to an `uploadTargets` entry and call `api.upload('<id>.<name>', file, { fields })`.
+ * @deprecated Use `api.upload` with a target. Kept so a plugin UI posting to its own `uploadPaths`
+ * route keeps compiling. Move the route to an `uploadTargets` entry and call
+ * `api.upload('<id>.<name>', file, { fields })`.
  */
 function upload<T>(url: string, form: FormData, options?: ApiRequestOptions<T>): Promise<T>
 function upload<T>(
@@ -275,7 +276,8 @@ function upload<T>(
  * The same cookie, `X-Requested-With` marker, error envelope and `schema` handling as every other
  * call; no JSON `Content-Type`, so the browser writes the multipart one. Errors toast.
  *
- * @deprecated Kept so a plugin that has not moved to `uploadTargets` keeps its upload page. Declare
+ * @deprecated Use `api.upload` with a target. Kept so a plugin that has not moved to
+ * `uploadTargets` keeps its upload page. Declare
  * an `uploadTargets` entry and call `api.upload('<id>.<name>', file, { fields })` instead. It goes
  * in a release that only removes deprecated API.
  */

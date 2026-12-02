@@ -112,9 +112,9 @@ export interface ApiClient {
    * Multipart `POST` to a plugin's OWN upload route (one under its `uploadPaths`), parsed like
    * `request`: the API key, the error envelope → `CliApiError`, `schema` on the answer.
    *
-   * @deprecated Kept so a plugin that has not moved to `uploadTargets` keeps its command; use
-   * `upload(target, file, { fields, schema })` against an `uploadTargets` entry instead. It goes
-   * in a release that only removes deprecated API.
+   * @deprecated Use `upload` with a target. Kept so a plugin that has not moved to
+   * `uploadTargets` keeps its command: call `upload(target, file, { fields, schema })` against an
+   * `uploadTargets` entry instead. It goes in a release that only removes deprecated API.
    */
   postForm<T = unknown>(
     path: string,
