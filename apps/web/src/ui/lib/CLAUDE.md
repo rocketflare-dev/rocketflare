@@ -11,7 +11,8 @@ The rules every UI edit follows (cache-only server data, realtime roots, SSE via
 - `route-call.ts` — `callRoute(route, { params, query, body, contracts }, options)` /
   `routeUrl(route, call)`: a request built from a route contract (`@rocketflare/shared/routes`),
   through `api`; a hook never writes a path. A full-page navigation (`/auth/:provider`) uses
-  `pathOf`. `api.upload` builds its two calls from the uploads contracts with `pathOf`.
+  `pathOf`. `api.upload` builds its two calls from the uploads contracts with `pathOf`, loading
+  them (`upload-routes.ts`) on the first upload so the start-up bundle carries neither.
 - `query-keys.ts` — `queryKeys`, the kit's families only (a plain frozen object), plus
   `cleanFilters` / `toSearchParams`. `query-key-merge.ts` — `mergeQueryKeys`, which `createKitUi`
   calls once: the kit's, the app's own (`createKitUi({ queryKeys })`, unprefixed roots allowed, a

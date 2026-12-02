@@ -93,7 +93,7 @@ keys and the `access.changed` realtime roots. They are built in two halves.
 
 ## Files
 
-`auth.ts` session/login · `tenants.ts` roles, slugs, members, invitations · `access-requests.ts` ·
+`auth.ts` session/login · `linked-providers.ts` the person's linked sign-in providers · `tenants.ts` roles, slugs, members, invitations · `access-requests.ts` ·
 `permissions.ts` actions/subjects/`AppAbility`/packed rules (matrix lives in `apps/web/src/permissions/`) ·
 `api-keys.ts` · `tenant-settings.ts` · `user-settings.ts` · `notifications.ts` · `admin.ts` ·
 `activity.ts` · `errors.ts` envelope + codes · `pagination.ts` ·
@@ -149,7 +149,10 @@ without one means — `reconnect` from the `cursor` query field, or `cancelled` 
 the schema of ONE frame's event), `status`, `errors` (only those a caller branches on, each
 `{ status, code, when }`), `auth`. `defineRoute` is marked free of side effects, so a bundle keeps
 only the contracts its code reads; a module whose schemas pull in `@ag-ui/core` stays apart from
-one eager code imports (`routes/agents-stream.ts` beside `routes/agents.ts`). It binds
+one eager code imports (`routes/agents-stream.ts` beside `routes/agents.ts`), and so does what the
+first page calls (`routes/session.ts` beside `routes/auth.ts`, `routes/pending-invitations.ts`
+beside `routes/invitations.ts`): a contract whose arguments build a schema is kept by any bundle
+that imports its module. It binds
 existing schemas, never redefines one; one that embeds the app's agents or flags is a FUNCTION of
 `KitContractsSlice<…>`. A kit directory, so no domain may be called `routes` ·
 `jobs.ts` also carries `document.index` (`{ tenantId, documentId }` — re-index a `documents` row) ·
