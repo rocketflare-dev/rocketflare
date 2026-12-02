@@ -37,10 +37,12 @@ import {
   buildReport,
   CONTEXT_BASELINE_FILE,
   compareBaseline,
+  entriesReport,
   formatBaseline,
   formatBindingBaseline,
   formatContextBaseline,
   formatContexts,
+  formatEntries,
   formatInternalBaseline,
   formatMatrix,
   formatReport,
@@ -88,6 +90,8 @@ function main(argv) {
           bindingReadLines: result.bindingReads.map(bindingReadLine),
           contextLines: result.contextViolations.map(violationLine),
           internalLines: result.internalRatcheted.map(violationLine),
+          pluginCrossings: result.pluginCrossings,
+          stalePluginCrossings: result.stalePluginCrossings,
         },
         null,
         2
@@ -102,12 +106,21 @@ function main(argv) {
     return 0
   }
   if (args.has('--report')) {
-    process.stdout.write(formatReport(buildReport(result), { top }))
+    const report = buildReport(result)
+    process.stdout.write(formatReport(report, { top }))
     process.stdout.write(
-      `\nInternal imports (${INTERNAL_BASELINE_FILE}): ${result.internalRatcheted.length}\n${result.internalRatcheted
-        .map(v => `  ${violationLine(v)}\n`)
+      `\nEntries per package (PACKAGE_ENTRIES / INTERNAL_ENTRIES in scripts/lib/kit-packages.mjs)\n${formatEntries(
+        report.entries
+      )
+        .map(l => `  ${l}\n`)
         .join('')}`
     )
+    process.stdout.write(
+      `\nInternal imports (${INTERNAL_BASELINE_FILE}): ${result.internalRatcheted.length}\n${result.internalRatcheted
+        .map(v => `  ${violationLine(v)} (${v.tier})\n`)
+        .join('')}`
+    )
+    process.stdout.write(formatPluginCrossings(result).join(''))
     process.stdout.write(
       `\nWide parameters\n${formatMeasure(wide.counts)
         .map(l => `  ${l}\n`)
@@ -203,7 +216,7 @@ function main(argv) {
     )
     for (const line of internals.added) console.error(`  + ${line}`)
     console.error(
-      '  Import the public module that offers it, or list the module in KIT_UI_ENTRIES (scripts/lib/kit-packages.mjs) if it is meant for callers.'
+      "  Import a public module that offers it; if callers are meant to use the module, list it in its package's block of PACKAGE_ENTRIES (or, for other kit packages only, INTERNAL_ENTRIES) in scripts/lib/kit-packages.mjs. A plugin imports only the declared plugin entries."
     )
   }
   if (internals.fixed.length > 0) {
@@ -229,13 +242,43 @@ function main(argv) {
       )
     }
   }
+  // Never a failure: an installed plugin's crossings are its own repository's business. Listed,
+  // so a new one and a recorded one that no longer occurs are both seen.
+  for (const line of formatPluginCrossings(result)) process.stdout.write(line)
   if (!failed) {
     for (const line of formatMeasure(wide.counts)) console.log(`kit:boundaries: ${line}`)
+    for (const line of formatEntries(entriesReport(result))) console.log(`kit:boundaries: ${line}`)
     console.log(
       `kit:boundaries: ok — ${result.files.length} files classified, ${result.ratcheted.length} known violations and ${result.bindingRatcheted.length} binding reads and ${result.contextViolations.length} context crossings and ${result.internalRatcheted.length} internal imports (baselines)`
     )
   }
   return failed ? 1 : 0
+}
+
+/**
+ * The installed plugins' crossings (`analyse`'s `pluginCrossings`), each marked recorded or new
+ * against `PUBLISHED_PLUGIN_CROSSINGS`, and the recorded ones an installed plugin no longer makes.
+ * Nothing when no plugin is installed on top of the kit.
+ */
+function formatPluginCrossings(result) {
+  const out = []
+  const fresh = result.pluginCrossings.filter(c => !c.recorded)
+  if (result.pluginCrossings.length > 0) {
+    out.push(
+      `kit:boundaries: ${result.pluginCrossings.length} installed-plugin import(s) past the entries (${fresh.length} not recorded in PUBLISHED_PLUGIN_CROSSINGS; never ratcheted):\n`
+    )
+    for (const c of result.pluginCrossings) {
+      out.push(
+        `  ${c.recorded ? 'recorded' : 'NEW     '} plugin:${c.plugin} -> ${c.target} (${c.tier}, ${c.importers.length} file(s))${c.recorded ? '' : `: ${c.importers[0]}`}\n`
+      )
+    }
+  }
+  for (const k of result.stalePluginCrossings) {
+    out.push(
+      `kit:boundaries: recorded crossing plugin:${k.plugin} -> ${k.target} no longer occurs: remove it from PUBLISHED_PLUGIN_CROSSINGS\n`
+    )
+  }
+  return out
 }
 
 function problemsExit(result) {

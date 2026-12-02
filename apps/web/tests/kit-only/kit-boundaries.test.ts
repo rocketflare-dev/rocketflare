@@ -1,10 +1,12 @@
 /**
  * The boundary lint over THIS checkout (`pnpm kit:boundaries`, docs/plans/hybrid-kit-1-0.md §18
  * Phase A step 2): every file in scope is placed exactly once, the import graph and the binding
- * reads, the imports between kit-ai's contexts and the imports past kit-ui's public modules each
+ * reads, the imports between kit-ai's contexts and the imports past each package's entries each
  * match their committed baseline in both directions (no new crossing, no fixed one left
- * recorded), the published plugin UI entries re-export only kit-ui's public modules, and the
- * map's own lists name files that exist. The checker's behaviour on fixtures is
+ * recorded); the entry lists cover the twelve packages, each module once, each naming one file;
+ * the future subpaths are one per file; the plugin entries agree with the plugin surface
+ * (`./surface.mjs`); the published plugin UI entries re-export only kit-ui's public modules; and
+ * the map's own lists name files that exist. The checker's behaviour on fixtures is
  * `kit-boundaries-lib.test.ts`.
  */
 import { existsSync, readFileSync } from 'node:fs'
@@ -23,12 +25,14 @@ import {
   cloudflareGlobalNames,
   compareBaseline,
   INTERNAL_BASELINE_FILE,
-  isPackageEntry,
+  isDeclaredForPlugins,
   parseBaseline,
   vendoredPlugins,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
 import {
   APP_CONTRACT_FILES,
+  entryTier,
+  INTERNAL_ENTRIES,
   KIT_PACKAGES,
   KIT_UI_ENTRIES,
   KIT_UI_ROOT,
@@ -36,9 +40,17 @@ import {
   PACKAGE_ENTRIES,
   PLUGIN_SHELL_ENTRIES,
   PROTOCOL_ROUTERS,
+  PUBLISHED_PLUGIN_CROSSINGS,
+  packageEntries,
   SCOPE,
   SPLIT,
+  subpathOf,
 } from '../../../../scripts/lib/kit-packages.mjs'
+import {
+  DECLARED_ENTRIES,
+  DECLARED_PACKAGE_ENTRIES,
+  LEDGER_ENTRIES,
+} from '../../../../scripts/lib/surface.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
@@ -127,22 +139,51 @@ describe('the plugin API barrel is the app’s', () => {
   })
 })
 
-describe("kit-ui's public modules", () => {
-  const kitUi = PACKAGE_ENTRIES['kit-ui']
-  const fileOf = (entry: string) =>
-    ['.ts', '.tsx', '/index.ts', '/index.tsx']
-      .map(ext => `${KIT_UI_ROOT}/${entry}${ext}`)
-      .find(f => existsSync(path.join(REPO_ROOT, f)))
+describe('the entry lists', () => {
+  const ids = KIT_PACKAGES.map(p => p.id)
+  const groupOf = (file: string) => result.files.find(f => f.file === file)?.group
 
-  it('each names one kit-ui file, listed once, and the stylesheet exists', () => {
-    expect(kitUi.entries).toBe(KIT_UI_ENTRIES)
-    expect(new Set(KIT_UI_ENTRIES).size).toBe(KIT_UI_ENTRIES.length)
-    for (const entry of KIT_UI_ENTRIES) {
-      const file = fileOf(entry)
-      expect(file, `${entry} names no file`).toBeDefined()
-      expect(result.files.find(f => f.file === file)?.group, entry).toBe('kit-ui')
+  it('cover every one of the twelve packages, both of them', () => {
+    expect(ids).toHaveLength(12)
+    expect(Object.keys(PACKAGE_ENTRIES).sort()).toEqual([...ids].sort())
+    expect(Object.keys(INTERNAL_ENTRIES).sort()).toEqual([...ids].sort())
+    expect(PACKAGE_ENTRIES['kit-ui']).toBe(KIT_UI_ENTRIES)
+  })
+
+  it('name each module once, on one list, and each names one file of its package', () => {
+    for (const id of ids) {
+      const all = [...PACKAGE_ENTRIES[id], ...INTERNAL_ENTRIES[id]]
+      expect(new Set(all).size, `${id}: a module listed twice, or on both lists`).toBe(all.length)
+      // `packageEntries` throws when an entry names no file of the package, or two.
+      for (const row of packageEntries(id)) {
+        expect(groupOf(row.file), `${id} ${row.subpath}`).toBe(id)
+        expect(subpathOf(id, row.file)).toBe(row.subpath)
+      }
     }
     expect(existsSync(path.join(REPO_ROOT, KIT_UI_ROOT, KIT_UI_STYLESHEET))).toBe(true)
+  })
+
+  it('every module imported from outside its package is listed, or recorded in the internal baseline', () => {
+    const recorded = parseBaseline(
+      readFileSync(path.join(REPO_ROOT, INTERNAL_BASELINE_FILE), 'utf8')
+    )
+    const { added, fixed } = compareBaseline(result.internalRatcheted, recorded)
+    expect(
+      { added, fixed },
+      'new: import a public module, or list the module in its package block of PACKAGE_ENTRIES / INTERNAL_ENTRIES; fixed: run `pnpm kit:boundaries --update`'
+    ).toEqual({ added: [], fixed: [] })
+  })
+
+  it('list as kit-internal only modules another kit package imports', () => {
+    // A kit-internal module nobody outside its package reaches any more is private: drop it.
+    const reached = new Set(
+      result.edges.filter(e => e.fromGroup !== e.toGroup).map(e => `${e.toGroup}\0${e.to}`)
+    )
+    for (const id of ids) {
+      for (const row of packageEntries(id).filter(r => r.tier === 'kit-internal')) {
+        expect(reached.has(`${id}\0${row.file}`), `${id} ${row.subpath}`).toBe(true)
+      }
+    }
   })
 
   it('are what the published plugin UI entries re-export from kit-ui, and nothing else', () => {
@@ -151,18 +192,128 @@ describe("kit-ui's public modules", () => {
     const published = ['ui', 'ui-kit', 'ui-wiring'].map(n => `apps/web/src/plugins/api/${n}.ts`)
     const reached = result.edges.filter(e => published.includes(e.from) && e.toGroup === 'kit-ui')
     expect(reached.length).toBeGreaterThan(0)
-    expect(reached.filter(e => !isPackageEntry(e.to, kitUi)).map(e => e.to)).toEqual([])
+    expect(reached.filter(e => entryTier('kit-ui', e.to) !== 'public').map(e => e.to)).toEqual([])
   })
 
-  it('every module imported from outside kit-ui is listed or recorded in the internal baseline', () => {
-    const recorded = parseBaseline(
-      readFileSync(path.join(REPO_ROOT, INTERNAL_BASELINE_FILE), 'utf8')
+  it('record only published-plugin crossings that are still crossings', () => {
+    // Each recorded line names a module of a kit package that a plugin may not import: a private
+    // or kit-internal module, or a public one that is not a declared plugin entry. Once the kit
+    // offers it through a declared entry, the line goes.
+    expect(PUBLISHED_PLUGIN_CROSSINGS.length).toBeGreaterThan(0)
+    for (const c of PUBLISHED_PLUGIN_CROSSINGS) {
+      const group = groupOf(c.target)
+      expect(group && ids.includes(group), c.target).toBe(true)
+      const allowed =
+        entryTier(group as string, c.target) === 'public' && isDeclaredForPlugins(c.target)
+      expect(allowed, `${c.plugin} -> ${c.target}: no longer a crossing`).toBe(false)
+      expect(c.reason.length).toBeGreaterThan(20)
+    }
+  })
+})
+
+describe('the future subpaths', () => {
+  it('give every package file one subpath, under one of its roots', () => {
+    for (const { id } of KIT_PACKAGES) {
+      const seen = new Map<string, string>()
+      for (const f of result.files.filter(
+        x => x.group === id && /\.(?:tsx?|mts|mjs)$/.test(x.file)
+      )) {
+        const sub = subpathOf(id, f.file)
+        expect(sub, `${f.file} is under no root of ${id}`).not.toBeNull()
+        expect(seen.get(sub as string), `${id} ${sub}: two files`).toBeUndefined()
+        seen.set(sub as string, f.file)
+      }
+    }
+  })
+
+  it('map the declared plugin entries to the paths the plugin rule allows after the move', () => {
+    // `DECLARED_ENTRIES` (today's paths) under the subpath mapping must be exactly
+    // `DECLARED_PACKAGE_ENTRIES` (the paths once moved), so the plugin rule allows the same
+    // modules before and after Phase B.
+    const kit = new Set(KIT_PACKAGES.map(p => p.id))
+    const images = new Set<string>()
+    for (const declared of DECLARED_ENTRIES) {
+      const owners = new Set(
+        result.files
+          .filter(f => f.group && kit.has(f.group))
+          .filter(f => {
+            const n = f.file.replace(/\.(?:tsx?|mts|mjs)$/, '')
+            return n === declared || f.file.startsWith(`${declared}/`)
+          })
+          .map(f => [f.group as string, f.file] as const)
+          .map(([group, file]) => {
+            const exact = file.replace(/\.(?:tsx?|mts|mjs)$/, '') === declared
+            const sub = exact
+              ? (subpathOf(group, file) as string)
+              : (subpathOf(group, `${declared}/__probe.ts`) as string).replace(/\/?__probe$/, '')
+            const rel = sub.replace(/^\.\/?/, '')
+            return `packages/${group}/src${rel ? `/${rel}` : ''}`
+          })
+      )
+      for (const image of owners) images.add(image)
+    }
+    const covered = [...images].filter(
+      i => ![...images].some(other => other !== i && i.startsWith(`${other}/`))
     )
-    const { added, fixed } = compareBaseline(result.internalRatcheted, recorded)
+    expect(covered.sort()).toEqual([...DECLARED_PACKAGE_ENTRIES].sort())
+  })
+})
+
+describe('the plugin entries agree with the plugin surface', () => {
+  const ledgered = () =>
+    LEDGER_ENTRIES.map(e => ({ entry: e, group: result.files.find(f => f.file === e.file)?.group }))
+
+  it('hold every ledgered entry a kit package holds as a public module of it', () => {
+    const inPackages = ledgered().filter(l => l.group && l.group !== 'shell')
     expect(
-      { added, fixed },
-      'new: import the public module, or list it in KIT_UI_ENTRIES if callers are meant to use it; fixed: run `pnpm kit:boundaries --update`'
-    ).toEqual({ added: [], fixed: [] })
+      inPackages.map(l => `${l.group} ${subpathOf(l.group as string, l.entry.file)}`).sort()
+    ).toEqual(
+      [
+        'kit-cli ./plugins/api',
+        'kit-cli ./plugins/types',
+        'kit-contracts ./plugins/api',
+        'kit-sdk ./db/schema/kit',
+        'kit-sdk ./plugins/types',
+        'kit-sdk ./ui-wiring',
+        'kit-testkit ./integration',
+        'kit-testkit ./unit',
+      ].sort()
+    )
+    for (const l of inPackages) {
+      expect(entryTier(l.group as string, l.entry.file), l.entry.import).toBe('public')
+      expect(isDeclaredForPlugins(l.entry.file), l.entry.import).toBe(true)
+    }
+    // The other three are the app's files over the SDK (`PLUGIN_SHELL_ENTRIES`).
+    expect(
+      ledgered()
+        .filter(l => l.group === 'shell')
+        .map(l => l.entry.file)
+        .sort()
+    ).toEqual([...PLUGIN_SHELL_ENTRIES].sort())
+  })
+
+  it("make the SDK's public modules the declared entries and what the app's plugin barrels re-export", () => {
+    // A plugin imports `@/plugins/api` (the app's barrel); the SDK modules behind it are public
+    // because the barrel, an app file, imports them, and only the ledgered three are a plugin's.
+    // One named exception: the upload targets, which the app's server units read.
+    const declared = new Set(
+      LEDGER_ENTRIES.map(e => e.file).filter(
+        f => result.files.find(x => x.file === f)?.group === 'kit-sdk'
+      )
+    )
+    const viaBarrels = new Set(
+      result.edges
+        .filter(e => PLUGIN_SHELL_ENTRIES.includes(e.from) && e.toGroup === 'kit-sdk')
+        .map(e => e.to)
+    )
+    const sdk = packageEntries('kit-sdk').filter(r => r.tier === 'public')
+    const unexplained = sdk
+      .filter(r => !declared.has(r.file) && !viaBarrels.has(r.file))
+      .map(r => r.subpath)
+    expect(unexplained).toEqual(['./upload-targets'])
+    for (const r of sdk) {
+      expect(isDeclaredForPlugins(r.file), r.subpath).toBe(declared.has(r.file))
+    }
   })
 })
 

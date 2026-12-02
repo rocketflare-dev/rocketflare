@@ -2,7 +2,14 @@
  * Hand-written types for `kit-boundaries.mjs` (the workspace has no `allowJs`). Keep in step with
  * the exports there; `apps/web/tests/kit-only/kit-boundaries*.test.ts` typecheck against this.
  */
-import type { MapGroup, SplitEntry } from './kit-packages.mjs'
+import type {
+  EntryLists,
+  EntryTier,
+  MapGroup,
+  PackageRoots,
+  PluginCrossingRecord,
+  SplitEntry,
+} from './kit-packages.mjs'
 
 export const BASELINE_FILE: string
 export const BINDING_BASELINE_FILE: string
@@ -21,13 +28,10 @@ export const CONTEXT_BASELINE_HEADER: readonly string[]
 export const CONTEXT: 'context'
 export const INTERNAL_BASELINE_FILE: string
 export const INTERNAL_BASELINE_HEADER: readonly string[]
-/** An import from outside a package into a file that is not one of its public modules. */
+/** An import from outside a package into a module of it the importer may not reach. */
 export const INTERNAL: 'internal'
-/** Whether `file` is one of the listed public modules under `root` (`PACKAGE_ENTRIES`). */
-export function isPackageEntry(
-  file: string,
-  list: { root: string; entries: readonly string[] }
-): boolean
+/** Whether a plugin may import `file`, a kit package's module: a declared plugin entry. */
+export function isDeclaredForPlugins(file: string): boolean
 
 export type ViolationKind = 'shell' | 'upward' | 'plugin' | 'cloudflare' | 'cloudflare-alias'
 export type GroupKind = 'package' | 'shell' | 'plugin'
@@ -79,9 +83,40 @@ export interface ContextViolation extends Edge {
   toContext: string
 }
 
-/** An import from outside a package into one of its files that is not a listed public module. */
+/**
+ * An import from outside a package into a module of it the importer may not reach. `tier` is the
+ * target's: `private` (on neither list), `kit-internal` (reached from the shell, a domain or a
+ * plugin), or `public` (reached by a plugin, and not a declared plugin entry).
+ */
 export interface InternalViolation extends Edge {
   kind: typeof INTERNAL
+  tier: EntryTier | 'private'
+}
+
+/** An installed plugin's crossings into one module, compared with `PUBLISHED_PLUGIN_CROSSINGS`. */
+export interface PluginCrossing {
+  plugin: string
+  target: string
+  tier: EntryTier | 'private'
+  importers: string[]
+  /** In `PUBLISHED_PLUGIN_CROSSINGS`, with its `reason`. */
+  recorded: boolean
+  reason?: string
+}
+
+/** One package's line in `pnpm kit:boundaries`: its modules by tier and who imports it. */
+export interface EntriesRow {
+  package: string
+  modules: number
+  public: number
+  'kit-internal': number
+  private: number
+  /** Files outside the package importing it, by kind. */
+  importers: { shell: number; domain: number; plugin: number; package: number }
+  /** Its lines in the internal baseline. */
+  internalImports: number
+  /** Installed plugins' crossings into it. */
+  pluginCrossings: number
 }
 
 /** A package file reading a binding off a bindings object (one per file and binding). */
@@ -102,6 +137,8 @@ export interface Analysis {
     kind: GroupKind | null
     lines: number
     context?: string
+    /** An app domain's file (`domain:<id>`), classified as shell. */
+    unit?: string
   }[]
   problems: { file: string; error: string; claims: string[] }[]
   /** Package files naming the app's alias or a path out of their package: never baselined. */
@@ -117,10 +154,14 @@ export interface Analysis {
   contextViolations: ContextViolation[]
   /** Imports between the contexts of a package (`<barrel>#<name>` through an `export *` barrel). */
   contextEdges: Edge[]
-  /** Imports from outside a listed package into a file that is not one of its public modules. */
+  /** Imports from outside a listed package into a module of it the importer may not reach. */
   internalViolations: InternalViolation[]
   /** The internal imports the fourth baseline holds: all but those FROM a non-vendored plugin. */
   internalRatcheted: InternalViolation[]
+  /** The rest: installed plugins' crossings, by plugin and module. Never ratcheted. */
+  pluginCrossings: PluginCrossing[]
+  /** Recorded crossings of an installed plugin that no longer occur. */
+  stalePluginCrossings: PluginCrossingRecord[]
   edges: Edge[]
   unresolved: { file: string; specifier: string }[]
   computed: { file: string; line: number }[]
@@ -137,8 +178,16 @@ export interface AnalyseOptions {
   bindingNames?: ReadonlySet<string>
   /** Each plugin's own bindings, never counted in its tree (default `pluginBindings(repoRoot)`). */
   pluginBindings?: ReadonlyMap<string, ReadonlySet<string>>
-  /** The packages with listed public modules (default `PACKAGE_ENTRIES`). */
-  entries?: Readonly<Record<string, { root: string; entries: readonly string[] }>>
+  /** Each package's public modules (default `PACKAGE_ENTRIES`); a package with none is unchecked. */
+  entries?: EntryLists
+  /** Each package's kit-internal modules (default `INTERNAL_ENTRIES`). */
+  internal?: EntryLists
+  /** Where each package's files go (default `PACKAGE_ROOTS`). */
+  roots?: PackageRoots
+  /** Whether a plugin may import a public module (default `isDeclaredForPlugins`). */
+  pluginMayImport?: (file: string) => boolean
+  /** The recorded published-plugin crossings (default `PUBLISHED_PLUGIN_CROSSINGS`). */
+  pluginCrossings?: readonly PluginCrossingRecord[]
 }
 
 export interface Dependencies {
@@ -193,6 +242,7 @@ export interface Report {
   computed: Analysis['computed']
   matrix: Matrix
   contexts: ContextReport[]
+  entries: EntriesRow[]
   bindingReads: {
     total: number
     outsideRatchet: number
@@ -277,6 +327,16 @@ export function buildContextReport(
   result: Analysis,
   packages?: readonly MapGroup[]
 ): ContextReport[]
+export function entriesReport(
+  result: Analysis,
+  options?: {
+    packages?: readonly MapGroup[]
+    entries?: EntryLists
+    internal?: EntryLists
+    roots?: PackageRoots
+  }
+): EntriesRow[]
+export function formatEntries(rows: readonly EntriesRow[]): string[]
 export function formatMatrix(matrix: Matrix, title?: string): string
 export function formatContexts(contexts: readonly ContextReport[]): string
 export function formatReport(report: Report, options?: { top?: number }): string
