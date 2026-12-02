@@ -851,3 +851,187 @@ generates matrices over every declared field). `Actor` already carries `role` an
 emitter and `checkMatrix`'s probe. The instance-check allowlist shrinks as slice 3 moves its rows.
 Slice 5's testkit actors must pass an `actor`, or conditional rules match nothing. Slice 6 owns
 the CONCEPTS section; §1 and `permissions/CLAUDE.md` already say conditions exist.
+
+### Slice 3. The rest of the hard-coded rules (`kit/s12-3-role-rules`)
+
+Built behaviour-frozen: 433 pins first (`0decc650`, recorded on the base: every read, refusal,
+authority and principal path that decided by role, one test per case), then one family per
+commit, the pins passing unchanged. Under the kit's matrix nothing answers differently except
+the deliberate change below.
+
+**The deliberate change: the matrix made truthful.** The member cells no longer hold
+`read ApiKey` or `read ActivityEvent`, which every service already refused a member. A member's
+session loses exactly those two rules (the pins' session cases for m1, m2 and m3, and the live
+run). Readers checked: the UI guards (`ACTIVITY_GUARD`, Home's activity part, the nav's
+`'admin'` guard) now ask the ability, and were already hidden from members by role, so no screen
+changed; no installed or published plugin reads either cell (`memberCan` in connectors names its
+own subject; analytics' `ActivityEvents` cube is its own admin check). The roles golden and the
+units composition fixture were NOT rewritten: a second named delta, `MEMBER_TRUTHFUL`
+(`read ApiKey`, `read ActivityEvent`: 1 → 0, the two atoms removed, member scenarios only), is
+applied after slice 2's `MEMBER_CONDITIONAL`, so the diff is exactly those cells. Rewriting with
+`ROLES_GOLDEN_WRITE=1` would have re-applied the conditional delta to a fixture recorded before
+it. No other design-listed correction was found.
+
+**Inventory, re-measured on the base** (`src/`, comments out; every site deciding by role NAME or
+rank). Fates: (a) a CASL check, (b) a role property or a list derived from the matrix, (c) an
+owner backstop kept as code and tested, (d) display or ordering, (p) the platform's fixed
+support role, (v) not a membership role.
+
+| Site (base) | Was | Fate | Now |
+|---|---|---|---|
+| `middleware/permissions.ts` `isAdminLevel` | owner/admin/support names | b | `seesAllRows(auth, unit?)`; `isAdminLevel` deprecated, same answer |
+| `middleware/auth.ts` 159, 283; `member-ability.ts` 123 (open-domains bypass) | `isAdminLevel` | b | `seesAllRows` on the unit list's matrix |
+| `member-ability.ts` 238, 251 (`requester.isAdmin`) | `isAdminLevel` | b | `seesAllRows` |
+| `access-sql.ts` 83 (visibility bypass) | `isAdminLevel` | b | `seesAllRows` |
+| `prompt-visibility.ts` 30 | `isAdminLevel(auth, domain)` | b | `seesAllRows(auth, domain)` |
+| `activity.ts` 50; `agents/audit.ts` 431; `home.ts` 131 | `isAdminLevel` | a | `holdsIn(auth, undefined, 'read', 'ActivityEvent')` |
+| `ai/home-spend.ts` 42 | `isAdminLevel` | a | `holdsIn(…, 'manage', 'AiConfig')` |
+| `tenant-admin.ts` 83 (rename, settings) | `isAdminLevel` | a | `holdsIn(…, 'manage', 'TenantMember')` |
+| `tenant-admin.ts` 88; `members.ts` 151–155, 253–254; `invitations.ts` 129 | owner by name | c | unchanged, `role-rules-backstops.test.ts` |
+| `members.ts` 99 `countOwners`; `tenant-helpers.ts` 115 | owner count | c | unchanged (last owner; owned-tenants ceiling) |
+| `members.ts` 144, 246 (support locks) | `=== 'support'` | b | `roleProperties(…).platform` |
+| `members.ts` 204 (`endSupportMemberships`) | support rows | p | unchanged |
+| `invitations.ts` 140–141 `roleMayIssue` | owner/admin names | a + c | non-platform role holding `manage Invitation`; owner invitation still needs owner |
+| `invitations.ts` 693 (who is told of a join) | `IN ('owner','admin')` | b | `organisationAdmins(matrix)` (`rolesThatCan(manage TenantMember)`) |
+| `invitations.ts` 54, 649 `ROLE_RANK` | rank | d | unchanged: "accept never lowers"; who may issue is `roleMayIssue` |
+| `invitations.ts` 635 (`becomesOwner`) | owner | c | unchanged (owned-tenants ceiling) |
+| `idp-tenancy.ts` 337, 435 | owner, support | c / p | unchanged |
+| `admin.ts` 311, 457 | support | p | unchanged |
+| `home.ts` 110, 154 (team counts, actor named) | support by name | b | `countsAsMember`, `platform` |
+| `mcp/settings.ts` 110–111 `mayConnect` | support/owner/admin | b + a | `platform` refuses; `manage McpSettings` always connects |
+| `mcp/caller.ts` 151 | support | b | `platform` |
+| `plugins/api/ai.ts` 234 (`unitRoleFor`) | owner/admin/support | b | `seesAllRows` of the unit role |
+| `plugins/api/http.ts` 284, 303, 411 (`isUnitAdmin`, `isAdmin`) | `isAdminLevel` | b | `seesAllRows` (same meaning; risk 7 holds for an app that turns it off) |
+| `agents/visibility.ts` 68, 74, 130 (`adminUnitsOf`, `isRunAdmin`, list bypass) | `isAdminLevel` | b + a | `seesAllRows` AND an unconditional `update AgentRun`, in the unit |
+| `agents/asks.ts` 202 (`addressedToSql`) | owner/admin names | b | `runAdminRoles(rolesOf(auth))` |
+| `agents/asks.ts` 273 (inbox) | `isAdminLevel` | b | the visibility SQL being `undefined` (same predicate) |
+| `agents/hitl.ts` 83 (`tenantAdmins`) | `IN ('owner','admin')` | b | `inArray(role, runAdminRoles(matrix))`, same plan |
+| `agents/hitl.ts` `domainGrants.role 'admin'` | grant role | v | counted while `admin` is a run-admin role |
+| `feedback.ts` 277 | `isAdminLevel` | b | `isTenantRunAdmin` |
+| `permissions/domains.ts` 26, 40 `RANK` | rank | d | unchanged (best grant per unit; member → admin only) |
+| `permissions/roles.ts` 463 | support | p | unchanged (`checkMatrix`) |
+| `kit-config/core.ts` 225 (`OIDC_ROLE_MAP`) | admin/member | v | unchanged |
+| `ui/hooks/useNavGuard.ts` 71 | `ADMIN_ROLES` | a | `ability.can('manage', 'TenantMember')` |
+| `ui/lib/kit-nav.ts`, `ui/pages/home-sections.ts` guards | `'admin'` | a | `read ActivityEvent`, `manage AiConfig` |
+| `ui/lib/member-access.ts` 37–77 | owner, support | c / p | unchanged (mirrors the server; hides only) |
+| `ui/lib/activity-words.ts`, `HomeTeam.tsx` | names | d | unchanged |
+| `useMayAnswer.ts`, `RunPage.tsx`, `visibility.ts` 163 | `approvers === 'admin'` | v | unchanged (UI `isAdminLevel` is `manage TenantMember`) |
+| `knowledge/*` review (`canManage`) | already `manage KnowledgeFact` | a | unchanged (no name was read) |
+
+**Per family, before → after** (each with its pins unchanged):
+
+1. *`isAdminLevel` and role properties* (`2696c0e7`). `RoleProperties` beside the cells:
+   `seesAllRows` (owner, admin, support), `platform` (support), `countsAsMember` (owner, admin,
+   member). `checkMatrix` refuses a non-boolean and a change to a built-in role's `platform` or
+   `countsAsMember`; `seesAllRows` is the app's (support's on by default; only narrowing it is
+   possible, since `true` is the most it can be). Every ability remembers its matrix
+   (`COMPILED_FROM`, `abilityRoles`), so `seesAllRows(auth)` reads the app's matrix with no new
+   parameter. A decision about a UNIT asks `holdsIn(auth, unit, action, subject)`: the CORE matrix
+   on the role held there, never the unit grants (they are reported, not refused, so a plugin's
+   grant on a core subject must not open a core service).
+2. *Authority with the owner backstop* (`6964eae5`). Issue/accept/sign-up/demotion read
+   `manage Invitation`; join notifications `organisationAdmins`. Backstops in code, proved under
+   a matrix giving admin `manage Tenant` and members the people cells: only an owner assigns,
+   removes or invites an owner; the last owner stays (409 `last_owner`, even for support); only an
+   owner changes the slug or deletes; the support row is locked (403 `support_role_locked`). An
+   admin-issued invitation is revoked on accept once the app takes `manage Invitation` from admin.
+3. *Runs* (`f5be650a`). `isRunAdmin` = `seesAllRows` + unconditional `update AgentRun` in the
+   unit. `runAdminRoles(matrix)` for the SQL lists; `recipientsFor`, `runAdmins`,
+   `notifyApprovers`, `runSendReminders`, `runAudience` take the matrix (the cron and the runtime
+   pass `roleMatrixOf(units)`). An assignee still answers (`canAnswerAsk`, field renamed
+   `isRunAdmin`).
+4. *Knowledge review, feedback, prompt visibility*. Review was already `manage KnowledgeFact`;
+   feedback reads `isTenantRunAdmin` + `adminUnitsOf`; prompts `seesAllRows` (family 1).
+5. *Truthful matrix*: above, in family 1's commit with its two deltas.
+
+**Properties fixture** (`tests/api/roles-administer-without-reading.test.ts`, no kit file edited,
+`withProperties`/`withCells` into kit-core's unit): `seesAllRows` off ALONE hides only the
+restricted rows (a `groups` run of a unit the admin holds no grant in, a document shared with a
+group they are not in). With the member's own-runs cell too, the admin still lists members,
+invites, renames the organisation; lists only their own runs and a member's documents; opens and
+cancels nobody else's run (404); sees no other ask; and an `approvers: 'admin'` ask goes to the
+owner alone. With `seesAllRows` on and only the own-runs cell, the admin is not a run admin.
+Kit admin pages NOT checked with `seesAllRows` off: Settings → Domains (grants and access), AI
+and Agent models, Usage, Prompts, MCP, Groups, the Activity page, Home's admin parts, the run
+inspector, and every plugin page (analytics dashboards read `ctx.isAdmin`, which turns off with
+it, the design's risk 7).
+
+**Mutation table** (`/tmp` runner: one source edit, the named tests, restored):
+
+| Mutation | Caught by |
+|---|---|
+| double gate: `|| role === 'member'` left beside `holdsIn` in `activity.ts` | kit-only `role-name-comparisons` |
+| `seesAllRows` reads the kit's matrix, not the app's | `roles-administer-without-reading` (3) |
+| support widened: `checkMatrix`'s support comparison off | config `role-matrix` (2) |
+| property check off (support's `platform` dropped) | config `role-matrix` (2) |
+| last-owner guard off | `role-rules-backstops` + authority pins (5) |
+| only-an-owner-makes-an-owner → `manage TenantMember` | `role-rules-backstops` (4) |
+| `rolesThatCan` returns every role | principals + authority pins + fixture (8), after adding a bystander member to the accept pins (expected values unchanged) |
+| rank in authority: issuer rank ≥ 2 may issue | `role-rules-backstops` (1) |
+| issuer rule back to owner/admin names | `role-rules-backstops` (1) |
+| `isRunAdmin`: an admin of unit A administers every unit | reads pins (1) |
+| `adminUnitsOf` ignores the unit | reads pins (4) |
+| run admin = `seesAllRows` alone | fixture (2), after adding the own-runs-cell-only case |
+| assignee cannot answer | principals pins (1) |
+
+**SQL and EXPLAIN** (the hot derived list, `tenantAdmins` / join notifications). Before:
+`select user_id from tenant_users where tenant_id = $1 and role IN ('owner', 'admin')`. After:
+`… and role in ($2, $3)` with `runAdminRoles(matrix)` = `['owner', 'admin']`. Both plan as
+`Index Scan using tenant_users_tenant_role_idx … Index Cond: ((tenant_id = …) AND (role = ANY
+('{owner,admin}'::text[])))` (prepared 0.021 ms, literal 0.008 ms on the demo seed). The run
+lists' SQL (`visibleRunsSql`) is unchanged in shape.
+
+**The guard scan** (`tests/kit-only/role-name-comparisons.test.ts`, the `instance-checks`
+pattern): every remaining comparison (`=== 'x'`, `IN ('x'`, `includes('x'`, `eq(col, 'x'`,
+`x: <n>`) is listed as `file: role` → count, fate and reason; 30 entries (owner backstops 6,
+platform 5, display/ordering 12, not-a-role 7). Its own fixture proves each shape is found and
+comments are not. Limit: in an `IN` list only the first name matches (the line still fails).
+
+**What stays code.** `isOwnerLevel` and the owner backstops above; the platform's support row
+(minting, listing, ending, the IdP never touching it, `checkMatrix`'s platform subjects); rank for
+"accept never lowers" and the best grant per unit; display words and counts; a run's NUDGE
+audience (`nudgeSubject` → `runAudience(db, run, kitRoles)`): its 13 callers hold no unit list,
+so under an app matrix that removes admin's run powers an admin could still receive a bare
+`entity.changed` naming a run's subject (no data; the client re-queries through visibility).
+
+**Surfaces.** Plugin API only grew: `seesAllRows` added to `@/plugins/api` (and the
+`kit-sdk/auth` entry); `isAdminLevel` deprecated there with `@deprecated Use seesAllRows…`.
+Ledger: added `holdsIn`, `roleIn`, `rolePropertiesOf`, `rolesOf`, `seesAllRows`,
+`RoleProperties`, `abilityRoles`, `roleMatrixIfAny`, `organisationAdmins`, `roleHolds`,
+`roleProperties`, `rolesThatCan`, `rolesWith`, `withProperties`, `requestRoles`; changed
+`RoleView`, `RoleDefinition`, `ActivityReadScope`, `hasPendingInvitation`, `acceptInvitation`,
+`issuerMayIssue`, `roleMayIssue`, `rolesNotIssuableBy`, `mayConnect`, `ACTIVITY_GUARD`;
+deprecated `isAdminLevel` (three entries); removed none. Example plugin hashes unchanged.
+
+**Live run, base and branch side by side** (`pgvector/pgvector:pg17` on :47431/:47432,
+`seed --demo`, `wrangler-dev.mjs` on :47441/:47442, `DEV_WORKERS_AI=off`): owner, admin, two
+members (one a unit admin of `example-hr` through a group), support, a global admin with and one
+without a membership; 303 probes (28 GETs and four run reads per account, a write each, feedback
+on two runs' traces, the assigned ask answered by a non-assignee then the assignee, a unit admin
+answering and cancelling in their unit, invitations at each role by each account, 18 role changes
+and removals in every direction). Statuses identical in all 303. Bodies identical except: the
+member sessions' `permissions` (exactly −`read ActivityEvent`, −`read ApiKey`); noise only —
+random key material, the server's port in MCP URLs, an equal-timestamp tie order (same row sets),
+and a 50 % rollout bucket of the platform admin's personal workspace (a random tenant id). Headless
+Chrome as member, admin and owner: nav, settings tabs, the People roster's selects and buttons and
+Home's sections identical on both.
+
+**Stale in the design.** "`seesAllRows` off hides restricted rows" is right but not "lists only
+own runs": run ownership is the `AgentRun` cell, so administer-without-reading needs both (the
+fixture shows it). Admin's `Tenant` cell is only `read`, so the rename/settings rule could not be
+`update Tenant` without changing admin's session; it reads `manage TenantMember`. The design's
+"authority conditions" became a matrix check (`manage Invitation`) plus code: no condition can say
+"an owner only for owner" without a role field on the subject. Row 22's `rank` and `unitGrantsAs`
+are slice 4's. `isRunAdmin` did not stay "code ORed with the matrix": it now reads the matrix.
+
+**For slices 4–6 and step 8 A2a/A2b.** Slice 4: a new role needs its three properties (default
+`NO_PROPERTIES`: fails closed), and `rolesThatCan`/`runAdminRoles`/`organisationAdmins` already
+include it; `ROLE_RANK` and `RANK` are the two rank users to replace with the registry; the scan
+lists what still names a role. A `unitGrantsAs` must keep `holdsIn` reading the core matrix on the
+unit role. Thread the matrix to `nudgeSubject`'s callers (`runs.ts`, `runtime.ts`,
+`run-reads.ts`) to close the nudge gap. Slice 5: the testkit actors should build abilities through
+`buildAbility` so `abilityRoles` finds the matrix (a hand-built ability falls back to `kitRoles`
+in `rolesOf`). Slice 6: CONCEPTS §1/§2 and `permissions/CLAUDE.md` describe properties already.
+Step 8 A2a/A2b: services that move into packages take `RoleMatrix` explicitly where they read
+membership roles in SQL (as `hitl.ts` now does); `requestRoles(c)` (`middleware/units.ts`, public)
+is the route's way in.
