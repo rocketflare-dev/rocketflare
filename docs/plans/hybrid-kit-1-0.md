@@ -1422,7 +1422,7 @@ each with its reason (it replaced the per-package ceilings).
 | 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). Pages: all 78 files thin; the reusable parts are kit-ui blocks (`components/agents`, including `RunAgentModal` since step 7 U4, `components/documents`, `components/ai/ChatStatsPanel`) and the logic hooks and lib. |
 | 4 Shared inversion | Done. |
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
-| 6 Database typing, config builder, runtime names | Done once S9d merges: S1 to S9d (S5 as step 7 U7). The contracts object and the composers on the app's side, the agent directory from the units, the bare entity types retired, the config builder, runtime names, and every kit package typed against its own database view and config slice: no function takes the app's whole `Database` or `AppConfig` but five named carriers (`CARRIERS` in `scripts/lib/kit-wide-params.mjs`, each with its reason). As built: `hybrid-kit-1-0-step-6.md` §11. Left to Phase B: the per-package alone typecheck and the test-only registration per package (§18 B1, measured). |
+| 6 Database typing, config builder, runtime names | **Done**: S1 to S9d (S5 as step 7 U7). The contracts object and the composers on the app's side, the agent directory from the units, the bare entity types retired, the config builder, runtime names, and every kit package typed against its own database view and config slice: no function takes the app's whole `Database` or `AppConfig` but five named carriers (`CARRIERS` in `scripts/lib/kit-wide-params.mjs`, each with its reason). As built: `hybrid-kit-1-0-step-6.md` §11. Left to Phase B: the per-package alone typecheck and the test-only registration per package (§18 B1, measured). |
 | 7 UI assembly and the CSS split | Done: U1 to U8 (as built: the step 7 doc's §11). The UI has no boundary line, no fat page and no import past kit-ui's 118 listed modules; the start-up set is pinned (5 files, 196 kB gzip of JavaScript). Left to later steps: step 8 narrows the list of public modules. |
 | 8 Ledger, deprecation rule, the actor rule | Not started. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
@@ -1438,7 +1438,7 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 6 S9d: the rest retyped: tools, testkit, evals, the Cloudflare platform (`hybrid-kit-1-0-step-6.md` §6, §11) | `kit/s6-9d-rest-retyped` |
+| Step 8 design: the ledger, the deprecation rule, the actor rule (a design document and slice plan, no production code) | `kit/step-8-design` |
 | Step 12 slice 1: the role matrix as data (`hybrid-kit-1-0-roles.md` "Slices") | `kit/s12-1-matrix-as-data` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
@@ -1474,7 +1474,7 @@ sites plugin installed and `dist/ui` built, `sites-bundles.test.ts` fails on `ki
 itself (the admin entry chunk holds `sites.unknown`); earlier plugin runs skipped that block.
 
 Step 6 S8 and step 7 U8 are merged, and the combined tree passes the gate. **Step 7 is done.**
-Step 6 S9d (the rest retyped) is built on `kit/s6-9d-rest-retyped`, awaiting merge; with it step 6
+Step 6 S9d (the rest retyped) is merged; with it step 6
 is done. U8 fixed the bundle regression below: the plugin's eager contracts (not a
 lazy module) had been folded into the app's entry file by U7's chunk change; a third start-up
 group keeps plugins' eager modules out of the entry, and the bundle check now fails on a
