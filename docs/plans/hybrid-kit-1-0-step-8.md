@@ -1316,3 +1316,157 @@ suites), kit-core `./auth/sessions` 14, kit-agents `./services/agents/run-spend`
 - A contract may split (`route:agents` into finer ids, each with its own prefixes): the old id's
   baseline line goes stale and `--update` removes it, and the new ids must arrive covered, because
   the baseline cannot take them.
+
+### H1a. One carrier, kit-core (`kit/s8-h1a-one-carrier-core`)
+
+Built as §4 and the H1a row say: `HostSlice<K>` in `platform/host.ts` (the units and the contract
+parts `K` names, `units` always among them, nothing per invocation); `hostOf(c)` in a new module,
+`api/middleware/host.ts` (listed in kit-core's public entries in the same commit), returning the
+request's `CoreHost` and throwing as `unitsOf`/`contractsOf` do; every kit-core function that took
+`units, contracts` apart takes one `host` typed with the slice it reads; every route builds its
+deps with `...hostOf(c)`. `unitsOf(c)` and `contractsOf(c)` stay for a function reading one of
+the two; no deps object or context was renamed. Seven commits (features and permissions; sign-in
+and IdP tenancy; tenant creation; jobs, events and runs; the routes; the proofs, measure, ledger
+and note; one test fix), then a merge of `kit/1.0-phase-a` (C1) with the ledger regenerated
+(unchanged by the merge). Only the final commit was gated; the intermediate commits were not each
+compiled. Where it differed:
+
+- **The count was 23, not 39, and kit-ui and the scripts have none.** §4 counted a positional
+  parameter typed with a contracts slice as "taking both", because `KitContractsSlice` always
+  includes `units`; those are the contract units, not the server's `CoreUnit` list, and such a
+  function already takes one value. Re-measured (`scripts/lib/kit-host-pairs.mjs`: two top-level
+  parameters, one the units by name or `CoreUnit[]` type, one the contracts by name or a
+  `*Contracts` type; a destructured `{ units, contracts }` is one host):
+
+  | Package | Before | After | The functions |
+  |---|---|---|---|
+  | kit-core | 15 (11 exported) | 0 | `resolveFeatures`; `tenantFeatures`, `newTenantFeatures`, `listFeatureFlags`, `updateFeatureFlag`; `memberAbility`, `requesterCan`, `runRequester` (+ private `memberGrant`); `admitUser`, `onNoTenant`; `reconcileIdpClaims` (+ private `ensureOrgTenant`, `createOrgTenant`); private `onTenantCreated` |
+  | kit-ai | 8 (6 exported) | 8, the ceiling | `contextualizeDocument`, `enqueueContextualize` (+ private `runContextualize`), `afterTextIndexed`, `stubToolContext`, `enqueueKnowledgeExtraction`, `extractDocumentFacts` (+ private `runExtraction`) |
+  | every other package | 0 | 0 | |
+
+  §4's other 16 take one contracts value: `availableInEnvironment` and `setTenantOverride`
+  (features.ts), `requireFeatureKey` (admin-console.ts), `platformWithContracts`
+  (validated-jobs.ts), `contractsMiddleware`, `featureKey`/`seedFeatureSetter`/`applySeedFeatures`
+  and `pluginSeedContext` (scripts), egress.ts's two others, and kit-ui's five (`useAgents.ts`'s
+  four query-option builders, `featureFlagsQueryOptions`). So kit-ui needs no named exception
+  (`PAIR_EXCEPTIONS` is empty, the mechanism kept) and H1b has no script to change.
+- **The route measure was 19 hand-built pairs in 14 files**, not 22 files: 16 object literals in
+  11 route files (`admin` 3, `oauth` 3, `mcp` 2, `agents`, `ai-documents`, `chat`,
+  `mcp-settings`, `tenants`, `auth/dev-login`, `auth/magic-link`, `auth/oauth`), plus
+  `middleware/auth.ts`, `services/ai/upload-target.ts` and `plugins/api/public.ts`. Four more
+  files held `const units = unitsOf(c); const contracts = contractsOf(c)` (`plugins/api/http.ts`,
+  `chat.ts`, `identity.ts`, `services/ai/chat-turn.ts`); they read `hostOf(c)` too. §4's 22 was a
+  grep of files naming both helpers, comments included.
+- **The narrowest slice is `HostSlice<'features'>` for all eleven.** `admitUser` and
+  `reconcileIdpClaims` took the whole `KitContracts`; they read features only (through
+  `onNoTenant` and `createTenantForUser`), so they now accept more, never less.
+- **Callers pass what they hold.** A deps object or context is the host (`deps` in the sign-in
+  flows, `ctx` in jobs, triggers, tools and the plugin wrappers, `options` in the run, `scope` in
+  the flag admin, `input` for `tenantAuthContext` and `onTenantCreated`, `kit`/`testHost` in tests).
+  Where a function still has the two apart (kit-ai's five call sites into `tenantFeatures`, and
+  three test helpers holding two variables) the call writes `{ units, contracts }`; H1b's change
+  removes the kit-ai ones.
+- **`hostOf` returns `CoreHost`**, every part; `CoreHost` was not made to extend `HostSlice` (its
+  row would move for nothing; it is assignable already, a type test says so).
+- **A private `hostOf(clientId)` already exists** in `services/mcp/connections.ts` (a client's URL
+  host). It is module-private and unrelated; not renamed.
+- **The type proofs live in `tests/config/host-slice.test.ts`** (the `contracts-object.test.ts`
+  pattern, checked by `pnpm typecheck`), not a `.test-d.ts`: `kit`, `JobContext`, `PluginContext`,
+  `TaskContext`, `MagicLinkDeps`, `CreateTenantForUserInput`, `AgentRunDeps` and `CoreHost` extend
+  the slice; `@ts-expect-error` holds for contracts without `units`, for contracts built from the
+  kit's units alone (`buildKitContracts([])`), for the unit list alone passed to `tenantFeatures`
+  and assigned to a slice, and for reading `host.contracts.jobs` from a `HostSlice<'features'>`.
+  Run-time: `hostOf(c)` hands the very objects `unitsOf(c)`/`contractsOf(c)` hand, and throws
+  `UnitsNotMountedError`/`ContractsNotMountedError` from a route that calls it alone.
+
+**The measure** (`scripts/lib/kit-host-pairs.mjs`, `kitOnly` with its `.d.mts`, reported by `pnpm
+kit:boundaries`, tested by `tests/kit-only/kit-host-pairs.test.ts`): `Host pairs: 8 function(s)
+take units and contracts apart (kit-ai 8), 0 named exception(s), ceilings: kit-ai ≤ 8`. It fails a
+pair in a package without a ceiling, a package above its ceiling, a ceiling above its count
+(`stale-ceiling`: lower it, remove it at 0), an exception matching no function, and any kit or
+shell file handing `unitsOf(…)` beside `contractsOf(…)` in a call or an object literal (`hostOf`'s
+own module excepted; an installed plugin's files are not read).
+
+**Mutations** (each reverted):
+
+| Mutation | Caught by |
+|---|---|
+| `hostOf` returns a copy of the units (`[...unitsOf(c)]`) | `host-slice.test.ts` "hands the request's own units and contracts" |
+| `hostOf` returns a copy of the contracts | the same test |
+| `hostOf` returns the kit's own contracts (`buildKitContracts([])`) | typecheck: `readonly []` is not the app's unit tuple |
+| `hostOf` swallows a missing units middleware (`c.get('units') ?? []`) | "throws on a router mounted without either middleware" (after a fix: the first probe also called `unitsOf(c)`, which threw for it; the throw is now `hostOf`'s alone) |
+| `hostOf` swallows a missing contracts middleware | the same test |
+| `resolveFeatures` reads `host.contracts.jobs` | typecheck: `jobs` does not exist on `KitContractsSlice<'features'>` |
+| `HostSlice`'s contracts drop `units` (`Pick<KitContracts, K>`) | typecheck: four kit-core sites and the type test's unused `@ts-expect-error` |
+| `routes/tenants.ts` back to `units: unitsOf(c), contracts: contractsOf(c)` | `pnpm kit:boundaries`: "hands unitsOf(c) beside contractsOf(c)" |
+| `listFeatureFlags` split back into `units, contracts` | `pnpm kit:boundaries`: "takes the units and the contracts as two parameters" |
+
+**The ledger**: `kit-core` 12 rows changed (`resolveFeatures` under both of its entries,
+`./permissions` and `./permissions/features`; `admitUser`, `onNoTenant`, `listFeatureFlags`,
+`newTenantFeatures`, `tenantFeatures`, `updateFeatureFlag`, `reconcileIdpClaims`, `memberAbility`,
+`requesterCan`, `runRequester`), 2 added (`./platform/host#HostSlice`, `./middleware/host#hostOf`),
+0 removed; the other eleven packages unchanged. `node scripts/plugin-api-doc.mjs`: up to date (851
+members). The seven plugins' `uses` at their tags (analytics and web-knowledge 3.17.0, inbox,
+connectors and guide 3.16.0, sites 0.13.1, sso 0.11.0) name none of the changed or added symbols,
+and none of their entries is a kit-core entry (only `@/plugins/api*`, `@/plugins/types`,
+`@/db/schema/kit`, shared and testkit entries and the CLI's): no `uses` hash moved.
+`--check` and `--registries` ok (4948 rows after the merge).
+
+**No behaviour change**, three ways:
+
+- Builds, base (`kit/1.0-phase-a` at 5615c8fa) and branch: `vite build` output and the CLI's
+  `dist/` byte-identical; the Worker (`wrangler deploy --dry-run --outdir`, both tomls) differs
+  in 116 hunks (282 lines), the same diff under both configs, every hunk the new `hostOf` module
+  and its `init_host()` calls in place of `init_units3()`/`init_contracts3()`, or a call collapsing
+  `units, contracts` into `host` (5,695,981 → 5,694,742 bytes).
+- Tests: the full `pnpm test` passed before the merge (web api 1635, the rest 4991, driver under
+  neon 20). 17 test files needed a call-shape edit, all argument lists (`testHost.units,
+  testHost.contracts` → `testHost`; `units, contracts` → `{ units, contracts }`); none needed an
+  assertion edit.
+- A real run, base then branch, each on its own database in one `pgvector/pgvector:pg17`
+  container on :55471, `db:migrate` and `pnpm seed --demo`, served by `node
+  scripts/wrangler-dev.mjs` on :38411 / :38412 with `DEV_WORKERS_AI=off`, `SIGNUP_MODE=open` and
+  a bootstrap admin, driven by one script (35 requests): magic-link sign-in to a session for the
+  owner, a member, a newcomer (sign-up creating a workspace), the bootstrap admin and an invitee;
+  `/api/features` as owner, member, newcomer, an API key and the invitee; the admin console's flag
+  list, a flag switched on and the user list as the global admin; an invitation sent (its email
+  through the queue, `email.send`), opened and accepted; the leads list, a qualify run to
+  `succeeded` (its event through the queue, `event.deliver`) and the leads after. Statuses,
+  redirect targets, cookie names and bodies identical once ids, tokens, key prefixes and clocks
+  are normalised; the queue's job sequence identical. Container and servers removed after.
+
+**The published plugins** on the final code (the merge, 409e7dad), installed from their tags into
+a scratch clone as `kit.yml`'s `plugins` job does (`plugin add … --apply --allow-dirty`, then
+`db:generate --name plugin-<id>-<version>`; guide generates nothing), the UI built first:
+
+| Plan line | add | generate |
+|---|---|---|
+| `Plugin analytics@3.17.0 — Analytics` | ok | ok |
+| `Plugin web-knowledge@3.17.0 — Web knowledge` | ok | ok |
+| `Plugin inbox@3.16.0 — Inbox` | ok | ok |
+| `Plugin connectors@3.16.0 — Connectors` | ok | ok |
+| `Plugin guide@3.16.0 — User guide` | ok | no tables |
+| `Plugin sites@0.13.1 — Sites` (the private checkout) | ok | ok |
+| `Plugin sso@0.11.0 — Single sign-on` (the private checkout) | ok | ok |
+
+Then `build:ui` ok (start-up 5 files, 193.6 kB gzip), `plugin check` ok (8 plugins),
+`pnpm typecheck` ok, the seven plugins' tests (api 50 files / 875 tests, ui 29 / 355, config 37 /
+718) and the driver suite (3 / 20) pass, `pnpm kit:boundaries` ok with the three recorded
+plugin crossings and the same host-pair line. No plugin file changed. The clone and its test
+database were removed after.
+
+**For H1b:** the eight kit-ai functions above; lower `PAIR_CEILINGS['kit-ai']` with each, and
+remove the entry at 0 (the measure fails a stale ceiling). The five `{ units, contracts }` call
+sites in `contextualize.ts`, `knowledge/enqueue.ts` and `knowledge/extract.ts` go with them.
+`stubToolContext(units, contracts)` is called by the tool-egress script and
+`contracts-carrier.test.ts`. No script takes a pair.
+
+**For A1:** the host is the two app-lifetime lists and must stay so: `actor` goes on
+`AuthContext`, `JobContext`, `TaskContext`, `EventContext`, `PluginContext` beside `units` and
+`contracts`, never on `HostSlice` or `hostOf(c)`. Those contexts stay hosts structurally whatever
+fields they gain; the type test pins that they extend `HostSlice<'features'>`. A function that
+needs who acts takes the actor as its own parameter (or its context), not through the host.
+
+**Not verified:** each intermediate commit compiling on its own; the real run under the `neon`
+driver or with OAuth/OIDC sign-in, IdP reconciliation or the MCP routes (tests only); a deployed
+Worker.
