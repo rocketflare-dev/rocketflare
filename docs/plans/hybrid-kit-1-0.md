@@ -1512,7 +1512,10 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 11 K3 + P1: the manifest sort in `plugin check`; the example plugin prepared (built, gated; awaiting merge) | `kit/s11-k3-p1` |
+| Step 11 P2: sso prepared (commercial repository, local branch `prep/sso`) | plugin repo |
+| Step 11 P3: analytics prepared (`prep/analytics`) | plugin repo |
+| Step 11 P4–P6: connectors, freeagent, inbox (`prep/<id>`) | plugin repo |
+| Step 11 P7–P11: guide, global-search, web-knowledge, issue-reports, m365 (`prep/<id>`) | plugin repo |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
