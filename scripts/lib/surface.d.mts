@@ -127,6 +127,9 @@ export function recordedCrossing(
   crossings?: readonly PublishedCrossing[]
 ): PublishedCrossing | null
 
+/** One source parsed to its ESTree program; throws naming the file when no reading parses. */
+export function parseProgram(source: string, fileName?: string): { body: unknown[] }
+
 /** Every module specifier a source names: declarations, literal dynamic and type-level imports. */
 export function importSpecifiers(source: string, fileName?: string): StaticImport[]
 

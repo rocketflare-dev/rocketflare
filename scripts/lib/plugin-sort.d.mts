@@ -20,6 +20,11 @@ export const MOUNT_KEYS: readonly string[]
 export const ENTRY_KEYS: readonly string[]
 
 export function isTestFile(file: string): boolean
+export function isUiTest(file: string): boolean
+
+/** The paths a test file requests (hands to a call that is not an assertion), with their lines. */
+export function requestedPaths(text: string, file?: string): { path: string; line: number }[]
+export function underMount(path: string, prefix: string): boolean
 export function isSorted(manifest: unknown): boolean
 
 export interface SortManifestProblem {

@@ -3274,8 +3274,10 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   field; the rest warns under `<id>:shape:<kind>:<file>`: `unsorted` (once per plugin declaring
   neither key), `manifest-key`, `scaffold-outside-paths`, `scaffold-unmatched`, `mount`,
   `engine-imports-scaffold`, `scaffold-imports-engine`, `test-sort` (a scaffold test imports a
-  scaffold file or names its own mount, `/api/<id>` or `/api/hooks/<id>`; an engine test does
-  neither) and `entry`. `add`, `upgrade` and `remove` still read `paths` alone, and an older kit
+  scaffold file or REQUESTS its own mount, `/api/<id>` or `/api/hooks/<id>` — hands the path to a
+  call that is not an assertion, a test title or a string method, literally, through a constant, a
+  template or `new URL`; an engine test does neither; a UI test is sorted by what it imports alone,
+  since its network is a stub) and `entry`. `add`, `upgrade` and `remove` still read `paths` alone, and an older kit
   ignores both keys (0.52.0's `add` and `check` were run against a manifest carrying
   them). `example-feature` is the sorted reference: `api/**`, `ui/pages/**`, `ui/routes.ts`, its
   CLI tree and `tests/{api,ui}/routes/**` are scaffold; its routes are thin, each calling one
