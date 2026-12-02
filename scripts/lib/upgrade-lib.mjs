@@ -787,6 +787,13 @@ function splitInlineList(inner) {
  *
  *     migrations:
  *       - "messages gains nullable provider and model columns"
+ *
+ * `exports` (a fragment's declared export changes, a release's export table) is the one list of
+ * MAPS: each `- key: value` item, continued by deeper-indented `key: value` lines, is an object.
+ *
+ *     exports:
+ *       - row: kit-sdk/./ai#AgentToolContext
+ *         change: compatible
  */
 export function parseNote(text) {
   const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
@@ -803,9 +810,24 @@ export function parseNote(text) {
       // `key:` with nothing after it: either a block sequence, or an empty scalar.
       const items = []
       for (let j = i + 1; j < lines.length; j++) {
-        const item = lines[j].match(/^\s+-\s+(.*)$/)
+        const item = lines[j].match(/^(\s+)-\s+(.*)$/)
+        if (MAP_LIST_KEYS.includes(key) && item) {
+          const entry = {}
+          const first = item[2].match(/^([a-z_]+):\s*(.*)$/)
+          if (first) entry[first[1]] = unquote(first[2].trim())
+          else entry.$text = unquote(item[2].trim())
+          const depth = item[1].length
+          for (; j + 1 < lines.length; j++) {
+            const more = lines[j + 1].match(/^(\s+)([a-z_]+):\s*(.*)$/)
+            if (!more || more[1].length <= depth) break
+            entry[more[2]] = unquote(more[3].trim())
+          }
+          items.push(entry)
+          i = j
+          continue
+        }
         if (!item) break
-        items.push(unquote(item[1].trim()))
+        items.push(unquote(item[2].trim()))
         i = j
       }
       data[key] = items.length > 0 ? items : null
@@ -814,6 +836,100 @@ export function parseNote(text) {
     else data[key] = unquote(value)
   }
   return { data, body: m[2] }
+}
+
+/** The frontmatter lists whose items are maps (`- key: value`), not scalars. */
+const MAP_LIST_KEYS = Object.freeze(['exports'])
+
+// ---------------------------------------------------------------- export changes
+
+/**
+ * A row of the kit's ledger, as an `exports` entry names it: `<package>/<subpath>#<name>`
+ * (`kit-sdk/./ai#AgentToolContext`), the key `docs/ledger/<package>.json` files it under.
+ */
+export const EXPORT_ROW_RE = /^[a-z][a-z0-9-]*\/\.(?:\/[\w.@/-]+)?#[A-Za-z_$][\w$]*$/
+
+/**
+ * What a FRAGMENT may declare about a public export it changed on purpose, the closed set:
+ *
+ * - `compatible` — its shape (hash) changed and every caller still compiles and behaves: an
+ *   optional member or parameter added to an input, a parameter widened, a return narrowed;
+ * - `breaking` — its shape changed incompatibly. Only for a row (or, with `member`, a member of
+ *   it) deprecated in a released ledger at least one minor before the release that ships it;
+ * - `removed` — the export is gone, or is no longer public. Same condition.
+ *
+ * A row added, and a row or member deprecated (its `@deprecated` tag), need no entry: the ledger
+ * diff finds them, and the release writes them into its note.
+ */
+export const FRAGMENT_EXPORT_CHANGES = Object.freeze(['compatible', 'breaking', 'removed'])
+/** What a RELEASE note's `exports` may say: a fragment's three, plus what the diff found. */
+export const NOTE_EXPORT_CHANGES = Object.freeze([
+  ...FRAGMENT_EXPORT_CHANGES,
+  'added',
+  'deprecated',
+])
+
+/**
+ * Everything wrong with a note's (or fragment's) `exports` list, as sentences. Absent is fine.
+ * Only the SHAPE: whether a named row exists or changed is the ledger diff's to say
+ * (`release-check --unreleased` and `kit:release`, in the kit repository).
+ */
+export function exportsProblems(data, { fragment = false, say = m => m } = {}) {
+  if (!('exports' in data) || data.exports === null) return []
+  if (!Array.isArray(data.exports)) return [say('exports must be a list')]
+  const allowed = fragment ? FRAGMENT_EXPORT_CHANGES : NOTE_EXPORT_CHANGES
+  const problems = []
+  for (const [i, entry] of data.exports.entries()) {
+    const at = `exports[${i}]`
+    if (typeof entry !== 'object' || entry === null || '$text' in entry) {
+      problems.push(
+        say(`${at} must be a map: \`- row: <package>/<subpath>#<name>\` then \`change: …\``)
+      )
+      continue
+    }
+    for (const key of Object.keys(entry)) {
+      if (!['row', 'change', 'member', 'use'].includes(key)) {
+        problems.push(say(`${at} has '${key}', which is not one of row, change, member, use`))
+      }
+    }
+    if (!EXPORT_ROW_RE.test(String(entry.row ?? ''))) {
+      problems.push(
+        say(`${at}.row is '${entry.row}', expected a ledger key: <package>/<subpath>#<name>`)
+      )
+    }
+    if (!allowed.includes(entry.change)) {
+      problems.push(say(`${at}.change is '${entry.change}', expected one of ${allowed.join(', ')}`))
+    }
+    if ('member' in entry && !['breaking', 'deprecated'].includes(entry.change)) {
+      problems.push(say(`${at} names a member, which only a 'breaking' change carries`))
+    }
+    if (fragment && 'use' in entry) {
+      problems.push(
+        say(`${at} has 'use': a replacement is the \`@deprecated Use X.\` tag's to say`)
+      )
+    }
+  }
+  if (
+    fragment &&
+    data.breaking !== true &&
+    data.exports.some(e => e && (e.change === 'breaking' || e.change === 'removed'))
+  ) {
+    problems.push(
+      say("exports declares a 'breaking' or 'removed' change, so breaking must be true")
+    )
+  }
+  return problems
+}
+
+/** Every `exports` entry of the parts (`{ name, text }`), each with the part it came from. */
+export function exportDeclarations(parts) {
+  const out = []
+  for (const part of parts ?? []) {
+    const list = parseNote(part.text ?? '')?.data?.exports
+    if (!Array.isArray(list)) continue
+    for (const e of list) if (e && typeof e === 'object') out.push({ ...e, file: part.name })
+  }
+  return out
 }
 
 /** The headings every note must carry, in this order. */
@@ -904,6 +1020,8 @@ export function noteProblems(
   for (const key of NOTE_LIST_FIELDS) {
     if (!Array.isArray(data[key])) problems.push(say(`${key} must be a list`))
   }
+  // Optional: a release with no ledger diff, and every note before the ledger, carries none.
+  problems.push(...exportsProblems(data, { fragment: version === null, say }))
   // Optional, and only ever checked when present: notes released before it existed carry none.
   if ('app_steps' in data) {
     if (!Array.isArray(data.app_steps)) problems.push(say('app_steps must be a list'))
@@ -1028,6 +1146,7 @@ export const FRAGMENT_KEYS = Object.freeze([
   'requires_surfaces',
   'manual',
   'order',
+  'exports',
 ])
 
 /** `docs/upgrades` → `docs/upgrades/unreleased`. */

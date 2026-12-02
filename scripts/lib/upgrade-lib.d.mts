@@ -244,6 +244,26 @@ export interface ParsedNote {
 }
 export function parseNote(text: string): ParsedNote | null
 
+/** One `exports` entry: a ledger row a change names, and what the change did to it. */
+export interface ExportDeclaration {
+  row: string
+  change: string
+  member?: string
+  use?: string
+}
+export const EXPORT_ROW_RE: RegExp
+export const FRAGMENT_EXPORT_CHANGES: readonly ('compatible' | 'breaking' | 'removed')[]
+export const NOTE_EXPORT_CHANGES: readonly string[]
+/** The shape of a note's (`fragment: false`) or fragment's `exports`; absent is fine. */
+export function exportsProblems(
+  data: Record<string, unknown>,
+  options?: { fragment?: boolean; say?: (message: string) => string }
+): string[]
+/** Every `exports` entry of the parts, each with `file`: the part's name. */
+export function exportDeclarations(
+  parts: readonly { name: string; text: string }[] | null | undefined
+): (ExportDeclaration & { file: string })[]
+
 /** Where a plan run copies each release note in range, relative to its work dir. */
 export const NOTES_SUBDIR: 'notes'
 /**
