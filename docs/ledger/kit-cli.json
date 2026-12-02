@@ -96,7 +96,7 @@
     "kit-cli/./package-info#VERSION": { "kind": "const", "tier": "public", "hash": "f174e44e1ec3", "refs": [] },
     "kit-cli/./plugins/api#ActionWrapper": { "kind": "type", "tier": "public", "hash": "f81b73a63967", "refs": ["CommandContext"] },
     "kit-cli/./plugins/api#AnyCliPlugin": { "kind": "type", "tier": "public", "hash": "c2fbbea61fa7", "refs": ["CliPlugin","SharedPlugin"] },
-    "kit-cli/./plugins/api#ApiClient": { "kind": "interface", "tier": "public", "hash": "65f7cc5042f1", "refs": ["ApiResponse","HttpMethod","RequestOptions","UploadFile","UploadOptions"] },
+    "kit-cli/./plugins/api#ApiClient": { "kind": "interface", "tier": "public", "hash": "65f7cc5042f1", "refs": ["ApiResponse","HttpMethod","RequestOptions","UploadFile","UploadOptions"], "deprecatedMembers": [{"member":"postForm","use":"upload"}] },
     "kit-cli/./plugins/api#ApiResponse": { "kind": "interface", "tier": "public", "hash": "34875a57207d", "refs": [] },
     "kit-cli/./plugins/api#CliApiError": { "kind": "class", "tier": "public", "hash": "d387ac85557e", "refs": ["CliError"] },
     "kit-cli/./plugins/api#CliError": { "kind": "class", "tier": "public", "hash": "0b8e2f7e7d6e", "refs": [] },

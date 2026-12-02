@@ -99,11 +99,12 @@ export type { ScheduledTask, TaskReport } from '@/api/scheduled'
  * outcome and the settled row: a real run, its tools built from every unit for the requester.
  */
 export { type RunAgentOptions, runAgent } from '../helpers/agent-runs'
+export { runCron, SCHEDULED_TASKS } from '../helpers/entry-points'
 /**
- * @deprecated Renamed `runCron`, same signature: `dispatchScheduled` is also the kit's own
+ * @deprecated Use `runCron`. Renamed, same signature: `dispatchScheduled` is also the kit's own
  * dispatcher (`@/api/scheduled`), which takes a host and an invocation. Kept for plugins' tests.
  */
-export { runCron, runCron as dispatchScheduled, SCHEDULED_TASKS } from '../helpers/entry-points'
+export { runCron as dispatchScheduled } from '../helpers/entry-points'
 /**
  * D42: run the `event.deliver` jobs an emit queued through the real consumer — each subscriber's
  * own delivery — and report `{ subscriber, eventId, outcome }` for each. Other jobs stay queued.

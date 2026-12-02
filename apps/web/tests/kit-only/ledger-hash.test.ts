@@ -562,7 +562,8 @@ describe('the ledger files', () => {
       'api.ts':
         '/** @deprecated Use `next` since 0.40.0. */\nexport const old = 1\nexport const next = 2',
     })
-    expect(list.find(r => r.name === 'old')?.deprecated).toEqual({ since: '0.40.0', use: 'next' })
+    // `since` is never read from the text: the first released ledger carrying it is its age.
+    expect(list.find(r => r.name === 'old')?.deprecated).toEqual({ use: 'next' })
     expect(renderLedger('kit-fixture', list)).toBe(`{
   "generatedBy": "node scripts/kit-ledger.mjs",
   "schemaVersion": 1,
@@ -570,7 +571,7 @@ describe('the ledger files', () => {
   "package": "kit-fixture",
   "rows": {
     "kit-fixture/./api#next": { "kind": "const", "tier": "public", "hash": "${hashShape('const 2')}", "refs": [] },
-    "kit-fixture/./api#old": { "kind": "const", "tier": "public", "hash": "${hashShape('const 1')}", "refs": [], "deprecated": {"since":"0.40.0","use":"next"} }
+    "kit-fixture/./api#old": { "kind": "const", "tier": "public", "hash": "${hashShape('const 1')}", "refs": [], "deprecated": {"use":"next"} }
   }
 }
 `)
