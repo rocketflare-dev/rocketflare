@@ -89,7 +89,7 @@ function programFile(file) {
  * `registry` is `'app'` or `'fixture'`; `order: 'reverse'` reads the entries backwards (the
  * determinism check).
  */
-export function generate({ registry = 'app', entries, order = 'forward' } = {}) {
+export function generate({ registry = 'app', entries, order = 'forward', cache = new Map() } = {}) {
   const ts = loadTypeScript()
   const byPackage = entries ?? packageEntries(REPO_ROOT)
   const rows = []
@@ -109,6 +109,7 @@ export function generate({ registry = 'app', entries, order = 'forward' } = {}) 
       repoRoot: REPO_ROOT,
       roots: list.map(e => path.join(REPO_ROOT, e.file)),
       registry,
+      cache,
     })
     const hasher = createLedgerHasher(ts, tsProgram, { repoRoot: REPO_ROOT })
     const got = ledgerRows(hasher, list, REPO_ROOT)
@@ -170,8 +171,10 @@ function main(argv) {
   const shapesAt = argv.indexOf('--shapes')
 
   if (registries) {
-    const app = generate({ registry: 'app' })
-    const fixture = generate({ registry: 'fixture' })
+    const cache = new Map()
+    const entries = packageEntries(REPO_ROOT)
+    const app = generate({ registry: 'app', entries, cache })
+    const fixture = generate({ registry: 'fixture', entries, cache })
     const { differ: leaks, fixtureOnly: missing } = registryLeaks(
       app.rows,
       fixture.rows,

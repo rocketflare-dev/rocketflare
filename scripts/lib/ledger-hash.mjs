@@ -125,7 +125,10 @@ export function fixtureRegistrySource(ts, fileName, text, repoRoot) {
  * in it). `registry: 'fixture'` swaps the app's registry for the fixture's (`fixtureRegistrySource`).
  * `files` overrides or adds sources in memory (the tests' fixtures).
  */
-export function createProgram(ts, { configPath, repoRoot, roots = [], registry = 'app', files }) {
+export function createProgram(
+  ts,
+  { configPath, repoRoot, roots = [], registry = 'app', files, cache }
+) {
   let options
   let rootNames
   if (configPath) {
@@ -166,8 +169,15 @@ export function createProgram(ts, { configPath, repoRoot, roots = [], registry =
     const inMemory = memory.has(abs)
     const swap =
       registry === 'fixture' && repoRoot && !abs.includes(`${path.sep}node_modules${path.sep}`)
-    if (!inMemory && !swap)
-      return baseGetSourceFile(fileName, languageVersion, onError, shouldCreate)
+    if (!inMemory && !swap) {
+      if (!cache) return baseGetSourceFile(fileName, languageVersion, onError, shouldCreate)
+      // A file read from disk (the lib, a dependency's types) is the same in every program.
+      const key = `${abs}\0${JSON.stringify(languageVersion)}`
+      if (!cache.has(key)) {
+        cache.set(key, baseGetSourceFile(fileName, languageVersion, onError, shouldCreate))
+      }
+      return cache.get(key)
+    }
     const text = readText(fileName)
     if (text === undefined) return undefined
     const final = swap ? fixtureRegistrySource(ts, fileName, text, repoRoot) : text

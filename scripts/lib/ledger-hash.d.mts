@@ -26,6 +26,8 @@ export interface ProgramOptions {
   repoRoot?: string
   roots?: readonly string[]
   registry?: 'app' | 'fixture'
+  /** Sources read from disk, shared between programs (the lib, dependencies' types). */
+  cache?: Map<string, ts.SourceFile | undefined>
   /** Sources in memory, by path (absolute, or relative to the working directory). */
   files?: Record<string, string>
 }

@@ -26,6 +26,8 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 // Under the web app, so `zod` resolves from its node_modules; nothing is written here.
 const FX = path.join(REPO_ROOT, 'apps/web/tests/kit-only/__ledger_fixture__')
 const ts = loadTypeScript()
+// The lib and the dependencies' types, parsed once for every fixture program.
+const LIB_CACHE = new Map()
 
 type Files = Record<string, string>
 interface Entry {
@@ -35,7 +37,7 @@ interface Entry {
 
 function rows(files: Files, entries: Entry[] = [{ file: 'api.ts' }]): LedgerRow[] {
   const memory = Object.fromEntries(Object.entries(files).map(([f, t]) => [path.join(FX, f), t]))
-  const program = createProgram(ts, { files: memory, repoRoot: REPO_ROOT })
+  const program = createProgram(ts, { files: memory, repoRoot: REPO_ROOT, cache: LIB_CACHE })
   const hasher = createLedgerHasher(ts, program, { repoRoot: REPO_ROOT })
   return ledgerRows(
     hasher,
