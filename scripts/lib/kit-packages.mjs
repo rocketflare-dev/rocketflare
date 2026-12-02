@@ -1344,7 +1344,9 @@ const TESTKIT_ENTRIES = Object.freeze([
   // The route contracts' suites, which the app's route conformance test runs, and their host.
   'conformance/routes/activity',
   'conformance/routes/agents',
+  'conformance/routes/ai',
   'conformance/routes/auth',
+  'conformance/routes/chat',
   'conformance/routes/documents',
   'conformance/routes/domain-grants',
   'conformance/routes/evals',
