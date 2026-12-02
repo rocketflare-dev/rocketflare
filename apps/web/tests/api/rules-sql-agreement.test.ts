@@ -245,13 +245,16 @@ describe('the instance check and the rules as SQL agree', () => {
     ['system', systemActor('fixture')],
     ['public', PUBLIC_ACTOR],
   ] as const) {
-    it(`a ${kind} actor: both forms agree, and a rule naming the asking person selects nothing`, async () => {
-      await assertAgreement(kitRoles, kind, who)
-      for (let seed = 1; seed <= 40; seed++) {
+    // One test per generated matrix, as above: forty in one test passed the limit under load.
+    for (let seed = 1; seed <= 40; seed++) {
+      it(`a ${kind} actor: both forms agree over generated matrix ${seed}`, async () => {
         const member: RoleMatrix<string> = withCells(kitRoles, 'member', generatedCells(seed))
         const matrix = checkMatrix(withCells(member, 'admin', generatedCells(seed + 1000)))
         await assertAgreement(matrix, `${kind} seed ${seed}`, who)
-      }
+      })
+    }
+    it(`a ${kind} actor: both forms agree, and a rule naming the asking person selects nothing`, async () => {
+      await assertAgreement(kitRoles, kind, who)
       const ability = buildAbility(
         { role: 'member', isGlobalAdmin: false, features: [], actor: who },
         kit.units
