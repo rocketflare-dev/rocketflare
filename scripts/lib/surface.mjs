@@ -152,13 +152,17 @@ export const DECLARED_ENTRIES = [
 
 /**
  * The same entries once the kit is moved into workspace packages: the plugin facade, the
- * contracts and the test kit. Any other `packages/kit-*` is kit internals to a plugin or a domain.
- * Apart from `DECLARED_ENTRIES` because none of them exists yet.
+ * contracts, the test kit and the CLI's two plugin entries. Any other `packages/kit-*` file is kit
+ * internals to a plugin or a domain. Apart from `DECLARED_ENTRIES` because none of them exists
+ * yet; in the kit, a test holds each to the image of a `DECLARED_ENTRIES` path under the package
+ * map's subpath mapping.
  */
 export const DECLARED_PACKAGE_ENTRIES = [
   `${PACKAGES_DIR}/kit-sdk/src`,
   `${PACKAGES_DIR}/kit-contracts/src`,
   `${PACKAGES_DIR}/kit-testkit/src`,
+  `${PACKAGES_DIR}/kit-cli/src/plugins/api`,
+  `${PACKAGES_DIR}/kit-cli/src/plugins/types`,
 ]
 
 /** True when a resolved, normalised module path is a declared entry or inside one. */
