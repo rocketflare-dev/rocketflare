@@ -240,7 +240,7 @@ export function rulesFor(
         role,
         isGlobalAdmin,
         features,
-        actor: { kind: 'session', userId, tenantId: IDS.tenant, role, groupIds: [] },
+        actor: { kind: 'person', via: 'session', userId, tenantId: IDS.tenant, role, groupIds: [] },
       },
       kit.units
     )

@@ -38,7 +38,12 @@ export const thingPayloadSchema = z.object({
 export type ThingPayload = z.infer<typeof thingPayloadSchema>
 
 /** What the handlers saw, in order — read and cleared by the tests. */
-export const handled: { handler: string; event: DeliveredEvent; tenantId: string }[] = []
+export const handled: {
+  handler: string
+  event: DeliveredEvent
+  tenantId: string
+  actor?: EventContext['actor']
+}[] = []
 /** Set to make the `flaky` handler throw (a plain error: retried). */
 export const flaky = { fail: false }
 
@@ -73,7 +78,7 @@ const recorder = (name: string): EventHandler => ({
   name,
   handle: async (event: DeliveredEvent, ctx: EventContext) => {
     if (name === 'flaky' && flaky.fail) throw new Error('flaky handler failed')
-    handled.push({ handler: name, event, tenantId: ctx.event.tenantId })
+    handled.push({ handler: name, event, tenantId: ctx.event.tenantId, actor: ctx.actor })
   },
 })
 

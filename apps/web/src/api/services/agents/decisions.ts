@@ -31,6 +31,7 @@ import {
 import { and, asc, eq } from 'drizzle-orm'
 import { type AgentRunDecisionRow, agentRunDecisions } from '../../../db/schema/pkg/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { Actor } from '../../../permissions/actor'
 import { traceStep } from '../../observability/context'
 import { decisionAttributes } from '../../observability/genai-attributes'
 import { hashToken } from '../../utils/core/hash'
@@ -109,6 +110,8 @@ export interface DecideDeps {
   tenantId: string
   runId: string
   userId: string | null
+  /** Who the run acts as: what each `decision.made` row records. */
+  actor?: Actor
   agentKey: string
   /** Resolved on first use, not per attempt — an agent that never decides never resolves. */
   resolve: () => Promise<ResolvedDecisions>
@@ -138,7 +141,7 @@ export function createDecide(deps: DecideDeps): AgentDecide {
     return resolved
   }
 
-  const auditRun = { agentKey: deps.agentKey, actorUserId: deps.userId }
+  const auditRun = { agentKey: deps.agentKey, actorUserId: deps.userId, actor: deps.actor }
   return decideWithShapes(async (key: string, request: DecisionRequest): Promise<Decision> => {
     const parsed = decisionRequestSchema.parse(request)
     const hash = await questionsHash(parsed.questions)

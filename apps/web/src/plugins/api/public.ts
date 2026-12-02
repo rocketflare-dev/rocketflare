@@ -42,6 +42,7 @@ import {
   UnauthorizedError,
 } from '../../api/utils/core/errors'
 import { makeDefer } from '../../api/utils/routes/route-helpers'
+import { PUBLIC_ACTOR } from '../../permissions/actor'
 import type { Actions, Subjects } from './auth'
 import { type BackgroundMethods, backgroundMethods } from './jobs'
 import type { PluginContext } from './types'
@@ -114,6 +115,8 @@ export function publicCtx(c: AppContext): PublicCtx {
     env: c.env,
     platform: platformOf(c),
     ...hostOf(c),
+    // Nobody has proved who is calling: the public actor, whose jobs carry no stamp.
+    actor: PUBLIC_ACTOR,
   }
   const unitId = publicUnitOf(c)
   return {

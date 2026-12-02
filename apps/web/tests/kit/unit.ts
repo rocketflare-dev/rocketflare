@@ -31,6 +31,7 @@ import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { AgentToolContext } from '@/api/services/ai/tools'
 import { requesterUrlsFromTexts } from '@/api/services/ai/tools/requester-urls'
+import { KIT_UNIT_IDS } from '@/api/units'
 import {
   BadRequestError,
   ConflictError,
@@ -44,7 +45,8 @@ import { paginated } from '@/api/utils/routes/pagination'
 import type { Database } from '@/db/client'
 import type { User } from '@/db/schema/pkg/core'
 import type { AppConfig } from '@/kit-config/registry'
-import { buildAbility, type DomainRoles, unitRoleOf } from '@/permissions'
+import { type Actor, buildAbility, type DomainRoles, personActor, unitRoleOf } from '@/permissions'
+import { systemActor } from '@/permissions/system-actor'
 import type { Step } from '@/platform/types'
 import type { AccessScope } from '@/plugins/api/access'
 import type { ToolCtx } from '@/plugins/api/ai'
@@ -101,6 +103,16 @@ interface BaseOptions {
   env?: TestEnv
   config?: AppConfig
   logger?: PluginLogger
+  /**
+   * Who the context acts for (`ctx.actor`). Defaults: on a request, the signed-in person (a
+   * browser session); in a job, cron task, inbound email or Workflow step, kit-core's system actor.
+   */
+  actor?: Actor
+}
+
+/** A background context's actor when the test names none: kit-core's system actor. */
+function backgroundActor(options: BaseOptions): Actor {
+  return options.actor ?? systemActor(KIT_UNIT_IDS.core)
 }
 
 /** Silent by default: a builder is used in tests that assert on values, not on log lines. */
@@ -250,6 +262,14 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     platform,
     units,
     contracts,
+    actor:
+      options.actor ??
+      personActor(options.apiKeyId ? 'apiKey' : 'session', {
+        userId,
+        tenantId: options.tenantId,
+        role,
+        groupIds: options.groupIds ?? groups.map(g => g.id),
+      }),
     user,
     userId,
     apiKeyId: options.apiKeyId ?? null,
@@ -466,6 +486,7 @@ export function makeJobCtx(options: BackgroundCtxOptions): FakeJobCtx {
       // The app's units, as a job's invocation holds them (the test host's `kit.units`).
       units: testHost.units,
       contracts: testHost.contracts,
+      actor: backgroundActor(options),
     }),
     options.startAgentRun
   )
@@ -488,6 +509,7 @@ export function makeCronCtx(options: CronCtxOptions): FakeCronCtx {
       platform: testHost.platform(env, config),
       units: testHost.units,
       contracts: testHost.contracts,
+      actor: backgroundActor(options),
       waitUntil: options.waitUntil ?? (p => pending.push(p)),
     }),
     options.startAgentRun
@@ -507,6 +529,7 @@ export function makeEmailCtx(options: CronCtxOptions): FakeEmailCtx {
       platform: testHost.platform(env, config),
       units: testHost.units,
       contracts: testHost.contracts,
+      actor: backgroundActor(options),
       waitUntil: options.waitUntil ?? (p => pending.push(p)),
     }),
     options.startAgentRun
@@ -565,6 +588,7 @@ export function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx {
     platform: testHost.platform(env, config),
     units: testHost.units,
     contracts: testHost.contracts,
+    actor: backgroundActor(options),
     // The app's own opener (`kit.database`): its whole schema, the driver it picks.
     openDatabase: () => testHost.database(env, config),
   })

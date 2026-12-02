@@ -28,6 +28,10 @@
  * - J10 PROMISED: an empty batch resolves to `[]` and sends nothing.
  * - J11 PROMISED: a send is fixed when it resolves: mutating the envelope it answered changes
  *   neither what is queued nor what is delivered (a runtime serialises at send).
+ * - J12 PROMISED: an envelope's `actor` stamp (who it is enqueued as: a person or a unit's system
+ *   actor) is part of the envelope: the answer and the queue carry it as sent, and a malformed
+ *   one is refused like any other field. The transport never writes or reads one; the kit's
+ *   contexts stamp it, and its consumer resolves it.
  * - NOT PROMISED either way: deduplication. The envelope's `id` is the consumer's idempotency key;
  *   the same envelope sent twice may run twice.
  * - NOT PROMISED: delivery order (Cloudflare Queues has none), the `0–43200` delay range beyond
@@ -40,6 +44,8 @@
  *   again after that delay; each reaches the runtime.
  * - D3 PROMISED: `ackAll()` settles every message of the batch as done.
  * - D4 PROMISED: `queue` names the queue the batch came from (a non-empty string).
+ * - D5 PROMISED: a delivered body carries the `actor` stamp it was sent with, and none when it was
+ *   sent with none.
  * - PROMISED, NOT CHECKED HERE: delivery is at-least-once and a retried message comes back with
  *   `attempts` one higher. Neither fake redelivers; only a live runtime can show it.
  *
@@ -231,6 +237,25 @@ export const describeJobs = conformance(
       ).toEqual([...before].sort(byId))
     })
 
+    it('J12 keeps an envelope’s actor stamp, and refuses a malformed one', async () => {
+      const { jobs, queued } = create()
+      const person = {
+        kind: 'person',
+        userId: crypto.randomUUID(),
+        via: 'session',
+        tenantId: crypto.randomUUID(),
+      }
+      const system = { kind: 'system', unit: 'probe' }
+      const one = await jobs.send(ping(1, { actor: person }))
+      const [two] = await jobs.sendBatch([{ body: ping(2, { actor: system }) }])
+      expect(one.actor).toEqual(person)
+      expect(two?.actor).toEqual(system)
+      expect(bodies(queued())).toEqual([one, two].sort(byId))
+      const malformed = ping(3, { actor: { kind: 'person', userId: 'nobody' } })
+      await expect(jobs.send(malformed)).rejects.toBeInstanceOf(ZodError)
+      expect(queued()).toHaveLength(2)
+    })
+
     // ---- Consumer ----
 
     it('D1 delivers each envelope sent, once, with an id and attempts 1', async () => {
@@ -275,6 +300,20 @@ export const describeJobs = conformance(
       const { queue } = deliver().batch
       expect(typeof queue).toBe('string')
       expect(queue.length).toBeGreaterThan(0)
+    })
+
+    it('D5 delivers each body with the stamp it was sent with, and none without one', async () => {
+      const { jobs, deliver } = create()
+      const stamp = { kind: 'system', unit: 'probe' }
+      const [stamped, plain] = await jobs.sendBatch([
+        { body: ping(1, { actor: stamp }) },
+        { body: ping(2) },
+      ])
+      const byBody = new Map(
+        deliver().batch.messages.map(m => [(m.body as JobEnvelope).id, m.body])
+      )
+      expect(byBody.get(stamped?.id as string)).toMatchObject({ actor: stamp })
+      expect(byBody.get(plain?.id as string)).not.toHaveProperty('actor')
     })
   }
 )

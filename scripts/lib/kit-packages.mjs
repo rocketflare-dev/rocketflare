@@ -192,6 +192,8 @@ export const KIT_PACKAGES = Object.freeze([
       ...files(SVC, [
         'email',
         'features',
+        // who a job runs as: its envelope's stamp and the lost-access policy
+        'job-actor',
         'jobs',
         'realtime',
         'storage',
@@ -209,6 +211,7 @@ export const KIT_PACKAGES = Object.freeze([
         'access',
         'access-sql',
         'activity',
+        'activity-writer',
         'admin',
         'admin-console',
         'domain-grant-admin',
@@ -1107,6 +1110,8 @@ const CORE_ENTRIES = Object.freeze([
   'auth/providers',
   'auth/session-actions',
   'auth/sso-policy',
+  // Who a piece of work acts for: the one actor type, the public actor and the record's columns.
+  'permissions/actor',
   'permissions/roles',
   'permissions/unit-grants',
   // The organisation's services the Example routes call: admin, members, groups, invitations,
@@ -1363,6 +1368,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'permissions/domains',
     'permissions/features',
     'permissions/subjects',
+    // The system actor: built only by the dispatchers (the agent run's among them, in kit-agents).
+    'permissions/system-actor',
     'utils/core/ability',
     // The schema helpers, the row-level security builder and the tables other packages reference.
     'db/schema/_helpers',
@@ -1384,6 +1391,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'services/events/subscribers',
     'services/events/types',
     'services/features',
+    'services/job-actor',
     'services/jobs',
     'services/realtime',
     'services/storage',
@@ -1392,6 +1400,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // The organisation as other packages read it: access, grants, settings, groups, abilities.
     'services/access',
     'services/access-sql',
+    'services/activity-writer',
     'services/domain-grants',
     'services/domain-settings',
     'services/domain-switch',

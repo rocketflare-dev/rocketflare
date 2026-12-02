@@ -894,6 +894,32 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   (`<app>-jobs-dlq`, `-staging` on staging; no consumer bound, inspected from the dashboard) rather
   than being deleted.
   Detail: `.claude/rules/api.md`.
+- **Who background work runs as (the actor).** One `Actor` type (`permissions/actor.ts`): a
+  `person` (`userId`, `tenantId`, `role`, `groupIds`, and `via` — `session`, `apiKey`, `mcp`,
+  `runRequester` or `callback`), a unit's `system` actor (`unit`, optional `onBehalfOf`, no
+  `userId`), or the `public`. A person is built only where an ability is built from a credential
+  (`middleware/auth.ts`, `services/member-ability.ts`); a system actor only by the dispatchers —
+  the job consumer, the cron and inbound-email dispatchers, the event delivery and the agent-run
+  Workflow (`systemActor`, kit-internal, `permissions/system-actor.ts`); the public actor only on
+  the public-route path. A kit-only scan pins all three. Every context carries one as `actor`: the
+  request's auth context, `JobContext`, `TaskContext` (cron and email), the event delivery, the
+  agent run's `AgentContext`, and `PluginContext` (optional and deprecated there, required at 1.0).
+  A `userId` condition matches nothing for a system or public actor, standing in or not.
+  **The envelope's stamp.** An envelope may carry `actor` (`{ kind: 'person', userId, via,
+  tenantId }` or `{ kind: 'system', unit }`, `jobActorStampSchema`). A request's `platform.jobs`
+  stamps its person; a job, a cron task, an email, an event delivery and an agent run stamp their
+  own actor (a job's follow-on jobs carry its unit's system stamp, whoever it ran as). The stamp
+  replaces anything the body carried, and `buildJobEnvelope` never copies one from an input. A
+  public request, and a producer outside the kit's contexts, stamps nothing. **The consumer**: no
+  stamp → dispatched exactly as before, no `actor` on the context; a system stamp → that unit's
+  system actor; a person stamp → that person re-derived NOW in the JOB's tenant (never the
+  stamp's), through the agent run's own membership read (`currentEnqueuer`; a global admin passes
+  in any tenant). `tenant.purge`, `activity.record` and `event.deliver` are never gated: they run as
+  their unit's system actor on the person's behalf. **Lost access** is one value,
+  `LOST_ACCESS_POLICY` in `services/job-actor.ts`: `'refuse'` (the kit's) acks the job without
+  running it, runs its unit's `onJobDropped` and writes a `job.refused` activity row (as kit-core's
+  system actor, naming the person, the job type and `via`); `'run-as-system'` runs it as its unit
+  on their behalf.
 - **Workflow**: `AgentRunWorkflow` (§9). **Concurrency is a DB claim row, never a `Map`**:
   `ACTIVE_RUN_STATUSES` (exclusive index, includes parked runs) ⊃ `CLAIMABLE_RUN_STATUSES`
   (the claim). Keep those two lists separate. A lost instance is settled on read, and by the
@@ -979,7 +1005,11 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   (`api/workflows/agent-run.ts`), declared by `worker.ts` as a class.
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
-`activity.record` has no producer; the DO 101 upgrade is untestable under Node; nothing reads or
+`activity.record` has no producer; a job refused for lost access is only logged when it names no
+tenant (there is no activity log to write to); the activity rows routes write through
+`recordActivity` carry no actor yet (its signature takes one in a later slice), and neither does
+`run.settled`; a plugin's own Workflow class gets no actor on its steps (`WorkflowInvocation.actor`
+exists, nothing sets it); the DO 101 upgrade is untestable under Node; nothing reads or
 replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-pool-workers smoke
 project. Every member is on the platform, but the run body still defaults its agents to the app's
 registry (the host has no agent directory yet). Plugin contexts carry the platform their invocation holds (`PluginContext.platform`, §16);
@@ -1782,7 +1812,12 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   switch), `domain_grant.set|removed`, `budget_override.set|removed` and `autonomy.changed` (an
   autonomy limit set or removed, `{ scope, key, from, to }`). `run.refused` is reserved for the
   governance checks. Arguments and results are SHA-256 digests;
-  `AGENT_AUDIT_FULL_ARGS=true` keeps the arguments too, secrets redacted. **Nothing is written in
+  `AGENT_AUDIT_FULL_ARGS=true` keeps the arguments too, secrets redacted. Each row, like each
+  `activity_events` row, has three nullable actor columns, `actor_kind` (`person`, `system`,
+  `public`), `actor_unit` (a system actor's unit) and `actor_via` (a person's credential), written
+  when the writer holds an actor (`AuditInput.actor`; tool calls and decisions carry the run's,
+  admin changes the request's) and null on every row before them; neither the export nor
+  `GET /api/activity` answers them yet. **Nothing is written in
   `waitUntil`**: a tool call is recorded BEFORE its handler runs, and a call whose row cannot be
   written does not run; a settle, an answer and an admin change commit in one transaction with
   their audit row; a decision is re-recorded (a no-op through `dedupe_key`) whenever a resume

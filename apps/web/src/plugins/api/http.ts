@@ -293,6 +293,7 @@ export function requestCtx(c: AppContext): RequestCtx {
     platform,
     units,
     contracts,
+    ...(auth.actor && { actor: auth.actor }),
 
     user: route.user,
     userId: route.user.id,
@@ -403,6 +404,7 @@ export function requestCtx(c: AppContext): RequestCtx {
       platform,
       units,
       contracts,
+      ...(auth.actor && { actor: auth.actor }),
       tenantId: route.tenantId,
       userId: route.user.id,
       role,

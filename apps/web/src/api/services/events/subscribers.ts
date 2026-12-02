@@ -26,13 +26,24 @@ export interface EventSubscriber {
    * event about another unit's record (`runSettledAudience`).
    */
   owner?: string
+  /**
+   * The unit whose system actor delivers the event (`ctx.actor` in the handler): a handler's own
+   * unit, the agents unit for a trigger. Absent: kit-core's.
+   */
+  actingUnit?: string
   deliver(event: DeliveredEvent, ctx: JobContext): Promise<void>
 }
 
-function handlerSubscriber(prefix: string, handler: EventHandler, unit?: string): EventSubscriber {
+function handlerSubscriber(
+  prefix: string,
+  handler: EventHandler,
+  actingUnit: string,
+  unit?: string
+): EventSubscriber {
   return {
     id: `${prefix}:${handler.name}`,
     event: handler.event,
+    actingUnit,
     ...(unit && { unit, owner: unit }),
     deliver: (event, ctx) => handler.handle(event, { ...ctx, event }),
   }
@@ -43,7 +54,7 @@ export function eventSubscribersOf(units: readonly CoreUnit[]): readonly EventSu
   return [
     ...units.flatMap(unit =>
       (unit.eventHandlers ?? []).map(h =>
-        handlerSubscriber(`handler:${unit.id}`, h, ownerUnitId(unit))
+        handlerSubscriber(`handler:${unit.id}`, h, unit.id, ownerUnitId(unit))
       )
     ),
     ...units.flatMap(unit => unit.eventSubscribers?.() ?? []),

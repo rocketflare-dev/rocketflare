@@ -26,6 +26,7 @@ import type { CoreConfig } from '../../kit-config/core'
 import {
   buildAbility,
   type HeldDomainGrant,
+  personActor,
   resolveDomainRoles,
   resolveFeatures,
   type StoredDomainSetting,
@@ -48,6 +49,7 @@ import {
 } from '../services/domain-settings'
 import { listFeatureFlagRows } from '../services/features'
 import { listUserGroups } from '../services/groups'
+import { platformActingAs } from '../services/job-actor'
 import type { AppContext, AppEnv, AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import { ForbiddenError, UnauthorizedError } from '../utils/core/errors'
@@ -162,6 +164,12 @@ async function resolveCookie(
     settings: membership?.domainSettings ?? [],
   })
 
+  const actor = personActor('session', {
+    userId: user.id,
+    tenantId: membership?.tenantId ?? null,
+    role: membership?.role ?? null,
+    groupIds: (membership?.groups ?? []).map(g => g.id),
+  })
   const auth: AuthContext = {
     user,
     tenantId: membership?.tenantId ?? null,
@@ -176,16 +184,11 @@ async function resolveCookie(
         isGlobalAdmin: user.isGlobalAdmin,
         features,
         domainRoles,
-        actor: {
-          kind: 'session',
-          userId: user.id,
-          tenantId: membership?.tenantId ?? null,
-          role: membership?.role ?? null,
-          groupIds: (membership?.groups ?? []).map(g => g.id),
-        },
+        actor,
       },
       units
     ),
+    actor,
     isGlobalAdmin: user.isGlobalAdmin,
     features,
     groups: membership?.groups ?? [],
@@ -281,6 +284,12 @@ export async function tenantAuthContext(
     grants: input.domainGrants,
     settings: input.domainSettings,
   })
+  const actor = personActor(input.actorKind ?? 'apiKey', {
+    userId: input.user.id,
+    tenantId: input.tenant.id,
+    role: input.role,
+    groupIds: input.groups.map(g => g.id),
+  })
   return {
     user: input.user,
     tenantId: input.tenant.id,
@@ -293,16 +302,11 @@ export async function tenantAuthContext(
         isGlobalAdmin: input.isGlobalAdmin,
         features,
         domainRoles,
-        actor: {
-          kind: input.actorKind ?? 'apiKey',
-          userId: input.user.id,
-          tenantId: input.tenant.id,
-          role: input.role,
-          groupIds: input.groups.map(g => g.id),
-        },
+        actor,
       },
       input.units
     ),
+    actor,
     isGlobalAdmin: input.isGlobalAdmin,
     features,
     groups: input.groups,
@@ -330,11 +334,22 @@ function bearerToken(c: AppContext): string | undefined {
   return header?.startsWith('Bearer ') ? header.slice(7).trim() : undefined
 }
 
+/**
+ * The request is authenticated: its auth context, and from here on a `platform` whose `jobs` stamps
+ * every job this request enqueues with its person (`services/job-actor.ts`), so the consumer runs
+ * the job as that person — re-derived when it runs — or refuses it once they have lost access.
+ */
+function setAuth(c: AppContext, auth: AuthContext): void {
+  c.set('auth', auth)
+  const platform = c.get('platform')
+  if (platform && auth.actor) c.set('platform', platformActingAs(platform, auth.actor))
+}
+
 export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {
   const bearer = bearerToken(c)
   const auth = bearer ? await resolveBearerAuth(c, bearer) : await resolveCookieAuth(c)
   if (!auth) throw new UnauthorizedError('Authentication required')
-  c.set('auth', auth)
+  setAuth(c, auth)
   await next()
 })
 
@@ -342,7 +357,7 @@ export const globalAdminMiddleware = createMiddleware<AppEnv>(async (c, next) =>
   const auth = await resolveCookieAuth(c)
   if (!auth) throw new UnauthorizedError('Authentication required')
   if (!auth.isGlobalAdmin) throw new ForbiddenError('Global admin access required')
-  c.set('auth', auth)
+  setAuth(c, auth)
   await next()
 })
 

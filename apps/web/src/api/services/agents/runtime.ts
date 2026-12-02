@@ -29,22 +29,25 @@
 
 import type { AgentSteeringNote } from '@rocketflare/shared/ai/interrupts'
 import { rejectionFor, steeringNoteDataSchema } from '@rocketflare/shared/ai/interrupts'
+import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { type AgentRunStatus, isRunActive } from '@rocketflare/shared/kit/agents'
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { unitEntityProblem } from '@rocketflare/shared/kit/realtime'
 import { and, asc, eq } from 'drizzle-orm'
 import { asAppDatabase } from '../../../db/client'
-import { agentRunEvents } from '../../../db/schema/pkg/agents'
+import { type AgentRunRow, agentRunEvents } from '../../../db/schema/pkg/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { tenants } from '../../../db/schema/pkg/core'
 import { asAppConfig } from '../../../kit-config/registry'
+import type { Actor, PersonActor } from '../../../permissions/actor'
+import { systemActor } from '../../../permissions/system-actor'
 import type { Platform, RealtimeHub } from '../../../platform/types'
 import { ATTR, rootAttributes } from '../../observability/genai-attributes'
 import { databaseSpanStore } from '../../observability/span-store'
 import { rootSpanIdForRun, traceIdForRun } from '../../observability/trace-ids'
 import { tracerFor, withAgentTrace } from '../../observability/tracing'
-import type { CoreUnit } from '../../units'
+import { type CoreUnit, KIT_UNIT_IDS } from '../../units'
 import { classifyInfrastructureError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import {
@@ -65,6 +68,7 @@ import { traceChatClient } from '../ai/tracing'
 import type { ChatClient } from '../ai/types'
 import { chainRunBudget, resolveBudgetChain } from '../budgets'
 import { isUnitOff, unitsOff } from '../domain-switch'
+import { platformActingAs } from '../job-actor'
 import { runRequester } from '../member-ability'
 import { type RegistryPromptKey, resolvePrompt } from '../prompts'
 import { nudge, type Realtime, realtimeEvent } from '../realtime'
@@ -356,6 +360,22 @@ export async function takeSteeringNotes(
   return notes
 }
 
+/**
+ * Who a run acts as. Its requester, while they still hold access (`runRequester`, read at every
+ * attempt). Otherwise the system actor of the run's unit — `kit:agents` for a kit agent — on behalf
+ * of the requester when there was one, so the record still names who asked.
+ */
+export function runActor(
+  run: Pick<AgentRunRow, 'domain' | 'requestedByUserId'>,
+  requester: PersonActor | undefined
+): Actor {
+  if (requester) return requester
+  const unit = run.domain === CORE_UNIT_ID ? KIT_UNIT_IDS.agents : run.domain
+  return run.requestedByUserId
+    ? systemActor(unit, { onBehalfOf: run.requestedByUserId })
+    : systemActor(unit)
+}
+
 function spawnOf(spawner: ReturnType<typeof createSpawn> | undefined) {
   if (!spawner) throw new Error('ctx.spawn before the run meter exists')
   return spawner
@@ -458,6 +478,10 @@ export async function executeRun(
     })
     const requester = await runRequester(db, cfg, options, tenantId, run.requestedByUserId)
     const toolScope = requester.scope
+    // Who the run acts as: the requester while they still may, else its unit's system actor.
+    const actor = runActor(run, requester.actor)
+    // What the agent and its tools enqueue is stamped with that actor, as a request's is.
+    const actingPlatform = platformActingAs(options.platform, actor)
     // Answers to this run's gated tool calls, read ONCE per attempt and handed to the agent as
     // `ctx.approvals`. The agent never queries for them, so there is one set of approval rules.
     const approvals: ReadonlyMap<string, ToolApproval> = await approvalsForRun(db, tenantId, runId)
@@ -554,6 +578,7 @@ export async function executeRun(
           agentKey: agent.meta.key,
           domain: run.domain,
           actorUserId: run.requestedByUserId,
+          actor,
           approvals,
           fullArgs: cfg.AGENT_AUDIT_FULL_ARGS,
           logger,
@@ -562,7 +587,7 @@ export async function executeRun(
           db: asAppDatabase(db),
           cfg: asAppConfig(cfg),
           env,
-          platform: options.platform,
+          platform: actingPlatform,
           units,
           contracts,
           logger: logger.child({ runId, agentKey: agent.meta.key }),
@@ -570,6 +595,7 @@ export async function executeRun(
           tenantId,
           runId,
           userId: run.requestedByUserId,
+          actor,
           subject: subjectOf(run),
           input,
           emit,
@@ -594,7 +620,7 @@ export async function executeRun(
               db: asAppDatabase(db),
               cfg: asAppConfig(cfg),
               env,
-              platform: options.platform,
+              platform: actingPlatform,
               units,
               contracts,
               scope: toolScope,
@@ -678,6 +704,7 @@ export async function executeRun(
             tenantId,
             runId,
             userId: run.requestedByUserId,
+            actor,
             agentKey: agent.meta.key,
             resolve: async () =>
               resolveDecisions(db, cfg, options.platform, tenantId, {

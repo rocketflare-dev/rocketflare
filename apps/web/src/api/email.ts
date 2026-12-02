@@ -17,11 +17,14 @@
  * The Worker's `email` entry (`platform/cloudflare/email.ts`) builds the invocation and calls
  * `dispatchEmail`; the dispatch reads only the neutral `InboundEmail`.
  */
+
+import { systemActor } from '../permissions/system-actor'
 import type { CoreHost, Invocation } from '../platform/host'
 import type { InboundEmail } from '../platform/types'
 import { EMAIL_CATCH_ALL, emailLocalPart } from './email-address'
 import type { TaskContext } from './scheduled'
-import type { CoreUnit } from './units'
+import { platformActingAs } from './services/job-actor'
+import { type CoreUnit, KIT_UNIT_IDS } from './units'
 import { loggerFor } from './utils/core/logger'
 
 export { EMAIL_CATCH_ALL, emailLocalPart, emailSubaddress } from './email-address'
@@ -85,13 +88,18 @@ export async function dispatchEmail(
 
   const handle = inv.openDatabase()
   const handlerLogger = logger.child({ emailHandler: handler.name })
+  // The unit whose handler claimed the message acts: nobody proved who sent it.
+  const actor = systemActor(
+    host.units.find(unit => unit.emailHandlers?.includes(handler))?.id ?? KIT_UNIT_IDS.core
+  )
   try {
     await handler.handle(message, {
       env,
       config,
       db: handle.db,
       logger: handlerLogger,
-      platform,
+      platform: platformActingAs(platform, actor),
+      actor,
       units: host.units,
       contracts: host.contracts,
       waitUntil: p => inv.waitUntil(p),

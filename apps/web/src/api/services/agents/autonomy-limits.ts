@@ -182,7 +182,7 @@ export interface AutonomyAdminScope {
   db: AgentsDatabase
   tenantId: string
   /** Its `ability` (asserted) and, for the change's audit and activity rows, `user.id`. */
-  auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
+  auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
   /** The activity row, after the change commits (the route's `defer`). */
   defer: Defer
 }
@@ -219,6 +219,7 @@ export async function setAutonomyLimitAs(
       tenantId,
       type: 'autonomy.changed',
       actorUserId: auth.user.id,
+      actor: auth.actor,
       ...auditSubject(scope, key),
       data: { scope, key, from: saved.previous, to: maxAutonomy },
     })
@@ -255,6 +256,7 @@ export async function removeAutonomyLimitAs(
       tenantId,
       type: 'autonomy.changed',
       actorUserId: auth.user.id,
+      actor: auth.actor,
       ...auditSubject(scope, key),
       data: { scope, key, from, to: null },
     })

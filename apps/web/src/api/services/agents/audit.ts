@@ -32,6 +32,7 @@ import {
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { aiUsage } from '../../../db/schema/pkg/ai'
 import { users } from '../../../db/schema/pkg/core'
+import { type Actor, actorColumns } from '../../../permissions/actor'
 import { isAdminLevel, type RoleView } from '../../middleware/permissions'
 import { ForbiddenError } from '../../utils/core/errors'
 import { hashToken } from '../../utils/core/hash'
@@ -55,6 +56,11 @@ export interface AuditInput {
   data?: AuditEventData
   /** Makes a retried write of the SAME event a no-op. Omit for an event that is new every time. */
   dedupeKey?: string
+  /**
+   * Who it acted as (`actor_kind`, `actor_unit`, `actor_via`): a person and their credential, or a
+   * unit's system actor. Absent: the three columns stay null, as every row before them.
+   */
+  actor?: Actor | null
 }
 
 /** Append one event. With a `dedupeKey`, a second write of the same event changes nothing. */
@@ -73,6 +79,7 @@ function toRow(input: AuditInput) {
     domain: input.domain ?? null,
     data: input.data ?? {},
     dedupeKey: input.dedupeKey ?? null,
+    ...actorColumns(input.actor),
   }
 }
 
@@ -103,6 +110,8 @@ export interface ToolAuditDeps {
   domain: string
   /** The run's requester — on whose behalf the agent called the tool. */
   actorUserId: string | null
+  /** Who the run acts as (`runActor`): the requester, or its unit's system actor. */
+  actor?: Actor | null
   /** The run's answered gates, by tool call id — who approved a gated call. */
   approvals: ReadonlyMap<string, ToolApproval>
   /** `AGENT_AUDIT_FULL_ARGS`. */
@@ -144,6 +153,7 @@ export function auditedTools(tools: readonly Tool[], deps: ToolAuditDeps): Tool[
                 tenantId: deps.tenantId,
                 type: 'tool.called',
                 actorUserId: deps.actorUserId,
+                actor: deps.actor,
                 runId: deps.runId,
                 agentKey: deps.agentKey,
                 domain: deps.domain,
@@ -215,7 +225,12 @@ async function settleToolCall(deps: ToolAuditDeps, id: string, outcome: AuditEve
  * `run.settled`: the run row as it settled, and what it spent (every `ai_usage` row billed to it).
  * Called inside the settle's transaction; once per run (`dedupe_key`).
  */
-export async function recordRunSettled(db: AgentsDatabase, run: AgentRunRow): Promise<void> {
+export async function recordRunSettled(
+  db: AgentsDatabase,
+  run: AgentRunRow,
+  /** Who settled it, when the caller knows: the run's own actor, or a sweep's system actor. */
+  actor?: Actor | null
+): Promise<void> {
   const [spend] = await db
     .select({
       calls: sql<number>`count(*)::int`,
@@ -232,6 +247,7 @@ export async function recordRunSettled(db: AgentsDatabase, run: AgentRunRow): Pr
     tenantId: run.tenantId,
     type: 'run.settled',
     actorUserId: run.requestedByUserId,
+    actor,
     runId: run.id,
     agentKey: run.agentKey,
     domain: run.domain,
@@ -264,12 +280,13 @@ export async function recordRunSettled(db: AgentsDatabase, run: AgentRunRow): Pr
 export async function recordDecision(
   db: AgentsDatabase,
   row: AgentRunDecisionRow,
-  run: { agentKey: string; actorUserId: string | null }
+  run: { agentKey: string; actorUserId: string | null; actor?: Actor | null }
 ): Promise<void> {
   await recordAudit(db, {
     tenantId: row.tenantId,
     type: 'decision.made',
     actorUserId: run.actorUserId,
+    actor: run.actor,
     runId: row.runId,
     agentKey: run.agentKey,
     dedupeKey: `decision:${row.runId}:${row.key}`,

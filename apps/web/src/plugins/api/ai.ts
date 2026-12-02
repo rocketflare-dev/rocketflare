@@ -56,6 +56,7 @@ import type { TenantEmit } from '../../api/services/events/types'
 import { tenantFeatures } from '../../api/services/features'
 import type { ToolRequester } from '../../api/services/member-ability'
 import type { StorageService } from '../../api/services/storage'
+import type { Actor } from '../../permissions/actor'
 import { unitRoleOf } from '../../permissions/domains'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
@@ -279,6 +280,14 @@ export interface AgentCtx<Input = unknown> {
   /** Who asked; null for a system-triggered run. */
   userId: string | null
   /**
+   * Who the run acts as: the person who asked while they still hold access, else its unit's
+   * system actor. Read it; never build one.
+   *
+   * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
+   * still compiles; the runtime always sets it. It becomes required at 1.0.
+   */
+  actor?: Actor
+  /**
    * The record the run is about (`{ type, id }`), named when it was started; null for none. The
    * kit nudges it on each state change of the run, to the people who may see the run.
    */
@@ -425,6 +434,7 @@ export function agentCtx<Input>(
     tenantId: ctx.tenantId,
     runId: ctx.runId,
     userId: ctx.userId,
+    ...(ctx.actor && { actor: ctx.actor }),
     subject: ctx.subject ?? null,
     input: ctx.input,
     nudge: (entity, id) => ctx.nudge(entity, id),

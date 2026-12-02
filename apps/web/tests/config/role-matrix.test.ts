@@ -167,7 +167,7 @@ describe('checkMatrix', () => {
 describe('the compile', () => {
   it('emits no inverted or field rule, and conditions only on the member’s own records', () => {
     const actor = (role: MembershipRole | null) =>
-      ({ kind: 'session', userId: 'me', tenantId: 't', role, groupIds: [] }) as const
+      ({ kind: 'person', via: 'session', userId: 'me', tenantId: 't', role, groupIds: [] }) as const
     for (const role of [...ROLES, null]) {
       for (const isGlobalAdmin of [false, true]) {
         const rules = buildAbility(

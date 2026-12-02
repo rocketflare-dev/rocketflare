@@ -147,8 +147,9 @@ async function homeActivity({ db, auth }: HomeContext): Promise<HomeSummary['act
     .limit(HOME_ACTIVITY_ITEMS)
   // Named only when the actor is one of the team: a global admin or support acting from outside
   // (or someone since removed) reads as the thing that happened, not as an unfamiliar name.
-  return rows.map(r => ({
-    ...r.event,
+  // The actor columns stay off Home's answer until its contract carries them.
+  return rows.map(({ event: { actorKind, actorUnit, actorVia, ...event }, ...r }) => ({
+    ...event,
     actor:
       r.actorName && r.actorEmail && r.memberRole && r.memberRole !== 'support'
         ? { name: r.actorName, email: r.actorEmail }

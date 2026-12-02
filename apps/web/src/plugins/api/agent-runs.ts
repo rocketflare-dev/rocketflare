@@ -28,7 +28,7 @@
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { AgentKey, AgentRunStatus, RunSubject } from '@rocketflare/shared/kit/agents'
 import { runSubjectSchema } from '@rocketflare/shared/kit/agents'
-import { recordActivity } from '../../api/services/activity'
+import { writeActivity } from '../../api/services/activity-writer'
 import type { EventName } from '../../api/services/events/registry'
 import type { AgentEventBinding, AgentEventTrigger } from '../../api/services/events/types'
 import { BadRequestError, ValidationError } from '../../api/utils/core/errors'
@@ -99,6 +99,7 @@ export function agentRunStarter({
   logger,
   platform,
   units,
+  actor,
 }: PluginContext): StartAgentRun {
   return async input => {
     const [{ agentDirectoryOf }, { enqueueRun }] = await Promise.all([
@@ -131,14 +132,18 @@ export function agentRunStarter({
     if (!deduplicated) {
       // Logged, never thrown: the run has started, and a throw here would make a job retry —
       // which, without an `idempotencyKey`, starts it a second time.
-      await recordActivity(db, {
-        tenantId: input.tenantId,
-        userId,
-        type: 'agent_run.requested',
-        subjectType: 'AgentRun',
-        subjectId: run.id,
-        metadata: { agentKey: input.agentKey, via: 'plugin' },
-      }).catch(err =>
+      await writeActivity(
+        db,
+        {
+          tenantId: input.tenantId,
+          userId,
+          type: 'agent_run.requested',
+          subjectType: 'AgentRun',
+          subjectId: run.id,
+          metadata: { agentKey: input.agentKey, via: 'plugin' },
+        },
+        actor
+      ).catch(err =>
         logger.warn({ err, runId: run.id }, 'startAgentRun: could not record the activity row')
       )
     }
