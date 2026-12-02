@@ -104,7 +104,7 @@ import {
   hostFileProblems,
   imagesBindingProblems,
   isAppOwnedPath,
-  isolationEvidence,
+  isolationEvidenceFollowing,
   isVendored,
   jsonKeyLine,
   licenceTerms,
@@ -3305,8 +3305,15 @@ function cmdCheck(args, host) {
       const testFiles = existsSync(abs(testDir))
         ? walk(abs(testDir)).filter(f => /\.tsx?$/.test(f))
         : []
+      // A helper that makes the organisations may live in a test-support file the test imports
+      // (one or two hops, inside the plugin's own tests tree), and counts there.
+      const testsTree = `apps/web/src/plugins/${id}/tests/`
+      const readTest = rel => (existsSync(abs(rel)) ? readFileSync(abs(rel), 'utf8') : null)
       const proven = testFiles.some(
-        f => isolationEvidence(readFileSync(abs(`${testDir}/${f}`), 'utf8')).ok
+        f =>
+          isolationEvidenceFollowing(`${testDir}/${f}`, readTest, {
+            within: rel => rel.startsWith(testsTree),
+          }).ok
       )
       if (!proven) {
         add('fail', `${id}:isolation`, {

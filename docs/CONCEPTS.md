@@ -3250,7 +3250,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   adds or re-ranges and removes what it drops only when a plugin brought it in — the surface's
   `addedDependencies` record, never range equality — no other plugin declares it and the host
   holds exactly the old range — a range a peer plugin cannot use is refused), worker exports, a tenant-isolation test for tenant
-  tables, `onTenantDeleted` for DOs, table collisions, declared skills, API prefixes missing from a
+  tables (a file under `tests/api/` that makes two organisations and names the second or the
+  property; one made through a helper counts, defined in the file or in a test-support file it
+  imports from the plugin's tests tree, up to two hops), `onTenantDeleted` for DOs, table collisions, declared skills, API prefixes missing from a
   `run_worker_first` a restore marked, and imports that resolve to nothing (an unresolved import
   types as `any`, so every type-level check over it would pass; it needs `pnpm install` first).
   Each finding names file, line and exact edit. Structural checks read comment-free code: worker
