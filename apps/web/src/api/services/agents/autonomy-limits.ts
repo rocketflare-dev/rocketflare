@@ -33,7 +33,7 @@ import { type CoreUnit, isGovernedUnit } from '../../units'
 import { assertCan } from '../../utils/core/ability'
 import { BadRequestError, NotFoundError } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import { recordAudit } from './audit'
 import type { AgentDirectory } from './definition'
 
@@ -226,14 +226,18 @@ export async function setAutonomyLimitAs(
     return saved.limit
   })
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'autonomy_limit.set',
-      subjectType: 'Group',
-      subjectId: null,
-      metadata: { scope, key, maxAutonomy },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'autonomy_limit.set',
+        subjectType: 'Group',
+        subjectId: null,
+        metadata: { scope, key, maxAutonomy },
+      },
+      auth.actor
+    )
   )
   return limit
 }
@@ -262,13 +266,17 @@ export async function removeAutonomyLimitAs(
     })
   })
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'autonomy_limit.removed',
-      subjectType: 'Group',
-      subjectId: null,
-      metadata: { scope, key },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'autonomy_limit.removed',
+        subjectType: 'Group',
+        subjectId: null,
+        metadata: { scope, key },
+      },
+      auth.actor
+    )
   )
 }

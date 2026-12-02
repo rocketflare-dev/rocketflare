@@ -32,6 +32,7 @@ import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { KitDatabase } from '../../../db/client'
 import { type AgentRunInterruptRow, agentRunInterrupts } from '../../../db/schema/pkg/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { PersonActor } from '../../../permissions/actor'
 import { ValidationError } from '../../utils/core/errors'
 import { type ToolApproval, toolInputSchema } from '../ai/agent-loop'
 import { markNotificationsReadByData } from '../notifications'
@@ -209,6 +210,11 @@ export interface ResolveInterruptInput {
   status: 'resolved' | 'cancelled'
   payload?: unknown
   resolvedByUserId: string | null
+  /**
+   * The person answering (`auth.actor`), what `approval.settled` is written as; `null` when the run
+   * engine settles it (a timeout's rejection) — then the run's unit, on behalf of its requester.
+   */
+  resolvedBy: PersonActor | null
   /** Nudges the bells of the people the ask notified (their notifications are marked read). */
   realtime?: Realtime
 }
@@ -240,7 +246,7 @@ export async function resolveInterrupt(
         )
       )
       .returning()
-    if (settled) await recordApprovals(tx, [settled])
+    if (settled) await recordApprovals(tx, [settled], input.resolvedBy)
     return settled
   })
   if (row) await clearAskNotifications(db, input.tenantId, [row.id], input.realtime)
@@ -269,7 +275,7 @@ export async function expireInterrupts(
         )
       )
       .returning()
-    await recordApprovals(tx, expired)
+    await recordApprovals(tx, expired, null)
     return expired
   })
   await clearAskNotifications(

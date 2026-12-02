@@ -33,7 +33,7 @@ import { assertCan, requireUuid } from '../utils/core/ability'
 import { ConflictError } from '../utils/core/errors'
 import type { Defer } from '../utils/routes/route-helpers'
 import { countGroupGrants, type VisibilityUnit, visibilityResources } from './access'
-import { recordActivity } from './activity'
+import { recordActivityAs } from './activity'
 import {
   addGroupMembers,
   assertGroupsInTenant,
@@ -60,7 +60,7 @@ export interface GroupAdminScope {
   db: KitDatabase
   tenantId: string
   /** Only its `ability` (asserted) and, for the caller's groups and activity rows, `user.id`. */
-  auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
+  auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
 }
 
 /** A write: the activity row's `defer` and the nudges' `realtime`. */
@@ -159,14 +159,18 @@ export async function createGroupTypeAs(
   assertCan(auth.ability, 'manage', 'Group')
   const row = await createGroupType(db, tenantId, input)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'group_type.created',
-      subjectType: 'Group',
-      subjectId: row.id,
-      metadata: { name: row.name },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'group_type.created',
+        subjectType: 'Group',
+        subjectId: row.id,
+        metadata: { name: row.name },
+      },
+      auth.actor
+    )
   )
   nudgeGroups(realtime, tenantId)
   return row
@@ -183,14 +187,18 @@ export async function updateGroupTypeAs(
   const id = requireUuid(typeId, 'id')
   const row = await updateGroupType(db, tenantId, id, patch)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'group_type.updated',
-      subjectType: 'Group',
-      subjectId: id,
-      metadata: { name: row.name },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'group_type.updated',
+        subjectType: 'Group',
+        subjectId: id,
+        metadata: { name: row.name },
+      },
+      auth.actor
+    )
   )
   nudgeGroups(realtime, tenantId, id)
   return row
@@ -213,14 +221,18 @@ export async function deleteGroupTypeAs(
   const affected = await membersOfGroups(db, tenantId, groupIds)
   await deleteGroupType(db, tenantId, id)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'group_type.deleted',
-      subjectType: 'Group',
-      subjectId: id,
-      metadata: { groups: groupIds.length },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'group_type.deleted',
+        subjectType: 'Group',
+        subjectId: id,
+        metadata: { groups: groupIds.length },
+      },
+      auth.actor
+    )
   )
   nudgeGroups(realtime, tenantId)
   nudgeAccessChanged(realtime, tenantId, affected)
@@ -258,14 +270,18 @@ export async function createGroupAs(
   assertCan(auth.ability, 'manage', 'Group')
   const row = await createGroup(db, tenantId, input)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'group.created',
-      subjectType: 'Group',
-      subjectId: row.id,
-      metadata: { name: row.name, typeName: row.typeName },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'group.created',
+        subjectType: 'Group',
+        subjectId: row.id,
+        metadata: { name: row.name, typeName: row.typeName },
+      },
+      auth.actor
+    )
   )
   nudgeGroups(realtime, tenantId)
   return row
@@ -282,14 +298,18 @@ export async function updateGroupAs(
   const id = requireUuid(groupId, 'id')
   const row = await updateGroup(db, tenantId, id, patch)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'group.updated',
-      subjectType: 'Group',
-      subjectId: id,
-      metadata: { name: row.name },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'group.updated',
+        subjectType: 'Group',
+        subjectId: id,
+        metadata: { name: row.name },
+      },
+      auth.actor
+    )
   )
   nudgeGroups(realtime, tenantId, id)
   return row
@@ -312,14 +332,18 @@ export async function deleteGroupAs(
   const affected = group.members.map(m => m.userId)
   await deleteGroup(db, tenantId, id)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'group.deleted',
-      subjectType: 'Group',
-      subjectId: id,
-      metadata: { name: group.name, typeName: group.typeName },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'group.deleted',
+        subjectType: 'Group',
+        subjectId: id,
+        metadata: { name: group.name, typeName: group.typeName },
+      },
+      auth.actor
+    )
   )
   nudgeGroups(realtime, tenantId)
   nudgeAccessChanged(realtime, tenantId, affected)
@@ -344,14 +368,18 @@ export async function addGroupMembersAs(
   const userIds = await assertTenantMembers(db, tenantId, requested)
   await addGroupMembers(db, tenantId, id, userIds)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'group.member_added',
-      subjectType: 'Group',
-      subjectId: id,
-      metadata: { userIds },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'group.member_added',
+        subjectType: 'Group',
+        subjectId: id,
+        metadata: { userIds },
+      },
+      auth.actor
+    )
   )
   nudgeGroups(realtime, tenantId, id)
   nudgeAccessChanged(realtime, tenantId, userIds)
@@ -371,14 +399,18 @@ export async function removeGroupMemberAs(
   await getGroup(db, tenantId, id)
   await removeGroupMember(db, tenantId, id, targetUserId)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'group.member_removed',
-      subjectType: 'Group',
-      subjectId: id,
-      metadata: { userId: targetUserId },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'group.member_removed',
+        subjectType: 'Group',
+        subjectId: id,
+        metadata: { userId: targetUserId },
+      },
+      auth.actor
+    )
   )
   nudgeGroups(realtime, tenantId, id)
   nudgeAccessChanged(realtime, tenantId, [targetUserId])
@@ -403,14 +435,18 @@ export async function setMemberGroupsAs(
   const groupIds = await assertGroupsInTenant(db, tenantId, requested)
   await setMemberGroups(db, tenantId, targetUserId, groupIds)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'group.member_changed',
-      subjectType: 'TenantMember',
-      subjectId: targetUserId,
-      metadata: { groupIds },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'group.member_changed',
+        subjectType: 'TenantMember',
+        subjectId: targetUserId,
+        metadata: { groupIds },
+      },
+      auth.actor
+    )
   )
   nudgeGroups(realtime, tenantId)
   nudge(realtime, realtimeEvent('member.changed', tenantId, { id: targetUserId }))

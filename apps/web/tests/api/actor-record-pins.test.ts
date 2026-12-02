@@ -5,6 +5,8 @@
  * event type, each acting through the real app (or the runtime, for a run's own rows) in a tenant of
  * its own, so the row it reads is the one its action wrote.
  */
+
+import type { AuditEventType } from '@rocketflare/shared/ai/audit'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { createInvitation } from '@/api/services/invitations'
@@ -78,7 +80,7 @@ async function auditRow(tenantId: string, type: string) {
   const rows = await db
     .select()
     .from(auditEvents)
-    .where(and(eq(auditEvents.tenantId, tenantId), eq(auditEvents.type, type)))
+    .where(and(eq(auditEvents.tenantId, tenantId), eq(auditEvents.type, type as AuditEventType)))
   expect(rows, `one ${type} audit row`).toHaveLength(1)
   return rows[0] as NonNullable<(typeof rows)[0]>
 }

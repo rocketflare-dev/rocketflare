@@ -143,8 +143,18 @@ describe('exportAuditAs', () => {
 
   it("reads only its tenant's events", async () => {
     const mark = crypto.randomUUID()
-    await recordAudit(db, { tenantId: tenantA, type: 'autonomy.changed', data: { mark, in: 'A' } })
-    await recordAudit(db, { tenantId: tenantB, type: 'autonomy.changed', data: { mark, in: 'B' } })
+    await recordAudit(db, {
+      tenantId: tenantA,
+      type: 'autonomy.changed',
+      actor: null,
+      data: { mark, in: 'A' },
+    })
+    await recordAudit(db, {
+      tenantId: tenantB,
+      type: 'autonomy.changed',
+      actor: null,
+      data: { mark, in: 'B' },
+    })
     const seen: unknown[] = []
     const run = exportAuditAs({ tenantId: tenantA, auth: adminA }, { type: 'autonomy.changed' })
     const count = await run(db, async event => {

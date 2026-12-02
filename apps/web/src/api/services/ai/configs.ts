@@ -38,7 +38,7 @@ import { assertCan, requireUuid } from '../../utils/core/ability'
 import { BadRequestError, NotFoundError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import type { Defer } from '../../utils/routes/route-helpers'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import type { ValidatedJobs } from '../jobs'
 import type { AiConfig as KitAiConfig } from './config'
 import { testConfig } from './connection-test'
@@ -51,7 +51,7 @@ export interface AiConfigScope {
   db: AiInferenceDatabase
   tenantId: string
   /** Only its `ability` (asserted) and, for a write's activity row, `user.id` are read. */
-  auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
+  auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
 }
 
 /** A read or probe that resolves through config and `platform.ai`. */
@@ -335,19 +335,23 @@ export async function saveAiConfig(
   }
 
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: existing ? 'ai_config.updated' : 'ai_config.created',
-      subjectType: 'AiConfig',
-      subjectId: saved.id,
-      metadata: {
-        scope: saved.scope,
-        provider: saved.provider,
-        label: saved.label,
-        model: saved.model,
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: existing ? 'ai_config.updated' : 'ai_config.created',
+        subjectType: 'AiConfig',
+        subjectId: saved.id,
+        metadata: {
+          scope: saved.scope,
+          provider: saved.provider,
+          label: saved.label,
+          model: saved.model,
+        },
       },
-    })
+      auth.actor
+    )
   )
   return { config: toAiConfig(saved), created: !existing }
 }
@@ -374,13 +378,17 @@ export async function deleteAiConfig(
     await reembedAfterEmbeddingsChange(db, cfg, platform, logger, jobs, tenantId, embeddingsBefore)
   }
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'ai_config.deleted',
-      subjectType: 'AiConfig',
-      subjectId: row.id,
-      metadata: { scope: row.scope, provider: row.provider, label: row.label },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'ai_config.deleted',
+        subjectType: 'AiConfig',
+        subjectId: row.id,
+        metadata: { scope: row.scope, provider: row.provider, label: row.label },
+      },
+      auth.actor
+    )
   )
 }

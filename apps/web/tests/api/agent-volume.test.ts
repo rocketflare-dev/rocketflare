@@ -848,7 +848,7 @@ describe('policy and per-turn usage', () => {
         maxTurns: 10,
         onStep: async () => {
           turns += 1
-          if (turns === 2) await requestCancel(db, tenant.id, ctx.runId, undefined, null)
+          if (turns === 2) await requestCancel(db, tenant.id, ctx.runId, undefined, null, null)
           await ctx.checkCancelled()
         },
       })

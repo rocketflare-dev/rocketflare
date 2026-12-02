@@ -8,7 +8,7 @@
     "kit-cli/./cli-names#CliNames": { "kind": "interface", "tier": "public", "hash": "6a6168da45d6", "refs": [] },
     "kit-cli/./cli-names#envNames": { "kind": "function", "tier": "public", "hash": "b0871397d037", "refs": ["CliEnvNames","CliNames"] },
     "kit-cli/./commands/activity#ActivityListOptions": { "kind": "interface", "tier": "public", "hash": "d831692ce9f5", "refs": [] },
-    "kit-cli/./commands/activity#activityListSchema": { "kind": "const", "tier": "public", "hash": "b517411c37d4", "refs": [] },
+    "kit-cli/./commands/activity#activityListSchema": { "kind": "const", "tier": "public", "hash": "c7452c0e0ec3", "refs": [] },
     "kit-cli/./commands/activity#runActivityList": { "kind": "function", "tier": "public", "hash": "20e5fdb24ad9", "refs": ["ActivityListOptions","CommandContext"] },
     "kit-cli/./commands/agents#AgentRunsListOptions": { "kind": "interface", "tier": "public", "hash": "a9a6980f4894", "refs": [] },
     "kit-cli/./commands/agents#AgentsRunOptions": { "kind": "interface", "tier": "public", "hash": "c9ab875263e0", "refs": [] },

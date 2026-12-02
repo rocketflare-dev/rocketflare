@@ -22,17 +22,18 @@ import {
   type AuditEventType,
   type AuditExportQuery,
 } from '@rocketflare/shared/ai/audit'
-import { and, asc, desc, eq, gt, gte, lt, lte, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, gte, inArray, lt, lte, or, type SQL, sql } from 'drizzle-orm'
 import {
   type AgentRunDecisionRow,
   type AgentRunInterruptRow,
   type AgentRunRow,
+  agentRuns,
   auditEvents,
 } from '../../../db/schema/pkg/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { aiUsage } from '../../../db/schema/pkg/ai'
 import { users } from '../../../db/schema/pkg/core'
-import { type Actor, actorColumns } from '../../../permissions/actor'
+import { type Actor, actorColumns, type PersonActor } from '../../../permissions/actor'
 import { holdsIn, type RoleView } from '../../middleware/permissions'
 import { ForbiddenError } from '../../utils/core/errors'
 import { hashToken } from '../../utils/core/hash'
@@ -40,6 +41,7 @@ import type { Logger } from '../../utils/core/logger'
 import { stableStringify } from '../../utils/core/stable-stringify'
 import { InterruptRequested, type Tool, type ToolApproval } from '../ai/agent-loop'
 import { redactSecrets } from '../ai/errors'
+import { runActor } from './run-actor'
 
 /** A tool's arguments kept in the record under `AGENT_AUDIT_FULL_ARGS`, as JSON characters. */
 export const AUDIT_FULL_ARGS_CHARS = 8_000
@@ -58,9 +60,10 @@ export interface AuditInput {
   dedupeKey?: string
   /**
    * Who it acted as (`actor_kind`, `actor_unit`, `actor_via`): a person and their credential, or a
-   * unit's system actor. Absent: the three columns stay null, as every row before them.
+   * unit's system actor. Required: name the actor at hand; `null` or `undefined` writes the three
+   * columns null and is right only where none exists (a job enqueued before jobs carried one).
    */
-  actor?: Actor | null
+  actor: Actor | null | undefined
 }
 
 /** Append one event. With a `dedupeKey`, a second write of the same event changes nothing. */
@@ -111,7 +114,7 @@ export interface ToolAuditDeps {
   /** The run's requester — on whose behalf the agent called the tool. */
   actorUserId: string | null
   /** Who the run acts as (`runActor`): the requester, or its unit's system actor. */
-  actor?: Actor | null
+  actor: Actor | null | undefined
   /** The run's answered gates, by tool call id — who approved a gated call. */
   approvals: ReadonlyMap<string, ToolApproval>
   /** `AGENT_AUDIT_FULL_ARGS`. */
@@ -228,8 +231,8 @@ async function settleToolCall(deps: ToolAuditDeps, id: string, outcome: AuditEve
 export async function recordRunSettled(
   db: AgentsDatabase,
   run: AgentRunRow,
-  /** Who settled it, when the caller knows: the run's own actor, or a sweep's system actor. */
-  actor?: Actor | null
+  /** Who settled it: the run's own actor, or the sweep's or a canceller's. */
+  actor: Actor | null | undefined
 ): Promise<void> {
   const [spend] = await db
     .select({
@@ -280,7 +283,7 @@ export async function recordRunSettled(
 export async function recordDecision(
   db: AgentsDatabase,
   row: AgentRunDecisionRow,
-  run: { agentKey: string; actorUserId: string | null; actor?: Actor | null }
+  run: { agentKey: string; actorUserId: string | null; actor: Actor | null | undefined }
 ): Promise<void> {
   await recordAudit(db, {
     tenantId: row.tenantId,
@@ -304,12 +307,34 @@ export async function recordDecision(
   })
 }
 
-/** `approval.settled` for each ask that was answered, declined or expired. */
+/**
+ * `approval.settled` for each ask that was answered, declined or expired: written as the person who
+ * answered, or — `null`, the run engine settling it — as each ask's run (`runActor`: its unit, on
+ * behalf of its requester).
+ */
 export async function recordApprovals(
   db: AgentsDatabase,
-  rows: readonly AgentRunInterruptRow[]
+  rows: readonly AgentRunInterruptRow[],
+  settledBy: PersonActor | null
 ): Promise<void> {
   if (rows.length === 0) return
+  const runIds = [...new Set(rows.map(row => row.runId))]
+  const owners = settledBy
+    ? []
+    : await db
+        .select({
+          id: agentRuns.id,
+          domain: agentRuns.domain,
+          requestedByUserId: agentRuns.requestedByUserId,
+        })
+        .from(agentRuns)
+        .where(and(eq(agentRuns.tenantId, rows[0].tenantId), inArray(agentRuns.id, runIds)))
+  const runOf = new Map(owners.map(run => [run.id, run]))
+  const actorOf = (runId: string): Actor | null => {
+    if (settledBy) return settledBy
+    const run = runOf.get(runId)
+    return run ? runActor(run, undefined) : null
+  }
   await db
     .insert(auditEvents)
     .values(
@@ -319,6 +344,7 @@ export async function recordApprovals(
           tenantId: row.tenantId,
           type: 'approval.settled',
           actorUserId: row.resolvedByUserId,
+          actor: actorOf(row.runId),
           runId: row.runId,
           dedupeKey: `approval:${row.id}`,
           data: {
@@ -399,6 +425,9 @@ export async function exportAudit(
         agentKey: event.agentKey,
         domain: event.domain,
         data: event.data,
+        actorKind: event.actorKind,
+        actorUnit: event.actorUnit,
+        actorVia: event.actorVia,
       })
       count += 1
     }

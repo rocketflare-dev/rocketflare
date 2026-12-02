@@ -248,6 +248,7 @@ describe('ctx.interrupt parks the run', () => {
       status: 'resolved',
       payload: { value: 'b' },
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     expect(resolved?.status).toBe('resolved')
     // Answering the same ask twice is a no-op: the compare-and-set is on `pending`.
@@ -259,6 +260,7 @@ describe('ctx.interrupt parks the run', () => {
         status: 'resolved',
         payload: { value: 'a' },
         resolvedByUserId: user.id,
+        resolvedBy: null,
       })
     ).toBeNull()
 
@@ -290,6 +292,7 @@ describe('ctx.interrupt parks the run', () => {
       status: 'cancelled',
       payload: { note: 'wrong recipient' },
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     await resumeRun(db, tenant.id, run.id)
     const outcome = await execute(env, run.id, tenant.id)
@@ -317,6 +320,7 @@ describe('ctx.interrupt parks the run', () => {
       interruptId: pending?.id ?? '',
       status: 'cancelled',
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     await resumeRun(db, tenant.id, run.id)
 
@@ -359,6 +363,7 @@ describe('ctx.interrupt parks the run', () => {
       interruptId: ask.id,
       status: 'resolved',
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     const [row] = await db.select().from(notifications).where(eq(notifications.userId, user.id))
     expect(row?.readAt).toBeInstanceOf(Date)
@@ -467,6 +472,7 @@ describe('steering and artifacts', () => {
       status: 'resolved',
       payload: { value: 'a' },
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     await resumeRun(db, tenant.id, run.id)
     expect((await execute(env, run.id, tenant.id)).status).toBe('succeeded')
@@ -538,7 +544,7 @@ describe('the lifecycle around a park', () => {
     })
     await parkRun(db, tenant.id, run.id)
 
-    const settled = await requestCancel(db, tenant.id, run.id, undefined, testRuns(env))
+    const settled = await requestCancel(db, tenant.id, run.id, undefined, testRuns(env), null)
 
     expect(settled).toMatchObject({ status: 'cancelled', error: null })
     expect((await listInterrupts(db, tenant.id, run.id))[0]?.status).toBe('expired')
@@ -707,6 +713,7 @@ describe('the plumbing underneath', () => {
       status: 'resolved',
       payload: { editedInput: { to: 'edited@example.test' }, note: 'fixed the address' },
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     await db.update(agentRuns).set({ status: 'awaiting_input' }).where(eq(agentRuns.id, run.id))
 

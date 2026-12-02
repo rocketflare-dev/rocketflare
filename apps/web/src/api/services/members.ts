@@ -19,6 +19,7 @@ import { tenantUserSettings } from '../../db/schema/tenant-user-settings'
 import { tenantUsers } from '../../db/schema/tenant-users'
 import { userSessions } from '../../db/schema/user-sessions'
 import { users } from '../../db/schema/users'
+import type { Actor } from '../../permissions/actor'
 import { roleProperties } from '../../permissions/roles'
 import { rosterFieldsOf } from '../../permissions/subjects'
 import { isOwnerLevel, rolesOf } from '../middleware/permissions'
@@ -28,7 +29,7 @@ import { assertCan, requireUuid } from '../utils/core/ability'
 import { ConflictError, ForbiddenError, NotFoundError } from '../utils/core/errors'
 import { assertMayOwnAnother } from '../utils/db/tenant-helpers'
 import { asCount, pageWindow } from '../utils/routes/pagination'
-import { recordActivity } from './activity'
+import { recordActivityAs } from './activity'
 import { groupsForMembers } from './groups'
 import { revokeInvitationsIssuedBy, rolesNotIssuableBy } from './invitations'
 import { closeUserSockets, nudge, type Realtime, realtimeEvent } from './realtime'
@@ -176,14 +177,18 @@ export async function changeMemberRole(
     })
     return { updated, revokedInvitations }
   })
-  await recordActivity(db, {
-    tenantId: input.tenantId,
-    userId: input.actor.user.id,
-    type: 'member.role_changed',
-    subjectType: 'TenantMember',
-    subjectId: targetUserId,
-    metadata: { from: target.role, to: input.role },
-  })
+  await recordActivityAs(
+    db,
+    {
+      tenantId: input.tenantId,
+      userId: input.actor.user.id,
+      type: 'member.role_changed',
+      subjectType: 'TenantMember',
+      subjectId: targetUserId,
+      metadata: { from: target.role, to: input.role },
+    },
+    input.actor.actor
+  )
   nudge(input.realtime, realtimeEvent('member.changed', input.tenantId, { id: targetUserId }))
   if (revokedInvitations.length > 0) {
     nudge(input.realtime, realtimeEvent('invitation.changed', input.tenantId))
@@ -198,7 +203,7 @@ export async function changeMemberRole(
  */
 export async function endSupportMemberships(
   tx: KitDatabase,
-  input: { userId: string; actorUserId: string }
+  input: { userId: string; actorUserId: string; actor: Actor | null | undefined }
 ): Promise<string[]> {
   const ended = await tx
     .delete(tenantUsers)
@@ -214,13 +219,17 @@ export async function endSupportMemberships(
     )
   for (const tenantId of tenantIds) {
     await revokeInvitationsIssuedBy(tx, { tenantId, userId: input.userId })
-    await recordActivity(tx, {
-      tenantId,
-      userId: input.actorUserId,
-      type: 'support.left',
-      subjectType: 'TenantMember',
-      subjectId: input.userId,
-    })
+    await recordActivityAs(
+      tx,
+      {
+        tenantId,
+        userId: input.actorUserId,
+        type: 'support.left',
+        subjectType: 'TenantMember',
+        subjectId: input.userId,
+      },
+      input.actor
+    )
   }
   return tenantIds
 }
@@ -293,14 +302,18 @@ export async function removeMember(
     })
   })
   closeUserSockets(input.realtime, input.tenantId, targetUserId)
-  await recordActivity(db, {
-    tenantId: input.tenantId,
-    userId: input.actor.user.id,
-    type: 'member.removed',
-    subjectType: 'TenantMember',
-    subjectId: targetUserId,
-    metadata: { role: target.role, self: input.actor.user.id === targetUserId },
-  })
+  await recordActivityAs(
+    db,
+    {
+      tenantId: input.tenantId,
+      userId: input.actor.user.id,
+      type: 'member.removed',
+      subjectType: 'TenantMember',
+      subjectId: targetUserId,
+      metadata: { role: target.role, self: input.actor.user.id === targetUserId },
+    },
+    input.actor.actor
+  )
   nudge(input.realtime, realtimeEvent('member.changed', input.tenantId, { id: targetUserId }))
   if (revokedInvitations.length > 0) {
     nudge(input.realtime, realtimeEvent('invitation.changed', input.tenantId))

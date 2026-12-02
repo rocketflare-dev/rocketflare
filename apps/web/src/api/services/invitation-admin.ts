@@ -22,7 +22,7 @@ import type { AuthContext } from '../types'
 import { assertCan, requireUuid } from '../utils/core/ability'
 import type { Logger } from '../utils/core/logger'
 import type { Defer } from '../utils/routes/route-helpers'
-import { recordActivity } from './activity'
+import { recordActivityAs } from './activity'
 import {
   type BulkInviteOutcome,
   bulkInvite,
@@ -43,7 +43,10 @@ export interface InvitationAdminScope {
    * Its `ability` (asserted), the issuer's standing (`isGlobalAdmin`, `tenantUser`, `domainRoles`:
    * only an owner issues `owner`) and `user` — the inviter named in the email and the activity row.
    */
-  auth: Pick<AuthContext, 'ability' | 'user' | 'isGlobalAdmin' | 'tenantUser' | 'domainRoles'>
+  auth: Pick<
+    AuthContext,
+    'ability' | 'user' | 'isGlobalAdmin' | 'tenantUser' | 'domainRoles' | 'actor'
+  >
 }
 
 /** A write: config and the queue for the email, `defer` for the activity row. */
@@ -96,14 +99,18 @@ export async function inviteMemberAs(
     realtime,
   })
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'member.invited',
-      subjectType: 'Invitation',
-      subjectId: invitation.id,
-      metadata: { email, role },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'member.invited',
+        subjectType: 'Invitation',
+        subjectId: invitation.id,
+        metadata: { email, role },
+      },
+      auth.actor
+    )
   )
   return invitation
 }
@@ -127,17 +134,21 @@ export async function bulkInviteAs(
     actor: auth,
   })
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'member.bulk_invited',
-      subjectType: 'Invitation',
-      metadata: {
-        invited: results.filter(r => r.status === 'invited').length,
-        total: emails.length,
-        role,
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'member.bulk_invited',
+        subjectType: 'Invitation',
+        metadata: {
+          invited: results.filter(r => r.status === 'invited').length,
+          total: emails.length,
+          role,
+        },
       },
-    })
+      auth.actor
+    )
   )
   return results
 }
@@ -157,13 +168,17 @@ export async function resendInvitationAs(
     actor: auth,
   })
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'invitation.resent',
-      subjectType: 'Invitation',
-      subjectId: id,
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'invitation.resent',
+        subjectType: 'Invitation',
+        subjectId: id,
+      },
+      auth.actor
+    )
   )
   return invitation
 }
@@ -178,12 +193,16 @@ export async function revokeInvitationAs(
   const id = requireUuid(invitationId, 'id')
   await revokeInvitation(db, tenantId, id, realtime)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'invitation.revoked',
-      subjectType: 'Invitation',
-      subjectId: id,
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'invitation.revoked',
+        subjectType: 'Invitation',
+        subjectId: id,
+      },
+      auth.actor
+    )
   )
 }

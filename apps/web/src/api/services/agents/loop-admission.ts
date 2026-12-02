@@ -17,6 +17,7 @@ import { agentRuns } from '../../../db/schema/pkg/agents'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { autonomyLimits } from '../../../db/schema/pkg/ai'
 import type { AiInferenceDatabase } from '../../../db/schema/pkg/ai-inference-database'
+import type { Actor } from '../../../permissions/actor'
 import type { Logger } from '../../utils/core/logger'
 import { type ToolApproval, ToolLoopAdmission } from '../ai/agent-loop'
 import { admitAgentTools, tightenTools } from '../ai/tools/governance'
@@ -52,6 +53,8 @@ export interface UnadmittedAgentContext {
   tenantId: string
   runId: string
   userId: string | null
+  /** Who the context acts as, what its tool audit rows are written as (absent: none). */
+  actor?: Actor
   approvals?: ReadonlyMap<string, ToolApproval>
 }
 
@@ -103,6 +106,7 @@ export async function admissionOutsideRuntime(
       agentKey,
       domain: run?.domain ?? (meta ? agents.unitOf(agentKey) : OUTSIDE_RUN_AGENT_KEY),
       actorUserId: run ? run.requestedByUserId : ctx.userId,
+      actor: ctx.actor,
       approvals: ctx.approvals ?? new Map(),
       fullArgs: ctx.cfg.AGENT_AUDIT_FULL_ARGS === true,
       logger: ctx.logger,

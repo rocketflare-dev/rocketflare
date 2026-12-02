@@ -24,8 +24,9 @@ import {
   users,
 } from '../../../db/schema/pkg/core'
 import type { CoreConfig } from '../../../kit-config/core'
+import type { Actor } from '../../../permissions/actor'
 import type { HostSlice } from '../../../platform/host'
-import { recordActivity } from '../../services/activity'
+import { recordActivityAs } from '../../services/activity'
 import { newTenantFeatures } from '../../services/features'
 import type { CoreUnit } from '../../units'
 import { ConflictError, ForbiddenError } from '../core/errors'
@@ -60,6 +61,12 @@ export interface CreateTenantForUserInput {
   /** Explicit slug (must be free → 409 `slug_taken`), else derived from `name`. */
   slug?: string
   userId: string
+  /**
+   * Who creates it, what the `tenant.created` row is written as: the request's person
+   * (`auth.actor`). `null` where none exists yet — a sign-in founding the person's first
+   * organisation is issuing their first credential — or in a script (the seed).
+   */
+  actor: Actor | null | undefined
   role?: MembershipRole
   /** The founding membership's source (`manual` unless IdP-managed tenancy creates the tenant). */
   source?: MembershipSource
@@ -177,14 +184,18 @@ export async function createTenantForUser(
       invitedByUserId: input.invitedByUserId ?? null,
     })
     await tx.insert(tenantSettings).values({ tenantId: tenant.id }).onConflictDoNothing()
-    await recordActivity(tx, {
-      tenantId: tenant.id,
-      userId: input.userId,
-      type: 'tenant.created',
-      subjectType: 'Tenant',
-      subjectId: tenant.id,
-      metadata: { name: tenant.name, slug: tenant.slug },
-    })
+    await recordActivityAs(
+      tx,
+      {
+        tenantId: tenant.id,
+        userId: input.userId,
+        type: 'tenant.created',
+        subjectType: 'Tenant',
+        subjectId: tenant.id,
+        metadata: { name: tenant.name, slug: tenant.slug },
+      },
+      input.actor
+    )
     return tenant
   })
   await onTenantCreated(db, input.config, input, tenant, input.userId)

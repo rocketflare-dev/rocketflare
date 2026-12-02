@@ -62,7 +62,49 @@ export const CARRIER_TYPES = Object.freeze([
  * Named exemptions: a function that touches a tenant's rows with no actor BY DESIGN, matched by
  * file and name. Add one only with the reason a checker can confirm.
  */
-export const ACTOR_EXEMPT = Object.freeze([])
+export const ACTOR_EXEMPT = Object.freeze([
+  Object.freeze({
+    file: 'apps/web/src/api/services/activity.ts',
+    name: 'recordActivity',
+    reason:
+      'the deprecated form of `recordActivityAs`, kept unchanged for published plugins: it is handed no context, so it records no actor (the three columns stay null, as every row before them)',
+  }),
+  Object.freeze({
+    file: 'apps/web/src/api/services/notifications.ts',
+    name: 'notify',
+    reason:
+      'a notification is a message TO `userId`, with no actor columns; the act that caused it is recorded by the caller’s own activity or audit row',
+  }),
+  Object.freeze({
+    file: 'apps/web/src/api/services/notifications.ts',
+    name: 'notifyMany',
+    reason: 'as `notify`: messages to people, the act recorded by the caller’s own row',
+  }),
+  Object.freeze({
+    file: 'apps/web/src/api/services/ai/usage.ts',
+    name: 'recordUsage',
+    reason:
+      'a meter: `userId` is who is billed and whose daily cap it counts against, `domain` the unit; who acted is on the activity or audit row of the same work',
+  }),
+  Object.freeze({
+    file: 'apps/web/src/api/services/domain-switch.ts',
+    name: 'requireUnitOn',
+    reason:
+      'a guard whose answer is the same for every caller by design: a unit switched off runs no code whoever calls',
+  }),
+  Object.freeze({
+    file: 'apps/web/src/api/services/ai/ingest.ts',
+    name: 'ingestText',
+    reason:
+      'the step under the doors that admit a caller (the documents route’s `create Document`, the SDK’s `ingestDocument(ctx, …)`, an agent’s tool); the jobs it queues are stamped by the producer it is handed',
+  }),
+  Object.freeze({
+    file: 'apps/web/src/plugins/api/ai.ts',
+    name: 'chatModelAvailableWith',
+    reason:
+      'read-only, and its answer is the organisation’s configuration: the same for every caller',
+  }),
+])
 
 const DEPTH = 2
 const TENANT_NAMES = new Set(['tenantId', 'tenant'])

@@ -160,6 +160,10 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
   who lost it — `LOST_ACCESS_POLICY`, `services/job-actor.ts`). So enqueue through
   `platformOf(c).jobs` (or a context's `enqueue`), never a platform captured before auth, and never
   set `actor` on an envelope yourself (`src/api/queues/CLAUDE.md`)
+- A record names who acted: `recordActivityAs(db, input, auth.actor)` (`@/plugins/api`; the older
+  `recordActivity` records no actor), `recordAudit({ …, actor })`. A service takes the actor from
+  the context it is handed (`auth.actor`, `ctx.actor`), never rebuilds one
+  (`src/api/services/CLAUDE.md`)
 - Side effects that can outlive the response (email, activity, tracing flush, DO nudge, `sql.end()`)
   go through `c.executionCtx.waitUntil` — `defer()` from `withAuth` in a route — never awaited
   inline and never dropped. Concurrency is a DB claim row, never a `Map`

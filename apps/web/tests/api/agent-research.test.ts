@@ -126,6 +126,7 @@ async function answerAndReExecute(
     status,
     payload,
     resolvedByUserId: userId,
+    resolvedBy: null,
   })
   await resumeRun(db, tenantId, runId)
   return {

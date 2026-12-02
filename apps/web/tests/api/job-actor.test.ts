@@ -561,7 +561,7 @@ describe('the writers record the actor columns', () => {
 
   it('an audit row with no actor leaves the three columns null', async () => {
     const { tenant } = await createTestTenantWithUser(db, 'owner')
-    await recordAudit(db as never, { tenantId: tenant.id, type: 'run.settled' })
+    await recordAudit(db as never, { tenantId: tenant.id, type: 'run.settled', actor: null })
     const [row] = await db.select().from(auditEvents).where(eq(auditEvents.tenantId, tenant.id))
     expect(row).toMatchObject({ actorKind: null, actorUnit: null, actorVia: null })
   })

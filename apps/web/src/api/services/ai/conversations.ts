@@ -39,7 +39,7 @@ import { ConflictError, NotFoundError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import { pageWindow } from '../../utils/routes/pagination'
 import type { Defer } from '../../utils/routes/route-helpers'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import { enqueueJob, type ValidatedJobs } from '../jobs'
 import { pendingCompaction, selectHistoryWindow } from './chat-history'
 import { buildConversationStats } from './chat-stats'
@@ -52,7 +52,7 @@ export interface ConversationScope {
   db: AiDatabase
   tenantId: string
   /** Its `ability` (asserted) and `user.id` — the owner every query names. */
-  auth: Pick<AuthContext, 'ability'> & { user: { id: string } }
+  auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
 }
 
 export function toConversation(row: ConversationRow): Conversation {
@@ -161,14 +161,18 @@ export async function createConversationAs(
     .returning()
   if (!row) throw new Error('conversations: insert returned no row')
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'conversation.created',
-      subjectType: 'Conversation',
-      subjectId: row.id,
-      metadata: { provider: row.provider, model: row.model },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'conversation.created',
+        subjectType: 'Conversation',
+        subjectId: row.id,
+        metadata: { provider: row.provider, model: row.model },
+      },
+      auth.actor
+    )
   )
   return toConversation(row)
 }

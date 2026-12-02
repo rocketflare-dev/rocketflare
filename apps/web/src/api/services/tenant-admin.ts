@@ -46,7 +46,7 @@ import { BadRequestError, ConflictError, ForbiddenError } from '../utils/core/er
 import { requireMultiTenant } from '../utils/core/tenancy'
 import { createTenantForUser } from '../utils/db/tenant-helpers'
 import type { Defer } from '../utils/routes/route-helpers'
-import { recordActivity } from './activity'
+import { recordActivityAs } from './activity'
 import { listTenantSummaries } from './auth'
 import type { ValidatedJobs } from './jobs'
 import type { Realtime } from './realtime'
@@ -63,7 +63,7 @@ import {
 /** The caller's standing: the ability, the tenant role and the platform flag. */
 type TenantActor = Pick<
   AuthContext,
-  'ability' | 'isGlobalAdmin' | 'tenantUser' | 'domainRoles' | 'tenant'
+  'ability' | 'isGlobalAdmin' | 'tenantUser' | 'domainRoles' | 'tenant' | 'actor'
 > & { user: { id: string } }
 
 /** Who acts on which tenant. `tenantId` is the auth context's, never the request's. */
@@ -120,14 +120,18 @@ export async function updateCurrentTenant(
   }
   const tenant = await updateTenant(db, tenantId, patch, realtime)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'tenant.updated',
-      subjectType: 'Tenant',
-      subjectId: tenantId,
-      metadata: { ...patch },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'tenant.updated',
+        subjectType: 'Tenant',
+        subjectId: tenantId,
+        metadata: { ...patch },
+      },
+      auth.actor
+    )
   )
   return tenant
 }
@@ -196,13 +200,17 @@ export async function updateCurrentTenantSettings(
   assertTenantAdmin(auth, 'Only admins can update settings')
   const settings = await updateTenantSettings(db, tenantId, patch)
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'tenant.settings_updated',
-      subjectType: 'Tenant',
-      subjectId: tenantId,
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'tenant.settings_updated',
+        subjectType: 'Tenant',
+        subjectId: tenantId,
+      },
+      auth.actor
+    )
   )
   return settings
 }
@@ -213,7 +221,8 @@ export async function updateCurrentTenantSettings(
  */
 export async function listMyTenants(scope: {
   db: KitDatabase
-  auth: Pick<AuthContext, 'session' | 'tenantId'> & { user: { id: string } }
+  /** `actor`: who asks; the answer is their own memberships. */
+  auth: Pick<AuthContext, 'session' | 'tenantId' | 'actor'> & { user: { id: string } }
 }): Promise<{ items: TenantSummary[]; total: number }> {
   const { db, auth } = scope
   const summaries = await listTenantSummaries(db, auth.user.id)
@@ -231,7 +240,10 @@ export async function createTenantAs(
   deps: {
     db: KitDatabase
     cfg: CoreConfig
-    auth: Pick<AuthContext, 'session' | 'isGlobalAdmin' | 'tenantId' | 'accessRequestStatus'> & {
+    auth: Pick<
+      AuthContext,
+      'session' | 'isGlobalAdmin' | 'tenantId' | 'accessRequestStatus' | 'actor'
+    > & {
       user: { id: string }
     }
     /** `platform.locks`; `null` (no lock store bound) = the create simply runs. */
@@ -251,6 +263,7 @@ export async function createTenantAs(
   const { name, slug } = input
   const tenant = await operationLock(locks, `tenant:create:${auth.user.id}`, () =>
     createTenantForUser(db, {
+      actor: auth.actor,
       name,
       slug,
       userId: auth.user.id,

@@ -132,6 +132,7 @@ async function answer(engine: RecordingRunEngine, tenantId: string, runId: strin
     status: 'resolved',
     payload: { approved: true },
     resolvedByUserId: userId,
+    resolvedBy: null,
   })
   const resumed = await resumeRun(db, tenantId, runId)
   if (!resumed) throw new Error('the run was not parked')
@@ -221,7 +222,7 @@ describe('the run engine seam: start → park → resume → finish', () => {
     const { run, tenant } = await startRun(env, engine)
     await engine.settled(run.id)
 
-    const cancelled = await requestCancel(db, tenant.id, run.id, undefined, engine)
+    const cancelled = await requestCancel(db, tenant.id, run.id, undefined, engine, null)
     expect(cancelled?.status).toBe('cancelled')
     await engine.settled(run.id)
     expect((await (await engine.get(run.id)).status()).status).toBe('complete')
@@ -251,7 +252,7 @@ describe('the run engine seam: cancel', () => {
     const { run, tenant } = await startRun(env, engine)
     await db.update(agentRuns).set({ status: 'awaiting_input' }).where(eq(agentRuns.id, run.id))
 
-    const settled = await requestCancel(db, tenant.id, run.id, undefined, engine)
+    const settled = await requestCancel(db, tenant.id, run.id, undefined, engine, null)
     expect(settled?.status).toBe('cancelled')
     expect(engine.events).toEqual([
       { instanceId: run.id, type: AGENT_RESUME_EVENT, payload: { interruptId: null } },
@@ -264,11 +265,11 @@ describe('the run engine seam: cancel', () => {
     const { run, tenant } = await startRun(env, engine)
     await claimStep(db, testPlatform(env), fakeLogger(), { runId: run.id, tenantId: tenant.id })
 
-    const first = await requestCancel(db, tenant.id, run.id, undefined, engine)
+    const first = await requestCancel(db, tenant.id, run.id, undefined, engine, null)
     expect(first).toMatchObject({ status: 'running', cancelRequestedAt: expect.any(Date) })
     expect(engine.terminated).toEqual([])
 
-    const forced = await requestCancel(db, tenant.id, run.id, undefined, engine)
+    const forced = await requestCancel(db, tenant.id, run.id, undefined, engine, null)
     expect(forced?.status).toBe('cancelled')
     expect(engine.terminated).toEqual([run.id])
   })
@@ -278,8 +279,8 @@ describe('the run engine seam: cancel', () => {
     const engine = new RecordingRunEngine()
     const { run, tenant } = await startRun(env, engine)
     await claimStep(db, testPlatform(env), fakeLogger(), { runId: run.id, tenantId: tenant.id })
-    await requestCancel(db, tenant.id, run.id, undefined, null)
-    const forced = await requestCancel(db, tenant.id, run.id, undefined, null)
+    await requestCancel(db, tenant.id, run.id, undefined, null, null)
+    const forced = await requestCancel(db, tenant.id, run.id, undefined, null, null)
     expect(forced?.status).toBe('cancelled')
     expect(engine.terminated).toEqual([])
   })
@@ -355,6 +356,7 @@ describe('createAgentRunWorkflow(kit)', () => {
           status: 'resolved',
           payload: { approved: true },
           resolvedByUserId: user.id,
+          resolvedBy: null,
         })
         await resumeRun(db, tenant.id, run.id)
         return { interruptId: ask.id }

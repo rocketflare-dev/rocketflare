@@ -44,7 +44,7 @@ import { assertCan, requireUuid } from '../../utils/core/ability'
 import { NotFoundError } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
 import { accessScopeOf } from '../access'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import type { ToolSourceUnit } from '../ai/tools'
 import { assertGroupsInTenant } from '../groups'
 import type { McpConfig } from './config'
@@ -77,7 +77,7 @@ export interface McpOwnScope {
   cfg: McpConfig
   /** The installed units: what they add to `FEATURES_ENABLED` decides whether MCP ships at all. */
   units: readonly CoreUnit[]
-  auth: Pick<AuthContext, 'session' | 'user'>
+  auth: Pick<AuthContext, 'session' | 'user' | 'actor'>
 }
 
 function dark(): never {
@@ -166,14 +166,18 @@ export async function updateMcpSettingsAs(
   const { before, after } = await updateMcpSettings(db, tenantId, auth.user.id, patch)
   for (const event of mcpSettingsEvents(before, after)) {
     defer(() =>
-      recordActivity(db, {
-        tenantId,
-        userId: auth.user.id,
-        type: event.type,
-        subjectType: 'McpSettings',
-        subjectId: tenantId,
-        metadata: event.metadata,
-      })
+      recordActivityAs(
+        db,
+        {
+          tenantId,
+          userId: auth.user.id,
+          type: event.type,
+          subjectType: 'McpSettings',
+          subjectId: tenantId,
+          metadata: event.metadata,
+        },
+        auth.actor
+      )
     )
   }
   return after
@@ -268,6 +272,7 @@ export async function revokeTenantMcpConnectionAs(
     tenantId: deps.tenantId,
     grantId: requireUuid(rawId, 'id'),
     actorUserId: deps.auth.user.id,
+    actor: deps.auth.actor,
   })
 }
 
@@ -277,6 +282,7 @@ export async function revokeAllTenantMcpConnectionsAs(deps: McpAdminScope): Prom
   return revokeAllTenantConnections(deps.db, {
     tenantId: deps.tenantId,
     actorUserId: deps.auth.user.id,
+    actor: deps.auth.actor,
   })
 }
 
@@ -300,5 +306,6 @@ export async function revokeMyMcpConnectionAs(
   await revokeOwnConnection(deps.db, {
     userId: deps.auth.user.id,
     grantId: requireUuid(rawId, 'id'),
+    actor: deps.auth.actor,
   })
 }

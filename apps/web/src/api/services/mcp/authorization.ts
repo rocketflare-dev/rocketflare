@@ -47,7 +47,7 @@ import type { Platform } from '../../../platform/types'
 import type { CoreUnit } from '../../units'
 import { hashToken, safeEqual } from '../../utils/core/hash'
 import { randomToken, toBase64Url } from '../../utils/core/ids'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import { mcpToolProfile } from '../ai/tools/surfaces'
 import { resolveMcpMember } from './caller'
 import {
@@ -642,18 +642,22 @@ export async function exchangeCode(
     // The connection exists from its first redeemed code — a consent whose code is never
     // exchanged leaves no connection behind (the nightly retention sweeps that grant).
     if (!grant.activatedAt) {
-      await recordActivity(tx, {
-        tenantId: grant.tenantId,
-        userId: grant.userId,
-        type: 'mcp.client_connected',
-        subjectType: 'McpGrant',
-        subjectId: grant.id,
-        metadata: {
-          clientId: grant.clientId,
-          clientName: client?.clientName ?? null,
-          scopes: grant.scopes,
+      await recordActivityAs(
+        tx,
+        {
+          tenantId: grant.tenantId,
+          userId: grant.userId,
+          type: 'mcp.client_connected',
+          subjectType: 'McpGrant',
+          subjectId: grant.id,
+          metadata: {
+            clientId: grant.clientId,
+            clientName: client?.clientName ?? null,
+            scopes: grant.scopes,
+          },
         },
-      })
+        null
+      )
     }
     return {
       pair,
@@ -855,14 +859,18 @@ export async function revokeToken(
         now
       )
     ) {
-      await recordActivity(db, {
-        tenantId: row.grant.tenantId,
-        userId: row.grant.userId,
-        type: 'mcp.client_revoked',
-        subjectType: 'McpGrant',
-        subjectId: row.grant.id,
-        metadata: { clientId: row.grant.clientId, reason: 'client_revoked', by: 'client' },
-      })
+      await recordActivityAs(
+        db,
+        {
+          tenantId: row.grant.tenantId,
+          userId: row.grant.userId,
+          type: 'mcp.client_revoked',
+          subjectType: 'McpGrant',
+          subjectId: row.grant.id,
+          metadata: { clientId: row.grant.clientId, reason: 'client_revoked', by: 'client' },
+        },
+        null
+      )
     }
     return
   }

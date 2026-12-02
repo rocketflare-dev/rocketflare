@@ -47,7 +47,7 @@ import { type CoreUnit, isGovernedUnit } from '../units'
 import { assertCan } from '../utils/core/ability'
 import { ApiError, BadRequestError, NotFoundError } from '../utils/core/errors'
 import type { Defer } from '../utils/routes/route-helpers'
-import { recordActivity } from './activity'
+import { recordActivityAs } from './activity'
 import { recordAudit } from './agents/audit'
 import type { RunBudget } from './agents/budget'
 import type { AgentsConfig } from './agents/config'
@@ -570,14 +570,18 @@ export async function setBudgetOverrideAs(
     return saved
   })
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'budget_override.set',
-      subjectType: 'AiConfig',
-      subjectId: null,
-      metadata: { scope, key, dailyCostUsd: row.dailyCostUsd, maxActiveRuns: row.maxActiveRuns },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'budget_override.set',
+        subjectType: 'AiConfig',
+        subjectId: null,
+        metadata: { scope, key, dailyCostUsd: row.dailyCostUsd, maxActiveRuns: row.maxActiveRuns },
+      },
+      auth.actor
+    )
   )
   return row
 }
@@ -605,13 +609,17 @@ export async function removeBudgetOverrideAs(
     })
   })
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: 'budget_override.removed',
-      subjectType: 'AiConfig',
-      subjectId: null,
-      metadata: { scope, key },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'budget_override.removed',
+        subjectType: 'AiConfig',
+        subjectId: null,
+        metadata: { scope, key },
+      },
+      auth.actor
+    )
   )
 }

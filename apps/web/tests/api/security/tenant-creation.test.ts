@@ -177,6 +177,7 @@ describe('the ceiling on owned organisations', () => {
         createTenantForUser(db, {
           name: `Org ${uniqueId()}`,
           userId: user.id,
+          actor: null,
           maxOwnedTenants: 2,
           units: kit.units,
           contracts: kit.contracts,

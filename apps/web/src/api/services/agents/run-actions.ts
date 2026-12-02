@@ -31,7 +31,7 @@ import {
   NotFoundError,
 } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
-import { recordActivity } from '../activity'
+import { recordActivityAs } from '../activity'
 import { DomainUnavailableError, mayOpenUnit } from '../domain-settings'
 import { type EventSourceUnit, isEventName } from '../events/registry'
 import type { AgentsConfig } from './config'
@@ -182,14 +182,18 @@ export async function startRun(
   }
   if (!deduplicated) {
     defer(() =>
-      recordActivity(db, {
-        tenantId,
-        userId: auth.user.id,
-        type: 'agent_run.requested',
-        subjectType: 'AgentRun',
-        subjectId: run.id,
-        metadata: { agentKey },
-      })
+      recordActivityAs(
+        db,
+        {
+          tenantId,
+          userId: auth.user.id,
+          type: 'agent_run.requested',
+          subjectType: 'AgentRun',
+          subjectId: run.id,
+          metadata: { agentKey },
+        },
+        auth.actor
+      )
     )
   }
   return { ...toAgentRun(run), deduplicated }
@@ -223,14 +227,18 @@ export async function startRunBatch(
   const created = items.filter(item => item.error === null).length
   if (created > 0) {
     defer(() =>
-      recordActivity(db, {
-        tenantId,
-        userId: auth.user.id,
-        type: 'agent_run.batch_requested',
-        subjectType: 'AgentRun',
-        subjectId: batchId,
-        metadata: { agentKey, batchId, created, failed: items.length - created },
-      })
+      recordActivityAs(
+        db,
+        {
+          tenantId,
+          userId: auth.user.id,
+          type: 'agent_run.batch_requested',
+          subjectType: 'AgentRun',
+          subjectId: batchId,
+          metadata: { agentKey, batchId, created, failed: items.length - created },
+        },
+        auth.actor
+      )
     )
   }
   return {
@@ -262,16 +270,20 @@ export async function cancelRunAs(
   const row = await getRun(db, tenantId, runId)
   if (!row || !canSeeRun(auth, row)) throw new NotFoundError('Agent run not found')
   if (!canActOnRun(auth, row)) throw new ForbiddenError('You may not cancel this run')
-  const run = (await requestCancel(db, tenantId, runId, realtime, runs)) ?? row
+  const run = (await requestCancel(db, tenantId, runId, realtime, runs, auth.actor ?? null)) ?? row
   defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: auth.user.id,
-      type: run.status === 'cancelled' ? 'agent_run.cancelled' : 'agent_run.cancel_requested',
-      subjectType: 'AgentRun',
-      subjectId: run.id,
-      metadata: { agentKey: run.agentKey, status: run.status },
-    })
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: run.status === 'cancelled' ? 'agent_run.cancelled' : 'agent_run.cancel_requested',
+        subjectType: 'AgentRun',
+        subjectId: run.id,
+        metadata: { agentKey: run.agentKey, status: run.status },
+      },
+      auth.actor
+    )
   )
   return toAgentRun(run)
 }
