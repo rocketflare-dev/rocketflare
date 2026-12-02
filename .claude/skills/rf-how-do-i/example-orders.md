@@ -70,7 +70,7 @@ an approval, like this one.
 | Contract | `packages/shared/src/orders/index.ts` — `orderSchema`, `createOrderRequestSchema`, `orderDecisionRequestSchema`, `orderListQuerySchema` (extends `paginationQuerySchema`), `ORDER_STATUSES` as the single source both the enum and the UI read | the shared half (`SharedDomain`), one line in `packages/shared/src/app.ts` | `packages/shared/src/example-hr/index.ts` | `pnpm typecheck` |
 | Subject, flag, event | the same file | `subjects` (`Order`), `features` if it ships dark first, `events` (`orders.order.decided`, a zod payload) | the same file | `pnpm web test:config` |
 | Schema | `apps/web/src/orders/db/schema.ts` — `id`, `...tenantRef()`, `requestedByUserId`, `status` (`pgEnum`), `decidedByUserId`, `decidedAt`, `...timestamps()`, `tenantIsolation('orders_orders')` | one `export *` line in `apps/web/src/app-schema.ts` | `apps/web/src/example-hr/db/schema.ts` | `pnpm db:generate`, **read the SQL**, `pnpm db:migrate` |
-| Permissions | `apps/web/src/orders/index.ts` | `grants` in `defineDomain` — additive rules after the kit's matrix | `example-hr`'s `grants` | the permission matrix test |
+| Permissions | `apps/web/src/orders/index.ts` | `grants` in `defineDomain` — additive rules after the kit's matrix, keyed by role (an app's added role too) | `example-hr`'s `grants` | the route test's 403 for the role refused |
 | Route | `apps/web/src/orders/server/routes.ts` — `createRouter()`, `validate()` with the shared schemas, `withAuthAndDb`, `guardPermission`. **The decision is its own route** (`POST /:id/decision`), not a `PATCH` that happens to set a status | `mounts` at `/api/orders` | `apps/web/src/example-hr/server/routes.ts` | `apps/web/tests/orders/api/orders.test.ts`, including the tenant-isolation assertion |
 | Service | `apps/web/src/orders/server/orders.ts` — the transition rules live here, not in the handler: which status may follow which, who may make each move; it emits `orders.order.decided` after the row is stored | (none — private to the domain) | `apps/web/src/example-hr/server/leave.ts` (an approval's rules; its `routes.ts` emits the event) | tested through the route |
 | Job | `orders.decided` in the shared `jobs`, handler in `apps/web/src/orders/server/decided.ts` — or just enqueue the kit's existing `email.send` if the payload is an email and nothing more | `jobs` + `jobHandlers`, which is checked to cover **exactly** the variants this domain declared | `apps/web/src/plugins/example-feature/jobs/ping.ts` (the shape is the same in a domain) | the message lands in `stubs(env).queue.messages` |
@@ -144,7 +144,8 @@ seeded data teaches you nothing. The domain wrapper costs almost nothing on top:
 What the kit does **not** give you: multi-step or conditional approval (two approvers, thresholds by
 amount) is yours to design; there is no workflow engine behind `status`. Nor is there money —
 currency, rounding and tax are application concerns the kit has no opinion on. And on the domain
-side: no per-domain roles yet (an "approver" is a tenant role, so "admins approve" is the honest
-first cut), no cross-unit foreign-key tooling, and no `many()` back-reference from a core table
+side: an "approver" is either an organisation role the app adds (`APP_ROLES`, `like: 'member'`, then
+named in the domain's `grants`: `docs/ROLES.md` §5) or a group raised to `admin` inside the domain by
+a domain grant; "admins approve" is the honest first cut, no cross-unit foreign-key tooling, and no `many()` back-reference from a core table
 onto `orders_orders`. Say all of it out loud rather than letting
 someone discover it in week three.

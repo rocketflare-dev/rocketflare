@@ -118,8 +118,8 @@ OIDC_TRUST_EMAIL=
 # session ends OIDC_SESSION_MAX_AGE_DAYS (default 7, at most 30) after sign-in. Needs OIDC_ISSUER +
 # OIDC_CLIENT_ID and TENANCY_MODE=multi. Deployed, all but the secret are [vars] in BOTH tomls.
 OIDC_MANAGED_TENANCY=
-# The claim holding [{ id, name, slug?, role }] (default orgs), and issuerRole:admin|member pairs
-# (default admin:admin,member:member).
+# The claim holding [{ id, name, slug?, role }] (default orgs), and issuerRole:appRole pairs
+# (admin, member or an APP_ROLES role; default admin:admin,member:member).
 OIDC_ORGS_CLAIM=
 OIDC_ROLE_MAP=
 # Optional boolean claims: one admits a person with no orgs, one makes them a global admin.

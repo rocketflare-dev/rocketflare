@@ -110,7 +110,7 @@ apps/web/          @rocketflare/web — wrangler*.toml, worker-configuration.d.t
 │  src/config.ts   the app's config: kit-config/ + services/{ai,agents,mcp}/config.ts slices,
 │                  its own appConfig, units' vars → loadConfig(env) (kit.config); c.get('config')
 │  src/env.ts      AppBindings (Cloudflare.Env + HYPERDRIVE?), registered as the kit's RegisteredBindings
-│  src/permissions/  CASL owner/admin/member/support + isGlobalAdmin   src/db/  client, tenant-scope, schema/
+│  src/permissions/  CASL role matrix as data (kit.roles; docs/ROLES.md) + isGlobalAdmin   src/db/  client, tenant-scope, schema/
 │  src/api/        index.ts (Hono app, middleware order, ASSETS catch-all) · queue.ts · scheduled.ts ·
 │                  middleware/ · auth/ · routes/ (thin) · services/ (ai/, agents/, mcp/, prompts.ts) ·
 │                  workflows/ · observability/ · utils/ · queues/

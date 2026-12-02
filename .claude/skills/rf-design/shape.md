@@ -97,11 +97,30 @@ nothing set up. Record both in `design.json` `signup`.
 **Ask:** "Who uses it day to day, and what can each of them do that the others can't?"
 
 The kit's roles are owner, admin and member in each organisation, plus `support`, a role the
-platform grants its own staff that the customer can see, so it needs a screen word too. A global
-admin is a platform-wide flag, not a role in an organisation. Groups sit inside an organisation. Map each kind of person onto a kit role, plus a group
-or a permission rule where the three roles aren't enough. Record:
+platform grants its own staff that the customer can see. A global admin is a platform-wide flag,
+not a role in an organisation. Groups sit inside an organisation. Map each kind of person onto a
+kit role first. Where the three aren't enough, the app has three tools, each app data
+(`docs/ROLES.md`):
+- **change what a kit role may do**: take something away from members, limit them to their own
+  runs or to named agents, hide roster fields, or let admins administer without reading restricted
+  content;
+- **add a role of its own**: a label, a rank and the kit role it starts as (`like: 'member'` or
+  `'admin'`), then what it may do differently;
+- **a group**: for which records a person sees, or who is admin inside one domain.
+
+**Then ask the role question:** "For each kind of person, is there anything a member (or an admin)
+can do today that they must not, or anything they must do that the kit's role can't?" Walk the kit's
+member through it in their words: invite people, see who is in the organisation and their emails,
+read API keys and activity (no), start any agent, read every document, add documents, read AI
+settings. Settle what is not negotiable before they plan around it: the owner always governs the
+organisation, `support` can only be narrowed, and "a member sees only their own documents" is not
+expressible yet. Record:
 - the role name they will see on screen;
-- the kit role underneath.
+- the kit role underneath, or `new` with the role it is `like`;
+- what it may do differently from that role, one line per subject (or "nothing").
+
+A screen word for a BUILT-IN role ("Manager" for admin) has no setting yet: the badge keeps the
+kit's label. Say so, and record it as an open question, or make it an added role.
 
 Then the **glossary**. Collect the trade words they use for things, actions and places: a folio,
 not a bill; a reservation, not a booking; "Business", not "Organisation". For each word, record:

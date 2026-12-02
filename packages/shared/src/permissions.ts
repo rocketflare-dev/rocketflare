@@ -1,8 +1,8 @@
 /**
  * Permission VOCABULARY shared by API and UI, composed for THIS app: actions, subjects, the typed
- * `AppAbility`, and the wire format of rules (`packRules` from `@casl/ability/extra`). The role →
- * grant matrix lives in `src/permissions/abilities.ts`; this file only names the pieces so both
- * bundles agree. Type-only dependency on @casl/ability — nothing here runs CASL.
+ * `AppAbility`, and the wire format of rules (`packRules` from `@casl/ability/extra`). The role
+ * matrix is the app's `kit.roles` (`apps/web/src/permissions/roles.ts`, `docs/ROLES.md`); this
+ * file only names the pieces so both bundles agree. Type-only dependency on @casl/ability — nothing here runs CASL.
  *
  * The actions, the kit's subjects and the subject union's shape are generic
  * (`./kit/permissions.ts`), and so are the roles and the packed-rule schemas; the closed `Subjects`
