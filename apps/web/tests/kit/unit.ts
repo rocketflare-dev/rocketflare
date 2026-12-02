@@ -27,8 +27,9 @@ import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/sh
 import type { GroupRef } from '@rocketflare/shared/groups'
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
+import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
-import type { MembershipRole } from '@rocketflare/shared/tenants'
+import { isOwnerLevel, type RoleView, seesAllRows } from '@/api/middleware/permissions'
 import type { AgentToolContext } from '@/api/services/ai/tools'
 import { requesterUrlsFromTexts } from '@/api/services/ai/tools/requester-urls'
 import { KIT_UNIT_IDS } from '@/api/units'
@@ -45,7 +46,14 @@ import { paginated } from '@/api/utils/routes/pagination'
 import type { Database } from '@/db/client'
 import type { User } from '@/db/schema/pkg/core'
 import type { AppConfig } from '@/kit-config/registry'
-import { type Actor, buildAbility, type DomainRoles, personActor, unitRoleOf } from '@/permissions'
+import {
+  type Actor,
+  type AppAbility,
+  buildAbility,
+  type DomainRoles,
+  personActor,
+  unitRoleOf,
+} from '@/permissions'
 import { systemActor } from '@/permissions/system-actor'
 import type { Step } from '@/platform/types'
 import type { AccessScope } from '@/plugins/api/access'
@@ -104,16 +112,58 @@ interface BaseOptions {
   config?: AppConfig
   logger?: PluginLogger
   /**
-   * Who the context acts for (`ctx.actor`). Defaults: on a request, the signed-in person (a
-   * browser session); in a job, cron task, inbound email or Workflow step, kit-core's system actor;
-   * a tool context (`makeToolCtx`, `makeAgentToolContext`) carries one only when given.
+   * Who the context acts for (`ctx.actor`), when the default is not the one the test wants.
+   * Defaults: on a request, the signed-in person (a browser session, or the API key's holder);
+   * in a job, cron task, inbound email or Workflow step, the system actor of `unit` (kit-core's
+   * when not given); in a tool context, the run's requester when it names a `userId`, else the
+   * system actor of `unit`, as a run nobody requested acts.
    */
   actor?: Actor
 }
 
-/** A background context's actor when the test names none: kit-core's system actor. */
-function backgroundActor(options: BaseOptions): Actor {
-  return options.actor ?? systemActor(KIT_UNIT_IDS.core)
+/** What the background and tool builders accept: the unit whose work the context is. */
+interface UnitOption {
+  /**
+   * The unit doing the work — a plugin's id, a domain's — whose system actor the context carries
+   * when it names no person. Default: kit-core, as before this option existed.
+   */
+  unit?: string
+}
+
+/** A context's actor when the test names none: the unit's system actor (kit-core's by default). */
+function backgroundActor(options: BaseOptions & UnitOption): Actor {
+  return options.actor ?? systemActor(options.unit ?? KIT_UNIT_IDS.core)
+}
+
+/**
+ * The ability the app would compile for this person: the REAL `buildAbility` over the app's units
+ * (so its matrix, every unit grant and the role's properties), with the actor in its context — a
+ * conditional rule ("their own runs") names the person, and matches nothing for a system actor.
+ */
+function abilityFor(input: {
+  role: RegisteredRole | null
+  isGlobalAdmin: boolean
+  features: readonly string[]
+  domainRoles?: DomainRoles
+  actor: Actor
+}): AppAbility {
+  const { actor, ...rest } = input
+  return buildAbility({ ...rest, actor: actor.kind === 'person' ? actor : null }, testHost.units)
+}
+
+/** The role facts the kit's own helpers read (`seesAllRows`, `isOwnerLevel`), as a request has them. */
+function roleView(input: {
+  role: RegisteredRole | null
+  isGlobalAdmin: boolean
+  domainRoles: DomainRoles
+  ability: AppAbility
+}): RoleView {
+  return {
+    isGlobalAdmin: input.isGlobalAdmin,
+    tenantUser: input.role ? { role: input.role } : null,
+    domainRoles: input.domainRoles,
+    ability: input.ability,
+  }
 }
 
 /** Silent by default: a builder is used in tests that assert on values, not on log lines. */
@@ -139,7 +189,12 @@ export interface RequestCtxOptions extends BaseOptions {
   apiKeyId?: string | null
   /** A real row when the test has one; otherwise a plausible one is built from `userId`. */
   user?: User
-  role?: MembershipRole | null
+  /**
+   * The membership role — ANY role the app registers (`RegisteredRole`: the kit's four and every
+   * role its `APP_ROLES` adds). Default `'owner'`; `null` is no membership. Every answer is the
+   * app's matrix for it: `can`/`guard`, `isAdmin` and `isUnitAdmin` (the role's `seesAllRows`).
+   */
+  role?: RegisteredRole | null
   isGlobalAdmin?: boolean
   /**
    * The unit whose route this is, and the person's roles raised by domain grants — what
@@ -223,19 +278,30 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   const userId = options.userId ?? options.user?.id ?? crypto.randomUUID()
   const isGlobalAdmin = options.isGlobalAdmin ?? options.user?.isGlobalAdmin ?? false
   const user = options.user ?? fakeUser(userId, isGlobalAdmin)
-  const role = options.role === undefined ? 'owner' : options.role
+  const role: RegisteredRole | null = options.role === undefined ? 'owner' : options.role
   const features = options.features ?? []
   const domainRoles = options.domainRoles ?? {}
   // The app's units, as the request's `unitsOf(c)` holds them (the test host's `kit.units`).
   const units = testHost.units
   const contracts = testHost.contracts
-  const ability = buildAbility({ role, isGlobalAdmin, features, domainRoles }, units)
-  const isAdminRole = (r: MembershipRole | null) =>
-    isGlobalAdmin || r === 'owner' || r === 'admin' || r === 'support'
-  const isAdmin = isAdminRole(role)
-  const isOwner = isGlobalAdmin || role === 'owner'
+  const groups = options.groups ?? []
+  const groupIds = options.groupIds ?? groups.map(g => g.id)
+  const actor =
+    options.actor ??
+    personActor(options.apiKeyId ? 'apiKey' : 'session', {
+      userId,
+      tenantId: options.tenantId,
+      role,
+      groupIds,
+    })
+  const ability = abilityFor({ role, isGlobalAdmin, features, domainRoles, actor })
+  // The request adapter's own answers (`requestCtx`): row visibility is the role's `seesAllRows`
+  // in the app's matrix (in the unit, for `isUnitAdmin`), never a list of role names.
+  const view = roleView({ role, isGlobalAdmin, domainRoles, ability })
+  const isAdmin = seesAllRows(view)
+  const isOwner = isOwnerLevel(view)
   const unitRole = unitRoleOf(role, domainRoles, options.unitId)
-  const isUnitAdmin = isAdminRole(unitRole)
+  const isUnitAdmin = seesAllRows(view, options.unitId)
 
   let framed = false
   const deferred: Array<() => Promise<unknown>> = []
@@ -247,11 +313,10 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   const platform = testHost.platform(env, config)
   const realtime = { defer, hub: platform.realtime }
 
-  const groups = options.groups ?? []
   const scope: AccessScope = {
     tenantId: options.tenantId,
     userId,
-    groupIds: options.groupIds ?? groups.map(g => g.id),
+    groupIds,
     bypass: isAdmin,
   }
 
@@ -263,14 +328,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     platform,
     units,
     contracts,
-    actor:
-      options.actor ??
-      personActor(options.apiKeyId ? 'apiKey' : 'session', {
-        userId,
-        tenantId: options.tenantId,
-        role,
-        groupIds: options.groupIds ?? groups.map(g => g.id),
-      }),
+    actor,
     user,
     userId,
     apiKeyId: options.apiKeyId ?? null,
@@ -422,7 +480,7 @@ export interface RecordedAgentRun {
 }
 
 /** What every background builder accepts beyond the base. */
-export interface BackgroundCtxOptions extends BaseOptions {
+export interface BackgroundCtxOptions extends BaseOptions, UnitOption {
   /**
    * Replace the run starter. By default `startAgentRun` is the REAL one — it validates, inserts the
    * `agent_runs` row on the test database and creates the instance on the env's
@@ -544,7 +602,7 @@ export type FakeWorkflowCtx = WorkflowCtx & {
   readonly recorded: ReturnType<typeof createFakeWorkflowStep>
 }
 
-export interface WorkflowCtxOptions extends BaseOptions {
+export interface WorkflowCtxOptions extends BaseOptions, UnitOption {
   /** Payloads for `waitForEvent`, in order. With none, a wait throws the timeout error. */
   events?: unknown[]
   /** The test's stand-in for a person clicking Approve — it must flip the ROW before the wait resolves. */
@@ -598,14 +656,22 @@ export function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx {
 
 // ---- ToolCtx -----------------------------------------------------------------------------------
 
-export interface ToolCtxOptions extends BaseOptions {
+export interface ToolCtxOptions extends BaseOptions, UnitOption {
   tenantId: string
   /** Who the run is FOR. A tool reads what its requester may read, never a tenant it chose itself. */
   userId?: string | null
   groupIds?: string[]
   /** Admin-level requesters are not narrowed by visibility. Defaults to `true`, as a system run. */
   bypass?: boolean
-  /** The requester's CASL grant, for a tool gated on one. Omitted: every check is `false`. */
+  /**
+   * The requester's role — any role the app registers. Given, `can` answers from the app's matrix
+   * for that role (the requester as the actor), as a run's requester's grant does.
+   */
+  role?: RegisteredRole | null
+  /**
+   * The requester's CASL grant, for a tool gated on one; wins over `role`. Omitted with no `role`:
+   * every check is `false`.
+   */
   can?: AgentToolContext['can']
   /** The CALLER's budget for one document window — an agent run's is far larger than a chat turn's. */
   maxDocumentChars?: number
@@ -634,8 +700,34 @@ export function makeAgentToolContext(options: AgentToolContextOptions): AgentToo
   return agentToolContextOf(options, 'makeAgentToolContext')
 }
 
+/**
+ * A tool context's actor when the test names none: the requester (a person, as a run's requester
+ * is) when the run is for somebody, else the unit's system actor, as a run nobody requested acts.
+ */
+function toolActor(options: ToolCtxOptions): Actor {
+  if (options.actor) return options.actor
+  if (!options.userId) return backgroundActor(options)
+  return personActor('runRequester', {
+    userId: options.userId,
+    tenantId: options.tenantId,
+    role: options.role ?? null,
+    groupIds: options.groupIds ?? [],
+  })
+}
+
+/** An ability's answer as the tool context's `can`. */
+function abilityCan(ability: AppAbility): NonNullable<AgentToolContext['can']> {
+  return (action, subject) => ability.can(action as never, subject as never)
+}
+
 function agentToolContextOf(options: AgentToolContextOptions, builder: string): AgentToolContext {
   const { db, env, config } = baseParts(options, builder)
+  const actor = toolActor(options)
+  const can =
+    options.can ??
+    (options.role !== undefined
+      ? abilityCan(abilityFor({ role: options.role, isGlobalAdmin: false, features: [], actor }))
+      : undefined)
   return {
     db,
     cfg: config,
@@ -649,13 +741,12 @@ function agentToolContextOf(options: AgentToolContextOptions, builder: string): 
       groupIds: options.groupIds ?? [],
       bypass: options.bypass ?? true,
     },
-    ...(options.can && { can: options.can }),
+    ...(can && { can }),
     ...(options.maxDocumentChars !== undefined && { maxDocumentChars: options.maxDocumentChars }),
     ...(options.requesterUrls && {
       requesterUrls: requesterUrlsFromTexts(options.requesterUrls),
     }),
-    // Only when the test names one: a tool context's default actor is the test kit's to decide.
-    ...(options.actor && { actor: options.actor }),
+    actor,
     ...options.overrides,
   }
 }

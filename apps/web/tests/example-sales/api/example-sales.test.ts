@@ -24,12 +24,16 @@ import {
   sessionCookieHeader,
   setupTestDatabase,
   stubs,
+  withKitDefaultRoles,
 } from '@testkit/integration'
 import { makeJobCtx } from '@testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { listAgents } from '@/plugins/api'
 import { allTables } from '@/plugins/api/peers'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const today = new Date().toISOString().slice(0, 10)

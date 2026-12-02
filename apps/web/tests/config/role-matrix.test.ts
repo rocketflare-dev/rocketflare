@@ -41,6 +41,7 @@ import {
   rolesWith,
   unitGrantScope,
   unknownRoleOf,
+  withAppRoles,
   withCells,
   withProperties,
 } from '@/permissions'
@@ -70,6 +71,11 @@ const refused = (m: unknown): string[] => {
 /** The app's unit list with kit-core's unit rebuilt over another matrix: a fixture app. */
 const appWith = (roles: Matrix): readonly CoreUnit[] =>
   kit.units.map(u => (u.id === KIT_UNIT_IDS.core ? createKitCoreUnit(roles) : u))
+/**
+ * The app's units over the kit's default cells (and the app's own added roles): what a fixture
+ * app is compared with, so the comparison holds whatever the app's own matrix says.
+ */
+const kitDefaultUnits = () => appWith(withAppRoles(kitRoles, kit.contracts.roles))
 
 /** Rules as `action subject` pairs, `manage` subsuming the rest on its subject. */
 function canonical(rules: readonly { action: unknown; subject?: unknown }[]): string[] {
@@ -231,46 +237,6 @@ describe('checkMatrix', () => {
 })
 
 describe('the compile', () => {
-  it('emits no inverted or field rule, and conditions only on the member’s own records', () => {
-    const actor = (role: MembershipRole | null) =>
-      ({ kind: 'person', via: 'session', userId: 'me', tenantId: 't', role, groupIds: [] }) as const
-    for (const role of [...ROLES, null]) {
-      for (const isGlobalAdmin of [false, true]) {
-        const rules = buildAbility(
-          { role, isGlobalAdmin, features: ['x'], actor: actor(role) },
-          kit.units
-        ).rules
-        expect(rules.filter(r => r.inverted || r.fields)).toEqual([])
-        const conditional = rules.filter(r => r.conditions !== undefined)
-        if (role !== 'member' || isGlobalAdmin) {
-          expect(conditional).toEqual([])
-          continue
-        }
-        expect(conditional).toEqual([
-          { action: 'delete', subject: 'File', conditions: { ownerUserId: 'me' } },
-          { action: 'manage', subject: 'AgentRun', conditions: { requestedByUserId: 'me' } },
-          {
-            action: ['update', 'delete'],
-            subject: 'Document',
-            conditions: { ownerUserId: 'me' },
-          },
-        ])
-      }
-    }
-  })
-
-  it('with no actor, a conditional rule matches nothing (fail closed)', () => {
-    const rules = buildAbility(
-      { role: 'member', isGlobalAdmin: false, features: [] },
-      kit.units
-    ).rules
-    expect(rules.filter(r => r.conditions !== undefined).map(r => r.conditions)).toEqual([
-      { ownerUserId: { $in: [] } },
-      { requestedByUserId: { $in: [] } },
-      { ownerUserId: { $in: [] } },
-    ])
-  })
-
   it('gives a membership role the matrix does not define NOTHING, and names it', () => {
     const ability = buildAbility(
       { role: 'guest' as never, isGlobalAdmin: false, features: [] },
@@ -293,7 +259,9 @@ describe('the compile', () => {
       expect(ability.can('manage', 'all')).toBe(true)
       expect(ability.can('delete', 'User')).toBe(true)
       expect(canonical(ability.rules)).toEqual(
-        canonical(buildAbility({ role, isGlobalAdmin: true, features: [] }, kit.units).rules)
+        canonical(
+          buildAbility({ role, isGlobalAdmin: true, features: [] }, kitDefaultUnits()).rules
+        )
       )
     }
   })
@@ -334,7 +302,7 @@ describe('an app that narrows one cell (no kit file changed)', () => {
       for (const isGlobalAdmin of [false, true]) {
         for (const domainRoles of [{}, { 'example-hr': 'admin' }] as DomainRoles[]) {
           const ctx = { role, isGlobalAdmin, features: ['f'], domainRoles }
-          const kitRules = canonical(buildAbility(ctx, kit.units).rules)
+          const kitRules = canonical(buildAbility(ctx, kitDefaultUnits()).rules)
           const appRules = canonical(buildAbility(ctx, app).rules)
           const removed = kitRules.filter(r => !appRules.includes(r))
           const added = appRules.filter(r => !kitRules.includes(r))
@@ -370,7 +338,7 @@ describe('an app that narrows one cell (no kit file changed)', () => {
       for (const action of ACTIONS) {
         const kitAnswer = buildAbility(
           { role: 'member', isGlobalAdmin: false, features: [] },
-          kit.units
+          kitDefaultUnits()
         ).can(action, subject)
         const expected = subject === 'Invitation' && action === 'read' ? false : kitAnswer
         expect(auth.ability.can(action, subject), `${action} ${subject}`).toBe(expected)

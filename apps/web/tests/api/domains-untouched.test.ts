@@ -70,8 +70,12 @@ import {
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const U = 'untouched-fixture'
 const SUBJECT = 'UntouchedFixture'

@@ -14,6 +14,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useToastStore } from '@/ui/components/shared/Toast'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
+import { withKitDefaultRoles } from '../helpers/roles'
 import {
   errorResponse,
   IDS,
@@ -28,6 +29,9 @@ import {
   stubFetch,
 } from './helpers/renderWithProviders'
 import { uploadCalls, uploadRoutes } from './helpers/uploads'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const now = '2025-06-01T00:00:00Z'
 const DOC_A = '55555555-5555-4555-8555-555555555555'

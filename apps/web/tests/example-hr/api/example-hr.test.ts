@@ -126,8 +126,15 @@ describe('domain grants', () => {
         { method: 'PUT', headers: o.owner },
         { json: { role: 'admin' } }
       )
-    expect((await grant('example-sales')).status).toBe(200)
-    expect((await post(path, o.member, { decision: 'approve' })).status).toBe(403)
+    // The other example domain may be deleted on its own: use whichever other domain the app has.
+    const listed = await json<{ units: { id: string; kind: string }[] }>(
+      await request('/api/domain-grants', { headers: o.owner })
+    )
+    const other = listed.units.find(u => u.kind === 'domain' && u.id !== 'example-hr')
+    if (other) {
+      expect((await grant(other.id)).status).toBe(200)
+      expect((await post(path, o.member, { decision: 'approve' })).status).toBe(403)
+    }
     expect((await grant('example-hr')).status).toBe(200)
     expect((await post(path, o.member, { decision: 'approve' })).status).toBe(200)
     // Still a member of the organisation: a core admin surface stays closed.

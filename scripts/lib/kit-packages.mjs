@@ -551,8 +551,11 @@ export const KIT_PACKAGES = Object.freeze([
       'scripts/**',
       'apps/web/scripts/**',
       // The app's entries to three of its tools: each wires the app in and calls the library half
-      // (`apps/web/scripts/lib/{seed,agent-replay,tool-egress}.ts`), which is kit-tools.
-      ...files('apps/web/scripts', ['seed', 'agent-replay', 'tool-egress']).map(f => `!${f}`),
+      // (`apps/web/scripts/lib/{seed,agent-replay,tool-egress}.ts`), which is kit-tools; and the
+      // roles table, which renders the app's matrix through kit-core's `rolesTable`.
+      ...files('apps/web/scripts', ['seed', 'agent-replay', 'tool-egress', 'roles-table']).map(
+        f => `!${f}`
+      ),
     ],
   },
   {
@@ -663,8 +666,9 @@ export const SHELL = Object.freeze({
     'apps/web/tests/test-app.ts',
     'apps/web/tests/api-fixtures-setup.ts',
     // The app's entries to the seed, the agent replay and the tool egress report (plan step 5,
-    // S15): each hands the app's database, units, agents or platform to its kit-tools library.
-    ...files('apps/web/scripts', ['seed', 'agent-replay', 'tool-egress']),
+    // S15): each hands the app's database, units, agents or platform to its kit-tools library. The
+    // roles table writes the app's matrix (`kit.roles`) as `docs/roles-table.md`.
+    ...files('apps/web/scripts', ['seed', 'agent-replay', 'tool-egress', 'roles-table']),
     // The app's eval suites (its agents', chat's and knowledge's), run by `pnpm eval` over the
     // eval kit, as its tests run over the test kit.
     'apps/evals/suites/**',
@@ -1150,6 +1154,8 @@ const CORE_ENTRIES = Object.freeze([
   // Who a piece of work acts for: the one actor type, the public actor and the record's columns.
   'permissions/actor',
   'permissions/roles',
+  // The role matrix as a table: the app's `roles:table` script renders its own matrix with it.
+  'permissions/roles-table',
   'permissions/unit-grants',
   // The organisation's services the Example routes call: admin, members, groups, invitations,
   // grants, tenants, profile, keys, activity, notifications, Home, the event registry, uploads.
@@ -1382,6 +1388,10 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/routes/tenant',
   'conformance/routes/traces',
   'conformance/routes/uploads',
+  // The role matrix's suite, which the app's roles conformance test runs over its own matrix.
+  'conformance/roles',
+  // The units' hooks suite, which the app's hooks conformance test runs over its own units.
+  'conformance/units-hooks',
   // What the app's test setup files hand the app to, and the fixture agents they install.
   'helpers/test-app',
   'helpers/fixture-agents',
@@ -1429,6 +1439,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'auth/plugin-login-methods',
     // The session resolver the database conformance suite reads through the driver.
     'auth/sessions',
+    // The suspension the units' hooks conformance suite drives (`setTenantSuspended`).
+    'services/admin',
     'middleware/permissions',
     'middleware/public-types',
     'permissions',

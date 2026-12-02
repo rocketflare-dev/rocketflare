@@ -47,7 +47,11 @@ import {
 } from '../helpers/fixture-events'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
   (await import('../helpers/fixture-events')).withFixtureEventsShared(await importOriginal())

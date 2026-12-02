@@ -41,6 +41,12 @@ export const FIXTURE_AGENT_B = KEY_B as string as AgentKey
 
 const FIXTURE_PLUGIN_ID = 'fixture'
 
+/**
+ * The fixture unit's own feature flag: a key only the app's contracts know (the kit declares no
+ * such flag), for a test proving a context reads the APP's flags. Off by default, as a unit's are.
+ */
+export const FIXTURE_FLAG = FIXTURE_PLUGIN_ID
+
 const prompt = (key: string, title: string): PromptDefinition => ({
   key,
   title,
@@ -55,6 +61,15 @@ export const fixtureShared: SharedPlugin = {
   label: 'Fixture agents (tests)',
   agentKeys: [FIXTURE_AGENT, FIXTURE_AGENT_B],
   promptKeys: [FIXTURE_AGENT, FIXTURE_AGENT_B],
+  features: {
+    [FIXTURE_FLAG]: {
+      label: 'Fixture (tests)',
+      description: 'The fixture unit’s flag: known only to contracts built with the fixture unit.',
+      defaultState: 'off',
+      defaultRolloutUnit: 'tenant',
+      environmentGated: false,
+    },
+  },
 }
 
 const fixtureAgent = (

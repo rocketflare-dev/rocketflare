@@ -21,7 +21,6 @@ import type {
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
-import { NON_MEMBER_ROLES } from '@rocketflare/shared/tenants'
 import { and, asc, desc, eq, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import {
@@ -36,6 +35,7 @@ import {
 import type { CoreConfig } from '../../kit-config/core'
 import { isIdpManaged } from '../../kit-config/core'
 import type { Actor } from '../../permissions/actor'
+import { kitRoles, type RoleMatrix, roleProperties } from '../../permissions/roles'
 import type { Platform } from '../../platform/types'
 import { deleteUserSessions, updateSelectedTenant, userTenantIds } from '../auth/sessions'
 import type { CoreUnit } from '../units'
@@ -238,13 +238,24 @@ export async function decideAccessRequest(
 
 // ---- Tenants --------------------------------------------------------------------------------
 
-const memberCountSql = sql<number>`(
+/**
+ * How many people use the organisation: its memberships whose role `countsAsMember` in the app's
+ * matrix (a visiting platform role does not). A stored role the matrix no longer holds still
+ * counts, as it always did: only the roles the matrix marks as not members are left out.
+ */
+function memberCountSql(roles: RoleMatrix<string>) {
+  const outside = Object.keys(roles.roles).filter(r => !roleProperties(roles, r).countsAsMember)
+  const excluded = outside.length
+    ? sql` AND tu.role NOT IN (${sql.join(
+        outside.map(r => sql`${r}`),
+        sql`, `
+      )})`
+    : sql``
+  return sql<number>`(
   SELECT count(*)::int FROM tenant_users tu
-  WHERE tu.tenant_id = ${tenants.id} AND tu.role NOT IN (${sql.join(
-    NON_MEMBER_ROLES.map(r => sql`${r}`),
-    sql`, `
-  )})
+  WHERE tu.tenant_id = ${tenants.id}${excluded}
 )`
+}
 
 function toAdminTenant(row: typeof tenants.$inferSelect, memberCount: number): AdminTenantListItem {
   return {
@@ -260,7 +271,12 @@ function toAdminTenant(row: typeof tenants.$inferSelect, memberCount: number): A
   }
 }
 
-export async function listAdminTenants(db: KitDatabase, query: AdminTenantListQuery) {
+/** `roles`: the app's matrix (whose roles count as members); the kit's when not given. */
+export async function listAdminTenants(
+  db: KitDatabase,
+  query: AdminTenantListQuery,
+  roles: RoleMatrix<string> = kitRoles
+) {
   const { limit, offset } = pageWindow(query)
   const where = and(
     query.status ? eq(tenants.status, query.status) : undefined,
@@ -273,7 +289,7 @@ export async function listAdminTenants(db: KitDatabase, query: AdminTenantListQu
   )
   const [rows, [count]] = await Promise.all([
     db
-      .select({ tenant: tenants, memberCount: memberCountSql })
+      .select({ tenant: tenants, memberCount: memberCountSql(roles) })
       .from(tenants)
       .where(where)
       .orderBy(asc(tenants.createdAt))
@@ -291,10 +307,11 @@ export async function getAdminTenant(
   db: KitDatabase,
   cfg: CoreConfig,
   tenantId: string,
-  adminUserId: string
+  adminUserId: string,
+  roles: RoleMatrix<string> = kitRoles
 ): Promise<AdminTenantDetail> {
   const [row] = await db
-    .select({ tenant: tenants, memberCount: memberCountSql })
+    .select({ tenant: tenants, memberCount: memberCountSql(roles) })
     .from(tenants)
     .where(eq(tenants.id, tenantId))
     .limit(1)

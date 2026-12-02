@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parseEmailList } from '@/ui/pages/settings/InviteModal'
 import People from '@/ui/pages/settings/People'
+import { withKitDefaultRoles } from '../helpers/roles'
 import {
   IDS,
   makeSession,
@@ -13,6 +14,9 @@ import {
   requestBody,
   stubFetch,
 } from './helpers/renderWithProviders'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const ADMIN_ID = '44444444-4444-4444-8444-444444444444'
 const MEMBER_ID = '55555555-5555-4555-8555-555555555555'

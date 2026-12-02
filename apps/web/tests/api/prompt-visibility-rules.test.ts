@@ -22,6 +22,10 @@ import { createTestTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { withKitDefaultRoles } from '../helpers/roles'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const UNIT = 'fixture'
@@ -47,10 +51,13 @@ function viewer(v: Viewer) {
     domainRoles,
     domains: v.domains ?? [UNIT],
     grantedDomains: v.grantedDomains ?? [],
-    ability: buildAbility(
-      { role: v.role, isGlobalAdmin: false, features: [], domainRoles },
-      kit.units
-    ),
+    // Compiled when a test reads it, after the file's matrix is in place (`withKitDefaultRoles`).
+    get ability() {
+      return buildAbility(
+        { role: v.role, isGlobalAdmin: false, features: [], domainRoles },
+        kit.units
+      )
+    },
   }
 }
 

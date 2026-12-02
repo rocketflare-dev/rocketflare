@@ -2,13 +2,12 @@
  * Every surface that builds a person's ability builds the same one: the cookie session (what the
  * browser is sent as `/auth/session.permissions`), an API key (the CLI's too), an MCP access token,
  * an agent run's requester read at execute time and a plugin's `memberCan` — each answering every
- * check exactly as `buildAbility` does for the same membership, for every built-in role, with and
- * without the platform flag. Holds for any role matrix: what the matrix SAYS is pinned elsewhere
- * (`tests/config/permissions.test.ts`, and the kit's own golden).
+ * check exactly as `buildAbility` does for the same membership, for every role the app registers,
+ * with and without the platform flag. Holds for any role matrix: what the kit's matrix SAYS is
+ * pinned in `tests/kit-only/default-matrix.test.ts` and the kit's own golden.
  */
 import type { SessionResponse } from '@rocketflare/shared/auth'
 import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/shared/kit/permissions'
-import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { authMiddleware } from '@/api/middleware/auth'
@@ -68,7 +67,8 @@ async function answers(check: Check): Promise<Record<string, string>> {
 }
 const of = (ability: AppAbility) => answers((a, s) => ability.can(a, s as never))
 
-const ROLES: MembershipRole[] = ['owner', 'admin', 'member', 'support']
+/** Every role the app registers — the kit's four and any it adds. */
+const ROLES = kit.contracts.roles.keys
 
 /** The ability `authMiddleware` built for a Bearer request, packed as the session packs it. */
 const probe = new Hono<AppEnv>()

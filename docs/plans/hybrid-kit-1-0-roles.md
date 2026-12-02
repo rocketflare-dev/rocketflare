@@ -1273,3 +1273,143 @@ findings below).
     `countsAsMember: false`;
   - whether a plugin may ever offer a role;
   - the start-up ceiling before 1.0.
+
+### Slice 5. Tests and the test kit (`kit/s12-5-testkit`)
+
+An app that replaces a cell, turns a property off or adds a role edits NO kit test file. What
+holds under any matrix is a conformance suite the app runs over its own matrix; what the kit's
+default cells say is pinned where the kit expects them.
+
+**Three buckets, by reading every role test, then proved by running the shipped suites under three
+non-default matrices.**
+
+| File | Fate |
+|---|---|
+| `tests/config/permissions.test.ts` `MATRIX` (cell by cell), "support accesses every feature" | **kit-only** → `tests/kit-only/default-matrix.test.ts`, compiled over kit-core's unit alone |
+| `tests/config/role-matrix.test.ts` "emits no inverted or field rule, and conditions only on the member's own records", "with no actor, a conditional rule matches nothing" (the member's exact rules) | **kit-only** → `default-matrix.test.ts`; the invariant itself is conformance R6/R8 |
+| `tests/config/permissions.test.ts` rest (global admin, feature injection, effective role, pack round trip) | **stays**, iterating the app's registered roles (`kit.contracts.roles.keys`), feature access by `platform` |
+| `tests/config/role-matrix.test.ts` rest (`checkMatrix` refusals, properties, the compile's global admin, where the matrix lives, a narrowed fixture app, unit-grant confinement, typing) | **stays**: each builds its own matrix from `kitRoles`; the fixture comparisons read `kitDefaultUnits()` (the kit's cells + the app's roles), not the app's matrix |
+| `tests/api/roles-surfaces.test.ts` | **conformance-shaped, stays**: iterates every registered role (was the kit's four) |
+| `tests/api/rules-sql-agreement.test.ts`, `role-rules-backstops.test.ts`, `added-role-refusals`, `roles-added-role` (api + ui) | **stay**: they build their own matrices |
+| 51 DB-backed files whose expectations are the kit's cells (access-visibility, agent-hitl, agent-interrupt-routes, agent-models, agent-run-{access,domains,routes,rules,settled,subject}, agent-runs{,-non-exclusive}, agent-stats, agui-projection, ai-config{,-rules}, ai-prompt-models-rules, ai-reads-rules, ai-routes-guards, document-{reembed,upload}, domain-{access,grants}, domains-untouched, feedback, ingest-retrieval, knowledge-{document-rules,facts-visibility,promote,structure}, members, owner-of-record-pins, plugin-events, prompt-visibility-rules, role-rules-{authority,principals,reads}, roles-chat-only-member, roles-fixture-app, roster-readiness-pins, route-conformance, run-access-pins, run-requester, security/{agent-run-exclusive-slot,knowledge-visibility-readers}, testkit, example-sales; ui documents-page, people, members-access, permission-gates) | **pinned**: `withKitDefaultRoles()` at the top. A deviation from the design's "kit-only": the kit-only project has no database, so a DB-backed test of the kit's cells cannot move there; pinned, it is a kit test the app runs unchanged. In Phase B these are the packages' own tests |
+| new: `@testkit/conformance/roles` | **conformance**, run over the app (`roles-conformance.test.ts`) and over four matrices (`roles-conformance-matrices.test.ts`) |
+
+**The suite** (`tests/kit/conformance/roles.ts`, `conformance('roles', …)`): R1 the matrix passed
+`checkMatrix`; R2 contracts and matrix name the same roles, labelled, platform roles not
+assignable, nobody IdP-assigned `owner`; R3 owner manages `Tenant`, `TenantMember`, `Invitation`
+unconditionally; R4 no tenant role reaches a platform subject, the platform role only `access`; R5
+a platform role answers nothing the kit's does not; R6 no inverted rule on a core subject; R7 a
+condition never widens its cell; R8 with no person (none, or a system actor) a rule naming the
+person matches nothing — compared with the same cells minus those rules; R9 an unknown role gets
+nothing and is named; R10 the global admin manages all; R11 packed rules answer as the server, on
+every shaped record; R12 another tenant's record is refused first; R13 a field rule reads only its
+fields. Over the database: D1 SQL equals instance on generated runs, documents and files for every
+role, with and without the platform flag; D2 no role but owner makes, unmakes, removes or invites
+an owner, and the last owner stays; D3 every role reads only its own roster. Every expectation is
+derived from the matrix handed in; the four matrices: the kit's, a chat-only member, admins who
+administer without reading (`seesAllRows: false` + the member's run cell), an added role.
+
+**The zero-edits proof.** A scratch clone per matrix (`src/kit.ts` and `APP_ROLES` edited as an
+app would, `pnpm web roles:table` regenerated), then the shipped suites only (`api ui config
+driver`, never `kit-only`). Before the pins: chat-only 82 failures in 28 files, admins-without-
+reading 96 in 28, added role 0. Each was resolved by moving the test to its bucket (above), never
+by loosening it. Two more found on the pinned branch: `prompt-visibility-rules` compiled its
+abilities at collection, before the file's pin (they compile when read now); and the two example
+domains' tests reached `tests/helpers` directly (the unit boundary check refuses it: they use
+`@testkit/integration`, and example-hr asks the app for the other domain). Final run, on the branch
+head, the shipped suites under `postgres` (api, ui, config, driver): chat-only 6543 passed, 0
+failed (491 files); admins-without-reading 6543 passed, 0 failed; added role 6546 passed, 0 failed
+(6 skipped in each, the kit's own skips). Typecheck: clean for the first two; with the added role
+only `tests/kit-only/config-type.test.ts` fails, a kit-only file a copy never has.
+
+**Test kit actors** (published signatures only widen):
+
+| Maker | Before | Now |
+|---|---|---|
+| `makeRequestCtx` | ability without an actor (a conditional rule matched nothing); `isAdmin`/`isOwner` by role name; `role: MembershipRole` | ability through `buildAbility` WITH the person (`session`, or `apiKey` with `apiKeyId`); `isAdmin`/`isUnitAdmin` = `seesAllRows`, `isOwner` = `isOwnerLevel`; `role: RegisteredRole` |
+| `makeToolCtx`, `makeAgentToolContext` | `actor` only when given; `can` only when given | `actor` always: the requester (`runRequester`) when `userId` is set, else the unit's system actor; `role` (any registered role) answers `can` from the app's matrix; `unit` |
+| `makeJobCtx`, `makeCronCtx`, `makeEmailCtx`, `makeWorkflowCtx` | kit-core's system actor | the same by default; `unit` names another |
+| `linkUserToTenant`, `createTestTenantWithUser`, `rulesFor` | `MembershipRole` | `RegisteredRole` (the same type; named for what it is) |
+| `@testkit/integration` | — | `withKitDefaultRoles`, `withRoleMatrix`, `appRoleMatrix`, `kitDefaultRoleMatrix` |
+
+One answer moves with no option: a member's `makeRequestCtx` now answers `true` on their own run
+(it answered `false`, the actor missing). No published plugin's test depends on it (the seven-plugin
+run). `asRole` was not added: `role` is one option on every maker already.
+
+**The roles table.** `rolesTable(matrix)` (`src/permissions/roles-table.ts`, public kit-core
+module `permissions/roles-table`); `apps/web/scripts/roles-table.ts` (an app file, shell) writes
+`docs/roles-table.md` (`pnpm web roles:table`, `--check`); `tests/config/roles-table.test.ts`
+fails when the committed table is not `rolesTable(kit.roles)`, and renders a fixture matrix's
+conditions, field rules, properties and an added role.
+
+**`units:hooks`** (`tests/kit/conformance/units-hooks.ts`): U0 kit units first; U1
+`onTenantCreated` after the commit, list order, a throw swallowed; U2 `onTenantSuspended` after
+the status write, before the status hooks, a throw fails the suspension (status stays), not on
+reactivation; U3 `onTenantStatusChanged` both ways, a throw logged; U4 `onMembershipEnded` inside
+the removal's transaction, a throw rolls it back; U5 `onTenantDeleted` in order, a throw logged and
+the next runs; U6 `onUnitToggled` only the toggled governed unit. Driven through
+`createTenantForUser`, `setTenantSuspended`, `removeMember`, `runTenantDeletedHooks`,
+`runUnitToggledHooks` with recording fixture units after the app's. Stated, not driven:
+`onJobDropped` (the job's own unit, before the ack; covered by the jobs consumer tests) and the
+seed hooks. Conformance: 39 of 39.
+
+**Mutations.** Each run in a scratch clone over the four matrices plus this app (80 cases):
+
+| # | Broken | Caught by |
+|---|---|---|
+| M1 | compile drops a condition (a conditional rule widened to every record) | R8 (5 of 5 implementations) |
+| M2 | compile drops a field rule | R13 (the chat-only member, the one matrix with a field rule) |
+| M3 | compile adds an inverted rule on a core subject | R6 (5 of 5) |
+| M4 | an unknown role compiles as member | R9 |
+| M5 | the global admin loses `manage all` | R10 |
+| M6 | `tenantInstance` no longer refuses another tenant | R12 |
+| M7 | `rulesToSql` ignores the rules | D1 |
+| M8 | the owner backstop on removal is gone | D2 |
+| M9 | packed rules drop their conditions | R11 |
+| M10 | no actor resolves a condition as matching everything (fail open) | R8 |
+| H1 | `onTenantCreated` without its try/catch | U1 |
+| H2 | `onTenantDeleted` in reverse order | U5 |
+| H3 | an `onMembershipEnded` throw swallowed (no rollback) | U4 |
+| H4 | `onUnitToggled` runs every unit | U6 |
+| H5 | an `onTenantSuspended` throw swallowed | U2 |
+
+Invalid matrices: all seven refused by `checkMatrix` at start (7 of 7); with its throw removed,
+the suite catches each: B1 owner reads invitations only → R3; B2 member manages users → R4; B3
+support gains MCP settings → R5; B4 admin made a platform role → R2; B5 an undeclared role → R2;
+B6 support manages all → R4, R5; B7 owner manages invitations only when they sent them → R3.
+
+**Leftovers.** The admin console's member count leaves out the roles the matrix marks
+`countsAsMember: false` (read from the matrix the console's ability was compiled from); a stored
+role the matrix lacks still counts. `agent-run-settled` "depth limit": 817 ms alone (1.8 s in the
+full run); no test in `api ui config` is over 3.5 s in a full verbose run, so none was split.
+
+**A copy without the examples.** A clone renamed by `scripts/rename.mjs`, both example domains
+removed by `docs/ADAPTING.md` §2 to the letter (the seven trees, the lines in the five `app*.ts`
+lists, the two surfaces), `unit-doors`, `lint:fix`, `db:generate` (`0049_remove-example-domains`:
+the two tables and their policies dropped): `pnpm gate` passes. Doing it found three defects, each
+fixed: the emptied `app-schema.ts` is not a module (it keeps `export {}`, now in the steps); the
+emptied lists fail the formatter (`pnpm lint:fix`, now in the steps); and
+`inventory-public-functions.test.ts` failed typecheck on the empty generated list (typed now).
+The tests that named the examples were fixed earlier on this branch (`6e51df43`).
+
+**The plugins.** The seven, unmodified, installed as kit.yml installs them: `plugin check` (8 check
+out), typecheck, every plugin's api, ui and config tests, `driver` and `kit:boundaries` pass;
+with the two CI canaries (analytics 3.17.0, web-knowledge 3.17.0) the whole web suite passes: 6420 + 2308
++ 20 tests (433 + 195 + 3 files, kit-only included) under `postgres`, then `driver` under `neon`.
+
+**Stale in the design.**
+- "Default matrix → kit-only": a DB-backed test cannot move to the DB-less kit-only project; it is
+  pinned per file instead (`withKitDefaultRoles`).
+- The route conformance suites encode the kit's member ("a member reads the AI settings"): the
+  run file is pinned. They should take the matrix and derive, like the roles suite (slice 6 /
+  Phase B).
+- `{ matrix: kitRoles }` per maker became a per-file pin (`withRoleMatrix`), because the request
+  path reads kit-core's unit, not a maker option.
+- `registeredRoles()` is `kit.contracts.roles.keys`; no new helper.
+
+**For slice 6 and the replant.**
+- A copy that edited kit role tests: the porting note says which edits disappear (the kit's files
+  now pin the kit's cells themselves).
+- A copy regenerates `docs/roles-table.md` after the upgrade (its own matrix).
+- `NON_MEMBER_ROLES` is still exported (deprecated); nothing in the kit reads it.
+- The route suites' member assumption (above).

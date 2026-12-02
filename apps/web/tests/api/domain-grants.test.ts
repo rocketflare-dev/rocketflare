@@ -44,8 +44,12 @@ import {
   testUnitsMiddleware,
 } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const A = 'grants-fixture-a'
 const B = 'grants-fixture-b'

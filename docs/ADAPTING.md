@@ -118,6 +118,23 @@ tell it. That is what makes deleting safe.
   (see `apps/web/src/ui/CLAUDE.md`). `RunPage` itself is the runtime's, not the example's. `AGENT_KEYS` may be empty (`agentKeySchema`
   is a refined string, so with no agent at all it refuses every key). Rows in `agent_runs` / `agent_run_events` / `prompt_overrides` /
   `agent_models` for the old key are inert data — delete them or leave them
+- The example DOMAINS `example-sales` and `example-hr` (`docs/CONCEPTS.md` §20) — `example-sales`
+  alone, or both (it depends on `example-hr`). Each is three trees (`apps/web/src/<id>/`,
+  `packages/shared/src/<id>/`, and `apps/cli/src/example-sales/`), its tests in
+  `apps/web/tests/<id>/`, one line (import and entry) in each of the five app lists
+  (`apps/web/src/{app,app-ui,app-schema}.ts`, `packages/shared/src/app.ts`, `apps/cli/src/app.ts`)
+  and its surface in `.rocketflare.json`. With both gone, `app-schema.ts` is left with no
+  `export` line: end it with `export {}`, as a fresh copy's is, or it is not a module and
+  `apps/evals` fails to compile. Then:
+
+  ```bash
+  node scripts/unit-doors.mjs                      # units/public-functions.json names them until rewritten
+  pnpm lint:fix                                    # the emptied lists re-wrap
+  pnpm db:generate --name remove-example-domains   # → DROP TABLE the example_* tables
+  pnpm db:migrate && pnpm gate
+  ```
+
+  No kit test names them: the gate is green with both gone
 - **Analytics** — it is an opt-in PLUGIN (D31, `docs/CONCEPTS.md` §8); if this copy added it,
   removing it is one command rather than a list of files:
 
